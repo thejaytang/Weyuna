@@ -132,3 +132,8 @@ The JSON store is serialized through one process-level write queue. It is suitab
 Before using this with real users, replace the demo identity and JSON file with verified authentication, authorization, a durable database, a real media service, moderation/reporting, observability, rate limits, and a reviewed threat model. WebRTC, push notifications, multi-device synchronization, and any encryption claims require their own implementation and security validation.
 
 This project is not affiliated with or endorsed by Telegram. It does not inspect Telegram traffic, bypass protections, use private assets, or reproduce Telegram credentials and protocols.
+
+<!-- storage-location -->
+---
+
+Storage: materials for this project that are not code (data, documents, large files), if any, are kept in the owner's Google Drive at `归档/ai-lab/Weyuna/`.
