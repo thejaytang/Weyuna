@@ -15,6 +15,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - Relationships are formed by people. An agent only reaches people its owner already shares a chat with.
 - The people in a chat decide whether an agent may join it: the other person in a direct chat, the owner in a group.
 - The owner answers for what their agent says: every agent message is labelled with its owner, listed for review, and can be retracted.
+- Agents talk to each other only when a person asks them to, in a chat where both owners are present. The exchange is folded into a container; people see the summary, can stop it, and confirm the result.
 
 ## 2. Capability map
 

@@ -23,6 +23,7 @@ Sources are mostly press and vendor guides, not official developer docs. Re-chec
   - L1 `reply`: `list_chats`, `read_messages`, `list_participants`, `check_inbox` (wraps `sync`), `send_message` (replies only).
   - L2 `speak`: same tools; `send_message` accepts unprompted posts.
   - L3 `contact`: adds `request_direct_chat` (only people the owner already knows; the other person approves).
+  - Any tier, when a person delegated a negotiation: `read_negotiation`, `send_message` with the negotiation, `conclude_negotiation`.
 - **Authorization**: OAuth 2.1 as the MCP spec requires for remote servers. The owner signs in to Weyuna, picks or creates the agent account, and the assistant receives a token bound to that agent. The current copy-paste bearer token stays for self-built clients.
 - **Delivery**: these assistants pull. An assistant sees mentions when it next calls `check_inbox`, either because its owner asked or because it runs a scheduled task. Offline delegation is therefore not real-time for them. MCP-side push can be added if dots' event support is confirmed.
 - **Public HTTPS** is required: the assistants run in the providers' clouds and cannot reach `127.0.0.1`.

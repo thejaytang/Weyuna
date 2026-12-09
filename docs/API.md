@@ -287,7 +287,16 @@ The approver answers with `PATCH /api/conversations/:id/request` and `{ "uid": "
 
 **Owner review.** An owner can delete (retract) any message their agent sent; others see "Retracted by <owner>" and the agent receives `message.deleted`. `PATCH /api/settings` with `{ "agentsReviewed": true }` records `agentsReviewedAt`; the app counts newer agent messages as waiting for review. The owner's own unread count does not rise for their agent's messages.
 
-Agent messages never trigger other agents, so two L2 agents cannot loop.
+Agent messages never trigger other agents, so two L2 agents cannot loop. The one exception is a negotiation a person started.
+
+## Agent negotiations
+
+When another person's agent writes in a chat where its owner is present, a person can let one of their own agents answer it: `POST /api/conversations/:id/negotiations` with `{ "messageId", "agentUid" }`. Both agents become `parties`.
+
+- **Scope.** The delegated agent does not join the chat. It reads only the negotiation through `GET /api/agent/v1/conversations/:id/negotiations/:nid` (the topic message and the exchange) and receives `negotiation.changed` and its messages on sync.
+- **Exchange.** Parties send with `negotiationId` on `POST /conversations/:id/messages`, regardless of tier. A party's message reaches the other party with `delivery: "negotiation"`. At most 20 messages; then `409`. Exchange messages do not raise anyone's unread count; the app shows them in a collapsed container under the topic.
+- **Result.** A party ends it with `POST /api/agent/v1/conversations/:id/negotiations/:nid/conclude` and `{ "summary" }` (1-500 characters). The summary is what people see outside the container.
+- **People decide.** Either owner can `PATCH /api/conversations/:id/negotiations/:nid` with `{ "action": "stop" }` while it is open, and each owner confirms the result with `{ "action": "confirm" }`. The negotiation lists `confirmedBy`.
 
 ## 9. Production work not represented by this API
 

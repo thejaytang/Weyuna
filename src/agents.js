@@ -7,6 +7,10 @@ const JOURNAL_LIMIT = 1024;
 // reply: answer mentions/delegations; speak: post freely in granted chats; contact: also open direct chats.
 export const TIERS = ['reply', 'speak', 'contact'];
 export const tierOf = (a) => a.tier || 'reply';
+// A negotiation is an exchange between two agents that one person delegated; it stays inside its container.
+const TURN_LIMIT = 20;
+export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id);
+const party = (n, a) => !!n?.parties.includes(a.uid);
 const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit');
 
 function integer(value, min, max, field) {
@@ -103,6 +107,7 @@ export function validateMentions(store, c, input) {
 }
 
 function delivery(store, c, m, a) {
+  if (m.negotiationId) return m.senderId !== a.uid && party(negotiationOf(c, m.negotiationId), a) ? 'negotiation' : 'context';
   if (m.deleted || !c.memberIds.includes(m.senderId)) return 'context';
   if (m.mentions?.includes(a.uid)) return 'mentioned';
   if (!m.mentions?.length && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
@@ -116,6 +121,7 @@ function messageView(state, m) {
     id: m.id, seq: m.seq, sentAt: m.createdAt, sender: actor(state, m.senderId),
     content: m.deleted ? null : { type: attachments.length ? 'media' : 'text', text: m.text, ...(attachments.length ? { attachments } : {}) },
     mentions: (m.mentions || []).map((uid) => actor(state, uid)), replyToId: m.replyToId ?? null,
+    ...(m.negotiationId ? { negotiationId: m.negotiationId } : {}),
     ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deletedAt: m.deletedAt } : {}),
   };
 }
@@ -133,7 +139,8 @@ export function recordChange(store, type, result) {
     const m = s.messages.find((v) => v.id === result.id);
     const c = s.conversations.find((v) => v.id === m.conversationId);
     if (!m.seq) m.seq = c.lastSeq = (c.lastSeq || 0) + 1;
-    const audience = s.agents.filter((a) => accessible(c, a)).map((a) => a.uid);
+    const audience = [...new Set([...s.agents.filter((a) => accessible(c, a)).map((a) => a.uid),
+      ...(negotiationOf(c, m.negotiationId)?.parties || [])])];
     if (type === 'message.created' || type === 'message.forwarded') {
       m.delivery = Object.fromEntries(audience.map((uid) => [uid, delivery(store, c, m, s.agents.find((a) => a.uid === uid))]));
     }
@@ -141,7 +148,10 @@ export function recordChange(store, type, result) {
       for (const e of s.agentJournal) if (e.messageId === m.id) delete e.message;
     }
     event = { type: type === 'message.forwarded' ? 'message.created' : type, conversationId: c.id,
-      message: messageView(s, m), messageId: m.id, audience };
+      message: messageView(s, m), messageId: m.id, negotiationId: m.negotiationId, audience };
+  } else if (type === 'negotiation.changed') {
+    const c = s.conversations.find((v) => v.id === result.conversationId);
+    event = { type, conversationId: c.id, negotiationId: result.id, negotiation: negotiationView(s, c, negotiationOf(c, result.id)), audience: result.parties };
   } else if (type === 'access.changed') {
     event = { type, ...result };
   }
@@ -161,9 +171,11 @@ function delta(store, a, cursor) {
     end = e.n;
     if (!e.audience.includes(a.uid)) continue;
     const c = s.conversations.find((v) => v.id === e.conversationId);
-    const allowed = accessible(c, a);
+    const allowed = accessible(c, a) || party(negotiationOf(c, e.negotiationId), a);
     if (e.type === 'access.changed') {
       events.push({ type: e.type, conversationId: c.id, accessible: !!allowed });
+    } else if (e.type === 'negotiation.changed') {
+      if (allowed) events.push({ type: e.type, conversationId: c.id, negotiation: e.negotiation });
     } else if (allowed) {
       const m = s.messages.find((v) => v.id === e.messageId);
       if (m.deleted && e.type !== 'message.deleted') continue;
@@ -228,20 +240,52 @@ export function participants(store, c, params) {
     mentionable: v.type === 'agent' || store.isOnline(v.uid) })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
 }
 
+export function negotiationView(s, c, n) {
+  const topic = s.messages.find((m) => m.id === n.topicId);
+  return { id: n.id, status: n.status, parties: n.parties.map((uid) => actor(s, uid)), startedBy: n.startedBy, turns: n.turns,
+    turnLimit: TURN_LIMIT, summary: n.summary || null, confirmedBy: n.confirmedBy, topic: topic && messageView(s, topic) };
+}
+
+export function readNegotiation(store, a, id, nid) {
+  const c = store.state.conversations.find((v) => v.id === id), n = negotiationOf(c, nid);
+  if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
+  return { negotiation: negotiationView(store.state, c, n),
+    messages: store.state.messages.filter((m) => m.negotiationId === n.id).map((m) => messageView(store.state, m)) };
+}
+
+export async function concludeNegotiation(store, a, id, nid, input) {
+  const c = store.state.conversations.find((v) => v.id === id), n = negotiationOf(c, nid);
+  if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
+  if (n.status !== 'open') throw new HttpError(409, 'Negotiation is closed');
+  if (typeof input.summary !== 'string' || !input.summary.trim() || input.summary.length > 500) throw new HttpError(400, 'summary (1-500) is required');
+  await store.commit('negotiation.changed', () => {
+    Object.assign(n, { status: 'concluded', summary: input.summary.trim(), concludedBy: a.uid, endedAt: new Date().toISOString() });
+    for (const member of c.memberIds) store.chatPrefs(c, member).unread++;
+    return { ...n, conversationId: c.id };
+  });
+  return { negotiation: negotiationView(store.state, c, n) };
+}
+
 export async function agentSend(store, a, c, input) {
-  if (!accessible(c, a)) throw new HttpError(404, 'Conversation unavailable');
+  const n = input.negotiationId != null ? negotiationOf(c, input.negotiationId) : null;
+  if (input.negotiationId != null) {
+    if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
+    if (n.status !== 'open') throw new HttpError(409, 'Negotiation is closed');
+    if (n.turns >= TURN_LIMIT) throw new HttpError(409, 'Turn limit reached; conclude so the people can take over');
+  } else if (!accessible(c, a)) throw new HttpError(404, 'Conversation unavailable');
   const { text, clientMessageId, replyToId } = input;
   if (typeof text !== 'string' || !text.trim() || text.length > 4000 ||
       typeof clientMessageId !== 'string' || !clientMessageId.trim() || clientMessageId.length > 128) {
     throw new HttpError(400, 'Text (1-4000) and clientMessageId (1-128) are required');
   }
-  const signature = digest(JSON.stringify([text.trim(), replyToId, input.mentions ?? []]));
+  const signature = digest(JSON.stringify([text.trim(), replyToId, input.mentions ?? [], n?.id ?? null]));
   const existing = store.state.messages.find((m) => m.senderId === a.uid && m.conversationId === c.id && m.clientMessageId === clientMessageId);
   if (existing) {
     if (existing.signature !== signature) throw new HttpError(409, 'clientMessageId already used for a different message');
     return { message: messageView(store.state, existing), replay: true };
   }
-  const free = tierOf(a) !== 'reply';
+  // A person delegated the negotiation, so it is not limited by the agent's tier.
+  const free = !!n || tierOf(a) !== 'reply';
   const source = replyToId == null
     ? (free ? null : store.state.messages.findLast((m) => m.conversationId === c.id && !m.deleted))
     : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted);
@@ -250,13 +294,14 @@ export async function agentSend(store, a, c, input) {
   if (!free && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
     throw new HttpError(403, 'Reply to a current mention or eligible offline delegation');
   }
-  const mentions = validateMentions(store, c, input.mentions);
+  const mentions = n ? [] : validateMentions(store, c, input.mentions);
   const message = await store.commit('message.created', (s) => {
     const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source?.id ?? null,
-      ...(a.demo ? { scripted: true } : {}),
+      ...(a.demo ? { scripted: true } : {}), ...(n ? { negotiationId: n.id } : {}),
       mentions, clientMessageId, signature, createdAt: new Date().toISOString(), status: 'delivered' };
     s.messages.push(m);
-    for (const member of c.memberIds) if (member !== a.ownerUid) store.chatPrefs(c, member).unread++;
+    if (n) n.turns++;
+    else for (const member of c.memberIds) if (member !== a.ownerUid) store.chatPrefs(c, member).unread++;
     return m;
   });
   return { message: messageView(store.state, message), replay: false };

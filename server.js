@@ -3,7 +3,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store, HttpError } from './src/store.js';
-import { agentConversation, agentSend, authenticate, history, manageAgent, openDirect, participants, secret, sync } from './src/agents.js';
+import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, participants, readNegotiation, secret, sync } from './src/agents.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicDirectory = join(root, 'public');
@@ -122,6 +122,13 @@ async function handleAgent(request, response, url, store) {
     const result = await openDirect(store, a, input);
     return sendJson(response, 200, result);
   }
+  const deal = /^\/conversations\/([^/]+)\/negotiations\/([^/]+)(\/conclude)?$/.exec(path);
+  if (deal && request.method === 'GET' && !deal[3]) return sendJson(response, 200, readNegotiation(store, a, deal[1], deal[2]));
+  if (deal && request.method === 'POST' && deal[3]) {
+    const input = await readJson(request, 4096);
+    authenticate(store, auth);
+    return sendJson(response, 200, await concludeNegotiation(store, a, deal[1], deal[2], input));
+  }
   const match = /^\/conversations\/([^/]+)\/(messages|participants)$/.exec(path);
   if (!match) throw new HttpError(404, 'Unknown agent endpoint');
   const id = match[1];
@@ -132,7 +139,8 @@ async function handleAgent(request, response, url, store) {
   if (request.method === 'POST' && match[2] === 'messages') {
     const input = await readJson(request, 32_000);
     authenticate(store, auth);
-    const result = await agentSend(store, a, agentConversation(store, a, id), input);
+    const c = input.negotiationId != null ? store.state.conversations.find((v) => v.id === id) : agentConversation(store, a, id);
+    const result = await agentSend(store, a, c, input);
     return sendJson(response, result.replay ? 200 : 201, result);
   }
   throw new HttpError(405, 'Method not supported');
@@ -143,6 +151,13 @@ async function handleApi(request, response, url, store, session) {
   const method = request.method || 'GET';
   if (pathname === '/api/agents' && method === 'POST') {
     return sendJson(response, 200, await manageAgent(store, store.viewer, await readJson(request, 4096)));
+  }
+  const negotiations = pathname.match(/^\/api\/conversations\/([^/]+)\/negotiations(?:\/([^/]+))?$/);
+  if (negotiations && method === 'POST' && !negotiations[2]) {
+    return sendJson(response, 201, { negotiation: await store.startNegotiation(decodeURIComponent(negotiations[1]), await readJson(request, 1024)) });
+  }
+  if (negotiations && method === 'PATCH' && negotiations[2]) {
+    return sendJson(response, 200, { negotiation: await store.updateNegotiation(decodeURIComponent(negotiations[1]), negotiations[2], await readJson(request, 1024)) });
   }
   const requestRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/request$/);
   if (requestRoute && method === 'PATCH') {

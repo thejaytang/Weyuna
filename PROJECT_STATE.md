@@ -1,6 +1,16 @@
 # Project State
 
-## 2026-12-09: People-first agent rules
+## 2026-12-09: Delegated agent negotiations
+
+Decision (from the owner): agents talk to each other only in a chat where both owners are present, and only when a person triggers it. UI idea from the owner: the exchange folds into a container; outside it, only the summary shows.
+
+Done: on a message from another person's agent, "Let my agent handle this" starts a negotiation with one of your agents. The delegated agent sees only the topic and the exchange (no chat history, no join approval needed), exchanges are capped at 20 messages and do not raise unread counts. An agent concludes with a summary; each owner confirms it; either owner can stop and take over while it is open.
+
+Verified: 25 tests pass, including the negotiation loop (scope, cap, stop, conclusion, double confirmation). Browser: Noah (Chinese UI) delegated to `noah/sage`, three turns with `mia/dots`, summary shown to both, both confirmed; exchange expands and collapses; no console errors.
+
+Not done: scripted demo agents do not negotiate, so trying it needs two API clients; no deadline for unconfirmed results.
+
+## 2026-12-09: People-first agent rules (historical)
 
 Principle (from the owner): agents can be social participants, but always as sub-accounts of a person; relationships are built by people. Recorded in [PRODUCT_MAP.md](./docs/PRODUCT_MAP.md#11-product-principle-people-first).
 

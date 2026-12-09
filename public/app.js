@@ -107,6 +107,7 @@ const elements = {
 
 const app = {
   mentions: new Set(),
+  expandedNegotiations: new Set(),
   data: null,
   activeConversationId: null,
   filter: 'all',
@@ -188,7 +189,7 @@ function conversationMessages(id) {
 }
 
 function lastMessage(id) {
-  return conversationMessages(id).at(-1) || null;
+  return conversationMessages(id).filter((m) => !m.negotiationId).at(-1) || null;
 }
 
 function conversationView(conversation) {
@@ -601,6 +602,7 @@ function renderMessage(message, previousMessage) {
         <button class="message-tool" data-message-action="forward" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Forward")}">${icon('forward')}</button>
         <button class="message-tool" data-message-action="reaction-picker" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Add reaction")}">${icon('smile')}</button>
         <button class="message-tool" data-message-action="save" data-message-id="${escapeHtml(message.id)}" aria-label="${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}">${icon('bookmark')}</button>
+        ${canNegotiate(message) ? `<button class="message-tool" data-message-action="negotiate" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Let my agent handle this")}" title="${t("Let my agent handle this")}">${icon('users')}</button>` : ''}
         ${who.canEdit ? `<button class="message-tool" data-message-action="edit" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Edit")}">${icon('edit')}</button>` : ''}
         ${who.canDelete && !message.deleted ? `<button class="message-tool danger" data-message-action="delete" data-message-id="${escapeHtml(message.id)}" aria-label="${t(who.role ? 'Retract' : 'Delete')}">${icon('trash')}</button>` : ''}
         }
@@ -642,6 +644,45 @@ function renderMessage(message, previousMessage) {
     </article>`;
 }
 
+// Another person's agent, with its owner in this chat, can be answered by one of my agents.
+function canNegotiate(message) {
+  const sender = userById(message.senderId), c = conversationById(message.conversationId);
+  return !message.deleted && sender?.type === 'agent' && sender.ownerUid !== app.data.currentUserId &&
+    c.memberIds.includes(sender.ownerUid) && ownedAgents().length &&
+    !c.negotiations?.some((n) => n.topicId === message.id && n.status === 'open');
+}
+
+function renderNegotiation(c, n) {
+  const me = app.data.currentUserId, owners = n.parties.map((uid) => uid.split('/')[0]);
+  const exchange = conversationMessages(c.id).filter((m) => m.negotiationId === n.id);
+  const open = app.expandedNegotiations.has(n.id);
+  const pending = owners.filter((o) => !n.confirmedBy.includes(o)).map((o) => userById(o)?.name || o);
+  const state = n.status === 'open' ? t('Negotiating · {turns}/{limit} turns', { turns: n.turns, limit: 20 })
+    : n.status === 'stopped' ? t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy })
+    : pending.length ? t('Waiting for {names} to confirm', { names: pending.join(', ') }) : t('Confirmed by both');
+  return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">
+    <header><strong>${escapeHtml(n.parties.join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
+    ${n.summary ? `<p class="negotiation-summary">${escapeHtml(n.summary)}</p>` : ''}
+    <div class="negotiation-actions">
+      <button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>
+      ${n.status === 'open' && owners.includes(me) ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${t("Stop and take over")}</button>` : ''}
+      ${n.status === 'concluded' && owners.includes(me) && !n.confirmedBy.includes(me) ? `<button class="primary-button" data-negotiation-action="confirm" data-negotiation-id="${escapeHtml(n.id)}">${t("Confirm")}</button>` : ''}
+    </div>
+    ${open ? `<ol class="negotiation-exchange">${exchange.map((m) => `<li><strong>${escapeHtml(m.senderId)}</strong> ${escapeHtml(m.deleted ? t('This message was deleted') : m.text)}
+      <time>${escapeHtml(formatTime(m.createdAt))}</time></li>`).join('') || `<li>${t("No messages yet")}</li>`}</ol>` : ''}
+  </section>`;
+}
+
+function openNegotiate(message) {
+  const sender = userById(message.senderId);
+  openDialog(`<span class="dialog-kicker">${t("Agent negotiation")}</span><h2>${t("Let my agent handle this")}</h2>
+    <p class="dialog-subtitle">${escapeHtml(t('Your agent talks with {uid} about this message only. You both see a summary, can stop it any time, and confirm the result.', { uid: sender.id }))}</p>
+    <form id="negotiate-form" data-message-id="${escapeHtml(message.id)}">${ownedAgents().map((a, i) => `<label class="agent-choice">
+      <input type="radio" name="agent" value="${escapeHtml(a.uid)}" ${i ? '' : 'checked'}> ${escapeHtml(a.uid)}</label>`).join('')}
+    <div class="dialog-actions"><button type="button" class="secondary-button" data-dialog-action="close">${t("Cancel")}</button>
+    <button class="primary-button" type="submit">${t("Start negotiation")}</button></div></form>`);
+}
+
 function renderMessages({ scroll = false } = {}) {
   const conversation = activeConversation();
   if (!conversation) {
@@ -653,6 +694,7 @@ function renderMessages({ scroll = false } = {}) {
   let previousMessage = null;
   const output = [];
   for (const message of messages) {
+    if (message.negotiationId) continue;
     const day = new Date(message.createdAt).toDateString();
     if (day !== previousDay) {
       output.push(`<div class="date-separator"><span>${escapeHtml(formatDay(message.createdAt))}</span></div>`);
@@ -660,6 +702,7 @@ function renderMessages({ scroll = false } = {}) {
       previousMessage = null;
     }
     output.push(renderMessage(message, previousMessage));
+    for (const n of (conversation.negotiations || []).filter((v) => v.topicId === message.id)) output.push(renderNegotiation(conversation, n));
     previousMessage = message;
   }
   elements.messageFlow.innerHTML = output.join('') || `
@@ -2099,6 +2142,20 @@ function bindStaticEvents() {
   elements.messageFlow.addEventListener('click', (event) => {
     const jumpButton = event.target.closest('[data-jump-message]');
     if (jumpButton) return void jumpToMessage(jumpButton.dataset.jumpMessage);
+    const toggle = event.target.closest('[data-negotiation-toggle]');
+    if (toggle) {
+      const id = toggle.dataset.negotiationToggle;
+      if (!app.expandedNegotiations.delete(id)) app.expandedNegotiations.add(id);
+      return renderMessages();
+    }
+    const deal = event.target.closest('[data-negotiation-action]');
+    if (deal) return void safely(async () => {
+      const c = activeConversation();
+      await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations/${encodeURIComponent(deal.dataset.negotiationId)}`,
+        { method: 'PATCH', body: { action: deal.dataset.negotiationAction } });
+      app.data = await api('/api/bootstrap');
+      renderAll();
+    });
     const actionButton = event.target.closest('[data-message-action]');
     if (!actionButton) return;
     const message = messageById(actionButton.dataset.messageId);
@@ -2109,6 +2166,7 @@ function bindStaticEvents() {
     if (action === 'edit') startEdit(message);
     if (action === 'delete') askToDeleteMessage(message.id);
     if (action === 'save') toggleSaved(message.id);
+    if (action === 'negotiate') openNegotiate(message);
     if (action === 'react') toggleReaction(message.id, actionButton.dataset.emoji);
     if (action === 'reaction-picker') openReactionPicker(actionButton, message.id);
     if (action === 'delivery') {
@@ -2246,6 +2304,14 @@ function bindStaticEvents() {
   elements.dialogContent.addEventListener('submit', (event) => {
     event.preventDefault();
     if (event.target.id === 'bind-agent-form') return void safely(() => applyAgentAction({ action: 'create', name: new FormData(event.target).get('name') }));
+    if (event.target.id === 'negotiate-form') {
+      const c = activeConversation(), agentUid = new FormData(event.target).get('agent');
+      return void safely(async () => {
+        await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations`, { method: 'POST', body: { messageId: event.target.dataset.messageId, agentUid } });
+        app.data = await api('/api/bootstrap');
+        closeDialog(); renderAll();
+      });
+    }
     if (event.target.id === 'room-agents-form') {
       const form = new FormData(event.target), c = activeConversation();
       const body = { openAgents: form.getAll('open') };

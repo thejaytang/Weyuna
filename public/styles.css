@@ -3061,3 +3061,11 @@ button:disabled {
 .agent-review { display:block; width:calc(100% - 16px); margin:4px 8px 8px; padding:10px 12px; border:0; border-radius:10px; background:var(--accent-soft, #eef0fd); color:var(--accent, #5b67d8); font:inherit; font-weight:600; text-align:left; cursor:pointer; }
 .agent-panel.is-new { border-color:var(--accent, #5b67d8); }
 .agent-panel p { margin:6px 0 0; }
+.negotiation { margin:6px 0 12px 46px; max-width:560px; padding:12px 14px; border:1px dashed var(--accent); border-radius:14px; background:var(--accent-soft); }
+.negotiation header { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
+.negotiation header small { color:var(--text-soft); }
+.negotiation-summary { margin:8px 0 0; font-weight:600; }
+.negotiation-actions { display:flex; gap:10px; align-items:center; margin-top:8px; }
+.negotiation-exchange { margin:10px 0 0; padding:10px 0 0 18px; border-top:1px solid var(--border); display:grid; gap:6px; }
+.negotiation-exchange time { margin-left:6px; color:var(--text-soft); font-size:12px; }
+.negotiation.is-stopped { border-style:solid; border-color:var(--border); background:var(--surface); }

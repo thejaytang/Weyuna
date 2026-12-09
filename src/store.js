@@ -778,6 +778,39 @@ export class Store {
     });
   }
 
+  async startNegotiation(id, input) {
+    const c = this.getConversation(id), s = this.state;
+    const topic = s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted);
+    const theirs = topic && s.agents.find((a) => a.uid === topic.senderId && !a.revoked);
+    // Both people must be in the chat: an agent only negotiates where its owner can watch and step in.
+    if (!theirs || theirs.ownerUid === this.viewer || !c.memberIds.includes(theirs.ownerUid)) {
+      throw new HttpError(400, "Choose a message from another person's agent in this chat");
+    }
+    const mine = s.agents.find((a) => a.uid === input.agentUid && a.ownerUid === this.viewer && !a.revoked);
+    if (!mine) throw new HttpError(403, 'Choose one of your own active agents');
+    if (c.negotiations?.some((n) => n.topicId === topic.id && n.status === 'open')) throw new HttpError(409, 'A negotiation is already open for this message');
+    return this.commit('negotiation.changed', () => {
+      const n = { id: randomUUID(), topicId: topic.id, parties: [theirs.uid, mine.uid], startedBy: this.viewer,
+        status: 'open', turns: 0, summary: '', confirmedBy: [], at: new Date().toISOString() };
+      (c.negotiations ||= []).push(n);
+      return { ...n, conversationId: c.id };
+    });
+  }
+
+  async updateNegotiation(id, nid, input) {
+    const c = this.getConversation(id), n = c.negotiations?.find((v) => v.id === nid);
+    const owners = (n?.parties || []).map((uid) => this.state.agents.find((a) => a.uid === uid)?.ownerUid);
+    if (!n || !owners.includes(this.viewer)) throw new HttpError(404, 'Negotiation not found');
+    if (input.action === 'stop' && n.status !== 'open') throw new HttpError(409, 'Negotiation is not open');
+    if (input.action === 'confirm' && (n.status !== 'concluded' || n.confirmedBy.includes(this.viewer))) throw new HttpError(409, 'Nothing to confirm');
+    if (!['stop', 'confirm'].includes(input.action)) throw new HttpError(400, 'Action must be stop or confirm');
+    return this.commit('negotiation.changed', () => {
+      if (input.action === 'stop') Object.assign(n, { status: 'stopped', stoppedBy: this.viewer, endedAt: new Date().toISOString() });
+      else n.confirmedBy.push(this.viewer);
+      return { ...n, conversationId: c.id };
+    });
+  }
+
   async setAccess(id, input) {
     const c = this.getConversation(id);
     if (c.type === 'channel') throw new HttpError(400, 'Agents are supported in direct chats and groups');

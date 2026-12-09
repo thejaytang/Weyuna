@@ -296,3 +296,61 @@ test('owners retract what their agents said and mark agent activity as reviewed'
   const settings = (await (await mia('/settings', 'PATCH', { agentsReviewed: true })).json()).settings;
   assert.ok(Date.parse(settings.agentsReviewedAt) >= before - 1000);
 });
+
+test('a person delegates a negotiation to their agent; it stays scoped, capped, stoppable and needs both people to confirm', async (t) => {
+  const { mia, agent, credential, human } = await fixture(t, people);
+  const dots = agent(await credential('mia/dots'));
+  await mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'contact' });
+  const noah = await human('noah');
+  const { conversationId: id } = await (await dots('/direct', 'POST', { peerUid: 'noah' })).json();
+  await noah(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision: 'accept' });
+  const ask = (await (await dots(`/conversations/${id}/messages`, 'POST', { text: 'Does Thursday 15:00 work?', clientMessageId: 'ask' })).json()).message;
+  await (await noah(`/conversations/${id}/messages`, 'POST', { text: 'Private note for Mia only' })).json();
+
+  const sage = await (await noah('/agents', 'POST', { action: 'create', name: 'sage' })).json();
+  const helper = agent(sage.token);
+  const start = (body) => noah(`/conversations/${id}/negotiations`, 'POST', body);
+  assert.equal((await start({ messageId: ask.id, agentUid: 'mia/dots' })).status, 403);
+  const own = await (await noah(`/conversations/${id}/messages`, 'POST', { text: 'mine' })).json();
+  assert.equal((await start({ messageId: own.message.id, agentUid: sage.uid })).status, 400);
+  const started = await start({ messageId: ask.id, agentUid: sage.uid });
+  assert.equal(started.status, 201);
+  const nid = (await started.json()).negotiation.id;
+  assert.equal((await start({ messageId: ask.id, agentUid: sage.uid })).status, 409);
+
+  // Sage was never approved for the chat: it sees the negotiation and its topic, not the history.
+  assert.equal((await helper(`/conversations/${id}/messages`)).status, 404);
+  const view = await (await helper(`/conversations/${id}/negotiations/${nid}`)).json();
+  assert.equal(view.negotiation.topic.id, ask.id);
+  assert.equal((await helper(`/conversations/${id}/messages`, 'POST', { text: 'outside', clientMessageId: 'o' })).status, 404);
+
+  const cursor = (await (await dots('/sync')).json()).nextCursor;
+  const miaUnread = async () => (await (await mia('/bootstrap')).json()).conversations.find((c) => c.id === id).unread;
+  const before = await miaUnread();
+  const say = (client, text) => client(`/conversations/${id}/messages`, 'POST', { text, clientMessageId: text, negotiationId: nid });
+  assert.equal((await say(helper, 'Noah is free after 16:00 on Thursday.')).status, 201);
+  const events = (await (await dots(`/sync?cursor=${cursor}`)).json()).events;
+  assert.equal(events.at(-1).delivery, 'negotiation');
+  assert.equal(await miaUnread(), before);
+
+  for (let i = 1; i < 20; i++) assert.equal((await say(i % 2 ? dots : helper, `turn ${i}`)).status, 201);
+  assert.equal((await say(dots, 'one too many')).status, 409);
+
+  const conclude = (client, summary) => client(`/conversations/${id}/negotiations/${nid}/conclude`, 'POST', { summary });
+  assert.equal((await conclude(dots, '')).status, 400);
+  assert.equal((await conclude(dots, 'Thursday 16:30, video call.')).status, 200);
+  assert.equal((await conclude(helper, 'again')).status, 409);
+  const patch = (client, action) => client(`/conversations/${id}/negotiations/${nid}`, 'PATCH', { action });
+  assert.equal((await patch(noah, 'stop')).status, 409);
+  assert.equal((await patch(noah, 'confirm')).status, 200);
+  assert.equal((await patch(noah, 'confirm')).status, 409);
+  assert.equal((await patch(mia, 'confirm')).status, 200);
+  const done = (await (await mia('/bootstrap')).json()).conversations.find((c) => c.id === id).negotiations[0];
+  assert.deepEqual([done.status, done.summary, done.confirmedBy], ['concluded', 'Thursday 16:30, video call.', ['noah', 'mia']]);
+
+  // Either owner can stop an open negotiation; then nobody can add to it.
+  const again = await (await dots(`/conversations/${id}/messages`, 'POST', { text: 'Also lunch?', clientMessageId: 'lunch' })).json();
+  const second = (await (await start({ messageId: again.message.id, agentUid: sage.uid })).json()).negotiation.id;
+  assert.equal((await mia(`/conversations/${id}/negotiations/${second}`, 'PATCH', { action: 'stop' })).status, 200);
+  assert.equal((await helper(`/conversations/${id}/messages`, 'POST', { text: 'late', clientMessageId: 'late', negotiationId: second })).status, 409);
+});
