@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError } from './store.js';
 
-const digest = (s) => createHash('sha256').update(s).digest('hex');
+export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
 const JOURNAL_LIMIT = 1024;
 // reply: answer mentions/delegations; speak: post freely in granted chats; contact: also open direct chats.
@@ -59,7 +59,9 @@ export function accessible(c, a) {
 export function authenticate(store, authorization) {
   const match = /^Bearer ([\w-]{43})$/.exec(authorization || '');
   const hash = match && digest(match[1]);
-  const a = hash && store.state.agents.find((v) => !v.revoked && v.hash === hash);
+  // An OAuth access token (from an assistant the owner connected) acts as the agent it was granted for.
+  const grant = hash && store.state.oauth?.tokens.find((t) => t.hash === hash && t.kind === 'access' && Date.parse(t.expiresAt) > Date.now());
+  const a = hash && store.state.agents.find((v) => !v.revoked && (grant ? v.uid === grant.agentUid : v.hash === hash));
   if (!a) throw new HttpError(401, 'Valid agent token required');
   return a;
 }
@@ -80,7 +82,7 @@ export async function manageAgent(store, owner, body) {
   }
   const a = store.state.agents.find((v) => v.uid === body.uid && v.ownerUid === owner);
   if (!a || a.revoked) throw new HttpError(404, 'Active owned agent not found');
-  if (!['rotate', 'revoke', 'delegate', 'undelegate', 'tier'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
+  if (!['rotate', 'revoke', 'delegate', 'undelegate', 'tier', 'disconnect'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
   if (body.action === 'tier' && !TIERS.includes(body.tier)) throw new HttpError(400, 'Tier must be reply, speak or contact');
   const token = body.action === 'rotate' ? secret() : null;
   await store.commit('agent.changed', (s) => {
@@ -93,6 +95,8 @@ export async function manageAgent(store, owner, body) {
       for (const c of s.conversations) c.openAgents = c.openAgents?.filter((v) => v !== a.uid) || [];
     }
     if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
+    // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
+    if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
     return { uid: a.uid };
   });
   return token ? { uid: a.uid, token } : { uid: a.uid };
@@ -134,7 +138,7 @@ function messageView(state, m) {
   };
 }
 
-function summary(state, c, a) {
+export function summary(state, c, a) {
   return c.type === 'direct'
     ? { id: c.id, type: c.type, peer: actor(state, c.memberIds.find((id) => id !== a.ownerUid)) }
     : { id: c.id, type: c.type, title: c.title, ownerUid: c.ownerUid, allowDelegatedReplies: !!c.allowDelegatedReplies };
@@ -172,7 +176,7 @@ export function recordChange(store, type, result) {
   }
 }
 
-function delta(store, a, cursor) {
+export function delta(store, a, cursor) {
   const s = store.state;
   if (cursor < (s.agentJournal[0]?.n ?? 1) - 1) throw new HttpError(410, 'Cursor expired; sync again without a cursor and refresh history');
   const events = [], summaries = new Map();

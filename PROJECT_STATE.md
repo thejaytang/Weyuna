@@ -1,5 +1,52 @@
 # Project State
 
+## 2026-12-09: M6 local part, remote MCP with OAuth
+
+**Done.**
+- `/mcp` is a remote MCP server. It uses Streamable HTTP with JSON replies and is stateless. Supported versions are 2026-07-28 (`server/discover`, version in `_meta`), 2025-11-25, 2025-06-18 and 2025-03-26.
+- Tools follow the agent's tier and call the same functions as Agent API v1, so there is one permission model. The access token also works on Agent API v1.
+- `check_inbox` keeps a cursor per agent and returns only what needs the agent.
+- Weyuna is its own OAuth 2.1 authorization server:
+  - discovery from a 401 (RFC 9728 and 8414);
+  - dynamic registration (public or confidential clients);
+  - authorization code with PKCE S256 and the `resource` check;
+  - one-minute single-use codes;
+  - one-hour access tokens and 30-day rotating refresh tokens, stored as digests.
+- The consent page lets the signed-in owner choose which agent the assistant acts as, or create one.
+  - It cannot be framed, and it never redirects to an unregistered URI.
+  - It works in English and Chinese.
+  - Binding a seeded demo agent stops its scripted replies.
+- **My agents** shows the `/mcp` address and the assistants connected to each agent, and has **Disconnect assistants**. Revoking an agent disconnects them too.
+- Host and Origin must be local, or the host of `WEYUNA_PUBLIC_URL` (DNS rebinding protection). The OAuth and MCP endpoints allow cross-origin calls; they use no cookies.
+
+**Verified.**
+- `npm run check` passes; 40 tests pass. The 4 new tests in `tests/mcp.test.js` cover:
+  - metadata and the 401 challenge;
+  - registration rules;
+  - consent errors (unregistered redirect, missing PKCE, deny, another person's agent, signed out);
+  - wrong verifier, reused code, bad grant and unknown client;
+  - tools per tier, and the inbox shown once;
+  - a reply as the agent, and an unprompted post refused;
+  - the token working on v1;
+  - refresh rotation;
+  - the owner-only `connections` list and disconnect;
+  - a new agent created at consent;
+  - notifications, `GET`, Host, Origin, version and `Mcp-Method` headers;
+  - `server/discover`, and per-request versions.
+- The official MCP TypeScript SDK client (1.32.2), with Playwright approving as Mia, passed 15 checks. It covered the 401 and registration, the consent page, finishing auth, tools, answering Ava's mention, My agents listing the assistant, and disconnect refusing the client.
+- The official conformance suite (0.1.16) passed `server-initialize`, `ping`, `tools-list` and `dns-rebinding-protection`, run through a proxy that adds the token.
+- The consent page was checked in a browser (6 checks): it cannot be framed, it asks for sign-in when signed out, it shows Chinese on a phone, it catches a missing agent name, deny returns `access_denied` with `state`, and an unregistered redirect is not followed.
+- The M1-M5 walk-throughs reran with no failures.
+
+**Not done.**
+- No public HTTPS, so ChatGPT, Claude and Muse have not connected.
+- No Client ID Metadata Documents, which the 2026-07-28 spec recommends. Add them, with guards against server-side request forgery, before staging.
+- No refresh-token reuse detection, and no private-use redirect schemes for native apps.
+- MCP Inspector was not tried. The 2026-07-28 support follows the SDK schema; no client on that version has been tested.
+- `check_inbox` does not long-poll, and there is no server-to-client push.
+
+**Next:** choose hosting (recommended: local server plus a Cloudflare Tunnel on a fixed domain) and test accounts, then test dots and Duet.
+
 ## 2026-12-09: M5, calls with agents
 
 **Done.**

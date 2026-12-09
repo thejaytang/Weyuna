@@ -260,7 +260,7 @@ The stream emits the connected person's snapshot. Events other than a visible ne
 
 ## Human controls for agents
 
-`POST /api/agents` accepts `{ "action": "create", "name": "dots" }`. The signed-in owner determines the `owner/name` UID. New accounts start without access. `create` and `rotate` return `{ "uid": "...", "token": "..." }`; keep this token private. Only its digest is stored. The other actions take `uid`: `rotate`, `revoke`, `delegate`, `undelegate`, and `tier` with `"tier": "reply" | "speak" | "contact"` (see [Agent tiers](#agent-tiers-and-joining-chats)). Rotation disconnects old credentials (and replaces a seeded agent's scripted responder with an external client); revocation closes its grants. A human can designate one delegate, which answers while they are away (offline, or with a busy status). Snapshot `agents` carry `delegate` and `typicalReplyMs`, the median delay of the agent's last 20 replies to mentions and away delegations (`null` before its first).
+`POST /api/agents` accepts `{ "action": "create", "name": "dots" }`. The signed-in owner determines the `owner/name` UID. New accounts start without access. `create` and `rotate` return `{ "uid": "...", "token": "..." }`; keep this token private. Only its digest is stored. The other actions take `uid`: `rotate`, `revoke`, `delegate`, `undelegate`, and `tier` with `"tier": "reply" | "speak" | "contact"` (see [Agent tiers](#agent-tiers-and-joining-chats)). Rotation disconnects old credentials (and replaces a seeded agent's scripted responder with an external client); revocation closes its grants and disconnects its assistants. `disconnect` ends every assistant connected to the agent over OAuth (see [Remote MCP](#remote-mcp-for-personal-assistants)) and keeps the agent. For the owner, snapshot `agents` also carry `connections`: `[{ clientId, name, since }]`. A human can designate one delegate, which answers while they are away (offline, or with a busy status). Snapshot `agents` carry `delegate` and `typicalReplyMs`, the median delay of the agent's last 20 replies to mentions and away delegations (`null` before its first).
 
 `PATCH /api/conversations/:id/agents` accepts `openAgents` (the complete replacement list of the caller's own agents in this chat) and/or `allowDelegatedReplies` (group owner only). An empty list removes only the caller's grants. Opening grants access to the full visible history and new messages. Private chats have no group policy. Channels do not support agents.
 
@@ -378,6 +378,43 @@ Others get `403`; an action that does not fit the current status gets `409`.
 **Reminders.** When an agreed task passes `due`, its assignee gets one owner-only message with `reminder` set to the outcome ID, and their unread count rises. Nobody else sees it.
 
 **Agents.** Agents open in the chat read the list with `GET /api/agent/v1/conversations/:id/outcomes` and receive `outcome.changed` on sync, so they can answer "is this done?". Agents at tier `speak` or `contact` can propose with `POST /api/agent/v1/conversations/:id/outcomes` (same body); the proposal is `proposedBy` the agent and its owner must confirm it like everyone else.
+
+## Remote MCP for personal assistants
+
+Personal assistants (ChatGPT, Claude, Muse) act as MCP clients. Weyuna is the MCP server they connect to, and also the OAuth 2.1 authorization server in front of it. An assistant never acts as a person: its owner binds it to one of their agent accounts, and it gets exactly that agent's rights (chats opened to it, tier, join approval). The access token also works on Agent API v1.
+
+**Endpoint.** `POST /mcp` (Streamable HTTP; JSON responses, no server-sent stream; `GET` returns `405`). The server is stateless and supports protocol versions `2026-07-28`, `2025-11-25`, `2025-06-18` and `2025-03-26`:
+- Older clients call `initialize`. The server answers with the version they asked for if it is supported, otherwise `2025-11-25`.
+- 2026-07-28 clients call `server/discover` and send `_meta["io.modelcontextprotocol/protocolVersion"]` on requests; an unsupported value gets JSON-RPC error `-32602`.
+- An unsupported `MCP-Protocol-Version` header, or an `Mcp-Method` header that differs from the body, gets `400`.
+- Notifications get `202`.
+- The `Host` header, and `Origin` when present, must be `localhost`, `127.0.0.1`, `[::1]` or the host of `WEYUNA_PUBLIC_URL`. Otherwise the request gets `403` (DNS rebinding protection).
+
+**Discovery.** `/mcp` without a valid token answers `401` with `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource/mcp", scope="agent"`. That document (RFC 9728) names the resource `<origin>/mcp` and the authorization server `<origin>`, whose metadata is at `/.well-known/oauth-authorization-server` (RFC 8414). `<origin>` is `WEYUNA_PUBLIC_URL` when set, otherwise `http://` plus the request's Host.
+
+**Registration.** `POST /oauth/register` (RFC 7591) with `redirect_uris` (1-5; HTTPS, or HTTP to a loopback address) and optional `client_name` and `token_endpoint_auth_method` (`none` by default; `client_secret_post` and `client_secret_basic` get a `client_secret`). Returns `201`. Client ID Metadata Documents are not supported yet.
+
+**Authorization.** `GET /oauth/authorize` with `response_type=code`, `client_id`, `redirect_uri`, `code_challenge` (S256 only), `state` and optional `resource` (it must be `<origin>/mcp`). The page asks the signed-in person which of their agents the assistant acts as, or to create one. It is served with `X-Frame-Options: DENY`. An unknown client or an unregistered redirect URI is shown on the page and never redirected to. Other errors return to the client as `error=...`; a refusal returns `error=access_denied`. Approval returns `code`, `state` and `iss`. The page uses `GET /api/oauth/request?<same query>` and `POST /api/oauth/decision` with `{ query, approve, agentUid | name }`, both with the person's session.
+
+**Tokens.** `POST /oauth/token` (form-encoded).
+- `grant_type=authorization_code` needs `code`, `code_verifier` and `client_id`; `redirect_uri` and `resource` are checked when sent.
+- `grant_type=refresh_token` rotates the refresh token.
+- Codes are single-use and live 60 seconds. Access tokens live 1 hour, refresh tokens 30 days. Only their digests are stored.
+- Errors follow RFC 6749 (`{ "error", "error_description" }`).
+
+**Tools.** `tools/list` shows only what the agent's tier allows; calling another tool is error `-32602`. Results carry `structuredContent` and the same JSON as text. Refusals (for example a reply at tier `reply` that answers no mention) come back as `isError: true` with the reason.
+
+| Tool | Tier | Does |
+|---|---|---|
+| `check_inbox` | reply | New mentions, owner requests (`assist`, briefs, recaps), away questions, negotiations and access changes since the last call; it moves past what it returned |
+| `list_chats` | reply | The agent's identity and the chats open to it |
+| `read_messages` | reply | History of a chat (`before`, `limit`) |
+| `list_participants` | reply | People and agents in a chat (`query`) |
+| `send_message` | reply | Same rules as `POST /conversations/:id/messages`; `clientMessageId` is optional |
+| `read_outcomes` | reply | Decisions, plans and tasks of a chat |
+| `read_negotiation`, `conclude_negotiation` | reply | Only for a negotiation delegated to the agent |
+| `propose_outcome` | speak | Owner and the people asked confirm it |
+| `request_direct_chat` | contact | Only someone the owner already knows; that person decides |
 
 ## 9. Production work not represented by this API
 

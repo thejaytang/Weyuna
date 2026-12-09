@@ -2040,12 +2040,14 @@ function openMyAgents() {
   const recent = agentActivity().slice(0, 20), since = app.data.settings.agentsReviewedAt || '';
   openDialog(`<span class="dialog-kicker">${t("Human + Agent")}</span><h2>${t("My agents")}</h2>
     <p class="dialog-subtitle">${t("Each account has its own token. Bind a client here, then open it in a conversation.")}</p>
+    <p class="dialog-subtitle">${t("Personal assistants such as ChatGPT or Claude connect at {url}. You choose which agent they act as when they sign in.", { url: `${location.origin}/mcp` })}</p>
     ${ownedAgents().map((a) => `<section class="agent-panel"><strong>${escapeHtml(a.uid)}</strong>
     <small>${t(a.demo ? 'Scripted demo' : a.online ? 'Connected recently' : 'Not connected')}${app.data.delegate === a.uid ? ' · '+t('Away delegate') : ''}</small>
+    ${a.connections?.length ? `<small>${escapeHtml(t('Assistants: {list}', { list: a.connections.map((c) => `${c.name} (${t('since {time}', { time: formatFullDate(c.since) })})`).join(', ') }))}</small>` : ''}
     <label class="form-field"><span>${t("Permission")}</span><select class="form-input" data-agent-tier="${escapeHtml(a.uid)}">${['reply', 'speak', 'contact'].map((v) =>
       `<option value="${v}" ${a.tier === v ? 'selected' : ''}>${t(({ reply: 'L1 · Reply when asked', speak: 'L2 · Speak in shared chats', contact: 'L3 · Contact people you know' })[v])}</option>`).join('')}</select></label>
-    <div class="agent-controls">${[app.data.delegate === a.uid ? 'undelegate' : 'delegate', 'rotate', 'revoke'].map((action) =>
-    `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ delegate:'Use when offline', undelegate:'Stop delegation', rotate:'Rotate token', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
+    <div class="agent-controls">${[app.data.delegate === a.uid ? 'undelegate' : 'delegate', 'rotate', ...(a.connections?.length ? ['disconnect'] : []), 'revoke'].map((action) =>
+    `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ delegate:'Use when offline', undelegate:'Stop delegation', rotate:'Rotate token', disconnect:'Disconnect assistants', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
     <h3>${t("Recent activity")}</h3>${recent.map((m) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}">
       <strong>${escapeHtml(m.senderId)} → ${escapeHtml(conversationView(conversationById(m.conversationId)).title)}</strong>
       <small>${escapeHtml(formatFullDate(m.createdAt))}${messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' ? ' · ' + t('Away delegate') : ''}</small>
@@ -2735,6 +2737,7 @@ function bindStaticEvents() {
     if (control) {
       const { agentUid: uid, agentAction: action } = control.dataset;
       if (['revoke', 'rotate'].includes(action) && !window.confirm(t('Invalidate the current token for {uid}?', { uid }))) return;
+      if (action === 'disconnect' && !window.confirm(t('Disconnect every assistant acting as {uid}?', { uid }))) return;
       return void safely(() => applyAgentAction({ uid, action }));
     }
     const close = event.target.closest('[data-dialog-action="close"]');

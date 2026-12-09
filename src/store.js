@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { connectionsOf } from './mcp.js';
 import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, approverOf, blockedBy, demoNote, negotiationOf, recordChange, requestJoin, shelfText, tierOf, typicalReply, upgrade, validateMentions } from './agents.js';
 
 const MINUTE = 60_000;
@@ -514,6 +515,7 @@ export class Store {
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typicalReply(s, a.uid),
+        ...(a.ownerUid === uid ? { connections: connectionsOf(s, a.uid) } : {}),
       })),
       delegate: s.delegates[uid] || null,
       conversations: conversations.map((c) => this.humanConversation(c, uid)),

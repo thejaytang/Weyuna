@@ -4,6 +4,7 @@ import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store, HttpError } from './src/store.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, participants, readNegotiation, secret, sync, tierOf } from './src/agents.js';
+import { VERSIONS, consentInfo, decide, handleMcp, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicDirectory = join(root, 'public');
@@ -28,7 +29,7 @@ function sendJson(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
-async function readJson(request, maxBytes = 5_000_000) {
+async function readBody(request, maxBytes) {
   const chunks = [];
   let length = 0;
   for await (const chunk of request) {
@@ -36,10 +37,15 @@ async function readJson(request, maxBytes = 5_000_000) {
     if (length > maxBytes) throw new HttpError(413, 'Request body is too large');
     chunks.push(chunk);
   }
-  if (!length) return {};
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function readJson(request, maxBytes = 5_000_000) {
+  const text = await readBody(request, maxBytes);
+  if (!text) return {};
   let value;
   try {
-    value = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    value = JSON.parse(text);
   } catch {
     throw new HttpError(400, 'Request body must be valid JSON');
   }
@@ -161,9 +167,72 @@ async function handleAgent(request, response, url, store) {
   throw new HttpError(405, 'Method not supported');
 }
 
-async function handleApi(request, response, url, store, session) {
+// The remote MCP endpoint for assistants and the OAuth 2.1 authorization server in front of it (see src/mcp.js).
+async function handleRemote(request, response, url, store, origin, hostAllowed) {
+  const path = url.pathname, method = request.method;
+  if (path === '/oauth/authorize' && method === 'GET') {
+    const page = await readFile(join(publicDirectory, 'authorize.html'));
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY',
+      'content-security-policy': "default-src 'self'; frame-ancestors 'none'", 'referrer-policy': 'no-referrer' });
+    return response.end(page);
+  }
+  // Assistants and browser-based test clients call these from other origins; none of them carries cookies.
+  response.setHeader('access-control-allow-origin', '*');
+  response.setHeader('access-control-expose-headers', 'www-authenticate');
+  if (method === 'OPTIONS') {
+    response.writeHead(204, { 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-max-age': '600',
+      'access-control-allow-headers': 'authorization, content-type, mcp-protocol-version, mcp-method, mcp-name' });
+    return response.end();
+  }
+  if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path) && method === 'GET') {
+    return sendJson(response, 200, resourceMetadata(origin));
+  }
+  if (path === '/.well-known/oauth-authorization-server' && method === 'GET') return sendJson(response, 200, serverMetadata(origin));
+  if (path === '/oauth/register' && method === 'POST') return sendJson(response, 201, await register(store, await readJson(request, 8192)));
+  if (path === '/oauth/token' && method === 'POST') {
+    return sendJson(response, 200, await token(store, await readBody(request, 8192), request.headers.authorization, origin));
+  }
+  if (path !== '/mcp') throw new HttpError(404, 'Not found');
+  // DNS rebinding: a page on another site must not reach a local server through the browser.
+  if (!hostAllowed(request.headers.host) || (request.headers.origin && !hostAllowed(request.headers.origin))) throw new HttpError(403, 'Host or Origin not allowed');
+  if (method !== 'POST') {
+    response.writeHead(405, { allow: 'POST' });
+    return response.end();
+  }
+  const version = request.headers['mcp-protocol-version'];
+  if (version && !VERSIONS.includes(version)) throw new HttpError(400, `Unsupported MCP-Protocol-Version; use one of ${VERSIONS.join(', ')}`);
+  let a;
+  try {
+    a = authenticate(store, request.headers.authorization);
+  } catch (error) {
+    response.setHeader('www-authenticate', `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp", scope="agent"${request.headers.authorization ? ', error="invalid_token"' : ''}`);
+    throw error;
+  }
+  store.lastAgentSeen.set(a.uid, Date.now());
+  let message;
+  try {
+    message = JSON.parse(await readBody(request, 64_000));
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    return sendJson(response, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
+  }
+  if (request.headers['mcp-method'] && request.headers['mcp-method'] !== message?.method) throw new HttpError(400, 'Mcp-Method does not match the request');
+  authenticate(store, request.headers.authorization);
+  const reply = await handleMcp(store, a, message);
+  if (!reply) {
+    response.writeHead(202);
+    return response.end();
+  }
+  return sendJson(response, 200, reply);
+}
+
+async function handleApi(request, response, url, store, session, origin) {
   const pathname = url.pathname;
   const method = request.method || 'GET';
+  if (pathname === '/api/oauth/request' && method === 'GET') return sendJson(response, 200, consentInfo(store, store.viewer, url.search.slice(1), origin));
+  if (pathname === '/api/oauth/decision' && method === 'POST') {
+    return sendJson(response, 200, await decide(store, store.viewer, await readJson(request, 8192), origin));
+  }
   if (pathname === '/api/agents' && method === 'POST') {
     return sendJson(response, 200, await manageAgent(store, store.viewer, await readJson(request, 4096)));
   }
@@ -311,6 +380,15 @@ export async function createApp(options = {}) {
   const cookieName = `weyuna_${secret().slice(0, 10)}`;
   const sessions = new Map();
   const demoAutoLogin = options.demoAutoLogin || null;
+  // Behind a tunnel or proxy, the public URL names this server in OAuth metadata and is an allowed Host.
+  const publicOrigin = options.publicUrl ? new URL(options.publicUrl).origin : null;
+  const originOf = (request) => publicOrigin ?? `http://${request.headers.host}`;
+  const hostAllowed = (value) => {
+    try {
+      const u = new URL(String(value).includes('://') ? value : `http://${value}`);
+      return ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) || (!!publicOrigin && u.host === new URL(publicOrigin).host);
+    } catch { return false; }
+  };
   if (demoAutoLogin && !Object.hasOwn(loginKeys, demoAutoLogin)) throw new Error('Demo auto-login must name a configured local human');
   const endSession = (id) => {
     const session = sessions.get(id);
@@ -323,11 +401,14 @@ export async function createApp(options = {}) {
   const server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url || '/', 'http://localhost');
+      if (url.pathname === '/mcp' || url.pathname.startsWith('/oauth/') || url.pathname.startsWith('/.well-known/oauth-')) {
+        return await handleRemote(request, response, url, store, originOf(request), hostAllowed);
+      }
       if (url.pathname.startsWith('/api/')) {
         if (url.pathname === '/api/health' && request.method === 'GET') return sendJson(response, 200, { ok: true, mode: 'demo', agentApi: 'v1' });
         if (url.pathname.startsWith('/api/agent/v1/')) return await handleAgent(request, response, url, store);
         if (request.headers.authorization) throw new HttpError(403, 'Use the agent API with agent credentials');
-        if (request.method !== 'GET' && request.headers.origin && request.headers.origin !== `http://${request.headers.host}`) {
+        if (request.method !== 'GET' && request.headers.origin && ![`http://${request.headers.host}`, publicOrigin].includes(request.headers.origin)) {
           throw new HttpError(403, 'Cross-origin write denied');
         }
         const cookie = (request.headers.cookie || '').split(';').map((v) => v.trim()).find((v) => v.startsWith(`${cookieName}=`));
@@ -367,7 +448,7 @@ export async function createApp(options = {}) {
           response.setHeader('Set-Cookie', `${cookieName}=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0`);
           return sendJson(response, 200, { ok: true });
         }
-        await store.requestUser.run(session.uid, () => handleApi(request, response, url, store, session));
+        await store.requestUser.run(session.uid, () => handleApi(request, response, url, store, session, originOf(request)));
         return;
       }
       await serveStatic(response, url.pathname);
@@ -378,7 +459,7 @@ export async function createApp(options = {}) {
       }
       const status = error instanceof HttpError ? error.status : 500;
       if (status >= 500) console.error(error);
-      sendJson(response, status, {
+      sendJson(response, status, error.body ?? {
         error: status >= 500 ? 'Internal server error' : error.message,
       });
     }
@@ -395,7 +476,7 @@ if (isMain) {
   const host = process.env.HOST || '127.0.0.1';
   const directory = resolve(process.env.WEYUNA_DATA_DIR || join(root, 'data'));
   const server = await createApp({ dataFile: join(directory, 'weyuna-state.json'),
-    demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN });
+    demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL });
   server.listen(port, host, async () => {
     await mkdir(directory, { recursive: true, mode: 0o700 });
     for (const [uid, key] of Object.entries(server.loginKeys)) {

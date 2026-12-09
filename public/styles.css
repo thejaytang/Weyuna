@@ -3171,3 +3171,10 @@ button.read-ticks { cursor:pointer; }
 .call-brief p { margin:6px 0 0; line-height:1.45; white-space:pre-line; }
 .incoming-brief { display:block; max-width:260px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .incoming-brief svg { width:11px; height:11px; margin-right:4px; vertical-align:-1px; }
+
+.consent-page { display:grid; place-items:center; height:auto; min-height:100%; overflow:auto; padding:24px; box-sizing:border-box; }
+.consent-card { width:min(520px, 100%); padding:28px; border:1px solid var(--border); border-radius:20px; background:var(--surface); box-shadow:0 18px 50px rgb(20 24 48 / 10%); }
+.consent-card h1 { margin:6px 0 8px; font-size:22px; }
+.consent-card fieldset { margin:16px 0; padding:4px 14px; border:1px solid var(--border); border-radius:14px; }
+.consent-card .form-input { width:auto; min-width:0; flex:1; }
+.consent-error { color:var(--danger); }

@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check": "node --check server.js && node --check src/store.js && node --check src/agents.js && node --check public/app.js && node --check public/chat-view.js && node --check public/i18n.js && node --check examples/reply-once.js",
+    "check": "node --check server.js && node --check src/store.js && node --check src/agents.js && node --check src/mcp.js && node --check public/authorize.js && node --check public/app.js && node --check public/chat-view.js && node --check public/i18n.js && node --check examples/reply-once.js",
     "test": "node --test"
   },
   "engines": {

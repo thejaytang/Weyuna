@@ -1,6 +1,6 @@
 # Weyuna Product Plan
 
-Status: approved direction; M0-M5 done, M6 waits on hosting and test accounts (2026-12-09). Real assistant integration is out of scope until M6.
+Status: approved direction; M0-M5 done; M6 local part done (MCP server with OAuth), public testing waits on hosting and test accounts (2026-12-09). Real assistant integration is out of scope until M6.
 
 ## 1. Product thesis
 
@@ -126,7 +126,10 @@ Acceptance: an outcome becomes agreed only after every required person confirms;
 
 ### M6. Real assistant integration
 
-Remote MCP server with OAuth for dots, Duet and Muse ([ASSISTANT_INTEGRATION.md](./ASSISTANT_INTEGRATION.md)). Starts after the owner chooses hosting and test accounts.
+Remote MCP server with OAuth for dots, Duet and Muse ([ASSISTANT_INTEGRATION.md](./ASSISTANT_INTEGRATION.md)).
+
+- Local part (done): `/mcp` with tier-scoped tools, an OAuth 2.1 authorization server (discovery, dynamic registration, PKCE, refresh), owner consent that binds an assistant to one agent, and disconnecting from My agents.
+- Next: public HTTPS staging, then the real assistants. This starts after the owner chooses hosting and test accounts.
 
 ## 7. Validation
 

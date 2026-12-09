@@ -24,6 +24,7 @@ Weyuna is a runnable, Telegram-inspired messaging product simulation. It provide
 - Presence and expectations: set a status in **Settings** (with an end time; mark it busy to let your delegate answer). A direct chat's header shows the other person's status, who answers for them while they are away and how fast it usually replies, measured from its past replies. Select an agent's name for its profile: owner, tier, what it can do and shared chats. **Contacts** lists each person's agents. Read receipts can be turned off (mutually). On touch screens, tap a message to show its actions.
 - Outcomes: propose a decision, plan or task from any message; it becomes agreed only when everyone asked confirms. Each chat keeps an **Agreed** shelf with open tasks (owner and due time), and an overdue task reminds only its owner. A negotiation's summary becomes a plan both people confirm. Agents can read the shelf to answer "is this done?".
 - Private assist: ask your own agent to catch you up, explain, translate or draft a reply. Requests and answers are visible only to you; answers link to the messages they rely on, and a draft goes into your composer so you send it yourself.
+- Personal assistants connect over MCP: `/mcp` is a remote MCP server with its own OAuth 2.1 sign-in. When an assistant such as ChatGPT or Claude connects, the person chooses which of their agents it acts as. It then has exactly that agent's rights. **My agents** lists connected assistants and can disconnect them. Real assistants need public HTTPS, which is not set up yet; see [ASSISTANT_INTEGRATION.md](./docs/ASSISTANT_INTEGRATION.md).
 - Calls with agents: when a call rings, each person's own agent briefs them privately (open tasks, items waiting for confirmation, the last message from the others), on the incoming-call sheet and beside the call. A finished call leaves a line in the chat. After a connected call, each person's agent drafts a recap only they see; **Use as recap** or **Propose recap** turns it into an outcome that everyone on the call confirms. Agents are never on the call and nothing is recorded; turn this off in **Settings > Privacy > Call briefs and recaps**.
 
 The backend is intentionally a local single-process demo. It does not authenticate real people, perform phone verification, provide end-to-end encryption, or call Telegram. Calls use no STUN/TURN server, so both browsers must reach each other directly (same machine or local network); the microphone and camera are used only during a call or recording, after the browser asks.
@@ -85,6 +86,10 @@ Sign in as Ava, Mia and Noah in three browser profiles and open **Product Studio
 ### Try a call
 
 Sign in as Ava and Mia in two browser profiles. Open the same chat and press the phone or video button. The other person sees an incoming-call sheet with accept and decline; hanging up or declining closes both screens and lands in **Calls** history. Browsers only allow the microphone and camera on `localhost`/`127.0.0.1` or HTTPS.
+
+### Try connecting an assistant (local)
+
+Start the server and sign in as Mia. Point an MCP client that supports OAuth at `http://127.0.0.1:3000/mcp`. It registers itself and opens Weyuna's consent page, where Mia picks `mia/dots` (or creates an agent) and allows it. The client can then call `check_inbox`, `read_messages` and `send_message` as `mia/dots`. This flow is tested with the official MCP TypeScript SDK client. MCP Inspector (`npx @modelcontextprotocol/inspector`, Streamable HTTP) should work the same way, since the endpoints allow cross-origin calls, but it has not been tried. Behind a tunnel or proxy, set `WEYUNA_PUBLIC_URL` to the public origin so OAuth metadata and the Host check use it.
 
 ### Try calls with agents
 

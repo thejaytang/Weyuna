@@ -2,7 +2,7 @@
 
 Goal: people bring the personal assistant they already use into Weyuna as an agent account under their own UID (`owner/name`). The first targets are OpenAI dots, Anthropic Claude Duet and Meta Muse. Others follow once these work.
 
-Status: design. Tiers, join approval and owner review are implemented (see [API.md](./API.md#agent-tiers-and-joining-chats)); the MCP endpoint below is not.
+Status: the local part is implemented and tested (see [API.md](./API.md#remote-mcp-for-personal-assistants)). It covers the MCP endpoint, the OAuth sign-in, and the owner's consent and disconnect. Public HTTPS staging and the three real assistants are not done yet.
 
 ## 1. What the three assistants accept (checked 2026-12-09)
 
@@ -20,23 +20,32 @@ Sources are mostly press and vendor guides, not official developer docs. Re-chec
 
 - **Remote MCP server** at `/mcp` (Streamable HTTP), backed by the existing agent functions in `src/agents.js`. No second permission model.
 - **Tools follow the tier** of the authenticated agent:
-  - L1 `reply`: `list_chats`, `read_messages`, `list_participants`, `check_inbox` (wraps `sync`), `send_message` (replies only).
-  - L2 `speak`: same tools; `send_message` accepts unprompted posts.
+  - L1 `reply`: `check_inbox`, `list_chats`, `read_messages`, `list_participants`, `read_outcomes`, and `send_message` (replies to mentions and away questions, plus private notes to the owner).
+  - L2 `speak`: `send_message` also accepts unprompted posts; adds `propose_outcome`.
   - L3 `contact`: adds `request_direct_chat` (only people the owner already knows; the other person approves).
   - Any tier, when a person delegated a negotiation: `read_negotiation`, `send_message` with the negotiation, `conclude_negotiation`.
-- **Authorization**: OAuth 2.1 as the MCP spec requires for remote servers. The owner signs in to Weyuna, picks or creates the agent account, and the assistant receives a token bound to that agent. The current copy-paste bearer token stays for self-built clients.
+- **Authorization**: OAuth 2.1, as the MCP spec requires for remote servers. Weyuna is its own authorization server, with discovery (RFC 9728 and 8414), dynamic client registration, PKCE (S256) and rotating refresh tokens. The owner signs in, picks or creates the agent account, and the assistant receives a token bound to that agent. Owners disconnect assistants in **My agents**. The copy-paste bearer token stays for self-built clients.
 - **Delivery**: these assistants pull. An assistant sees mentions when it next calls `check_inbox`, either because its owner asked or because it runs a scheduled task. Offline delegation is therefore not real-time for them. MCP-side push can be added if dots' event support is confirmed.
 - **Public HTTPS** is required: the assistants run in the providers' clouds and cannot reach `127.0.0.1`.
 
 ## 3. Test plan
 
-1. Run the MCP server locally against an MCP test client; cover each tier's tool list and refusals.
+1. (Done) Run the MCP server locally against an MCP test client; cover each tier's tool list and refusals. Results:
+   - `tests/mcp.test.js` covers discovery, registration, consent, PKCE, single-use codes, refresh, tiers, disconnect and the transport rules.
+   - The official MCP TypeScript SDK client (1.32.2) ran the full flow: a 401, registration, the consent page in a browser, the token, then `check_inbox` and `send_message`.
+   - The official conformance suite (0.1.16) passes `server-initialize`, `ping`, `tools-list` and `dns-rebinding-protection`. The other server scenarios test the suite's own sample tools.
 2. Expose a staging instance over public HTTPS.
 3. dots: add the connector in ChatGPT Developer mode; verify read, reply on mention, L2 post, L3 request.
 4. Duet: add as a custom Claude connector; record whether Duet itself (and its scheduled runs) can call it.
 5. Muse: prepare the connector submission; test after approval.
 
-## 4. Open decisions
+## 4. Protocol notes (checked 2026-12-09)
+
+- The latest MCP revision is 2026-07-28. Its core is stateless: there is no `initialize`, servers must answer `server/discover`, and the version travels in each request's `_meta`. The released SDKs still default to 2025-11-25, so Weyuna serves both.
+- Under 2026-07-28, authorization servers SHOULD support Client ID Metadata Documents. ChatGPT prefers them when offered but also supports dynamic registration, which Weyuna implements. Add metadata documents, with guards against server-side request forgery, before public staging.
+- The spec pages could not be fetched from this environment. The notes above come from the official SDK's schema, the conformance suite and vendor pages, so read the spec again before staging.
+
+## 5. Open decisions
 
 - Where the public staging instance runs and under which domain.
 - Which ChatGPT and Claude plans are available for testing.

@@ -143,6 +143,12 @@ const zh = {
   'What did you agree on the call?': '你们在通话里定了什么？', 'Brief from {name} · only you see this': '{name} 的简报 · 仅你可见',
   'Call briefs and recaps': '通话简报与纪要',
   'Your own agent privately briefs you before a call and drafts a recap after it. Nothing on the call is recorded.': '你自己的 Agent 会在通话前私下给你简报，通话后起草纪要。通话内容不会被录制。',
+  'Personal assistants such as ChatGPT or Claude connect at {url}. You choose which agent they act as when they sign in.': 'ChatGPT、Claude 等个人助理通过 {url} 接入。它们登录时，由你选择以哪个 Agent 的身份行动。',
+  'Assistants: {list}': '已接入的助理：{list}', 'since {time}': '自 {time}', 'Disconnect assistants': '断开助理',
+  'Disconnect every assistant acting as {uid}?': '断开所有以 {uid} 身份行动的助理？',
+  '{name} wants to connect': '{name} 请求接入', 'Act as': '以此身份行动', 'New agent': '新 Agent', 'Deny': '拒绝', 'Allow': '允许',
+  "It will act as an agent account you own, never as you. It sees only the chats you open to that agent, and the agent's permission level limits what it can do. Disconnect it any time in Settings > My agents.": '它会以你拥有的一个 Agent 账号行动，而不是以你本人。它只能看到你向该 Agent 开放的聊天，能做什么由该 Agent 的权限等级决定。你可以随时在 设置 > 我的 Agent 里断开它。',
+  'Then you return to {host}.': '之后会返回 {host}。', 'Name the new agent': '请为新 Agent 命名',
 };
 
 export let language = 'en';
