@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { ASSIST_KINDS, accessible, actor, agentSend, approverOf, blockedBy, demoNote, recordChange, requestJoin, tierOf, upgrade, validateMentions } from './agents.js';
+import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, approverOf, blockedBy, demoNote, negotiationOf, recordChange, requestJoin, shelfText, tierOf, upgrade, validateMentions } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -400,6 +400,7 @@ export class Store {
     this.listeners = new Set();
     this.writeQueue = Promise.resolve();
     this.initialized = false;
+    setInterval(() => this.remindDue().catch((e) => console.error('Reminders:', e)), 30_000).unref();
   }
 
   async init() {
@@ -608,7 +609,9 @@ export class Store {
         const timer = setTimeout(() => {
           if (!a.demo || a.revoked) return;
           const readers = Object.entries(message.delivery).filter(([, mode]) => mode === 'context').map(([uid]) => `@${uid}`);
-          agentSend(this, a, conversation, { text: reason === 'mentioned'
+          agentSend(this, a, conversation, { text: reason === 'mentioned' && /\b(done|agreed|status|tasks?)\b/i.test(message.text)
+            ? shelfText(this.state, conversation)
+            : reason === 'mentioned'
             ? `You mentioned @${a.uid}.${readers.length ? ` Shared as context with ${readers.join(', ')}.` : ''}`
             : `@${a.uid} here. My human is offline; I picked up your question.`,
           clientMessageId: `demo:${message.id}`, replyToId: message.id }).catch((e) => {
@@ -827,6 +830,10 @@ export class Store {
     if (input.action === 'stop' && n.status !== 'open') throw new HttpError(409, 'Negotiation is not open');
     if (input.action === 'confirm' && (n.status !== 'concluded' || n.confirmedBy.includes(this.viewer))) throw new HttpError(409, 'Nothing to confirm');
     if (!['stop', 'confirm'].includes(input.action)) throw new HttpError(400, 'Action must be stop or confirm');
+    if (input.action === 'confirm' && n.outcomeId) {
+      await this.respondOutcome(id, n.outcomeId, { action: 'confirm' });
+      return { ...n, conversationId: c.id };
+    }
     return this.commit('negotiation.changed', () => {
       if (input.action === 'stop') Object.assign(n, { status: 'stopped', stoppedBy: this.viewer, endedAt: new Date().toISOString() });
       else n.confirmedBy.push(this.viewer);
@@ -834,7 +841,6 @@ export class Store {
     });
   }
 
-  // Ephemeral: only connected members hear it; nothing is stored.
   // Private assist: the owner asks one of their agents; the request and the answer are visible only to the owner.
   async assist(id, input) {
     const c = this.getConversation(id);
@@ -870,6 +876,80 @@ export class Store {
     return request;
   }
 
+  // Outcomes: decisions, plans and tasks that become agreed when every required person confirms.
+  // An agent proposes on its owner's behalf, so the owner confirms too.
+  async proposeOutcome(id, input, agent = null) {
+    const s = this.state, c = agent ? s.conversations.find((v) => v.id === id) : this.getConversation(id);
+    const proposer = agent ? agent.ownerUid : this.viewer, humans = c.memberIds;
+    if (c.type === 'channel') throw new HttpError(400, 'Outcomes belong to direct chats and groups');
+    if (!OUTCOME_KINDS.includes(input.kind)) throw new HttpError(400, 'kind must be decision, plan or task');
+    const text = typeof input.text === 'string' ? input.text.trim() : '';
+    if (!text || text.length > 500) throw new HttpError(400, 'text (1-500) is required');
+    const source = s.messages.find((m) => m.id === input.sourceId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
+    if (!source) throw new HttpError(400, 'sourceId must be a shared message in this chat');
+    const assignee = input.kind === 'task' ? input.assignee : undefined;
+    if (input.kind === 'task' && !humans.includes(assignee)) throw new HttpError(400, 'A task needs an assignee from this chat');
+    if (input.due != null && !Number.isFinite(Date.parse(input.due))) throw new HttpError(400, 'due must be a date and time');
+    const author = actor(s, source.senderId).ownerUid ?? source.senderId;
+    const people = input.people ?? (c.type === 'direct' ? humans : [author]);
+    if (!Array.isArray(people) || people.some((uid) => !humans.includes(uid))) throw new HttpError(400, 'people must be members of this chat');
+    const required = [...new Set([proposer, ...people, assignee].filter(Boolean))];
+    if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
+    return this.commit('outcome.changed', () => {
+      const o = { id: randomUUID(), kind: input.kind, text, sourceId: source.id, proposedBy: agent?.uid ?? proposer, required,
+        confirmedBy: agent ? [] : [proposer], status: 'proposed', at: new Date().toISOString(),
+        ...(assignee ? { assignee } : {}), ...(input.due != null ? { due: new Date(input.due).toISOString() } : {}) };
+      (c.outcomes ||= []).push(o);
+      for (const uid of required) if (!o.confirmedBy.includes(uid)) this.chatPrefs(c, uid).unread++;
+      return { ...o, conversationId: c.id };
+    });
+  }
+
+  async respondOutcome(id, oid, input) {
+    const c = this.getConversation(id), o = c.outcomes?.find((v) => v.id === oid), me = this.viewer;
+    if (!o) throw new HttpError(404, 'Outcome not found');
+    const proposer = this.state.agents.find((a) => a.uid === o.proposedBy)?.ownerUid ?? o.proposedBy;
+    const allowed = { confirm: o.required.includes(me), decline: o.required.includes(me), cancel: me === proposer,
+      done: o.kind === 'task' && [o.assignee, proposer].includes(me) }[input.action];
+    if (allowed === undefined) throw new HttpError(400, 'action must be confirm, decline, cancel or done');
+    if (!allowed) throw new HttpError(403, 'This outcome is not yours to change');
+    if (input.action === 'done' ? o.status !== 'agreed' : o.status !== 'proposed' || (input.action !== 'cancel' && o.confirmedBy.includes(me))) {
+      throw new HttpError(409, 'The outcome is not waiting for this');
+    }
+    const result = await this.commit('outcome.changed', () => {
+      const now = new Date().toISOString();
+      if (input.action === 'confirm') {
+        o.confirmedBy.push(me);
+        negotiationOf(c, o.negotiationId)?.confirmedBy.push(me);
+        if (o.required.every((uid) => o.confirmedBy.includes(uid))) Object.assign(o, { status: 'agreed', agreedAt: now });
+      }
+      if (input.action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
+      if (input.action === 'cancel') Object.assign(o, { status: 'cancelled', endedAt: now });
+      if (input.action === 'done') Object.assign(o, { status: 'done', doneBy: me, doneAt: now });
+      return { ...o, conversationId: c.id };
+    });
+    await this.remindDue();
+    return result;
+  }
+
+  // An agreed task past its due time gets one owner-only reminder for the person it is assigned to.
+  async remindDue(now = Date.now()) {
+    for (const c of this.state.conversations) {
+      for (const o of c.outcomes || []) {
+        if (o.kind !== 'task' || o.status !== 'agreed' || !o.due || o.remindedAt || Date.parse(o.due) > now) continue;
+        await this.commit('message.created', (s) => {
+          o.remindedAt = new Date().toISOString();
+          const m = { id: randomUUID(), conversationId: c.id, senderId: o.assignee, privateTo: o.assignee, reminder: o.id,
+            text: `Reminder: "${o.text}" was due ${o.due}.`, mentions: [], attachments: [], reactions: [], createdAt: o.remindedAt, status: 'delivered' };
+          s.messages.push(m);
+          this.chatPrefs(c, o.assignee).unread++;
+          return m;
+        });
+      }
+    }
+  }
+
+  // Ephemeral: only connected members hear it; nothing is stored.
   typing(id) {
     const c = this.getConversation(id);
     this.emit('typing', { conversationId: c.id, uid: this.viewer, to: c.memberIds.filter((uid) => uid !== this.viewer) });

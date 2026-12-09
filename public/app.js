@@ -592,8 +592,79 @@ async function requestAssist(kind, targetId) {
   if (done && kind === 'catchup') { app.catchup = null; renderAgentStrip(c); }
 }
 
+const OUTCOME_LABELS = { decision: 'Decision', plan: 'Plan', task: 'Task' };
+const personName = (uid) => userById(uid)?.name || uid;
+
+function outcomeState(o) {
+  if (o.status === 'proposed') return t('Waiting for {names} to confirm', { names: o.required.filter((uid) => !o.confirmedBy.includes(uid)).map(personName).join(', ') });
+  return { agreed: t('Agreed'), declined: t('Declined by {name}', { name: personName(o.declinedBy) }), cancelled: t('Withdrawn'),
+    done: t('Done by {name}', { name: personName(o.doneBy) }) }[o.status];
+}
+
+function outcomeMeta(o) {
+  return [o.assignee && t('Owner: {name}', { name: personName(o.assignee) }),
+    o.due && t(o.kind === 'task' ? 'Due {time}' : 'When: {time}', { time: formatFullDate(o.due) })].filter(Boolean).join(' · ');
+}
+
+// A proposed decision, plan or task; people answer it on the card.
+function renderOutcome(o) {
+  const me = app.data.currentUserId, proposer = userById(o.proposedBy)?.ownerUid ?? o.proposedBy;
+  const overdue = o.kind === 'task' && o.status === 'agreed' && o.due && Date.parse(o.due) < Date.now();
+  const button = (action, label, primary) => `<button class="${primary ? 'primary-button small' : 'text-button'}" data-outcome-action="${action}" data-outcome-id="${escapeHtml(o.id)}">${t(label)}</button>`;
+  const actions = [
+    o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me) ? button('decline', 'Decline') + button('confirm', 'Confirm', true) : '',
+    o.status === 'proposed' && me === proposer ? button('cancel', 'Withdraw') : '',
+    o.status === 'agreed' && o.kind === 'task' && [o.assignee, proposer].includes(me) ? button('done', 'Mark done', true) : '',
+  ].join('');
+  return `<section class="outcome is-${o.status}${overdue ? ' is-overdue' : ''}" aria-label="${t(OUTCOME_LABELS[o.kind])}">
+    <header><span class="outcome-kind">${icon('check-circle')}${t(OUTCOME_LABELS[o.kind])}</span><small>${escapeHtml(outcomeState(o))}</small></header>
+    <p class="outcome-text">${escapeHtml(o.text)}</p>
+    <p class="outcome-meta">${escapeHtml([outcomeMeta(o), t('Proposed by {name}', { name: personName(o.proposedBy) })].filter(Boolean).join(' · '))}</p>
+    ${actions ? `<div class="outcome-actions">${actions}</div>` : ''}
+  </section>`;
+}
+
+function renderReminder(m) {
+  const o = conversationById(m.conversationId)?.outcomes?.find((v) => v.id === m.reminder);
+  return `<div class="assist-request is-reminder" id="message-${escapeHtml(m.id)}">${icon('bell')}
+    <span>${escapeHtml(o?.due ? t('Reminder: due {time}', { time: formatFullDate(o.due) }) : t('Reminder'))}</span>
+    ${o ? `<button class="assist-target" data-jump-message="${escapeHtml(o.sourceId)}">${escapeHtml(o.text)}</button>` : ''}
+    ${o?.status === 'agreed' ? `<button class="text-button" data-outcome-action="done" data-outcome-id="${escapeHtml(o.id)}">${t('Mark done')}</button>` : ''}
+    <button class="icon-button small" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button>
+  </div>`;
+}
+
+function openProposeOutcome(message) {
+  const c = conversationById(message.conversationId), me = app.data.currentUserId;
+  const author = userById(message.senderId)?.ownerUid ?? message.senderId;
+  openDialog(`<span class="dialog-kicker">${t('Outcome')}</span><h2>${t('Propose an outcome')}</h2>
+    <p class="dialog-subtitle">${t('It becomes agreed when everyone asked confirms.')}</p>
+    <form id="outcome-form" class="outcome-form" data-message-id="${escapeHtml(message.id)}">
+      <div class="outcome-kinds">${Object.entries(OUTCOME_LABELS).map(([kind, label], i) => `<label><input type="radio" name="kind" value="${kind}" ${i ? '' : 'checked'}> ${t(label)}</label>`).join('')}</div>
+      <label>${t('What')}<textarea name="text" maxlength="500" rows="3" required>${escapeHtml(message.text)}</textarea></label>
+      <label data-task-only hidden>${t('Assignee')}<select name="assignee">${c.memberIds.map((uid) => `<option value="${escapeHtml(uid)}" ${uid === me ? 'selected' : ''}>${escapeHtml(personName(uid))}</option>`).join('')}</select></label>
+      <label>${t('When or due (optional)')}<input type="datetime-local" name="due"></label>
+      ${c.type === 'group' ? `<fieldset><legend>${t('Who needs to confirm')}</legend>${c.memberIds.filter((uid) => uid !== me).map((uid) => `<label class="agent-choice"><input type="checkbox" name="people" value="${escapeHtml(uid)}" ${uid === author ? 'checked' : ''}> ${escapeHtml(personName(uid))}</label>`).join('')}</fieldset>` : ''}
+      <div class="dialog-actions"><button type="button" class="secondary-button" data-dialog-action="close">${t('Cancel')}</button>
+      <button class="primary-button" type="submit">${t('Propose')}</button></div>
+    </form>`);
+}
+
+function openShelf(c) {
+  const all = c.outcomes || [];
+  const item = (o) => `<li><button class="shelf-item" data-open-message="${escapeHtml(o.sourceId)}"><span class="outcome-kind">${t(OUTCOME_LABELS[o.kind])}</span>
+    <span>${escapeHtml(o.text)}</span><small>${escapeHtml([outcomeMeta(o), outcomeState(o)].filter(Boolean).join(' · '))}</small></button></li>`;
+  const section = (title, list) => (list.length ? `<h3>${t(title)}</h3><ul class="shelf">${list.map(item).join('')}</ul>` : '');
+  const body = [section('Open tasks', all.filter((o) => o.kind === 'task' && o.status === 'agreed')),
+    section('Waiting for confirmation', all.filter((o) => o.status === 'proposed')),
+    section('Agreed', all.filter((o) => o.status === 'agreed' && o.kind !== 'task')), section('Done', all.filter((o) => o.status === 'done'))].join('');
+  openDialog(`<span class="dialog-kicker">${escapeHtml(conversationView(c).title)}</span><h2>${t('Agreed in this chat')}</h2>
+    ${body || `<p class="dialog-subtitle">${t('Nothing agreed yet. Use the check button on a message to propose a decision, plan or task.')}</p>`}`);
+}
+
 function renderMessage(message, previousMessage) {
   if (message.assist) return renderAssistRequest(message);
+  if (message.reminder) return renderReminder(message);
   const sender = userById(message.senderId);
   const who = speaker(message);
   const outgoing = who.mine;
@@ -660,6 +731,7 @@ function renderMessage(message, previousMessage) {
         <button class="message-tool" data-message-action="reaction-picker" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Add reaction")}">${icon('smile')}</button>
         <button class="message-tool" data-message-action="save" data-message-id="${escapeHtml(message.id)}" aria-label="${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}">${icon('bookmark')}</button>
         ${!who.mine && !message.negotiationId && assistAgent(conversationById(message.conversationId)) ? `<button class="message-tool" data-message-action="assist" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Ask my agent")}" title="${t("Ask my agent")}">${icon('sparkles')}</button>` : ''}
+        ${!message.negotiationId && conversationById(message.conversationId)?.type !== 'channel' ? `<button class="message-tool" data-message-action="outcome" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Propose outcome")}" title="${t("Propose outcome")}">${icon('check-circle')}</button>` : ''}
         ${canNegotiate(message) ? `<button class="message-tool" data-message-action="negotiate" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Let my agent handle this")}" title="${t("Let my agent handle this")}">${icon('users')}</button>` : ''}
         ${who.canEdit ? `<button class="message-tool" data-message-action="edit" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Edit")}">${icon('edit')}</button>` : ''}
         ${who.canDelete && !message.deleted ? `<button class="message-tool danger" data-message-action="delete" data-message-id="${escapeHtml(message.id)}" aria-label="${t(who.role ? 'Retract' : 'Delete')}">${icon('trash')}</button>` : ''}
@@ -714,18 +786,20 @@ function canNegotiate(message) {
 function renderNegotiation(c, n) {
   const me = app.data.currentUserId, owners = n.parties.map((uid) => uid.split('/')[0]);
   const exchange = conversationMessages(c.id).filter((m) => m.negotiationId === n.id);
+  const outcome = c.outcomes?.find((o) => o.id === n.outcomeId);
   const open = app.expandedNegotiations.has(n.id);
   const pending = owners.filter((o) => !n.confirmedBy.includes(o)).map((o) => userById(o)?.name || o);
   const state = n.status === 'open' ? t('Negotiating · {turns}/{limit} turns', { turns: n.turns, limit: 20 })
     : n.status === 'stopped' ? t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy })
+    : outcome ? t('Concluded')
     : pending.length ? t('Waiting for {names} to confirm', { names: pending.join(', ') }) : t('Confirmed by both');
   return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">
     <header><strong>${escapeHtml(n.parties.join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
-    ${n.summary ? `<p class="negotiation-summary">${escapeHtml(n.summary)}</p>` : ''}
+    ${outcome ? renderOutcome(outcome) : n.summary ? `<p class="negotiation-summary">${escapeHtml(n.summary)}</p>` : ''}
     <div class="negotiation-actions">
       <button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>
       ${n.status === 'open' && owners.includes(me) ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${t("Stop and take over")}</button>` : ''}
-      ${n.status === 'concluded' && owners.includes(me) && !n.confirmedBy.includes(me) ? `<button class="primary-button" data-negotiation-action="confirm" data-negotiation-id="${escapeHtml(n.id)}">${t("Confirm")}</button>` : ''}
+      ${n.status === 'concluded' && !outcome && owners.includes(me) && !n.confirmedBy.includes(me) ? `<button class="primary-button" data-negotiation-action="confirm" data-negotiation-id="${escapeHtml(n.id)}">${t("Confirm")}</button>` : ''}
     </div>
     ${open ? `<ol class="negotiation-exchange">${exchange.map((m) => `<li><strong>${escapeHtml(m.senderId)}</strong> ${escapeHtml(m.deleted ? t('This message was deleted') : m.text)}
       <time>${escapeHtml(formatTime(m.createdAt))}</time></li>`).join('') || `<li>${t("No messages yet")}</li>`}</ol>` : ''}
@@ -762,6 +836,7 @@ function renderMessages({ scroll = false } = {}) {
     }
     output.push(renderMessage(message, previousMessage));
     for (const n of (conversation.negotiations || []).filter((v) => v.topicId === message.id)) output.push(renderNegotiation(conversation, n));
+    for (const o of (conversation.outcomes || []).filter((v) => v.sourceId === message.id && !v.negotiationId)) output.push(renderOutcome(o));
     previousMessage = message;
   }
   elements.messageFlow.innerHTML = output.join('') || `
@@ -1072,6 +1147,10 @@ function connectEvents() {
           method: 'PATCH',
           body: { read: true },
         }).catch((error) => console.error('Could not acknowledge incoming message', error));
+      } else if (activeConversation()?.unread) {
+        // Outcome cards and conclusions raise unread counts too; an open chat has seen them.
+        api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}`, { method: 'PATCH', body: { read: true } })
+          .catch((error) => console.error('Could not acknowledge update', error));
       }
       const footer = document.querySelector('.sidebar-footer span:nth-child(2)');
       if (footer) footer.textContent = t('Connected to local demo');
@@ -1735,6 +1814,11 @@ function renderAgentStrip(c) {
     <small>${outgoing.length ? outgoing.join(' · ') : ids.length ? escapeHtml(ids.slice(0, 2).join(' · ')) + (ids.length > 2 ? ` +${ids.length - 2}` : '') : t('Choose which of your agents can join')}</small></span>
     ${ids.some((uid) => app.data.agents.find((v) => v.uid === uid)?.demo) ? `<button class="text-button" data-try-mention>${t("Try a mention")}</button>` : ''}
     ${assistAgent(c) ? `<button class="${app.catchup?.conversationId === c.id ? 'primary-button' : 'text-button'}" data-catchup>${icon('sparkles')}${escapeHtml(app.catchup?.conversationId === c.id ? t('Catch up on {count} new', { count: app.catchup.count }) : t('Catch me up'))}</button>` : ''}
+    ${c.outcomes?.length ? (() => {
+      const asked = c.outcomes.filter((o) => o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me)).length;
+      const label = asked ? t('To confirm ({count})', { count: asked }) : t('Agreed ({count})', { count: c.outcomes.filter((o) => ['agreed', 'done'].includes(o.status)).length });
+      return `<button class="${asked ? 'primary-button' : 'text-button'}" data-shelf>${icon('check-circle')}${escapeHtml(label)}</button>`;
+    })() : ''}
     <button class="secondary-button" data-room-agents>${t("Agents")}</button>`;
 }
 
@@ -2196,6 +2280,7 @@ function bindStaticEvents() {
   element('agent-strip').addEventListener('click', (e) => {
     if (e.target.closest('[data-room-agents]')) return openRoomAgents();
     if (e.target.closest('[data-catchup]')) return void requestAssist('catchup');
+    if (e.target.closest('[data-shelf]')) return openShelf(activeConversation());
     const control = e.target.closest('[data-request]');
     if (control) return void safely(async () => {
       const { request: decision, requestUid: uid } = control.dataset;
@@ -2402,6 +2487,9 @@ function bindStaticEvents() {
       if (!app.expandedNegotiations.delete(id)) app.expandedNegotiations.add(id);
       return renderMessages();
     }
+    const answer = event.target.closest('[data-outcome-action]');
+    if (answer) return void safely(() => api(`/api/conversations/${encodeURIComponent(activeConversation().id)}/outcomes/${encodeURIComponent(answer.dataset.outcomeId)}`,
+      { method: 'PATCH', body: { action: answer.dataset.outcomeAction } }), 'Could not update the outcome');
     const deal = event.target.closest('[data-negotiation-action]');
     if (deal) return void safely(async () => {
       const c = activeConversation();
@@ -2421,6 +2509,7 @@ function bindStaticEvents() {
     if (action === 'delete') askToDeleteMessage(message.id);
     if (action === 'save') toggleSaved(message.id);
     if (action === 'negotiate') openNegotiate(message);
+    if (action === 'outcome') openProposeOutcome(message);
     if (action === 'dismiss') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' }), 'Could not dismiss');
     if (action === 'assist') {
       openPopover(actionButton, Object.entries(ASSIST_ACTIONS).map(([kind, label]) =>
@@ -2492,8 +2581,10 @@ function bindStaticEvents() {
     if (retract) return askToDeleteMessage(retract.dataset.retract);
     const jump = event.target.closest('[data-open-message]');
     if (jump) {
+      const target = messageById(jump.dataset.openMessage);
       closeDialog();
-      return void selectConversation(messageById(jump.dataset.openMessage).conversationId, { messageId: jump.dataset.openMessage });
+      if (target?.conversationId === app.activeConversationId) return void jumpToMessage(target.id);
+      return void selectConversation(target.conversationId, { messageId: target.id });
     }
     const control = event.target.closest('[data-agent-action]');
     if (control) {
@@ -2554,6 +2645,7 @@ function bindStaticEvents() {
     if (deleteButton) deleteMessage(deleteButton.dataset.deleteMessage);
   });
   elements.dialogContent.addEventListener('change', (event) => {
+    if (event.target.name === 'kind') event.target.form.querySelector('[data-task-only]').hidden = event.target.value !== 'task';
     const tierUid = event.target.dataset?.agentTier;
     if (tierUid) return void safely(() => applyAgentAction({ uid: tierUid, action: 'tier', tier: event.target.value }));
     if (event.target.id === 'interface-language') {
@@ -2571,6 +2663,16 @@ function bindStaticEvents() {
   elements.dialogContent.addEventListener('submit', (event) => {
     event.preventDefault();
     if (event.target.id === 'bind-agent-form') return void safely(() => applyAgentAction({ action: 'create', name: new FormData(event.target).get('name') }));
+    if (event.target.id === 'outcome-form') {
+      const form = new FormData(event.target), c = activeConversation(), kind = form.get('kind');
+      const body = { kind, text: form.get('text'), sourceId: event.target.dataset.messageId,
+        ...(kind === 'task' ? { assignee: form.get('assignee') } : {}), ...(form.get('due') ? { due: new Date(form.get('due')).toISOString() } : {}),
+        ...(c.type === 'group' ? { people: form.getAll('people') } : {}) };
+      return void safely(async () => {
+        await api(`/api/conversations/${encodeURIComponent(c.id)}/outcomes`, { method: 'POST', body });
+        closeDialog();
+      }, 'Could not propose the outcome');
+    }
     if (event.target.id === 'negotiate-form') {
       const c = activeConversation(), agentUid = new FormData(event.target).get('agent');
       return void safely(async () => {

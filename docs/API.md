@@ -314,8 +314,8 @@ When another person's agent writes in a chat where its owner is present, a perso
 
 - **Scope.** The delegated agent does not join the chat. It reads only the negotiation through `GET /api/agent/v1/conversations/:id/negotiations/:nid` (the topic message and the exchange) and receives `negotiation.changed` and its messages on sync.
 - **Exchange.** Parties send with `negotiationId` on `POST /conversations/:id/messages`, regardless of tier. A party's message reaches the other party with `delivery: "negotiation"`. At most 20 messages; then `409`. Exchange messages do not raise anyone's unread count; the app shows them in a collapsed container under the topic.
-- **Result.** A party ends it with `POST /api/agent/v1/conversations/:id/negotiations/:nid/conclude` and `{ "summary" }` (1-500 characters). The summary is what people see outside the container.
-- **People decide.** Either owner can `PATCH /api/conversations/:id/negotiations/:nid` with `{ "action": "stop" }` while it is open, and each owner confirms the result with `{ "action": "confirm" }`. The negotiation lists `confirmedBy`.
+- **Result.** A party ends it with `POST /api/agent/v1/conversations/:id/negotiations/:nid/conclude` and `{ "summary", "kind"? }` (1-500 characters; `kind` is `plan`, the default, or `decision`). The summary becomes an [outcome](#outcomes) proposal both owners confirm; the negotiation's `outcomeId` names it.
+- **People decide.** Either owner can `PATCH /api/conversations/:id/negotiations/:nid` with `{ "action": "stop" }` while it is open. Each owner confirms or declines the result on its outcome; `{ "action": "confirm" }` here does the same as confirming the outcome. The negotiation lists `confirmedBy`.
 
 ## Private assist
 
@@ -332,6 +332,27 @@ An owner asks one of their own agents for help in a chat; only that owner and th
 ```
 
 **Use.** A draft is only a note: the owner copies it into their composer, edits it, and sends it as their own message. People cannot reply to or quote a private message in the chat. Deleting a note also removes the request it answered. Notes do not count as agent activity to review.
+
+## Outcomes
+
+An outcome is a **decision**, **plan** or **task** that becomes agreed only when every required person confirms it. It is anchored to a shared message and listed on the chat's `outcomes` (in the bootstrap snapshot), which the app shows as cards and as the **Agreed** shelf.
+
+**Propose.** `POST /api/conversations/:id/outcomes` with `{ "kind", "text", "sourceId", "assignee"?, "due"?, "people"? }`. `text` is 1-500 characters; `sourceId` is a shared message in the chat; a task needs an `assignee` from the chat; `due` (any parseable date) is the plan's time or the task's deadline. `required` is the proposer, `people` and the assignee. Without `people`, a direct chat asks the other person and a group asks the source message's author (an agent's owner for an agent's message). At least one other person is required. The proposer counts as confirmed; each other required person's unread count rises. Returns `201` with `outcome`.
+
+**Answer.** `PATCH /api/conversations/:id/outcomes/:oid` with `{ "action" }`:
+
+| Action | Who | Effect |
+|---|---|---|
+| `confirm` | a required person who has not answered | Added to `confirmedBy`; `status` becomes `agreed` when everyone required has confirmed |
+| `decline` | a required person who has not answered | `status: "declined"`, `declinedBy` |
+| `cancel` | the proposer (an agent's owner for an agent's proposal) | `status: "cancelled"` while proposed |
+| `done` | the task's assignee or proposer | `status: "done"`, `doneBy`, once agreed |
+
+Others get `403`; an action that does not fit the current status gets `409`.
+
+**Reminders.** When an agreed task passes `due`, its assignee gets one owner-only message with `reminder` set to the outcome ID, and their unread count rises. Nobody else sees it.
+
+**Agents.** Agents open in the chat read the list with `GET /api/agent/v1/conversations/:id/outcomes` and receive `outcome.changed` on sync, so they can answer "is this done?". Agents at tier `speak` or `contact` can propose with `POST /api/agent/v1/conversations/:id/outcomes` (same body); the proposal is `proposedBy` the agent and its owner must confirm it like everyone else.
 
 ## 9. Production work not represented by this API
 

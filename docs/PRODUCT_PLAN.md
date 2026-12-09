@@ -1,6 +1,6 @@
 # Weyuna Product Plan
 
-Status: approved direction; M0-M2 done, M3 next (2026-12-09). Real assistant integration is out of scope until M6.
+Status: approved direction; M0-M3 done, M4 next (2026-12-09). Real assistant integration is out of scope until M6.
 
 ## 1. Product thesis
 
@@ -105,7 +105,7 @@ Acceptance: two browser profiles exchange messages and see read ticks and typing
 
 Acceptance: other members never see notes or requests; a catch-up cites messages that exist; a draft is sent only by the owner.
 
-### M3. Outcomes and alignment
+### M3. Outcomes and alignment (done)
 
 - Propose a decision, plan or task from a message or from a negotiation; confirm or decline per person.
 - "Agreed" shelf per chat; open tasks with owner and due date; reminders delivered as owner-only notes.

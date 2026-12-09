@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { demoNote, upgrade } from '../src/agents.js';
+import { demoNote, shelfText, upgrade } from '../src/agents.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
 
@@ -351,6 +351,8 @@ test('a person delegates a negotiation to their agent; it stays scoped, capped, 
   assert.equal((await patch(mia, 'confirm')).status, 200);
   const done = (await (await mia('/bootstrap')).json()).conversations.find((c) => c.id === id).negotiations[0];
   assert.deepEqual([done.status, done.summary, done.confirmedBy], ['concluded', 'Thursday 16:30, video call.', ['noah', 'mia']]);
+  const agreed = (await (await mia('/bootstrap')).json()).conversations.find((c) => c.id === id).outcomes[0];
+  assert.deepEqual([agreed.kind, agreed.status, agreed.negotiationId, agreed.required], ['plan', 'agreed', nid, ['mia', 'noah']]);
 
   // Either owner can stop an open negotiation; then nobody can add to it.
   const again = await (await dots(`/conversations/${id}/messages`, 'POST', { text: 'Also lunch?', clientMessageId: 'lunch' })).json();
@@ -493,4 +495,67 @@ test('demo assist notes cite only shared messages that exist in the chat', () =>
     assert.ok(note.cites.length > 0 && note.cites.every((id) => shared.has(id)), assist.kind);
   }
   assert.match(demoNote(s, c, { privateTo: 'mia', assist: { kind: 'catchup', since: c.lastSeq } }).text, /Nothing new/);
+});
+
+test('outcomes are agreed only when every required person confirms; tasks have who and when; reminders reach only the assignee', async (t) => {
+  const { ava, mia, agent, credential, human } = await fixture(t, people);
+  const noah = await human('noah'), nina = await human('nina');
+  const path = '/conversations/chat-studio/outcomes';
+  const propose = async (client, body) => client(path, 'POST', { sourceId: 'm-studio-1', ...body });
+  const respond = (client, oid, action) => client(`${path}/${oid}`, 'PATCH', { action });
+  for (const body of [{ kind: 'vote', text: 'x' }, { kind: 'task', text: 'x' }, { kind: 'task', text: 'x', assignee: 'sora' },
+    { kind: 'decision', text: 'x', sourceId: 'missing' }, { kind: 'decision', text: '' }, { kind: 'decision', text: 'x', people: ['ava'] },
+    { kind: 'plan', text: 'x', due: 'soon' }]) {
+    assert.equal((await propose(ava, body)).status, 400, JSON.stringify(body));
+  }
+
+  const decision = (await (await propose(ava, { kind: 'decision', text: 'Ship the calmer onboarding', people: ['noah', 'mia'] })).json()).outcome;
+  assert.deepEqual([decision.status, decision.required, decision.confirmedBy], ['proposed', ['ava', 'noah', 'mia'], ['ava']]);
+  assert.equal((await respond(nina, decision.id, 'confirm')).status, 403);
+  assert.equal((await respond(noah, decision.id, 'confirm')).status, 200);
+  assert.equal((await respond(noah, decision.id, 'confirm')).status, 409);
+  assert.equal((await (await respond(mia, decision.id, 'confirm')).json()).outcome.status, 'agreed');
+
+  const plan = (await (await propose(ava, { kind: 'plan', text: 'Review on Friday', due: '2026-12-11T14:00:00Z' })).json()).outcome;
+  assert.deepEqual(plan.required, ['ava', 'noah']);
+  assert.equal((await respond(noah, plan.id, 'decline')).status, 200);
+  assert.equal((await respond(ava, plan.id, 'cancel')).status, 409);
+
+  // An agreed task past due reminds its assignee once, privately.
+  const due = new Date(Date.now() - 60_000).toISOString();
+  const task = (await (await propose(ava, { kind: 'task', text: 'Send the deck', assignee: 'mia', due, people: [] })).json()).outcome;
+  assert.deepEqual([task.assignee, task.due, task.required], ['mia', due, ['ava', 'mia']]);
+  const unread = async (client) => (await (await client('/bootstrap')).json()).conversations.find((c) => c.id === 'chat-studio').unread;
+  const before = await unread(mia);
+  assert.equal((await (await respond(mia, task.id, 'confirm')).json()).outcome.status, 'agreed');
+  const reminders = (await (await mia('/bootstrap')).json()).messages.filter((m) => m.reminder === task.id);
+  assert.deepEqual(reminders.map((m) => m.privateTo), ['mia']);
+  assert.equal(await unread(mia), before + 1);
+  assert.ok(!(await (await ava('/bootstrap')).json()).messages.some((m) => m.reminder));
+  assert.equal((await respond(noah, task.id, 'done')).status, 403);
+  assert.equal((await (await respond(mia, task.id, 'done')).json()).outcome.status, 'done');
+  assert.equal((await respond(mia, task.id, 'done')).status, 409);
+
+  // Agents open in the chat read the shelf; an agent proposal still needs its owner's confirmation.
+  const dots = agent(await credential('mia/dots'));
+  const cursor = (await (await dots('/sync')).json()).nextCursor;
+  const shelf = (await (await dots('/conversations/chat-studio/outcomes')).json()).outcomes;
+  assert.deepEqual(shelf.map((o) => o.status), ['agreed', 'declined', 'done']);
+  const body = { kind: 'decision', text: 'Use the new icons', sourceId: 'm-studio-1' };
+  assert.equal((await dots('/conversations/chat-studio/outcomes', 'POST', body)).status, 403);
+  await mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'speak' });
+  const proposal = (await (await dots('/conversations/chat-studio/outcomes', 'POST', body)).json()).outcome;
+  assert.deepEqual([proposal.proposedBy, proposal.required, proposal.confirmedBy], ['mia/dots', ['mia', 'noah'], []]);
+  assert.equal((await (await dots(`/sync?cursor=${cursor}`)).json()).events.at(-1).type, 'outcome.changed');
+  assert.equal((await dots('/conversations/chat-noah/outcomes')).status, 404);
+});
+
+test('the shelf answers "is this done?" from agreed outcomes and open tasks', async () => {
+  const store = new Store({ demoReplies: false }), c = store.state.conversations.find((v) => v.id === 'chat-mia');
+  assert.match(shelfText(store.state, c), /Nothing has been proposed/);
+  const source = store.state.messages.find((m) => m.conversationId === c.id).id;
+  const task = await store.proposeOutcome(c.id, { kind: 'task', text: 'Send the deck', sourceId: source, assignee: 'mia', due: '2026-01-01T09:00:00Z' });
+  assert.match(shelfText(store.state, c), /Waiting for confirmation: 1/);
+  await store.requestUser.run('mia', () => store.respondOutcome(c.id, task.id, { action: 'confirm' }));
+  assert.match(shelfText(store.state, c), /Open tasks: Mia Laurent: "Send the deck", due 2026-01-01 09:00 UTC \(overdue\)/);
 });

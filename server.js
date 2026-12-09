@@ -3,7 +3,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store, HttpError } from './src/store.js';
-import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, participants, readNegotiation, secret, sync } from './src/agents.js';
+import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, participants, readNegotiation, secret, sync, tierOf } from './src/agents.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicDirectory = join(root, 'public');
@@ -135,6 +135,15 @@ async function handleAgent(request, response, url, store) {
     authenticate(store, auth);
     return sendJson(response, 200, await concludeNegotiation(store, a, deal[1], deal[2], input));
   }
+  const outcomes = /^\/conversations\/([^/]+)\/outcomes$/.exec(path);
+  if (outcomes && request.method === 'GET') return sendJson(response, 200, { outcomes: agentConversation(store, a, outcomes[1]).outcomes ?? [] });
+  if (outcomes && request.method === 'POST') {
+    const input = await readJson(request, 4096);
+    const c = agentConversation(store, authenticate(store, auth), outcomes[1]);
+    if (tierOf(a) === 'reply') throw new HttpError(403, 'The owner has not allowed this agent to speak unprompted');
+    const outcome = await store.proposeOutcome(c.id, input, a);
+    return sendJson(response, 201, { outcome });
+  }
   const match = /^\/conversations\/([^/]+)\/(messages|participants)$/.exec(path);
   if (!match) throw new HttpError(404, 'Unknown agent endpoint');
   const id = match[1];
@@ -164,6 +173,13 @@ async function handleApi(request, response, url, store, session) {
   }
   if (negotiations && method === 'PATCH' && negotiations[2]) {
     return sendJson(response, 200, { negotiation: await store.updateNegotiation(decodeURIComponent(negotiations[1]), negotiations[2], await readJson(request, 1024)) });
+  }
+  const outcomeRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/outcomes(?:\/([^/]+))?$/);
+  if (outcomeRoute && method === 'POST' && !outcomeRoute[2]) {
+    return sendJson(response, 201, { outcome: await store.proposeOutcome(decodeURIComponent(outcomeRoute[1]), await readJson(request, 4096)) });
+  }
+  if (outcomeRoute && method === 'PATCH' && outcomeRoute[2]) {
+    return sendJson(response, 200, { outcome: await store.respondOutcome(decodeURIComponent(outcomeRoute[1]), outcomeRoute[2], await readJson(request, 1024)) });
   }
   const assistRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/assist$/);
   if (assistRoute && method === 'POST') {

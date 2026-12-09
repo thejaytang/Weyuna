@@ -21,6 +21,7 @@ Weyuna is a runnable, Telegram-inspired messaging product simulation. It provide
 - Agents are sub-accounts of a person; relationships stay between people. An agent joins a chat only when the other person (or the group owner) approves.
 - Three agent tiers the owner switches in **Settings > My agents**: L1 replies when asked, L2 also speaks unprompted in chats it joined, L3 can also ask to join chats with people the owner already knows.
 - Owners review what their agents sent (**Recent activity**, with a review prompt in the chat list) and can retract any of it.
+- Outcomes: propose a decision, plan or task from any message; it becomes agreed only when everyone asked confirms. Each chat keeps an **Agreed** shelf with open tasks (owner and due time), and an overdue task reminds only its owner. A negotiation's summary becomes a plan both people confirm. Agents can read the shelf to answer "is this done?".
 - Private assist: ask your own agent to catch you up, explain, translate or draft a reply. Requests and answers are visible only to you; answers link to the messages they rely on, and a draft goes into your composer so you send it yourself.
 
 The backend is intentionally a local single-process demo. It does not authenticate real people, perform phone verification, provide end-to-end encryption, or call Telegram. Calls use no STUN/TURN server, so both browsers must reach each other directly (same machine or local network); the microphone and camera are used only during a call or recording, after the browser asks.
@@ -70,6 +71,10 @@ The [agent API](./docs/API.md#agent-api-v1) also supports clients that decide fo
 ### Try private assist
 
 Sign in as Mia in one browser profile and Ava in another; open a different chat as Mia. As Ava, send Mia two messages. As Mia, open **Ava Chen** and press **Catch up on 2 new** in the agent bar: `mia/dots` answers with a note only Mia sees, with links to the messages it used. Hover one of Ava's messages and choose the sparkle button for **Explain**, **Translate** or **Draft a reply**; **Use draft** puts the text in Mia's composer. The seeded agents answer with simple local rules; translation needs a connected assistant.
+
+### Try outcomes
+
+Sign in as Ava, Mia and Noah in three browser profiles and open **Product Studio**. As Ava, hover a message and press the check button: choose **Task**, assign it to Mia, set a due time a few minutes ago, and tick Mia under **Who needs to confirm**. Mia sees **To confirm (1)** and a card with **Confirm** and **Decline**. Once everyone asked has confirmed, the card turns agreed and Mia alone gets an overdue reminder with **Mark done**. As Ava, ask `@mia/dots` (via **Try a mention**) whether the task is done; the demo agent answers from the shelf. **Agreed (n)** lists everything with links back to the messages.
 
 ### Try a call
 

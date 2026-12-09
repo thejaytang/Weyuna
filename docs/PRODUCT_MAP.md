@@ -45,6 +45,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Security | Input validation and static path protection | Implemented baseline | No production authentication or encryption |
 | Moderation | Block, report, permissions, spam defense | Planned | Safety-critical production requirement |
 | Privacy | User discovery and media settings | Planned | Only demo disclosure currently |
+| Outcomes | Decision/plan/task proposals confirmed by the people asked, Agreed shelf, task reminders, negotiation results as plans, agent read access | Implemented | Reminders only at the due time; no editing of an outcome after proposing |
 | Private assist | Owner asks their agent to catch up, explain, translate or draft; owner-only notes with cited messages | Implemented | Demo agents use local rules; no real translation |
 | Bots/mini apps | Commands, automations, external actions | Planned | Requires sandbox and authorization boundaries |
 | Payments | Subscription, entitlement, storefront | Planned | Not relevant until a real product model exists |

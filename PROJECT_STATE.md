@@ -1,6 +1,53 @@
 # Project State
 
-## 2026-12-09: M2, private assist
+## 2026-12-09: M3, outcomes and alignment
+
+**Done.**
+- Anyone in a direct chat or group can turn a message into a **decision**, **plan** or **task**:
+  - who needs to confirm defaults to the other person in a direct chat, or the message's author in a group, and can be chosen;
+  - a task names its owner and an optional due time.
+- An outcome becomes agreed only when every required person confirms. One decline ends it, and the proposer can withdraw it.
+- Cards sit under their message.
+- The agent bar shows **To confirm (n)** when something waits for you, otherwise **Agreed (n)**. That button opens the shelf, which lists open tasks, items waiting for confirmation, agreed items and done items, each linking back to its message.
+- An agreed task past its due time sends one owner-only reminder to its assignee, with **Mark done**.
+- A concluded negotiation becomes a plan or decision that both owners confirm on the card inside the negotiation container; the old confirm route maps onto it.
+- Agents open in the chat read outcomes (`GET .../outcomes`, `outcome.changed` on sync). L2/L3 agents can propose, and their owner must confirm.
+- Demo agents answer "is this done?" mentions from the shelf.
+
+**Verified.**
+- `npm run check` passes; 31 tests pass.
+- The new tests cover:
+  - validation;
+  - required people and the 403/409 rules;
+  - agreement only after the last confirmation;
+  - decline and cancel;
+  - an overdue task reminding only its assignee;
+  - the done rules;
+  - agent read, propose and sync;
+  - the shelf text.
+- The negotiation test now checks that the confirmed summary is an agreed plan.
+- Browser walk-through with Ava, Mia and Noah (12 checks):
+  - task proposal with an assignee and due time;
+  - cards for all three people;
+  - "To confirm (1)" for Mia;
+  - still waiting after Noah, agreed after Mia;
+  - the reminder only for Mia;
+  - the demo agent's shelf answer;
+  - done from the reminder;
+  - shelf jump links;
+  - decline in the Chinese UI.
+- The negotiation walk-through reran on the new cards.
+- No console errors.
+
+**Not done.**
+- Outcomes cannot be edited after proposing.
+- Reminders fire only at the due time (no earlier nudge) and are checked every 30 seconds.
+- A person who confirmed cannot change their mind.
+- A new card under an older message does not scroll into view; the agent bar button is the cue.
+
+**Next:** M4, presence and expectations.
+
+## 2026-12-09: M2, private assist (historical)
 
 Done: in any chat where one of their agents is open, a person can ask it to catch them up (offered with the unread count when they return to a chat), explain, translate or draft a reply to a message. The request and the answer are owner-only messages (`privateTo`): no other person or agent receives them in snapshots, search, sync or history. Answers can cite messages, shown as links that jump to them. A draft opens in the person's own composer as a reply, and they send it themselves. Dismissing a note removes its request; notes do not count as agent activity to review. Agents can also post unprompted owner-only notes (`private: true`), which M3 reminders will use. The seeded demo agents answer with local rules; their notes cite only shared messages that exist.
 

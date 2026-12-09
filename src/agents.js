@@ -13,6 +13,7 @@ export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id
 const party = (n, a) => !!n?.parties.includes(a.uid);
 // Owner-only messages (assist requests and agent notes) reach only that owner and the agent involved.
 export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft'];
+export const OUTCOME_KINDS = ['decision', 'plan', 'task'];
 const agentSees = (m, a) => !m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid));
 const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit');
 
@@ -158,6 +159,9 @@ export function recordChange(store, type, result) {
   } else if (type === 'negotiation.changed') {
     const c = s.conversations.find((v) => v.id === result.conversationId);
     event = { type, conversationId: c.id, negotiationId: result.id, negotiation: negotiationView(s, c, negotiationOf(c, result.id)), audience: result.parties };
+  } else if (type === 'outcome.changed') {
+    const { conversationId, ...outcome } = result, c = s.conversations.find((v) => v.id === conversationId);
+    event = { type, conversationId, outcome, audience: s.agents.filter((a) => accessible(c, a)).map((a) => a.uid) };
   } else if (type === 'access.changed') {
     event = { type, ...result };
   }
@@ -182,6 +186,8 @@ function delta(store, a, cursor) {
       events.push({ type: e.type, conversationId: c.id, accessible: !!allowed });
     } else if (e.type === 'negotiation.changed') {
       if (allowed) events.push({ type: e.type, conversationId: c.id, negotiation: e.negotiation });
+    } else if (e.type === 'outcome.changed') {
+      if (accessible(c, a)) events.push({ type: e.type, conversationId: c.id, outcome: e.outcome });
     } else if (allowed) {
       const m = s.messages.find((v) => v.id === e.messageId);
       if (m.deleted && e.type !== 'message.deleted') continue;
@@ -249,7 +255,7 @@ export function participants(store, c, params) {
 export function negotiationView(s, c, n) {
   const topic = s.messages.find((m) => m.id === n.topicId);
   return { id: n.id, status: n.status, parties: n.parties.map((uid) => actor(s, uid)), startedBy: n.startedBy, turns: n.turns,
-    turnLimit: TURN_LIMIT, summary: n.summary || null, confirmedBy: n.confirmedBy, topic: topic && messageView(s, topic) };
+    turnLimit: TURN_LIMIT, summary: n.summary || null, confirmedBy: n.confirmedBy, outcomeId: n.outcomeId ?? null, topic: topic && messageView(s, topic) };
 }
 
 export function readNegotiation(store, a, id, nid) {
@@ -264,8 +270,16 @@ export async function concludeNegotiation(store, a, id, nid, input) {
   if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
   if (n.status !== 'open') throw new HttpError(409, 'Negotiation is closed');
   if (typeof input.summary !== 'string' || !input.summary.trim() || input.summary.length > 500) throw new HttpError(400, 'summary (1-500) is required');
+  const kind = input.kind ?? 'plan';
+  if (!OUTCOME_KINDS.includes(kind) || kind === 'task') throw new HttpError(400, 'kind must be decision or plan');
   await store.commit('negotiation.changed', () => {
     Object.assign(n, { status: 'concluded', summary: input.summary.trim(), concludedBy: a.uid, endedAt: new Date().toISOString() });
+    // The summary is a proposal: it is agreed when both owners confirm it.
+    const owners = n.parties.map((uid) => store.state.agents.find((v) => v.uid === uid).ownerUid);
+    const o = { id: randomUUID(), kind, text: n.summary, sourceId: n.topicId, negotiationId: n.id, proposedBy: a.uid,
+      required: owners, confirmedBy: [], status: 'proposed', at: n.endedAt };
+    (c.outcomes ||= []).push(o);
+    n.outcomeId = o.id;
     for (const member of c.memberIds) store.chatPrefs(c, member).unread++;
     return { ...n, conversationId: c.id };
   });
@@ -409,4 +423,17 @@ export function demoNote(s, c, request) {
       m.text.includes('?') ? 'It asks a question that is waiting for an answer.' : 'It does not ask for anything.'].join(' '),
     cites: [m.id, ...(before ? [before.id] : [])],
   };
+}
+
+// What the chat has agreed, for agents asked "is this done?".
+export function shelfText(s, c, now = Date.now()) {
+  const all = c.outcomes || [], name = (uid) => actor(s, uid).displayName;
+  if (!all.length) return 'Nothing has been proposed or agreed in this chat yet.';
+  const agreed = all.filter((o) => o.status === 'agreed' && o.kind !== 'task'), done = all.filter((o) => o.status === 'done');
+  const open = all.filter((o) => o.kind === 'task' && o.status === 'agreed'), waiting = all.filter((o) => o.status === 'proposed');
+  const due = (o) => (o.due ? `, due ${o.due.slice(0, 16).replace('T', ' ')} UTC${Date.parse(o.due) < now ? ' (overdue)' : ''}` : '');
+  return [`Agreed: ${agreed.map((o) => `"${clip(o.text, 60)}"`).join('; ') || 'nothing yet'}.`,
+    `Open tasks: ${open.map((o) => `${name(o.assignee)}: "${clip(o.text, 60)}"${due(o)}`).join('; ') || 'none'}.`,
+    done.length ? `Done: ${done.map((o) => `"${clip(o.text, 60)}"`).join('; ')}.` : '',
+    waiting.length ? `Waiting for confirmation: ${waiting.length}.` : ''].filter(Boolean).join('\n');
 }

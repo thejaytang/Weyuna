@@ -114,6 +114,14 @@ const zh = {
   waiting: '等待中', Dismiss: '移除', 'Only you can see this': '仅你可见', 'Use draft': '使用草稿', 'Ask my agent': '问我的 Agent',
   Explain: '解释', Translate: '翻译', 'Draft a reply': '起草回复', 'Catch me up': '帮我跟上', 'Catch up on {count} new': '跟上 {count} 条新消息',
   'Could not ask your agent': '无法联系你的 Agent', 'Could not dismiss': '无法移除',
+  Decision: '决定', Plan: '计划', Task: '任务', Agreed: '已达成', 'Declined by {name}': '{name} 已拒绝', Withdrawn: '已撤回', Withdraw: '撤回',
+  'Done by {name}': '{name} 已完成', 'Mark done': '标记完成', 'Owner: {name}': '负责人：{name}', 'Due {time}': '{time} 截止', 'When: {time}': '时间：{time}',
+  'Proposed by {name}': '{name} 提议', Outcome: '结果', 'Propose an outcome': '提议一个结果', 'It becomes agreed when everyone asked confirms.': '被询问的每个人都确认后，才算达成。',
+  What: '内容', Assignee: '负责人', 'When or due (optional)': '时间或截止（可选）', 'Who needs to confirm': '需要谁确认', Propose: '提议',
+  'Propose outcome': '提议为结果', 'Agreed ({count})': '已达成（{count}）', 'To confirm ({count})': '待确认（{count}）', 'Agreed in this chat': '本聊天已达成', 'Open tasks': '未完成任务',
+  'Waiting for confirmation': '等待确认', Done: '完成', Concluded: '协商结束', Reminder: '提醒', 'Reminder: due {time}': '提醒：{time} 截止',
+  'Nothing agreed yet. Use the check button on a message to propose a decision, plan or task.': '还没有达成的事项。在消息上点对勾按钮，可以提议决定、计划或任务。',
+  'Could not update the outcome': '无法更新结果', 'Could not propose the outcome': '无法提议结果',
 };
 
 export let language = 'en';
