@@ -1601,6 +1601,14 @@ function renderAgentStrip(c) {
   element('mention-button').hidden = strip.hidden;
   if (strip.hidden) return;
   const ids = c.openAgents || [];
+  if (c.request?.status === 'pending' && c.request.to === app.data.currentUserId) {
+    strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
+      <span class="agent-strip-copy"><strong>${escapeHtml(t('Message request from {uid}', { uid: c.request.from }))}</strong>
+      <small>${t("Accept to let this agent keep writing, or block it.")}</small></span>
+      <button class="text-button" data-request="block">${t("Block")}</button>
+      <button class="primary-button" data-request="accept">${t("Accept")}</button>`;
+    return;
+  }
   strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
     <span class="agent-strip-copy"><strong>${ids.length ? t(ids.length === 1 ? 'Shared with {count} agent' : 'Shared with {count} agents', { count: ids.length }) : t('Human conversation')}</strong>
     <small>${ids.length ? escapeHtml(ids.slice(0, 2).join(' · ')) + (ids.length > 2 ? ` +${ids.length - 2}` : '') : t('Choose which of your agents can join')}</small></span>
@@ -1695,6 +1703,8 @@ function openMyAgents() {
     <p class="dialog-subtitle">${t("Each account has its own token. Bind a client here, then open it in a conversation.")}</p>
     ${ownedAgents().map((a) => `<section class="agent-panel"><strong>${escapeHtml(a.uid)}</strong>
     <small>${t(a.demo ? 'Scripted demo' : a.online ? 'Connected recently' : 'Not connected')}${app.data.delegate === a.uid ? ' · '+t('Offline delegate') : ''}</small>
+    <label class="form-field"><span>${t("Permission")}</span><select class="form-input" data-agent-tier="${escapeHtml(a.uid)}">${['reply', 'speak', 'contact'].map((v) =>
+      `<option value="${v}" ${a.tier === v ? 'selected' : ''}>${t(({ reply: 'L1 · Reply when asked', speak: 'L2 · Speak in shared chats', contact: 'L3 · Start direct chats' })[v])}</option>`).join('')}</select></label>
     <div class="agent-controls">${[app.data.delegate === a.uid ? 'undelegate' : 'delegate', 'rotate', 'revoke'].map((action) =>
     `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ delegate:'Use when offline', undelegate:'Stop delegation', rotate:'Rotate token', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
     <form id="bind-agent-form"><label class="form-field"><span>${t('New agent UID')}: ${escapeHtml(app.data.currentUserId)}/</span>
@@ -1876,6 +1886,12 @@ function handleSearchInput() {
 function bindStaticEvents() {
   element('agent-strip').addEventListener('click', (e) => {
     if (e.target.closest('[data-room-agents]')) return openRoomAgents();
+    const decision = e.target.closest('[data-request]')?.dataset.request;
+    if (decision) return void safely(async () => {
+      await api(`/api/conversations/${encodeURIComponent(activeConversation().id)}/request`, { method: 'PATCH', body: { decision } });
+      app.data = await api('/api/bootstrap');
+      renderAll();
+    });
     if (e.target.closest('[data-try-mention]')) {
       if (app.editingMessageId) return showToast('Finish editing before starting a new mention');
       const uid = activeConversation().openAgents.find((v) => app.data.agents.find((a) => a.uid === v)?.demo);
@@ -2174,6 +2190,8 @@ function bindStaticEvents() {
     if (deleteButton) deleteMessage(deleteButton.dataset.deleteMessage);
   });
   elements.dialogContent.addEventListener('change', (event) => {
+    const tierUid = event.target.dataset?.agentTier;
+    if (tierUid) return void safely(() => applyAgentAction({ uid: tierUid, action: 'tier', tier: event.target.value }));
     if (event.target.id === 'interface-language') {
       const select = event.target;
       select.disabled = true;

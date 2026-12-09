@@ -3,7 +3,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store, HttpError } from './src/store.js';
-import { agentConversation, agentSend, authenticate, history, manageAgent, participants, secret, sync } from './src/agents.js';
+import { agentConversation, agentSend, authenticate, history, manageAgent, openDirect, participants, secret, sync } from './src/agents.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicDirectory = join(root, 'public');
@@ -116,6 +116,12 @@ async function handleAgent(request, response, url, store) {
     if (!response.destroyed) sendJson(response, 200, batch);
     return;
   }
+  if (path === '/direct' && request.method === 'POST') {
+    const input = await readJson(request, 4096);
+    authenticate(store, auth);
+    const result = await openDirect(store, a, input);
+    return sendJson(response, result.created ? 201 : 200, result);
+  }
   const match = /^\/conversations\/([^/]+)\/(messages|participants)$/.exec(path);
   if (!match) throw new HttpError(404, 'Unknown agent endpoint');
   const id = match[1];
@@ -137,6 +143,11 @@ async function handleApi(request, response, url, store, session) {
   const method = request.method || 'GET';
   if (pathname === '/api/agents' && method === 'POST') {
     return sendJson(response, 200, await manageAgent(store, store.viewer, await readJson(request, 4096)));
+  }
+  const requestRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/request$/);
+  if (requestRoute && method === 'PATCH') {
+    await store.answerRequest(decodeURIComponent(requestRoute[1]), (await readJson(request, 1024)).decision);
+    return sendJson(response, 200, { ok: true });
   }
   const access = pathname.match(/^\/api\/conversations\/([^/]+)\/agents$/);
   if (access && method === 'PATCH') {

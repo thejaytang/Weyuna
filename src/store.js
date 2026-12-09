@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { accessible, actor, agentSend, recordChange, upgrade, validateMentions } from './agents.js';
+import { accessible, actor, agentSend, recordChange, tierOf, upgrade, validateMentions } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -484,7 +484,7 @@ export class Store {
     return clone({ version: s.version, currentUserId: uid, updatedAt: s.updatedAt,
       users: s.users.map((u) => ({ ...u, simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id), lastSeen: this.isOnline(u.id) ? 'online' : 'offline' })),
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
-        ...actor(s, a.uid), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
+        ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
       })),
       delegate: s.delegates[uid] || null,
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
@@ -754,6 +754,20 @@ export class Store {
         if (typeof input[key] === 'boolean') prefs[key] = input[key];
       }
       return this.humanConversation(conversation);
+    });
+  }
+
+  async answerRequest(id, decision) {
+    const c = this.getConversation(id), r = c.request;
+    if (r?.to !== this.viewer || r.status !== 'pending') throw new HttpError(404, 'No pending message request');
+    if (!['accept', 'block'].includes(decision)) throw new HttpError(400, 'Decision must be accept or block');
+    return this.commit('access.changed', (s) => {
+      r.status = decision === 'accept' ? 'accepted' : 'blocked';
+      if (decision === 'block') {
+        c.openAgents = c.openAgents.filter((uid) => uid !== r.from);
+        ((s.agentBlocks ||= {})[this.viewer] ||= []).push(r.from);
+      }
+      return { conversationId: id, audience: [r.from] };
     });
   }
 

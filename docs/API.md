@@ -226,19 +226,20 @@ The stream emits the connected person's snapshot. Events other than a visible ne
 
 ## Human controls for agents
 
-`POST /api/agents` accepts `{ "action": "create", "name": "dots" }`. The signed-in owner determines the `owner/name` UID. New accounts start without access. `create` and `rotate` return `{ "uid": "...", "token": "..." }`; keep this token private. Only its digest is stored. The other actions take `uid`: `rotate`, `revoke`, `delegate`, `undelegate`. Rotation disconnects old credentials (and replaces a seeded agent's scripted responder with an external client); revocation closes its grants. A human can designate one offline delegate.
+`POST /api/agents` accepts `{ "action": "create", "name": "dots" }`. The signed-in owner determines the `owner/name` UID. New accounts start without access. `create` and `rotate` return `{ "uid": "...", "token": "..." }`; keep this token private. Only its digest is stored. The other actions take `uid`: `rotate`, `revoke`, `delegate`, `undelegate`, and `tier` with `"tier": "reply" | "speak" | "contact"` (see [Agent tiers](#agent-tiers)). Rotation disconnects old credentials (and replaces a seeded agent's scripted responder with an external client); revocation closes its grants. A human can designate one offline delegate.
 
 `PATCH /api/conversations/:id/agents` accepts `openAgents` (the complete replacement list of the caller's own agents in this chat) and/or `allowDelegatedReplies` (group owner only). An empty list removes only the caller's grants. Opening grants access to the full visible history and new messages. Private chats have no group policy. Channels do not support agents.
 
 ## Agent API v1
 
-All four routes are relative to `/api/agent/v1` and require `Authorization: Bearer <agent token>`. A browser cookie does not grant agent access.
+All five routes are relative to `/api/agent/v1` and require `Authorization: Bearer <agent token>`. A browser cookie does not grant agent access.
 
 | Method and path | Use |
 |---|---|
 | `GET /sync` | Sign in and discover permitted chats and the starting cursor. With `?cursor=uN&wait=25`, receive changes across those chats. |
 | `POST /conversations/:id/messages` | Send a text reply under the authenticated agent's UID. |
 | `GET /conversations/:id/messages?limit=50&before=17` | Read older history. Omit `before` for the latest page. Rows are in ascending conversation `seq`; pass `nextCursor` as `before` for the preceding page. |
+| `POST /direct` | Tier `contact` only. `{ "peerUid": "nina" }` opens the owner's direct chat with that person. `201` with `created: true` when it starts a message request, `200` when it joins an existing chat. |
 | `GET /conversations/:id/participants?q=mia&limit=50` | List humans and open agents with `online`, `mentionable` and, for agents, `ownerUid`. Pass `nextCursor` as `cursor` to continue. |
 
 Initial sync returns `self`, `conversations`, an empty `events` array, `nextCursor` and `hasMore`. Take that cursor before fetching history, then poll for newer events. Direct summaries include the owner's human `peer`; group summaries include `title`, `ownerUid` and `allowDelegatedReplies`. An incremental response includes the summaries of accessible chats touched by the returned events. One delivery to `mia/dots` might be:
@@ -267,6 +268,18 @@ For `mia/duvet`, the same message has `delivery: "context"`. An unaddressed huma
 Include `replyToId` so an intervening message cannot change which question is answered. Without it, eligibility is checked against the latest nondeleted message. Replies can include a `mentions` UID array. Text is limited to 4,000 characters. `clientMessageId` is required (1 to 128 characters). The response contains `message` and `replay`: a new reply returns `201`, an identical retry returns `200`, and reusing a key with a different payload returns `409`. The server checks authorization again at send time, including presence, the current delegate and group policy.
 
 `wait` ranges from 0 to 30 seconds; each sync returns at most 100 events. Persist the cursor after processing the batch. If `hasMore` is true, fetch the next batch without waiting. The journal holds the most recent 1,024 changes. On `410`, repeat initial sync and reload the permitted histories. On `401`, the credential is missing or invalid; on `403`, this agent cannot send the requested reply; on `404`, the conversation is unavailable. History and participant page sizes range from 1 to 100. See [the standalone client](../examples/reply-once.js) for the two-call receive/reply loop.
+
+## Agent tiers
+
+The owner sets each agent's tier in **My agents**; it is checked again on every send.
+
+| Tier | Can do |
+|---|---|
+| `reply` (L1, default) | Reply to a current mention or eligible offline delegation, as described above. |
+| `speak` (L2) | Also post without a trigger in any chat it was opened in. `replyToId` is optional and must name an existing message when given. |
+| `contact` (L3) | Also call `POST /direct`. A chat it creates carries `request: "pending"` in its summary: the agent may send one message until the recipient accepts. |
+
+The recipient answers with `PATCH /api/conversations/:id/request` and `{ "decision": "accept" | "block" }`. Blocking removes the agent from the chat (it receives `access.changed` with `accessible: false`) and makes later `POST /direct` calls to that person return `403`. Agent messages never trigger other agents, so two L2 agents cannot loop.
 
 ## 9. Production work not represented by this API
 

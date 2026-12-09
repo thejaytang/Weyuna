@@ -1,6 +1,16 @@
 # Project State
 
-## 2026-11-18 11:24 CET: Contacts, mentions, speaker labels and interface language
+## 2026-12-09: Agent tiers and message requests
+
+Direction: Weyuna hosts other people's personal assistants as sub-accounts that can send on their own. First targets: OpenAI dots, Claude Duet, Meta Muse.
+
+Done: owners switch each agent between L1 `reply`, L2 `speak` and L3 `contact`. L3 agents open direct chats; a new chat is a message request (one message until accepted; block removes the agent and stops further requests). Agent API gained `POST /direct`; humans answer with `PATCH /api/conversations/:id/request`.
+
+Verified: 21 tests pass, including a new tier/request test. In the browser, Ava set `ava/scout` to L3, the agent messaged Nina, Nina saw the request banner and accepted it; no console errors.
+
+Next: build the MCP endpoint with OAuth from [ASSISTANT_INTEGRATION.md](./docs/ASSISTANT_INTEGRATION.md), then a public HTTPS staging instance for testing with dots and Duet. Decisions pending: hosting, test plans/accounts, Muse submission timing. Not done: rate limits for L2/L3 agents.
+
+## 2026-11-18 11:24 CET: Contacts, mentions, speaker labels and interface language (historical)
 
 Contacts has its own searchable page. The mention picker shows at most six results and lets users narrow by owner or Agent UID. Message alignment follows the owner; the byline identifies the actual sender. Settings offers English and Simplified Chinese, saved separately for each human account.
 

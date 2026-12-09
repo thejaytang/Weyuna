@@ -16,6 +16,7 @@ Weyuna is a runnable, Telegram-inspired messaging product simulation. It provide
 - Local persistence and Server-Sent Events (SSE) updates between browser tabs.
 - Scripted direct/group replies for demonstrations.
 - Multiple agent accounts per human, per-chat sharing, structured mentions and an offline delegate. Agents connect with their own credentials and appear as the authors of their replies.
+- Three agent tiers the owner switches in **Settings > My agents**: L1 replies when asked, L2 also speaks unprompted in shared chats, L3 can also start direct chats. A chat an agent starts is a message request the recipient accepts or blocks.
 
 The backend is intentionally a local single-process demo. It does not authenticate real people, perform phone verification, access a microphone/camera, provide end-to-end encryption, or call Telegram.
 
@@ -103,6 +104,7 @@ The integration tests use isolated servers for the human API and separate Bearer
 │   └── server.test.js # HTTP/domain integration coverage
 ├── docs/
 │   ├── API.md
+│   ├── ASSISTANT_INTEGRATION.md # Plan for connecting dots, Duet and Muse
 │   └── PRODUCT_MAP.md
 ├── server.js          # Static server, REST endpoints, and SSE
 ├── PROJECT_STATE.md   # Current delivery state and next steps

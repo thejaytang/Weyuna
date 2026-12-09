@@ -5,8 +5,8 @@ import { upgrade } from '../src/agents.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
 
-async function fixture(t) {
-  const server = await createApp({ store: new Store({ demoReplies: false }) });
+async function fixture(t, loginKeys) {
+  const server = await createApp({ store: new Store({ demoReplies: false }), loginKeys });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
@@ -25,7 +25,7 @@ async function fixture(t) {
     assert.equal(response.status, 200);
     return (await response.json()).token;
   }
-  return { ava, mia, call, agent, credential };
+  return { ava, mia, call, agent, credential, human };
 }
 
 test('interface language belongs to one human, supports switching back, and rejects other languages atomically', async (t) => {
@@ -193,4 +193,54 @@ test('one-click demo login is opt-in and only accepts a loopback browser', async
   assert.equal(login.headers.get('location'), '/');
   const cookie = login.headers.get('set-cookie').split(';')[0];
   assert.equal((await fetch(`${base}/bootstrap`, { headers: { cookie } })).status, 200);
+});
+
+test('tiers: reply-only by default, speak posts unprompted, contact opens a message request the recipient controls', async (t) => {
+  const { ava, mia, agent, credential, human } = await fixture(t, { ava: 'a'.repeat(43), mia: 'm'.repeat(43), noah: 'n'.repeat(43), nina: 'i'.repeat(43) });
+  const dots = agent(await credential('mia/dots'));
+  const send = (id, text, extra = {}) => dots(`/conversations/${id}/messages`, 'POST', { text, clientMessageId: text, ...extra });
+  const tier = (value) => mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: value });
+
+  assert.equal((await (await dots('/sync')).json()).self.tier, 'reply');
+  assert.equal((await send('chat-mia', 'unprompted')).status, 403);
+  assert.equal((await dots('/direct', 'POST', { peerUid: 'noah' })).status, 403);
+  assert.equal((await tier('admin')).status, 400);
+  assert.equal((await ava('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'speak' })).status, 404);
+
+  assert.equal((await tier('speak')).status, 200);
+  const posted = await send('chat-mia', 'hello from dots');
+  assert.equal(posted.status, 201);
+  assert.equal((await posted.json()).message.replyToId, null);
+  assert.equal((await send('chat-mia', 'bad reply', { replyToId: 'missing' })).status, 400);
+  assert.equal((await dots('/direct', 'POST', { peerUid: 'noah' })).status, 403);
+
+  assert.equal((await tier('contact')).status, 200);
+  assert.equal((await dots('/direct', 'POST', { peerUid: 'mia' })).status, 400);
+  const joined = await (await dots('/direct', 'POST', { peerUid: 'ava' })).json();
+  assert.deepEqual([joined.created, joined.conversation.id], [false, 'chat-mia']);
+
+  const opened = await dots('/direct', 'POST', { peerUid: 'noah' });
+  assert.equal(opened.status, 201);
+  const { conversation } = await opened.json();
+  assert.equal(conversation.request, 'pending');
+  assert.equal((await send(conversation.id, 'intro')).status, 201);
+  assert.equal((await send(conversation.id, 'second')).status, 403);
+  assert.ok((await (await mia('/bootstrap')).json()).conversations.some((c) => c.id === conversation.id));
+  assert.equal((await ava(`/conversations/${conversation.id}/request`, 'PATCH', { decision: 'accept' })).status, 404);
+  assert.equal((await mia(`/conversations/${conversation.id}/request`, 'PATCH', { decision: 'accept' })).status, 404);
+  const noah = await human('noah');
+  const answer = (decision) => noah(`/conversations/${conversation.id}/request`, 'PATCH', { decision });
+  assert.equal((await answer('maybe')).status, 400);
+  assert.equal((await answer('accept')).status, 200);
+  assert.equal((await send(conversation.id, 'second')).status, 201);
+  assert.equal((await answer('block')).status, 404);
+
+  const nina = await human('nina');
+  const scoutToken = (await (await ava('/agents', 'POST', { action: 'create', name: 'scout' })).json()).token;
+  const scout = agent(scoutToken);
+  await ava('/agents', 'POST', { action: 'tier', uid: 'ava/scout', tier: 'contact' });
+  const request = (await (await scout('/direct', 'POST', { peerUid: 'nina' })).json()).conversation;
+  assert.equal((await nina(`/conversations/${request.id}/request`, 'PATCH', { decision: 'block' })).status, 200);
+  assert.equal((await scout(`/conversations/${request.id}/messages`, 'POST', { text: 'hi', clientMessageId: 'hi' })).status, 404);
+  assert.equal((await scout('/direct', 'POST', { peerUid: 'nina' })).status, 403);
 });

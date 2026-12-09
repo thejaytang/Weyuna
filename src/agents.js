@@ -4,6 +4,9 @@ import { HttpError } from './store.js';
 const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
 const JOURNAL_LIMIT = 1024;
+// reply: answer mentions/delegations; speak: post freely in granted chats; contact: also open direct chats.
+export const TIERS = ['reply', 'speak', 'contact'];
+export const tierOf = (a) => a.tier || 'reply';
 const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit');
 
 function integer(value, min, max, field) {
@@ -69,11 +72,13 @@ export async function manageAgent(store, owner, body) {
   }
   const a = store.state.agents.find((v) => v.uid === body.uid && v.ownerUid === owner);
   if (!a || a.revoked) throw new HttpError(404, 'Active owned agent not found');
-  if (!['rotate', 'revoke', 'delegate', 'undelegate'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
+  if (!['rotate', 'revoke', 'delegate', 'undelegate', 'tier'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
+  if (body.action === 'tier' && !TIERS.includes(body.tier)) throw new HttpError(400, 'Tier must be reply, speak or contact');
   const token = body.action === 'rotate' ? secret() : null;
   await store.commit('agent.changed', (s) => {
     if (token) { a.hash = digest(token); a.demo = false; }
     if (body.action === 'delegate') s.delegates[owner] = a.uid;
+    if (body.action === 'tier') a.tier = body.tier;
     if (body.action === 'revoke') {
       a.revoked = true;
       delete a.hash;
@@ -117,7 +122,7 @@ function messageView(state, m) {
 
 function summary(state, c, a) {
   return c.type === 'direct'
-    ? { id: c.id, type: c.type, peer: actor(state, c.memberIds.find((id) => id !== a.ownerUid)) }
+    ? { id: c.id, type: c.type, peer: actor(state, c.memberIds.find((id) => id !== a.ownerUid)), ...(c.request ? { request: c.request.status } : {}) }
     : { id: c.id, type: c.type, title: c.title, ownerUid: c.ownerUid, allowDelegatedReplies: !!c.allowDelegatedReplies };
 }
 
@@ -177,7 +182,7 @@ export async function sync(store, authorization, params, signal) {
   const wait = integer(params.get('wait') ?? '0', 0, 30, 'wait');
   const s = store.state;
   if (!params.has('cursor')) {
-    return { self: actor(s, a.uid), conversations: s.conversations.filter((c) => accessible(c, a)).map((c) => summary(s, c, a)),
+    return { self: { ...actor(s, a.uid), tier: tierOf(a) }, conversations: s.conversations.filter((c) => accessible(c, a)).map((c) => summary(s, c, a)),
       events: [], nextCursor: `u${s.agentCursor}`, hasMore: false };
   }
   const raw = /^u(\d+)$/.exec(params.get('cursor'));
@@ -236,16 +241,21 @@ export async function agentSend(store, a, c, input) {
     if (existing.signature !== signature) throw new HttpError(409, 'clientMessageId already used for a different message');
     return { message: messageView(store.state, existing), replay: true };
   }
+  if (c.request?.status === 'pending' && store.state.messages.some((m) => m.conversationId === c.id && m.senderId === a.uid)) {
+    throw new HttpError(403, 'Wait until the recipient accepts the message request');
+  }
+  const free = tierOf(a) !== 'reply';
   const source = replyToId == null
-    ? store.state.messages.findLast((m) => m.conversationId === c.id && !m.deleted)
+    ? (free ? null : store.state.messages.findLast((m) => m.conversationId === c.id && !m.deleted))
     : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted);
-  const reason = source && delivery(store, c, source, a);
-  if (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason) {
+  if (free && replyToId != null && !source) throw new HttpError(400, 'Reply target not found');
+  const reason = !free && source && delivery(store, c, source, a);
+  if (!free && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
     throw new HttpError(403, 'Reply to a current mention or eligible offline delegation');
   }
   const mentions = validateMentions(store, c, input.mentions);
   const message = await store.commit('message.created', (s) => {
-    const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source.id,
+    const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source?.id ?? null,
       ...(a.demo ? { scripted: true } : {}),
       mentions, clientMessageId, signature, createdAt: new Date().toISOString(), status: 'delivered' };
     s.messages.push(m);
@@ -253,4 +263,27 @@ export async function agentSend(store, a, c, input) {
     return m;
   });
   return { message: messageView(store.state, message), replay: false };
+}
+
+export async function openDirect(store, a, input) {
+  if (tierOf(a) !== 'contact') throw new HttpError(403, 'The owner has not allowed this agent to start conversations');
+  const s = store.state, peer = s.users.find((u) => u.id === input.peerUid);
+  if (!peer || peer.id === a.ownerUid) throw new HttpError(400, 'Choose another person by peerUid');
+  if (s.agentBlocks?.[peer.id]?.includes(a.uid)) throw new HttpError(403, 'This person has blocked this agent');
+  let c = s.conversations.find((v) => v.type === 'direct' && v.memberIds.length === 2 &&
+    v.memberIds.includes(peer.id) && v.memberIds.includes(a.ownerUid));
+  if (c && accessible(c, a)) return { conversation: summary(s, c, a), created: false };
+  const created = !c;
+  await store.commit('access.changed', (st) => {
+    // An agent-initiated chat is a message request until the recipient accepts it; existing chats are joined directly.
+    if (created) {
+      c = { id: randomUUID(), type: 'direct', title: peer.name, memberIds: [a.ownerUid, peer.id], openAgents: [],
+        avatar: peer.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(), color: '#6b79d8',
+        pinned: false, muted: false, archived: false, unread: 0, request: { from: a.uid, to: peer.id, status: 'pending' } };
+      st.conversations.unshift(c);
+    }
+    c.openAgents = [...(c.openAgents || []), a.uid];
+    return { conversationId: c.id, audience: [a.uid] };
+  });
+  return { conversation: summary(s, c, a), created };
 }
