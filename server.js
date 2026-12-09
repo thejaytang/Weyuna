@@ -165,6 +165,11 @@ async function handleApi(request, response, url, store, session) {
   if (negotiations && method === 'PATCH' && negotiations[2]) {
     return sendJson(response, 200, { negotiation: await store.updateNegotiation(decodeURIComponent(negotiations[1]), negotiations[2], await readJson(request, 1024)) });
   }
+  const assistRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/assist$/);
+  if (assistRoute && method === 'POST') {
+    const message = await store.assist(decodeURIComponent(assistRoute[1]), await readJson(request, 1024));
+    return sendJson(response, 201, { message: store.humanMessage(message) });
+  }
   const typingRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/typing$/);
   if (typingRoute && method === 'POST') {
     store.typing(decodeURIComponent(typingRoute[1]));

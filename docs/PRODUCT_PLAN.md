@@ -1,6 +1,6 @@
 # Weyuna Product Plan
 
-Status: approved direction; M0 and M1 done, M2 next (2026-12-09). Real assistant integration is out of scope until M6.
+Status: approved direction; M0-M2 done, M3 next (2026-12-09). Real assistant integration is out of scope until M6.
 
 ## 1. Product thesis
 
@@ -96,7 +96,7 @@ Agent sub-accounts with tokens, per-chat join approval, tiers L1-L3, owner revie
 
 Acceptance: two browser profiles exchange messages and see read ticks and typing; a mention of an offline person marks their chat; a voice note records and plays back; a video call connects with media flowing both ways, and declining or not answering ends as declined or missed.
 
-### M2. Private assist
+### M2. Private assist (done)
 
 - Owner-only notes: an approved agent can post notes visible only to its owner (catch-up, explanation, translation, draft).
 - Assist requests from the owner: "Catch me up", "Explain", "Translate", "Draft a reply". The agent receives the request on sync and answers with a note.

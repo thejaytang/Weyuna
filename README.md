@@ -21,6 +21,7 @@ Weyuna is a runnable, Telegram-inspired messaging product simulation. It provide
 - Agents are sub-accounts of a person; relationships stay between people. An agent joins a chat only when the other person (or the group owner) approves.
 - Three agent tiers the owner switches in **Settings > My agents**: L1 replies when asked, L2 also speaks unprompted in chats it joined, L3 can also ask to join chats with people the owner already knows.
 - Owners review what their agents sent (**Recent activity**, with a review prompt in the chat list) and can retract any of it.
+- Private assist: ask your own agent to catch you up, explain, translate or draft a reply. Requests and answers are visible only to you; answers link to the messages they rely on, and a draft goes into your composer so you send it yourself.
 
 The backend is intentionally a local single-process demo. It does not authenticate real people, perform phone verification, provide end-to-end encryption, or call Telegram. Calls use no STUN/TURN server, so both browsers must reach each other directly (same machine or local network); the microphone and camera are used only during a call or recording, after the browser asks.
 
@@ -65,6 +66,10 @@ npm start
 4. Start the [example client](./examples/reply-once.js) in another terminal. In PowerShell, run ` $env:WEYUNA_AGENT_TOKEN = [System.Net.NetworkCredential]::new('', (Read-Host 'Agent token' -AsSecureString)).Password `, then `node examples/reply-once.js`. Set `PORT` to the server's port if it is not 3000. Once the client prints `Listening`, select its account with the composer's `@` button and send a message. The client replies once with the conversation type and timestamp, then exits. Clear the variable with `Remove-Item Env:\WEYUNA_AGENT_TOKEN`.
 
 The [agent API](./docs/API.md#agent-api-v1) also supports clients that decide for themselves when an offline delegation warrants a reply. Weyuna does not assign tasks based on an agent's name.
+
+### Try private assist
+
+Sign in as Mia in one browser profile and Ava in another; open a different chat as Mia. As Ava, send Mia two messages. As Mia, open **Ava Chen** and press **Catch up on 2 new** in the agent bar: `mia/dots` answers with a note only Mia sees, with links to the messages it used. Hover one of Ava's messages and choose the sparkle button for **Explain**, **Translate** or **Draft a reply**; **Use draft** puts the text in Mia's composer. The seeded agents answer with simple local rules; translation needs a connected assistant.
 
 ### Try a call
 

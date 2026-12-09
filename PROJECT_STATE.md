@@ -1,6 +1,26 @@
 # Project State
 
-## 2026-12-09: Product plan and M1, human core is real
+## 2026-12-09: M2, private assist
+
+Done: in any chat where one of their agents is open, a person can ask it to catch them up (offered with the unread count when they return to a chat), explain, translate or draft a reply to a message. The request and the answer are owner-only messages (`privateTo`): no other person or agent receives them in snapshots, search, sync or history. Answers can cite messages, shown as links that jump to them. A draft opens in the person's own composer as a reply, and they send it themselves. Dismissing a note removes its request; notes do not count as agent activity to review. Agents can also post unprompted owner-only notes (`private: true`), which M3 reminders will use. The seeded demo agents answer with local rules; their notes cite only shared messages that exist.
+
+Verified: `npm run check`, 29 tests pass. The new tests cover:
+- who sees requests and notes (humans, the agent asked, other agents of the same owner);
+- invalid requests and citations;
+- drafts sent by the person;
+- dismissal;
+- the demo rules' citations.
+
+Browser walk-through with Mia and Ava: the catch-up offer showed "2 new", the note was marked "only you" with working citation links, and Ava saw nothing of it. The draft went into Mia's composer as a reply, and Ava received it as Mia's message. Explain and dismiss also worked, the chat list preview stayed on the real conversation, the Chinese labels showed, and there were no console errors.
+
+Not done:
+- Translation and real summaries need a connected assistant (M6).
+- With several agents open in one chat, the app uses the delegate or the first one; there is no chooser yet.
+- Assist actions are hover-only on desktop (mobile actions are planned for M4).
+
+Next: M3, outcomes and alignment.
+
+## 2026-12-09: Product plan and M1, human core is real (historical)
 
 Request (from the owner): review the whole design without connecting real assistants; the first job is communication between people (1:1, groups, voice and video calls), and agents must earn their place by reducing friction in it. Plan: [PRODUCT_PLAN.md](./docs/PRODUCT_PLAN.md), with six problems (scheduling, catch-up, availability gaps, lost decisions, misunderstanding, calls), three agent jobs (Assist, Represent, Coordinate), outcomes, and milestones M0-M6.
 

@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { accessible, actor, agentSend, approverOf, blockedBy, recordChange, requestJoin, tierOf, upgrade, validateMentions } from './agents.js';
+import { ASSIST_KINDS, accessible, actor, agentSend, approverOf, blockedBy, demoNote, recordChange, requestJoin, tierOf, upgrade, validateMentions } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -490,7 +490,7 @@ export class Store {
     const s = this.state;
     const conversations = s.conversations.filter((c) => c.memberIds.includes(uid));
     const ids = new Set(conversations.map((c) => c.id));
-    const messages = s.messages.filter((m) => ids.has(m.conversationId));
+    const messages = s.messages.filter((m) => ids.has(m.conversationId) && (!m.privateTo || (m.privateTo === uid && !m.deleted)));
     const used = new Set([...messages.map((m) => m.senderId), ...conversations.flatMap((c) => c.openAgents || [])]);
     return clone({ version: s.version, currentUserId: uid, updatedAt: s.updatedAt,
       users: s.users.map((u) => ({ ...u, simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id), lastSeen: this.isOnline(u.id) ? 'online' : 'offline' })),
@@ -531,7 +531,7 @@ export class Store {
 
   getMessage(id) {
     const message = this.state.messages.find((item) => item.id === id);
-    if (!message) throw new HttpError(404, 'Message not found');
+    if (!message || (message.privateTo && message.privateTo !== this.viewer)) throw new HttpError(404, 'Message not found');
     this.getConversation(message.conversationId);
     return message;
   }
@@ -551,8 +551,9 @@ export class Store {
       throw new HttpError(400, 'A message can contain at most 5 attachments');
     }
 
-    if (input.replyToId && this.getMessage(input.replyToId).conversationId !== conversationId) {
-      throw new HttpError(400, 'Reply target must belong to this conversation');
+    const target = input.replyToId && this.getMessage(input.replyToId);
+    if (target && (target.conversationId !== conversationId || target.privateTo)) {
+      throw new HttpError(400, 'Reply target must be a shared message in this conversation');
     }
     const mentions = validateMentions(this, conversation, input.mentions);
     const cleanAttachments = attachments.map((attachment, index) => {
@@ -688,12 +689,16 @@ export class Store {
     if (message.senderId !== this.viewer && !ownAgent) {
       throw new HttpError(403, 'You can only delete your own or your agents\' messages');
     }
+    // Dismissing an owner-only note also dismisses the assist request it answered.
+    const request = message.privateTo && this.state.messages.find((m) => m.id === message.replyToId && m.assist && m.senderId === this.viewer);
     return this.commit('message.deleted', () => {
-      if (ownAgent) message.retractedBy = this.viewer;
-      message.text = '';
-      message.attachments = [];
-      message.deleted = true;
-      message.deletedAt = new Date().toISOString();
+      for (const m of [message, request].filter(Boolean)) {
+        if (ownAgent && m === message) m.retractedBy = this.viewer;
+        m.text = '';
+        m.attachments = [];
+        m.deleted = true;
+        m.deletedAt = new Date().toISOString();
+      }
       return { id: message.id };
     });
   }
@@ -830,6 +835,41 @@ export class Store {
   }
 
   // Ephemeral: only connected members hear it; nothing is stored.
+  // Private assist: the owner asks one of their agents; the request and the answer are visible only to the owner.
+  async assist(id, input) {
+    const c = this.getConversation(id);
+    const a = this.state.agents.find((v) => v.uid === input.agentUid && v.ownerUid === this.viewer);
+    if (!a || !accessible(c, a)) throw new HttpError(400, 'Choose one of your agents that is open in this chat');
+    if (!ASSIST_KINDS.includes(input.kind)) throw new HttpError(400, 'kind must be catchup, explain, translate or draft');
+    const assist = { kind: input.kind, agentUid: a.uid };
+    if (input.kind === 'catchup') {
+      assist.since = input.since ?? Math.max(0, (c.lastSeq || 0) - 50);
+      if (!Number.isSafeInteger(assist.since) || assist.since < 0 || assist.since > (c.lastSeq || 0)) throw new HttpError(400, 'Invalid since');
+    } else {
+      const target = this.state.messages.find((m) => m.id === input.targetId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
+      if (!target) throw new HttpError(400, 'targetId must be a shared message in this chat');
+      assist.targetId = target.id;
+      if (input.kind === 'translate') assist.language = this.preferences().language;
+    }
+    const text = { catchup: `Catch me up on this chat after message ${assist.since}.`, explain: 'Explain this message to me.',
+      translate: `Translate this message into ${assist.language}.`, draft: 'Draft a reply to this message; I will edit and send it myself.' }[input.kind];
+    const request = await this.commit('message.created', (s) => {
+      const m = { id: randomUUID(), conversationId: c.id, senderId: this.viewer, privateTo: this.viewer, assist, text,
+        mentions: [], attachments: [], reactions: [], createdAt: new Date().toISOString(), status: 'delivered' };
+      s.messages.push(m);
+      return m;
+    });
+    if (a.demo && this.demoReplies && this.preferences().demoReplies) {
+      setTimeout(() => {
+        const live = this.state.messages.find((m) => m.id === request.id);
+        if (!live || live.deleted || !a.demo || a.revoked) return;
+        agentSend(this, a, c, { ...demoNote(this.state, c, live), clientMessageId: `demo:${request.id}`, replyToId: request.id })
+          .catch((e) => { if (e.status !== 403 && e.status !== 404) console.error('Demo assist:', e); });
+      }, this.replyDelay).unref();
+    }
+    return request;
+  }
+
   typing(id) {
     const c = this.getConversation(id);
     this.emit('typing', { conversationId: c.id, uid: this.viewer, to: c.memberIds.filter((uid) => uid !== this.viewer) });

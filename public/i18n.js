@@ -109,6 +109,11 @@ const zh = {
   'Use 1-32 lowercase letters, digits, hyphens or underscores': '请使用 1 至 32 个小写字母、数字、连字符或下划线',
   'Active owned agent not found': '找不到你名下有效的 Agent', 'Only the group owner can set delegation policy': '只有群主可以更改托管设置',
   'Choose only your own active agents': '只能选择自己名下有效的 Agent',
+  'You asked {uid} to catch you up': '你让 {uid} 帮你跟上进度', 'You asked {uid} to explain': '你让 {uid} 解释这条消息',
+  'You asked {uid} to translate': '你让 {uid} 翻译这条消息', 'You asked {uid} to draft a reply': '你让 {uid} 起草回复',
+  waiting: '等待中', Dismiss: '移除', 'Only you can see this': '仅你可见', 'Use draft': '使用草稿', 'Ask my agent': '问我的 Agent',
+  Explain: '解释', Translate: '翻译', 'Draft a reply': '起草回复', 'Catch me up': '帮我跟上', 'Catch up on {count} new': '跟上 {count} 条新消息',
+  'Could not ask your agent': '无法联系你的 Agent', 'Could not dismiss': '无法移除',
 };
 
 export let language = 'en';

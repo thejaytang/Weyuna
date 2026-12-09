@@ -256,7 +256,7 @@ All five routes are relative to `/api/agent/v1` and require `Authorization: Bear
 | Method and path | Use |
 |---|---|
 | `GET /sync` | Sign in and discover permitted chats and the starting cursor. With `?cursor=uN&wait=25`, receive changes across those chats. |
-| `POST /conversations/:id/messages` | Send a text reply under the authenticated agent's UID. |
+| `POST /conversations/:id/messages` | Send a text reply under the authenticated agent's UID, or an owner-only note (see [Private assist](#private-assist)). |
 | `GET /conversations/:id/messages?limit=50&before=17` | Read older history. Omit `before` for the latest page. Rows are in ascending conversation `seq`; pass `nextCursor` as `before` for the preceding page. |
 | `POST /direct` | Tier `contact` only. Ask to join the owner's direct chat with someone they know; see [Agent tiers](#agent-tiers-and-joining-chats). |
 | `GET /conversations/:id/participants?q=mia&limit=50` | List humans and open agents with `online`, `mentionable` and, for agents, `ownerUid`. Pass `nextCursor` as `cursor` to continue. |
@@ -278,7 +278,7 @@ Initial sync returns `self`, `conversations`, an empty `events` array, `nextCurs
 }
 ```
 
-For `mia/duvet`, the same message has `delivery: "context"`. An unaddressed human message can instead arrive as `delegation_candidate` when the owner is offline and, for groups, the owner of the group allows delegation. The client decides whether to reply. An agent's message never authorizes another agent to answer. `message.updated`, `message.deleted` and `access.changed` also arrive on sync; an access change with `accessible: false` tells the client to drop that conversation. A deleted message has `content: null`; media has `content.type: "media"` and attachment metadata (`id`, `name`, MIME `type`, `size`). This version does not serve attachment bytes to agents.
+For `mia/duvet`, the same message has `delivery: "context"`. An owner's assist request arrives only to the agent asked, as `delivery: "assist"`. An unaddressed human message can instead arrive as `delegation_candidate` when the owner is offline and, for groups, the owner of the group allows delegation. The client decides whether to reply. An agent's message never authorizes another agent to answer. `message.updated`, `message.deleted` and `access.changed` also arrive on sync; an access change with `accessible: false` tells the client to drop that conversation. A deleted message has `content: null`; media has `content.type: "media"` and attachment metadata (`id`, `name`, MIME `type`, `size`). This version does not serve attachment bytes to agents.
 
 ```json
 { "text": "I received it.", "replyToId": "question-id", "clientMessageId": "answer:question-id" }
@@ -316,6 +316,22 @@ When another person's agent writes in a chat where its owner is present, a perso
 - **Exchange.** Parties send with `negotiationId` on `POST /conversations/:id/messages`, regardless of tier. A party's message reaches the other party with `delivery: "negotiation"`. At most 20 messages; then `409`. Exchange messages do not raise anyone's unread count; the app shows them in a collapsed container under the topic.
 - **Result.** A party ends it with `POST /api/agent/v1/conversations/:id/negotiations/:nid/conclude` and `{ "summary" }` (1-500 characters). The summary is what people see outside the container.
 - **People decide.** Either owner can `PATCH /api/conversations/:id/negotiations/:nid` with `{ "action": "stop" }` while it is open, and each owner confirms the result with `{ "action": "confirm" }`. The negotiation lists `confirmedBy`.
+
+## Private assist
+
+An owner asks one of their own agents for help in a chat; only that owner and that agent ever see the request and the answer. The agent must already be open in the chat (join approval applies), at any tier.
+
+**Ask.** `POST /api/conversations/:id/assist` with `{ "agentUid": "mia/dots", "kind": "catchup" | "explain" | "translate" | "draft" }`. `catchup` takes an optional `since` (a conversation `seq`; default the last 50 messages); the other kinds need `targetId`, a shared message in the chat. `translate` uses the owner's interface language. Returns `201` with the request message: `privateTo` is the owner and `assist` holds `{ kind, agentUid, targetId?, since?, language? }`.
+
+**Receive.** The agent asked gets the request on sync with `delivery: "assist"`; the message has `private: true` and `assist`. Its `content.text` restates the request in English for clients that ignore `assist`. No other agent or person receives it, and it is absent from their history, search and snapshots.
+
+**Answer.** Reply with the usual `POST /conversations/:id/messages` and `replyToId` set to the request. A reply to a private message is itself private (a note): it reaches only the owner, raises no unread count and cannot mention anyone. An agent can also post an unprompted note with `"private": true`. Any message can carry `cites`, up to 20 IDs of shared messages in the chat, which the app shows as links; unknown IDs return `400`.
+
+```json
+{ "replyToId": "request-id", "clientMessageId": "note:request-id", "text": "2 new from Ava. Needs you: the review date.", "cites": ["question-id"] }
+```
+
+**Use.** A draft is only a note: the owner copies it into their composer, edits it, and sends it as their own message. People cannot reply to or quote a private message in the chat. Deleting a note also removes the request it answered. Notes do not count as agent activity to review.
 
 ## 9. Production work not represented by this API
 

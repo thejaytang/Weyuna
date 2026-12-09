@@ -11,6 +11,9 @@ export const tierOf = (a) => a.tier || 'reply';
 const TURN_LIMIT = 20;
 export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id);
 const party = (n, a) => !!n?.parties.includes(a.uid);
+// Owner-only messages (assist requests and agent notes) reach only that owner and the agent involved.
+export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft'];
+const agentSees = (m, a) => !m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid));
 const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit');
 
 function integer(value, min, max, field) {
@@ -107,6 +110,7 @@ export function validateMentions(store, c, input) {
 }
 
 function delivery(store, c, m, a) {
+  if (m.privateTo) return m.assist?.agentUid === a.uid ? 'assist' : 'context';
   if (m.negotiationId) return m.senderId !== a.uid && party(negotiationOf(c, m.negotiationId), a) ? 'negotiation' : 'context';
   if (m.deleted || !c.memberIds.includes(m.senderId)) return 'context';
   if (m.mentions?.includes(a.uid)) return 'mentioned';
@@ -123,6 +127,7 @@ function messageView(state, m) {
     content: m.deleted ? null : { type: attachments.length ? 'media' : 'text', text: m.text, ...(attachments.length ? { attachments } : {}) },
     mentions: (m.mentions || []).map((uid) => actor(state, uid)), replyToId: m.replyToId ?? null,
     ...(m.negotiationId ? { negotiationId: m.negotiationId } : {}),
+    ...(m.privateTo ? { private: true } : {}), ...(m.assist ? { assist: m.assist } : {}), ...(m.cites ? { cites: m.cites } : {}),
     ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deletedAt: m.deletedAt } : {}),
   };
 }
@@ -141,7 +146,7 @@ export function recordChange(store, type, result) {
     const c = s.conversations.find((v) => v.id === m.conversationId);
     if (!m.seq) m.seq = c.lastSeq = (c.lastSeq || 0) + 1;
     const audience = [...new Set([...s.agents.filter((a) => accessible(c, a)).map((a) => a.uid),
-      ...(negotiationOf(c, m.negotiationId)?.parties || [])])];
+      ...(negotiationOf(c, m.negotiationId)?.parties || [])])].filter((uid) => agentSees(m, s.agents.find((a) => a.uid === uid)));
     if (type === 'message.created' || type === 'message.forwarded') {
       m.delivery = Object.fromEntries(audience.map((uid) => [uid, delivery(store, c, m, s.agents.find((a) => a.uid === uid))]));
     }
@@ -225,7 +230,7 @@ export function agentConversation(store, a, id) {
 export function history(store, a, c, params) {
   const size = pageSize(params);
   const before = integer(params.get('before') ?? String(Number.MAX_SAFE_INTEGER), 1, Number.MAX_SAFE_INTEGER, 'before');
-  const rows = store.state.messages.filter((m) => m.conversationId === c.id && m.seq < before)
+  const rows = store.state.messages.filter((m) => m.conversationId === c.id && m.seq < before && agentSees(m, a))
     .sort((x, y) => x.seq - y.seq);
   const page = rows.slice(-size);
   return { conversation: summary(store.state, c, a), messages: page.map((m) => messageView(store.state, m)),
@@ -279,30 +284,40 @@ export async function agentSend(store, a, c, input) {
       typeof clientMessageId !== 'string' || !clientMessageId.trim() || clientMessageId.length > 128) {
     throw new HttpError(400, 'Text (1-4000) and clientMessageId (1-128) are required');
   }
-  const signature = digest(JSON.stringify([text.trim(), replyToId, input.mentions ?? [], n?.id ?? null]));
+  const cites = input.cites ?? [];
+  if (!Array.isArray(cites) || cites.length > 20 || !cites.every((id) => store.state.messages.some((m) =>
+    m.id === id && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId))) {
+    throw new HttpError(400, 'cites must list up to 20 messages from this chat');
+  }
+  const signature = digest(JSON.stringify([text.trim(), replyToId, input.mentions ?? [], n?.id ?? null, input.private === true, cites]));
   const existing = store.state.messages.find((m) => m.senderId === a.uid && m.conversationId === c.id && m.clientMessageId === clientMessageId);
   if (existing) {
     if (existing.signature !== signature) throw new HttpError(409, 'clientMessageId already used for a different message');
     return { message: messageView(store.state, existing), replay: true };
   }
+  const target = replyToId == null ? null
+    : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(m, a));
+  // A note only the owner sees (answering their assist request, or a reminder) is not speaking in the chat.
+  const priv = !n && (input.private === true || !!target?.privateTo);
   // A person delegated the negotiation, so it is not limited by the agent's tier.
-  const free = !!n || tierOf(a) !== 'reply';
+  const free = !!n || priv || tierOf(a) !== 'reply';
   const source = replyToId == null
-    ? (free ? null : store.state.messages.findLast((m) => m.conversationId === c.id && !m.deleted))
-    : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted);
+    ? (free ? null : store.state.messages.findLast((m) => m.conversationId === c.id && !m.deleted && !m.privateTo))
+    : target;
   if (free && replyToId != null && !source) throw new HttpError(400, 'Reply target not found');
   const reason = !free && source && delivery(store, c, source, a);
   if (!free && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
     throw new HttpError(403, 'Reply to a current mention or eligible offline delegation');
   }
-  const mentions = n ? [] : validateMentions(store, c, input.mentions);
+  const mentions = n || priv ? [] : validateMentions(store, c, input.mentions);
   const message = await store.commit('message.created', (s) => {
     const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source?.id ?? null,
       ...(a.demo ? { scripted: true } : {}), ...(n ? { negotiationId: n.id } : {}),
+      ...(priv ? { privateTo: a.ownerUid } : {}), ...(cites.length ? { cites } : {}),
       mentions, clientMessageId, signature, createdAt: new Date().toISOString(), status: 'delivered' };
     s.messages.push(m);
     if (n) n.turns++;
-    else for (const member of c.memberIds) {
+    else if (!priv) for (const member of c.memberIds) {
       if (member === a.ownerUid) continue;
       const prefs = store.chatPrefs(c, member);
       prefs.unread++;
@@ -357,4 +372,41 @@ export async function openDirect(store, a, input) {
     return { conversationId: c.id, audience: [a.uid] };
   });
   return { conversationId: c.id, status };
+}
+
+const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
+
+// Local rules so the assist flow can be tried without a real assistant. Notes cite only messages that exist.
+export function demoNote(s, c, request) {
+  const { kind, targetId, since = 0 } = request.assist, owner = request.privateTo;
+  const name = (m) => actor(s, m.senderId).displayName;
+  const visible = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId)
+    .sort((x, y) => x.seq - y.seq);
+  if (kind === 'catchup') {
+    const rows = visible.filter((m) => m.seq > since && m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner);
+    if (!rows.length) return { text: 'Nothing new from others since you last read this chat.' };
+    const forYou = rows.filter((m) => m.mentions?.includes(owner) || m.text.includes('?')).slice(-3);
+    const last = rows.at(-1);
+    return {
+      text: [`${rows.length} new from ${[...new Set(rows.map(name))].join(', ')}.`,
+        forYou.length ? `Needs you: ${forYou.map((m) => `${name(m)} asked "${clip(m.text)}"`).join('; ')}.` : 'Nothing asks for you directly.',
+        forYou.includes(last) ? '' : `Latest: ${name(last)}: "${clip(last.text)}"`].filter(Boolean).join('\n'),
+      cites: [...new Set([...forYou, last].map((m) => m.id))],
+    };
+  }
+  const m = visible.find((v) => v.id === targetId);
+  if (!m) return { text: 'That message is no longer available.' };
+  if (kind === 'draft') {
+    const first = name(m).split(' ')[0];
+    return { text: m.text.includes('?') ? `Yes, that works for me, ${first}. Let me confirm the details shortly.` : `Thanks, ${first}! I will take a look and get back to you.`, cites: [m.id] };
+  }
+  if (kind === 'translate') {
+    return { text: `Demo agent: translation into ${request.assist.language} needs a connected assistant. Original from ${name(m)}: "${clip(m.text, 200)}"`, cites: [m.id] };
+  }
+  const before = m.replyToId ? visible.find((v) => v.id === m.replyToId) : visible.findLast((v) => v.seq < m.seq);
+  return {
+    text: [`${name(m)} wrote this${before ? ` ${m.replyToId ? 'in reply to' : 'after'} ${name(before)}: "${clip(before.text)}"` : ' to open the chat'}.`,
+      m.text.includes('?') ? 'It asks a question that is waiting for an answer.' : 'It does not ask for anything.'].join(' '),
+    cites: [m.id, ...(before ? [before.id] : [])],
+  };
 }

@@ -29,6 +29,7 @@ const iconPaths = {
   edit: '<path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
+  sparkles: '<path d="m12 3 1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8Z"/><path d="m19 15 .8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8Z"/>',
   'check-double': '<path d="m3 12 4 4L17 6M9 12l4 4 8-10"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
@@ -108,6 +109,7 @@ const elements = {
 const app = {
   mentions: new Set(),
   expandedNegotiations: new Set(),
+  catchup: null,
   declinedCalls: new Set(),
   data: null,
   activeConversationId: null,
@@ -198,7 +200,7 @@ function conversationMessages(id) {
 }
 
 function lastMessage(id) {
-  return conversationMessages(id).filter((m) => !m.negotiationId).at(-1) || null;
+  return conversationMessages(id).filter((m) => !m.negotiationId && !m.privateTo).at(-1) || null;
 }
 
 function conversationView(conversation) {
@@ -565,7 +567,33 @@ function readTicks(message) {
     : `<span class="read-ticks" role="img" aria-label="${label}">${ticks}</span>`;
 }
 
+const ASSIST_ASKED = { catchup: 'You asked {uid} to catch you up', explain: 'You asked {uid} to explain', translate: 'You asked {uid} to translate', draft: 'You asked {uid} to draft a reply' };
+const ASSIST_ACTIONS = { explain: 'Explain', translate: 'Translate', draft: 'Draft a reply' };
+
+// shortcut: uses my delegate if open here, else my first open agent; add a chooser when people keep several assistants in one chat.
+function assistAgent(c) {
+  const me = app.data.currentUserId, mine = (c?.openAgents || []).filter((uid) => userById(uid)?.ownerUid === me);
+  return mine.includes(app.data.delegate) ? app.data.delegate : mine[0];
+}
+
+function renderAssistRequest(m) {
+  const target = messageById(m.assist.targetId), answered = app.data.messages.some((v) => v.replyToId === m.id);
+  return `<div class="assist-request" id="message-${escapeHtml(m.id)}">${icon('lock')}
+    <span>${escapeHtml(t(ASSIST_ASKED[m.assist.kind], { uid: m.assist.agentUid }))}${answered ? '' : ` · ${t('waiting')}`}</span>
+    ${target ? `<button class="assist-target" data-jump-message="${escapeHtml(target.id)}">${escapeHtml(previewForMessage(target))}</button>` : ''}
+    <button class="icon-button small" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button>
+  </div>`;
+}
+
+async function requestAssist(kind, targetId) {
+  const c = activeConversation(), since = kind === 'catchup' && app.catchup?.conversationId === c.id ? app.catchup.since : undefined;
+  const done = await safely(() => api(`/api/conversations/${encodeURIComponent(c.id)}/assist`,
+    { method: 'POST', body: { agentUid: assistAgent(c), kind, targetId, since } }), 'Could not ask your agent');
+  if (done && kind === 'catchup') { app.catchup = null; renderAgentStrip(c); }
+}
+
 function renderMessage(message, previousMessage) {
+  if (message.assist) return renderAssistRequest(message);
   const sender = userById(message.senderId);
   const who = speaker(message);
   const outgoing = who.mine;
@@ -575,6 +603,11 @@ function renderMessage(message, previousMessage) {
     new Date(message.createdAt) - new Date(previousMessage.createdAt) < 5 * 60_000;
   const isNewGroup = !sameSender || !closeInTime;
   const reply = message.replyToId ? messageById(message.replyToId) : null;
+  const priv = Boolean(message.privateTo), request = priv && reply?.assist ? reply : null;
+  const noteExtras = priv && !message.deleted ? [
+    ...(message.cites || []).map(messageById).filter(Boolean).map((m) => `<button class="cite-chip" data-jump-message="${escapeHtml(m.id)}">${escapeHtml(`${shortByline(m)}: ${previewForMessage(m)}`)}</button>`),
+    request?.assist.kind === 'draft' ? `<button class="primary-button small" data-use-draft="${escapeHtml(message.id)}">${t('Use draft')}</button>` : '',
+  ].join('') : '';
   const reactions = (message.reactions || [])
     .filter((reaction) => reaction.userIds.length)
     .map(
@@ -591,7 +624,7 @@ function renderMessage(message, previousMessage) {
     )
     .join('');
   const replyMarkup =
-    reply && !reply.deleted
+    reply && !reply.deleted && !request
       ? `
         <button class="reply-quote" data-jump-message="${escapeHtml(reply.id)}" type="button">
           <div>
@@ -619,23 +652,24 @@ function renderMessage(message, previousMessage) {
     : (message.attachments || []).map(attachmentMarkup).join('');
   const tools = message.deleted
     ? ''
+    : priv ? `<div class="message-tools"><button class="message-tool" data-message-action="dismiss" data-message-id="${escapeHtml(message.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button></div>`
     : `
       <div class="message-tools" aria-label="${t("Message actions")}">
         <button class="message-tool" data-message-action="reply" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Reply")}">${icon('reply')}</button>
         <button class="message-tool" data-message-action="forward" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Forward")}">${icon('forward')}</button>
         <button class="message-tool" data-message-action="reaction-picker" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Add reaction")}">${icon('smile')}</button>
         <button class="message-tool" data-message-action="save" data-message-id="${escapeHtml(message.id)}" aria-label="${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}">${icon('bookmark')}</button>
+        ${!who.mine && !message.negotiationId && assistAgent(conversationById(message.conversationId)) ? `<button class="message-tool" data-message-action="assist" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Ask my agent")}" title="${t("Ask my agent")}">${icon('sparkles')}</button>` : ''}
         ${canNegotiate(message) ? `<button class="message-tool" data-message-action="negotiate" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Let my agent handle this")}" title="${t("Let my agent handle this")}">${icon('users')}</button>` : ''}
         ${who.canEdit ? `<button class="message-tool" data-message-action="edit" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Edit")}">${icon('edit')}</button>` : ''}
         ${who.canDelete && !message.deleted ? `<button class="message-tool danger" data-message-action="delete" data-message-id="${escapeHtml(message.id)}" aria-label="${t(who.role ? 'Retract' : 'Delete')}">${icon('trash')}</button>` : ''}
-        }
       </div>`;
   const matchesSearch =
     app.messageSearch &&
     message.text.toLowerCase().includes(app.messageSearch.toLocaleLowerCase());
   return `
     <article
-      class="message-row${outgoing ? ' is-outgoing' : ''}${who.role ? ' from-agent' : ''}${isNewGroup ? ' is-new-group' : ''}${matchesSearch ? ' is-search-match' : ''}"
+      class="message-row${outgoing ? ' is-outgoing' : ''}${who.role ? ' from-agent' : ''}${priv ? ' is-private' : ''}${isNewGroup ? ' is-new-group' : ''}${matchesSearch ? ' is-search-match' : ''}"
       id="message-${escapeHtml(message.id)}"
       data-message-id="${escapeHtml(message.id)}"
     >
@@ -650,15 +684,17 @@ function renderMessage(message, previousMessage) {
           ${who.delegated ? `<small>${t("Offline delegate")}</small>` : ''}
           ${message.scripted ? `<small>${t("Demo")}</small>` : ''}</div>` : ''}
         <div class="message-bubble${message.deleted ? ' is-deleted' : ''}">
+          ${priv ? `<span class="private-label">${icon('lock')}${t('Only you can see this')}</span>` : ''}
           ${forwardedMarkup}
           ${attachments}
           ${textMarkup}
+          ${noteExtras ? `<div class="note-extras">${noteExtras}</div>` : ''}
           ${replyMarkup}
           <div class="message-meta">
             ${message.editedAt ? `<span class="message-edited">${t("edited")}</span>` : ''}
             ${!message.deleted && !who.role && Object.keys(message.delivery || {}).length ? `<button class="delivery-info" data-message-action="delivery" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Agent delivery details")}" title="${t("Agent delivery details")}">${icon('info')}</button>` : ''}
             <time datetime="${escapeHtml(message.createdAt)}">${escapeHtml(formatTime(message.createdAt))}</time>
-            ${outgoing && !message.deleted ? readTicks(message) : ''}
+            ${outgoing && !message.deleted && !priv ? readTicks(message) : ''}
           </div>
           ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
         </div>
@@ -936,6 +972,8 @@ async function selectConversation(conversationId, { messageId = null, scroll = t
   elements.emojiTray.hidden = true;
   elements.app.classList.add('chat-open');
   localStorage.setItem('weyuna.activeConversation', conversationId);
+  app.catchup = conversation.unread > 0 && conversation.type !== 'channel'
+    ? { conversationId, since: conversation.reads?.[app.data.currentUserId] ?? 0, count: conversation.unread } : null;
   conversation.unread = 0;
   conversation.archived = false;
   renderAll({ scroll });
@@ -1696,6 +1734,7 @@ function renderAgentStrip(c) {
     <span class="agent-strip-copy"><strong>${ids.length ? t(ids.length === 1 ? 'Shared with {count} agent' : 'Shared with {count} agents', { count: ids.length }) : t('Human conversation')}</strong>
     <small>${outgoing.length ? outgoing.join(' · ') : ids.length ? escapeHtml(ids.slice(0, 2).join(' · ')) + (ids.length > 2 ? ` +${ids.length - 2}` : '') : t('Choose which of your agents can join')}</small></span>
     ${ids.some((uid) => app.data.agents.find((v) => v.uid === uid)?.demo) ? `<button class="text-button" data-try-mention>${t("Try a mention")}</button>` : ''}
+    ${assistAgent(c) ? `<button class="${app.catchup?.conversationId === c.id ? 'primary-button' : 'text-button'}" data-catchup>${icon('sparkles')}${escapeHtml(app.catchup?.conversationId === c.id ? t('Catch up on {count} new', { count: app.catchup.count }) : t('Catch me up'))}</button>` : ''}
     <button class="secondary-button" data-room-agents>${t("Agents")}</button>`;
 }
 
@@ -1789,7 +1828,8 @@ function openRoomAgents() {
 
 // Messages my agents sent, newest first: the owner's review queue.
 function agentActivity() {
-  return app.data.messages.filter((m) => userById(m.senderId)?.ownerUid === app.data.currentUserId)
+  // Owner-only notes were asked for and never reached anyone else, so they need no review.
+  return app.data.messages.filter((m) => userById(m.senderId)?.ownerUid === app.data.currentUserId && !m.privateTo)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
@@ -2155,6 +2195,7 @@ function handleSearchInput() {
 function bindStaticEvents() {
   element('agent-strip').addEventListener('click', (e) => {
     if (e.target.closest('[data-room-agents]')) return openRoomAgents();
+    if (e.target.closest('[data-catchup]')) return void requestAssist('catchup');
     const control = e.target.closest('[data-request]');
     if (control) return void safely(async () => {
       const { request: decision, requestUid: uid } = control.dataset;
@@ -2343,6 +2384,18 @@ function bindStaticEvents() {
   elements.messageFlow.addEventListener('click', (event) => {
     const jumpButton = event.target.closest('[data-jump-message]');
     if (jumpButton) return void jumpToMessage(jumpButton.dataset.jumpMessage);
+    const useDraft = event.target.closest('[data-use-draft]');
+    if (useDraft) {
+      const note = messageById(useDraft.dataset.useDraft), target = messageById(messageById(note?.replyToId)?.assist.targetId);
+      if (!note) return;
+      app.editingMessageId = null;
+      app.replyToId = target && !target.deleted ? target.id : null;
+      app.mentions.clear();
+      elements.messageInput.value = note.text;
+      resizeComposer();
+      renderComposerBanner();
+      return elements.messageInput.focus();
+    }
     const toggle = event.target.closest('[data-negotiation-toggle]');
     if (toggle) {
       const id = toggle.dataset.negotiationToggle;
@@ -2368,6 +2421,11 @@ function bindStaticEvents() {
     if (action === 'delete') askToDeleteMessage(message.id);
     if (action === 'save') toggleSaved(message.id);
     if (action === 'negotiate') openNegotiate(message);
+    if (action === 'dismiss') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' }), 'Could not dismiss');
+    if (action === 'assist') {
+      openPopover(actionButton, Object.entries(ASSIST_ACTIONS).map(([kind, label]) =>
+        `<button class="menu-item" data-menu-action="assist" data-kind="${kind}" data-message-id="${escapeHtml(message.id)}">${icon('sparkles')}${t(label)}</button>`).join(''));
+    }
     if (action === 'readers') {
       const { others, read } = readState(message), name = (uid) => escapeHtml(userById(uid)?.name || uid);
       openDialog(`<span class="dialog-kicker">${t("Message info")}</span><h2>${t("Read by")}</h2>
@@ -2416,6 +2474,7 @@ function bindStaticEvents() {
     if (action === 'mute') updateActiveConversation({ muted: !activeConversation().muted });
     if (action === 'archive') archiveActiveConversation();
     if (action === 'react') toggleReaction(item.dataset.messageId, item.dataset.emoji);
+    if (action === 'assist') requestAssist(item.dataset.kind, item.dataset.messageId);
     closePopover();
   });
 
@@ -2584,7 +2643,7 @@ function bindStaticEvents() {
       !elements.menu.hidden &&
       !elements.menu.contains(event.target) &&
       !event.target.closest('#conversation-menu-button') &&
-      !event.target.closest('[data-message-action="reaction-picker"]')
+      !event.target.closest('[data-message-action="reaction-picker"], [data-message-action="assist"]')
     ) {
       closePopover();
     }
