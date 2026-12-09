@@ -20,11 +20,11 @@ export function mentionChoices(chat, users, viewer, query) {
     const match = keys.some((s) => s.includes(q));
     if (scope === null && match && (!self || agents.length)) {
       rows.push({ uid: u.id, branch: !!agents.length, label: self ? u.name + t(' (you)') : u.name,
-        note: `@${u.id} · ${agents.length ? t(agents.length === 1 ? '{count} agent ›' : '{count} agents ›', { count: agents.length }) : t(u.online ? 'Person' : 'Offline')}`,
+        note: `@${u.id} · ${[u.status?.text, agents.length ? t(agents.length === 1 ? '{count} agent ›' : '{count} agents ›', { count: agents.length }) : !u.status && t(u.online ? 'Person' : 'Offline')].filter(Boolean).join(' · ')}`,
         rank: keys.includes(q) ? 0 : keys.some((s) => s.startsWith(q)) ? 1 : 2 });
     }
     if (scope !== null && q === `${u.id}/` && !self) {
-      rows.push({ uid: u.id, label: u.name, note: t(u.online ? 'Person' : 'Person · offline'), rank: 0 });
+      rows.push({ uid: u.id, label: u.name, note: u.status?.text || t(u.online ? 'Person' : 'Person · offline'), rank: 0 });
     }
     if (!q) continue;
     for (const uid of agents) {

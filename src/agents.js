@@ -117,7 +117,7 @@ function delivery(store, c, m, a) {
   if (m.mentions?.includes(a.uid)) return 'mentioned';
   // A message nobody was mentioned in, or one that mentions the absent owner, may go to their delegate.
   if ((!m.mentions?.length || m.mentions.includes(a.ownerUid)) && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
-      !store.isOnline(a.ownerUid) && (c.type === 'direct' || c.allowDelegatedReplies)) return 'delegation_candidate';
+      store.isAway(a.ownerUid) && (c.type === 'direct' || c.allowDelegatedReplies)) return 'delegation_candidate';
   return 'context';
 }
 
@@ -249,7 +249,7 @@ export function participants(store, c, params) {
   const rows = [...c.memberIds, ...store.state.agents.filter((a) => accessible(c, a)).map((a) => a.uid)]
     .map((uid) => actor(store.state, uid)).filter((v) => `${v.uid} ${v.displayName}`.toLowerCase().includes(q));
   return { participants: rows.slice(offset, offset + limit).map((v) => ({ ...v, online: store.isOnline(v.uid),
-    mentionable: true })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
+    mentionable: true, ...(v.type === 'human' ? { status: store.statusOf(v.uid) } : {}) })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
 }
 
 export function negotiationView(s, c, n) {
@@ -436,4 +436,13 @@ export function shelfText(s, c, now = Date.now()) {
     `Open tasks: ${open.map((o) => `${name(o.assignee)}: "${clip(o.text, 60)}"${due(o)}`).join('; ') || 'none'}.`,
     done.length ? `Done: ${done.map((o) => `"${clip(o.text, 60)}"`).join('; ')}.` : '',
     waiting.length ? `Waiting for confirmation: ${waiting.length}.` : ''].filter(Boolean).join('\n');
+}
+
+// Median time between a message that asked this agent (a mention or an away delegation) and its reply, over its last 20 replies.
+export function typicalReply(s, uid) {
+  const delays = s.messages.filter((m) => m.senderId === uid && m.replyToId && !m.privateTo && !m.negotiationId).slice(-20).map((m) => {
+    const asked = s.messages.find((v) => v.id === m.replyToId);
+    return ['mentioned', 'delegation_candidate'].includes(asked?.delivery?.[uid]) ? Date.parse(m.createdAt) - Date.parse(asked.createdAt) : null;
+  }).filter((d) => d !== null && d >= 0).sort((x, y) => x - y);
+  return delays.length ? delays[delays.length >> 1] : null;
 }

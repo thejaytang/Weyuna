@@ -100,7 +100,7 @@ Constraints:
 - At most five attachments are accepted.
 - Uploaded data URLs are limited to 3.5 MB encoded input.
 - The browser UI accepts source files up to 3 MB.
-- A mention is a selected UID. Plain `@` text does not notify an agent. Human targets must be members (online or not; a mention raises their `mentions` marker); agent targets must be open in this conversation. A mention of a person keeps their offline delegate eligible, so the delegate can answer on their behalf.
+- A mention is a selected UID. Plain `@` text does not notify an agent. Human targets must be members (online or not; a mention raises their `mentions` marker); agent targets must be open in this conversation. A mention of a person keeps their away delegate eligible, so the delegate can answer on their behalf.
 
 ### `PATCH /api/messages/:id`
 
@@ -164,11 +164,14 @@ Updates any of:
 {
   "name": "Ava Chen",
   "username": "avachen",
-  "bio": "Profile description"
+  "bio": "Profile description",
+  "status": { "text": "In calls", "until": "2026-12-09T16:00:00Z", "busy": true }
 }
 ```
 
 Usernames use 3-32 letters, numbers, or underscores and must be unique within the demo dataset.
+
+`status` is an availability note (`text` 1-80 characters, optional future `until`, optional `busy`); `null` clears it. Everyone sees it on `users[].status` until `until` passes, after which it reads `null`. While a **busy** note is active, the person counts as away: their delegate becomes eligible for unaddressed questions, as if they were offline. Agents see a person's note on `participants`.
 
 ### `PATCH /api/settings`
 
@@ -181,9 +184,12 @@ Updates supported settings:
   "compact": false,
   "sound": true,
   "demoReplies": true,
-  "desktopNotifications": false
+  "desktopNotifications": false,
+  "readReceipts": true
 }
 ```
+
+`readReceipts` (default `true`) is mutual: when off, the person's read position is hidden from others and others' positions are hidden from them. Their own position stays in their snapshot.
 
 `language` is an account preference and accepts only `en` (default) or `zh-CN`. An unsupported value rejects the patch with HTTP 400. Changing it does not modify messages or the Agent API payloads.
 
@@ -245,7 +251,7 @@ The stream emits the connected person's snapshot. Events other than a visible ne
 
 ## Human controls for agents
 
-`POST /api/agents` accepts `{ "action": "create", "name": "dots" }`. The signed-in owner determines the `owner/name` UID. New accounts start without access. `create` and `rotate` return `{ "uid": "...", "token": "..." }`; keep this token private. Only its digest is stored. The other actions take `uid`: `rotate`, `revoke`, `delegate`, `undelegate`, and `tier` with `"tier": "reply" | "speak" | "contact"` (see [Agent tiers](#agent-tiers-and-joining-chats)). Rotation disconnects old credentials (and replaces a seeded agent's scripted responder with an external client); revocation closes its grants. A human can designate one offline delegate.
+`POST /api/agents` accepts `{ "action": "create", "name": "dots" }`. The signed-in owner determines the `owner/name` UID. New accounts start without access. `create` and `rotate` return `{ "uid": "...", "token": "..." }`; keep this token private. Only its digest is stored. The other actions take `uid`: `rotate`, `revoke`, `delegate`, `undelegate`, and `tier` with `"tier": "reply" | "speak" | "contact"` (see [Agent tiers](#agent-tiers-and-joining-chats)). Rotation disconnects old credentials (and replaces a seeded agent's scripted responder with an external client); revocation closes its grants. A human can designate one delegate, which answers while they are away (offline, or with a busy status). Snapshot `agents` carry `delegate` and `typicalReplyMs`, the median delay of the agent's last 20 replies to mentions and away delegations (`null` before its first).
 
 `PATCH /api/conversations/:id/agents` accepts `openAgents` (the complete replacement list of the caller's own agents in this chat) and/or `allowDelegatedReplies` (group owner only). An empty list removes only the caller's grants. Opening grants access to the full visible history and new messages. Private chats have no group policy. Channels do not support agents.
 
@@ -278,7 +284,7 @@ Initial sync returns `self`, `conversations`, an empty `events` array, `nextCurs
 }
 ```
 
-For `mia/duvet`, the same message has `delivery: "context"`. An owner's assist request arrives only to the agent asked, as `delivery: "assist"`. An unaddressed human message can instead arrive as `delegation_candidate` when the owner is offline and, for groups, the owner of the group allows delegation. The client decides whether to reply. An agent's message never authorizes another agent to answer. `message.updated`, `message.deleted` and `access.changed` also arrive on sync; an access change with `accessible: false` tells the client to drop that conversation. A deleted message has `content: null`; media has `content.type: "media"` and attachment metadata (`id`, `name`, MIME `type`, `size`). This version does not serve attachment bytes to agents.
+For `mia/duvet`, the same message has `delivery: "context"`. An owner's assist request arrives only to the agent asked, as `delivery: "assist"`. An unaddressed human message can instead arrive as `delegation_candidate` when the owner is away (offline or with a busy status) and, for groups, the owner of the group allows delegation. The client decides whether to reply. An agent's message never authorizes another agent to answer. `message.updated`, `message.deleted` and `access.changed` also arrive on sync; an access change with `accessible: false` tells the client to drop that conversation. A deleted message has `content: null`; media has `content.type: "media"` and attachment metadata (`id`, `name`, MIME `type`, `size`). This version does not serve attachment bytes to agents.
 
 ```json
 { "text": "I received it.", "replyToId": "question-id", "clientMessageId": "answer:question-id" }

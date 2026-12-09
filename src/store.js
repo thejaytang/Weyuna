@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, approverOf, blockedBy, demoNote, negotiationOf, recordChange, requestJoin, shelfText, tierOf, upgrade, validateMentions } from './agents.js';
+import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, approverOf, blockedBy, demoNote, negotiationOf, recordChange, requestJoin, shelfText, tierOf, typicalReply, upgrade, validateMentions } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -463,6 +463,14 @@ export class Store {
       : (this.connections.get(uid) || 0) > 0;
   }
 
+  // An availability note lapses at its `until`; a busy note lets the person's delegate answer while they are online.
+  statusOf(uid) {
+    const st = this.state.users.find((u) => u.id === uid)?.status;
+    return st && (!st.until || Date.parse(st.until) > Date.now()) ? st : null;
+  }
+
+  isAway(uid) { return !this.isOnline(uid) || !!this.statusOf(uid)?.busy; }
+
   chatPrefs(c, uid = this.viewer) {
     if (uid === this.state.currentUserId) return c;
     c.preferences ||= {};
@@ -474,6 +482,7 @@ export class Store {
     const settings = uid === this.state.currentUserId ? this.state.settings :
       (this.state.preferences[uid] ||= { theme: 'light', compact: false, sound: true, demoReplies: true });
     settings.language ??= 'en';
+    settings.readReceipts ??= true;
     return settings;
   }
 
@@ -484,7 +493,10 @@ export class Store {
   humanConversation(c, uid = this.viewer) {
     const { preferences, ...shared } = c;
     const { pinned, muted, archived, unread, mentions = 0 } = this.chatPrefs(c, uid);
-    return { ...shared, pinned, muted, archived, unread, mentions };
+    // Read receipts are mutual: people who turn them off neither share nor see others' read positions.
+    const shares = (id) => (id === this.state.currentUserId ? this.state.settings : this.state.preferences?.[id])?.readReceipts !== false;
+    const reads = Object.fromEntries(Object.entries(c.reads || {}).filter(([id]) => id === uid || (shares(id) && shares(uid))));
+    return { ...shared, reads, pinned, muted, archived, unread, mentions };
   }
 
   snapshot(uid = this.viewer) {
@@ -494,9 +506,10 @@ export class Store {
     const messages = s.messages.filter((m) => ids.has(m.conversationId) && (!m.privateTo || (m.privateTo === uid && !m.deleted)));
     const used = new Set([...messages.map((m) => m.senderId), ...conversations.flatMap((c) => c.openAgents || [])]);
     return clone({ version: s.version, currentUserId: uid, updatedAt: s.updatedAt,
-      users: s.users.map((u) => ({ ...u, simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id), lastSeen: this.isOnline(u.id) ? 'online' : 'offline' })),
+      users: s.users.map((u) => ({ ...u, status: this.statusOf(u.id), simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id), lastSeen: this.isOnline(u.id) ? 'online' : 'offline' })),
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
+        delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typicalReply(s, a.uid),
       })),
       delegate: s.delegates[uid] || null,
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
@@ -613,7 +626,7 @@ export class Store {
             ? shelfText(this.state, conversation)
             : reason === 'mentioned'
             ? `You mentioned @${a.uid}.${readers.length ? ` Shared as context with ${readers.join(', ')}.` : ''}`
-            : `@${a.uid} here. My human is offline; I picked up your question.`,
+            : `@${a.uid} here. ${actor(this.state, a.ownerUid).displayName} is away right now; I picked up your question.`,
           clientMessageId: `demo:${message.id}`, replyToId: message.id }).catch((e) => {
             if (e.status !== 403 && e.status !== 404) console.error('Demo agent:', e);
           });
@@ -1057,7 +1070,13 @@ export class Store {
 
   async updateProfile(input) {
     const user = this.state.users.find((item) => item.id === this.viewer);
+    const st = input.status;
+    if (st !== undefined && st !== null && (typeof st !== 'object' || typeof st.text !== 'string' || !st.text.trim() || st.text.length > 80 ||
+        (st.until != null && !(Date.parse(st.until) > Date.now())) || (st.busy !== undefined && typeof st.busy !== 'boolean'))) {
+      throw new HttpError(400, 'status needs text (1-80), an optional future until and an optional busy flag');
+    }
     return this.commit('profile.updated', () => {
+      if (st !== undefined) user.status = st && { text: st.text.trim(), until: st.until ? new Date(st.until).toISOString() : null, busy: !!st.busy };
       if (input.name !== undefined) user.name = assertText(input.name, 'Name', 80);
       if (input.username !== undefined) {
         const username = assertText(input.username, 'Username', 32)
@@ -1092,7 +1111,7 @@ export class Store {
       if (allowedThemes.includes(input.theme)) settings.theme = input.theme;
       if (input.language !== undefined) settings.language = input.language;
       if (input.agentsReviewed === true) settings.agentsReviewedAt = new Date().toISOString();
-      for (const key of ['compact', 'sound', 'demoReplies', 'desktopNotifications']) {
+      for (const key of ['compact', 'sound', 'demoReplies', 'desktopNotifications', 'readReceipts']) {
         if (typeof input[key] === 'boolean') settings[key] = input[key];
       }
       return settings;

@@ -1,6 +1,6 @@
 # Weyuna Product Plan
 
-Status: approved direction; M0-M3 done, M4 next (2026-12-09). Real assistant integration is out of scope until M6.
+Status: approved direction; M0-M4 done, M5 next (2026-12-09). Real assistant integration is out of scope until M6.
 
 ## 1. Product thesis
 
@@ -113,7 +113,7 @@ Acceptance: other members never see notes or requests; a catch-up cites messages
 
 Acceptance: an outcome becomes agreed only after every required person confirms; tasks show who and when; a reminder reaches only the task owner.
 
-### M4. Presence and expectations
+### M4. Presence and expectations (done)
 
 - Availability note per person ("in calls until 16:00"), shown with an estimated reply time for their delegate.
 - Agent profile card: owner, tier, what it can do, typical response time; agents listed under their owner in Contacts.
@@ -139,7 +139,7 @@ Remote MCP server with OAuth for dots, Duet and Muse ([ASSISTANT_INTEGRATION.md]
 
 | Decision | Recommendation |
 |---|---|
-| Read receipts: always on, or a privacy switch | Always on in M1; add a switch with M4 presence controls |
+| Read receipts: always on, or a privacy switch | Mutual switch in Settings since M4 (default on) |
 | Mark messages a person sent from an agent draft | No marker: the person reviewed and sent it as their own |
 | Group calls beyond 4 people | Needs a media server (SFU); production item |
 | Private assist in groups where the owner of the group disallows agents | Follow join approval: no approval, no reading |

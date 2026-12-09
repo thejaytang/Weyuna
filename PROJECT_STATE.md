@@ -1,6 +1,45 @@
 # Project State
 
-## 2026-12-09: M3, outcomes and alignment
+## 2026-12-09: M4, presence and expectations
+
+**Done.**
+- People set an availability note in **Settings > Status**: text, an optional end ("clear after"), and **Busy**.
+  - Notes expire on their own.
+  - A busy note makes the person count as away, so their delegate answers unaddressed questions even while they are online. This closes the gap in P3, where people are busy rather than offline.
+- A direct chat's header shows the other person's note, who answers for them while they are away, and that agent's usual reply time. Reply time is the median of its last 20 replies to mentions and away delegations; a new agent shows "No replies yet".
+- Agent names (in messages, the agent bar and Contacts) open a profile card: owner, tier, what it can do, reply time and the chats it shares with you.
+- **Contacts** shows each person's note and lists their agents.
+- The @ picker shows people's notes.
+- Read receipts have a mutual switch under Settings > Privacy.
+- On touch screens, tapping a message shows its actions. The agent bar wraps on phones.
+- "Offline delegate" is now "Away delegate".
+- The settings disclosure no longer claims that no device access is used.
+
+**Verified.**
+- `npm run check` passes; 34 tests pass. The new tests cover:
+  - busy delegation while online, expiry and status validation;
+  - mutual read receipts;
+  - the median reply time.
+- Browser walk-through (12 checks), with Ava and Mia on desktop and Ava on an iPhone 13 profile:
+  - status set from Settings, with Busy defaulting on and naming the delegate;
+  - Ava's header shows the note and who answers;
+  - `mia/dots` answers while Mia is online but busy, and the header then shows "within a minute";
+  - the profile card;
+  - the Contacts note and agent list;
+  - "Read" turns into "Sent" after Mia turns receipts off;
+  - tapping a message shows its actions on the phone, and the agent bar fits.
+- The M1-M3 and negotiation walk-throughs reran with no failures.
+- No console errors.
+
+**Not done.**
+- No note in group headers (it shows in Contacts and in the @ picker).
+- No switch to hide typing.
+- Reply time does not account for working hours.
+- Profile cards only cover agents visible to you (yours, or ones in chats you share).
+
+**Next:** M5, calls with agents.
+
+## 2026-12-09: M3, outcomes and alignment (historical)
 
 **Done.**
 - Anyone in a direct chat or group can turn a message into a **decision**, **plan** or **task**:

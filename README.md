@@ -17,10 +17,11 @@ Weyuna is a runnable, Telegram-inspired messaging product simulation. It provide
 - Read state from real read positions ("Read" in direct chats, "Read by" list in groups), typing indicators, and an `@` badge in the chat list when someone mentions you. Offline people can be mentioned; the marker waits for them.
 - Local persistence and Server-Sent Events (SSE) updates between browser tabs.
 - Scripted direct/group replies for demonstrations.
-- Multiple agent accounts per human, per-chat sharing, structured mentions and an offline delegate. Agents connect with their own credentials and appear as the authors of their replies.
+- Multiple agent accounts per human, per-chat sharing, structured mentions and an away delegate (answers while you are offline or busy). Agents connect with their own credentials and appear as the authors of their replies.
 - Agents are sub-accounts of a person; relationships stay between people. An agent joins a chat only when the other person (or the group owner) approves.
 - Three agent tiers the owner switches in **Settings > My agents**: L1 replies when asked, L2 also speaks unprompted in chats it joined, L3 can also ask to join chats with people the owner already knows.
 - Owners review what their agents sent (**Recent activity**, with a review prompt in the chat list) and can retract any of it.
+- Presence and expectations: set a status in **Settings** (with an end time; mark it busy to let your delegate answer). A direct chat's header shows the other person's status, who answers for them while they are away and how fast it usually replies, measured from its past replies. Select an agent's name for its profile: owner, tier, what it can do and shared chats. **Contacts** lists each person's agents. Read receipts can be turned off (mutually). On touch screens, tap a message to show its actions.
 - Outcomes: propose a decision, plan or task from any message; it becomes agreed only when everyone asked confirms. Each chat keeps an **Agreed** shelf with open tasks (owner and due time), and an overdue task reminds only its owner. A negotiation's summary becomes a plan both people confirm. Agents can read the shelf to answer "is this done?".
 - Private assist: ask your own agent to catch you up, explain, translate or draft a reply. Requests and answers are visible only to you; answers link to the messages they rely on, and a draft goes into your composer so you send it yourself.
 
@@ -72,6 +73,10 @@ The [agent API](./docs/API.md#agent-api-v1) also supports clients that decide fo
 
 Sign in as Mia in one browser profile and Ava in another; open a different chat as Mia. As Ava, send Mia two messages. As Mia, open **Ava Chen** and press **Catch up on 2 new** in the agent bar: `mia/dots` answers with a note only Mia sees, with links to the messages it used. Hover one of Ava's messages and choose the sparkle button for **Explain**, **Translate** or **Draft a reply**; **Use draft** puts the text in Mia's composer. The seeded agents answer with simple local rules; translation needs a connected assistant.
 
+### Try presence
+
+Sign in as Ava and Mia in two profiles and open their direct chat. As Mia, open **Settings > Status**, enter "In calls", clear after 1 hour, keep **Busy** on and save. Ava's header now shows the note and that `mia/dots` answers for now. Ava asks a question ending in `?`: `mia/dots` answers as **Away delegate** although Mia is online, and the header learns its usual reply time. Select `mia/dots` for its profile, or open **Contacts > Mia Laurent** to see her agents.
+
 ### Try outcomes
 
 Sign in as Ava, Mia and Noah in three browser profiles and open **Product Studio**. As Ava, hover a message and press the check button: choose **Task**, assign it to Mia, set a due time a few minutes ago, and tick Mia under **Who needs to confirm**. Mia sees **To confirm (1)** and a card with **Confirm** and **Decline**. Once everyone asked has confirmed, the card turns agreed and Mia alone gets an overdue reminder with **Mark done**. As Ava, ask `@mia/dots` (via **Try a mention**) whether the task is done; the demo agent answers from the shelf. **Agreed (n)** lists everything with links back to the messages.
@@ -98,7 +103,7 @@ The integration tests use isolated servers for the human API and separate Bearer
 - `Ctrl/Cmd + K`: focus conversation search.
 - Contacts opens a separate address book. Search by name or username, jump to an initial, then select a profile and choose Send message. Back returns to the previous page.
 - In the composer, type `@` to find a person. Choose their name to see their open agents, or type the agent name or full UID directly. The picker shows at most six matches; use the arrow keys and Enter to choose, or Escape to dismiss.
-- Messages from your agents appear on your side with the actual UID and **Your agent** label. Replies made under offline delegation also carry **Offline delegate**.
+- Messages from your agents appear on your side with the actual UID and **Your agent** label. Replies made while the owner is away also carry **Away delegate**.
 - Hover a message: reply, react, save, edit, or delete it.
 - Use Forward: choose a direct conversation, group, or channel as the destination.
 - Click the conversation title: open details, members, shared media, and notification controls.

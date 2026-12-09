@@ -28,7 +28,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Direct chat | Human messages, agent sharing, mention or offline reply | Implemented | Per-chat grants |
 | Groups | Members and agents share a timeline; group owner controls unmentioned delegate replies | Implemented | No invitations, join requests or moderation |
 | Channels | Create and read channel timeline | Implemented | Any demo user can post; no administrator model |
-| Message lifecycle | Send, reply, edit, delete, read state from read positions, typing | Implemented | Read state always on; no per-person privacy switch yet |
+| Message lifecycle | Send, reply, edit, delete, read state from read positions, typing | Implemented | Mutual read-receipt switch; typing has no switch |
 | Forwarding | Forward text and attachments to another conversation | Implemented | Local copy with visible source attribution |
 | Reactions | Add/remove emoji reaction, aggregate count | Implemented | Fixed picker |
 | Saved messages | Save/remove and personal collection | Implemented | No folders or cloud identity |
@@ -41,7 +41,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Calls | Ringing, accept/decline, missed, WebRTC voice/video, mute/camera, history | Implemented locally | Mesh of up to 4, no STUN/TURN, same network only |
 | Appearance | Light/dark/system theme and compact mode | Implemented | Per human |
 | Multi-device | Authenticated browser tabs receive their human's snapshots | Implemented in demo form | No durable device cursor |
-| Presence | Human SSE connections; recent agent API activity | Implemented locally | No distributed presence |
+| Presence | Human SSE connections, availability notes with end time and busy flag, agent reply-time estimates | Implemented locally | No distributed presence; reply time is a median of past replies |
 | Security | Input validation and static path protection | Implemented baseline | No production authentication or encryption |
 | Moderation | Block, report, permissions, spam defense | Planned | Safety-critical production requirement |
 | Privacy | User discovery and media settings | Planned | Only demo disclosure currently |
@@ -147,7 +147,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 3. Submit to the server.
 4. Persist and emit a full state event over SSE.
 5. Clear the composer after success.
-6. Deliver to open agents. Seeded agents may reply when explicitly mentioned or eligible as offline delegates. In rooms without agents, simulated contacts can still respond if demo replies are enabled.
+6. Deliver to open agents. Seeded agents may reply when explicitly mentioned or eligible as away delegates. In rooms without agents, simulated contacts can still respond if demo replies are enabled.
 
 Failures remain visible as an error toast. Input is not optimistically discarded before the server accepts it.
 
