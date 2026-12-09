@@ -113,7 +113,7 @@ export function validateMentions(store, c, input) {
 function delivery(store, c, m, a) {
   if (m.privateTo) return m.assist?.agentUid === a.uid ? 'assist' : 'context';
   if (m.negotiationId) return m.senderId !== a.uid && party(negotiationOf(c, m.negotiationId), a) ? 'negotiation' : 'context';
-  if (m.deleted || !c.memberIds.includes(m.senderId)) return 'context';
+  if (m.deleted || m.call || !c.memberIds.includes(m.senderId)) return 'context';
   if (m.mentions?.includes(a.uid)) return 'mentioned';
   // A message nobody was mentioned in, or one that mentions the absent owner, may go to their delegate.
   if ((!m.mentions?.length || m.mentions.includes(a.ownerUid)) && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
@@ -129,6 +129,7 @@ function messageView(state, m) {
     mentions: (m.mentions || []).map((uid) => actor(state, uid)), replyToId: m.replyToId ?? null,
     ...(m.negotiationId ? { negotiationId: m.negotiationId } : {}),
     ...(m.privateTo ? { private: true } : {}), ...(m.assist ? { assist: m.assist } : {}), ...(m.cites ? { cites: m.cites } : {}),
+    ...(m.call ? { call: m.call } : {}),
     ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deletedAt: m.deletedAt } : {}),
   };
 }
@@ -394,8 +395,9 @@ const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` :
 export function demoNote(s, c, request) {
   const { kind, targetId, since = 0 } = request.assist, owner = request.privateTo;
   const name = (m) => actor(s, m.senderId).displayName;
-  const visible = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId)
+  const visible = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call)
     .sort((x, y) => x.seq - y.seq);
+  if (kind === 'brief' || kind === 'recap') return callNote(s, c, request, visible);
   if (kind === 'catchup') {
     const rows = visible.filter((m) => m.seq > since && m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner);
     if (!rows.length) return { text: 'Nothing new from others since you last read this chat.' };
@@ -422,6 +424,26 @@ export function demoNote(s, c, request) {
     text: [`${name(m)} wrote this${before ? ` ${m.replyToId ? 'in reply to' : 'after'} ${name(before)}: "${clip(before.text)}"` : ' to open the chat'}.`,
       m.text.includes('?') ? 'It asks a question that is waiting for an answer.' : 'It does not ask for anything.'].join(' '),
     cites: [m.id, ...(before ? [before.id] : [])],
+  };
+}
+
+// A demo brief before a call, or a recap draft after it: built only from what is open in the chat, since nothing on the call is recorded.
+function callNote(s, c, request, visible) {
+  const { kind, sourceId } = request.assist, owner = request.privateTo, name = (uid) => actor(s, uid).displayName;
+  const open = (c.outcomes || []).filter((o) => o.status === 'proposed' || (o.kind === 'task' && o.status === 'agreed'));
+  const item = (o) => `"${clip(o.text, 60)}" (${o.status === 'proposed' ? 'waiting for confirmation' : `${name(o.assignee)}${o.due ? `, due ${o.due.slice(0, 10)}` : ''}`})`;
+  const shared = new Set(visible.map((m) => m.id)), cites = open.map((o) => o.sourceId).filter((id) => shared.has(id));
+  if (kind === 'recap') {
+    // The recap becomes a shared card, so it names everyone on the call rather than "the others".
+    const call = s.messages.find((m) => m.id === sourceId)?.call, names = (call?.participants ?? request.assist.with).map(name);
+    const all = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+    return { text: `Call with ${all}, ${Math.max(1, Math.round((call?.seconds ?? 0) / 60))} min.${open.length ? ` Open going in: ${open.map(item).join('; ')}.` : ''}`, cites };
+  }
+  const last = visible.findLast((m) => m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner);
+  return {
+    text: [`Call with ${request.assist.with.map(name).join(', ')}.`, open.length ? `Open here: ${open.map(item).join('; ')}.` : 'Nothing is open in this chat.',
+      last ? `Last from ${name(last.senderId)}: "${clip(last.text)}"` : ''].filter(Boolean).join('\n'),
+    cites: [...new Set([...cites, ...(last ? [last.id] : [])])],
   };
 }
 

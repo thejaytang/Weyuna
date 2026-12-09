@@ -1,6 +1,6 @@
 # Weyuna Product Plan
 
-Status: approved direction; M0-M4 done, M5 next (2026-12-09). Real assistant integration is out of scope until M6.
+Status: approved direction; M0-M5 done, M6 waits on hosting and test accounts (2026-12-09). Real assistant integration is out of scope until M6.
 
 ## 1. Product thesis
 
@@ -119,7 +119,7 @@ Acceptance: an outcome becomes agreed only after every required person confirms;
 - Agent profile card: owner, tier, what it can do, typical response time; agents listed under their owner in Contacts.
 - Mobile-friendly agent actions (not hover-only).
 
-### M5. Calls with agents
+### M5. Calls with agents (done)
 
 - Pre-call brief for each participant from their own agent (owner-only).
 - Post-call recap as an outcome proposal; confirmed by participants.

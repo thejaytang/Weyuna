@@ -409,6 +409,7 @@ async function safely(action, fallbackMessage = 'The action could not be complet
 
 function previewForMessage(message) {
   if (message.deleted) return message.retractedBy ? t('Retracted by {name}', { name: userById(message.retractedBy)?.name || message.retractedBy }) : t('Message deleted');
+  if (message.call) return callLabel(message.call);
   if (message.text) return message.text;
   const attachment = message.attachments?.[0];
   if (attachment?.type?.startsWith('image/')) return t('Photo');
@@ -614,7 +615,8 @@ function readTicks(message) {
     : `<span class="read-ticks" role="img" aria-label="${label}">${ticks}</span>`;
 }
 
-const ASSIST_ASKED = { catchup: 'You asked {uid} to catch you up', explain: 'You asked {uid} to explain', translate: 'You asked {uid} to translate', draft: 'You asked {uid} to draft a reply' };
+const ASSIST_ASKED = { catchup: 'You asked {uid} to catch you up', explain: 'You asked {uid} to explain', translate: 'You asked {uid} to translate', draft: 'You asked {uid} to draft a reply',
+  brief: 'Call brief from {uid}', recap: 'Recap draft from {uid}' };
 const ASSIST_ACTIONS = { explain: 'Explain', translate: 'Translate', draft: 'Draft a reply' };
 
 // shortcut: uses my delegate if open here, else my first open agent; add a chooser when people keep several assistants in one chat.
@@ -624,7 +626,7 @@ function assistAgent(c) {
 }
 
 function renderAssistRequest(m) {
-  const target = messageById(m.assist.targetId), answered = app.data.messages.some((v) => v.replyToId === m.id);
+  const target = messageById(m.assist.targetId ?? m.assist.sourceId), answered = app.data.messages.some((v) => v.replyToId === m.id);
   return `<div class="assist-request" id="message-${escapeHtml(m.id)}">${icon('lock')}
     <span>${escapeHtml(t(ASSIST_ASKED[m.assist.kind], { uid: m.assist.agentUid }))}${answered ? '' : ` · ${t('waiting')}`}</span>
     ${target ? `<button class="assist-target" data-jump-message="${escapeHtml(target.id)}">${escapeHtml(previewForMessage(target))}</button>` : ''}
@@ -681,17 +683,44 @@ function renderReminder(m) {
   </div>`;
 }
 
-function openProposeOutcome(message) {
+function callLabel(call) {
+  const kind = call.type === 'video' ? 'video' : 'voice';
+  if (call.status !== 'ended') return t(`${call.status === 'declined' ? 'Declined' : 'Missed'} ${kind} call`);
+  return t(kind === 'video' ? 'Video call · {duration}' : 'Voice call · {duration}', { duration: formatDuration(call.seconds || 0) });
+}
+
+// The latest note my agent answered a call request with: a brief before the call, a recap draft after it.
+function callNote(kind, match) {
+  const request = app.data.messages.findLast((m) => m.assist?.kind === kind && match(m.assist));
+  return request && app.data.messages.findLast((m) => m.replyToId === request.id && !m.deleted);
+}
+
+const recapOpen = (line) => !(conversationById(line.conversationId)?.outcomes || []).some((o) => o.sourceId === line.id && ['proposed', 'agreed', 'done'].includes(o.status));
+
+function renderCallLine(m) {
+  const me = app.data.currentUserId, recap = m.call.status === 'ended' && m.call.participants.includes(me) && recapOpen(m);
+  return `<div class="call-line is-${m.call.status}" id="message-${escapeHtml(m.id)}">${icon(m.call.type === 'video' ? 'video' : 'phone')}
+    <span>${escapeHtml(callLabel(m.call))}</span><time>${escapeHtml(formatTime(m.createdAt))}</time>
+    ${recap ? `<button class="text-button" data-propose-recap="${escapeHtml(m.id)}">${t('Propose recap')}</button>` : ''}
+  </div>`;
+}
+
+function openRecap(lineId) {
+  const line = messageById(lineId);
+  if (line) openProposeOutcome(line, callNote('recap', (a) => a.sourceId === lineId)?.text || '');
+}
+
+function openProposeOutcome(message, draft = message.text) {
   const c = conversationById(message.conversationId), me = app.data.currentUserId;
-  const author = userById(message.senderId)?.ownerUid ?? message.senderId;
-  openDialog(`<span class="dialog-kicker">${t('Outcome')}</span><h2>${t('Propose an outcome')}</h2>
-    <p class="dialog-subtitle">${t('It becomes agreed when everyone asked confirms.')}</p>
+  const author = userById(message.senderId)?.ownerUid ?? message.senderId, people = message.call?.participants ?? [author];
+  openDialog(`<span class="dialog-kicker">${t(message.call ? 'Call recap' : 'Outcome')}</span><h2>${t(message.call ? 'Propose a recap' : 'Propose an outcome')}</h2>
+    <p class="dialog-subtitle">${t(message.call ? 'Agents were not on the call; check the draft. It counts once everyone on the call confirms.' : 'It becomes agreed when everyone asked confirms.')}</p>
     <form id="outcome-form" class="outcome-form" data-message-id="${escapeHtml(message.id)}">
       <div class="outcome-kinds">${Object.entries(OUTCOME_LABELS).map(([kind, label], i) => `<label><input type="radio" name="kind" value="${kind}" ${i ? '' : 'checked'}> ${t(label)}</label>`).join('')}</div>
-      <label>${t('What')}<textarea name="text" maxlength="500" rows="3" required>${escapeHtml(message.text)}</textarea></label>
+      <label>${t('What')}<textarea name="text" maxlength="500" rows="3" required placeholder="${message.call ? t('What did you agree on the call?') : ''}">${escapeHtml(draft)}</textarea></label>
       <label data-task-only hidden>${t('Assignee')}<select name="assignee">${c.memberIds.map((uid) => `<option value="${escapeHtml(uid)}" ${uid === me ? 'selected' : ''}>${escapeHtml(personName(uid))}</option>`).join('')}</select></label>
       <label>${t('When or due (optional)')}<input type="datetime-local" name="due"></label>
-      ${c.type === 'group' ? `<fieldset><legend>${t('Who needs to confirm')}</legend>${c.memberIds.filter((uid) => uid !== me).map((uid) => `<label class="agent-choice"><input type="checkbox" name="people" value="${escapeHtml(uid)}" ${uid === author ? 'checked' : ''}> ${escapeHtml(personName(uid))}</label>`).join('')}</fieldset>` : ''}
+      ${c.type === 'group' ? `<fieldset><legend>${t('Who needs to confirm')}</legend>${c.memberIds.filter((uid) => uid !== me).map((uid) => `<label class="agent-choice"><input type="checkbox" name="people" value="${escapeHtml(uid)}" ${people.includes(uid) ? 'checked' : ''}> ${escapeHtml(personName(uid))}</label>`).join('')}</fieldset>` : ''}
       <div class="dialog-actions"><button type="button" class="secondary-button" data-dialog-action="close">${t('Cancel')}</button>
       <button class="primary-button" type="submit">${t('Propose')}</button></div>
     </form>`);
@@ -712,6 +741,7 @@ function openShelf(c) {
 function renderMessage(message, previousMessage) {
   if (message.assist) return renderAssistRequest(message);
   if (message.reminder) return renderReminder(message);
+  if (message.call) return renderCallLine(message);
   const sender = userById(message.senderId);
   const who = speaker(message);
   const outgoing = who.mine;
@@ -725,6 +755,8 @@ function renderMessage(message, previousMessage) {
   const noteExtras = priv && !message.deleted ? [
     ...(message.cites || []).map(messageById).filter(Boolean).map((m) => `<button class="cite-chip" data-jump-message="${escapeHtml(m.id)}">${escapeHtml(`${shortByline(m)}: ${previewForMessage(m)}`)}</button>`),
     request?.assist.kind === 'draft' ? `<button class="primary-button small" data-use-draft="${escapeHtml(message.id)}">${t('Use draft')}</button>` : '',
+    request?.assist.kind === 'recap' && messageById(request.assist.sourceId) && recapOpen(messageById(request.assist.sourceId))
+      ? `<button class="primary-button small" data-propose-recap="${escapeHtml(request.assist.sourceId)}">${t('Use as recap')}</button>` : '',
   ].join('') : '';
   const reactions = (message.reactions || [])
     .filter((reaction) => reaction.userIds.length)
@@ -1602,6 +1634,11 @@ function openSettings() {
         <span class="setting-copy"><strong>${t("Read receipts")}</strong><small>${t("When off, others do not see when you have read their messages, and you do not see theirs.")}</small></span>
         <span class="switch-control"><input type="checkbox" data-setting="readReceipts" ${settings.readReceipts !== false ? 'checked' : ''} /><span class="switch"></span></span>
       </label>
+      <label class="setting-row">
+        ${icon('phone')}
+        <span class="setting-copy"><strong>${t("Call briefs and recaps")}</strong><small>${t("Your own agent privately briefs you before a call and drafts a recap after it. Nothing on the call is recorded.")}</small></span>
+        <span class="switch-control"><input type="checkbox" data-setting="callBriefs" ${settings.callBriefs !== false ? 'checked' : ''} /><span class="switch"></span></span>
+      </label>
     </section>
     <section class="settings-section">
       <h3>${t("Demo behavior")}</h3>
@@ -2128,6 +2165,16 @@ function showCallScreen(call, label) {
   element('toggle-microphone').classList.add('is-active');
   element('toggle-camera').classList.toggle('is-active', call.type === 'video');
   element('toggle-camera').hidden = call.type !== 'video';
+  renderCallBrief();
+}
+
+// My agent's brief for the call I am in, beside the call; only I see it.
+function renderCallBrief() {
+  const box = element('call-brief'), note = app.call?.id && callNote('brief', (a) => a.callId === app.call.id);
+  box.hidden = !note;
+  if (!note || box.dataset.noteId === note.id) return;
+  box.dataset.noteId = note.id;
+  box.innerHTML = `<summary>${icon('lock')}${escapeHtml(t('Brief from {name} · only you see this', { name: userById(note.senderId)?.name || note.senderId }))}</summary><p>${escapeHtml(note.text)}</p>`;
 }
 
 async function enterCall(call) {
@@ -2270,19 +2317,23 @@ function renderIncomingCall() {
   const call = !app.call && app.data.calls.find((v) => v.status === 'ringing' && v.invited?.includes(me) &&
     !v.joined.includes(me) && !v.declined.includes(me) && !app.declinedCalls.has(v.id));
   sheet.hidden = !call;
-  if (!call || sheet.dataset.callId === call.id) return;
-  sheet.dataset.callId = call.id;
+  const brief = call && callNote('brief', (a) => a.callId === call.id), key = call && `${call.id}:${brief?.id || ''}`;
+  if (!call || sheet.dataset.key === key) return;
+  const ringing = sheet.dataset.callId !== call.id;
+  Object.assign(sheet.dataset, { callId: call.id, key });
   const view = conversationView(conversationById(call.conversationId)), caller = userById(call.startedBy)?.name || call.startedBy;
   sheet.innerHTML = `${avatarMarkup(view)}<span class="incoming-copy"><strong>${escapeHtml(view.title)}</strong>
-    <small>${escapeHtml(t(call.type === 'video' ? '{name} is video calling' : '{name} is calling', { name: caller }))}</small></span>
+    <small>${escapeHtml(t(call.type === 'video' ? '{name} is video calling' : '{name} is calling', { name: caller }))}</small>
+    ${brief ? `<small class="incoming-brief" title="${escapeHtml(brief.text)}">${icon('lock')}${escapeHtml(brief.text.split('\n').slice(1).join(' ') || brief.text)}</small>` : ''}</span>
     <button class="call-control end-call" data-call-decline="${escapeHtml(call.id)}" aria-label="${t("Decline")}">${icon('phone')}</button>
     <button class="call-control accept-call" data-call-accept="${escapeHtml(call.id)}" aria-label="${t("Accept")}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>`;
-  if (app.data.settings.sound) playTone();
+  if (ringing && app.data.settings.sound) playTone();
 }
 
 // Follow the server's view of my call: others leaving, or the call ending, declined or missed.
 function syncCall() {
   renderIncomingCall();
+  renderCallBrief();
   if (!app.call?.id) return;
   const call = currentCall();
   if (!call || !['ringing', 'active'].includes(call.status)) {
@@ -2561,6 +2612,8 @@ function bindStaticEvents() {
       elements.messageFlow.querySelectorAll('.is-touched').forEach((row) => row.classList.remove('is-touched'));
       if (!open) bubble.classList.add('is-touched');
     }
+    const recapButton = event.target.closest('[data-propose-recap]');
+    if (recapButton) return openRecap(recapButton.dataset.proposeRecap);
     const useDraft = event.target.closest('[data-use-draft]');
     if (useDraft) {
       const note = messageById(useDraft.dataset.useDraft), target = messageById(messageById(note?.replyToId)?.assist.targetId);

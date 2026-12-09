@@ -135,6 +135,14 @@ const zh = {
   Save: '保存', 'Clear status': '清除状态', 'Could not save your status': '无法保存状态', 'Status saved': '状态已保存', 'Status cleared': '状态已清除',
   'People who turned off read receipts are not shown.': '关闭了已读回执的人不会显示在这里。',
   'Could not update the outcome': '无法更新结果', 'Could not propose the outcome': '无法提议结果',
+  'Call brief from {uid}': '{uid} 的通话简报', 'Recap draft from {uid}': '{uid} 的通话纪要草稿',
+  'Voice call · {duration}': '语音通话 · {duration}', 'Video call · {duration}': '视频通话 · {duration}',
+  'Missed voice call': '未接语音通话', 'Missed video call': '未接视频通话', 'Declined voice call': '已拒绝的语音通话', 'Declined video call': '已拒绝的视频通话',
+  'Propose recap': '提议纪要', 'Use as recap': '用作纪要', 'Call recap': '通话纪要', 'Propose a recap': '提议通话纪要',
+  'Agents were not on the call; check the draft. It counts once everyone on the call confirms.': 'Agent 没有参与通话，请核对草稿。通话中每个人都确认后才算数。',
+  'What did you agree on the call?': '你们在通话里定了什么？', 'Brief from {name} · only you see this': '{name} 的简报 · 仅你可见',
+  'Call briefs and recaps': '通话简报与纪要',
+  'Your own agent privately briefs you before a call and drafts a recap after it. Nothing on the call is recorded.': '你自己的 Agent 会在通话前私下给你简报，通话后起草纪要。通话内容不会被录制。',
 };
 
 export let language = 'en';

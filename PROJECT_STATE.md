@@ -1,6 +1,51 @@
 # Project State
 
-## 2026-12-09: M4, presence and expectations
+## 2026-12-09: M5, calls with agents
+
+**Done.**
+- When a call rings, the caller and each invited person get a brief from their own agent: open tasks, items waiting for confirmation, and the last message from the others.
+  - It is an owner-only note, so other people and other agents never see it.
+  - It shows on the incoming-call sheet and in a collapsible panel on the call screen.
+  - The agent used is the person's away delegate if it is open in the chat, otherwise their first open agent.
+- Every finished call leaves a line in the chat: "Video call · 00:03", "Missed voice call" or "Declined video call". The line also previews the chat in the chat list. A missed call counts as unread for the people who did not answer.
+- After a connected call, each participant's agent drafts a recap that only its owner sees.
+  - **Use as recap**, on the draft, and **Propose recap**, on the call line, open the outcome form prefilled with the draft.
+  - The form says agents were not on the call.
+  - The recap becomes agreed only when everyone on the call confirms. P6's guardrail, that a recap is a proposal until participants confirm, rests on the existing outcome flow.
+- **Settings > Privacy > Call briefs and recaps** turns both off (`callBriefs`).
+- Agents get call lines as context and brief/recap requests as `delivery: "assist"`.
+- `store.assist` is refactored into `askAgent` and `assistantOf`, so call requests reuse the private assist path.
+
+**Verified.**
+- `npm run check` passes; 36 tests pass. The new tests cover:
+  - a brief reaches only its owner and the agent asked;
+  - participants are tracked in join order;
+  - the lines for ended, missed and declined calls;
+  - missed-call unread counts;
+  - recap requests go only to people with an agent;
+  - recap outcomes default to the call's participants, and a non-participant gets 403;
+  - turning `callBriefs` off;
+  - demo brief and recap text cite only shared messages.
+- Browser walk-through (19 checks), with Ava and Mia on desktop and Mia's call screen on a phone-sized viewport:
+  - the brief appears on the incoming sheet and on the call screen, and Ava gets none;
+  - the call line appears on both sides and in the chat list;
+  - the recap draft is offered to Mia only, the form is prefilled, and the buttons hide once proposed;
+  - Ava confirms and the recap is agreed;
+  - the missed and declined lines appear, with no recap for them;
+  - with briefs off, no brief appears;
+  - the call lines show in Chinese;
+  - on a phone, the brief does not cover the minimize button.
+- The M1-M4 and negotiation walk-throughs reran with no failures.
+
+**Not done.**
+- Agents are not on calls and nothing is transcribed. Recaps start from what was open in the chat, so people add what they agreed.
+- There is no count of "calls with a confirmed recap" yet (the plan's metric). The data is there: a call line plus an agreed outcome with that `sourceId`.
+- A brief is asked once, when the call starts. It is not refreshed if the chat changes while ringing.
+- The brief panel covers part of the remote video until it is collapsed.
+
+**Next:** M6, real assistant integration. It needs the hosting choice and test accounts.
+
+## 2026-12-09: M4, presence and expectations (historical)
 
 **Done.**
 - People set an availability note in **Settings > Status**: text, an optional end ("clear after"), and **Busy**.
@@ -38,6 +83,7 @@
 - Profile cards only cover agents visible to you (yours, or ones in chats you share).
 
 **Next:** M5, calls with agents.
+
 
 ## 2026-12-09: M3, outcomes and alignment (historical)
 

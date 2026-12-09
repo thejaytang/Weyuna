@@ -483,8 +483,12 @@ export class Store {
       (this.state.preferences[uid] ||= { theme: 'light', compact: false, sound: true, demoReplies: true });
     settings.language ??= 'en';
     settings.readReceipts ??= true;
+    settings.callBriefs ??= true;
     return settings;
   }
+
+  // A person's saved setting, read without creating their preferences.
+  setting(uid, key) { return (uid === this.state.currentUserId ? this.state.settings : this.state.preferences?.[uid])?.[key]; }
 
   humanMessage({ signature, clientMessageId, ...m }, uid = this.viewer) {
     return { ...m, savedBy: (m.savedBy || []).filter((id) => id === uid) };
@@ -494,7 +498,7 @@ export class Store {
     const { preferences, ...shared } = c;
     const { pinned, muted, archived, unread, mentions = 0 } = this.chatPrefs(c, uid);
     // Read receipts are mutual: people who turn them off neither share nor see others' read positions.
-    const shares = (id) => (id === this.state.currentUserId ? this.state.settings : this.state.preferences?.[id])?.readReceipts !== false;
+    const shares = (id) => this.setting(id, 'readReceipts') !== false;
     const reads = Object.fromEntries(Object.entries(c.reads || {}).filter(([id]) => id === uid || (shares(id) && shares(uid))));
     return { ...shared, reads, pinned, muted, archived, unread, mentions };
   }
@@ -860,7 +864,7 @@ export class Store {
     const a = this.state.agents.find((v) => v.uid === input.agentUid && v.ownerUid === this.viewer);
     if (!a || !accessible(c, a)) throw new HttpError(400, 'Choose one of your agents that is open in this chat');
     if (!ASSIST_KINDS.includes(input.kind)) throw new HttpError(400, 'kind must be catchup, explain, translate or draft');
-    const assist = { kind: input.kind, agentUid: a.uid };
+    const assist = { kind: input.kind };
     if (input.kind === 'catchup') {
       assist.since = input.since ?? Math.max(0, (c.lastSeq || 0) - 50);
       if (!Number.isSafeInteger(assist.since) || assist.since < 0 || assist.since > (c.lastSeq || 0)) throw new HttpError(400, 'Invalid since');
@@ -872,13 +876,24 @@ export class Store {
     }
     const text = { catchup: `Catch me up on this chat after message ${assist.since}.`, explain: 'Explain this message to me.',
       translate: `Translate this message into ${assist.language}.`, draft: 'Draft a reply to this message; I will edit and send it myself.' }[input.kind];
+    return this.askAgent(c, this.viewer, a, assist, text);
+  }
+
+  // The agent that helps a person in a chat: their away delegate when it is open here, else their first open agent.
+  assistantOf(c, uid) {
+    const mine = this.state.agents.filter((a) => a.ownerUid === uid && accessible(c, a));
+    return mine.find((a) => a.uid === this.state.delegates?.[uid]) ?? mine[0];
+  }
+
+  // An owner-only request to one of the owner's agents; a demo agent answers with an owner-only note.
+  async askAgent(c, owner, a, assist, text) {
     const request = await this.commit('message.created', (s) => {
-      const m = { id: randomUUID(), conversationId: c.id, senderId: this.viewer, privateTo: this.viewer, assist, text,
+      const m = { id: randomUUID(), conversationId: c.id, senderId: owner, privateTo: owner, assist: { ...assist, agentUid: a.uid }, text,
         mentions: [], attachments: [], reactions: [], createdAt: new Date().toISOString(), status: 'delivered' };
       s.messages.push(m);
       return m;
     });
-    if (a.demo && this.demoReplies && this.preferences().demoReplies) {
+    if (a.demo && this.demoReplies && this.setting(owner, 'demoReplies') !== false) {
       setTimeout(() => {
         const live = this.state.messages.find((m) => m.id === request.id);
         if (!live || live.deleted || !a.demo || a.revoked) return;
@@ -904,7 +919,8 @@ export class Store {
     if (input.kind === 'task' && !humans.includes(assignee)) throw new HttpError(400, 'A task needs an assignee from this chat');
     if (input.due != null && !Number.isFinite(Date.parse(input.due))) throw new HttpError(400, 'due must be a date and time');
     const author = actor(s, source.senderId).ownerUid ?? source.senderId;
-    const people = input.people ?? (c.type === 'direct' ? humans : [author]);
+    // A call recap goes to everyone who was on the call.
+    const people = input.people ?? (source.call ? source.call.participants.filter((uid) => humans.includes(uid)) : c.type === 'direct' ? humans : [author]);
     if (!Array.isArray(people) || people.some((uid) => !humans.includes(uid))) throw new HttpError(400, 'people must be members of this chat');
     const required = [...new Set([proposer, ...people, assignee].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
@@ -1111,7 +1127,7 @@ export class Store {
       if (allowedThemes.includes(input.theme)) settings.theme = input.theme;
       if (input.language !== undefined) settings.language = input.language;
       if (input.agentsReviewed === true) settings.agentsReviewedAt = new Date().toISOString();
-      for (const key of ['compact', 'sound', 'demoReplies', 'desktopNotifications', 'readReceipts']) {
+      for (const key of ['compact', 'sound', 'demoReplies', 'desktopNotifications', 'readReceipts', 'callBriefs']) {
         if (typeof input[key] === 'boolean') settings[key] = input[key];
       }
       return settings;
@@ -1137,15 +1153,41 @@ export class Store {
     }
     const live = this.liveCall(conversationId);
     if (live) return this.joinCall(live.id);
-    return this.commit('call.started', (state) => {
+    const call = await this.commit('call.started', (state) => {
       const call = {
         id: randomUUID(), conversationId, type: type === 'video' ? 'video' : 'voice', startedBy: this.viewer,
         startedAt: new Date().toISOString(), connectedAt: null, endedAt: null, status: 'ringing',
-        invited: conversation.memberIds.filter((uid) => uid !== this.viewer), joined: [this.viewer], declined: [],
+        invited: conversation.memberIds.filter((uid) => uid !== this.viewer), joined: [this.viewer], participants: [this.viewer], declined: [],
       };
       state.calls.unshift(call);
       return call;
     });
+    for (const uid of [call.startedBy, ...call.invited]) await this.askAboutCall(conversation, call, uid, 'brief', [call.startedBy, ...call.invited]);
+    return call;
+  }
+
+  // Each person's own agent briefs them before a call and drafts a recap after one, unless they turned call briefs off.
+  async askAboutCall(c, call, uid, kind, people, sourceId) {
+    const a = this.assistantOf(c, uid);
+    if (!a || this.setting(uid, 'callBriefs') === false) return;
+    const others = people.filter((v) => v !== uid), names = others.map((v) => actor(this.state, v).displayName).join(', ');
+    await this.askAgent(c, uid, a, { kind, callId: call.id, with: others, ...(sourceId ? { sourceId } : {}) }, kind === 'brief'
+      ? `Brief me for the ${call.type} call with ${names}.` : `Draft a recap of the ${call.type} call with ${names}; I will check it before proposing it.`);
+  }
+
+  // A finished call leaves a line in the chat; a connected call also gets a recap draft for each person on it.
+  async logCall(call) {
+    const c = this.state.conversations.find((v) => v.id === call.conversationId);
+    const seconds = call.connectedAt ? Math.round((Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000) : 0;
+    const participants = call.participants || [call.startedBy];
+    const line = await this.commit('message.created', (s) => {
+      const m = { id: randomUUID(), conversationId: c.id, senderId: call.startedBy, text: '', mentions: [], attachments: [], reactions: [],
+        call: { id: call.id, type: call.type, status: call.status, seconds, participants }, createdAt: call.endedAt, status: 'delivered' };
+      s.messages.push(m);
+      if (call.status === 'missed') for (const uid of call.invited) if (!call.declined.includes(uid)) this.chatPrefs(c, uid).unread++;
+      return m;
+    });
+    if (call.status === 'ended') for (const uid of participants) await this.askAboutCall(c, call, uid, 'recap', participants, line.id);
   }
 
   async joinCall(callId) {
@@ -1156,6 +1198,7 @@ export class Store {
     if (call.joined.length >= 4) throw new HttpError(409, 'This call is full');
     return this.commit('call.updated', () => {
       call.joined.push(this.viewer);
+      if (!(call.participants ||= [call.startedBy]).includes(this.viewer)) call.participants.push(this.viewer);
       call.declined = call.declined.filter((uid) => uid !== this.viewer);
       if (call.status === 'ringing') Object.assign(call, { status: 'active', connectedAt: new Date().toISOString() });
       return call;
@@ -1165,23 +1208,27 @@ export class Store {
   async declineCall(callId) {
     const call = this.callFor(callId);
     if (call.status !== 'ringing' || !call.invited.includes(this.viewer)) throw new HttpError(409, 'Nothing to decline');
-    return this.commit('call.updated', () => {
+    const result = await this.commit('call.updated', () => {
       if (!call.declined.includes(this.viewer)) call.declined.push(this.viewer);
       if (call.invited.every((uid) => call.declined.includes(uid))) Object.assign(call, { status: 'declined', endedAt: new Date().toISOString() });
       return call;
     });
+    if (call.endedAt) await this.logCall(call);
+    return result;
   }
 
   async endCall(callId, uid = this.viewer) {
     const call = uid === this.viewer ? this.callFor(callId) : this.state.calls.find((v) => v.id === callId);
     if (!['ringing', 'active'].includes(call.status)) return clone(call);
-    return this.commit('call.ended', () => {
+    const result = await this.commit('call.ended', () => {
       call.joined = call.joined.filter((v) => v !== uid);
       if (call.joined.length <= (call.status === 'active' ? 1 : 0)) {
         Object.assign(call, { status: call.status === 'ringing' ? 'missed' : 'ended', endedAt: new Date().toISOString(), joined: [] });
       }
       return call;
     });
+    if (call.endedAt) await this.logCall(call);
+    return result;
   }
 
   // A person whose last tab closed has left every call.

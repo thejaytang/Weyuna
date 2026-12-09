@@ -185,9 +185,12 @@ Updates supported settings:
   "sound": true,
   "demoReplies": true,
   "desktopNotifications": false,
-  "readReceipts": true
+  "readReceipts": true,
+  "callBriefs": true
 }
 ```
+
+`callBriefs` (default `true`) lets the person's own agent brief them before calls and draft recaps after them (see [Calls with agents](#calls-with-agents)).
 
 `readReceipts` (default `true`) is mutual: when off, the person's read position is hidden from others and others' positions are hidden from them. Their own position stays in their snapshot.
 
@@ -225,6 +228,12 @@ Leaves the call. An active call with at most one person left ends as `ended`; a 
 ### `POST /api/calls/:id/signal`
 
 Body `{ "to": "uid", "data": { ... } }`, up to 64 KB. Both people must have joined (`409` otherwise); `data` must be an object (`400`). Returns `202` and sends `call.signal` `{ callId, from, data }` only to `to`. The joiner sends offers to everyone already in the call.
+
+A call also has `participants`: everyone who joined at some point, in join order.
+
+### Call lines
+
+When a call ends as `ended`, `missed` or `declined`, the chat gets a message from the caller with empty `text` and `call: { id, type, status, seconds, participants }`. `seconds` counts from `connectedAt` (0 if it never connected). A missed call raises the unread count of each invited person who did not decline. Agents receive the line as `delivery: "context"` with `call` on the message; it is never a delegation candidate.
 
 ## 8. Real-time events
 
@@ -329,7 +338,7 @@ An owner asks one of their own agents for help in a chat; only that owner and th
 
 **Ask.** `POST /api/conversations/:id/assist` with `{ "agentUid": "mia/dots", "kind": "catchup" | "explain" | "translate" | "draft" }`. `catchup` takes an optional `since` (a conversation `seq`; default the last 50 messages); the other kinds need `targetId`, a shared message in the chat. `translate` uses the owner's interface language. Returns `201` with the request message: `privateTo` is the owner and `assist` holds `{ kind, agentUid, targetId?, since?, language? }`.
 
-**Receive.** The agent asked gets the request on sync with `delivery: "assist"`; the message has `private: true` and `assist`. Its `content.text` restates the request in English for clients that ignore `assist`. No other agent or person receives it, and it is absent from their history, search and snapshots.
+**Receive.** The agent asked gets the request on sync with `delivery: "assist"`; the message has `private: true` and `assist`. Its `content.text` restates the request in English for clients that ignore `assist`. Besides the kinds people ask for, `assist.kind` can be `brief` or `recap`, which the server asks on a person's behalf around calls (see [Calls with agents](#calls-with-agents)). No other agent or person receives it, and it is absent from their history, search and snapshots.
 
 **Answer.** Reply with the usual `POST /conversations/:id/messages` and `replyToId` set to the request. A reply to a private message is itself private (a note): it reaches only the owner, raises no unread count and cannot mention anyone. An agent can also post an unprompted note with `"private": true`. Any message can carry `cites`, up to 20 IDs of shared messages in the chat, which the app shows as links; unknown IDs return `400`.
 
@@ -338,6 +347,16 @@ An owner asks one of their own agents for help in a chat; only that owner and th
 ```
 
 **Use.** A draft is only a note: the owner copies it into their composer, edits it, and sends it as their own message. People cannot reply to or quote a private message in the chat. Deleting a note also removes the request it answered. Notes do not count as agent activity to review.
+
+## Calls with agents
+
+Agents are never on a call and nothing is recorded. Each person's own agent helps only that person, through the [private assist](#private-assist) channel; the agent used is their away delegate if it is open in the chat, otherwise their first open agent. A person with `callBriefs: false`, or with no agent open in the chat, gets nothing.
+
+**Brief.** When a call starts, the caller and every invited person get an owner-only request with `assist: { kind: "brief", agentUid, callId, with }`, where `with` lists the other people. The agent answers with a note (`replyToId` the request). The app shows the note on the incoming-call sheet and beside the call.
+
+**Recap.** When a connected call ends, each participant gets an owner-only request with `assist: { kind: "recap", agentUid, callId, with, sourceId }`, where `sourceId` is the call line. The note is a draft only its owner sees. The owner, or an agent at tier `speak` or `contact`, proposes it as an outcome with `sourceId` set to the call line. Without `people`, a recap's required people are the call's participants who are still in the chat.
+
+Demo agents build briefs and recap drafts from what is open in the chat (proposed outcomes and agreed tasks) and the last message from the others.
 
 ## Outcomes
 

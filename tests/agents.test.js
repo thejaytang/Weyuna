@@ -497,6 +497,78 @@ test('demo assist notes cite only shared messages that exist in the chat', () =>
   assert.match(demoNote(s, c, { privateTo: 'mia', assist: { kind: 'catchup', since: c.lastSeq } }).text, /Nothing new/);
 });
 
+test('calls with agents: each brief is its owner\'s alone; a connected call leaves a line and recap requests; the recap counts once everyone on the call confirms', async (t) => {
+  const { ava, mia, agent, credential, human } = await fixture(t, people);
+  const noah = await human('noah');
+  const dots = agent(await credential('mia/dots')), duvet = agent(await credential('mia/duvet'));
+  const [dc, uc] = await Promise.all([dots('/sync'), duvet('/sync')].map(async (r) => (await (await r).json()).nextCursor));
+  const act = async (client, id, action) => (await (await client(`/calls/${id}/${action}`, 'POST')).json()).call;
+  const mine = async (client) => (await (await client('/bootstrap')).json()).messages;
+
+  // Ava rings the group; Mia's delegate is asked for Mia's brief. Ava has no agent, so she gets none.
+  const call = (await (await ava('/calls', 'POST', { conversationId: 'chat-studio', type: 'voice' })).json()).call;
+  const brief = (await mine(mia)).find((m) => m.assist?.callId === call.id);
+  assert.deepEqual([brief.privateTo, brief.assist.kind, brief.assist.agentUid, brief.assist.with.includes('ava')], ['mia', 'brief', 'mia/dots', true]);
+  assert.ok(!(await mine(ava)).some((m) => m.assist) && !(await mine(noah)).some((m) => m.assist));
+  const [dEvents, uEvents] = await Promise.all([dots(`/sync?cursor=${dc}`), duvet(`/sync?cursor=${uc}`)].map(async (r) => (await (await r).json()).events));
+  assert.equal(dEvents.find((e) => e.message.id === brief.id).delivery, 'assist');
+  assert.ok(!uEvents.some((e) => e.message.id === brief.id));
+  const note = await dots('/conversations/chat-studio/messages', 'POST', { text: 'Ava wants the launch date.', replyToId: brief.id, clientMessageId: 'b1' });
+  assert.equal((await note.json()).message.private, true);
+
+  await act(mia, call.id, 'join');
+  assert.deepEqual((await act(noah, call.id, 'join')).participants, ['ava', 'mia', 'noah']);
+  await act(ava, call.id, 'end');
+  assert.equal((await act(mia, call.id, 'end')).status, 'ended');
+
+  // Everyone sees one line for the call; only Mia gets a recap request, from her own agent.
+  const line = (await mine(noah)).find((m) => m.call?.id === call.id);
+  assert.deepEqual([line.call.status, line.call.type, line.call.participants, line.text], ['ended', 'voice', ['ava', 'mia', 'noah'], '']);
+  const recap = (await mine(mia)).find((m) => m.assist?.kind === 'recap');
+  assert.deepEqual([recap.assist.sourceId, recap.assist.agentUid, recap.privateTo], [line.id, 'mia/dots', 'mia']);
+  assert.ok(!(await mine(ava)).some((m) => m.assist));
+  const seen = (await (await dots(`/sync?cursor=${dc}`)).json()).events.find((e) => e.message?.id === line.id);
+  assert.deepEqual([seen.delivery, seen.message.call.status], ['context', 'ended']);
+
+  // A recap proposed from the call line asks everyone who was on the call, and only them.
+  const path = '/conversations/chat-studio/outcomes';
+  const proposed = (await (await mia(path, 'POST', { kind: 'decision', text: 'Launch on 14 December', sourceId: line.id })).json()).outcome;
+  assert.deepEqual([proposed.status, proposed.required], ['proposed', ['mia', 'ava', 'noah']]);
+  assert.equal((await (await human('nina'))(`${path}/${proposed.id}`, 'PATCH', { action: 'confirm' })).status, 403);
+  await ava(`${path}/${proposed.id}`, 'PATCH', { action: 'confirm' });
+  assert.equal((await (await noah(`${path}/${proposed.id}`, 'PATCH', { action: 'confirm' })).json()).outcome.status, 'agreed');
+
+  // With call briefs off, Mia gets neither a brief nor a recap; a missed call counts as unread for her.
+  assert.equal((await (await mia('/settings', 'PATCH', { callBriefs: false })).json()).settings.callBriefs, false);
+  const count = async () => (await mine(mia)).filter((m) => m.assist).length, before = await count();
+  const unread = async () => (await (await mia('/bootstrap')).json()).conversations.find((c) => c.id === 'chat-mia').unread;
+  const declined = (await (await ava('/calls', 'POST', { conversationId: 'chat-mia', type: 'video' })).json()).call;
+  await act(mia, declined.id, 'decline');
+  const unreadBefore = await unread();
+  const missed = (await (await ava('/calls', 'POST', { conversationId: 'chat-mia', type: 'voice' })).json()).call;
+  await act(ava, missed.id, 'end');
+  assert.equal(await count(), before);
+  assert.equal(await unread(), unreadBefore + 1);
+  const lines = (await mine(ava)).filter((m) => [declined.id, missed.id].includes(m.call?.id)).map((m) => m.call.status);
+  assert.deepEqual(lines, ['declined', 'missed']);
+});
+
+test('demo call briefs and recaps list what is open in the chat and cite only shared messages', () => {
+  const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-mia');
+  const source = s.messages.findLast((m) => m.conversationId === c.id && !m.privateTo && m.senderId === 'ava');
+  c.outcomes = [{ id: 'o1', kind: 'task', text: 'Book the venue', sourceId: source.id, assignee: 'ava', due: '2026-12-12T10:00:00.000Z', status: 'agreed' },
+    { id: 'o2', kind: 'decision', text: 'Old idea', sourceId: source.id, status: 'declined' }];
+  const brief = demoNote(s, c, { privateTo: 'mia', assist: { kind: 'brief', with: ['ava'] } });
+  assert.match(brief.text, /^Call with Ava[^\n]*\.\nOpen here: "Book the venue" \(Ava[^)]*, due 2026-12-12\)\.\nLast from Ava/);
+  assert.doesNotMatch(brief.text, /Old idea/);
+  assert.deepEqual(brief.cites, [source.id]);
+  s.messages.push({ id: 'line', conversationId: c.id, senderId: 'ava', text: '', call: { seconds: 250, participants: ['ava', 'mia'] } });
+  const recap = demoNote(s, c, { privateTo: 'mia', assist: { kind: 'recap', with: ['ava'], sourceId: 'line' } });
+  assert.match(recap.text, /^Call with Ava [^,]+ and Mia [^,]+, 4 min\. Open going in: "Book the venue"/);
+  c.outcomes = [];
+  assert.match(demoNote(s, c, { privateTo: 'mia', assist: { kind: 'brief', with: ['ava'] } }).text, /Nothing is open/);
+});
+
 test('outcomes are agreed only when every required person confirms; tasks have who and when; reminders reach only the assignee', async (t) => {
   const { ava, mia, agent, credential, human } = await fixture(t, people);
   const noah = await human('noah'), nina = await human('nina');

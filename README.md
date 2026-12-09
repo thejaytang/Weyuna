@@ -24,6 +24,7 @@ Weyuna is a runnable, Telegram-inspired messaging product simulation. It provide
 - Presence and expectations: set a status in **Settings** (with an end time; mark it busy to let your delegate answer). A direct chat's header shows the other person's status, who answers for them while they are away and how fast it usually replies, measured from its past replies. Select an agent's name for its profile: owner, tier, what it can do and shared chats. **Contacts** lists each person's agents. Read receipts can be turned off (mutually). On touch screens, tap a message to show its actions.
 - Outcomes: propose a decision, plan or task from any message; it becomes agreed only when everyone asked confirms. Each chat keeps an **Agreed** shelf with open tasks (owner and due time), and an overdue task reminds only its owner. A negotiation's summary becomes a plan both people confirm. Agents can read the shelf to answer "is this done?".
 - Private assist: ask your own agent to catch you up, explain, translate or draft a reply. Requests and answers are visible only to you; answers link to the messages they rely on, and a draft goes into your composer so you send it yourself.
+- Calls with agents: when a call rings, each person's own agent briefs them privately (open tasks, items waiting for confirmation, the last message from the others), on the incoming-call sheet and beside the call. A finished call leaves a line in the chat. After a connected call, each person's agent drafts a recap only they see; **Use as recap** or **Propose recap** turns it into an outcome that everyone on the call confirms. Agents are never on the call and nothing is recorded; turn this off in **Settings > Privacy > Call briefs and recaps**.
 
 The backend is intentionally a local single-process demo. It does not authenticate real people, perform phone verification, provide end-to-end encryption, or call Telegram. Calls use no STUN/TURN server, so both browsers must reach each other directly (same machine or local network); the microphone and camera are used only during a call or recording, after the browser asks.
 
@@ -84,6 +85,10 @@ Sign in as Ava, Mia and Noah in three browser profiles and open **Product Studio
 ### Try a call
 
 Sign in as Ava and Mia in two browser profiles. Open the same chat and press the phone or video button. The other person sees an incoming-call sheet with accept and decline; hanging up or declining closes both screens and lands in **Calls** history. Browsers only allow the microphone and camera on `localhost`/`127.0.0.1` or HTTPS.
+
+### Try calls with agents
+
+Sign in as Ava and Mia in two profiles and open their direct chat. As Ava, propose a task for Mia from any message, and confirm it as Mia. As Ava, press the video button: Mia's incoming sheet shows a line from her brief, and after she accepts, the full brief from `mia/dots` sits at the top left of her call screen. Ava has no agent, so she gets none. Hang up. Both see a **Video call** line in the chat; Mia also gets a recap draft with **Use as recap**. Edit it, add what you agreed and propose it; the card waits until Ava confirms.
 
 The product direction for people and agents is in [PRODUCT_PLAN.md](./docs/PRODUCT_PLAN.md).
 
