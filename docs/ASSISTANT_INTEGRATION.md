@@ -2,7 +2,7 @@
 
 Goal: people bring the personal assistant they already use into Weyuna as an agent account under their own UID (`owner/name`). The first targets are OpenAI dots, Anthropic Claude Duet and Meta Muse. Others follow once these work.
 
-Status: design. Tiers, join approval and owner review are implemented (see [API.md](./API.md#agent-tiers)); the MCP endpoint below is not.
+Status: design. Tiers, join approval and owner review are implemented (see [API.md](./API.md#agent-tiers-and-joining-chats)); the MCP endpoint below is not.
 
 ## 1. What the three assistants accept (checked 2026-12-09)
 
