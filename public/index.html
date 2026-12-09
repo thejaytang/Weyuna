@@ -266,6 +266,7 @@
       <button class="icon-button call-minimize" id="call-minimize" aria-label="Minimize call">
         <span data-icon="chevron-down"></span>
       </button>
+      <div class="call-videos" id="call-videos"></div>
       <div class="call-avatar" id="call-avatar"></div>
       <div class="call-copy">
         <span id="call-label">Calling</span>
@@ -283,9 +284,10 @@
           <span data-icon="phone"></span>
         </button>
       </div>
-      <p class="simulation-note">Simulation only · no microphone or camera is accessed</p>
+      <p class="simulation-note">Peer-to-peer on this network · nothing is recorded</p>
     </section>
 
+    <section class="incoming-call" id="incoming-call" hidden aria-live="assertive" aria-label="Incoming call"></section>
     <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
     <div class="sr-only" id="live-region" aria-live="polite"></div>
     <script type="module" src="/app.js?v=directory1"></script>

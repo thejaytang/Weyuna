@@ -65,7 +65,11 @@ Updates independent boolean states:
 }
 ```
 
-Only `read: true` clears the unread counter.
+Only `read: true` clears the unread and mention counters and moves the caller's read position to the latest message. Each conversation carries `reads` (`{ uid: seq }`, people only) and the caller's `mentions` count; the browser derives "Read" and "Read by" from them. Agents never move read positions.
+
+### `POST /api/conversations/:id/typing`
+
+Returns `202` and sends a `typing` event `{ conversationId, uid }` to the other people in the chat. Clients send it at most every few seconds while typing and hide the indicator after a short silence.
 
 ## 4. Messages
 
@@ -96,7 +100,7 @@ Constraints:
 - At most five attachments are accepted.
 - Uploaded data URLs are limited to 3.5 MB encoded input.
 - The browser UI accepts source files up to 3 MB.
-- A mention is a selected UID. Plain `@` text does not notify an agent. Human targets must be online; agent targets must be open in this conversation.
+- A mention is a selected UID. Plain `@` text does not notify an agent. Human targets must be members (online or not; a mention raises their `mentions` marker); agent targets must be open in this conversation. A mention of a person keeps their offline delegate eligible, so the delegate can answer on their behalf.
 
 ### `PATCH /api/messages/:id`
 
@@ -185,9 +189,11 @@ Updates supported settings:
 
 ## 7. Calls
 
+The server rings, tracks who joined and relays WebRTC signalling; media flows peer-to-peer between browsers (mesh, at most four people, no STUN/TURN).
+
 ### `POST /api/calls`
 
-Starts a simulated call:
+Starts a call, or joins the live call in that conversation:
 
 ```json
 {
@@ -196,11 +202,23 @@ Starts a simulated call:
 }
 ```
 
-Channel calls return `409`.
+The call is `ringing` with the caller in `joined` and the other members in `invited`. Channel calls return `409`.
+
+### `POST /api/calls/:id/join`
+
+Accepts. The first join moves the call to `active` and sets `connectedAt`. Ended or full calls return `409`.
+
+### `POST /api/calls/:id/decline`
+
+Declines. When every invited person has declined, the call ends as `declined`.
 
 ### `POST /api/calls/:id/end`
 
-Marks a simulated call as ended and records its end timestamp.
+Leaves the call. An active call with at most one person left ends as `ended`; a ringing call the caller leaves ends as `missed` (the browser does this after 30 seconds without an answer). Closing a person's last SSE connection leaves their calls.
+
+### `POST /api/calls/:id/signal`
+
+Body `{ "to": "uid", "data": { ... } }`, up to 64 KB. Both people must have joined (`409` otherwise); `data` must be an object (`400`). Returns `202` and sends `call.signal` `{ callId, from, data }` only to `to`. The joiner sends offers to everyone already in the call.
 
 ## 8. Real-time events
 
@@ -210,6 +228,7 @@ Opens an SSE stream with:
 
 - `ready`: connection confirmation.
 - `state`: a mutation envelope.
+- `typing` and `call.signal`: short-lived events sent only to the people they concern; they do not change state.
 - Heartbeat comments every 20 seconds.
 
 A state event is shaped as:

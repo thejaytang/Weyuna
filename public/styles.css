@@ -3069,3 +3069,24 @@ button:disabled {
 .negotiation-exchange { margin:10px 0 0; padding:10px 0 0 18px; border-top:1px solid var(--border); display:grid; gap:6px; }
 .negotiation-exchange time { margin-left:6px; color:var(--text-soft); font-size:12px; }
 .negotiation.is-stopped { border-style:solid; border-color:var(--border); background:var(--surface); }
+.mention-badge { display:inline-grid; width:17px; height:17px; place-items:center; color:white; font-size:10px; font-weight:750; border-radius:999px; background:var(--accent-strong); }
+.read-ticks { display:inline-flex; padding:0; border:0; color:inherit; background:none; cursor:default; }
+button.read-ticks { cursor:pointer; }
+.voice-attachment { padding:4px 0; }
+.voice-attachment audio { width:min(280px, 60vw); height:36px; }
+.call-videos { position:absolute; inset:0; z-index:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:8px; padding:70px 16px 140px; }
+.call-videos audio { display:none; }
+.call-videos video { width:100%; height:100%; object-fit:cover; border-radius:18px; background:#0e1224; }
+.call-videos .call-local { position:absolute; right:22px; bottom:130px; width:180px; height:120px; z-index:2; border:2px solid rgb(255 255 255 / 25%); }
+.call-screen.is-video .call-avatar { display:none; }
+.call-screen.is-video:has(.call-videos video:not(.call-local)) .call-copy { position:absolute; top:22px; left:22px; text-align:left; }
+.call-controls, .call-minimize, .simulation-note { z-index:3; }
+.incoming-call { position:fixed; right:20px; bottom:20px; z-index:120; display:flex; align-items:center; gap:12px; padding:14px 16px; color:white; border-radius:18px; background:#1c2140; box-shadow:0 18px 50px rgb(0 0 0 / 30%); }
+.incoming-call[hidden] { display:none; }
+.incoming-copy { display:grid; margin-right:8px; }
+.incoming-copy small { color:rgb(255 255 255 / 70%); }
+.accept-call { background:#2f9e6a; }
+.call-screen.is-video .call-controls { position:absolute; bottom:44px; left:50%; margin:0; transform:translateX(-50%); }
+.call-screen.is-video .simulation-note { position:absolute; bottom:14px; margin:0; }
+.message-bubble:has(> .voice-attachment) { padding-bottom:6px; }
+.voice-attachment + .message-meta { margin-top:0; }

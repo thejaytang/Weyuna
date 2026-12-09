@@ -1,6 +1,16 @@
 # Project State
 
-## 2026-12-09: Delegated agent negotiations
+## 2026-12-09: Product plan and M1, human core is real
+
+Request (from the owner): review the whole design without connecting real assistants; the first job is communication between people (1:1, groups, voice and video calls), and agents must earn their place by reducing friction in it. Plan: [PRODUCT_PLAN.md](./docs/PRODUCT_PLAN.md), with six problems (scheduling, catch-up, availability gaps, lost decisions, misunderstanding, calls), three agent jobs (Assist, Represent, Coordinate), outcomes, and milestones M0-M6.
+
+Done (M1): read positions per person with "Read" ticks and a "Read by" list in groups (agents never count as readers); live typing; mentions of anyone in the chat with an `@` marker in the chat list, keeping the offline delegate eligible; recorded voice notes with playback; calls that ring the other people, can be accepted or declined, end as missed after 30 seconds, and carry WebRTC audio/video (mesh up to 4, signalling relayed by the server). Typing and signalling are targeted SSE events, not state.
+
+Verified: `npm run check`, 27 tests pass (new: read/mention/typing scope; call ringing, join, decline, missed and signal permissions). Browser walk-through with Ava and Mia in two contexts with fake media devices: typing shown, "Read" after Mia opens the chat, voice note plays, video flows both ways and shows Connected, hang-up closes the other screen, decline closes the caller's screen, history shows declined and ended.
+
+Not done: no STUN/TURN, so calls work only on the same machine or network; group calls were checked by tests, not in a browser with 3-4 people; read receipts have no privacy switch (planned with M4). Next: M2 private assist.
+
+## 2026-12-09: Delegated agent negotiations (historical)
 
 Decision (from the owner): agents talk to each other only in a chat where both owners are present, and only when a person triggers it. UI idea from the owner: the exchange folds into a container; outside it, only the summary shows.
 

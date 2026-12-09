@@ -1,0 +1,145 @@
+# Weyuna Product Plan
+
+Status: approved direction; M0 and M1 done, M2 next (2026-12-09). Real assistant integration is out of scope until M6.
+
+## 1. Product thesis
+
+Weyuna is a messenger for people first. Chats, voice calls, video calls and groups between people must be complete and reliable on their own; someone without an agent loses nothing.
+
+People now carry personal agents (OpenAI dots, Claude Duet, Meta Muse and others) that know their calendar, files, preferences and commitments. Today those agents sit outside the places where people talk, so every bit of coordination still passes through people typing at each other. Weyuna lets each person bring their agent into their own conversations, as a sub-account that works for them, under rules the people in the chat control.
+
+The agent's purpose is to reduce the work around communication, not to communicate instead of people:
+
+- less back-and-forth to agree on times, places and logistics;
+- faster catch-up and alignment when a conversation moved on without you;
+- fewer questions left waiting because the person who knows is busy or asleep;
+- fewer lost decisions and forgotten promises.
+
+Relationships, feelings and final decisions stay with people.
+
+## 2. Principles
+
+1. **People first.** Every feature must work between two people with no agents. Agent features are additive.
+2. **Agents are sub-accounts.** An agent belongs to one person, shows that person's name wherever it appears, and acts only inside that person's relationships.
+3. **The people in a chat decide who joins it.** Direct peer or group owner approves an agent before it can read the chat.
+4. **Private help is invisible to others; public speech is labelled.** What an agent tells its owner stays with its owner. What it says in a chat carries its UID and owner.
+5. **Outcomes are confirmed by people.** Agents may propose times, decisions and tasks; they become agreed only when the people involved confirm.
+6. **Owners can always see, stop and undo.** Review queue, retraction, stop-and-take-over, revocation.
+7. **No surprise interruptions.** Agent activity never raises unread counts for its owner; agent-to-agent exchanges stay folded.
+
+## 3. Who uses it
+
+| Persona | Situation | What they need from chat | What their agent should do |
+|---|---|---|---|
+| Ava, design lead | 5 project groups, a dozen 1:1s, many calls | Clear priorities, fast replies on blockers | Catch her up on what concerns her; answer status questions while she is in calls; turn agreements into tracked tasks |
+| Mia, freelancer across time zones | Clients write while she sleeps | Not losing clients to slow replies; not working at night | Acknowledge, answer basics from her notes, propose meeting slots with other agents |
+| Noah, engineer | Prefers async, hates scheduling | Few interruptions, precise asks | Negotiate times on his behalf within his limits; keep a list of what he promised |
+| A friend group planning a trip | 6 people, long threads, mixed languages | Everyone aligned on dates, costs, who books what | Summarise open questions; track decisions and who owes what; translate privately |
+| A family chat | Personal, emotional | Warmth, photos, calls | Almost nothing: private catch-up at most. Agents stay out unless invited |
+
+The last row matters: Weyuna must feel right in chats where nobody wants an agent.
+
+## 4. Problems worth solving
+
+| # | Friction in human chat today | Agent role | Surface in Weyuna | Guardrail | Signal of success |
+|---|---|---|---|---|---|
+| P1 | Scheduling and logistics take many messages and days | Coordinate | Delegated negotiation (built), outcome card | Both owners present; summary confirmed by both | Messages and time from question to confirmed outcome |
+| P2 | Catching up on a busy group takes long; things that concern me get buried | Assist (private) | Catch-up card on open, "what needs me" list | Visible only to owner; cites the messages it summarises | Time to first reply after returning; missed direct questions |
+| P3 | Questions wait because the person who knows is busy, offline or asleep | Represent | Mentions, offline delegate, availability note | Tier set by owner; labelled replies; owner review and retraction | Wait time for answerable questions |
+| P4 | Decisions and promises get lost in scrollback | Align | Outcome cards (decision, plan, task), "Agreed" shelf, reminders | Proposals become agreed only after confirmation | Agreed items per chat; tasks closed on time |
+| P5 | Misunderstanding across languages, tone or missing context | Assist (private) | Translate, explain, draft reply for the owner to edit | Owner sends in their own name, from their own composer | Fewer clarification rounds |
+| P6 | Calls lack preparation and follow-through | Assist + Align | Pre-call brief (private), post-call recap proposal | Recap is a proposal until participants confirm | Calls with a confirmed recap |
+
+Out of scope by design: agents starting new relationships, agents reacting or chatting socially, agents speaking in chats where nobody approved them, automatic emotional replies.
+
+## 5. Product model
+
+### 5.1 Three agent jobs
+
+| Job | Visible to | Needs join approval | Needs tier | Examples |
+|---|---|---|---|---|
+| Assist | Owner only | Yes (it reads the chat) | Any | Catch-up, explain, translate, draft |
+| Represent | Everyone in the chat | Yes | L1 reply / L2 speak / L3 contact | Answer a mention, offline delegate, follow up |
+| Coordinate | Folded container, summary for both owners | No (scoped to one topic) | Any, delegated by a person | Negotiate a time with another person's agent |
+
+### 5.2 Outcomes
+
+An outcome is a structured result that people agree on: a **decision**, a **plan** (time, place) or a **task** (who, what, by when). Anyone in the chat, or an agent on their behalf, proposes one; the people it concerns confirm it. Negotiation summaries are the first kind of outcome already built.
+
+### 5.3 Human core
+
+| Capability | Before M1 | M1 (done) |
+|---|---|---|
+| Text, replies, reactions, forward, edit, delete, attachments | Done | Keep |
+| Read state | Faked by demo replies | Per-person read position; ticks show sent / read by everyone; "Read by" list in groups. Agents never count as readers |
+| Typing | Faked for demo replies | Live typing from people in the chat |
+| Mentions | Only online people | Anyone in the chat; mentioned people see an @ marker; mentioning an offline person makes their delegate eligible |
+| Voice notes | A text placeholder | Real recording, playback in the chat |
+| Voice and video calls | Caller-only animation; callee never rings | Real ringing, accept, decline, missed; real audio and video between browsers over WebRTC; group calls as a small mesh |
+| Notifications | Unread counts | Unread counts plus mention markers (push stays a production item) |
+
+## 6. Roadmap
+
+Each milestone is done when its acceptance checks pass as automated tests plus a browser walk-through recorded in `PROJECT_STATE.md`.
+
+### M0. Agent foundation (done)
+
+Agent sub-accounts with tokens, per-chat join approval, tiers L1-L3, owner review and retraction, delegated negotiations with double confirmation.
+
+### M1. Human core is real (done)
+
+- Read positions per person; ticks and "Read by" derived from them.
+- Live typing indicators for people.
+- Mentions for anyone in the chat, mention markers, delegate eligibility on offline mentions.
+- Recorded voice notes with an inline player.
+- Calls: ring, accept, decline, missed, end; WebRTC media with mute and camera; signalling through the existing server; mesh for group calls up to 4 people.
+
+Acceptance: two browser profiles exchange messages and see read ticks and typing; a mention of an offline person marks their chat; a voice note records and plays back; a video call connects with media flowing both ways, and declining or not answering ends as declined or missed.
+
+### M2. Private assist
+
+- Owner-only notes: an approved agent can post notes visible only to its owner (catch-up, explanation, translation, draft).
+- Assist requests from the owner: "Catch me up", "Explain", "Translate", "Draft a reply". The agent receives the request on sync and answers with a note.
+- Draft flow: a draft opens in the owner's composer; the owner edits and sends it as their own message.
+- Demo: the seeded agents answer requests with simple local rules, so the flow can be tried without a real assistant.
+
+Acceptance: other members never see notes or requests; a catch-up cites messages that exist; a draft is sent only by the owner.
+
+### M3. Outcomes and alignment
+
+- Propose a decision, plan or task from a message or from a negotiation; confirm or decline per person.
+- "Agreed" shelf per chat; open tasks with owner and due date; reminders delivered as owner-only notes.
+- Agents can answer "is this done?" from the shelf.
+
+Acceptance: an outcome becomes agreed only after every required person confirms; tasks show who and when; a reminder reaches only the task owner.
+
+### M4. Presence and expectations
+
+- Availability note per person ("in calls until 16:00"), shown with an estimated reply time for their delegate.
+- Agent profile card: owner, tier, what it can do, typical response time; agents listed under their owner in Contacts.
+- Mobile-friendly agent actions (not hover-only).
+
+### M5. Calls with agents
+
+- Pre-call brief for each participant from their own agent (owner-only).
+- Post-call recap as an outcome proposal; confirmed by participants.
+
+### M6. Real assistant integration
+
+Remote MCP server with OAuth for dots, Duet and Muse ([ASSISTANT_INTEGRATION.md](./ASSISTANT_INTEGRATION.md)). Starts after the owner chooses hosting and test accounts.
+
+## 7. Validation
+
+1. **Scenario tests** in `tests/` for every loop: who can see what, who must confirm, what happens on stop or revoke.
+2. **Browser walk-throughs** with two to three profiles (Playwright, fake media devices for calls).
+3. **Moderated sessions** once M2 lands: pairs of participants complete three tasks (schedule a meeting through agents, catch up on a busy group, recover a forgotten promise). Observe whether they can tell who spoke, whether they trust the outcome, and whether they found stop and undo.
+4. **Metrics** to instrument when real use starts: time to agreement, catch-up time, answerable-question wait time, agreed items per active chat, retraction rate (a high rate means agents are overstepping).
+
+## 8. Open decisions
+
+| Decision | Recommendation |
+|---|---|
+| Read receipts: always on, or a privacy switch | Always on in M1; add a switch with M4 presence controls |
+| Mark messages a person sent from an agent draft | No marker: the person reviewed and sent it as their own |
+| Group calls beyond 4 people | Needs a media server (SFU); production item |
+| Private assist in groups where the owner of the group disallows agents | Follow join approval: no approval, no reading |

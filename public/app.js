@@ -108,6 +108,7 @@ const elements = {
 const app = {
   mentions: new Set(),
   expandedNegotiations: new Set(),
+  declinedCalls: new Set(),
   data: null,
   activeConversationId: null,
   filter: 'all',
@@ -163,6 +164,14 @@ function speaker(message) {
   const sender = userById(message.senderId);
   const reason = sender?.ownerUid && messageById(message.replyToId)?.delivery?.[sender.id];
   return speakerView(sender, app.data.currentUserId, sender?.ownerUid && userById(sender.ownerUid), reason);
+}
+
+// People (never agents) whose read position has reached this message.
+function readState(message) {
+  const c = conversationById(message.conversationId), owner = userById(message.senderId)?.ownerUid;
+  const others = c.memberIds.filter((uid) => uid !== message.senderId && uid !== owner);
+  const read = others.filter((uid) => (c.reads?.[uid] ?? 0) >= message.seq);
+  return { others, read, all: others.length > 0 && read.length === others.length };
 }
 
 function shortByline(message) {
@@ -354,6 +363,7 @@ function previewForMessage(message) {
   if (message.text) return message.text;
   const attachment = message.attachments?.[0];
   if (attachment?.type?.startsWith('image/')) return t('Photo');
+  if (attachment?.type?.startsWith('audio/')) return t('Voice message');
   if (attachment) return attachment.name;
   return t('New message');
 }
@@ -372,7 +382,7 @@ function renderConversationRow(conversation, override = {}) {
   const pin = conversation.pinned ? icon('pin') : '';
   const outgoingCheck =
     message?.senderId === app.data.currentUserId
-      ? icon(message.status === 'read' ? 'check-double' : 'check')
+      ? icon(readState(message).all ? 'check-double' : 'check')
       : '';
 
   return `
@@ -396,6 +406,7 @@ function renderConversationRow(conversation, override = {}) {
         <time>${escapeHtml(metaTime)}</time>
         <span class="conversation-indicators">
           ${muted}${pin}
+          ${conversation.mentions ? `<span class="mention-badge" aria-label="${t("You were mentioned")}">@</span>` : ''}
           ${conversation.unread ? `<span class="unread-badge">${conversation.unread > 99 ? '99+' : conversation.unread}</span>` : ''}
         </span>
       </span>
@@ -529,6 +540,9 @@ function attachmentMarkup(attachment) {
       attachment.url || '',
     );
   if (!allowed) return '';
+  if (type.startsWith('audio/')) {
+    return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></audio></div>`;
+  }
   if (type.startsWith('image/') && !type.includes('svg')) {
     return `<a class="message-attachment" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></a>`;
   }
@@ -540,6 +554,15 @@ function attachmentMarkup(attachment) {
         <small>${escapeHtml(formatSize(attachment.size))} · ${escapeHtml(type.split('/')[1] || 'file')}</small>
       </span>
     </a>`;
+}
+
+function readTicks(message) {
+  const state = readState(message), c = conversationById(message.conversationId);
+  const label = t(state.all ? 'Read' : 'Sent');
+  const ticks = icon(state.all ? 'check-double' : 'check');
+  return c.type === 'group'
+    ? `<button class="read-ticks" data-message-action="readers" data-message-id="${escapeHtml(message.id)}" aria-label="${escapeHtml(t('Read by {count} of {total}', { count: state.read.length, total: state.others.length }))}">${ticks}</button>`
+    : `<span class="read-ticks" role="img" aria-label="${label}">${ticks}</span>`;
 }
 
 function renderMessage(message, previousMessage) {
@@ -635,7 +658,7 @@ function renderMessage(message, previousMessage) {
             ${message.editedAt ? `<span class="message-edited">${t("edited")}</span>` : ''}
             ${!message.deleted && !who.role && Object.keys(message.delivery || {}).length ? `<button class="delivery-info" data-message-action="delivery" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Agent delivery details")}" title="${t("Agent delivery details")}">${icon('info')}</button>` : ''}
             <time datetime="${escapeHtml(message.createdAt)}">${escapeHtml(formatTime(message.createdAt))}</time>
-            ${outgoing && !message.deleted ? icon(message.status === 'read' ? 'check-double' : 'check') : ''}
+            ${outgoing && !message.deleted ? readTicks(message) : ''}
           </div>
           ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
         </div>
@@ -891,6 +914,7 @@ function renderAll({ scroll = false } = {}) {
   renderMessages({ scroll });
   renderComposerBanner();
   renderDetails();
+  renderIncomingCall();
   hydrateIcons();
 }
 
@@ -973,6 +997,15 @@ async function loadState() {
 
 function connectEvents() {
   app.eventSource = new EventSource('/api/events');
+  app.eventSource.addEventListener('typing', (event) => {
+    const { conversationId, uid } = JSON.parse(event.data);
+    if (conversationId !== app.activeConversationId) return;
+    elements.typingName.textContent = t('{name} is typing', { name: userById(uid)?.name || uid });
+    elements.typing.hidden = false;
+    clearTimeout(app.typingTimer);
+    app.typingTimer = setTimeout(() => { elements.typing.hidden = true; }, 4500);
+  });
+  app.eventSource.addEventListener('call.signal', (event) => onCallSignal(JSON.parse(event.data)));
   app.eventSource.addEventListener('state', (event) => {
     try {
       const update = JSON.parse(event.data);
@@ -987,6 +1020,7 @@ function connectEvents() {
       if (!element('mention-picker').hidden) renderMentionPicker();
       renderMessages({ scroll: newCount > oldCount });
       renderDetails();
+      syncCall();
       if (app.detailsOpen) hydrateIcons(elements.details);
 
       if (
@@ -1294,7 +1328,7 @@ function openCalls() {
   openDialog(`
     <span class="dialog-kicker">${t("History")}</span>
     <h2>${t("Recent calls")}</h2>
-    <p class="dialog-subtitle">${t("Calls in this prototype are interface simulations and never access your devices.")}</p>
+    <p class="dialog-subtitle">${t("Audio and video go directly between browsers on this network. Nothing is recorded.")}</p>
     <div class="call-log">
       ${
         app.data.calls.length
@@ -1823,32 +1857,172 @@ function handleAttachment(file) {
   reader.readAsDataURL(file);
 }
 
-function startRecording() {
-  if (!activeConversation()) return;
-  app.recording = { startedAt: Date.now() };
+async function startRecording() {
+  if (!activeConversation() || app.recording) return;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    return showToast('Microphone is unavailable or permission was denied', 'error');
+  }
+  const recorder = new MediaRecorder(stream), chunks = [];
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  recorder.start();
+  app.recording = { startedAt: Date.now(), recorder, chunks, stream };
   elements.messageForm.hidden = true;
   elements.recordingBar.hidden = false;
   elements.recordingTime.textContent = '00:00';
   app.recordingTimer = setInterval(() => {
     const elapsed = Math.floor((Date.now() - app.recording.startedAt) / 1000);
     elements.recordingTime.textContent = formatDuration(elapsed);
+    // Attachments are capped at 3.5 MB; five minutes of speech stays well below it.
+    if (elapsed >= 300) stopRecording({ send: true });
   }, 250);
   renderComposerBanner();
 }
 
 function stopRecording({ send = false } = {}) {
   if (!app.recording) return;
-  const elapsed = Math.max(1, Math.floor((Date.now() - app.recording.startedAt) / 1000));
+  const { recorder, chunks, stream, startedAt } = app.recording;
+  const elapsed = Math.max(1, Math.floor((Date.now() - startedAt) / 1000));
+  recorder.onstop = () => {
+    stream.getTracks().forEach((track) => track.stop());
+    if (!send) return;
+    const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+    const reader = new FileReader();
+    reader.onload = () => {
+      app.attachment = { name: `${t('Voice message')} ${formatDuration(elapsed)}.webm`, type: blob.type.split(';')[0], size: blob.size, url: reader.result };
+      submitMessage();
+    };
+    reader.readAsDataURL(blob);
+  };
+  recorder.stop();
   clearInterval(app.recordingTimer);
   app.recordingTimer = null;
   app.recording = null;
   elements.recordingBar.hidden = true;
   elements.messageForm.hidden = false;
   renderComposerBanner();
-  if (send) {
-    elements.messageInput.value = `🎙 ${t('Voice note')} · ${formatDuration(elapsed)} (${t('simulated')})`;
-    submitMessage();
+}
+
+// Calls: the server rings people and relays signalling; audio and video go browser to browser (WebRTC).
+function currentCall() {
+  return app.call?.id ? app.data.calls.find((v) => v.id === app.call.id) : null;
+}
+
+function showCallScreen(call, label) {
+  const view = conversationView(conversationById(call.conversationId));
+  elements.callName.textContent = view.title;
+  elements.callLabel.textContent = label;
+  elements.callTimer.textContent = '00:00';
+  elements.callAvatar.textContent = view.initials;
+  elements.callAvatar.style.setProperty('--call-color', safeColor(view.color));
+  elements.callScreen.classList.toggle('is-video', call.type === 'video');
+  elements.callScreen.hidden = false;
+  element('toggle-microphone').classList.add('is-active');
+  element('toggle-camera').classList.toggle('is-active', call.type === 'video');
+  element('toggle-camera').hidden = call.type !== 'video';
+}
+
+async function enterCall(call) {
+  let local;
+  try {
+    local = await navigator.mediaDevices.getUserMedia({ audio: true, video: call.type === 'video' });
+  } catch {
+    showToast('Microphone or camera is unavailable or permission was denied', 'error');
+    return false;
   }
+  app.call = { id: call.id, type: call.type, conversationId: call.conversationId, local, peers: new Map(), muted: false, camera: call.type === 'video' };
+  element('call-videos').innerHTML = call.type === 'video' ? '<video class="call-local" autoplay playsinline muted></video>' : '';
+  const preview = element('call-videos').querySelector('.call-local');
+  if (preview) preview.srcObject = local;
+  return true;
+}
+
+function leaveCallLocally() {
+  if (!app.call) return;
+  clearTimeout(app.call.ringTimeout);
+  clearInterval(app.callTimer);
+  app.call.peers.forEach((pc) => pc.close());
+  app.call.local.getTracks().forEach((track) => track.stop());
+  element('call-videos').innerHTML = '';
+  app.call = null;
+  elements.callScreen.hidden = true;
+}
+
+function sendSignal(uid, data) {
+  return api(`/api/calls/${encodeURIComponent(app.call.id)}/signal`, { method: 'POST', body: { to: uid, data } })
+    .catch((error) => console.error('Call signal failed', error));
+}
+
+function markConnected() {
+  if (app.call.connectedAt) return;
+  app.call.connectedAt = Date.now();
+  clearTimeout(app.call.ringTimeout);
+  elements.callLabel.textContent = t('Connected');
+  app.callTimer = setInterval(() => {
+    if (app.call) elements.callTimer.textContent = formatDuration(Math.floor((Date.now() - app.call.connectedAt) / 1000));
+  }, 1000);
+}
+
+function peerFor(uid) {
+  let pc = app.call.peers.get(uid);
+  if (pc) return pc;
+  // shortcut: no STUN/TURN servers, so calls connect on one network only; production needs TURN.
+  pc = new RTCPeerConnection();
+  pc.pendingCandidates = [];
+  app.call.local.getTracks().forEach((track) => pc.addTrack(track, app.call.local));
+  pc.onicecandidate = ({ candidate }) => candidate && sendSignal(uid, { candidate: candidate.toJSON() });
+  pc.ontrack = ({ streams: [stream] }) => {
+    const box = element('call-videos');
+    let media = box.querySelector(`[data-peer="${CSS.escape(uid)}"]`);
+    if (!media) {
+      media = document.createElement(app.call.type === 'video' ? 'video' : 'audio');
+      Object.assign(media, { autoplay: true, playsInline: true });
+      media.dataset.peer = uid;
+      media.setAttribute('aria-label', userById(uid)?.name || uid);
+      box.append(media);
+    }
+    media.srcObject = stream;
+  };
+  pc.onconnectionstatechange = () => {
+    if (!app.call) return;
+    if (pc.connectionState === 'connected') markConnected();
+    if (pc.connectionState === 'failed') showToast(t('Could not connect media with {name}', { name: userById(uid)?.name || uid }), 'error');
+  };
+  app.call.peers.set(uid, pc);
+  return pc;
+}
+
+async function offerTo(uid) {
+  const pc = peerFor(uid);
+  await pc.setLocalDescription(await pc.createOffer());
+  sendSignal(uid, { description: pc.localDescription.toJSON() });
+}
+
+async function onCallSignal({ callId, from, data }) {
+  if (!app.call || app.call.id !== callId) return;
+  const pc = peerFor(from);
+  try {
+    if (data.description) {
+      await pc.setRemoteDescription(data.description);
+      for (const candidate of pc.pendingCandidates.splice(0)) await pc.addIceCandidate(candidate);
+      if (data.description.type === 'offer') {
+        await pc.setLocalDescription(await pc.createAnswer());
+        sendSignal(from, { description: pc.localDescription.toJSON() });
+      }
+    } else if (data.candidate) {
+      if (pc.remoteDescription) await pc.addIceCandidate(data.candidate);
+      else pc.pendingCandidates.push(data.candidate);
+    }
+  } catch (error) {
+    console.error('Call signalling failed', error);
+  }
+}
+
+// Whoever joins offers to everyone already in the call, so two people never offer to each other at once.
+function connectTo(call) {
+  for (const uid of call.joined) if (uid !== app.data.currentUserId) offerTo(uid);
 }
 
 async function startCall(type = 'voice') {
@@ -1857,50 +2031,72 @@ async function startCall(type = 'voice') {
     showToast('Calls are available in direct messages and groups', 'error');
     return;
   }
+  if (app.call) return void (elements.callScreen.hidden = false);
   closeDialog();
-  const result = await safely(
-    () =>
-      api('/api/calls', {
-        method: 'POST',
-        body: { conversationId: conversation.id, type },
-      }),
-    'Could not start the call',
-  );
-  if (!result) return;
-  const view = conversationView(conversation);
-  app.call = { ...result.call, type, muted: false, camera: type === 'video', connectedAt: null };
-  elements.callName.textContent = view.title;
-  elements.callLabel.textContent = t('Calling in demo mode...');
-  elements.callTimer.textContent = '00:00';
-  elements.callAvatar.textContent = view.initials;
-  elements.callAvatar.style.setProperty('--call-color', safeColor(view.color));
-  elements.callScreen.hidden = false;
-  element('toggle-microphone').classList.add('is-active');
-  element('toggle-camera').classList.toggle('is-active', app.call.camera);
-  clearInterval(app.callTimer);
-  let elapsed = 0;
-  app.callTimer = setInterval(() => {
-    if (!app.call) return;
-    elapsed += 1;
-    if (elapsed === 2) {
-      app.call.connectedAt = Date.now();
-      elements.callLabel.textContent = t('Connected in demo mode');
-    }
-    elements.callTimer.textContent = formatDuration(elapsed);
-  }, 1000);
+  // Ask for the devices first, so a refused permission never rings anyone.
+  if (!(await enterCall({ conversationId: conversation.id, type }))) return;
+  const result = await safely(() => api('/api/calls', { method: 'POST', body: { conversationId: conversation.id, type } }), 'Could not start the call');
+  if (!result || !app.call) return leaveCallLocally();
+  app.call.id = result.call.id;
+  showCallScreen(result.call, t(result.call.status === 'ringing' ? 'Ringing...' : 'Connecting...'));
+  connectTo(result.call);
+  app.call.ringTimeout = setTimeout(() => { if (currentCall()?.status === 'ringing') endCall(); }, 30_000);
+}
+
+async function acceptCall(callId) {
+  const call = app.data.calls.find((v) => v.id === callId);
+  if (!call || app.call || !(await enterCall(call))) return;
+  renderIncomingCall();
+  const result = await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/join`, { method: 'POST' }), 'Could not join the call');
+  if (!result || !app.call) return leaveCallLocally();
+  showCallScreen(result.call, t('Connecting...'));
+  connectTo(result.call);
+}
+
+async function declineCall(callId) {
+  app.declinedCalls.add(callId);
+  renderIncomingCall();
+  await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/decline`, { method: 'POST' }), 'Could not decline the call');
+}
+
+function renderIncomingCall() {
+  const me = app.data.currentUserId, sheet = element('incoming-call');
+  const call = !app.call && app.data.calls.find((v) => v.status === 'ringing' && v.invited?.includes(me) &&
+    !v.joined.includes(me) && !v.declined.includes(me) && !app.declinedCalls.has(v.id));
+  sheet.hidden = !call;
+  if (!call || sheet.dataset.callId === call.id) return;
+  sheet.dataset.callId = call.id;
+  const view = conversationView(conversationById(call.conversationId)), caller = userById(call.startedBy)?.name || call.startedBy;
+  sheet.innerHTML = `${avatarMarkup(view)}<span class="incoming-copy"><strong>${escapeHtml(view.title)}</strong>
+    <small>${escapeHtml(t(call.type === 'video' ? '{name} is video calling' : '{name} is calling', { name: caller }))}</small></span>
+    <button class="call-control end-call" data-call-decline="${escapeHtml(call.id)}" aria-label="${t("Decline")}">${icon('phone')}</button>
+    <button class="call-control accept-call" data-call-accept="${escapeHtml(call.id)}" aria-label="${t("Accept")}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>`;
+  if (app.data.settings.sound) playTone();
+}
+
+// Follow the server's view of my call: others leaving, or the call ending, declined or missed.
+function syncCall() {
+  renderIncomingCall();
+  if (!app.call?.id) return;
+  const call = currentCall();
+  if (!call || !['ringing', 'active'].includes(call.status)) {
+    leaveCallLocally();
+    showToast(call?.status === 'declined' ? 'Call declined' : call?.status === 'missed' ? 'No answer' : 'Call ended');
+    return;
+  }
+  for (const [uid, pc] of app.call.peers) {
+    if (call.joined.includes(uid)) continue;
+    pc.close();
+    app.call.peers.delete(uid);
+    element('call-videos').querySelector(`[data-peer="${CSS.escape(uid)}"]`)?.remove();
+  }
 }
 
 async function endCall() {
-  if (!app.call) return;
-  const callId = app.call.id;
-  clearInterval(app.callTimer);
-  app.callTimer = null;
-  app.call = null;
-  elements.callScreen.hidden = true;
-  await safely(
-    () => api(`/api/calls/${encodeURIComponent(callId)}/end`, { method: 'POST' }),
-    'Could not update the call history',
-  );
+  const callId = app.call?.id;
+  leaveCallLocally();
+  if (!callId) return;
+  await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/end`, { method: 'POST' }), 'Could not update the call history');
   showToast('Call ended');
 }
 
@@ -1984,6 +2180,11 @@ function bindStaticEvents() {
   elements.messageInput.addEventListener('input', () => {
     pruneMentions();
     renderMentionPicker();
+    const c = activeConversation();
+    if (c && c.type !== 'channel' && elements.messageInput.value.trim() && Date.now() - (app.typingSentAt || 0) > 3000) {
+      app.typingSentAt = Date.now();
+      api(`/api/conversations/${encodeURIComponent(c.id)}/typing`, { method: 'POST' }).catch(() => {});
+    }
   });
   elements.messageInput.addEventListener('click', renderMentionPicker);
   elements.messageInput.addEventListener('selectionchange', () => {
@@ -2167,6 +2368,13 @@ function bindStaticEvents() {
     if (action === 'delete') askToDeleteMessage(message.id);
     if (action === 'save') toggleSaved(message.id);
     if (action === 'negotiate') openNegotiate(message);
+    if (action === 'readers') {
+      const { others, read } = readState(message), name = (uid) => escapeHtml(userById(uid)?.name || uid);
+      openDialog(`<span class="dialog-kicker">${t("Message info")}</span><h2>${t("Read by")}</h2>
+        <p>${read.map(name).join(' · ') || t('Nobody yet')}</p>
+        <h3>${t("Not yet")}</h3><p>${others.filter((uid) => !read.includes(uid)).map(name).join(' · ') || t('Everyone has read it')}</p>
+        <p class="dialog-subtitle">${t("Agents reading a chat never count as read.")}</p>`);
+    }
     if (action === 'react') toggleReaction(message.id, actionButton.dataset.emoji);
     if (action === 'reaction-picker') openReactionPicker(actionButton, message.id);
     if (action === 'delivery') {
@@ -2351,17 +2559,23 @@ function bindStaticEvents() {
     showToast('Call continues in the background. Open Calls to return.');
   });
   element('end-call').addEventListener('click', endCall);
+  element('incoming-call').addEventListener('click', (event) => {
+    const accept = event.target.closest('[data-call-accept]'), decline = event.target.closest('[data-call-decline]');
+    if (accept) acceptCall(accept.dataset.callAccept);
+    if (decline) declineCall(decline.dataset.callDecline);
+  });
   element('toggle-microphone').addEventListener('click', (event) => {
     if (!app.call) return;
     app.call.muted = !app.call.muted;
+    app.call.local.getAudioTracks().forEach((track) => { track.enabled = !app.call.muted; });
     event.currentTarget.classList.toggle('is-active', !app.call.muted);
     event.currentTarget.setAttribute('aria-label', t(app.call.muted ? 'Unmute microphone' : 'Mute microphone'));
   });
   element('toggle-camera').addEventListener('click', (event) => {
     if (!app.call) return;
     app.call.camera = !app.call.camera;
+    app.call.local.getVideoTracks().forEach((track) => { track.enabled = app.call.camera; });
     event.currentTarget.classList.toggle('is-active', app.call.camera);
-    elements.callLabel.textContent = t(app.call.camera ? 'Camera preview simulated' : 'Camera off');
   });
 
   document.addEventListener('click', (event) => {

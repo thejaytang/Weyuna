@@ -88,6 +88,11 @@ function createEventStream(request, response, store) {
   });
   response.write(`event: ready\ndata: ${JSON.stringify({ connectedAt: new Date().toISOString() })}\n\n`);
   const unsubscribe = store.subscribe((event) => {
+    // Targeted, unstored events (typing, call signalling) go only to the named people.
+    if (Array.isArray(event.payload?.to)) {
+      if (event.payload.to.includes(uid)) response.write(`event: ${event.type}\ndata: ${JSON.stringify({ ...event.payload, to: undefined })}\n\n`);
+      return;
+    }
     const state = store.snapshot(uid);
     const m = event.type === 'message.created' && state.messages.find((v) => v.id === event.payload?.id);
     response.write(`event: state\ndata: ${JSON.stringify({ type: m ? event.type : 'refresh', state,
@@ -100,6 +105,7 @@ function createEventStream(request, response, store) {
     clearInterval(heartbeat);
     unsubscribe();
     store.connections.set(uid, store.connections.get(uid) - 1);
+    if (!store.connections.get(uid)) store.leaveCalls(uid).catch((error) => console.error('Could not leave calls:', error));
     store.emit('presence');
   });
 }
@@ -158,6 +164,11 @@ async function handleApi(request, response, url, store, session) {
   }
   if (negotiations && method === 'PATCH' && negotiations[2]) {
     return sendJson(response, 200, { negotiation: await store.updateNegotiation(decodeURIComponent(negotiations[1]), negotiations[2], await readJson(request, 1024)) });
+  }
+  const typingRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/typing$/);
+  if (typingRoute && method === 'POST') {
+    store.typing(decodeURIComponent(typingRoute[1]));
+    return sendJson(response, 202, { ok: true });
   }
   const requestRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/request$/);
   if (requestRoute && method === 'PATCH') {
@@ -251,9 +262,14 @@ async function handleApi(request, response, url, store, session) {
     return sendJson(response, 201, { call });
   }
 
-  const callRoute = pathname.match(/^\/api\/calls\/([^/]+)\/end$/);
+  const callRoute = pathname.match(/^\/api\/calls\/([^/]+)\/(end|join|decline|signal)$/);
   if (callRoute && method === 'POST') {
-    const call = await store.endCall(decodeURIComponent(callRoute[1]));
+    const id = decodeURIComponent(callRoute[1]);
+    if (callRoute[2] === 'signal') {
+      store.signal(id, await readJson(request, 64_000));
+      return sendJson(response, 202, { ok: true });
+    }
+    const call = await store[`${callRoute[2]}Call`](id);
     return sendJson(response, 200, { call });
   }
 

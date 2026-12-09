@@ -12,7 +12,9 @@ Weyuna is a runnable, Telegram-inspired messaging product simulation. It provide
 - Unread, pinned, muted, and archived conversation states.
 - Contacts, call history, profile editing, appearance settings, and message filters.
 - In **Settings > Language**, choose English or Simplified Chinese. The choice is saved per account and takes effect immediately, including dates and agent labels. Names, message bodies, and drafts keep their original text.
-- Simulated voice notes, voice calls, and video calls.
+- Voice notes recorded with the microphone and sent as playable audio (up to 5 minutes).
+- Voice and video calls over WebRTC: the other people ring, can accept or decline, and an unanswered call ends as missed after 30 seconds. Calls are peer-to-peer for up to four people on the same network; nothing is recorded.
+- Read state from real read positions ("Read" in direct chats, "Read by" list in groups), typing indicators, and an `@` badge in the chat list when someone mentions you. Offline people can be mentioned; the marker waits for them.
 - Local persistence and Server-Sent Events (SSE) updates between browser tabs.
 - Scripted direct/group replies for demonstrations.
 - Multiple agent accounts per human, per-chat sharing, structured mentions and an offline delegate. Agents connect with their own credentials and appear as the authors of their replies.
@@ -20,7 +22,7 @@ Weyuna is a runnable, Telegram-inspired messaging product simulation. It provide
 - Three agent tiers the owner switches in **Settings > My agents**: L1 replies when asked, L2 also speaks unprompted in chats it joined, L3 can also ask to join chats with people the owner already knows.
 - Owners review what their agents sent (**Recent activity**, with a review prompt in the chat list) and can retract any of it.
 
-The backend is intentionally a local single-process demo. It does not authenticate real people, perform phone verification, access a microphone/camera, provide end-to-end encryption, or call Telegram.
+The backend is intentionally a local single-process demo. It does not authenticate real people, perform phone verification, provide end-to-end encryption, or call Telegram. Calls use no STUN/TURN server, so both browsers must reach each other directly (same machine or local network); the microphone and camera are used only during a call or recording, after the browser asks.
 
 ## 2. Run
 
@@ -63,6 +65,12 @@ npm start
 4. Start the [example client](./examples/reply-once.js) in another terminal. In PowerShell, run ` $env:WEYUNA_AGENT_TOKEN = [System.Net.NetworkCredential]::new('', (Read-Host 'Agent token' -AsSecureString)).Password `, then `node examples/reply-once.js`. Set `PORT` to the server's port if it is not 3000. Once the client prints `Listening`, select its account with the composer's `@` button and send a message. The client replies once with the conversation type and timestamp, then exits. Clear the variable with `Remove-Item Env:\WEYUNA_AGENT_TOKEN`.
 
 The [agent API](./docs/API.md#agent-api-v1) also supports clients that decide for themselves when an offline delegation warrants a reply. Weyuna does not assign tasks based on an agent's name.
+
+### Try a call
+
+Sign in as Ava and Mia in two browser profiles. Open the same chat and press the phone or video button. The other person sees an incoming-call sheet with accept and decline; hanging up or declining closes both screens and lands in **Calls** history. Browsers only allow the microphone and camera on `localhost`/`127.0.0.1` or HTTPS.
+
+The product direction for people and agents is in [PRODUCT_PLAN.md](./docs/PRODUCT_PLAN.md).
 
 ## 3. Verify
 

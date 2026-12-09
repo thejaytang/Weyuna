@@ -117,7 +117,7 @@ test('binding, per-chat grants, access changes, rotation and revocation also cov
   const roster = await (await client('/conversations/chat-mia/participants?q=my-client')).json();
   assert.equal(roster.participants[0].uid, account.uid);
   const humans = await (await client('/conversations/chat-mia/participants?q=Ava')).json();
-  assert.equal(humans.participants[0].mentionable, false);
+  assert.equal(humans.participants[0].mentionable, true);
   await mia(path, 'PATCH', { openAgents: [] });
   const lost = await (await client(`/sync?cursor=${change.nextCursor}`)).json();
   assert.equal(lost.events[0].accessible, false);
@@ -146,7 +146,11 @@ test('direct delegation needs no room switch; only group owner can enable it; re
   const late = await send(group);
   await ava(policy, 'PATCH', { allowDelegatedReplies: false });
   assert.equal((await reply(group, late)).status, 403);
-  assert.equal((await ava(dm, 'POST', { text: '@mia', mentions: ['mia'] })).status, 400);
+  // Mentioning the absent owner reaches the person later and makes their delegate eligible now.
+  const asked = await ava(dm, 'POST', { text: '@mia when?', mentions: ['mia'] });
+  assert.equal(asked.status, 201);
+  assert.equal((await reply(dm, (await asked.json()).message)).status, 201);
+  assert.equal((await (await mia('/bootstrap')).json()).conversations.find((c) => c.id === 'chat-mia').mentions, 1);
   const beforeOnline = await send(dm);
   const stream = await mia('/events');
   try {
@@ -353,4 +357,71 @@ test('a person delegates a negotiation to their agent; it stays scoped, capped, 
   const second = (await (await start({ messageId: again.message.id, agentUid: sage.uid })).json()).negotiation.id;
   assert.equal((await mia(`/conversations/${id}/negotiations/${second}`, 'PATCH', { action: 'stop' })).status, 200);
   assert.equal((await helper(`/conversations/${id}/messages`, 'POST', { text: 'late', clientMessageId: 'late', negotiationId: second })).status, 409);
+});
+
+test('read positions, mention markers and typing reach only the people in the chat', async (t) => {
+  const { ava, mia, human, call } = await fixture(t, people);
+  const read = async (client, id) => (await (await client('/bootstrap')).json()).conversations.find((c) => c.id === id);
+  const sent = (await (await ava('/conversations/chat-mia/messages', 'POST', { text: 'Seen this?', mentions: ['mia'] })).json()).message;
+  let chat = await read(ava, 'chat-mia');
+  assert.equal(chat.reads.ava, sent.seq);
+  assert.ok((chat.reads.mia ?? 0) < sent.seq);
+  assert.equal((await read(mia, 'chat-mia')).mentions, 1);
+  await mia('/conversations/chat-mia', 'PATCH', { read: true });
+  chat = await read(ava, 'chat-mia');
+  assert.equal(chat.reads.mia, sent.seq);
+  assert.equal((await read(mia, 'chat-mia')).mentions, 0);
+
+  // Typing is pushed to the other member's live stream and to nobody else.
+  const stream = await mia('/events'), noah = await human('noah'), other = await noah('/events');
+  const reader = stream.body.getReader(), decoder = new TextDecoder();
+  let text = '';
+  const until = async (needle) => { while (!text.includes(needle)) text += decoder.decode((await reader.read()).value); };
+  try {
+    await until('event: ready');
+    assert.equal((await ava('/conversations/chat-mia/typing', 'POST')).status, 202);
+    await until('event: typing');
+    assert.match(text, /"uid":"ava"/);
+    assert.equal((await noah('/conversations/chat-mia/typing', 'POST')).status, 404);
+  } finally { await reader.cancel(); await other.body.cancel(); }
+  assert.equal((await call('/conversations/chat-mia/typing', 'POST')).status, 401);
+});
+
+test('calls ring the other people, connect on join, end as declined or missed, and signal only between participants', async (t) => {
+  const { ava, mia, human } = await fixture(t, people);
+  const start = async (client, id, type = 'video') => (await (await client('/calls', 'POST', { conversationId: id, type })).json()).call;
+  const act = async (client, id, action, body) => client(`/calls/${id}/${action}`, 'POST', body);
+
+  const call = await start(ava, 'chat-mia');
+  assert.deepEqual([call.status, call.invited, call.joined], ['ringing', ['mia'], ['ava']]);
+  assert.equal((await act(mia, call.id, 'signal', { to: 'ava', data: { x: 1 } })).status, 409);
+  const joined = (await (await act(mia, call.id, 'join')).json()).call;
+  assert.deepEqual([joined.status, joined.joined], ['active', ['ava', 'mia']]);
+  assert.ok(joined.connectedAt);
+  // Calling again from the other side joins the same live call.
+  assert.equal((await start(mia, 'chat-mia')).id, call.id);
+
+  const stream = await mia('/events'), reader = stream.body.getReader(), decoder = new TextDecoder();
+  let text = '';
+  const until = async (needle) => { while (!text.includes(needle)) text += decoder.decode((await reader.read()).value); };
+  try {
+    await until('event: ready');
+    assert.equal((await act(ava, call.id, 'signal', { to: 'mia', data: { description: { type: 'offer', sdp: 'v=0' } } })).status, 202);
+    await until('event: call.signal');
+    assert.match(text, /"from":"ava"/);
+    assert.equal((await act(ava, call.id, 'signal', { to: 'mia' })).status, 400);
+    const noah = await human('noah');
+    assert.equal((await act(noah, call.id, 'join')).status, 404);
+  } finally { await reader.cancel(); }
+  // Mia's only live connection closed, so she left; one person left means the call is over.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal((await (await act(ava, call.id, 'end')).json()).call.status, 'ended');
+  assert.equal((await act(mia, call.id, 'join')).status, 409);
+
+  const declined = await start(ava, 'chat-mia', 'voice');
+  assert.equal((await act(ava, declined.id, 'decline')).status, 409);
+  assert.equal((await (await act(mia, declined.id, 'decline')).json()).call.status, 'declined');
+  const missed = await start(ava, 'chat-mia', 'voice');
+  assert.equal((await (await act(ava, missed.id, 'end')).json()).call.status, 'missed');
+  assert.equal((await ava('/calls', 'POST', { conversationId: 'channel-design' })).status, 409);
 });

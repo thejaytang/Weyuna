@@ -368,6 +368,15 @@ function assertText(value, field, maxLength) {
   return text;
 }
 
+// Each person's read position is the highest message seq they have seen. Agents never have one.
+function seedReads(state) {
+  for (const c of state.conversations) {
+    if (c.reads) continue;
+    c.reads = Object.fromEntries(c.memberIds.map((uid) =>
+      [uid, Math.max(0, (c.lastSeq || 0) - ((uid === state.currentUserId ? c.unread : c.preferences?.[uid]?.unread) || 0))]));
+  }
+}
+
 export class HttpError extends Error {
   constructor(status, message) {
     super(message);
@@ -383,6 +392,7 @@ export class Store {
     this.replyDelay = replyDelay;
     this.state = makeSeed();
     upgrade(this.state, true);
+    seedReads(this.state);
     this.humanAccounts = new Set(['ava', 'mia']);
     this.requestUser = new AsyncLocalStorage();
     this.connections = new Map();
@@ -427,6 +437,7 @@ export class Store {
     }
     this.state = parsed;
     upgrade(this.state);
+    seedReads(this.state);
   }
 
   subscribe(listener) {
@@ -454,7 +465,7 @@ export class Store {
   chatPrefs(c, uid = this.viewer) {
     if (uid === this.state.currentUserId) return c;
     c.preferences ||= {};
-    return c.preferences[uid] ||= { pinned: false, muted: false, archived: false, unread: 0 };
+    return c.preferences[uid] ||= { pinned: false, muted: false, archived: false, unread: 0, mentions: 0 };
   }
 
   preferences(uid = this.viewer) {
@@ -471,8 +482,8 @@ export class Store {
 
   humanConversation(c, uid = this.viewer) {
     const { preferences, ...shared } = c;
-    const { pinned, muted, archived, unread } = this.chatPrefs(c, uid);
-    return { ...shared, pinned, muted, archived, unread };
+    const { pinned, muted, archived, unread, mentions = 0 } = this.chatPrefs(c, uid);
+    return { ...shared, pinned, muted, archived, unread, mentions };
   }
 
   snapshot(uid = this.viewer) {
@@ -581,9 +592,11 @@ export class Store {
       state.messages.push(created);
       for (const id of conversation.memberIds) {
         const prefs = this.chatPrefs(conversation, id);
-        if (id === this.viewer) { prefs.unread = 0; prefs.archived = false; }
-        else prefs.unread++;
+        if (id === this.viewer) { prefs.unread = 0; prefs.mentions = 0; prefs.archived = false; }
+        else { prefs.unread++; if (mentions.includes(id)) prefs.mentions = (prefs.mentions || 0) + 1; }
       }
+      // recordChange gives this message lastSeq + 1 right after this mutation.
+      (conversation.reads ||= {})[this.viewer] = (conversation.lastSeq || 0) + 1;
       return created;
     });
 
@@ -617,7 +630,7 @@ export class Store {
       const candidate = this.state.conversations.find((item) => item.id === conversation.id);
       if (!candidate) return;
       const outgoing = this.state.messages.find((item) => item.id === previousMessage.id);
-      if (outgoing) outgoing.status = 'read';
+      if (outgoing) (candidate.reads ||= {})[otherId] = outgoing.seq;
 
       const replies = [
         'Got it. I will take a closer look.',
@@ -641,6 +654,7 @@ export class Store {
           };
           state.messages.push(reply);
           this.chatPrefs(candidate).unread += 1;
+          candidate.reads[otherId] = (candidate.lastSeq || 0) + 1;
           return reply;
         });
       } catch (error) {
@@ -751,7 +765,11 @@ export class Store {
     const conversation = this.getConversation(conversationId);
     const prefs = this.chatPrefs(conversation);
     return this.commit('conversation.updated', () => {
-      if (typeof input.read === 'boolean' && input.read) prefs.unread = 0;
+      if (input.read === true) {
+        prefs.unread = 0;
+        prefs.mentions = 0;
+        (conversation.reads ||= {})[this.viewer] = conversation.lastSeq || 0;
+      }
       for (const key of ['pinned', 'muted', 'archived']) {
         if (typeof input[key] === 'boolean') prefs[key] = input[key];
       }
@@ -809,6 +827,12 @@ export class Store {
       else n.confirmedBy.push(this.viewer);
       return { ...n, conversationId: c.id };
     });
+  }
+
+  // Ephemeral: only connected members hear it; nothing is stored.
+  typing(id) {
+    const c = this.getConversation(id);
+    this.emit('typing', { conversationId: c.id, uid: this.viewer, to: c.memberIds.filter((uid) => uid !== this.viewer) });
   }
 
   async setAccess(id, input) {
@@ -955,34 +979,83 @@ export class Store {
     });
   }
 
+  // Calls: people ring, join, decline and leave here; media flows browser to browser (WebRTC), signalled below.
+  liveCall(conversationId) {
+    return this.state.calls.find((v) => v.conversationId === conversationId && ['ringing', 'active'].includes(v.status));
+  }
+
+  callFor(callId) {
+    const call = this.state.calls.find((item) => item.id === callId);
+    if (!call) throw new HttpError(404, 'Call not found');
+    this.getConversation(call.conversationId);
+    return call;
+  }
+
   async startCall(conversationId, type) {
     const conversation = this.getConversation(conversationId);
-    const callType = type === 'video' ? 'video' : 'voice';
     if (conversation.type === 'channel') {
       throw new HttpError(409, 'Calls are available in direct and group conversations');
     }
+    const live = this.liveCall(conversationId);
+    if (live) return this.joinCall(live.id);
     return this.commit('call.started', (state) => {
       const call = {
-        id: randomUUID(),
-        conversationId,
-        type: callType,
-        startedAt: new Date().toISOString(),
-        endedAt: null,
-        status: 'active',
+        id: randomUUID(), conversationId, type: type === 'video' ? 'video' : 'voice', startedBy: this.viewer,
+        startedAt: new Date().toISOString(), connectedAt: null, endedAt: null, status: 'ringing',
+        invited: conversation.memberIds.filter((uid) => uid !== this.viewer), joined: [this.viewer], declined: [],
       };
       state.calls.unshift(call);
       return call;
     });
   }
 
-  async endCall(callId) {
-    const call = this.state.calls.find((item) => item.id === callId);
-    if (!call) throw new HttpError(404, 'Call not found');
-    this.getConversation(call.conversationId);
-    return this.commit('call.ended', () => {
-      call.endedAt = new Date().toISOString();
-      call.status = 'ended';
+  async joinCall(callId) {
+    const call = this.callFor(callId);
+    if (!['ringing', 'active'].includes(call.status)) throw new HttpError(409, 'This call has ended');
+    if (call.joined.includes(this.viewer)) return clone(call);
+    // shortcut: peer-to-peer mesh, so a call holds 4 people; a media server is needed beyond that.
+    if (call.joined.length >= 4) throw new HttpError(409, 'This call is full');
+    return this.commit('call.updated', () => {
+      call.joined.push(this.viewer);
+      call.declined = call.declined.filter((uid) => uid !== this.viewer);
+      if (call.status === 'ringing') Object.assign(call, { status: 'active', connectedAt: new Date().toISOString() });
       return call;
     });
+  }
+
+  async declineCall(callId) {
+    const call = this.callFor(callId);
+    if (call.status !== 'ringing' || !call.invited.includes(this.viewer)) throw new HttpError(409, 'Nothing to decline');
+    return this.commit('call.updated', () => {
+      if (!call.declined.includes(this.viewer)) call.declined.push(this.viewer);
+      if (call.invited.every((uid) => call.declined.includes(uid))) Object.assign(call, { status: 'declined', endedAt: new Date().toISOString() });
+      return call;
+    });
+  }
+
+  async endCall(callId, uid = this.viewer) {
+    const call = uid === this.viewer ? this.callFor(callId) : this.state.calls.find((v) => v.id === callId);
+    if (!['ringing', 'active'].includes(call.status)) return clone(call);
+    return this.commit('call.ended', () => {
+      call.joined = call.joined.filter((v) => v !== uid);
+      if (call.joined.length <= (call.status === 'active' ? 1 : 0)) {
+        Object.assign(call, { status: call.status === 'ringing' ? 'missed' : 'ended', endedAt: new Date().toISOString(), joined: [] });
+      }
+      return call;
+    });
+  }
+
+  // A person whose last tab closed has left every call.
+  async leaveCalls(uid) {
+    for (const call of this.state.calls.filter((v) => v.joined?.includes(uid))) await this.endCall(call.id, uid);
+  }
+
+  signal(callId, input) {
+    const call = this.callFor(callId);
+    if (!call.joined.includes(this.viewer) || !call.joined.includes(input.to) || input.to === this.viewer) {
+      throw new HttpError(409, 'Both people must be in the call');
+    }
+    if (!input.data || typeof input.data !== 'object') throw new HttpError(400, 'Signal data is required');
+    this.emit('call.signal', { callId, from: this.viewer, data: input.data, to: [input.to] });
   }
 }

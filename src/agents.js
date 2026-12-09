@@ -99,7 +99,7 @@ export function validateMentions(store, c, input) {
   if (!Array.isArray(input) || input.length > 32) throw new HttpError(400, 'Invalid mentions list');
   for (const uid of input) {
     const a = store.state.agents.find((v) => v.uid === uid);
-    if (!(a ? accessible(c, a) : c.memberIds.includes(uid) && store.isOnline(uid))) {
+    if (!(a ? accessible(c, a) : c.memberIds.includes(uid))) {
       throw new HttpError(400, 'Mention target is unavailable in this conversation');
     }
   }
@@ -110,7 +110,8 @@ function delivery(store, c, m, a) {
   if (m.negotiationId) return m.senderId !== a.uid && party(negotiationOf(c, m.negotiationId), a) ? 'negotiation' : 'context';
   if (m.deleted || !c.memberIds.includes(m.senderId)) return 'context';
   if (m.mentions?.includes(a.uid)) return 'mentioned';
-  if (!m.mentions?.length && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
+  // A message nobody was mentioned in, or one that mentions the absent owner, may go to their delegate.
+  if ((!m.mentions?.length || m.mentions.includes(a.ownerUid)) && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
       !store.isOnline(a.ownerUid) && (c.type === 'direct' || c.allowDelegatedReplies)) return 'delegation_candidate';
   return 'context';
 }
@@ -237,7 +238,7 @@ export function participants(store, c, params) {
   const rows = [...c.memberIds, ...store.state.agents.filter((a) => accessible(c, a)).map((a) => a.uid)]
     .map((uid) => actor(store.state, uid)).filter((v) => `${v.uid} ${v.displayName}`.toLowerCase().includes(q));
   return { participants: rows.slice(offset, offset + limit).map((v) => ({ ...v, online: store.isOnline(v.uid),
-    mentionable: v.type === 'agent' || store.isOnline(v.uid) })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
+    mentionable: true })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
 }
 
 export function negotiationView(s, c, n) {
@@ -301,7 +302,12 @@ export async function agentSend(store, a, c, input) {
       mentions, clientMessageId, signature, createdAt: new Date().toISOString(), status: 'delivered' };
     s.messages.push(m);
     if (n) n.turns++;
-    else for (const member of c.memberIds) if (member !== a.ownerUid) store.chatPrefs(c, member).unread++;
+    else for (const member of c.memberIds) {
+      if (member === a.ownerUid) continue;
+      const prefs = store.chatPrefs(c, member);
+      prefs.unread++;
+      if (mentions.includes(member)) prefs.mentions = (prefs.mentions || 0) + 1;
+    }
     return m;
   });
   return { message: messageView(store.state, message), replay: false };

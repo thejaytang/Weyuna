@@ -210,19 +210,19 @@ test('rejects invalid usernames, JSON, and channel calls', async () => {
   assert.equal(call.status, 409);
 });
 
-test('starts and ends simulated direct calls', async () => {
+test('a call nobody answers ends as missed', async () => {
   const startResponse = await request('/api/calls', {
     method: 'POST',
     body: { conversationId: 'chat-mia', type: 'video' },
   });
   assert.equal(startResponse.status, 201);
   const call = (await startResponse.json()).call;
-  assert.equal(call.status, 'active');
+  assert.equal(call.status, 'ringing');
   assert.equal(call.type, 'video');
 
   const endResponse = await request(`/api/calls/${call.id}/end`, { method: 'POST' });
   assert.equal(endResponse.status, 200);
-  assert.equal((await endResponse.json()).call.status, 'ended');
+  assert.equal((await endResponse.json()).call.status, 'missed');
 });
 
 test('persists domain state and reloads it after process restart simulation', async () => {

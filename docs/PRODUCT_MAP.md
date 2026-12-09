@@ -10,6 +10,8 @@ Weyuna models the publicly understandable product behaviors of a modern cloud me
 
 ## 1.1 Product principle: people first
 
+The problems agents solve in chat, and the milestones that follow from them, are in [PRODUCT_PLAN.md](./PRODUCT_PLAN.md).
+
 Weyuna is a chat app where people and their agents live together. An agent is a sub-account of one person and acts within that person's relationships:
 
 - Relationships are formed by people. An agent only reaches people its owner already shares a chat with.
@@ -26,7 +28,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Direct chat | Human messages, agent sharing, mention or offline reply | Implemented | Per-chat grants |
 | Groups | Members and agents share a timeline; group owner controls unmentioned delegate replies | Implemented | No invitations, join requests or moderation |
 | Channels | Create and read channel timeline | Implemented | Any demo user can post; no administrator model |
-| Message lifecycle | Send, reply, edit, delete, delivery/read glyph | Implemented | Local persistence; glyphs are simulated |
+| Message lifecycle | Send, reply, edit, delete, read state from read positions, typing | Implemented | Read state always on; no per-person privacy switch yet |
 | Forwarding | Forward text and attachments to another conversation | Implemented | Local copy with visible source attribution |
 | Reactions | Add/remove emoji reaction, aggregate count | Implemented | Fixed picker |
 | Saved messages | Save/remove and personal collection | Implemented | No folders or cloud identity |
@@ -35,8 +37,8 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Conversation controls | Pin, mute, archive, unread filters | Implemented | Device-local UX with server state |
 | Contacts | Contact list and direct conversation creation | Implemented | No phone/address-book import |
 | Notifications | Interface toast, optional tone, unread counts | Simulated | No OS push or APNs/FCM/Web Push |
-| Voice notes | Timed recording-style interface and message entry | Simulated | No microphone or audio capture |
-| Calls | Voice/video full-screen flow, controls, call history | Simulated | No WebRTC, signaling, camera, or microphone |
+| Voice notes | Microphone recording sent as playable audio | Implemented | Data URL, 5 minutes / 3.5 MB |
+| Calls | Ringing, accept/decline, missed, WebRTC voice/video, mute/camera, history | Implemented locally | Mesh of up to 4, no STUN/TURN, same network only |
 | Appearance | Light/dark/system theme and compact mode | Implemented | Per human |
 | Multi-device | Authenticated browser tabs receive their human's snapshots | Implemented in demo form | No durable device cursor |
 | Presence | Human SSE connections; recent agent API activity | Implemented locally | No distributed presence |
@@ -113,9 +115,9 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 ### 3.8 Calls
 
 - Recent voice/video call history.
-- Simulated connecting/connected full-screen state.
-- Mute, camera, minimize, timer, and end controls.
-- Explicit disclosure that no device is accessed.
+- Incoming-call sheet with accept and decline; ringing, connected, declined and missed states.
+- Peer-to-peer audio/video with mute, camera, minimize, timer, and end controls.
+- Disclosure that the call is peer-to-peer and not recorded.
 
 ### 3.9 Settings and profile
 
@@ -195,11 +197,11 @@ The small surface is appropriate for a zero-dependency prototype. A production c
 - Stable ID, conversation ID, and sender ID.
 - Text, attachments, reply reference, reactions, and saved-by set.
 - Created/edited/deleted timestamps.
-- Simulated delivery/read state.
+- Read state derived from each person's read position in the conversation.
 
 ### 6.4 Call
 
-- Stable ID, conversation ID, call type, timestamps, and active/ended state.
+- Stable ID, conversation ID, call type, `invited`/`joined`/`declined` people, start/connect/end timestamps, and `ringing`/`active`/`ended`/`declined`/`missed` status.
 
 ### 6.5 Settings
 

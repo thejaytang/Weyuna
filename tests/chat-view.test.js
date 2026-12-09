@@ -28,8 +28,10 @@ test('100 people with 300 open accounts: bounded suggestions, owner drill-down a
   assert.equal(search('dots').rows.length, 6);
   assert.equal(search('u99').rows[0].uid, 'u99');
   const inside = search('u99/').rows;
-  assert.deepEqual(inside.filter((r) => !r.disabled).map((r) => r.uid), ['u99/dots','u99/duvet','u99/relay']);
-  assert.ok(inside.find((r) => r.uid === 'u99').disabled);
+  // Offline people can be mentioned: they see it when they return, and their delegate may answer now.
+  assert.deepEqual(inside.map((r) => r.uid), ['u99', 'u99/dots', 'u99/duvet', 'u99/relay']);
+  assert.ok(inside.every((r) => !r.disabled));
+  assert.equal(inside[0].note, 'Person · offline');
   assert.equal(search('u99/duv').rows[0].uid, 'u99/duvet');
   assert.equal(search('u0/').rows.some((r) => r.uid === 'u0'), false);
   assert.equal(search('u100').total, 0);
