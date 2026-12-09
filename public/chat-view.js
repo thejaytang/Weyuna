@@ -48,5 +48,5 @@ export function speakerView(sender, viewer, owner, delivery) {
   const mine = agent ? sender.ownerUid === viewer : sender?.id === viewer;
   const name = !agent && mine ? t('You') : sender?.name || t('Unknown');
   const role = agent ? (mine ? t('Your agent') : t("{owner}'s agent", { owner: owner?.name || sender.ownerUid })) : '';
-  return { name, role, mine, delegated: agent && delivery === 'delegation_candidate', canEdit: !agent && mine };
+  return { name, role, mine, delegated: agent && delivery === 'delegation_candidate', canEdit: !agent && mine, canDelete: mine };
 }

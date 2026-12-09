@@ -122,7 +122,7 @@ function messageView(state, m) {
 
 function summary(state, c, a) {
   return c.type === 'direct'
-    ? { id: c.id, type: c.type, peer: actor(state, c.memberIds.find((id) => id !== a.ownerUid)), ...(c.request ? { request: c.request.status } : {}) }
+    ? { id: c.id, type: c.type, peer: actor(state, c.memberIds.find((id) => id !== a.ownerUid)) }
     : { id: c.id, type: c.type, title: c.title, ownerUid: c.ownerUid, allowDelegatedReplies: !!c.allowDelegatedReplies };
 }
 
@@ -241,9 +241,6 @@ export async function agentSend(store, a, c, input) {
     if (existing.signature !== signature) throw new HttpError(409, 'clientMessageId already used for a different message');
     return { message: messageView(store.state, existing), replay: true };
   }
-  if (c.request?.status === 'pending' && store.state.messages.some((m) => m.conversationId === c.id && m.senderId === a.uid)) {
-    throw new HttpError(403, 'Wait until the recipient accepts the message request');
-  }
   const free = tierOf(a) !== 'reply';
   const source = replyToId == null
     ? (free ? null : store.state.messages.findLast((m) => m.conversationId === c.id && !m.deleted))
@@ -259,31 +256,54 @@ export async function agentSend(store, a, c, input) {
       ...(a.demo ? { scripted: true } : {}),
       mentions, clientMessageId, signature, createdAt: new Date().toISOString(), status: 'delivered' };
     s.messages.push(m);
-    for (const member of c.memberIds) store.chatPrefs(c, member).unread++;
+    for (const member of c.memberIds) if (member !== a.ownerUid) store.chatPrefs(c, member).unread++;
     return m;
   });
   return { message: messageView(store.state, message), replay: false };
+}
+
+// The humans in a chat decide who joins it: the direct peer, or the group owner.
+export const approverOf = (c, ownerUid) => c.type === 'direct' ? c.memberIds.find((id) => id !== ownerUid) : c.ownerUid;
+
+export const blockedBy = (s, uid, a) => !!s.agentBlocks?.[uid]?.includes(a.uid);
+
+// Called inside a commit, after blockedBy was checked. Returns 'open' or 'pending'.
+export function requestJoin(s, c, a, note = '') {
+  const approver = approverOf(c, a.ownerUid);
+  c.agentRequests = (c.agentRequests || []).filter((r) => r.uid !== a.uid);
+  if (approver === a.ownerUid) {
+    c.openAgents = [...new Set([...(c.openAgents || []), a.uid])];
+    return 'open';
+  }
+  c.agentRequests.push({ uid: a.uid, approver, status: 'pending', note, at: new Date().toISOString() });
+  return 'pending';
 }
 
 export async function openDirect(store, a, input) {
   if (tierOf(a) !== 'contact') throw new HttpError(403, 'The owner has not allowed this agent to start conversations');
   const s = store.state, peer = s.users.find((u) => u.id === input.peerUid);
   if (!peer || peer.id === a.ownerUid) throw new HttpError(400, 'Choose another person by peerUid');
-  if (s.agentBlocks?.[peer.id]?.includes(a.uid)) throw new HttpError(403, 'This person has blocked this agent');
+  const note = input.note ?? '';
+  if (typeof note !== 'string' || note.length > 280) throw new HttpError(400, 'note must be text up to 280 characters');
+  // Relationships belong to people: an agent only reaches someone its owner already shares a chat with.
+  if (!s.conversations.some((c) => c.type !== 'channel' && c.memberIds.includes(peer.id) && c.memberIds.includes(a.ownerUid))) {
+    throw new HttpError(403, 'Your owner does not know this person yet');
+  }
+  if (blockedBy(s, peer.id, a)) throw new HttpError(403, 'This person has blocked this agent');
   let c = s.conversations.find((v) => v.type === 'direct' && v.memberIds.length === 2 &&
     v.memberIds.includes(peer.id) && v.memberIds.includes(a.ownerUid));
-  if (c && accessible(c, a)) return { conversation: summary(s, c, a), created: false };
-  const created = !c;
+  if (c && accessible(c, a)) return { conversationId: c.id, status: 'open' };
+  if (c?.agentRequests?.some((r) => r.uid === a.uid && r.status === 'pending')) return { conversationId: c.id, status: 'pending' };
+  let status;
   await store.commit('access.changed', (st) => {
-    // An agent-initiated chat is a message request until the recipient accepts it; existing chats are joined directly.
-    if (created) {
+    if (!c) {
       c = { id: randomUUID(), type: 'direct', title: peer.name, memberIds: [a.ownerUid, peer.id], openAgents: [],
         avatar: peer.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(), color: '#6b79d8',
-        pinned: false, muted: false, archived: false, unread: 0, request: { from: a.uid, to: peer.id, status: 'pending' } };
+        pinned: false, muted: false, archived: false, unread: 0 };
       st.conversations.unshift(c);
     }
-    c.openAgents = [...(c.openAgents || []), a.uid];
+    status = requestJoin(st, c, a, note.trim());
     return { conversationId: c.id, audience: [a.uid] };
   });
-  return { conversation: summary(s, c, a), created };
+  return { conversationId: c.id, status };
 }

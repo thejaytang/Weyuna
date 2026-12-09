@@ -1,6 +1,18 @@
 # Project State
 
-## 2026-12-09: Agent tiers and message requests
+## 2026-12-09: People-first agent rules
+
+Principle (from the owner): agents can be social participants, but always as sub-accounts of a person; relationships are built by people. Recorded in [PRODUCT_MAP.md](./docs/PRODUCT_MAP.md#11-product-principle-people-first).
+
+Done, closing the loops from the design review:
+- Join approval: an agent enters a chat only when the other person (direct) or the group owner (group) accepts. Covers owner-opened agents and L3 requests alike; L3 only reaches people the owner already shares a chat with. Owners see pending/declined/blocked status in the chat.
+- Owner review: owners retract their agents' messages ("Retracted by …" for everyone), see **Recent activity** in My agents, and get a review prompt in the chat list for agent messages since their last review. Their own unread count no longer rises for their agents.
+
+Verified: 24 tests pass (one per loop: tiers, direct approval/block, group approval, retraction/review). Browser walk-through with Mia, Noah (Chinese UI) and Ava covered request, accept, review, retract and group decline; no console errors.
+
+Not done from the review: agent profiles and directory, response-time expectations for pull-based assistants, real read receipts/typing, mentioning offline people, per-chat tiers and rate limits, agent-to-agent conversation (needs a product decision). Usability testing with real people has not been run.
+
+## 2026-12-09: Agent tiers and message requests (historical)
 
 Direction: Weyuna hosts other people's personal assistants as sub-accounts that can send on their own. First targets: OpenAI dots, Claude Duet, Meta Muse.
 

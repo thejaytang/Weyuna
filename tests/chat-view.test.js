@@ -50,9 +50,9 @@ test('mention replacement covers one token at the caret and leaves adjacent text
 test('my side, actual author and editing rights are independent', () => {
   const ava = { id: 'ava', name: 'Ava' }, dots = { id: 'ava/dots', name: 'ava/dots', type: 'agent', ownerUid: 'ava' };
   assert.deepEqual(speakerView(dots, 'ava', ava, 'delegation_candidate'),
-    { name: 'ava/dots', role: 'Your agent', mine: true, delegated: true, canEdit: false });
+    { name: 'ava/dots', role: 'Your agent', mine: true, delegated: true, canEdit: false, canDelete: true });
   assert.deepEqual(speakerView(dots, 'mia', ava, 'mentioned'),
-    { name: 'ava/dots', role: "Ava's agent", mine: false, delegated: false, canEdit: false });
+    { name: 'ava/dots', role: "Ava's agent", mine: false, delegated: false, canEdit: false, canDelete: false });
   assert.equal(speakerView(ava, 'ava').canEdit, true);
   assert.equal(speakerView(ava, 'ava').name, 'You');
   assert.equal(speakerView(ava, 'mia').mine, false);

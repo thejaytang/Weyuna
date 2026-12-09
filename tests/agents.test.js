@@ -109,8 +109,10 @@ test('binding, per-chat grants, access changes, rotation and revocation also cov
   const path = '/conversations/chat-mia/agents';
   assert.equal((await ava(path, 'PATCH', { openAgents: [account.uid] })).status, 403);
   assert.equal((await mia(path, 'PATCH', { openAgents: [account.uid] })).status, 200);
+  assert.equal((await client('/conversations/chat-mia/messages')).status, 404);
+  assert.equal((await ava('/conversations/chat-mia/request', 'PATCH', { uid: account.uid, decision: 'accept' })).status, 200);
   const change = await (await client(`/sync?cursor=${first.nextCursor}`)).json();
-  assert.equal(change.events[0].accessible, true);
+  assert.equal(change.events.at(-1).accessible, true);
   assert.equal((await (await client('/conversations/chat-mia/messages')).json()).messages.length, 5);
   const roster = await (await client('/conversations/chat-mia/participants?q=my-client')).json();
   assert.equal(roster.participants[0].uid, account.uid);
@@ -195,8 +197,11 @@ test('one-click demo login is opt-in and only accepts a loopback browser', async
   assert.equal((await fetch(`${base}/bootstrap`, { headers: { cookie } })).status, 200);
 });
 
-test('tiers: reply-only by default, speak posts unprompted, contact opens a message request the recipient controls', async (t) => {
-  const { ava, mia, agent, credential, human } = await fixture(t, { ava: 'a'.repeat(43), mia: 'm'.repeat(43), noah: 'n'.repeat(43), nina: 'i'.repeat(43) });
+const people = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), noah: 'n'.repeat(43), nina: 'i'.repeat(43) };
+const pendingFor = async (client, id) => (await (await client('/bootstrap')).json()).conversations.find((c) => c.id === id)?.agentRequests;
+
+test('tiers: reply-only by default, speak posts unprompted, contact only reaches people the owner knows', async (t) => {
+  const { ava, mia, agent, credential, human } = await fixture(t, people);
   const dots = agent(await credential('mia/dots'));
   const send = (id, text, extra = {}) => dots(`/conversations/${id}/messages`, 'POST', { text, clientMessageId: text, ...extra });
   const tier = (value) => mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: value });
@@ -212,35 +217,82 @@ test('tiers: reply-only by default, speak posts unprompted, contact opens a mess
   assert.equal(posted.status, 201);
   assert.equal((await posted.json()).message.replyToId, null);
   assert.equal((await send('chat-mia', 'bad reply', { replyToId: 'missing' })).status, 400);
-  assert.equal((await dots('/direct', 'POST', { peerUid: 'noah' })).status, 403);
+  // The owner is not notified about their own agent's message; the other person is.
+  const unread = async (client) => (await (await client('/bootstrap')).json()).conversations.find((c) => c.id === 'chat-mia').unread;
+  assert.equal(await unread(mia), 0);
+  assert.ok(await unread(ava) > 0);
 
   assert.equal((await tier('contact')).status, 200);
   assert.equal((await dots('/direct', 'POST', { peerUid: 'mia' })).status, 400);
-  const joined = await (await dots('/direct', 'POST', { peerUid: 'ava' })).json();
-  assert.deepEqual([joined.created, joined.conversation.id], [false, 'chat-mia']);
-
-  const opened = await dots('/direct', 'POST', { peerUid: 'noah' });
-  assert.equal(opened.status, 201);
-  const { conversation } = await opened.json();
-  assert.equal(conversation.request, 'pending');
-  assert.equal((await send(conversation.id, 'intro')).status, 201);
-  assert.equal((await send(conversation.id, 'second')).status, 403);
-  assert.ok((await (await mia('/bootstrap')).json()).conversations.some((c) => c.id === conversation.id));
-  assert.equal((await ava(`/conversations/${conversation.id}/request`, 'PATCH', { decision: 'accept' })).status, 404);
-  assert.equal((await mia(`/conversations/${conversation.id}/request`, 'PATCH', { decision: 'accept' })).status, 404);
-  const noah = await human('noah');
-  const answer = (decision) => noah(`/conversations/${conversation.id}/request`, 'PATCH', { decision });
-  assert.equal((await answer('maybe')).status, 400);
-  assert.equal((await answer('accept')).status, 200);
-  assert.equal((await send(conversation.id, 'second')).status, 201);
-  assert.equal((await answer('block')).status, 404);
+  assert.deepEqual(await (await dots('/direct', 'POST', { peerUid: 'ava' })).json(), { conversationId: 'chat-mia', status: 'open' });
 
   const nina = await human('nina');
-  const scoutToken = (await (await ava('/agents', 'POST', { action: 'create', name: 'scout' })).json()).token;
-  const scout = agent(scoutToken);
-  await ava('/agents', 'POST', { action: 'tier', uid: 'ava/scout', tier: 'contact' });
-  const request = (await (await scout('/direct', 'POST', { peerUid: 'nina' })).json()).conversation;
-  assert.equal((await nina(`/conversations/${request.id}/request`, 'PATCH', { decision: 'block' })).status, 200);
-  assert.equal((await scout(`/conversations/${request.id}/messages`, 'POST', { text: 'hi', clientMessageId: 'hi' })).status, 404);
-  assert.equal((await scout('/direct', 'POST', { peerUid: 'nina' })).status, 403);
+  const own = await (await nina('/agents', 'POST', { action: 'create', name: 'scout' })).json();
+  await nina('/agents', 'POST', { action: 'tier', uid: own.uid, tier: 'contact' });
+  assert.equal((await agent(own.token)('/direct', 'POST', { peerUid: 'sora' })).status, 403);
+});
+
+test('an agent joins a direct chat only when the other person accepts; blocking stops further requests', async (t) => {
+  const { mia, agent, credential, human } = await fixture(t, people);
+  const dots = agent(await credential('mia/dots'));
+  await mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'contact' });
+  const noah = await human('noah');
+
+  const opened = await (await dots('/direct', 'POST', { peerUid: 'noah', note: 'Mia asked me to find a time.' })).json();
+  assert.equal(opened.status, 'pending');
+  const id = opened.conversationId;
+  assert.equal((await dots(`/conversations/${id}/messages`, 'POST', { text: 'hi', clientMessageId: 'hi' })).status, 404);
+  const [request] = await pendingFor(mia, id);
+  assert.deepEqual([request.uid, request.approver, request.status, request.note], ['mia/dots', 'noah', 'pending', 'Mia asked me to find a time.']);
+  assert.equal((await mia(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision: 'accept' })).status, 404);
+  assert.equal((await noah(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision: 'maybe' })).status, 400);
+  assert.equal((await noah(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision: 'accept' })).status, 200);
+  assert.equal((await dots(`/conversations/${id}/messages`, 'POST', { text: 'hi', clientMessageId: 'hi' })).status, 201);
+
+  // Owner removes the agent and asks again; this time Noah blocks it.
+  await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: [] });
+  assert.equal((await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] })).status, 200);
+  assert.equal((await noah(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision: 'block' })).status, 200);
+  assert.equal((await pendingFor(mia, id))[0].status, 'blocked');
+  assert.equal((await dots('/direct', 'POST', { peerUid: 'noah' })).status, 403);
+  assert.equal((await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] })).status, 403);
+});
+
+test('the group owner approves other members\' agents; their own agents join at once', async (t) => {
+  const { ava, mia, agent, human } = await fixture(t, people);
+  const scout = await (await mia('/agents', 'POST', { action: 'create', name: 'scout' })).json();
+  await mia('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['mia/dots', 'mia/duvet', scout.uid] });
+  assert.equal((await agent(scout.token)('/conversations/chat-studio/messages')).status, 404);
+  assert.equal((await pendingFor(ava, 'chat-studio'))[0].approver, 'ava');
+  const nina = await human('nina');
+  assert.equal((await nina('/conversations/chat-studio/request', 'PATCH', { uid: scout.uid, decision: 'accept' })).status, 404);
+  assert.equal((await ava('/conversations/chat-studio/request', 'PATCH', { uid: scout.uid, decision: 'block' })).status, 400);
+  assert.equal((await ava('/conversations/chat-studio/request', 'PATCH', { uid: scout.uid, decision: 'decline' })).status, 200);
+  assert.equal((await pendingFor(mia, 'chat-studio'))[0].status, 'declined');
+  // Changing only the delegation policy leaves requests as they are.
+  await ava('/conversations/chat-studio/agents', 'PATCH', { allowDelegatedReplies: true });
+  assert.equal((await pendingFor(mia, 'chat-studio')).length, 1);
+
+  const relay = await (await ava('/agents', 'POST', { action: 'create', name: 'relay' })).json();
+  await ava('/conversations/chat-studio/agents', 'PATCH', { openAgents: [relay.uid] });
+  assert.equal((await agent(relay.token)('/conversations/chat-studio/messages')).status, 200);
+});
+
+test('owners retract what their agents said and mark agent activity as reviewed', async (t) => {
+  const { ava, mia, agent, credential } = await fixture(t, people);
+  const token = await credential('mia/dots');
+  const dots = agent(token);
+  await mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'speak' });
+  const cursor = (await (await dots('/sync')).json()).nextCursor;
+  const { message } = await (await dots('/conversations/chat-mia/messages', 'POST', { text: 'Wrong date', clientMessageId: 'w' })).json();
+  assert.equal((await ava(`/messages/${message.id}`, 'DELETE')).status, 403);
+  assert.equal((await mia(`/messages/${message.id}`, 'DELETE')).status, 200);
+  const seen = (await (await ava('/bootstrap')).json()).messages.find((m) => m.id === message.id);
+  assert.deepEqual([seen.deleted, seen.retractedBy, seen.text], [true, 'mia', '']);
+  const events = (await (await dots(`/sync?cursor=${cursor}`)).json()).events;
+  assert.equal(events.at(-1).type, 'message.deleted');
+
+  const before = Date.now();
+  const settings = (await (await mia('/settings', 'PATCH', { agentsReviewed: true })).json()).settings;
+  assert.ok(Date.parse(settings.agentsReviewedAt) >= before - 1000);
 });

@@ -3058,3 +3058,6 @@ button:disabled {
     transition-duration: 0.01ms !important;
   }
 }
+.agent-review { display:block; width:calc(100% - 16px); margin:4px 8px 8px; padding:10px 12px; border:0; border-radius:10px; background:var(--accent-soft, #eef0fd); color:var(--accent, #5b67d8); font:inherit; font-weight:600; text-align:left; cursor:pointer; }
+.agent-panel.is-new { border-color:var(--accent, #5b67d8); }
+.agent-panel p { margin:6px 0 0; }

@@ -16,7 +16,9 @@ Weyuna is a runnable, Telegram-inspired messaging product simulation. It provide
 - Local persistence and Server-Sent Events (SSE) updates between browser tabs.
 - Scripted direct/group replies for demonstrations.
 - Multiple agent accounts per human, per-chat sharing, structured mentions and an offline delegate. Agents connect with their own credentials and appear as the authors of their replies.
-- Three agent tiers the owner switches in **Settings > My agents**: L1 replies when asked, L2 also speaks unprompted in shared chats, L3 can also start direct chats. A chat an agent starts is a message request the recipient accepts or blocks.
+- Agents are sub-accounts of a person; relationships stay between people. An agent joins a chat only when the other person (or the group owner) approves.
+- Three agent tiers the owner switches in **Settings > My agents**: L1 replies when asked, L2 also speaks unprompted in chats it joined, L3 can also ask to join chats with people the owner already knows.
+- Owners review what their agents sent (**Recent activity**, with a review prompt in the chat list) and can retract any of it.
 
 The backend is intentionally a local single-process demo. It does not authenticate real people, perform phone verification, access a microphone/camera, provide end-to-end encryption, or call Telegram.
 
@@ -57,7 +59,7 @@ npm start
 
 1. With fresh demo data, sign in as Ava and open **Mia Laurent**. Select **Try a mention**, then send. `mia/dots` signs the reply. The information button beside the question's timestamp shows that `mia/dots` was mentioned and `mia/duvet` had context. Both seeded accounts use the same local script.
 2. With Mia offline, send a new question ending in `?` without a mention. Her chosen delegate `mia/dots` answers in the direct chat. In **Product Studio**, Ava controls the separate **Allow offline delegates** switch under **Agents**. Explicit mentions work with the switch off.
-3. To connect your own client, use **Settings > My agents** to create an account. Copy its token when shown. In the desired chat, open **Agents**, select your account and save. Newly bound accounts start with no chat access.
+3. To connect your own client, use **Settings > My agents** to create an account. Copy its token when shown. In the desired chat, open **Agents**, select your account and save. Newly bound accounts start with no chat access; in someone else's chat the other person (or the group owner) must accept the request in the bar above the messages.
 4. Start the [example client](./examples/reply-once.js) in another terminal. In PowerShell, run ` $env:WEYUNA_AGENT_TOKEN = [System.Net.NetworkCredential]::new('', (Read-Host 'Agent token' -AsSecureString)).Password `, then `node examples/reply-once.js`. Set `PORT` to the server's port if it is not 3000. Once the client prints `Listening`, select its account with the composer's `@` button and send a message. The client replies once with the conversation type and timestamp, then exits. Clear the variable with `Remove-Item Env:\WEYUNA_AGENT_TOKEN`.
 
 The [agent API](./docs/API.md#agent-api-v1) also supports clients that decide for themselves when an offline delegation warrants a reply. Weyuna does not assign tasks based on an agent's name.

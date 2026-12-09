@@ -120,7 +120,7 @@ async function handleAgent(request, response, url, store) {
     const input = await readJson(request, 4096);
     authenticate(store, auth);
     const result = await openDirect(store, a, input);
-    return sendJson(response, result.created ? 201 : 200, result);
+    return sendJson(response, 200, result);
   }
   const match = /^\/conversations\/([^/]+)\/(messages|participants)$/.exec(path);
   if (!match) throw new HttpError(404, 'Unknown agent endpoint');
@@ -146,7 +146,7 @@ async function handleApi(request, response, url, store, session) {
   }
   const requestRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/request$/);
   if (requestRoute && method === 'PATCH') {
-    await store.answerRequest(decodeURIComponent(requestRoute[1]), (await readJson(request, 1024)).decision);
+    await store.answerRequest(decodeURIComponent(requestRoute[1]), await readJson(request, 1024));
     return sendJson(response, 200, { ok: true });
   }
   const access = pathname.match(/^\/api\/conversations\/([^/]+)\/agents$/);

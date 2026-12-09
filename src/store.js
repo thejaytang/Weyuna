@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { accessible, actor, agentSend, recordChange, tierOf, upgrade, validateMentions } from './agents.js';
+import { accessible, actor, agentSend, approverOf, blockedBy, recordChange, requestJoin, tierOf, upgrade, validateMentions } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -670,10 +670,12 @@ export class Store {
 
   async deleteMessage(messageId) {
     const message = this.getMessage(messageId);
-    if (message.senderId !== this.viewer) {
-      throw new HttpError(403, 'You can only delete your own messages');
+    const ownAgent = this.state.agents.some((a) => a.uid === message.senderId && a.ownerUid === this.viewer);
+    if (message.senderId !== this.viewer && !ownAgent) {
+      throw new HttpError(403, 'You can only delete your own or your agents\' messages');
     }
     return this.commit('message.deleted', () => {
+      if (ownAgent) message.retractedBy = this.viewer;
       message.text = '';
       message.attachments = [];
       message.deleted = true;
@@ -757,17 +759,22 @@ export class Store {
     });
   }
 
-  async answerRequest(id, decision) {
-    const c = this.getConversation(id), r = c.request;
-    if (r?.to !== this.viewer || r.status !== 'pending') throw new HttpError(404, 'No pending message request');
-    if (!['accept', 'block'].includes(decision)) throw new HttpError(400, 'Decision must be accept or block');
+  async answerRequest(id, input) {
+    const c = this.getConversation(id);
+    const req = c.agentRequests?.find((r) => r.uid === input.uid && r.status === 'pending' && r.approver === this.viewer);
+    if (!req) throw new HttpError(404, 'No pending agent request');
+    if (!['accept', 'decline', 'block'].includes(input.decision) || (input.decision === 'block' && c.type !== 'direct')) {
+      throw new HttpError(400, 'Decision must be accept or decline, or block in a direct chat');
+    }
     return this.commit('access.changed', (s) => {
-      r.status = decision === 'accept' ? 'accepted' : 'blocked';
-      if (decision === 'block') {
-        c.openAgents = c.openAgents.filter((uid) => uid !== r.from);
-        ((s.agentBlocks ||= {})[this.viewer] ||= []).push(r.from);
+      if (input.decision === 'accept') {
+        c.agentRequests = c.agentRequests.filter((r) => r !== req);
+        c.openAgents = [...new Set([...(c.openAgents || []), req.uid])];
+      } else {
+        req.status = input.decision === 'block' ? 'blocked' : 'declined';
+        if (input.decision === 'block') ((s.agentBlocks ||= {})[this.viewer] ||= []).push(req.uid);
       }
-      return { conversationId: id, audience: [r.from] };
+      return { conversationId: id, audience: [req.uid] };
     });
   }
 
@@ -780,15 +787,23 @@ export class Store {
       if (c.type !== 'group' || c.ownerUid !== this.viewer) throw new HttpError(403, 'Only the group owner can set delegation policy');
       if (typeof input.allowDelegatedReplies !== 'boolean') throw new HttpError(400, 'Boolean policy required');
     }
+    const own = this.state.agents.filter((a) => a.ownerUid === this.viewer && !a.revoked);
     if (Object.hasOwn(input, 'openAgents')) {
-      const own = this.state.agents.filter((a) => a.ownerUid === this.viewer && !a.revoked);
       if (!Array.isArray(input.openAgents) || input.openAgents.some((uid) => !own.some((a) => a.uid === uid))) {
         throw new HttpError(403, 'Choose only your own active agents');
       }
       after = [...new Set([...before.filter((id) => !own.some((a) => a.uid === id)), ...input.openAgents])];
     }
-    return this.commit('access.changed', () => {
-      c.openAgents = after;
+    const added = after.filter((uid) => !before.includes(uid)).map((uid) => this.state.agents.find((a) => a.uid === uid));
+    if (c.type === 'direct' && added.some((a) => blockedBy(this.state, approverOf(c, a.ownerUid), a))) {
+      throw new HttpError(403, 'This person has blocked this agent');
+    }
+    return this.commit('access.changed', (s) => {
+      c.openAgents = after.filter((uid) => before.includes(uid));
+      if (Object.hasOwn(input, 'openAgents')) {
+        c.agentRequests = (c.agentRequests || []).filter((r) => after.includes(r.uid) || !own.some((a) => a.uid === r.uid));
+      }
+      for (const a of added) requestJoin(s, c, a);
       if (Object.hasOwn(input, 'allowDelegatedReplies')) c.allowDelegatedReplies = input.allowDelegatedReplies;
       return { conversationId: id, audience: [...new Set([...before, ...after])] };
     });
@@ -899,6 +914,7 @@ export class Store {
     return this.commit('settings.updated', () => {
       if (allowedThemes.includes(input.theme)) settings.theme = input.theme;
       if (input.language !== undefined) settings.language = input.language;
+      if (input.agentsReviewed === true) settings.agentsReviewedAt = new Date().toISOString();
       for (const key of ['compact', 'sound', 'demoReplies', 'desktopNotifications']) {
         if (typeof input[key] === 'boolean') settings[key] = input[key];
       }

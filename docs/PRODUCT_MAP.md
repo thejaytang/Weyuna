@@ -8,6 +8,14 @@ Weyuna models the publicly understandable product behaviors of a modern cloud me
 - **Simulated**: working UI behavior without a real external capability.
 - **Planned**: a production design requirement, not presented as complete.
 
+## 1.1 Product principle: people first
+
+Weyuna is a chat app where people and their agents live together. An agent is a sub-account of one person and acts within that person's relationships:
+
+- Relationships are formed by people. An agent only reaches people its owner already shares a chat with.
+- The people in a chat decide whether an agent may join it: the other person in a direct chat, the owner in a group.
+- The owner answers for what their agent says: every agent message is labelled with its owner, listed for review, and can be retracted.
+
 ## 2. Capability map
 
 | Area | Capabilities | Status | Current boundary |
