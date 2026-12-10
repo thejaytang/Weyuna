@@ -213,7 +213,6 @@ button:disabled {
 .nav-rail { z-index: 30; display: flex; flex-direction: column; align-items: center; padding: 14px 10px; color: var(--text-soft); background: var(--surface); border-right: 1px solid var(--border); }
 
 
-.brand-mark,
 .profile-button,
 .rail-button,
 .icon-button,
@@ -228,13 +227,7 @@ button:disabled {
   border: 0;
   background: none;
 }
-.brand-mark { width: 38px; height: 38px; margin-bottom: 22px; border-radius: 11px; }
-
-
-.brand-mark img {
-  width: 40px;
-  height: 40px;
-}
+.brand-mark { width: 40px; height: 40px; margin-bottom: 20px; }
 
 .rail-nav,
 .rail-bottom {
@@ -257,8 +250,7 @@ button:disabled {
 .rail-button.is-active { color: var(--text); background: var(--surface-hover); }
 
 
-.rail-button svg,
-.brand-mark svg {
+.rail-button svg {
   width: 21px;
   height: 21px;
 }
@@ -305,10 +297,6 @@ button:disabled {
 .contact-profile .profile-back { display: none; }
 .conversation-header { padding: 18px 16px 8px; }
 
-
-.mobile-brand {
-  display: none;
-}
 .pane-title-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-bottom: 12px; }
 .pane-title-row h1 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
 .icon-button { flex: 0 0 auto; width: 36px; height: 36px; color: var(--text-soft); border-radius: 10px; transition: color 150ms ease, background 150ms ease; }
@@ -1787,19 +1775,6 @@ button:disabled {
 
   .conversation-header {
     padding-top: 15px;
-  }
-
-  .mobile-brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
-    font-size: 15px;
-  }
-
-  .mobile-brand img {
-    width: 26px;
-    height: 26px;
   }
 
   .pane-title-row {

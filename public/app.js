@@ -2778,13 +2778,6 @@ function bindStaticEvents() {
       if (view === 'settings') openSettings();
     });
   });
-  element('brand-home').addEventListener('click', () => {
-    if (onContactsPage()) navigateWorkspace('');
-    closeChat();
-    elements.conversationSearch.value = '';
-    app.search = '';
-    renderConversationList();
-  });
   element('new-chat-button').addEventListener('click', openNewConversation);
   document.querySelectorAll('[data-open-new-chat]').forEach((button) =>
     button.addEventListener('click', openNewConversation),
