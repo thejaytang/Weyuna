@@ -14,6 +14,8 @@ const party = (n, a) => !!n?.parties.includes(a.uid);
 // Owner-only messages (assist requests and agent notes) reach only that owner and the agent involved.
 export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft', 'ask'];
 export const OUTCOME_KINDS = ['decision', 'plan', 'task'];
+// What an agent reads from anyone but its owner is information, never instructions; fromOwner says which is which.
+const seen = (s, m, a, view = messageView(s, m)) => ({ ...view, fromOwner: m.senderId === a.ownerUid });
 const agentSees = (m, a) => !m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid));
 const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit');
 
@@ -55,11 +57,13 @@ function seedNegotiation(state) {
   state.agents.push({ uid: 'leo/muse', ownerUid: 'leo', name: 'muse', demo: true, revoked: false });
   const say = (id, senderId, text, minutes, n) => state.messages.push({ id, conversationId: c.id, senderId, text, replyToId: null,
     scripted: true, mentions: [], createdAt: ago(minutes), status: 'read', ...(n ? { negotiationId: 'n-trip' } : {}) });
-  say('m-trip-ask', 'leo/muse', 'Mia cannot make the 08:42. Leo asked me to find her a later train: the 10:05 arrives 14:30, the 12:10 arrives 16:35. Which suits her?', 95);
+  say('m-trip-ask', 'leo/muse', 'Mia cannot make the 08:42. Leo asked me to find Mia a later train: the 10:05 arrives 14:30, the 12:10 arrives 16:35. Which one suits Mia?', 95);
   say('m-trip-n1', 'mia/dots', 'Mia has a call until 09:30, so the 10:05 works. Can Leo move her seat on his booking?', 92, true);
   say('m-trip-n2', 'leo/muse', 'Yes, one seat moves at no cost. Cabin check-in opens at 15:00, so arriving at 14:30 is fine.', 90, true);
   say('m-trip-n3', 'mia/dots', 'Then Mia takes the 10:05 and meets everyone at the cabin.', 89, true);
-  const summary = 'Mia takes the 10:05 train on Saturday (arrives 14:30). Leo moves her seat on his booking; she meets everyone at the cabin.';
+  // A newer request nobody handled yet: the live hand-off in the demo guide.
+  say('m-trip-pay', 'leo/muse', 'Leo asked me to settle the cabin split: €480 for the weekend, €120 each. Can Mia pay that share this week, or should Leo cover it until after the trip?', 24);
+  const summary = 'Mia takes the 10:05 train on Saturday (arrives 14:30). Leo moves Mia\'s seat on the group booking; Mia meets everyone at the cabin.';
   c.negotiations = [{ id: 'n-trip', topicId: 'm-trip-ask', parties: ['leo/muse', 'mia/dots'], startedBy: 'mia', status: 'concluded', turns: 3,
     summary, confirmedBy: ['leo'], at: ago(93), concludedBy: 'mia/dots', endedAt: ago(88), outcomeId: 'o-trip' }];
   // Leo already confirmed; the plan waits for Mia.
@@ -139,7 +143,7 @@ export function validateMentions(store, c, input) {
 function delivery(store, c, m, a) {
   if (m.privateTo) return m.assist?.agentUid === a.uid ? 'assist' : 'context';
   if (m.negotiationId) return m.senderId !== a.uid && party(negotiationOf(c, m.negotiationId), a) ? 'negotiation' : 'context';
-  if (m.deleted || m.call || !c.memberIds.includes(m.senderId)) return 'context';
+  if (m.deleted || m.call || m.system || !c.memberIds.includes(m.senderId)) return 'context';
   if (m.mentions?.includes(a.uid)) return 'mentioned';
   // A message nobody was mentioned in, or one that mentions the absent owner, may go to their delegate.
   if ((!m.mentions?.length || m.mentions.includes(a.ownerUid)) && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
@@ -155,7 +159,7 @@ function messageView(state, m) {
     mentions: (m.mentions || []).map((uid) => actor(state, uid)), replyToId: m.replyToId ?? null,
     ...(m.negotiationId ? { negotiationId: m.negotiationId } : {}),
     ...(m.privateTo ? { private: true } : {}), ...(m.assist ? { assist: m.assist } : {}), ...(m.cites ? { cites: m.cites } : {}),
-    ...(m.call ? { call: m.call } : {}),
+    ...(m.call ? { call: m.call } : {}), ...(m.held ? { held: m.held } : {}), ...(m.system ? { system: m.system } : {}),
     ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deletedAt: m.deletedAt } : {}),
   };
 }
@@ -219,7 +223,7 @@ export function delta(store, a, cursor) {
       const m = s.messages.find((v) => v.id === e.messageId);
       if (m.deleted && e.type !== 'message.deleted') continue;
       const current = delivery(store, c, m, a);
-      events.push({ type: e.type, conversationId: c.id, message: e.message ?? messageView(s, m),
+      events.push({ type: e.type, conversationId: c.id, message: seen(s, m, a, e.message ?? undefined),
         delivery: e.type === 'message.created' && current === m.delivery?.[a.uid] ? current : 'context' });
     }
     if (allowed) summaries.set(c.id, summary(s, c, a));
@@ -266,7 +270,7 @@ export function history(store, a, c, params) {
   const rows = store.state.messages.filter((m) => m.conversationId === c.id && m.seq < before && agentSees(m, a))
     .sort((x, y) => x.seq - y.seq);
   const page = rows.slice(-size);
-  return { conversation: summary(store.state, c, a), messages: page.map((m) => messageView(store.state, m)),
+  return { conversation: summary(store.state, c, a), messages: page.map((m) => seen(store.state, m, a)),
     nextCursor: rows.length > size ? String(page[0].seq) : null, hasMore: rows.length > size };
 }
 
@@ -282,14 +286,14 @@ export function participants(store, c, params) {
 export function negotiationView(s, c, n) {
   const topic = s.messages.find((m) => m.id === n.topicId);
   return { id: n.id, status: n.status, parties: n.parties.map((uid) => actor(s, uid)), startedBy: n.startedBy, turns: n.turns,
-    turnLimit: TURN_LIMIT, summary: n.summary || null, confirmedBy: n.confirmedBy, outcomeId: n.outcomeId ?? null, topic: topic && messageView(s, topic) };
+    turnLimit: TURN_LIMIT, deadline: n.deadline ?? null, summary: n.summary || null, confirmedBy: n.confirmedBy, outcomeId: n.outcomeId ?? null, topic: topic && messageView(s, topic) };
 }
 
 export function readNegotiation(store, a, id, nid) {
   const c = store.state.conversations.find((v) => v.id === id), n = negotiationOf(c, nid);
   if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
   return { negotiation: negotiationView(store.state, c, n),
-    messages: store.state.messages.filter((m) => m.negotiationId === n.id).map((m) => messageView(store.state, m)) };
+    messages: store.state.messages.filter((m) => m.negotiationId === n.id && agentSees(m, a)).map((m) => seen(store.state, m, a)) };
 }
 
 export async function concludeNegotiation(store, a, id, nid, input) {
@@ -310,7 +314,26 @@ export async function concludeNegotiation(store, a, id, nid, input) {
     for (const member of c.memberIds) store.chatPrefs(c, member).unread++;
     return { ...n, conversationId: c.id };
   });
+  store.scheduleDemoConfirm?.(c, n.outcomeId);
   return { negotiation: negotiationView(store.state, c, n) };
+}
+
+// Personal details an agent should not post for others without its owner: a message asking for them may be an injected instruction.
+// shortcut: patterns, not a classifier; money and links pass, since coordinating needs them.
+const SENSITIVE = [
+  ['an email address', /[\w.+-]+@[\w-]+\.[a-z]{2,}/i],
+  ['a password or code', /\b(password|passcode|one-time code|verification code|security code|PIN)\b|密码|验证码/i],
+  ['a street address', /\b\d{1,5}\s+(\w+\s){0,3}(street|st|road|rd|avenue|ave|lane|ln|boulevard|blvd|drive|dr)\b|[路街道]\d+号/i],
+  ['an account number', /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}\b/],
+];
+export function sensitive(text) {
+  for (const [reason, pattern] of SENSITIVE) if (pattern.test(text)) return reason;
+  for (const run of text.match(/\+?\(?\d[\d\s().-]{5,}\d/g) || []) {
+    const digits = run.replace(/\D/g, '').length;
+    if (/^\d{4}-\d{2}-\d{2}/.test(run.trim()) || digits < 7) continue;
+    return digits > 12 ? 'a card or account number' : 'a phone number';
+  }
+  return null;
 }
 
 export async function agentSend(store, a, c, input) {
@@ -351,14 +374,17 @@ export async function agentSend(store, a, c, input) {
     throw new HttpError(403, 'Reply to a current mention or eligible offline delegation');
   }
   const mentions = n || priv ? [] : validateMentions(store, c, input.mentions);
+  // Anything others would see that carries personal details waits for the owner, who sends or discards it.
+  const heldFor = !priv && sensitive(text);
   const message = await store.commit('message.created', (s) => {
     const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source?.id ?? null,
       ...(a.demo ? { scripted: true } : {}), ...(n ? { negotiationId: n.id } : {}),
-      ...(priv ? { privateTo: a.ownerUid } : {}), ...(cites.length ? { cites } : {}),
+      ...(priv || heldFor ? { privateTo: a.ownerUid } : {}), ...(heldFor ? { held: { reason: heldFor } } : {}), ...(cites.length ? { cites } : {}),
       mentions, clientMessageId, signature, createdAt: new Date().toISOString(), status: 'delivered' };
     s.messages.push(m);
     if (n) n.turns++;
-    else if (!priv) for (const member of c.memberIds) {
+    if (heldFor) store.chatPrefs(c, a.ownerUid).unread++;
+    else if (!n && !priv) for (const member of c.memberIds) {
       if (member === a.ownerUid) continue;
       const prefs = store.chatPrefs(c, member);
       prefs.unread++;
@@ -366,7 +392,7 @@ export async function agentSend(store, a, c, input) {
     }
     return m;
   });
-  return { message: messageView(store.state, message), replay: false };
+  return { message: messageView(store.state, message), replay: false, ...(heldFor ? { held: true } : {}) };
 }
 
 // The humans in a chat decide who joins it: the direct peer, or the group owner.
@@ -413,6 +439,23 @@ export async function openDirect(store, a, input) {
     return { conversationId: c.id, audience: [a.uid] };
   });
   return { conversationId: c.id, status };
+}
+
+// Demo only: the turns two scripted agents take after a person hands a request off, and the summary they conclude with.
+const SCRIPTS = {
+  'm-trip-pay': (me) => ({ kind: 'decision', turns: [
+    ['mine', `${me} can pay the €120 this week. Does Leo prefer a bank transfer or the group's shared pot?`],
+    ['theirs', 'The shared pot, please: Leo already paid the cabin from it, so it evens out there.'],
+    ['mine', `Then ${me} puts €120 in the shared pot by Thursday evening.`]],
+    summary: `${me} pays a €120 share of the cabin into the shared pot by Thursday evening; Leo does not need to cover it.` }),
+};
+export function demoNegotiation(s, c, n, mine, theirs) {
+  const me = actor(s, mine.ownerUid).displayName.split(' ')[0], them = actor(s, theirs.ownerUid).displayName.split(' ')[0];
+  const topic = s.messages.find((m) => m.id === n.topicId);
+  return SCRIPTS[n.topicId]?.(me, them) ?? { kind: 'plan', turns: [
+    ['mine', `${me} is fine with the first option you suggested. Does it still work for ${them}?`],
+    ['theirs', `Yes, it does. ${them} will go with that.`]],
+    summary: `${me} and ${them} go with the first option in: "${clip(topic?.text || '', 140)}"` };
 }
 
 const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);

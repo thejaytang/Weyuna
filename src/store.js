@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
-import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, approverOf, blockedBy, demoNote, negotiationOf, recordChange, requestJoin, shelfText, tierOf, typicalReply, upgrade, validateMentions } from './agents.js';
+import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, digest, secret, approverOf, blockedBy, concludeNegotiation, demoNegotiation, demoNote, negotiationOf, recordChange, requestJoin, shelfText, tierOf, typicalReply, upgrade, validateMentions } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -401,7 +401,7 @@ export class Store {
     this.listeners = new Set();
     this.writeQueue = Promise.resolve();
     this.initialized = false;
-    setInterval(() => this.remindDue().catch((e) => console.error('Reminders:', e)), 30_000).unref();
+    setInterval(() => this.remindDue().then(() => this.expireNegotiations()).catch((e) => console.error('Reminders:', e)), 30_000).unref();
   }
 
   async init() {
@@ -522,7 +522,7 @@ export class Store {
     const messages = s.messages.filter((m) => ids.has(m.conversationId) && (!m.privateTo || (m.privateTo === uid && !m.deleted)));
     const used = new Set([...messages.map((m) => m.senderId), ...conversations.flatMap((c) => c.openAgents || [])]);
     return clone({ version: s.version, currentUserId: uid, updatedAt: s.updatedAt,
-      users: s.users.map((u) => ({ ...u, status: this.statusOf(u.id), simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id), lastSeen: this.isOnline(u.id) ? 'online' : 'offline' })),
+      users: s.users.map(({ keyHash, ...u }) => ({ ...u, status: this.statusOf(u.id), simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id), lastSeen: this.isOnline(u.id) ? 'online' : 'offline' })),
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typicalReply(s, a.uid),
@@ -845,12 +845,74 @@ export class Store {
     const mine = s.agents.find((a) => a.uid === input.agentUid && a.ownerUid === this.viewer && !a.revoked);
     if (!mine) throw new HttpError(403, 'Choose one of your own active agents');
     if (c.negotiations?.some((n) => n.topicId === topic.id && n.status === 'open')) throw new HttpError(409, 'A negotiation is already open for this message');
-    return this.commit('negotiation.changed', () => {
+    // Assistants answer when they next check in, so a negotiation takes hours; past its deadline it comes back to the people.
+    const within = input.within ?? 24;
+    if (!Number.isInteger(within) || within < 1 || within > 72) throw new HttpError(400, 'within must be 1-72 hours');
+    const result = await this.commit('negotiation.changed', () => {
+      const now = Date.now();
       const n = { id: randomUUID(), topicId: topic.id, parties: [theirs.uid, mine.uid], startedBy: this.viewer,
-        status: 'open', turns: 0, summary: '', confirmedBy: [], at: new Date().toISOString() };
+        status: 'open', turns: 0, summary: '', confirmedBy: [], at: new Date(now).toISOString(), deadline: new Date(now + within * HOUR).toISOString() };
       (c.negotiations ||= []).push(n);
       return { ...n, conversationId: c.id };
     });
+    if (theirs.demo && mine.demo && this.demoReplies && this.setting(this.viewer, 'demoReplies') !== false) this.playNegotiation(c, result.id, mine, theirs);
+    return result;
+  }
+
+  // Demo only: two scripted agents take turns a few seconds apart, then conclude, so the hand-off can be tried end to end.
+  playNegotiation(c, nid, mine, theirs) {
+    const n = negotiationOf(c, nid), script = demoNegotiation(this.state, c, n, mine, theirs);
+    const step = (i) => setTimeout(async () => {
+      if (n.status !== 'open' || mine.revoked || theirs.revoked || !mine.demo || !theirs.demo) return;
+      try {
+        if (i < script.turns.length) {
+          const [who, text] = script.turns[i];
+          await agentSend(this, who === 'mine' ? mine : theirs, c, { negotiationId: n.id, text, clientMessageId: `demo:${n.id}:${i}` });
+          step(i + 1);
+        } else await concludeNegotiation(this, mine, c.id, n.id, { summary: script.summary, kind: script.kind });
+      } catch (e) { if (e.status !== 409) console.error('Demo negotiation:', e); }
+    }, this.replyDelay * 2).unref();
+    step(0);
+  }
+
+  // Demo only: simulated people confirm what they are asked to a moment later, so a loop closes without a second person.
+  // shortcut: instant consent from simulated people; real people decide in their own time.
+  scheduleDemoConfirm(c, oid) {
+    const o = c.outcomes?.find((v) => v.id === oid);
+    const proposer = this.state.agents.find((a) => a.uid === o?.proposedBy)?.ownerUid ?? o?.proposedBy;
+    if (!o || !this.demoReplies || this.setting(proposer, 'demoReplies') === false) return;
+    setTimeout(() => {
+      const waiting = o.required.filter((uid) => !this.humanAccounts.has(uid) && !o.confirmedBy.includes(uid));
+      if (o.status !== 'proposed' || !waiting.length) return;
+      this.commit('outcome.changed', () => {
+        o.confirmedBy.push(...waiting);
+        negotiationOf(c, o.negotiationId)?.confirmedBy.push(...waiting);
+        if (o.required.every((uid) => o.confirmedBy.includes(uid))) Object.assign(o, { status: 'agreed', agreedAt: new Date().toISOString() });
+        return { ...o, conversationId: c.id };
+      }).catch((e) => console.error('Demo confirm:', e));
+    }, this.replyDelay * 2).unref();
+  }
+
+  // A negotiation not settled by its deadline goes back to the people, with a note to whoever handed it off.
+  async expireNegotiations(now = Date.now()) {
+    for (const c of this.state.conversations) {
+      for (const n of c.negotiations || []) {
+        if (n.status !== 'open' || !n.deadline || Date.parse(n.deadline) > now) continue;
+        const mine = n.parties.find((uid) => this.state.agents.find((a) => a.uid === uid)?.ownerUid === n.startedBy);
+        await this.commit('negotiation.changed', () => {
+          Object.assign(n, { status: 'expired', endedAt: new Date(now).toISOString() });
+          return { ...n, conversationId: c.id };
+        });
+        await this.commit('message.created', (s) => {
+          const m = { id: randomUUID(), conversationId: c.id, senderId: mine, privateTo: n.startedBy, replyToId: n.topicId, expired: n.id,
+            text: 'This was not settled in time, so it is back with you. Reply yourself, or hand it off again.',
+            mentions: [], attachments: [], reactions: [], createdAt: new Date(now).toISOString(), status: 'delivered' };
+          s.messages.push(m);
+          this.chatPrefs(c, n.startedBy).unread++;
+          return m;
+        });
+      }
+    }
   }
 
   async updateNegotiation(id, nid, input) {
@@ -868,6 +930,32 @@ export class Store {
       if (input.action === 'stop') Object.assign(n, { status: 'stopped', stoppedBy: this.viewer, endedAt: new Date().toISOString() });
       else n.confirmedBy.push(this.viewer);
       return { ...n, conversationId: c.id };
+    });
+  }
+
+  // A held agent message (it carried personal details): the owner sends it as written, or discards it.
+  async releaseHeld(messageId, action) {
+    const held = this.getMessage(messageId), s = this.state;
+    const a = s.agents.find((v) => v.uid === held.senderId && v.ownerUid === this.viewer);
+    if (!a || !held.held || held.deleted) throw new HttpError(404, 'Nothing is held here');
+    if (!['send', 'discard'].includes(action)) throw new HttpError(400, 'action must be send or discard');
+    const c = this.getConversation(held.conversationId);
+    if (action === 'send') await this.commit('message.created', () => {
+      const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId ?? null,
+        mentions: held.mentions || [], ...(held.negotiationId ? { negotiationId: held.negotiationId } : {}),
+        ...(held.scripted ? { scripted: true } : {}), releasedBy: this.viewer, createdAt: new Date().toISOString(), status: 'delivered' };
+      s.messages.push(m);
+      if (!m.negotiationId) for (const member of c.memberIds) {
+        if (member === a.ownerUid) continue;
+        const prefs = this.chatPrefs(c, member);
+        prefs.unread++;
+        if (m.mentions.includes(member)) prefs.mentions = (prefs.mentions || 0) + 1;
+      }
+      return m;
+    });
+    return this.commit('message.deleted', () => {
+      Object.assign(held, { text: '', deleted: true, deletedAt: new Date().toISOString(), held: { ...held.held, decision: action === 'send' ? 'sent' : 'discarded' } });
+      return { id: held.id };
     });
   }
 
@@ -949,7 +1037,7 @@ export class Store {
       (c.outcomes ||= []).push(o);
       for (const uid of required) if (!o.confirmedBy.includes(uid)) this.chatPrefs(c, uid).unread++;
       return { ...o, conversationId: c.id };
-    });
+    }).then((o) => { this.scheduleDemoConfirm(c, o.id); return o; });
   }
 
   async respondOutcome(id, oid, input) {
@@ -1100,6 +1188,102 @@ export class Store {
       (message) => !message.deleted && message.text.toLowerCase().includes(query),
     );
     return { conversations: clone(conversations), users: clone(users), messages: clone(messages) };
+  }
+
+  // Invite links are how new people arrive: a group link adds them to that group, a personal link opens a direct chat with the
+  // person who shared it. Joining needs only a name. shortcut: links last 7 days for any number of people; none can be revoked yet.
+  async createInvite(conversationId) {
+    const c = conversationId == null ? null : this.getConversation(conversationId);
+    if (c && c.type !== 'group') throw new HttpError(400, 'Only groups have invite links; share your personal link instead');
+    const token = secret(), now = Date.now();
+    await this.commit('invite.created', (s) => {
+      s.invites = (s.invites || []).filter((v) => Date.parse(v.expiresAt) > now);
+      s.invites.push({ hash: digest(token), conversationId: c?.id ?? null, by: this.viewer, at: new Date(now).toISOString(), expiresAt: new Date(now + 7 * 24 * HOUR).toISOString() });
+      return {};
+    });
+    return { token };
+  }
+
+  invite(token) {
+    const v = typeof token === 'string' && this.state.invites?.find((i) => i.hash === digest(token) && Date.parse(i.expiresAt) > Date.now());
+    const c = v && v.conversationId && this.state.conversations.find((x) => x.id === v.conversationId);
+    if (!v || (v.conversationId && !c?.memberIds.includes(v.by))) throw new HttpError(404, 'This invite link has expired or does not exist');
+    return { v, c };
+  }
+
+  inviteInfo(token) {
+    const { v, c } = this.invite(token), by = this.state.users.find((u) => u.id === v.by);
+    return { by: { name: by.name, avatar: by.avatar, color: by.color }, chat: c ? { title: c.title, people: c.memberIds.length } : null };
+  }
+
+  // uid is the signed-in person accepting, or null for someone new: they get an account and a key that keeps this device signed in.
+  async acceptInvite(token, uid, nameInput) {
+    const { v, c } = this.invite(token), s = this.state;
+    let key = null;
+    if (!uid) {
+      const name = assertText(nameInput, 'Name', 40);
+      const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16);
+      uid = base.length >= 3 && !s.users.some((u) => u.id === base) ? base : `${base.length >= 3 ? base : 'guest'}${Math.floor(1000 + Math.random() * 9000)}`;
+      key = secret();
+      const words = name.split(/\s+/).filter(Boolean);
+      s.users.push({ id: uid, name, username: uid, bio: '', avatar: (words.length > 1 ? words[0][0] + words[1][0] : [...name].slice(0, 2).join('')).toUpperCase(),
+        color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][s.users.length % 6], keyHash: digest(key), joinedAt: new Date().toISOString() });
+      this.humanAccounts.add(uid);
+    }
+    if (uid === v.by && !c) throw new HttpError(400, 'This is your own link');
+    const inviter = s.users.find((u) => u.id === v.by), who = s.users.find((u) => u.id === uid);
+    let chat = c ?? s.conversations.find((x) => x.type === 'direct' && x.memberIds.length === 2 && x.memberIds.includes(uid) && x.memberIds.includes(v.by));
+    if (!chat || !chat.memberIds.includes(uid)) {
+      await this.commit('message.created', (st) => {
+        if (!chat) {
+          chat = { id: randomUUID(), type: 'direct', title: inviter.name, memberIds: [v.by, uid], openAgents: [], pinned: false, muted: false, archived: false, unread: 0 };
+          st.conversations.unshift(chat);
+          this.chatPrefs(chat, v.by).unread++;
+        } else chat.memberIds.push(uid);
+        (chat.reads ||= {})[uid] = chat.lastSeq || 0;
+        const m = { id: randomUUID(), conversationId: chat.id, senderId: uid, system: { kind: 'joined', by: v.by },
+          text: `${who.name} joined with ${inviter.name}'s invite link.`, mentions: [], attachments: [], reactions: [], createdAt: new Date().toISOString(), status: 'delivered' };
+        st.messages.push(m);
+        return m;
+      });
+    } else if (key) await this.persist();
+    return { uid, conversationId: chat.id, key };
+  }
+
+  // Product metrics over the last 7 days: one north star (agreed outcomes per active chat) and guardrails that rise when agents
+  // overstep. shortcut: computed from local data on request; production needs event logging and cohorts.
+  metrics(now = Date.now()) {
+    const s = this.state, since = now - 7 * 24 * HOUR, recent = (iso) => Date.parse(iso) >= since;
+    const agentIds = new Set(s.agents.map((a) => a.uid)), chats = s.conversations.filter((c) => c.type !== 'channel'), ids = new Set(chats.map((c) => c.id));
+    const shared = s.messages.filter((m) => ids.has(m.conversationId) && recent(m.createdAt) && !m.privateTo && !m.negotiationId && !m.system && !m.call);
+    const byAgents = shared.filter((m) => agentIds.has(m.senderId));
+    const active = new Set(shared.filter((m) => !agentIds.has(m.senderId)).map((m) => m.conversationId));
+    const outcomes = chats.flatMap((c) => (c.outcomes || []).map((o) => ({ ...o, c })));
+    const agreed = outcomes.filter((o) => o.agreedAt && recent(o.agreedAt));
+    const minutes = agreed.map((o) => (Date.parse(o.agreedAt) - Date.parse(s.messages.find((m) => m.id === o.sourceId)?.createdAt ?? o.at)) / 60_000).sort((x, y) => x - y);
+    const byAgent = outcomes.filter((o) => agentIds.has(o.proposedBy) && recent(o.at) && ['agreed', 'done', 'declined'].includes(o.status));
+    const deals = chats.flatMap((c) => c.negotiations || []).filter((n) => recent(n.at) && n.status !== 'open');
+    const held = s.messages.filter((m) => m.held && recent(m.createdAt));
+    const withAgents = chats.filter((c) => c.openAgents?.length).flatMap((c) => c.memberIds.map((uid) => this.chatPrefs(c, uid).muted));
+    const rate = (n, d) => (d ? Math.round((n / d) * 100) : null);
+    return {
+      window: '7 days',
+      northStar: { name: 'Agreed outcomes per active chat', value: active.size ? Math.round((agreed.length / active.size) * 100) / 100 : 0, agreed: agreed.length, activeChats: active.size },
+      timeToAgreementMinutes: minutes.length ? Math.round(minutes[minutes.length >> 1]) : null,
+      guardrails: {
+        agentSharePercent: rate(byAgents.length, shared.length),
+        retractedPercent: rate(byAgents.filter((m) => m.retractedBy).length, byAgents.length),
+        heldPercent: rate(held.length, held.length + byAgents.length),
+        agentOutcomesDeclinedPercent: rate(byAgent.filter((o) => o.status === 'declined').length, byAgent.length),
+        negotiationsSettledPercent: rate(deals.filter((n) => n.status === 'concluded').length, deals.length),
+        mutedWithAgentsPercent: rate(withAgents.filter(Boolean).length, withAgents.length),
+      },
+    };
+  }
+
+  // The key a person who joined by invite keeps on their device.
+  keyOwner(key) {
+    return typeof key === 'string' && key ? this.state.users.find((u) => u.keyHash && u.keyHash === digest(key))?.id ?? null : null;
   }
 
   async updateProfile(input) {

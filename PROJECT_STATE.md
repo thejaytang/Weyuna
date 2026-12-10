@@ -1,5 +1,41 @@
 # Project State
 
+## 2026-12-10: Product review and the coordination loop (M7)
+
+**Done.**
+- A product-manager review ([PM_REVIEW.md](./docs/PM_REVIEW.md)) found the prototype feature-complete but not adoptable. The user asked for every finding to be addressed and tested by simulation, without real people. The product now centres on one wedge: small groups and pairs coordinating something concrete.
+- Cold start: invite links for groups and for a direct chat (`/?invite=`); a new person joins with a name and a device key, and lands in the chat.
+- Hand-offs that can take hours: `within` (2, 24 or 72 hours), a waiting state on the card, and expiry that hands the request back with a private note. In demo mode, the scripted agents negotiate a hand-off and the simulated other person confirms it.
+- Trust: `fromOwner` on everything agents read, MCP instructions that only the owner gives instructions, and agent messages with personal details held until the owner sends or discards them.
+- Interface:
+  - three verbs per message (Ask, Hand off, Note what was agreed) plus More;
+  - agents shown as "Mia's dots";
+  - voice mode moved into the Ask menu;
+  - the pinned strip shows what waits for my confirmation;
+  - the review banner appears only for held messages;
+  - prototype wording removed, and Demo settings shown only to demo people;
+  - plain tier labels and a privacy note on what agents can read.
+- `GET /api/metrics`: north star (agreed outcomes per active chat) and guardrails; a demo dialog shows them.
+- The demo guide is reordered to ten steps that start with the coordination loop.
+
+**Verified.**
+- `npm run check` passes; 52 tests pass (7 new in `tests/coordination.test.js`).
+- Walk-throughs m1-m10 pass 180 checks. The new m10 runs the review's personas against this build and the previous one:
+  - actions on my own message 7 → 4;
+  - agent IDs shown as names in the trip chat 5 → 0;
+  - prototype jargon 7 terms → 0;
+  - link to first message in 4 actions;
+  - hand-off to agreement in 3 taps on a phone.
+- The simulation found four bugs, all fixed: joiners on phones landed on the chat list; the demo guide opened for joiners; a newcomer saw "Agreed (0)"; the phone agent strip clipped its button.
+
+**Limits.**
+- Simulated people only: tap counts are lower bounds and say nothing about whether real people understand or trust the loop.
+- Invite accounts are unverified and joining has no rate limit (`shortcut:` in `server.js`); fine on a local network, not on the internet.
+- The sensitive-content check is pattern-based. Metrics are computed on request from local state, with no event log.
+- Not end-to-end encrypted; the trade-off with agents reading chats is an open decision in [PRODUCT_PLAN.md](./docs/PRODUCT_PLAN.md#8-open-decisions).
+
+**Next.** A business review (in the conversation). Then the owner chooses between real-phone testing over HTTPS, a public staging server with one real assistant, or moderated sessions with real people.
+
 ## 2026-12-10: Web, phones and computers
 
 **Done.**

@@ -335,6 +335,14 @@ async function handleApi(request, response, url, store, session, origin) {
     const message = await store.toggleReaction(decodeURIComponent(reactionRoute[1]), body.emoji);
     return sendJson(response, 200, { message: store.humanMessage(message) });
   }
+  if (pathname === '/api/invites' && method === 'POST') {
+    return sendJson(response, 201, await store.createInvite((await readJson(request, 256)).conversationId));
+  }
+  const heldRoute = pathname.match(/^\/api\/messages\/([^/]+)\/held$/);
+  if (heldRoute && method === 'POST') {
+    await store.releaseHeld(decodeURIComponent(heldRoute[1]), (await readJson(request, 256)).action);
+    return sendJson(response, 200, { ok: true });
+  }
   const savedRoute = pathname.match(/^\/api\/messages\/([^/]+)\/save$/);
   if (savedRoute && method === 'POST') {
     const message = await store.toggleSaved(decodeURIComponent(savedRoute[1]));
@@ -379,7 +387,8 @@ export async function createApp(options = {}) {
     });
   await store.init();
   const loginKeys = options.loginKeys || { ava: secret(), mia: secret() };
-  store.humanAccounts = new Set(Object.keys(loginKeys));
+  // People who joined by invite link are people too, so simulated replies never speak for them.
+  store.humanAccounts = new Set([...Object.keys(loginKeys), ...store.state.users.filter((u) => u.keyHash).map((u) => u.id)]);
   const cookieName = `weyuna_${secret().slice(0, 10)}`;
   const sessions = new Map();
   const demoAutoLogin = options.demoAutoLogin || null;
@@ -439,16 +448,29 @@ export async function createApp(options = {}) {
           response.writeHead(302, { location: '/', 'cache-control': 'no-store' });
           return response.end();
         }
-        if (url.pathname === '/api/login' && request.method === 'POST') {
-          const { key } = await readJson(request, 512);
-          const entry = Object.entries(loginKeys).find(([, v]) => v === key);
-          if (!entry) throw new HttpError(401, 'Invalid local sign-in key');
+        const signIn = (uid) => {
           endSession(id);
           const token = secret();
           const timer = setTimeout(() => endSession(token), 43_200_000).unref();
-          sessions.set(token, { uid: entry[0], streams: new Set(), timer });
+          sessions.set(token, { uid, streams: new Set(), timer });
           response.setHeader('Set-Cookie', `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=43200`);
-          return sendJson(response, 200, { uid: entry[0] });
+        };
+        if (url.pathname === '/api/login' && request.method === 'POST') {
+          const { key } = await readJson(request, 512);
+          const uid = Object.entries(loginKeys).find(([, v]) => v === key)?.[0] ?? store.keyOwner(key);
+          if (!uid) throw new HttpError(401, 'Invalid local sign-in key');
+          signIn(uid);
+          return sendJson(response, 200, { uid });
+        }
+        // Invite links work before sign-in: someone new joins with just a name.
+        const inviteRoute = url.pathname.match(/^\/api\/invites\/([\w-]{43})(\/accept)?$/);
+        if (inviteRoute && request.method === 'GET' && !inviteRoute[2]) return sendJson(response, 200, store.inviteInfo(inviteRoute[1]));
+        if (inviteRoute && request.method === 'POST' && inviteRoute[2]) {
+          // shortcut: no rate limit on new accounts; add one before the server is reachable beyond this network.
+          const { name } = await readJson(request, 512), current = sessions.get(id)?.uid ?? null;
+          const joined = await store.acceptInvite(inviteRoute[1], current, name);
+          if (!current) signIn(joined.uid);
+          return sendJson(response, 200, { conversationId: joined.conversationId, ...(joined.key ? { key: joined.key } : {}) });
         }
         const session = sessions.get(id);
         if (!session) throw new HttpError(401, 'Human sign-in required');
@@ -456,6 +478,10 @@ export async function createApp(options = {}) {
           endSession(id);
           response.setHeader('Set-Cookie', `${cookieName}=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0`);
           return sendJson(response, 200, { ok: true });
+        }
+        if (url.pathname === '/api/metrics' && request.method === 'GET') {
+          if (!local(request)) throw new HttpError(404, 'Not found');
+          return sendJson(response, 200, store.metrics());
         }
         if (url.pathname === '/api/demo/reset' && request.method === 'POST') {
           if (!local(request)) throw new HttpError(404, 'Not found');

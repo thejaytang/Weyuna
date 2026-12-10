@@ -61,7 +61,8 @@
               <span id="contact-count"></span></div>
             <label class="search-box"><span data-icon="search"></span>
               <input id="contact-search" type="search" placeholder="Find a name or username" aria-label="Search contacts" autocomplete="off"></label>
-            <button type="button" class="text-button" data-directory-group>New group</button>
+            <span class="directory-actions"><button type="button" class="primary-button small" data-invite-friend>Invite a friend</button>
+            <button type="button" class="text-button" data-directory-group>New group</button></span>
           </header>
           <div class="directory-scroll" id="directory-list"></div>
           <nav id="directory-letters" aria-label="Jump to initial"></nav>
@@ -103,8 +104,7 @@
         <div class="conversation-list" id="conversation-list"></div>
         <div class="sidebar-footer">
           <span class="sync-dot"></span>
-          <span>Connected to local demo</span>
-          <span class="sync-latency">SSE</span>
+          <span>Connected</span>
         </div>
       </aside>
 
@@ -139,9 +139,6 @@
               <button class="icon-button" id="chat-search-button" aria-label="Search this conversation" title="Search conversation">
                 <span data-icon="search"></span>
               </button>
-              <button class="icon-button" id="voice-agent-button" hidden>
-                <span data-icon="waves"></span>
-              </button>
               <button class="icon-button" id="voice-call-button" aria-label="Start voice call" title="Voice call">
                 <span data-icon="phone"></span>
               </button>
@@ -165,8 +162,8 @@
           </div>
 
           <div class="pinned-strip" id="pinned-strip" hidden>
-            <span data-icon="pin"></span>
-            <span><strong>Pinned message</strong><small id="pinned-preview"></small></span>
+            <span data-icon="check-circle"></span>
+            <span><strong id="pinned-title">Waiting for you</strong><small id="pinned-preview"></small></span>
             <button class="text-button" id="jump-pinned">View</button>
           </div>
 
@@ -251,7 +248,6 @@
               </button>
             </div>
             <div class="composer-meta">
-              <span id="composer-mode">Demo workspace</span>
               <span>Enter to send · Shift + Enter for a new line</span>
             </div>
           </div>

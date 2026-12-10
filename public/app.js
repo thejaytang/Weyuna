@@ -171,7 +171,15 @@ function userById(id) {
   const u = app.data.users.find((user) => user.id === id);
   if (u) return u;
   const a = app.data.agents.find((v) => v.uid === id);
-  return a && { id, name: a.uid, ownerUid: a.ownerUid, avatar: a.displayName.slice(0, 2).toUpperCase(), color: '#247b78', type: 'agent' };
+  return a && { id, name: a.displayName, ownerUid: a.ownerUid, avatar: a.displayName.slice(0, 2).toUpperCase(), color: '#247b78', type: 'agent' };
+}
+
+// An agent goes by its owner's name: "Mia's dots", or just "dots" when it is mine. Its UID shows on its profile.
+function agentLabel(uid) {
+  const a = app.data.agents.find((v) => v.uid === uid);
+  if (!a) return uid;
+  return a.ownerUid === app.data.currentUserId ? a.displayName
+    : t("{owner}'s {name}", { owner: (userById(a.ownerUid)?.name || a.ownerUid).split(' ')[0], name: a.displayName });
 }
 
 function speaker(message) {
@@ -327,6 +335,11 @@ function formatFullDate(iso) {
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(iso));
+}
+
+// "at 18:00" today, otherwise the date and time.
+function formatWhen(iso) {
+  return new Date(iso).toDateString() === new Date().toDateString() ? t('at {time}', { time: formatTime(iso) }) : formatFullDate(iso);
 }
 
 function formatDay(iso) {
@@ -544,9 +557,10 @@ function renderConversationList() {
       return new Date(lastMessage(b.id)?.createdAt || 0) - new Date(lastMessage(a.id)?.createdAt || 0);
     });
 
-  const toReview = agentActivity().filter((m) => m.createdAt > (app.data.settings.agentsReviewedAt || '')).length;
-  elements.conversationList.innerHTML = (toReview ? `<button class="agent-review" data-review-agents>
-      ${escapeHtml(t(toReview === 1 ? 'Your agents sent {count} message · Review' : 'Your agents sent {count} messages · Review', { count: toReview }))}</button>` : '') +
+  // Interrupt only for a decision: a message one of my agents is holding for my approval. Everything else waits in My agents.
+  const held = app.data.messages.filter((m) => m.held && !m.deleted && userById(m.senderId)?.ownerUid === app.data.currentUserId);
+  elements.conversationList.innerHTML = (held.length ? `<button class="agent-review" data-review-held="${escapeHtml(held[0].id)}">
+      ${escapeHtml(t(held.length === 1 ? '{count} message from your agent needs your approval' : '{count} messages from your agents need your approval', { count: held.length }))}</button>` : '') +
     (conversations.length
     ? conversations.map((conversation) => renderConversationRow(conversation)).join('')
     : `
@@ -583,18 +597,15 @@ function renderHeader() {
   document.title = `${view.title} · Weyuna`;
   syncBadge();
 
-  const pinnedMessage = conversationMessages(conversation.id).find(
-    (message) => !message.deleted && (message.replyToId || conversation.id === 'chat-mia'),
-  );
-  elements.pinnedStrip.hidden = !pinnedMessage;
-  if (pinnedMessage) {
-    elements.pinnedPreview.textContent = previewForMessage(pinnedMessage);
-    elements.pinnedStrip.dataset.messageId = pinnedMessage.id;
+  // What this chat is waiting on me to confirm stays in view until I answer it.
+  const me = app.data.currentUserId;
+  const waiting = (conversation.outcomes || []).filter((o) => o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me));
+  elements.pinnedStrip.hidden = !waiting.length;
+  if (waiting.length) {
+    element('pinned-title').textContent = t(waiting.length > 1 ? '{count} waiting for you to confirm' : 'Waiting for you to confirm', { count: waiting.length });
+    elements.pinnedPreview.textContent = waiting.at(-1).text;
+    elements.pinnedStrip.dataset.messageId = waiting.at(-1).sourceId;
   }
-
-  const talk = element('voice-agent-button'), mine = assistAgent(conversation);
-  talk.hidden = !mine;
-  if (mine) talk.setAttribute('aria-label', talk.title = t('Talk to {uid}', { uid: mine }));
   element('voice-call-button').disabled = conversation.type === 'channel';
   element('video-call-button').disabled = conversation.type === 'channel';
 }
@@ -646,7 +657,7 @@ function assistAgent(c) {
 function renderAssistRequest(m) {
   const target = messageById(m.assist.targetId ?? m.assist.sourceId), answered = app.data.messages.some((v) => v.replyToId === m.id);
   return `<div class="assist-request" id="message-${escapeHtml(m.id)}">${icon('lock')}
-    <span>${escapeHtml(t(ASSIST_ASKED[m.assist.voice ? 'voice' : m.assist.kind], { uid: m.assist.agentUid }))}${answered ? '' : ` · ${t('waiting')}`}</span>
+    <span>${escapeHtml(t(ASSIST_ASKED[m.assist.voice ? 'voice' : m.assist.kind], { uid: agentLabel(m.assist.agentUid) }))}${answered ? '' : ` · ${t('waiting')}`}</span>
     ${m.assist.kind === 'ask' ? `<span class="assist-question" title="${escapeHtml(m.text)}">${escapeHtml(m.text)}</span>` : ''}
     ${target ? `<button class="assist-target" data-jump-message="${escapeHtml(target.id)}">${escapeHtml(previewForMessage(target))}</button>` : ''}
     <button class="icon-button small" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button>
@@ -667,16 +678,16 @@ function openVoice() {
   if (app.call) return showToast('Finish the call first', 'error');
   closePopover();
   closeDialog();
-  const agent = app.data.agents.find((a) => a.uid === uid), screen = element('voice-screen');
+  const agent = app.data.agents.find((a) => a.uid === uid), screen = element('voice-screen'), name = agentLabel(uid);
   screen.innerHTML = `<header class="voice-top">${avatarMarkup(userById(uid))}
-      <span class="voice-who"><strong>${escapeHtml(uid)}</strong><small>${icon('lock')}${escapeHtml(agent?.online || agent?.demo
-        ? t('Only you hear this. It is saved as private notes in this chat.') : t('{uid} is not connected, so answers may take a while.', { uid }))}</small></span>
+      <span class="voice-who"><strong>${escapeHtml(name)}</strong><small>${icon('lock')}${escapeHtml(agent?.online || agent?.demo
+        ? t('Only you hear this. It is saved as private notes in this chat.') : t('{uid} is not connected, so answers may take a while.', { uid: name }))}</small></span>
       <button class="icon-button voice-close" data-voice="end" aria-label="${t('End voice mode')}">${icon('chevron-down')}</button></header>
     <button class="voice-orb" data-voice="orb"></button>
     <p class="voice-state" id="voice-state" aria-live="polite"></p>
     <div class="voice-captions" id="voice-captions" aria-live="polite"></div>
-    <form class="voice-type" id="voice-type" hidden><input id="voice-input" maxlength="500" autocomplete="off" aria-label="${escapeHtml(t('Ask {uid} anything', { uid }))}"
-      placeholder="${escapeHtml(t('Ask {uid} anything', { uid }))}"><button class="primary-button" type="submit">${t('Ask')}</button></form>
+    <form class="voice-type" id="voice-type" hidden><input id="voice-input" maxlength="500" autocomplete="off" aria-label="${escapeHtml(t('Ask {uid} anything', { uid: name }))}"
+      placeholder="${escapeHtml(t('Ask {uid} anything', { uid: name }))}"><button class="primary-button" type="submit">${t('Ask')}</button></form>
     <div class="voice-controls">
       <button class="call-control is-active" data-voice="mic">${icon('mic')}</button>
       <button class="call-control" data-voice="type" aria-label="${t('Type instead')}">${icon('compose')}</button>
@@ -777,7 +788,6 @@ function closeVoice() {
 
 function bindVoice() {
   const screen = element('voice-screen');
-  element('voice-agent-button').addEventListener('click', openVoice);
   screen.addEventListener('click', (e) => {
     const action = e.target.closest('[data-voice]')?.dataset.voice, s = app.voice?.session;
     if (!s) return;
@@ -900,6 +910,10 @@ function renderMessage(message, previousMessage) {
   if (message.assist) return renderAssistRequest(message);
   if (message.reminder) return renderReminder(message);
   if (message.call) return renderCallLine(message);
+  if (message.system) return `<div class="call-line" id="message-${escapeHtml(message.id)}">${icon('users')}<span>${escapeHtml(message.system.by === app.data.currentUserId
+    ? t('{name} joined with your invite link', { name: personName(message.senderId) })
+    : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) }))}</span>
+    <time>${escapeHtml(formatTime(message.createdAt))}</time></div>`;
   const sender = userById(message.senderId);
   const who = speaker(message);
   const outgoing = who.mine;
@@ -910,6 +924,7 @@ function renderMessage(message, previousMessage) {
   const isNewGroup = !sameSender || !closeInTime;
   const reply = message.replyToId ? messageById(message.replyToId) : null;
   const priv = Boolean(message.privateTo), request = priv && reply?.assist ? reply : null;
+  const held = priv && message.held && !message.deleted;
   const noteExtras = priv && !message.deleted ? [
     ...(message.cites || []).map(messageById).filter(Boolean).map((m) => `<button class="cite-chip" data-jump-message="${escapeHtml(m.id)}">${escapeHtml(`${shortByline(m)}: ${previewForMessage(m)}`)}</button>`),
     request?.assist.kind === 'draft' ? `<button class="primary-button small" data-use-draft="${escapeHtml(message.id)}">${t('Use draft')}</button>` : '',
@@ -958,21 +973,27 @@ function renderMessage(message, previousMessage) {
   const attachments = message.deleted
     ? ''
     : (message.attachments || []).map(attachmentMarkup).join('');
-  const tools = message.deleted
+  // Three things to do with a message besides talking: ask my agent about it, hand it off, or note what was agreed. The rest is under More.
+  const id = escapeHtml(message.id), mineAgent = assistAgent(conversationById(message.conversationId));
+  const tools = message.deleted || held
     ? ''
-    : priv ? `<div class="message-tools"><button class="message-tool" data-message-action="dismiss" data-message-id="${escapeHtml(message.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button></div>`
+    : priv ? `<div class="message-tools"><button class="message-tool" data-message-action="dismiss" data-message-id="${id}" aria-label="${t('Dismiss')}">${icon('x')}</button></div>`
     : `
       <div class="message-tools" aria-label="${t("Message actions")}">
-        <button class="message-tool" data-message-action="reply" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Reply")}">${icon('reply')}</button>
-        <button class="message-tool" data-message-action="forward" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Forward")}">${icon('forward')}</button>
-        <button class="message-tool" data-message-action="reaction-picker" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Add reaction")}">${icon('smile')}</button>
-        <button class="message-tool" data-message-action="save" data-message-id="${escapeHtml(message.id)}" aria-label="${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}">${icon('bookmark')}</button>
-        ${!who.mine && !message.negotiationId && assistAgent(conversationById(message.conversationId)) ? `<button class="message-tool" data-message-action="assist" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Ask my agent")}" title="${t("Ask my agent")}">${icon('sparkles')}</button>` : ''}
-        ${!message.negotiationId && conversationById(message.conversationId)?.type !== 'channel' ? `<button class="message-tool" data-message-action="outcome" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Propose outcome")}" title="${t("Propose outcome")}">${icon('check-circle')}</button>` : ''}
-        ${canNegotiate(message) ? `<button class="message-tool" data-message-action="negotiate" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Let my agent handle this")}" title="${t("Let my agent handle this")}">${icon('users')}</button>` : ''}
-        ${who.canEdit ? `<button class="message-tool" data-message-action="edit" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Edit")}">${icon('edit')}</button>` : ''}
-        ${who.canDelete && !message.deleted ? `<button class="message-tool danger" data-message-action="delete" data-message-id="${escapeHtml(message.id)}" aria-label="${t(who.role ? 'Retract' : 'Delete')}">${icon('trash')}</button>` : ''}
+        <button class="message-tool" data-message-action="reaction-picker" data-message-id="${id}" aria-label="${t("Add reaction")}" title="${t("Add reaction")}">${icon('smile')}</button>
+        <button class="message-tool" data-message-action="reply" data-message-id="${id}" aria-label="${t("Reply")}" title="${t("Reply")}">${icon('reply')}</button>
+        ${!who.mine && !message.negotiationId && mineAgent ? `<button class="message-tool" data-message-action="assist" data-message-id="${id}" aria-label="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}" title="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}">${icon('sparkles')}</button>` : ''}
+        ${!message.negotiationId && conversationById(message.conversationId)?.type !== 'channel' ? `<button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>` : ''}
+        <button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>
       </div>`;
+  const handoff = !message.deleted && canNegotiate(message) && !conversationById(message.conversationId).negotiations?.some((n) => n.topicId === message.id && n.status === 'concluded')
+    ? `<div class="handoff">${icon('users')}<span>${escapeHtml(t('{name} is asking. Hand it to your agent, or answer yourself.', { name: agentLabel(message.senderId) }))}</span>
+        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>
+        <button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel((ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid) }))}</button></div>`
+    : '';
+  const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('Held for you: it contains {reason}. Others see it only if you send it.', { reason: t(message.held.reason) }))}</span>
+      <button class="text-button" data-held="discard" data-message-id="${id}">${t('Discard')}</button>
+      <button class="primary-button small" data-held="send" data-message-id="${id}">${t('Send it')}</button></div>` : '';
   const matchesSearch =
     app.messageSearch &&
     message.text.toLowerCase().includes(app.messageSearch.toLocaleLowerCase());
@@ -993,11 +1014,12 @@ function renderMessage(message, previousMessage) {
           ${who.delegated ? `<small>${t("Away delegate")}</small>` : ''}
           ${message.scripted ? `<small>${t("Demo")}</small>` : ''}</div>` : ''}
         <div class="message-bubble${message.deleted ? ' is-deleted' : ''}">
-          ${priv ? `<span class="private-label">${icon('lock')}${t('Only you can see this')}</span>` : ''}
+          ${priv ? `<span class="private-label">${icon('lock')}${t(held ? 'Waiting for your approval' : 'Only you can see this')}</span>` : ''}
           ${forwardedMarkup}
           ${attachments}
           ${textMarkup}
           ${noteExtras ? `<div class="note-extras">${noteExtras}</div>` : ''}
+          ${heldMarkup}
           ${replyMarkup}
           <div class="message-meta">
             ${message.editedAt ? `<span class="message-edited">${t("edited")}</span>` : ''}
@@ -1008,6 +1030,7 @@ function renderMessage(message, previousMessage) {
           ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
         </div>
         ${tools}
+        ${handoff}
       </div>
     </article>`;
 }
@@ -1026,31 +1049,40 @@ function renderNegotiation(c, n) {
   const outcome = c.outcomes?.find((o) => o.id === n.outcomeId);
   const open = app.expandedNegotiations.has(n.id);
   const pending = owners.filter((o) => !n.confirmedBy.includes(o)).map((o) => userById(o)?.name || o);
-  const state = n.status === 'open' ? t('Negotiating · {turns}/{limit} turns', { turns: n.turns, limit: 20 })
+  // Assistants answer when they next check in, so an open negotiation says whose turn it is and when it comes back to the people.
+  const last = exchange.filter((m) => !m.deleted).at(-1)?.senderId, turn = n.parties.find((uid) => uid !== (last ?? n.parties[0]));
+  const state = n.status === 'open' ? [t('Waiting for {name}', { name: agentLabel(turn) }),
+      n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
+    : n.status === 'expired' ? t('Not settled in time · back with you')
     : n.status === 'stopped' ? t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy })
     : outcome ? t('Concluded')
     : pending.length ? t('Waiting for {names} to confirm', { names: pending.join(', ') }) : t('Confirmed by both');
   return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">
-    <header><strong>${escapeHtml(n.parties.join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
+    <header><strong>${escapeHtml(n.parties.map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
     ${outcome ? renderOutcome(outcome) : n.summary ? `<p class="negotiation-summary">${escapeHtml(n.summary)}</p>` : ''}
     <div class="negotiation-actions">
       <button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>
       ${n.status === 'open' && owners.includes(me) ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${t("Stop and take over")}</button>` : ''}
       ${n.status === 'concluded' && !outcome && owners.includes(me) && !n.confirmedBy.includes(me) ? `<button class="primary-button" data-negotiation-action="confirm" data-negotiation-id="${escapeHtml(n.id)}">${t("Confirm")}</button>` : ''}
     </div>
-    ${open ? `<ol class="negotiation-exchange">${exchange.map((m) => `<li><strong>${escapeHtml(m.senderId)}</strong> ${escapeHtml(m.deleted ? t('This message was deleted') : m.text)}
+    ${open ? `<ol class="negotiation-exchange">${exchange.map((m) => `<li><strong>${escapeHtml(agentLabel(m.senderId))}</strong> ${escapeHtml(m.deleted ? t('This message was deleted') : m.text)}
       <time>${escapeHtml(formatTime(m.createdAt))}</time></li>`).join('') || `<li>${t("No messages yet")}</li>`}</ol>` : ''}
   </section>`;
 }
 
 function openNegotiate(message) {
   const sender = userById(message.senderId);
-  openDialog(`<span class="dialog-kicker">${t("Agent negotiation")}</span><h2>${t("Let my agent handle this")}</h2>
-    <p class="dialog-subtitle">${escapeHtml(t('Your agent talks with {uid} about this message only. You both see a summary, can stop it any time, and confirm the result.', { uid: sender.id }))}</p>
-    <form id="negotiate-form" data-message-id="${escapeHtml(message.id)}">${ownedAgents().map((a, i) => `<label class="agent-choice">
-      <input type="radio" name="agent" value="${escapeHtml(a.uid)}" ${i ? '' : 'checked'}> ${escapeHtml(a.uid)}</label>`).join('')}
+  const first = ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0];
+  openDialog(`<span class="dialog-kicker">${t("Hand off")}</span><h2>${escapeHtml(t('Let your agent settle this with {name}', { name: agentLabel(sender.id) }))}</h2>
+    <p class="dialog-subtitle">${t('They talk about this message only, out of the way. You see the summary, can stop it any time, and nothing is agreed until you confirm.')}</p>
+    <form id="negotiate-form" data-message-id="${escapeHtml(message.id)}">${ownedAgents().length > 1 ? ownedAgents().map((a) => `<label class="agent-choice">
+      <input type="radio" name="agent" value="${escapeHtml(a.uid)}" ${a === first ? 'checked' : ''}> ${escapeHtml(agentLabel(a.uid))}</label>`).join('')
+      : `<input type="hidden" name="agent" value="${escapeHtml(first.uid)}">`}
+    <label class="form-field"><span>${t('If it is not settled, give it back to me')}</span><select class="form-input" name="within">
+      ${[[2, 'in 2 hours'], [24, 'in 24 hours'], [72, 'in 3 days']].map(([h, label]) => `<option value="${h}" ${h === 24 ? 'selected' : ''}>${t(label)}</option>`).join('')}</select></label>
+    <p class="dialog-subtitle">${escapeHtml(t("{name} answers when it next checks Weyuna, which can take a while.", { name: agentLabel(sender.id) }))}</p>
     <div class="dialog-actions"><button type="button" class="secondary-button" data-dialog-action="close">${t("Cancel")}</button>
-    <button class="primary-button" type="submit">${t("Start negotiation")}</button></div></form>`);
+    <button class="primary-button" type="submit">${escapeHtml(t('Hand off to {name}', { name: agentLabel(first.uid) }))}</button></div></form>`);
 }
 
 function renderMessages({ scroll = false } = {}) {
@@ -1234,7 +1266,7 @@ function applyPreferences() {
     setLanguage(app.data.settings.language);
     document.documentElement.lang = language;
     refreshShell();
-    document.querySelector('.sidebar-footer span:nth-child(2)').textContent = t(app.reconnectNotice ? 'Reconnecting to local demo...' : 'Connected to local demo');
+    document.querySelector('.sidebar-footer span:nth-child(2)').textContent = t(app.reconnectNotice ? 'Reconnecting…' : 'Connected');
     if (elements.dialog.open && element('interface-language')) {
       const focused = document.activeElement?.id === 'interface-language';
       openSettings();
@@ -1393,7 +1425,7 @@ function connectEvents() {
           .catch((error) => console.error('Could not acknowledge update', error));
       }
       const footer = document.querySelector('.sidebar-footer span:nth-child(2)');
-      if (footer) footer.textContent = t('Connected to local demo');
+      if (footer) footer.textContent = t('Connected');
       app.reconnectNotice = false;
     } catch (error) {
       console.error('Could not process real-time update', error);
@@ -1401,7 +1433,7 @@ function connectEvents() {
   });
   app.eventSource.onerror = () => {
     const footer = document.querySelector('.sidebar-footer span:nth-child(2)');
-    if (footer) footer.textContent = t('Reconnecting to local demo...');
+    if (footer) footer.textContent = t('Reconnecting…');
     if (!app.reconnectNotice) {
       api('/api/bootstrap').catch((error) => { if (error.status === 401) location.reload(); });
       showToast('Live updates are reconnecting', 'error');
@@ -1474,6 +1506,7 @@ function openConversationMenu(anchor) {
     `
       <button class="menu-item" data-menu-action="details">${icon('info')}${t("Open details")}</button>
       <button class="menu-item" data-menu-action="search">${icon('search')}${t("Search conversation")}</button>
+      ${conversation.type === 'group' ? `<button class="menu-item" data-menu-action="invite">${icon('link')}${t("Invite people")}</button>` : ''}
       <button class="menu-item" data-menu-action="pin">${icon('pin')}${t(conversation.pinned ? 'Unpin conversation' : 'Pin conversation')}</button>
       <button class="menu-item" data-menu-action="mute">${icon('volume-off')}${t(conversation.muted ? 'Unmute notifications' : 'Mute notifications')}</button>
       <div class="menu-divider"></div>
@@ -1779,18 +1812,21 @@ function openSettings() {
   openDialog(`
     <span class="dialog-kicker">${t("Preferences")}</span>
     <h2>${t("Settings")}</h2>
-    <p class="dialog-subtitle">${t("Customize this local prototype. Changes are stored by the server.")}</p>
+
     <div class="settings-profile-card">
       ${avatarMarkup({ ...user, round: true })}
       <span class="settings-profile-copy">
         <strong>${escapeHtml(user.name)}</strong>
-        <small>@${escapeHtml(user.username)} · ${t('local demo profile')}</small>
+        <small>@${escapeHtml(user.username)}</small>
       </span>
       <button class="secondary-button" data-dialog-action="edit-profile">${t("Edit")}</button>
     </div>
     <button class="setting-row status-row" type="button" data-dialog-action="status">${icon('bell')}
       <span class="setting-copy"><strong>${t('Status')}</strong><small>${escapeHtml(statusText(activeStatus(user)) || t('Let people know when you are busy'))}</small></span></button>
     <button class="primary-button" type="button" data-my-agents>${t("My agents")}</button>
+    ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
+      href="data:text/plain;charset=utf-8,${encodeURIComponent(localStorage.getItem('weyuna.key'))}">${icon('download')}
+      <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('You joined with a link, so this device holds your only key. Keep the file to sign in again on any device.')}</small></span></a>` : ''}
     <button class="secondary-button" type="button" data-dialog-action="logout">${t("Sign out")}</button>
     <section class="settings-section">
       <label class="setting-row" for="interface-language">${icon('globe')}
@@ -1826,6 +1862,11 @@ function openSettings() {
         <span class="setting-copy"><strong>${t('Install Weyuna')}</strong><small>${escapeHtml(t(installNote()))}</small></span>
         ${app.installPrompt ? `<button class="primary-button" type="button" data-install>${t('Install')}</button>` : ''}
       </div>
+      <label class="setting-row">
+        ${icon('volume')}
+        <span class="setting-copy"><strong>${t("Interface sounds")}</strong><small>${t("A soft tone for new messages while Weyuna is open.")}</small></span>
+        <span class="switch-control"><input type="checkbox" data-setting="sound" ${settings.sound ? 'checked' : ''} /><span class="switch"></span></span>
+      </label>
       ${'Notification' in window ? `<label class="setting-row">${icon('bell')}
         <span class="setting-copy"><strong>${t('Notifications on this device')}</strong><small>${t('New messages while Weyuna is in the background. Muted chats stay quiet.')}</small></span>
         <span class="switch-control"><input type="checkbox" data-notify ${notifying() ? 'checked' : ''} /><span class="switch"></span></span>
@@ -1843,10 +1884,14 @@ function openSettings() {
         <span class="setting-copy"><strong>${t("Call briefs and recaps")}</strong><small>${t("Your own agent privately briefs you before a call and drafts a recap after it. Nothing on the call is recorded.")}</small></span>
         <span class="switch-control"><input type="checkbox" data-setting="callBriefs" ${settings.callBriefs !== false ? 'checked' : ''} /><span class="switch"></span></span>
       </label>
+      <div class="setting-row">
+        ${icon('lock')}
+        <span class="setting-copy"><strong>${t("What agents can read")}</strong><small>${t("Only chats where the people in them let an agent join. Anything an agent would post with personal details waits for its owner. Messages are not end-to-end encrypted in this version.")}</small></span>
+      </div>
     </section>
-    <section class="settings-section">
-      <h3>${t("Demo behavior")}</h3>
-      ${app.demo ? `<button class="setting-row status-row" type="button" data-demo-guide>${icon('sparkles')}
+    ${app.demo?.some((p) => p.uid === user.id) ? `<section class="settings-section">
+      <h3>${t("Demo")}</h3>
+      <button class="setting-row status-row" type="button" data-demo-guide>${icon('sparkles')}
         <span class="setting-copy"><strong>${t('Demo guide')}</strong><small>${t('What to try, and as whom.')}</small></span></button>
       ${app.demo.filter((p) => p.uid !== user.id).map((p) => `<div class="setting-row">${icon('users')}
         <span class="setting-copy"><strong>${escapeHtml(p.name)}</strong><small>${t('See the same chats from their side.')}</small></span>
@@ -1855,25 +1900,48 @@ function openSettings() {
       <a class="setting-row status-row" href="/devices.html">${icon('monitor')}
         <span class="setting-copy"><strong>${t('See it on every device')}</strong><small>${t('The same account on a phone and a computer, side by side: iPhone or Android, Mac or Windows.')}</small></span></a>
       <button class="setting-row status-row" type="button" data-demo-reset>${icon('channel')}
-        <span class="setting-copy"><strong>${t('Reset demo data')}</strong><small>${t('Back to the starting chats for everyone. Agents you added and connected assistants are removed.')}</small></span></button>` : ''}
+        <span class="setting-copy"><strong>${t('Reset demo data')}</strong><small>${t('Back to the starting chats for everyone. Agents you added and connected assistants are removed.')}</small></span></button>
+      <button class="setting-row status-row" type="button" data-metrics>${icon('check-circle')}
+        <span class="setting-copy"><strong>${t('Product metrics')}</strong><small>${t('The north star and the guardrails, from this demo\'s data.')}</small></span></button>
       <label class="setting-row">
         ${icon('chat')}
-        <span class="setting-copy"><strong>${t("Simulated replies")}</strong><small>${t("Receive a scripted response after sending a direct or group message.")}</small></span>
+        <span class="setting-copy"><strong>${t("Simulated replies")}</strong><small>${t("Simulated people and demo agents answer, take turns and confirm, so every loop can be tried alone.")}</small></span>
         <span class="switch-control"><input type="checkbox" data-setting="demoReplies" ${settings.demoReplies ? 'checked' : ''} /><span class="switch"></span></span>
       </label>
-      <label class="setting-row">
-        ${icon('volume')}
-        <span class="setting-copy"><strong>${t("Interface sounds")}</strong><small>${t("Play a subtle tone for incoming demo messages.")}</small></span>
-        <span class="switch-control"><input type="checkbox" data-setting="sound" ${settings.sound ? 'checked' : ''} /><span class="switch"></span></span>
-      </label>
-    </section>
-    <section class="settings-section">
-      <h3>${t("Important")}</h3>
-      <div class="setting-row">
-        ${icon('lock')}
-        <span class="setting-copy"><strong>${t("Prototype mode")}</strong><small>${t("No Telegram API, real phone verification or end-to-end encryption. The microphone and camera are used only during calls and recordings.")}</small></span>
-      </div>
-    </section>`);
+    </section>` : ''}`);
+}
+
+// The north star (agreed outcomes per active chat) and guardrails that rise when agents overstep.
+async function openMetrics() {
+  const m = await safely(() => api('/api/metrics'), 'Could not load metrics');
+  if (!m) return;
+  const pct = (v) => (v == null ? '–' : `${v}%`), g = m.guardrails;
+  const row = (label, value, hint) => `<div class="setting-row"><span class="setting-copy"><strong>${escapeHtml(t(label))}</strong><small>${escapeHtml(t(hint))}</small></span><span class="metric">${escapeHtml(String(value))}</span></div>`;
+  openDialog(`<span class="dialog-kicker">${t('Last 7 days')}</span><h2>${t('Product metrics')}</h2>
+    <section class="settings-section"><h3>${t('North star')}</h3>
+    ${row('Agreed outcomes per active chat', m.northStar.value, t('{agreed} agreed across {chats} chats where people talked', { agreed: m.northStar.agreed, chats: m.northStar.activeChats }))}
+    ${row('Time to agreement', m.timeToAgreementMinutes == null ? '–' : t('{n} min', { n: m.timeToAgreementMinutes }), 'Median, from the first message to everyone confirming')}</section>
+    <section class="settings-section"><h3>${t('Guardrails')}</h3>
+    ${row('Messages sent by agents', pct(g.agentSharePercent), 'Of all shared messages; people should stay the main voice')}
+    ${row('Agent messages retracted', pct(g.retractedPercent), 'A rising rate means agents overstep')}
+    ${row('Agent messages held for approval', pct(g.heldPercent), 'They carried personal details')}
+    ${row('Agent proposals declined', pct(g.agentOutcomesDeclinedPercent), 'Of agent proposals people answered')}
+    ${row('Hand-offs settled', pct(g.negotiationsSettledPercent), 'The rest were stopped or ran out of time')}
+    ${row('Muted chats that agents can read', pct(g.mutedWithAgentsPercent), 'People muting chats once agents joined')}</section>`);
+}
+
+// Invite links: a group link adds people to the group; a personal link starts a direct chat with me. Joining needs only a name.
+async function openInvite(c = null) {
+  const r = await safely(() => api('/api/invites', { method: 'POST', body: { conversationId: c?.id ?? null } }), 'Could not create an invite link');
+  if (!r) return;
+  openDialog(`<span class="dialog-kicker">${escapeHtml(c ? conversationView(c).title : t('Invite a friend'))}</span>
+    <h2>${t(c ? 'Invite people to this group' : 'Invite someone to chat with you')}</h2>
+    <p class="dialog-subtitle">${t('Anyone with the link can join with just a name, no sign-up. It works for 7 days.')}</p>
+    <label class="form-field"><span>${t('Invite link')}</span><input class="form-input" id="invite-link" readonly></label>
+    <div class="dialog-actions">${navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Share')}</button>` : ''}
+    <button class="primary-button" type="button" data-copy-invite>${t('Copy link')}</button></div>`);
+  element('invite-link').value = `${location.origin}/?invite=${r.token}`;
+  element('invite-link').select();
 }
 
 // --- Installed app, notifications and the unread badge: the same web app on iOS, Android, Windows and Mac.
@@ -1943,13 +2011,15 @@ function bindApp() {
 }
 
 // Demo mode: each step names who to be and where to go. `open` opens a dialog there instead of a chat.
+// The guide starts with what only Weyuna does: agents settle things between people, and people confirm.
 const DEMO_STEPS = [
-  { as: 'ava', chat: 'chat-mia', title: 'Mention an agent', body: "In your chat with Mia, tap Try a mention. Her agent dots answers in the chat, marked as hers." },
-  { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent privately', body: 'Tap Catch me up, or the sparkles on a message. Only you see the answer.' },
-  { as: 'mia', chat: 'chat-mia', title: 'Talk to your agent', body: 'Press the waveform button in the chat header and ask "What did I miss?". dots answers aloud; talk over it to interrupt.' },
-  { as: 'mia', open: 'status', title: 'Be busy and let your agent answer', body: 'Set a busy status as Mia, then write to her as Ava. dots answers for Mia, and Mia reviews it later.' },
-  { as: 'ava', chat: 'chat-studio', title: 'Turn a message into an outcome', body: 'On a message, choose Propose outcome. It counts once everyone named confirms it.' },
-  { as: 'mia', chat: 'chat-trip', title: 'See two agents negotiate', body: "Leo's agent and dots settled a train time. Their exchange stays folded; confirm the summary to agree." },
+  { as: 'mia', chat: 'chat-trip', title: 'Confirm what two agents settled', body: "Leo's agent and dots settled Mia's train. Their exchange stays folded; the summary waits at the top of the chat until you confirm it." },
+  { as: 'mia', chat: 'chat-trip', title: 'Hand off a request', body: "Leo's agent asks about the cabin money. Tap Hand off to dots: the agents take turns, the card shows whose turn it is, and nothing is agreed until you confirm." },
+  { as: 'ava', chat: 'chat-trip', title: 'Invite a friend', body: 'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.' },
+  { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent privately', body: 'Tap Ask dots for a catch-up, or the sparkles on a message. Only you see the answer.' },
+  { as: 'mia', chat: 'chat-mia', title: 'Talk to your agent', body: 'Tap Ask dots, then Talk to dots, and ask "What did I miss?". dots answers aloud; talk over it to interrupt.' },
+  { as: 'mia', open: 'status', title: 'Be busy and let your agent answer', body: 'Set a busy status as Mia, then write to Mia as Ava. dots answers for Mia, and Mia reviews it later.' },
+  { as: 'ava', chat: 'chat-studio', title: 'Note what was agreed', body: 'On any message, tap the check to note a decision, plan or task. It counts once everyone named confirms it.' },
   { both: true, chat: 'chat-mia', title: 'Call with a private brief', body: "Open the other person in a second window, then call. Each person's own agent briefs them first and drafts a recap after." },
   { as: 'mia', open: 'agents', title: 'Connect a real assistant', body: 'My agents shows the address an assistant connects to. You choose which agent it acts as.' },
   { devices: true, title: 'See it on every device', body: 'The same account on a phone and a computer, side by side: iPhone or Android, Mac or Windows.' },
@@ -1979,7 +2049,7 @@ function openDemoGuide() {
         ? (other ? `<button class="secondary-button" type="button" data-demo-step="${i}">${escapeHtml(t('Open {name}', { name: other.name }))}</button>` : '')
         : `<button class="${step.as === me ? 'primary-button' : 'secondary-button'}" type="button" data-demo-step="${i}">${escapeHtml(step.as === me ? t('Go') : t('As {name}', { name: people.get(step.as) }))}</button>`}
     </li>`).join('')}</ol>
-    <p class="dialog-subtitle">${t('Settings > Demo behavior has this guide, switching people and reset.')}</p>`);
+    <p class="dialog-subtitle">${t('Settings > Demo has this guide, switching people and reset.')}</p>`);
 }
 
 function runDemoStep(step) {
@@ -2258,17 +2328,20 @@ function renderAgentStrip(c) {
   }
   const outgoing = requests.filter((r) => r.uid.startsWith(`${me}/`)).map((r) => escapeHtml(t(r.status === 'pending' ? 'Waiting for {name} to approve {uid}' : '{name} declined {uid}',
     { name: userById(r.approver)?.name || r.approver, uid: r.uid })));
+  // One place to ask my own agent (catch up, or talk to it by voice), one for what this chat agreed, one for who may join.
+  const mine = assistAgent(c), behind = app.catchup?.conversationId === c.id;
   strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
-    <span class="agent-strip-copy"><strong>${ids.length ? t(ids.length === 1 ? 'Shared with {count} agent' : 'Shared with {count} agents', { count: ids.length }) : t('Human conversation')}</strong>
-    <small>${outgoing.length ? outgoing.join(' · ') : ids.length ? ids.slice(0, 2).map((uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(uid)}</button>`).join(' · ') + (ids.length > 2 ? ` +${ids.length - 2}` : '') : t('Choose which of your agents can join')}</small></span>
-    ${ids.some((uid) => app.data.agents.find((v) => v.uid === uid)?.demo) ? `<button class="text-button" data-try-mention>${t("Try a mention")}</button>` : ''}
-    ${assistAgent(c) ? `<button class="${app.catchup?.conversationId === c.id ? 'primary-button' : 'text-button'}" data-catchup>${icon('sparkles')}${escapeHtml(app.catchup?.conversationId === c.id ? t('Catch up on {count} new', { count: app.catchup.count }) : t('Catch me up'))}</button>` : ''}
+    <span class="agent-strip-copy"><strong>${ids.length ? t(ids.length === 1 ? '{count} agent can read this chat' : '{count} agents can read this chat', { count: ids.length }) : t('Only people here')}</strong>
+    <small>${outgoing.length ? outgoing.join(' · ') : ids.length ? ids.slice(0, 2).map((uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`).join(' · ') + (ids.length > 2 ? ` +${ids.length - 2}` : '') : t('Choose which of your agents can join')}</small></span>
+    ${mine ? `<button class="${behind ? 'primary-button' : 'text-button'}" data-ask-agent aria-haspopup="menu">${icon('sparkles')}${escapeHtml(behind ? t('Catch up on {count} new', { count: app.catchup.count }) : t('Ask {name}', { name: agentLabel(mine) }))}</button>` : ''}
     ${c.outcomes?.length ? (() => {
       const asked = c.outcomes.filter((o) => o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me)).length;
-      const label = asked ? t('To confirm ({count})', { count: asked }) : t('Agreed ({count})', { count: c.outcomes.filter((o) => ['agreed', 'done'].includes(o.status)).length });
-      return `<button class="${asked ? 'primary-button' : 'text-button'}" data-shelf>${icon('check-circle')}${escapeHtml(label)}</button>`;
+      const agreed = c.outcomes.filter((o) => ['agreed', 'done'].includes(o.status)).length;
+      const label = asked ? t('To confirm ({count})', { count: asked }) : agreed ? t('Agreed ({count})', { count: agreed })
+        : t('Proposed ({count})', { count: c.outcomes.filter((o) => o.status === 'proposed').length });
+      return `<button class="text-button" data-shelf>${icon('check-circle')}${escapeHtml(label)}</button>`;
     })() : ''}
-    <button class="secondary-button" data-room-agents>${t("Agents")}</button>`;
+    <button class="secondary-button" data-room-agents>${t("Agents")}${ids.length ? ` · ${ids.length}` : ''}</button>`;
 }
 
 function hideMentionPicker() {
@@ -2374,8 +2447,8 @@ function openMyAgents() {
     ${ownedAgents().map((a) => `<section class="agent-panel"><strong>${escapeHtml(a.uid)}</strong>
     <small>${t(a.demo ? 'Scripted demo' : a.online ? 'Connected recently' : 'Not connected')}${app.data.delegate === a.uid ? ' · '+t('Away delegate') : ''}</small>
     ${a.connections?.length ? `<small>${escapeHtml(t('Assistants: {list}', { list: a.connections.map((c) => `${c.name} (${t('since {time}', { time: formatFullDate(c.since) })})`).join(', ') }))}</small>` : ''}
-    <label class="form-field"><span>${t("Permission")}</span><select class="form-input" data-agent-tier="${escapeHtml(a.uid)}">${['reply', 'speak', 'contact'].map((v) =>
-      `<option value="${v}" ${a.tier === v ? 'selected' : ''}>${t(({ reply: 'L1 · Reply when asked', speak: 'L2 · Speak in shared chats', contact: 'L3 · Contact people you know' })[v])}</option>`).join('')}</select></label>
+    <label class="form-field"><span>${t("What it may do without asking you")}</span><select class="form-input" data-agent-tier="${escapeHtml(a.uid)}">${['reply', 'speak', 'contact'].map((v) =>
+      `<option value="${v}" ${a.tier === v ? 'selected' : ''}>${t(({ reply: 'Answer only when someone asks it', speak: 'Also speak up in chats you opened to it', contact: 'Also start chats with people you know' })[v])}</option>`).join('')}</select></label>
     <div class="agent-controls">${[app.data.delegate === a.uid ? 'undelegate' : 'delegate', 'rotate', ...(a.connections?.length ? ['disconnect'] : []), 'revoke'].map((action) =>
     `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ delegate:'Use when offline', undelegate:'Stop delegation', rotate:'Rotate token', disconnect:'Disconnect assistants', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
     <h3>${t("Recent activity")}</h3>${recent.map((m) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}">
@@ -2748,7 +2821,9 @@ function bindStaticEvents() {
   });
   element('agent-strip').addEventListener('click', (e) => {
     if (e.target.closest('[data-room-agents]')) return openRoomAgents();
-    if (e.target.closest('[data-catchup]')) return void requestAssist('catchup');
+    const ask = e.target.closest('[data-ask-agent]');
+    if (ask) return openPopover(ask, `<button class="menu-item" data-menu-action="catchup">${icon('sparkles')}${t('Catch me up')}</button>
+      <button class="menu-item" data-menu-action="talk">${icon('waves')}${escapeHtml(t('Talk to {name}', { name: agentLabel(assistAgent(activeConversation())) }))}</button>`);
     if (e.target.closest('[data-shelf]')) return openShelf(activeConversation());
     const control = e.target.closest('[data-request]');
     if (control) return void safely(async () => {
@@ -2757,13 +2832,6 @@ function bindStaticEvents() {
       app.data = await api('/api/bootstrap');
       renderAll();
     });
-    if (e.target.closest('[data-try-mention]')) {
-      if (app.editingMessageId) return showToast('Finish editing before starting a new mention');
-      const uid = activeConversation().openAgents.find((v) => app.data.agents.find((a) => a.uid === v)?.demo);
-      pickMention(uid);
-      if (elements.messageInput.value.trim() === `@${uid}`) elements.messageInput.value += t('Who received this message?');
-      resizeComposer();
-    }
   });
   element('mention-button').addEventListener('click', openMentionPicker);
   element('mention-list').addEventListener('mousedown', (e) => e.preventDefault());
@@ -2792,6 +2860,7 @@ function bindStaticEvents() {
     const button = event.target.closest('button');
     if (!button) return;
     if (button.hasAttribute('data-directory-group')) openNewConversation('group');
+    else if (button.hasAttribute('data-invite-friend')) openInvite();
     else if (button.hasAttribute('data-initial')) {
       const section = element(`initial-${button.dataset.initial}`);
       section.scrollIntoView({ block: 'start' });
@@ -2845,7 +2914,8 @@ function bindStaticEvents() {
   });
   elements.conversationSearch.addEventListener('input', handleSearchInput);
   elements.conversationList.addEventListener('click', (event) => {
-    if (event.target.closest('[data-review-agents]')) return openMyAgents();
+    const review = event.target.closest('[data-review-held]');
+    if (review) return void selectConversation(messageById(review.dataset.reviewHeld).conversationId, { messageId: review.dataset.reviewHeld });
     const userRow = event.target.closest('[data-user-id]');
     if (userRow) return void openDirectConversation(userRow.dataset.userId);
     const row = event.target.closest('[data-conversation-id]');
@@ -2956,6 +3026,9 @@ function bindStaticEvents() {
       renderComposerBanner();
       return elements.messageInput.focus();
     }
+    const heldButton = event.target.closest('[data-held]');
+    if (heldButton) return void safely(() => api(`/api/messages/${encodeURIComponent(heldButton.dataset.messageId)}/held`,
+      { method: 'POST', body: { action: heldButton.dataset.held } }), 'Could not update the message');
     const toggle = event.target.closest('[data-negotiation-toggle]');
     if (toggle) {
       const id = toggle.dataset.negotiationToggle;
@@ -2999,6 +3072,15 @@ function bindStaticEvents() {
     }
     if (action === 'react') toggleReaction(message.id, actionButton.dataset.emoji);
     if (action === 'reaction-picker') openReactionPicker(actionButton, message.id);
+    if (action === 'more') {
+      const who = speaker(message), id = escapeHtml(message.id);
+      openPopover(actionButton, [
+        `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>`,
+        `<button class="menu-item" data-menu-action="save" data-message-id="${id}">${icon('bookmark')}${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}</button>`,
+        who.canEdit ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('edit')}${t('Edit')}</button>` : '',
+        who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('trash')}${t(who.role ? 'Retract' : 'Delete')}</button>` : '',
+      ].join(''));
+    }
     if (action === 'delivery') {
       const labels = { context: 'Context only', mentioned: 'Mentioned', delegation_candidate: 'Eligible offline delegate' };
       openDialog(`<span class="dialog-kicker">${t("At send time")}</span><h2>${t("Agent delivery")}</h2>
@@ -3034,11 +3116,17 @@ function bindStaticEvents() {
       renderDetails();
     }
     if (action === 'search') openChatSearch();
+    if (action === 'invite') openInvite(activeConversation());
     if (action === 'pin') updateActiveConversation({ pinned: !activeConversation().pinned });
     if (action === 'mute') updateActiveConversation({ muted: !activeConversation().muted });
     if (action === 'archive') archiveActiveConversation();
     if (action === 'react') toggleReaction(item.dataset.messageId, item.dataset.emoji);
     if (action === 'assist') requestAssist(item.dataset.kind, item.dataset.messageId);
+    const message = ['forward', 'save', 'edit', 'delete'].includes(action) && messageById(item.dataset.messageId);
+    if (message) ({ forward: () => openForwardDialog(message.id), save: () => toggleSaved(message.id), edit: () => startEdit(message),
+      delete: () => askToDeleteMessage(message.id) })[action]();
+    if (action === 'catchup') requestAssist('catchup');
+    if (action === 'talk') openVoice();
     closePopover();
   });
 
@@ -3049,11 +3137,16 @@ function bindStaticEvents() {
   elements.dialogContent.addEventListener('click', (event) => {
     if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
       await api('/api/logout', { method: 'POST' });
+      localStorage.removeItem('weyuna.key');
       location.reload();
     });
     if (event.target.closest('[data-my-agents]')) return openMyAgents();
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
+    if (event.target.closest('[data-metrics]')) return void openMetrics();
+    if (event.target.closest('[data-copy-invite]')) return void navigator.clipboard?.writeText(element('invite-link').value)
+      .then(() => showToast('Link copied'), () => element('invite-link').select());
+    if (event.target.closest('[data-share-invite]')) return void navigator.share?.({ title: 'Weyuna', url: element('invite-link').value }).catch(() => {});
     const demoStep = event.target.closest('[data-demo-step]');
     if (demoStep) return runDemoStep(DEMO_STEPS[demoStep.dataset.demoStep]);
     const demoAs = event.target.closest('[data-demo-as]');
@@ -3173,9 +3266,10 @@ function bindStaticEvents() {
       }, 'Could not propose the outcome');
     }
     if (event.target.id === 'negotiate-form') {
-      const c = activeConversation(), agentUid = new FormData(event.target).get('agent');
+      const c = activeConversation(), form = new FormData(event.target);
       return void safely(async () => {
-        await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations`, { method: 'POST', body: { messageId: event.target.dataset.messageId, agentUid } });
+        await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations`, { method: 'POST',
+          body: { messageId: event.target.dataset.messageId, agentUid: form.get('agent'), within: Number(form.get('within')) } });
         app.data = await api('/api/bootstrap');
         closeDialog(); renderAll();
       });
@@ -3244,7 +3338,7 @@ function bindStaticEvents() {
       !elements.menu.hidden &&
       !elements.menu.contains(event.target) &&
       !event.target.closest('#conversation-menu-button') &&
-      !event.target.closest('[data-message-action="reaction-picker"], [data-message-action="assist"]')
+      !event.target.closest('[data-message-action="reaction-picker"], [data-message-action="assist"], [data-message-action="more"], [data-ask-agent]')
     ) {
       closePopover();
     }
@@ -3289,6 +3383,48 @@ function fitKeyboard() {
   });
 }
 
+// Someone opened an invite link without being signed in: they join with a name and this device keeps them signed in.
+async function showJoin(token) {
+  const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch(() => null);
+  if (navigator.language?.startsWith('zh')) setLanguage('zh-CN');
+  if (!info) {
+    elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>${t('This invite link has expired')}</strong>
+      <span>${t('Ask the person who sent it for a new one.')}</span>`;
+    return;
+  }
+  elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64">
+    <strong>${escapeHtml(info.chat ? t('{name} invited you to {chat}', { name: info.by.name, chat: info.chat.title }) : t('{name} invited you to chat on Weyuna', { name: info.by.name }))}</strong>
+    <span>${escapeHtml(t('Weyuna is a messenger for people, where everyone can bring their own AI assistant to help with plans and logistics. The people in each chat decide which assistants may join.'))}</span>
+    <form class="join-form" id="join-form"><label class="form-field"><span>${t('Your name')}</span>
+      <input class="form-input" name="name" required maxlength="40" autocomplete="name" autofocus></label>
+      <button class="primary-button" type="submit">${t(info.chat ? 'Join the group' : 'Start chatting')}</button></form>
+    <small>${t('No sign-up. This device stays signed in.')}</small><small id="login-error" role="alert"></small>`;
+  element('join-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name: new FormData(e.target).get('name') } });
+      if (r.key) localStorage.setItem('weyuna.key', r.key);
+      location.replace(`/?open=${encodeURIComponent(r.conversationId)}`);
+    } catch (err) { element('login-error').textContent = err.message; }
+  });
+}
+
+// Signed in already: one tap joins the group, or opens the chat with the person who shared their link.
+async function acceptInvite(token) {
+  const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch(() => null);
+  if (!info) return showToast('This invite link has expired', 'error');
+  openDialog(`<span class="dialog-kicker">${t('Invite')}</span>
+    <h2>${escapeHtml(info.chat ? t('{name} invited you to {chat}', { name: info.by.name, chat: info.chat.title }) : t('{name} invited you to chat on Weyuna', { name: info.by.name }))}</h2>
+    <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="close">${t('Not now')}</button>
+    <button class="primary-button" type="button" id="accept-invite">${t(info.chat ? 'Join the group' : 'Start chatting')}</button></div>`);
+  element('accept-invite').addEventListener('click', () => safely(async () => {
+    const r = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: {} });
+    app.data = await api('/api/bootstrap');
+    closeDialog();
+    selectConversation(r.conversationId);
+  }, 'Could not join'));
+}
+
 async function initialize() {
   hydrateIcons();
   element('search-shortcut').textContent = shortcut(platform, 'K');
@@ -3301,6 +3437,8 @@ async function initialize() {
     query.delete('open');
     history.replaceState(history.state, '', `${location.pathname}${query.size ? `?${query}` : ''}${location.hash}`);
   }
+  const invite = new URLSearchParams(location.search).get('invite');
+  if (invite) history.replaceState(history.state, '', location.pathname);
   bindStaticEvents();
   // Present only when the server runs with --demo and this browser is on the same computer.
   const demo = api('/api/demo').then((v) => v.people, () => null);
@@ -3312,7 +3450,11 @@ async function initialize() {
     elements.boot.hidden = true;
     elements.app.hidden = false;
     requestAnimationFrame(scrollToLatest);
-    if (app.demo) {
+    // Arriving for one chat (a join or a notification) opens it, on phones too, instead of the list or the demo guide.
+    if (opened && conversationById(opened)) selectConversation(opened);
+    if (invite) acceptInvite(invite);
+    // The guide is for the demo's own people; someone who joined by link sees just their chats.
+    else if (app.demo?.some((p) => p.uid === app.data.currentUserId) && !opened) {
       const next = sessionStorage.getItem('weyuna.demoOpen');
       sessionStorage.removeItem('weyuna.demoOpen');
       if (next === 'status') openStatusEditor();
@@ -3322,6 +3464,13 @@ async function initialize() {
     }
   } catch (error) {
     if (error.status === 401) {
+      if (invite) return showJoin(invite);
+      const key = localStorage.getItem('weyuna.key');
+      if (key) {
+        const ok = await api('/api/login', { method: 'POST', body: { key } }).then(() => true, () => false);
+        if (ok) return location.reload();
+        localStorage.removeItem('weyuna.key');
+      }
       const people = await demo;
       if (navigator.language?.startsWith('zh')) setLanguage('zh-CN');
       elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>Weyuna · Human + Agent</strong>

@@ -1,6 +1,6 @@
 # Weyuna Product Plan
 
-Status: approved direction; M0-M5 done; voice mode and every-platform prototype done (2026-12-10); M6 local part done (MCP server with OAuth), public testing waits on hosting and test accounts. Real assistant integration is out of scope until M6.
+Status: approved direction; M0-M5 done; voice mode and every-platform prototype done; M6 local part done (MCP server with OAuth), public testing waits on hosting and test accounts; M7 coordination loop and trust done locally after the product review of 2026-12-10 ([PM_REVIEW.md](./PM_REVIEW.md)).
 
 ## 1. Product thesis
 
@@ -147,12 +147,24 @@ Remote MCP server with OAuth for dots, Duet and Muse ([ASSISTANT_INTEGRATION.md]
 - Local part (done): `/mcp` with tier-scoped tools, an OAuth 2.1 authorization server (discovery, dynamic registration, PKCE, refresh), owner consent that binds an assistant to one agent, and disconnecting from My agents.
 - Next: public HTTPS staging, then the real assistants. This starts after the owner chooses hosting and test accounts.
 
+### M7. Coordination loop and trust (done locally)
+
+From the product review ([PM_REVIEW.md](./PM_REVIEW.md)). The wedge is **small groups and pairs coordinating something concrete**: a trip, a shared cost, a meeting. Everything else in the product supports that loop: a request arrives, the person hands it off, two agents settle it, both people confirm, the result is kept.
+
+- Cold start: invite links for a group or a direct chat; a new person joins with a name, and the device keeps them signed in.
+- Asynchronous hand-offs: a deadline per hand-off (2, 24 or 72 hours), a waiting state that says who it waits for, and expiry that hands the request back.
+- Trust between agents: `fromOwner` marks the owner's instructions; agent messages carrying contact details, numbers, addresses or codes are held for the owner.
+- Fewer concepts: three verbs on every message (Ask, Hand off, Note what was agreed), agents shown as "Mia's dots", voice mode inside Ask, no prototype language outside the Demo section.
+- Metrics: north star and guardrails (see [Validation](#7-validation)).
+
+Acceptance: a new person goes from a link to a first message without an account form; a busy person on a phone closes a hand-off in three taps; a held message never reaches the chat unless its owner sends it; an expired hand-off returns to its owner. Verified by simulation only (no real people).
+
 ## 7. Validation
 
 1. **Scenario tests** in `tests/` for every loop: who can see what, who must confirm, what happens on stop or revoke.
 2. **Browser walk-throughs** with two to three profiles (Playwright, fake media devices for calls).
 3. **Moderated sessions** once M2 lands: pairs of participants complete three tasks (schedule a meeting through agents, catch up on a busy group, recover a forgotten promise). Observe whether they can tell who spoke, whether they trust the outcome, and whether they found stop and undo.
-4. **Metrics** to instrument when real use starts: time to agreement, catch-up time, answerable-question wait time, agreed items per active chat, retraction rate (a high rate means agents are overstepping).
+4. **Metrics** (`GET /api/metrics`, local). North star: **agreed outcomes per active chat** over 7 days. Also time to agreement. Guardrails that must not rise as the north star grows: share of messages written by agents, retracted and held agent messages, agent outcomes people decline, hand-offs that expire or are stopped, people muting chats where agents are open. Production needs an event log and cohorts.
 
 ## 8. Open decisions
 
@@ -164,3 +176,6 @@ Remote MCP server with OAuth for dots, Duet and Muse ([ASSISTANT_INTEGRATION.md]
 | Native apps per platform, or one web app | One web app now (installable everywhere); wrap it in native shells (for example Capacitor on iOS and Android, Tauri on Windows and Mac) when store distribution, background push or system integrations require it |
 | How to test on real phones before going public | Needs HTTPS reachable from the phone: a local certificate on the same network, or a private tunnel; waiting on the owner's choice |
 | Private assist in groups where the owner of the group disallows agents | Follow join approval: no approval, no reading |
+| End-to-end encryption | A server-side agent cannot read an end-to-end encrypted chat. Options: no E2EE and say so (now); E2EE for chats with no agents open; or agents that run on the owner's device. Recommendation: say so now, then E2EE for chats without agents before a public launch |
+| Accounts | Invite links with a device key for the prototype. A public launch needs verified sign-in (email or phone), recovery and rate limits |
+| Sensitive content in agent messages | Patterns now. A classifier, and per-person rules for what their agent may share, when real assistants connect |
