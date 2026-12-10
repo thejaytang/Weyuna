@@ -1673,14 +1673,15 @@ function renderDirectory() {
       ${avatarMarkup({ ...u, round: true })}<span class="contact-card-copy"><strong>${escapeHtml(u.name)}</strong>
       <small>${escapeHtml(activeStatus(u)?.text || `@${u.username}`)}</small></span></button>`).join('')}</section>`).join('');
   const theirAgents = selected ? app.data.agents.filter((a) => a.ownerUid === selected.id && !a.revoked) : [];
-  const letters = [...byInitial.keys()].map((letter, i) => `<button data-initial="${i}" aria-label="${escapeHtml(t('Jump to {letter}', { letter }))}">${escapeHtml(letter)}</button>`).join('');
+  // A jump bar helps only in a long address book.
+  const letters = contacts.length < 20 ? '' : [...byInitial.keys()].map((letter, i) => `<button data-initial="${i}" aria-label="${escapeHtml(t('Jump to {letter}', { letter }))}">${escapeHtml(letter)}</button>`).join('');
   const profile = selected ? `<article>
     ${avatarMarkup({ ...selected, round: true })}<h2>${escapeHtml(selected.name)}</h2>
     <p>@${escapeHtml(selected.username)} · ${escapeHtml(t(selected.lastSeen))}</p>
     ${activeStatus(selected) ? `<p class="profile-status">${escapeHtml(statusText(activeStatus(selected)))}</p>` : ''}
     <p class="profile-bio">${escapeHtml(selected.bio)}</p>
     ${theirAgents.length ? `<section class="profile-agents"><h3>${t('Agents')}</h3>${theirAgents.map((a) => `<button class="agent-row" data-agent-profile="${escapeHtml(a.uid)}">
-      <strong>${escapeHtml(a.uid)}</strong><small>${escapeHtml([`L${['reply', 'speak', 'contact'].indexOf(a.tier) + 1}`, a.delegate && t('Away delegate'), replySpeed(a)].filter(Boolean).join(' · '))}</small></button>`).join('')}</section>` : ''}
+      <strong>${escapeHtml(agentLabel(a.uid))}</strong>${a.delegate || replySpeed(a) ? `<small>${escapeHtml([a.delegate && t('Away delegate'), replySpeed(a)].filter(Boolean).join(' · '))}</small>` : ''}</button>`).join('')}</section>` : ''}
     <button class="primary-button" data-start-direct="${escapeHtml(selected.id)}">${icon('chat')} ${t("Send message")}</button></article>` :
     `<div class="conversation-empty">${icon('users')}<strong>${t("Select a contact")}</strong><span>${t("Open a profile to start a conversation.")}</span></div>`;
   // Keep the focused row and scroll position across unrelated SSE refreshes.
