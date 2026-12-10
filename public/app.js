@@ -1182,9 +1182,9 @@ function renderDetails() {
         attachment.type.startsWith('image/') &&
         (attachment.url.startsWith('/assets/') || attachment.url.startsWith('data:image/')),
     );
-  const members = conversation.memberIds.map(userById).filter(Boolean);
-  const detailDescription =
-    conversation.description || view.user?.bio || t('Messages stay in this local product demo.');
+  // Only what the header, the agent strip and the chat menu do not already show: who this is, shared images, and a group's members.
+  const members = conversation.type === 'direct' ? [] : conversation.memberIds.map(userById).filter(Boolean);
+  const description = conversation.description || view.user?.bio;
   elements.details.hidden = false;
   elements.details.innerHTML = `
     <header class="details-header">
@@ -1194,69 +1194,25 @@ function renderDetails() {
     <div class="details-hero">
       ${avatarMarkup(view)}
       <h3>${escapeHtml(view.title)}</h3>
-      <p>${escapeHtml(detailDescription)}</p>
-      <div class="details-quick-actions">
-        <button class="details-quick-action" data-details-action="search"><span>${icon('search')}</span><span>${t("Search")}</span></button>
-        <button class="details-quick-action" data-details-action="call" ${conversation.type === 'channel' ? 'disabled' : ''}><span>${icon('phone')}</span><span>${t("Call")}</span></button>
-        <button class="details-quick-action" data-details-action="video" ${conversation.type === 'channel' ? 'disabled' : ''}><span>${icon('video')}</span><span>${t("Video")}</span></button>
-      </div>
+      ${view.user ? `<small>@${escapeHtml(view.user.username)}</small>` : ''}
+      ${description ? `<p>${escapeHtml(description)}</p>` : ''}
     </div>
-    <section class="details-section">
-      <div class="details-section-title"><h4>${t("Information")}</h4></div>
-      ${
-        view.user
-          ? `<div class="details-info-row">${icon('globe')}<span><strong>@${escapeHtml(view.user.username)}</strong><small>${t("Username")}</small></span></div>`
-          : ''
-      }
-      <div class="details-info-row">${icon(conversation.type === 'channel' ? 'channel' : 'users')}<span><strong>${escapeHtml(view.status)}</strong><small>${t(conversation.type === 'channel' ? 'Audience' : 'Members')}</small></span></div>
-      <div class="details-info-row">${icon('lock')}<span><strong>${t("Local demo storage")}</strong><small>${t("Not a Telegram account or secure messenger")}</small></span></div>
-      ${conversation.type !== 'channel' ? `<div class="details-info-row"><span><strong>${t("Agents with access")}</strong><small>${(conversation.openAgents || []).map(escapeHtml).join(' · ') || t('None')}</small></span>
-        <button class="text-button" data-details-action="agents">${t("Manage")}</button></div>` : ''}
-    </section>
-    <section class="details-section">
+    ${sharedImages.length ? `<section class="details-section">
       <div class="details-section-title"><h4>${t("Shared media")}</h4><span>${sharedImages.length}</span></div>
-      <div class="shared-media">
-        ${
-          sharedImages.length
-            ? sharedImages
-                .slice(0, 6)
-                .map(
-                  (attachment) =>
-                    `<a class="shared-media-item" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" /></a>`,
-                )
-                .join('')
-            : `<small class="detail-empty">${t("Shared images appear here.")}</small>`
-        }
-      </div>
-    </section>
-    ${
-      members.length > 1
-        ? `<section class="details-section">
-            <div class="details-section-title"><h4>${t("Members")}</h4><span>${members.length}</span></div>
-            <div class="member-list">
-              ${members
-                .map(
-                  (member) => `
-                    <div class="member-row">
-                      ${avatarMarkup(member)}
-                      <span class="member-copy">
-                        <strong>${escapeHtml(member.name)}${member.id === app.data.currentUserId ? t(' (you)') : ''}</strong>
-                        <small>${escapeHtml(t(member.lastSeen))}</small>
-                      </span>
-                    </div>`,
-                )
-                .join('')}
-            </div>
-          </section>`
-        : ''
-    }
-    <section class="details-section">
-      <div class="details-toggle-list">
-        <button class="details-toggle${conversation.muted ? ' is-on' : ''}" data-details-action="mute">${icon('volume-off')}<span>${t("Mute notifications")}</span><span class="switch"></span></button>
-        <button class="details-toggle${conversation.pinned ? ' is-on' : ''}" data-details-action="pin">${icon('pin')}<span>${t("Pin conversation")}</span><span class="switch"></span></button>
-        <button class="details-toggle danger" data-details-action="archive">${icon('archive')}<span>${t("Archive conversation")}</span></button>
-      </div>
-    </section>`;
+      <div class="shared-media">${sharedImages.slice(0, 6).map((attachment) =>
+        `<a class="shared-media-item" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" /></a>`).join('')}</div>
+    </section>` : ''}
+    ${members.length ? `<section class="details-section">
+      <div class="details-section-title"><h4>${t("Members")}</h4><span>${members.length}</span></div>
+      <div class="member-list">${members.map((member) => `
+        <div class="member-row">
+          ${avatarMarkup(member)}
+          <span class="member-copy">
+            <strong>${escapeHtml(member.name)}${member.id === app.data.currentUserId ? t(' (you)') : ''}</strong>
+            <small>${escapeHtml(t(member.lastSeen))}</small>
+          </span>
+        </div>`).join('')}</div>
+    </section>` : ''}`;
 }
 
 function applyPreferences() {
@@ -3034,19 +2990,10 @@ function bindStaticEvents() {
   elements.details.addEventListener('click', (event) => {
     const actionButton = event.target.closest('[data-details-action]');
     if (!actionButton) return;
-    const conversation = activeConversation();
-    const action = actionButton.dataset.detailsAction;
-    if (action === 'close') {
+    if (actionButton.dataset.detailsAction === 'close') {
       app.detailsOpen = false;
       renderDetails();
     }
-    if (action === 'search') openChatSearch();
-    if (action === 'agents') openRoomAgents();
-    if (action === 'call') startCall('voice');
-    if (action === 'video') startCall('video');
-    if (action === 'mute') updateActiveConversation({ muted: !conversation.muted });
-    if (action === 'pin') updateActiveConversation({ pinned: !conversation.pinned });
-    if (action === 'archive') archiveActiveConversation();
   });
 
   elements.menu.addEventListener('click', (event) => {

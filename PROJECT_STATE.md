@@ -18,6 +18,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 9 | **Hand off** starts in one tap. The dialog in front of it (35 words, an agent choice, a deadline picker, a second confirm) is gone. The card that appears already says whose turn it is, when it comes back (24 hours) and offers **Stop and take over**. Mia goes from request to agreement in 2 taps instead of 3 (m10). "Show exchange (0)" no longer appears on an empty exchange. | 217 | 861 |
 | 10 | The chat list asks less of a short list: **All / Unread / Groups** appear only from six chats on (m15, 3 checks), and the keyboard hint in search (⌘ K) is hidden on touch screens. | 202 | 850 |
 | 11 | The chat menu holds only what the header does not show. **Open details** is gone (tapping the chat title opens them), and **Search conversation** appears only on narrow phones, where the header has no search button (m16, 4 checks). | 202 | 850 |
+| 12 | The details pane shows only what is not shown elsewhere: who it is (name, @handle, description), shared images when there are any, and a group's members. Gone: Search, Call and Video (the header has them), **Agents with access** (the strip has it, and it showed UIDs), the member count said a third time, the members of a direct chat, mute, pin and archive (the chat menu has them), and "Not a Telegram account" prototype text. A direct chat's pane falls from 55 words to 14, the trip group's from 67 to 32. | 202 | 850 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 
