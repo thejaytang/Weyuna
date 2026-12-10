@@ -380,6 +380,10 @@ export async function createApp(options = {}) {
   const cookieName = `weyuna_${secret().slice(0, 10)}`;
   const sessions = new Map();
   const demoAutoLogin = options.demoAutoLogin || null;
+  // Demo mode adds one-click sign-in as any local human, switching people and resetting the data, from this computer only.
+  const demo = !!options.demo || !!demoAutoLogin;
+  const local = (request) => demo && ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(`http://${request.headers.host}`).hostname) &&
+    ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
   // Behind a tunnel or proxy, the public URL names this server in OAuth metadata and is an allowed Host.
   const publicOrigin = options.publicUrl ? new URL(options.publicUrl).origin : null;
   const originOf = (request) => publicOrigin ?? `http://${request.headers.host}`;
@@ -413,18 +417,20 @@ export async function createApp(options = {}) {
         }
         const cookie = (request.headers.cookie || '').split(';').map((v) => v.trim()).find((v) => v.startsWith(`${cookieName}=`));
         const id = cookie?.slice(cookieName.length + 1);
+        if (url.pathname === '/api/demo' && request.method === 'GET') {
+          // null outside demo mode, rather than a 404 every browser logs as an error.
+          if (!local(request)) return sendJson(response, 200, { people: null });
+          return sendJson(response, 200, { people: Object.keys(loginKeys).map((uid) => ({ uid, name: store.state.users.find((u) => u.id === uid)?.name ?? uid })) });
+        }
         if (url.pathname === '/api/demo-login' && request.method === 'GET') {
-          const host = new URL(`http://${request.headers.host}`).hostname;
-          if (!demoAutoLogin || !['127.0.0.1', 'localhost', '::1'].includes(host) ||
-              !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress)) {
-            throw new HttpError(404, 'Not found');
-          }
+          const uid = url.searchParams.get('as') ?? demoAutoLogin;
+          if (!local(request) || !Object.hasOwn(loginKeys, uid ?? '')) throw new HttpError(404, 'Not found');
           const existing = sessions.get(id);
-          if (existing?.uid !== demoAutoLogin) {
+          if (existing?.uid !== uid) {
             endSession(id);
             const token = secret();
             const timer = setTimeout(() => endSession(token), 43_200_000).unref();
-            sessions.set(token, { uid: demoAutoLogin, streams: new Set(), timer });
+            sessions.set(token, { uid, streams: new Set(), timer });
             response.setHeader('Set-Cookie', `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=43200`);
           }
           response.writeHead(302, { location: '/', 'cache-control': 'no-store' });
@@ -446,6 +452,11 @@ export async function createApp(options = {}) {
         if (url.pathname === '/api/logout' && request.method === 'POST') {
           endSession(id);
           response.setHeader('Set-Cookie', `${cookieName}=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0`);
+          return sendJson(response, 200, { ok: true });
+        }
+        if (url.pathname === '/api/demo/reset' && request.method === 'POST') {
+          if (!local(request)) throw new HttpError(404, 'Not found');
+          await store.reset();
           return sendJson(response, 200, { ok: true });
         }
         await store.requestUser.run(session.uid, () => handleApi(request, response, url, store, session, originOf(request)));
@@ -476,13 +487,14 @@ if (isMain) {
   const host = process.env.HOST || '127.0.0.1';
   const directory = resolve(process.env.WEYUNA_DATA_DIR || join(root, 'data'));
   const server = await createApp({ dataFile: join(directory, 'weyuna-state.json'),
-    demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL });
+    demo: process.argv.includes('--demo'), demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL });
   server.listen(port, host, async () => {
     await mkdir(directory, { recursive: true, mode: 0o700 });
     for (const [uid, key] of Object.entries(server.loginKeys)) {
       await writeFile(join(directory, `${uid}-${server.address().port}.key`), key, { mode: 0o600 });
     }
     console.log(`Weyuna is available at http://${host}:${port}`);
-    console.log(`Choose your local sign-in file in ${directory} (ava-${server.address().port}.key or mia-${server.address().port}.key).`);
+    if (process.argv.includes('--demo')) console.log('Demo mode: choose a person on the sign-in screen. Settings can switch people, open the other person in a second window, or reset the demo.');
+    else console.log(`Choose your local sign-in file in ${directory} (ava-${server.address().port}.key or mia-${server.address().port}.key).`);
   });
 }

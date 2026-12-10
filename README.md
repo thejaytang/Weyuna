@@ -36,11 +36,25 @@ Requirements:
 - Node.js 20 or newer.
 - No package installation is required.
 
+The quickest way to explore is demo mode:
+
 ```bash
-npm start
+npm run demo
 ```
 
-Open `http://127.0.0.1:3000`. Choose the `ava-3000.key` or `mia-3000.key` file in the directory printed by the server. These local keys are private and change when the server restarts. For an unattended local preview, set `$env:WEYUNA_DEMO_AUTO_LOGIN='ava'` before `npm start`, then open `http://127.0.0.1:3000/api/demo-login`; the shortcut is accepted only from a loopback browser. Turn it off when sharing the server with anyone else. To keep both people online at once, use two independent browser profiles. Sign out in Settings or close all of a person's connected tabs to take them offline.
+Open `http://127.0.0.1:3000` and choose **Continue as Ava Chen** or **Continue as Mia Laurent**. A short guide opens on the first visit. It lists seven things to try and who to try each one as:
+
+- mentioning an agent;
+- asking your own agent privately;
+- a busy status answered by your agent;
+- outcomes;
+- a finished negotiation between two agents;
+- a call with a private brief;
+- connecting a real assistant.
+
+**Settings > Demo behavior** reopens the guide and can switch person. It can also open the other person in a second window: that window uses `localhost` instead of `127.0.0.1`, so both people stay signed in in one browser. **Reset demo data** returns everyone to the starting chats. Demo mode works only from a browser on the same computer.
+
+Without demo mode, use `npm start` and choose the `ava-3000.key` or `mia-3000.key` file in the directory printed by the server. These local keys are private and change when the server restarts. `WEYUNA_DEMO_AUTO_LOGIN=ava` also turns on demo mode, and `/api/demo-login` then signs in as that person. Do not use demo mode on a server other people can reach. Sign out in Settings or close all of a person's connected tabs to take them offline.
 
 For development with automatic server restart:
 

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { request } from 'node:http';
 import { demoNote, shelfText, typicalReply, upgrade } from '../src/agents.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
@@ -199,6 +200,36 @@ test('one-click demo login is opt-in and only accepts a loopback browser', async
   assert.equal(login.headers.get('location'), '/');
   const cookie = login.headers.get('set-cookie').split(';')[0];
   assert.equal((await fetch(`${base}/bootstrap`, { headers: { cookie } })).status, 200);
+});
+
+test('demo mode lists the people, signs in as any of them, resets the data, and only for this computer', async (t) => {
+  const { call } = await fixture(t);
+  assert.equal((await (await call('/demo')).json()).people, null);
+  const store = new Store({ demoReplies: false });
+  const app = await createApp({ store, demo: true });
+  app.listen(0, '127.0.0.1');
+  await once(app, 'listening');
+  t.after(() => { app.closeAllConnections(); return new Promise((resolve) => app.close(resolve)); });
+  const base = `http://127.0.0.1:${app.address().port}/api`;
+  assert.deepEqual((await (await fetch(`${base}/demo`)).json()).people, [{ uid: 'ava', name: 'Ava Chen' }, { uid: 'mia', name: 'Mia Laurent' }]);
+  for (const path of ['/demo-login', '/demo-login?as=noah']) assert.equal((await fetch(base + path, { redirect: 'manual' })).status, 404, path);
+  const as = async (uid, cookie = '') => (await fetch(`${base}/demo-login?as=${uid}`, { redirect: 'manual', headers: { cookie } })).headers.get('set-cookie').split(';')[0];
+  const mia = await as('mia');
+  assert.equal((await (await fetch(`${base}/bootstrap`, { headers: { cookie: mia } })).json()).currentUserId, 'mia');
+  // Switching person ends the old session.
+  const ava = await as('ava', mia);
+  assert.equal((await fetch(`${base}/bootstrap`, { headers: { cookie: mia } })).status, 401);
+  // A rebound Host is refused (fetch drops a custom Host header, so this uses node:http).
+  const rebound = await new Promise((resolve, reject) => request(`${base}/demo-login?as=ava`, { headers: { host: 'evil.example.com' } },
+    (r) => { r.resume(); resolve(r.statusCode); }).on('error', reject).end());
+  assert.equal(rebound, 404);
+
+  const post = (path, body) => fetch(base + path, { method: 'POST', headers: { cookie: ava, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await post('/conversations/chat-mia/messages', { text: 'Before reset', clientMessageId: 'r1' })).status, 201);
+  assert.equal((await post('/demo/reset', {})).status, 200);
+  assert.ok(!store.state.messages.some((m) => m.text === 'Before reset'));
+  const trip = store.state.conversations.find((c) => c.id === 'chat-trip');
+  assert.deepEqual([trip.negotiations[0].status, trip.outcomes[0].confirmedBy], ['concluded', ['leo']]);
 });
 
 const people = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), noah: 'n'.repeat(43), nina: 'i'.repeat(43) };

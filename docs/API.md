@@ -35,6 +35,16 @@ Returns the signed-in human's browser state:
 }
 ```
 
+### Demo mode
+
+These endpoints are available when the server runs with `--demo` (`npm run demo`) or `WEYUNA_DEMO_AUTO_LOGIN`. They are served only to a browser on the same computer: both the Host and the client address must be loopback.
+
+- `GET /api/demo` returns `{ "people": [{ "uid": "ava", "name": "Ava Chen" }, ...] }`, or `{ "people": null }` outside demo mode. No sign-in is needed.
+- `GET /api/demo-login?as=mia` signs this browser in as that person, ends its previous session, and redirects to `/`. Without `as`, it uses `WEYUNA_DEMO_AUTO_LOGIN`. Other values answer 404.
+- `POST /api/demo/reset` (signed in) restores the seed data for everyone. Created agents, their tokens and connected assistants are removed. Every open window receives a fresh state event.
+
+The seed includes a concluded negotiation in **Alpine Weekend**, between `leo/muse` and `mia/dots`. Leo has confirmed its plan, and it waits for Mia.
+
 ## 3. Conversations
 
 ### `POST /api/conversations`

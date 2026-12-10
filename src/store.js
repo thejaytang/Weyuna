@@ -442,6 +442,17 @@ export class Store {
     seedReads(this.state);
   }
 
+  // Demo mode only: back to the seed, so a walk-through can start over. Agent tokens and assistant grants go too.
+  async reset() {
+    this.state = makeSeed();
+    upgrade(this.state, true);
+    seedReads(this.state);
+    this.oauthCodes?.clear();
+    this.lastAgentSeen.clear();
+    await this.persist();
+    this.emit('demo.reset');
+  }
+
   subscribe(listener) {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

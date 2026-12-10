@@ -1642,6 +1642,14 @@ function openSettings() {
     </section>
     <section class="settings-section">
       <h3>${t("Demo behavior")}</h3>
+      ${app.demo ? `<button class="setting-row status-row" type="button" data-demo-guide>${icon('sparkles')}
+        <span class="setting-copy"><strong>${t('Demo guide')}</strong><small>${t('What to try, and as whom.')}</small></span></button>
+      ${app.demo.filter((p) => p.uid !== user.id).map((p) => `<div class="setting-row">${icon('users')}
+        <span class="setting-copy"><strong>${escapeHtml(p.name)}</strong><small>${t('See the same chats from their side.')}</small></span>
+        <button class="secondary-button" type="button" data-demo-as="${escapeHtml(p.uid)}">${t('Switch')}</button>
+        <a class="secondary-button" target="_blank" href="${escapeHtml(secondWindow(p.uid))}">${t('Second window')}</a></div>`).join('')}
+      <button class="setting-row status-row" type="button" data-demo-reset>${icon('channel')}
+        <span class="setting-copy"><strong>${t('Reset demo data')}</strong><small>${t('Back to the starting chats for everyone. Agents you added and connected assistants are removed.')}</small></span></button>` : ''}
       <label class="setting-row">
         ${icon('chat')}
         <span class="setting-copy"><strong>${t("Simulated replies")}</strong><small>${t("Receive a scripted response after sending a direct or group message.")}</small></span>
@@ -1660,6 +1668,53 @@ function openSettings() {
         <span class="setting-copy"><strong>${t("Prototype mode")}</strong><small>${t("No Telegram API, real phone verification or end-to-end encryption. The microphone and camera are used only during calls and recordings.")}</small></span>
       </div>
     </section>`);
+}
+
+// Demo mode: each step names who to be and where to go. `open` opens a dialog there instead of a chat.
+const DEMO_STEPS = [
+  { as: 'ava', chat: 'chat-mia', title: 'Mention an agent', body: "In your chat with Mia, tap Try a mention. Her agent dots answers in the chat, marked as hers." },
+  { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent privately', body: 'Tap Catch me up, or the sparkles on a message. Only you see the answer.' },
+  { as: 'mia', open: 'status', title: 'Be busy and let your agent answer', body: 'Set a busy status as Mia, then write to her as Ava. dots answers for Mia, and Mia reviews it later.' },
+  { as: 'ava', chat: 'chat-studio', title: 'Turn a message into an outcome', body: 'On a message, choose Propose outcome. It counts once everyone named confirms it.' },
+  { as: 'mia', chat: 'chat-trip', title: 'See two agents negotiate', body: "Leo's agent and dots settled a train time. Their exchange stays folded; confirm the summary to agree." },
+  { both: true, chat: 'chat-mia', title: 'Call with a private brief', body: "Open the other person in a second window, then call. Each person's own agent briefs them first and drafts a recap after." },
+  { as: 'mia', open: 'agents', title: 'Connect a real assistant', body: 'My agents shows the address an assistant connects to. You choose which agent it acts as.' },
+];
+
+// The other loopback name has its own cookies, so a second window can be signed in as someone else.
+function secondWindow(uid) {
+  const host = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+  return `${location.protocol}//${host}${location.port ? `:${location.port}` : ''}/api/demo-login?as=${encodeURIComponent(uid)}`;
+}
+
+function switchPerson(uid, step) {
+  if (step?.chat) localStorage.setItem('weyuna.activeConversation', step.chat);
+  if (step?.open) sessionStorage.setItem('weyuna.demoOpen', step.open);
+  location.href = `/api/demo-login?as=${encodeURIComponent(uid)}`;
+}
+
+function openDemoGuide() {
+  const me = app.data.currentUserId, people = new Map(app.demo.map((p) => [p.uid, p.name]));
+  const other = app.demo.find((p) => p.uid !== me);
+  const steps = DEMO_STEPS.map((step, i) => [step, i]).filter(([step]) => step.both || people.has(step.as));
+  openDialog(`<span class="dialog-kicker">${t('Demo mode')}</span><h2>${t('Demo guide')}</h2>
+    <p class="dialog-subtitle">${escapeHtml(t('You are {name}. People stay in charge; agents act for them.', { name: people.get(me) || me }))}</p>
+    <ol class="demo-steps">${steps.map(([step, i]) => `<li class="demo-step">
+      <span class="setting-copy"><strong>${t(step.title)}</strong><small>${t(step.body)}</small></span>
+      ${step.both
+        ? (other ? `<button class="secondary-button" type="button" data-demo-step="${i}">${escapeHtml(t('Open {name}', { name: other.name }))}</button>` : '')
+        : `<button class="${step.as === me ? 'primary-button' : 'secondary-button'}" type="button" data-demo-step="${i}">${escapeHtml(step.as === me ? t('Go') : t('As {name}', { name: people.get(step.as) }))}</button>`}
+    </li>`).join('')}</ol>
+    <p class="dialog-subtitle">${t('Settings > Demo behavior has this guide, switching people and reset.')}</p>`);
+}
+
+function runDemoStep(step) {
+  if (!step.both && step.as !== app.data.currentUserId) return switchPerson(step.as, step);
+  if (step.both) window.open(secondWindow(app.demo.find((p) => p.uid !== app.data.currentUserId).uid), '_blank', 'noopener');
+  closeDialog();
+  if (step.open === 'status') return openStatusEditor();
+  if (step.open === 'agents') return openMyAgents();
+  return void selectConversation(step.chat);
 }
 
 function openStatusEditor() {
@@ -2724,6 +2779,19 @@ function bindStaticEvents() {
       location.reload();
     });
     if (event.target.closest('[data-my-agents]')) return openMyAgents();
+    if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
+    const demoStep = event.target.closest('[data-demo-step]');
+    if (demoStep) return runDemoStep(DEMO_STEPS[demoStep.dataset.demoStep]);
+    const demoAs = event.target.closest('[data-demo-as]');
+    if (demoAs) return switchPerson(demoAs.dataset.demoAs);
+    if (event.target.closest('[data-demo-reset]')) {
+      if (!window.confirm(t('Reset the demo for everyone? Messages, outcomes and agents go back to the start.'))) return;
+      return void safely(async () => {
+        await api('/api/demo/reset', { method: 'POST' });
+        localStorage.removeItem('weyuna.activeConversation');
+        location.reload();
+      }, 'Could not reset the demo');
+    }
     const retract = event.target.closest('[data-retract]');
     if (retract) return askToDeleteMessage(retract.dataset.retract);
     const jump = event.target.closest('[data-open-message]');
@@ -2935,18 +3003,33 @@ function bindStaticEvents() {
 async function initialize() {
   hydrateIcons();
   bindStaticEvents();
+  // Present only when the server runs with --demo and this browser is on the same computer.
+  const demo = api('/api/demo').then((v) => v.people, () => null);
   try {
     await loadState();
+    app.demo = await demo;
     renderWorkspace();
     connectEvents();
     elements.boot.hidden = true;
     elements.app.hidden = false;
     requestAnimationFrame(scrollToLatest);
+    if (app.demo) {
+      const next = sessionStorage.getItem('weyuna.demoOpen');
+      sessionStorage.removeItem('weyuna.demoOpen');
+      if (next === 'status') openStatusEditor();
+      else if (next === 'agents') openMyAgents();
+      else if (!localStorage.getItem('weyuna.demoGuideSeen')) openDemoGuide();
+      localStorage.setItem('weyuna.demoGuideSeen', '1');
+    }
   } catch (error) {
     if (error.status === 401) {
+      const people = await demo;
+      if (navigator.language?.startsWith('zh')) setLanguage('zh-CN');
       elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>Weyuna · Human + Agent</strong>
+        ${people ? `<span>${t('Demo mode: choose who you are. You can switch in Settings.')}</span>
+        <span class="demo-people">${people.map((p) => `<a class="primary-button" href="/api/demo-login?as=${encodeURIComponent(p.uid)}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
         <span>${t("Sign in with the local .key file printed by the server.")}</span>
-        <label class="primary-button login-key">${t("Choose sign-in file")}<input type="file" id="login-key" accept=".key"></label>
+        <label class="${people ? 'secondary-button' : 'primary-button'} login-key">${t("Choose sign-in file")}<input type="file" id="login-key" accept=".key"></label>
         <small id="login-error" role="alert"></small>`;
       element('login-key').addEventListener('change', async (e) => {
         const file = e.target.files[0];

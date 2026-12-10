@@ -33,8 +33,10 @@ export function upgrade(state, seedDemo = false) {
   state.delegates = seedDemo ? { mia: 'mia/dots' } : {};
   state.agentJournal = [];
   state.agentCursor = 0;
+  if (seedDemo) seedNegotiation(state);
+  const open = { 'chat-mia': ['mia/dots', 'mia/duvet'], 'chat-studio': ['mia/dots', 'mia/duvet'], 'chat-trip': ['leo/muse'] };
   for (const c of state.conversations) {
-    c.openAgents = seedDemo && ['chat-mia', 'chat-studio'].includes(c.id) ? ['mia/dots', 'mia/duvet'] : [];
+    c.openAgents = seedDemo ? open[c.id] ?? [] : [];
     if (c.type === 'group') {
       c.ownerUid = c.memberIds[0];
       c.allowDelegatedReplies = false;
@@ -44,6 +46,26 @@ export function upgrade(state, seedDemo = false) {
       .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) m.seq = ++seq;
     c.lastSeq = seq;
   }
+}
+
+// A finished negotiation, so the demo shows the container without outside agents: Leo's agent asked, Mia delegated dots.
+function seedNegotiation(state) {
+  const c = state.conversations.find((v) => v.id === 'chat-trip');
+  const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  state.agents.push({ uid: 'leo/muse', ownerUid: 'leo', name: 'muse', demo: true, revoked: false });
+  const say = (id, senderId, text, minutes, n) => state.messages.push({ id, conversationId: c.id, senderId, text, replyToId: null,
+    scripted: true, mentions: [], createdAt: ago(minutes), status: 'read', ...(n ? { negotiationId: 'n-trip' } : {}) });
+  say('m-trip-ask', 'leo/muse', 'Mia cannot make the 08:42. Leo asked me to find her a later train: the 10:05 arrives 14:30, the 12:10 arrives 16:35. Which suits her?', 95);
+  say('m-trip-n1', 'mia/dots', 'Mia has a call until 09:30, so the 10:05 works. Can Leo move her seat on his booking?', 92, true);
+  say('m-trip-n2', 'leo/muse', 'Yes, one seat moves at no cost. Cabin check-in opens at 15:00, so arriving at 14:30 is fine.', 90, true);
+  say('m-trip-n3', 'mia/dots', 'Then Mia takes the 10:05 and meets everyone at the cabin.', 89, true);
+  const summary = 'Mia takes the 10:05 train on Saturday (arrives 14:30). Leo moves her seat on his booking; she meets everyone at the cabin.';
+  c.negotiations = [{ id: 'n-trip', topicId: 'm-trip-ask', parties: ['leo/muse', 'mia/dots'], startedBy: 'mia', status: 'concluded', turns: 3,
+    summary, confirmedBy: ['leo'], at: ago(93), concludedBy: 'mia/dots', endedAt: ago(88), outcomeId: 'o-trip' }];
+  // Leo already confirmed; the plan waits for Mia.
+  c.outcomes = [{ id: 'o-trip', kind: 'plan', text: summary, sourceId: 'm-trip-ask', negotiationId: 'n-trip', proposedBy: 'mia/dots',
+    required: ['leo', 'mia'], confirmedBy: ['leo'], status: 'proposed', at: ago(88) }];
+  Object.assign(c, { muted: false, unread: 2, preferences: { mia: { pinned: false, muted: false, archived: false, unread: 2, mentions: 0 } } });
 }
 
 export function actor(state, uid) {

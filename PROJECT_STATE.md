@@ -1,5 +1,30 @@
 # Project State
 
+## 2026-12-10: Demo mode and walk-through polish
+
+**Done.**
+- `npm run demo` (`node server.js --demo`) adds one-click sign-in as Ava or Mia, from a loopback browser only.
+- **Settings > Demo behavior** can:
+  - switch person;
+  - open the other person in a second window, on the other loopback name, so its cookies are separate;
+  - reset the demo data.
+- The demo guide opens once on first sign-in and can be reopened from Settings. It has seven steps, each naming who to be. **Go** or **As {name}** switches person and lands in the right chat or dialog.
+- The seed has a concluded negotiation in **Alpine Weekend** (`leo/muse` ↔ `mia/dots`), so the folded container can be seen without outside agents. Leo has confirmed; the plan waits for Mia.
+- Phones:
+  - message tools no longer stick open from `:hover` after a tap (`@media (hover: hover)`);
+  - the agent strip is one scrollable row, and a join request keeps its note.
+- On a Chinese browser, the sign-in screen is in Chinese.
+
+**Verified.**
+- `npm run check` passes; 41 tests pass. The new test covers:
+  - `/api/demo` outside and inside demo mode;
+  - `?as=` for a person, and for someone who cannot sign in;
+  - switching ends the old session;
+  - a rebound Host is refused;
+  - reset restores the seed.
+- Playwright walk-through `m7-demo`: 17 checks pass, in English and Chinese, on desktop and iPhone 13, with two windows in one browser, with no page errors.
+- `m1`–`m6` walk-throughs still pass.
+
 ## 2026-12-09: M6 local part, remote MCP with OAuth
 
 **Done.**
