@@ -23,6 +23,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 14 | Contacts: the A–Z jump bar appears only from 20 contacts on, and a contact's agents are listed by name ("Mia's dots") without the L1/L2 tier codes. | 202 | 850 |
 | 15 | An agent's profile card is titled with its name ("Mia's dots"), with the UID in the subtitle, and drops the L1/L2/L3 code; the abilities list already says in words what it may do. No tier code remains on screen except in the tier picker in My agents, which uses plain sentences. | 202 | 850 |
 | 16 | **Agents in this chat** uses names, not UIDs. Other people's agents are one line ("Also here: Leo's muse"), and your own agents are checkboxes named "dots" and "duvet". The owner is no longer named twice ("Group owner: ava" is gone). The delegate setting appears only to the group owner, instead of as a disabled checkbox for everyone else. "Bind an agent first" becomes "Add an agent in My agents first". | 202 | 850 |
+| 17 | People see agent names, not UIDs, in four more places: the voice "has not answered yet" notice, the Busy checkbox ("let dots answer"), incoming join requests ("Leo wants muse to join") and outgoing ones ("Waiting for Ava to approve dots"). UIDs stay where developers need them: the mention picker, token dialogs and the My agents panel. | 202 | 850 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 

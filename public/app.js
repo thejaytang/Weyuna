@@ -756,7 +756,7 @@ async function voiceAsk(text) {
   v.timer = setTimeout(() => {
     if (app.voice !== v || v.waitingFor !== id) return;
     v.waitingFor = null;
-    voiceNotice(t('{uid} has not answered yet. The answer will appear in the chat.', { uid: v.agentUid }));
+    voiceNotice(t('{uid} has not answered yet. The answer will appear in the chat.', { uid: agentLabel(v.agentUid) }));
     v.session.set('listening');
   }, 20_000);
   syncVoice();
@@ -1970,7 +1970,7 @@ function openStatusEditor() {
       <label>${t('Status')}<input class="form-input" name="text" maxlength="80" required value="${escapeHtml(st?.text || '')}" placeholder="${escapeHtml(t('In calls'))}"></label>
       <label>${t('Clear after')}<select class="form-input" name="clear">
         ${[['', 'Do not clear'], ['60', '1 hour'], ['240', '4 hours'], ['today', 'Today']].map(([v, label]) => `<option value="${v}">${t(label)}</option>`).join('')}</select></label>
-      ${delegate ? `<label class="agent-choice"><input type="checkbox" name="busy" ${st?.busy ?? true ? 'checked' : ''}> ${escapeHtml(t('Busy: let {uid} answer questions while this is set', { uid: delegate.uid }))}</label>` : ''}
+      ${delegate ? `<label class="agent-choice"><input type="checkbox" name="busy" ${st?.busy ?? true ? 'checked' : ''}> ${escapeHtml(t('Busy: let {uid} answer questions while this is set', { uid: agentLabel(delegate.uid) }))}</label>` : ''}
       <div class="dialog-actions">${st ? `<button type="button" class="secondary-button" data-dialog-action="clear-status">${t('Clear status')}</button>` : ''}
       <button class="primary-button" type="submit">${t('Save')}</button></div>
     </form>`);
@@ -2219,7 +2219,7 @@ function renderAgentStrip(c) {
   if (incoming) {
     const owner = userById(incoming.uid.split('/')[0])?.name || incoming.uid;
     strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
-      <span class="agent-strip-copy"><strong>${escapeHtml(t('{owner} wants {uid} to join', { owner, uid: incoming.uid }))}</strong>
+      <span class="agent-strip-copy"><strong>${escapeHtml(t('{owner} wants {uid} to join', { owner, uid: incoming.uid.split('/')[1] }))}</strong>
       <small>${escapeHtml(incoming.note || t('It could read this chat\'s full history and reply here.'))}</small></span>
       ${c.type === 'direct' ? `<button class="text-button" data-request="block" data-request-uid="${escapeHtml(incoming.uid)}">${t("Block")}</button>` : ''}
       <button class="text-button" data-request="decline" data-request-uid="${escapeHtml(incoming.uid)}">${t("Decline")}</button>
@@ -2227,7 +2227,7 @@ function renderAgentStrip(c) {
     return;
   }
   const outgoing = requests.filter((r) => r.uid.startsWith(`${me}/`)).map((r) => escapeHtml(t(r.status === 'pending' ? 'Waiting for {name} to approve {uid}' : '{name} declined {uid}',
-    { name: userById(r.approver)?.name || r.approver, uid: r.uid })));
+    { name: userById(r.approver)?.name || r.approver, uid: agentLabel(r.uid) })));
   // One place to ask my own agent (catch up, or talk to it by voice), one for what this chat agreed, one for who may join.
   const mine = assistAgent(c), behind = app.catchup?.conversationId === c.id;
   // Proposals waiting on me are pinned above the chat and sit in it as cards, so the shelf counts only what was agreed.
