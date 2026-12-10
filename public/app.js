@@ -540,6 +540,11 @@ function renderConversationList() {
     return;
   }
 
+  // Filters help only once the list is long; a short list shows everything.
+  const tabs = document.querySelector('.filter-tabs');
+  tabs.hidden = app.data.conversations.filter((c) => !c.archived).length < 6;
+  if (tabs.hidden && app.filter !== 'all') return void tabs.querySelector('[data-filter="all"]').click();
+
   const conversations = app.data.conversations
     .filter((conversation) => !conversation.archived)
     .filter((conversation) => {

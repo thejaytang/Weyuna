@@ -345,6 +345,7 @@ button:disabled {
 .search-box input::placeholder {
   color: var(--text-faint);
 }
+@media (pointer: coarse) { .search-box kbd { display: none; } }
 .search-box kbd { flex: 0 0 auto; padding: 1px 6px; color: var(--text-faint); font-family: inherit; font-size: 11px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-raised); }
 .filter-tabs { display: flex; gap: 6px; margin-top: 12px; padding: 0; }
 .filter-tab { position: relative; padding: 5px 12px; cursor: pointer; color: var(--text-soft); font-size: 13px; font-weight: 550; border: 0; border-radius: 999px; background: none; }
