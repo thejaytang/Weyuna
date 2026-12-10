@@ -908,7 +908,8 @@ function renderMessage(message, previousMessage) {
   if (message.assist) return renderAssistRequest(message);
   if (message.reminder) return renderReminder(message);
   if (message.call) return renderCallLine(message);
-  if (message.system) return `<div class="call-line" id="message-${escapeHtml(message.id)}">${icon('users')}<span>${escapeHtml(message.system.by === app.data.currentUserId
+  // The newcomer knows they joined; the line is for everyone else.
+  if (message.system) return message.senderId === app.data.currentUserId ? '' : `<div class="call-line" id="message-${escapeHtml(message.id)}">${icon('users')}<span>${escapeHtml(message.system.by === app.data.currentUserId
     ? t('{name} joined with your invite link', { name: personName(message.senderId) })
     : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) }))}</span>
     <time>${escapeHtml(formatTime(message.createdAt))}</time></div>`;
