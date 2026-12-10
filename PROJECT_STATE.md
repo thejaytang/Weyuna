@@ -17,6 +17,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 8 | One name per agent everywhere. Messages and chat previews from another person's agent say "Leo's muse" with a small **Agent** tag, replacing "muse · Leo Martin's agent", so they match the strip, the hand-off prompt and the negotiation card. | 217 | 861 |
 | 9 | **Hand off** starts in one tap. The dialog in front of it (35 words, an agent choice, a deadline picker, a second confirm) is gone. The card that appears already says whose turn it is, when it comes back (24 hours) and offers **Stop and take over**. Mia goes from request to agreement in 2 taps instead of 3 (m10). "Show exchange (0)" no longer appears on an empty exchange. | 217 | 861 |
 | 10 | The chat list asks less of a short list: **All / Unread / Groups** appear only from six chats on (m15, 3 checks), and the keyboard hint in search (⌘ K) is hidden on touch screens. | 202 | 850 |
+| 11 | The chat menu holds only what the header does not show. **Open details** is gone (tapping the chat title opens them), and **Search conversation** appears only on narrow phones, where the header has no search button (m16, 4 checks). | 202 | 850 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 

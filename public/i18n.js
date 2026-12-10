@@ -46,7 +46,7 @@ export const zh = {
   'Not a Telegram account or secure messenger': '演示账号，未连接 Telegram，不提供加密通信', 'Agents with access': '可读取此会话的 Agent', None: '无',
   Manage: '管理', 'Shared media': '聊天中的图片', 'Shared images appear here.': '聊天中分享的图片会显示在这里。', ' (you)': '（我）',
   'Mute notifications': '消息免打扰', 'Unmute notifications': '恢复消息通知', 'Pin conversation': '置顶会话', 'Unpin conversation': '取消置顶',
-  'Archive conversation': '归档会话', 'Open details': '查看详情', 'Conversation archived': '会话已归档', Create: '新建',
+  'Archive conversation': '归档会话', 'Conversation archived': '会话已归档', Create: '新建',
   'Choose a direct message, a shared group, or a one-way channel.': '选择私聊、群聊或单向广播频道。', Direct: '私聊', Group: '群聊', Channel: '频道',
   Name: '名称', 'Channel name': '频道名称', 'Group name': '群聊名称', Description: '简介', 'What is this conversation for?': '介绍一下这个会话',
   'Add initial subscribers (optional)': '添加首批订阅者（可选）', 'Choose people': '选择联系人',

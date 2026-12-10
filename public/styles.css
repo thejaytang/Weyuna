@@ -1969,6 +1969,9 @@ button:disabled {
   }
 }
 
+/* The header shows search above this width, so the chat menu does not repeat it. */
+@media (min-width: 431px) { .menu-item[data-menu-action="search"] { display: none; } }
+
 @media (max-width: 430px) {
   .conversation-header {
     padding-right: 14px;
