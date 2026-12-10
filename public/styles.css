@@ -1184,11 +1184,6 @@ button:disabled {
     );
 }
 
-.recording-hint {
-  color: var(--text-faint);
-  font-size: 11px;
-}
-
 .details-pane {
   position: fixed;
   z-index: 40;
@@ -1867,10 +1862,6 @@ button:disabled {
     padding: 7px 8px 8px;
   }
 
-
-  .recording-hint {
-    display: none;
-  }
 
   .details-pane {
     width: min(360px, 94vw);
