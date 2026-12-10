@@ -1,7 +1,7 @@
 export const zh = {
   'Opening your conversations...': '正在打开会话…', 'Primary navigation': '主导航', 'Weyuna home': 'Weyuna 首页',
   Chats: '聊天', Contacts: '通讯录', Calls: '通话', 'Saved messages': '收藏', Settings: '设置', 
-  'Contact directory': '联系人列表', 'Address book': '联系人', 'Find a name or username': '搜索姓名或用户名', 'Search contacts': '搜索联系人',
+  'Contact directory': '联系人列表', 'Find a name or username': '搜索姓名或用户名', 'Search contacts': '搜索联系人',
   'New group': '新建群聊', 'Jump to initial': '按首字查找', 'Jump to {letter}': '跳到 {letter}', 'Contact profile': '联系人资料',
   Conversations: '会话', Workspace: '工作区', Messages: '消息', 'Start a conversation': '发起聊天', 'New conversation': '新建会话',
   'Search chats and messages': '搜索聊天和消息', 'Conversation filters': '会话筛选', All: '全部', Unread: '未读', Groups: '群聊',

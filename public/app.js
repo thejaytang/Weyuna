@@ -1668,14 +1668,14 @@ function renderDirectory() {
     if (!byInitial.has(letter)) byInitial.set(letter, []);
     byInitial.get(letter).push(u);
   }
-  element('contact-count').textContent = q ? `${visible.length} / ${contacts.length}` : String(contacts.length);
-  const list = [...byInitial].map(([letter, rows], i) => `<section id="initial-${i}"><h2>${escapeHtml(letter)}</h2>${rows.map((u) =>
+  // Letters (headings and the jump bar) help only in a long address book.
+  const long = contacts.length >= 20;
+  const list = [...byInitial].map(([letter, rows], i) => `<section id="initial-${i}">${long ? `<h2>${escapeHtml(letter)}</h2>` : ''}${rows.map((u) =>
     `<button class="contact-card" data-contact-profile="${escapeHtml(u.id)}" aria-pressed="${selected?.id === u.id}">
       ${avatarMarkup({ ...u, round: true })}<span class="contact-card-copy"><strong>${escapeHtml(u.name)}</strong>
       <small>${escapeHtml(activeStatus(u)?.text || `@${u.username}`)}</small></span></button>`).join('')}</section>`).join('');
   const theirAgents = selected ? app.data.agents.filter((a) => a.ownerUid === selected.id && !a.revoked) : [];
-  // A jump bar helps only in a long address book.
-  const letters = contacts.length < 20 ? '' : [...byInitial.keys()].map((letter, i) => `<button data-initial="${i}" aria-label="${escapeHtml(t('Jump to {letter}', { letter }))}">${escapeHtml(letter)}</button>`).join('');
+  const letters = !long ? '' : [...byInitial.keys()].map((letter, i) => `<button data-initial="${i}" aria-label="${escapeHtml(t('Jump to {letter}', { letter }))}">${escapeHtml(letter)}</button>`).join('');
   const profile = selected ? `<article>
     ${avatarMarkup({ ...selected, round: true })}<h2>${escapeHtml(selected.name)}</h2>
     <p>@${escapeHtml(selected.username)} · ${escapeHtml(t(selected.lastSeen))}</p>

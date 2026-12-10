@@ -286,7 +286,6 @@ button:disabled {
   min-height: 0; min-width: 0; display: flex; flex-direction: column;
   background: var(--surface); border-right: 1px solid var(--border);
 }
-#contact-count { color: var(--text-soft); font-size: 15px; }
 .directory-scroll { overflow-y: auto; flex: 1; min-height: 0; padding: 0 12px 12px; }
 .directory-scroll h2 { position: sticky; z-index: 1; top: 0; padding: 10px 12px 4px; margin: 0; color: var(--text-faint); background: var(--surface); font-size: 12px; font-weight: 650; }
 
@@ -311,7 +310,6 @@ button:disabled {
   display: none;
 }
 .pane-title-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-bottom: 12px; }
-.eyebrow { display: block; margin-bottom: 2px; color: var(--text-faint); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .pane-title-row h1 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
 .icon-button { flex: 0 0 auto; width: 36px; height: 36px; color: var(--text-soft); border-radius: 10px; transition: color 150ms ease, background 150ms ease; }
 
@@ -2085,7 +2083,6 @@ a.secondary-button { color:var(--text); }
 .message-row.from-agent .message-author strong, .message-row.from-agent .message-author .author-link { color:var(--agent); }
 .message-row.from-agent .message-author-avatar { width:26px; height:26px; border-radius:8px; font-size:10px; }
 .message-row.from-agent.is-private .message-bubble { padding:8px 12px; border:1px dashed var(--agent-line); border-radius:var(--radius-md); background:var(--agent-soft); }
-.pane-title-row .eyebrow { display:none; }
 .message-tools { border-radius:12px; background:var(--surface-raised); box-shadow:var(--shadow-md); }
 .setting-row > strong.setting-copy { font-size: 14.5px; font-weight: 600; }
 .details-pane { background: var(--surface-raised); }
