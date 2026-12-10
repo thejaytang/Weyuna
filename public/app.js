@@ -888,8 +888,7 @@ function openProposeOutcome(message, draft = message.text) {
       <label data-task-only hidden>${t('Assignee')}<select name="assignee">${c.memberIds.map((uid) => `<option value="${escapeHtml(uid)}" ${uid === me ? 'selected' : ''}>${escapeHtml(personName(uid))}</option>`).join('')}</select></label>
       <label>${t('When or due (optional)')}<input type="datetime-local" name="due"></label>
       ${c.type === 'group' ? `<fieldset><legend>${t('Who needs to confirm')}</legend>${c.memberIds.filter((uid) => uid !== me).map((uid) => `<label class="agent-choice"><input type="checkbox" name="people" value="${escapeHtml(uid)}" ${people.includes(uid) ? 'checked' : ''}> ${escapeHtml(personName(uid))}</label>`).join('')}</fieldset>` : ''}
-      <div class="dialog-actions"><button type="button" class="secondary-button" data-dialog-action="close">${t('Cancel')}</button>
-      <button class="primary-button" type="submit">${t('Propose')}</button></div>
+      <div class="dialog-actions"><button class="primary-button" type="submit">${t('Propose')}</button></div>
     </form>`);
 }
 
@@ -2124,7 +2123,6 @@ async function toggleReaction(messageId, emoji) {
 function askToDeleteMessage(messageId) {
   openDialog(`
     <h2>${t("Delete this message?")}</h2>
-    <p class="dialog-subtitle">${t("The message and its attachments will be removed from local history. Replied-to messages remain as deleted placeholders.")}</p>
     <div class="dialog-actions">
       <button class="secondary-button" data-dialog-action="close">${t("Cancel")}</button>
       <button class="danger-button" data-delete-message="${escapeHtml(messageId)}">${t("Delete message")}</button>
@@ -2370,7 +2368,7 @@ async function applyAgentAction(body) {
 function handleAttachment(file) {
   if (!file) return;
   if (file.size > 3_000_000) {
-    showToast('Choose a file smaller than 3 MB for this demo', 'error');
+    showToast('Choose a file smaller than 3 MB', 'error');
     return;
   }
   const supported = /^(image|audio|video|application)\//i.test(file.type);

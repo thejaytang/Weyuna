@@ -60,7 +60,7 @@ export const zh = {
   'Edit profile': '编辑资料', 
   'Display name': '显示名称', Bio: '个人简介', 'Save profile': '保存资料', 'Profile updated': '资料已更新', 'Message saved': '已收藏消息',
   'Removed from saved messages': '已取消收藏', 'Delete message': '删除消息', 'Delete this message?': '删除这条消息？',
-  'The message and its attachments will be removed from local history. Replied-to messages remain as deleted placeholders.': '消息及附件将从本地记录中删除，引用处会保留删除标记。',
+  
   Share: '分享', 'Forward message': '转发消息', 'Message forwarded': '消息已转发',
   Agents: 'Agent',
   'Send a new message to mention someone': '请在新消息中提及成员',
@@ -96,7 +96,7 @@ export const zh = {
   'Bearer token': '访问令牌', Done: '完成', 
   
   'Agent access updated': 'Agent 权限已更新', 'Invalidate the current token for {uid}?': '让 {uid} 的当前令牌失效？',
-  '{name} is typing': '{name} 正在输入', Someone: '对方', 'Choose a file smaller than 3 MB for this demo': '请选择小于 3 MB 的文件',
+  '{name} is typing': '{name} 正在输入', Someone: '对方', 'Choose a file smaller than 3 MB': '请选择小于 3 MB 的文件',
   'That file type is not supported': '不支持这种文件类型', 'The file could not be read': '无法读取文件', 'Calls are available in direct messages and groups': '仅支持在私聊和群聊中发起通话',
   'Call ended': '通话已结束',
   'Call continues in the background. Open Calls to return.': '通话已转到后台，点「通话」可返回。', 'Unmute microphone': '取消麦克风静音',
