@@ -34,6 +34,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 25 | One way into Settings. On computers the rail ended with a gear (Settings) and my avatar (Edit profile), although Settings opens with my profile card and its Edit button. Now the avatar is the Settings button; on phones the tab bar keeps the gear. The product map loses two stale lines (compact density, prototype boundaries). Controls: 198 to 195 across the audited screens (m18, 7 checks). | 195 | 804 |
 | 26 | My agents: one checkbox, **Use when offline**, shows which agent answers while I am away and changes it. It replaces both the "· Away delegate" text and the button that flipped between "Use when offline" and "Stop delegation". Ticking another agent moves the job; unticking leaves none (m19, 5 checks). | 195 | 804 |
 | 27 | Contacts: letter headings appear only from 20 contacts on, the same rule as the A–Z bar; the count beside the title, which repeated the visible list, is gone; so are two hidden labels ("Address book", "Workspace") and their CSS. Contacts: 41 to 36 words. | 195 | 804 |
+| 28 | The Agreed shelf drops a group heading when there is only one group, and a card's "Agreed" under the Agreed or Open tasks heading. States that add something stay ("Waiting for Leo to confirm", "Done by Mia"). Another person's agent profile drops the "Leo Martin's agent" label, because the title already reads "Leo's muse"; your own keeps "Your agent" above "dots". | 195 | 804 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 

@@ -229,7 +229,7 @@ function openAgentProfile(uid) {
   const chats = app.data.conversations.filter((c) => c.openAgents?.includes(uid));
   const abilities = [TIER_ABILITIES[a.tier], a.delegate && t('Answers for {name} while they are away', { name: owner }),
     t('Helps {name} privately: catch-up, explain, translate, draft', { name: owner })].filter(Boolean);
-  openDialog(`<span class="dialog-kicker">${escapeHtml(t(a.ownerUid === me ? 'Your agent' : "{owner}'s agent", { owner }))}</span>
+  openDialog(`${a.ownerUid === me ? `<span class="dialog-kicker">${t('Your agent')}</span>` : ''}
     <h2>${escapeHtml(agentLabel(uid))}</h2>
     <p class="dialog-subtitle">${escapeHtml([uid, replySpeed(a), a.demo && t('Scripted demo')].filter(Boolean).join(' · '))}</p>
     <h3>${t('What it can do')}</h3><ul class="agent-abilities">${abilities.map((v) => `<li>${escapeHtml(t(v))}</li>`).join('')}</ul>
@@ -897,11 +897,12 @@ function openProposeOutcome(message, draft = message.text) {
 function openShelf(c) {
   const all = c.outcomes || [];
   const item = (o) => `<li><button class="shelf-item" data-open-message="${escapeHtml(o.sourceId)}"><span class="outcome-kind">${t(OUTCOME_LABELS[o.kind])}</span>
-    <span>${escapeHtml(o.text)}</span><small>${escapeHtml([outcomeMeta(o), outcomeState(o)].filter(Boolean).join(' · '))}</small></button></li>`;
-  const section = (title, list) => (list.length ? `<h3>${t(title)}</h3><ul class="shelf">${list.map(item).join('')}</ul>` : '');
-  const body = [section('Open tasks', all.filter((o) => o.kind === 'task' && o.status === 'agreed')),
-    section('Waiting for confirmation', all.filter((o) => o.status === 'proposed')),
-    section('Agreed', all.filter((o) => o.status === 'agreed' && o.kind !== 'task')), section('Done', all.filter((o) => o.status === 'done'))].join('');
+    <span>${escapeHtml(o.text)}</span><small>${escapeHtml([outcomeMeta(o), o.status !== 'agreed' && outcomeState(o)].filter(Boolean).join(' · '))}</small></button></li>`;
+  // A card's state adds nothing under its heading when it is just "Agreed"; one group needs no heading.
+  const groups = [['Open tasks', all.filter((o) => o.kind === 'task' && o.status === 'agreed')],
+    ['Waiting for confirmation', all.filter((o) => o.status === 'proposed')],
+    ['Agreed', all.filter((o) => o.status === 'agreed' && o.kind !== 'task')], ['Done', all.filter((o) => o.status === 'done')]].filter(([, list]) => list.length);
+  const body = groups.map(([title, list]) => `${groups.length > 1 ? `<h3>${t(title)}</h3>` : ''}<ul class="shelf">${list.map(item).join('')}</ul>`).join('');
   openDialog(`<span class="dialog-kicker">${escapeHtml(conversationView(c).title)}</span><h2>${t('Agreed in this chat')}</h2>
     ${body || `<p class="dialog-subtitle">${t('Nothing agreed yet. Use the check button on a message to propose a decision, plan or task.')}</p>`}`);
 }
