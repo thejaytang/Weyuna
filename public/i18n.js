@@ -197,6 +197,7 @@ export const zh = {
   'Ask your own agent': '问你自己的 agent', 'Tap Ask dots for a catch-up, or Talk to dots and ask "What did I miss?" aloud. Only you see or hear the answer.': '点「问 dots」获取摘要，或点「和 dots 对话」，大声问「我错过了什么？」。只有你能看到或听到回答。',
   'Connector address for ChatGPT, Claude or Muse': '给 ChatGPT、Claude 或 Muse 用的连接地址', 'Add an agent': '添加 agent', 'Add agent': '添加',
   'A messenger where assistants help settle plans, and people confirm.': '一个由助手帮忙商定计划、由人来确认的聊天应用。',
+  Agent: 'Agent',
   '{names} can read this chat': '{names} 能读这个聊天', '{name} is asking you': '{name} 在问你',
   'Only people here': '这里只有人',
   '{count} message from your agent needs your approval': '你的 agent 有 {count} 条消息等你批准', '{count} messages from your agents need your approval': '你的 agent 有 {count} 条消息等你批准',

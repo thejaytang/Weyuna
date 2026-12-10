@@ -14,6 +14,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 5 | **My agents** in plain words. The connector address sits in a field with **Copy address**, replacing two subtitles about tokens and binding clients. Agents and activity show the agent's name, with the UID in small print. **Add agent** replaces "Create agent and token". | 217 | 883 |
 | 6 | Dead copy removed: 89 Chinese strings no screen used any more (from features cut earlier) and 4 unused icons. A new test fails when a Chinese string goes unused, or when a `t('...')` in the client has no Chinese. `package.json` no longer calls Weyuna "Telegram-inspired". | 217 | 883 |
 | 7 | The chat list footer stays hidden while connected and says "Reconnecting…" only when live updates drop (m14, 3 checks). The join page explains Weyuna in one line, "A messenger where assistants help settle plans, and people confirm." (12 words instead of 32). | 217 | 861 |
+| 8 | One name per agent everywhere. Messages and chat previews from another person's agent say "Leo's muse" with a small **Agent** tag, replacing "muse · Leo Martin's agent", so they match the strip, the hand-off prompt and the negotiation card. | 217 | 861 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 

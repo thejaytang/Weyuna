@@ -10,8 +10,8 @@ test('Chinese localizes agent roles without translating names or UIDs matching i
     const owner = { id: 'you', name: 'Settings', username: 'settings', online: true };
     const agent = { id: 'you/dots', name: 'you/dots', ownerUid: 'you', type: 'agent' };
     const view = speakerView(agent, 'me', owner);
-    assert.equal(view.name, 'you/dots');
-    assert.equal(view.role, 'Settings 的 Agent');
+    assert.equal(view.name, 'Settings 的 you/dots');
+    assert.equal(view.role, 'Agent');
     const rows = mentionChoices({ memberIds: ['you'], openAgents: ['you/dots'] }, [owner], 'me', 'you/').rows;
     assert.deepEqual(rows.map(({ label, note }) => [label, note]), [['Settings', '本人'], ['you/dots', 'Settings 的 Agent']]);
   } finally { setLanguage('en'); }
@@ -55,7 +55,7 @@ test('my side, actual author and editing rights are independent', () => {
   assert.deepEqual(speakerView(dots, 'ava', ava, 'delegation_candidate'),
     { name: 'ava/dots', role: 'Your agent', mine: true, delegated: true, canEdit: false, canDelete: true });
   assert.deepEqual(speakerView(dots, 'mia', ava, 'mentioned'),
-    { name: 'ava/dots', role: "Ava's agent", mine: false, delegated: false, canEdit: false, canDelete: false });
+    { name: "Ava's ava/dots", role: 'Agent', mine: false, delegated: false, canEdit: false, canDelete: false });
   assert.equal(speakerView(ava, 'ava').canEdit, true);
   assert.equal(speakerView(ava, 'ava').name, 'You');
   assert.equal(speakerView(ava, 'mia').mine, false);

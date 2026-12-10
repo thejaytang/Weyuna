@@ -46,7 +46,9 @@ export function mentionAt(value, caret) {
 export function speakerView(sender, viewer, owner, delivery) {
   const agent = sender?.type === 'agent';
   const mine = agent ? sender.ownerUid === viewer : sender?.id === viewer;
-  const name = !agent && mine ? t('You') : sender?.name || t('Unknown');
-  const role = agent ? (mine ? t('Your agent') : t("{owner}'s agent", { owner: owner?.name || sender.ownerUid })) : '';
+  // Another person's agent goes by its owner's first name ("Leo's muse"), as it does everywhere else in the app.
+  const name = agent && !mine ? t("{owner}'s {name}", { owner: (owner?.name || sender.ownerUid).split(' ')[0], name: sender.name })
+    : !agent && mine ? t('You') : sender?.name || t('Unknown');
+  const role = agent ? t(mine ? 'Your agent' : 'Agent') : '';
   return { name, role, mine, delegated: agent && delivery === 'delegation_candidate', canEdit: !agent && mine, canDelete: mine };
 }
