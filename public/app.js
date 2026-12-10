@@ -437,18 +437,19 @@ function previewForMessage(message) {
   return t('New message');
 }
 
-function renderConversationRow(conversation, override = {}) {
+// A search hit shows that message with its sender and time; the chat's own state (unread, pin, mute) stays on its list row.
+function renderConversationRow(conversation, hit) {
   const view = conversationView(conversation);
-  const message = lastMessage(conversation.id);
+  const message = hit || lastMessage(conversation.id);
   const senderPrefix = message && (message.senderId === app.data.currentUserId || conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
     ? `${shortByline(message)}: ` : '';
-  const preview = override.preview || `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
+  const preview = `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
   const metaTime = message ? formatListTime(message.createdAt) : '';
   const active = conversation.id === app.activeConversationId;
   const kindIcon =
     conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon') : '';
-  const muted = conversation.muted ? icon('volume-off') : '';
-  const pin = conversation.pinned ? icon('pin') : '';
+  const muted = !hit && conversation.muted ? icon('volume-off') : '';
+  const pin = !hit && conversation.pinned ? icon('pin') : '';
   const outgoingCheck =
     message?.senderId === app.data.currentUserId
       ? icon(readState(message).all ? 'check-double' : 'check')
@@ -458,7 +459,7 @@ function renderConversationRow(conversation, override = {}) {
     <button
       class="conversation-row${active ? ' is-active' : ''}"
       data-conversation-id="${escapeHtml(conversation.id)}"
-      ${override.messageId ? `data-message-id="${escapeHtml(override.messageId)}"` : ''}
+      ${hit ? `data-message-id="${escapeHtml(hit.id)}"` : ''}
       aria-pressed="${active}"
     >
       ${avatarMarkup(view)}
@@ -475,8 +476,8 @@ function renderConversationRow(conversation, override = {}) {
         <time>${escapeHtml(metaTime)}</time>
         <span class="conversation-indicators">
           ${muted}${pin}
-          ${conversation.mentions ? `<span class="mention-badge" aria-label="${t("You were mentioned")}">@</span>` : ''}
-          ${conversation.unread ? `<span class="unread-badge">${conversation.unread > 99 ? '99+' : conversation.unread}</span>` : ''}
+          ${!hit && conversation.mentions ? `<span class="mention-badge" aria-label="${t("You were mentioned")}">@</span>` : ''}
+          ${!hit && conversation.unread ? `<span class="unread-badge">${conversation.unread > 99 ? '99+' : conversation.unread}</span>` : ''}
         </span>
       </span>
     </button>`;
@@ -504,7 +505,6 @@ function renderSearchResults() {
                 <span class="conversation-topline"><strong>${escapeHtml(user.name)}</strong></span>
                 <span class="conversation-previewline"><small>@${escapeHtml(user.username)} · ${escapeHtml(t(user.lastSeen))}</small></span>
               </span>
-              <span class="conversation-meta">${icon('chevron-down')}</span>
             </button>`,
         ),
     );
@@ -515,10 +515,7 @@ function renderSearchResults() {
       ...app.searchResults.messages.slice(0, 12).map((message) => {
         const conversation = conversationById(message.conversationId);
         if (!conversation) return '';
-        return renderConversationRow(conversation, {
-          preview: previewForMessage(message),
-          messageId: message.id,
-        });
+        return renderConversationRow(conversation, message);
       }),
     );
   }
