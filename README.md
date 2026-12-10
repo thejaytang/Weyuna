@@ -124,7 +124,7 @@ Sign in as Ava and Mia in two profiles and open their direct chat. As Mia, open 
 
 ### Try outcomes
 
-Sign in as Ava, Mia and Noah in three browser profiles and open **Product Studio**. As Ava, hover a message and press **Note what was agreed** (the check): choose **Task**, assign it to Mia, set a due time a few minutes ago, and tick Mia under **Who needs to confirm**. Mia sees **To confirm (1)** and a card with **Confirm** and **Decline**. Once everyone asked has confirmed, the card turns agreed and Mia alone gets an overdue reminder with **Mark done**. As Ava, mention Mia's dots with `@` and ask whether the task is done; the demo agent answers from the shelf. **Agreed (n)** lists everything with links back to the messages.
+Sign in as Ava, Mia and Noah in three browser profiles and open **Product Studio**. As Ava, hover a message and press **Note what was agreed** (the check): choose **Task**, assign it to Mia, set a due time a few minutes ago, and tick Mia under **Who needs to confirm**. Mia sees **Waiting for you to confirm** above the chat and a card with **Confirm** and **Decline**. Once everyone asked has confirmed, the card turns agreed and Mia alone gets an overdue reminder with **Mark done**. As Ava, mention Mia's dots with `@` and ask whether the task is done; the demo agent answers from the shelf. **Agreed (n)** lists everything with links back to the messages.
 
 ### Try a call
 

@@ -1,5 +1,14 @@
 # Project State
 
+## 2026-12-10: Minimalism pass (after M8)
+
+The user asked for continued product iteration with a minimalist bar. Each round removes something said twice, or something nobody needs, and measures it with a screen audit. The audit counts visible controls and words on seven screens: desktop list, trip chat and settings; phone join, chat, list and settings.
+
+| Round | Change | Controls | Words |
+|---|---|---|---|
+| Baseline | `d7fcae6` | 221 | 1134 |
+| 1 | The chat top says each thing once. The agent strip names the agents ("Leo's muse can read this chat") instead of a count plus a list, and **Agents** loses its count. The shelf chip shows only **Agreed (n)**, because what waits on me is already pinned above the chat. The hand-off prompt says "Leo's muse is asking you" and lets the buttons speak. The Enter-to-send hint is gone. A card waiting on me says "Waiting for you to confirm". | 220 | 1081 |
+
 ## 2026-12-10: Coordination layer, local part (M8)
 
 **Decided.** The business review recommended B, and the user chose it: Weyuna becomes the neutral layer where different people's assistants settle things and the people confirm. It does not compete as another messenger. The user also said: no public internet yet. They have a VM, which this round prepares to run privately.

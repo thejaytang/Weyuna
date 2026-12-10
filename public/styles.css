@@ -1067,7 +1067,6 @@ button:disabled {
 .emoji-tray button:hover {
   background: var(--surface-hover);
 }
-.composer-meta { display: flex; justify-content: space-between; gap: 12px; padding: 6px 6px 0; color: var(--text-faint); font-size: 12px; }
 .reply-banner, .attachment-preview { display: flex; align-items: center; min-height: 44px; margin: 0 0 8px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-raised); }
 
 
@@ -2006,9 +2005,6 @@ button:disabled {
     padding: 7px 8px 8px;
   }
 
-  .composer-meta {
-    display: none;
-  }
 
   .recording-hint {
     display: none;
@@ -2323,9 +2319,9 @@ a.setting-row { color: inherit; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .app-dialog[open] { animation: none; } }
 
 /* Coordination loop: hand-off on an agent's request, held messages, invites, metrics. */
-.handoff { display:flex; flex-wrap:wrap; align-items:center; gap:8px; max-width:560px; margin-top:6px; padding:10px 12px; border:1px solid var(--agent-line); border-radius:var(--radius-md); background:var(--agent-soft); font-size:14px; }
+.handoff { display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:fit-content; max-width:560px; margin-top:6px; padding:10px 12px; border:1px solid var(--agent-line); border-radius:var(--radius-md); background:var(--agent-soft); font-size:14px; }
 .handoff > svg { width:16px; height:16px; color:var(--agent); flex:none; }
-.handoff > span { flex:1 1 220px; color:var(--text); }
+.handoff > span { flex:1 1 auto; color:var(--text); }
 .held-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; padding-top:10px; border-top:1px solid var(--border); font-size:13px; }
 .held-actions > span { flex:1 1 200px; color:var(--text-soft); }
 .negotiation.is-expired { background:var(--surface-muted); box-shadow:none; }

@@ -813,7 +813,7 @@ const OUTCOME_LABELS = { decision: 'Decision', plan: 'Plan', task: 'Task' };
 const personName = (uid) => userById(uid)?.name || uid;
 
 function outcomeState(o) {
-  if (o.status === 'proposed') return t('Waiting for {names} to confirm', { names: o.required.filter((uid) => !o.confirmedBy.includes(uid)).map(personName).join(', ') });
+  if (o.status === 'proposed') return t('Waiting for {names} to confirm', { names: o.required.filter((uid) => !o.confirmedBy.includes(uid)).map((uid) => (uid === app.data.currentUserId ? t('you') : personName(uid))).join(', ') });
   return { agreed: t('Agreed'), declined: t('Declined by {name}', { name: personName(o.declinedBy) }), cancelled: t('Withdrawn'),
     done: t('Done by {name}', { name: personName(o.doneBy) }) }[o.status];
 }
@@ -988,7 +988,7 @@ function renderMessage(message, previousMessage) {
       </div>`;
   const handoff = !message.deleted && canNegotiate(message) && !conversationById(message.conversationId).negotiations?.some((n) => n.topicId === message.id && n.status === 'concluded') &&
     !conversationMessages(message.conversationId).some((m) => m.replyToId === message.id && m.senderId === app.data.currentUserId)
-    ? `<div class="handoff">${icon('users')}<span>${escapeHtml(t(ownedAgents().length ? '{name} is asking. Hand it to your agent, or answer yourself.' : '{name} is asking. Answer yourself, or connect your own assistant to answer for you.', { name: agentLabel(message.senderId) }))}</span>
+    ? `<div class="handoff">${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
         <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>
         ${ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel((ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid) }))}</button>`
           : `<button class="primary-button small" data-message-action="connect" data-message-id="${id}">${t('Connect your assistant')}</button>`}</div>`
@@ -2341,18 +2341,14 @@ function renderAgentStrip(c) {
     { name: userById(r.approver)?.name || r.approver, uid: r.uid })));
   // One place to ask my own agent (catch up, or talk to it by voice), one for what this chat agreed, one for who may join.
   const mine = assistAgent(c), behind = app.catchup?.conversationId === c.id;
+  // Proposals waiting on me are pinned above the chat and sit in it as cards, so the shelf counts only what was agreed.
+  const agreed = (c.outcomes || []).filter((o) => ['agreed', 'done'].includes(o.status)).length;
   strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
-    <span class="agent-strip-copy"><strong>${ids.length ? t(ids.length === 1 ? '{count} agent can read this chat' : '{count} agents can read this chat', { count: ids.length }) : t('Only people here')}</strong>
-    <small>${outgoing.length ? outgoing.join(' · ') : ids.length ? ids.slice(0, 2).map((uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`).join(' · ') + (ids.length > 2 ? ` +${ids.length - 2}` : '') : t('Choose which of your agents can join')}</small></span>
+    <span class="agent-strip-copy"><strong>${ids.length ? t('{names} can read this chat', { names: ids.slice(0, 2).map((uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`).join(', ') + (ids.length > 2 ? ` +${ids.length - 2}` : '') }) : t('Only people here')}</strong>
+    ${outgoing.length ? `<small>${outgoing.join(' · ')}</small>` : ''}</span>
     ${mine ? `<button class="${behind ? 'primary-button' : 'text-button'}" data-ask-agent aria-haspopup="menu">${icon('sparkles')}${escapeHtml(behind ? t('Catch up on {count} new', { count: app.catchup.count }) : t('Ask {name}', { name: agentLabel(mine) }))}</button>` : ''}
-    ${c.outcomes?.length ? (() => {
-      const asked = c.outcomes.filter((o) => o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me)).length;
-      const agreed = c.outcomes.filter((o) => ['agreed', 'done'].includes(o.status)).length;
-      const label = asked ? t('To confirm ({count})', { count: asked }) : agreed ? t('Agreed ({count})', { count: agreed })
-        : t('Proposed ({count})', { count: c.outcomes.filter((o) => o.status === 'proposed').length });
-      return `<button class="text-button" data-shelf>${icon('check-circle')}${escapeHtml(label)}</button>`;
-    })() : ''}
-    <button class="secondary-button" data-room-agents>${t("Agents")}${ids.length ? ` · ${ids.length}` : ''}</button>`;
+    ${agreed ? `<button class="text-button" data-shelf>${icon('check-circle')}${escapeHtml(t('Agreed ({count})', { count: agreed }))}</button>` : ''}
+    <button class="secondary-button" data-room-agents>${t("Agents")}</button>`;
 }
 
 function hideMentionPicker() {
