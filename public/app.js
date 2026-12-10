@@ -2386,11 +2386,11 @@ function agentActivity() {
 
 function openMyAgents() {
   const recent = agentActivity().slice(0, 20), since = app.data.settings.agentsReviewedAt || '';
-  openDialog(`<span class="dialog-kicker">${t("Human + Agent")}</span><h2>${t("My agents")}</h2>
-    <p class="dialog-subtitle">${t("Each account has its own token. Bind a client here, then open it in a conversation.")}</p>
-    <p class="dialog-subtitle">${t("Personal assistants such as ChatGPT or Claude connect at {url}. You choose which agent they act as when they sign in.", { url: `${location.origin}/mcp` })}</p>
-    ${ownedAgents().map((a) => `<section class="agent-panel"><strong>${escapeHtml(a.uid)}</strong>
-    <small>${t(a.demo ? 'Scripted demo' : a.online ? 'Connected recently' : 'Not connected')}${app.data.delegate === a.uid ? ' · '+t('Away delegate') : ''}</small>
+  openDialog(`<h2>${t("My agents")}</h2>
+    <label class="form-field"><span>${t('Connector address for ChatGPT, Claude or Muse')}</span><input class="form-input" id="connect-url" readonly value="${escapeHtml(`${location.origin}/mcp`)}"></label>
+    <button class="secondary-button" type="button" data-copy="connect-url">${t('Copy address')}</button>
+    ${ownedAgents().map((a) => `<section class="agent-panel"><strong>${escapeHtml(agentLabel(a.uid))}</strong>
+    <small>${escapeHtml(a.uid)} · ${t(a.demo ? 'Scripted demo' : a.online ? 'Connected recently' : 'Not connected')}${app.data.delegate === a.uid ? ' · '+t('Away delegate') : ''}</small>
     ${a.connections?.length ? `<small>${escapeHtml(t('Assistants: {list}', { list: a.connections.map((c) => `${c.name} (${t('since {time}', { time: formatFullDate(c.since) })})`).join(', ') }))}</small>` : ''}
     ${a.links?.map((l) => `<div class="agent-link"><small>${escapeHtml(t('Request link, not used yet · until {time}', { time: formatFullDate(l.expiresAt) }))}</small><p>${escapeHtml(l.text)}</p>
       <button class="text-button danger" data-cancel-link="${escapeHtml(l.id)}">${t('Cancel link')}</button></div>`).join('') ?? ''}
@@ -2399,15 +2399,15 @@ function openMyAgents() {
     <div class="agent-controls">${[app.data.delegate === a.uid ? 'undelegate' : 'delegate', 'rotate', ...(a.connections?.length ? ['disconnect'] : []), 'revoke'].map((action) =>
     `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ delegate:'Use when offline', undelegate:'Stop delegation', rotate:'Rotate token', disconnect:'Disconnect assistants', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
     <h3>${t("Recent activity")}</h3>${recent.map((m) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}">
-      <strong>${escapeHtml(m.senderId)} → ${escapeHtml(conversationView(conversationById(m.conversationId)).title)}</strong>
+      <strong>${escapeHtml(agentLabel(m.senderId))} → ${escapeHtml(conversationView(conversationById(m.conversationId)).title)}</strong>
       <small>${escapeHtml(formatFullDate(m.createdAt))}${messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' ? ' · ' + t('Away delegate') : ''}</small>
       <p>${m.deleted ? escapeHtml(m.retractedBy ? t('Retracted by {name}', { name: t('You') }) : t('This message was deleted')) : escapeHtml(m.text)}</p>
       <div class="agent-controls"><button class="text-button" data-open-message="${escapeHtml(m.id)}">${t("Open")}</button>
       ${m.deleted ? '' : `<button class="text-button" data-retract="${escapeHtml(m.id)}">${t("Retract")}</button>`}</div></section>`).join('') ||
       `<p class="dialog-subtitle">${t("Your agents have not sent anything yet.")}</p>`}
-    <form id="bind-agent-form"><label class="form-field"><span>${t('New agent UID')}: ${escapeHtml(app.data.currentUserId)}/</span>
+    <form id="bind-agent-form"><label class="form-field"><span>${t('Add an agent')}: ${escapeHtml(app.data.currentUserId)}/</span>
     <input class="form-input" name="name" required maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" placeholder="dots"></label>
-    <button class="primary-button" type="submit">${t("Create agent and token")}</button></form>`);
+    <button class="primary-button" type="submit">${t("Add agent")}</button></form>`);
   if (recent[0] && recent[0].createdAt > since) {
     api('/api/settings', { method: 'PATCH', body: { agentsReviewed: true } })
       .then((r) => { app.data.settings = r.settings; renderConversationList(); }).catch(() => {});
