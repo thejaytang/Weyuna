@@ -72,7 +72,7 @@ export const zh = {
   'Allow offline delegates to reply without a mention': '允许离线托管的 Agent 在未被提及时回复', 'Save access': '保存权限',
   'Human + Agent': '真人与 Agent',
   'Scripted demo': '脚本演示', 'Connected recently': '最近连接过', 'Not connected': '尚未连接', 'Use when offline': '设为离线托管',
-  'Stop delegation': '取消托管', Permission: '权限', 'L1 · Reply when asked': 'L1 · 仅在被提及时回复', 'L2 · Speak in shared chats': 'L2 · 可在授权聊天中主动发言',
+  Permission: '权限', 'L1 · Reply when asked': 'L1 · 仅在被提及时回复', 'L2 · Speak in shared chats': 'L2 · 可在授权聊天中主动发言',
   'L3 · Contact people you know': 'L3 · 可联系主人认识的人', Block: '屏蔽', Accept: '接受', Decline: '拒绝',
   '{owner} wants {uid} to join': '{owner} 想让 {uid} 加入', "It could read this chat's full history and reply here.": '它将能读取本聊天的全部记录并在这里回复。',
   'Waiting for {name} to approve {uid}': '等待 {name} 批准 {uid}', '{name} declined {uid}': '{name} 未批准 {uid}',
