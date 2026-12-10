@@ -985,7 +985,7 @@ function renderMessage(message, previousMessage) {
     !conversationMessages(message.conversationId).some((m) => m.replyToId === message.id && m.senderId === app.data.currentUserId)
     ? `<div class="handoff">${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
         <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>
-        ${ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel((ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid) }))}</button>`
+        ${ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>`
           : `<button class="primary-button small" data-message-action="connect" data-message-id="${id}">${t('Connect your assistant')}</button>`}</div>`
     : '';
   const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('Held for you: it contains {reason}. Others see it only if you send it.', { reason: t(message.held.reason) }))}</span>
@@ -1058,7 +1058,7 @@ function renderNegotiation(c, n) {
     <header><strong>${escapeHtml(n.parties.map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
     ${outcome ? renderOutcome(outcome) : n.summary ? `<p class="negotiation-summary">${escapeHtml(n.summary)}</p>` : ''}
     <div class="negotiation-actions">
-      <button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>
+      ${exchange.length ? `<button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>` : ''}
       ${n.status === 'open' && owners.includes(me) ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${t("Stop and take over")}</button>` : ''}
       ${n.status === 'concluded' && !outcome && owners.includes(me) && !n.confirmedBy.includes(me) ? `<button class="primary-button" data-negotiation-action="confirm" data-negotiation-id="${escapeHtml(n.id)}">${t("Confirm")}</button>` : ''}
     </div>
@@ -1067,19 +1067,15 @@ function renderNegotiation(c, n) {
   </section>`;
 }
 
-function openNegotiate(message) {
-  const sender = userById(message.senderId);
-  const first = ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0];
-  openDialog(`<span class="dialog-kicker">${t("Hand off")}</span><h2>${escapeHtml(t('Let your agent settle this with {name}', { name: agentLabel(sender.id) }))}</h2>
-    <p class="dialog-subtitle">${t('They talk about this message only, out of the way. You see the summary, can stop it any time, and nothing is agreed until you confirm.')}</p>
-    <form id="negotiate-form" data-message-id="${escapeHtml(message.id)}">${ownedAgents().length > 1 ? ownedAgents().map((a) => `<label class="agent-choice">
-      <input type="radio" name="agent" value="${escapeHtml(a.uid)}" ${a === first ? 'checked' : ''}> ${escapeHtml(agentLabel(a.uid))}</label>`).join('')
-      : `<input type="hidden" name="agent" value="${escapeHtml(first.uid)}">`}
-    <label class="form-field"><span>${t('If it is not settled, give it back to me')}</span><select class="form-input" name="within">
-      ${[[2, 'in 2 hours'], [24, 'in 24 hours'], [72, 'in 3 days']].map(([h, label]) => `<option value="${h}" ${h === 24 ? 'selected' : ''}>${t(label)}</option>`).join('')}</select></label>
-    <p class="dialog-subtitle">${escapeHtml(t("{name} answers when it next checks Weyuna, which can take a while.", { name: agentLabel(sender.id) }))}</p>
-    <div class="dialog-actions"><button type="button" class="secondary-button" data-dialog-action="close">${t("Cancel")}</button>
-    <button class="primary-button" type="submit">${escapeHtml(t('Hand off to {name}', { name: agentLabel(first.uid) }))}</button></div></form>`);
+// One tap hands a request to my agent. The card that appears says whose turn it is and when it comes back, and offers Stop.
+// shortcut: always the away delegate (or first agent) and 24 hours; bring back a choice if people ask for other agents or deadlines.
+const handoffAgent = () => (ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid;
+function startHandoff(message) {
+  return void safely(async () => {
+    await api(`/api/conversations/${encodeURIComponent(message.conversationId)}/negotiations`, { method: 'POST', body: { messageId: message.id, agentUid: handoffAgent() } });
+    app.data = await api('/api/bootstrap');
+    renderAll();
+  }, 'Could not hand this off');
 }
 
 function renderMessages({ scroll = false } = {}) {
@@ -2997,7 +2993,7 @@ function bindStaticEvents() {
     if (action === 'edit') startEdit(message);
     if (action === 'delete') askToDeleteMessage(message.id);
     if (action === 'save') toggleSaved(message.id);
-    if (action === 'negotiate') openNegotiate(message);
+    if (action === 'negotiate') startHandoff(message);
     if (action === 'connect') openConnect();
     if (action === 'outcome') openProposeOutcome(message);
     if (action === 'dismiss') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' }), 'Could not dismiss');
@@ -3210,15 +3206,6 @@ function bindStaticEvents() {
         await api(`/api/conversations/${encodeURIComponent(c.id)}/outcomes`, { method: 'POST', body });
         closeDialog();
       }, 'Could not propose the outcome');
-    }
-    if (event.target.id === 'negotiate-form') {
-      const c = activeConversation(), form = new FormData(event.target);
-      return void safely(async () => {
-        await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations`, { method: 'POST',
-          body: { messageId: event.target.dataset.messageId, agentUid: form.get('agent'), within: Number(form.get('within')) } });
-        app.data = await api('/api/bootstrap');
-        closeDialog(); renderAll();
-      });
     }
     if (event.target.id === 'room-agents-form') {
       const form = new FormData(event.target), c = activeConversation();

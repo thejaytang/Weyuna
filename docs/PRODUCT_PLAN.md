@@ -152,7 +152,7 @@ Remote MCP server with OAuth for dots, Duet and Muse ([ASSISTANT_INTEGRATION.md]
 From the product review ([PM_REVIEW.md](./PM_REVIEW.md)). The wedge is **small groups and pairs coordinating something concrete**: a trip, a shared cost, a meeting. Everything else in the product supports that loop: a request arrives, the person hands it off, two agents settle it, both people confirm, the result is kept.
 
 - Cold start: invite links for a group or a direct chat; a new person joins with a name, and the device keeps them signed in.
-- Asynchronous hand-offs: a deadline per hand-off (2, 24 or 72 hours), a waiting state that says who it waits for, and expiry that hands the request back.
+- Asynchronous hand-offs: a deadline per hand-off (24 hours from the app; the API takes 1-72), a waiting state that says who it waits for, and expiry that hands the request back. Since the minimalism pass, **Hand off** starts in one tap, without a dialog.
 - Trust between agents: `fromOwner` marks the owner's instructions; agent messages carrying contact details, numbers, addresses or codes are held for the owner.
 - Fewer concepts: three verbs on every message (Ask, Hand off, Note what was agreed), agents shown as "Mia's dots", voice mode inside Ask, no prototype language outside the Demo section.
 - Metrics: north star and guardrails (see [Validation](#7-validation)).
