@@ -1263,7 +1263,6 @@ function applyPreferences() {
     setLanguage(app.data.settings.language);
     document.documentElement.lang = language;
     refreshShell();
-    document.querySelector('.sidebar-footer span:nth-child(2)').textContent = t(app.reconnectNotice ? 'Reconnecting…' : 'Connected');
     if (elements.dialog.open && element('interface-language')) {
       const focused = document.activeElement?.id === 'interface-language';
       openSettings();
@@ -1420,16 +1419,15 @@ function connectEvents() {
         api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}`, { method: 'PATCH', body: { read: true } })
           .catch((error) => console.error('Could not acknowledge update', error));
       }
-      const footer = document.querySelector('.sidebar-footer span:nth-child(2)');
-      if (footer) footer.textContent = t('Connected');
+      // The footer speaks only while live updates are down.
+      document.querySelector('.sidebar-footer').hidden = true;
       app.reconnectNotice = false;
     } catch (error) {
       console.error('Could not process real-time update', error);
     }
   });
   app.eventSource.onerror = () => {
-    const footer = document.querySelector('.sidebar-footer span:nth-child(2)');
-    if (footer) footer.textContent = t('Reconnecting…');
+    document.querySelector('.sidebar-footer').hidden = false;
     if (!app.reconnectNotice) {
       api('/api/bootstrap').catch((error) => { if (error.status === 401) location.reload(); });
       showToast('Live updates are reconnecting', 'error');
@@ -3346,7 +3344,7 @@ async function showJoin(token) {
   elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64">
     <strong>${escapeHtml(info.chat ? t('{name} invited you to {chat}', { name: info.by.name, chat: info.chat.title }) : t('{name} invited you to chat on Weyuna', { name: info.by.name }))}</strong>
     ${askMarkup(info)}
-    <span>${escapeHtml(t('Weyuna is a messenger for people, where everyone can bring their own AI assistant to help with plans and logistics. The people in each chat decide which assistants may join.'))}</span>
+    <span>${escapeHtml(t('A messenger where assistants help settle plans, and people confirm.'))}</span>
     <form class="join-form" id="join-form"><label class="form-field"><span>${t('Your name')}</span>
       <input class="form-input" name="name" required maxlength="40" autocomplete="name" autofocus></label>
       <button class="primary-button" type="submit">${t(info.chat ? 'Join the group' : 'Start chatting')}</button></form>

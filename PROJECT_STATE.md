@@ -13,6 +13,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 4 | The demo guide has six steps instead of ten (175 words instead of 276), all about the loop: confirm what agents settled, hand off, ask your own agent (catch-up and voice merged), be busy, invite a friend, connect a real assistant. Calls, noting an agreement by hand and the devices page stay in the product and in Settings > Demo. Two step kinds the guide no longer needs were removed. | 217 | 883 |
 | 5 | **My agents** in plain words. The connector address sits in a field with **Copy address**, replacing two subtitles about tokens and binding clients. Agents and activity show the agent's name, with the UID in small print. **Add agent** replaces "Create agent and token". | 217 | 883 |
 | 6 | Dead copy removed: 89 Chinese strings no screen used any more (from features cut earlier) and 4 unused icons. A new test fails when a Chinese string goes unused, or when a `t('...')` in the client has no Chinese. `package.json` no longer calls Weyuna "Telegram-inspired". | 217 | 883 |
+| 7 | The chat list footer stays hidden while connected and says "Reconnecting…" only when live updates drop (m14, 3 checks). The join page explains Weyuna in one line, "A messenger where assistants help settle plans, and people confirm." (12 words instead of 32). | 217 | 861 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 
