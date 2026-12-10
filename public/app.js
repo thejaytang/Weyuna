@@ -653,13 +653,16 @@ function assistAgent(c) {
   return mine.includes(app.data.delegate) ? app.data.delegate : mine[0];
 }
 
+// Once answered, the private note names the agent, says only I see it, shows what it was about and dismisses both;
+// the request line stays only for a question in my own words.
 function renderAssistRequest(m) {
   const target = messageById(m.assist.targetId ?? m.assist.sourceId), answered = app.data.messages.some((v) => v.replyToId === m.id);
+  if (answered && m.assist.kind !== 'ask') return '';
   return `<div class="assist-request" id="message-${escapeHtml(m.id)}">${icon('lock')}
     <span>${escapeHtml(t(ASSIST_ASKED[m.assist.voice ? 'voice' : m.assist.kind], { uid: agentLabel(m.assist.agentUid) }))}${answered ? '' : ` · ${t('waiting')}`}</span>
     ${m.assist.kind === 'ask' ? `<span class="assist-question" title="${escapeHtml(m.text)}">${escapeHtml(m.text)}</span>` : ''}
     ${target ? `<button class="assist-target" data-jump-message="${escapeHtml(target.id)}">${escapeHtml(previewForMessage(target))}</button>` : ''}
-    <button class="icon-button small" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button>
+    ${answered ? '' : `<button class="icon-button small" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button>`}
   </div>`;
 }
 
@@ -927,7 +930,7 @@ function renderMessage(message, previousMessage) {
   const priv = Boolean(message.privateTo), request = priv && reply?.assist ? reply : null;
   const held = priv && message.held && !message.deleted;
   const noteExtras = priv && !message.deleted ? [
-    ...(message.cites || []).map(messageById).filter(Boolean).map((m) => `<button class="cite-chip" data-jump-message="${escapeHtml(m.id)}">${escapeHtml(`${shortByline(m)}: ${previewForMessage(m)}`)}</button>`),
+    ...[...new Set([request?.assist.targetId, ...(message.cites || [])])].map(messageById).filter(Boolean).map((m) => `<button class="cite-chip" data-jump-message="${escapeHtml(m.id)}">${escapeHtml(`${shortByline(m)}: ${previewForMessage(m)}`)}</button>`),
     request?.assist.kind === 'draft' ? `<button class="primary-button small" data-use-draft="${escapeHtml(message.id)}">${t('Use draft')}</button>` : '',
     request?.assist.kind === 'recap' && messageById(request.assist.sourceId) && recapOpen(messageById(request.assist.sourceId))
       ? `<button class="primary-button small" data-propose-recap="${escapeHtml(request.assist.sourceId)}">${t('Use as recap')}</button>` : '',
