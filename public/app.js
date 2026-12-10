@@ -1973,14 +1973,10 @@ function bindApp() {
 const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-trip', title: 'Confirm what two agents settled', body: "Leo's agent and dots settled Mia's train. Their exchange stays folded; the summary waits at the top of the chat until you confirm it." },
   { as: 'mia', chat: 'chat-trip', title: 'Hand off a request', body: "Leo's agent asks about the cabin money. Tap Hand off to dots: the agents take turns, the card shows whose turn it is, and nothing is agreed until you confirm." },
-  { as: 'ava', chat: 'chat-trip', title: 'Invite a friend', body: 'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.' },
-  { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent privately', body: 'Tap Ask dots for a catch-up, or the sparkles on a message. Only you see the answer.' },
-  { as: 'mia', chat: 'chat-mia', title: 'Talk to your agent', body: 'Tap Ask dots, then Talk to dots, and ask "What did I miss?". dots answers aloud; talk over it to interrupt.' },
+  { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent', body: 'Tap Ask dots for a catch-up, or Talk to dots and ask "What did I miss?" aloud. Only you see or hear the answer.' },
   { as: 'mia', open: 'status', title: 'Be busy and let your agent answer', body: 'Set a busy status as Mia, then write to Mia as Ava. dots answers for Mia, and Mia reviews it later.' },
-  { as: 'ava', chat: 'chat-studio', title: 'Note what was agreed', body: 'On any message, tap the check to note a decision, plan or task. It counts once everyone named confirms it.' },
-  { both: true, chat: 'chat-mia', title: 'Call with a private brief', body: "Open the other person in a second window, then call. Each person's own agent briefs them first and drafts a recap after." },
+  { as: 'ava', chat: 'chat-trip', title: 'Invite a friend', body: 'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.' },
   { as: 'mia', open: 'agents', title: 'Connect a real assistant', body: 'My agents shows the address an assistant connects to. You choose which agent it acts as.' },
-  { devices: true, title: 'See it on every device', body: 'The same account on a phone and a computer, side by side: iPhone or Android, Mac or Windows.' },
 ];
 
 // The other loopback name has its own cookies, so a second window can be signed in as someone else.
@@ -1997,23 +1993,18 @@ function switchPerson(uid, step) {
 
 function openDemoGuide() {
   const me = app.data.currentUserId, people = new Map(app.demo.map((p) => [p.uid, p.name]));
-  const other = app.demo.find((p) => p.uid !== me);
-  const steps = DEMO_STEPS.map((step, i) => [step, i]).filter(([step]) => step.both || step.devices || people.has(step.as));
+  const steps = DEMO_STEPS.map((step, i) => [step, i]).filter(([step]) => people.has(step.as));
   openDialog(`<span class="dialog-kicker">${t('Demo mode')}</span><h2>${t('Demo guide')}</h2>
     <p class="dialog-subtitle">${escapeHtml(t('You are {name}. People stay in charge; agents act for them.', { name: people.get(me) || me }))}</p>
     <ol class="demo-steps">${steps.map(([step, i]) => `<li class="demo-step">
       <span class="setting-copy"><strong>${t(step.title)}</strong><small>${t(step.body)}</small></span>
-      ${step.devices ? `<button class="secondary-button" type="button" data-demo-step="${i}">${t('Open')}</button>` : step.both
-        ? (other ? `<button class="secondary-button" type="button" data-demo-step="${i}">${escapeHtml(t('Open {name}', { name: other.name }))}</button>` : '')
-        : `<button class="${step.as === me ? 'primary-button' : 'secondary-button'}" type="button" data-demo-step="${i}">${escapeHtml(step.as === me ? t('Go') : t('As {name}', { name: people.get(step.as) }))}</button>`}
+      <button class="${step.as === me ? 'primary-button' : 'secondary-button'}" type="button" data-demo-step="${i}">${escapeHtml(step.as === me ? t('Go') : t('As {name}', { name: people.get(step.as) }))}</button>
     </li>`).join('')}</ol>
     <p class="dialog-subtitle">${t('Settings > Demo has this guide, switching people and reset.')}</p>`);
 }
 
 function runDemoStep(step) {
-  if (step.devices) return void (location.href = '/devices.html');
-  if (!step.both && step.as !== app.data.currentUserId) return switchPerson(step.as, step);
-  if (step.both) window.open(secondWindow(app.demo.find((p) => p.uid !== app.data.currentUserId).uid), '_blank', 'noopener');
+  if (step.as !== app.data.currentUserId) return switchPerson(step.as, step);
   closeDialog();
   if (step.open === 'status') return openStatusEditor();
   if (step.open === 'agents') return openMyAgents();

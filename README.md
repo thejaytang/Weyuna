@@ -114,7 +114,7 @@ Run `npm run demo`, continue as Mia and open **Ava Chen**. Press **Ask dots** in
 
 ### Try it on every device
 
-In demo mode, open **Settings > Demo > See it on every device** (or `/devices.html`). The same account runs live in a phone frame and a computer window; switch the phone between iPhone and Android and the window between Mac and Windows. Send a message in one and it appears in the other. The frames preview each system's conventions in your browser.
+In demo mode, open **Settings > Demo > Every device** (or `/devices.html`). The same account runs live in a phone frame and a computer window; switch the phone between iPhone and Android and the window between Mac and Windows. Send a message in one and it appears in the other. The frames preview each system's conventions in your browser.
 
 To install Weyuna on this computer, open **Settings > App**: Chrome and Edge show **Install**; Safari on a Mac uses **File > Add to Dock**. On a phone, Chrome on Android offers **Install app**, and on iOS you **Add to Home Screen** from the Share menu. Phones need to reach the server over HTTPS for installing, offline use and the microphone; the local demo runs only on this computer, so real phones are not set up yet.
 

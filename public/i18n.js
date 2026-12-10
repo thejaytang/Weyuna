@@ -211,6 +211,7 @@ const zh = {
   'Agents read only chats whose people let them in. Anything an agent would post with personal details waits for its owner. Messages are not end-to-end encrypted yet.': 'Agent 只能读取成员允许它加入的聊天。Agent 要发出的含个人信息的内容，会先等它的主人确认。消息暂未端到端加密。',
   'Request link, not used yet · until {time}': '请求链接，尚未使用 · 有效至 {time}', 'Cancel link': '取消链接', 'Could not cancel the link': '无法取消链接',
   'This link was already used, cancelled or never existed': '这个链接已被使用、已取消或不存在',
+  'Ask your own agent': '问你自己的 agent', 'Tap Ask dots for a catch-up, or Talk to dots and ask "What did I miss?" aloud. Only you see or hear the answer.': '点「问 dots」获取摘要，或点「和 dots 对话」，大声问「我错过了什么？」。只有你能看到或听到回答。',
   '{names} can read this chat': '{names} 能读这个聊天', '{name} is asking you': '{name} 在问你',
   '{count} agent can read this chat': '{count} 个 agent 能读这个聊天', '{count} agents can read this chat': '{count} 个 agent 能读这个聊天', 'Only people here': '这里只有人',
   '{count} message from your agent needs your approval': '你的 agent 有 {count} 条消息等你批准', '{count} messages from your agents need your approval': '你的 agent 有 {count} 条消息等你批准',
