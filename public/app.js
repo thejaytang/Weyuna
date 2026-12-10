@@ -231,8 +231,8 @@ function openAgentProfile(uid) {
   const abilities = [TIER_ABILITIES[a.tier], a.delegate && t('Answers for {name} while they are away', { name: owner }),
     t('Helps {name} privately: catch-up, explain, translate, draft', { name: owner })].filter(Boolean);
   openDialog(`<span class="dialog-kicker">${escapeHtml(t(a.ownerUid === me ? 'Your agent' : "{owner}'s agent", { owner }))}</span>
-    <h2>${escapeHtml(uid)}</h2>
-    <p class="dialog-subtitle">${escapeHtml([`L${['reply', 'speak', 'contact'].indexOf(a.tier) + 1}`, replySpeed(a), a.demo && t('Scripted demo')].filter(Boolean).join(' · '))}</p>
+    <h2>${escapeHtml(agentLabel(uid))}</h2>
+    <p class="dialog-subtitle">${escapeHtml([uid, replySpeed(a), a.demo && t('Scripted demo')].filter(Boolean).join(' · '))}</p>
     <h3>${t('What it can do')}</h3><ul class="agent-abilities">${abilities.map((v) => `<li>${escapeHtml(t(v))}</li>`).join('')}</ul>
     <h3>${t('Chats it is in with you')}</h3><p>${chats.map((c) => escapeHtml(conversationView(c).title)).join(' · ') || t('None')}</p>
     <p class="dialog-subtitle">${escapeHtml(t('{name} answers for what it says and can retract it.', { name: owner }))}</p>`);

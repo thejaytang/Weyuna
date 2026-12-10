@@ -21,6 +21,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 12 | The details pane shows only what is not shown elsewhere: who it is (name, @handle, description), shared images when there are any, and a group's members. Gone: Search, Call and Video (the header has them), **Agents with access** (the strip has it, and it showed UIDs), the member count said a third time, the members of a direct chat, mute, pin and archive (the chat menu has them), and "Not a Telegram account" prototype text. A direct chat's pane falls from 55 words to 14, the trip group's from 67 to 32. | 202 | 850 |
 | 13 | Leftover prototype wording is gone. The voice-note bar no longer calls a real recording "simulated", and its hint, which repeated the send button, is removed. The page description says what Weyuna is now. | 202 | 850 |
 | 14 | Contacts: the A–Z jump bar appears only from 20 contacts on, and a contact's agents are listed by name ("Mia's dots") without the L1/L2 tier codes. | 202 | 850 |
+| 15 | An agent's profile card is titled with its name ("Mia's dots"), with the UID in the subtitle, and drops the L1/L2/L3 code; the abilities list already says in words what it may do. No tier code remains on screen except in the tier picker in My agents, which uses plain sentences. | 202 | 850 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 
