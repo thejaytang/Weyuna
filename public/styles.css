@@ -603,7 +603,7 @@ button:disabled {
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
-.text-button { padding: 5px 6px; color: var(--accent); font-size: 14px; font-weight: 600; background: transparent; border-radius: 8px; }
+.text-button { padding: 5px 6px; color: var(--accent); font-size: 14px; font-weight: 600; background: transparent; border-radius: 8px; text-decoration: none; }
 
 
 .text-button.danger {
@@ -1585,33 +1585,6 @@ button:disabled {
   opacity: 0;
 }
 
-.theme-options {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-top: 9px;
-}
-.theme-card { position: relative; display: grid; gap: 8px; min-height: 84px; place-items: center; padding: 12px 8px; color: var(--text-soft); font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-raised); }
-.theme-card.is-active { color: var(--text); border-color: var(--text); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--text); }
-
-
-.theme-swatch {
-  display: flex;
-  width: 52px;
-  height: 31px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: white;
-}
-.theme-swatch::before { width: 13px; height: 100%; background: #efede8; content: ""; }
-.theme-swatch::after { width: 19px; height: 8px; margin: 8px 0 0 7px; border-radius: 3px; background: #1d1b18; content: ""; }
-.theme-card[data-theme="dark"] .theme-swatch { background: #1a1a18; }
-.theme-card[data-theme="dark"] .theme-swatch::before { background: #232321; }
-.theme-card[data-theme="dark"] .theme-swatch::after { background: #ecebe7; }
-.theme-card[data-theme="system"] .theme-swatch { background: linear-gradient(90deg, white 50%, #1a1a18 50%); }
-
-
 .contact-grid {
   display: grid;
   gap: 6px;
@@ -1829,27 +1802,6 @@ button:disabled {
     transform: translateY(9px);
     opacity: 0;
   }
-}
-
-:root.compact .conversation-row {
-  min-height: 61px;
-  padding-top: 7px;
-  padding-bottom: 7px;
-}
-
-:root.compact .avatar {
-  width: 42px;
-  height: 42px;
-}
-
-:root.compact .message-bubble {
-  padding-top: 7px;
-  padding-bottom: 5px;
-}
-
-:root.compact .message-row {
-  margin-top: 2px;
-  margin-bottom: 2px;
 }
 
 @media (max-width: 1080px) {
@@ -2319,6 +2271,7 @@ a.setting-row { color: inherit; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .app-dialog[open] { animation: none; } }
 
 /* Coordination loop: hand-off on an agent's request, held messages, invites, metrics. */
+.settings-note { margin:8px 0 0; color:var(--text-soft); font-size:13px; line-height:1.5; }
 .handoff { display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:fit-content; max-width:560px; margin-top:6px; padding:10px 12px; border:1px solid var(--agent-line); border-radius:var(--radius-md); background:var(--agent-soft); font-size:14px; }
 .handoff > svg { width:16px; height:16px; color:var(--agent); flex:none; }
 .handoff > span { flex:1 1 auto; color:var(--text); }

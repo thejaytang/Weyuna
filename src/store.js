@@ -333,7 +333,6 @@ function makeSeed() {
     ],
     settings: {
       theme: 'light',
-      compact: false,
       sound: true,
       demoReplies: true,
       desktopNotifications: false,
@@ -492,7 +491,7 @@ export class Store {
   preferences(uid = this.viewer) {
     this.state.preferences ||= {};
     const settings = uid === this.state.currentUserId ? this.state.settings :
-      (this.state.preferences[uid] ||= { theme: 'light', compact: false, sound: true, demoReplies: true });
+      (this.state.preferences[uid] ||= { theme: 'light', sound: true, demoReplies: true });
     settings.language ??= 'en';
     settings.readReceipts ??= true;
     settings.callBriefs ??= true;
@@ -1349,7 +1348,7 @@ export class Store {
       if (allowedThemes.includes(input.theme)) settings.theme = input.theme;
       if (input.language !== undefined) settings.language = input.language;
       if (input.agentsReviewed === true) settings.agentsReviewedAt = new Date().toISOString();
-      for (const key of ['compact', 'sound', 'demoReplies', 'desktopNotifications', 'readReceipts', 'callBriefs']) {
+      for (const key of ['sound', 'demoReplies', 'desktopNotifications', 'readReceipts', 'callBriefs']) {
         if (typeof input[key] === 'boolean') settings[key] = input[key];
       }
       return settings;

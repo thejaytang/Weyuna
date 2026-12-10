@@ -51,7 +51,6 @@ const iconPaths = {
   moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>',
   monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
   volume: '<path d="M11 5 6 9H2v6h4l5 4ZM15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/>',
-  compact: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   'check-circle': '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
   alert: '<path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
   download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
@@ -1281,7 +1280,6 @@ function applyPreferences() {
     theme === 'dark' ||
     (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.documentElement.classList.toggle('compact', Boolean(app.data.settings.compact));
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute('content', dark ? '#141412' : '#f7f6f3');
@@ -1811,10 +1809,12 @@ function openSaved() {
 function openSettings() {
   const settings = app.data.settings;
   const user = currentUser();
+  const toggle = (key, label, on) => `<label class="setting-row"><strong class="setting-copy">${t(label)}</strong>
+    <span class="switch-control"><input type="checkbox" ${key} ${on ? 'checked' : ''} /><span class="switch"></span></span></label>`;
+  const choose = (id, label, value, options) => `<label class="setting-row" for="${id}"><strong class="setting-copy">${t(label)}</strong>
+    <select class="form-input" id="${id}" style="width:auto">${options.map(([v, text, lang]) => `<option value="${v}"${lang ? ` lang="${lang}"` : ''}${v === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
   openDialog(`
-    <span class="dialog-kicker">${t("Preferences")}</span>
     <h2>${t("Settings")}</h2>
-
     <div class="settings-profile-card">
       ${avatarMarkup({ ...user, round: true })}
       <span class="settings-profile-copy">
@@ -1825,92 +1825,39 @@ function openSettings() {
     </div>
     <button class="setting-row status-row" type="button" data-dialog-action="status">${icon('bell')}
       <span class="setting-copy"><strong>${t('Status')}</strong><small>${escapeHtml(statusText(activeStatus(user)) || t('Let people know when you are busy'))}</small></span></button>
-    <button class="primary-button" type="button" data-my-agents>${t("My agents")}</button>
+    <button class="setting-row status-row" type="button" data-my-agents>${icon('sparkles')}
+      <span class="setting-copy"><strong>${t('My agents')}</strong><small>${t('What your assistants can do, and what they did')}</small></span></button>
     ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
       href="data:text/plain;charset=utf-8,${encodeURIComponent(localStorage.getItem('weyuna.key'))}">${icon('download')}
       <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('You joined with a link, so this device holds your only key. Keep the file to sign in again on any device.')}</small></span></a>` : ''}
-    <button class="secondary-button" type="button" data-dialog-action="logout">${t("Sign out")}</button>
     <section class="settings-section">
-      <label class="setting-row" for="interface-language">${icon('globe')}
-        <strong class="setting-copy">${t('Language')}</strong>
-        <select class="form-input" id="interface-language" style="width:auto">
-          <option value="zh-CN" lang="zh-CN"${language === 'zh-CN' ? ' selected' : ''}>简体中文</option>
-          <option value="en" lang="en"${language === 'en' ? ' selected' : ''}>English</option>
-        </select>
-      </label>
-    </section>
-    <section class="settings-section">
-      <h3>${t("Appearance")}</h3>
-      <div class="theme-options">
-        ${['light', 'dark', 'system']
-          .map(
-            (theme) => `
-              <button class="theme-card${settings.theme === theme ? ' is-active' : ''}" data-theme-option="${theme}" type="button">
-                <span class="theme-swatch"></span>
-                <span>${t(theme[0].toUpperCase()+theme.slice(1))}</span>
-              </button>`,
-          )
-          .join('')}
-      </div>
-      <label class="setting-row">
-        ${icon('compact')}
-        <span class="setting-copy"><strong>${t("Compact density")}</strong><small>${t("Show more conversations and messages at once.")}</small></span>
-        <span class="switch-control"><input type="checkbox" data-setting="compact" ${settings.compact ? 'checked' : ''} /><span class="switch"></span></span>
-      </label>
-    </section>
-    <section class="settings-section">
-      <h3>${t("App")}</h3>
-      <div class="setting-row">${icon('download')}
-        <span class="setting-copy"><strong>${t('Install Weyuna')}</strong><small>${escapeHtml(t(installNote()))}</small></span>
-        ${app.installPrompt ? `<button class="primary-button" type="button" data-install>${t('Install')}</button>` : ''}
-      </div>
-      <label class="setting-row">
-        ${icon('volume')}
-        <span class="setting-copy"><strong>${t("Interface sounds")}</strong><small>${t("A soft tone for new messages while Weyuna is open.")}</small></span>
-        <span class="switch-control"><input type="checkbox" data-setting="sound" ${settings.sound ? 'checked' : ''} /><span class="switch"></span></span>
-      </label>
-      ${'Notification' in window ? `<label class="setting-row">${icon('bell')}
-        <span class="setting-copy"><strong>${t('Notifications on this device')}</strong><small>${t('New messages while Weyuna is in the background. Muted chats stay quiet.')}</small></span>
-        <span class="switch-control"><input type="checkbox" data-notify ${notifying() ? 'checked' : ''} /><span class="switch"></span></span>
-      </label>` : ''}
+      ${choose('interface-language', 'Language', language, [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']])}
+      ${choose('interface-theme', 'Theme', settings.theme, ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]))}
+      ${'Notification' in window ? toggle('data-notify', 'Notifications on this device', notifying()) : ''}
+      ${toggle('data-setting="sound"', 'Sounds while Weyuna is open', settings.sound)}
+      ${standalone() ? '' : `<div class="setting-row"><span class="setting-copy"><strong>${t('Install Weyuna')}</strong><small>${escapeHtml(t(installNote()))}</small></span>
+        ${app.installPrompt ? `<button class="primary-button" type="button" data-install>${t('Install')}</button>` : ''}</div>`}
     </section>
     <section class="settings-section">
       <h3>${t("Privacy")}</h3>
-      <label class="setting-row">
-        ${icon('check-double')}
-        <span class="setting-copy"><strong>${t("Read receipts")}</strong><small>${t("When off, others do not see when you have read their messages, and you do not see theirs.")}</small></span>
-        <span class="switch-control"><input type="checkbox" data-setting="readReceipts" ${settings.readReceipts !== false ? 'checked' : ''} /><span class="switch"></span></span>
-      </label>
-      <label class="setting-row">
-        ${icon('phone')}
-        <span class="setting-copy"><strong>${t("Call briefs and recaps")}</strong><small>${t("Your own agent privately briefs you before a call and drafts a recap after it. Nothing on the call is recorded.")}</small></span>
-        <span class="switch-control"><input type="checkbox" data-setting="callBriefs" ${settings.callBriefs !== false ? 'checked' : ''} /><span class="switch"></span></span>
-      </label>
-      <div class="setting-row">
-        ${icon('lock')}
-        <span class="setting-copy"><strong>${t("What agents can read")}</strong><small>${t("Only chats where the people in them let an agent join. Anything an agent would post with personal details waits for its owner. Messages are not end-to-end encrypted in this version.")}</small></span>
-      </div>
+      ${toggle('data-setting="readReceipts"', 'Read receipts', settings.readReceipts !== false)}
+      ${toggle('data-setting="callBriefs"', 'Call briefs and recaps from your agent', settings.callBriefs !== false)}
+      <p class="settings-note">${t('Agents read only chats whose people let them in. Anything an agent would post with personal details waits for its owner. Messages are not end-to-end encrypted yet.')}</p>
     </section>
     ${app.demo?.some((p) => p.uid === user.id) ? `<section class="settings-section">
       <h3>${t("Demo")}</h3>
       <button class="setting-row status-row" type="button" data-demo-guide>${icon('sparkles')}
         <span class="setting-copy"><strong>${t('Demo guide')}</strong><small>${t('What to try, and as whom.')}</small></span></button>
-      ${app.demo.filter((p) => p.uid !== user.id).map((p) => `<div class="setting-row">${icon('users')}
-        <span class="setting-copy"><strong>${escapeHtml(p.name)}</strong><small>${t('See the same chats from their side.')}</small></span>
+      ${app.demo.filter((p) => p.uid !== user.id).map((p) => `<div class="setting-row">
+        <strong class="setting-copy">${escapeHtml(t('See it as {name}', { name: p.name }))}</strong>
         <button class="secondary-button" type="button" data-demo-as="${escapeHtml(p.uid)}">${t('Switch')}</button>
         <a class="secondary-button" target="_blank" href="${escapeHtml(secondWindow(p.uid))}">${t('Second window')}</a></div>`).join('')}
-      <a class="setting-row status-row" href="/devices.html">${icon('monitor')}
-        <span class="setting-copy"><strong>${t('See it on every device')}</strong><small>${t('The same account on a phone and a computer, side by side: iPhone or Android, Mac or Windows.')}</small></span></a>
-      <button class="setting-row status-row" type="button" data-demo-reset>${icon('channel')}
-        <span class="setting-copy"><strong>${t('Reset demo data')}</strong><small>${t('Back to the starting chats for everyone. Agents you added and connected assistants are removed.')}</small></span></button>
-      <button class="setting-row status-row" type="button" data-metrics>${icon('check-circle')}
-        <span class="setting-copy"><strong>${t('Product metrics')}</strong><small>${t('The north star and the guardrails, from this demo\'s data.')}</small></span></button>
-      <label class="setting-row">
-        ${icon('chat')}
-        <span class="setting-copy"><strong>${t("Simulated replies")}</strong><small>${t("Simulated people and demo agents answer, take turns and confirm, so every loop can be tried alone.")}</small></span>
-        <span class="switch-control"><input type="checkbox" data-setting="demoReplies" ${settings.demoReplies ? 'checked' : ''} /><span class="switch"></span></span>
-      </label>
-    </section>` : ''}`);
+      ${toggle('data-setting="demoReplies"', 'Simulated replies', settings.demoReplies)}
+      <div class="dialog-actions"><a class="text-button" href="/devices.html">${t('Every device')}</a>
+        <button class="text-button" type="button" data-metrics>${t('Product metrics')}</button>
+        <button class="text-button danger" type="button" data-demo-reset>${t('Reset demo data')}</button></div>
+    </section>` : ''}
+    <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="logout">${t("Sign out")}</button></div>`);
 }
 
 // The north star (agreed outcomes per active chat) and guardrails that rise when agents overstep.
@@ -3231,11 +3178,6 @@ function bindStaticEvents() {
       );
       return;
     }
-    const theme = event.target.closest('[data-theme-option]');
-    if (theme) {
-      saveSettings({ theme: theme.dataset.themeOption }).then(() => openSettings());
-      return;
-    }
     const deleteButton = event.target.closest('[data-delete-message]');
     if (deleteButton) deleteMessage(deleteButton.dataset.deleteMessage);
   });
@@ -3252,6 +3194,7 @@ function bindStaticEvents() {
         element('interface-language')?.focus();
       });
     }
+    if (event.target.id === 'interface-theme') return void saveSettings({ theme: event.target.value });
     const setting = event.target.closest('[data-setting]');
     if (setting) saveSettings({ [setting.dataset.setting]: setting.checked });
     const notify = event.target.closest('[data-notify]');

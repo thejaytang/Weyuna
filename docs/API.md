@@ -204,7 +204,6 @@ Updates supported settings:
 {
   "theme": "light | dark | system",
   "language": "zh-CN",
-  "compact": false,
   "sound": true,
   "demoReplies": true,
   "desktopNotifications": false,

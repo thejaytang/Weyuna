@@ -193,7 +193,7 @@ test('updates profile, settings, and conversation state', async () => {
 
   const settingsResponse = await request('/api/settings', {
     method: 'PATCH',
-    body: { theme: 'dark', compact: true, demoReplies: false },
+    body: { theme: 'dark', demoReplies: false },
   });
   assert.equal(settingsResponse.status, 200);
   assert.equal((await settingsResponse.json()).settings.theme, 'dark');
