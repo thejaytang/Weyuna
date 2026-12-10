@@ -2041,9 +2041,10 @@ button.read-ticks { cursor:pointer; }
 .incoming-brief svg { width:11px; height:11px; margin-right:4px; vertical-align:-1px; }
 
 .consent-page { display:grid; place-items:center; height:auto; min-height:100%; overflow:auto; padding:24px; box-sizing:border-box; }
-.consent-card { width:min(520px, 100%); padding:28px; border:1px solid var(--border); border-radius:20px; background:var(--surface-raised); box-shadow:var(--shadow-md); }
+/* min-width:0 on the card and fieldset: both default to their content's width, which pushed Allow off a phone screen. */
+.consent-card { width:min(520px, 100%); min-width:0; padding:28px; border:1px solid var(--border); border-radius:20px; background:var(--surface-raised); box-shadow:var(--shadow-md); }
 .consent-card h1 { margin:6px 0 8px; font-size:24px; }
-.consent-card fieldset { margin:16px 0; padding:4px 14px; border:1px solid var(--border); border-radius:14px; }
+.consent-card fieldset { min-width:0; margin:16px 0; padding:4px 14px; border:1px solid var(--border); border-radius:14px; }
 .consent-card .form-input { width:auto; min-width:0; flex:1; }
 .consent-error { color:var(--danger); }
 a.primary-button, a.secondary-button { display:inline-flex; align-items:center; text-decoration:none; }
