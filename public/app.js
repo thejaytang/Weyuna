@@ -881,7 +881,7 @@ function openRecap(lineId) {
 function openProposeOutcome(message, draft = message.text) {
   const c = conversationById(message.conversationId), me = app.data.currentUserId;
   const author = userById(message.senderId)?.ownerUid ?? message.senderId, people = message.call?.participants ?? [author];
-  openDialog(`<span class="dialog-kicker">${t(message.call ? 'Call recap' : 'Outcome')}</span><h2>${t(message.call ? 'Propose a recap' : 'Propose an outcome')}</h2>
+  openDialog(`<h2>${t(message.call ? 'Propose a recap' : 'Propose an outcome')}</h2>
     <p class="dialog-subtitle">${t(message.call ? 'Agents were not on the call; check the draft. It counts once everyone on the call confirms.' : 'It becomes agreed when everyone asked confirms.')}</p>
     <form id="outcome-form" class="outcome-form" data-message-id="${escapeHtml(message.id)}">
       <div class="outcome-kinds">${Object.entries(OUTCOME_LABELS).map(([kind, label], i) => `<label><input type="radio" name="kind" value="${kind}" ${i ? '' : 'checked'}> ${t(label)}</label>`).join('')}</div>
@@ -1705,7 +1705,6 @@ function openCalls() {
     return;
   }
   openDialog(`
-    <span class="dialog-kicker">${t("History")}</span>
     <h2>${t("Recent calls")}</h2>
     <p class="dialog-subtitle">${t("Audio and video go directly between browsers on this network. Nothing is recorded.")}</p>
     <div class="call-log">
@@ -1737,7 +1736,6 @@ function openSaved() {
     .filter((message) => !message.deleted && message.savedBy?.includes(app.data.currentUserId))
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   openDialog(`
-    <span class="dialog-kicker">${t("Personal collection")}</span>
     <h2>${t("Saved messages")}</h2>
     <p class="dialog-subtitle">${t("Bookmark useful messages from a conversation with the bookmark action.")}</p>
     <div class="saved-message-list">
@@ -1848,7 +1846,7 @@ async function openInvite(c = null) {
 
 // For someone asked by another person's agent: what to paste into their own assistant so it can answer for them.
 function openConnect() {
-  openDialog(`<span class="dialog-kicker">${t('Your assistant')}</span><h2>${t('Connect your assistant')}</h2>
+  openDialog(`<h2>${t('Connect your assistant')}</h2>
     <p class="dialog-subtitle">${t('In ChatGPT, Claude or Muse, add a connector with this address. When it asks you to sign in, give the agent it acts as a name. Then come back and tap Hand off.')}</p>
     <label class="form-field"><span>${t('Connector address')}</span><input class="form-input" id="connect-url" readonly value="${escapeHtml(`${location.origin}/mcp`)}"></label>
     <div class="dialog-actions"><button class="secondary-button" type="button" data-connect-manage>${t('My agents')}</button>
@@ -1947,7 +1945,7 @@ function switchPerson(uid, step) {
 function openDemoGuide() {
   const me = app.data.currentUserId, people = new Map(app.demo.map((p) => [p.uid, p.name]));
   const steps = DEMO_STEPS.map((step, i) => [step, i]).filter(([step]) => people.has(step.as));
-  openDialog(`<span class="dialog-kicker">${t('Demo mode')}</span><h2>${t('Demo guide')}</h2>
+  openDialog(`<h2>${t('Demo guide')}</h2>
     <p class="dialog-subtitle">${escapeHtml(t('You are {name}. People stay in charge; agents act for them.', { name: people.get(me) || me }))}</p>
     <ol class="demo-steps">${steps.map(([step, i]) => `<li class="demo-step">
       <span class="setting-copy"><strong>${t(step.title)}</strong><small>${t(step.body)}</small></span>
@@ -1966,7 +1964,7 @@ function runDemoStep(step) {
 
 function openStatusEditor() {
   const st = activeStatus(currentUser()), delegate = app.data.agents.find((a) => a.uid === app.data.delegate);
-  openDialog(`<span class="dialog-kicker">${t('Status')}</span><h2>${t('Set your status')}</h2>
+  openDialog(`<h2>${t('Set your status')}</h2>
     <p class="dialog-subtitle">${t('People see it in your chats and in Contacts.')}</p>
     <form id="status-form" class="outcome-form">
       <label>${t('Status')}<input class="form-input" name="text" maxlength="80" required value="${escapeHtml(st?.text || '')}" placeholder="${escapeHtml(t('In calls'))}"></label>
@@ -1988,20 +1986,13 @@ async function saveStatus(status) {
 function openProfileEditor() {
   const user = currentUser();
   openDialog(`
-    <span class="dialog-kicker">${t("Your account")}</span>
     <h2>${t("Edit profile")}</h2>
-    <p class="dialog-subtitle">${t("This profile belongs only to the local Weyuna demo.")}</p>
-    <div class="profile-summary">
-      ${avatarMarkup({ ...user, round: true })}
-      <h3>${escapeHtml(user.name)}</h3>
-      <p>${escapeHtml(user.bio)}</p>
-    </div>
+    <div class="profile-summary">${avatarMarkup({ ...user, round: true })}</div>
     <form id="profile-form">
       <label class="form-field"><span>${t("Display name")}</span><input class="form-input" name="name" value="${escapeHtml(user.name)}" maxlength="80" required /></label>
       <label class="form-field"><span>${t("Username")}</span><input class="form-input" name="username" value="${escapeHtml(user.username)}" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}" required /></label>
       <label class="form-field"><span>${t("Bio")}</span><textarea class="form-textarea" name="bio" maxlength="140">${escapeHtml(user.bio)}</textarea></label>
       <div class="dialog-actions">
-        <button class="secondary-button" type="button" data-dialog-action="close">${t("Cancel")}</button>
         <button class="primary-button" type="submit">${t("Save profile")}</button>
       </div>
     </form>`);
@@ -2134,8 +2125,7 @@ async function toggleReaction(messageId, emoji) {
 
 function askToDeleteMessage(messageId) {
   openDialog(`
-    <span class="dialog-kicker">${t("Delete message")}</span>
-    <h2>${t("Delete for this demo?")}</h2>
+    <h2>${t("Delete this message?")}</h2>
     <p class="dialog-subtitle">${t("The message and its attachments will be removed from local history. Replied-to messages remain as deleted placeholders.")}</p>
     <div class="dialog-actions">
       <button class="secondary-button" data-dialog-action="close">${t("Cancel")}</button>
@@ -2167,7 +2157,6 @@ function openForwardDialog(messageId) {
       return a.title.localeCompare(b.title);
     });
   openDialog(`
-    <span class="dialog-kicker">${t("Share")}</span>
     <h2>${t("Forward message")}</h2>
     <p class="dialog-subtitle">${escapeHtml(previewForMessage(message))}</p>
     <div class="contact-grid">
@@ -2967,7 +2956,7 @@ function bindStaticEvents() {
     }
     if (action === 'readers') {
       const { others, read } = readState(message), name = (uid) => escapeHtml(userById(uid)?.name || uid);
-      openDialog(`<span class="dialog-kicker">${t("Message info")}</span><h2>${t("Read by")}</h2>
+      openDialog(`<h2>${t("Read by")}</h2>
         <p>${read.map(name).join(' · ') || t('Nobody yet')}</p>
         <h3>${t("Not yet")}</h3><p>${others.filter((uid) => !read.includes(uid)).map(name).join(' · ') || t('Everyone has read it')}</p>
         <p class="dialog-subtitle">${t("Agents reading a chat never count as read.")} ${t("People who turned off read receipts are not shown.")}</p>`);
@@ -3299,8 +3288,7 @@ async function showJoin(token) {
 async function acceptInvite(token) {
   const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch(() => null);
   if (!info) return showToast('This invite link has expired', 'error');
-  openDialog(`<span class="dialog-kicker">${t('Invite')}</span>
-    <h2>${escapeHtml(info.chat ? t('{name} invited you to {chat}', { name: info.by.name, chat: info.chat.title }) : t('{name} invited you to chat on Weyuna', { name: info.by.name }))}</h2>
+  openDialog(`<h2>${escapeHtml(info.chat ? t('{name} invited you to {chat}', { name: info.by.name, chat: info.chat.title }) : t('{name} invited you to chat on Weyuna', { name: info.by.name }))}</h2>
     ${askMarkup(info)}
     <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="close">${t('Not now')}</button>
     <button class="primary-button" type="button" id="accept-invite">${t(info.chat ? 'Join the group' : 'Start chatting')}</button></div>`);

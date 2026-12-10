@@ -1567,9 +1567,7 @@ button:disabled {
 .profile-summary {
   display: grid;
   justify-items: center;
-  padding: 4px 0 17px;
-  text-align: center;
-  border-bottom: 1px solid var(--border);
+  padding: 4px 0 8px;
 }
 
 .profile-summary .avatar {
@@ -1579,8 +1577,6 @@ button:disabled {
   font-size: 22px;
   border-radius: 27px;
 }
-.profile-summary h3 { margin: 0; font-size: 20px; font-weight: 650; }
-.profile-summary p { max-width: 320px; margin: 6px 0 0; color: var(--text-soft); font-size: 14px; line-height: 1.55; }
 
 
 .call-screen {
