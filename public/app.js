@@ -41,7 +41,6 @@ const iconPaths = {
   sparkles: '<path d="m12 3 1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8Z"/><path d="m19 15 .8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8Z"/>',
   'check-double': '<path d="m3 12 4 4L17 6M9 12l4 4 8-10"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.07.07l3-3A5 5 0 0 0 13 3L11.3 4.7M14 11a5 5 0 0 0-7.07-.07l-3 3A5 5 0 0 0 11 21l1.7-1.7"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
@@ -1025,7 +1024,6 @@ function renderMessage(message, previousMessage) {
           ${replyMarkup}
           <div class="message-meta">
             ${message.editedAt ? `<span class="message-edited">${t("edited")}</span>` : ''}
-            ${!message.deleted && !who.role && Object.keys(message.delivery || {}).length ? `<button class="delivery-info" data-message-action="delivery" data-message-id="${escapeHtml(message.id)}" aria-label="${t("Agent delivery details")}" title="${t("Agent delivery details")}">${icon('info')}</button>` : ''}
             <time datetime="${escapeHtml(message.createdAt)}">${escapeHtml(formatTime(message.createdAt))}</time>
             ${outgoing && !message.deleted && !priv ? readTicks(message) : ''}
           </div>
@@ -2971,12 +2969,6 @@ function bindStaticEvents() {
         who.canEdit ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('edit')}${t('Edit')}</button>` : '',
         who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('trash')}${t(who.role ? 'Retract' : 'Delete')}</button>` : '',
       ].join(''));
-    }
-    if (action === 'delivery') {
-      const labels = { context: 'Context only', mentioned: 'Mentioned', delegation_candidate: 'Eligible offline delegate' };
-      openDialog(`<span class="dialog-kicker">${t("At send time")}</span><h2>${t("Agent delivery")}</h2>
-        <p class="dialog-subtitle">${t("These accounts had access to this message. This is not a read receipt.")}</p>
-        ${Object.entries(message.delivery || {}).map(([uid, mode]) => `<p>${escapeHtml(uid)} · ${escapeHtml(t(labels[mode] || mode))}</p>`).join('')}`);
     }
   });
 
