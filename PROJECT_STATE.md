@@ -1,5 +1,35 @@
 # Project State
 
+## 2026-12-10: Calm visual redesign
+
+**Done.**
+- The whole interface moved to the "Calm" direction the user chose from three mockups: warm neutrals, ink text, and one indigo accent used only for actions.
+- Tokens in `public/styles.css`:
+  - light and dark palettes;
+  - `--agent`, `--agent-soft` and `--agent-line` for agents;
+  - `--on-accent`, so primary buttons stay readable in dark mode;
+  - radii.
+- Text starts at 15px and never goes below 11px. The old 8–10px sizes are gone.
+- People and agents read differently:
+  - people keep bubbles; yours are ink, others' are white with a hairline;
+  - an agent's message has no bubble, only a violet rule, and a small square avatar;
+  - private notes are a dashed violet card.
+- Avatars: people are round, groups are rounded squares, agents are small squares.
+- Also restyled:
+  - shell: light rail, chat list with pill filters, header, agent strip and composer;
+  - negotiation and outcome cards;
+  - dialogs, settings, contacts, the call screen and the incoming-call card;
+  - the consent page and the sign-in screen.
+- The old navy accents and dotted backgrounds are gone. Hard-coded accent tints now derive from the tokens with `color-mix`.
+
+**Verified.**
+- `npm run check` passes; 41 tests pass.
+- Walk-throughs m1–m7 pass: 85 checks, with no page errors.
+- Screenshots were reviewed in light, dark, iPhone 13 and Chinese for:
+  - chats, the negotiation (folded and open), settings and contacts;
+  - My agents, the demo guide, the consent page;
+  - the call screen and incoming call.
+
 ## 2026-12-10: Demo mode and walk-through polish
 
 **Done.**
