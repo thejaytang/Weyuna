@@ -2401,6 +2401,8 @@ function openMyAgents() {
     ${ownedAgents().map((a) => `<section class="agent-panel"><strong>${escapeHtml(a.uid)}</strong>
     <small>${t(a.demo ? 'Scripted demo' : a.online ? 'Connected recently' : 'Not connected')}${app.data.delegate === a.uid ? ' · '+t('Away delegate') : ''}</small>
     ${a.connections?.length ? `<small>${escapeHtml(t('Assistants: {list}', { list: a.connections.map((c) => `${c.name} (${t('since {time}', { time: formatFullDate(c.since) })})`).join(', ') }))}</small>` : ''}
+    ${a.links?.map((l) => `<div class="agent-link"><small>${escapeHtml(t('Request link, not used yet · until {time}', { time: formatFullDate(l.expiresAt) }))}</small><p>${escapeHtml(l.text)}</p>
+      <button class="text-button danger" data-cancel-link="${escapeHtml(l.id)}">${t('Cancel link')}</button></div>`).join('') ?? ''}
     <label class="form-field"><span>${t("What it may do without asking you")}</span><select class="form-input" data-agent-tier="${escapeHtml(a.uid)}">${['reply', 'speak', 'contact'].map((v) =>
       `<option value="${v}" ${a.tier === v ? 'selected' : ''}>${t(({ reply: 'Answer only when someone asks it', speak: 'Also speak up in chats you opened to it', contact: 'Also start chats with people you know' })[v])}</option>`).join('')}</select></label>
     <div class="agent-controls">${[app.data.delegate === a.uid ? 'undelegate' : 'delegate', 'rotate', ...(a.connections?.length ? ['disconnect'] : []), 'revoke'].map((action) =>
@@ -3118,6 +3120,12 @@ function bindStaticEvents() {
     }
     const retract = event.target.closest('[data-retract]');
     if (retract) return askToDeleteMessage(retract.dataset.retract);
+    const cancelLink = event.target.closest('[data-cancel-link]');
+    if (cancelLink) return void safely(async () => {
+      await api(`/api/invites/${cancelLink.dataset.cancelLink}`, { method: 'DELETE' });
+      app.data = await api('/api/bootstrap');
+      openMyAgents();
+    }, 'Could not cancel the link');
     const jump = event.target.closest('[data-open-message]');
     if (jump) {
       const target = messageById(jump.dataset.openMessage);

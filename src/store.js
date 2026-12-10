@@ -525,7 +525,8 @@ export class Store {
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typicalReply(s, a.uid),
-        ...(a.ownerUid === uid ? { connections: connectionsOf(s, a.uid) } : {}),
+        ...(a.ownerUid === uid ? { connections: connectionsOf(s, a.uid), links: (s.invites || []).filter((v) => v.ask?.agentUid === a.uid && Date.parse(v.expiresAt) > Date.now())
+          .map((v) => ({ id: v.hash, text: v.ask.text, expiresAt: v.expiresAt })) } : {}),
       })),
       delegate: s.delegates[uid] || null,
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
@@ -1190,7 +1191,8 @@ export class Store {
   }
 
   // Invite links are how new people arrive: a group link adds them to that group, a personal link opens a direct chat with the
-  // person who shared it. Joining needs only a name. shortcut: links last 7 days for any number of people; none can be revoked yet.
+  // person who shared it. Joining needs only a name. shortcut: plain links last 7 days for any number of people and only an agent's
+  // request link (used once) can be cancelled, by the owner in My agents; add a list of plain links if people need to revoke them.
   // ask: { agentUid, text } when an agent makes the link for its owner (see inviteWithRequest).
   async createInvite(conversationId, ask = null) {
     const c = conversationId == null ? null : this.getConversation(conversationId);
@@ -1203,6 +1205,13 @@ export class Store {
       return {};
     });
     return { token, expiresAt };
+  }
+
+  // The owner withdraws a request link their agent made, before anyone uses it. id is the stored hash, never the token.
+  async cancelInvite(id) {
+    const v = this.state.invites?.find((i) => i.hash === id && i.by === this.viewer);
+    if (!v) throw new HttpError(404, 'This link was already used, cancelled or never existed');
+    await this.commit('invite.cancelled', (s) => { s.invites = s.invites.filter((i) => i !== v); return {}; });
   }
 
   invite(token) {

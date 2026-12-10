@@ -195,4 +195,13 @@ test('an assistant makes a request link; someone new sees the request, joins, an
   const existing = (await (await ava(`/invites/${again}/accept`, 'POST', {})).json()).conversationId;
   assert.ok((await state(ava)).messages.some((m) => m.conversationId === existing && m.senderId === 'mia/dots' && m.text === 'And Ava, does Friday suit you?'));
   assert.equal((await state(ava)).conversations.filter((c) => c.type === 'direct' && c.memberIds.includes('mia')).length, 1);
+
+  // The owner sees an unused link in My agents and can cancel it; nobody else can.
+  const unused = new URL((await tool('create_request_link', { text: 'Noah, lunch on Monday?' })).result.structuredContent.link).searchParams.get('invite');
+  const [open] = (await state(mia)).agents.find((a) => a.uid === 'mia/dots').links;
+  assert.equal(open.text, 'Noah, lunch on Monday?');
+  assert.equal((await ava(`/invites/${open.id}`, 'DELETE')).status, 404);
+  assert.equal((await mia(`/invites/${open.id}`, 'DELETE')).status, 200);
+  assert.equal((await call(`/invites/${unused}`)).status, 404, 'a cancelled link no longer opens');
+  assert.deepEqual((await state(mia)).agents.find((a) => a.uid === 'mia/dots').links, []);
 });

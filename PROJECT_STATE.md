@@ -9,6 +9,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | Baseline | `d7fcae6` | 221 | 1134 |
 | 1 | The chat top says each thing once. The agent strip names the agents ("Leo's muse can read this chat") instead of a count plus a list, and **Agents** loses its count. The shelf chip shows only **Agreed (n)**, because what waits on me is already pinned above the chat. The hand-off prompt says "Leo's muse is asking you" and lets the buttons speak. The Enter-to-send hint is gone. A card waiting on me says "Waiting for you to confirm". | 220 | 1081 |
 | 2 | Settings fit on one screen of rows. Theme is one picker, replacing three cards whose previews all looked the same. Compact density is removed, along with its setting. **My agents** is a row like **Status**, and **Sign out** moves to the end. Toggles lose descriptions that only repeated their labels. The privacy note is one short paragraph. The demo tools are one row per person plus three links. | 217 | 883 |
+| 3 | Owners can always see and stop: **My agents** lists each request link an agent made that nobody has used yet, with its text and expiry, and **Cancel link**. `DELETE /api/invites/:id` only works for the owner; the id is the stored digest, never the token. Test extended; walk-through m13 (4 checks). | 217 | 883 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 
@@ -37,7 +38,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 **Limits.**
 - No real VM, Tailscale or Caddy was used. No real assistant has connected.
 - The join cap is one limit for the whole server.
-- Request links have no REST route in Agent API v1; only MCP offers them.
+- Request links have no REST route in Agent API v1; only MCP offers them. (Owners can cancel unused ones since the minimalism pass.)
 - Seeded demo people (Ava, Mia and others) are on the VM too; the owner signs in as one of them.
 
 **Next.** The owner's VM over Tailscale, to test on real devices. Then a planned public window to connect dots, Duet and Muse.

@@ -209,6 +209,8 @@ const zh = {
   'What your assistants can do, and what they did': '你的助手能做什么，做过什么', Theme: '主题', 'Sounds while Weyuna is open': 'Weyuna 打开时的提示音',
   'Call briefs and recaps from your agent': '由你的 agent 提供通话简报和回顾', 'See it as {name}': '以 {name} 的身份查看', 'Every device': '所有设备',
   'Agents read only chats whose people let them in. Anything an agent would post with personal details waits for its owner. Messages are not end-to-end encrypted yet.': 'Agent 只能读取成员允许它加入的聊天。Agent 要发出的含个人信息的内容，会先等它的主人确认。消息暂未端到端加密。',
+  'Request link, not used yet · until {time}': '请求链接，尚未使用 · 有效至 {time}', 'Cancel link': '取消链接', 'Could not cancel the link': '无法取消链接',
+  'This link was already used, cancelled or never existed': '这个链接已被使用、已取消或不存在',
   '{names} can read this chat': '{names} 能读这个聊天', '{name} is asking you': '{name} 在问你',
   '{count} agent can read this chat': '{count} 个 agent 能读这个聊天', '{count} agents can read this chat': '{count} 个 agent 能读这个聊天', 'Only people here': '这里只有人',
   '{count} message from your agent needs your approval': '你的 agent 有 {count} 条消息等你批准', '{count} messages from your agents need your approval': '你的 agent 有 {count} 条消息等你批准',

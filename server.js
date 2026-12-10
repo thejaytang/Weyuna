@@ -335,6 +335,11 @@ async function handleApi(request, response, url, store, session, origin) {
     const message = await store.toggleReaction(decodeURIComponent(reactionRoute[1]), body.emoji);
     return sendJson(response, 200, { message: store.humanMessage(message) });
   }
+  const cancelRoute = pathname.match(/^\/api\/invites\/([a-f0-9]{64})$/);
+  if (cancelRoute && method === 'DELETE') {
+    await store.cancelInvite(cancelRoute[1]);
+    return sendJson(response, 200, { ok: true });
+  }
   if (pathname === '/api/invites' && method === 'POST') {
     return sendJson(response, 201, await store.createInvite((await readJson(request, 256)).conversationId));
   }
