@@ -207,7 +207,7 @@ export const zh = {
   'Join the group': '加入群聊', 'Start chatting': '开始聊天', 'Your name': '你的名字', 'No sign-up. This device stays signed in.': '无需注册。这台设备会保持登录。',
   '{name} asks:': '{name} 问：',
   'Connect your assistant': '接入你的助手', 'Connector address': '连接器地址', 'Copy address': '复制地址', 'Copied': '已复制',
-  'In ChatGPT, Claude or Muse, add a connector with this address. When it asks you to sign in, give the agent it acts as a name. Then come back and tap Hand off.': '在 ChatGPT、Claude 或 Muse 里用这个地址添加一个连接器。它请你登录时，给它代表你的 agent 起个名字。然后回到这里点“交给 agent”。',
+  'In ChatGPT, Claude or Muse, add a connector with this address. Then come back and tap Hand off.': '在 ChatGPT、Claude 或 Muse 里用这个地址添加一个连接器，然后回到这里点“交给 agent”。',
   'This invite link has expired': '这个邀请链接已失效', 'Ask the person who sent it for a new one.': '请向发链接的人要一个新的。',
   '{name} invited you to {chat}': '{name} 邀请你加入 {chat}', '{name} invited you to chat on Weyuna': '{name} 邀请你在 Weyuna 上聊天',
   'Save your sign-in file': '保存你的登录文件', 'You joined with a link, so this device holds your only key. Keep the file to sign in again on any device.': '你是通过链接加入的，这台设备保存着你唯一的密钥。留好这个文件，就能在任何设备上重新登录。',
