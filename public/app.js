@@ -1559,9 +1559,7 @@ function renderNewConversationDialog() {
   const users = app.data.users.filter((user) => user.id !== app.data.currentUserId);
   const groupLike = draft.type !== 'direct';
   openDialog(`
-    <span class="dialog-kicker">${t("Create")}</span>
     <h2>${t("Start a conversation")}</h2>
-    <p class="dialog-subtitle">${t("Choose a direct message, a shared group, or a one-way channel.")}</p>
     <div class="dialog-tabs" role="tablist">
       ${['direct', 'group', 'channel']
         .map(
@@ -1577,7 +1575,7 @@ function renderNewConversationDialog() {
              <label class="form-field"><span>${t("Description")}</span><textarea class="form-textarea" id="new-chat-description" maxlength="280" placeholder="${t("What is this conversation for?")}">${escapeHtml(draft.description)}</textarea></label>`
           : ''
       }
-      <span class="form-label">${t(draft.type === 'channel' ? 'Add initial subscribers (optional)' : 'Choose people')}</span>
+      ${groupLike ? `<span class="form-label">${t(draft.type === 'channel' ? 'Add initial subscribers (optional)' : 'Choose people')}</span>` : ''}
       <div class="member-picker">
         ${users
           .map(
@@ -1588,15 +1586,14 @@ function renderNewConversationDialog() {
                   <strong>${escapeHtml(user.name)}</strong>
                   <small>@${escapeHtml(user.username)} · ${escapeHtml(t(user.lastSeen))}</small>
                 </span>
-                <span class="member-option-check">${icon('check')}</span>
+                ${groupLike ? `<span class="member-option-check">${icon('check')}</span>` : ''}
               </button>`,
           )
           .join('')}
       </div>
-      <div class="dialog-actions">
-        <button class="secondary-button" type="button" data-dialog-action="close">${t("Cancel")}</button>
-        <button class="primary-button" type="submit" ${draft.type !== 'channel' && !draft.memberIds.size ? 'disabled' : ''}>${t(`Create ${draft.type}`)}</button>
-      </div>
+      ${groupLike ? `<div class="dialog-actions">
+        <button class="primary-button" type="submit" ${draft.type !== 'channel' && !draft.memberIds.size ? 'disabled' : ''}>${t(draft.type === 'channel' ? 'Create channel' : 'Create group')}</button>
+      </div>` : ''}
     </form>`);
 }
 
@@ -1610,11 +1607,7 @@ async function createConversationFromDialog() {
   const draft = app.dialogDraft;
   captureNewChatDraft();
   const memberIds = [...draft.memberIds];
-  const selectedUser = userById(memberIds[0]);
-  const title =
-    draft.type === 'direct'
-      ? selectedUser?.name || 'Direct conversation'
-      : draft.title.trim();
+  const title = draft.title.trim();
   const result = await safely(
     () =>
       api('/api/conversations', {
@@ -1632,7 +1625,7 @@ async function createConversationFromDialog() {
   closeDialog();
   await loadState();
   await selectConversation(result.conversation.id);
-  showToast(`${draft.type === 'channel' ? 'Channel' : draft.type === 'group' ? 'Group' : 'Conversation'} created`);
+  showToast(`${draft.type === 'channel' ? 'Channel' : 'Group'} created`);
 }
 
 function onContactsPage() {
@@ -3091,17 +3084,15 @@ function bindStaticEvents() {
     if (type && app.dialogDraft) {
       captureNewChatDraft();
       app.dialogDraft.type = type.dataset.newChatType;
-      if (app.dialogDraft.type === 'direct') {
-        app.dialogDraft.memberIds = new Set([...app.dialogDraft.memberIds].slice(0, 1));
-      }
       return void renderNewConversationDialog();
     }
     const member = event.target.closest('[data-member-id]');
     if (member && app.dialogDraft) {
       captureNewChatDraft();
       const id = member.dataset.memberId;
-      if (app.dialogDraft.type === 'direct') app.dialogDraft.memberIds = new Set([id]);
-      else if (app.dialogDraft.memberIds.has(id)) app.dialogDraft.memberIds.delete(id);
+      // A direct chat needs nobody else, so one tap on a person opens it.
+      if (app.dialogDraft.type === 'direct') return void openDirectConversation(id);
+      if (app.dialogDraft.memberIds.has(id)) app.dialogDraft.memberIds.delete(id);
       else app.dialogDraft.memberIds.add(id);
       return void renderNewConversationDialog();
     }

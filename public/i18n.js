@@ -47,7 +47,7 @@ export const zh = {
   'Shared media': '聊天中的图片', ' (you)': '（我）',
   'Mute notifications': '消息免打扰', 'Unmute notifications': '恢复消息通知', 'Pin conversation': '置顶会话', 'Unpin conversation': '取消置顶',
   'Archive conversation': '归档会话', 'Conversation archived': '会话已归档', Create: '新建',
-  'Choose a direct message, a shared group, or a one-way channel.': '选择私聊、群聊或单向广播频道。', Direct: '私聊', Group: '群聊', Channel: '频道',
+  Direct: '私聊', Group: '群聊', Channel: '频道', 'Create group': '创建群聊', 'Create channel': '创建频道',
   Name: '名称', 'Channel name': '频道名称', 'Group name': '群聊名称', Description: '简介', 'What is this conversation for?': '介绍一下这个会话',
   'Add initial subscribers (optional)': '添加首批订阅者（可选）', 'Choose people': '选择联系人',
   'Select a contact': '选择联系人',

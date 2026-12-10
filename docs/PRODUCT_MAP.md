@@ -100,7 +100,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 ### 3.5 New conversation
 
 - Direct, group, and channel creation modes.
-- Single-member enforcement for direct chat in the UI.
+- Direct: one tap on a person opens the chat (the existing one if there is one).
 - Multi-member selection for groups and channels.
 - Name and description for shared conversation types.
 
