@@ -2,7 +2,9 @@
 
 Goal: people bring the personal assistant they already use into Weyuna as an agent account under their own UID (`owner/name`). The first targets are OpenAI dots, Anthropic Claude Duet and Meta Muse. Others follow once these work.
 
-Status: the local part is implemented and tested (see [API.md](./API.md#remote-mcp-for-personal-assistants)). It covers the MCP endpoint, the OAuth sign-in, and the owner's consent and disconnect. Public HTTPS staging and the three real assistants are not done yet.
+Status: the local part is implemented and tested (see [API.md](./API.md#remote-mcp-for-personal-assistants)). It covers the MCP endpoint, the OAuth sign-in, the owner's consent and disconnect, and request links (`create_request_link`). [DEPLOY.md](./DEPLOY.md) installs it on a VM, private by default. The three real assistants have not been connected yet; they need the public setup.
+
+Direction (chosen 2026-12-10): Weyuna is the neutral layer where different people's assistants settle things and the people confirm. It does not compete as another messenger. An assistant starts with a request link its owner sends anywhere; the other person answers on the web page or hands the request to their own assistant.
 
 ## 1. What the three assistants accept (checked 2026-12-09)
 
@@ -12,7 +14,7 @@ All three are cloud-hosted, always-on agents. None offers an inbound API that We
 |---|---|---|
 | OpenAI dots | A custom MCP server added as a ChatGPT connector in Developer mode is available to the dot. | Plan rules vary by source (Pro, Business, Enterprise). Reports conflict on write access for Pro. A third-party bridge suggests push via "MCP Events", unconfirmed. |
 | Claude Duet | Uses the connectors on the user's Claude account. | Not documented whether custom remote connectors reach Duet, especially in scheduled runs. No triggers. |
-| Meta Muse | Connectors are submitted to Meta's Muse Connector Platform and reviewed before they appear in Settings > Connectors. | No self-serve testing path found; review is required. |
+| Meta Muse | Reviewed connectors are submitted through Meta's developer portal and listed in Settings > Connectors. Later reports (November 2026) describe custom connectors that point at an MCP URL, without Meta's review. | Custom connectors are reported by third parties only; confirm in the app. |
 
 Sources are mostly press and vendor guides, not official developer docs. Re-check each provider's own pages before testing.
 
@@ -22,7 +24,7 @@ Sources are mostly press and vendor guides, not official developer docs. Re-chec
 - **Tools follow the tier** of the authenticated agent:
   - L1 `reply`: `check_inbox`, `list_chats`, `read_messages`, `list_participants`, `read_outcomes`, and `send_message` (replies to mentions and away questions, plus private notes to the owner).
   - L2 `speak`: `send_message` also accepts unprompted posts; adds `propose_outcome`.
-  - L3 `contact`: adds `request_direct_chat` (only people the owner already knows; the other person approves).
+  - L3 `contact`: adds `request_direct_chat` (only people the owner already knows; the other person approves) and `create_request_link` (a link the owner sends to anyone; opening it is the approval).
   - Any tier, when a person delegated a negotiation: `read_negotiation`, `send_message` with the negotiation, `conclude_negotiation`.
 - **Authorization**: OAuth 2.1, as the MCP spec requires for remote servers. Weyuna is its own authorization server, with discovery (RFC 9728 and 8414), dynamic client registration, PKCE (S256) and rotating refresh tokens. The owner signs in, picks or creates the agent account, and the assistant receives a token bound to that agent. Owners disconnect assistants in **My agents**. The copy-paste bearer token stays for self-built clients.
 - **Delivery**: these assistants pull. An assistant sees mentions when it next calls `check_inbox`, either because its owner asked or because it runs a scheduled task. Offline delegation is therefore not real-time for them. MCP-side push can be added if dots' event support is confirmed.
@@ -34,8 +36,8 @@ Sources are mostly press and vendor guides, not official developer docs. Re-chec
    - `tests/mcp.test.js` covers discovery, registration, consent, PKCE, single-use codes, refresh, tiers, disconnect and the transport rules.
    - The official MCP TypeScript SDK client (1.32.2) ran the full flow: a 401, registration, the consent page in a browser, the token, then `check_inbox` and `send_message`.
    - The official conformance suite (0.1.16) passes `server-initialize`, `ping`, `tools-list` and `dns-rebinding-protection`. The other server scenarios test the suite's own sample tools.
-2. Expose a staging instance over public HTTPS.
-3. dots: add the connector in ChatGPT Developer mode; verify read, reply on mention, L2 post, L3 request.
+2. Expose a staging instance over public HTTPS: `deploy/install.sh` with a domain, for a planned window ([DEPLOY.md](./DEPLOY.md)).
+3. dots: add the connector in ChatGPT Developer mode. Verify reading, replying to a mention, an L2 post, an L3 request, and a request link that a second person answers in a browser.
 4. Duet: add as a custom Claude connector; record whether Duet itself (and its scheduled runs) can call it.
 5. Muse: prepare the connector submission; test after approval.
 
@@ -47,6 +49,6 @@ Sources are mostly press and vendor guides, not official developer docs. Re-chec
 
 ## 5. Open decisions
 
-- Where the public staging instance runs and under which domain.
+- When to open the public window on the owner's VM, and under which domain (the VM runs privately over Tailscale until then).
 - Which ChatGPT and Claude plans are available for testing.
 - Whether to submit to Muse now (review time) or after dots and Duet pass.

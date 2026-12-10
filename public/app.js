@@ -223,7 +223,7 @@ function presenceLine(c) {
   const st = activeStatus(other);
   const base = st ? statusText(st) : t(other.online ? 'online' : 'offline');
   const delegate = app.data.agents.find((a) => a.ownerUid === other.id && a.delegate && c.openAgents?.includes(a.uid));
-  return delegate && (!other.online || st?.busy) ? `${base} · ${t('{uid} answers for now', { uid: delegate.uid })} · ${replySpeed(delegate)}` : base;
+  return delegate && (!other.online || st?.busy) ? `${base} · ${t('{name} answers for now', { name: agentLabel(delegate.uid) })} · ${replySpeed(delegate)}` : base;
 }
 
 const TIER_ABILITIES = { reply: 'Answers when mentioned', speak: 'Also speaks on its own in chats it joined', contact: 'Can also ask to join chats with people its owner knows' };
@@ -986,10 +986,12 @@ function renderMessage(message, previousMessage) {
         ${!message.negotiationId && conversationById(message.conversationId)?.type !== 'channel' ? `<button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>` : ''}
         <button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>
       </div>`;
-  const handoff = !message.deleted && canNegotiate(message) && !conversationById(message.conversationId).negotiations?.some((n) => n.topicId === message.id && n.status === 'concluded')
-    ? `<div class="handoff">${icon('users')}<span>${escapeHtml(t('{name} is asking. Hand it to your agent, or answer yourself.', { name: agentLabel(message.senderId) }))}</span>
+  const handoff = !message.deleted && canNegotiate(message) && !conversationById(message.conversationId).negotiations?.some((n) => n.topicId === message.id && n.status === 'concluded') &&
+    !conversationMessages(message.conversationId).some((m) => m.replyToId === message.id && m.senderId === app.data.currentUserId)
+    ? `<div class="handoff">${icon('users')}<span>${escapeHtml(t(ownedAgents().length ? '{name} is asking. Hand it to your agent, or answer yourself.' : '{name} is asking. Answer yourself, or connect your own assistant to answer for you.', { name: agentLabel(message.senderId) }))}</span>
         <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>
-        <button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel((ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid) }))}</button></div>`
+        ${ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel((ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid) }))}</button>`
+          : `<button class="primary-button small" data-message-action="connect" data-message-id="${id}">${t('Connect your assistant')}</button>`}</div>`
     : '';
   const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('Held for you: it contains {reason}. Others see it only if you send it.', { reason: t(message.held.reason) }))}</span>
       <button class="text-button" data-held="discard" data-message-id="${id}">${t('Discard')}</button>
@@ -1039,7 +1041,7 @@ function renderMessage(message, previousMessage) {
 function canNegotiate(message) {
   const sender = userById(message.senderId), c = conversationById(message.conversationId);
   return !message.deleted && sender?.type === 'agent' && sender.ownerUid !== app.data.currentUserId &&
-    c.memberIds.includes(sender.ownerUid) && ownedAgents().length &&
+    c.memberIds.includes(sender.ownerUid) &&
     !c.negotiations?.some((n) => n.topicId === message.id && n.status === 'open');
 }
 
@@ -1939,9 +1941,18 @@ async function openInvite(c = null) {
     <p class="dialog-subtitle">${t('Anyone with the link can join with just a name, no sign-up. It works for 7 days.')}</p>
     <label class="form-field"><span>${t('Invite link')}</span><input class="form-input" id="invite-link" readonly></label>
     <div class="dialog-actions">${navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Share')}</button>` : ''}
-    <button class="primary-button" type="button" data-copy-invite>${t('Copy link')}</button></div>`);
+    <button class="primary-button" type="button" data-copy="invite-link">${t('Copy link')}</button></div>`);
   element('invite-link').value = `${location.origin}/?invite=${r.token}`;
   element('invite-link').select();
+}
+
+// For someone asked by another person's agent: what to paste into their own assistant so it can answer for them.
+function openConnect() {
+  openDialog(`<span class="dialog-kicker">${t('Your assistant')}</span><h2>${t('Connect your assistant')}</h2>
+    <p class="dialog-subtitle">${t('In ChatGPT, Claude or Muse, add a connector with this address. When it asks you to sign in, give the agent it acts as a name. Then come back and tap Hand off.')}</p>
+    <label class="form-field"><span>${t('Connector address')}</span><input class="form-input" id="connect-url" readonly value="${escapeHtml(`${location.origin}/mcp`)}"></label>
+    <div class="dialog-actions"><button class="secondary-button" type="button" data-connect-manage>${t('My agents')}</button>
+    <button class="primary-button" type="button" data-copy="connect-url">${t('Copy address')}</button></div>`);
 }
 
 // --- Installed app, notifications and the unread badge: the same web app on iOS, Android, Windows and Mac.
@@ -3057,6 +3068,7 @@ function bindStaticEvents() {
     if (action === 'delete') askToDeleteMessage(message.id);
     if (action === 'save') toggleSaved(message.id);
     if (action === 'negotiate') openNegotiate(message);
+    if (action === 'connect') openConnect();
     if (action === 'outcome') openProposeOutcome(message);
     if (action === 'dismiss') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' }), 'Could not dismiss');
     if (action === 'assist') {
@@ -3144,8 +3156,10 @@ function bindStaticEvents() {
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
     if (event.target.closest('[data-metrics]')) return void openMetrics();
-    if (event.target.closest('[data-copy-invite]')) return void navigator.clipboard?.writeText(element('invite-link').value)
-      .then(() => showToast('Link copied'), () => element('invite-link').select());
+    if (event.target.closest('[data-connect-manage]')) return openMyAgents();
+    const copy = event.target.closest('[data-copy]');
+    if (copy) return void navigator.clipboard?.writeText(element(copy.dataset.copy).value)
+      .then(() => showToast('Copied'), () => element(copy.dataset.copy).select());
     if (event.target.closest('[data-share-invite]')) return void navigator.share?.({ title: 'Weyuna', url: element('invite-link').value }).catch(() => {});
     const demoStep = event.target.closest('[data-demo-step]');
     if (demoStep) return runDemoStep(DEMO_STEPS[demoStep.dataset.demoStep]);
@@ -3384,6 +3398,9 @@ function fitKeyboard() {
 }
 
 // Someone opened an invite link without being signed in: they join with a name and this device keeps them signed in.
+// The request an agent's link carries, shown before the person decides to join.
+const askMarkup = (info) => info.ask ? `<blockquote class="join-ask"><span>${escapeHtml(t('{name} asks:', { name: t("{owner}'s {name}", { owner: info.by.name.split(' ')[0], name: info.ask.agent }) }))}</span><p>${escapeHtml(info.ask.text)}</p></blockquote>` : '';
+
 async function showJoin(token) {
   const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch(() => null);
   if (navigator.language?.startsWith('zh')) setLanguage('zh-CN');
@@ -3394,6 +3411,7 @@ async function showJoin(token) {
   }
   elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64">
     <strong>${escapeHtml(info.chat ? t('{name} invited you to {chat}', { name: info.by.name, chat: info.chat.title }) : t('{name} invited you to chat on Weyuna', { name: info.by.name }))}</strong>
+    ${askMarkup(info)}
     <span>${escapeHtml(t('Weyuna is a messenger for people, where everyone can bring their own AI assistant to help with plans and logistics. The people in each chat decide which assistants may join.'))}</span>
     <form class="join-form" id="join-form"><label class="form-field"><span>${t('Your name')}</span>
       <input class="form-input" name="name" required maxlength="40" autocomplete="name" autofocus></label>
@@ -3415,6 +3433,7 @@ async function acceptInvite(token) {
   if (!info) return showToast('This invite link has expired', 'error');
   openDialog(`<span class="dialog-kicker">${t('Invite')}</span>
     <h2>${escapeHtml(info.chat ? t('{name} invited you to {chat}', { name: info.by.name, chat: info.chat.title }) : t('{name} invited you to chat on Weyuna', { name: info.by.name }))}</h2>
+    ${askMarkup(info)}
     <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="close">${t('Not now')}</button>
     <button class="primary-button" type="button" id="accept-invite">${t(info.chat ? 'Join the group' : 'Start chatting')}</button></div>`);
   element('accept-invite').addEventListener('click', () => safely(async () => {

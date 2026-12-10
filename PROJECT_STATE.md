@@ -1,5 +1,37 @@
 # Project State
 
+## 2026-12-10: Coordination layer, local part (M8)
+
+**Decided.** The business review recommended B, and the user chose it: Weyuna becomes the neutral layer where different people's assistants settle things and the people confirm. It does not compete as another messenger. The user also said: no public internet yet. They have a VM, which this round prepares to run privately.
+
+**Done.**
+- Request links: the MCP tool `create_request_link` (tier contact) returns a link the owner sends anywhere.
+  - The join page shows "Mia's dots asks: …" before the person joins.
+  - Joining opens a direct chat with the owner, with the agent in it and the request as the first message.
+  - A link works once; it refuses personal details; a block on that agent is respected.
+- A person's reply to an agent's message reaches that agent as `mentioned`.
+- People without an assistant get **Answer myself** and **Connect your assistant**, a short dialog with the connector address. The hand-off prompt disappears once the person has answered it.
+- Public mode (`WEYUNA_PUBLIC_URL`):
+  - demo mode refused at start;
+  - `Secure` cookies;
+  - at most 30 new people per hour, with dead links not counted.
+- `deploy/install.sh` and [DEPLOY.md](./docs/DEPLOY.md): a systemd service on `127.0.0.1`, with Tailscale (private) or Caddy (public, existing Caddyfile kept) in front.
+- Fixed along the way: the chat header still showed the delegate as `mia/dots`.
+
+**Verified.**
+- `npm run check` passes; 54 tests pass (2 new: public mode, request link end to end through `/mcp`).
+- The official MCP SDK client, connected through OAuth, passes 6 checks: the tool appears only at tier contact, the link works, personal details are refused, and the instructions mention it.
+- New walk-through m11, Sam new on an iPhone, passes 15 checks: request shown before joining, answer, the assistant sees it, plan confirmed by both, link used up, Chinese label. m1-m10 pass 180 checks (m4 updated for the header name).
+- The install script ran in this container with systemd, Tailscale and Caddy stubbed out. Then the installed copy ran as the service user. Demo sign-in stayed closed even with a proxy Host of `127.0.0.1`. The cookie carried `Secure`. Writes from other origins were refused (403), and so was an unknown Host on `/mcp` (403).
+
+**Limits.**
+- No real VM, Tailscale or Caddy was used. No real assistant has connected.
+- The join cap is one limit for the whole server.
+- Request links have no REST route in Agent API v1; only MCP offers them.
+- Seeded demo people (Ava, Mia and others) are on the VM too; the owner signs in as one of them.
+
+**Next.** The owner's VM over Tailscale, to test on real devices. Then a planned public window to connect dots, Duet and Muse.
+
 ## 2026-12-10: Product review and the coordination loop (M7)
 
 **Done.**

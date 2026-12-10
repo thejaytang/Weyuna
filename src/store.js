@@ -1192,16 +1192,18 @@ export class Store {
 
   // Invite links are how new people arrive: a group link adds them to that group, a personal link opens a direct chat with the
   // person who shared it. Joining needs only a name. shortcut: links last 7 days for any number of people; none can be revoked yet.
-  async createInvite(conversationId) {
+  // ask: { agentUid, text } when an agent makes the link for its owner (see inviteWithRequest).
+  async createInvite(conversationId, ask = null) {
     const c = conversationId == null ? null : this.getConversation(conversationId);
     if (c && c.type !== 'group') throw new HttpError(400, 'Only groups have invite links; share your personal link instead');
-    const token = secret(), now = Date.now();
+    const token = secret(), now = Date.now(), expiresAt = new Date(now + 7 * 24 * HOUR).toISOString();
+    const by = ask ? this.state.agents.find((a) => a.uid === ask.agentUid).ownerUid : this.viewer;
     await this.commit('invite.created', (s) => {
       s.invites = (s.invites || []).filter((v) => Date.parse(v.expiresAt) > now);
-      s.invites.push({ hash: digest(token), conversationId: c?.id ?? null, by: this.viewer, at: new Date(now).toISOString(), expiresAt: new Date(now + 7 * 24 * HOUR).toISOString() });
+      s.invites.push({ hash: digest(token), conversationId: c?.id ?? null, by, at: new Date(now).toISOString(), expiresAt, ...(ask ? { ask } : {}) });
       return {};
     });
-    return { token };
+    return { token, expiresAt };
   }
 
   invite(token) {
@@ -1213,7 +1215,8 @@ export class Store {
 
   inviteInfo(token) {
     const { v, c } = this.invite(token), by = this.state.users.find((u) => u.id === v.by);
-    return { by: { name: by.name, avatar: by.avatar, color: by.color }, chat: c ? { title: c.title, people: c.memberIds.length } : null };
+    return { by: { name: by.name, avatar: by.avatar, color: by.color }, chat: c ? { title: c.title, people: c.memberIds.length } : null,
+      ...(v.ask ? { ask: { agent: this.state.agents.find((a) => a.uid === v.ask.agentUid)?.name ?? v.ask.agentUid, text: v.ask.text } } : {}) };
   }
 
   // uid is the signed-in person accepting, or null for someone new: they get an account and a key that keeps this device signed in.
@@ -1247,6 +1250,23 @@ export class Store {
         return m;
       });
     } else if (key) await this.persist();
+    // Opening a link that showed the agent's request is the approval: the agent joins this chat and asks. The link is then used up.
+    const asker = v.ask && s.agents.find((a) => a.uid === v.ask.agentUid && !a.revoked);
+    if (v.ask) s.invites = s.invites.filter((i) => i !== v);
+    if (asker && !blockedBy(s, uid, asker)) {
+      await this.commit('access.changed', () => {
+        chat.openAgents = [...new Set([...(chat.openAgents || []), asker.uid])];
+        chat.agentRequests = (chat.agentRequests || []).filter((r) => r.uid !== asker.uid);
+        return { conversationId: chat.id, audience: [asker.uid] };
+      });
+      await this.commit('message.created', (st) => {
+        const m = { id: randomUUID(), conversationId: chat.id, senderId: asker.uid, text: v.ask.text, replyToId: null, mentions: [], attachments: [], reactions: [],
+          createdAt: new Date().toISOString(), status: 'delivered' };
+        st.messages.push(m);
+        this.chatPrefs(chat, uid).unread++;
+        return m;
+      });
+    } else if (v.ask) await this.persist();
     return { uid, conversationId: chat.id, key };
   }
 

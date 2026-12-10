@@ -5,9 +5,9 @@ import { sensitive } from '../src/agents.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
 
-async function fixture(t, { demoReplies = false, demo = false } = {}) {
+async function fixture(t, { demoReplies = false, demo = false, publicUrl } = {}) {
   const store = new Store({ demoReplies, replyDelay: 5 });
-  const server = await createApp({ store, demo });
+  const server = await createApp({ store, demo, publicUrl });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
@@ -23,7 +23,7 @@ async function fixture(t, { demoReplies = false, demo = false } = {}) {
     return (path, method, body) => call(`/agent/v1${path}`, method, body, { authorization: `Bearer ${token}` });
   };
   const state = async (client) => (await client('/bootstrap')).json();
-  return { store, call, as, login, ava, mia, agent, state };
+  return { store, server, url, call, as, login, ava, mia, agent, state };
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -149,4 +149,50 @@ test('metrics: agreed outcomes per active chat, and guardrails, only on this com
   assert.equal(after.northStar.agreed, 1);
   assert.ok(after.northStar.value > 0 && after.timeToAgreementMinutes > 0);
   assert.equal(after.guardrails.negotiationsSettledPercent, 100);
+});
+
+test('public mode: no demo sign-in, Secure cookies, and at most 30 new people an hour', async (t) => {
+  await assert.rejects(createApp({ store: new Store({}), demo: true, publicUrl: 'https://chat.example' }), /Demo mode/);
+  const { call, server, ava } = await fixture(t, { publicUrl: 'https://chat.example' });
+  assert.match((await call('/login', 'POST', { key: server.loginKeys.mia })).headers.get('set-cookie'), /; Secure;/);
+  const { token } = await (await ava('/invites', 'POST', {})).json();
+  assert.equal((await call(`/invites/${'x'.repeat(43)}/accept`, 'POST', { name: 'Nobody' })).status, 404);
+  for (let i = 0; i < 30; i++) assert.equal((await call(`/invites/${token}/accept`, 'POST', { name: `Guest ${i}` })).status, 200);
+  assert.equal((await call(`/invites/${token}/accept`, 'POST', { name: 'One more' })).status, 429);
+  assert.equal((await ava(`/invites/${token}/accept`, 'POST', {})).status, 400, 'signed-in people are not capped');
+});
+
+test('an assistant makes a request link; someone new sees the request, joins, and their answer reaches the assistant', async (t) => {
+  const { url, call, as, ava, mia, state } = await fixture(t);
+  const { token: dotsToken } = await (await mia('/agents', 'POST', { action: 'rotate', uid: 'mia/dots' })).json();
+  const tool = async (name, args = {}) => (await (await fetch(url.replace('/api', '/mcp'), { method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${dotsToken}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })).json());
+  assert.match((await tool('create_request_link', { text: 'Hi' })).error.message, /Unknown tool/, 'only at tier contact');
+  await mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'contact' });
+  assert.equal((await tool('create_request_link', { text: 'Call Mia on +47 912 34 567' })).result.isError, true);
+  const text = 'Mia would like to split the cabin, €120 each. Does that work for you?';
+  const { link } = (await tool('create_request_link', { text })).result.structuredContent;
+  assert.ok(link.startsWith(url.replace('/api', '/?invite=')));
+  const token = new URL(link).searchParams.get('invite');
+  assert.deepEqual((await (await call(`/invites/${token}`)).json()).ask, { agent: 'dots', text });
+
+  const joined = await call(`/invites/${token}/accept`, 'POST', { name: 'Sam Rivera' });
+  const { conversationId } = await joined.json();
+  const sam = as(joined.headers.get('set-cookie').split(';')[0]);
+  const seen = await state(sam), chat = seen.conversations.find((c) => c.id === conversationId);
+  const ask = seen.messages.find((m) => m.conversationId === conversationId && m.senderId === 'mia/dots');
+  assert.deepEqual([chat.type, chat.memberIds.sort(), chat.openAgents, ask.text], ['direct', ['mia', 'samrivera'], ['mia/dots'], text]);
+  assert.equal((await call(`/invites/${token}`)).status, 404, 'a request link works once');
+
+  await tool('check_inbox');
+  await sam(`/conversations/${conversationId}/messages`, 'POST', { text: 'Yes, that works', replyToId: ask.id });
+  const { waiting } = (await tool('check_inbox')).result.structuredContent;
+  assert.ok(waiting.some((e) => e.delivery === 'mentioned' && e.message.content.text === 'Yes, that works' && !e.message.fromOwner));
+
+  // Someone already on Weyuna gets the request in their existing chat with the owner.
+  const again = new URL((await tool('create_request_link', { text: 'And Ava, does Friday suit you?' })).result.structuredContent.link).searchParams.get('invite');
+  const existing = (await (await ava(`/invites/${again}/accept`, 'POST', {})).json()).conversationId;
+  assert.ok((await state(ava)).messages.some((m) => m.conversationId === existing && m.senderId === 'mia/dots' && m.text === 'And Ava, does Friday suit you?'));
+  assert.equal((await state(ava)).conversations.filter((c) => c.type === 'direct' && c.memberIds.includes('mia')).length, 1);
 });

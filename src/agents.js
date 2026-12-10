@@ -144,7 +144,8 @@ function delivery(store, c, m, a) {
   if (m.privateTo) return m.assist?.agentUid === a.uid ? 'assist' : 'context';
   if (m.negotiationId) return m.senderId !== a.uid && party(negotiationOf(c, m.negotiationId), a) ? 'negotiation' : 'context';
   if (m.deleted || m.call || m.system || !c.memberIds.includes(m.senderId)) return 'context';
-  if (m.mentions?.includes(a.uid)) return 'mentioned';
+  // Replying to an agent's message speaks to it, like a mention.
+  if (m.mentions?.includes(a.uid) || (m.replyToId && store.state.messages.find((x) => x.id === m.replyToId)?.senderId === a.uid)) return 'mentioned';
   // A message nobody was mentioned in, or one that mentions the absent owner, may go to their delegate.
   if ((!m.mentions?.length || m.mentions.includes(a.ownerUid)) && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
       store.isAway(a.ownerUid) && (c.type === 'direct' || c.allowDelegatedReplies)) return 'delegation_candidate';
@@ -439,6 +440,18 @@ export async function openDirect(store, a, input) {
     return { conversationId: c.id, audience: [a.uid] };
   });
   return { conversationId: c.id, status };
+}
+
+// A link for the owner to share with someone, who may not be on Weyuna yet. Opening it starts a direct chat with the owner,
+// with this agent in it and its request as the first message. The person who opens it decides; until then the agent sees nothing.
+export async function inviteWithRequest(store, a, input) {
+  if (tierOf(a) !== 'contact') throw new HttpError(403, 'The owner has not allowed this agent to start conversations');
+  const text = typeof input.text === 'string' ? input.text.trim() : '';
+  if (!text || text.length > 500) throw new HttpError(400, 'text must be 1-500 characters');
+  // Shown to whoever has the link, before they join: no personal details.
+  const reason = sensitive(text);
+  if (reason) throw new HttpError(400, `The request contains ${reason}; leave it out, or let your owner share it themselves`);
+  return store.createInvite(null, { agentUid: a.uid, text });
 }
 
 // Demo only: the turns two scripted agents take after a person hands a request off, and the summary they conclude with.

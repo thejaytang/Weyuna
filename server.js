@@ -221,7 +221,7 @@ async function handleRemote(request, response, url, store, origin, hostAllowed) 
   }
   if (request.headers['mcp-method'] && request.headers['mcp-method'] !== message?.method) throw new HttpError(400, 'Mcp-Method does not match the request');
   authenticate(store, request.headers.authorization);
-  const reply = await handleMcp(store, a, message);
+  const reply = await handleMcp(store, a, message, origin);
   if (!reply) {
     response.writeHead(202);
     return response.end();
@@ -394,6 +394,11 @@ export async function createApp(options = {}) {
   const demoAutoLogin = options.demoAutoLogin || null;
   // Demo mode adds one-click sign-in as any local human, switching people and resetting the data, from this computer only.
   const demo = !!options.demo || !!demoAutoLogin;
+  // Behind a proxy every request comes from 127.0.0.1, and some proxies also send Host: 127.0.0.1, so demo sign-in would be open to anyone.
+  if (demo && options.publicUrl) throw new Error('Demo mode is for this computer only: do not combine it with WEYUNA_PUBLIC_URL');
+  const cookieFlags = `HttpOnly; SameSite=Strict; Path=/api${options.publicUrl?.startsWith('https:') ? '; Secure' : ''}`;
+  // shortcut: one cap for the whole server, since behind a proxy every client has the same address; per-client limits need X-Forwarded-For.
+  const joins = [], JOINS_PER_HOUR = 30;
   const local = (request) => demo && ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(`http://${request.headers.host}`).hostname) &&
     ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
   // Behind a tunnel or proxy, the public URL names this server in OAuth metadata and is an allowed Host.
@@ -443,7 +448,7 @@ export async function createApp(options = {}) {
             const token = secret();
             const timer = setTimeout(() => endSession(token), 43_200_000).unref();
             sessions.set(token, { uid, streams: new Set(), timer });
-            response.setHeader('Set-Cookie', `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=43200`);
+            response.setHeader('Set-Cookie', `${cookieName}=${token}; ${cookieFlags}; Max-Age=43200`);
           }
           response.writeHead(302, { location: '/', 'cache-control': 'no-store' });
           return response.end();
@@ -453,7 +458,7 @@ export async function createApp(options = {}) {
           const token = secret();
           const timer = setTimeout(() => endSession(token), 43_200_000).unref();
           sessions.set(token, { uid, streams: new Set(), timer });
-          response.setHeader('Set-Cookie', `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=43200`);
+          response.setHeader('Set-Cookie', `${cookieName}=${token}; ${cookieFlags}; Max-Age=43200`);
         };
         if (url.pathname === '/api/login' && request.method === 'POST') {
           const { key } = await readJson(request, 512);
@@ -466,17 +471,21 @@ export async function createApp(options = {}) {
         const inviteRoute = url.pathname.match(/^\/api\/invites\/([\w-]{43})(\/accept)?$/);
         if (inviteRoute && request.method === 'GET' && !inviteRoute[2]) return sendJson(response, 200, store.inviteInfo(inviteRoute[1]));
         if (inviteRoute && request.method === 'POST' && inviteRoute[2]) {
-          // shortcut: no rate limit on new accounts; add one before the server is reachable beyond this network.
           const { name } = await readJson(request, 512), current = sessions.get(id)?.uid ?? null;
+          if (!current) {
+            while (joins.length && joins[0] < Date.now() - 3_600_000) joins.shift();
+            if (joins.length >= JOINS_PER_HOUR) throw new HttpError(429, 'Too many people joined in the last hour; try again later');
+          }
           const joined = await store.acceptInvite(inviteRoute[1], current, name);
-          if (!current) signIn(joined.uid);
+          // Counted once the account exists, so dead links cannot use up the hour.
+          if (!current) { joins.push(Date.now()); signIn(joined.uid); }
           return sendJson(response, 200, { conversationId: joined.conversationId, ...(joined.key ? { key: joined.key } : {}) });
         }
         const session = sessions.get(id);
         if (!session) throw new HttpError(401, 'Human sign-in required');
         if (url.pathname === '/api/logout' && request.method === 'POST') {
           endSession(id);
-          response.setHeader('Set-Cookie', `${cookieName}=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0`);
+          response.setHeader('Set-Cookie', `${cookieName}=; ${cookieFlags}; Max-Age=0`);
           return sendJson(response, 200, { ok: true });
         }
         if (url.pathname === '/api/metrics' && request.method === 'GET') {
@@ -522,7 +531,7 @@ if (isMain) {
     for (const [uid, key] of Object.entries(server.loginKeys)) {
       await writeFile(join(directory, `${uid}-${server.address().port}.key`), key, { mode: 0o600 });
     }
-    console.log(`Weyuna is available at http://${host}:${port}`);
+    console.log(`Weyuna is available at ${process.env.WEYUNA_PUBLIC_URL || `http://${host}:${port}`}`);
     if (process.argv.includes('--demo')) console.log('Demo mode: choose a person on the sign-in screen. Settings can switch people, open the other person in a second window, or reset the demo.');
     else console.log(`Choose your local sign-in file in ${directory} (ava-${server.address().port}.key or mia-${server.address().port}.key).`);
   });

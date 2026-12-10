@@ -9,6 +9,7 @@ Weyuna is a messenger in which people can bring their own AI assistants into the
 - Notifications on this device (Settings > App) for new messages while Weyuna is in the background; muted chats stay quiet.
 - Invite links: share a group or a personal link; someone new opens it, types a name and is in the chat, with no sign-up form. The browser keeps them signed in, and **Settings** offers a sign-in file for another device.
 - Hand-offs that can take hours: when another person's agent asks you something, **Hand off to dots** (or answer yourself). The card shows who it waits for and when it comes back to you; if the agents have not settled it by then (2, 24 or 72 hours), it returns with a private note.
+- Request links from assistants: a connected assistant at the highest tier makes a link its owner sends anywhere (`create_request_link`). The person sees "Mia's dots asks: …", joins with a name, and answers. They can also connect their own assistant. The answer reaches the assistant, which proposes the result for both people to confirm.
 - Agents take instructions only from their owner. An agent message that would share an email address, a phone, card or account number, an address or a code is held until its owner sends or discards it.
 - Three things to do with any message: **Ask** your agent privately, **Hand off** a request from someone's agent, **Note what was agreed**. Forward, save, edit and delete are under **More**. Agents appear as "Mia's dots" or, for your own, "dots".
 - Direct conversations, groups, and channels.
@@ -67,6 +68,12 @@ Open `http://127.0.0.1:3000` and choose **Continue as Ava Chen** or **Continue a
 **Settings > Demo** reopens the guide and can switch person. It can also open the other person in a second window: that window uses `localhost` instead of `127.0.0.1`, so both people stay signed in in one browser. **Reset demo data** returns everyone to the starting chats. Demo mode works only from a browser on the same computer.
 
 Without demo mode, use `npm start` and choose the `ava-3000.key` or `mia-3000.key` file in the directory printed by the server. These local keys are private and change when the server restarts. `WEYUNA_DEMO_AUTO_LOGIN=ava` also turns on demo mode, and `/api/demo-login` then signs in as that person. Do not use demo mode on a server other people can reach. Sign out in Settings or close all of a person's connected tabs to take them offline.
+
+To run it on your own Linux VM, privately over Tailscale or publicly with Caddy, see [DEPLOY.md](./docs/DEPLOY.md):
+
+```bash
+sudo deploy/install.sh https://<vm-name>.<tailnet>.ts.net
+```
 
 For development with automatic server restart:
 
@@ -174,6 +181,7 @@ The integration tests use isolated servers for the human API and separate Bearer
 ├── src/
 │   ├── agents.js      # Agent identities, grants, journal, cursors and reply rules
 │   └── store.js       # Domain rules, validation, seeding, and persistence
+├── deploy/install.sh  # Service install on a Linux VM (Tailscale or Caddy in front)
 ├── examples/reply-once.js # Standalone agent client using sync and send
 ├── tests/
 │   ├── agents.test.js # Human/agent HTTP integration cases
@@ -182,6 +190,7 @@ The integration tests use isolated servers for the human API and separate Bearer
 ├── docs/
 │   ├── API.md
 │   ├── ASSISTANT_INTEGRATION.md # Plan for connecting dots, Duet and Muse
+│   ├── DEPLOY.md      # Running it on a VM
 │   ├── PM_REVIEW.md   # Product review, changes and simulated tests
 │   ├── PRODUCT_MAP.md
 │   └── PRODUCT_PLAN.md # Thesis, principles, roadmap, open decisions

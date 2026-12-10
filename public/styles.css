@@ -2331,6 +2331,9 @@ a.setting-row { color: inherit; text-decoration: none; }
 .negotiation.is-expired { background:var(--surface-muted); box-shadow:none; }
 .directory-actions { display:flex; align-items:center; gap:8px; }
 .join-form { display:grid; gap:10px; width:min(340px, 90vw); margin-top:8px; text-align:left; }
+.join-ask { width:min(440px, 90vw); margin:4px 0; padding:10px 14px; border-left:3px solid var(--agent); border-radius:var(--radius-md); background:var(--agent-soft); color:var(--text); text-align:left; }
+.join-ask > p { margin:4px 0 0; white-space:pre-wrap; }
+.join-ask > span, .boot-screen .join-ask > span { display:block; color:var(--agent); font-size:13px; font-weight:600; }
 .boot-screen .boot-note, .boot-screen small { color:var(--text-faint); font-size:13px; }
 .boot-screen span { max-width:440px; }
 .metric { font-size:20px; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; }

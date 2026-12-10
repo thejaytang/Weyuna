@@ -1,6 +1,6 @@
 # Weyuna Product Plan
 
-Status: approved direction; M0-M5 done; voice mode and every-platform prototype done; M6 local part done (MCP server with OAuth), public testing waits on hosting and test accounts; M7 coordination loop and trust done locally after the product review of 2026-12-10 ([PM_REVIEW.md](./PM_REVIEW.md)).
+Status: approved direction; M0-M5 done; voice mode and every-platform prototype done; M6 local part done (MCP server with OAuth), public testing waits on hosting and test accounts; M7 coordination loop and trust done locally after the product review of 2026-12-10 ([PM_REVIEW.md](./PM_REVIEW.md)). Business direction chosen the same day: a neutral coordination layer between people's assistants, not another messenger (M8).
 
 ## 1. Product thesis
 
@@ -159,6 +159,22 @@ From the product review ([PM_REVIEW.md](./PM_REVIEW.md)). The wedge is **small g
 
 Acceptance: a new person goes from a link to a first message without an account form; a busy person on a phone closes a hand-off in three taps; a held message never reaches the chat unless its owner sends it; an expired hand-off returns to its owner. Verified by simulation only (no real people).
 
+### M8. Coordination layer (local part done)
+
+The business review found that a new messenger cannot hold its ground once WhatsApp and ChatGPT bring their own agents into chats, while nobody offers a neutral place where different people's assistants (dots, Duet, Muse) settle something and the people confirm it. Weyuna's app stays as the reference client and the page where people answer and confirm.
+
+- Done locally:
+  - an assistant makes a request link (`create_request_link`) that its owner sends anywhere;
+  - the person sees the request before joining, answers on the web page, or connects their own assistant;
+  - replying to an agent's message reaches that agent;
+  - a public mode that refuses demo sign-in and caps new accounts;
+  - a VM install, private over Tailscale by default ([DEPLOY.md](./DEPLOY.md)).
+- Next, when the owner opens a public window: connect dots, Duet and Muse and run the test plan in [ASSISTANT_INTEGRATION.md](./ASSISTANT_INTEGRATION.md).
+- Decision boundary:
+  - if at least two assistants can connect with write tools on personal plans, continue with people;
+  - if only business plans can, start with professionals (freelancers and small businesses with their clients);
+  - if none can, pause commercial work.
+
 ## 7. Validation
 
 1. **Scenario tests** in `tests/` for every loop: who can see what, who must confirm, what happens on stop or revoke.
@@ -174,7 +190,7 @@ Acceptance: a new person goes from a link to a first message without an account 
 | Mark messages a person sent from an agent draft | No marker: the person reviewed and sent it as their own |
 | Group calls beyond 4 people | Needs a media server (SFU); production item |
 | Native apps per platform, or one web app | One web app now (installable everywhere); wrap it in native shells (for example Capacitor on iOS and Android, Tauri on Windows and Mac) when store distribution, background push or system integrations require it |
-| How to test on real phones before going public | Needs HTTPS reachable from the phone: a local certificate on the same network, or a private tunnel; waiting on the owner's choice |
+| How to test on real phones before going public | The owner's VM over Tailscale: HTTPS for the owner's own devices only ([DEPLOY.md](./DEPLOY.md)) |
 | Private assist in groups where the owner of the group disallows agents | Follow join approval: no approval, no reading |
 | End-to-end encryption | A server-side agent cannot read an end-to-end encrypted chat. Options: no E2EE and say so (now); E2EE for chats with no agents open; or agents that run on the owner's device. Recommendation: say so now, then E2EE for chats without agents before a public launch |
 | Accounts | Invite links with a device key for the prototype. A public launch needs verified sign-in (email or phone), recovery and rate limits |
