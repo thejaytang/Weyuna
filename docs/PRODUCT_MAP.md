@@ -125,12 +125,11 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 ### 3.9 Settings and profile
 
-- Display name, username, and bio.
+- One way in: my avatar at the bottom of the rail on computers, a gear in the phone tab bar. Edit on the profile card opens name, username and bio.
 - Light, dark, and operating-system theme selection.
 - English or Simplified Chinese interface, saved per account; dates and ownership labels follow the selection, while names and messages stay in their original language.
-- Compact message density.
-- Scripted-reply and interface-sound toggles.
-- Persistent local settings and explicit prototype boundaries.
+- Interface-sound toggle; demo tools (scripted replies, switching person, reset) only for demo people.
+- Settings persist per account.
 
 ## 4. Interaction state model
 

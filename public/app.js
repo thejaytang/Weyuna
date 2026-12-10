@@ -2783,7 +2783,6 @@ function bindStaticEvents() {
     app.search = '';
     renderConversationList();
   });
-  elements.profile.addEventListener('click', openProfileEditor);
   element('new-chat-button').addEventListener('click', openNewConversation);
   document.querySelectorAll('[data-open-new-chat]').forEach((button) =>
     button.addEventListener('click', openNewConversation),
