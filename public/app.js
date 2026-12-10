@@ -2315,15 +2315,15 @@ function openRoomAgents() {
     const r = requests.find((v) => v.uid === uid);
     return r ? ` <small>${t(r.status === 'pending' ? 'Waiting for approval' : r.status === 'blocked' ? 'Blocked' : 'Declined')}</small>` : '';
   };
-  openDialog(`<span class="dialog-kicker">${t("Conversation access")}</span><h2>${t("Agents in this chat")}</h2>
+  const others = active.filter((uid) => !own.some((a) => a.uid === uid));
+  openDialog(`<h2>${t("Agents in this chat")}</h2>
     <p class="dialog-subtitle">${t("Open agents can read this chat's full history and new messages. Use @ to ask one to reply.")}</p>
-    <div class="agent-panel"><strong>${t("Open here")}</strong><p>${active.length ? active.map(escapeHtml).join(' · ') : t('None yet')}</p></div>
+    ${others.length ? `<p class="dialog-subtitle">${escapeHtml(t('Also here: {names}', { names: others.map(agentLabel).join(', ') }))}</p>` : ''}
     <form id="room-agents-form"><h3>${t("Your agents")}</h3>${own.map((a) => `<label class="agent-choice">
-      <input type="checkbox" name="open" value="${escapeHtml(a.uid)}" ${active.includes(a.uid) || requests.some((r) => r.uid === a.uid && r.status === 'pending') ? 'checked' : ''}> ${escapeHtml(a.uid)}${status(a.uid)}</label>`).join('') ||
-      `<p class="dialog-subtitle">${t("Bind an agent first to open it here.")}</p>`}
+      <input type="checkbox" name="open" value="${escapeHtml(a.uid)}" ${active.includes(a.uid) || requests.some((r) => r.uid === a.uid && r.status === 'pending') ? 'checked' : ''}> ${escapeHtml(agentLabel(a.uid))}${status(a.uid)}</label>`).join('') ||
+      `<p class="dialog-subtitle">${t("Add an agent in My agents first.")}</p>`}
     ${approver !== app.data.currentUserId ? `<p class="dialog-subtitle">${escapeHtml(t('{name} approves agents joining this chat.', { name: userById(approver)?.name || approver }))}</p>` : ''}
-    ${c.type === 'group' ? `<label class="agent-choice"><input type="checkbox" name="delegation" ${c.allowDelegatedReplies ? 'checked' : ''} ${c.ownerUid !== app.data.currentUserId ? 'disabled' : ''}>${t("Allow offline delegates to reply without a mention")}</label>
-      <small>${t('Group owner')}: ${escapeHtml(c.ownerUid)}</small>` : ''}
+    ${c.type === 'group' && c.ownerUid === app.data.currentUserId ? `<label class="agent-choice"><input type="checkbox" name="delegation" ${c.allowDelegatedReplies ? 'checked' : ''}>${t("Allow offline delegates to reply without a mention")}</label>` : ''}
     <div class="dialog-actions"><button type="button" class="secondary-button" data-my-agents>${t("My agents")}</button>
     <button class="primary-button" type="submit">${t("Save access")}</button></div></form>`);
 }
