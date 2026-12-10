@@ -124,6 +124,12 @@ Acceptance: an outcome becomes agreed only after every required person confirms;
 - Pre-call brief for each participant from their own agent (owner-only).
 - Post-call recap as an outcome proposal; confirmed by participants.
 
+### Voice mode (done)
+
+- Talk to your own agent by voice in a chat: listen, think and speak states, interruption by voice or tap, typing as a fallback.
+- Built on private assist (`ask`): questions and answers are owner-only notes; calls between people are unchanged.
+- The browser does speech recognition and speech output; real-time speech-to-speech models need a connected assistant.
+
 ### M6. Real assistant integration
 
 Remote MCP server with OAuth for dots, Duet and Muse ([ASSISTANT_INTEGRATION.md](./ASSISTANT_INTEGRATION.md)).

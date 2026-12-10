@@ -252,7 +252,7 @@ async function handleApi(request, response, url, store, session, origin) {
   }
   const assistRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/assist$/);
   if (assistRoute && method === 'POST') {
-    const message = await store.assist(decodeURIComponent(assistRoute[1]), await readJson(request, 1024));
+    const message = await store.assist(decodeURIComponent(assistRoute[1]), await readJson(request, 4096));
     return sendJson(response, 201, { message: store.humanMessage(message) });
   }
   const typingRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/typing$/);

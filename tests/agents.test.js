@@ -584,6 +584,38 @@ test('calls with agents: each brief is its owner\'s alone; a connected call leav
   assert.deepEqual(lines, ['declined', 'missed']);
 });
 
+test('voice mode: a question in the owner\'s own words is validated, owner-only, and reaches only the agent asked', async (t) => {
+  const { ava, mia, agent, credential } = await fixture(t, people);
+  const dots = agent(await credential('mia/dots'));
+  const cursor = (await (await dots('/sync')).json()).nextCursor;
+  const ask = (client, body) => client('/conversations/chat-mia/assist', 'POST', { agentUid: 'mia/dots', kind: 'ask', ...body });
+  for (const text of [undefined, '  ', 'x'.repeat(501)]) assert.equal((await ask(mia, { text })).status, 400);
+  assert.equal((await ask(ava, { text: 'hi' })).status, 400);
+  const asked = await ask(mia, { text: ' 我错过了什么？ ', voice: true });
+  assert.equal(asked.status, 201);
+  const request = (await asked.json()).message;
+  assert.deepEqual([request.privateTo, request.text, request.assist], ['mia', '我错过了什么？', { kind: 'ask', voice: true, agentUid: 'mia/dots' }]);
+  const got = (await (await dots(`/sync?cursor=${cursor}`)).json()).events.find((e) => e.message.id === request.id);
+  assert.deepEqual([got.delivery, got.message.assist.kind, got.message.content.text], ['assist', 'ask', '我错过了什么？']);
+  assert.ok(!(await (await ava('/bootstrap')).json()).messages.some((m) => m.assist));
+});
+
+test('demo voice answers match a few intents, answer in the question\'s language, and cite only shared messages', () => {
+  const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-trip');
+  const shared = new Set(s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.deleted && !m.negotiationId).map((m) => m.id));
+  const answer = (text) => demoNote(s, c, { privateTo: 'mia', text, assist: { kind: 'ask' } });
+  const notes = ['What did I miss?', 'Draft a reply', 'What is still open?', 'Tell me a joke', '我错过了什么', '帮我回复一下', '还有什么待确认的'].map(answer);
+  for (const note of notes) assert.ok(note.text && note.cites.length > 0 && note.cites.every((id) => shared.has(id)), note.text);
+  const [missed, draft, open, other, zhMissed, zhDraft, zhOpen] = notes.map((n) => n.text);
+  assert.match(draft, /^You could reply to \w+: "/);
+  assert.ok(!s.agents.some((a) => a.uid === s.messages.find((m) => m.id === notes[1].cites[0]).senderId), 'a reply goes to a person');
+  assert.match(open, /^Open here: .*waiting for confirmation/);
+  assert.ok(!/demo agent/.test(missed) && /demo agent/.test(other));
+  assert.match(zhMissed, /最近说/);
+  assert.match(zhDraft, /^可以这样回复/);
+  assert.match(zhOpen, /^待处理：.*（等待确认）/);
+});
+
 test('demo call briefs and recaps list what is open in the chat and cite only shared messages', () => {
   const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-mia');
   const source = s.messages.findLast((m) => m.conversationId === c.id && !m.privateTo && m.senderId === 'ava');

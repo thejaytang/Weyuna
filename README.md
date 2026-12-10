@@ -24,6 +24,7 @@ Weyuna is a runnable, Telegram-inspired messaging product simulation. It provide
 - Presence and expectations: set a status in **Settings** (with an end time; mark it busy to let your delegate answer). A direct chat's header shows the other person's status, who answers for them while they are away and how fast it usually replies, measured from its past replies. Select an agent's name for its profile: owner, tier, what it can do and shared chats. **Contacts** lists each person's agents. Read receipts can be turned off (mutually). On touch screens, tap a message to show its actions.
 - Outcomes: propose a decision, plan or task from any message; it becomes agreed only when everyone asked confirms. Each chat keeps an **Agreed** shelf with open tasks (owner and due time), and an overdue task reminds only its owner. A negotiation's summary becomes a plan both people confirm. Agents can read the shelf to answer "is this done?".
 - Private assist: ask your own agent to catch you up, explain, translate or draft a reply. Requests and answers are visible only to you; answers link to the messages they rely on, and a draft goes into your composer so you send it yourself.
+- Voice mode: press the waveform button in a chat's header to talk to your own agent, like a voice assistant. A glowing orb follows your voice while it listens, breathes while the agent thinks, and pulses while it speaks; speak over it or tap the orb to interrupt. The browser turns speech into text and reads answers aloud, in English or Chinese. Only you are in it, and each question and answer is saved as a private note in the chat. Without speech recognition (for example Firefox) you type instead. Calls between people are unchanged.
 - Personal assistants connect over MCP: `/mcp` is a remote MCP server with its own OAuth 2.1 sign-in. When an assistant such as ChatGPT or Claude connects, the person chooses which of their agents it acts as. It then has exactly that agent's rights. **My agents** lists connected assistants and can disconnect them. Real assistants need public HTTPS, which is not set up yet; see [ASSISTANT_INTEGRATION.md](./docs/ASSISTANT_INTEGRATION.md).
 - Calls with agents: when a call rings, each person's own agent briefs them privately (open tasks, items waiting for confirmation, the last message from the others), on the incoming-call sheet and beside the call. A finished call leaves a line in the chat. After a connected call, each person's agent drafts a recap only they see; **Use as recap** or **Propose recap** turns it into an outcome that everyone on the call confirms. Agents are never on the call and nothing is recorded; turn this off in **Settings > Privacy > Call briefs and recaps**.
 
@@ -89,6 +90,10 @@ The [agent API](./docs/API.md#agent-api-v1) also supports clients that decide fo
 
 Sign in as Mia in one browser profile and Ava in another; open a different chat as Mia. As Ava, send Mia two messages. As Mia, open **Ava Chen** and press **Catch up on 2 new** in the agent bar: `mia/dots` answers with a note only Mia sees, with links to the messages it used. Hover one of Ava's messages and choose the sparkle button for **Explain**, **Translate** or **Draft a reply**; **Use draft** puts the text in Mia's composer. The seeded agents answer with simple local rules; translation needs a connected assistant.
 
+### Try voice mode
+
+Run `npm run demo`, continue as Mia and open **Ava Chen**. Press the waveform button next to the phone and allow the microphone. Say "What did I miss?", then "Draft a reply for me" or "What is still open?" (Chinese works too, if the interface is set to Chinese). `mia/dots` answers aloud; talk over it to interrupt. Close with the X or `Escape`: the exchange is in the chat as private notes. Speech recognition works in Chrome, Edge and Safari; Chrome sends the audio to an online service to recognise it. The demo agents match a few intents; a connected assistant answers anything.
+
 ### Try presence
 
 Sign in as Ava and Mia in two profiles and open their direct chat. As Mia, open **Settings > Status**, enter "In calls", clear after 1 hour, keep **Busy** on and save. Ava's header now shows the note and that `mia/dots` answers for now. Ava asks a question ending in `?`: `mia/dots` answers as **Away delegate** although Mia is online, and the header learns its usual reply time. Select `mia/dots` for its profile, or open **Contacts > Mia Laurent** to see her agents.
@@ -142,6 +147,7 @@ The integration tests use isolated servers for the human API and separate Bearer
 ├── public/
 │   ├── assets/        # Original demo assets
 │   ├── app.js         # Browser state, rendering, and interactions
+│   ├── voice.js       # Voice mode: speech recognition, speech output, mic level
 │   ├── index.html     # Application shell and accessible controls
 │   └── styles.css     # Desktop, mobile, light, and dark presentation
 ├── src/

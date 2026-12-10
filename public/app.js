@@ -1,5 +1,6 @@
 import { mentionAt, mentionChoices, speakerView } from './chat-view.js';
 import { bindShell, language, setLanguage, t } from './i18n.js';
+import { Voice } from './voice.js';
 
 const refreshShell = bindShell(document.body);
 
@@ -45,6 +46,7 @@ const iconPaths = {
   compact: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   'check-circle': '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
   alert: '<path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
+  waves: '<path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>',
   channel: '<path d="M4 10a8 8 0 0 1 13.66-5.66L20 6.68M20 14a8 8 0 0 1-13.66 5.66L4 17.32"/><path d="M20 3v4h-4M4 21v-4h4"/><circle cx="12" cy="12" r="3"/>',
 };
 
@@ -577,6 +579,9 @@ function renderHeader() {
     elements.pinnedStrip.dataset.messageId = pinnedMessage.id;
   }
 
+  const talk = element('voice-agent-button'), mine = assistAgent(conversation);
+  talk.hidden = !mine;
+  if (mine) talk.setAttribute('aria-label', talk.title = t('Talk to {uid}', { uid: mine }));
   element('voice-call-button').disabled = conversation.type === 'channel';
   element('video-call-button').disabled = conversation.type === 'channel';
 }
@@ -615,7 +620,7 @@ function readTicks(message) {
     : `<span class="read-ticks" role="img" aria-label="${label}">${ticks}</span>`;
 }
 
-const ASSIST_ASKED = { catchup: 'You asked {uid} to catch you up', explain: 'You asked {uid} to explain', translate: 'You asked {uid} to translate', draft: 'You asked {uid} to draft a reply',
+const ASSIST_ASKED = { ask: 'You asked {uid}', voice: 'You asked {uid} by voice', catchup: 'You asked {uid} to catch you up', explain: 'You asked {uid} to explain', translate: 'You asked {uid} to translate', draft: 'You asked {uid} to draft a reply',
   brief: 'Call brief from {uid}', recap: 'Recap draft from {uid}' };
 const ASSIST_ACTIONS = { explain: 'Explain', translate: 'Translate', draft: 'Draft a reply' };
 
@@ -628,7 +633,8 @@ function assistAgent(c) {
 function renderAssistRequest(m) {
   const target = messageById(m.assist.targetId ?? m.assist.sourceId), answered = app.data.messages.some((v) => v.replyToId === m.id);
   return `<div class="assist-request" id="message-${escapeHtml(m.id)}">${icon('lock')}
-    <span>${escapeHtml(t(ASSIST_ASKED[m.assist.kind], { uid: m.assist.agentUid }))}${answered ? '' : ` · ${t('waiting')}`}</span>
+    <span>${escapeHtml(t(ASSIST_ASKED[m.assist.voice ? 'voice' : m.assist.kind], { uid: m.assist.agentUid }))}${answered ? '' : ` · ${t('waiting')}`}</span>
+    ${m.assist.kind === 'ask' ? `<span class="assist-question" title="${escapeHtml(m.text)}">${escapeHtml(m.text)}</span>` : ''}
     ${target ? `<button class="assist-target" data-jump-message="${escapeHtml(target.id)}">${escapeHtml(previewForMessage(target))}</button>` : ''}
     <button class="icon-button small" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button>
   </div>`;
@@ -639,6 +645,143 @@ async function requestAssist(kind, targetId) {
   const done = await safely(() => api(`/api/conversations/${encodeURIComponent(c.id)}/assist`,
     { method: 'POST', body: { agentUid: assistAgent(c), kind, targetId, since } }), 'Could not ask your agent');
   if (done && kind === 'catchup') { app.catchup = null; renderAgentStrip(c); }
+}
+
+// Voice mode: talk to one of my agents. What I say and what it answers are private notes in this chat.
+function openVoice() {
+  const c = activeConversation(), uid = assistAgent(c);
+  if (!uid || app.voice) return;
+  if (app.call) return showToast('Finish the call first', 'error');
+  closePopover();
+  closeDialog();
+  const agent = app.data.agents.find((a) => a.uid === uid), screen = element('voice-screen');
+  screen.innerHTML = `<header class="voice-top">${avatarMarkup(userById(uid))}
+      <span class="voice-who"><strong>${escapeHtml(uid)}</strong><small>${icon('lock')}${escapeHtml(agent?.online || agent?.demo
+        ? t('Only you hear this. It is saved as private notes in this chat.') : t('{uid} is not connected, so answers may take a while.', { uid }))}</small></span>
+      <button class="icon-button voice-close" data-voice="end" aria-label="${t('End voice mode')}">${icon('chevron-down')}</button></header>
+    <button class="voice-orb" data-voice="orb"></button>
+    <p class="voice-state" id="voice-state" aria-live="polite"></p>
+    <div class="voice-captions" id="voice-captions" aria-live="polite"></div>
+    <form class="voice-type" id="voice-type" hidden><input id="voice-input" maxlength="500" autocomplete="off" aria-label="${escapeHtml(t('Ask {uid} anything', { uid }))}"
+      placeholder="${escapeHtml(t('Ask {uid} anything', { uid }))}"><button class="primary-button" type="submit">${t('Ask')}</button></form>
+    <div class="voice-controls">
+      <button class="call-control is-active" data-voice="mic">${icon('mic')}</button>
+      <button class="call-control" data-voice="type" aria-label="${t('Type instead')}">${icon('compose')}</button>
+      <button class="call-control voice-end" data-voice="end" aria-label="${t('End voice mode')}">${icon('x')}</button>
+    </div>
+    <p class="simulation-note">${escapeHtml(t('Your browser turns speech into text and reads answers aloud; some browsers use an online service for this.'))}</p>`;
+  screen.hidden = false;
+  const v = app.voice = { conversationId: c.id, agentUid: uid, waitingFor: null, you: '', agent: '', notice: '' };
+  v.session = new Voice({ lang: language === 'zh-CN' ? 'zh-CN' : 'en-US', on: {
+    state: renderVoiceState,
+    heard: (text, final) => { if (final) voiceAsk(text); else { v.you = text; renderVoiceCaptions(); } },
+    level: (x) => screen.style.setProperty('--level', x.toFixed(3)),
+    error: (code) => voiceNotice({ 'mic-blocked': 'The microphone is blocked. Allow it in your browser, or type instead.',
+      network: 'Speech recognition is unavailable right now. Type instead.' }[code]),
+  } });
+  if (!v.session.canListen) voiceNotice('Voice input is not available in this browser. Type instead.');
+  v.session.start();
+}
+
+function voiceNotice(text) {
+  const v = app.voice;
+  if (!v) return;
+  v.notice = t(text);
+  renderVoiceCaptions();
+  renderVoiceState();
+  element('voice-type').hidden = false;
+  element('voice-input').focus();
+}
+
+function renderVoiceState() {
+  const v = app.voice, s = v?.session, screen = element('voice-screen');
+  if (!s) return;
+  screen.dataset.state = s.state;
+  screen.toggleAttribute('data-muted', s.muted || !s.canListen);
+  const label = s.state !== 'listening' ? { thinking: 'Thinking…', speaking: 'Speaking · tap to interrupt' }[s.state]
+    : !s.canListen ? 'Type your question' : s.muted ? 'Microphone off' : 'Listening…';
+  element('voice-state').textContent = t(label);
+  const orb = screen.querySelector('[data-voice="orb"]'), mic = screen.querySelector('[data-voice="mic"]');
+  orb.setAttribute('aria-label', t(s.state === 'speaking' ? 'Interrupt' : label));
+  mic.classList.toggle('is-active', !s.muted && s.canListen);
+  mic.disabled = !s.canListen;
+  mic.setAttribute('aria-label', t(s.muted ? 'Unmute microphone' : 'Mute microphone'));
+}
+
+function renderVoiceCaptions() {
+  const v = app.voice;
+  element('voice-captions').innerHTML = [['you', v.you], ['agent', v.agent], ['notice', v.notice]]
+    .filter(([, text]) => text).map(([kind, text]) => `<p class="voice-line ${kind}">${escapeHtml(text)}</p>`).join('');
+}
+
+async function voiceAsk(text) {
+  const v = app.voice;
+  text = text.trim().slice(0, 500);
+  if (!v || !text) return;
+  Object.assign(v, { you: text, agent: '', notice: '' });
+  renderVoiceCaptions();
+  v.session.think();
+  const done = await safely(() => api(`/api/conversations/${encodeURIComponent(v.conversationId)}/assist`,
+    { method: 'POST', body: { agentUid: v.agentUid, kind: 'ask', text, voice: true } }), 'Could not ask your agent');
+  if (app.voice !== v) return;
+  if (!done) return v.session.set('listening');
+  const id = v.waitingFor = done.message.id;
+  clearTimeout(v.timer);
+  // shortcut: a fixed wait; an assistant that checks its inbox rarely still answers later, in the chat.
+  v.timer = setTimeout(() => {
+    if (app.voice !== v || v.waitingFor !== id) return;
+    v.waitingFor = null;
+    voiceNotice(t('{uid} has not answered yet. The answer will appear in the chat.', { uid: v.agentUid }));
+    v.session.set('listening');
+  }, 20_000);
+  syncVoice();
+}
+
+// Speak the answer to the latest question as soon as it arrives.
+function syncVoice() {
+  const v = app.voice, answer = v?.waitingFor && app.data.messages.find((m) => m.replyToId === v.waitingFor && m.senderId === v.agentUid && !m.deleted);
+  if (!answer) return;
+  v.waitingFor = null;
+  clearTimeout(v.timer);
+  v.agent = answer.text;
+  renderVoiceCaptions();
+  v.session.speak(answer.text);
+}
+
+function closeVoice() {
+  const v = app.voice;
+  if (!v) return;
+  app.voice = null;
+  clearTimeout(v.timer);
+  v.session.stop();
+  const screen = element('voice-screen');
+  screen.hidden = true;
+  screen.innerHTML = '';
+  renderMessages({ scroll: true });
+}
+
+function bindVoice() {
+  const screen = element('voice-screen');
+  element('voice-agent-button').addEventListener('click', openVoice);
+  screen.addEventListener('click', (e) => {
+    const action = e.target.closest('[data-voice]')?.dataset.voice, s = app.voice?.session;
+    if (!s) return;
+    if (action === 'end') closeVoice();
+    else if (action === 'orb') { if (s.state === 'speaking') s.interrupt(); else if (s.muted) s.setMuted(false); }
+    else if (action === 'mic') s.setMuted(!s.muted);
+    else if (action === 'type') {
+      const form = element('voice-type');
+      form.hidden = !form.hidden;
+      if (!form.hidden) element('voice-input').focus();
+    }
+  });
+  screen.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = element('voice-input');
+    app.voice?.session.interrupt();
+    voiceAsk(input.value);
+    input.value = '';
+  });
 }
 
 const OUTCOME_LABELS = { decision: 'Decision', plan: 'Plan', task: 'Task' };
@@ -1213,6 +1356,7 @@ function connectEvents() {
       renderMessages({ scroll: newCount > oldCount });
       renderDetails();
       syncCall();
+      syncVoice();
       if (app.detailsOpen) hydrateIcons(elements.details);
 
       if (
@@ -2596,6 +2740,7 @@ function bindStaticEvents() {
     openConversationMenu(event.currentTarget),
   );
   element('voice-call-button').addEventListener('click', () => startCall('voice'));
+  bindVoice();
   element('video-call-button').addEventListener('click', () => startCall('video'));
   element('jump-pinned').addEventListener('click', () =>
     jumpToMessage(elements.pinnedStrip.dataset.messageId),
@@ -2992,6 +3137,7 @@ function bindStaticEvents() {
       elements.conversationSearch.focus();
     }
     if (event.key === 'Escape') {
+      if (app.voice) return void closeVoice();
       hideMentionPicker();
       closePopover();
       elements.emojiTray.hidden = true;

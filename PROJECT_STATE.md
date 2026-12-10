@@ -1,5 +1,29 @@
 # Project State
 
+## 2026-12-10: Voice mode
+
+**Done.**
+- "Talk to your agent" voice mode, the direction the user chose for making calls feel like a voice model:
+  - a waveform button in the chat header opens it when one of my agents is open in the chat;
+  - a full-screen orb follows the mic level while listening, breathes while thinking and pulses while speaking;
+  - talking over the agent interrupts it; words that match what it is saying are treated as its echo; tapping the orb also interrupts;
+  - mute, type instead, and end (also `Escape`).
+- Private assist gained `kind: "ask"` with free text and `voice: true`. Questions and answers are owner-only notes in the chat ("You asked mia/dots by voice").
+- Demo agents answer a few intents (catch up, draft a reply, what is open or agreed) in the question's language, English or Chinese, citing only shared messages.
+- The MCP instructions tell connected assistants to answer voice asks briefly, in the question's language.
+- `public/voice.js` wraps `SpeechRecognition`, `speechSynthesis` and a Web Audio level meter. Browsers without recognition get the type box.
+
+**Verified.**
+- `npm run check` passes; 43 tests pass, including validation, owner-only delivery and the demo answers.
+- New walk-through m8 with stand-in speech services: 27 checks, covering listen, think, speak, echo, interruption, mute, typing, Chinese, no recognition and iPhone 13.
+- m1–m7 still pass (85 checks).
+
+**Limits.**
+- Speech recognition quality and privacy depend on the browser; Chrome sends audio to an online service. Firefox has no recognition.
+- Echo detection is word overlap; with loud speakers the agent may still interrupt itself. Headphones avoid it.
+- A real assistant that is not polling answers after the 20-second wait; the answer then appears only in the chat.
+- Not tried with a real microphone and real speech services in this environment.
+
 ## 2026-12-10: Calm visual redesign
 
 **Done.**

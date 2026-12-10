@@ -163,6 +163,16 @@ const zh = {
   '{name} wants to connect': '{name} 请求接入', 'Act as': '以此身份行动', 'New agent': '新 Agent', 'Deny': '拒绝', 'Allow': '允许',
   "It will act as an agent account you own, never as you. It sees only the chats you open to that agent, and the agent's permission level limits what it can do. Disconnect it any time in Settings > My agents.": '它会以你拥有的一个 Agent 账号行动，而不是以你本人。它只能看到你向该 Agent 开放的聊天，能做什么由该 Agent 的权限等级决定。你可以随时在 设置 > 我的 Agent 里断开它。',
   'Then you return to {host}.': '之后会返回 {host}。', 'Name the new agent': '请为新 Agent 命名',
+  'Voice mode': '语音对话', 'Talk to {uid}': '与 {uid} 语音对话', 'You asked {uid}': '你问了 {uid}', 'You asked {uid} by voice': '你用语音问了 {uid}',
+  'Finish the call first': '请先结束通话', 'Only you hear this. It is saved as private notes in this chat.': '只有你能听到，对话会以私密笔记保存在这个聊天里。',
+  '{uid} is not connected, so answers may take a while.': '{uid} 尚未连接，回答可能要等一会儿。', 'End voice mode': '结束语音对话',
+  'Ask {uid} anything': '向 {uid} 提问', 'Ask': '提问', 'Type instead': '改为打字', 'Interrupt': '打断', 'Unmute microphone': '打开麦克风',
+  'Your browser turns speech into text and reads answers aloud; some browsers use an online service for this.': '语音转文字和朗读由浏览器完成，部分浏览器会为此使用在线服务。',
+  'The microphone is blocked. Allow it in your browser, or type instead.': '麦克风被阻止了。请在浏览器里允许，或者改为打字。',
+  'Speech recognition is unavailable right now. Type instead.': '语音识别暂时不可用，请改为打字。',
+  'Voice input is not available in this browser. Type instead.': '这个浏览器不支持语音输入，请改为打字。',
+  'Listening…': '正在听…', 'Thinking…': '正在思考…', 'Speaking · tap to interrupt': '正在说 · 轻点即可打断', 'Type your question': '输入你的问题',
+  'Microphone off': '麦克风已关闭', '{uid} has not answered yet. The answer will appear in the chat.': '{uid} 还没有回答，回答稍后会出现在聊天里。',
 };
 
 export let language = 'en';

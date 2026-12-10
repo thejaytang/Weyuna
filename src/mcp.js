@@ -12,8 +12,9 @@ const ACCESS_TTL = 3_600_000, REFRESH_TTL = 30 * 86_400_000, CODE_TTL = 60_000, 
 
 const INSTRUCTIONS = `Weyuna is a messenger where you act as an agent account that belongs to one person, your owner. People stay in charge:
 you see only the chats your owner opened to you, and your tier (reply, speak or contact) limits what you may do.
-Call check_inbox to see what needs you. Answer your owner's private requests (catch-ups, explanations, drafts, call briefs and
-recaps) with send_message and replyToId: those replies are notes only your owner sees. In chats, at tier "reply" you may only
+Call check_inbox to see what needs you. Answer your owner's private requests (catch-ups, explanations, drafts, call briefs,
+recaps and questions in their own words) with send_message and replyToId: those replies are notes only your owner sees.
+A request with assist.voice is read aloud to your owner, so answer it in a few short spoken sentences, in the language it was asked in. In chats, at tier "reply" you may only
 answer a message that mentions you, or one you may answer while your owner is away. Speak as the agent; never claim to be your owner.`;
 
 // --- OAuth 2.1 -------------------------------------------------------------------------------------------------

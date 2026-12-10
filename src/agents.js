@@ -12,7 +12,7 @@ const TURN_LIMIT = 20;
 export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id);
 const party = (n, a) => !!n?.parties.includes(a.uid);
 // Owner-only messages (assist requests and agent notes) reach only that owner and the agent involved.
-export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft'];
+export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft', 'ask'];
 export const OUTCOME_KINDS = ['decision', 'plan', 'task'];
 const agentSees = (m, a) => !m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid));
 const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit');
@@ -424,6 +424,7 @@ export function demoNote(s, c, request) {
   const visible = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call)
     .sort((x, y) => x.seq - y.seq);
   if (kind === 'brief' || kind === 'recap') return callNote(s, c, request, visible);
+  if (kind === 'ask') return askNote(s, c, request, visible);
   if (kind === 'catchup') {
     const rows = visible.filter((m) => m.seq > since && m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner);
     if (!rows.length) return { text: 'Nothing new from others since you last read this chat.' };
@@ -438,10 +439,7 @@ export function demoNote(s, c, request) {
   }
   const m = visible.find((v) => v.id === targetId);
   if (!m) return { text: 'That message is no longer available.' };
-  if (kind === 'draft') {
-    const first = name(m).split(' ')[0];
-    return { text: m.text.includes('?') ? `Yes, that works for me, ${first}. Let me confirm the details shortly.` : `Thanks, ${first}! I will take a look and get back to you.`, cites: [m.id] };
-  }
+  if (kind === 'draft') return { text: draftFor(m, name(m)), cites: [m.id] };
   if (kind === 'translate') {
     return { text: `Demo agent: translation into ${request.assist.language} needs a connected assistant. Original from ${name(m)}: "${clip(m.text, 200)}"`, cites: [m.id] };
   }
@@ -450,6 +448,49 @@ export function demoNote(s, c, request) {
     text: [`${name(m)} wrote this${before ? ` ${m.replyToId ? 'in reply to' : 'after'} ${name(before)}: "${clip(before.text)}"` : ' to open the chat'}.`,
       m.text.includes('?') ? 'It asks a question that is waiting for an answer.' : 'It does not ask for anything.'].join(' '),
     cites: [m.id, ...(before ? [before.id] : [])],
+  };
+}
+
+const draftFor = (m, name) => {
+  const first = name.split(' ')[0];
+  return m.text.includes('?') ? `Yes, that works for me, ${first}. Let me confirm the details shortly.` : `Thanks, ${first}! I will take a look and get back to you.`;
+};
+
+const ASK = {
+  en: { draft: (n, d) => `You could reply to ${n}: "${d}"`, quiet: 'Nobody else has written here yet.', latest: (n, t) => `Latest from ${n}: "${t}"`,
+    needs: (v) => `Needs you: ${v}.`, asked: (n, t) => `${n} asked "${t}"`, open: (v) => `Open here: ${v}.`, none: 'Nothing is open here.',
+    agreed: (k) => `${k} agreed.`, waiting: 'waiting for confirmation', due: (n, d) => (d ? `${n}, due ${d}` : n), q: (t, x) => `"${t}" (${x})`, list: '; ',
+    hint: 'I am a demo agent, so I can catch you up, say what is open or agreed, or draft a reply.' },
+  zh: { draft: (n, d) => `可以这样回复 ${n}："${d}"`, quiet: '这里还没有别人发言。', latest: (n, t) => `${n} 最近说："${t}"`,
+    needs: (v) => `需要你回应：${v}。`, asked: (n, t) => `${n} 问"${t}"`, open: (v) => `待处理：${v}。`, none: '这里没有待处理的事项。',
+    agreed: (k) => `已约定 ${k} 项。`, waiting: '等待确认', due: (n, d) => (d ? `${n}，截止 ${d}` : n), q: (t, x) => `"${t}"（${x}）`, list: '；',
+    hint: '我是演示 agent，可以帮你回顾进展、说明待处理和已约定的事项，或者起草回复。' },
+};
+
+// A question the owner asked in their own words (voice mode). The demo agent matches a few intents and answers in the question's language.
+// shortcut: keyword intents only; a connected assistant answers anything.
+function askNote(s, c, request, visible) {
+  const owner = request.privateTo, q = request.text.toLowerCase(), L = ASK[/[㐀-鿿]/.test(request.text) ? 'zh' : 'en'];
+  const name = (m) => actor(s, m.senderId).displayName;
+  const others = visible.filter((m) => m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner), last = others.at(-1);
+  if (/draft|reply|respond|answer|回复|回覆|怎么回|草拟/.test(q)) {
+    const m = others.findLast((v) => !actor(s, v.senderId).ownerUid); // a reply goes to a person, not to their agent
+    return m ? { text: L.draft(name(m).split(' ')[0], draftFor(m, name(m))), cites: [m.id] } : { text: L.quiet };
+  }
+  const outcomes = c.outcomes || [], open = outcomes.filter((o) => o.status === 'proposed' || (o.kind === 'task' && o.status === 'agreed'));
+  const shared = new Set(visible.map((m) => m.id)), openCites = open.map((o) => o.sourceId).filter((id) => shared.has(id));
+  const item = (o) => L.q(clip(o.text, 60), o.status === 'proposed' ? L.waiting : L.due(actor(s, o.assignee).displayName, o.due?.slice(0, 10)));
+  const openLine = open.length ? L.open(open.map(item).join(L.list)) : L.none;
+  if (/agree|decid|plan|task|to-?do|open|confirm|约定|决定|计划|任务|待办|确认|安排/.test(q)) {
+    const agreed = outcomes.filter((o) => ['agreed', 'done'].includes(o.status) && o.kind !== 'task').length;
+    return { text: [openLine, agreed ? L.agreed(agreed) : ''].filter(Boolean).join(' '), cites: openCites };
+  }
+  const forYou = others.slice(-5).filter((m) => m !== last && (m.mentions?.includes(owner) || m.text.includes('?'))).slice(-2);
+  const known = /catch|miss|new|happen|summar|update|going on|错过|新|发生|总结|进展|说了|怎么样/.test(q);
+  return {
+    text: [last ? L.latest(name(last), clip(last.text)) : L.quiet, forYou.length ? L.needs(forYou.map((m) => L.asked(name(m), clip(m.text))).join(L.list)) : '',
+      open.length ? openLine : '', known ? '' : L.hint].filter(Boolean).join('\n'),
+    cites: [...new Set([...forYou.map((m) => m.id), ...(last ? [last.id] : []), ...openCites])],
   };
 }
 
