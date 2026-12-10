@@ -827,15 +827,17 @@ function renderOutcome(o) {
   const me = app.data.currentUserId, proposer = userById(o.proposedBy)?.ownerUid ?? o.proposedBy;
   const overdue = o.kind === 'task' && o.status === 'agreed' && o.due && Date.parse(o.due) < Date.now();
   const button = (action, label, primary) => `<button class="${primary ? 'primary-button small' : 'text-button'}" data-outcome-action="${action}" data-outcome-id="${escapeHtml(o.id)}">${t(label)}</button>`;
+  const asked = o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me);
+  // Asked to confirm what my own agent proposed, Decline already ends it; Withdraw is for when I only wait on others.
   const actions = [
-    o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me) ? button('decline', 'Decline') + button('confirm', 'Confirm', true) : '',
-    o.status === 'proposed' && me === proposer ? button('cancel', 'Withdraw') : '',
+    asked ? button('decline', 'Decline') + button('confirm', 'Confirm', true) : '',
+    o.status === 'proposed' && me === proposer && !asked ? button('cancel', 'Withdraw') : '',
     o.status === 'agreed' && o.kind === 'task' && [o.assignee, proposer].includes(me) ? button('done', 'Mark done', true) : '',
   ].join('');
   return `<section class="outcome is-${o.status}${overdue ? ' is-overdue' : ''}" aria-label="${t(OUTCOME_LABELS[o.kind])}">
     <header><span class="outcome-kind">${icon('check-circle')}${t(OUTCOME_LABELS[o.kind])}</span><small>${escapeHtml(outcomeState(o))}</small></header>
     <p class="outcome-text">${escapeHtml(o.text)}</p>
-    <p class="outcome-meta">${escapeHtml([outcomeMeta(o), t('Proposed by {name}', { name: personName(o.proposedBy) })].filter(Boolean).join(' · '))}</p>
+    <p class="outcome-meta">${escapeHtml([outcomeMeta(o), !o.negotiationId && t('Proposed by {name}', { name: personName(o.proposedBy) })].filter(Boolean).join(' · '))}</p>
     ${actions ? `<div class="outcome-actions">${actions}</div>` : ''}
   </section>`;
 }
@@ -1012,8 +1014,7 @@ function renderMessage(message, previousMessage) {
       <div class="message-body-wrap">
         ${isNewGroup || who.role ? `<div class="message-author">${sender?.type === 'agent' ? `<button class="author-link" data-agent-profile="${escapeHtml(sender.id)}">${escapeHtml(who.name)}</button>` : `<strong>${escapeHtml(who.name)}</strong>`}
           ${who.role ? `<span class="agent-tag">${escapeHtml(who.role)}</span>` : ''}
-          ${who.delegated ? `<small>${t("Away delegate")}</small>` : ''}
-          ${message.scripted ? `<small>${t("Demo")}</small>` : ''}</div>` : ''}
+          ${who.delegated ? `<small>${t("Away delegate")}</small>` : ''}</div>` : ''}
         <div class="message-bubble${message.deleted ? ' is-deleted' : ''}">
           ${priv ? `<span class="private-label">${icon('lock')}${t(held ? 'Waiting for your approval' : 'Only you can see this')}</span>` : ''}
           ${forwardedMarkup}
@@ -1055,7 +1056,7 @@ function renderNegotiation(c, n) {
       n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
     : n.status === 'expired' ? t('Not settled in time · back with you')
     : n.status === 'stopped' ? t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy })
-    : outcome ? t('Concluded')
+    : outcome ? ''
     : pending.length ? t('Waiting for {names} to confirm', { names: pending.join(', ') }) : t('Confirmed by both');
   return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">
     <header><strong>${escapeHtml(n.parties.map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
