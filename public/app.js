@@ -1172,8 +1172,16 @@ function renderComposerBanner() {
       </span>
       <button class="icon-button small" id="remove-attachment" type="button" aria-label="${t("Remove attachment")}">${icon('x')}</button>`;
   }
-  elements.sendButton.disabled =
-    (!elements.messageInput.value.trim() && !app.attachment) || Boolean(app.recording);
+  syncSendSlot();
+}
+
+// Mic and Send share one slot, as in phone messengers: the mic while there is nothing to send.
+// An edit always ends in Send, so a voice note cannot replace the message being edited.
+function syncSendSlot() {
+  const empty = !elements.messageInput.value.trim() && !app.attachment;
+  elements.sendButton.hidden = empty && !app.editingMessageId;
+  elements.sendButton.disabled = empty;
+  element('voice-button').hidden = !elements.sendButton.hidden;
 }
 
 function renderDetails() {
@@ -2193,8 +2201,7 @@ async function forwardMessage(messageId, conversationId) {
 function resizeComposer() {
   elements.messageInput.style.height = 'auto';
   elements.messageInput.style.height = `${Math.min(elements.messageInput.scrollHeight, 130)}px`;
-  elements.sendButton.disabled =
-    (!elements.messageInput.value.trim() && !app.attachment) || Boolean(app.recording);
+  syncSendSlot();
 }
 
 function renderAgentStrip(c) {

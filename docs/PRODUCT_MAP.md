@@ -143,8 +143,8 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 ### 4.2 Message send
 
-1. Accept trimmed text, a supported attachment, or a simulated voice note.
-2. Disable send while an empty message or active voice simulation exists.
+1. Accept trimmed text, a supported attachment, or a voice note.
+2. Send appears only once there is text or an attachment (always while editing); until then its place holds the microphone.
 3. Submit to the server.
 4. Persist and emit a full state event over SSE.
 5. Clear the composer after success.
