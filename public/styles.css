@@ -2284,3 +2284,38 @@ a.secondary-button { color:var(--text); }
 .voice-screen .simulation-note { max-width:520px; margin:0; text-align:center; }
 .assist-question { min-width:0; overflow:hidden; color:var(--text); text-overflow:ellipsis; white-space:nowrap; }
 @media (prefers-reduced-motion: reduce) { .voice-orb { animation:none !important; transition:none; } }
+
+/* Platforms: notches and home indicators (safe areas), the on-screen keyboard, touch and scrollbars. */
+html { -webkit-text-size-adjust: 100%; }
+body { overscroll-behavior: none; }
+:is(button, a, summary, label) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+[data-platform="ios"] :is(input, textarea, select) { font-size: max(16px, 1em); } /* iOS zooms the page into smaller text fields */
+:root:not([data-platform="mac"], [data-platform="ios"]) * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.app-shell { padding-right: env(safe-area-inset-right); padding-left: env(safe-area-inset-left); }
+.voice-screen { padding-top: max(22px, env(safe-area-inset-top)); padding-bottom: max(26px, env(safe-area-inset-bottom)); }
+.call-minimize { top: max(22px, env(safe-area-inset-top)); }
+.toast-stack { bottom: max(18px, env(safe-area-inset-bottom)); }
+@media (max-width: 820px) {
+  :root { --tabbar: calc(58px + env(safe-area-inset-bottom)); }
+  .app-shell { padding-top: env(safe-area-inset-top); padding-bottom: var(--tabbar); }
+  .nav-rail { height: var(--tabbar); padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .conversation-pane, .chat-pane, .directory { height: calc(var(--app-height, 100dvh) - env(safe-area-inset-top) - var(--tabbar)); }
+  /* In a chat the tab bar steps aside, as in native messengers; back returns to the list. */
+  .app-shell.chat-open:not(:has(#contacts-page:not([hidden]))) { --tabbar: 0px; }
+  .app-shell.chat-open:not(:has(#contacts-page:not([hidden]))) .nav-rail { display: none; }
+  .app-shell.chat-open .composer-wrap { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .keyboard-open .app-shell .composer-wrap { padding-bottom: 8px; }
+  .details-pane { top: env(safe-area-inset-top); bottom: var(--tabbar); }
+  .toast-stack { bottom: calc(var(--tabbar) + 12px); }
+  .incoming-call { right: 12px; bottom: calc(var(--tabbar) + 12px); left: 12px; }
+}
+[data-offline] .app-shell::before { position:fixed; z-index:90; top:calc(10px + env(safe-area-inset-top)); left:50%; padding:6px 14px; color:var(--bg); font-size:13px; font-weight:600; border-radius:999px; background:var(--text); content:attr(data-offline-text); transform:translateX(-50%); pointer-events:none; }
+a.setting-row { color: inherit; text-decoration: none; }
+/* Phones: dialogs are bottom sheets, as on iOS and Android; typing @ replaces the mention button. */
+@media (max-width: 560px) {
+  .app-dialog { width: 100%; max-width: 100%; max-height: calc(100dvh - env(safe-area-inset-top) - 24px); margin: auto 0 0; padding-bottom: env(safe-area-inset-bottom); border-width: 1px 0 0; border-radius: 22px 22px 0 0; }
+  .app-dialog[open] { animation: sheet-in 0.22s ease-out; }
+}
+@media (max-width: 430px) { #mention-button { display: none; } }
+@keyframes sheet-in { from { opacity: 0.6; transform: translateY(32px); } }
+@media (prefers-reduced-motion: reduce) { .app-dialog[open] { animation: none; } }

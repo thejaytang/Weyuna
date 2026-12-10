@@ -1,8 +1,16 @@
 import { mentionAt, mentionChoices, speakerView } from './chat-view.js';
 import { bindShell, language, setLanguage, t } from './i18n.js';
+import { PLATFORMS, browserOf, installSteps, platformOf, shortcut } from './platform.js';
 import { Voice } from './voice.js';
 
 const refreshShell = bindShell(document.body);
+
+// ?platform= previews another system's conventions (the devices page uses it).
+const askedPlatform = new URLSearchParams(location.search).get('platform');
+const platform = PLATFORMS.includes(askedPlatform) ? askedPlatform : platformOf(navigator.userAgent, navigator.maxTouchPoints);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+document.documentElement.dataset.platform = platform;
+document.documentElement.toggleAttribute('data-standalone', standalone());
 
 const iconPaths = {
   chat: '<path d="M20 15a4 4 0 0 1-4 4H8l-5 3v-7a8 8 0 0 1 8-8h5a4 4 0 0 1 4 4v4Z"/><path d="M8 11h7M8 15h4"/>',
@@ -46,6 +54,7 @@ const iconPaths = {
   compact: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   'check-circle': '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
   alert: '<path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
+  download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
   waves: '<path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>',
   channel: '<path d="M4 10a8 8 0 0 1 13.66-5.66L20 6.68M20 14a8 8 0 0 1-13.66 5.66L4 17.32"/><path d="M20 3v4h-4M4 21v-4h4"/><circle cx="12" cy="12" r="3"/>',
 };
@@ -112,6 +121,7 @@ const app = {
   mentions: new Set(),
   expandedNegotiations: new Set(),
   catchup: null,
+  skipPops: 0,
   declinedCalls: new Set(),
   data: null,
   activeConversationId: null,
@@ -146,7 +156,7 @@ function escapeHtml(value) {
     };
     return entities[character];
   });
-  elements.dialog.addEventListener('close', () => { if (!elements.dialog.open) elements.dialogContent.replaceChildren(); });
+  elements.dialog.addEventListener('close', () => { if (!elements.dialog.open) { elements.dialogContent.replaceChildren(); closedLayer('dialog'); } });
 }
 
 function safeColor(value) {
@@ -547,6 +557,8 @@ function renderConversationList() {
       </div>`);
   const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.unread || 0), 0);
   elements.navUnread.textContent = unread ? (unread > 99 ? '99+' : String(unread)) : '';
+  app.unreadTotal = unread;
+  syncBadge();
   elements.profile.textContent = currentUser()?.avatar || 'ME';
 }
 
@@ -569,6 +581,7 @@ function renderHeader() {
   elements.chatTitle.textContent = view.title;
   elements.chatStatus.textContent = presenceLine(conversation) ?? view.status;
   document.title = `${view.title} · Weyuna`;
+  syncBadge();
 
   const pinnedMessage = conversationMessages(conversation.id).find(
     (message) => !message.deleted && (message.replyToId || conversation.id === 'chat-mia'),
@@ -671,6 +684,7 @@ function openVoice() {
     </div>
     <p class="simulation-note">${escapeHtml(t('Your browser turns speech into text and reads answers aloud; some browsers use an online service for this.'))}</p>`;
   screen.hidden = false;
+  openLayer('voice');
   const v = app.voice = { conversationId: c.id, agentUid: uid, waitingFor: null, you: '', agent: '', notice: '' };
   v.session = new Voice({ lang: language === 'zh-CN' ? 'zh-CN' : 'en-US', on: {
     state: renderVoiceState,
@@ -757,6 +771,7 @@ function closeVoice() {
   const screen = element('voice-screen');
   screen.hidden = true;
   screen.innerHTML = '';
+  closedLayer('voice');
   renderMessages({ scroll: true });
 }
 
@@ -1235,7 +1250,7 @@ function applyPreferences() {
   document.documentElement.classList.toggle('compact', Boolean(app.data.settings.compact));
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', dark ? '#202432' : '#5e6ce8');
+    ?.setAttribute('content', dark ? '#141412' : '#f7f6f3');
 }
 
 function renderAll({ scroll = false } = {}) {
@@ -1268,6 +1283,7 @@ async function selectConversation(conversationId, { messageId = null, scroll = t
   elements.chatSearchBar.hidden = true;
   elements.emojiTray.hidden = true;
   elements.app.classList.add('chat-open');
+  if (phoneLayout() && !layers.includes('chat')) openLayer('chat');
   localStorage.setItem('weyuna.activeConversation', conversationId);
   app.catchup = conversation.unread > 0 && conversation.type !== 'channel'
     ? { conversationId, since: conversation.reads?.[app.data.currentUserId] ?? 0, count: conversation.unread } : null;
@@ -1357,6 +1373,7 @@ function connectEvents() {
       renderDetails();
       syncCall();
       syncVoice();
+      if (update.type === 'message.created') notifyMessage(update);
       if (app.detailsOpen) hydrateIcons(elements.details);
 
       if (
@@ -1486,15 +1503,45 @@ async function archiveActiveConversation() {
   const archived = await updateActiveConversation({ archived: true });
   if (!archived) return;
   app.activeConversationId = null;
-  app.detailsOpen = false;
-  elements.app.classList.remove('chat-open');
+  closeChat();
   renderAll();
   showToast('Conversation archived');
 }
 
+// The system back button or gesture (Android, iOS swipe, the browser's back) closes what is on top:
+// voice mode, a dialog, or a chat opened on a phone. Each opens a history entry; closing it in the app removes it.
+const layers = [];
+const phoneLayout = () => matchMedia('(max-width: 820px)').matches;
+
+function openLayer(name) {
+  layers.push(name);
+  history.pushState({ depth: layers.length, layer: name }, '');
+}
+
+function closedLayer(name) {
+  const i = layers.lastIndexOf(name);
+  if (i < 0) return;
+  const top = i === layers.length - 1 && history.state?.layer === name;
+  layers.splice(i, 1);
+  if (top) { app.skipPops += 1; history.back(); }
+}
+
+function onPopState() {
+  if (app.skipPops) return void (app.skipPops -= 1);
+  const depth = history.state?.depth ?? 0;
+  while (layers.length > depth) ({ chat: closeChat, dialog: closeDialog, voice: closeVoice })[layers.pop()]();
+}
+
+function closeChat() {
+  elements.app.classList.remove('chat-open');
+  app.detailsOpen = false;
+  renderDetails();
+  closedLayer('chat');
+}
+
 function openDialog(markup) {
   elements.dialogContent.innerHTML = `<div class="dialog-content">${markup}</div>`;
-  if (!elements.dialog.open) elements.dialog.showModal();
+  if (!elements.dialog.open) { elements.dialog.showModal(); openLayer('dialog'); }
   hydrateIcons(elements.dialogContent);
 }
 
@@ -1502,6 +1549,7 @@ function closeDialog() {
   if (elements.dialog.open) elements.dialog.close();
   elements.dialogContent.replaceChildren();
   app.dialogDraft = null;
+  closedLayer('dialog');
 }
 
 function openNewConversation(type = 'direct') {
@@ -1600,7 +1648,7 @@ function onContactsPage() {
 }
 
 function navigateWorkspace(hash) {
-  if (location.hash !== hash) history.pushState(null, '', location.pathname + location.search + hash);
+  if (location.hash !== hash) history.pushState({ depth: layers.length }, '', location.pathname + location.search + hash);
   renderWorkspace();
 }
 
@@ -1662,6 +1710,7 @@ function renderDirectory() {
   }
   element('contacts-page').classList.toggle('has-profile', !!selected);
   document.title = `${selected?.name ? `${selected.name} · ` : ''}${t('Contacts')} · Weyuna`;
+  syncBadge();
 }
 
 function openCalls() {
@@ -1772,6 +1821,17 @@ function openSettings() {
       </label>
     </section>
     <section class="settings-section">
+      <h3>${t("App")}</h3>
+      <div class="setting-row">${icon('download')}
+        <span class="setting-copy"><strong>${t('Install Weyuna')}</strong><small>${escapeHtml(t(installNote()))}</small></span>
+        ${app.installPrompt ? `<button class="primary-button" type="button" data-install>${t('Install')}</button>` : ''}
+      </div>
+      ${'Notification' in window ? `<label class="setting-row">${icon('bell')}
+        <span class="setting-copy"><strong>${t('Notifications on this device')}</strong><small>${t('New messages while Weyuna is in the background. Muted chats stay quiet.')}</small></span>
+        <span class="switch-control"><input type="checkbox" data-notify ${notifying() ? 'checked' : ''} /><span class="switch"></span></span>
+      </label>` : ''}
+    </section>
+    <section class="settings-section">
       <h3>${t("Privacy")}</h3>
       <label class="setting-row">
         ${icon('check-double')}
@@ -1792,6 +1852,8 @@ function openSettings() {
         <span class="setting-copy"><strong>${escapeHtml(p.name)}</strong><small>${t('See the same chats from their side.')}</small></span>
         <button class="secondary-button" type="button" data-demo-as="${escapeHtml(p.uid)}">${t('Switch')}</button>
         <a class="secondary-button" target="_blank" href="${escapeHtml(secondWindow(p.uid))}">${t('Second window')}</a></div>`).join('')}
+      <a class="setting-row status-row" href="/devices.html">${icon('monitor')}
+        <span class="setting-copy"><strong>${t('See it on every device')}</strong><small>${t('The same account on a phone and a computer, side by side: iPhone or Android, Mac or Windows.')}</small></span></a>
       <button class="setting-row status-row" type="button" data-demo-reset>${icon('channel')}
         <span class="setting-copy"><strong>${t('Reset demo data')}</strong><small>${t('Back to the starting chats for everyone. Agents you added and connected assistants are removed.')}</small></span></button>` : ''}
       <label class="setting-row">
@@ -1814,15 +1876,83 @@ function openSettings() {
     </section>`);
 }
 
+// --- Installed app, notifications and the unread badge: the same web app on iOS, Android, Windows and Mac.
+function installNote() {
+  if (standalone()) return 'Installed. Weyuna opens in its own window.';
+  if (!isSecureContext) return 'Installing needs a secure address: HTTPS, or localhost on this computer.';
+  if (app.installPrompt) return 'Its own window and icon, with unread counts on the icon.';
+  return installSteps(platform, browserOf(navigator.userAgent));
+}
+
+async function install() {
+  const prompt = app.installPrompt;
+  if (!prompt) return;
+  prompt.prompt();
+  await prompt.userChoice.catch(() => null);
+  app.installPrompt = null;
+  if (elements.dialog.open) openSettings();
+}
+
+const notifying = () => localStorage.getItem('weyuna.notify') === '1' && Notification.permission === 'granted';
+
+async function setNotifications(on) {
+  if (on && (await Notification.requestPermission()) !== 'granted') {
+    showToast('Notifications are blocked for this site in your browser settings', 'error');
+    on = false;
+  }
+  localStorage.setItem('weyuna.notify', on ? '1' : '0');
+  if (elements.dialog.open) openSettings();
+}
+
+// shortcut: no Web Push, so notifications come only while Weyuna is open (in the background, minimised or another tab).
+function notifyMessage(update) {
+  const m = update.payload && app.data.messages.find((v) => v.id === update.payload.id), c = m && conversationById(m.conversationId);
+  if (!m || !c || c.muted || m.privateTo || !notifying() || speaker(m).mine) return;
+  if (!document.hidden && document.hasFocus() && c.id === app.activeConversationId) return;
+  const view = conversationView(c), who = speaker(m).name;
+  const options = { body: `${c.type === 'direct' ? '' : `${who}: `}${previewForMessage(m)}`, tag: c.id, icon: '/assets/icon-192.png', data: { conversationId: c.id } };
+  navigator.serviceWorker?.getRegistration().then((reg) => {
+    if (reg) return reg.showNotification(view.title, options);
+    const n = new Notification(view.title, options);
+    n.onclick = () => { focus(); selectConversation(c.id); n.close(); };
+  }).catch((error) => console.warn('Could not show a notification', error));
+}
+
+// Unread count on the tab title, and on the app icon where the system supports badges (installed on Windows, Mac, iOS 16.4+).
+function syncBadge() {
+  const n = app.unreadTotal || 0, title = document.title.replace(/^\(\d+\+?\) /, '');
+  document.title = n ? `(${n > 99 ? '99+' : n}) ${title}` : title;
+  if (n) navigator.setAppBadge?.(n).catch(() => {});
+  else navigator.clearAppBadge?.().catch(() => {});
+}
+
+function bindApp() {
+  addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); app.installPrompt = event; });
+  addEventListener('appinstalled', () => { app.installPrompt = null; showToast('Weyuna is installed'); });
+  const online = () => {
+    elements.app.dataset.offlineText = t('You are offline');
+    document.documentElement.toggleAttribute('data-offline', !navigator.onLine);
+  };
+  addEventListener('online', online);
+  addEventListener('offline', online);
+  online();
+  navigator.serviceWorker?.addEventListener('message', (event) => {
+    if (event.data?.openConversation && conversationById(event.data.openConversation)) selectConversation(event.data.openConversation);
+  });
+  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch((error) => console.warn('Offline support is unavailable', error));
+}
+
 // Demo mode: each step names who to be and where to go. `open` opens a dialog there instead of a chat.
 const DEMO_STEPS = [
   { as: 'ava', chat: 'chat-mia', title: 'Mention an agent', body: "In your chat with Mia, tap Try a mention. Her agent dots answers in the chat, marked as hers." },
   { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent privately', body: 'Tap Catch me up, or the sparkles on a message. Only you see the answer.' },
+  { as: 'mia', chat: 'chat-mia', title: 'Talk to your agent', body: 'Press the waveform button in the chat header and ask "What did I miss?". dots answers aloud; talk over it to interrupt.' },
   { as: 'mia', open: 'status', title: 'Be busy and let your agent answer', body: 'Set a busy status as Mia, then write to her as Ava. dots answers for Mia, and Mia reviews it later.' },
   { as: 'ava', chat: 'chat-studio', title: 'Turn a message into an outcome', body: 'On a message, choose Propose outcome. It counts once everyone named confirms it.' },
   { as: 'mia', chat: 'chat-trip', title: 'See two agents negotiate', body: "Leo's agent and dots settled a train time. Their exchange stays folded; confirm the summary to agree." },
   { both: true, chat: 'chat-mia', title: 'Call with a private brief', body: "Open the other person in a second window, then call. Each person's own agent briefs them first and drafts a recap after." },
   { as: 'mia', open: 'agents', title: 'Connect a real assistant', body: 'My agents shows the address an assistant connects to. You choose which agent it acts as.' },
+  { devices: true, title: 'See it on every device', body: 'The same account on a phone and a computer, side by side: iPhone or Android, Mac or Windows.' },
 ];
 
 // The other loopback name has its own cookies, so a second window can be signed in as someone else.
@@ -1840,12 +1970,12 @@ function switchPerson(uid, step) {
 function openDemoGuide() {
   const me = app.data.currentUserId, people = new Map(app.demo.map((p) => [p.uid, p.name]));
   const other = app.demo.find((p) => p.uid !== me);
-  const steps = DEMO_STEPS.map((step, i) => [step, i]).filter(([step]) => step.both || people.has(step.as));
+  const steps = DEMO_STEPS.map((step, i) => [step, i]).filter(([step]) => step.both || step.devices || people.has(step.as));
   openDialog(`<span class="dialog-kicker">${t('Demo mode')}</span><h2>${t('Demo guide')}</h2>
     <p class="dialog-subtitle">${escapeHtml(t('You are {name}. People stay in charge; agents act for them.', { name: people.get(me) || me }))}</p>
     <ol class="demo-steps">${steps.map(([step, i]) => `<li class="demo-step">
       <span class="setting-copy"><strong>${t(step.title)}</strong><small>${t(step.body)}</small></span>
-      ${step.both
+      ${step.devices ? `<button class="secondary-button" type="button" data-demo-step="${i}">${t('Open')}</button>` : step.both
         ? (other ? `<button class="secondary-button" type="button" data-demo-step="${i}">${escapeHtml(t('Open {name}', { name: other.name }))}</button>` : '')
         : `<button class="${step.as === me ? 'primary-button' : 'secondary-button'}" type="button" data-demo-step="${i}">${escapeHtml(step.as === me ? t('Go') : t('As {name}', { name: people.get(step.as) }))}</button>`}
     </li>`).join('')}</ol>
@@ -1853,6 +1983,7 @@ function openDemoGuide() {
 }
 
 function runDemoStep(step) {
+  if (step.devices) return void (location.href = '/devices.html');
   if (!step.both && step.as !== app.data.currentUserId) return switchPerson(step.as, step);
   if (step.both) window.open(secondWindow(app.demo.find((p) => p.uid !== app.data.currentUserId).uid), '_blank', 'noopener');
   closeDialog();
@@ -2655,6 +2786,7 @@ function bindStaticEvents() {
     if (!element('mention-picker').hidden) renderMentionPicker();
   });
   window.addEventListener('hashchange', renderWorkspace);
+  window.addEventListener('popstate', onPopState);
   element('contact-search').addEventListener('input', renderDirectory);
   element('contacts-page').addEventListener('click', (event) => {
     const button = event.target.closest('button');
@@ -2676,7 +2808,7 @@ function bindStaticEvents() {
     button.addEventListener('click', () => {
       const view = button.dataset.view;
       if (view === 'chats') {
-        elements.app.classList.remove('chat-open');
+        closeChat();
         navigateWorkspace('');
         closeDialog();
         closePopover();
@@ -2690,7 +2822,7 @@ function bindStaticEvents() {
   });
   element('brand-home').addEventListener('click', () => {
     if (onContactsPage()) navigateWorkspace('');
-    elements.app.classList.remove('chat-open');
+    closeChat();
     elements.conversationSearch.value = '';
     app.search = '';
     renderConversationList();
@@ -2721,11 +2853,7 @@ function bindStaticEvents() {
       return void selectConversation(row.dataset.conversationId, { messageId: row.dataset.messageId });
     }
   });
-  element('mobile-back').addEventListener('click', () => {
-    elements.app.classList.remove('chat-open');
-    app.detailsOpen = false;
-    renderDetails();
-  });
+  element('mobile-back').addEventListener('click', closeChat);
   element('chat-identity').addEventListener('click', () => {
     app.detailsOpen = true;
     renderDetails();
@@ -2925,6 +3053,7 @@ function bindStaticEvents() {
     });
     if (event.target.closest('[data-my-agents]')) return openMyAgents();
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
+    if (event.target.closest('[data-install]')) return void install();
     const demoStep = event.target.closest('[data-demo-step]');
     if (demoStep) return runDemoStep(DEMO_STEPS[demoStep.dataset.demoStep]);
     const demoAs = event.target.closest('[data-demo-as]');
@@ -3022,6 +3151,8 @@ function bindStaticEvents() {
     }
     const setting = event.target.closest('[data-setting]');
     if (setting) saveSettings({ [setting.dataset.setting]: setting.checked });
+    const notify = event.target.closest('[data-notify]');
+    if (notify) setNotifications(notify.checked);
   });
   elements.dialogContent.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -3133,7 +3264,7 @@ function bindStaticEvents() {
         element('contact-search').focus();
         return;
       }
-      elements.app.classList.remove('chat-open');
+      closeChat();
       elements.conversationSearch.focus();
     }
     if (event.key === 'Escape') {
@@ -3146,8 +3277,30 @@ function bindStaticEvents() {
   });
 }
 
+// iOS keeps the page height when the keyboard opens; fit the app to what is visible so the composer stays above it.
+// Android resizes the page itself (interactive-widget=resizes-content). shortcut: not tried on a real iPhone.
+function fitKeyboard() {
+  if (platform !== 'ios' || !window.visualViewport) return;
+  visualViewport.addEventListener('resize', () => {
+    const open = innerHeight - visualViewport.height > 120, root = document.documentElement;
+    root.style.setProperty('--app-height', open ? `${visualViewport.height}px` : '100dvh');
+    root.classList.toggle('keyboard-open', open);
+    if (open) scrollTo(0, 0);
+  });
+}
+
 async function initialize() {
   hydrateIcons();
+  element('search-shortcut').textContent = shortcut(platform, 'K');
+  fitKeyboard();
+  bindApp();
+  const opened = new URLSearchParams(location.search).get('open');
+  if (opened) {
+    localStorage.setItem('weyuna.activeConversation', opened);
+    const query = new URLSearchParams(location.search);
+    query.delete('open');
+    history.replaceState(history.state, '', `${location.pathname}${query.size ? `?${query}` : ''}${location.hash}`);
+  }
   bindStaticEvents();
   // Present only when the server runs with --demo and this browser is on the same computer.
   const demo = api('/api/demo').then((v) => v.people, () => null);
@@ -3186,6 +3339,14 @@ async function initialize() {
           location.reload();
         } catch (err) { element('login-error').textContent = err.message; e.target.value = ''; }
       });
+      return;
+    }
+    if (!navigator.onLine || error instanceof TypeError) {
+      elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64" />
+        <strong>${t('You are offline')}</strong><span>${t('Weyuna opens when this device is back online.')}</span>
+        <button class="primary-button" id="retry-boot">${t('Try again')}</button>`;
+      element('retry-boot').addEventListener('click', () => location.reload());
+      addEventListener('online', () => location.reload(), { once: true });
       return;
     }
     console.error('Weyuna could not start', error);

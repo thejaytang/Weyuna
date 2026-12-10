@@ -19,6 +19,7 @@ const contentTypes = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json',
 };
 
 function sendJson(response, status, data) {
@@ -79,6 +80,8 @@ async function serveStatic(response, pathname) {
     'content-length': body.length,
     'cache-control': ['.html', '.js', '.css'].includes(extname(filePath)) ? 'no-cache' : 'public, max-age=3600',
     'x-content-type-options': 'nosniff',
+    // Pages may be framed only by Weyuna itself (the devices page), never by other sites.
+    ...(extname(filePath) === '.html' ? { 'x-frame-options': 'SAMEORIGIN', 'content-security-policy': "frame-ancestors 'self'" } : {}),
   });
   response.end(body);
 }

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mentionChoices, mentionAt, speakerView } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
+import { installSteps, platformOf, shortcut } from '../public/platform.js';
 
 test('Chinese localizes agent roles without translating names or UIDs matching interface labels', () => {
   setLanguage('zh-CN');
@@ -58,4 +59,20 @@ test('my side, actual author and editing rights are independent', () => {
   assert.equal(speakerView(ava, 'ava').canEdit, true);
   assert.equal(speakerView(ava, 'ava').name, 'You');
   assert.equal(speakerView(ava, 'mia').mine, false);
+});
+
+test('platforms: iPadOS counts as iOS, shortcuts use the system modifier, and every system gets install steps', () => {
+  const ua = {
+    iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+    ipad: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    android: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
+    windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0',
+  };
+  assert.deepEqual([platformOf(ua.iphone, 5), platformOf(ua.ipad, 5), platformOf(ua.ipad, 0), platformOf(ua.android, 5), platformOf(ua.windows)],
+    ['ios', 'ios', 'mac', 'android', 'windows']);
+  assert.deepEqual([shortcut('mac', 'K'), shortcut('ios', 'K'), shortcut('windows', 'K'), shortcut('other', 'K')], ['⌘ K', '⌘ K', 'Ctrl K', 'Ctrl K']);
+  assert.match(installSteps('ios', 'chrome'), /Add to Home Screen/);
+  assert.match(installSteps('mac', 'safari'), /Add to Dock/);
+  assert.match(installSteps('windows', 'firefox'), /cannot install/);
+  for (const p of ['android', 'windows', 'mac', 'other']) assert.ok(installSteps(p, 'chrome'));
 });

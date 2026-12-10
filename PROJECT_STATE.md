@@ -1,5 +1,41 @@
 # Project State
 
+## 2026-12-10: Web, phones and computers
+
+**Done.**
+- The user set the scope: the product must cover the web, phones and computers, on iOS, Android, Windows and Mac. The prototype now meets that as one installable web app (PWA):
+  - `manifest.webmanifest` with standard, maskable and Apple touch icons (exported from `assets/mark.svg` and `assets/mark-maskable.svg`);
+  - `sw.js` caches only the app shell, network first, and never `/api`, `/mcp` or `/oauth`; offline, Weyuna opens to "You are offline" and reloads when the device is back online;
+  - Settings > App: an Install button where the browser offers one (Chrome, Edge), otherwise the steps for that system (iOS Share > Add to Home Screen, Safari File > Add to Dock, Android browser menu).
+- Platform conventions (`public/platform.js`, `data-platform` on the page):
+  - ⌘ on Mac and iOS, Ctrl elsewhere;
+  - safe areas for notches and the home indicator;
+  - 16px text fields on iOS, so focusing one does not zoom the page;
+  - the composer stays above the on-screen keyboard: iOS via `visualViewport`, Android via `interactive-widget`;
+  - the system back button or gesture closes voice mode, a dialog or an open chat, in that order, instead of leaving the app;
+  - on phones, dialogs are bottom sheets and the tab bar hides inside a chat;
+  - thin scrollbars on Windows and Linux.
+- Notifications on this device (opt-in, per device): new messages while Weyuna is in the background, not muted chats or my own; a click opens the chat. Unread count in the title and on the app icon (`setAppBadge`).
+- `/devices.html`: one account live in a phone frame (iPhone or Android) and a computer window (Mac or Windows), linked from the demo guide and Settings > Demo behavior.
+- The demo guide gained two steps: voice mode and every device.
+- HTML pages may be framed only by Weyuna itself (`X-Frame-Options: SAMEORIGIN`).
+
+**Verified.**
+- `npm run check` passes; 45 tests pass, adding manifest, icon sizes, service worker, framing headers, platform detection and install steps.
+- New walk-through m9 (full headless Chromium; the headless shell always refuses notifications) passes 33 checks:
+  - Mac and Windows shortcuts; install steps for Safari and Firefox;
+  - the service worker, the Install button, notifications (and muted chats staying quiet), the title and icon badge;
+  - offline and back online, including that the offline app is not replaced by the last page visited;
+  - iPhone 13, Pixel 7 and iPad Pro 11 layouts, iOS text size, back gestures through voice, dialogs and chats;
+  - the devices page, with a message sent on the computer frame appearing on the phone frame.
+- m1–m8 still pass (112 checks).
+
+**Limits.**
+- Emulated in Chromium only. Not tried on a real iPhone, Android phone, Windows or Mac, nor in Safari or Firefox; the iOS keyboard fitting is unverified.
+- Real phones cannot use the local demo yet: it is loopback-only, and installing, offline use and the microphone need HTTPS.
+- No Web Push: notifications come only while Weyuna is open. iOS shows web notifications only for apps added to the Home Screen.
+- No native store builds.
+
 ## 2026-12-10: Voice mode
 
 **Done.**

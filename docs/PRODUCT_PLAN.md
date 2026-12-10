@@ -1,6 +1,6 @@
 # Weyuna Product Plan
 
-Status: approved direction; M0-M5 done; M6 local part done (MCP server with OAuth), public testing waits on hosting and test accounts (2026-12-09). Real assistant integration is out of scope until M6.
+Status: approved direction; M0-M5 done; voice mode and every-platform prototype done (2026-12-10); M6 local part done (MCP server with OAuth), public testing waits on hosting and test accounts. Real assistant integration is out of scope until M6.
 
 ## 1. Product thesis
 
@@ -76,7 +76,8 @@ An outcome is a structured result that people agree on: a **decision**, a **plan
 | Mentions | Only online people | Anyone in the chat; mentioned people see an @ marker; mentioning an offline person makes their delegate eligible |
 | Voice notes | A text placeholder | Real recording, playback in the chat |
 | Voice and video calls | Caller-only animation; callee never rings | Real ringing, accept, decline, missed; real audio and video between browsers over WebRTC; group calls as a small mesh |
-| Notifications | Unread counts | Unread counts plus mention markers (push stays a production item) |
+| Notifications | Unread counts | Unread counts plus mention markers; system notifications while the app is open in the background, and unread counts on the app icon (push stays a production item) |
+| Platforms | Desktop browser | Web, phones and computers from one web app: installable on iOS, Android, Windows and Mac, with each system's conventions |
 
 ## 6. Roadmap
 
@@ -130,6 +131,15 @@ Acceptance: an outcome becomes agreed only after every required person confirms;
 - Built on private assist (`ask`): questions and answers are owner-only notes; calls between people are unchanged.
 - The browser does speech recognition and speech output; real-time speech-to-speech models need a connected assistant.
 
+### Every platform (done for the prototype)
+
+The product must work on the web, on phones and on computers: iOS, Android, Windows and Mac.
+
+- One web app, installable as a Progressive Web App on all four systems; offline app shell; notifications and icon badges where the system allows them.
+- Platform conventions: shortcut modifiers, safe areas, the on-screen keyboard, system back, bottom sheets and a tab bar that steps aside in chats on phones, side-by-side panes on tablets.
+- A devices page shows one account live on a phone and a computer, for demos.
+- Next, when distribution starts: native shells around the same web app for the App Store, Google Play, the Microsoft Store and the Mac App Store, and Web Push for notifications when Weyuna is closed. Real-device testing needs HTTPS (see [Open decisions](#8-open-decisions)).
+
 ### M6. Real assistant integration
 
 Remote MCP server with OAuth for dots, Duet and Muse ([ASSISTANT_INTEGRATION.md](./ASSISTANT_INTEGRATION.md)).
@@ -151,4 +161,6 @@ Remote MCP server with OAuth for dots, Duet and Muse ([ASSISTANT_INTEGRATION.md]
 | Read receipts: always on, or a privacy switch | Mutual switch in Settings since M4 (default on) |
 | Mark messages a person sent from an agent draft | No marker: the person reviewed and sent it as their own |
 | Group calls beyond 4 people | Needs a media server (SFU); production item |
+| Native apps per platform, or one web app | One web app now (installable everywhere); wrap it in native shells (for example Capacitor on iOS and Android, Tauri on Windows and Mac) when store distribution, background push or system integrations require it |
+| How to test on real phones before going public | Needs HTTPS reachable from the phone: a local certificate on the same network, or a private tunnel; waiting on the owner's choice |
 | Private assist in groups where the owner of the group disallows agents | Follow join approval: no approval, no reading |

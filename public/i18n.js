@@ -173,6 +173,22 @@ const zh = {
   'Voice input is not available in this browser. Type instead.': '这个浏览器不支持语音输入，请改为打字。',
   'Listening…': '正在听…', 'Thinking…': '正在思考…', 'Speaking · tap to interrupt': '正在说 · 轻点即可打断', 'Type your question': '输入你的问题',
   'Microphone off': '麦克风已关闭', '{uid} has not answered yet. The answer will appear in the chat.': '{uid} 还没有回答，回答稍后会出现在聊天里。',
+  'App': '应用', 'Install Weyuna': '安装 Weyuna', 'Install': '安装', 'Weyuna is installed': 'Weyuna 已安装',
+  'Installed. Weyuna opens in its own window.': '已安装，Weyuna 会在独立窗口中打开。',
+  'Installing needs a secure address: HTTPS, or localhost on this computer.': '安装需要安全地址：HTTPS，或本机的 localhost。',
+  'Its own window and icon, with unread counts on the icon.': '独立的窗口和图标，未读数显示在图标上。',
+  'Tap Share, then Add to Home Screen.': '点"分享"，再选"添加到主屏幕"。',
+  'Open the browser menu, then Install app or Add to Home screen.': '打开浏览器菜单，选"安装应用"或"添加到主屏幕"。',
+  'In Safari, choose File > Add to Dock.': '在 Safari 中选择 文件 > 添加到程序坞。',
+  'Firefox on a computer cannot install apps. Open Weyuna in Chrome, Edge or Safari to install it.': '电脑上的 Firefox 不能安装应用。请用 Chrome、Edge 或 Safari 打开 Weyuna 来安装。',
+  'Open the browser menu, then Install Weyuna.': '打开浏览器菜单，选"安装 Weyuna"。',
+  'Notifications on this device': '在此设备上通知', 'New messages while Weyuna is in the background. Muted chats stay quiet.': '当 Weyuna 在后台时提醒新消息。已静音的聊天不会提醒。',
+  'Notifications are blocked for this site in your browser settings': '浏览器设置中已阻止此网站的通知',
+  'You are offline': '你已离线', 'Weyuna opens when this device is back online.': '设备恢复联网后 Weyuna 就会打开。',
+  'Talk to your agent': '和你的 agent 语音对话',
+  'Press the waveform button in the chat header and ask "What did I miss?". dots answers aloud; talk over it to interrupt.': '点聊天顶部的波形按钮，问"我错过了什么"。dots 会说出回答，你开口就能打断它。',
+  'See it on every device': '在各种设备上看', 'Open': '打开',
+  'The same account on a phone and a computer, side by side: iPhone or Android, Mac or Windows.': '同一个账号并排显示在手机和电脑上：iPhone 或 Android，Mac 或 Windows。',
 };
 
 export let language = 'en';

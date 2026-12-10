@@ -4,7 +4,9 @@ Weyuna is a runnable, Telegram-inspired messaging product simulation. It provide
 
 ## 1. What works
 
-- Responsive desktop and mobile conversation shell.
+- One app for web, phones and computers: it runs in any modern browser and installs like an app on iOS, Android, Windows and Mac (a Progressive Web App, PWA). Installed, it has its own window and icon, unread counts on the icon, and opens offline to a clear "You are offline" screen. Messages are never stored offline.
+- Each system's conventions: ⌘ or Ctrl in shortcuts; notches and the home indicator kept clear; the keyboard never covers the composer; the system back button or gesture closes the top screen instead of leaving the app; dialogs are bottom sheets and the tab bar steps aside inside a chat on phones; iPad shows the list and the chat side by side.
+- Notifications on this device (Settings > App) for new messages while Weyuna is in the background; muted chats stay quiet.
 - Direct conversations, groups, and channels.
 - Sending, replying, forwarding, editing, deleting, saving, and reacting to messages.
 - Image/file attachment upload as local data URLs up to 3 MB per file.
@@ -43,15 +45,17 @@ The quickest way to explore is demo mode:
 npm run demo
 ```
 
-Open `http://127.0.0.1:3000` and choose **Continue as Ava Chen** or **Continue as Mia Laurent**. A short guide opens on the first visit. It lists seven things to try and who to try each one as:
+Open `http://127.0.0.1:3000` and choose **Continue as Ava Chen** or **Continue as Mia Laurent**. A short guide opens on the first visit. It lists nine things to try and who to try each one as:
 
 - mentioning an agent;
 - asking your own agent privately;
+- talking to your agent by voice;
 - a busy status answered by your agent;
 - outcomes;
 - a finished negotiation between two agents;
 - a call with a private brief;
-- connecting a real assistant.
+- connecting a real assistant;
+- seeing the same account on every device.
 
 **Settings > Demo behavior** reopens the guide and can switch person. It can also open the other person in a second window: that window uses `localhost` instead of `127.0.0.1`, so both people stay signed in in one browser. **Reset demo data** returns everyone to the starting chats. Demo mode works only from a browser on the same computer.
 
@@ -93,6 +97,12 @@ Sign in as Mia in one browser profile and Ava in another; open a different chat 
 ### Try voice mode
 
 Run `npm run demo`, continue as Mia and open **Ava Chen**. Press the waveform button next to the phone and allow the microphone. Say "What did I miss?", then "Draft a reply for me" or "What is still open?" (Chinese works too, if the interface is set to Chinese). `mia/dots` answers aloud; talk over it to interrupt. Close with the X or `Escape`: the exchange is in the chat as private notes. Speech recognition works in Chrome, Edge and Safari; Chrome sends the audio to an online service to recognise it. The demo agents match a few intents; a connected assistant answers anything.
+
+### Try it on every device
+
+In demo mode, open **Settings > Demo behavior > See it on every device** (or `/devices.html`). The same account runs live in a phone frame and a computer window; switch the phone between iPhone and Android and the window between Mac and Windows. Send a message in one and it appears in the other. The frames preview each system's conventions in your browser.
+
+To install Weyuna on this computer, open **Settings > App**: Chrome and Edge show **Install**; Safari on a Mac uses **File > Add to Dock**. On a phone, Chrome on Android offers **Install app**, and on iOS you **Add to Home Screen** from the Share menu. Phones need to reach the server over HTTPS for installing, offline use and the microphone; the local demo runs only on this computer, so real phones are not set up yet.
 
 ### Try presence
 
@@ -148,6 +158,10 @@ The integration tests use isolated servers for the human API and separate Bearer
 │   ├── assets/        # Original demo assets
 │   ├── app.js         # Browser state, rendering, and interactions
 │   ├── voice.js       # Voice mode: speech recognition, speech output, mic level
+│   ├── platform.js    # Which system this is: shortcut labels, install steps
+│   ├── sw.js          # Service worker: offline app shell, notification clicks
+│   ├── manifest.webmanifest # Install metadata and icons
+│   └── devices.html   # The same account in a phone frame and a computer window
 │   ├── index.html     # Application shell and accessible controls
 │   └── styles.css     # Desktop, mobile, light, and dark presentation
 ├── src/
