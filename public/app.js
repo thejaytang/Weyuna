@@ -604,7 +604,7 @@ function renderHeader() {
   if (waiting.length) {
     element('pinned-title').textContent = t(waiting.length > 1 ? '{count} waiting for you to confirm' : 'Waiting for you to confirm', { count: waiting.length });
     elements.pinnedPreview.textContent = waiting.at(-1).text;
-    elements.pinnedStrip.dataset.messageId = waiting.at(-1).sourceId;
+    elements.pinnedStrip.dataset.outcomeId = waiting.at(-1).id;
   }
   element('voice-call-button').disabled = conversation.type === 'channel';
   element('video-call-button').disabled = conversation.type === 'channel';
@@ -1121,7 +1121,16 @@ function renderMessages({ scroll = false } = {}) {
     ? t(matchCount === 1 ? '{count} match' : '{count} matches', { count: matchCount })
     : '';
 
+  syncPinned();
   if (scroll) requestAnimationFrame(scrollToLatest);
+}
+
+// The banner stands in for Confirm buttons scrolled out of view; with all of them on screen it would only repeat the card.
+function syncPinned() {
+  const box = elements.messageScroller.getBoundingClientRect();
+  const off = [...elements.messageFlow.querySelectorAll('[data-outcome-action="confirm"]')]
+    .filter((b) => { const r = b.getBoundingClientRect(); return r.bottom <= box.top || r.top >= box.bottom; });
+  elements.pinnedStrip.hidden = !off.length;
 }
 
 function scrollToLatest() {
@@ -2838,9 +2847,9 @@ function bindStaticEvents() {
   element('voice-call-button').addEventListener('click', () => startCall('voice'));
   bindVoice();
   element('video-call-button').addEventListener('click', () => startCall('video'));
-  element('jump-pinned').addEventListener('click', () =>
-    jumpToMessage(elements.pinnedStrip.dataset.messageId),
-  );
+  element('jump-pinned').addEventListener('click', () => elements.messageFlow
+    .querySelector(`[data-outcome-action="confirm"][data-outcome-id="${CSS.escape(elements.pinnedStrip.dataset.outcomeId)}"]`)
+    ?.closest('.outcome').scrollIntoView({ behavior: 'smooth', block: 'center' }));
   element('jump-latest').addEventListener('click', scrollToLatest);
   elements.messageScroller.addEventListener('scroll', () => {
     const distance =
@@ -2848,6 +2857,7 @@ function bindStaticEvents() {
       elements.messageScroller.scrollTop -
       elements.messageScroller.clientHeight;
     element('jump-latest').hidden = distance < 120;
+    syncPinned();
   });
   elements.messageInput.addEventListener('input', resizeComposer);
   elements.messageInput.addEventListener('keydown', (event) => {

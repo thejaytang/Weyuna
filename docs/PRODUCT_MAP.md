@@ -75,7 +75,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 ### 3.3 Active conversation
 
 - Identity, presence, call, search, and menu controls.
-- Pinned-message strip and jump action.
+- "Waiting for you to confirm" strip: shown while that card is scrolled out of view; View jumps to it.
 - Day separators and incoming/outgoing bubbles.
 - Reply preview with jump to source.
 - Forwarded-source attribution and destination picker.
