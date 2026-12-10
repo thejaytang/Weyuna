@@ -643,8 +643,7 @@ function readTicks(message) {
     : `<span class="read-ticks" role="img" aria-label="${label}">${ticks}</span>`;
 }
 
-const ASSIST_ASKED = { ask: 'You asked {uid}', voice: 'You asked {uid} by voice', catchup: 'You asked {uid} to catch you up', explain: 'You asked {uid} to explain', translate: 'You asked {uid} to translate', draft: 'You asked {uid} to draft a reply',
-  brief: 'Call brief from {uid}', recap: 'Recap draft from {uid}' };
+const ASSIST_ASKED = { ask: 'You asked {uid}', voice: 'You asked {uid} by voice', catchup: 'You asked {uid} to catch you up', explain: 'You asked {uid} to explain', translate: 'You asked {uid} to translate', draft: 'You asked {uid} to draft a reply' };
 const ASSIST_ACTIONS = { explain: 'Explain', translate: 'Translate', draft: 'Draft a reply' };
 
 // shortcut: uses my delegate if open here, else my first open agent; add a chooser when people keep several assistants in one chat.
@@ -864,10 +863,10 @@ function callNote(kind, match) {
   return request && app.data.messages.findLast((m) => m.replyToId === request.id && !m.deleted);
 }
 
-const recapOpen = (line) => !(conversationById(line.conversationId)?.outcomes || []).some((o) => o.sourceId === line.id && ['proposed', 'agreed', 'done'].includes(o.status));
-
+// The one way to a recap, for people with or without an agent; it starts from my agent's draft when there is one.
 function renderCallLine(m) {
-  const me = app.data.currentUserId, recap = m.call.status === 'ended' && m.call.participants.includes(me) && recapOpen(m);
+  const me = app.data.currentUserId, recap = m.call.status === 'ended' && m.call.participants.includes(me) &&
+    !(conversationById(m.conversationId)?.outcomes || []).some((o) => o.sourceId === m.id && ['proposed', 'agreed', 'done'].includes(o.status));
   return `<div class="call-line is-${m.call.status}" id="message-${escapeHtml(m.id)}">${icon(m.call.type === 'video' ? 'video' : 'phone')}
     <span>${escapeHtml(callLabel(m.call))}</span><time>${escapeHtml(formatTime(m.createdAt))}</time>
     ${recap ? `<button class="text-button" data-propose-recap="${escapeHtml(m.id)}">${t('Propose recap')}</button>` : ''}
@@ -907,7 +906,8 @@ function openShelf(c) {
 }
 
 function renderMessage(message, previousMessage) {
-  if (message.assist) return renderAssistRequest(message);
+  // Call briefs and recap drafts are asked for automatically; the note itself says who wrote it, so no request line.
+  if (message.assist) return ASSIST_ASKED[message.assist.kind] ? renderAssistRequest(message) : '';
   if (message.reminder) return renderReminder(message);
   if (message.call) return renderCallLine(message);
   // The newcomer knows they joined; the line is for everyone else.
@@ -929,8 +929,6 @@ function renderMessage(message, previousMessage) {
   const noteExtras = priv && !message.deleted ? [
     ...(message.cites || []).map(messageById).filter(Boolean).map((m) => `<button class="cite-chip" data-jump-message="${escapeHtml(m.id)}">${escapeHtml(`${shortByline(m)}: ${previewForMessage(m)}`)}</button>`),
     request?.assist.kind === 'draft' ? `<button class="primary-button small" data-use-draft="${escapeHtml(message.id)}">${t('Use draft')}</button>` : '',
-    request?.assist.kind === 'recap' && messageById(request.assist.sourceId) && recapOpen(messageById(request.assist.sourceId))
-      ? `<button class="primary-button small" data-propose-recap="${escapeHtml(request.assist.sourceId)}">${t('Use as recap')}</button>` : '',
   ].join('') : '';
   const reactions = (message.reactions || [])
     .filter((reaction) => reaction.userIds.length)
