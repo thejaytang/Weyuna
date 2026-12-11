@@ -30,11 +30,12 @@ async function load() {
   if (data.redirect) return location.replace(data.redirect);
   setLanguage(data.language);
   document.documentElement.lang = data.language;
+  // With no agent yet there is nothing to choose: the new-agent radio stays checked but hidden.
   root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>${escape(t('{name} wants to connect', { name: data.client.name }))}</h1>
     <p class="dialog-subtitle">${escape(t('It acts as one of your agents, never as you, and sees only the chats you open to that agent. Disconnect it any time in Settings > My agents.'))}</p>
     <form id="consent-form"><fieldset><legend>${escape(t('Act as'))}</legend>
       ${data.agents.map((a, i) => `<label class="agent-choice"><input type="radio" name="agent" value="${escape(a.uid)}" ${i ? '' : 'checked'}> <span><strong>${escape(a.uid.split('/')[1])}</strong> · ${escape(t(TIERS[a.tier]))}</span></label>`).join('')}
-      <label class="agent-choice"><input type="radio" name="agent" value="" ${data.agents.length ? '' : 'checked'}> ${escape(t('New agent'))}
+      <label class="agent-choice"><input type="radio" name="agent" value="" ${data.agents.length ? '' : 'checked hidden'}> ${escape(t('New agent'))}
         <input class="form-input" name="name" maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" placeholder="assistant" aria-label="${escape(t('New agent'))}"></label>
     </fieldset>
     <p class="dialog-subtitle">${escape(t('Then you return to {host}.', { host: data.client.redirectHost }))}</p>

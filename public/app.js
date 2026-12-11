@@ -1853,10 +1853,9 @@ async function openInvite(c = null) {
 // For someone asked by another person's agent: what to paste into their own assistant so it can answer for them.
 function openConnect() {
   openDialog(`<h2>${t('Connect your assistant')}</h2>
-    <p class="dialog-subtitle">${t('In ChatGPT, Claude or Muse, add a connector with this address. When it asks you to sign in, give the agent it acts as a name. Then come back and tap Hand off.')}</p>
+    <p class="dialog-subtitle">${t('In ChatGPT, Claude or Muse, add a connector with this address. Then come back and tap Hand off.')}</p>
     <label class="form-field"><span>${t('Connector address')}</span><input class="form-input" id="connect-url" readonly value="${escapeHtml(`${location.origin}/mcp`)}"></label>
-    <div class="dialog-actions"><button class="secondary-button" type="button" data-connect-manage>${t('My agents')}</button>
-    <button class="primary-button" type="button" data-copy="connect-url">${t('Copy address')}</button></div>`);
+    <div class="dialog-actions"><button class="primary-button" type="button" data-copy="connect-url">${t('Copy address')}</button></div>`);
 }
 
 // --- Installed app, notifications and the unread badge: the same web app on iOS, Android, Windows and Mac.
@@ -3013,7 +3012,6 @@ function bindStaticEvents() {
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
     if (event.target.closest('[data-metrics]')) return void openMetrics();
-    if (event.target.closest('[data-connect-manage]')) return openMyAgents();
     const copy = event.target.closest('[data-copy]');
     if (copy) return void navigator.clipboard?.writeText(element(copy.dataset.copy).value)
       .then(() => showToast('Copied'), () => element(copy.dataset.copy).select());
