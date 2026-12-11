@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Weyuna on every device</title>
+    <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
+    <style>
+      /* A presentation page: the live app in a phone frame and a desktop window, signed in as the same person. */
+      :root { color-scheme: light; --bg: #f7f6f3; --text: #1d1b18; --soft: #6f6a62; --line: #ddd9d1; font-family: "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; overflow: hidden; color: var(--text); background: var(--bg); }
+      header { display: flex; align-items: center; gap: 14px; padding: 18px 28px 0; }
+      header img { width: 34px; height: 34px; }
+      h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+      header p { margin: 2px 0 0; color: var(--soft); font-size: 14px; }
+      header a { margin-left: auto; color: #3d4fd6; font-size: 14px; font-weight: 600; text-decoration: none; }
+      .stage { position: absolute; top: 86px; left: 50%; display: flex; align-items: flex-end; gap: 56px; transform-origin: top center; }
+      figure { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 0; }
+      .switch { display: flex; padding: 3px; border-radius: 999px; background: #ebe8e2; }
+      .switch button { padding: 6px 16px; color: var(--soft); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; border: 0; border-radius: 999px; background: none; }
+      .switch button[aria-pressed="true"] { color: var(--text); background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 10%); }
+      iframe { display: block; border: 0; background: var(--bg); }
+
+      .phone { position: relative; width: 414px; padding: 12px; border-radius: 58px; background: #1d1b18; box-shadow: 0 30px 70px rgb(0 0 0 / 22%); }
+      .phone .screen { overflow: hidden; border-radius: 46px; background: var(--bg); }
+      .phone .bar { display: flex; height: 47px; align-items: center; justify-content: space-between; padding: 4px 30px 0 34px; font-size: 15px; font-weight: 650; }
+      .phone .bar i { width: 66px; height: 18px; border-radius: 10px; background: #1d1b18; }
+      .phone .bar span:last-child { letter-spacing: 2px; font-size: 12px; }
+      .phone iframe { width: 390px; height: 763px; }
+      .phone .home { display: grid; height: 34px; place-items: center; }
+      .phone .home::after { width: 134px; height: 5px; border-radius: 3px; background: #1d1b18; content: ""; }
+      .phone[data-os="android"] { border-radius: 40px; }
+      .phone[data-os="android"] .screen { border-radius: 28px; }
+      .phone[data-os="android"] .bar { padding: 0 22px; font-size: 14px; font-weight: 500; }
+      .phone[data-os="android"] .bar i { width: 14px; height: 14px; margin-left: 20px; border-radius: 50%; }
+      .phone[data-os="android"] .home::after { width: 108px; height: 4px; }
+
+      .window { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 30px 70px rgb(0 0 0 / 18%); }
+      .window .titlebar { display: flex; height: 38px; align-items: center; gap: 8px; padding: 0 14px; font-size: 13px; color: var(--soft); background: #efede8; border-bottom: 1px solid var(--line); }
+      .window .titlebar img { width: 16px; height: 16px; }
+      .window .lights { display: flex; gap: 8px; }
+      .window .lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+      .window .lights i:nth-child(2) { background: #febc2e; }
+      .window .lights i:nth-child(3) { background: #28c840; }
+      .window .caption { display: flex; margin-left: auto; margin-right: -14px; }
+      .window .caption i { display: grid; width: 46px; height: 38px; place-items: center; font-style: normal; font-size: 14px; color: var(--text); }
+      .window[data-os="mac"] .titlebar { justify-content: center; position: relative; }
+      .window[data-os="mac"] .lights { position: absolute; left: 14px; }
+      .window[data-os="mac"] .caption, .window[data-os="mac"] .titlebar img { display: none; }
+      .window[data-os="windows"] { border-radius: 8px; }
+      .window[data-os="windows"] .titlebar { background: #fff; }
+      .window[data-os="windows"] .lights { display: none; }
+      .window iframe { width: 1180px; height: 760px; }
+      .note { position: fixed; right: 0; bottom: 14px; left: 0; margin: 0; color: var(--soft); font-size: 13px; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <img src="/assets/mark.svg" alt="" />
+      <div>
+        <h1>Weyuna on every device</h1>
+        <p>One account, live on a phone and a computer. Send from one and watch it arrive on the other.</p>
+      </div>
+      <a href="/">Back to Weyuna</a>
+    </header>
+    <main class="stage" id="stage">
+      <figure>
+        <div class="switch" role="group" aria-label="Phone system">
+          <button data-phone="ios" aria-pressed="true">iPhone</button>
+          <button data-phone="android" aria-pressed="false">Android</button>
+        </div>
+        <div class="phone" id="phone" data-os="ios">
+          <div class="screen">
+            <div class="bar"><span>9:41</span><i></i><span>●●●</span></div>
+            <iframe id="phone-app" title="Weyuna on a phone" src="/?platform=ios"></iframe>
+            <div class="home"></div>
+          </div>
+        </div>
+      </figure>
+      <figure>
+        <div class="switch" role="group" aria-label="Computer system">
+          <button data-desktop="mac" aria-pressed="true">Mac</button>
+          <button data-desktop="windows" aria-pressed="false">Windows</button>
+        </div>
+        <div class="window" id="window" data-os="mac">
+          <div class="titlebar"><span class="lights"><i></i><i></i><i></i></span><img src="/assets/mark.svg" alt="" /><span>Weyuna</span>
+            <span class="caption"><i>—</i><i>▢</i><i>✕</i></span></div>
+          <iframe id="desktop-app" title="Weyuna on a computer" src="/?platform=mac"></iframe>
+        </div>
+      </figure>
+    </main>
+    <p class="note">Both frames run the real app in this browser, with each system's conventions. To use Weyuna on a device, open Settings &gt; App there and install it.</p>
+    <script type="module" src="/devices.js"></script>
+  </body>
+</html>

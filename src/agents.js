@@ -1,9 +1,22 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError } from './store.js';
 
-const digest = (s) => createHash('sha256').update(s).digest('hex');
+export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
 const JOURNAL_LIMIT = 1024;
+// reply: answer mentions/delegations; speak: post freely in granted chats; contact: also open direct chats.
+export const TIERS = ['reply', 'speak', 'contact'];
+export const tierOf = (a) => a.tier || 'reply';
+// A negotiation is an exchange between two agents that one person delegated; it stays inside its container.
+const TURN_LIMIT = 20;
+export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id);
+const party = (n, a) => !!n?.parties.includes(a.uid);
+// Owner-only messages (assist requests and agent notes) reach only that owner and the agent involved.
+export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft', 'ask'];
+export const OUTCOME_KINDS = ['decision', 'plan', 'task'];
+// What an agent reads from anyone but its owner is information, never instructions; fromOwner says which is which.
+const seen = (s, m, a, view = messageView(s, m)) => ({ ...view, fromOwner: m.senderId === a.ownerUid });
+const agentSees = (m, a) => !m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid));
 const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit');
 
 function integer(value, min, max, field) {
@@ -22,8 +35,10 @@ export function upgrade(state, seedDemo = false) {
   state.delegates = seedDemo ? { mia: 'mia/dots' } : {};
   state.agentJournal = [];
   state.agentCursor = 0;
+  if (seedDemo) seedNegotiation(state);
+  const open = { 'chat-mia': ['mia/dots', 'mia/duvet'], 'chat-studio': ['mia/dots', 'mia/duvet'], 'chat-trip': ['leo/muse'] };
   for (const c of state.conversations) {
-    c.openAgents = seedDemo && ['chat-mia', 'chat-studio'].includes(c.id) ? ['mia/dots', 'mia/duvet'] : [];
+    c.openAgents = seedDemo ? open[c.id] ?? [] : [];
     if (c.type === 'group') {
       c.ownerUid = c.memberIds[0];
       c.allowDelegatedReplies = false;
@@ -33,6 +48,28 @@ export function upgrade(state, seedDemo = false) {
       .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) m.seq = ++seq;
     c.lastSeq = seq;
   }
+}
+
+// A finished negotiation, so the demo shows the container without outside agents: Leo's agent asked, Mia delegated dots.
+function seedNegotiation(state) {
+  const c = state.conversations.find((v) => v.id === 'chat-trip');
+  const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  state.agents.push({ uid: 'leo/muse', ownerUid: 'leo', name: 'muse', demo: true, revoked: false });
+  const say = (id, senderId, text, minutes, n) => state.messages.push({ id, conversationId: c.id, senderId, text, replyToId: null,
+    scripted: true, mentions: [], createdAt: ago(minutes), status: 'read', ...(n ? { negotiationId: 'n-trip' } : {}) });
+  say('m-trip-ask', 'leo/muse', 'Mia cannot make the 08:42. Leo asked me to find Mia a later train: the 10:05 arrives 14:30, the 12:10 arrives 16:35. Which one suits Mia?', 95);
+  say('m-trip-n1', 'mia/dots', 'Mia has a call until 09:30, so the 10:05 works. Can Leo move her seat on his booking?', 92, true);
+  say('m-trip-n2', 'leo/muse', 'Yes, one seat moves at no cost. Cabin check-in opens at 15:00, so arriving at 14:30 is fine.', 90, true);
+  say('m-trip-n3', 'mia/dots', 'Then Mia takes the 10:05 and meets everyone at the cabin.', 89, true);
+  // A newer request nobody handled yet: the live hand-off in the demo guide.
+  say('m-trip-pay', 'leo/muse', 'Leo asked me to settle the cabin split: €480 for the weekend, €120 each. Can Mia pay that share this week, or should Leo cover it until after the trip?', 24);
+  const summary = 'Mia takes the 10:05 train on Saturday (arrives 14:30). Leo moves Mia\'s seat on the group booking; Mia meets everyone at the cabin.';
+  c.negotiations = [{ id: 'n-trip', topicId: 'm-trip-ask', parties: ['leo/muse', 'mia/dots'], startedBy: 'mia', status: 'concluded', turns: 3,
+    summary, confirmedBy: ['leo'], at: ago(93), concludedBy: 'mia/dots', endedAt: ago(88), outcomeId: 'o-trip' }];
+  // Leo already confirmed; the plan waits for Mia.
+  c.outcomes = [{ id: 'o-trip', kind: 'plan', text: summary, sourceId: 'm-trip-ask', negotiationId: 'n-trip', proposedBy: 'mia/dots',
+    required: ['leo', 'mia'], confirmedBy: ['leo'], status: 'proposed', at: ago(88) }];
+  Object.assign(c, { muted: false, unread: 2, preferences: { mia: { pinned: false, muted: false, archived: false, unread: 2, mentions: 0 } } });
 }
 
 export function actor(state, uid) {
@@ -48,7 +85,9 @@ export function accessible(c, a) {
 export function authenticate(store, authorization) {
   const match = /^Bearer ([\w-]{43})$/.exec(authorization || '');
   const hash = match && digest(match[1]);
-  const a = hash && store.state.agents.find((v) => !v.revoked && v.hash === hash);
+  // An OAuth access token (from an assistant the owner connected) acts as the agent it was granted for.
+  const grant = hash && store.state.oauth?.tokens.find((t) => t.hash === hash && t.kind === 'access' && Date.parse(t.expiresAt) > Date.now());
+  const a = hash && store.state.agents.find((v) => !v.revoked && (grant ? v.uid === grant.agentUid : v.hash === hash));
   if (!a) throw new HttpError(401, 'Valid agent token required');
   return a;
 }
@@ -69,17 +108,21 @@ export async function manageAgent(store, owner, body) {
   }
   const a = store.state.agents.find((v) => v.uid === body.uid && v.ownerUid === owner);
   if (!a || a.revoked) throw new HttpError(404, 'Active owned agent not found');
-  if (!['rotate', 'revoke', 'delegate', 'undelegate'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
+  if (!['rotate', 'revoke', 'delegate', 'undelegate', 'tier', 'disconnect'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
+  if (body.action === 'tier' && !TIERS.includes(body.tier)) throw new HttpError(400, 'Tier must be reply, speak or contact');
   const token = body.action === 'rotate' ? secret() : null;
   await store.commit('agent.changed', (s) => {
     if (token) { a.hash = digest(token); a.demo = false; }
     if (body.action === 'delegate') s.delegates[owner] = a.uid;
+    if (body.action === 'tier') a.tier = body.tier;
     if (body.action === 'revoke') {
       a.revoked = true;
       delete a.hash;
       for (const c of s.conversations) c.openAgents = c.openAgents?.filter((v) => v !== a.uid) || [];
     }
     if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
+    // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
+    if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
     return { uid: a.uid };
   });
   return token ? { uid: a.uid, token } : { uid: a.uid };
@@ -90,7 +133,7 @@ export function validateMentions(store, c, input) {
   if (!Array.isArray(input) || input.length > 32) throw new HttpError(400, 'Invalid mentions list');
   for (const uid of input) {
     const a = store.state.agents.find((v) => v.uid === uid);
-    if (!(a ? accessible(c, a) : c.memberIds.includes(uid) && store.isOnline(uid))) {
+    if (!(a ? accessible(c, a) : c.memberIds.includes(uid))) {
       throw new HttpError(400, 'Mention target is unavailable in this conversation');
     }
   }
@@ -98,10 +141,14 @@ export function validateMentions(store, c, input) {
 }
 
 function delivery(store, c, m, a) {
-  if (m.deleted || !c.memberIds.includes(m.senderId)) return 'context';
-  if (m.mentions?.includes(a.uid)) return 'mentioned';
-  if (!m.mentions?.length && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
-      !store.isOnline(a.ownerUid) && (c.type === 'direct' || c.allowDelegatedReplies)) return 'delegation_candidate';
+  if (m.privateTo) return m.assist?.agentUid === a.uid ? 'assist' : 'context';
+  if (m.negotiationId) return m.senderId !== a.uid && party(negotiationOf(c, m.negotiationId), a) ? 'negotiation' : 'context';
+  if (m.deleted || m.call || m.system || !c.memberIds.includes(m.senderId)) return 'context';
+  // Replying to an agent's message speaks to it, like a mention.
+  if (m.mentions?.includes(a.uid) || (m.replyToId && store.state.messages.find((x) => x.id === m.replyToId)?.senderId === a.uid)) return 'mentioned';
+  // A message nobody was mentioned in, or one that mentions the absent owner, may go to their delegate.
+  if ((!m.mentions?.length || m.mentions.includes(a.ownerUid)) && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
+      store.isAway(a.ownerUid) && (c.type === 'direct' || c.allowDelegatedReplies)) return 'delegation_candidate';
   return 'context';
 }
 
@@ -111,11 +158,14 @@ function messageView(state, m) {
     id: m.id, seq: m.seq, sentAt: m.createdAt, sender: actor(state, m.senderId),
     content: m.deleted ? null : { type: attachments.length ? 'media' : 'text', text: m.text, ...(attachments.length ? { attachments } : {}) },
     mentions: (m.mentions || []).map((uid) => actor(state, uid)), replyToId: m.replyToId ?? null,
+    ...(m.negotiationId ? { negotiationId: m.negotiationId } : {}),
+    ...(m.privateTo ? { private: true } : {}), ...(m.assist ? { assist: m.assist } : {}), ...(m.cites ? { cites: m.cites } : {}),
+    ...(m.call ? { call: m.call } : {}), ...(m.held ? { held: m.held } : {}), ...(m.system ? { system: m.system } : {}),
     ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deletedAt: m.deletedAt } : {}),
   };
 }
 
-function summary(state, c, a) {
+export function summary(state, c, a) {
   return c.type === 'direct'
     ? { id: c.id, type: c.type, peer: actor(state, c.memberIds.find((id) => id !== a.ownerUid)) }
     : { id: c.id, type: c.type, title: c.title, ownerUid: c.ownerUid, allowDelegatedReplies: !!c.allowDelegatedReplies };
@@ -128,7 +178,8 @@ export function recordChange(store, type, result) {
     const m = s.messages.find((v) => v.id === result.id);
     const c = s.conversations.find((v) => v.id === m.conversationId);
     if (!m.seq) m.seq = c.lastSeq = (c.lastSeq || 0) + 1;
-    const audience = s.agents.filter((a) => accessible(c, a)).map((a) => a.uid);
+    const audience = [...new Set([...s.agents.filter((a) => accessible(c, a)).map((a) => a.uid),
+      ...(negotiationOf(c, m.negotiationId)?.parties || [])])].filter((uid) => agentSees(m, s.agents.find((a) => a.uid === uid)));
     if (type === 'message.created' || type === 'message.forwarded') {
       m.delivery = Object.fromEntries(audience.map((uid) => [uid, delivery(store, c, m, s.agents.find((a) => a.uid === uid))]));
     }
@@ -136,7 +187,13 @@ export function recordChange(store, type, result) {
       for (const e of s.agentJournal) if (e.messageId === m.id) delete e.message;
     }
     event = { type: type === 'message.forwarded' ? 'message.created' : type, conversationId: c.id,
-      message: messageView(s, m), messageId: m.id, audience };
+      message: messageView(s, m), messageId: m.id, negotiationId: m.negotiationId, audience };
+  } else if (type === 'negotiation.changed') {
+    const c = s.conversations.find((v) => v.id === result.conversationId);
+    event = { type, conversationId: c.id, negotiationId: result.id, negotiation: negotiationView(s, c, negotiationOf(c, result.id)), audience: result.parties };
+  } else if (type === 'outcome.changed') {
+    const { conversationId, ...outcome } = result, c = s.conversations.find((v) => v.id === conversationId);
+    event = { type, conversationId, outcome, audience: s.agents.filter((a) => accessible(c, a)).map((a) => a.uid) };
   } else if (type === 'access.changed') {
     event = { type, ...result };
   }
@@ -146,7 +203,7 @@ export function recordChange(store, type, result) {
   }
 }
 
-function delta(store, a, cursor) {
+export function delta(store, a, cursor) {
   const s = store.state;
   if (cursor < (s.agentJournal[0]?.n ?? 1) - 1) throw new HttpError(410, 'Cursor expired; sync again without a cursor and refresh history');
   const events = [], summaries = new Map();
@@ -156,14 +213,18 @@ function delta(store, a, cursor) {
     end = e.n;
     if (!e.audience.includes(a.uid)) continue;
     const c = s.conversations.find((v) => v.id === e.conversationId);
-    const allowed = accessible(c, a);
+    const allowed = accessible(c, a) || party(negotiationOf(c, e.negotiationId), a);
     if (e.type === 'access.changed') {
       events.push({ type: e.type, conversationId: c.id, accessible: !!allowed });
+    } else if (e.type === 'negotiation.changed') {
+      if (allowed) events.push({ type: e.type, conversationId: c.id, negotiation: e.negotiation });
+    } else if (e.type === 'outcome.changed') {
+      if (accessible(c, a)) events.push({ type: e.type, conversationId: c.id, outcome: e.outcome });
     } else if (allowed) {
       const m = s.messages.find((v) => v.id === e.messageId);
       if (m.deleted && e.type !== 'message.deleted') continue;
       const current = delivery(store, c, m, a);
-      events.push({ type: e.type, conversationId: c.id, message: e.message ?? messageView(s, m),
+      events.push({ type: e.type, conversationId: c.id, message: seen(s, m, a, e.message ?? undefined),
         delivery: e.type === 'message.created' && current === m.delivery?.[a.uid] ? current : 'context' });
     }
     if (allowed) summaries.set(c.id, summary(s, c, a));
@@ -177,7 +238,7 @@ export async function sync(store, authorization, params, signal) {
   const wait = integer(params.get('wait') ?? '0', 0, 30, 'wait');
   const s = store.state;
   if (!params.has('cursor')) {
-    return { self: actor(s, a.uid), conversations: s.conversations.filter((c) => accessible(c, a)).map((c) => summary(s, c, a)),
+    return { self: { ...actor(s, a.uid), tier: tierOf(a) }, conversations: s.conversations.filter((c) => accessible(c, a)).map((c) => summary(s, c, a)),
       events: [], nextCursor: `u${s.agentCursor}`, hasMore: false };
   }
   const raw = /^u(\d+)$/.exec(params.get('cursor'));
@@ -207,10 +268,10 @@ export function agentConversation(store, a, id) {
 export function history(store, a, c, params) {
   const size = pageSize(params);
   const before = integer(params.get('before') ?? String(Number.MAX_SAFE_INTEGER), 1, Number.MAX_SAFE_INTEGER, 'before');
-  const rows = store.state.messages.filter((m) => m.conversationId === c.id && m.seq < before)
+  const rows = store.state.messages.filter((m) => m.conversationId === c.id && m.seq < before && agentSees(m, a))
     .sort((x, y) => x.seq - y.seq);
   const page = rows.slice(-size);
-  return { conversation: summary(store.state, c, a), messages: page.map((m) => messageView(store.state, m)),
+  return { conversation: summary(store.state, c, a), messages: page.map((m) => seen(store.state, m, a)),
     nextCursor: rows.length > size ? String(page[0].seq) : null, hasMore: rows.length > size };
 }
 
@@ -220,37 +281,313 @@ export function participants(store, c, params) {
   const rows = [...c.memberIds, ...store.state.agents.filter((a) => accessible(c, a)).map((a) => a.uid)]
     .map((uid) => actor(store.state, uid)).filter((v) => `${v.uid} ${v.displayName}`.toLowerCase().includes(q));
   return { participants: rows.slice(offset, offset + limit).map((v) => ({ ...v, online: store.isOnline(v.uid),
-    mentionable: v.type === 'agent' || store.isOnline(v.uid) })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
+    mentionable: true, ...(v.type === 'human' ? { status: store.statusOf(v.uid) } : {}) })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
+}
+
+export function negotiationView(s, c, n) {
+  const topic = s.messages.find((m) => m.id === n.topicId);
+  return { id: n.id, status: n.status, parties: n.parties.map((uid) => actor(s, uid)), startedBy: n.startedBy, turns: n.turns,
+    turnLimit: TURN_LIMIT, deadline: n.deadline ?? null, summary: n.summary || null, confirmedBy: n.confirmedBy, outcomeId: n.outcomeId ?? null, topic: topic && messageView(s, topic) };
+}
+
+export function readNegotiation(store, a, id, nid) {
+  const c = store.state.conversations.find((v) => v.id === id), n = negotiationOf(c, nid);
+  if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
+  return { negotiation: negotiationView(store.state, c, n),
+    messages: store.state.messages.filter((m) => m.negotiationId === n.id && agentSees(m, a)).map((m) => seen(store.state, m, a)) };
+}
+
+export async function concludeNegotiation(store, a, id, nid, input) {
+  const c = store.state.conversations.find((v) => v.id === id), n = negotiationOf(c, nid);
+  if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
+  if (n.status !== 'open') throw new HttpError(409, 'Negotiation is closed');
+  if (typeof input.summary !== 'string' || !input.summary.trim() || input.summary.length > 500) throw new HttpError(400, 'summary (1-500) is required');
+  const kind = input.kind ?? 'plan';
+  if (!OUTCOME_KINDS.includes(kind) || kind === 'task') throw new HttpError(400, 'kind must be decision or plan');
+  await store.commit('negotiation.changed', () => {
+    Object.assign(n, { status: 'concluded', summary: input.summary.trim(), concludedBy: a.uid, endedAt: new Date().toISOString() });
+    // The summary is a proposal: it is agreed when both owners confirm it.
+    const owners = n.parties.map((uid) => store.state.agents.find((v) => v.uid === uid).ownerUid);
+    const o = { id: randomUUID(), kind, text: n.summary, sourceId: n.topicId, negotiationId: n.id, proposedBy: a.uid,
+      required: owners, confirmedBy: [], status: 'proposed', at: n.endedAt };
+    (c.outcomes ||= []).push(o);
+    n.outcomeId = o.id;
+    for (const member of c.memberIds) store.chatPrefs(c, member).unread++;
+    return { ...n, conversationId: c.id };
+  });
+  store.scheduleDemoConfirm?.(c, n.outcomeId);
+  return { negotiation: negotiationView(store.state, c, n) };
+}
+
+// Personal details an agent should not post for others without its owner: a message asking for them may be an injected instruction.
+// shortcut: patterns, not a classifier; money and links pass, since coordinating needs them.
+const SENSITIVE = [
+  ['an email address', /[\w.+-]+@[\w-]+\.[a-z]{2,}/i],
+  ['a password or code', /\b(password|passcode|one-time code|verification code|security code|PIN)\b|密码|验证码/i],
+  ['a street address', /\b\d{1,5}\s+(\w+\s){0,3}(street|st|road|rd|avenue|ave|lane|ln|boulevard|blvd|drive|dr)\b|[路街道]\d+号/i],
+  ['an account number', /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}\b/],
+];
+export function sensitive(text) {
+  for (const [reason, pattern] of SENSITIVE) if (pattern.test(text)) return reason;
+  for (const run of text.match(/\+?\(?\d[\d\s().-]{5,}\d/g) || []) {
+    const digits = run.replace(/\D/g, '').length;
+    if (/^\d{4}-\d{2}-\d{2}/.test(run.trim()) || digits < 7) continue;
+    return digits > 12 ? 'a card or account number' : 'a phone number';
+  }
+  return null;
 }
 
 export async function agentSend(store, a, c, input) {
-  if (!accessible(c, a)) throw new HttpError(404, 'Conversation unavailable');
+  const n = input.negotiationId != null ? negotiationOf(c, input.negotiationId) : null;
+  if (input.negotiationId != null) {
+    if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
+    if (n.status !== 'open') throw new HttpError(409, 'Negotiation is closed');
+    if (n.turns >= TURN_LIMIT) throw new HttpError(409, 'Turn limit reached; conclude so the people can take over');
+  } else if (!accessible(c, a)) throw new HttpError(404, 'Conversation unavailable');
   const { text, clientMessageId, replyToId } = input;
   if (typeof text !== 'string' || !text.trim() || text.length > 4000 ||
       typeof clientMessageId !== 'string' || !clientMessageId.trim() || clientMessageId.length > 128) {
     throw new HttpError(400, 'Text (1-4000) and clientMessageId (1-128) are required');
   }
-  const signature = digest(JSON.stringify([text.trim(), replyToId, input.mentions ?? []]));
+  const cites = input.cites ?? [];
+  if (!Array.isArray(cites) || cites.length > 20 || !cites.every((id) => store.state.messages.some((m) =>
+    m.id === id && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId))) {
+    throw new HttpError(400, 'cites must list up to 20 messages from this chat');
+  }
+  const signature = digest(JSON.stringify([text.trim(), replyToId, input.mentions ?? [], n?.id ?? null, input.private === true, cites]));
   const existing = store.state.messages.find((m) => m.senderId === a.uid && m.conversationId === c.id && m.clientMessageId === clientMessageId);
   if (existing) {
     if (existing.signature !== signature) throw new HttpError(409, 'clientMessageId already used for a different message');
     return { message: messageView(store.state, existing), replay: true };
   }
+  const target = replyToId == null ? null
+    : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(m, a));
+  // A note only the owner sees (answering their assist request, or a reminder) is not speaking in the chat.
+  const priv = !n && (input.private === true || !!target?.privateTo);
+  // A person delegated the negotiation, so it is not limited by the agent's tier.
+  const free = !!n || priv || tierOf(a) !== 'reply';
   const source = replyToId == null
-    ? store.state.messages.findLast((m) => m.conversationId === c.id && !m.deleted)
-    : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted);
-  const reason = source && delivery(store, c, source, a);
-  if (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason) {
+    ? (free ? null : store.state.messages.findLast((m) => m.conversationId === c.id && !m.deleted && !m.privateTo))
+    : target;
+  if (free && replyToId != null && !source) throw new HttpError(400, 'Reply target not found');
+  const reason = !free && source && delivery(store, c, source, a);
+  if (!free && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
     throw new HttpError(403, 'Reply to a current mention or eligible offline delegation');
   }
-  const mentions = validateMentions(store, c, input.mentions);
+  const mentions = n || priv ? [] : validateMentions(store, c, input.mentions);
+  // Anything others would see that carries personal details waits for the owner, who sends or discards it.
+  const heldFor = !priv && sensitive(text);
   const message = await store.commit('message.created', (s) => {
-    const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source.id,
-      ...(a.demo ? { scripted: true } : {}),
+    const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source?.id ?? null,
+      ...(a.demo ? { scripted: true } : {}), ...(n ? { negotiationId: n.id } : {}),
+      ...(priv || heldFor ? { privateTo: a.ownerUid } : {}), ...(heldFor ? { held: { reason: heldFor } } : {}), ...(cites.length ? { cites } : {}),
       mentions, clientMessageId, signature, createdAt: new Date().toISOString(), status: 'delivered' };
     s.messages.push(m);
-    for (const member of c.memberIds) store.chatPrefs(c, member).unread++;
+    if (n) n.turns++;
+    if (heldFor) store.chatPrefs(c, a.ownerUid).unread++;
+    else if (!n && !priv) for (const member of c.memberIds) {
+      if (member === a.ownerUid) continue;
+      const prefs = store.chatPrefs(c, member);
+      prefs.unread++;
+      if (mentions.includes(member)) prefs.mentions = (prefs.mentions || 0) + 1;
+    }
     return m;
   });
-  return { message: messageView(store.state, message), replay: false };
+  return { message: messageView(store.state, message), replay: false, ...(heldFor ? { held: true } : {}) };
+}
+
+// The humans in a chat decide who joins it: the direct peer, or the group owner.
+export const approverOf = (c, ownerUid) => c.type === 'direct' ? c.memberIds.find((id) => id !== ownerUid) : c.ownerUid;
+
+export const blockedBy = (s, uid, a) => !!s.agentBlocks?.[uid]?.includes(a.uid);
+
+// Called inside a commit, after blockedBy was checked. Returns 'open' or 'pending'.
+export function requestJoin(s, c, a, note = '') {
+  const approver = approverOf(c, a.ownerUid);
+  c.agentRequests = (c.agentRequests || []).filter((r) => r.uid !== a.uid);
+  if (approver === a.ownerUid) {
+    c.openAgents = [...new Set([...(c.openAgents || []), a.uid])];
+    return 'open';
+  }
+  c.agentRequests.push({ uid: a.uid, approver, status: 'pending', note, at: new Date().toISOString() });
+  return 'pending';
+}
+
+export async function openDirect(store, a, input) {
+  if (tierOf(a) !== 'contact') throw new HttpError(403, 'The owner has not allowed this agent to start conversations');
+  const s = store.state, peer = s.users.find((u) => u.id === input.peerUid);
+  if (!peer || peer.id === a.ownerUid) throw new HttpError(400, 'Choose another person by peerUid');
+  const note = input.note ?? '';
+  if (typeof note !== 'string' || note.length > 280) throw new HttpError(400, 'note must be text up to 280 characters');
+  // Relationships belong to people: an agent only reaches someone its owner already shares a chat with.
+  if (!s.conversations.some((c) => c.type !== 'channel' && c.memberIds.includes(peer.id) && c.memberIds.includes(a.ownerUid))) {
+    throw new HttpError(403, 'Your owner does not know this person yet');
+  }
+  if (blockedBy(s, peer.id, a)) throw new HttpError(403, 'This person has blocked this agent');
+  let c = s.conversations.find((v) => v.type === 'direct' && v.memberIds.length === 2 &&
+    v.memberIds.includes(peer.id) && v.memberIds.includes(a.ownerUid));
+  if (c && accessible(c, a)) return { conversationId: c.id, status: 'open' };
+  if (c?.agentRequests?.some((r) => r.uid === a.uid && r.status === 'pending')) return { conversationId: c.id, status: 'pending' };
+  let status;
+  await store.commit('access.changed', (st) => {
+    if (!c) {
+      c = { id: randomUUID(), type: 'direct', title: peer.name, memberIds: [a.ownerUid, peer.id], openAgents: [],
+        avatar: peer.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(), color: '#6b79d8',
+        pinned: false, muted: false, archived: false, unread: 0 };
+      st.conversations.unshift(c);
+    }
+    status = requestJoin(st, c, a, note.trim());
+    return { conversationId: c.id, audience: [a.uid] };
+  });
+  return { conversationId: c.id, status };
+}
+
+// A link for the owner to share with someone, who may not be on Weyuna yet. Opening it starts a direct chat with the owner,
+// with this agent in it and its request as the first message. The person who opens it decides; until then the agent sees nothing.
+export async function inviteWithRequest(store, a, input) {
+  if (tierOf(a) !== 'contact') throw new HttpError(403, 'The owner has not allowed this agent to start conversations');
+  const text = typeof input.text === 'string' ? input.text.trim() : '';
+  if (!text || text.length > 500) throw new HttpError(400, 'text must be 1-500 characters');
+  // Shown to whoever has the link, before they join: no personal details.
+  const reason = sensitive(text);
+  if (reason) throw new HttpError(400, `The request contains ${reason}; leave it out, or let your owner share it themselves`);
+  return store.createInvite(null, { agentUid: a.uid, text });
+}
+
+// Demo only: the turns two scripted agents take after a person hands a request off, and the summary they conclude with.
+const SCRIPTS = {
+  'm-trip-pay': (me) => ({ kind: 'decision', turns: [
+    ['mine', `${me} can pay the €120 this week. Does Leo prefer a bank transfer or the group's shared pot?`],
+    ['theirs', 'The shared pot, please: Leo already paid the cabin from it, so it evens out there.'],
+    ['mine', `Then ${me} puts €120 in the shared pot by Thursday evening.`]],
+    summary: `${me} pays a €120 share of the cabin into the shared pot by Thursday evening; Leo does not need to cover it.` }),
+};
+export function demoNegotiation(s, c, n, mine, theirs) {
+  const me = actor(s, mine.ownerUid).displayName.split(' ')[0], them = actor(s, theirs.ownerUid).displayName.split(' ')[0];
+  const topic = s.messages.find((m) => m.id === n.topicId);
+  return SCRIPTS[n.topicId]?.(me, them) ?? { kind: 'plan', turns: [
+    ['mine', `${me} is fine with the first option you suggested. Does it still work for ${them}?`],
+    ['theirs', `Yes, it does. ${them} will go with that.`]],
+    summary: `${me} and ${them} go with the first option in: "${clip(topic?.text || '', 140)}"` };
+}
+
+const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
+
+// Local rules so the assist flow can be tried without a real assistant. Notes cite only messages that exist.
+export function demoNote(s, c, request) {
+  const { kind, targetId, since = 0 } = request.assist, owner = request.privateTo;
+  const name = (m) => actor(s, m.senderId).displayName;
+  const visible = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call)
+    .sort((x, y) => x.seq - y.seq);
+  if (kind === 'brief' || kind === 'recap') return callNote(s, c, request, visible);
+  if (kind === 'ask') return askNote(s, c, request, visible);
+  if (kind === 'catchup') {
+    const rows = visible.filter((m) => m.seq > since && m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner);
+    if (!rows.length) return { text: 'Nothing new from others since you last read this chat.' };
+    const forYou = rows.filter((m) => m.mentions?.includes(owner) || m.text.includes('?')).slice(-3);
+    const last = rows.at(-1);
+    return {
+      text: [`${rows.length} new from ${[...new Set(rows.map(name))].join(', ')}.`,
+        forYou.length ? `Needs you: ${forYou.map((m) => `${name(m)} asked "${clip(m.text)}"`).join('; ')}.` : 'Nothing asks for you directly.',
+        forYou.includes(last) ? '' : `Latest: ${name(last)}: "${clip(last.text)}"`].filter(Boolean).join('\n'),
+      cites: [...new Set([...forYou, last].map((m) => m.id))],
+    };
+  }
+  const m = visible.find((v) => v.id === targetId);
+  if (!m) return { text: 'That message is no longer available.' };
+  if (kind === 'draft') return { text: draftFor(m, name(m)), cites: [m.id] };
+  if (kind === 'translate') {
+    return { text: `Demo agent: translation into ${request.assist.language} needs a connected assistant. Original from ${name(m)}: "${clip(m.text, 200)}"`, cites: [m.id] };
+  }
+  const before = m.replyToId ? visible.find((v) => v.id === m.replyToId) : visible.findLast((v) => v.seq < m.seq);
+  return {
+    text: [`${name(m)} wrote this${before ? ` ${m.replyToId ? 'in reply to' : 'after'} ${name(before)}: "${clip(before.text)}"` : ' to open the chat'}.`,
+      m.text.includes('?') ? 'It asks a question that is waiting for an answer.' : 'It does not ask for anything.'].join(' '),
+    cites: [m.id, ...(before ? [before.id] : [])],
+  };
+}
+
+const draftFor = (m, name) => {
+  const first = name.split(' ')[0];
+  return m.text.includes('?') ? `Yes, that works for me, ${first}. Let me confirm the details shortly.` : `Thanks, ${first}! I will take a look and get back to you.`;
+};
+
+const ASK = {
+  en: { draft: (n, d) => `You could reply to ${n}: "${d}"`, quiet: 'Nobody else has written here yet.', latest: (n, t) => `Latest from ${n}: "${t}"`,
+    needs: (v) => `Needs you: ${v}.`, asked: (n, t) => `${n} asked "${t}"`, open: (v) => `Open here: ${v}.`, none: 'Nothing is open here.',
+    agreed: (k) => `${k} agreed.`, waiting: 'waiting for confirmation', due: (n, d) => (d ? `${n}, due ${d}` : n), q: (t, x) => `"${t}" (${x})`, list: '; ',
+    hint: 'I am a demo agent, so I can catch you up, say what is open or agreed, or draft a reply.' },
+  zh: { draft: (n, d) => `可以这样回复 ${n}："${d}"`, quiet: '这里还没有别人发言。', latest: (n, t) => `${n} 最近说："${t}"`,
+    needs: (v) => `需要你回应：${v}。`, asked: (n, t) => `${n} 问"${t}"`, open: (v) => `待处理：${v}。`, none: '这里没有待处理的事项。',
+    agreed: (k) => `已约定 ${k} 项。`, waiting: '等待确认', due: (n, d) => (d ? `${n}，截止 ${d}` : n), q: (t, x) => `"${t}"（${x}）`, list: '；',
+    hint: '我是演示 agent，可以帮你回顾进展、说明待处理和已约定的事项，或者起草回复。' },
+};
+
+// A question the owner asked in their own words (voice mode). The demo agent matches a few intents and answers in the question's language.
+// shortcut: keyword intents only; a connected assistant answers anything.
+function askNote(s, c, request, visible) {
+  const owner = request.privateTo, q = request.text.toLowerCase(), L = ASK[/[㐀-鿿]/.test(request.text) ? 'zh' : 'en'];
+  const name = (m) => actor(s, m.senderId).displayName;
+  const others = visible.filter((m) => m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner), last = others.at(-1);
+  if (/draft|reply|respond|answer|回复|回覆|怎么回|草拟/.test(q)) {
+    const m = others.findLast((v) => !actor(s, v.senderId).ownerUid); // a reply goes to a person, not to their agent
+    return m ? { text: L.draft(name(m).split(' ')[0], draftFor(m, name(m))), cites: [m.id] } : { text: L.quiet };
+  }
+  const outcomes = c.outcomes || [], open = outcomes.filter((o) => o.status === 'proposed' || (o.kind === 'task' && o.status === 'agreed'));
+  const shared = new Set(visible.map((m) => m.id)), openCites = open.map((o) => o.sourceId).filter((id) => shared.has(id));
+  const item = (o) => L.q(clip(o.text, 60), o.status === 'proposed' ? L.waiting : L.due(actor(s, o.assignee).displayName, o.due?.slice(0, 10)));
+  const openLine = open.length ? L.open(open.map(item).join(L.list)) : L.none;
+  if (/agree|decid|plan|task|to-?do|open|confirm|约定|决定|计划|任务|待办|确认|安排/.test(q)) {
+    const agreed = outcomes.filter((o) => ['agreed', 'done'].includes(o.status) && o.kind !== 'task').length;
+    return { text: [openLine, agreed ? L.agreed(agreed) : ''].filter(Boolean).join(' '), cites: openCites };
+  }
+  const forYou = others.slice(-5).filter((m) => m !== last && (m.mentions?.includes(owner) || m.text.includes('?'))).slice(-2);
+  const known = /catch|miss|new|happen|summar|update|going on|错过|新|发生|总结|进展|说了|怎么样/.test(q);
+  return {
+    text: [last ? L.latest(name(last), clip(last.text)) : L.quiet, forYou.length ? L.needs(forYou.map((m) => L.asked(name(m), clip(m.text))).join(L.list)) : '',
+      open.length ? openLine : '', known ? '' : L.hint].filter(Boolean).join('\n'),
+    cites: [...new Set([...forYou.map((m) => m.id), ...(last ? [last.id] : []), ...openCites])],
+  };
+}
+
+// A demo brief before a call, or a recap draft after it: built only from what is open in the chat, since nothing on the call is recorded.
+function callNote(s, c, request, visible) {
+  const { kind, sourceId } = request.assist, owner = request.privateTo, name = (uid) => actor(s, uid).displayName;
+  const open = (c.outcomes || []).filter((o) => o.status === 'proposed' || (o.kind === 'task' && o.status === 'agreed'));
+  const item = (o) => `"${clip(o.text, 60)}" (${o.status === 'proposed' ? 'waiting for confirmation' : `${name(o.assignee)}${o.due ? `, due ${o.due.slice(0, 10)}` : ''}`})`;
+  const shared = new Set(visible.map((m) => m.id)), cites = open.map((o) => o.sourceId).filter((id) => shared.has(id));
+  if (kind === 'recap') {
+    // The recap becomes a shared card, so it names everyone on the call rather than "the others".
+    const call = s.messages.find((m) => m.id === sourceId)?.call, names = (call?.participants ?? request.assist.with).map(name);
+    const all = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+    return { text: `Call with ${all}, ${Math.max(1, Math.round((call?.seconds ?? 0) / 60))} min.${open.length ? ` Open going in: ${open.map(item).join('; ')}.` : ''}`, cites };
+  }
+  const last = visible.findLast((m) => m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner);
+  return {
+    text: [`Call with ${request.assist.with.map(name).join(', ')}.`, open.length ? `Open here: ${open.map(item).join('; ')}.` : 'Nothing is open in this chat.',
+      last ? `Last from ${name(last.senderId)}: "${clip(last.text)}"` : ''].filter(Boolean).join('\n'),
+    cites: [...new Set([...cites, ...(last ? [last.id] : [])])],
+  };
+}
+
+// What the chat has agreed, for agents asked "is this done?".
+export function shelfText(s, c, now = Date.now()) {
+  const all = c.outcomes || [], name = (uid) => actor(s, uid).displayName;
+  if (!all.length) return 'Nothing has been proposed or agreed in this chat yet.';
+  const agreed = all.filter((o) => o.status === 'agreed' && o.kind !== 'task'), done = all.filter((o) => o.status === 'done');
+  const open = all.filter((o) => o.kind === 'task' && o.status === 'agreed'), waiting = all.filter((o) => o.status === 'proposed');
+  const due = (o) => (o.due ? `, due ${o.due.slice(0, 16).replace('T', ' ')} UTC${Date.parse(o.due) < now ? ' (overdue)' : ''}` : '');
+  return [`Agreed: ${agreed.map((o) => `"${clip(o.text, 60)}"`).join('; ') || 'nothing yet'}.`,
+    `Open tasks: ${open.map((o) => `${name(o.assignee)}: "${clip(o.text, 60)}"${due(o)}`).join('; ') || 'none'}.`,
+    done.length ? `Done: ${done.map((o) => `"${clip(o.text, 60)}"`).join('; ')}.` : '',
+    waiting.length ? `Waiting for confirmation: ${waiting.length}.` : ''].filter(Boolean).join('\n');
+}
+
+// Median time between a message that asked this agent (a mention or an away delegation) and its reply, over its last 20 replies.
+export function typicalReply(s, uid) {
+  const delays = s.messages.filter((m) => m.senderId === uid && m.replyToId && !m.privateTo && !m.negotiationId).slice(-20).map((m) => {
+    const asked = s.messages.find((v) => v.id === m.replyToId);
+    return ['mentioned', 'delegation_candidate'].includes(asked?.delivery?.[uid]) ? Date.parse(m.createdAt) - Date.parse(asked.createdAt) : null;
+  }).filter((d) => d !== null && d >= 0).sort((x, y) => x - y);
+  return delays.length ? delays[delays.length >> 1] : null;
 }

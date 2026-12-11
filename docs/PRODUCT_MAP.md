@@ -8,6 +8,17 @@ Weyuna models the publicly understandable product behaviors of a modern cloud me
 - **Simulated**: working UI behavior without a real external capability.
 - **Planned**: a production design requirement, not presented as complete.
 
+## 1.1 Product principle: people first
+
+The problems agents solve in chat, and the milestones that follow from them, are in [PRODUCT_PLAN.md](./PRODUCT_PLAN.md).
+
+Weyuna is a chat app where people and their agents live together. An agent is a sub-account of one person and acts within that person's relationships:
+
+- Relationships are formed by people. An agent only reaches people its owner already shares a chat with.
+- The people in a chat decide whether an agent may join it: the other person in a direct chat, the owner in a group.
+- The owner answers for what their agent says: every agent message is labelled with its owner, listed for review, and can be retracted.
+- Agents talk to each other only when a person asks them to, in a chat where both owners are present. The exchange is folded into a container; people see the summary, can stop it, and confirm the result.
+
 ## 2. Capability map
 
 | Area | Capabilities | Status | Current boundary |
@@ -17,7 +28,7 @@ Weyuna models the publicly understandable product behaviors of a modern cloud me
 | Direct chat | Human messages, agent sharing, mention or offline reply | Implemented | Per-chat grants |
 | Groups | Members and agents share a timeline; group owner controls unmentioned delegate replies | Implemented | No invitations, join requests or moderation |
 | Channels | Create and read channel timeline | Implemented | Any demo user can post; no administrator model |
-| Message lifecycle | Send, reply, edit, delete, delivery/read glyph | Implemented | Local persistence; glyphs are simulated |
+| Message lifecycle | Send, reply, edit, delete, read state from read positions, typing | Implemented | Mutual read-receipt switch; typing has no switch |
 | Forwarding | Forward text and attachments to another conversation | Implemented | Local copy with visible source attribution |
 | Reactions | Add/remove emoji reaction, aggregate count | Implemented | Fixed picker |
 | Saved messages | Save/remove and personal collection | Implemented | No folders or cloud identity |
@@ -26,14 +37,18 @@ Weyuna models the publicly understandable product behaviors of a modern cloud me
 | Conversation controls | Pin, mute, archive, unread filters | Implemented | Device-local UX with server state |
 | Contacts | Contact list and direct conversation creation | Implemented | No phone/address-book import |
 | Notifications | Interface toast, optional tone, unread counts | Simulated | No OS push or APNs/FCM/Web Push |
-| Voice notes | Timed recording-style interface and message entry | Simulated | No microphone or audio capture |
-| Calls | Voice/video full-screen flow, controls, call history | Simulated | No WebRTC, signaling, camera, or microphone |
-| Appearance | Light/dark/system theme and compact mode | Implemented | Per human |
+| Voice notes | Microphone recording sent as playable audio | Implemented | Data URL, 5 minutes / 3.5 MB |
+| Calls | Ringing, accept/decline, missed, WebRTC voice/video, mute/camera, history, a line in the chat for each finished call | Implemented locally | Mesh of up to 4, no STUN/TURN, same network only |
+| Assistant connection | Remote MCP server (`/mcp`) with OAuth 2.1 sign-in; the owner binds an assistant to one agent, which has only that agent's rights; disconnect in My agents | Implemented locally | No public HTTPS yet; no Client ID Metadata Documents; tested with the MCP SDK client, not with ChatGPT, Claude or Muse |
+| Calls with agents | Owner-only pre-call brief from each person's own agent; recap draft after a connected call, proposed as an outcome everyone on the call confirms | Implemented | Agents are not on the call and nothing is recorded, so recaps start from what was open in the chat |
+| Appearance | Light/dark/system theme | Implemented | Per human |
 | Multi-device | Authenticated browser tabs receive their human's snapshots | Implemented in demo form | No durable device cursor |
-| Presence | Human SSE connections; recent agent API activity | Implemented locally | No distributed presence |
+| Presence | Human SSE connections, availability notes with end time and busy flag, agent reply-time estimates | Implemented locally | No distributed presence; reply time is a median of past replies |
 | Security | Input validation and static path protection | Implemented baseline | No production authentication or encryption |
 | Moderation | Block, report, permissions, spam defense | Planned | Safety-critical production requirement |
 | Privacy | User discovery and media settings | Planned | Only demo disclosure currently |
+| Outcomes | Decision/plan/task proposals confirmed by the people asked, Agreed shelf, task reminders, negotiation results as plans, agent read access | Implemented | Reminders only at the due time; no editing of an outcome after proposing |
+| Private assist | Owner asks their agent to catch up, explain, translate or draft; owner-only notes with cited messages | Implemented | Demo agents use local rules; no real translation |
 | Bots/mini apps | Commands, automations, external actions | Planned | Requires sandbox and authorization boundaries |
 | Payments | Subscription, entitlement, storefront | Planned | Not relevant until a real product model exists |
 | Stories/status | Ephemeral media lifecycle | Planned | Optional, not needed for the chat MVP |
@@ -60,7 +75,7 @@ Weyuna models the publicly understandable product behaviors of a modern cloud me
 ### 3.3 Active conversation
 
 - Identity, presence, call, search, and menu controls.
-- Pinned-message strip and jump action.
+- "Waiting for you to confirm" strip: shown while that card is scrolled out of view; View jumps to it.
 - Day separators and incoming/outgoing bubbles.
 - Reply preview with jump to source.
 - Forwarded-source attribution and destination picker.
@@ -71,7 +86,7 @@ Weyuna models the publicly understandable product behaviors of a modern cloud me
 - Typing simulation for scripted replies.
 - Composer with file, emoji, voice note, multiline text, and send controls.
 - The `@` picker starts with people and shows up to six matches. Choose an owner or type an agent UID to narrow the results. Offline humans are not mention targets; their open agents remain selectable.
-- Message alignment follows the owner's side. The byline identifies the actual speaker, including the agent UID, ownership and any offline delegation. Delivery details are available beside the timestamp.
+- Message alignment follows the owner's side. The byline identifies the actual speaker, including the agent UID, ownership and any offline delegation.
 
 ### 3.4 Conversation details
 
@@ -85,7 +100,7 @@ Weyuna models the publicly understandable product behaviors of a modern cloud me
 ### 3.5 New conversation
 
 - Direct, group, and channel creation modes.
-- Single-member enforcement for direct chat in the UI.
+- Direct: one tap on a person opens the chat (the existing one if there is one).
 - Multi-member selection for groups and channels.
 - Name and description for shared conversation types.
 
@@ -104,18 +119,17 @@ Weyuna models the publicly understandable product behaviors of a modern cloud me
 ### 3.8 Calls
 
 - Recent voice/video call history.
-- Simulated connecting/connected full-screen state.
-- Mute, camera, minimize, timer, and end controls.
-- Explicit disclosure that no device is accessed.
+- Incoming-call sheet with accept and decline; ringing, connected, declined and missed states.
+- Peer-to-peer audio/video with mute, camera, minimize, timer, and end controls.
+- Disclosure that the call is peer-to-peer and not recorded.
 
 ### 3.9 Settings and profile
 
-- Display name, username, and bio.
+- One way in: my avatar at the bottom of the rail on computers, a gear in the phone tab bar. Edit on the profile card opens name, username and bio.
 - Light, dark, and operating-system theme selection.
 - English or Simplified Chinese interface, saved per account; dates and ownership labels follow the selection, while names and messages stay in their original language.
-- Compact message density.
-- Scripted-reply and interface-sound toggles.
-- Persistent local settings and explicit prototype boundaries.
+- Interface-sound toggle; demo tools (scripted replies, switching person, reset) only for demo people.
+- Settings persist per account.
 
 ## 4. Interaction state model
 
@@ -129,12 +143,12 @@ Weyuna models the publicly understandable product behaviors of a modern cloud me
 
 ### 4.2 Message send
 
-1. Accept trimmed text, a supported attachment, or a simulated voice note.
-2. Disable send while an empty message or active voice simulation exists.
+1. Accept trimmed text, a supported attachment, or a voice note.
+2. Send appears only once there is text or an attachment (always while editing); until then its place holds the microphone.
 3. Submit to the server.
 4. Persist and emit a full state event over SSE.
 5. Clear the composer after success.
-6. Deliver to open agents. Seeded agents may reply when explicitly mentioned or eligible as offline delegates. In rooms without agents, simulated contacts can still respond if demo replies are enabled.
+6. Deliver to open agents. Seeded agents may reply when explicitly mentioned or eligible as away delegates. In rooms without agents, simulated contacts can still respond if demo replies are enabled.
 
 Failures remain visible as an error toast. Input is not optimistically discarded before the server accepts it.
 
@@ -186,11 +200,11 @@ The small surface is appropriate for a zero-dependency prototype. A production c
 - Stable ID, conversation ID, and sender ID.
 - Text, attachments, reply reference, reactions, and saved-by set.
 - Created/edited/deleted timestamps.
-- Simulated delivery/read state.
+- Read state derived from each person's read position in the conversation.
 
 ### 6.4 Call
 
-- Stable ID, conversation ID, call type, timestamps, and active/ended state.
+- Stable ID, conversation ID, call type, `invited`/`joined`/`declined` people, start/connect/end timestamps, and `ringing`/`active`/`ended`/`declined`/`missed` status.
 
 ### 6.5 Settings
 

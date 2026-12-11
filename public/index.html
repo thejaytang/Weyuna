@@ -2,15 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#5e6ce8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#f7f6f3" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Weyuna" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
     <meta
       name="description"
-      content="Weyuna is an interactive messaging product prototype inspired by modern messenger workflows."
+      content="A messenger where assistants help settle plans, and people confirm."
     />
     <title>Weyuna</title>
     <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/styles.css?v=directory1" />
+    <link rel="stylesheet" href="/styles.css?v=apps1" />
   </head>
   <body>
     <div class="boot-screen" id="boot-screen">
@@ -22,9 +28,7 @@
 
     <div class="app-shell" id="app-shell" hidden>
       <aside class="nav-rail" aria-label="Primary navigation">
-        <button class="brand-mark" id="brand-home" aria-label="Weyuna home">
-          <img src="/assets/mark.svg" alt="" />
-        </button>
+        <img class="brand-mark" src="/assets/mark.svg" alt="" />
         <nav class="rail-nav">
           <button class="rail-button is-active" data-view="chats" title="Chats" aria-label="Chats">
             <span data-icon="chat"></span>
@@ -41,21 +45,21 @@
           </button>
         </nav>
         <div class="rail-bottom">
+          <!-- One way in: my avatar on computers, a gear in the phone tab bar. -->
           <button class="rail-button" data-view="settings" title="Settings" aria-label="Settings">
-            <span data-icon="settings"></span>
+            <span data-icon="settings"></span><span class="profile-button" id="profile-button"></span>
           </button>
-          <button class="profile-button" id="profile-button" aria-label="Open your profile"></button>
         </div>
       </aside>
 
       <main class="directory" id="contacts-page" aria-label="Contacts" hidden>
         <section class="directory-index" aria-label="Contact directory">
           <header class="conversation-header">
-            <div class="pane-title-row"><div><span class="eyebrow">Address book</span><h1>Contacts</h1></div>
-              <span id="contact-count"></span></div>
+            <div class="pane-title-row"><h1>Contacts</h1></div>
             <label class="search-box"><span data-icon="search"></span>
               <input id="contact-search" type="search" placeholder="Find a name or username" aria-label="Search contacts" autocomplete="off"></label>
-            <button type="button" class="text-button" data-directory-group>New group</button>
+            <span class="directory-actions"><button type="button" class="primary-button small" data-invite-friend>Invite a friend</button>
+            <button type="button" class="text-button" data-directory-group>New group</button></span>
           </header>
           <div class="directory-scroll" id="directory-list"></div>
           <nav id="directory-letters" aria-label="Jump to initial"></nav>
@@ -64,13 +68,8 @@
       </main>
       <aside class="conversation-pane" id="chats-index" aria-label="Conversations">
         <header class="conversation-header">
-          <div class="mobile-brand">
-            <img src="/assets/mark.svg" alt="" />
-            <strong>Weyuna</strong>
-          </div>
           <div class="pane-title-row">
             <div>
-              <span class="eyebrow">Workspace</span>
               <h1>Messages</h1>
             </div>
             <button class="icon-button new-chat-button" id="new-chat-button" aria-label="Start a conversation" title="New conversation">
@@ -86,7 +85,7 @@
               placeholder="Search chats and messages"
               aria-label="Search chats and messages"
             />
-            <kbd>⌘ K</kbd>
+            <kbd id="search-shortcut">Ctrl K</kbd>
           </label>
           <div class="filter-tabs" role="tablist" aria-label="Conversation filters">
             <button class="filter-tab is-active" data-filter="all" role="tab" aria-selected="true">All</button>
@@ -95,10 +94,9 @@
           </div>
         </header>
         <div class="conversation-list" id="conversation-list"></div>
-        <div class="sidebar-footer">
+        <div class="sidebar-footer" hidden>
           <span class="sync-dot"></span>
-          <span>Connected to local demo</span>
-          <span class="sync-latency">SSE</span>
+          <span>Reconnecting…</span>
         </div>
       </aside>
 
@@ -156,8 +154,8 @@
           </div>
 
           <div class="pinned-strip" id="pinned-strip" hidden>
-            <span data-icon="pin"></span>
-            <span><strong>Pinned message</strong><small id="pinned-preview"></small></span>
+            <span data-icon="check-circle"></span>
+            <span><strong id="pinned-title">Waiting for you</strong><small id="pinned-preview"></small></span>
             <button class="text-button" id="jump-pinned">View</button>
           </div>
 
@@ -235,15 +233,10 @@
               <span class="recording-pulse"></span>
               <span id="recording-time">00:00</span>
               <span class="recording-line"><i></i></span>
-              <span class="recording-hint">Click send to share a simulated voice note</span>
               <button class="text-button danger" id="cancel-recording">Cancel</button>
-              <button class="send-button small" id="send-recording" aria-label="Send simulated voice note">
+              <button class="send-button small" id="send-recording" aria-label="Send voice note">
                 <span data-icon="send"></span>
               </button>
-            </div>
-            <div class="composer-meta">
-              <span id="composer-mode">Demo workspace</span>
-              <span>Enter to send · Shift + Enter for a new line</span>
             </div>
           </div>
         </section>
@@ -266,6 +259,8 @@
       <button class="icon-button call-minimize" id="call-minimize" aria-label="Minimize call">
         <span data-icon="chevron-down"></span>
       </button>
+      <div class="call-videos" id="call-videos"></div>
+      <details class="call-brief" id="call-brief" hidden open></details>
       <div class="call-avatar" id="call-avatar"></div>
       <div class="call-copy">
         <span id="call-label">Calling</span>
@@ -283,11 +278,13 @@
           <span data-icon="phone"></span>
         </button>
       </div>
-      <p class="simulation-note">Simulation only · no microphone or camera is accessed</p>
+      <p class="simulation-note">Peer-to-peer on this network · nothing is recorded</p>
     </section>
 
+    <section class="voice-screen" id="voice-screen" hidden aria-label="Voice mode"></section>
+    <section class="incoming-call" id="incoming-call" hidden aria-live="assertive" aria-label="Incoming call"></section>
     <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
     <div class="sr-only" id="live-region" aria-live="polite"></div>
-    <script type="module" src="/app.js?v=directory1"></script>
+    <script type="module" src="/app.js?v=apps1"></script>
   </body>
 </html>

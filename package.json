@@ -3,11 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A Telegram-inspired messaging product simulation with a dependency-free web client and Node.js backend.",
+  "description": "A messenger where people bring their personal assistants: agents settle things between people, and the people confirm. Dependency-free Node.js server and web client.",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check": "node --check server.js && node --check src/store.js && node --check src/agents.js && node --check public/app.js && node --check public/chat-view.js && node --check public/i18n.js && node --check examples/reply-once.js",
+    "demo": "node server.js --demo",
+    "check": "node --check server.js && node --check src/store.js && node --check src/agents.js && node --check src/mcp.js && node --check public/authorize.js && node --check public/app.js && node --check public/chat-view.js && node --check public/voice.js && node --check public/platform.js && node --check public/devices.js && node --check public/sw.js && node --check public/i18n.js && node --check examples/reply-once.js",
     "test": "node --test"
   },
   "engines": {

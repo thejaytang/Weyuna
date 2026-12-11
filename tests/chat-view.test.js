@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mentionChoices, mentionAt, speakerView } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
+import { installSteps, platformOf, shortcut } from '../public/platform.js';
 
 test('Chinese localizes agent roles without translating names or UIDs matching interface labels', () => {
   setLanguage('zh-CN');
@@ -9,8 +10,8 @@ test('Chinese localizes agent roles without translating names or UIDs matching i
     const owner = { id: 'you', name: 'Settings', username: 'settings', online: true };
     const agent = { id: 'you/dots', name: 'you/dots', ownerUid: 'you', type: 'agent' };
     const view = speakerView(agent, 'me', owner);
-    assert.equal(view.name, 'you/dots');
-    assert.equal(view.role, 'Settings 的 Agent');
+    assert.equal(view.name, 'Settings 的 you/dots');
+    assert.equal(view.role, 'Agent');
     const rows = mentionChoices({ memberIds: ['you'], openAgents: ['you/dots'] }, [owner], 'me', 'you/').rows;
     assert.deepEqual(rows.map(({ label, note }) => [label, note]), [['Settings', '本人'], ['you/dots', 'Settings 的 Agent']]);
   } finally { setLanguage('en'); }
@@ -28,8 +29,10 @@ test('100 people with 300 open accounts: bounded suggestions, owner drill-down a
   assert.equal(search('dots').rows.length, 6);
   assert.equal(search('u99').rows[0].uid, 'u99');
   const inside = search('u99/').rows;
-  assert.deepEqual(inside.filter((r) => !r.disabled).map((r) => r.uid), ['u99/dots','u99/duvet','u99/relay']);
-  assert.ok(inside.find((r) => r.uid === 'u99').disabled);
+  // Offline people can be mentioned: they see it when they return, and their delegate may answer now.
+  assert.deepEqual(inside.map((r) => r.uid), ['u99', 'u99/dots', 'u99/duvet', 'u99/relay']);
+  assert.ok(inside.every((r) => !r.disabled));
+  assert.equal(inside[0].note, 'Person · offline');
   assert.equal(search('u99/duv').rows[0].uid, 'u99/duvet');
   assert.equal(search('u0/').rows.some((r) => r.uid === 'u0'), false);
   assert.equal(search('u100').total, 0);
@@ -50,10 +53,26 @@ test('mention replacement covers one token at the caret and leaves adjacent text
 test('my side, actual author and editing rights are independent', () => {
   const ava = { id: 'ava', name: 'Ava' }, dots = { id: 'ava/dots', name: 'ava/dots', type: 'agent', ownerUid: 'ava' };
   assert.deepEqual(speakerView(dots, 'ava', ava, 'delegation_candidate'),
-    { name: 'ava/dots', role: 'Your agent', mine: true, delegated: true, canEdit: false });
+    { name: 'ava/dots', role: 'Your agent', mine: true, delegated: true, canEdit: false, canDelete: true });
   assert.deepEqual(speakerView(dots, 'mia', ava, 'mentioned'),
-    { name: 'ava/dots', role: "Ava's agent", mine: false, delegated: false, canEdit: false });
+    { name: "Ava's ava/dots", role: 'Agent', mine: false, delegated: false, canEdit: false, canDelete: false });
   assert.equal(speakerView(ava, 'ava').canEdit, true);
   assert.equal(speakerView(ava, 'ava').name, 'You');
   assert.equal(speakerView(ava, 'mia').mine, false);
+});
+
+test('platforms: iPadOS counts as iOS, shortcuts use the system modifier, and every system gets install steps', () => {
+  const ua = {
+    iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+    ipad: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    android: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
+    windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0',
+  };
+  assert.deepEqual([platformOf(ua.iphone, 5), platformOf(ua.ipad, 5), platformOf(ua.ipad, 0), platformOf(ua.android, 5), platformOf(ua.windows)],
+    ['ios', 'ios', 'mac', 'android', 'windows']);
+  assert.deepEqual([shortcut('mac', 'K'), shortcut('ios', 'K'), shortcut('windows', 'K'), shortcut('other', 'K')], ['⌘ K', '⌘ K', 'Ctrl K', 'Ctrl K']);
+  assert.match(installSteps('ios', 'chrome'), /Add to Home Screen/);
+  assert.match(installSteps('mac', 'safari'), /Add to Dock/);
+  assert.match(installSteps('windows', 'firefox'), /cannot install/);
+  for (const p of ['android', 'windows', 'mac', 'other']) assert.ok(installSteps(p, 'chrome'));
 });

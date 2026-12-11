@@ -1,6 +1,473 @@
 # Project State
 
-## 2026-11-18 11:24 CET: Contacts, mentions, speaker labels and interface language
+## 2026-12-10: Minimalism pass (after M8)
+
+The user asked for continued product iteration with a minimalist bar. Each round removes something said twice, or something nobody needs, and measures it with a screen audit. The audit counts visible controls and words on seven screens: desktop list, trip chat and settings; phone join, chat, list and settings.
+
+| Round | Change | Controls | Words |
+|---|---|---|---|
+| Baseline | `d7fcae6` | 221 | 1134 |
+| 1 | The chat top says each thing once. The agent strip names the agents ("Leo's muse can read this chat") instead of a count plus a list, and **Agents** loses its count. The shelf chip shows only **Agreed (n)**, because what waits on me is already pinned above the chat. The hand-off prompt says "Leo's muse is asking you" and lets the buttons speak. The Enter-to-send hint is gone. A card waiting on me says "Waiting for you to confirm". | 220 | 1081 |
+| 2 | Settings fit on one screen of rows. Theme is one picker, replacing three cards whose previews all looked the same. Compact density is removed, along with its setting. **My agents** is a row like **Status**, and **Sign out** moves to the end. Toggles lose descriptions that only repeated their labels. The privacy note is one short paragraph. The demo tools are one row per person plus three links. | 217 | 883 |
+| 3 | Owners can always see and stop: **My agents** lists each request link an agent made that nobody has used yet, with its text and expiry, and **Cancel link**. `DELETE /api/invites/:id` only works for the owner; the id is the stored digest, never the token. Test extended; walk-through m13 (4 checks). | 217 | 883 |
+| 4 | The demo guide has six steps instead of ten (175 words instead of 276), all about the loop: confirm what agents settled, hand off, ask your own agent (catch-up and voice merged), be busy, invite a friend, connect a real assistant. Calls, noting an agreement by hand and the devices page stay in the product and in Settings > Demo. Two step kinds the guide no longer needs were removed. | 217 | 883 |
+| 5 | **My agents** in plain words. The connector address sits in a field with **Copy address**, replacing two subtitles about tokens and binding clients. Agents and activity show the agent's name, with the UID in small print. **Add agent** replaces "Create agent and token". | 217 | 883 |
+| 6 | Dead copy removed: 89 Chinese strings no screen used any more (from features cut earlier) and 4 unused icons. A new test fails when a Chinese string goes unused, or when a `t('...')` in the client has no Chinese. `package.json` no longer calls Weyuna "Telegram-inspired". | 217 | 883 |
+| 7 | The chat list footer stays hidden while connected and says "Reconnecting…" only when live updates drop (m14, 3 checks). The join page explains Weyuna in one line, "A messenger where assistants help settle plans, and people confirm." (12 words instead of 32). | 217 | 861 |
+| 8 | One name per agent everywhere. Messages and chat previews from another person's agent say "Leo's muse" with a small **Agent** tag, replacing "muse · Leo Martin's agent", so they match the strip, the hand-off prompt and the negotiation card. | 217 | 861 |
+| 9 | **Hand off** starts in one tap. The dialog in front of it (35 words, an agent choice, a deadline picker, a second confirm) is gone. The card that appears already says whose turn it is, when it comes back (24 hours) and offers **Stop and take over**. Mia goes from request to agreement in 2 taps instead of 3 (m10). "Show exchange (0)" no longer appears on an empty exchange. | 217 | 861 |
+| 10 | The chat list asks less of a short list: **All / Unread / Groups** appear only from six chats on (m15, 3 checks), and the keyboard hint in search (⌘ K) is hidden on touch screens. | 202 | 850 |
+| 11 | The chat menu holds only what the header does not show. **Open details** is gone (tapping the chat title opens them), and **Search conversation** appears only on narrow phones, where the header has no search button (m16, 4 checks). | 202 | 850 |
+| 12 | The details pane shows only what is not shown elsewhere: who it is (name, @handle, description), shared images when there are any, and a group's members. Gone: Search, Call and Video (the header has them), **Agents with access** (the strip has it, and it showed UIDs), the member count said a third time, the members of a direct chat, mute, pin and archive (the chat menu has them), and "Not a Telegram account" prototype text. A direct chat's pane falls from 55 words to 14, the trip group's from 67 to 32. | 202 | 850 |
+| 13 | Leftover prototype wording is gone. The voice-note bar no longer calls a real recording "simulated", and its hint, which repeated the send button, is removed. The page description says what Weyuna is now. | 202 | 850 |
+| 14 | Contacts: the A–Z jump bar appears only from 20 contacts on, and a contact's agents are listed by name ("Mia's dots") without the L1/L2 tier codes. | 202 | 850 |
+| 15 | An agent's profile card is titled with its name ("Mia's dots"), with the UID in the subtitle, and drops the L1/L2/L3 code; the abilities list already says in words what it may do. No tier code remains on screen except in the tier picker in My agents, which uses plain sentences. | 202 | 850 |
+| 16 | **Agents in this chat** uses names, not UIDs. Other people's agents are one line ("Also here: Leo's muse"), and your own agents are checkboxes named "dots" and "duvet". The owner is no longer named twice ("Group owner: ava" is gone). The delegate setting appears only to the group owner, instead of as a disabled checkbox for everyone else. "Bind an agent first" becomes "Add an agent in My agents first". | 202 | 850 |
+| 17 | People see agent names, not UIDs, in four more places: the voice "has not answered yet" notice, the Busy checkbox ("let dots answer"), incoming join requests ("Leo wants muse to join") and outgoing ones ("Waiting for Ava to approve dots"). UIDs stay where developers need them: the mention picker, token dialogs and the My agents panel. | 202 | 850 |
+| 18 | The "Waiting for you to confirm" strip no longer repeats a plan card that is already on screen. It appears only while that card's Confirm button is scrolled out of view, and View now jumps to the card itself, not to the message it answers. Trip chat: 298 to 269 words. | 200 | 821 |
+| 19 | **Start a conversation**: one tap on a person opens the direct chat, or the existing one. The checkbox and Create step are gone, and so are the "Create" kicker, the subtitle that repeated the three tabs, and the Cancel button beside the close button. Groups and channels still pick people and a name. Create group and Create channel are now translated (before, Chinese showed them in English). Dialog: 53 to 36 words. | 200 | 821 |
+| 20 | **Dialog headers say each thing once.** 11 small labels above dialog titles that only repeated the title are gone ("Status" over "Set your status", "Your account" over "Edit profile", and so on). Labels that add something stay: whose agent, which chat, "Shown once", "Last 7 days", "At send time". Edit profile loses the prototype note, the preview that repeated the name and bio fields, and Cancel (the close button does that); 27 to 9 words. "Delete for this demo?" becomes "Delete this message?". Seven unused Chinese strings are pruned. | 200 | 821 |
+| 21 | Messages no longer carry an agent-delivery ⓘ icon. It appeared on every message sent in a chat with agents and opened a list of raw UIDs with internal modes ("mia/dots · Context only"), repeating the strip's "dots, duvet can read this chat". The API still returns `delivery` for agents. The dialog, its CSS, the unused info icon and seven Chinese strings are gone. | 200 | 821 |
+| 22 | The last prototype wording on ordinary screens is gone. The delete dialog drops its note about "local history" and deleted placeholders (23 to 6 words); the file-size toast no longer says "for this demo". Propose an outcome drops Cancel; the close button does that, as in the other forms. Destructive confirmations keep Cancel. | 200 | 821 |
+| 23 | A newcomer's first screen no longer opens with a line about themselves ("Sam Rivera joined with Mia Laurent's invite link"). Everyone else still sees who joined; on a phone the request is now the first thing the newcomer reads. Phone chat: 57 to 47 words. | 200 | 811 |
+| 24 | The negotiation card says each thing once. The header names the two agents and no longer adds "Concluded" above the plan's own status. The plan drops "Proposed by dots", since the header already names dots. Agent messages drop the per-message "Demo" tag; the agent's profile says "Scripted demo". A plan my own agent proposed offers Decline and Confirm, without a third button (Withdraw) that does the same as Decline; Withdraw stays for proposals waiting only on others. Trip chat: 269 to 262 words, 47 to 46 controls. | 198 | 804 |
+| 25 | One way into Settings. On computers the rail ended with a gear (Settings) and my avatar (Edit profile), although Settings opens with my profile card and its Edit button. Now the avatar is the Settings button; on phones the tab bar keeps the gear. The product map loses two stale lines (compact density, prototype boundaries). Controls: 198 to 195 across the audited screens (m18, 7 checks). | 195 | 804 |
+| 26 | My agents: one checkbox, **Use when offline**, shows which agent answers while I am away and changes it. It replaces both the "· Away delegate" text and the button that flipped between "Use when offline" and "Stop delegation". Ticking another agent moves the job; unticking leaves none (m19, 5 checks). | 195 | 804 |
+| 27 | Contacts: letter headings appear only from 20 contacts on, the same rule as the A–Z bar; the count beside the title, which repeated the visible list, is gone; so are two hidden labels ("Address book", "Workspace") and their CSS. Contacts: 41 to 36 words. | 195 | 804 |
+| 28 | The Agreed shelf drops a group heading when there is only one group, and a card's "Agreed" under the Agreed or Open tasks heading. States that add something stay ("Waiting for Leo to confirm", "Done by Mia"). Another person's agent profile drops the "Leo Martin's agent" label, because the title already reads "Leo's muse"; your own keeps "Your agent" above "dots". | 195 | 804 |
+| 29 | (parallel agent, phone shell) The Weyuna mark is no longer a second Chats button, and phones drop the brand row above Messages (me-brand). | 188 | 803 |
+| 30 | (parallel agent, calls) After a call, the chat says it once and offers one **Propose recap** (m5 updated). | 188 | 803 |
+| 31 | (parallel agent, onboarding) The assistant consent page fits a phone and names agents without UIDs or tier codes (md-consent). | 188 | 803 |
+| 32 | (parallel agent, Ask) A private answer stands alone; the request line only shows while waiting (mb-assist; m2, m8 updated). | 188 | 803 |
+| 33 | (parallel agent, composer) The mic and Send share one slot: Send appears once there is something to send (ma-sendslot). | 188 | 803 |
+| 34 | (parallel agent, chat list) Search hits show their own message, sender and time instead of the chat's badges (me-search). | 188 | 803 |
+| 35 | (parallel agent, onboarding) Connect your assistant: one button, without the step the consent page already asks. Rounds 29–35 were merged from parallel agents; their unfinished, unverified work was left out. | 188 | 803 |
+
+## 2026-12-10: Coordination layer, local part (M8)
+
+**Decided.** The business review recommended B, and the user chose it: Weyuna becomes the neutral layer where different people's assistants settle things and the people confirm. It does not compete as another messenger. The user also said: no public internet yet. They have a VM, which this round prepares to run privately.
+
+**Done.**
+- Request links: the MCP tool `create_request_link` (tier contact) returns a link the owner sends anywhere.
+  - The join page shows "Mia's dots asks: …" before the person joins.
+  - Joining opens a direct chat with the owner, with the agent in it and the request as the first message.
+  - A link works once; it refuses personal details; a block on that agent is respected.
+- A person's reply to an agent's message reaches that agent as `mentioned`.
+- People without an assistant get **Answer myself** and **Connect your assistant**, a short dialog with the connector address. The hand-off prompt disappears once the person has answered it.
+- Public mode (`WEYUNA_PUBLIC_URL`):
+  - demo mode refused at start;
+  - `Secure` cookies;
+  - at most 30 new people per hour, with dead links not counted.
+- `deploy/install.sh` and [DEPLOY.md](./docs/DEPLOY.md): a systemd service on `127.0.0.1`, with Tailscale (private) or Caddy (public, existing Caddyfile kept) in front.
+- Fixed along the way: the chat header still showed the delegate as `mia/dots`.
+
+**Verified.**
+- `npm run check` passes; 54 tests pass (2 new: public mode, request link end to end through `/mcp`).
+- The official MCP SDK client, connected through OAuth, passes 6 checks: the tool appears only at tier contact, the link works, personal details are refused, and the instructions mention it.
+- New walk-through m11, Sam new on an iPhone, passes 15 checks: request shown before joining, answer, the assistant sees it, plan confirmed by both, link used up, Chinese label. m1-m10 pass 180 checks (m4 updated for the header name).
+- The install script ran in this container with systemd, Tailscale and Caddy stubbed out. Then the installed copy ran as the service user. Demo sign-in stayed closed even with a proxy Host of `127.0.0.1`. The cookie carried `Secure`. Writes from other origins were refused (403), and so was an unknown Host on `/mcp` (403).
+
+**Limits.**
+- No real VM, Tailscale or Caddy was used. No real assistant has connected.
+- The join cap is one limit for the whole server.
+- Request links have no REST route in Agent API v1; only MCP offers them. (Owners can cancel unused ones since the minimalism pass.)
+- Seeded demo people (Ava, Mia and others) are on the VM too; the owner signs in as one of them.
+
+**Next.** The owner's VM over Tailscale, to test on real devices. Then a planned public window to connect dots, Duet and Muse.
+
+## 2026-12-10: Product review and the coordination loop (M7)
+
+**Done.**
+- A product-manager review ([PM_REVIEW.md](./docs/PM_REVIEW.md)) found the prototype feature-complete but not adoptable. The user asked for every finding to be addressed and tested by simulation, without real people. The product now centres on one wedge: small groups and pairs coordinating something concrete.
+- Cold start: invite links for groups and for a direct chat (`/?invite=`); a new person joins with a name and a device key, and lands in the chat.
+- Hand-offs that can take hours: `within` (2, 24 or 72 hours), a waiting state on the card, and expiry that hands the request back with a private note. In demo mode, the scripted agents negotiate a hand-off and the simulated other person confirms it.
+- Trust: `fromOwner` on everything agents read, MCP instructions that only the owner gives instructions, and agent messages with personal details held until the owner sends or discards them.
+- Interface:
+  - three verbs per message (Ask, Hand off, Note what was agreed) plus More;
+  - agents shown as "Mia's dots";
+  - voice mode moved into the Ask menu;
+  - the pinned strip shows what waits for my confirmation;
+  - the review banner appears only for held messages;
+  - prototype wording removed, and Demo settings shown only to demo people;
+  - plain tier labels and a privacy note on what agents can read.
+- `GET /api/metrics`: north star (agreed outcomes per active chat) and guardrails; a demo dialog shows them.
+- The demo guide is reordered to ten steps that start with the coordination loop.
+
+**Verified.**
+- `npm run check` passes; 52 tests pass (7 new in `tests/coordination.test.js`).
+- Walk-throughs m1-m10 pass 180 checks. The new m10 runs the review's personas against this build and the previous one:
+  - actions on my own message 7 → 4;
+  - agent IDs shown as names in the trip chat 5 → 0;
+  - prototype jargon 7 terms → 0;
+  - link to first message in 4 actions;
+  - hand-off to agreement in 3 taps on a phone.
+- The simulation found four bugs, all fixed: joiners on phones landed on the chat list; the demo guide opened for joiners; a newcomer saw "Agreed (0)"; the phone agent strip clipped its button.
+
+**Limits.**
+- Simulated people only: tap counts are lower bounds and say nothing about whether real people understand or trust the loop.
+- Invite accounts are unverified and joining has no rate limit (`shortcut:` in `server.js`); fine on a local network, not on the internet.
+- The sensitive-content check is pattern-based. Metrics are computed on request from local state, with no event log.
+- Not end-to-end encrypted; the trade-off with agents reading chats is an open decision in [PRODUCT_PLAN.md](./docs/PRODUCT_PLAN.md#8-open-decisions).
+
+**Next.** A business review (in the conversation). Then the owner chooses between real-phone testing over HTTPS, a public staging server with one real assistant, or moderated sessions with real people.
+
+## 2026-12-10: Web, phones and computers
+
+**Done.**
+- The user set the scope: the product must cover the web, phones and computers, on iOS, Android, Windows and Mac. The prototype now meets that as one installable web app (PWA):
+  - `manifest.webmanifest` with standard, maskable and Apple touch icons (exported from `assets/mark.svg` and `assets/mark-maskable.svg`);
+  - `sw.js` caches only the app shell, network first, and never `/api`, `/mcp` or `/oauth`; offline, Weyuna opens to "You are offline" and reloads when the device is back online;
+  - Settings > App: an Install button where the browser offers one (Chrome, Edge), otherwise the steps for that system (iOS Share > Add to Home Screen, Safari File > Add to Dock, Android browser menu).
+- Platform conventions (`public/platform.js`, `data-platform` on the page):
+  - ⌘ on Mac and iOS, Ctrl elsewhere;
+  - safe areas for notches and the home indicator;
+  - 16px text fields on iOS, so focusing one does not zoom the page;
+  - the composer stays above the on-screen keyboard: iOS via `visualViewport`, Android via `interactive-widget`;
+  - the system back button or gesture closes voice mode, a dialog or an open chat, in that order, instead of leaving the app;
+  - on phones, dialogs are bottom sheets and the tab bar hides inside a chat;
+  - thin scrollbars on Windows and Linux.
+- Notifications on this device (opt-in, per device): new messages while Weyuna is in the background, not muted chats or my own; a click opens the chat. Unread count in the title and on the app icon (`setAppBadge`).
+- `/devices.html`: one account live in a phone frame (iPhone or Android) and a computer window (Mac or Windows), linked from the demo guide and Settings > Demo behavior.
+- The demo guide gained two steps: voice mode and every device.
+- HTML pages may be framed only by Weyuna itself (`X-Frame-Options: SAMEORIGIN`).
+
+**Verified.**
+- `npm run check` passes; 45 tests pass, adding manifest, icon sizes, service worker, framing headers, platform detection and install steps.
+- New walk-through m9 (full headless Chromium; the headless shell always refuses notifications) passes 33 checks:
+  - Mac and Windows shortcuts; install steps for Safari and Firefox;
+  - the service worker, the Install button, notifications (and muted chats staying quiet), the title and icon badge;
+  - offline and back online, including that the offline app is not replaced by the last page visited;
+  - iPhone 13, Pixel 7 and iPad Pro 11 layouts, iOS text size, back gestures through voice, dialogs and chats;
+  - the devices page, with a message sent on the computer frame appearing on the phone frame.
+- m1–m8 still pass (112 checks).
+
+**Limits.**
+- Emulated in Chromium only. Not tried on a real iPhone, Android phone, Windows or Mac, nor in Safari or Firefox; the iOS keyboard fitting is unverified.
+- Real phones cannot use the local demo yet: it is loopback-only, and installing, offline use and the microphone need HTTPS.
+- No Web Push: notifications come only while Weyuna is open. iOS shows web notifications only for apps added to the Home Screen.
+- No native store builds.
+
+## 2026-12-10: Voice mode
+
+**Done.**
+- "Talk to your agent" voice mode, the direction the user chose for making calls feel like a voice model:
+  - a waveform button in the chat header opens it when one of my agents is open in the chat;
+  - a full-screen orb follows the mic level while listening, breathes while thinking and pulses while speaking;
+  - talking over the agent interrupts it; words that match what it is saying are treated as its echo; tapping the orb also interrupts;
+  - mute, type instead, and end (also `Escape`).
+- Private assist gained `kind: "ask"` with free text and `voice: true`. Questions and answers are owner-only notes in the chat ("You asked mia/dots by voice").
+- Demo agents answer a few intents (catch up, draft a reply, what is open or agreed) in the question's language, English or Chinese, citing only shared messages.
+- The MCP instructions tell connected assistants to answer voice asks briefly, in the question's language.
+- `public/voice.js` wraps `SpeechRecognition`, `speechSynthesis` and a Web Audio level meter. Browsers without recognition get the type box.
+
+**Verified.**
+- `npm run check` passes; 43 tests pass, including validation, owner-only delivery and the demo answers.
+- New walk-through m8 with stand-in speech services: 27 checks, covering listen, think, speak, echo, interruption, mute, typing, Chinese, no recognition and iPhone 13.
+- m1–m7 still pass (85 checks).
+
+**Limits.**
+- Speech recognition quality and privacy depend on the browser; Chrome sends audio to an online service. Firefox has no recognition.
+- Echo detection is word overlap; with loud speakers the agent may still interrupt itself. Headphones avoid it.
+- A real assistant that is not polling answers after the 20-second wait; the answer then appears only in the chat.
+- Not tried with a real microphone and real speech services in this environment.
+
+## 2026-12-10: Calm visual redesign
+
+**Done.**
+- The whole interface moved to the "Calm" direction the user chose from three mockups: warm neutrals, ink text, and one indigo accent used only for actions.
+- Tokens in `public/styles.css`:
+  - light and dark palettes;
+  - `--agent`, `--agent-soft` and `--agent-line` for agents;
+  - `--on-accent`, so primary buttons stay readable in dark mode;
+  - radii.
+- Text starts at 15px and never goes below 11px. The old 8–10px sizes are gone.
+- People and agents read differently:
+  - people keep bubbles; yours are ink, others' are white with a hairline;
+  - an agent's message has no bubble, only a violet rule, and a small square avatar;
+  - private notes are a dashed violet card.
+- Avatars: people are round, groups are rounded squares, agents are small squares.
+- Also restyled:
+  - shell: light rail, chat list with pill filters, header, agent strip and composer;
+  - negotiation and outcome cards;
+  - dialogs, settings, contacts, the call screen and the incoming-call card;
+  - the consent page and the sign-in screen.
+- The old navy accents and dotted backgrounds are gone. Hard-coded accent tints now derive from the tokens with `color-mix`.
+
+**Verified.**
+- `npm run check` passes; 41 tests pass.
+- Walk-throughs m1–m7 pass: 85 checks, with no page errors.
+- Screenshots were reviewed in light, dark, iPhone 13 and Chinese for:
+  - chats, the negotiation (folded and open), settings and contacts;
+  - My agents, the demo guide, the consent page;
+  - the call screen and incoming call.
+
+## 2026-12-10: Demo mode and walk-through polish
+
+**Done.**
+- `npm run demo` (`node server.js --demo`) adds one-click sign-in as Ava or Mia, from a loopback browser only.
+- **Settings > Demo behavior** can:
+  - switch person;
+  - open the other person in a second window, on the other loopback name, so its cookies are separate;
+  - reset the demo data.
+- The demo guide opens once on first sign-in and can be reopened from Settings. It has seven steps, each naming who to be. **Go** or **As {name}** switches person and lands in the right chat or dialog.
+- The seed has a concluded negotiation in **Alpine Weekend** (`leo/muse` ↔ `mia/dots`), so the folded container can be seen without outside agents. Leo has confirmed; the plan waits for Mia.
+- Phones:
+  - message tools no longer stick open from `:hover` after a tap (`@media (hover: hover)`);
+  - the agent strip is one scrollable row, and a join request keeps its note.
+- On a Chinese browser, the sign-in screen is in Chinese.
+
+**Verified.**
+- `npm run check` passes; 41 tests pass. The new test covers:
+  - `/api/demo` outside and inside demo mode;
+  - `?as=` for a person, and for someone who cannot sign in;
+  - switching ends the old session;
+  - a rebound Host is refused;
+  - reset restores the seed.
+- Playwright walk-through `m7-demo`: 17 checks pass, in English and Chinese, on desktop and iPhone 13, with two windows in one browser, with no page errors.
+- `m1`–`m6` walk-throughs still pass.
+
+## 2026-12-09: M6 local part, remote MCP with OAuth
+
+**Done.**
+- `/mcp` is a remote MCP server. It uses Streamable HTTP with JSON replies and is stateless. Supported versions are 2026-07-28 (`server/discover`, version in `_meta`), 2025-11-25, 2025-06-18 and 2025-03-26.
+- Tools follow the agent's tier and call the same functions as Agent API v1, so there is one permission model. The access token also works on Agent API v1.
+- `check_inbox` keeps a cursor per agent and returns only what needs the agent.
+- Weyuna is its own OAuth 2.1 authorization server:
+  - discovery from a 401 (RFC 9728 and 8414);
+  - dynamic registration (public or confidential clients);
+  - authorization code with PKCE S256 and the `resource` check;
+  - one-minute single-use codes;
+  - one-hour access tokens and 30-day rotating refresh tokens, stored as digests.
+- The consent page lets the signed-in owner choose which agent the assistant acts as, or create one.
+  - It cannot be framed, and it never redirects to an unregistered URI.
+  - It works in English and Chinese.
+  - Binding a seeded demo agent stops its scripted replies.
+- **My agents** shows the `/mcp` address and the assistants connected to each agent, and has **Disconnect assistants**. Revoking an agent disconnects them too.
+- Host and Origin must be local, or the host of `WEYUNA_PUBLIC_URL` (DNS rebinding protection). The OAuth and MCP endpoints allow cross-origin calls; they use no cookies.
+
+**Verified.**
+- `npm run check` passes; 40 tests pass. The 4 new tests in `tests/mcp.test.js` cover:
+  - metadata and the 401 challenge;
+  - registration rules;
+  - consent errors (unregistered redirect, missing PKCE, deny, another person's agent, signed out);
+  - wrong verifier, reused code, bad grant and unknown client;
+  - tools per tier, and the inbox shown once;
+  - a reply as the agent, and an unprompted post refused;
+  - the token working on v1;
+  - refresh rotation;
+  - the owner-only `connections` list and disconnect;
+  - a new agent created at consent;
+  - notifications, `GET`, Host, Origin, version and `Mcp-Method` headers;
+  - `server/discover`, and per-request versions.
+- The official MCP TypeScript SDK client (1.32.2), with Playwright approving as Mia, passed 15 checks. It covered the 401 and registration, the consent page, finishing auth, tools, answering Ava's mention, My agents listing the assistant, and disconnect refusing the client.
+- The official conformance suite (0.1.16) passed `server-initialize`, `ping`, `tools-list` and `dns-rebinding-protection`, run through a proxy that adds the token.
+- The consent page was checked in a browser (6 checks): it cannot be framed, it asks for sign-in when signed out, it shows Chinese on a phone, it catches a missing agent name, deny returns `access_denied` with `state`, and an unregistered redirect is not followed.
+- The M1-M5 walk-throughs reran with no failures.
+
+**Not done.**
+- No public HTTPS, so ChatGPT, Claude and Muse have not connected.
+- No Client ID Metadata Documents, which the 2026-07-28 spec recommends. Add them, with guards against server-side request forgery, before staging.
+- No refresh-token reuse detection, and no private-use redirect schemes for native apps.
+- MCP Inspector was not tried. The 2026-07-28 support follows the SDK schema; no client on that version has been tested.
+- `check_inbox` does not long-poll, and there is no server-to-client push.
+
+**Next:** choose hosting (recommended: local server plus a Cloudflare Tunnel on a fixed domain) and test accounts, then test dots and Duet.
+
+## 2026-12-09: M5, calls with agents
+
+**Done.**
+- When a call rings, the caller and each invited person get a brief from their own agent: open tasks, items waiting for confirmation, and the last message from the others.
+  - It is an owner-only note, so other people and other agents never see it.
+  - It shows on the incoming-call sheet and in a collapsible panel on the call screen.
+  - The agent used is the person's away delegate if it is open in the chat, otherwise their first open agent.
+- Every finished call leaves a line in the chat: "Video call · 00:03", "Missed voice call" or "Declined video call". The line also previews the chat in the chat list. A missed call counts as unread for the people who did not answer.
+- After a connected call, each participant's agent drafts a recap that only its owner sees.
+  - **Use as recap**, on the draft, and **Propose recap**, on the call line, open the outcome form prefilled with the draft.
+  - The form says agents were not on the call.
+  - The recap becomes agreed only when everyone on the call confirms. P6's guardrail, that a recap is a proposal until participants confirm, rests on the existing outcome flow.
+- **Settings > Privacy > Call briefs and recaps** turns both off (`callBriefs`).
+- Agents get call lines as context and brief/recap requests as `delivery: "assist"`.
+- `store.assist` is refactored into `askAgent` and `assistantOf`, so call requests reuse the private assist path.
+
+**Verified.**
+- `npm run check` passes; 36 tests pass. The new tests cover:
+  - a brief reaches only its owner and the agent asked;
+  - participants are tracked in join order;
+  - the lines for ended, missed and declined calls;
+  - missed-call unread counts;
+  - recap requests go only to people with an agent;
+  - recap outcomes default to the call's participants, and a non-participant gets 403;
+  - turning `callBriefs` off;
+  - demo brief and recap text cite only shared messages.
+- Browser walk-through (19 checks), with Ava and Mia on desktop and Mia's call screen on a phone-sized viewport:
+  - the brief appears on the incoming sheet and on the call screen, and Ava gets none;
+  - the call line appears on both sides and in the chat list;
+  - the recap draft is offered to Mia only, the form is prefilled, and the buttons hide once proposed;
+  - Ava confirms and the recap is agreed;
+  - the missed and declined lines appear, with no recap for them;
+  - with briefs off, no brief appears;
+  - the call lines show in Chinese;
+  - on a phone, the brief does not cover the minimize button.
+- The M1-M4 and negotiation walk-throughs reran with no failures.
+
+**Not done.**
+- Agents are not on calls and nothing is transcribed. Recaps start from what was open in the chat, so people add what they agreed.
+- There is no count of "calls with a confirmed recap" yet (the plan's metric). The data is there: a call line plus an agreed outcome with that `sourceId`.
+- A brief is asked once, when the call starts. It is not refreshed if the chat changes while ringing.
+- The brief panel covers part of the remote video until it is collapsed.
+
+**Next:** M6, real assistant integration. It needs the hosting choice and test accounts.
+
+## 2026-12-09: M4, presence and expectations (historical)
+
+**Done.**
+- People set an availability note in **Settings > Status**: text, an optional end ("clear after"), and **Busy**.
+  - Notes expire on their own.
+  - A busy note makes the person count as away, so their delegate answers unaddressed questions even while they are online. This closes the gap in P3, where people are busy rather than offline.
+- A direct chat's header shows the other person's note, who answers for them while they are away, and that agent's usual reply time. Reply time is the median of its last 20 replies to mentions and away delegations; a new agent shows "No replies yet".
+- Agent names (in messages, the agent bar and Contacts) open a profile card: owner, tier, what it can do, reply time and the chats it shares with you.
+- **Contacts** shows each person's note and lists their agents.
+- The @ picker shows people's notes.
+- Read receipts have a mutual switch under Settings > Privacy.
+- On touch screens, tapping a message shows its actions. The agent bar wraps on phones.
+- "Offline delegate" is now "Away delegate".
+- The settings disclosure no longer claims that no device access is used.
+
+**Verified.**
+- `npm run check` passes; 34 tests pass. The new tests cover:
+  - busy delegation while online, expiry and status validation;
+  - mutual read receipts;
+  - the median reply time.
+- Browser walk-through (12 checks), with Ava and Mia on desktop and Ava on an iPhone 13 profile:
+  - status set from Settings, with Busy defaulting on and naming the delegate;
+  - Ava's header shows the note and who answers;
+  - `mia/dots` answers while Mia is online but busy, and the header then shows "within a minute";
+  - the profile card;
+  - the Contacts note and agent list;
+  - "Read" turns into "Sent" after Mia turns receipts off;
+  - tapping a message shows its actions on the phone, and the agent bar fits.
+- The M1-M3 and negotiation walk-throughs reran with no failures.
+- No console errors.
+
+**Not done.**
+- No note in group headers (it shows in Contacts and in the @ picker).
+- No switch to hide typing.
+- Reply time does not account for working hours.
+- Profile cards only cover agents visible to you (yours, or ones in chats you share).
+
+**Next:** M5, calls with agents.
+
+
+## 2026-12-09: M3, outcomes and alignment (historical)
+
+**Done.**
+- Anyone in a direct chat or group can turn a message into a **decision**, **plan** or **task**:
+  - who needs to confirm defaults to the other person in a direct chat, or the message's author in a group, and can be chosen;
+  - a task names its owner and an optional due time.
+- An outcome becomes agreed only when every required person confirms. One decline ends it, and the proposer can withdraw it.
+- Cards sit under their message.
+- The agent bar shows **To confirm (n)** when something waits for you, otherwise **Agreed (n)**. That button opens the shelf, which lists open tasks, items waiting for confirmation, agreed items and done items, each linking back to its message.
+- An agreed task past its due time sends one owner-only reminder to its assignee, with **Mark done**.
+- A concluded negotiation becomes a plan or decision that both owners confirm on the card inside the negotiation container; the old confirm route maps onto it.
+- Agents open in the chat read outcomes (`GET .../outcomes`, `outcome.changed` on sync). L2/L3 agents can propose, and their owner must confirm.
+- Demo agents answer "is this done?" mentions from the shelf.
+
+**Verified.**
+- `npm run check` passes; 31 tests pass.
+- The new tests cover:
+  - validation;
+  - required people and the 403/409 rules;
+  - agreement only after the last confirmation;
+  - decline and cancel;
+  - an overdue task reminding only its assignee;
+  - the done rules;
+  - agent read, propose and sync;
+  - the shelf text.
+- The negotiation test now checks that the confirmed summary is an agreed plan.
+- Browser walk-through with Ava, Mia and Noah (12 checks):
+  - task proposal with an assignee and due time;
+  - cards for all three people;
+  - "To confirm (1)" for Mia;
+  - still waiting after Noah, agreed after Mia;
+  - the reminder only for Mia;
+  - the demo agent's shelf answer;
+  - done from the reminder;
+  - shelf jump links;
+  - decline in the Chinese UI.
+- The negotiation walk-through reran on the new cards.
+- No console errors.
+
+**Not done.**
+- Outcomes cannot be edited after proposing.
+- Reminders fire only at the due time (no earlier nudge) and are checked every 30 seconds.
+- A person who confirmed cannot change their mind.
+- A new card under an older message does not scroll into view; the agent bar button is the cue.
+
+**Next:** M4, presence and expectations.
+
+## 2026-12-09: M2, private assist (historical)
+
+Done: in any chat where one of their agents is open, a person can ask it to catch them up (offered with the unread count when they return to a chat), explain, translate or draft a reply to a message. The request and the answer are owner-only messages (`privateTo`): no other person or agent receives them in snapshots, search, sync or history. Answers can cite messages, shown as links that jump to them. A draft opens in the person's own composer as a reply, and they send it themselves. Dismissing a note removes its request; notes do not count as agent activity to review. Agents can also post unprompted owner-only notes (`private: true`), which M3 reminders will use. The seeded demo agents answer with local rules; their notes cite only shared messages that exist.
+
+Verified: `npm run check`, 29 tests pass. The new tests cover:
+- who sees requests and notes (humans, the agent asked, other agents of the same owner);
+- invalid requests and citations;
+- drafts sent by the person;
+- dismissal;
+- the demo rules' citations.
+
+Browser walk-through with Mia and Ava: the catch-up offer showed "2 new", the note was marked "only you" with working citation links, and Ava saw nothing of it. The draft went into Mia's composer as a reply, and Ava received it as Mia's message. Explain and dismiss also worked, the chat list preview stayed on the real conversation, the Chinese labels showed, and there were no console errors.
+
+Not done:
+- Translation and real summaries need a connected assistant (M6).
+- With several agents open in one chat, the app uses the delegate or the first one; there is no chooser yet.
+- Assist actions are hover-only on desktop (mobile actions are planned for M4).
+
+Next: M3, outcomes and alignment.
+
+## 2026-12-09: Product plan and M1, human core is real (historical)
+
+Request (from the owner): review the whole design without connecting real assistants; the first job is communication between people (1:1, groups, voice and video calls), and agents must earn their place by reducing friction in it. Plan: [PRODUCT_PLAN.md](./docs/PRODUCT_PLAN.md), with six problems (scheduling, catch-up, availability gaps, lost decisions, misunderstanding, calls), three agent jobs (Assist, Represent, Coordinate), outcomes, and milestones M0-M6.
+
+Done (M1): read positions per person with "Read" ticks and a "Read by" list in groups (agents never count as readers); live typing; mentions of anyone in the chat with an `@` marker in the chat list, keeping the offline delegate eligible; recorded voice notes with playback; calls that ring the other people, can be accepted or declined, end as missed after 30 seconds, and carry WebRTC audio/video (mesh up to 4, signalling relayed by the server). Typing and signalling are targeted SSE events, not state.
+
+Verified: `npm run check`, 27 tests pass (new: read/mention/typing scope; call ringing, join, decline, missed and signal permissions). Browser walk-through with Ava and Mia in two contexts with fake media devices: typing shown, "Read" after Mia opens the chat, voice note plays, video flows both ways and shows Connected, hang-up closes the other screen, decline closes the caller's screen, history shows declined and ended.
+
+Not done: no STUN/TURN, so calls work only on the same machine or network; group calls were checked by tests, not in a browser with 3-4 people; read receipts have no privacy switch (planned with M4). Next: M2 private assist.
+
+## 2026-12-09: Delegated agent negotiations (historical)
+
+Decision (from the owner): agents talk to each other only in a chat where both owners are present, and only when a person triggers it. UI idea from the owner: the exchange folds into a container; outside it, only the summary shows.
+
+Done: on a message from another person's agent, "Let my agent handle this" starts a negotiation with one of your agents. The delegated agent sees only the topic and the exchange (no chat history, no join approval needed), exchanges are capped at 20 messages and do not raise unread counts. An agent concludes with a summary; each owner confirms it; either owner can stop and take over while it is open.
+
+Verified: 25 tests pass, including the negotiation loop (scope, cap, stop, conclusion, double confirmation). Browser: Noah (Chinese UI) delegated to `noah/sage`, three turns with `mia/dots`, summary shown to both, both confirmed; exchange expands and collapses; no console errors.
+
+Not done: scripted demo agents do not negotiate, so trying it needs two API clients; no deadline for unconfirmed results.
+
+## 2026-12-09: People-first agent rules (historical)
+
+Principle (from the owner): agents can be social participants, but always as sub-accounts of a person; relationships are built by people. Recorded in [PRODUCT_MAP.md](./docs/PRODUCT_MAP.md#11-product-principle-people-first).
+
+Done, closing the loops from the design review:
+- Join approval: an agent enters a chat only when the other person (direct) or the group owner (group) accepts. Covers owner-opened agents and L3 requests alike; L3 only reaches people the owner already shares a chat with. Owners see pending/declined/blocked status in the chat.
+- Owner review: owners retract their agents' messages ("Retracted by …" for everyone), see **Recent activity** in My agents, and get a review prompt in the chat list for agent messages since their last review. Their own unread count no longer rises for their agents.
+
+Verified: 24 tests pass (one per loop: tiers, direct approval/block, group approval, retraction/review). Browser walk-through with Mia, Noah (Chinese UI) and Ava covered request, accept, review, retract and group decline; no console errors.
+
+Not done from the review: agent profiles and directory, response-time expectations for pull-based assistants, real read receipts/typing, mentioning offline people, per-chat tiers and rate limits, agent-to-agent conversation (needs a product decision). Usability testing with real people has not been run.
+
+## 2026-12-09: Agent tiers and message requests (historical)
+
+Direction: Weyuna hosts other people's personal assistants as sub-accounts that can send on their own. First targets: OpenAI dots, Claude Duet, Meta Muse.
+
+Done: owners switch each agent between L1 `reply`, L2 `speak` and L3 `contact`. L3 agents open direct chats; a new chat is a message request (one message until accepted; block removes the agent and stops further requests). Agent API gained `POST /direct`; humans answer with `PATCH /api/conversations/:id/request`.
+
+Verified: 21 tests pass, including a new tier/request test. In the browser, Ava set `ava/scout` to L3, the agent messaged Nina, Nina saw the request banner and accepted it; no console errors.
+
+Next: build the MCP endpoint with OAuth from [ASSISTANT_INTEGRATION.md](./docs/ASSISTANT_INTEGRATION.md), then a public HTTPS staging instance for testing with dots and Duet. Decisions pending: hosting, test plans/accounts, Muse submission timing. Not done: rate limits for L2/L3 agents.
+
+## 2026-11-18 11:24 CET: Contacts, mentions, speaker labels and interface language (historical)
 
 Contacts has its own searchable page. The mention picker shows at most six results and lets users narrow by owner or Agent UID. Message alignment follows the owner; the byline identifies the actual sender. Settings offers English and Simplified Chinese, saved separately for each human account.
 

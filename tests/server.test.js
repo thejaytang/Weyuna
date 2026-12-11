@@ -56,6 +56,25 @@ test('serves the app shell and complete demo bootstrap data', async () => {
   assert.ok(state.messages.length >= 15);
 });
 
+test('ships an installable app: manifest, icons and service worker; pages frame only inside Weyuna', async () => {
+  const manifest = await request('/manifest.webmanifest');
+  assert.equal(manifest.headers.get('content-type'), 'application/manifest+json');
+  const { icons, display, start_url: start } = await manifest.json();
+  assert.deepEqual([display, start], ['standalone', '/']);
+  assert.ok(icons.some((i) => i.purpose === 'maskable') && icons.some((i) => i.sizes === '512x512' && i.purpose === 'any'));
+  for (const icon of icons.filter((i) => i.type === 'image/png')) {
+    const png = Buffer.from(await (await request(icon.src)).arrayBuffer());
+    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, icon.sizes, icon.src); // width and height from the PNG header
+  }
+  const worker = await request('/sw.js');
+  assert.deepEqual([worker.status, worker.headers.get('cache-control')], [200, 'no-cache']);
+  assert.match(await worker.text(), /\/api/);
+  const page = await request('/');
+  assert.equal(page.headers.get('x-frame-options'), 'SAMEORIGIN');
+  assert.match(await page.text(), /rel="manifest"/);
+  assert.equal((await request('/assets/apple-touch-icon.png')).status, 200);
+});
+
 test('creates, edits, reacts to, saves, and deletes an owned message', async () => {
   const createdResponse = await request('/api/conversations/chat-mia/messages', {
     method: 'POST',
@@ -174,7 +193,7 @@ test('updates profile, settings, and conversation state', async () => {
 
   const settingsResponse = await request('/api/settings', {
     method: 'PATCH',
-    body: { theme: 'dark', compact: true, demoReplies: false },
+    body: { theme: 'dark', demoReplies: false },
   });
   assert.equal(settingsResponse.status, 200);
   assert.equal((await settingsResponse.json()).settings.theme, 'dark');
@@ -210,19 +229,19 @@ test('rejects invalid usernames, JSON, and channel calls', async () => {
   assert.equal(call.status, 409);
 });
 
-test('starts and ends simulated direct calls', async () => {
+test('a call nobody answers ends as missed', async () => {
   const startResponse = await request('/api/calls', {
     method: 'POST',
     body: { conversationId: 'chat-mia', type: 'video' },
   });
   assert.equal(startResponse.status, 201);
   const call = (await startResponse.json()).call;
-  assert.equal(call.status, 'active');
+  assert.equal(call.status, 'ringing');
   assert.equal(call.type, 'video');
 
   const endResponse = await request(`/api/calls/${call.id}/end`, { method: 'POST' });
   assert.equal(endResponse.status, 200);
-  assert.equal((await endResponse.json()).call.status, 'ended');
+  assert.equal((await endResponse.json()).call.status, 'missed');
 });
 
 test('persists domain state and reloads it after process restart simulation', async () => {
