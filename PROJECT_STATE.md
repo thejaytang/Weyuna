@@ -35,6 +35,13 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 26 | My agents: one checkbox, **Use when offline**, shows which agent answers while I am away and changes it. It replaces both the "· Away delegate" text and the button that flipped between "Use when offline" and "Stop delegation". Ticking another agent moves the job; unticking leaves none (m19, 5 checks). | 195 | 804 |
 | 27 | Contacts: letter headings appear only from 20 contacts on, the same rule as the A–Z bar; the count beside the title, which repeated the visible list, is gone; so are two hidden labels ("Address book", "Workspace") and their CSS. Contacts: 41 to 36 words. | 195 | 804 |
 | 28 | The Agreed shelf drops a group heading when there is only one group, and a card's "Agreed" under the Agreed or Open tasks heading. States that add something stay ("Waiting for Leo to confirm", "Done by Mia"). Another person's agent profile drops the "Leo Martin's agent" label, because the title already reads "Leo's muse"; your own keeps "Your agent" above "dots". | 195 | 804 |
+| 29 | (parallel agent, phone shell) The Weyuna mark is no longer a second Chats button, and phones drop the brand row above Messages (me-brand). | 188 | 803 |
+| 30 | (parallel agent, calls) After a call, the chat says it once and offers one **Propose recap** (m5 updated). | 188 | 803 |
+| 31 | (parallel agent, onboarding) The assistant consent page fits a phone and names agents without UIDs or tier codes (md-consent). | 188 | 803 |
+| 32 | (parallel agent, Ask) A private answer stands alone; the request line only shows while waiting (mb-assist; m2, m8 updated). | 188 | 803 |
+| 33 | (parallel agent, composer) The mic and Send share one slot: Send appears once there is something to send (ma-sendslot). | 188 | 803 |
+| 34 | (parallel agent, chat list) Search hits show their own message, sender and time instead of the chat's badges (me-search). | 188 | 803 |
+| 35 | (parallel agent, onboarding) Connect your assistant: one button, without the step the consent page already asks. Rounds 29–35 were merged from parallel agents; their unfinished, unverified work was left out. | 188 | 803 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 
