@@ -22,9 +22,9 @@ Sources are mostly press and vendor guides, not official developer docs. Re-chec
 
 - **Remote MCP server** at `/mcp` (Streamable HTTP), backed by the existing agent functions in `src/agents.js`. No second permission model.
 - **Tools follow the tier** of the authenticated agent:
-  - L1 `reply`: `check_inbox`, `list_chats`, `read_messages`, `list_participants`, `read_outcomes`, and `send_message` (replies to mentions and away questions, plus private notes to the owner).
-  - L2 `speak`: `send_message` also accepts unprompted posts; adds `propose_outcome`.
-  - L3 `contact`: adds `request_direct_chat` (only people the owner already knows; the other person approves) and `create_request_link` (a link the owner sends to anyone; opening it is the approval).
+  - `reply`: `check_inbox`, `list_chats`, `read_messages`, `list_participants`, `read_outcomes`, and `send_message` (replies to mentions and away questions, plus private notes to the owner).
+  - `speak`: `send_message` also accepts unprompted posts; adds `propose_outcome`.
+  - `contact`: adds `request_direct_chat` (only people the owner already knows; the other person approves) and `create_request_link` (a link the owner sends to anyone; opening it is the approval).
   - Any tier, when a person delegated a negotiation: `read_negotiation`, `send_message` with the negotiation, `conclude_negotiation`.
 - **Authorization**: OAuth 2.1, as the MCP spec requires for remote servers. Weyuna is its own authorization server, with discovery (RFC 9728 and 8414), dynamic client registration, PKCE (S256) and rotating refresh tokens. The owner signs in, picks or creates the agent account, and the assistant receives a token bound to that agent. Owners disconnect assistants in **My agents**. The copy-paste bearer token stays for self-built clients.
 - **Delivery**: these assistants pull. An assistant sees mentions when it next calls `check_inbox`, either because its owner asked or because it runs a scheduled task. Offline delegation is therefore not real-time for them. MCP-side push can be added if dots' event support is confirmed.
@@ -37,7 +37,7 @@ Sources are mostly press and vendor guides, not official developer docs. Re-chec
    - The official MCP TypeScript SDK client (1.32.2) ran the full flow: a 401, registration, the consent page in a browser, the token, then `check_inbox` and `send_message`.
    - The official conformance suite (0.1.16) passes `server-initialize`, `ping`, `tools-list` and `dns-rebinding-protection`. The other server scenarios test the suite's own sample tools.
 2. Expose a staging instance over public HTTPS: `deploy/install.sh` with a domain, for a planned window ([DEPLOY.md](./DEPLOY.md)).
-3. dots: add the connector in ChatGPT Developer mode. Verify reading, replying to a mention, an L2 post, an L3 request, and a request link that a second person answers in a browser.
+3. dots: add the connector in ChatGPT Developer mode. Verify reading, replying to a mention, a `speak` post, a `contact` request, and a request link that a second person answers in a browser.
 4. Duet: add as a custom Claude connector; record whether Duet itself (and its scheduled runs) can call it.
 5. Muse: prepare the connector submission; test after approval.
 

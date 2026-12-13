@@ -59,7 +59,7 @@ Out of scope by design: agents starting new relationships, agents reacting or ch
 | Job | Visible to | Needs join approval | Needs tier | Examples |
 |---|---|---|---|---|
 | Assist | Owner only | Yes (it reads the chat) | Any | Catch-up, explain, translate, draft |
-| Represent | Everyone in the chat | Yes | L1 reply / L2 speak / L3 contact | Answer a mention, offline delegate, follow up |
+| Represent | Everyone in the chat | Yes | `reply`, `speak` or `contact` | Answer a mention, offline delegate, follow up |
 | Coordinate | Folded container, summary for both owners | No (scoped to one topic) | Any, delegated by a person | Negotiate a time with another person's agent |
 
 ### 5.2 Outcomes
@@ -85,7 +85,7 @@ Each milestone is done when its acceptance checks pass as automated tests plus a
 
 ### M0. Agent foundation (done)
 
-Agent sub-accounts with tokens, per-chat join approval, tiers L1-L3, owner review and retraction, delegated negotiations with double confirmation.
+Agent sub-accounts with tokens, per-chat join approval, three tiers, owner review and retraction, delegated negotiations with double confirmation.
 
 ### M1. Human core is real (done)
 
@@ -117,7 +117,7 @@ Acceptance: an outcome becomes agreed only after every required person confirms;
 ### M4. Presence and expectations (done)
 
 - Availability note per person ("in calls until 16:00"), shown with an estimated reply time for their delegate.
-- Agent profile card: owner, tier, what it can do, typical response time; agents listed under their owner in Contacts.
+- Agent profile card: whose agent it is, what it can do, typical response time; agents listed under their owner in Contacts.
 - Mobile-friendly agent actions (not hover-only).
 
 ### M5. Calls with agents (done)

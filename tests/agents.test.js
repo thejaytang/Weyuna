@@ -526,6 +526,11 @@ test('demo assist notes cite only shared messages that exist in the chat', () =>
     assert.ok(note.cites.length > 0 && note.cites.every((id) => shared.has(id)), assist.kind);
   }
   assert.match(demoNote(s, c, { privateTo: 'mia', assist: { kind: 'catchup', since: c.lastSeq } }).text, /Nothing new/);
+  // An owner reading in Chinese gets Chinese notes, and translate names the language instead of its code.
+  store.preferences('mia').language = 'zh-CN';
+  assert.match(demoNote(s, c, { privateTo: 'mia', assist: { kind: 'catchup', since: 0 } }).text, /^.+ 发了 \d+ 条新消息。/);
+  const zhTranslate = demoNote(s, c, { privateTo: 'mia', assist: { kind: 'translate', targetId: target.id, language: 'zh-CN' } }).text;
+  assert.ok(zhTranslate.startsWith('翻译成中文') && !zhTranslate.includes('zh-CN'), zhTranslate);
 });
 
 test('calls with agents: each brief is its owner\'s alone; a connected call leaves a line and recap requests; the recap counts once everyone on the call confirms', async (t) => {

@@ -107,7 +107,6 @@ const elements = {
   callScreen: element('call-screen'),
   callAvatar: element('call-avatar'),
   callName: element('call-name'),
-  callLabel: element('call-label'),
   callTimer: element('call-timer'),
 };
 
@@ -202,11 +201,12 @@ function statusText(st) {
   return until ? t('{text} · until {time}', { text: st.text, time: until }) : st.text;
 }
 
+// Before its first reply there is no time to promise, so nothing is said.
 function replySpeed(a) {
   const ms = a.typicalReplyMs;
-  const speed = ms == null ? t('No replies yet') : ms < 60_000 ? t('Usually replies within a minute')
+  const speed = ms == null ? '' : ms < 60_000 ? t('Usually replies within a minute')
     : ms < 3_600_000 ? t('Usually replies within {count} min', { count: Math.ceil(ms / 60_000) }) : t('Usually replies within {count} h', { count: Math.ceil(ms / 3_600_000) });
-  return a.online ? speed : `${t('Not connected')} · ${speed}`;
+  return [!a.online && t('Not connected'), speed].filter(Boolean).join(' · ');
 }
 
 // For a direct chat: the other person's note, and who answers for them while they are away.
@@ -217,7 +217,7 @@ function presenceLine(c) {
   const st = activeStatus(other);
   const base = st ? statusText(st) : t(other.online ? 'online' : 'offline');
   const delegate = app.data.agents.find((a) => a.ownerUid === other.id && a.delegate && c.openAgents?.includes(a.uid));
-  return delegate && (!other.online || st?.busy) ? `${base} · ${t('{name} answers for now', { name: agentLabel(delegate.uid) })} · ${replySpeed(delegate)}` : base;
+  return delegate && (!other.online || st?.busy) ? [base, t('{name} answers for now', { name: agentLabel(delegate.uid) }), replySpeed(delegate)].filter(Boolean).join(' · ') : base;
 }
 
 const TIER_ABILITIES = { reply: 'Answers when mentioned', speak: 'Also speaks on its own in chats it joined', contact: 'Can also ask to join chats with people its owner knows' };
@@ -445,7 +445,8 @@ function renderConversationRow(conversation, hit) {
     ? `${shortByline(message)}: ` : '';
   const preview = `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
   const metaTime = message ? formatListTime(message.createdAt) : '';
-  const active = conversation.id === app.activeConversationId;
+  // A phone shows the list only while no chat is open, so no row is the open one there.
+  const active = conversation.id === app.activeConversationId && !phoneLayout();
   const kindIcon =
     conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon') : '';
   const muted = !hit && conversation.muted ? icon('volume-off') : '';
@@ -484,9 +485,7 @@ function renderConversationRow(conversation, hit) {
 }
 
 function renderSearchResults() {
-  const conversationResults = app.searchResults.conversations.filter(
-    (conversation) => !conversation.archived,
-  );
+  const conversationResults = app.searchResults.conversations;
   const resultMarkup = [];
   if (conversationResults.length) {
     resultMarkup.push(`<div class="list-section-label">${t("Conversations")}</div>`);
@@ -524,7 +523,6 @@ function renderSearchResults() {
       <div class="conversation-empty">
         ${icon('search')}
         <strong>${t("No results")}</strong>
-        <span>${t("Try a name, username, or a phrase from a message.")}</span>
       </div>`;
   }
   return resultMarkup.join('');
@@ -554,7 +552,9 @@ function renderConversationList() {
     });
 
   // Interrupt only for a decision: a message one of my agents is holding for my approval. Everything else waits in My agents.
-  const held = app.data.messages.filter((m) => m.held && !m.deleted && userById(m.senderId)?.ownerUid === app.data.currentUserId);
+  // On a computer the chat open beside the list already shows its held messages, so only other chats count.
+  const held = app.data.messages.filter((m) => m.held && !m.deleted && userById(m.senderId)?.ownerUid === app.data.currentUserId &&
+    (phoneLayout() || m.conversationId !== app.activeConversationId));
   elements.conversationList.innerHTML = (held.length ? `<button class="agent-review" data-review-held="${escapeHtml(held[0].id)}">
       ${escapeHtml(t(held.length === 1 ? '{count} message from your agent needs your approval' : '{count} messages from your agents need your approval', { count: held.length }))}</button>` : '') +
     (conversations.length
@@ -563,9 +563,9 @@ function renderConversationList() {
       <div class="conversation-empty">
         ${icon('chat')}
         <strong>${t("Nothing here yet")}</strong>
-        <span>${t("Change the filter or start a new conversation.")}</span>
       </div>`);
-  const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.unread || 0), 0);
+  // The badge counts only chats the list shows; an archived chat stays out of sight until I open it again.
+  const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.archived ? 0 : conversation.unread || 0), 0);
   elements.navUnread.textContent = unread ? (unread > 99 ? '99+' : String(unread)) : '';
   app.unreadTotal = unread;
   syncBadge();
@@ -640,7 +640,8 @@ function readTicks(message) {
     : `<span class="read-ticks" role="img" aria-label="${label}">${ticks}</span>`;
 }
 
-const ASSIST_ASKED = { ask: 'You asked {uid}', voice: 'You asked {uid} by voice', catchup: 'You asked {uid} to catch you up', explain: 'You asked {uid} to explain', translate: 'You asked {uid} to translate', draft: 'You asked {uid} to draft a reply' };
+// assist.voice only tells the agent its answer is read aloud; questions typed in voice mode carry it too, so the line does not say "by voice".
+const ASSIST_ASKED = { ask: 'You asked {uid}', catchup: 'You asked {uid} to catch you up', explain: 'You asked {uid} to explain', translate: 'You asked {uid} to translate', draft: 'You asked {uid} to draft a reply' };
 const ASSIST_ACTIONS = { explain: 'Explain', translate: 'Translate', draft: 'Draft a reply' };
 
 // shortcut: uses my delegate if open here, else my first open agent; add a chooser when people keep several assistants in one chat.
@@ -655,7 +656,7 @@ function renderAssistRequest(m) {
   const target = messageById(m.assist.targetId ?? m.assist.sourceId), answered = app.data.messages.some((v) => v.replyToId === m.id);
   if (answered && m.assist.kind !== 'ask') return '';
   return `<div class="assist-request" id="message-${escapeHtml(m.id)}">${icon('lock')}
-    <span>${escapeHtml(t(ASSIST_ASKED[m.assist.voice ? 'voice' : m.assist.kind], { uid: agentLabel(m.assist.agentUid) }))}${answered ? '' : ` · ${t('waiting')}`}</span>
+    <span>${escapeHtml(t(ASSIST_ASKED[m.assist.kind], { uid: agentLabel(m.assist.agentUid) }))}${answered ? '' : ` · ${t('waiting')}`}</span>
     ${m.assist.kind === 'ask' ? `<span class="assist-question" title="${escapeHtml(m.text)}">${escapeHtml(m.text)}</span>` : ''}
     ${target ? `<button class="assist-target" data-jump-message="${escapeHtml(target.id)}">${escapeHtml(previewForMessage(target))}</button>` : ''}
     ${answered ? '' : `<button class="icon-button small" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button>`}
@@ -677,10 +678,10 @@ function openVoice() {
   closePopover();
   closeDialog();
   const agent = app.data.agents.find((a) => a.uid === uid), screen = element('voice-screen'), name = agentLabel(uid);
+  // One way out: the red End button (or Escape, or Back). A chevron at the top would read as the call screen's minimize.
   screen.innerHTML = `<header class="voice-top">${avatarMarkup(userById(uid))}
       <span class="voice-who"><strong>${escapeHtml(name)}</strong><small>${icon('lock')}${escapeHtml(agent?.online || agent?.demo
-        ? t('Only you hear this. It is saved as private notes in this chat.') : t('{uid} is not connected, so answers may take a while.', { uid: name }))}</small></span>
-      <button class="icon-button voice-close" data-voice="end" aria-label="${t('End voice mode')}">${icon('chevron-down')}</button></header>
+        ? t('Only you hear this. It is saved as private notes in this chat.') : t('{uid} is not connected, so answers may take a while.', { uid: name }))}</small></span></header>
     <button class="voice-orb" data-voice="orb"></button>
     <p class="voice-state" id="voice-state" aria-live="polite"></p>
     <div class="voice-captions" id="voice-captions" aria-live="polite"></div>
@@ -1039,10 +1040,11 @@ function renderMessage(message, previousMessage) {
 }
 
 // Another person's agent, with its owner in this chat, can be answered by one of my agents.
+// It asks me only in a message of its own (a reply answers someone) that mentions me or nobody.
 function canNegotiate(message) {
-  const sender = userById(message.senderId), c = conversationById(message.conversationId);
-  return !message.deleted && sender?.type === 'agent' && sender.ownerUid !== app.data.currentUserId &&
-    c.memberIds.includes(sender.ownerUid) &&
+  const sender = userById(message.senderId), c = conversationById(message.conversationId), me = app.data.currentUserId;
+  return !message.deleted && sender?.type === 'agent' && sender.ownerUid !== me &&
+    c.memberIds.includes(sender.ownerUid) && !message.replyToId && (!message.mentions?.length || message.mentions.includes(me)) &&
     !c.negotiations?.some((n) => n.topicId === message.id && n.status === 'open');
 }
 
@@ -1052,11 +1054,12 @@ function renderNegotiation(c, n) {
   const outcome = c.outcomes?.find((o) => o.id === n.outcomeId);
   const open = app.expandedNegotiations.has(n.id);
   const pending = owners.filter((o) => !n.confirmedBy.includes(o)).map((o) => userById(o)?.name || o);
-  // Assistants answer when they next check in, so an open negotiation says whose turn it is and when it comes back to the people.
+  // Assistants answer when they next check in, so an open negotiation says whose turn it is, and its two owners when it comes back to them.
+  // Once expired, the request's own Answer myself / Hand off and the starter's private note already say it is back.
   const last = exchange.filter((m) => !m.deleted).at(-1)?.senderId, turn = n.parties.find((uid) => uid !== (last ?? n.parties[0]));
   const state = n.status === 'open' ? [t('Waiting for {name}', { name: agentLabel(turn) }),
-      n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
-    : n.status === 'expired' ? t('Not settled in time · back with you')
+      owners.includes(me) && n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
+    : n.status === 'expired' ? t('Not settled in time')
     : n.status === 'stopped' ? t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy })
     : outcome ? ''
     : pending.length ? t('Waiting for {names} to confirm', { names: pending.join(', ') }) : t('Confirmed by both');
@@ -1103,7 +1106,9 @@ function renderMessages({ scroll = false } = {}) {
       previousMessage = null;
     }
     output.push(renderMessage(message, previousMessage));
-    for (const n of (conversation.negotiations || []).filter((v) => v.topicId === message.id)) output.push(renderNegotiation(conversation, n));
+    // A retry supersedes an earlier hand-off on the same request that ended unsettled; a concluded one keeps its card.
+    const deals = (conversation.negotiations || []).filter((v) => v.topicId === message.id);
+    for (const n of deals) if (n.status === 'concluded' || n === deals.at(-1)) output.push(renderNegotiation(conversation, n));
     for (const o of (conversation.outcomes || []).filter((v) => v.sourceId === message.id && !v.negotiationId)) output.push(renderOutcome(o));
     previousMessage = message;
   }
@@ -1201,6 +1206,7 @@ function renderDetails() {
         (attachment.url.startsWith('/assets/') || attachment.url.startsWith('data:image/')),
     );
   // Only what the header, the agent strip and the chat menu do not already show: who this is, shared images, and a group's members.
+  // No count beside Members (the header says how many) or beside images that are all on screen.
   const members = conversation.type === 'direct' ? [] : conversation.memberIds.map(userById).filter(Boolean);
   const description = conversation.description || view.user?.bio;
   elements.details.hidden = false;
@@ -1216,12 +1222,12 @@ function renderDetails() {
       ${description ? `<p>${escapeHtml(description)}</p>` : ''}
     </div>
     ${sharedImages.length ? `<section class="details-section">
-      <div class="details-section-title"><h4>${t("Shared media")}</h4><span>${sharedImages.length}</span></div>
+      <div class="details-section-title"><h4>${t("Shared media")}</h4>${sharedImages.length > 6 ? `<span>${sharedImages.length}</span>` : ''}</div>
       <div class="shared-media">${sharedImages.slice(0, 6).map((attachment) =>
         `<a class="shared-media-item" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" /></a>`).join('')}</div>
     </section>` : ''}
     ${members.length ? `<section class="details-section">
-      <div class="details-section-title"><h4>${t("Members")}</h4><span>${members.length}</span></div>
+      <div class="details-section-title"><h4>${t("Members")}</h4></div>
       <div class="member-list">${members.map((member) => `
         <div class="member-row">
           ${avatarMarkup(member)}
@@ -1709,17 +1715,13 @@ function renderDirectory() {
 }
 
 function openCalls() {
-  if (app.call) {
-    elements.callScreen.hidden = false;
-    return;
-  }
+  const calls = app.data.calls.filter((call) => call.endedAt);
   openDialog(`
     <h2>${t("Recent calls")}</h2>
-    <p class="dialog-subtitle">${t("Audio and video go directly between browsers on this network. Nothing is recorded.")}</p>
     <div class="call-log">
       ${
-        app.data.calls.length
-          ? app.data.calls
+        calls.length
+          ? calls
               .map((call) => {
                 const conversation = conversationById(call.conversationId);
                 if (!conversation) return '';
@@ -1729,7 +1731,7 @@ function openCalls() {
                     ${avatarMarkup(view)}
                     <span class="call-log-copy">
                       <strong>${escapeHtml(view.title)}</strong>
-                      <small>${t(call.type === 'video' ? 'Video' : 'Voice')} · ${escapeHtml(formatFullDate(call.startedAt))} · ${escapeHtml(t(call.status))}</small>
+                      <small>${escapeHtml(callLabel({ ...call, seconds: call.connectedAt ? (Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000 : 0 }))} · ${escapeHtml(formatFullDate(call.startedAt))}</small>
                     </span>
                     <button class="icon-button small" data-call-conversation="${escapeHtml(conversation.id)}" data-call-type="${call.type}" aria-label="${t("Call again")}">${icon('phone')}</button>
                   </div>`;
@@ -1746,7 +1748,6 @@ function openSaved() {
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   openDialog(`
     <h2>${t("Saved messages")}</h2>
-    <p class="dialog-subtitle">${t("Bookmark useful messages from a conversation with the bookmark action.")}</p>
     <div class="saved-message-list">
       ${
         saved.length
@@ -1761,7 +1762,7 @@ function openSaved() {
                   </button>`;
               })
               .join('')
-          : `<div class="conversation-empty"><strong>${t("No saved messages yet")}</strong><span>${t("Use the bookmark icon beside any message.")}</span></div>`
+          : `<div class="conversation-empty"><strong>${t("No saved messages yet")}</strong><span>${t("Save a message from its More menu.")}</span></div>`
       }
     </div>`);
 }
@@ -1791,7 +1792,7 @@ function openSettings() {
     <button class="setting-row status-row" type="button" data-dialog-action="saved">${icon('bookmark')}<span class="setting-copy"><strong>${t('Saved messages')}</strong></span></button>
     ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
       href="data:text/plain;charset=utf-8,${encodeURIComponent(localStorage.getItem('weyuna.key'))}">${icon('download')}
-      <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('You joined with a link, so this device holds your only key. Keep the file to sign in again on any device.')}</small></span></a>` : ''}
+      <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('This device holds your only key. Keep the file to sign in on another device.')}</small></span></a>` : ''}
     <section class="settings-section">
       ${choose('interface-language', 'Language', language, [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']])}
       ${choose('interface-theme', 'Theme', settings.theme, ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]))}
@@ -2158,13 +2159,10 @@ async function deleteMessage(messageId) {
 function openForwardDialog(messageId) {
   const message = messageById(messageId);
   if (!message || message.deleted) return;
+  // Only other chats: in this one, Reply already brings a message back. A name and a face are enough to pick one.
   const conversations = app.data.conversations
-    .filter((conversation) => !conversation.archived)
-    .sort((a, b) => {
-      if (a.id === app.activeConversationId) return -1;
-      if (b.id === app.activeConversationId) return 1;
-      return a.title.localeCompare(b.title);
-    });
+    .filter((conversation) => !conversation.archived && conversation.id !== message.conversationId)
+    .sort((a, b) => a.title.localeCompare(b.title));
   openDialog(`
     <h2>${t("Forward message")}</h2>
     <p class="dialog-subtitle">${escapeHtml(previewForMessage(message))}</p>
@@ -2175,11 +2173,7 @@ function openForwardDialog(messageId) {
           return `
             <button class="contact-card" data-forward-target="${escapeHtml(conversation.id)}" data-forward-message="${escapeHtml(message.id)}">
               ${avatarMarkup(view)}
-              <span class="contact-card-copy">
-                <strong>${escapeHtml(view.title)}</strong>
-                <small>${escapeHtml(view.status)}</small>
-              </span>
-              ${icon('forward')}
+              <span class="contact-card-copy"><strong>${escapeHtml(view.title)}</strong></span>
             </button>`;
         })
         .join('')}
@@ -2231,12 +2225,17 @@ function renderAgentStrip(c) {
   const mine = assistAgent(c), behind = app.catchup?.conversationId === c.id;
   // Proposals waiting on me are pinned above the chat and sit in it as cards, so the shelf counts only what was agreed.
   const agreed = (c.outcomes || []).filter((o) => ['agreed', 'done'].includes(o.status)).length;
+  // Agents is for choosing my own agents, or offline delegates as the group's owner; without either there is nothing to change.
+  const canChange = ownedAgents().length || (c.type === 'group' && c.ownerUid === me);
+  // A chat no agent reads, with nothing agreed or to change, needs no strip; its absence says only people are here.
+  strip.hidden = !ids.length && !agreed && !canChange;
+  if (strip.hidden) return;
   strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
     <span class="agent-strip-copy"><strong>${ids.length ? t('{names} can read this chat', { names: ids.slice(0, 2).map((uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`).join(', ') + (ids.length > 2 ? ` +${ids.length - 2}` : '') }) : t('Only people here')}</strong>
     ${outgoing.length ? `<small>${outgoing.join(' · ')}</small>` : ''}</span>
     ${mine ? `<button class="${behind ? 'primary-button' : 'text-button'}" data-ask-agent aria-haspopup="menu">${icon('sparkles')}${escapeHtml(behind ? t('Catch up on {count} new', { count: app.catchup.count }) : t('Ask {name}', { name: agentLabel(mine) }))}</button>` : ''}
     ${agreed ? `<button class="text-button" data-shelf>${icon('check-circle')}${escapeHtml(t('Agreed ({count})', { count: agreed }))}</button>` : ''}
-    <button class="secondary-button" data-room-agents>${t("Agents")}</button>`;
+    ${canChange ? `<button class="secondary-button" data-room-agents>${t("Agents")}</button>` : ''}`;
 }
 
 function hideMentionPicker() {
@@ -2270,8 +2269,11 @@ function renderMentionPicker() {
   list.innerHTML = rows.map((r, i) => `<button type="button" role="option" tabindex="-1" aria-selected="false"
     id="mention-opt-${i}" data-uid="${escapeHtml(r.uid)}" ${r.branch ? 'data-branch' : ''} ${r.disabled ? 'disabled aria-disabled="true"' : ''}>
     <strong>${escapeHtml(r.label)}</strong><small>${escapeHtml(r.note)}</small></button>`).join('');
-  element('mention-hint').textContent = total > rows.length ? t('{count} of {total} · Keep typing to narrow the list', { count: rows.length, total }) :
-    t(total ? 'Type a name or account · ↑ ↓ to choose · Enter to select' : 'No matches in this chat');
+  // The list shows how to use it; the hint speaks only when the list is cut short or empty.
+  const hint = element('mention-hint');
+  hint.textContent = total > rows.length ? t('{count} of {total} · Keep typing to narrow the list', { count: rows.length, total })
+    : total ? '' : t('No matches in this chat');
+  hint.hidden = !hint.textContent;
   picker.dataset.query = token.query;
   picker.hidden = false;
   element('mention-button').setAttribute('aria-expanded', 'true');
@@ -2459,8 +2461,7 @@ function currentCall() {
 function showCallScreen(call, label) {
   const view = conversationView(conversationById(call.conversationId));
   elements.callName.textContent = view.title;
-  elements.callLabel.textContent = label;
-  elements.callTimer.textContent = '00:00';
+  elements.callTimer.textContent = label;
   elements.callAvatar.textContent = view.initials;
   elements.callAvatar.style.setProperty('--call-color', safeColor(view.color));
   elements.callScreen.classList.toggle('is-video', call.type === 'video');
@@ -2515,7 +2516,7 @@ function markConnected() {
   if (app.call.connectedAt) return;
   app.call.connectedAt = Date.now();
   clearTimeout(app.call.ringTimeout);
-  elements.callLabel.textContent = t('Connected');
+  elements.callTimer.textContent = formatDuration(0);
   app.callTimer = setInterval(() => {
     if (app.call) elements.callTimer.textContent = formatDuration(Math.floor((Date.now() - app.call.connectedAt) / 1000));
   }, 1000);
@@ -2685,7 +2686,6 @@ function handleSearchInput() {
   app.searchResults = {
     conversations: app.data.conversations.filter(
       (conversation) =>
-        !conversation.archived &&
         `${conversation.title} ${conversation.description || ''}`
           .toLowerCase()
           .includes(query.toLowerCase()),
@@ -2964,8 +2964,9 @@ function bindStaticEvents() {
     if (action === 'reaction-picker') openReactionPicker(actionButton, message.id);
     if (action === 'more') {
       const who = speaker(message), id = escapeHtml(message.id);
+      const elsewhere = app.data.conversations.some((c) => !c.archived && c.id !== message.conversationId);
       openPopover(actionButton, [
-        `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>`,
+        elsewhere ? `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>` : '',
         `<button class="menu-item" data-menu-action="save" data-message-id="${id}">${icon('bookmark')}${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}</button>`,
         who.canEdit ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('edit')}${t('Edit')}</button>` : '',
         who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('trash')}${t(who.role ? 'Retract' : 'Delete')}</button>` : '',
@@ -3175,7 +3176,8 @@ function bindStaticEvents() {
 
   element('call-minimize').addEventListener('click', () => {
     elements.callScreen.hidden = true;
-    showToast('Call continues in the background. Tap the call button to return.');
+    // The call buttons in any direct or group chat bring it back (startCall).
+    showToast('The call goes on. Tap a call button to return.');
   });
   element('end-call').addEventListener('click', endCall);
   element('incoming-call').addEventListener('click', (event) => {
@@ -3343,9 +3345,8 @@ async function initialize() {
       const people = await demo;
       if (navigator.language?.startsWith('zh')) setLanguage('zh-CN');
       elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>Weyuna · Human + Agent</strong>
-        ${people ? `<span>${t('Demo mode: choose who you are. You can switch in Settings.')}</span>
+        ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
         <span class="demo-people">${people.map((p) => `<a class="primary-button" href="/api/demo-login?as=${encodeURIComponent(p.uid)}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
-        <span>${t("Sign in with the local .key file printed by the server.")}</span>
         <label class="${people ? 'secondary-button' : 'primary-button'} login-key">${t("Choose sign-in file")}<input type="file" id="login-key" accept=".key"></label>
         <small id="login-error" role="alert"></small>`;
       element('login-key').addEventListener('change', async (e) => {

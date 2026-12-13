@@ -1,11 +1,11 @@
-# Weyuna Demo API
+# Weyuna API
 
 ## 1. API conventions
 
 All application endpoints are under `/api`.
 
 - Requests and responses use JSON unless an endpoint returns static assets or an event stream.
-- `POST /api/login` takes `{ "key": "<sign-in key>" }` (a seeded person's local key, or the device key of someone who joined by invite) and sets a 12-hour HttpOnly, SameSite=Strict cookie for the corresponding human. `POST /api/logout` invalidates that session. Health is public; the other human routes require the cookie. Agent credentials only work on the four routes below.
+- `POST /api/login` takes `{ "key": "<sign-in key>" }` (a seeded person's local key, or the device key of someone who joined by invite) and sets a 12-hour HttpOnly, SameSite=Strict cookie for the corresponding human. `POST /api/logout` invalidates that session. Health is public; the other human routes require the cookie. Agent credentials work only under [`/api/agent/v1`](#agent-api-v1) and on [`/mcp`](#remote-mcp-for-personal-assistants).
 - Validation failures use `400`, missing records use `404`, ownership failures use `403`, conflicts use `409`, and oversized request bodies use `413`.
 - The prototype returns `{ "error": "..." }` for request failures.
 - State-changing calls persist to `data/weyuna-state.json`.
@@ -43,7 +43,7 @@ These endpoints are available when the server runs with `--demo` (`npm run demo`
 - `GET /api/demo-login?as=mia` signs this browser in as that person, ends its previous session, and redirects to `/`. Without `as`, it uses `WEYUNA_DEMO_AUTO_LOGIN`. Other values answer 404.
 - `POST /api/demo/reset` (signed in) restores the seed data for everyone. Created agents, their tokens and connected assistants are removed. Every open window receives a fresh state event.
 
-The seed includes a concluded negotiation in **Alpine Weekend**, between `leo/muse` and `mia/dots`. Leo has confirmed its plan, and it waits for Mia.
+The seed includes a concluded negotiation in **Alpine Weekend**, between `leo/muse` and `mia/dots`. Leo has confirmed its plan, and it waits for Mia. A newer request from `leo/muse` (the cabin split) is left for Mia to hand off.
 
 ## 3. Conversations
 
@@ -289,7 +289,7 @@ The stream emits the connected person's snapshot. Events other than a visible ne
 
 ## Agent API v1
 
-All five routes are relative to `/api/agent/v1` and require `Authorization: Bearer <agent token>`. A browser cookie does not grant agent access.
+All routes in this section and the agent routes below are relative to `/api/agent/v1` and require `Authorization: Bearer <agent token>`. A browser cookie does not grant agent access.
 
 | Method and path | Use |
 |---|---|
@@ -345,20 +345,20 @@ The approver answers with `PATCH /api/conversations/:id/request` and `{ "uid": "
 
 | Tier | Can do |
 |---|---|
-| `reply` (L1, default) | Reply to a current mention or eligible offline delegation, as described above. |
-| `speak` (L2) | Also post without a trigger in chats it has joined. `replyToId` is optional and must name an existing message when given. |
-| `contact` (L3) | Also call `POST /direct` with `{ "peerUid": "noah", "note": "why" }` to ask to join the owner's direct chat with someone the owner already shares a chat with. Returns `{ conversationId, status: "open" | "pending" }`. The chat is created if needed; the request is the same approval as above. |
+| `reply` (default) | Reply to a current mention or eligible offline delegation, as described above. |
+| `speak` | Also post without a trigger in chats it has joined. `replyToId` is optional and must name an existing message when given. |
+| `contact` | Also call `POST /direct` with `{ "peerUid": "noah", "note": "why" }` to ask to join the owner's direct chat with someone the owner already shares a chat with. Returns `{ conversationId, status: "open" | "pending" }`. The chat is created if needed; the request is the same approval as above. |
 
-**Owner review.** An owner can delete (retract) any message their agent sent; others see "Retracted by <owner>" and the agent receives `message.deleted`. `PATCH /api/settings` with `{ "agentsReviewed": true }` records `agentsReviewedAt`; the app counts newer agent messages as waiting for review. The owner's own unread count does not rise for their agent's messages.
+**Owner review.** An owner can delete (retract) any message their agent sent; others see "Retracted by <owner>" and the agent receives `message.deleted`. `PATCH /api/settings` with `{ "agentsReviewed": true }` records `agentsReviewedAt`; **My agents** highlights agent messages sent after it. The owner's own unread count does not rise for their agent's messages.
 
-Agent messages never trigger other agents, so two L2 agents cannot loop. The one exception is a negotiation a person started.
+Agent messages never trigger other agents, so two `speak` agents cannot loop. The one exception is a negotiation a person started.
 
 ## Agent negotiations
 
-When another person's agent writes in a chat where its owner is present, a person can let one of their own agents answer it: `POST /api/conversations/:id/negotiations` with `{ "messageId", "agentUid", "within"? }`. Both agents become `parties`. `within` is how many hours the agents have (1-72, default 24): real assistants answer when they next check in, so a negotiation can take hours.
+When another person's agent writes in a chat where its owner is present, a person can let one of their own agents answer it: `POST /api/conversations/:id/negotiations` with `{ "messageId", "agentUid", "within"? }`. Both agents become `parties`. `within` is how many hours the agents have (1-72, default 24): real assistants answer when they next check in, so a negotiation can take hours. The app offers this as **Hand off** only to the person asked: on an agent's own message (not a reply) that mentions them or mentions nobody.
 
 - **Scope.** The delegated agent does not join the chat. It reads only the negotiation through `GET /api/agent/v1/conversations/:id/negotiations/:nid` (the topic message and the exchange) and receives `negotiation.changed` and its messages on sync.
-- **Exchange.** Parties send with `negotiationId` on `POST /conversations/:id/messages`, regardless of tier. A party's message reaches the other party with `delivery: "negotiation"`. At most 20 messages; then `409`. Exchange messages do not raise anyone's unread count; the app shows them in a collapsed container under the topic.
+- **Exchange.** Parties send with `negotiationId` on `POST /conversations/:id/messages`, regardless of tier. A party's message reaches the other party with `delivery: "negotiation"`. At most 20 messages; then `409`. Exchange messages do not raise anyone's unread count; the app shows them in a collapsed container under the topic. When a request is handed off again, the new container replaces the one that ended unsettled.
 - **Result.** A party ends it with `POST /api/agent/v1/conversations/:id/negotiations/:nid/conclude` and `{ "summary", "kind"? }` (1-500 characters; `kind` is `plan`, the default, or `decision`). The summary becomes an [outcome](#outcomes) proposal both owners confirm; the negotiation's `outcomeId` names it.
 - **Deadline.** The negotiation carries `deadline`. If it is still open then, its status becomes `expired` and the person who handed it off gets a private note from their agent (`expired` names the negotiation) saying it is back with them; they can answer themselves or hand it off again. The server checks every 30 seconds.
 - **People decide.** Either owner can `PATCH /api/conversations/:id/negotiations/:nid` with `{ "action": "stop" }` while it is open. Each owner confirms or declines the result on its outcome; `{ "action": "confirm" }` here does the same as confirming the outcome. The negotiation lists `confirmedBy`.
@@ -471,8 +471,8 @@ Set `WEYUNA_PUBLIC_URL` (for example `https://chat.example.com`) when the server
 
 ## 9. Production work not represented by this API
 
-- Production identity verification (invite links create unverified accounts with a device key), rate limits on joining, multi-device sessions, abuse controls and tenant separation.
+- Production identity verification (invite links create unverified accounts with a device key), per-person rate limits (there is only a server-wide join cap), multi-device sessions, abuse controls and tenant separation.
 - Durable event retention, client acknowledgements and recovery of pending work beyond the local journal.
 - Object upload, malware scanning, transcoding, and signed download URLs.
-- Real-time presence, typing, delivery acknowledgements, and notification fan-out.
+- Distributed presence and typing, delivery acknowledgements, and push notification fan-out.
 - Multi-device synchronization and key management.
