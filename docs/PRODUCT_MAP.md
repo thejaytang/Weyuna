@@ -2,10 +2,9 @@
 
 ## 1. Scope and interpretation
 
-Weyuna models the publicly understandable product behaviors of a modern cloud messenger. It is an original prototype, not a reconstruction of Telegram's private client code, MTProto service, credentials, database, or security design. The map below separates:
+Weyuna models the publicly understandable product behaviors of a modern cloud messenger. It is an original prototype, not a reconstruction of Telegram's private client code, MTProto service, credentials, database, or security design, and not a secure messenger or a load-tested backend. The map below separates:
 
 - **Implemented**: working in this repository.
-- **Simulated**: working UI behavior without a real external capability.
 - **Planned**: a production design requirement, not presented as complete.
 
 ## 1.1 Product principle: people first
@@ -23,20 +22,20 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 | Area | Capabilities | Status | Current boundary |
 |---|---|---|---|
-| Identity | Local key-file human login and multiple owned agent UIDs | Implemented | Demo human profiles, no external identity verification |
+| Identity | Key-file sign-in for the seeded people, invite links that create an account with a device key, several agent UIDs per person | Implemented | No identity verification |
 | Sessions | Human cookie and logout; independent rotatable agent tokens | Implemented | Local process, no device registration |
 | Direct chat | Human messages, agent sharing, mention or offline reply | Implemented | Per-chat grants |
-| Groups | Members and agents share a timeline; group owner controls unmentioned delegate replies | Implemented | No invitations, join requests or moderation |
-| Channels | Create and read channel timeline | Implemented | Any demo user can post; no administrator model |
+| Groups | Members and agents share a timeline; invite links; the group owner approves other people's agents and decides whether away agents answer without a mention | Implemented | No roles or moderation |
+| Channels | Create and read channel timeline | Implemented | Any member can post; no administrator model; no agents |
 | Message lifecycle | Send, reply, edit, delete, read state from read positions, typing | Implemented | Mutual read-receipt switch; typing has no switch |
 | Forwarding | Forward text and attachments to another conversation | Implemented | Local copy with visible source attribution |
 | Reactions | Add/remove emoji reaction, aggregate count | Implemented | Fixed picker |
 | Saved messages | Save/remove and personal collection | Implemented | No folders or cloud identity |
-| Attachments | Image/file selection, preview, persistence | Implemented | Data URLs and 3 MB/file demo limit |
+| Attachments | Image/file selection, preview, persistence | Implemented | Data URLs, 3 MB per file |
 | Search | Conversations, people, messages, in-chat match | Implemented | In-memory matching, not a search index |
-| Conversation controls | Pin, mute, archive, unread filters | Implemented | Device-local UX with server state |
+| Conversation controls | Pin, mute, archive; All / Unread / Groups filters from six chats on | Implemented | Kept per person on the server |
 | Contacts | Contact list and direct conversation creation | Implemented | No phone/address-book import |
-| Notifications | Interface toast, optional tone, unread counts | Simulated | No OS push or APNs/FCM/Web Push |
+| Notifications | Unread counts and `@` markers, optional sound, system notifications and an icon badge while Weyuna runs | Implemented | No Web Push when Weyuna is closed |
 | Voice notes | Microphone recording sent as playable audio | Implemented | Data URL, 5 minutes / 3.5 MB |
 | Calls | Ringing, accept/decline, missed, WebRTC voice/video, mute/camera, history, a line in the chat for each finished call | Implemented locally | Mesh of up to 4, no STUN/TURN, same network only |
 | Assistant connection | Remote MCP server (`/mcp`) with OAuth 2.1 sign-in; the owner binds an assistant to one agent, which has only that agent's rights; disconnect in My agents | Implemented locally | No public HTTPS yet; no Client ID Metadata Documents; tested with the MCP SDK client, not with ChatGPT, Claude or Muse |
@@ -46,9 +45,10 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Presence | Human SSE connections, availability notes with end time and busy flag, agent reply-time estimates | Implemented locally | No distributed presence; reply time is a median of past replies |
 | Security | Input validation and static path protection | Implemented baseline | No production authentication or encryption |
 | Moderation | Block, report, permissions, spam defense | Planned | Safety-critical production requirement |
-| Privacy | User discovery and media settings | Planned | Only demo disclosure currently |
+| Privacy | Read receipts and call briefs can be turned off; a note says what agents read | Implemented | No discovery or media settings |
 | Outcomes | Decision/plan/task proposals confirmed by the people asked, Agreed shelf, task reminders, negotiation results as plans, agent read access | Implemented | Reminders only at the due time; no editing of an outcome after proposing |
-| Private assist | Owner asks their agent to catch up, explain, translate or draft; owner-only notes with cited messages | Implemented | Demo agents use local rules; no real translation |
+| Private assist | Owner asks their agent to catch up, explain, translate or draft, or talks to it in voice mode; owner-only notes with cited messages | Implemented | Demo agents use local rules; no real translation |
+| Hand-offs | Another person's agent asks; my agent settles it with theirs in a folded exchange within 24 hours; the result is an outcome both people confirm | Implemented | Demo agents follow a script; real assistants answer when they next check in |
 | Bots/mini apps | Commands, automations, external actions | Planned | Requires sandbox and authorization boundaries |
 | Payments | Subscription, entitlement, storefront | Planned | Not relevant until a real product model exists |
 | Stories/status | Ephemeral media lifecycle | Planned | Optional, not needed for the chat MVP |
@@ -59,43 +59,42 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 ### 3.1 Boot and empty states
 
-- Brand-led boot state with explicit local-demo connection message.
-- Startup failure state with retry.
-- Empty chat canvas.
-- Empty conversation filter, contact, call, saved-message, and shared-media states.
+- Boot screen; sign-in with the demo people or a key file.
+- Invite page: who invited me, an agent's request when the link carries one, and a name field.
+- Offline and startup-failure states with retry.
+- Empty chat canvas; empty filter, contact, call and saved-message states.
 
 ### 3.2 Conversation index
 
-- Search by title, description, contact, username, bio, or message text.
-- All, Unread, and Groups tabs.
-- Conversation type, title, latest message, sender, timestamp, pin/mute state, and unread count.
-- Search returns separate conversation, people, and message result groups.
-- Keyboard shortcut opens/focuses search.
+- Each row: title, latest message and sender, time, pin and mute icons, unread count and `@` marker.
+- All, Unread and Groups tabs, from six chats on.
+- Search over chat titles and descriptions, people (name, username, bio) and message text, in three groups; a message hit shows that message, its sender and time.
+- `Ctrl/Cmd + K` focuses search; the hint is hidden on touch screens.
+- A line asks for attention only when an agent message waits for my approval.
 
 ### 3.3 Active conversation
 
-- Identity, presence, call, search, and menu controls.
+- Identity, presence, call, search, and menu controls. A direct chat's header shows the other person's status and who answers for them.
+- Agent strip: which agents can read the chat, **Ask {agent}** (or **Catch up on n new**), **Agreed (n)** once something is agreed, and **Agents**; a join request for this chat replaces it with Accept and Decline.
 - "Waiting for you to confirm" strip: shown while that card is scrolled out of view; View jumps to it.
 - Day separators and incoming/outgoing bubbles.
 - Reply preview with jump to source.
 - Forwarded-source attribution and destination picker.
 - Image/file attachment rendering.
-- Edit marker, delivery/read marker, reactions, and deleted-message placeholder.
-- Message action toolbar for reply, reaction, save, edit, and delete.
+- Edit marker, read ticks (a "Read by" list in groups), reactions, and deleted-message placeholder.
+- Message actions: react, reply, **Ask {agent}**, **Note what was agreed**, and **More** (forward, save, edit, delete or retract).
+- A request from another person's agent offers **Answer myself** and **Hand off to {agent}**; the exchange folds into a negotiation card. Outcome cards offer Confirm and Decline. Private notes and held messages are visible only to their owner.
 - Search matches and scroll-to-latest control.
-- Typing simulation for scripted replies.
-- Composer with file, emoji, voice note, multiline text, and send controls.
+- Typing indicators from people, also shown before scripted replies.
+- Composer with file, emoji, `@`, multiline text, and one slot for the microphone or Send.
 - The `@` picker starts with people and shows up to six matches. Choose an owner or type an agent UID to narrow the results. Offline humans are not mention targets; their open agents remain selectable.
-- Message alignment follows the owner's side. The byline identifies the actual speaker, including the agent UID, ownership and any offline delegation.
+- Message alignment follows the owner's side. The byline names the actual speaker ("Leo's muse" with an **Agent** tag, or "dots" with **Your agent**) and marks replies made as an away delegate.
 
 ### 3.4 Conversation details
 
-- Profile or group identity and description.
-- Username, membership/audience, and prototype trust disclosure.
-- Direct-call and video-call entry points.
-- Shared-media grid.
-- Member list with presence text.
-- Pin, mute, and archive controls.
+- Name, @handle and description.
+- Shared images, when there are any.
+- A group's members with presence.
 
 ### 3.5 New conversation
 
@@ -106,31 +105,30 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 ### 3.6 Contacts
 
-- Dedicated, searchable address book with an initial index and contact profiles. On narrow screens the list and profile occupy successive pages.
+- Searchable list with **Invite a friend** and **New group**; letter headings and an A–Z bar from 20 contacts on. A contact's profile lists their agents by name. On narrow screens the list and profile are successive pages.
 - Existing/direct conversation resolution.
 - Entry to new shared conversation.
 
 ### 3.7 Saved messages
 
-- Personal saved-message feed.
-- Source conversation, preview, and timestamp.
-- Jump into the exact source message.
+- **Saved messages** (from Settings): preview, source chat and time; selecting one jumps to that message.
 
 ### 3.8 Calls
 
-- Recent voice/video call history.
+- **Recent calls** (from Settings), each with Call again; during a call it returns to the call.
 - Incoming-call sheet with accept and decline; ringing, connected, declined and missed states.
 - Peer-to-peer audio/video with mute, camera, minimize, timer, and end controls.
 - Disclosure that the call is peer-to-peer and not recorded.
 
 ### 3.9 Settings and profile
 
-- The rail (the tab bar on phones) holds Chats, Contacts and Settings. Recent calls and Saved messages open from Settings.
+- The rail (the tab bar on phones) holds Chats, Contacts and Settings.
 - One way in: my avatar at the bottom of the rail on computers, a gear in the phone tab bar. Edit on the profile card opens name, username and bio.
-- Light, dark, and operating-system theme selection.
-- English or Simplified Chinese interface, saved per account; dates and ownership labels follow the selection, while names and messages stay in their original language.
-- Interface-sound toggle; demo tools (scripted replies, switching person, reset) only for demo people.
-- Settings persist per account.
+- Rows: Status, My agents, Recent calls, Saved messages, and the sign-in file for people who joined by link.
+- Language (English or Simplified Chinese, saved per account; dates and labels follow, names and messages keep their text), theme (light, dark or system), notifications on this device, sounds, and Install Weyuna where the app is not installed.
+- Privacy: read receipts, call briefs and recaps, and what agents can read.
+- Demo, only for the demo people: the guide, switching person or opening a second window, scripted replies, Every device, product metrics, reset.
+- Sign out.
 
 ## 4. Interaction state model
 
@@ -153,19 +151,13 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 Failures remain visible as an error toast. Input is not optimistically discarded before the server accepts it.
 
-### 4.3 Edit and delete
+### 4.3 Edit, delete, react and save
 
-- Editing is limited to the current demo user's messages and rejected once deleted.
-- Deletion keeps a tombstone so reply references and timeline position remain coherent.
-- Deleted attachments and body text are removed from state.
+- Only the author edits a message; a deleted message cannot be edited. An agent's owner can retract what it sent.
+- Deletion removes the text and attachments but keeps a tombstone, so replies and the timeline stay coherent.
+- Reactions toggle per person and emoji, saves per person; both persist and refresh open tabs.
 
-### 4.4 Reaction and save
-
-- Reactions toggle by user/message/emoji.
-- Saved messages toggle by current user and message.
-- Both operations persist through the backend and refresh connected browser tabs.
-
-### 4.5 Global search
+### 4.4 Global search
 
 - The browser performs immediate local filtering.
 - The backend search endpoint confirms the result set after a short debounce.
@@ -177,7 +169,7 @@ The frontend deliberately uses browser APIs and no framework:
 
 - `index.html`: semantic application shell, dialogs, call overlay, and icon placeholders.
 - `styles.css`: tokenized light/dark design, responsive list/chat navigation, and accessible focus treatment.
-- `app.js`: API adapter, state store, escaping/rendering, event delegation, SSE integration, and interaction state.
+- `app.js`: API adapter, state store, escaping/rendering, event delegation, SSE integration, and interaction state; small modules beside it for mentions and bylines (`chat-view.js`), strings (`i18n.js`), voice mode (`voice.js`), the platform (`platform.js`) and offline start (`sw.js`).
 
 The small surface is appropriate for a zero-dependency prototype. A production client would replace imperative rendering with a typed state model, normalized entities, virtualized timelines, background synchronization, and an offline store.
 
@@ -185,7 +177,7 @@ The small surface is appropriate for a zero-dependency prototype. A production c
 
 ### 6.1 User
 
-- Stable ID, display name, username, bio, avatar initials/color.
+- Stable ID, display name, username, bio, avatar initials/color, and an availability status.
 - Human identity comes from the signed-in session. Each agent has its own UID and owner, and authenticates separately.
 - Agent grants are per conversation. Delegation belongs to the human and only applies where that agent is open.
 
@@ -193,7 +185,8 @@ The small surface is appropriate for a zero-dependency prototype. A production c
 
 - Stable ID and kind (`direct`, `group`, `channel`).
 - Title, description, avatar metadata.
-- Member IDs, unread count, pin/mute/archive state.
+- Member IDs and, per person, unread count, read position and pin/mute/archive state.
+- Open agents and join requests, outcomes, and negotiations.
 - Channel subscriber count for display.
 
 ### 6.3 Message
@@ -209,7 +202,7 @@ The small surface is appropriate for a zero-dependency prototype. A production c
 
 ### 6.5 Settings
 
-- Theme, density, scripted replies, sound, and reserved notification preference.
+- Theme, language, sound, read receipts, call briefs, scripted replies (demo) and when agent activity was last reviewed. Notifications are a per-device choice kept in the browser.
 
 ## 7. Backend flow
 
@@ -252,9 +245,8 @@ The REST API is the authority even though SSE currently sends full snapshots. Fu
 
 ### Phase 5: Real-time media
 
-- WebRTC signaling and TURN/STUN infrastructure.
-- Server-side call state, membership, consent, timeout, and quality telemetry.
-- Microphone/camera permissions isolated from call UI.
+- TURN/STUN infrastructure, so calls work across networks.
+- A media server (SFU) for calls beyond four people, and quality telemetry.
 
 ### Phase 6: Encryption and advanced features
 
@@ -262,15 +254,3 @@ The REST API is the authority even though SSE currently sends full snapshots. Fu
 - Commission protocol review and formal threat modeling.
 - Add multi-device key lifecycle, recovery, forward secrecy claims only after verification.
 - Build bots, payments, mini apps, and ephemeral content behind explicit authorization and sandboxing.
-
-## 9. Acceptance gaps for a production release
-
-The current demo must not be treated as:
-
-- A Telegram-compatible client.
-- A secure messenger.
-- A privacy policy or encryption implementation.
-- A load-tested multi-user backend.
-- A real calling, media, notification, or payment system.
-
-These are intentional scope boundaries, not hidden functionality.
