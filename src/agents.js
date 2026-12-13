@@ -476,50 +476,59 @@ const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` :
 export function demoNote(s, c, request) {
   const { kind, targetId, since = 0 } = request.assist, owner = request.privateTo;
   const name = (m) => actor(s, m.senderId).displayName;
+  // Notes for a button (catch-up, explain, draft, translate) follow the owner's interface language.
+  const L = ASK[(owner === s.currentUserId ? s.settings : s.preferences?.[owner])?.language === 'zh-CN' ? 'zh' : 'en'];
   const visible = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call)
     .sort((x, y) => x.seq - y.seq);
   if (kind === 'brief' || kind === 'recap') return callNote(s, c, request, visible);
   if (kind === 'ask') return askNote(s, c, request, visible);
   if (kind === 'catchup') {
     const rows = visible.filter((m) => m.seq > since && m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner);
-    if (!rows.length) return { text: 'Nothing new from others since you last read this chat.' };
+    if (!rows.length) return { text: L.nothingNew };
     const forYou = rows.filter((m) => m.mentions?.includes(owner) || m.text.includes('?')).slice(-3);
     const last = rows.at(-1);
     return {
-      text: [`${rows.length} new from ${[...new Set(rows.map(name))].join(', ')}.`,
-        forYou.length ? `Needs you: ${forYou.map((m) => `${name(m)} asked "${clip(m.text)}"`).join('; ')}.` : 'Nothing asks for you directly.',
-        forYou.includes(last) ? '' : `Latest: ${name(last)}: "${clip(last.text)}"`].filter(Boolean).join('\n'),
+      text: [L.count(rows.length, [...new Set(rows.map(name))].join(L.names)),
+        forYou.length ? L.needs(forYou.map((m) => L.asked(name(m), clip(m.text))).join(L.list)) : L.noneForYou,
+        forYou.includes(last) ? '' : L.latest(name(last), clip(last.text))].filter(Boolean).join('\n'),
       cites: [...new Set([...forYou, last].map((m) => m.id))],
     };
   }
   const m = visible.find((v) => v.id === targetId);
-  if (!m) return { text: 'That message is no longer available.' };
-  if (kind === 'draft') return { text: draftFor(m, name(m)), cites: [m.id] };
-  if (kind === 'translate') {
-    return { text: `Demo agent: translation into ${request.assist.language} needs a connected assistant. Original from ${name(m)}: "${clip(m.text, 200)}"`, cites: [m.id] };
-  }
+  if (!m) return { text: L.gone };
+  if (kind === 'draft') return { text: draftFor(m, name(m), L), cites: [m.id] };
+  if (kind === 'translate') return { text: L.translate(L.language[request.assist.language] ?? request.assist.language, name(m), clip(m.text, 200)), cites: [m.id] };
   const before = m.replyToId ? visible.find((v) => v.id === m.replyToId) : visible.findLast((v) => v.seq < m.seq);
   return {
-    text: [`${name(m)} wrote this${before ? ` ${m.replyToId ? 'in reply to' : 'after'} ${name(before)}: "${clip(before.text)}"` : ' to open the chat'}.`,
-      m.text.includes('?') ? 'It asks a question that is waiting for an answer.' : 'It does not ask for anything.'].join(' '),
+    text: [before ? L[m.replyToId ? 'replyTo' : 'after'](name(m), name(before), clip(before.text)) : L.opener(name(m)),
+      m.text.includes('?') ? L.question : L.noQuestion].join(' '),
     cites: [m.id, ...(before ? [before.id] : [])],
   };
 }
 
-const draftFor = (m, name) => {
-  const first = name.split(' ')[0];
-  return m.text.includes('?') ? `Yes, that works for me, ${first}. Let me confirm the details shortly.` : `Thanks, ${first}! I will take a look and get back to you.`;
-};
+const draftFor = (m, name, L) => (m.text.includes('?') ? L.yes : L.thanks)(name.split(' ')[0]);
 
 const ASK = {
   en: { draft: (n, d) => `You could reply to ${n}: "${d}"`, quiet: 'Nobody else has written here yet.', latest: (n, t) => `Latest from ${n}: "${t}"`,
     needs: (v) => `Needs you: ${v}.`, asked: (n, t) => `${n} asked "${t}"`, open: (v) => `Open here: ${v}.`, none: 'Nothing is open here.',
     agreed: (k) => `${k} agreed.`, waiting: 'waiting for confirmation', due: (n, d) => (d ? `${n}, due ${d}` : n), q: (t, x) => `"${t}" (${x})`, list: '; ',
-    hint: 'I am a demo agent, so I can catch you up, say what is open or agreed, or draft a reply.' },
+    hint: 'I am a demo agent, so I can catch you up, say what is open or agreed, or draft a reply.',
+    nothingNew: 'Nothing new from others since you last read this chat.', count: (k, v) => `${k} new from ${v}.`, names: ', ',
+    noneForYou: 'Nothing asks for you directly.', gone: 'That message is no longer available.',
+    yes: (n) => `Yes, that works for me, ${n}. Let me confirm the details shortly.`, thanks: (n) => `Thanks, ${n}! I will take a look and get back to you.`,
+    replyTo: (n, b, t) => `${n} wrote this in reply to ${b}: "${t}".`, after: (n, b, t) => `${n} wrote this after ${b}: "${t}".`, opener: (n) => `${n} wrote this to open the chat.`,
+    question: 'It asks a question that is waiting for an answer.', noQuestion: 'It does not ask for anything.',
+    language: { en: 'English', 'zh-CN': 'Chinese' }, translate: (l, n, t) => `Translating into ${l} needs a connected assistant. Original from ${n}: "${t}"` },
   zh: { draft: (n, d) => `可以这样回复 ${n}："${d}"`, quiet: '这里还没有别人发言。', latest: (n, t) => `${n} 最近说："${t}"`,
     needs: (v) => `需要你回应：${v}。`, asked: (n, t) => `${n} 问"${t}"`, open: (v) => `待处理：${v}。`, none: '这里没有待处理的事项。',
     agreed: (k) => `已约定 ${k} 项。`, waiting: '等待确认', due: (n, d) => (d ? `${n}，截止 ${d}` : n), q: (t, x) => `"${t}"（${x}）`, list: '；',
-    hint: '我是演示 agent，可以帮你回顾进展、说明待处理和已约定的事项，或者起草回复。' },
+    hint: '我是演示 agent，可以帮你回顾进展、说明待处理和已约定的事项，或者起草回复。',
+    nothingNew: '你上次读过之后，没有别人发新消息。', count: (k, v) => `${v} 发了 ${k} 条新消息。`, names: '、',
+    noneForYou: '没有需要你直接回应的。', gone: '那条消息已经不在了。',
+    yes: (n) => `可以的，${n}。细节我稍后确认。`, thanks: (n) => `谢谢，${n}！我看一下再回复你。`,
+    replyTo: (n, b, t) => `这是 ${n} 对 ${b} 的回复，${b} 说："${t}"。`, after: (n, b, t) => `这是 ${n} 接着 ${b} 写的，${b} 说："${t}"。`, opener: (n) => `这是 ${n} 开启聊天的第一条消息。`,
+    question: '它提了一个问题，还在等回答。', noQuestion: '它没有要求什么。',
+    language: { en: '英文', 'zh-CN': '中文' }, translate: (l, n, t) => `翻译成${l}需要连接真正的助手。${n} 的原文："${t}"` },
 };
 
 // A question the owner asked in their own words (voice mode). The demo agent matches a few intents and answers in the question's language.
@@ -530,7 +539,7 @@ function askNote(s, c, request, visible) {
   const others = visible.filter((m) => m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner), last = others.at(-1);
   if (/draft|reply|respond|answer|回复|回覆|怎么回|草拟/.test(q)) {
     const m = others.findLast((v) => !actor(s, v.senderId).ownerUid); // a reply goes to a person, not to their agent
-    return m ? { text: L.draft(name(m).split(' ')[0], draftFor(m, name(m))), cites: [m.id] } : { text: L.quiet };
+    return m ? { text: L.draft(name(m).split(' ')[0], draftFor(m, name(m), L)), cites: [m.id] } : { text: L.quiet };
   }
   const outcomes = c.outcomes || [], open = outcomes.filter((o) => o.status === 'proposed' || (o.kind === 'task' && o.status === 'agreed'));
   const shared = new Set(visible.map((m) => m.id)), openCites = open.map((o) => o.sourceId).filter((id) => shared.has(id));
