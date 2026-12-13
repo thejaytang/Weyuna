@@ -811,7 +811,10 @@ const OUTCOME_LABELS = { decision: 'Decision', plan: 'Plan', task: 'Task' };
 const personName = (uid) => userById(uid)?.name || uid;
 
 function outcomeState(o) {
-  if (o.status === 'proposed') return t('Waiting for {names} to confirm', { names: o.required.filter((uid) => !o.confirmedBy.includes(uid)).map((uid) => (uid === app.data.currentUserId ? t('you') : personName(uid))).join(', ') });
+  const left = o.required.filter((uid) => !o.confirmedBy.includes(uid));
+  // Only me left: the pinned strip's words, which read naturally in Chinese; "you" in a name slot does not.
+  if (o.status === 'proposed') return left.length === 1 && left[0] === app.data.currentUserId ? t('Waiting for you to confirm')
+    : t('Waiting for {names} to confirm', { names: left.map((uid) => (uid === app.data.currentUserId ? t('you') : personName(uid))).join(', ') });
   return { agreed: t('Agreed'), declined: t('Declined by {name}', { name: personName(o.declinedBy) }), cancelled: t('Withdrawn'),
     done: t('Done by {name}', { name: personName(o.doneBy) }) }[o.status];
 }
@@ -3172,7 +3175,7 @@ function bindStaticEvents() {
 
   element('call-minimize').addEventListener('click', () => {
     elements.callScreen.hidden = true;
-    showToast('Call continues in the background. Open Calls to return.');
+    showToast('Call continues in the background. Tap the call button to return.');
   });
   element('end-call').addEventListener('click', endCall);
   element('incoming-call').addEventListener('click', (event) => {
