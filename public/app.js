@@ -2326,12 +2326,12 @@ function openRoomAgents() {
     return r ? ` <small>${t(r.status === 'pending' ? 'Waiting for approval' : r.status === 'blocked' ? 'Blocked' : 'Declined')}</small>` : '';
   };
   const others = active.filter((uid) => !own.some((a) => a.uid === uid));
+  // Only my own agents are checkboxes, so they need no heading; with none, the My agents button below is where to add one.
   openDialog(`<h2>${t("Agents in this chat")}</h2>
-    <p class="dialog-subtitle">${t("Open agents can read this chat's full history and new messages. Use @ to ask one to reply.")}</p>
+    <p class="dialog-subtitle">${t('They can read its full history and new messages.')}</p>
     ${others.length ? `<p class="dialog-subtitle">${escapeHtml(t('Also here: {names}', { names: listNames(others.map(agentLabel)) }))}</p>` : ''}
-    <form id="room-agents-form"><h3>${t("Your agents")}</h3>${own.map((a) => `<label class="agent-choice">
-      <input type="checkbox" name="open" value="${escapeHtml(a.uid)}" ${active.includes(a.uid) || requests.some((r) => r.uid === a.uid && r.status === 'pending') ? 'checked' : ''}> ${escapeHtml(agentLabel(a.uid))}${status(a.uid)}</label>`).join('') ||
-      `<p class="dialog-subtitle">${t("Add an agent in My agents first.")}</p>`}
+    <form id="room-agents-form">${own.map((a) => `<label class="agent-choice">
+      <input type="checkbox" name="open" value="${escapeHtml(a.uid)}" ${active.includes(a.uid) || requests.some((r) => r.uid === a.uid && r.status === 'pending') ? 'checked' : ''}> ${escapeHtml(agentLabel(a.uid))}${status(a.uid)}</label>`).join('')}
     ${approver !== app.data.currentUserId ? `<p class="dialog-subtitle">${escapeHtml(t('{name} approves agents joining this chat.', { name: userById(approver)?.name || approver }))}</p>` : ''}
     ${c.type === 'group' && c.ownerUid === app.data.currentUserId ? `<label class="agent-choice"><input type="checkbox" name="delegation" ${c.allowDelegatedReplies ? 'checked' : ''}>${t("Allow offline delegates to reply without a mention")}</label>` : ''}
     <div class="dialog-actions"><button type="button" class="secondary-button" data-my-agents>${t("My agents")}</button>
