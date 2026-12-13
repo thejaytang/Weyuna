@@ -445,7 +445,8 @@ function renderConversationRow(conversation, hit) {
     ? `${shortByline(message)}: ` : '';
   const preview = `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
   const metaTime = message ? formatListTime(message.createdAt) : '';
-  const active = conversation.id === app.activeConversationId;
+  // A phone shows the list only while no chat is open, so no row is the open one there.
+  const active = conversation.id === app.activeConversationId && !phoneLayout();
   const kindIcon =
     conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon') : '';
   const muted = !hit && conversation.muted ? icon('volume-off') : '';
@@ -551,7 +552,9 @@ function renderConversationList() {
     });
 
   // Interrupt only for a decision: a message one of my agents is holding for my approval. Everything else waits in My agents.
-  const held = app.data.messages.filter((m) => m.held && !m.deleted && userById(m.senderId)?.ownerUid === app.data.currentUserId);
+  // On a computer the chat open beside the list already shows its held messages, so only other chats count.
+  const held = app.data.messages.filter((m) => m.held && !m.deleted && userById(m.senderId)?.ownerUid === app.data.currentUserId &&
+    (phoneLayout() || m.conversationId !== app.activeConversationId));
   elements.conversationList.innerHTML = (held.length ? `<button class="agent-review" data-review-held="${escapeHtml(held[0].id)}">
       ${escapeHtml(t(held.length === 1 ? '{count} message from your agent needs your approval' : '{count} messages from your agents need your approval', { count: held.length }))}</button>` : '') +
     (conversations.length
