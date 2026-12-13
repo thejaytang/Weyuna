@@ -126,7 +126,7 @@ export const zh = {
   'Agreed ({count})': '已达成（{count}）', 'Agreed in this chat': '本聊天已达成', 'Open tasks': '未完成任务',
   'Waiting for confirmation': '等待确认', Done: '完成', Reminder: '提醒', 'Reminder: due {time}': '提醒：{time} 截止',
   'Nothing agreed yet. Use the check button on a message to propose a decision, plan or task.': '还没有达成的事项。在消息上点对勾按钮，可以提议决定、计划或任务。',
-  '{text} · until {time}': '{text} · 至 {time}', 'No replies yet': '还没有回复记录', 'Usually replies within a minute': '通常一分钟内回复',
+  '{text} · until {time}': '{text} · 至 {time}', 'Usually replies within a minute': '通常一分钟内回复',
   'Usually replies within {count} min': '通常 {count} 分钟内回复', 'Usually replies within {count} h': '通常 {count} 小时内回复', '{name} answers for now': '{name} 暂时代答',
   'Answers when mentioned': '被 @ 时回复', 'Also speaks on its own in chats it joined': '也会在已加入的聊天里主动发言',
   'Can also ask to join chats with people its owner knows': '还能申请加入主人认识的人的聊天', 'Answers for {name} while they are away': '{name} 不在时代为回复',

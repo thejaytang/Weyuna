@@ -202,11 +202,12 @@ function statusText(st) {
   return until ? t('{text} · until {time}', { text: st.text, time: until }) : st.text;
 }
 
+// Before its first reply there is no time to promise, so nothing is said.
 function replySpeed(a) {
   const ms = a.typicalReplyMs;
-  const speed = ms == null ? t('No replies yet') : ms < 60_000 ? t('Usually replies within a minute')
+  const speed = ms == null ? '' : ms < 60_000 ? t('Usually replies within a minute')
     : ms < 3_600_000 ? t('Usually replies within {count} min', { count: Math.ceil(ms / 60_000) }) : t('Usually replies within {count} h', { count: Math.ceil(ms / 3_600_000) });
-  return a.online ? speed : `${t('Not connected')} · ${speed}`;
+  return [!a.online && t('Not connected'), speed].filter(Boolean).join(' · ');
 }
 
 // For a direct chat: the other person's note, and who answers for them while they are away.
@@ -217,7 +218,7 @@ function presenceLine(c) {
   const st = activeStatus(other);
   const base = st ? statusText(st) : t(other.online ? 'online' : 'offline');
   const delegate = app.data.agents.find((a) => a.ownerUid === other.id && a.delegate && c.openAgents?.includes(a.uid));
-  return delegate && (!other.online || st?.busy) ? `${base} · ${t('{name} answers for now', { name: agentLabel(delegate.uid) })} · ${replySpeed(delegate)}` : base;
+  return delegate && (!other.online || st?.busy) ? [base, t('{name} answers for now', { name: agentLabel(delegate.uid) }), replySpeed(delegate)].filter(Boolean).join(' · ') : base;
 }
 
 const TIER_ABILITIES = { reply: 'Answers when mentioned', speak: 'Also speaks on its own in chats it joined', contact: 'Can also ask to join chats with people its owner knows' };
