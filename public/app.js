@@ -1634,7 +1634,7 @@ async function createConversationFromDialog() {
   closeDialog();
   await loadState();
   await selectConversation(result.conversation.id);
-  showToast(`${draft.type === 'channel' ? 'Channel' : 'Group'} created`);
+  showToast(draft.type === 'channel' ? 'Channel created' : 'Group created');
 }
 
 function onContactsPage() {
@@ -3274,7 +3274,7 @@ async function showJoin(token) {
       const r = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name: new FormData(e.target).get('name') } });
       if (r.key) localStorage.setItem('weyuna.key', r.key);
       location.replace(`/?open=${encodeURIComponent(r.conversationId)}`);
-    } catch (err) { element('login-error').textContent = err.message; }
+    } catch (err) { element('login-error').textContent = t(err.message); }
   });
 }
 
