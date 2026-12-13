@@ -485,9 +485,7 @@ function renderConversationRow(conversation, hit) {
 }
 
 function renderSearchResults() {
-  const conversationResults = app.searchResults.conversations.filter(
-    (conversation) => !conversation.archived,
-  );
+  const conversationResults = app.searchResults.conversations;
   const resultMarkup = [];
   if (conversationResults.length) {
     resultMarkup.push(`<div class="list-section-label">${t("Conversations")}</div>`);
@@ -525,7 +523,6 @@ function renderSearchResults() {
       <div class="conversation-empty">
         ${icon('search')}
         <strong>${t("No results")}</strong>
-        <span>${t("Try a name, username, or a phrase from a message.")}</span>
       </div>`;
   }
   return resultMarkup.join('');
@@ -564,9 +561,9 @@ function renderConversationList() {
       <div class="conversation-empty">
         ${icon('chat')}
         <strong>${t("Nothing here yet")}</strong>
-        <span>${t("Change the filter or start a new conversation.")}</span>
       </div>`);
-  const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.unread || 0), 0);
+  // The badge counts only chats the list shows; an archived chat stays out of sight until I open it again.
+  const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.archived ? 0 : conversation.unread || 0), 0);
   elements.navUnread.textContent = unread ? (unread > 99 ? '99+' : String(unread)) : '';
   app.unreadTotal = unread;
   syncBadge();
@@ -641,7 +638,8 @@ function readTicks(message) {
     : `<span class="read-ticks" role="img" aria-label="${label}">${ticks}</span>`;
 }
 
-const ASSIST_ASKED = { ask: 'You asked {uid}', voice: 'You asked {uid} by voice', catchup: 'You asked {uid} to catch you up', explain: 'You asked {uid} to explain', translate: 'You asked {uid} to translate', draft: 'You asked {uid} to draft a reply' };
+// assist.voice only tells the agent its answer is read aloud; questions typed in voice mode carry it too, so the line does not say "by voice".
+const ASSIST_ASKED = { ask: 'You asked {uid}', catchup: 'You asked {uid} to catch you up', explain: 'You asked {uid} to explain', translate: 'You asked {uid} to translate', draft: 'You asked {uid} to draft a reply' };
 const ASSIST_ACTIONS = { explain: 'Explain', translate: 'Translate', draft: 'Draft a reply' };
 
 // shortcut: uses my delegate if open here, else my first open agent; add a chooser when people keep several assistants in one chat.
@@ -656,7 +654,7 @@ function renderAssistRequest(m) {
   const target = messageById(m.assist.targetId ?? m.assist.sourceId), answered = app.data.messages.some((v) => v.replyToId === m.id);
   if (answered && m.assist.kind !== 'ask') return '';
   return `<div class="assist-request" id="message-${escapeHtml(m.id)}">${icon('lock')}
-    <span>${escapeHtml(t(ASSIST_ASKED[m.assist.voice ? 'voice' : m.assist.kind], { uid: agentLabel(m.assist.agentUid) }))}${answered ? '' : ` · ${t('waiting')}`}</span>
+    <span>${escapeHtml(t(ASSIST_ASKED[m.assist.kind], { uid: agentLabel(m.assist.agentUid) }))}${answered ? '' : ` · ${t('waiting')}`}</span>
     ${m.assist.kind === 'ask' ? `<span class="assist-question" title="${escapeHtml(m.text)}">${escapeHtml(m.text)}</span>` : ''}
     ${target ? `<button class="assist-target" data-jump-message="${escapeHtml(target.id)}">${escapeHtml(previewForMessage(target))}</button>` : ''}
     ${answered ? '' : `<button class="icon-button small" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button>`}
@@ -678,10 +676,10 @@ function openVoice() {
   closePopover();
   closeDialog();
   const agent = app.data.agents.find((a) => a.uid === uid), screen = element('voice-screen'), name = agentLabel(uid);
+  // One way out: the red End button (or Escape, or Back). A chevron at the top would read as the call screen's minimize.
   screen.innerHTML = `<header class="voice-top">${avatarMarkup(userById(uid))}
       <span class="voice-who"><strong>${escapeHtml(name)}</strong><small>${icon('lock')}${escapeHtml(agent?.online || agent?.demo
-        ? t('Only you hear this. It is saved as private notes in this chat.') : t('{uid} is not connected, so answers may take a while.', { uid: name }))}</small></span>
-      <button class="icon-button voice-close" data-voice="end" aria-label="${t('End voice mode')}">${icon('chevron-down')}</button></header>
+        ? t('Only you hear this. It is saved as private notes in this chat.') : t('{uid} is not connected, so answers may take a while.', { uid: name }))}</small></span></header>
     <button class="voice-orb" data-voice="orb"></button>
     <p class="voice-state" id="voice-state" aria-live="polite"></p>
     <div class="voice-captions" id="voice-captions" aria-live="polite"></div>
@@ -1708,17 +1706,13 @@ function renderDirectory() {
 }
 
 function openCalls() {
-  if (app.call) {
-    elements.callScreen.hidden = false;
-    return;
-  }
+  const calls = app.data.calls.filter((call) => call.endedAt);
   openDialog(`
     <h2>${t("Recent calls")}</h2>
-    <p class="dialog-subtitle">${t("Audio and video go directly between browsers on this network. Nothing is recorded.")}</p>
     <div class="call-log">
       ${
-        app.data.calls.length
-          ? app.data.calls
+        calls.length
+          ? calls
               .map((call) => {
                 const conversation = conversationById(call.conversationId);
                 if (!conversation) return '';
@@ -1728,7 +1722,7 @@ function openCalls() {
                     ${avatarMarkup(view)}
                     <span class="call-log-copy">
                       <strong>${escapeHtml(view.title)}</strong>
-                      <small>${t(call.type === 'video' ? 'Video' : 'Voice')} · ${escapeHtml(formatFullDate(call.startedAt))} · ${escapeHtml(t(call.status))}</small>
+                      <small>${escapeHtml(callLabel({ ...call, seconds: call.connectedAt ? (Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000 : 0 }))} · ${escapeHtml(formatFullDate(call.startedAt))}</small>
                     </span>
                     <button class="icon-button small" data-call-conversation="${escapeHtml(conversation.id)}" data-call-type="${call.type}" aria-label="${t("Call again")}">${icon('phone')}</button>
                   </div>`;
@@ -1745,7 +1739,6 @@ function openSaved() {
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   openDialog(`
     <h2>${t("Saved messages")}</h2>
-    <p class="dialog-subtitle">${t("Bookmark useful messages from a conversation with the bookmark action.")}</p>
     <div class="saved-message-list">
       ${
         saved.length
@@ -1760,7 +1753,7 @@ function openSaved() {
                   </button>`;
               })
               .join('')
-          : `<div class="conversation-empty"><strong>${t("No saved messages yet")}</strong><span>${t("Use the bookmark icon beside any message.")}</span></div>`
+          : `<div class="conversation-empty"><strong>${t("No saved messages yet")}</strong><span>${t("Save a message from its More menu.")}</span></div>`
       }
     </div>`);
 }
@@ -1790,7 +1783,7 @@ function openSettings() {
     <button class="setting-row status-row" type="button" data-dialog-action="saved">${icon('bookmark')}<span class="setting-copy"><strong>${t('Saved messages')}</strong></span></button>
     ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
       href="data:text/plain;charset=utf-8,${encodeURIComponent(localStorage.getItem('weyuna.key'))}">${icon('download')}
-      <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('You joined with a link, so this device holds your only key. Keep the file to sign in again on any device.')}</small></span></a>` : ''}
+      <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('This device holds your only key. Keep the file to sign in on another device.')}</small></span></a>` : ''}
     <section class="settings-section">
       ${choose('interface-language', 'Language', language, [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']])}
       ${choose('interface-theme', 'Theme', settings.theme, ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]))}
@@ -2157,13 +2150,10 @@ async function deleteMessage(messageId) {
 function openForwardDialog(messageId) {
   const message = messageById(messageId);
   if (!message || message.deleted) return;
+  // Only other chats: in this one, Reply already brings a message back. A name and a face are enough to pick one.
   const conversations = app.data.conversations
-    .filter((conversation) => !conversation.archived)
-    .sort((a, b) => {
-      if (a.id === app.activeConversationId) return -1;
-      if (b.id === app.activeConversationId) return 1;
-      return a.title.localeCompare(b.title);
-    });
+    .filter((conversation) => !conversation.archived && conversation.id !== message.conversationId)
+    .sort((a, b) => a.title.localeCompare(b.title));
   openDialog(`
     <h2>${t("Forward message")}</h2>
     <p class="dialog-subtitle">${escapeHtml(previewForMessage(message))}</p>
@@ -2174,11 +2164,7 @@ function openForwardDialog(messageId) {
           return `
             <button class="contact-card" data-forward-target="${escapeHtml(conversation.id)}" data-forward-message="${escapeHtml(message.id)}">
               ${avatarMarkup(view)}
-              <span class="contact-card-copy">
-                <strong>${escapeHtml(view.title)}</strong>
-                <small>${escapeHtml(view.status)}</small>
-              </span>
-              ${icon('forward')}
+              <span class="contact-card-copy"><strong>${escapeHtml(view.title)}</strong></span>
             </button>`;
         })
         .join('')}
@@ -2274,8 +2260,11 @@ function renderMentionPicker() {
   list.innerHTML = rows.map((r, i) => `<button type="button" role="option" tabindex="-1" aria-selected="false"
     id="mention-opt-${i}" data-uid="${escapeHtml(r.uid)}" ${r.branch ? 'data-branch' : ''} ${r.disabled ? 'disabled aria-disabled="true"' : ''}>
     <strong>${escapeHtml(r.label)}</strong><small>${escapeHtml(r.note)}</small></button>`).join('');
-  element('mention-hint').textContent = total > rows.length ? t('{count} of {total} · Keep typing to narrow the list', { count: rows.length, total }) :
-    t(total ? 'Type a name or account · ↑ ↓ to choose · Enter to select' : 'No matches in this chat');
+  // The list shows how to use it; the hint speaks only when the list is cut short or empty.
+  const hint = element('mention-hint');
+  hint.textContent = total > rows.length ? t('{count} of {total} · Keep typing to narrow the list', { count: rows.length, total })
+    : total ? '' : t('No matches in this chat');
+  hint.hidden = !hint.textContent;
   picker.dataset.query = token.query;
   picker.hidden = false;
   element('mention-button').setAttribute('aria-expanded', 'true');
@@ -2689,7 +2678,6 @@ function handleSearchInput() {
   app.searchResults = {
     conversations: app.data.conversations.filter(
       (conversation) =>
-        !conversation.archived &&
         `${conversation.title} ${conversation.description || ''}`
           .toLowerCase()
           .includes(query.toLowerCase()),
@@ -2968,8 +2956,9 @@ function bindStaticEvents() {
     if (action === 'reaction-picker') openReactionPicker(actionButton, message.id);
     if (action === 'more') {
       const who = speaker(message), id = escapeHtml(message.id);
+      const elsewhere = app.data.conversations.some((c) => !c.archived && c.id !== message.conversationId);
       openPopover(actionButton, [
-        `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>`,
+        elsewhere ? `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>` : '',
         `<button class="menu-item" data-menu-action="save" data-message-id="${id}">${icon('bookmark')}${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}</button>`,
         who.canEdit ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('edit')}${t('Edit')}</button>` : '',
         who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('trash')}${t(who.role ? 'Retract' : 'Delete')}</button>` : '',
@@ -3179,7 +3168,8 @@ function bindStaticEvents() {
 
   element('call-minimize').addEventListener('click', () => {
     elements.callScreen.hidden = true;
-    showToast('Call continues in the background. Open Calls to return.');
+    // The call buttons in any direct or group chat bring it back (startCall).
+    showToast('The call goes on. Tap a call button to return.');
   });
   element('end-call').addEventListener('click', endCall);
   element('incoming-call').addEventListener('click', (event) => {
@@ -3347,9 +3337,8 @@ async function initialize() {
       const people = await demo;
       if (navigator.language?.startsWith('zh')) setLanguage('zh-CN');
       elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>Weyuna · Human + Agent</strong>
-        ${people ? `<span>${t('Demo mode: choose who you are. You can switch in Settings.')}</span>
+        ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
         <span class="demo-people">${people.map((p) => `<a class="primary-button" href="/api/demo-login?as=${encodeURIComponent(p.uid)}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
-        <span>${t("Sign in with the local .key file printed by the server.")}</span>
         <label class="${people ? 'secondary-button' : 'primary-button'} login-key">${t("Choose sign-in file")}<input type="file" id="login-key" accept=".key"></label>
         <small id="login-error" role="alert"></small>`;
       element('login-key').addEventListener('change', async (e) => {

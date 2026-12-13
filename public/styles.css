@@ -523,7 +523,7 @@ button:disabled {
   width: 150px;
   height: 150px;
   place-items: center;
-  margin-bottom: 18px;
+  margin-bottom: 32px;
 }
 
 .empty-chat-art img {
@@ -544,20 +544,6 @@ button:disabled {
 .orbit-two {
   width: 166px;
   height: 166px;
-}
-
-.empty-chat h2 {
-  margin: 0;
-  font-size: 24px;
-  letter-spacing: -0.04em;
-}
-
-.empty-chat p {
-  max-width: 360px;
-  margin: 10px 0 24px;
-  color: var(--text-soft);
-  font-size: 14px;
-  line-height: 1.7;
 }
 
 .primary-button,
@@ -1020,6 +1006,8 @@ button:disabled {
 .emoji-anchor {
   position: relative;
 }
+/* Touch screens: the on-screen keyboard has its own emoji key. */
+@media (pointer: coarse) { .emoji-anchor { display: none; } }
 
 .emoji-tray {
   position: absolute;
@@ -1500,12 +1488,6 @@ button:disabled {
 .contact-card-copy strong { font-size: 15px; font-weight: 600; }
 .contact-card-copy small { overflow: hidden; color: var(--text-soft); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 
-
-.contact-card > svg {
-  width: 16px;
-  height: 16px;
-  color: var(--text-faint);
-}
 
 .call-log {
   display: grid;
@@ -2061,7 +2043,6 @@ a.secondary-button { color:var(--text); }
 .voice-who strong { font-size:16px; font-weight:650; }
 .voice-who small { display:flex; align-items:center; gap:5px; color:rgb(255 255 255 / 58%); font-size:13px; }
 .voice-who small svg { width:13px; height:13px; flex:none; }
-.voice-close { width:42px; height:42px; color:#fff; border-radius:13px; background:rgb(255 255 255 / 8%); }
 .voice-orb { position:relative; width:clamp(150px, 34vmin, 220px); aspect-ratio:1; margin-top:auto; padding:0; border:0; border-radius:50%; background:none; cursor:pointer;
   transform:scale(calc(1 + 0.2 * var(--level))); transition:transform 90ms linear, filter 300ms; }
 /* The glow is a gradient, not a large blurred shadow, so it never shows layer edges while animating. */

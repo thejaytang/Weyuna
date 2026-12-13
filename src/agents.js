@@ -312,7 +312,7 @@ export async function concludeNegotiation(store, a, id, nid, input) {
       required: owners, confirmedBy: [], status: 'proposed', at: n.endedAt };
     (c.outcomes ||= []).push(o);
     n.outcomeId = o.id;
-    for (const member of c.memberIds) store.chatPrefs(c, member).unread++;
+    for (const member of c.memberIds) store.bump(c, member);
     return { ...n, conversationId: c.id };
   });
   store.scheduleDemoConfirm?.(c, n.outcomeId);
@@ -384,11 +384,10 @@ export async function agentSend(store, a, c, input) {
       mentions, clientMessageId, signature, createdAt: new Date().toISOString(), status: 'delivered' };
     s.messages.push(m);
     if (n) n.turns++;
-    if (heldFor) store.chatPrefs(c, a.ownerUid).unread++;
+    if (heldFor) store.bump(c, a.ownerUid);
     else if (!n && !priv) for (const member of c.memberIds) {
       if (member === a.ownerUid) continue;
-      const prefs = store.chatPrefs(c, member);
-      prefs.unread++;
+      const prefs = store.bump(c, member);
       if (mentions.includes(member)) prefs.mentions = (prefs.mentions || 0) + 1;
     }
     return m;
