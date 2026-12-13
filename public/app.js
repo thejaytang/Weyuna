@@ -816,8 +816,10 @@ const personName = (uid) => userById(uid)?.name || uid;
 function outcomeState(o) {
   const left = o.required.filter((uid) => !o.confirmedBy.includes(uid));
   // Only me left: the pinned strip's words, which read naturally in Chinese; "you" in a name slot does not.
+  // With others, "you" comes first ("you and Leo Martin", "你和Leo Martin"), joined the way the interface language joins a list.
   if (o.status === 'proposed') return left.length === 1 && left[0] === app.data.currentUserId ? t('Waiting for you to confirm')
-    : t('Waiting for {names} to confirm', { names: left.map((uid) => (uid === app.data.currentUserId ? t('you') : personName(uid))).join(', ') });
+    : t('Waiting for {names} to confirm', { names: new Intl.ListFormat(language).format(left.sort((a, b) => (b === app.data.currentUserId) - (a === app.data.currentUserId))
+      .map((uid) => (uid === app.data.currentUserId ? t('you') : personName(uid)))) });
   return { agreed: t('Agreed'), declined: t('Declined by {name}', { name: personName(o.declinedBy) }), cancelled: t('Withdrawn'),
     done: t('Done by {name}', { name: personName(o.doneBy) }) }[o.status];
 }
@@ -1062,7 +1064,7 @@ function renderNegotiation(c, n) {
   const state = n.status === 'open' ? [t('Waiting for {name}', { name: agentLabel(turn) }),
       owners.includes(me) && n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
     : n.status === 'expired' ? t('Not settled in time')
-    : n.status === 'stopped' ? t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy })
+    : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy }))
     : outcome ? ''
     : pending.length ? t('Waiting for {names} to confirm', { names: pending.join(', ') }) : t('Confirmed by both');
   return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">

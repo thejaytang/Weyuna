@@ -914,7 +914,8 @@ export class Store {
         });
         await this.commit('message.created', (s) => {
           const m = { id: randomUUID(), conversationId: c.id, senderId: mine, privateTo: n.startedBy, replyToId: n.topicId, expired: n.id,
-            text: 'This was not settled in time, so it is back with you. Reply yourself, or hand it off again.',
+            // The request it quotes offers Answer myself and Hand off again, so the note only says what happened, in the owner's language.
+            text: this.setting(n.startedBy, 'language') === 'zh-CN' ? '这件事没有按时谈妥，现在交还给你。' : 'This was not settled in time, so it is back with you.',
             mentions: [], attachments: [], reactions: [], createdAt: new Date(now).toISOString(), status: 'delivered' };
           s.messages.push(m);
           this.bump(c, n.startedBy);
