@@ -2228,12 +2228,17 @@ function renderAgentStrip(c) {
   const mine = assistAgent(c), behind = app.catchup?.conversationId === c.id;
   // Proposals waiting on me are pinned above the chat and sit in it as cards, so the shelf counts only what was agreed.
   const agreed = (c.outcomes || []).filter((o) => ['agreed', 'done'].includes(o.status)).length;
+  // Agents is for choosing my own agents, or offline delegates as the group's owner; without either there is nothing to change.
+  const canChange = ownedAgents().length || (c.type === 'group' && c.ownerUid === me);
+  // A chat no agent reads, with nothing agreed or to change, needs no strip; its absence says only people are here.
+  strip.hidden = !ids.length && !agreed && !canChange;
+  if (strip.hidden) return;
   strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
     <span class="agent-strip-copy"><strong>${ids.length ? t('{names} can read this chat', { names: ids.slice(0, 2).map((uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`).join(', ') + (ids.length > 2 ? ` +${ids.length - 2}` : '') }) : t('Only people here')}</strong>
     ${outgoing.length ? `<small>${outgoing.join(' · ')}</small>` : ''}</span>
     ${mine ? `<button class="${behind ? 'primary-button' : 'text-button'}" data-ask-agent aria-haspopup="menu">${icon('sparkles')}${escapeHtml(behind ? t('Catch up on {count} new', { count: app.catchup.count }) : t('Ask {name}', { name: agentLabel(mine) }))}</button>` : ''}
     ${agreed ? `<button class="text-button" data-shelf>${icon('check-circle')}${escapeHtml(t('Agreed ({count})', { count: agreed }))}</button>` : ''}
-    <button class="secondary-button" data-room-agents>${t("Agents")}</button>`;
+    ${canChange ? `<button class="secondary-button" data-room-agents>${t("Agents")}</button>` : ''}`;
 }
 
 function hideMentionPicker() {
