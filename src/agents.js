@@ -477,11 +477,11 @@ const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` :
 export function demoNote(s, c, request) {
   const { kind, targetId, since = 0 } = request.assist, owner = request.privateTo;
   const name = (m) => actor(s, m.senderId).displayName;
-  // Notes for a button (catch-up, explain, draft, translate) follow the owner's interface language.
+  // Notes the owner did not word themselves (catch-up, explain, draft, translate, call brief, recap) follow the owner's interface language.
   const L = ASK[(owner === s.currentUserId ? s.settings : s.preferences?.[owner])?.language === 'zh-CN' ? 'zh' : 'en'];
   const visible = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call)
     .sort((x, y) => x.seq - y.seq);
-  if (kind === 'brief' || kind === 'recap') return callNote(s, c, request, visible);
+  if (kind === 'brief' || kind === 'recap') return callNote(s, c, request, visible, L);
   if (kind === 'ask') return askNote(s, c, request, visible);
   if (kind === 'catchup') {
     const rows = visible.filter((m) => m.seq > since && m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner);
@@ -519,7 +519,10 @@ const ASK = {
     yes: (n) => `Yes, that works for me, ${n}. Let me confirm the details shortly.`, thanks: (n) => `Thanks, ${n}! I will take a look and get back to you.`,
     replyTo: (n, b, t) => `${n} wrote this in reply to ${b}: "${t}".`, after: (n, b, t) => `${n} wrote this after ${b}: "${t}".`, opener: (n) => `${n} wrote this to open the chat.`,
     question: 'It asks a question that is waiting for an answer.', noQuestion: 'It does not ask for anything.',
-    language: { en: 'English', 'zh-CN': 'Chinese' }, translate: (l, n, t) => `Translating into ${l} needs a connected assistant. Original from ${n}: "${t}"` },
+    language: { en: 'English', 'zh-CN': 'Chinese' }, translate: (l, n, t) => `Translating into ${l} needs a connected assistant. Original from ${n}: "${t}"`,
+    brief: (v) => `Call with ${v}.`, noneChat: 'Nothing is open in this chat.', lastFrom: (n, t) => `Last from ${n}: "${t}"`,
+    all: (v) => (v.length > 1 ? `${v.slice(0, -1).join(', ')} and ${v.at(-1)}` : v[0]),
+    recap: (v, k, o) => `Call with ${v}, ${k} min.${o ? ` Open going in: ${o}.` : ''}` },
   zh: { draft: (n, d) => `可以这样回复 ${n}：“${d}”`, quiet: '这里还没有别人发言。', latest: (n, t) => `${n} 最近说：“${t}”`,
     needs: (v) => `需要你回应：${v}。`, asked: (n, t) => `${n} 问“${t}”`, open: (v) => `待处理：${v}。`, none: '这里没有待处理的事项。',
     agreed: (k) => `已约定 ${k} 项。`, waiting: '等待确认', due: (n, d) => (d ? `${n}，截止 ${d}` : n), q: (t, x) => `“${t}”（${x}）`, list: '；',
@@ -529,7 +532,10 @@ const ASK = {
     yes: (n) => `可以的，${n}。细节我稍后确认。`, thanks: (n) => `谢谢，${n}！我看一下再回复你。`,
     replyTo: (n, b, t) => `这是 ${n} 对 ${b} 的回复，${b} 说：“${t}”。`, after: (n, b, t) => `这是 ${n} 接着 ${b} 写的，${b} 说：“${t}”。`, opener: (n) => `这是 ${n} 开启聊天的第一条消息。`,
     question: '它提了一个问题，还在等回答。', noQuestion: '它没有要求什么。',
-    language: { en: '英文', 'zh-CN': '中文' }, translate: (l, n, t) => `翻译成${l}需要连接真正的助手。${n} 的原文：“${t}”` },
+    language: { en: '英文', 'zh-CN': '中文' }, translate: (l, n, t) => `翻译成${l}需要连接真正的助手。${n} 的原文：“${t}”`,
+    brief: (v) => `即将与 ${v} 通话。`, noneChat: '这个聊天里没有待处理的事项。', lastFrom: (n, t) => `${n} 最后说：“${t}”`,
+    all: (v) => v.join('、'),
+    recap: (v, k, o) => `与 ${v} 通话 ${k} 分钟。${o ? `通话前待处理：${o}。` : ''}` },
 };
 
 // A question the owner asked in their own words (voice mode). The demo agent matches a few intents and answers in the question's language.
@@ -560,21 +566,21 @@ function askNote(s, c, request, visible) {
 }
 
 // A demo brief before a call, or a recap draft after it: built only from what is open in the chat, since nothing on the call is recorded.
-function callNote(s, c, request, visible) {
+// Both follow the owner's language: a brief is theirs alone, and a recap draft is proposed (and edited first) by its owner.
+function callNote(s, c, request, visible, L) {
   const { kind, sourceId } = request.assist, owner = request.privateTo, name = (uid) => actor(s, uid).displayName;
   const open = (c.outcomes || []).filter((o) => o.status === 'proposed' || (o.kind === 'task' && o.status === 'agreed'));
-  const item = (o) => `"${clip(o.text, 60)}" (${o.status === 'proposed' ? 'waiting for confirmation' : `${name(o.assignee)}${o.due ? `, due ${o.due.slice(0, 10)}` : ''}`})`;
+  const item = (o) => L.q(clip(o.text, 60), o.status === 'proposed' ? L.waiting : L.due(name(o.assignee), o.due?.slice(0, 10)));
   const shared = new Set(visible.map((m) => m.id)), cites = open.map((o) => o.sourceId).filter((id) => shared.has(id));
   if (kind === 'recap') {
     // The recap becomes a shared card, so it names everyone on the call rather than "the others".
     const call = s.messages.find((m) => m.id === sourceId)?.call, names = (call?.participants ?? request.assist.with).map(name);
-    const all = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-    return { text: `Call with ${all}, ${Math.max(1, Math.round((call?.seconds ?? 0) / 60))} min.${open.length ? ` Open going in: ${open.map(item).join('; ')}.` : ''}`, cites };
+    return { text: L.recap(L.all(names), Math.max(1, Math.round((call?.seconds ?? 0) / 60)), open.map(item).join(L.list)), cites };
   }
   const last = visible.findLast((m) => m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner);
   return {
-    text: [`Call with ${request.assist.with.map(name).join(', ')}.`, open.length ? `Open here: ${open.map(item).join('; ')}.` : 'Nothing is open in this chat.',
-      last ? `Last from ${name(last.senderId)}: "${clip(last.text)}"` : ''].filter(Boolean).join('\n'),
+    text: [L.brief(request.assist.with.map(name).join(L.names)), open.length ? L.open(open.map(item).join(L.list)) : L.noneChat,
+      last ? L.lastFrom(name(last.senderId), clip(last.text)) : ''].filter(Boolean).join('\n'),
     cites: [...new Set([...cites, ...(last ? [last.id] : [])])],
   };
 }

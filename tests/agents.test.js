@@ -633,6 +633,9 @@ test('demo call briefs and recaps list what is open in the chat and cite only sh
   s.messages.push({ id: 'line', conversationId: c.id, senderId: 'ava', text: '', call: { seconds: 250, participants: ['ava', 'mia'] } });
   const recap = demoNote(s, c, { privateTo: 'mia', assist: { kind: 'recap', with: ['ava'], sourceId: 'line' } });
   assert.match(recap.text, /^Call with Ava [^,]+ and Mia [^,]+, 4 min\. Open going in: "Book the venue"/);
+  store.preferences('mia').language = 'zh-CN';
+  assert.match(demoNote(s, c, { privateTo: 'mia', assist: { kind: 'brief', with: ['ava'] } }).text, /^即将与 Ava[^\n]*通话。\n待处理：“Book the venue”（Ava[^）]*，截止 2026-12-12）。\n/);
+  store.preferences('mia').language = 'en';
   c.outcomes = [];
   assert.match(demoNote(s, c, { privateTo: 'mia', assist: { kind: 'brief', with: ['ava'] } }).text, /Nothing is open/);
 });
