@@ -647,12 +647,12 @@ export class Store {
         if (reason !== 'mentioned' && !(reason === 'delegation_candidate' && message.text.includes('?'))) continue;
         const timer = setTimeout(() => {
           if (!a.demo || a.revoked) return;
-          const readers = Object.entries(message.delivery).filter(([, mode]) => mode === 'context').map(([uid]) => `@${uid}`);
+          // The byline already names the agent; who else could read the message is not chat content.
           agentSend(this, a, conversation, { text: reason === 'mentioned' && /\b(done|agreed|status|tasks?)\b/i.test(message.text)
             ? shelfText(this.state, conversation)
             : reason === 'mentioned'
-            ? `You mentioned @${a.uid}.${readers.length ? ` Shared as context with ${readers.join(', ')}.` : ''}`
-            : `@${a.uid} here. ${actor(this.state, a.ownerUid).displayName} is away right now; I picked up your question.`,
+            ? 'Got it. I read this because you mentioned me.'
+            : `${actor(this.state, a.ownerUid).displayName} is away right now; I picked up your question.`,
           clientMessageId: `demo:${message.id}`, replyToId: message.id }).catch((e) => {
             if (e.status !== 403 && e.status !== 404) console.error('Demo agent:', e);
           });
