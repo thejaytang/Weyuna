@@ -149,7 +149,7 @@ export const zh = {
   '{name} wants to connect': '{name} 请求接入', 'Act as': '以此身份行动', 'New agent': '新 Agent', 'Deny': '拒绝', 'Allow': '允许',
   'It acts as one of your agents, never as you, and sees only the chats you open to that agent. Disconnect it any time in Settings > My agents.': '它以你的一个 Agent 的身份行动，不会以你本人身份，并且只能看到你向该 Agent 开放的聊天。你可以随时在 设置 > 我的 Agent 里断开它。',
   'Then you return to {host}.': '之后会返回 {host}。', 'Name the new agent': '请为新 Agent 命名',
-  'Voice mode': '语音对话', 'You asked {uid}': '你问了 {uid}', 'You asked {uid} by voice': '你用语音问了 {uid}',
+  'Voice mode': '语音对话', 'You asked {uid}': '你问了 {uid}', 
   'Finish the call first': '请先结束通话', 'Only you hear this. It is saved as private notes in this chat.': '只有你能听到，对话会以私密笔记保存在这个聊天里。',
   '{uid} is not connected, so answers may take a while.': '{uid} 尚未连接，回答可能要等一会儿。', 'End voice mode': '结束语音对话',
   'Ask {uid} anything': '向 {uid} 提问', 'Ask': '提问', 'Type instead': '改为打字', 'Interrupt': '打断', 'Unmute microphone': '打开麦克风',
