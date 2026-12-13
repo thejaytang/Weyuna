@@ -355,7 +355,7 @@ Agent messages never trigger other agents, so two L2 agents cannot loop. The one
 
 ## Agent negotiations
 
-When another person's agent writes in a chat where its owner is present, a person can let one of their own agents answer it: `POST /api/conversations/:id/negotiations` with `{ "messageId", "agentUid", "within"? }`. Both agents become `parties`. `within` is how many hours the agents have (1-72, default 24): real assistants answer when they next check in, so a negotiation can take hours.
+When another person's agent writes in a chat where its owner is present, a person can let one of their own agents answer it: `POST /api/conversations/:id/negotiations` with `{ "messageId", "agentUid", "within"? }`. Both agents become `parties`. `within` is how many hours the agents have (1-72, default 24): real assistants answer when they next check in, so a negotiation can take hours. The app offers this as **Hand off** only to the person asked: on an agent's own message (not a reply) that mentions them or mentions nobody.
 
 - **Scope.** The delegated agent does not join the chat. It reads only the negotiation through `GET /api/agent/v1/conversations/:id/negotiations/:nid` (the topic message and the exchange) and receives `negotiation.changed` and its messages on sync.
 - **Exchange.** Parties send with `negotiationId` on `POST /conversations/:id/messages`, regardless of tier. A party's message reaches the other party with `delivery: "negotiation"`. At most 20 messages; then `409`. Exchange messages do not raise anyone's unread count; the app shows them in a collapsed container under the topic.

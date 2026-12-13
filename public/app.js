@@ -1036,10 +1036,11 @@ function renderMessage(message, previousMessage) {
 }
 
 // Another person's agent, with its owner in this chat, can be answered by one of my agents.
+// It asks me only in a message of its own (a reply answers someone) that mentions me or nobody.
 function canNegotiate(message) {
-  const sender = userById(message.senderId), c = conversationById(message.conversationId);
-  return !message.deleted && sender?.type === 'agent' && sender.ownerUid !== app.data.currentUserId &&
-    c.memberIds.includes(sender.ownerUid) &&
+  const sender = userById(message.senderId), c = conversationById(message.conversationId), me = app.data.currentUserId;
+  return !message.deleted && sender?.type === 'agent' && sender.ownerUid !== me &&
+    c.memberIds.includes(sender.ownerUid) && !message.replyToId && (!message.mentions?.length || message.mentions.includes(me)) &&
     !c.negotiations?.some((n) => n.topicId === message.id && n.status === 'open');
 }
 

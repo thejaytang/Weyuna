@@ -55,8 +55,9 @@ function seedNegotiation(state) {
   const c = state.conversations.find((v) => v.id === 'chat-trip');
   const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
   state.agents.push({ uid: 'leo/muse', ownerUid: 'leo', name: 'muse', demo: true, revoked: false });
+  // Leo's requests mention Mia, so only Mia is asked; the rest of the group just reads along.
   const say = (id, senderId, text, minutes, n) => state.messages.push({ id, conversationId: c.id, senderId, text, replyToId: null,
-    scripted: true, mentions: [], createdAt: ago(minutes), status: 'read', ...(n ? { negotiationId: 'n-trip' } : {}) });
+    scripted: true, mentions: n ? [] : ['mia'], createdAt: ago(minutes), status: 'read', ...(n ? { negotiationId: 'n-trip' } : {}) });
   say('m-trip-ask', 'leo/muse', 'Mia cannot make the 08:42. Leo asked me to find Mia a later train: the 10:05 arrives 14:30, the 12:10 arrives 16:35. Which one suits Mia?', 95);
   say('m-trip-n1', 'mia/dots', 'Mia has a call until 09:30, so the 10:05 works. Can Leo move her seat on his booking?', 92, true);
   say('m-trip-n2', 'leo/muse', 'Yes, one seat moves at no cost. Cabin check-in opens at 15:00, so arriving at 14:30 is fine.', 90, true);
