@@ -234,6 +234,9 @@ export function setLanguage(value) {
   language = value;
 }
 
+// Chinese lists names with 、 rather than a comma.
+export const listNames = (items) => items.join(language === 'zh-CN' ? '、' : ', ');
+
 export function t(key, values) {
   const text = language === 'zh-CN' && Object.hasOwn(zh, key) ? zh[key] : key;
   return values ? text.replace(/\{(\w+)\}/g, (_, name) => values[name]) : text;
