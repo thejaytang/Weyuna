@@ -225,16 +225,18 @@ const TIER_ABILITIES = { reply: 'Answers when mentioned', speak: 'Also speaks on
 function openAgentProfile(uid) {
   const a = app.data.agents.find((v) => v.uid === uid);
   if (!a) return;
-  const owner = personName(a.ownerUid), me = app.data.currentUserId;
+  const owner = personName(a.ownerUid), own = a.ownerUid === app.data.currentUserId;
   const chats = app.data.conversations.filter((c) => c.openAgents?.includes(uid));
-  const abilities = [TIER_ABILITIES[a.tier], a.delegate && t('Answers for {name} while they are away', { name: owner }),
-    t('Helps {name} privately: catch-up, explain, translate, draft', { name: owner })].filter(Boolean);
-  openDialog(`${a.ownerUid === me ? `<span class="dialog-kicker">${t('Your agent')}</span>` : ''}
+  // My own agent speaks of me as "you"; who answers for an agent is news only to other people.
+  const abilities = [TIER_ABILITIES[a.tier],
+    a.delegate && (own ? t('Answers for you while you are away') : t('Answers for {name} while they are away', { name: owner })),
+    own ? t('Helps you privately: catch-up, explain, translate, draft') : t('Helps {name} privately: catch-up, explain, translate, draft', { name: owner })].filter(Boolean);
+  openDialog(`${own ? `<span class="dialog-kicker">${t('Your agent')}</span>` : ''}
     <h2>${escapeHtml(agentLabel(uid))}</h2>
     <p class="dialog-subtitle">${escapeHtml([uid, replySpeed(a), a.demo && t('Scripted demo')].filter(Boolean).join(' · '))}</p>
     <h3>${t('What it can do')}</h3><ul class="agent-abilities">${abilities.map((v) => `<li>${escapeHtml(t(v))}</li>`).join('')}</ul>
     <h3>${t('Chats it is in with you')}</h3><p>${chats.map((c) => escapeHtml(conversationView(c).title)).join(' · ') || t('None')}</p>
-    <p class="dialog-subtitle">${escapeHtml(t('{name} answers for what it says and can retract it.', { name: owner }))}</p>`);
+    ${own ? '' : `<p class="dialog-subtitle">${escapeHtml(t('{name} answers for what it says and can retract it.', { name: owner }))}</p>`}`);
 }
 
 function shortByline(message) {
@@ -1863,7 +1865,6 @@ function openConnect() {
 
 // --- Installed app, notifications and the unread badge: the same web app on iOS, Android, Windows and Mac.
 function installNote() {
-  if (standalone()) return 'Installed. Weyuna opens in its own window.';
   if (!isSecureContext) return 'Installing needs a secure address: HTTPS, or localhost on this computer.';
   if (app.installPrompt) return 'Its own window and icon, with unread counts on the icon.';
   return installSteps(platform, browserOf(navigator.userAgent));
@@ -1973,7 +1974,6 @@ function runDemoStep(step) {
 function openStatusEditor() {
   const st = activeStatus(currentUser()), delegate = app.data.agents.find((a) => a.uid === app.data.delegate);
   openDialog(`<h2>${t('Set your status')}</h2>
-    <p class="dialog-subtitle">${t('People see it in your chats and in Contacts.')}</p>
     <form id="status-form" class="outcome-form">
       <label>${t('Status')}<input class="form-input" name="text" maxlength="80" required value="${escapeHtml(st?.text || '')}" placeholder="${escapeHtml(t('In calls'))}"></label>
       <label>${t('Clear after')}<select class="form-input" name="clear">
