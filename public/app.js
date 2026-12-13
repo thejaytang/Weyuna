@@ -552,7 +552,9 @@ function renderConversationList() {
     });
 
   // Interrupt only for a decision: a message one of my agents is holding for my approval. Everything else waits in My agents.
-  const held = app.data.messages.filter((m) => m.held && !m.deleted && userById(m.senderId)?.ownerUid === app.data.currentUserId);
+  // On a computer the chat open beside the list already shows its held messages, so only other chats count.
+  const held = app.data.messages.filter((m) => m.held && !m.deleted && userById(m.senderId)?.ownerUid === app.data.currentUserId &&
+    (phoneLayout() || m.conversationId !== app.activeConversationId));
   elements.conversationList.innerHTML = (held.length ? `<button class="agent-review" data-review-held="${escapeHtml(held[0].id)}">
       ${escapeHtml(t(held.length === 1 ? '{count} message from your agent needs your approval' : '{count} messages from your agents need your approval', { count: held.length }))}</button>` : '') +
     (conversations.length
