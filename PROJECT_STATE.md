@@ -74,9 +74,10 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 65 | (parallel agent, Chinese) No English left in the Chinese interface's toasts, join errors or the four server refusals people can reach; nine duplicate keys whose later copy won are removed (mg-zh-errors, 5 checks). | 178 | 803 |
 | 66 | (parallel agent, other people's view) Coordination cards say "you" plainly: "Waiting for you and Leo Martin to confirm" (等待 你和Leo Martin 确认) instead of "Leo Martin, you", and "Stopped by you". The expiry note drops a sentence the request's own buttons already say, and is written in its owner's language (mf-expiry 7, mf-retry 8 checks). | 178 | 803 |
 | 67 | (parallel agent, contrast) Light-theme faint text (times, handles, the join page's small print) goes from about 2.7:1 to at least 4.5:1, and the light Delete button to 4.8:1. Avatar initials pick near-black or white from the colour's brightness (worst case 2.1:1 to 4.54:1, both themes). Chinese name lists use 、; the "waiting for you and …" sentence keeps its "and" (mg-light, 10 checks). | 178 | 803 |
+| 68 | (user decision, calls agent) A minimised call shows one **Return to call** bar at the top ("Return to call · Ava Chen · 00:42"); tapping it brings the call back. The app moves down instead of being covered, the bar's time is not announced every second, and it meets contrast in both themes. The minimise toast and its strings are gone (mc-minimise, 28 checks). | 178 | 803 |
 
 Decisions taken by the user on 2026-12-13:
-- A running call that is minimised gets a slim **Return to call** bar at the top (in progress, calls agent). It replaces the minimise toast.
+- A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
 - **Catch up on n new** keeps opening the Ask menu. Acting directly would hide **Talk to {agent}** until the catch-up is done.
 
 ## 2026-12-10: Coordination layer, local part (M8)
