@@ -523,7 +523,7 @@ button:disabled {
   width: 150px;
   height: 150px;
   place-items: center;
-  margin-bottom: 18px;
+  margin-bottom: 32px;
 }
 
 .empty-chat-art img {
@@ -544,20 +544,6 @@ button:disabled {
 .orbit-two {
   width: 166px;
   height: 166px;
-}
-
-.empty-chat h2 {
-  margin: 0;
-  font-size: 24px;
-  letter-spacing: -0.04em;
-}
-
-.empty-chat p {
-  max-width: 360px;
-  margin: 10px 0 24px;
-  color: var(--text-soft);
-  font-size: 14px;
-  line-height: 1.7;
 }
 
 .primary-button,
