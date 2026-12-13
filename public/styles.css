@@ -1503,12 +1503,6 @@ button:disabled {
 .contact-card-copy small { overflow: hidden; color: var(--text-soft); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 
 
-.contact-card > svg {
-  width: 16px;
-  height: 16px;
-  color: var(--text-faint);
-}
-
 .call-log {
   display: grid;
   gap: 5px;
