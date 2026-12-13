@@ -2455,7 +2455,7 @@ function currentCall() {
 function showCallScreen(call, label) {
   const view = conversationView(conversationById(call.conversationId));
   elements.callName.textContent = view.title;
-  elements.callTimer.textContent = label;
+  elements.callTimer.textContent = elements.liveRegion.textContent = label;
   elements.callAvatar.textContent = view.initials;
   elements.callAvatar.style.setProperty('--call-color', safeColor(view.color));
   elements.callScreen.classList.toggle('is-video', call.type === 'video');
@@ -2511,6 +2511,7 @@ function markConnected() {
   app.call.connectedAt = Date.now();
   clearTimeout(app.call.ringTimeout);
   elements.callTimer.textContent = formatDuration(0);
+  elements.liveRegion.textContent = t('Call started');
   app.callTimer = setInterval(() => {
     if (app.call) elements.callTimer.textContent = formatDuration(Math.floor((Date.now() - app.call.connectedAt) / 1000));
   }, 1000);
