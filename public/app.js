@@ -2154,13 +2154,10 @@ async function deleteMessage(messageId) {
 function openForwardDialog(messageId) {
   const message = messageById(messageId);
   if (!message || message.deleted) return;
+  // Only other chats: in this one, Reply already brings a message back. A name and a face are enough to pick one.
   const conversations = app.data.conversations
-    .filter((conversation) => !conversation.archived)
-    .sort((a, b) => {
-      if (a.id === app.activeConversationId) return -1;
-      if (b.id === app.activeConversationId) return 1;
-      return a.title.localeCompare(b.title);
-    });
+    .filter((conversation) => !conversation.archived && conversation.id !== message.conversationId)
+    .sort((a, b) => a.title.localeCompare(b.title));
   openDialog(`
     <h2>${t("Forward message")}</h2>
     <p class="dialog-subtitle">${escapeHtml(previewForMessage(message))}</p>
@@ -2171,11 +2168,7 @@ function openForwardDialog(messageId) {
           return `
             <button class="contact-card" data-forward-target="${escapeHtml(conversation.id)}" data-forward-message="${escapeHtml(message.id)}">
               ${avatarMarkup(view)}
-              <span class="contact-card-copy">
-                <strong>${escapeHtml(view.title)}</strong>
-                <small>${escapeHtml(view.status)}</small>
-              </span>
-              ${icon('forward')}
+              <span class="contact-card-copy"><strong>${escapeHtml(view.title)}</strong></span>
             </button>`;
         })
         .join('')}
@@ -2266,8 +2259,11 @@ function renderMentionPicker() {
   list.innerHTML = rows.map((r, i) => `<button type="button" role="option" tabindex="-1" aria-selected="false"
     id="mention-opt-${i}" data-uid="${escapeHtml(r.uid)}" ${r.branch ? 'data-branch' : ''} ${r.disabled ? 'disabled aria-disabled="true"' : ''}>
     <strong>${escapeHtml(r.label)}</strong><small>${escapeHtml(r.note)}</small></button>`).join('');
-  element('mention-hint').textContent = total > rows.length ? t('{count} of {total} · Keep typing to narrow the list', { count: rows.length, total }) :
-    t(total ? 'Type a name or account · ↑ ↓ to choose · Enter to select' : 'No matches in this chat');
+  // The list shows how to use it; the hint speaks only when the list is cut short or empty.
+  const hint = element('mention-hint');
+  hint.textContent = total > rows.length ? t('{count} of {total} · Keep typing to narrow the list', { count: rows.length, total })
+    : total ? '' : t('No matches in this chat');
+  hint.hidden = !hint.textContent;
   picker.dataset.query = token.query;
   picker.hidden = false;
   element('mention-button').setAttribute('aria-expanded', 'true');
@@ -2960,8 +2956,9 @@ function bindStaticEvents() {
     if (action === 'reaction-picker') openReactionPicker(actionButton, message.id);
     if (action === 'more') {
       const who = speaker(message), id = escapeHtml(message.id);
+      const elsewhere = app.data.conversations.some((c) => !c.archived && c.id !== message.conversationId);
       openPopover(actionButton, [
-        `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>`,
+        elsewhere ? `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>` : '',
         `<button class="menu-item" data-menu-action="save" data-message-id="${id}">${icon('bookmark')}${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}</button>`,
         who.canEdit ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('edit')}${t('Edit')}</button>` : '',
         who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('trash')}${t(who.role ? 'Retract' : 'Delete')}</button>` : '',

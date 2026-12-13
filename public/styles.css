@@ -1006,6 +1006,8 @@ button:disabled {
 .emoji-anchor {
   position: relative;
 }
+/* Touch screens: the on-screen keyboard has its own emoji key. */
+@media (pointer: coarse) { .emoji-anchor { display: none; } }
 
 .emoji-tray {
   position: absolute;
@@ -1486,12 +1488,6 @@ button:disabled {
 .contact-card-copy strong { font-size: 15px; font-weight: 600; }
 .contact-card-copy small { overflow: hidden; color: var(--text-soft); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 
-
-.contact-card > svg {
-  width: 16px;
-  height: 16px;
-  color: var(--text-faint);
-}
 
 .call-log {
   display: grid;

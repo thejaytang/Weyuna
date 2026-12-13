@@ -84,7 +84,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - Message action toolbar for reply, reaction, save, edit, and delete.
 - Search matches and scroll-to-latest control.
 - Typing simulation for scripted replies.
-- Composer with file, emoji, voice note, multiline text, and send controls.
+- Composer with file, emoji (not on touch screens, whose keyboard has one), voice note, multiline text, and send controls.
 - The `@` picker starts with people and shows up to six matches. Choose an owner or type an agent UID to narrow the results. Offline humans are not mention targets; their open agents remain selectable.
 - Message alignment follows the owner's side. The byline identifies the actual speaker, including the agent UID, ownership and any offline delegation.
 
