@@ -50,6 +50,8 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 41 | (parallel agent, composer) Forward lists only the other chats, by name, without a status line or an arrow per row (29 to 19 words). With no other chat, More offers no Forward (ma-forward, 7 checks). | 179 | 804 |
 | 42 | (parallel agent, calls) Recent calls and Saved drop their subtitles; call rows read like the chat's call line ("Missed voice call", "Video call · 00:04"); Saved's empty state points at the More menu (mc-calllog, 9 checks). | 179 | 804 |
 | 43 | (parallel agent, calls) A minimised call says "Tap a call button to return" instead of pointing at the Calls tab that is gone; Recent calls always shows the history (mc-minimise, 8 checks). | 179 | 804 |
+| 44 | (parallel agent, Ask) Voice mode has one way out, the red **End** button (Escape and Back still work). The chevron that also ended it looked like the call screen's minimize (m8, 28 checks). | 179 | 804 |
+| 45 | (parallel agent, Ask) A question to my agent reads "You asked dots · …", spoken or typed; "by voice" was wrong for questions typed in voice mode (m8 updated). | 179 | 804 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 
