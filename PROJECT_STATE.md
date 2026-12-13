@@ -72,6 +72,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 63 | (parallel agent, dark mode) In the dark theme, New chat's people are plain rows instead of grey browser buttons with an unreadable handle (1.1:1), and faint text (times, handles, labels) reaches at least 4.5:1 on dialogs and incoming bubbles (mg-dark, 5 checks). | 178 | 803 |
 | 64 | (parallel agent, Chinese) Chinese uses one word per thing: Agent, 助手, 聊天, 代答, 纪要, and “” quotes; 50 values changed, main's newer strings included (mg-zh-terms, 5 checks). | 178 | 803 |
 | 65 | (parallel agent, Chinese) No English left in the Chinese interface's toasts, join errors or the four server refusals people can reach; nine duplicate keys whose later copy won are removed (mg-zh-errors, 5 checks). | 178 | 803 |
+| 66 | (parallel agent, other people's view) Coordination cards say "you" plainly: "Waiting for you and Leo Martin to confirm" (等待 你和Leo Martin 确认) instead of "Leo Martin, you", and "Stopped by you". The expiry note drops a sentence the request's own buttons already say, and is written in its owner's language (mf-expiry 7, mf-retry 8 checks). | 178 | 803 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 
