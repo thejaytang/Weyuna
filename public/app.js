@@ -445,7 +445,8 @@ function renderConversationRow(conversation, hit) {
     ? `${shortByline(message)}: ` : '';
   const preview = `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
   const metaTime = message ? formatListTime(message.createdAt) : '';
-  const active = conversation.id === app.activeConversationId;
+  // A phone shows the list only while no chat is open, so no row is the open one there.
+  const active = conversation.id === app.activeConversationId && !phoneLayout();
   const kindIcon =
     conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon') : '';
   const muted = !hit && conversation.muted ? icon('volume-off') : '';
