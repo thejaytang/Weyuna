@@ -319,7 +319,7 @@ button:disabled {
 .new-chat-button { color: var(--surface); background: var(--text); }
 .new-chat-button:hover { color: var(--surface); background: var(--text); opacity: 0.88; }
 .search-box { display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px; color: var(--text-faint); border: 1px solid transparent; border-radius: 12px; background: var(--surface-hover); transition: border 150ms ease, background 150ms ease, box-shadow 150ms ease; }
-.search-box:focus-within { border-color: var(--border-strong); background: var(--surface-raised); box-shadow: 0 0 0 3px var(--accent-soft); }
+.search-box:focus-within { border-color: var(--border-strong); background: var(--surface-raised); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); }
 
 
 .search-box svg {
