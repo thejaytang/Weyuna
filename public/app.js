@@ -45,7 +45,6 @@ const iconPaths = {
   link: '<path d="M10 13a5 5 0 0 0 7.07.07l3-3A5 5 0 0 0 13 3L11.3 4.7M14 11a5 5 0 0 0-7.07-.07l-3 3A5 5 0 0 0 11 21l1.7-1.7"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
-  volume: '<path d="M11 5 6 9H2v6h4l5 4ZM15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/>',
   'check-circle': '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
   alert: '<path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
   download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
@@ -630,12 +629,13 @@ function attachmentMarkup(attachment) {
   if (type.startsWith('image/') && !type.includes('svg')) {
     return `<a class="message-attachment" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></a>`;
   }
+  // The file name already ends in its type, so the line under it is only the size, as in the composer.
   return `
     <a class="message-attachment file-attachment" href="${escapeHtml(attachment.url)}" download="${name}">
-      <span class="file-attachment-icon">${icon(type.startsWith('audio/') ? 'volume' : 'file')}</span>
+      <span class="file-attachment-icon">${icon('file')}</span>
       <span class="file-attachment-copy">
         <strong>${name}</strong>
-        <small>${escapeHtml(formatSize(attachment.size))} · ${escapeHtml(type.split('/')[1] || 'file')}</small>
+        <small>${escapeHtml(formatSize(attachment.size))}</small>
       </span>
     </a>`;
 }
@@ -946,6 +946,7 @@ function renderMessage(message, previousMessage) {
     ...[...new Set([request?.assist.targetId, ...(message.cites || [])])].map(messageById).filter(Boolean).map((m) => `<button class="cite-chip" data-jump-message="${escapeHtml(m.id)}">${escapeHtml(`${shortByline(m)}: ${previewForMessage(m)}`)}</button>`),
     request?.assist.kind === 'draft' ? `<button class="primary-button small" data-use-draft="${escapeHtml(message.id)}">${t('Use draft')}</button>` : '',
   ].join('') : '';
+  // An emoji on its own already means one person; the count starts at two.
   const reactions = (message.reactions || [])
     .filter((reaction) => reaction.userIds.length)
     .map(
@@ -957,7 +958,7 @@ function renderMessage(message, previousMessage) {
           data-emoji="${escapeHtml(reaction.emoji)}"
           aria-label="${escapeHtml(t('React {emoji}', { emoji: reaction.emoji }))}"
         >
-          <span>${escapeHtml(reaction.emoji)}</span><small>${reaction.userIds.length}</small>
+          <span>${escapeHtml(reaction.emoji)}</span>${reaction.userIds.length > 1 ? `<small>${reaction.userIds.length}</small>` : ''}
         </button>`,
     )
     .join('');

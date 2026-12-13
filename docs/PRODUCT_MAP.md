@@ -29,7 +29,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Channels | Create and read channel timeline | Implemented | Any member can post; no administrator model; no agents |
 | Message lifecycle | Send, reply, edit, delete, read state from read positions, typing | Implemented | Mutual read-receipt switch; typing has no switch |
 | Forwarding | Forward text and attachments to another conversation | Implemented | Local copy with visible source attribution |
-| Reactions | Add/remove emoji reaction, aggregate count | Implemented | Fixed picker |
+| Reactions | Add/remove emoji reaction; a count from two people on | Implemented | Fixed picker |
 | Saved messages | Save/remove and personal collection | Implemented | No folders or cloud identity |
 | Attachments | Image/file selection, preview, persistence | Implemented | Data URLs, 3 MB per file |
 | Search | Conversations, people, messages, in-chat match | Implemented | In-memory matching, not a search index |
