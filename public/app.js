@@ -832,7 +832,8 @@ function outcomeState(o) {
 }
 
 function outcomeMeta(o) {
-  return [o.assignee && t('Owner: {name}', { name: personName(o.assignee) }),
+  // A task its owner finished names them once, in "Done by".
+  return [o.assignee && !(o.status === 'done' && o.doneBy === o.assignee) && t('Owner: {name}', { name: personName(o.assignee) }),
     o.due && t(o.kind === 'task' ? 'Due {time}' : 'When: {time}', { time: formatFullDate(o.due) })].filter(Boolean).join(' · ');
 }
 
