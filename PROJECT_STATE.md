@@ -61,6 +61,9 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 52 | (parallel agent, chat top) The agent strip shows only where an agent reads the chat, something is agreed, or the viewer can change something. "Only people here" and an **Agents** button that led to "Add an agent first" are gone for people without agents (mi-strip, 8 checks). | 178 | 803 |
 | 53 | (parallel agent, chat top) A reply time is said only once one has been measured: no "No replies yet" in headers or agent profiles (mi-replytime, 4 checks; m4 updated). | 178 | 803 |
 | 54 | (parallel agent, details) The details pane drops counts the header already shows or contradicts ("Members 4" under "2,840 subscribers"); shared media shows a count only beyond the six pictures shown (mi-details, 4 checks). | 178 | 803 |
+| 55 | (parallel agent, Ask) With the interface in Chinese, the demo agent's catch-up, explain, draft and translate answers are in Chinese; the translate answer names the language instead of "Demo agent: translation into zh-CN" (unit test extended). | 179 | 804 |
+| 56 | (parallel agent, calls) The call screen has one status line under the name: "Ringing..." or "Connecting...", then the time. "Connected" repeated the timer, and the agent's brief sat on top of the caller's name in video calls; it now stacks under the name (m1 updated). | 179 | 804 |
+| 57 | (parallel agent, onboarding) The signed-out consent page follows the browser's language and is a heading and two buttons: no repeated "Weyuna" label or a line repeating the buttons (20 to 8 words; md-consent, 12 checks). | 179 | 804 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 
