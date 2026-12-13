@@ -96,7 +96,7 @@
   --border-strong: #3a3935;
   --text: #ecebe7;
   --text-soft: #a9a49b;
-  --text-faint: #77736b;
+  --text-faint: #8f8a82; /* 4.5:1 on dialogs and incoming bubbles */
   --message-out: #ecebe7;
   --message-out-text: #1a1a18;
   --message-in: #232321;
@@ -818,7 +818,7 @@ button:disabled {
 
 
 .is-outgoing .file-attachment {
-  background: rgb(255 255 255 / 10%);
+  background: color-mix(in srgb, var(--message-out-text) 10%, transparent);
 }
 .file-attachment-icon { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border-radius: 9px; background: var(--surface-raised); }
 .file-attachment-icon svg { width: 18px; height: 18px; color: var(--text-soft); }
@@ -834,7 +834,7 @@ button:disabled {
 .file-attachment-copy small { opacity: 0.75; font-size: 12px; }
 
 .message-meta { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 2px; color: var(--text-faint); font-size: 11.5px; line-height: 1; }
-.is-outgoing .message-meta { color: color-mix(in srgb, var(--message-out-text) 60%, transparent); }
+.is-outgoing .message-meta { color: color-mix(in srgb, var(--message-out-text) 65%, transparent); }
 
 
 .message-meta svg {
@@ -1371,8 +1371,10 @@ button:disabled {
   min-height: 51px;
   padding: 6px 8px;
   cursor: pointer;
+  text-align: start;
   border: 1px solid transparent;
   border-radius: 11px;
+  background: none;
 }
 
 .member-option:hover {
@@ -1650,7 +1652,7 @@ button:disabled {
 .simulation-note {
   z-index: 1;
   margin-top: 28px;
-  color: rgb(255 255 255 / 43%);
+  color: rgb(255 255 255 / 50%);
   font-size: 12px;
 }
 
