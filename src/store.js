@@ -1185,9 +1185,8 @@ export class Store {
     if (!query) return { conversations: [], users: [], messages: [] };
     const snapshot = this.snapshot();
     const conversations = snapshot.conversations.filter(
-      (conversation) =>
-        !conversation.archived &&
-        `${conversation.title} ${conversation.description || ''}`.toLowerCase().includes(query),
+      // Archived chats stay searchable: search is the way back to one.
+      (conversation) => `${conversation.title} ${conversation.description || ''}`.toLowerCase().includes(query),
     );
     const users = this.state.users.filter((user) =>
       `${user.name} @${user.username} ${user.bio || ''}`.toLowerCase().includes(query),

@@ -52,6 +52,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 43 | (parallel agent, calls) A minimised call says "Tap a call button to return" instead of pointing at the Calls tab that is gone; Recent calls always shows the history (mc-minimise, 8 checks). | 179 | 804 |
 | 44 | (parallel agent, Ask) Voice mode has one way out, the red **End** button (Escape and Back still work). The chevron that also ended it looked like the call screen's minimize (m8, 28 checks). | 179 | 804 |
 | 45 | (parallel agent, Ask) A question to my agent reads "You asked dots · …", spoken or typed; "by voice" was wrong for questions typed in voice mode (m8 updated). | 179 | 804 |
+| 46 | Search finds archived chats too, so there is a way back to an archived group without adding an Archived section; opening one brings it back to the list. Three filters removed (server search, the instant local search and the result list); unit test extended. | 179 | 804 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 

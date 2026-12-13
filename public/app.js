@@ -484,9 +484,7 @@ function renderConversationRow(conversation, hit) {
 }
 
 function renderSearchResults() {
-  const conversationResults = app.searchResults.conversations.filter(
-    (conversation) => !conversation.archived,
-  );
+  const conversationResults = app.searchResults.conversations;
   const resultMarkup = [];
   if (conversationResults.length) {
     resultMarkup.push(`<div class="list-section-label">${t("Conversations")}</div>`);
@@ -2673,7 +2671,6 @@ function handleSearchInput() {
   app.searchResults = {
     conversations: app.data.conversations.filter(
       (conversation) =>
-        !conversation.archived &&
         `${conversation.title} ${conversation.description || ''}`
           .toLowerCase()
           .includes(query.toLowerCase()),

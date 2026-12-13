@@ -206,7 +206,7 @@ test('an assistant makes a request link; someone new sees the request, joins, an
   assert.deepEqual((await state(mia)).agents.find((a) => a.uid === 'mia/dots').links, []);
 });
 
-test('a new message brings an archived chat back unless it is muted', async (t) => {
+test('a new message brings an archived chat back unless it is muted; search still finds it', async (t) => {
   const { ava, mia, state } = await fixture(t);
   const prefs = async (id) => (await state(mia)).conversations.find((c) => c.id === id);
   await mia('/conversations/chat-mia', 'PATCH', { archived: true });
@@ -215,4 +215,6 @@ test('a new message brings an archived chat back unless it is muted', async (t) 
   await ava('/conversations/chat-studio/messages', 'POST', { text: 'Standup notes are up' });
   assert.equal((await prefs('chat-mia')).archived, false);
   assert.equal((await prefs('chat-studio')).archived, true);
+  const found = await (await mia('/search?q=product%20studio')).json();
+  assert.deepEqual(found.conversations.map((c) => c.id), ['chat-studio'], 'search is the way back to an archived chat');
 });
