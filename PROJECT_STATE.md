@@ -69,6 +69,9 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 60 | (parallel agent, settings) Set your status: the Busy checkbox sits beside its label, and the subtitle the Settings row already says is gone (33 to 24 words). A dead branch of the install note is removed (mi-status, 9 checks). | 178 | 803 |
 | 61 | (parallel agent, agent profile) My own agent's profile says "Answers for you while you are away" instead of my name in the third person, and drops "Mia Laurent answers for what it says" ("Your agent" already says whose it is; 53 to 39 words; mi-ownagent, 5 checks). | 178 | 803 |
 | 62 | (parallel agent, calls) A screen reader hears the call's state ("Ringing...", "Call started") instead of the timer every second: the call screen is no longer one live region (mc-callscreen, 33 checks, including the brief not covering the caller's name). | 178 | 803 |
+| 63 | (parallel agent, dark mode) In the dark theme, New chat's people are plain rows instead of grey browser buttons with an unreadable handle (1.1:1), and faint text (times, handles, labels) reaches at least 4.5:1 on dialogs and incoming bubbles (mg-dark, 5 checks). | 178 | 803 |
+| 64 | (parallel agent, Chinese) Chinese uses one word per thing: Agent, 助手, 聊天, 代答, 纪要, and “” quotes; 50 values changed, main's newer strings included (mg-zh-terms, 5 checks). | 178 | 803 |
+| 65 | (parallel agent, Chinese) No English left in the Chinese interface's toasts, join errors or the four server refusals people can reach; nine duplicate keys whose later copy won are removed (mg-zh-errors, 5 checks). | 178 | 803 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 
