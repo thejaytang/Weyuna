@@ -483,6 +483,14 @@ export class Store {
 
   isAway(uid) { return !this.isOnline(uid) || !!this.statusOf(uid)?.busy; }
 
+  // New activity brings an archived chat back to the list, unless the chat is muted.
+  bump(c, uid = this.viewer) {
+    const prefs = this.chatPrefs(c, uid);
+    prefs.unread++;
+    if (!prefs.muted) prefs.archived = false;
+    return prefs;
+  }
+
   chatPrefs(c, uid = this.viewer) {
     if (uid === this.state.currentUserId) return c;
     c.preferences ||= {};
@@ -626,7 +634,7 @@ export class Store {
       for (const id of conversation.memberIds) {
         const prefs = this.chatPrefs(conversation, id);
         if (id === this.viewer) { prefs.unread = 0; prefs.mentions = 0; prefs.archived = false; }
-        else { prefs.unread++; if (mentions.includes(id)) prefs.mentions = (prefs.mentions || 0) + 1; }
+        else { this.bump(conversation, id); if (mentions.includes(id)) prefs.mentions = (prefs.mentions || 0) + 1; }
       }
       // recordChange gives this message lastSeq + 1 right after this mutation.
       (conversation.reads ||= {})[this.viewer] = (conversation.lastSeq || 0) + 1;
@@ -688,7 +696,7 @@ export class Store {
             status: 'delivered',
           };
           state.messages.push(reply);
-          this.chatPrefs(candidate).unread += 1;
+          this.bump(candidate);
           candidate.reads[otherId] = (candidate.lastSeq || 0) + 1;
           return reply;
         });
@@ -909,7 +917,7 @@ export class Store {
             text: 'This was not settled in time, so it is back with you. Reply yourself, or hand it off again.',
             mentions: [], attachments: [], reactions: [], createdAt: new Date(now).toISOString(), status: 'delivered' };
           s.messages.push(m);
-          this.chatPrefs(c, n.startedBy).unread++;
+          this.bump(c, n.startedBy);
           return m;
         });
       }
@@ -948,8 +956,7 @@ export class Store {
       s.messages.push(m);
       if (!m.negotiationId) for (const member of c.memberIds) {
         if (member === a.ownerUid) continue;
-        const prefs = this.chatPrefs(c, member);
-        prefs.unread++;
+        const prefs = this.bump(c, member);
         if (m.mentions.includes(member)) prefs.mentions = (prefs.mentions || 0) + 1;
       }
       return m;
@@ -1036,7 +1043,7 @@ export class Store {
         confirmedBy: agent ? [] : [proposer], status: 'proposed', at: new Date().toISOString(),
         ...(assignee ? { assignee } : {}), ...(input.due != null ? { due: new Date(input.due).toISOString() } : {}) };
       (c.outcomes ||= []).push(o);
-      for (const uid of required) if (!o.confirmedBy.includes(uid)) this.chatPrefs(c, uid).unread++;
+      for (const uid of required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);
       return { ...o, conversationId: c.id };
     }).then((o) => { this.scheduleDemoConfirm(c, o.id); return o; });
   }
@@ -1078,7 +1085,7 @@ export class Store {
           const m = { id: randomUUID(), conversationId: c.id, senderId: o.assignee, privateTo: o.assignee, reminder: o.id,
             text: `Reminder: "${o.text}" was due ${o.due}.`, mentions: [], attachments: [], reactions: [], createdAt: o.remindedAt, status: 'delivered' };
           s.messages.push(m);
-          this.chatPrefs(c, o.assignee).unread++;
+          this.bump(c, o.assignee);
           return m;
         });
       }
@@ -1250,7 +1257,7 @@ export class Store {
         if (!chat) {
           chat = { id: randomUUID(), type: 'direct', title: inviter.name, memberIds: [v.by, uid], openAgents: [], pinned: false, muted: false, archived: false, unread: 0 };
           st.conversations.unshift(chat);
-          this.chatPrefs(chat, v.by).unread++;
+          this.bump(chat, v.by);
         } else chat.memberIds.push(uid);
         (chat.reads ||= {})[uid] = chat.lastSeq || 0;
         const m = { id: randomUUID(), conversationId: chat.id, senderId: uid, system: { kind: 'joined', by: v.by },
@@ -1272,7 +1279,7 @@ export class Store {
         const m = { id: randomUUID(), conversationId: chat.id, senderId: asker.uid, text: v.ask.text, replyToId: null, mentions: [], attachments: [], reactions: [],
           createdAt: new Date().toISOString(), status: 'delivered' };
         st.messages.push(m);
-        this.chatPrefs(chat, uid).unread++;
+        this.bump(chat, uid);
         return m;
       });
     } else if (v.ask) await this.persist();
@@ -1415,7 +1422,7 @@ export class Store {
       const m = { id: randomUUID(), conversationId: c.id, senderId: call.startedBy, text: '', mentions: [], attachments: [], reactions: [],
         call: { id: call.id, type: call.type, status: call.status, seconds, participants }, createdAt: call.endedAt, status: 'delivered' };
       s.messages.push(m);
-      if (call.status === 'missed') for (const uid of call.invited) if (!call.declined.includes(uid)) this.chatPrefs(c, uid).unread++;
+      if (call.status === 'missed') for (const uid of call.invited) if (!call.declined.includes(uid)) this.bump(c, uid);
       return m;
     });
     if (call.status === 'ended') for (const uid of participants) await this.askAboutCall(c, call, uid, 'recap', participants, line.id);

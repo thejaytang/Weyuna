@@ -43,6 +43,13 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 34 | (parallel agent, chat list) Search hits show their own message, sender and time instead of the chat's badges (me-search). | 188 | 803 |
 | 35 | (parallel agent, onboarding) Connect your assistant: one button, without the step the consent page already asks. Rounds 29–35 were merged from parallel agents; their unfinished, unverified work was left out. | 188 | 803 |
 | 36 | (user decision: option 2) The rail and the phone tab bar keep Chats, Contacts and Settings; **Recent calls** and **Saved messages** move into Settings as two rows. Both still work as before. The phone tab bar spreads its three tabs evenly (m20, 7 checks). Controls 188 to 180; words 803 to 811, from the two new Settings rows. | 180 | 811 |
+| 37 | (parallel agent, onboarding) Sign-in says only what to tap: no "local .key file printed by the server" line or "You can switch in Settings"; the newcomer's sign-in file row is shorter; the devices page no longer points at a missing Settings > App (md-signin, 6 checks). | 180 | 804 |
+| 38 | (parallel agent, chat list) Each empty state says one thing: "Nothing here yet", "No results", and with no chat open the logo and **New conversation**. The Chats badge and the page title skip archived chats, which the list does not show (me-empty, 8 checks). | 180 | 804 |
+| 39 | A new message, a request to confirm, a reminder or a missed call brings an archived chat back to the list, unless it is muted. Before, an archived chat with new messages stayed out of sight, and after round 38 it left no badge either. One store helper raises unread counts, so every path behaves the same (new unit test). | 180 | 804 |
+| 40 | (parallel agent, composer) No emoji button on touch screens, whose keyboards have one; the @ list drops its key hints and speaks only when cut short or empty (ma-keyboard, 8 checks). | 179 | 804 |
+| 41 | (parallel agent, composer) Forward lists only the other chats, by name, without a status line or an arrow per row (29 to 19 words). With no other chat, More offers no Forward (ma-forward, 7 checks). | 179 | 804 |
+| 42 | (parallel agent, calls) Recent calls and Saved drop their subtitles; call rows read like the chat's call line ("Missed voice call", "Video call · 00:04"); Saved's empty state points at the More menu (mc-calllog, 9 checks). | 179 | 804 |
+| 43 | (parallel agent, calls) A minimised call says "Tap a call button to return" instead of pointing at the Calls tab that is gone; Recent calls always shows the history (mc-minimise, 8 checks). | 179 | 804 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 

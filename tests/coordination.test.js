@@ -205,3 +205,14 @@ test('an assistant makes a request link; someone new sees the request, joins, an
   assert.equal((await call(`/invites/${unused}`)).status, 404, 'a cancelled link no longer opens');
   assert.deepEqual((await state(mia)).agents.find((a) => a.uid === 'mia/dots').links, []);
 });
+
+test('a new message brings an archived chat back unless it is muted', async (t) => {
+  const { ava, mia, state } = await fixture(t);
+  const prefs = async (id) => (await state(mia)).conversations.find((c) => c.id === id);
+  await mia('/conversations/chat-mia', 'PATCH', { archived: true });
+  await mia('/conversations/chat-studio', 'PATCH', { archived: true, muted: true });
+  await ava('/conversations/chat-mia/messages', 'POST', { text: 'Still on for Friday?' });
+  await ava('/conversations/chat-studio/messages', 'POST', { text: 'Standup notes are up' });
+  assert.equal((await prefs('chat-mia')).archived, false);
+  assert.equal((await prefs('chat-studio')).archived, true);
+});
