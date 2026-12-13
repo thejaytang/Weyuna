@@ -1,5 +1,5 @@
 import { mentionAt, mentionChoices, speakerView } from './chat-view.js';
-import { bindShell, language, setLanguage, t } from './i18n.js';
+import { bindShell, language, listNames, setLanguage, t } from './i18n.js';
 import { PLATFORMS, browserOf, installSteps, platformOf, shortcut } from './platform.js';
 import { Voice } from './voice.js';
 
@@ -156,6 +156,12 @@ function safeColor(value) {
   return /^#[0-9a-f]{6}$/i.test(value || '') ? value : '#6877df';
 }
 
+// Initials need 4.5:1 on any avatar colour: near-black on light colours, white on dark ones (WCAG luminance).
+function avatarInk(color) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.19 ? '#111110' : '#ffffff';
+}
+
 function currentUser() {
   return app.data?.users.find((user) => user.id === app.data.currentUserId);
 }
@@ -299,7 +305,7 @@ function avatarMarkup(view, extraClass = '') {
   const color = safeColor(view.color);
   const online = view.online ? '<span class="avatar-online"></span>' : '';
   const round = view.round ? ' round' : '';
-  return `<span class="avatar${round} ${extraClass}" style="--avatar-color:${color}">${initials}${online}</span>`;
+  return `<span class="avatar${round} ${extraClass}" style="--avatar-color:${color};color:${avatarInk(color)}">${initials}${online}</span>`;
 }
 
 function formatNumber(value) {
@@ -584,6 +590,7 @@ function renderHeader() {
   elements.chatAvatar.innerHTML = avatarMarkup(view).replace('<span class="avatar', '<span class="avatar');
   elements.chatAvatar.className = `avatar${view.round ? ' round' : ''}`;
   elements.chatAvatar.style.setProperty('--avatar-color', safeColor(view.color));
+  elements.chatAvatar.style.color = avatarInk(safeColor(view.color));
   elements.chatAvatar.textContent = view.initials;
   if (view.online) {
     const online = document.createElement('span');
@@ -1016,7 +1023,7 @@ function renderMessage(message, previousMessage) {
       ${
         outgoing
           ? ''
-          : `<span class="message-author-avatar" style="background:${safeColor(sender?.color)}">${escapeHtml(sender?.avatar || '?')}</span>`
+          : `<span class="message-author-avatar" style="background:${safeColor(sender?.color)};color:${avatarInk(safeColor(sender?.color))}">${escapeHtml(sender?.avatar || '?')}</span>`
       }
       <div class="message-body-wrap">
         ${isNewGroup || who.role ? `<div class="message-author">${sender?.type === 'agent' ? `<button class="author-link" data-agent-profile="${escapeHtml(sender.id)}">${escapeHtml(who.name)}</button>` : `<strong>${escapeHtml(who.name)}</strong>`}
@@ -1066,7 +1073,7 @@ function renderNegotiation(c, n) {
     : n.status === 'expired' ? t('Not settled in time')
     : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy }))
     : outcome ? ''
-    : pending.length ? t('Waiting for {names} to confirm', { names: pending.join(', ') }) : t('Confirmed by both');
+    : pending.length ? t('Waiting for {names} to confirm', { names: listNames(pending) }) : t('Confirmed by both');
   return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">
     <header><strong>${escapeHtml(n.parties.map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
     ${outcome ? renderOutcome(outcome) : n.summary ? `<p class="negotiation-summary">${escapeHtml(n.summary)}</p>` : ''}
@@ -2233,7 +2240,7 @@ function renderAgentStrip(c) {
   strip.hidden = !ids.length && !agreed && !canChange;
   if (strip.hidden) return;
   strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
-    <span class="agent-strip-copy"><strong>${ids.length ? t('{names} can read this chat', { names: ids.slice(0, 2).map((uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`).join(', ') + (ids.length > 2 ? ` +${ids.length - 2}` : '') }) : t('Only people here')}</strong>
+    <span class="agent-strip-copy"><strong>${ids.length ? t('{names} can read this chat', { names: listNames(ids.slice(0, 2).map((uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`)) + (ids.length > 2 ? ` +${ids.length - 2}` : '') }) : t('Only people here')}</strong>
     ${outgoing.length ? `<small>${outgoing.join(' · ')}</small>` : ''}</span>
     ${mine ? `<button class="${behind ? 'primary-button' : 'text-button'}" data-ask-agent aria-haspopup="menu">${icon('sparkles')}${escapeHtml(behind ? t('Catch up on {count} new', { count: app.catchup.count }) : t('Ask {name}', { name: agentLabel(mine) }))}</button>` : ''}
     ${agreed ? `<button class="text-button" data-shelf>${icon('check-circle')}${escapeHtml(t('Agreed ({count})', { count: agreed }))}</button>` : ''}
@@ -2321,7 +2328,7 @@ function openRoomAgents() {
   const others = active.filter((uid) => !own.some((a) => a.uid === uid));
   openDialog(`<h2>${t("Agents in this chat")}</h2>
     <p class="dialog-subtitle">${t("Open agents can read this chat's full history and new messages. Use @ to ask one to reply.")}</p>
-    ${others.length ? `<p class="dialog-subtitle">${escapeHtml(t('Also here: {names}', { names: others.map(agentLabel).join(', ') }))}</p>` : ''}
+    ${others.length ? `<p class="dialog-subtitle">${escapeHtml(t('Also here: {names}', { names: listNames(others.map(agentLabel)) }))}</p>` : ''}
     <form id="room-agents-form"><h3>${t("Your agents")}</h3>${own.map((a) => `<label class="agent-choice">
       <input type="checkbox" name="open" value="${escapeHtml(a.uid)}" ${active.includes(a.uid) || requests.some((r) => r.uid === a.uid && r.status === 'pending') ? 'checked' : ''}> ${escapeHtml(agentLabel(a.uid))}${status(a.uid)}</label>`).join('') ||
       `<p class="dialog-subtitle">${t("Add an agent in My agents first.")}</p>`}
@@ -2345,7 +2352,7 @@ function openMyAgents() {
     <button class="secondary-button" type="button" data-copy="connect-url">${t('Copy address')}</button>
     ${ownedAgents().map((a) => `<section class="agent-panel"><strong>${escapeHtml(agentLabel(a.uid))}</strong>
     <small>${escapeHtml(a.uid)} · ${t(a.demo ? 'Scripted demo' : a.online ? 'Connected recently' : 'Not connected')}</small>
-    ${a.connections?.length ? `<small>${escapeHtml(t('Assistants: {list}', { list: a.connections.map((c) => `${c.name} (${t('since {time}', { time: formatFullDate(c.since) })})`).join(', ') }))}</small>` : ''}
+    ${a.connections?.length ? `<small>${escapeHtml(t('Assistants: {list}', { list: listNames(a.connections.map((c) => `${c.name} (${t('since {time}', { time: formatFullDate(c.since) })})`)) }))}</small>` : ''}
     ${a.links?.map((l) => `<div class="agent-link"><small>${escapeHtml(t('Request link, not used yet · until {time}', { time: formatFullDate(l.expiresAt) }))}</small><p>${escapeHtml(l.text)}</p>
       <button class="text-button danger" data-cancel-link="${escapeHtml(l.id)}">${t('Cancel link')}</button></div>`).join('') ?? ''}
     <label class="form-field"><span>${t("What it may do without asking you")}</span><select class="form-input" data-agent-tier="${escapeHtml(a.uid)}">${['reply', 'speak', 'contact'].map((v) =>
@@ -2466,6 +2473,7 @@ function showCallScreen(call, label) {
   elements.callTimer.textContent = elements.liveRegion.textContent = label;
   elements.callAvatar.textContent = view.initials;
   elements.callAvatar.style.setProperty('--call-color', safeColor(view.color));
+  elements.callAvatar.style.color = avatarInk(safeColor(view.color));
   elements.callScreen.classList.toggle('is-video', call.type === 'video');
   elements.callScreen.hidden = false;
   element('toggle-microphone').classList.add('is-active');
