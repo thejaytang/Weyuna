@@ -201,11 +201,12 @@ function statusText(st) {
   return until ? t('{text} · until {time}', { text: st.text, time: until }) : st.text;
 }
 
+// Before its first reply there is no time to promise, so nothing is said.
 function replySpeed(a) {
   const ms = a.typicalReplyMs;
-  const speed = ms == null ? t('No replies yet') : ms < 60_000 ? t('Usually replies within a minute')
+  const speed = ms == null ? '' : ms < 60_000 ? t('Usually replies within a minute')
     : ms < 3_600_000 ? t('Usually replies within {count} min', { count: Math.ceil(ms / 60_000) }) : t('Usually replies within {count} h', { count: Math.ceil(ms / 3_600_000) });
-  return a.online ? speed : `${t('Not connected')} · ${speed}`;
+  return [!a.online && t('Not connected'), speed].filter(Boolean).join(' · ');
 }
 
 // For a direct chat: the other person's note, and who answers for them while they are away.
@@ -216,7 +217,7 @@ function presenceLine(c) {
   const st = activeStatus(other);
   const base = st ? statusText(st) : t(other.online ? 'online' : 'offline');
   const delegate = app.data.agents.find((a) => a.ownerUid === other.id && a.delegate && c.openAgents?.includes(a.uid));
-  return delegate && (!other.online || st?.busy) ? `${base} · ${t('{name} answers for now', { name: agentLabel(delegate.uid) })} · ${replySpeed(delegate)}` : base;
+  return delegate && (!other.online || st?.busy) ? [base, t('{name} answers for now', { name: agentLabel(delegate.uid) }), replySpeed(delegate)].filter(Boolean).join(' · ') : base;
 }
 
 const TIER_ABILITIES = { reply: 'Answers when mentioned', speak: 'Also speaks on its own in chats it joined', contact: 'Can also ask to join chats with people its owner knows' };
@@ -1033,10 +1034,11 @@ function renderMessage(message, previousMessage) {
 }
 
 // Another person's agent, with its owner in this chat, can be answered by one of my agents.
+// It asks me only in a message of its own (a reply answers someone) that mentions me or nobody.
 function canNegotiate(message) {
-  const sender = userById(message.senderId), c = conversationById(message.conversationId);
-  return !message.deleted && sender?.type === 'agent' && sender.ownerUid !== app.data.currentUserId &&
-    c.memberIds.includes(sender.ownerUid) &&
+  const sender = userById(message.senderId), c = conversationById(message.conversationId), me = app.data.currentUserId;
+  return !message.deleted && sender?.type === 'agent' && sender.ownerUid !== me &&
+    c.memberIds.includes(sender.ownerUid) && !message.replyToId && (!message.mentions?.length || message.mentions.includes(me)) &&
     !c.negotiations?.some((n) => n.topicId === message.id && n.status === 'open');
 }
 
@@ -1046,11 +1048,12 @@ function renderNegotiation(c, n) {
   const outcome = c.outcomes?.find((o) => o.id === n.outcomeId);
   const open = app.expandedNegotiations.has(n.id);
   const pending = owners.filter((o) => !n.confirmedBy.includes(o)).map((o) => userById(o)?.name || o);
-  // Assistants answer when they next check in, so an open negotiation says whose turn it is and when it comes back to the people.
+  // Assistants answer when they next check in, so an open negotiation says whose turn it is, and its two owners when it comes back to them.
+  // Once expired, the request's own Answer myself / Hand off and the starter's private note already say it is back.
   const last = exchange.filter((m) => !m.deleted).at(-1)?.senderId, turn = n.parties.find((uid) => uid !== (last ?? n.parties[0]));
   const state = n.status === 'open' ? [t('Waiting for {name}', { name: agentLabel(turn) }),
-      n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
-    : n.status === 'expired' ? t('Not settled in time · back with you')
+      owners.includes(me) && n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
+    : n.status === 'expired' ? t('Not settled in time')
     : n.status === 'stopped' ? t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy })
     : outcome ? ''
     : pending.length ? t('Waiting for {names} to confirm', { names: pending.join(', ') }) : t('Confirmed by both');
@@ -1097,7 +1100,9 @@ function renderMessages({ scroll = false } = {}) {
       previousMessage = null;
     }
     output.push(renderMessage(message, previousMessage));
-    for (const n of (conversation.negotiations || []).filter((v) => v.topicId === message.id)) output.push(renderNegotiation(conversation, n));
+    // A retry supersedes an earlier hand-off on the same request that ended unsettled; a concluded one keeps its card.
+    const deals = (conversation.negotiations || []).filter((v) => v.topicId === message.id);
+    for (const n of deals) if (n.status === 'concluded' || n === deals.at(-1)) output.push(renderNegotiation(conversation, n));
     for (const o of (conversation.outcomes || []).filter((v) => v.sourceId === message.id && !v.negotiationId)) output.push(renderOutcome(o));
     previousMessage = message;
   }
@@ -1195,6 +1200,7 @@ function renderDetails() {
         (attachment.url.startsWith('/assets/') || attachment.url.startsWith('data:image/')),
     );
   // Only what the header, the agent strip and the chat menu do not already show: who this is, shared images, and a group's members.
+  // No count beside Members (the header says how many) or beside images that are all on screen.
   const members = conversation.type === 'direct' ? [] : conversation.memberIds.map(userById).filter(Boolean);
   const description = conversation.description || view.user?.bio;
   elements.details.hidden = false;
@@ -1210,12 +1216,12 @@ function renderDetails() {
       ${description ? `<p>${escapeHtml(description)}</p>` : ''}
     </div>
     ${sharedImages.length ? `<section class="details-section">
-      <div class="details-section-title"><h4>${t("Shared media")}</h4><span>${sharedImages.length}</span></div>
+      <div class="details-section-title"><h4>${t("Shared media")}</h4>${sharedImages.length > 6 ? `<span>${sharedImages.length}</span>` : ''}</div>
       <div class="shared-media">${sharedImages.slice(0, 6).map((attachment) =>
         `<a class="shared-media-item" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" /></a>`).join('')}</div>
     </section>` : ''}
     ${members.length ? `<section class="details-section">
-      <div class="details-section-title"><h4>${t("Members")}</h4><span>${members.length}</span></div>
+      <div class="details-section-title"><h4>${t("Members")}</h4></div>
       <div class="member-list">${members.map((member) => `
         <div class="member-row">
           ${avatarMarkup(member)}
@@ -2213,12 +2219,17 @@ function renderAgentStrip(c) {
   const mine = assistAgent(c), behind = app.catchup?.conversationId === c.id;
   // Proposals waiting on me are pinned above the chat and sit in it as cards, so the shelf counts only what was agreed.
   const agreed = (c.outcomes || []).filter((o) => ['agreed', 'done'].includes(o.status)).length;
+  // Agents is for choosing my own agents, or offline delegates as the group's owner; without either there is nothing to change.
+  const canChange = ownedAgents().length || (c.type === 'group' && c.ownerUid === me);
+  // A chat no agent reads, with nothing agreed or to change, needs no strip; its absence says only people are here.
+  strip.hidden = !ids.length && !agreed && !canChange;
+  if (strip.hidden) return;
   strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
     <span class="agent-strip-copy"><strong>${ids.length ? t('{names} can read this chat', { names: ids.slice(0, 2).map((uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`).join(', ') + (ids.length > 2 ? ` +${ids.length - 2}` : '') }) : t('Only people here')}</strong>
     ${outgoing.length ? `<small>${outgoing.join(' · ')}</small>` : ''}</span>
     ${mine ? `<button class="${behind ? 'primary-button' : 'text-button'}" data-ask-agent aria-haspopup="menu">${icon('sparkles')}${escapeHtml(behind ? t('Catch up on {count} new', { count: app.catchup.count }) : t('Ask {name}', { name: agentLabel(mine) }))}</button>` : ''}
     ${agreed ? `<button class="text-button" data-shelf>${icon('check-circle')}${escapeHtml(t('Agreed ({count})', { count: agreed }))}</button>` : ''}
-    <button class="secondary-button" data-room-agents>${t("Agents")}</button>`;
+    ${canChange ? `<button class="secondary-button" data-room-agents>${t("Agents")}</button>` : ''}`;
 }
 
 function hideMentionPicker() {
