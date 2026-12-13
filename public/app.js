@@ -1710,13 +1710,13 @@ function openCalls() {
     elements.callScreen.hidden = false;
     return;
   }
+  const calls = app.data.calls.filter((call) => call.endedAt);
   openDialog(`
     <h2>${t("Recent calls")}</h2>
-    <p class="dialog-subtitle">${t("Audio and video go directly between browsers on this network. Nothing is recorded.")}</p>
     <div class="call-log">
       ${
-        app.data.calls.length
-          ? app.data.calls
+        calls.length
+          ? calls
               .map((call) => {
                 const conversation = conversationById(call.conversationId);
                 if (!conversation) return '';
@@ -1726,7 +1726,7 @@ function openCalls() {
                     ${avatarMarkup(view)}
                     <span class="call-log-copy">
                       <strong>${escapeHtml(view.title)}</strong>
-                      <small>${t(call.type === 'video' ? 'Video' : 'Voice')} · ${escapeHtml(formatFullDate(call.startedAt))} · ${escapeHtml(t(call.status))}</small>
+                      <small>${escapeHtml(callLabel({ ...call, seconds: call.connectedAt ? (Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000 : 0 }))} · ${escapeHtml(formatFullDate(call.startedAt))}</small>
                     </span>
                     <button class="icon-button small" data-call-conversation="${escapeHtml(conversation.id)}" data-call-type="${call.type}" aria-label="${t("Call again")}">${icon('phone')}</button>
                   </div>`;
@@ -1743,7 +1743,6 @@ function openSaved() {
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   openDialog(`
     <h2>${t("Saved messages")}</h2>
-    <p class="dialog-subtitle">${t("Bookmark useful messages from a conversation with the bookmark action.")}</p>
     <div class="saved-message-list">
       ${
         saved.length
@@ -1758,7 +1757,7 @@ function openSaved() {
                   </button>`;
               })
               .join('')
-          : `<div class="conversation-empty"><strong>${t("No saved messages yet")}</strong><span>${t("Use the bookmark icon beside any message.")}</span></div>`
+          : `<div class="conversation-empty"><strong>${t("No saved messages yet")}</strong><span>${t("Save a message from its More menu.")}</span></div>`
       }
     </div>`);
 }
