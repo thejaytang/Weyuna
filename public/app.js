@@ -1857,7 +1857,6 @@ function openConnect() {
 
 // --- Installed app, notifications and the unread badge: the same web app on iOS, Android, Windows and Mac.
 function installNote() {
-  if (standalone()) return 'Installed. Weyuna opens in its own window.';
   if (!isSecureContext) return 'Installing needs a secure address: HTTPS, or localhost on this computer.';
   if (app.installPrompt) return 'Its own window and icon, with unread counts on the icon.';
   return installSteps(platform, browserOf(navigator.userAgent));
@@ -1967,7 +1966,6 @@ function runDemoStep(step) {
 function openStatusEditor() {
   const st = activeStatus(currentUser()), delegate = app.data.agents.find((a) => a.uid === app.data.delegate);
   openDialog(`<h2>${t('Set your status')}</h2>
-    <p class="dialog-subtitle">${t('People see it in your chats and in Contacts.')}</p>
     <form id="status-form" class="outcome-form">
       <label>${t('Status')}<input class="form-input" name="text" maxlength="80" required value="${escapeHtml(st?.text || '')}" placeholder="${escapeHtml(t('In calls'))}"></label>
       <label>${t('Clear after')}<select class="form-input" name="clear">
