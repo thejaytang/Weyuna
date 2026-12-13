@@ -1199,6 +1199,7 @@ function renderDetails() {
         (attachment.url.startsWith('/assets/') || attachment.url.startsWith('data:image/')),
     );
   // Only what the header, the agent strip and the chat menu do not already show: who this is, shared images, and a group's members.
+  // No count beside Members (the header says how many) or beside images that are all on screen.
   const members = conversation.type === 'direct' ? [] : conversation.memberIds.map(userById).filter(Boolean);
   const description = conversation.description || view.user?.bio;
   elements.details.hidden = false;
@@ -1214,12 +1215,12 @@ function renderDetails() {
       ${description ? `<p>${escapeHtml(description)}</p>` : ''}
     </div>
     ${sharedImages.length ? `<section class="details-section">
-      <div class="details-section-title"><h4>${t("Shared media")}</h4><span>${sharedImages.length}</span></div>
+      <div class="details-section-title"><h4>${t("Shared media")}</h4>${sharedImages.length > 6 ? `<span>${sharedImages.length}</span>` : ''}</div>
       <div class="shared-media">${sharedImages.slice(0, 6).map((attachment) =>
         `<a class="shared-media-item" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" /></a>`).join('')}</div>
     </section>` : ''}
     ${members.length ? `<section class="details-section">
-      <div class="details-section-title"><h4>${t("Members")}</h4><span>${members.length}</span></div>
+      <div class="details-section-title"><h4>${t("Members")}</h4></div>
       <div class="member-list">${members.map((member) => `
         <div class="member-row">
           ${avatarMarkup(member)}
