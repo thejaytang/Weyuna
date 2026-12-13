@@ -128,6 +128,7 @@ export const zh = {
   'Usually replies within {count} min': '通常 {count} 分钟内回复', 'Usually replies within {count} h': '通常 {count} 小时内回复', '{name} answers for now': '{name} 暂时代答',
   'Answers when mentioned': '被 @ 时回复', 'Also speaks on its own in chats it joined': '也会在已加入的聊天里主动发言',
   'Can also ask to join chats with people its owner knows': '还能申请加入主人认识的人的聊天', 'Answers for {name} while they are away': '{name} 不在时代为回复',
+  'Answers for you while you are away': '你不在时代为回复', 'Helps you privately: catch-up, explain, translate, draft': '私下帮你：跟上进度、解释、翻译、起草',
   'Helps {name} privately: catch-up, explain, translate, draft': '私下帮 {name}：跟上进度、解释、翻译、起草', 'What it can do': '它能做什么',
   'Chats it is in with you': '与你共同所在的聊天', '{name} answers for what it says and can retract it.': '{name} 对它说的话负责，并可以撤回。',
   'Away delegate': '离开时代答', Status: '状态', 'Let people know when you are busy': '告诉大家你什么时候忙', Privacy: '隐私', 'Read receipts': '已读回执',
