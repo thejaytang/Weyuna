@@ -42,6 +42,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 33 | (parallel agent, composer) The mic and Send share one slot: Send appears once there is something to send (ma-sendslot). | 188 | 803 |
 | 34 | (parallel agent, chat list) Search hits show their own message, sender and time instead of the chat's badges (me-search). | 188 | 803 |
 | 35 | (parallel agent, onboarding) Connect your assistant: one button, without the step the consent page already asks. Rounds 29–35 were merged from parallel agents; their unfinished, unverified work was left out. | 188 | 803 |
+| 36 | (user decision: option 2) The rail and the phone tab bar keep Chats, Contacts and Settings; **Recent calls** and **Saved messages** move into Settings as two rows. Both still work as before. The phone tab bar spreads its three tabs evenly (m20, 7 checks). Controls 188 to 180; words 803 to 811, from the two new Settings rows. | 180 | 811 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 

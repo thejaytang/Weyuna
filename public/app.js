@@ -1784,6 +1784,8 @@ function openSettings() {
       <span class="setting-copy"><strong>${t('Status')}</strong><small>${escapeHtml(statusText(activeStatus(user)) || t('Let people know when you are busy'))}</small></span></button>
     <button class="setting-row status-row" type="button" data-my-agents>${icon('sparkles')}
       <span class="setting-copy"><strong>${t('My agents')}</strong><small>${t('What your assistants can do, and what they did')}</small></span></button>
+    <button class="setting-row status-row" type="button" data-dialog-action="calls">${icon('phone')}<span class="setting-copy"><strong>${t('Recent calls')}</strong></span></button>
+    <button class="setting-row status-row" type="button" data-dialog-action="saved">${icon('bookmark')}<span class="setting-copy"><strong>${t('Saved messages')}</strong></span></button>
     ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
       href="data:text/plain;charset=utf-8,${encodeURIComponent(localStorage.getItem('weyuna.key'))}">${icon('download')}
       <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('You joined with a link, so this device holds your only key. Keep the file to sign in again on any device.')}</small></span></a>` : ''}
@@ -2777,8 +2779,6 @@ function bindStaticEvents() {
         return;
       }
       if (view === 'contacts') navigateWorkspace('#contacts');
-      if (view === 'calls') openCalls();
-      if (view === 'saved') openSaved();
       if (view === 'settings') openSettings();
     });
   });
@@ -3055,6 +3055,8 @@ function bindStaticEvents() {
     const newChat = event.target.closest('[data-dialog-action="new-chat"]');
     if (newChat) return void openNewConversation();
     if (event.target.closest('[data-dialog-action="status"]')) return openStatusEditor();
+    if (event.target.closest('[data-dialog-action="calls"]')) return openCalls();
+    if (event.target.closest('[data-dialog-action="saved"]')) return openSaved();
     if (event.target.closest('[data-dialog-action="clear-status"]')) return void saveStatus(null);
     const editProfile = event.target.closest('[data-dialog-action="edit-profile"]');
     if (editProfile) return void openProfileEditor();
