@@ -1102,7 +1102,9 @@ function renderMessages({ scroll = false } = {}) {
       previousMessage = null;
     }
     output.push(renderMessage(message, previousMessage));
-    for (const n of (conversation.negotiations || []).filter((v) => v.topicId === message.id)) output.push(renderNegotiation(conversation, n));
+    // A retry supersedes an earlier hand-off on the same request that ended unsettled; a concluded one keeps its card.
+    const deals = (conversation.negotiations || []).filter((v) => v.topicId === message.id);
+    for (const n of deals) if (n.status === 'concluded' || n === deals.at(-1)) output.push(renderNegotiation(conversation, n));
     for (const o of (conversation.outcomes || []).filter((v) => v.sourceId === message.id && !v.negotiationId)) output.push(renderOutcome(o));
     previousMessage = message;
   }
