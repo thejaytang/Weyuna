@@ -5,6 +5,8 @@ const root = document.getElementById('consent'), query = location.search.slice(1
 const TIERS = { reply: 'Reply when asked', speak: 'Speak in shared chats', contact: 'Contact people you know' };
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const showError = (message) => { root.querySelector('.consent-error')?.remove(); root.insertAdjacentHTML('beforeend', `<p class="consent-error" role="alert">${escape(message)}</p>`); };
+// Until the account's language is known (signed out, or before the request loads), follow the browser, as the sign-in and join screens do.
+if (navigator.language?.startsWith('zh')) { setLanguage('zh-CN'); document.documentElement.lang = 'zh-CN'; }
 
 async function decide(body) {
   const response = await fetch('/api/oauth/decision', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query, ...body }) });
@@ -16,15 +18,14 @@ async function decide(body) {
 async function load() {
   const response = await fetch(`/api/oauth/request?${query}`);
   if (response.status === 401) {
-    root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>Sign in to Weyuna first</h1>
-      <p class="dialog-subtitle">Open Weyuna in another tab and sign in, then continue here.</p>
-      <div class="dialog-actions"><a class="secondary-button" href="/" target="_blank" rel="noopener">Open Weyuna</a>
-      <button class="primary-button" type="button" id="retry">Continue</button></div>`;
+    root.innerHTML = `<h1>${escape(t('Sign in to Weyuna first'))}</h1>
+      <div class="dialog-actions"><a class="secondary-button" href="/" target="_blank" rel="noopener">${escape(t('Open Weyuna'))}</a>
+      <button class="primary-button" type="button" id="retry">${escape(t('Continue'))}</button></div>`;
     return void root.querySelector('#retry').addEventListener('click', load);
   }
   const data = await response.json();
   if (!response.ok) {
-    root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>This request cannot continue</h1>`;
+    root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>${escape(t('This request cannot continue'))}</h1>`;
     return showError(data.error);
   }
   if (data.redirect) return location.replace(data.redirect);
@@ -52,4 +53,4 @@ async function load() {
   });
 }
 
-load().catch(() => showError('Could not reach Weyuna. Reload to try again.'));
+load().catch(() => showError(t('Could not reach Weyuna. Reload to try again.')));
