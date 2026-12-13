@@ -64,6 +64,8 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 55 | (parallel agent, Ask) With the interface in Chinese, the demo agent's catch-up, explain, draft and translate answers are in Chinese; the translate answer names the language instead of "Demo agent: translation into zh-CN" (unit test extended). | 178 | 803 |
 | 56 | (parallel agent, calls) The call screen has one status line under the name: "Ringing..." or "Connecting...", then the time. "Connected" repeated the timer, and the agent's brief sat on top of the caller's name in video calls; it now stacks under the name (m1 updated). | 178 | 803 |
 | 57 | (parallel agent, onboarding) The signed-out consent page follows the browser's language and is a heading and two buttons: no repeated "Weyuna" label or a line repeating the buttons (20 to 8 words; md-consent, 12 checks). | 178 | 803 |
+| 58 | (parallel agent, chat list) On phones the list marks no row as the open chat; it greyed out the last chat and announced it as "pressed" (me-highlight, 7 checks). | 178 | 803 |
+| 59 | (parallel agent, chat list) On a computer, the "needs your approval" banner leaves out the chat open beside the list, where the held message already shows Discard and Send; phones are unchanged (me-held, 7 checks). | 178 | 803 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 
