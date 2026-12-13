@@ -677,10 +677,10 @@ function openVoice() {
   closePopover();
   closeDialog();
   const agent = app.data.agents.find((a) => a.uid === uid), screen = element('voice-screen'), name = agentLabel(uid);
+  // One way out: the red End button (or Escape, or Back). A chevron at the top would read as the call screen's minimize.
   screen.innerHTML = `<header class="voice-top">${avatarMarkup(userById(uid))}
       <span class="voice-who"><strong>${escapeHtml(name)}</strong><small>${icon('lock')}${escapeHtml(agent?.online || agent?.demo
-        ? t('Only you hear this. It is saved as private notes in this chat.') : t('{uid} is not connected, so answers may take a while.', { uid: name }))}</small></span>
-      <button class="icon-button voice-close" data-voice="end" aria-label="${t('End voice mode')}">${icon('chevron-down')}</button></header>
+        ? t('Only you hear this. It is saved as private notes in this chat.') : t('{uid} is not connected, so answers may take a while.', { uid: name }))}</small></span></header>
     <button class="voice-orb" data-voice="orb"></button>
     <p class="voice-state" id="voice-state" aria-live="polite"></p>
     <div class="voice-captions" id="voice-captions" aria-live="polite"></div>
