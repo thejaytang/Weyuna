@@ -343,6 +343,7 @@ function makeSeed() {
         conversationId: 'chat-noah',
         type: 'voice',
         startedAt: at(30),
+        connectedAt: at(30),
         endedAt: at(30, -8),
         status: 'ended',
       },
