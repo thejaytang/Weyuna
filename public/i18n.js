@@ -97,7 +97,7 @@ export const zh = {
   '{name} is typing': '{name} 正在输入', Someone: '对方', 'Choose a file smaller than 3 MB': '请选择小于 3 MB 的文件',
   'That file type is not supported': '不支持这种文件类型', 'The file could not be read': '无法读取文件', 'Calls are available in direct messages and groups': '仅支持在私聊和群聊中发起通话',
   'Call ended': '通话已结束',
-  'Call continues in the background. Open Calls to return.': '通话已转到后台，点「通话」可返回。', 'Unmute microphone': '取消麦克风静音',
+  'The call goes on. Tap a call button to return.': '通话仍在进行，点通话按钮可返回。', 'Unmute microphone': '取消麦克风静音',
   simulated: '模拟',
   'Sign in with the local .key file printed by the server.': '使用启动服务时生成的本地 .key 文件登录。', 'Choose sign-in file': '选择登录文件',
   'Choose a Weyuna .key file': '请选择 Weyuna 的 .key 文件', 'Could not open Weyuna': '无法打开 Weyuna', 'Try again': '重试',

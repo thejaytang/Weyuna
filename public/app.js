@@ -1706,10 +1706,6 @@ function renderDirectory() {
 }
 
 function openCalls() {
-  if (app.call) {
-    elements.callScreen.hidden = false;
-    return;
-  }
   const calls = app.data.calls.filter((call) => call.endedAt);
   openDialog(`
     <h2>${t("Recent calls")}</h2>
@@ -3171,7 +3167,8 @@ function bindStaticEvents() {
 
   element('call-minimize').addEventListener('click', () => {
     elements.callScreen.hidden = true;
-    showToast('Call continues in the background. Open Calls to return.');
+    // The call buttons in any direct or group chat bring it back (startCall).
+    showToast('The call goes on. Tap a call button to return.');
   });
   element('end-call').addEventListener('click', endCall);
   element('incoming-call').addEventListener('click', (event) => {
