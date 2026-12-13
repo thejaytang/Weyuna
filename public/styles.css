@@ -1020,6 +1020,8 @@ button:disabled {
 .emoji-anchor {
   position: relative;
 }
+/* Touch screens: the on-screen keyboard has its own emoji key. */
+@media (pointer: coarse) { .emoji-anchor { display: none; } }
 
 .emoji-tray {
   position: absolute;

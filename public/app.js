@@ -2267,8 +2267,11 @@ function renderMentionPicker() {
   list.innerHTML = rows.map((r, i) => `<button type="button" role="option" tabindex="-1" aria-selected="false"
     id="mention-opt-${i}" data-uid="${escapeHtml(r.uid)}" ${r.branch ? 'data-branch' : ''} ${r.disabled ? 'disabled aria-disabled="true"' : ''}>
     <strong>${escapeHtml(r.label)}</strong><small>${escapeHtml(r.note)}</small></button>`).join('');
-  element('mention-hint').textContent = total > rows.length ? t('{count} of {total} · Keep typing to narrow the list', { count: rows.length, total }) :
-    t(total ? 'Type a name or account · ↑ ↓ to choose · Enter to select' : 'No matches in this chat');
+  // The list shows how to use it; the hint speaks only when the list is cut short or empty.
+  const hint = element('mention-hint');
+  hint.textContent = total > rows.length ? t('{count} of {total} · Keep typing to narrow the list', { count: rows.length, total })
+    : total ? '' : t('No matches in this chat');
+  hint.hidden = !hint.textContent;
   picker.dataset.query = token.query;
   picker.hidden = false;
   element('mention-button').setAttribute('aria-expanded', 'true');
