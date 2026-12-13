@@ -1594,11 +1594,6 @@ button:disabled {
   text-align: center;
 }
 
-.call-copy > span:first-child {
-  color: rgb(255 255 255 / 62%);
-  font-size: 13px;
-}
-
 .call-copy h2 {
   margin: 9px 0 6px;
   font-size: 28px;
@@ -1998,7 +1993,7 @@ button.read-ticks { cursor:pointer; }
 .call-line.is-missed > svg, .call-line.is-declined > svg { color:var(--danger); }
 .call-line .text-button { font-size:13px; }
 
-.call-brief { position:absolute; top:22px; left:22px; z-index:2; max-width:min(340px, calc(100% - 100px)); padding:10px 14px; border-radius:14px; background:rgb(255 255 255 / 10%); color:white; font-size:15px; text-align:left; backdrop-filter:blur(8px); }
+.call-brief { max-width:min(340px, calc(100vw - 100px)); margin-top:14px; padding:10px 14px; border-radius:14px; background:rgb(255 255 255 / 10%); color:white; font-size:15px; text-align:left; backdrop-filter:blur(8px); }
 .call-brief[hidden] { display:none; }
 .call-brief summary { display:flex; align-items:center; gap:6px; color:rgb(255 255 255 / 75%); font-size:13px; cursor:pointer; list-style:none; }
 .call-brief summary::-webkit-details-marker { display:none; }
