@@ -1050,11 +1050,12 @@ function renderNegotiation(c, n) {
   const outcome = c.outcomes?.find((o) => o.id === n.outcomeId);
   const open = app.expandedNegotiations.has(n.id);
   const pending = owners.filter((o) => !n.confirmedBy.includes(o)).map((o) => userById(o)?.name || o);
-  // Assistants answer when they next check in, so an open negotiation says whose turn it is and when it comes back to the people.
+  // Assistants answer when they next check in, so an open negotiation says whose turn it is, and its two owners when it comes back to them.
+  // Once expired, the request's own Answer myself / Hand off and the starter's private note already say it is back.
   const last = exchange.filter((m) => !m.deleted).at(-1)?.senderId, turn = n.parties.find((uid) => uid !== (last ?? n.parties[0]));
   const state = n.status === 'open' ? [t('Waiting for {name}', { name: agentLabel(turn) }),
-      n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
-    : n.status === 'expired' ? t('Not settled in time · back with you')
+      owners.includes(me) && n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
+    : n.status === 'expired' ? t('Not settled in time')
     : n.status === 'stopped' ? t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy })
     : outcome ? ''
     : pending.length ? t('Waiting for {names} to confirm', { names: pending.join(', ') }) : t('Confirmed by both');

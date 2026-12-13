@@ -182,7 +182,7 @@ export const zh = {
   'an email address': '邮箱地址', 'a password or code': '密码或验证码', 'a street address': '街道地址', 'an account number': '账号',
   'a card or account number': '卡号或账号', 'a phone number': '电话号码',
   'Waiting for {name}': '等待 {name}', 'back to you {time} if not settled': '若未谈妥，{time} 交还给你',
-  'Not settled in time · back with you': '未按时谈妥 · 已交还给你',
+  'Not settled in time': '未按时谈妥',
   'Waiting for you to confirm': '等你确认', '{count} waiting for you to confirm': '{count} 项等你确认',
   'What your assistants can do, and what they did': '你的助手能做什么，做过什么', Theme: '主题', 'Sounds while Weyuna is open': 'Weyuna 打开时的提示音',
   'Call briefs and recaps from your agent': '由你的 agent 提供通话简报和回顾', 'See it as {name}': '以 {name} 的身份查看', 'Every device': '所有设备',
