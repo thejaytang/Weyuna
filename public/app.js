@@ -524,7 +524,6 @@ function renderSearchResults() {
       <div class="conversation-empty">
         ${icon('search')}
         <strong>${t("No results")}</strong>
-        <span>${t("Try a name, username, or a phrase from a message.")}</span>
       </div>`;
   }
   return resultMarkup.join('');
@@ -563,9 +562,9 @@ function renderConversationList() {
       <div class="conversation-empty">
         ${icon('chat')}
         <strong>${t("Nothing here yet")}</strong>
-        <span>${t("Change the filter or start a new conversation.")}</span>
       </div>`);
-  const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.unread || 0), 0);
+  // The badge counts only chats the list shows; an archived chat stays out of sight until I open it again.
+  const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.archived ? 0 : conversation.unread || 0), 0);
   elements.navUnread.textContent = unread ? (unread > 99 ? '99+' : String(unread)) : '';
   app.unreadTotal = unread;
   syncBadge();
