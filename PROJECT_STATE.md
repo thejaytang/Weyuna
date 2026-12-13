@@ -66,6 +66,9 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 57 | (parallel agent, onboarding) The signed-out consent page follows the browser's language and is a heading and two buttons: no repeated "Weyuna" label or a line repeating the buttons (20 to 8 words; md-consent, 12 checks). | 178 | 803 |
 | 58 | (parallel agent, chat list) On phones the list marks no row as the open chat; it greyed out the last chat and announced it as "pressed" (me-highlight, 7 checks). | 178 | 803 |
 | 59 | (parallel agent, chat list) On a computer, the "needs your approval" banner leaves out the chat open beside the list, where the held message already shows Discard and Send; phones are unchanged (me-held, 7 checks). | 178 | 803 |
+| 60 | (parallel agent, settings) Set your status: the Busy checkbox sits beside its label, and the subtitle the Settings row already says is gone (33 to 24 words). A dead branch of the install note is removed (mi-status, 9 checks). | 178 | 803 |
+| 61 | (parallel agent, agent profile) My own agent's profile says "Answers for you while you are away" instead of my name in the third person, and drops "Mia Laurent answers for what it says" ("Your agent" already says whose it is; 53 to 39 words; mi-ownagent, 5 checks). | 178 | 803 |
+| 62 | (parallel agent, calls) A screen reader hears the call's state ("Ringing...", "Call started") instead of the timer every second: the call screen is no longer one live region (mc-callscreen, 33 checks, including the brief not covering the caller's name). | 178 | 803 |
 
 ## 2026-12-10: Coordination layer, local part (M8)
 
