@@ -1034,10 +1034,11 @@ function renderMessage(message, previousMessage) {
 }
 
 // Another person's agent, with its owner in this chat, can be answered by one of my agents.
+// It asks me only in a message of its own (a reply answers someone) that mentions me or nobody.
 function canNegotiate(message) {
-  const sender = userById(message.senderId), c = conversationById(message.conversationId);
-  return !message.deleted && sender?.type === 'agent' && sender.ownerUid !== app.data.currentUserId &&
-    c.memberIds.includes(sender.ownerUid) &&
+  const sender = userById(message.senderId), c = conversationById(message.conversationId), me = app.data.currentUserId;
+  return !message.deleted && sender?.type === 'agent' && sender.ownerUid !== me &&
+    c.memberIds.includes(sender.ownerUid) && !message.replyToId && (!message.mentions?.length || message.mentions.includes(me)) &&
     !c.negotiations?.some((n) => n.topicId === message.id && n.status === 'open');
 }
 
@@ -1047,11 +1048,12 @@ function renderNegotiation(c, n) {
   const outcome = c.outcomes?.find((o) => o.id === n.outcomeId);
   const open = app.expandedNegotiations.has(n.id);
   const pending = owners.filter((o) => !n.confirmedBy.includes(o)).map((o) => userById(o)?.name || o);
-  // Assistants answer when they next check in, so an open negotiation says whose turn it is and when it comes back to the people.
+  // Assistants answer when they next check in, so an open negotiation says whose turn it is, and its two owners when it comes back to them.
+  // Once expired, the request's own Answer myself / Hand off and the starter's private note already say it is back.
   const last = exchange.filter((m) => !m.deleted).at(-1)?.senderId, turn = n.parties.find((uid) => uid !== (last ?? n.parties[0]));
   const state = n.status === 'open' ? [t('Waiting for {name}', { name: agentLabel(turn) }),
-      n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
-    : n.status === 'expired' ? t('Not settled in time · back with you')
+      owners.includes(me) && n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
+    : n.status === 'expired' ? t('Not settled in time')
     : n.status === 'stopped' ? t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy })
     : outcome ? ''
     : pending.length ? t('Waiting for {names} to confirm', { names: pending.join(', ') }) : t('Confirmed by both');
@@ -1098,7 +1100,9 @@ function renderMessages({ scroll = false } = {}) {
       previousMessage = null;
     }
     output.push(renderMessage(message, previousMessage));
-    for (const n of (conversation.negotiations || []).filter((v) => v.topicId === message.id)) output.push(renderNegotiation(conversation, n));
+    // A retry supersedes an earlier hand-off on the same request that ended unsettled; a concluded one keeps its card.
+    const deals = (conversation.negotiations || []).filter((v) => v.topicId === message.id);
+    for (const n of deals) if (n.status === 'concluded' || n === deals.at(-1)) output.push(renderNegotiation(conversation, n));
     for (const o of (conversation.outcomes || []).filter((v) => v.sourceId === message.id && !v.negotiationId)) output.push(renderOutcome(o));
     previousMessage = message;
   }
