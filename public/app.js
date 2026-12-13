@@ -1788,7 +1788,7 @@ function openSettings() {
     <button class="setting-row status-row" type="button" data-dialog-action="saved">${icon('bookmark')}<span class="setting-copy"><strong>${t('Saved messages')}</strong></span></button>
     ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
       href="data:text/plain;charset=utf-8,${encodeURIComponent(localStorage.getItem('weyuna.key'))}">${icon('download')}
-      <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('You joined with a link, so this device holds your only key. Keep the file to sign in again on any device.')}</small></span></a>` : ''}
+      <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('This device holds your only key. Keep the file to sign in on another device.')}</small></span></a>` : ''}
     <section class="settings-section">
       ${choose('interface-language', 'Language', language, [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']])}
       ${choose('interface-theme', 'Theme', settings.theme, ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]))}
@@ -3340,9 +3340,8 @@ async function initialize() {
       const people = await demo;
       if (navigator.language?.startsWith('zh')) setLanguage('zh-CN');
       elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>Weyuna · Human + Agent</strong>
-        ${people ? `<span>${t('Demo mode: choose who you are. You can switch in Settings.')}</span>
+        ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
         <span class="demo-people">${people.map((p) => `<a class="primary-button" href="/api/demo-login?as=${encodeURIComponent(p.uid)}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
-        <span>${t("Sign in with the local .key file printed by the server.")}</span>
         <label class="${people ? 'secondary-button' : 'primary-button'} login-key">${t("Choose sign-in file")}<input type="file" id="login-key" accept=".key"></label>
         <small id="login-error" role="alert"></small>`;
       element('login-key').addEventListener('change', async (e) => {

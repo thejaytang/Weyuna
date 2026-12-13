@@ -59,7 +59,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 ### 3.1 Boot and empty states
 
-- Brand-led boot state with explicit local-demo connection message.
+- Brand-led sign-in: one button per demo person in demo mode, and a sign-in file otherwise.
 - Startup failure state with retry.
 - Empty chat canvas.
 - Empty conversation filter, contact, call, saved-message, and shared-media states.
