@@ -252,12 +252,12 @@
         <span data-icon="chevron-down"></span>
       </button>
       <div class="call-videos" id="call-videos"></div>
-      <details class="call-brief" id="call-brief" hidden open></details>
       <div class="call-avatar" id="call-avatar"></div>
+      <!-- One status line: the state until media connects, then the running time. The brief stacks under it. -->
       <div class="call-copy">
-        <span id="call-label">Calling</span>
         <h2 id="call-name">Mia Laurent</h2>
-        <span class="call-timer" id="call-timer">00:00</span>
+        <span class="call-timer" id="call-timer"></span>
+        <details class="call-brief" id="call-brief" hidden open></details>
       </div>
       <div class="call-controls">
         <button class="call-control is-active" id="toggle-microphone" aria-label="Mute microphone">
