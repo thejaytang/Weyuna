@@ -814,7 +814,10 @@ const OUTCOME_LABELS = { decision: 'Decision', plan: 'Plan', task: 'Task' };
 const personName = (uid) => userById(uid)?.name || uid;
 
 function outcomeState(o) {
-  if (o.status === 'proposed') return t('Waiting for {names} to confirm', { names: o.required.filter((uid) => !o.confirmedBy.includes(uid)).map((uid) => (uid === app.data.currentUserId ? t('you') : personName(uid))).join(', ') });
+  const left = o.required.filter((uid) => !o.confirmedBy.includes(uid));
+  // Only me left: the pinned strip's words, which read naturally in Chinese; "you" in a name slot does not.
+  if (o.status === 'proposed') return left.length === 1 && left[0] === app.data.currentUserId ? t('Waiting for you to confirm')
+    : t('Waiting for {names} to confirm', { names: left.map((uid) => (uid === app.data.currentUserId ? t('you') : personName(uid))).join(', ') });
   return { agreed: t('Agreed'), declined: t('Declined by {name}', { name: personName(o.declinedBy) }), cancelled: t('Withdrawn'),
     done: t('Done by {name}', { name: personName(o.doneBy) }) }[o.status];
 }
@@ -1639,7 +1642,7 @@ async function createConversationFromDialog() {
   closeDialog();
   await loadState();
   await selectConversation(result.conversation.id);
-  showToast(`${draft.type === 'channel' ? 'Channel' : 'Group'} created`);
+  showToast(draft.type === 'channel' ? 'Channel created' : 'Group created');
 }
 
 function onContactsPage() {
@@ -3274,7 +3277,7 @@ async function showJoin(token) {
       const r = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name: new FormData(e.target).get('name') } });
       if (r.key) localStorage.setItem('weyuna.key', r.key);
       location.replace(`/?open=${encodeURIComponent(r.conversationId)}`);
-    } catch (err) { element('login-error').textContent = err.message; }
+    } catch (err) { element('login-error').textContent = t(err.message); }
   });
 }
 

@@ -520,16 +520,16 @@ const ASK = {
     replyTo: (n, b, t) => `${n} wrote this in reply to ${b}: "${t}".`, after: (n, b, t) => `${n} wrote this after ${b}: "${t}".`, opener: (n) => `${n} wrote this to open the chat.`,
     question: 'It asks a question that is waiting for an answer.', noQuestion: 'It does not ask for anything.',
     language: { en: 'English', 'zh-CN': 'Chinese' }, translate: (l, n, t) => `Translating into ${l} needs a connected assistant. Original from ${n}: "${t}"` },
-  zh: { draft: (n, d) => `可以这样回复 ${n}："${d}"`, quiet: '这里还没有别人发言。', latest: (n, t) => `${n} 最近说："${t}"`,
-    needs: (v) => `需要你回应：${v}。`, asked: (n, t) => `${n} 问"${t}"`, open: (v) => `待处理：${v}。`, none: '这里没有待处理的事项。',
-    agreed: (k) => `已约定 ${k} 项。`, waiting: '等待确认', due: (n, d) => (d ? `${n}，截止 ${d}` : n), q: (t, x) => `"${t}"（${x}）`, list: '；',
-    hint: '我是演示 agent，可以帮你回顾进展、说明待处理和已约定的事项，或者起草回复。',
+  zh: { draft: (n, d) => `可以这样回复 ${n}：“${d}”`, quiet: '这里还没有别人发言。', latest: (n, t) => `${n} 最近说：“${t}”`,
+    needs: (v) => `需要你回应：${v}。`, asked: (n, t) => `${n} 问“${t}”`, open: (v) => `待处理：${v}。`, none: '这里没有待处理的事项。',
+    agreed: (k) => `已约定 ${k} 项。`, waiting: '等待确认', due: (n, d) => (d ? `${n}，截止 ${d}` : n), q: (t, x) => `“${t}”（${x}）`, list: '；',
+    hint: '我是演示 Agent，可以帮你跟上进度、说明待处理和已约定的事项，或者起草回复。',
     nothingNew: '你上次读过之后，没有别人发新消息。', count: (k, v) => `${v} 发了 ${k} 条新消息。`, names: '、',
     noneForYou: '没有需要你直接回应的。', gone: '那条消息已经不在了。',
     yes: (n) => `可以的，${n}。细节我稍后确认。`, thanks: (n) => `谢谢，${n}！我看一下再回复你。`,
-    replyTo: (n, b, t) => `这是 ${n} 对 ${b} 的回复，${b} 说："${t}"。`, after: (n, b, t) => `这是 ${n} 接着 ${b} 写的，${b} 说："${t}"。`, opener: (n) => `这是 ${n} 开启聊天的第一条消息。`,
+    replyTo: (n, b, t) => `这是 ${n} 对 ${b} 的回复，${b} 说：“${t}”。`, after: (n, b, t) => `这是 ${n} 接着 ${b} 写的，${b} 说：“${t}”。`, opener: (n) => `这是 ${n} 开启聊天的第一条消息。`,
     question: '它提了一个问题，还在等回答。', noQuestion: '它没有要求什么。',
-    language: { en: '英文', 'zh-CN': '中文' }, translate: (l, n, t) => `翻译成${l}需要连接真正的助手。${n} 的原文："${t}"` },
+    language: { en: '英文', 'zh-CN': '中文' }, translate: (l, n, t) => `翻译成${l}需要连接真正的助手。${n} 的原文：“${t}”` },
 };
 
 // A question the owner asked in their own words (voice mode). The demo agent matches a few intents and answers in the question's language.
