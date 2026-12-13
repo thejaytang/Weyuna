@@ -449,7 +449,9 @@ function previewForMessage(message) {
 function renderConversationRow(conversation, hit) {
   const view = conversationView(conversation);
   const message = hit || lastMessage(conversation.id);
-  const senderPrefix = message && (message.senderId === app.data.currentUserId || conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
+  // My own message is marked by its read tick, so it needs no "You:" as well.
+  const mine = message?.senderId === app.data.currentUserId;
+  const senderPrefix = message && !mine && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
     ? `${shortByline(message)}: ` : '';
   const preview = `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
   const metaTime = message ? formatListTime(message.createdAt) : '';
@@ -459,10 +461,8 @@ function renderConversationRow(conversation, hit) {
     conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon') : '';
   const muted = !hit && conversation.muted ? icon('volume-off') : '';
   const pin = !hit && conversation.pinned ? icon('pin') : '';
-  const outgoingCheck =
-    message?.senderId === app.data.currentUserId
-      ? icon(readState(message).all ? 'check-double' : 'check')
-      : '';
+  const read = mine && readState(message).all;
+  const outgoingCheck = mine ? `<span role="img" aria-label="${t(read ? 'Read' : 'Sent')}">${icon(read ? 'check-double' : 'check')}</span>` : '';
 
   return `
     <button
