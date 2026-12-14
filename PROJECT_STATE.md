@@ -83,6 +83,10 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 74 | (parallel agent, accessibility) Each toast is announced once: the toast stack is no longer a second live region (mg-a11y). | 178 | 800 |
 | 75 | (parallel agent, accessibility) Keyboard focus stays in place: the Ask and chat menus take focus and give it back, dialogs return focus to what opened them, and re-rendered rows keep it. A dialog close listener that never ran (it sat after a `return`) now clears the dialog and its Back step (mg-a11y). | 178 | 800 |
 | 76 | (parallel agent, accessibility) Dialogs are named by their titles, and avatar initials are not read aloud ("Alpine Weekend", not "AW Alpine Weekend"); a scan of 22 screens finds no unnamed icon button or image (mg-a11y, 22 checks). | 178 | 800 |
+| 77 | (parallel agent, dialogs) Agents in this chat says each thing once: "They can read its full history and new messages." replaces the @ tip and "open agents"; no "Your agents" heading over my own checkboxes and no "Add an agent in My agents first." above the My agents button. Mia 41 → 32 words in the dialog, Ava 47 → 31; Chinese "我的 Agent" three times → once (mi-dialogs). | 178 | 800 |
+| 78 | (parallel agent, dialogs) Chat info pane: a channel shows its name and description, not a member list under its subscriber count (31 → 13 words); in a group my own row drops "online" (mi-dialogs, 9 checks). | 178 | 800 |
+| 79 | (parallel agent, Agreed shelf) A task its owner finished names them once: card and shelf drop "Owner: Sora Kim" when "Done by Sora Kim" says it; an open task, or one finished by someone else, still shows its owner (mf-shelf). | 178 | 800 |
+| 80 | (parallel agent, Agreed shelf) No Task label under Open tasks or Done, where every item is a task; Plan and Decision keep theirs, and a shelf with one group keeps all labels. Full shelf 94 → 88 words for Mia, 95 → 89 for Ava and Sora, Chinese 76 → 71 (mf-shelf, 11 checks). | 178 | 800 |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
