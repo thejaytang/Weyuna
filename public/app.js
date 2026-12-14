@@ -108,6 +108,7 @@ const elements = {
   callAvatar: element('call-avatar'),
   callName: element('call-name'),
   callTimer: element('call-timer'),
+  callReturn: element('call-return'),
 };
 
 const app = {
@@ -2468,15 +2469,26 @@ function currentCall() {
   return app.call?.id ? app.data.calls.find((v) => v.id === app.call.id) : null;
 }
 
+// The status line (state, then the running time), shown on the call screen and in the return-to-call bar.
+function setCallStatus(text) {
+  elements.callTimer.textContent = element('call-return-time').textContent = text;
+}
+
+// Minimised, the call is a bar at the top of the app; the bar or any call button brings it back.
+function toggleCallScreen(open) {
+  elements.callScreen.hidden = !open;
+  elements.callReturn.hidden = open || !app.call;
+}
+
 function showCallScreen(call, label) {
   const view = conversationView(conversationById(call.conversationId));
-  elements.callName.textContent = view.title;
-  elements.callTimer.textContent = elements.liveRegion.textContent = label;
+  elements.callName.textContent = element('call-return-name').textContent = view.title;
+  setCallStatus(elements.liveRegion.textContent = label);
   elements.callAvatar.textContent = view.initials;
   elements.callAvatar.style.setProperty('--call-color', safeColor(view.color));
   elements.callAvatar.style.color = avatarInk(safeColor(view.color));
   elements.callScreen.classList.toggle('is-video', call.type === 'video');
-  elements.callScreen.hidden = false;
+  toggleCallScreen(true);
   element('toggle-microphone').classList.add('is-active');
   element('toggle-camera').classList.toggle('is-active', call.type === 'video');
   element('toggle-camera').hidden = call.type !== 'video';
@@ -2515,7 +2527,7 @@ function leaveCallLocally() {
   app.call.local.getTracks().forEach((track) => track.stop());
   element('call-videos').innerHTML = '';
   app.call = null;
-  elements.callScreen.hidden = true;
+  toggleCallScreen(false);
 }
 
 function sendSignal(uid, data) {
@@ -2527,10 +2539,10 @@ function markConnected() {
   if (app.call.connectedAt) return;
   app.call.connectedAt = Date.now();
   clearTimeout(app.call.ringTimeout);
-  elements.callTimer.textContent = formatDuration(0);
+  setCallStatus(formatDuration(0));
   elements.liveRegion.textContent = t('Call started');
   app.callTimer = setInterval(() => {
-    if (app.call) elements.callTimer.textContent = formatDuration(Math.floor((Date.now() - app.call.connectedAt) / 1000));
+    if (app.call) setCallStatus(formatDuration(Math.floor((Date.now() - app.call.connectedAt) / 1000)));
   }, 1000);
 }
 
@@ -2600,7 +2612,7 @@ async function startCall(type = 'voice') {
     showToast('Calls are available in direct messages and groups', 'error');
     return;
   }
-  if (app.call) return void (elements.callScreen.hidden = false);
+  if (app.call) return void toggleCallScreen(true);
   closeDialog();
   // Ask for the devices first, so a refused permission never rings anyone.
   if (!(await enterCall({ conversationId: conversation.id, type }))) return;
@@ -3186,11 +3198,8 @@ function bindStaticEvents() {
     }
   });
 
-  element('call-minimize').addEventListener('click', () => {
-    elements.callScreen.hidden = true;
-    // The call buttons in any direct or group chat bring it back (startCall).
-    showToast('The call goes on. Tap a call button to return.');
-  });
+  element('call-minimize').addEventListener('click', () => toggleCallScreen(false));
+  elements.callReturn.addEventListener('click', () => toggleCallScreen(true));
   element('end-call').addEventListener('click', endCall);
   element('incoming-call').addEventListener('click', (event) => {
     const accept = event.target.closest('[data-call-accept]'), decline = event.target.closest('[data-call-decline]');

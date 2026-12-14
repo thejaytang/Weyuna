@@ -1158,7 +1158,7 @@ button:disabled {
 .details-pane {
   position: fixed;
   z-index: 40;
-  top: 0;
+  top: var(--call-bar, 0px);
   right: 0;
   bottom: 0;
   width: 310px;
@@ -2074,25 +2074,30 @@ body { overscroll-behavior: none; }
 :is(button, a, summary, label) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 [data-platform="ios"] :is(input, textarea, select) { font-size: max(16px, 1em); } /* iOS zooms the page into smaller text fields */
 :root:not([data-platform="mac"], [data-platform="ios"]) * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
-.app-shell { padding-right: env(safe-area-inset-right); padding-left: env(safe-area-inset-left); }
+.app-shell { padding-top: var(--call-bar, 0px); padding-right: env(safe-area-inset-right); padding-left: env(safe-area-inset-left); }
+/* A minimised call: one bar above the app, which moves down by its height rather than being covered. */
+:root:has(#call-return:not([hidden])) { --call-bar: calc(36px + env(safe-area-inset-top)); }
+.call-return { position:fixed; z-index:75; top:0; right:0; left:0; height:var(--call-bar); padding:env(safe-area-inset-top) 16px 0; overflow:hidden; border:0; color:var(--on-accent); font-size:13px; font-weight:650; white-space:nowrap; text-overflow:ellipsis; background:var(--success); }
+.call-return[hidden] { display:none; }
+.call-return span { font-variant-numeric:tabular-nums; }
 .voice-screen { padding-top: max(22px, env(safe-area-inset-top)); padding-bottom: max(26px, env(safe-area-inset-bottom)); }
 .call-minimize { top: max(22px, env(safe-area-inset-top)); }
 .toast-stack { bottom: max(18px, env(safe-area-inset-bottom)); }
 @media (max-width: 820px) {
   :root { --tabbar: calc(58px + env(safe-area-inset-bottom)); }
-  .app-shell { padding-top: env(safe-area-inset-top); padding-bottom: var(--tabbar); }
+  .app-shell { padding-top: var(--call-bar, env(safe-area-inset-top)); padding-bottom: var(--tabbar); }
   .nav-rail { height: var(--tabbar); padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
-  .conversation-pane, .chat-pane, .directory { height: calc(var(--app-height, 100dvh) - env(safe-area-inset-top) - var(--tabbar)); }
+  .conversation-pane, .chat-pane, .directory { height: calc(var(--app-height, 100dvh) - var(--call-bar, env(safe-area-inset-top)) - var(--tabbar)); }
   /* In a chat the tab bar steps aside, as in native messengers; back returns to the list. */
   .app-shell.chat-open:not(:has(#contacts-page:not([hidden]))) { --tabbar: 0px; }
   .app-shell.chat-open:not(:has(#contacts-page:not([hidden]))) .nav-rail { display: none; }
   .app-shell.chat-open .composer-wrap { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
   .keyboard-open .app-shell .composer-wrap { padding-bottom: 8px; }
-  .details-pane { top: env(safe-area-inset-top); bottom: var(--tabbar); }
+  .details-pane { top: var(--call-bar, env(safe-area-inset-top)); bottom: var(--tabbar); }
   .toast-stack { bottom: calc(var(--tabbar) + 12px); }
   .incoming-call { right: 12px; bottom: calc(var(--tabbar) + 12px); left: 12px; }
 }
-[data-offline] .app-shell::before { position:fixed; z-index:90; top:calc(10px + env(safe-area-inset-top)); left:50%; padding:6px 14px; color:var(--bg); font-size:13px; font-weight:600; border-radius:999px; background:var(--text); content:attr(data-offline-text); transform:translateX(-50%); pointer-events:none; }
+[data-offline] .app-shell::before { position:fixed; z-index:90; top:calc(10px + var(--call-bar, env(safe-area-inset-top))); left:50%; padding:6px 14px; color:var(--bg); font-size:13px; font-weight:600; border-radius:999px; background:var(--text); content:attr(data-offline-text); transform:translateX(-50%); pointer-events:none; }
 a.setting-row { color: inherit; text-decoration: none; }
 /* Phones: dialogs are bottom sheets, as on iOS and Android; typing @ replaces the mention button. */
 @media (max-width: 560px) {
