@@ -833,7 +833,8 @@ function outcomeState(o) {
 }
 
 function outcomeMeta(o) {
-  return [o.assignee && t('Owner: {name}', { name: personName(o.assignee) }),
+  // A task its owner finished names them once, in "Done by".
+  return [o.assignee && !(o.status === 'done' && o.doneBy === o.assignee) && t('Owner: {name}', { name: personName(o.assignee) }),
     o.due && t(o.kind === 'task' ? 'Due {time}' : 'When: {time}', { time: formatFullDate(o.due) })].filter(Boolean).join(' · ');
 }
 
@@ -911,13 +912,15 @@ function openProposeOutcome(message, draft = message.text) {
 
 function openShelf(c) {
   const all = c.outcomes || [];
-  const item = (o) => `<li><button class="shelf-item" data-open-message="${escapeHtml(o.sourceId)}"><span class="outcome-kind">${t(OUTCOME_LABELS[o.kind])}</span>
+  const item = (o, kind) => `<li><button class="shelf-item" data-open-message="${escapeHtml(o.sourceId)}">${kind ? `<span class="outcome-kind">${t(OUTCOME_LABELS[o.kind])}</span>` : ''}
     <span>${escapeHtml(o.text)}</span><small>${escapeHtml([outcomeMeta(o), o.status !== 'agreed' && outcomeState(o)].filter(Boolean).join(' · '))}</small></button></li>`;
   // A card's state adds nothing under its heading when it is just "Agreed"; one group needs no heading.
   const groups = [['Open tasks', all.filter((o) => o.kind === 'task' && o.status === 'agreed')],
     ['Waiting for confirmation', all.filter((o) => o.status === 'proposed')],
     ['Agreed', all.filter((o) => o.status === 'agreed' && o.kind !== 'task')], ['Done', all.filter((o) => o.status === 'done')]].filter(([, list]) => list.length);
-  const body = groups.map(([title, list]) => `${groups.length > 1 ? `<h3>${t(title)}</h3>` : ''}<ul class="shelf">${list.map(item).join('')}</ul>`).join('');
+  // Everything under Open tasks or Done is a task, so there the heading already says what a Task label would.
+  const headed = groups.length > 1;
+  const body = groups.map(([title, list]) => `${headed ? `<h3>${t(title)}</h3>` : ''}<ul class="shelf">${list.map((o) => item(o, !headed || !['Open tasks', 'Done'].includes(title))).join('')}</ul>`).join('');
   openDialog(`<span class="dialog-kicker">${escapeHtml(conversationView(c).title)}</span><h2>${t('Agreed in this chat')}</h2>
     ${body || `<p class="dialog-subtitle">${t('Nothing agreed yet. Use the check button on a message to propose a decision, plan or task.')}</p>`}`);
 }
