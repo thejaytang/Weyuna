@@ -2679,9 +2679,11 @@ function renderIncomingCall() {
   if (!call || sheet.dataset.key === key) return;
   const ringing = sheet.dataset.callId !== call.id;
   Object.assign(sheet.dataset, { callId: call.id, key });
-  const view = conversationView(conversationById(call.conversationId)), caller = userById(call.startedBy)?.name || call.startedBy;
+  const conversation = conversationById(call.conversationId), view = conversationView(conversation), caller = userById(call.startedBy)?.name || call.startedBy;
+  // A direct call is titled with the caller already; only a group says who is calling.
   sheet.innerHTML = `${avatarMarkup(view)}<span class="incoming-copy"><strong>${escapeHtml(view.title)}</strong>
-    <small>${escapeHtml(t(call.type === 'video' ? '{name} is video calling' : '{name} is calling', { name: caller }))}</small>
+    <small>${escapeHtml(conversation.type === 'direct' ? t(call.type === 'video' ? 'Video call' : 'Voice call')
+      : t(call.type === 'video' ? '{name} is video calling' : '{name} is calling', { name: caller }))}</small>
     ${brief ? `<small class="incoming-brief" title="${escapeHtml(brief.text)}">${icon('lock')}${escapeHtml(brief.text.split('\n').slice(1).join(' ') || brief.text)}</small>` : ''}</span>
     <button class="call-control end-call" data-call-decline="${escapeHtml(call.id)}" aria-label="${t("Decline")}">${icon('phone')}</button>
     <button class="call-control accept-call" data-call-accept="${escapeHtml(call.id)}" aria-label="${t("Accept")}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>`;
