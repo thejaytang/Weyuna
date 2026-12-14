@@ -449,7 +449,9 @@ function previewForMessage(message) {
 function renderConversationRow(conversation, hit) {
   const view = conversationView(conversation);
   const message = hit || lastMessage(conversation.id);
-  const senderPrefix = message && (message.senderId === app.data.currentUserId || conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
+  // My own message is marked by its read tick, so it needs no "You:" as well.
+  const mine = message?.senderId === app.data.currentUserId;
+  const senderPrefix = message && !mine && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
     ? `${shortByline(message)}: ` : '';
   const preview = `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
   const metaTime = message ? formatListTime(message.createdAt) : '';
@@ -459,10 +461,8 @@ function renderConversationRow(conversation, hit) {
     conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon') : '';
   const muted = !hit && conversation.muted ? icon('volume-off') : '';
   const pin = !hit && conversation.pinned ? icon('pin') : '';
-  const outgoingCheck =
-    message?.senderId === app.data.currentUserId
-      ? icon(readState(message).all ? 'check-double' : 'check')
-      : '';
+  const read = mine && readState(message).all;
+  const outgoingCheck = mine ? `<span role="img" aria-label="${t(read ? 'Read' : 'Sent')}">${icon(read ? 'check-double' : 'check')}</span>` : '';
 
   return `
     <button
@@ -1725,8 +1725,9 @@ function renderDirectory() {
     if (!byInitial.has(letter)) byInitial.set(letter, []);
     byInitial.get(letter).push(u);
   }
-  // Letters (headings and the jump bar) help only in a long address book.
+  // Letters (headings and the jump bar) and search help only in a long address book; a short one fits on screen.
   const long = contacts.length >= 20;
+  element('contact-search').closest('label').hidden = !long;
   const list = [...byInitial].map(([letter, rows], i) => `<section id="initial-${i}">${long ? `<h2>${escapeHtml(letter)}</h2>` : ''}${rows.map((u) =>
     `<button class="contact-card" data-contact-profile="${escapeHtml(u.id)}" aria-pressed="${selected?.id === u.id}">
       ${avatarMarkup({ ...u, round: true })}<span class="contact-card-copy"><strong>${escapeHtml(u.name)}</strong>
@@ -1741,7 +1742,7 @@ function renderDirectory() {
     ${theirAgents.length ? `<section class="profile-agents"><h3>${t('Agents')}</h3>${theirAgents.map((a) => `<button class="agent-row" data-agent-profile="${escapeHtml(a.uid)}">
       <strong>${escapeHtml(agentLabel(a.uid))}</strong>${a.delegate || replySpeed(a) ? `<small>${escapeHtml([a.delegate && t('Away delegate'), replySpeed(a)].filter(Boolean).join(' · '))}</small>` : ''}</button>`).join('')}</section>` : ''}
     <button class="primary-button" data-start-direct="${escapeHtml(selected.id)}">${icon('chat')} ${t("Send message")}</button></article>` :
-    `<div class="conversation-empty">${icon('users')}<strong>${t("Select a contact")}</strong><span>${t("Open a profile to start a conversation.")}</span></div>`;
+    `<div class="conversation-empty">${icon('users')}<strong>${t("Select a contact")}</strong></div>`;
   // Keep the focused row and scroll position across unrelated SSE refreshes.
   for (const [id, markup] of [
     ['directory-list', list || `<p class="conversation-empty">${t("No contacts found.")}</p>`], ['directory-letters', letters],
@@ -2820,8 +2821,9 @@ function bindStaticEvents() {
       navigateWorkspace(`#contacts/${encodeURIComponent(button.dataset.contactProfile)}`);
       element('contact-profile').querySelector('[data-start-direct]').focus({ preventScroll: true });
     } else if (button.hasAttribute('data-contact-back')) {
+      const from = location.hash.slice('#contacts/'.length);
       navigateWorkspace('#contacts');
-      element('contact-search').focus();
+      element('directory-list').querySelector(`[data-contact-profile="${CSS.escape(decodeURIComponent(from))}"]`)?.focus();
     } else if (button.dataset.startDirect) openDirectConversation(button.dataset.startDirect);
   });
   document.querySelectorAll('.rail-button[data-view]').forEach((button) => {
