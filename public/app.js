@@ -2980,9 +2980,11 @@ function bindStaticEvents() {
     }
     if (action === 'readers') {
       const { others, read } = readState(message), name = (uid) => escapeHtml(userById(uid)?.name || uid);
+      const unread = others.filter((uid) => !read.includes(uid));
+      // "Not yet" only when it is some of them: with nobody or everyone it would repeat the line above.
       openDialog(`<h2>${t("Read by")}</h2>
-        <p>${read.map(name).join(' · ') || t('Nobody yet')}</p>
-        <h3>${t("Not yet")}</h3><p>${others.filter((uid) => !read.includes(uid)).map(name).join(' · ') || t('Everyone has read it')}</p>
+        <p>${listNames(read.map(name)) || t('Nobody yet')}</p>
+        ${read.length && unread.length ? `<h3>${t("Not yet")}</h3><p>${listNames(unread.map(name))}</p>` : ''}
         <p class="dialog-subtitle">${t("Agents reading a chat never count as read.")} ${t("People who turned off read receipts are not shown.")}</p>`);
     }
     if (action === 'react') toggleReaction(message.id, actionButton.dataset.emoji);
