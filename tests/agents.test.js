@@ -459,6 +459,27 @@ test('calls ring the other people, connect on join, end as declined or missed, a
   assert.equal((await ava('/calls', 'POST', { conversationId: 'channel-design' })).status, 409);
 });
 
+test('a group call keeps ringing after someone joins: the others can decline it while active, or join from the chat', async (t) => {
+  const { ava, mia, human } = await fixture(t, { ...people, sora: 's'.repeat(43), leo: 'l'.repeat(43) });
+  const sora = await human('sora'), leo = await human('leo');
+  const start = async (client) => (await (await client('/calls', 'POST', { conversationId: 'chat-trip', type: 'voice' })).json()).call;
+  const act = async (client, id, action) => client(`/calls/${id}/${action}`, 'POST');
+
+  const call = await start(ava);
+  assert.equal((await (await act(mia, call.id, 'join')).json()).call.status, 'active');
+  const declined = (await (await act(sora, call.id, 'decline')).json()).call;
+  assert.deepEqual([declined.status, declined.declined], ['active', ['sora']]);
+  assert.equal((await act(mia, call.id, 'decline')).status, 409);
+  // Leo never answered; the call button in the chat joins the live call.
+  assert.equal((await start(leo)).id, call.id);
+  for (const client of [ava, mia, leo]) await act(client, call.id, 'end');
+
+  // Everyone declining a group call that is still ringing ends it as declined.
+  const ringing = await start(ava);
+  for (const client of [mia, sora]) assert.equal((await (await act(client, ringing.id, 'decline')).json()).call.status, 'ringing');
+  assert.equal((await (await act(leo, ringing.id, 'decline')).json()).call.status, 'declined');
+});
+
 test('private assist: requests and notes reach only the owner and the agent asked; drafts are sent by the person', async (t) => {
   const { ava, mia, agent, credential } = await fixture(t, people);
   const dots = agent(await credential('mia/dots')), duvet = agent(await credential('mia/duvet'));

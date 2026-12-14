@@ -1783,7 +1783,7 @@ function openCalls() {
                     ${avatarMarkup(view)}
                     <span class="call-log-copy">
                       <strong>${escapeHtml(view.title)}</strong>
-                      <small>${escapeHtml(callLabel({ ...call, seconds: call.connectedAt ? (Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000 : 0 }))} · ${escapeHtml(formatFullDate(call.startedAt))}</small>
+                      <small>${escapeHtml(callLabel({ ...call, seconds: call.connectedAt ? (Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000 : 0 }))} · ${escapeHtml(formatListTime(call.startedAt))}</small>
                     </span>
                     <button class="icon-button small" data-call-conversation="${escapeHtml(conversation.id)}" data-call-type="${call.type}" aria-label="${t("Call again")}">${icon('phone')}</button>
                   </div>`;
@@ -2645,6 +2645,9 @@ function connectTo(call) {
   for (const uid of call.joined) if (uid !== app.data.currentUserId) offerTo(uid);
 }
 
+// How long a call rings: the caller gives up after it, and an invited person's sheet goes away after it.
+const RING_MS = 30_000;
+
 async function startCall(type = 'voice') {
   const conversation = activeConversation();
   if (!conversation || conversation.type === 'channel') {
@@ -2660,7 +2663,7 @@ async function startCall(type = 'voice') {
   app.call.id = result.call.id;
   showCallScreen(result.call, t(result.call.status === 'ringing' ? 'Ringing...' : 'Connecting...'));
   connectTo(result.call);
-  app.call.ringTimeout = setTimeout(() => { if (currentCall()?.status === 'ringing') endCall(); }, 30_000);
+  app.call.ringTimeout = setTimeout(() => { if (currentCall()?.status === 'ringing') endCall(); }, RING_MS);
 }
 
 async function acceptCall(callId) {
@@ -2681,16 +2684,23 @@ async function declineCall(callId) {
 
 function renderIncomingCall() {
   const me = app.data.currentUserId, sheet = element('incoming-call');
-  const call = !app.call && app.data.calls.find((v) => v.status === 'ringing' && v.invited?.includes(me) &&
-    !v.joined.includes(me) && !v.declined.includes(me) && !app.declinedCalls.has(v.id));
+  // A call rings me until I join or decline it. A group call keeps ringing after others join, until its ring window passes;
+  // the caller ends a call nobody answered, so a ringing call needs no clock of mine.
+  const call = !app.call && app.data.calls.find((v) => v.invited?.includes(me) && !(v.participants || v.joined).includes(me) &&
+    !v.declined.includes(me) && !app.declinedCalls.has(v.id) &&
+    (v.status === 'ringing' || (v.status === 'active' && Date.now() - Date.parse(v.startedAt) < RING_MS)));
   sheet.hidden = !call;
+  clearTimeout(app.ringTimer);
+  if (call?.status === 'active') app.ringTimer = setTimeout(renderIncomingCall, Date.parse(call.startedAt) + RING_MS - Date.now());
   const brief = call && callNote('brief', (a) => a.callId === call.id), key = call && `${call.id}:${brief?.id || ''}`;
   if (!call || sheet.dataset.key === key) return;
   const ringing = sheet.dataset.callId !== call.id;
   Object.assign(sheet.dataset, { callId: call.id, key });
-  const view = conversationView(conversationById(call.conversationId)), caller = userById(call.startedBy)?.name || call.startedBy;
+  const conversation = conversationById(call.conversationId), view = conversationView(conversation), caller = userById(call.startedBy)?.name || call.startedBy;
+  // A direct call is titled with the caller already; only a group says who is calling.
   sheet.innerHTML = `${avatarMarkup(view)}<span class="incoming-copy"><strong>${escapeHtml(view.title)}</strong>
-    <small>${escapeHtml(t(call.type === 'video' ? '{name} is video calling' : '{name} is calling', { name: caller }))}</small>
+    <small>${escapeHtml(conversation.type === 'direct' ? t(call.type === 'video' ? 'Video call' : 'Voice call')
+      : t(call.type === 'video' ? '{name} is video calling' : '{name} is calling', { name: caller }))}</small>
     ${brief ? `<small class="incoming-brief" title="${escapeHtml(brief.text)}">${icon('lock')}${escapeHtml(brief.text.split('\n').slice(1).join(' ') || brief.text)}</small>` : ''}</span>
     <button class="call-control end-call" data-call-decline="${escapeHtml(call.id)}" aria-label="${t("Decline")}">${icon('phone')}</button>
     <button class="call-control accept-call" data-call-accept="${escapeHtml(call.id)}" aria-label="${t("Accept")}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>`;
