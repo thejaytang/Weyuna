@@ -87,6 +87,9 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 78 | (parallel agent, dialogs) Chat info pane: a channel shows its name and description, not a member list under its subscriber count (31 → 13 words); in a group my own row drops "online" (mi-dialogs, 9 checks). | 178 | 800 |
 | 79 | (parallel agent, Agreed shelf) A task its owner finished names them once: card and shelf drop "Owner: Sora Kim" when "Done by Sora Kim" says it; an open task, or one finished by someone else, still shows its owner (mf-shelf). | 178 | 800 |
 | 80 | (parallel agent, Agreed shelf) No Task label under Open tasks or Done, where every item is a task; Plan and Decision keep theirs, and a shelf with one group keeps all labels. Full shelf 94 → 88 words for Mia, 95 → 89 for Ava and Sora, Chinese 76 → 71 (mf-shelf, 11 checks). | 178 | 800 |
+| 81 | (parallel agent, chat rows) A chat whose last message is mine shows the read tick without also saying "You:" ("我:"); the tick has a screen-reader name ("Sent" or "Read"), and other people's messages keep their sender name. Search hits follow the same rule (me-rows). | 178 | 801 |
+| 82 | (parallel agent, Contacts) The Contacts search field shows from 20 contacts on, like the letter headings and the A–Z bar; the empty pane on a computer says only "Select a contact"; Back from a profile on a phone focuses that person's row (me-rows, 12 checks). | 178 | 798 |
+| 83 | Search no longer returns people's sign-in key digests: `/api/search` filtered the raw user records, so anyone who joined by invite had their `keyHash` in results, and seeded presence was stale (Leo online in search, offline elsewhere). It now uses the same snapshot as the bootstrap (found by the Contacts agent; regression assertion in the invite-link test). | 178 | 798 |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.

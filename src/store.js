@@ -1189,7 +1189,7 @@ export class Store {
       // Archived chats stay searchable: search is the way back to one.
       (conversation) => `${conversation.title} ${conversation.description || ''}`.toLowerCase().includes(query),
     );
-    const users = this.state.users.filter((user) =>
+    const users = snapshot.users.filter((user) => // snapshot: no key digests, live presence
       `${user.name} @${user.username} ${user.bio || ''}`.toLowerCase().includes(query),
     );
     const messages = snapshot.messages.filter(

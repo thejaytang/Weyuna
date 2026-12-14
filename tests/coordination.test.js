@@ -120,6 +120,7 @@ test('invite links: someone new joins a group with a name; a personal link opens
   assert.equal(mine.currentUserId, 'kailee');
   assert.ok(mine.conversations.find((c) => c.id === 'chat-studio').memberIds.includes('kailee'));
   assert.ok(!mine.users.some((u) => 'keyHash' in u));
+  assert.ok(!(await (await ava('/search?q=kai')).json()).users.some((u) => 'keyHash' in u));
   const line = (await state(ava)).messages.find((m) => m.system?.kind === 'joined');
   assert.deepEqual([line.senderId, line.system.by], ['kailee', 'ava']);
   const { events } = await (await dots(`/sync?cursor=${nextCursor}`)).json();
