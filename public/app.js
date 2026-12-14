@@ -1619,6 +1619,7 @@ function renderNewConversationDialog() {
   const draft = app.dialogDraft;
   const users = app.data.users.filter((user) => user.id !== app.data.currentUserId);
   const groupLike = draft.type !== 'direct';
+  // Picking people needs a face, a name and the @handle that tells two of the same name apart; presence is in the chat once it opens.
   openDialog(`
     <h2>${t("Start a conversation")}</h2>
     <div class="dialog-tabs" role="tablist">
@@ -1896,7 +1897,7 @@ async function openInvite(c = null) {
   openDialog(`<span class="dialog-kicker">${escapeHtml(c ? conversationView(c).title : t('Invite a friend'))}</span>
     <h2>${t(c ? 'Invite people to this group' : 'Invite someone to chat with you')}</h2>
     <p class="dialog-subtitle">${t('Anyone with the link can join with just a name, no sign-up. It works for 7 days.')}</p>
-    <label class="form-field"><span>${t('Invite link')}</span><input class="form-input" id="invite-link" readonly></label>
+    <input class="form-input" id="invite-link" readonly aria-label="${t('Invite link')}">
     <div class="dialog-actions">${navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Share')}</button>` : ''}
     <button class="primary-button" type="button" data-copy="invite-link">${t('Copy link')}</button></div>`);
   element('invite-link').value = `${location.origin}/?invite=${r.token}`;
@@ -2044,13 +2045,12 @@ function openProfileEditor() {
   const user = currentUser();
   openDialog(`
     <h2>${t("Edit profile")}</h2>
-    <div class="profile-summary">${avatarMarkup({ ...user, round: true })}</div>
     <form id="profile-form">
       <label class="form-field"><span>${t("Display name")}</span><input class="form-input" name="name" value="${escapeHtml(user.name)}" maxlength="80" required /></label>
       <label class="form-field"><span>${t("Username")}</span><input class="form-input" name="username" value="${escapeHtml(user.username)}" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}" required /></label>
       <label class="form-field"><span>${t("Bio")}</span><textarea class="form-textarea" name="bio" maxlength="140">${escapeHtml(user.bio)}</textarea></label>
       <div class="dialog-actions">
-        <button class="primary-button" type="submit">${t("Save profile")}</button>
+        <button class="primary-button" type="submit">${t('Save')}</button>
       </div>
     </form>`);
 }

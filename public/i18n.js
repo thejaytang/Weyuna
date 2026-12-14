@@ -57,7 +57,7 @@ export const zh = {
   Conversation: '聊天',
   'No saved messages yet': '暂无收藏', 'Save a message from its More menu.': '在消息的“更多”菜单里收藏。',
   'Edit profile': '编辑资料', 
-  'Display name': '显示名称', Bio: '个人简介', 'Save profile': '保存资料', 'Profile updated': '资料已更新', 'Message saved': '已收藏消息',
+  'Display name': '显示名称', Bio: '个人简介', 'Profile updated': '资料已更新', 'Message saved': '已收藏消息',
   'Removed from saved messages': '已取消收藏', 'Delete message': '删除消息', 'Delete this message?': '删除这条消息？',
   
   'Forward message': '转发消息', 'Message forwarded': '消息已转发',
