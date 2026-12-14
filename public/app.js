@@ -3287,11 +3287,14 @@ function bindStaticEvents() {
   document.addEventListener('keydown', (event) => {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
-      if (onContactsPage()) {
+      const contactSearch = element('contact-search');
+      if (onContactsPage() && !contactSearch.closest('label').hidden) {
         if (location.hash !== '#contacts') navigateWorkspace('#contacts');
-        element('contact-search').focus();
+        contactSearch.focus();
         return;
       }
+      // A short address book has no search field; the Chats search finds people too.
+      if (onContactsPage()) navigateWorkspace('');
       closeChat();
       elements.conversationSearch.focus();
     }
