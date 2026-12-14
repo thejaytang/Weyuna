@@ -1221,7 +1221,8 @@ function renderDetails() {
     );
   // Only what the header, the agent strip and the chat menu do not already show: who this is, shared images, and a group's members.
   // No count beside Members (the header says how many) or beside images that are all on screen.
-  const members = conversation.type === 'direct' ? [] : conversation.memberIds.map(userById).filter(Boolean);
+  // A channel's readers are its subscribers, counted in the header; listing the few people known here would contradict that.
+  const members = conversation.type === 'group' ? conversation.memberIds.map(userById).filter(Boolean) : [];
   const description = conversation.description || view.user?.bio;
   elements.details.hidden = false;
   elements.details.innerHTML = `
@@ -1247,7 +1248,7 @@ function renderDetails() {
           ${avatarMarkup(member)}
           <span class="member-copy">
             <strong>${escapeHtml(member.name)}${member.id === app.data.currentUserId ? t(' (you)') : ''}</strong>
-            <small>${escapeHtml(t(member.lastSeen))}</small>
+            ${member.id === app.data.currentUserId ? '' : `<small>${escapeHtml(t(member.lastSeen))}</small>`}
           </span>
         </div>`).join('')}</div>
     </section>` : ''}`;
