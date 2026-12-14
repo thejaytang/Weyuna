@@ -1280,7 +1280,7 @@ function keepFocusAcrossRenders() {
   new MutationObserver(() => {
     if (!region || last.isConnected || document.activeElement !== document.body) return;
     const key = [...last.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
-    const next = (key && region.querySelector(key)) || (region !== elements.conversationList && elements.messageInput);
+    const next = (key && region.querySelector(key)) || (region === elements.conversationList ? null : elements.messageInput);
     region = null;
     next?.focus({ preventScroll: true });
   }).observe(elements.app, { childList: true, subtree: true });
