@@ -1614,6 +1614,7 @@ function renderNewConversationDialog() {
   const draft = app.dialogDraft;
   const users = app.data.users.filter((user) => user.id !== app.data.currentUserId);
   const groupLike = draft.type !== 'direct';
+  // Picking people needs a face, a name and the @handle that tells two of the same name apart; presence is in the chat once it opens.
   openDialog(`
     <h2>${t("Start a conversation")}</h2>
     <div class="dialog-tabs" role="tablist">
@@ -1640,7 +1641,7 @@ function renderNewConversationDialog() {
                 ${avatarMarkup({ ...user, round: true })}
                 <span class="member-option-copy">
                   <strong>${escapeHtml(user.name)}</strong>
-                  <small>@${escapeHtml(user.username)} · ${escapeHtml(t(user.lastSeen))}</small>
+                  <small>@${escapeHtml(user.username)}</small>
                 </span>
                 ${groupLike ? `<span class="member-option-check">${icon('check')}</span>` : ''}
               </button>`,
