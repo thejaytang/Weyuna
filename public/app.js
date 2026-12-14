@@ -926,8 +926,8 @@ function openShelf(c) {
   // Everything under Open tasks or Done is a task, so there the heading already says what a Task label would.
   const headed = groups.length > 1;
   const body = groups.map(([title, list]) => `${headed ? `<h3>${t(title)}</h3>` : ''}<ul class="shelf">${list.map((o) => item(o, !headed || !['Open tasks', 'Done'].includes(title))).join('')}</ul>`).join('');
-  openDialog(`<span class="dialog-kicker">${escapeHtml(conversationView(c).title)}</span><h2>${t('Agreed in this chat')}</h2>
-    ${body || `<p class="dialog-subtitle">${t('Nothing agreed yet. Use the check button on a message to propose a decision, plan or task.')}</p>`}`);
+  // Opened only from the Agreed chip, which appears once something is agreed, so the shelf is never empty.
+  openDialog(`<span class="dialog-kicker">${escapeHtml(conversationView(c).title)}</span><h2>${t('Agreed in this chat')}</h2>${body}`);
 }
 
 function renderMessage(message, previousMessage) {
@@ -1076,11 +1076,12 @@ function renderNegotiation(c, n) {
   const outcome = c.outcomes?.find((o) => o.id === n.outcomeId);
   const open = app.expandedNegotiations.has(n.id);
   const pending = owners.filter((o) => !n.confirmedBy.includes(o)).map((o) => userById(o)?.name || o);
-  // Assistants answer when they next check in, so an open negotiation says whose turn it is, and its two owners when it comes back to them.
+  // Assistants answer when they next check in, so an open negotiation says whose turn it is, and when it comes back to the person who
+  // handed it off: only they get it back (a private note, Answer myself and Hand off again); the asking side just keeps Stop.
   // Once expired, the request's own Answer myself / Hand off and the starter's private note already say it is back.
   const last = exchange.filter((m) => !m.deleted).at(-1)?.senderId, turn = n.parties.find((uid) => uid !== (last ?? n.parties[0]));
   const state = n.status === 'open' ? [t('Waiting for {name}', { name: agentLabel(turn) }),
-      owners.includes(me) && n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
+      n.startedBy === me && n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
     : n.status === 'expired' ? t('Not settled in time')
     : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy }))
     : outcome ? ''
