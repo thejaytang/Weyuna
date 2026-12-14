@@ -1445,10 +1445,13 @@ export class Store {
 
   async declineCall(callId) {
     const call = this.callFor(callId);
-    if (call.status !== 'ringing' || !call.invited.includes(this.viewer)) throw new HttpError(409, 'Nothing to decline');
+    // A group call keeps ringing the others after someone joins, so they can still decline it while it is active.
+    if (!['ringing', 'active'].includes(call.status) || !call.invited.includes(this.viewer) || (call.participants || call.joined).includes(this.viewer)) {
+      throw new HttpError(409, 'Nothing to decline');
+    }
     const result = await this.commit('call.updated', () => {
       if (!call.declined.includes(this.viewer)) call.declined.push(this.viewer);
-      if (call.invited.every((uid) => call.declined.includes(uid))) Object.assign(call, { status: 'declined', endedAt: new Date().toISOString() });
+      if (call.status === 'ringing' && call.invited.every((uid) => call.declined.includes(uid))) Object.assign(call, { status: 'declined', endedAt: new Date().toISOString() });
       return call;
     });
     if (call.endedAt) await this.logCall(call);

@@ -2636,6 +2636,9 @@ function connectTo(call) {
   for (const uid of call.joined) if (uid !== app.data.currentUserId) offerTo(uid);
 }
 
+// How long a call rings: the caller gives up after it, and an invited person's sheet goes away after it.
+const RING_MS = 30_000;
+
 async function startCall(type = 'voice') {
   const conversation = activeConversation();
   if (!conversation || conversation.type === 'channel') {
@@ -2651,7 +2654,7 @@ async function startCall(type = 'voice') {
   app.call.id = result.call.id;
   showCallScreen(result.call, t(result.call.status === 'ringing' ? 'Ringing...' : 'Connecting...'));
   connectTo(result.call);
-  app.call.ringTimeout = setTimeout(() => { if (currentCall()?.status === 'ringing') endCall(); }, 30_000);
+  app.call.ringTimeout = setTimeout(() => { if (currentCall()?.status === 'ringing') endCall(); }, RING_MS);
 }
 
 async function acceptCall(callId) {
@@ -2672,9 +2675,14 @@ async function declineCall(callId) {
 
 function renderIncomingCall() {
   const me = app.data.currentUserId, sheet = element('incoming-call');
-  const call = !app.call && app.data.calls.find((v) => v.status === 'ringing' && v.invited?.includes(me) &&
-    !v.joined.includes(me) && !v.declined.includes(me) && !app.declinedCalls.has(v.id));
+  // A call rings me until I join or decline it. A group call keeps ringing after others join, until its ring window passes;
+  // the caller ends a call nobody answered, so a ringing call needs no clock of mine.
+  const call = !app.call && app.data.calls.find((v) => v.invited?.includes(me) && !(v.participants || v.joined).includes(me) &&
+    !v.declined.includes(me) && !app.declinedCalls.has(v.id) &&
+    (v.status === 'ringing' || (v.status === 'active' && Date.now() - Date.parse(v.startedAt) < RING_MS)));
   sheet.hidden = !call;
+  clearTimeout(app.ringTimer);
+  if (call?.status === 'active') app.ringTimer = setTimeout(renderIncomingCall, Date.parse(call.startedAt) + RING_MS - Date.now());
   const brief = call && callNote('brief', (a) => a.callId === call.id), key = call && `${call.id}:${brief?.id || ''}`;
   if (!call || sheet.dataset.key === key) return;
   const ringing = sheet.dataset.callId !== call.id;

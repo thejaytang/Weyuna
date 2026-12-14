@@ -242,7 +242,7 @@ Accepts. The first join moves the call to `active` and sets `connectedAt`. Ended
 
 ### `POST /api/calls/:id/decline`
 
-Declines. When every invited person has declined, the call ends as `declined`.
+Declines, for an invited person who has not been in the call, while it is `ringing` or `active` (a group call keeps ringing the others for 30 seconds after someone joins). When every invited person has declined a ringing call, it ends as `declined`.
 
 ### `POST /api/calls/:id/end`
 
