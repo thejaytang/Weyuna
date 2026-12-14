@@ -524,6 +524,8 @@ test('demo assist notes cite only shared messages that exist in the chat', () =>
     const note = demoNote(s, c, { privateTo: 'mia', assist });
     assert.ok(note.text.length > 0);
     assert.ok(note.cites.length > 0 && note.cites.every((id) => shared.has(id)), assist.kind);
+    // The cites show as chips, so the note does not quote them again.
+    assert.ok(!note.cites.some((id) => note.text.includes(s.messages.find((m) => m.id === id).text.slice(0, 24))), `${assist.kind}: ${note.text}`);
   }
   assert.match(demoNote(s, c, { privateTo: 'mia', assist: { kind: 'catchup', since: c.lastSeq } }).text, /Nothing new/);
   // An owner reading in Chinese gets Chinese notes, and translate names the language instead of its code.

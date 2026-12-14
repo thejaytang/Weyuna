@@ -478,6 +478,7 @@ export function demoNote(s, c, request) {
   const { kind, targetId, since = 0 } = request.assist, owner = request.privateTo;
   const name = (m) => actor(s, m.senderId).displayName;
   // Notes the owner did not word themselves (catch-up, explain, draft, translate, call brief, recap) follow the owner's interface language.
+  // Their cited messages show as chips under the note, so these notes name who wrote them instead of quoting them again.
   const L = ASK[(owner === s.currentUserId ? s.settings : s.preferences?.[owner])?.language === 'zh-CN' ? 'zh' : 'en'];
   const visible = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call)
     .sort((x, y) => x.seq - y.seq);
@@ -490,19 +491,18 @@ export function demoNote(s, c, request) {
     const last = rows.at(-1);
     return {
       text: [L.count(rows.length, [...new Set(rows.map(name))].join(L.names)),
-        forYou.length ? L.needs(forYou.map((m) => L.asked(name(m), clip(m.text))).join(L.list)) : L.noneForYou,
-        forYou.includes(last) ? '' : L.latest(name(last), clip(last.text))].filter(Boolean).join('\n'),
+        forYou.length ? L.needs([...new Set(forYou.map(name))].join(L.names)) : L.noneForYou].join('\n'),
       cites: [...new Set([...forYou, last].map((m) => m.id))],
     };
   }
   const m = visible.find((v) => v.id === targetId);
   if (!m) return { text: L.gone };
   if (kind === 'draft') return { text: draftFor(m, name(m), L), cites: [m.id] };
-  if (kind === 'translate') return { text: L.translate(L.language[request.assist.language] ?? request.assist.language, name(m), clip(m.text, 200)), cites: [m.id] };
+  if (kind === 'translate') return { text: L.translate(L.language[request.assist.language] ?? request.assist.language), cites: [m.id] };
   const before = m.replyToId ? visible.find((v) => v.id === m.replyToId) : visible.findLast((v) => v.seq < m.seq);
   return {
-    text: [before ? L[m.replyToId ? 'replyTo' : 'after'](name(m), name(before), clip(before.text)) : L.opener(name(m)),
-      m.text.includes('?') ? L.question : L.noQuestion].join(' '),
+    text: [before ? L[m.replyToId ? 'replyTo' : 'after'](name(m), name(before)) : L.opener(name(m)),
+      m.text.includes('?') ? L.question : L.noQuestion].join(L.sep),
     cites: [m.id, ...(before ? [before.id] : [])],
   };
 }
@@ -517,9 +517,9 @@ const ASK = {
     nothingNew: 'Nothing new from others since you last read this chat.', count: (k, v) => `${k} new from ${v}.`, names: ', ',
     noneForYou: 'Nothing asks for you directly.', gone: 'That message is no longer available.',
     yes: (n) => `Yes, that works for me, ${n}. Let me confirm the details shortly.`, thanks: (n) => `Thanks, ${n}! I will take a look and get back to you.`,
-    replyTo: (n, b, t) => `${n} wrote this in reply to ${b}: "${t}".`, after: (n, b, t) => `${n} wrote this after ${b}: "${t}".`, opener: (n) => `${n} wrote this to open the chat.`,
-    question: 'It asks a question that is waiting for an answer.', noQuestion: 'It does not ask for anything.',
-    language: { en: 'English', 'zh-CN': 'Chinese' }, translate: (l, n, t) => `Translating into ${l} needs a connected assistant. Original from ${n}: "${t}"`,
+    replyTo: (n, b) => `${n} wrote this in reply to ${b}.`, after: (n, b) => `${n} wrote this after ${b}.`, opener: (n) => `${n} wrote this to open the chat.`,
+    question: 'It asks a question that is waiting for an answer.', noQuestion: 'It does not ask for anything.', sep: ' ',
+    language: { en: 'English', 'zh-CN': 'Chinese' }, translate: (l) => `Translating into ${l} needs a connected assistant.`,
     brief: (v) => `Call with ${v}.`, noneChat: 'Nothing is open in this chat.', lastFrom: (n, t) => `Last from ${n}: "${t}"`,
     all: (v) => (v.length > 1 ? `${v.slice(0, -1).join(', ')} and ${v.at(-1)}` : v[0]),
     recap: (v, k, o) => `Call with ${v}, ${k} min.${o ? ` Open going in: ${o}.` : ''}` },
@@ -530,9 +530,9 @@ const ASK = {
     nothingNew: '你上次读过之后，没有别人发新消息。', count: (k, v) => `${v} 发了 ${k} 条新消息。`, names: '、',
     noneForYou: '没有需要你直接回应的。', gone: '那条消息已经不在了。',
     yes: (n) => `可以的，${n}。细节我稍后确认。`, thanks: (n) => `谢谢，${n}！我看一下再回复你。`,
-    replyTo: (n, b, t) => `这是 ${n} 对 ${b} 的回复，${b} 说：“${t}”。`, after: (n, b, t) => `这是 ${n} 接着 ${b} 写的，${b} 说：“${t}”。`, opener: (n) => `这是 ${n} 开启聊天的第一条消息。`,
-    question: '它提了一个问题，还在等回答。', noQuestion: '它没有要求什么。',
-    language: { en: '英文', 'zh-CN': '中文' }, translate: (l, n, t) => `翻译成${l}需要连接真正的助手。${n} 的原文：“${t}”`,
+    replyTo: (n, b) => `这是 ${n} 对 ${b} 的回复。`, after: (n, b) => `这是 ${n} 接着 ${b} 写的。`, opener: (n) => `这是 ${n} 开启聊天的第一条消息。`,
+    question: '它提了一个问题，还在等回答。', noQuestion: '它没有要求什么。', sep: '',
+    language: { en: '英文', 'zh-CN': '中文' }, translate: (l) => `翻译成${l}需要连接真正的助手。`,
     brief: (v) => `即将与 ${v} 通话。`, noneChat: '这个聊天里没有待处理的事项。', lastFrom: (n, t) => `${n} 最后说：“${t}”`,
     all: (v) => v.join('、'),
     recap: (v, k, o) => `与 ${v} 通话 ${k} 分钟。${o ? `通话前待处理：${o}。` : ''}` },
