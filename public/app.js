@@ -45,7 +45,6 @@ const iconPaths = {
   link: '<path d="M10 13a5 5 0 0 0 7.07.07l3-3A5 5 0 0 0 13 3L11.3 4.7M14 11a5 5 0 0 0-7.07-.07l-3 3A5 5 0 0 0 11 21l1.7-1.7"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
-  volume: '<path d="M11 5 6 9H2v6h4l5 4ZM15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/>',
   'check-circle': '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
   alert: '<path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
   download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
@@ -150,7 +149,6 @@ function escapeHtml(value) {
     };
     return entities[character];
   });
-  elements.dialog.addEventListener('close', () => { if (!elements.dialog.open) { elements.dialogContent.replaceChildren(); closedLayer('dialog'); } });
 }
 
 function safeColor(value) {
@@ -306,7 +304,8 @@ function avatarMarkup(view, extraClass = '') {
   const color = safeColor(view.color);
   const online = view.online ? '<span class="avatar-online"></span>' : '';
   const round = view.round ? ' round' : '';
-  return `<span class="avatar${round} ${extraClass}" style="--avatar-color:${color};color:${avatarInk(color)}">${initials}${online}</span>`;
+  // Initials only repeat the name beside them, so screen readers skip them.
+  return `<span class="avatar${round} ${extraClass}" style="--avatar-color:${color};color:${avatarInk(color)}" aria-hidden="true">${initials}${online}</span>`;
 }
 
 function formatNumber(value) {
@@ -631,12 +630,13 @@ function attachmentMarkup(attachment) {
   if (type.startsWith('image/') && !type.includes('svg')) {
     return `<a class="message-attachment" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></a>`;
   }
+  // The file name already ends in its type, so the line under it is only the size, as in the composer.
   return `
     <a class="message-attachment file-attachment" href="${escapeHtml(attachment.url)}" download="${name}">
-      <span class="file-attachment-icon">${icon(type.startsWith('audio/') ? 'volume' : 'file')}</span>
+      <span class="file-attachment-icon">${icon('file')}</span>
       <span class="file-attachment-copy">
         <strong>${name}</strong>
-        <small>${escapeHtml(formatSize(attachment.size))} · ${escapeHtml(type.split('/')[1] || 'file')}</small>
+        <small>${escapeHtml(formatSize(attachment.size))}</small>
       </span>
     </a>`;
 }
@@ -948,7 +948,9 @@ function renderMessage(message, previousMessage) {
     ...[...new Set([request?.assist.targetId, ...(message.cites || [])])].map(messageById).filter(Boolean).map((m) => `<button class="cite-chip" data-jump-message="${escapeHtml(m.id)}">${escapeHtml(`${shortByline(m)}: ${previewForMessage(m)}`)}</button>`),
     request?.assist.kind === 'draft' ? `<button class="primary-button small" data-use-draft="${escapeHtml(message.id)}">${t('Use draft')}</button>` : '',
   ].join('') : '';
-  const reactions = (message.reactions || [])
+  // A deleted message keeps only its placeholder and time: no reactions, quote, forwarded label or edited mark.
+  // An emoji on its own already means one person; the count starts at two.
+  const reactions = (message.deleted ? [] : message.reactions || [])
     .filter((reaction) => reaction.userIds.length)
     .map(
       (reaction) => `
@@ -959,12 +961,12 @@ function renderMessage(message, previousMessage) {
           data-emoji="${escapeHtml(reaction.emoji)}"
           aria-label="${escapeHtml(t('React {emoji}', { emoji: reaction.emoji }))}"
         >
-          <span>${escapeHtml(reaction.emoji)}</span><small>${reaction.userIds.length}</small>
+          <span>${escapeHtml(reaction.emoji)}</span>${reaction.userIds.length > 1 ? `<small>${reaction.userIds.length}</small>` : ''}
         </button>`,
     )
     .join('');
   const replyMarkup =
-    reply && !reply.deleted && !request
+    reply && !reply.deleted && !request && !message.deleted
       ? `
         <button class="reply-quote" data-jump-message="${escapeHtml(reply.id)}" type="button">
           <div>
@@ -977,7 +979,7 @@ function renderMessage(message, previousMessage) {
     ? conversationById(message.forwardedFrom.conversationId)
     : null;
   const sourceUser = message.forwardedFrom ? userById(message.forwardedFrom.senderId) : null;
-  const forwardedMarkup = message.forwardedFrom
+  const forwardedMarkup = message.forwardedFrom && !message.deleted
     ? `<span class="forwarded-label">${icon('forward')}${t('Forwarded from')} ${escapeHtml(
         sourceUser?.name || sourceConversation?.title || t('another conversation'),
       )}</span>`
@@ -1025,7 +1027,7 @@ function renderMessage(message, previousMessage) {
       ${
         outgoing
           ? ''
-          : `<span class="message-author-avatar" style="background:${safeColor(sender?.color)};color:${avatarInk(safeColor(sender?.color))}">${escapeHtml(sender?.avatar || '?')}</span>`
+          : `<span class="message-author-avatar" style="background:${safeColor(sender?.color)};color:${avatarInk(safeColor(sender?.color))}" aria-hidden="true">${escapeHtml(sender?.avatar || '?')}</span>`
       }
       <div class="message-body-wrap">
         ${isNewGroup || who.role ? `<div class="message-author">${sender?.type === 'agent' ? `<button class="author-link" data-agent-profile="${escapeHtml(sender.id)}">${escapeHtml(who.name)}</button>` : `<strong>${escapeHtml(who.name)}</strong>`}
@@ -1040,7 +1042,7 @@ function renderMessage(message, previousMessage) {
           ${heldMarkup}
           ${replyMarkup}
           <div class="message-meta">
-            ${message.editedAt ? `<span class="message-edited">${t("edited")}</span>` : ''}
+            ${message.editedAt && !message.deleted ? `<span class="message-edited">${t("edited")}</span>` : ''}
             <time datetime="${escapeHtml(message.createdAt)}">${escapeHtml(formatTime(message.createdAt))}</time>
             ${outgoing && !message.deleted && !priv ? readTicks(message) : ''}
           </div>
@@ -1274,6 +1276,20 @@ function applyPreferences() {
     ?.setAttribute('content', dark ? '#141412' : '#f7f6f3');
 }
 
+// Re-rendering the list, the messages or the agent strip replaces the focused control. Put focus back on its replacement
+// (same data-* attributes), or on the composer when it is gone (an answered card), so keyboard users keep their place.
+function keepFocusAcrossRenders() {
+  let last = null, region = null;
+  document.addEventListener('focusin', (event) => { last = event.target; region = last.closest?.('#conversation-list, #message-flow, #agent-strip'); });
+  new MutationObserver(() => {
+    if (!region || last.isConnected || document.activeElement !== document.body) return;
+    const key = [...last.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
+    const next = (key && region.querySelector(key)) || (region === elements.conversationList ? null : elements.messageInput);
+    region = null;
+    next?.focus({ preventScroll: true });
+  }).observe(elements.app, { childList: true, subtree: true });
+}
+
 function renderAll({ scroll = false } = {}) {
   applyPreferences();
   renderConversationList();
@@ -1466,11 +1482,16 @@ function openPopover(anchor, markup, width = 200) {
   elements.menu.style.left = `${left}px`;
   elements.menu.style.top = `${top}px`;
   hydrateIcons(elements.menu);
+  // The menu sits at the end of the page, so keyboard users are taken into it, and back to its button when it closes.
+  app.menuAnchor = anchor;
+  [...elements.menu.querySelectorAll('button')].find((b) => b.getClientRects().length)?.focus();
 }
 
 function closePopover() {
+  const inside = elements.menu.contains(document.activeElement);
   elements.menu.hidden = true;
   elements.menu.innerHTML = '';
+  if (inside && !elements.dialog.open) app.menuAnchor?.focus();
 }
 
 function openReactionPicker(anchor, messageId) {
@@ -1560,8 +1581,12 @@ function closeChat() {
 }
 
 function openDialog(markup) {
+  // A dialog opened from a menu goes back to the menu's button on close; the menu item is gone by then.
+  if (!elements.dialog.open) app.dialogOpener = elements.menu.contains(document.activeElement) ? app.menuAnchor : document.activeElement;
   elements.dialogContent.innerHTML = `<div class="dialog-content">${markup}</div>`;
+  elements.dialogContent.querySelector('h2')?.setAttribute('id', 'dialog-title'); // the dialog's name
   if (!elements.dialog.open) { elements.dialog.showModal(); openLayer('dialog'); }
+  else if (!elements.dialog.contains(document.activeElement)) element('dialog-close').focus(); // new content replaced the focused control
   hydrateIcons(elements.dialogContent);
 }
 
@@ -1927,6 +1952,7 @@ function syncBadge() {
 }
 
 function bindApp() {
+  keepFocusAcrossRenders();
   addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); app.installPrompt = event; });
   addEventListener('appinstalled', () => { app.installPrompt = null; showToast('Weyuna is installed'); });
   const online = () => {
@@ -2979,9 +3005,11 @@ function bindStaticEvents() {
     }
     if (action === 'readers') {
       const { others, read } = readState(message), name = (uid) => escapeHtml(userById(uid)?.name || uid);
+      const unread = others.filter((uid) => !read.includes(uid));
+      // "Not yet" only when it is some of them: with nobody or everyone it would repeat the line above.
       openDialog(`<h2>${t("Read by")}</h2>
-        <p>${read.map(name).join(' · ') || t('Nobody yet')}</p>
-        <h3>${t("Not yet")}</h3><p>${others.filter((uid) => !read.includes(uid)).map(name).join(' · ') || t('Everyone has read it')}</p>
+        <p>${listNames(read.map(name)) || t('Nobody yet')}</p>
+        ${read.length && unread.length ? `<h3>${t("Not yet")}</h3><p>${listNames(unread.map(name))}</p>` : ''}
         <p class="dialog-subtitle">${t("Agents reading a chat never count as read.")} ${t("People who turned off read receipts are not shown.")}</p>`);
     }
     if (action === 'react') toggleReaction(message.id, actionButton.dataset.emoji);
@@ -3030,6 +3058,14 @@ function bindStaticEvents() {
     if (event.target === elements.dialog) closeDialog();
   });
   element('dialog-close').addEventListener('click', closeDialog);
+  elements.dialog.addEventListener('close', () => {
+    if (elements.dialog.open) return;
+    elements.dialogContent.replaceChildren();
+    closedLayer('dialog');
+    // Escape and Close both land here. When the control that opened the dialog is gone (a menu item), focus would be lost.
+    const lost = document.activeElement === document.body || elements.dialog.contains(document.activeElement);
+    if (lost && app.dialogOpener?.isConnected) app.dialogOpener.focus();
+  });
   elements.dialogContent.addEventListener('click', (event) => {
     if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
       await api('/api/logout', { method: 'POST' });
