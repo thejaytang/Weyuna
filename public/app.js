@@ -305,7 +305,8 @@ function avatarMarkup(view, extraClass = '') {
   const color = safeColor(view.color);
   const online = view.online ? '<span class="avatar-online"></span>' : '';
   const round = view.round ? ' round' : '';
-  return `<span class="avatar${round} ${extraClass}" style="--avatar-color:${color};color:${avatarInk(color)}">${initials}${online}</span>`;
+  // Initials only repeat the name beside them, so screen readers skip them.
+  return `<span class="avatar${round} ${extraClass}" style="--avatar-color:${color};color:${avatarInk(color)}" aria-hidden="true">${initials}${online}</span>`;
 }
 
 function formatNumber(value) {
@@ -1023,7 +1024,7 @@ function renderMessage(message, previousMessage) {
       ${
         outgoing
           ? ''
-          : `<span class="message-author-avatar" style="background:${safeColor(sender?.color)};color:${avatarInk(safeColor(sender?.color))}">${escapeHtml(sender?.avatar || '?')}</span>`
+          : `<span class="message-author-avatar" style="background:${safeColor(sender?.color)};color:${avatarInk(safeColor(sender?.color))}" aria-hidden="true">${escapeHtml(sender?.avatar || '?')}</span>`
       }
       <div class="message-body-wrap">
         ${isNewGroup || who.role ? `<div class="message-author">${sender?.type === 'agent' ? `<button class="author-link" data-agent-profile="${escapeHtml(sender.id)}">${escapeHtml(who.name)}</button>` : `<strong>${escapeHtml(who.name)}</strong>`}
@@ -1580,6 +1581,7 @@ function openDialog(markup) {
   // A dialog opened from a menu goes back to the menu's button on close; the menu item is gone by then.
   if (!elements.dialog.open) app.dialogOpener = elements.menu.contains(document.activeElement) ? app.menuAnchor : document.activeElement;
   elements.dialogContent.innerHTML = `<div class="dialog-content">${markup}</div>`;
+  elements.dialogContent.querySelector('h2')?.setAttribute('id', 'dialog-title'); // the dialog's name
   if (!elements.dialog.open) { elements.dialog.showModal(); openLayer('dialog'); }
   else if (!elements.dialog.contains(document.activeElement)) element('dialog-close').focus(); // new content replaced the focused control
   hydrateIcons(elements.dialogContent);
