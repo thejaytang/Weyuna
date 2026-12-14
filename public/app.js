@@ -1071,11 +1071,12 @@ function renderNegotiation(c, n) {
   const outcome = c.outcomes?.find((o) => o.id === n.outcomeId);
   const open = app.expandedNegotiations.has(n.id);
   const pending = owners.filter((o) => !n.confirmedBy.includes(o)).map((o) => userById(o)?.name || o);
-  // Assistants answer when they next check in, so an open negotiation says whose turn it is, and its two owners when it comes back to them.
+  // Assistants answer when they next check in, so an open negotiation says whose turn it is, and when it comes back to the person who
+  // handed it off: only they get it back (a private note, Answer myself and Hand off again); the asking side just keeps Stop.
   // Once expired, the request's own Answer myself / Hand off and the starter's private note already say it is back.
   const last = exchange.filter((m) => !m.deleted).at(-1)?.senderId, turn = n.parties.find((uid) => uid !== (last ?? n.parties[0]));
   const state = n.status === 'open' ? [t('Waiting for {name}', { name: agentLabel(turn) }),
-      owners.includes(me) && n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
+      n.startedBy === me && n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
     : n.status === 'expired' ? t('Not settled in time')
     : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy }))
     : outcome ? ''
