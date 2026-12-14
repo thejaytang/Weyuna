@@ -57,7 +57,7 @@ export const zh = {
   Conversation: '聊天',
   'No saved messages yet': '暂无收藏', 'Save a message from its More menu.': '在消息的“更多”菜单里收藏。',
   'Edit profile': '编辑资料', 
-  'Display name': '显示名称', Bio: '个人简介', 'Save profile': '保存资料', 'Profile updated': '资料已更新', 'Message saved': '已收藏消息',
+  'Display name': '显示名称', Bio: '个人简介', 'Profile updated': '资料已更新', 'Message saved': '已收藏消息',
   'Removed from saved messages': '已取消收藏', 'Delete message': '删除消息', 'Delete this message?': '删除这条消息？',
   
   'Forward message': '转发消息', 'Message forwarded': '消息已转发',
@@ -123,7 +123,6 @@ export const zh = {
   What: '内容', Assignee: '负责人', 'When or due (optional)': '时间或截止（可选）', 'Who needs to confirm': '需要谁确认', 'Choose at least one other person to confirm': '请至少选一位需要确认的人', Propose: '提议',
   'Agreed ({count})': '已达成（{count}）', 'Agreed in this chat': '本聊天已达成', 'Open tasks': '未完成任务',
   'Waiting for confirmation': '等待确认', Done: '完成', Reminder: '提醒', 'Reminder: due {time}': '提醒：{time} 截止',
-  'Nothing agreed yet. Use the check button on a message to propose a decision, plan or task.': '还没有达成的事项。在消息上点对勾按钮，可以提议决定、计划或任务。',
   '{text} · until {time}': '{text} · 至 {time}', 'Usually replies within a minute': '通常一分钟内回复',
   'Usually replies within {count} min': '通常 {count} 分钟内回复', 'Usually replies within {count} h': '通常 {count} 小时内回复', '{name} answers for now': '{name} 暂时代答',
   'Answers when mentioned': '被 @ 时回复', 'Also speaks on its own in chats it joined': '也会在已加入的聊天里主动发言',
