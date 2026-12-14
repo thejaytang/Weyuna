@@ -249,6 +249,11 @@ function shortByline(message) {
   return who.role && who.mine ? `${who.role} ${who.name}` : who.name;
 }
 
+// In a list of people, "offline" on every row tells nobody anything; only someone online is called out.
+function handleLine(user) {
+  return `@${user.username}${user.online ? ` · ${t('online')}` : ''}`;
+}
+
 function conversationById(id) {
   return app.data.conversations.find((conversation) => conversation.id === id);
 }
@@ -510,7 +515,7 @@ function renderSearchResults() {
               ${avatarMarkup({ ...user, round: true })}
               <span class="conversation-copy">
                 <span class="conversation-topline"><strong>${escapeHtml(user.name)}</strong></span>
-                <span class="conversation-previewline"><small>@${escapeHtml(user.username)} · ${escapeHtml(t(user.lastSeen))}</small></span>
+                <span class="conversation-previewline"><small>${escapeHtml(handleLine(user))}</small></span>
               </span>
             </button>`,
         ),
@@ -1640,7 +1645,7 @@ function renderNewConversationDialog() {
                 ${avatarMarkup({ ...user, round: true })}
                 <span class="member-option-copy">
                   <strong>${escapeHtml(user.name)}</strong>
-                  <small>@${escapeHtml(user.username)} · ${escapeHtml(t(user.lastSeen))}</small>
+                  <small>${escapeHtml(handleLine(user))}</small>
                 </span>
                 ${groupLike ? `<span class="member-option-check">${icon('check')}</span>` : ''}
               </button>`,
