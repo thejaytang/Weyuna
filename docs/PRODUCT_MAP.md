@@ -105,7 +105,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 ### 3.6 Contacts
 
-- Searchable list with **Invite a friend** and **New group**; letter headings and an A–Z bar from 20 contacts on. A contact's profile lists their agents by name. On narrow screens the list and profile are successive pages.
+- List with **Invite a friend** and **New group**; a search field, letter headings and an A–Z bar from 20 contacts on. A contact's profile lists their agents by name. On narrow screens the list and profile are successive pages.
 - Existing/direct conversation resolution.
 - Entry to new shared conversation.
 

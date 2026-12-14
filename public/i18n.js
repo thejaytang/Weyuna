@@ -51,7 +51,7 @@ export const zh = {
   Name: '名称', 'Channel name': '频道名称', 'Group name': '群聊名称', Description: '简介', 'What is this conversation for?': '简单介绍一下',
   'Add initial subscribers (optional)': '添加首批订阅者（可选）', 'Choose people': '选择联系人',
   'Select a contact': '选择联系人',
-  'Open a profile to start a conversation.': '打开联系人资料，即可发消息。', 'No contacts found.': '没有找到联系人。',
+  'No contacts found.': '没有找到联系人。',
   'Recent calls': '最近通话',
   'Call again': '再次呼叫', 'No call history': '暂无通话记录', 'Start a call from any direct message or group.': '可以从私聊或群聊中发起通话。',
   Conversation: '聊天',
