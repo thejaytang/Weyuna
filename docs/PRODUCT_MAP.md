@@ -32,7 +32,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Reactions | Add/remove emoji reaction; a count from two people on | Implemented | Fixed picker |
 | Saved messages | Save/remove and personal collection | Implemented | No folders or cloud identity |
 | Attachments | Image/file selection, preview, persistence | Implemented | Data URLs, 3 MB per file |
-| Search | Conversations, people, messages, in-chat match | Implemented | In-memory matching, not a search index |
+| Search | Conversations (archived too), people, messages, in-chat match | Implemented | In-memory matching over the person's snapshot (no key digests), not a search index |
 | Conversation controls | Pin, mute, archive; All / Unread / Groups filters from six chats on | Implemented | Kept per person on the server |
 | Contacts | Contact list and direct conversation creation | Implemented | No phone/address-book import |
 | Notifications | Unread counts and `@` markers, optional sound, system notifications and an icon badge while Weyuna runs | Implemented | No Web Push when Weyuna is closed |
@@ -66,16 +66,16 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 ### 3.2 Conversation index
 
-- Each row: title, latest message and sender, time, pin and mute icons, unread count and `@` marker.
+- Each row: title, latest message and its sender (a read tick instead of "You:"), time, pin and mute icons, unread count and `@` marker.
 - All, Unread and Groups tabs, from six chats on.
-- Search over chat titles and descriptions, people (name, username, bio) and message text, in three groups; a message hit shows that message, its sender and time.
+- Search over chat titles and descriptions (archived chats too; opening one brings it back), people and message text; a message hit shows that message, sender and time.
 - `Ctrl/Cmd + K` focuses search; the hint is hidden on touch screens.
 - A line asks for attention only when an agent message waits for my approval.
 
 ### 3.3 Active conversation
 
-- Identity, presence, call, search, and menu controls. A direct chat's header shows the other person's status and who answers for them.
-- Agent strip: which agents can read the chat, **Ask {agent}** (or **Catch up on n new**), **Agreed (n)** once something is agreed, and **Agents**; a join request for this chat replaces it with Accept and Decline.
+- Identity, presence, call, search, and menu controls. A direct chat's header shows the other person's status, who answers for them and, once measured, how fast.
+- Agent strip, only where an agent reads the chat, something is agreed or I can change something: who reads, **Ask {agent}** (or **Catch up on n new**), **Agreed (n)**, and **Agents** (choose my agents; as group owner, allow away answers). A join request replaces it with Accept and Decline.
 - "Waiting for you to confirm" strip: shown while that card is scrolled out of view; View jumps to it.
 - Day separators and incoming/outgoing bubbles.
 - Reply preview with jump to source.
@@ -83,7 +83,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - Image/file attachment rendering.
 - Edit marker, read ticks (a "Read by" list in groups), reactions, and deleted-message placeholder.
 - Message actions: react, reply, **Ask {agent}**, **Note what was agreed**, and **More** (forward, save, edit, delete or retract).
-- A request from another person's agent offers **Answer myself** and **Hand off to {agent}**; the exchange folds into a negotiation card. Outcome cards offer Confirm and Decline. Private notes and held messages are visible only to their owner.
+- Another person's agent asking me (it mentions me or nobody) gets **Answer myself** and **Hand off to {agent}**; the exchange folds into one negotiation card per request. Outcome cards offer Confirm and Decline. Private notes and held messages are visible only to their owner.
 - Search matches and scroll-to-latest control.
 - Typing indicators from people, also shown before scripted replies.
 - Composer with file, emoji (not on touch screens, whose keyboard has one), `@`, multiline text, and one slot for the microphone or Send.
@@ -106,8 +106,6 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 ### 3.6 Contacts
 
 - List with **Invite a friend** and **New group**; a search field, letter headings and an A–Z bar from 20 contacts on. A contact's profile lists their agents by name. On narrow screens the list and profile are successive pages.
-- Existing/direct conversation resolution.
-- Entry to new shared conversation.
 
 ### 3.7 Saved messages
 
@@ -159,9 +157,7 @@ Failures remain visible as an error toast. Input is not optimistically discarded
 
 ### 4.4 Global search
 
-- The browser performs immediate local filtering.
-- The backend search endpoint confirms the result set after a short debounce.
-- An in-flight stale query cannot replace a newer query because requests are versioned client-side.
+- The browser filters at once; the server confirms after a short debounce, and a stale answer never replaces a newer query.
 
 ## 5. Frontend architecture
 
@@ -171,7 +167,7 @@ The frontend deliberately uses browser APIs and no framework:
 - `styles.css`: tokenized light/dark design, responsive list/chat navigation, and accessible focus treatment.
 - `app.js`: API adapter, state store, escaping/rendering, event delegation, SSE integration, and interaction state; small modules beside it for mentions and bylines (`chat-view.js`), strings (`i18n.js`), voice mode (`voice.js`), the platform (`platform.js`) and offline start (`sw.js`).
 
-The small surface is appropriate for a zero-dependency prototype. A production client would replace imperative rendering with a typed state model, normalized entities, virtualized timelines, background synchronization, and an offline store.
+A production client would replace imperative rendering with a typed state model, normalized entities, virtualized timelines, background synchronization, and an offline store.
 
 ## 6. Backend domain model
 
@@ -213,7 +209,7 @@ Browser
   └─ SSE /api/events <────────────── emit versioned full-state event
 ```
 
-The REST API is the authority even though SSE currently sends full snapshots. Full snapshots keep the prototype understandable; they are not a production synchronization protocol.
+The REST API is the authority; SSE sends full snapshots, which is not a production synchronization protocol.
 
 ## 8. Production architecture path
 
