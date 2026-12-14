@@ -921,8 +921,8 @@ function openShelf(c) {
   // Everything under Open tasks or Done is a task, so there the heading already says what a Task label would.
   const headed = groups.length > 1;
   const body = groups.map(([title, list]) => `${headed ? `<h3>${t(title)}</h3>` : ''}<ul class="shelf">${list.map((o) => item(o, !headed || !['Open tasks', 'Done'].includes(title))).join('')}</ul>`).join('');
-  openDialog(`<span class="dialog-kicker">${escapeHtml(conversationView(c).title)}</span><h2>${t('Agreed in this chat')}</h2>
-    ${body || `<p class="dialog-subtitle">${t('Nothing agreed yet. Use the check button on a message to propose a decision, plan or task.')}</p>`}`);
+  // Opened only from the Agreed chip, which appears once something is agreed, so the shelf is never empty.
+  openDialog(`<span class="dialog-kicker">${escapeHtml(conversationView(c).title)}</span><h2>${t('Agreed in this chat')}</h2>${body}`);
 }
 
 function renderMessage(message, previousMessage) {
