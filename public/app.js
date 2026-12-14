@@ -1486,6 +1486,8 @@ function openPopover(anchor, markup, width = 200) {
   elements.menu.style.top = `${top}px`;
   hydrateIcons(elements.menu);
   // The menu sits at the end of the page, so keyboard users are taken into it, and back to its button when it closes.
+  elements.menu.querySelectorAll('button').forEach((item) => item.setAttribute('role', 'menuitem'));
+  anchor.setAttribute('aria-expanded', 'true');
   app.menuAnchor = anchor;
   [...elements.menu.querySelectorAll('button')].find((b) => b.getClientRects().length)?.focus();
 }
@@ -1494,6 +1496,7 @@ function closePopover() {
   const inside = elements.menu.contains(document.activeElement);
   elements.menu.hidden = true;
   elements.menu.innerHTML = '';
+  app.menuAnchor?.removeAttribute('aria-expanded');
   if (inside && !elements.dialog.open) app.menuAnchor?.focus();
 }
 
@@ -3040,6 +3043,15 @@ function bindStaticEvents() {
     }
   });
 
+  // Arrow keys, Home and End move between the items of a menu; Escape closes it (see the keydown handler below).
+  elements.menu.addEventListener('keydown', (event) => {
+    const items = [...elements.menu.querySelectorAll('[role="menuitem"]')].filter((item) => item.getClientRects().length);
+    const at = items.indexOf(document.activeElement);
+    const to = { ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: -1 }[event.key];
+    if (to === undefined || !items.length) return;
+    event.preventDefault();
+    items.at(to % items.length).focus();
+  });
   elements.menu.addEventListener('click', (event) => {
     const item = event.target.closest('[data-menu-action]');
     if (!item) return;
