@@ -716,6 +716,8 @@ button:disabled {
 .is-outgoing .message-bubble { color: var(--message-out-text); border-color: transparent; border-radius: 18px 18px 6px 18px; background: var(--message-out); }
 .message-bubble.is-deleted { color: var(--text-faint); font-style: italic; border: 1px dashed var(--border-strong); background: transparent; }
 .is-outgoing .message-bubble.is-deleted { color: var(--text-faint); border-color: var(--border-strong); background: transparent; }
+/* The outgoing time colour is for a dark bubble; a deleted one is clear. */
+.message-bubble.is-deleted .message-meta { color: inherit; }
 .message-author { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--text-soft); font-size: 13px; overflow-wrap: anywhere; }
 .message-author strong { color: var(--text-soft); font-weight: 600; }
 .message-author small { font-size: 12px; }

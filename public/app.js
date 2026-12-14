@@ -947,8 +947,9 @@ function renderMessage(message, previousMessage) {
     ...[...new Set([request?.assist.targetId, ...(message.cites || [])])].map(messageById).filter(Boolean).map((m) => `<button class="cite-chip" data-jump-message="${escapeHtml(m.id)}">${escapeHtml(`${shortByline(m)}: ${previewForMessage(m)}`)}</button>`),
     request?.assist.kind === 'draft' ? `<button class="primary-button small" data-use-draft="${escapeHtml(message.id)}">${t('Use draft')}</button>` : '',
   ].join('') : '';
+  // A deleted message keeps only its placeholder and time: no reactions, quote, forwarded label or edited mark.
   // An emoji on its own already means one person; the count starts at two.
-  const reactions = (message.reactions || [])
+  const reactions = (message.deleted ? [] : message.reactions || [])
     .filter((reaction) => reaction.userIds.length)
     .map(
       (reaction) => `
@@ -964,7 +965,7 @@ function renderMessage(message, previousMessage) {
     )
     .join('');
   const replyMarkup =
-    reply && !reply.deleted && !request
+    reply && !reply.deleted && !request && !message.deleted
       ? `
         <button class="reply-quote" data-jump-message="${escapeHtml(reply.id)}" type="button">
           <div>
@@ -977,7 +978,7 @@ function renderMessage(message, previousMessage) {
     ? conversationById(message.forwardedFrom.conversationId)
     : null;
   const sourceUser = message.forwardedFrom ? userById(message.forwardedFrom.senderId) : null;
-  const forwardedMarkup = message.forwardedFrom
+  const forwardedMarkup = message.forwardedFrom && !message.deleted
     ? `<span class="forwarded-label">${icon('forward')}${t('Forwarded from')} ${escapeHtml(
         sourceUser?.name || sourceConversation?.title || t('another conversation'),
       )}</span>`
@@ -1040,7 +1041,7 @@ function renderMessage(message, previousMessage) {
           ${heldMarkup}
           ${replyMarkup}
           <div class="message-meta">
-            ${message.editedAt ? `<span class="message-edited">${t("edited")}</span>` : ''}
+            ${message.editedAt && !message.deleted ? `<span class="message-edited">${t("edited")}</span>` : ''}
             <time datetime="${escapeHtml(message.createdAt)}">${escapeHtml(formatTime(message.createdAt))}</time>
             ${outgoing && !message.deleted && !priv ? readTicks(message) : ''}
           </div>
