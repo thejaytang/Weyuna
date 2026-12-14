@@ -1773,7 +1773,7 @@ function openCalls() {
                     ${avatarMarkup(view)}
                     <span class="call-log-copy">
                       <strong>${escapeHtml(view.title)}</strong>
-                      <small>${escapeHtml(callLabel({ ...call, seconds: call.connectedAt ? (Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000 : 0 }))} · ${escapeHtml(formatFullDate(call.startedAt))}</small>
+                      <small>${escapeHtml(callLabel({ ...call, seconds: call.connectedAt ? (Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000 : 0 }))} · ${escapeHtml(formatListTime(call.startedAt))}</small>
                     </span>
                     <button class="icon-button small" data-call-conversation="${escapeHtml(conversation.id)}" data-call-type="${call.type}" aria-label="${t("Call again")}">${icon('phone')}</button>
                   </div>`;
