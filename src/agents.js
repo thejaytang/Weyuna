@@ -315,8 +315,8 @@ export async function concludeNegotiation(store, a, id, nid, input) {
   if (!OUTCOME_KINDS.includes(kind) || kind === 'task') throw new HttpError(400, 'kind must be decision or plan');
   await store.commit('negotiation.changed', () => {
     Object.assign(n, { status: 'concluded', summary: input.summary.trim(), concludedBy: a.uid, endedAt: new Date().toISOString() });
-    // The summary is a proposal: it is agreed when both owners confirm it.
-    const owners = n.parties.map((uid) => store.state.agents.find((v) => v.uid === uid).ownerUid);
+    // The summary is a proposal: it is agreed when every owner taking part confirms it.
+    const owners = [...new Set(n.parties.map((uid) => store.state.agents.find((v) => v.uid === uid).ownerUid))];
     const o = { id: randomUUID(), kind, text: n.summary, sourceId: n.topicId, negotiationId: n.id, proposedBy: a.uid,
       required: owners, confirmedBy: [], status: 'proposed', at: n.endedAt };
     (c.outcomes ||= []).push(o);
@@ -462,7 +462,7 @@ export async function inviteWithRequest(store, a, input) {
   return store.createInvite(null, { agentUid: a.uid, text });
 }
 
-// Demo only: the turns two scripted agents take after a person hands a request off, and the summary they conclude with.
+// Demo only: the turns scripted agents take after a person hands a request off, and the summary they conclude with.
 const SCRIPTS = {
   'm-trip-pay': (me) => ({ kind: 'decision', turns: [
     ['mine', `${me} can pay the €120 this week. Does Leo prefer a bank transfer or the group's shared pot?`],
@@ -470,13 +470,15 @@ const SCRIPTS = {
     ['mine', `Then ${me} puts €120 in the shared pot by Thursday evening.`]],
     summary: `${me} pays a €120 share of the cabin into the shared pot by Thursday evening; Leo does not need to cover it.` }),
 };
-export function demoNegotiation(s, c, n, mine, theirs) {
-  const me = actor(s, mine.ownerUid).displayName.split(' ')[0], them = actor(s, theirs.ownerUid).displayName.split(' ')[0];
-  const topic = s.messages.find((m) => m.id === n.topicId);
-  return SCRIPTS[n.topicId]?.(me, them) ?? { kind: 'plan', turns: [
-    ['mine', `${me} is fine with the first option you suggested. Does it still work for ${them}?`],
-    ['theirs', `Yes, it does. ${them} will go with that.`]],
-    summary: `${me} and ${them} go with the first option in: "${clip(topic?.text || n.subject || '', 140)}"` };
+export function demoNegotiation(s, c, n, mine, others) {
+  const first = (a) => actor(s, a.ownerUid).displayName.split(' ')[0], and = (names) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const me = first(mine), them = and(others.map(first)), topic = s.messages.find((m) => m.id === n.topicId);
+  // Two-party scripts name their turns; with more parties, everyone else answers once in order.
+  const script = others.length === 1 && SCRIPTS[n.topicId]?.(me, them);
+  if (script) return { ...script, turns: script.turns.map(([who, text]) => [who === 'mine' ? mine : others[0], text]) };
+  return { kind: 'plan', turns: [[mine, `${me} is fine with the first option you suggested. Does it still work for ${them}?`],
+    ...others.map((a) => [a, `Yes, it does. ${first(a)} will go with that.`])],
+    summary: `${and([me, ...others.map(first)])} go with the first option in: "${clip(topic?.text || n.subject || '', 140)}"` };
 }
 
 const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);

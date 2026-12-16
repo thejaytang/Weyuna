@@ -535,7 +535,9 @@ export class Store {
     const chats = new Map(conversations.map((c) => [c.id, c]));
     const messages = s.messages.filter((m) => chats.has(m.conversationId) && (!m.privateTo || (m.privateTo === uid && !m.deleted)) &&
       mayRead(s, chats.get(m.conversationId), m, uid));
-    const used = new Set([...messages.map((m) => m.senderId), ...conversations.flatMap((c) => c.openAgents || [])]);
+    // Agents I may meet: senders I can read, agents open in my chats, and the parties of talks I take part in.
+    const used = new Set([...messages.map((m) => m.senderId), ...conversations.flatMap((c) => [...(c.openAgents || []),
+      ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties)])]);
     return clone({ version: s.version, currentUserId: uid, updatedAt: s.updatedAt,
       users: s.users.map(({ keyHash, ...u }) => ({ ...u, status: this.statusOf(u.id), simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id), lastSeen: this.isOnline(u.id) ? 'online' : 'offline' })),
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
@@ -860,12 +862,20 @@ export class Store {
     }
     const mine = s.agents.find((a) => a.uid === input.agentUid && a.ownerUid === this.viewer && !a.revoked);
     if (!mine) throw new HttpError(403, 'Choose one of your own active agents');
-    if (c.negotiations?.some((n) => n.topicId === topic.id && LIVE.includes(n.status))) throw new HttpError(409, 'A negotiation is already open for this message');
+    if (this.liveTalkOn(c, topic, this.viewer)) throw new HttpError(409, 'A negotiation is already open for this message');
     // Assistants answer when they next check in, so a negotiation takes hours; past its deadline it comes back to the people.
     const within = input.within ?? 24;
     if (!Number.isInteger(within) || within < 1 || within > 72) throw new HttpError(400, 'within must be 1-72 hours');
+    // The request's own agent, mine, and the agent of everyone else it asks; someone asked who has no agent answers themselves.
+    const asked = (topic.mentions || []).filter((uid) => c.memberIds.includes(uid) && ![this.viewer, theirs.ownerUid].includes(uid))
+      .map((uid) => this.talkAgentOf(uid)?.uid).filter(Boolean);
     // Handing off is this person's approval; the other owners answer by their own setting.
-    return this.requestTalk(c, { parties: [theirs.uid, mine.uid], startedBy: this.viewer, topicId: topic.id, approvedBy: [this.viewer], within });
+    return this.requestTalk(c, { parties: [theirs.uid, mine.uid, ...asked], startedBy: this.viewer, topicId: topic.id, approvedBy: [this.viewer], within });
+  }
+
+  // A live talk on this message that this person takes part in. Talks they are not part of stay unseen, even here.
+  liveTalkOn(c, topic, uid) {
+    return c.negotiations?.some((n) => n.topicId === topic.id && LIVE.includes(n.status) && takesPart(this.state, n, uid));
   }
 
   // An agent asks, in a chat it is in, to talk with other people's agents about a message there or a short topic.
@@ -885,7 +895,7 @@ export class Store {
     if (input.messageId != null && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat');
     const subject = !topic && typeof input.topic === 'string' ? input.topic.trim() : '';
     if (!topic && (!subject || subject.length > 200)) throw new HttpError(400, 'Give messageId or a topic (1-200)');
-    if (topic && c.negotiations?.some((n) => n.topicId === topic.id && LIVE.includes(n.status))) throw new HttpError(409, 'A negotiation is already open for this message');
+    if (topic && this.liveTalkOn(c, topic, a.uid)) throw new HttpError(409, 'A negotiation is already open for this message');
     return this.requestTalk(c, { parties: [a.uid, ...parties], startedBy: a.ownerUid, topicId: topic?.id, subject, approvedBy: [] });
   }
 
@@ -935,23 +945,24 @@ export class Store {
     this.demoTalk(c, n);
   }
 
-  // Demo only: once a talk opens, two scripted agents take turns.
+  // Demo only: once a talk opens, scripted agents take turns.
   demoTalk(c, n) {
     if (!this.demoReplies || this.setting(n.startedBy, 'demoReplies') === false) return;
     const agents = n.parties.map((uid) => this.state.agents.find((a) => a.uid === uid));
-    const mine = agents.find((a) => a.ownerUid === n.startedBy), theirs = agents.find((a) => a !== mine);
-    if (n.status === 'open' && agents.length === 2 && mine?.demo && theirs?.demo) this.playNegotiation(c, n.id, mine, theirs);
+    const i = agents.findIndex((a) => a?.ownerUid === n.startedBy), mine = agents[i];
+    // The others answer in the order the card's turns go round: the parties after mine, then those before.
+    if (n.status === 'open' && mine && agents.every((a) => a?.demo)) this.playNegotiation(c, n.id, mine, ...agents.slice(i + 1), ...agents.slice(0, i));
   }
 
-  // Demo only: two scripted agents take turns a few seconds apart, then conclude, so the hand-off can be tried end to end.
-  playNegotiation(c, nid, mine, theirs) {
-    const n = negotiationOf(c, nid), script = demoNegotiation(this.state, c, n, mine, theirs);
+  // Demo only: scripted agents take turns a few seconds apart, then conclude, so the hand-off can be tried end to end.
+  playNegotiation(c, nid, mine, ...others) {
+    const n = negotiationOf(c, nid), script = demoNegotiation(this.state, c, n, mine, others), all = [mine, ...others];
     const step = (i) => setTimeout(async () => {
-      if (n.status !== 'open' || mine.revoked || theirs.revoked || !mine.demo || !theirs.demo) return;
+      if (n.status !== 'open' || all.some((a) => a.revoked || !a.demo)) return;
       try {
         if (i < script.turns.length) {
           const [who, text] = script.turns[i];
-          await agentSend(this, who === 'mine' ? mine : theirs, c, { negotiationId: n.id, text, clientMessageId: `demo:${n.id}:${i}` });
+          await agentSend(this, who, c, { negotiationId: n.id, text, clientMessageId: `demo:${n.id}:${i}` });
           step(i + 1);
         } else await concludeNegotiation(this, mine, c.id, n.id, { summary: script.summary, kind: script.kind });
       } catch (e) { if (e.status !== 409) console.error('Demo negotiation:', e); }
@@ -1022,6 +1033,7 @@ export class Store {
     }
     return this.commit('negotiation.changed', () => {
       if (input.action === 'stop') Object.assign(n, { status: 'stopped', stoppedBy: this.viewer, endedAt: new Date().toISOString() });
+      // shortcut: any owner's decline ends the request, however many take part; the others could go on without them later.
       else if (input.action === 'decline') Object.assign(n, { status: 'declined', declinedBy: this.viewer, endedAt: new Date().toISOString() });
       else n.confirmedBy.push(this.viewer);
       return { ...n, conversationId: c.id };

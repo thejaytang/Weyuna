@@ -8,7 +8,7 @@ import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
 
 const MINUTE = 60_000;
-const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), leo: 'l'.repeat(43) };
+const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), leo: 'l'.repeat(43), sora: 's'.repeat(43) };
 
 // Leo signs in here, so he is a real person: nobody approves for him.
 async function fixture(t, store = new Store({ demoReplies: false }), demo = false) {
@@ -23,7 +23,7 @@ async function fixture(t, store = new Store({ demoReplies: false }), demo = fals
     const cookie = (await call('/api/login', 'POST', { key: keys[uid] })).headers.get('set-cookie').split(';')[0];
     return (path, method, body) => call(`/api${path}`, method, body, { cookie });
   };
-  const ava = await human('ava'), mia = await human('mia'), leo = await human('leo');
+  const ava = await human('ava'), mia = await human('mia'), leo = await human('leo'), sora = await human('sora');
   const token = async (owner, uid, tier) => {
     const { token } = await (await owner('/agents', 'POST', { action: 'rotate', uid })).json();
     if (tier) await owner('/agents', 'POST', { action: 'tier', uid, tier });
@@ -36,7 +36,13 @@ async function fixture(t, store = new Store({ demoReplies: false }), demo = fals
   const handOff = (body = {}) => mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots', ...body });
   const talk = (nid) => store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.find((n) => n.id === nid);
   const decide = (client, nid, action) => client(`/conversations/chat-trip/negotiations/${nid}`, 'PATCH', { action });
-  return { store, call, ava, mia, leo, token, agent, mcp, handOff, talk, decide };
+  // Leo's muse may speak in Alpine Weekend; ask() posts a new request from it.
+  const ask = async (text, mentions) => {
+    await leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+    const muse = agent(await token(leo, 'leo/muse'));
+    return (await (await muse('/conversations/chat-trip/messages', 'POST', { text, mentions, clientMessageId: text })).json()).message;
+  };
+  return { store, call, ava, mia, leo, sora, token, agent, mcp, handOff, talk, decide, ask };
 }
 
 test('each person sets when agent conversations start; it is 10 minutes after the request unless they choose otherwise', async (t) => {
@@ -159,4 +165,42 @@ test('an agent that may speak requests a talk over MCP with people in its chat; 
   assert.equal((await decide(mia, three.id, 'approve')).status, 200);
   assert.equal(talk(three.id).status, 'open');
   assert.ok(store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.length >= 3);
+});
+
+test('a hand-off includes the agent of everyone the request asks; every owner approves, and every one confirms the result', async (t) => {
+  const { store, ava, mia, leo, sora, token, agent, ask, talk, decide } = await fixture(t);
+  await sora('/agents', 'POST', { action: 'create', name: 'kit' });
+  await leo('/settings', 'PATCH', { agentTalks: 'now' });
+  // Ava is asked too, but has no agent: she is left out and answers herself.
+  const request = await ask('Who brings what to the cabin?', ['mia', 'sora', 'ava']);
+  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
+  assert.deepEqual([n.parties, n.approvedBy.sort(), Object.keys(n.approveAt), n.status], [['leo/muse', 'mia/dots', 'sora/kit'], ['leo', 'mia'], ['sora'], 'pending']);
+  assert.equal((await decide(ava, n.id, 'approve')).status, 404);
+  // Sora can name every agent in a talk she takes part in, even ones never let into the chat; Ava learns of none of them.
+  const agents = async (client) => (await (await client('/bootstrap')).json()).agents.map((a) => a.uid);
+  assert.ok((await agents(sora)).includes('mia/dots') && !(await agents(ava)).includes('sora/kit'));
+  assert.equal((await decide(sora, n.id, 'approve')).status, 200);
+  assert.equal(talk(n.id).status, 'open');
+
+  const dots = agent(await token(mia, 'mia/dots'));
+  await dots(`/conversations/chat-trip/negotiations/${n.id}/conclude`, 'POST', { summary: 'Mia brings food, Sora drinks, Leo firewood.' });
+  const c = store.state.conversations.find((v) => v.id === 'chat-trip'), o = c.outcomes.find((v) => v.id === talk(n.id).outcomeId);
+  assert.deepEqual(o.required, ['leo', 'mia', 'sora']);
+  const unread = () => ['leo', 'mia', 'sora'].map((uid) => store.chatPrefs(c, uid).unread);
+  for (const client of [leo, mia]) await client(`/conversations/chat-trip/outcomes/${o.id}`, 'PATCH', { action: 'confirm' });
+  assert.equal(o.status, 'proposed');
+  const before = unread();
+  await sora(`/conversations/chat-trip/outcomes/${o.id}`, 'PATCH', { action: 'confirm' });
+  // Sora settled it; Leo and Mia confirmed earlier and moved on, so the chat turns unread for them.
+  assert.deepEqual([o.status, unread()], ['agreed', [before[0] + 1, before[1] + 1, before[2]]]);
+});
+
+test('handing off a request whose live talk you do not take part in reveals nothing: it starts your own', async (t) => {
+  const { mia, sora, ask } = await fixture(t);
+  await sora('/agents', 'POST', { action: 'create', name: 'kit' });
+  const request = await ask('Anyone free to drive on Saturday?', []);
+  const start = (client, agentUid) => client('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid });
+  assert.equal((await start(mia, 'mia/dots')).status, 201);
+  assert.equal((await start(sora, 'sora/kit')).status, 201);
+  assert.equal((await start(mia, 'mia/dots')).status, 409);
 });
