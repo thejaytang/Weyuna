@@ -1140,7 +1140,9 @@ function renderNegotiation(c, n) {
   const need = 2 - joined.length - (asker ? 1 : 0), times = others.map((o) => n.approveAt?.[o]).filter(Boolean).sort();
   const startsAt = (!asker || n.approveAt?.[asker]) && (need <= 0 || times[need - 1]) && [n.approveAt?.[asker], times[need - 1]].filter(Boolean).sort().at(-1);
   const waitFor = (asker && !n.approveAt?.[asker] ? [asker] : others).filter((o) => o !== me);
-  const and = andNames, declined = n.declinedBy && t('Declined by {name}', { name: personName(n.declinedBy) });
+  // While it goes on, it names who stepped out: declined before joining, or stopped their side.
+  const and = andNames, declined = [n.declinedBy && t('Declined by {name}', { name: personName(n.declinedBy) }),
+    n.stoppedBy && t('Stopped by {name}', { name: personName(n.stoppedBy) })].filter(Boolean).join(' · ');
   const state = n.status === 'pending' ? [startsAt ? t('Starts {time}', { time: formatWhen(startsAt) })
       : waitFor.length && t('Waiting for {name}', { name: and(waitFor.map(personName), 'disjunction') }), declined].filter(Boolean).join(' · ')
     : n.status === 'declined' ? (n.declinedBy === me ? t('Declined by you') : t('Declined by {name}', { name: personName(n.declinedBy) }))
