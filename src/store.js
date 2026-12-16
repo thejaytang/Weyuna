@@ -399,6 +399,8 @@ export class Store {
     upgrade(this.state, true);
     seedReads(this.state);
     this.humanAccounts = new Set(['ava', 'mia']);
+    // Demo only: seeded people a demo step brought in to be played by the person running the demo (see demoThreeWay).
+    this.demoGuests = new Set();
     this.requestUser = new AsyncLocalStorage();
     this.connections = new Map();
     this.lastAgentSeen = new Map();
@@ -453,6 +455,8 @@ export class Store {
     seedReads(this.state);
     this.oauthCodes?.clear();
     this.lastAgentSeen.clear();
+    for (const uid of this.demoGuests) this.humanAccounts.delete(uid);
+    this.demoGuests.clear();
     await this.persist();
     this.emit('demo.reset');
   }
@@ -951,29 +955,59 @@ export class Store {
     if (was === 'pending') this.demoTalk(c, n);
   }
 
-  // Demo only: once a talk opens, the scripted agents that joined take turns.
+  // Demo only: once a talk opens, the scripted agents take turns, including those whose owners have not joined yet.
   demoTalk(c, n) {
     if (!this.demoReplies || this.setting(n.startedBy, 'demoReplies') === false) return;
-    const agents = joined(this.state, n).map((uid) => this.state.agents.find((a) => a.uid === uid));
+    const agents = n.parties.map((uid) => this.state.agents.find((a) => a.uid === uid));
     const i = agents.findIndex((a) => a?.ownerUid === n.startedBy), mine = agents[i];
     // The others answer in the order the card's turns go round: the parties after mine, then those before.
     if (n.status === 'open' && mine && agents.every((a) => a?.demo)) this.playNegotiation(c, n.id, mine, ...agents.slice(i + 1), ...agents.slice(0, i));
   }
 
   // Demo only: scripted agents take turns a few seconds apart, then conclude, so the hand-off can be tried end to end.
+  // An agent whose owner has not joined yet speaks once they do, and the talk waits for that before it concludes; a decline
+  // takes the agent out of the parties, and its turn with it.
   playNegotiation(c, nid, mine, ...others) {
     const n = negotiationOf(c, nid), script = demoNegotiation(this.state, c, n, mine, others), all = [mine, ...others];
-    const step = (i) => setTimeout(async () => {
+    const left = script.turns.map(([who, text], i) => ({ who, text, i }));
+    const step = () => setTimeout(async () => {
       if (n.status !== 'open' || all.some((a) => a.revoked || !a.demo)) return;
       try {
-        if (i < script.turns.length) {
-          const [who, text] = script.turns[i];
-          await agentSend(this, who, c, { negotiationId: n.id, text, clientMessageId: `demo:${n.id}:${i}` });
-          step(i + 1);
-        } else await concludeNegotiation(this, mine, c.id, n.id, { summary: script.summary, kind: script.kind });
+        const ready = joined(this.state, n), next = left.find((v) => ready.includes(v.who.uid));
+        if (next) {
+          left.splice(left.indexOf(next), 1);
+          await agentSend(this, next.who, c, { negotiationId: n.id, text: next.text, clientMessageId: `demo:${n.id}:${next.i}` });
+        } else if (!left.some((v) => n.parties.includes(v.who.uid))) {
+          const owners = new Set(ready.map((uid) => this.state.agents.find((a) => a.uid === uid)?.ownerUid));
+          return void await concludeNegotiation(this, mine, c.id, n.id, { summary: script.summary(owners), kind: script.kind });
+        }
+        step();
       } catch (e) { if (e.status !== 409) console.error('Demo negotiation:', e); }
     }, this.replyDelay * 2).unref();
-    step(0);
+    step();
+  }
+
+  // Demo only: the guide's three-way step. Leo's agent asks Mia and Sora who brings what, and Sora gets an agent if she has none.
+  // From here on the person running the demo plays Sora too: nothing simulated approves, confirms or replies for her, so her card
+  // waits for her Approve or Decline, and Settings > Demo can switch to her. shortcut: one scene; reset the demo to play it again.
+  async demoThreeWay() {
+    const s = this.state, c = s.conversations.find((v) => v.id === 'chat-trip' && v.memberIds.includes('sora'));
+    if (!c) throw new HttpError(404, 'Reset the demo to try this again');
+    this.demoGuests.add('sora');
+    this.humanAccounts.add('sora');
+    if (s.messages.some((m) => m.id === 'm-trip-chores')) return;
+    await this.commit('message.created', (st) => {
+      if (!this.talkAgentOf('sora')) st.agents.push({ uid: 'sora/kit', ownerUid: 'sora', name: 'kit', demo: true, revoked: false });
+      const m = { id: 'm-trip-chores', conversationId: c.id, senderId: 'leo/muse', scripted: true, replyToId: null, mentions: ['mia', 'sora'],
+        text: 'Leo asked me to share out the cabin chores: who brings the food, the drinks and the firewood?',
+        attachments: [], reactions: [], createdAt: new Date().toISOString(), status: 'delivered' };
+      st.messages.push(m);
+      for (const uid of c.memberIds.filter((v) => v !== 'leo')) {
+        const prefs = this.bump(c, uid);
+        if (m.mentions.includes(uid)) prefs.mentions = (prefs.mentions || 0) + 1;
+      }
+      return m;
+    });
   }
 
   // Demo only: simulated people confirm what they are asked to a moment later, so a loop closes without a second person.
@@ -1041,15 +1075,18 @@ export class Store {
       return { ...n, conversationId: c.id };
     }
     return this.commit('negotiation.changed', () => {
-      if (input.action === 'stop') Object.assign(n, { status: 'stopped', stoppedBy: this.viewer, endedAt: new Date().toISOString() });
-      else if (input.action === 'decline') {
-        // The others go on without me while at least two people could still take part; I see nothing more of it. Declining
-        // my own agent's request withdraws it. Whoever asked hears of it as unread, and the card names who declined.
+      if (['stop', 'decline'].includes(input.action)) {
+        // Declining keeps my agent out and stopping takes my side back; either way the others go on without me while at least
+        // two people could still take part, and I see nothing more of it. It waits again until the one who asked and one other
+        // have joined. Whoever asked ends it for everyone, so it never runs without them; they hear of anyone else as unread,
+        // and the card names who declined or stopped.
+        const by = input.action === 'stop' ? 'stoppedBy' : 'declinedBy';
         const rest = n.parties.filter((uid) => this.talkOwners({ parties: [uid] })[0] !== this.viewer);
         if (this.viewer !== n.startedBy && this.talkOwners({ parties: rest }).length >= 2) {
-          Object.assign(n, { parties: rest, declinedBy: this.viewer });
+          Object.assign(n, { parties: rest, [by]: this.viewer });
           delete n.approveAt[this.viewer];
-        } else Object.assign(n, { status: 'declined', declinedBy: this.viewer, endedAt: new Date().toISOString() });
+          if (this.talkOwners({ parties: joined(this.state, n) }).length < 2) n.status = 'pending';
+        } else Object.assign(n, { status: input.action === 'stop' ? 'stopped' : 'declined', [by]: this.viewer, endedAt: new Date().toISOString() });
         if (this.viewer !== n.startedBy) this.bump(c, n.startedBy);
       }
       else n.confirmedBy.push(this.viewer);
