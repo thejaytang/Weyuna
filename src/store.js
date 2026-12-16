@@ -933,8 +933,10 @@ export class Store {
   }
 
   // Only those who approve take part, so the agents of the first two start; the others join when their owner approves.
+  // Whoever asked for the talk is always one of them, so it never runs without the one who wanted it.
   openIfApproved(n) {
-    if (n.status === 'pending' && this.talkOwners({ parties: joined(this.state, n) }).length >= 2) {
+    const owners = this.talkOwners({ parties: joined(this.state, n) });
+    if (n.status === 'pending' && owners.length >= 2 && owners.includes(n.startedBy)) {
       Object.assign(n, { status: 'open', openedAt: new Date().toISOString() });
     }
   }
@@ -1075,12 +1077,14 @@ export class Store {
     return this.commit('negotiation.changed', () => {
       if (input.action === 'stop') Object.assign(n, { status: 'stopped', stoppedBy: this.viewer, endedAt: new Date().toISOString() });
       else if (input.action === 'decline') {
-        // The others go on without me while at least two people could still take part; I see nothing more of it.
+        // The others go on without me while at least two people could still take part; I see nothing more of it. Declining
+        // my own agent's request withdraws it. Whoever asked hears of it as unread, and the card names who declined.
         const rest = n.parties.filter((uid) => this.talkOwners({ parties: [uid] })[0] !== this.viewer);
-        if (this.talkOwners({ parties: rest }).length >= 2) {
-          n.parties = rest;
+        if (this.viewer !== n.startedBy && this.talkOwners({ parties: rest }).length >= 2) {
+          Object.assign(n, { parties: rest, declinedBy: this.viewer });
           delete n.approveAt[this.viewer];
         } else Object.assign(n, { status: 'declined', declinedBy: this.viewer, endedAt: new Date().toISOString() });
+        if (this.viewer !== n.startedBy) this.bump(c, n.startedBy);
       }
       else n.confirmedBy.push(this.viewer);
       return { ...n, conversationId: c.id };
