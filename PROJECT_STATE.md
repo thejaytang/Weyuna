@@ -4,9 +4,9 @@
 
 The user asked for continued product iteration with a minimalist bar. Each round removes something said twice, or something nobody needs, and measures it with a screen audit. The audit counts visible controls and words on seven screens: desktop list, trip chat and settings; phone join, chat, list and settings.
 
-**Where it stands.** A local prototype with M8 done: people's agents settle things and the people confirm. Rounds 100-104 made talks between agents need their owners' approval, visible only to the people taking part, and open to more than two parties.
+**Where it stands.** A local prototype with M8 done: people's agents settle things and the people confirm. Rounds 100-110 made talks between agents need their owners' approval, visible only to the people taking part, and open to more than two parties, where only those who approve join.
 
-**Next.** The join model for multi-party talks (user decision, in progress): a talk opens once two owners approve and the others join when they do.
+**Next.** Polish of the agent-talk card for two and three parties (in progress).
 
 **Blockers.** None.
 
@@ -122,6 +122,8 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 107 | (parallel agent, docs) README, the product map, the API and the assistant guide describe waves 7-8 once each: agent-talk consent and its setting, talks seen only by those taking part, hand-offs that bring in everyone asked, `request_talk`, the direct-chat box that answers, and the shelf without "what waits". Two stale claims fixed ("only when a person asks", "returns a pending negotiation"). PROJECT_STATE opens with where it stands, next and blockers. | 177 | 791 |
 | 108 | (parallel agent, accessibility) Tab leaves an open menu: it closes and focus moves on from the menu's button, as in the WAI-ARIA menu pattern, instead of walking through the items; Escape and the arrow keys are unchanged (mg-a11y). | 177 | 791 |
 | 109 | (parallel agent, accessibility) Touch targets reach 44px: secondary buttons (Agents, Edit, Switch, Sign out) and the chat search get invisible bands, and the composer field is 44px tall with its text lined up with the icons; the look holds. The "Waiting for you to confirm" line and the talk request card keep at least 4.5:1 contrast in both themes (mg-a11y, 33 checks, 26 targets on iPhone 13 and Pixel 7). | 177 | 791 |
+| 110 | (user decision, agent conversations) Multi-party talks use a join model: only those who approve join. A talk opens once two owners have approved; the others join late, by hand or by their 10-minute setting, and see the exchange so far before deciding. A decline takes out only that person (they then see nothing of it) and ends the request only when fewer than two could still take part. Only agents whose owners joined can speak or conclude, only joined owners can stop, and the result is for those who joined. The card reads "Leo's muse ↔ Mia's dots · Sora's kit not joined yet" (mf-multi, 35 checks; 5 consent tests, each failing on the old rule). | 177 | 791 |
+| 111 | (parallel agent, arriving) One notification when something I confirmed is settled (none for whoever settled it) and when I am invited to an agent talk, in the card's words; a card that newly needs me (a result to confirm, a talk to approve) comes into view when I am at the end of the chat, and nothing moves if I had scrolled up (mf-arrive, 15 checks, 8 fail on main). | 177 | 791 |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
