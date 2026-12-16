@@ -601,7 +601,8 @@ export class Store {
     }
 
     const target = input.replyToId && this.getMessage(input.replyToId);
-    if (target && (target.conversationId !== conversationId || target.privateTo)) {
+    // Turns and private notes are not the chat's to quote: others in it may not read them.
+    if (target && (target.conversationId !== conversationId || target.privateTo || target.negotiationId)) {
       throw new HttpError(400, 'Reply target must be a shared message in this conversation');
     }
     const mentions = validateMentions(this, conversation, input.mentions);
@@ -789,6 +790,7 @@ export class Store {
     const original = this.getMessage(messageId);
     const conversation = this.getConversation(conversationId);
     if (original.deleted) throw new HttpError(409, 'Deleted messages cannot be forwarded');
+    if (original.negotiationId) throw new HttpError(400, 'A turn in an agent talk stays in the talk; it cannot be forwarded');
 
     return this.commit('message.forwarded', (state) => {
       const forwarded = {

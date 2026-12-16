@@ -55,7 +55,7 @@ export function upgrade(state, seedDemo = false) {
     }
     let seq = 0;
     for (const m of state.messages.filter((m) => m.conversationId === c.id)
-      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) m.seq = ++seq;
+      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) m.seq = m.negotiationId ? seq : ++seq;
     c.lastSeq = seq;
   }
 }
@@ -188,7 +188,9 @@ export function recordChange(store, type, result) {
   if (['message.created', 'message.forwarded', 'message.updated', 'message.deleted'].includes(type)) {
     const m = s.messages.find((v) => v.id === result.id);
     const c = s.conversations.find((v) => v.id === m.conversationId);
-    if (!m.seq) m.seq = c.lastSeq = (c.lastSeq || 0) + 1;
+    // A turn is hidden from members who take no part, so it takes no number of its own: it shares the number of the message
+    // before it. The chat's count, and the read positions and numbers everyone sees, move only for messages outside talks.
+    if (m.seq == null) m.seq = m.negotiationId ? c.lastSeq || 0 : (c.lastSeq = (c.lastSeq || 0) + 1);
     const audience = [...new Set([...s.agents.filter((a) => accessible(c, a)).map((a) => a.uid),
       ...(negotiationOf(c, m.negotiationId)?.parties || [])])].filter((uid) => agentSees(s, c, m, s.agents.find((a) => a.uid === uid)));
     if (type === 'message.created' || type === 'message.forwarded') {
@@ -223,7 +225,9 @@ export function delta(store, a, cursor) {
     if (e.n <= cursor) continue;
     end = e.n;
     if (!e.audience.includes(a.uid)) continue;
-    const c = s.conversations.find((v) => v.id === e.conversationId);
+    const c = s.conversations.find((v) => v.id === e.conversationId), talk = e.negotiationId ?? e.outcome?.negotiationId;
+    // An audience is fixed when the event is recorded; a talk loses whoever declines or never joined, so check again on delivery.
+    if (talk && !takesPart(s, negotiationOf(c, talk), a.uid)) continue;
     const allowed = accessible(c, a) || party(negotiationOf(c, e.negotiationId), a);
     if (e.type === 'access.changed') {
       events.push({ type: e.type, conversationId: c.id, accessible: !!allowed });
@@ -280,10 +284,13 @@ export function history(store, a, c, params) {
   const size = pageSize(params);
   const before = integer(params.get('before') ?? String(Number.MAX_SAFE_INTEGER), 1, Number.MAX_SAFE_INTEGER, 'before');
   const rows = store.state.messages.filter((m) => m.conversationId === c.id && m.seq < before && agentSees(store.state, c, m, a))
-    .sort((x, y) => x.seq - y.seq);
-  const page = rows.slice(-size);
+    .sort((x, y) => x.seq - y.seq || Date.parse(x.createdAt) - Date.parse(y.createdAt));
+  // Turns share the number of the message before them, so a page never splits one number (it can run a few over the limit).
+  let start = Math.max(0, rows.length - size);
+  while (start > 0 && rows[start - 1].seq === rows[start].seq) start--;
+  const page = rows.slice(start);
   return { conversation: summary(store.state, c, a), messages: page.map((m) => seen(store.state, m, a)),
-    nextCursor: rows.length > size ? String(page[0].seq) : null, hasMore: rows.length > size };
+    nextCursor: start > 0 ? String(page[0].seq) : null, hasMore: start > 0 };
 }
 
 export function participants(store, c, params) {
@@ -376,7 +383,8 @@ export async function agentSend(store, a, c, input) {
     return { message: messageView(store.state, existing), replay: true };
   }
   const target = replyToId == null ? null
-    : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(store.state, c, m, a));
+    : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(store.state, c, m, a) &&
+      (!m.negotiationId || m.negotiationId === n?.id)); // a turn is answered inside its talk, never quoted to the whole chat
   // A note only the owner sees (answering their assist request, or a reminder) is not speaking in the chat.
   const priv = !n && (input.private === true || !!target?.privateTo);
   // A person delegated the negotiation, so it is not limited by the agent's tier.
