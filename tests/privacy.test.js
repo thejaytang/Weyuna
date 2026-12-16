@@ -189,6 +189,129 @@ test('a talk an agent asks for is hidden from those taking no part while it is p
   assert.equal((await f.trip(f.leo)).negotiations.find((n) => n.id === asked.id).status, 'declined');
 });
 
+test('a hidden turn moves no number someone outside the talk sees: the chat\'s count, later message numbers, read positions', async (t) => {
+  const f = await fixture(t);
+  const kit = f.agent(await soraAgent(f)), muse = f.agent(await f.token('leo', 'leo/muse'));
+  const numbers = async (client) => (await f.state(client)).messages.filter((m) => m.conversationId === 'chat-trip').map((m) => m.seq);
+  const count = (await f.trip(f.sora)).lastSeq;
+  // Sora reads 1, 2, 3, ... with no gap where the seeded turns were.
+  assert.deepEqual(await numbers(f.sora), Array.from({ length: count }, (_, i) => i + 1));
+
+  const dots = f.agent(await f.token('mia', 'mia/dots')), nid = f.open();
+  const turn = (await (await dots('/conversations/chat-trip/messages', 'POST', { text: 'Mia pays on Thursday.', clientMessageId: 't1', negotiationId: nid })).json()).message;
+  assert.equal(turn.seq, count);
+  assert.equal((await f.trip(f.sora)).lastSeq, count);
+  await f.mia('/conversations/chat-trip', 'PATCH', { read: true });
+  assert.equal((await f.trip(f.sora)).reads.mia, count);
+  const next = (await (await f.ava('/conversations/chat-trip/messages', 'POST', { text: 'Sauna at six.' })).json()).message;
+  assert.equal(next.seq, count + 1);
+  assert.deepEqual(await numbers(f.sora), Array.from({ length: count + 1 }, (_, i) => i + 1));
+  const seen = (await (await kit('/conversations/chat-trip/messages?limit=100')).json()).messages.map((m) => m.seq);
+  assert.deepEqual(seen.slice(-2), [count, count + 1]);
+
+  // Leo's agent reads the turns too, and paging back never splits a number shared by a message and its turns.
+  const pages = [];
+  for (let before = ''; ;) {
+    const page = await (await muse(`/conversations/chat-trip/messages?limit=2${before}`)).json();
+    pages.unshift(...page.messages.map((m) => m.id));
+    if (!page.hasMore) break;
+    before = `&before=${page.nextCursor}`;
+  }
+  const all = (await muse('/conversations/chat-trip/messages?limit=100').then((r) => r.json())).messages.map((m) => m.id);
+  assert.deepEqual(pages, all);
+  assert.ok(all.includes(turn.id) && all.includes('m-trip-n1'));
+});
+
+test('someone who declines or never joins gets nothing further, and their agent gets nothing it was sent before', async (t) => {
+  const f = await fixture(t);
+  for (const [client, agentTalks] of [[f.leo, 'now'], [f.mia, 'now'], [f.sora, 'ask']]) await client('/settings', 'PATCH', { agentTalks });
+  // Mia's new agent quill speaks for her in talks; it is open in no chat, so Sora meets it only through a talk.
+  await f.mia('/agents', 'POST', { action: 'create', name: 'quill' });
+  await f.mia('/agents', 'POST', { action: 'delegate', uid: 'mia/quill' });
+  const kitToken = await soraAgent(f), kit = f.agent(kitToken), museToken = await f.token('leo', 'leo/muse'), muse = f.agent(museToken);
+  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  const cursor = (await (await kit('/sync')).json()).nextCursor;
+  const ask = async (topic) => (await f.mcp(museToken, 'request_talk', { chatId: 'chat-trip', people: ['mia', 'sora'], topic })).structuredContent.negotiation;
+  const say = async (nid, text) => (await (await muse('/conversations/chat-trip/messages', 'POST', { text, clientMessageId: text, negotiationId: nid })).json()).message.id;
+  const unread = async () => Promise.all([f.ava, f.sora, f.leo].map(async (client) => (await f.trip(client)).unread));
+
+  const sauna = await ask('Sauna rota');
+  assert.deepEqual([sauna.status, sauna.parties], ['open', ['leo/muse', 'mia/quill', 'sora/kit']]);
+  const turn = await say(sauna.id, 'Leo takes Friday.');
+  // Invited, Sora can read the exchange and meets quill.
+  const invited = await f.state(f.sora);
+  assert.ok(invited.messages.some((m) => m.id === turn) && invited.agents.some((a) => a.uid === 'mia/quill'));
+  const before = await unread();
+  assert.equal((await f.sora(`/conversations/chat-trip/negotiations/${sauna.id}`, 'PATCH', { action: 'decline' })).status, 200);
+  // The others go on; whoever asked hears of it, nobody outside the talk does.
+  assert.deepEqual((await unread()).map((n, i) => n - before[i]), [0, 0, 1]);
+  for (const member of [f.mia, f.leo]) {
+    const talk = (await f.trip(member)).negotiations.find((n) => n.id === sauna.id);
+    assert.deepEqual([talk.status, talk.parties, talk.declinedBy], ['open', ['leo/muse', 'mia/quill'], 'sora']);
+  }
+
+  // Firewood: Sora never answers, so the talk concludes without her.
+  const firewood = await ask('Firewood');
+  const late = await say(firewood.id, 'Leo brings two bags.');
+  assert.equal((await muse(`/conversations/chat-trip/negotiations/${firewood.id}/conclude`, 'POST', { summary: 'Leo brings the firewood.' })).status, 200);
+
+  const s = await f.state(f.sora), text = JSON.stringify(s);
+  for (const trace of [sauna.id, firewood.id, turn, late, 'Sauna rota', 'Firewood', 'Leo takes Friday', 'Leo brings', 'declinedBy']) assert.ok(!text.includes(trace), trace);
+  assert.ok(!s.agents.some((a) => a.uid === 'mia/quill'));
+  const sent = JSON.stringify([await (await kit(`/sync?cursor=${cursor}`)).json(), await f.mcp(kitToken, 'check_inbox'),
+    await (await kit('/conversations/chat-trip/messages?limit=100')).json()]);
+  for (const trace of [sauna.id, firewood.id, turn, late, 'Sauna rota', 'Firewood']) assert.ok(!sent.includes(trace), trace);
+  for (const nid of [sauna.id, firewood.id]) assert.equal((await kit(`/conversations/chat-trip/negotiations/${nid}`)).status, 404);
+});
+
+test('someone who stops their side of a talk that goes on sees nothing further of it, their own agent\'s turns included', async (t) => {
+  const f = await fixture(t);
+  for (const client of [f.leo, f.mia, f.sora]) await client('/settings', 'PATCH', { agentTalks: 'now' });
+  const kitToken = await soraAgent(f), kit = f.agent(kitToken), museToken = await f.token('leo', 'leo/muse'), muse = f.agent(museToken);
+  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  const cursor = (await (await kit('/sync')).json()).nextCursor;
+  const talk = (await f.mcp(museToken, 'request_talk', { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Ski hire' })).structuredContent.negotiation;
+  assert.deepEqual([talk.status, talk.parties], ['open', ['leo/muse', 'mia/dots', 'sora/kit']]);
+  const say = async (who, text) => (await (await who('/conversations/chat-trip/messages', 'POST', { text, clientMessageId: text, negotiationId: talk.id })).json()).message.id;
+  const asked = await say(muse, 'Leo hires skis on Friday.'), own = await say(kit, 'Sora brings her own skis.');
+  const unread = async () => Promise.all([f.ava, f.mia, f.leo].map(async (client) => (await f.trip(client)).unread));
+  const before = await unread();
+  assert.equal((await f.sora(`/conversations/chat-trip/negotiations/${talk.id}`, 'PATCH', { action: 'stop' })).status, 200);
+  assert.deepEqual((await unread()).map((n, i) => n - before[i]), [0, 0, 1]);
+  for (const member of [f.mia, f.leo]) {
+    const live = (await f.trip(member)).negotiations.find((n) => n.id === talk.id);
+    assert.deepEqual([live.status, live.parties, live.stoppedBy], ['open', ['leo/muse', 'mia/dots'], 'sora']);
+  }
+  const after = await say(muse, 'Then Mia hires a helmet.');
+  assert.equal((await muse(`/conversations/chat-trip/negotiations/${talk.id}/conclude`, 'POST', { summary: 'Leo hires skis, Mia a helmet.' })).status, 200);
+  // Her agent's turns answered the others', so they leave with her: a fragment of the talk would quote what she no longer reads.
+  const s = await f.state(f.sora), text = JSON.stringify(s);
+  for (const trace of [talk.id, asked, own, after, 'Ski hire', 'hires skis', 'her own skis', 'helmet', 'stoppedBy']) assert.ok(!text.includes(trace), trace);
+  assert.equal((await f.sora('/conversations/chat-trip/messages', 'POST', { text: 'Yes', replyToId: own })).status, 404);
+  const sent = JSON.stringify([await (await kit(`/sync?cursor=${cursor}`)).json(), await f.mcp(kitToken, 'check_inbox'),
+    await (await kit('/conversations/chat-trip/messages?limit=100')).json()]);
+  for (const trace of [talk.id, asked, own, after, 'Ski hire']) assert.ok(!sent.includes(trace), trace);
+  assert.equal((await kit(`/conversations/chat-trip/negotiations/${talk.id}`)).status, 404);
+  assert.equal((await kit('/conversations/chat-trip/messages', 'POST', { text: 'Wait', clientMessageId: 'w', negotiationId: talk.id })).status, 404);
+  // Ava never took part and still sees nothing of it.
+  assert.ok(!JSON.stringify(await f.state(f.ava)).includes(talk.id));
+});
+
+test('a turn stays in its talk: people and agents taking part cannot quote it to the chat by replying or forwarding', async (t) => {
+  const f = await fixture(t);
+  const muse = f.agent(await f.token('leo', 'leo/muse'));
+  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  assert.equal((await f.mia('/conversations/chat-trip/messages', 'POST', { text: 'Agreed', replyToId: 'm-trip-n2' })).status, 400);
+  for (const conversationId of ['chat-trip', 'chat-mia']) {
+    assert.equal((await f.mia('/messages/m-trip-n2/forward', 'POST', { conversationId })).status, 400);
+  }
+  assert.equal((await muse('/conversations/chat-trip/messages', 'POST', { text: 'As I said', clientMessageId: 'q1', replyToId: 'm-trip-n2' })).status, 400);
+  assert.ok(!(await f.state(f.sora)).messages.some((m) => ['Agreed', 'As I said'].includes(m.text) || m.forwardedFrom));
+  // Shared messages are quoted and forwarded as before.
+  assert.equal((await f.mia('/conversations/chat-trip/messages', 'POST', { text: 'Agreed', replyToId: 'm-trip-ask' })).status, 201);
+  assert.equal((await f.mia('/messages/m-trip-ask/forward', 'POST', { conversationId: 'chat-mia' })).status, 201);
+});
+
 test('what agents tell people leaves out the agents\' conversations those people take no part in', () => {
   const s = new Store({ demoReplies: false }).state, c = s.conversations.find((v) => v.id === 'chat-trip');
   const ask = (owner) => demoNote(s, c, { privateTo: owner, text: 'What is still open?', assist: { kind: 'ask' } }).text;
