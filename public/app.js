@@ -832,13 +832,17 @@ function bindVoice() {
 
 const OUTCOME_LABELS = { decision: 'Decision', plan: 'Plan', task: 'Task' };
 const personName = (uid) => userById(uid)?.name || uid;
+// An agent goes by "Mia's dots" on the card too, the way the rest of the app names it.
+const actorName = (uid) => (app.data.agents.some((a) => a.uid === uid) ? agentLabel(uid) : personName(uid));
+// Names in a sentence: "you, Leo Martin, and Mia Laurent". Chinese joins them with 、 (listNames): 和 would run into Latin names unspaced.
+const andNames = (names) => (language === 'zh-CN' ? listNames(names) : new Intl.ListFormat(language).format(names));
 
 function outcomeState(o) {
   const left = o.required.filter((uid) => !o.confirmedBy.includes(uid));
   // Only me left: the pinned strip's words, which read naturally in Chinese; "you" in a name slot does not.
   // With others, "you" comes first ("you and Leo Martin", "你和Leo Martin"), joined the way the interface language joins a list.
   if (o.status === 'proposed') return left.length === 1 && left[0] === app.data.currentUserId ? t('Waiting for you to confirm')
-    : t('Waiting for {names} to confirm', { names: new Intl.ListFormat(language).format(left.sort((a, b) => (b === app.data.currentUserId) - (a === app.data.currentUserId))
+    : t('Waiting for {names} to confirm', { names: andNames(left.sort((a, b) => (b === app.data.currentUserId) - (a === app.data.currentUserId))
       .map((uid) => (uid === app.data.currentUserId ? t('you') : personName(uid)))) });
   return { agreed: t('Agreed'), declined: t('Declined by {name}', { name: personName(o.declinedBy) }), cancelled: t('Withdrawn'),
     done: t('Done by {name}', { name: personName(o.doneBy) }) }[o.status];
@@ -865,7 +869,7 @@ function renderOutcome(o) {
   return `<section class="outcome is-${o.status}${overdue ? ' is-overdue' : ''}" aria-label="${t(OUTCOME_LABELS[o.kind])}">
     <header><span class="outcome-kind">${icon('check-circle')}${t(OUTCOME_LABELS[o.kind])}</span><small>${escapeHtml(outcomeState(o))}</small></header>
     <p class="outcome-text">${escapeHtml(o.text)}</p>
-    <p class="outcome-meta">${escapeHtml([outcomeMeta(o), !o.negotiationId && t('Proposed by {name}', { name: personName(o.proposedBy) })].filter(Boolean).join(' · '))}</p>
+    <p class="outcome-meta">${escapeHtml([outcomeMeta(o), !o.negotiationId && t('Proposed by {name}', { name: actorName(o.proposedBy) })].filter(Boolean).join(' · '))}</p>
     ${actions ? `<div class="outcome-actions">${actions}</div>` : ''}
   </section>`;
 }
@@ -1106,7 +1110,7 @@ function renderNegotiation(c, n) {
   const missing = owners.filter((o) => !n.approvedBy?.includes(o)), asks = missing.filter((o) => !n.approveAt?.[o]);
   const requester = n.parties.find((uid) => uid.split('/')[0] === n.startedBy) ?? n.parties[0];
   const startsAt = !asks.length && missing.length && new Date(Math.max(...missing.map((o) => Date.parse(n.approveAt[o])))).toISOString();
-  const and = (names) => new Intl.ListFormat(language).format(names);
+  const and = andNames;
   const state = n.status === 'pending' ? (startsAt ? t('Starts {time}', { time: formatWhen(startsAt) })
       : asks.some((o) => o !== me) ? t('Waiting for {name}', { name: and(asks.filter((o) => o !== me).map(personName)) }) : '')
     : n.status === 'declined' ? (n.declinedBy === me ? t('Declined by you') : t('Declined by {name}', { name: personName(n.declinedBy) }))
@@ -1115,7 +1119,7 @@ function renderNegotiation(c, n) {
     : n.status === 'expired' ? t('Not settled in time')
     : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy }))
     : outcome ? ''
-    : pending.length ? t('Waiting for {names} to confirm', { names: listNames(pending) }) : t('Confirmed by both');
+    : pending.length ? t('Waiting for {names} to confirm', { names: andNames(pending) }) : t('Agreed');
   return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">
     <header><strong>${escapeHtml(n.status === 'pending' ? t('{name} wants to talk with {names}', { name: agentLabel(requester),
       names: and(n.parties.filter((uid) => uid !== requester).map(agentLabel)) }) : n.parties.map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>

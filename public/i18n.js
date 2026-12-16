@@ -83,7 +83,7 @@ export const zh = {
   'Stopped by {name}': '已被 {name} 叫停', 'Stopped by you': '已被你叫停',
   '{name} wants to talk with {names}': '{name} 想和 {names} 对话', 'Starts {time}': '{time} 开始',
   Approve: '同意', 'Declined by you': '已被你拒绝',
-  'Waiting for {names} to confirm': '等待 {names} 确认', you: '你', 'Confirmed by both': '双方已确认', 'Hide exchange': '收起过程',
+  'Waiting for {names} to confirm': '等待 {names} 确认', you: '你', 'Hide exchange': '收起过程',
   'Show exchange ({count})': '查看过程（{count}）', 'Stop and take over': '叫停并接手', Confirm: '确认',
   'You were mentioned': '有人提到你', Read: '已读', Sent: '已发送', 'Read by {count} of {total}': '{total} 人中 {count} 人已读', 
   'Read by': '已读', 'Nobody yet': '暂无', 'Not yet': '未读', 'Agents reading a chat never count as read.': 'Agent 读取聊天不计为已读。',
