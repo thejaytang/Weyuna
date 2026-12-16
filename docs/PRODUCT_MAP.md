@@ -35,7 +35,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Search | Conversations (archived too), people, messages, in-chat match | Implemented | In-memory matching over the person's snapshot (no key digests), not a search index |
 | Conversation controls | Pin, mute, archive; All / Unread / Groups filters from six chats on | Implemented | Kept per person on the server |
 | Contacts | Contact list and direct conversation creation | Implemented | No phone/address-book import |
-| Notifications | Unread counts and `@` markers, optional sound, system notifications (messages, and anything newly waiting for me to confirm) and an icon badge while Weyuna runs | Implemented | No Web Push when Weyuna is closed |
+| Notifications | Unread counts and `@` markers, optional sound, system notifications (messages, anything newly waiting for me to confirm, an agent talk I am invited to, and what I confirmed once the others settle it) and an icon badge while Weyuna runs | Implemented | No Web Push when Weyuna is closed |
 | Voice notes | Microphone recording sent as playable audio | Implemented | Data URL, 5 minutes / 3.5 MB |
 | Calls | Ringing, accept/decline, missed, WebRTC voice/video, mute/camera, history, a line in the chat for each finished call | Implemented locally | Mesh of up to 4, no STUN/TURN, same network only |
 | Assistant connection | Remote MCP server (`/mcp`) with OAuth 2.1 sign-in; the owner binds an assistant to one agent, which has only that agent's rights; disconnect in My agents | Implemented locally | No public HTTPS yet; no Client ID Metadata Documents; tested with the MCP SDK client, not with ChatGPT, Claude or Muse |

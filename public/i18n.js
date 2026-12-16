@@ -187,6 +187,7 @@ export const zh = {
   '{names} not joined yet': '{names} 尚未加入',
   'Not settled in time': '未按时谈妥',
   'Waiting for you to confirm': '等你确认', '{count} waiting for you to confirm': '{count} 项等你确认',
+  'Agreed: {text}': '已达成：{text}',
   'What your assistants can do, and what they did': '能做什么，做过什么', Theme: '主题', 'Sounds while Weyuna is open': 'Weyuna 打开时的提示音',
   'Call briefs and recaps from your agent': 'Agent 的通话简报和纪要', 'See it as {name}': '以 {name} 的身份查看', 'Every device': '所有设备',
   'Agent conversations': 'Agent 对话', 'Right away': '立即开始', 'After 10 minutes': '10 分钟后', 'Ask me each time': '每次问我',
