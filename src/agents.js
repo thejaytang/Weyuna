@@ -17,6 +17,9 @@ const ownerOf = (s, uid) => s.agents.find((a) => a.uid === uid)?.ownerUid ?? uid
 export const takesPart = (s, n, uid) => !!n && n.parties.some((p) => ownerOf(s, p) === ownerOf(s, uid));
 export const mayRead = (s, c, item, uid) => !item.negotiationId || takesPart(s, negotiationOf(c, item.negotiationId), uid);
 export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
+// Only those who approve join a talk: their agents take turns. A party whose owner has not approved yet is only invited, and
+// someone who declines is no longer a party at all. Talks from before requests carry no approvals: everyone in them joined.
+export const joined = (s, n) => (n.approvedBy ? n.parties.filter((p) => n.approvedBy.includes(ownerOf(s, p))) : n.parties);
 // Owner-only messages (assist requests and agent notes) reach only that owner and the agent involved.
 export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft', 'ask'];
 export const OUTCOME_KINDS = ['decision', 'plan', 'task'];
@@ -310,13 +313,15 @@ export async function concludeNegotiation(store, a, id, nid, input) {
   const c = store.state.conversations.find((v) => v.id === id), n = negotiationOf(c, nid);
   if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
   if (n.status !== 'open') throw new HttpError(409, 'Negotiation is closed');
+  if (!joined(store.state, n).includes(a.uid)) throw new HttpError(409, 'Your owner has not joined this talk yet');
   if (typeof input.summary !== 'string' || !input.summary.trim() || input.summary.length > 500) throw new HttpError(400, 'summary (1-500) is required');
   const kind = input.kind ?? 'plan';
   if (!OUTCOME_KINDS.includes(kind) || kind === 'task') throw new HttpError(400, 'kind must be decision or plan');
   await store.commit('negotiation.changed', () => {
     Object.assign(n, { status: 'concluded', summary: input.summary.trim(), concludedBy: a.uid, endedAt: new Date().toISOString() });
-    // The summary is a proposal: it is agreed when every owner taking part confirms it.
-    const owners = [...new Set(n.parties.map((uid) => store.state.agents.find((v) => v.uid === uid).ownerUid))];
+    // The summary is a proposal: it is agreed when every owner who joined confirms it. Anyone still only invited is left out.
+    Object.assign(n, { parties: joined(store.state, n), approveAt: {} });
+    const owners = [...new Set(n.parties.map((uid) => ownerOf(store.state, uid)))];
     const o = { id: randomUUID(), kind, text: n.summary, sourceId: n.topicId, negotiationId: n.id, proposedBy: a.uid,
       required: owners, confirmedBy: [], status: 'proposed', at: n.endedAt };
     (c.outcomes ||= []).push(o);
@@ -351,6 +356,7 @@ export async function agentSend(store, a, c, input) {
   if (input.negotiationId != null) {
     if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
     if (n.status !== 'open') throw new HttpError(409, 'Negotiation is closed');
+    if (!joined(store.state, n).includes(a.uid)) throw new HttpError(409, 'Your owner has not joined this talk yet');
     if (n.turns >= TURN_LIMIT) throw new HttpError(409, 'Turn limit reached; conclude so the people can take over');
   } else if (!accessible(c, a)) throw new HttpError(404, 'Conversation unavailable');
   const { text, clientMessageId, replyToId } = input;

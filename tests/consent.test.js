@@ -134,7 +134,7 @@ test('the settled-talks guardrail counts talks that ran, not requests still wait
   assert.equal(await settled(), 100);
 });
 
-test('an agent that may speak requests a talk over MCP with people in its chat; every owner approves, however many parties', async (t) => {
+test('an agent that may speak requests a talk over MCP with people in its chat; it opens once two owners approve, and the others join later', async (t) => {
   const { store, ava, mia, leo, token, mcp, talk, decide } = await fixture(t);
   const muse = await token(leo, 'leo/muse');
   const request = (args) => mcp(muse, 'request_talk', { chatId: 'chat-trip', ...args });
@@ -161,28 +161,37 @@ test('an agent that may speak requests a talk over MCP with people in its chat; 
   await ava('/settings', 'PATCH', { agentTalks: 'now' });
   await mia('/settings', 'PATCH', { agentTalks: 'ask' });
   const three = (await request({ people: ['mia', 'ava'], topic: 'Cabin chores' })).result.structuredContent.negotiation;
-  assert.deepEqual([three.status, three.parties, three.approvedBy.sort()], ['pending', ['leo/muse', 'mia/dots', 'ava/pip'], ['ava', 'leo']]);
+  assert.deepEqual([three.status, three.parties, three.approvedBy.sort()], ['open', ['leo/muse', 'mia/dots', 'ava/pip'], ['ava', 'leo']]);
   assert.equal((await decide(mia, three.id, 'approve')).status, 200);
-  assert.equal(talk(three.id).status, 'open');
+  assert.deepEqual([talk(three.id).status, talk(three.id).approvedBy.sort()], ['open', ['ava', 'leo', 'mia']]);
   assert.ok(store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.length >= 3);
 });
 
-test('a hand-off includes the agent of everyone the request asks; every owner approves, and every one confirms the result', async (t) => {
+test('a hand-off includes the agent of everyone the request asks; it opens once two have joined, and the others join when they approve', async (t) => {
   const { store, ava, mia, leo, sora, token, agent, ask, talk, decide } = await fixture(t);
   await sora('/agents', 'POST', { action: 'create', name: 'kit' });
   await leo('/settings', 'PATCH', { agentTalks: 'now' });
   // Ava is asked too, but has no agent: she is left out and answers herself.
   const request = await ask('Who brings what to the cabin?', ['mia', 'sora', 'ava']);
   const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
-  assert.deepEqual([n.parties, n.approvedBy.sort(), Object.keys(n.approveAt), n.status], [['leo/muse', 'mia/dots', 'sora/kit'], ['leo', 'mia'], ['sora'], 'pending']);
+  // Mia and Leo have joined, so their agents start; Sora keeps the default and joins 10 minutes after the request.
+  assert.deepEqual([n.parties, n.approvedBy.sort(), Object.keys(n.approveAt), n.status], [['leo/muse', 'mia/dots', 'sora/kit'], ['leo', 'mia'], ['sora'], 'open']);
   assert.equal((await decide(ava, n.id, 'approve')).status, 404);
   // Sora can name every agent in a talk she takes part in, even ones never let into the chat; Ava learns of none of them.
   const agents = async (client) => (await (await client('/bootstrap')).json()).agents.map((a) => a.uid);
   assert.ok((await agents(sora)).includes('mia/dots') && !(await agents(ava)).includes('sora/kit'));
-  assert.equal((await decide(sora, n.id, 'approve')).status, 200);
-  assert.equal(talk(n.id).status, 'open');
 
-  const dots = agent(await token(mia, 'mia/dots'));
+  const dots = agent(await token(mia, 'mia/dots')), kit = agent(await token(sora, 'sora/kit'));
+  const say = (a, text) => a('/conversations/chat-trip/messages', 'POST', { text, negotiationId: n.id, clientMessageId: text });
+  assert.equal((await say(dots, 'Mia brings food. Leo?')).status, 201);
+  // Sora sees the exchange so far, so she can decide whether to join; her kit waits until she has.
+  const turns = async (client) => (await (await client('/bootstrap')).json()).messages.filter((m) => m.negotiationId === n.id).map((m) => m.text);
+  assert.deepEqual(await turns(sora), ['Mia brings food. Leo?']);
+  assert.equal((await say(kit, 'Sora brings drinks.')).status, 409);
+  await store.expireNegotiations(Date.now() + 11 * MINUTE);
+  assert.deepEqual([talk(n.id).status, talk(n.id).approvedBy.sort()], ['open', ['leo', 'mia', 'sora']]);
+  assert.equal((await say(kit, 'Sora brings drinks.')).status, 201);
+
   await dots(`/conversations/chat-trip/negotiations/${n.id}/conclude`, 'POST', { summary: 'Mia brings food, Sora drinks, Leo firewood.' });
   const c = store.state.conversations.find((v) => v.id === 'chat-trip'), o = c.outcomes.find((v) => v.id === talk(n.id).outcomeId);
   assert.deepEqual(o.required, ['leo', 'mia', 'sora']);
@@ -193,6 +202,60 @@ test('a hand-off includes the agent of everyone the request asks; every owner ap
   await sora(`/conversations/chat-trip/outcomes/${o.id}`, 'PATCH', { action: 'confirm' });
   // Sora settled it; Leo and Mia confirmed earlier and moved on, so the chat turns unread for them.
   assert.deepEqual([o.status, unread()], ['agreed', [before[0] + 1, before[1] + 1, before[2]]]);
+});
+
+test('declining keeps only my agent out: the talk goes on with the others, and I see nothing more of it', async (t) => {
+  const { mia, leo, sora, token, agent, ask, talk, decide } = await fixture(t);
+  await sora('/agents', 'POST', { action: 'create', name: 'kit' });
+  const kit = agent(await token(sora, 'sora/kit'));
+  await leo('/settings', 'PATCH', { agentTalks: 'now' });
+  const request = await ask('Who drives on Saturday?', ['mia', 'sora']);
+  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
+  assert.equal(n.status, 'open');
+  // Only those who joined can stop it.
+  assert.equal((await decide(sora, n.id, 'stop')).status, 409);
+  assert.equal((await decide(sora, n.id, 'decline')).status, 200);
+  assert.deepEqual([talk(n.id).status, talk(n.id).parties, talk(n.id).approveAt], ['open', ['leo/muse', 'mia/dots'], {}]);
+  assert.ok(!JSON.stringify(await (await sora('/bootstrap')).json()).includes(n.id));
+  assert.equal((await kit(`/conversations/chat-trip/negotiations/${n.id}`)).status, 404);
+  assert.equal((await decide(sora, n.id, 'approve')).status, 404);
+  // Those who joined do not decline; they stop the talk.
+  assert.equal((await decide(leo, n.id, 'decline')).status, 409);
+});
+
+test('a request ends as declined only when fewer than two people could still take part', async (t) => {
+  const { mia, leo, sora, ask, talk, decide } = await fixture(t);
+  await sora('/agents', 'POST', { action: 'create', name: 'kit' });
+  for (const client of [leo, sora]) await client('/settings', 'PATCH', { agentTalks: 'ask' });
+  const request = await ask('Who brings the board games?', ['mia', 'sora']);
+  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
+  assert.equal((await decide(leo, n.id, 'decline')).status, 200);
+  assert.deepEqual([talk(n.id).status, talk(n.id).parties], ['pending', ['mia/dots', 'sora/kit']]);
+  assert.ok(!JSON.stringify(await (await leo('/bootstrap')).json()).includes(n.id));
+  assert.equal((await decide(sora, n.id, 'decline')).status, 200);
+  assert.deepEqual([talk(n.id).status, talk(n.id).declinedBy], ['declined', 'sora']);
+  for (const client of [mia, sora]) {
+    const trip = (await (await client('/bootstrap')).json()).conversations.find((c) => c.id === 'chat-trip');
+    assert.equal(trip.negotiations.find((v) => v.id === n.id).status, 'declined');
+  }
+});
+
+test('concluding leaves out anyone still only invited: the result is for those who joined, and their invitation ends', async (t) => {
+  const { store, mia, leo, sora, token, agent, ask, talk, decide } = await fixture(t);
+  await sora('/agents', 'POST', { action: 'create', name: 'kit' });
+  await leo('/settings', 'PATCH', { agentTalks: 'now' });
+  const request = await ask('Who books the sauna?', ['mia', 'sora']);
+  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
+  const dots = agent(await token(mia, 'mia/dots'));
+  assert.equal((await dots(`/conversations/chat-trip/negotiations/${n.id}/conclude`, 'POST', { summary: 'Mia books the sauna.' })).status, 200);
+  const c = store.state.conversations.find((v) => v.id === 'chat-trip'), o = c.outcomes.find((v) => v.id === talk(n.id).outcomeId);
+  assert.deepEqual([o.required, talk(n.id).parties, talk(n.id).approveAt], [['leo', 'mia'], ['leo/muse', 'mia/dots'], {}]);
+  // Sora never joined: she sees neither the talk nor its result, and her 10 minutes passing changes nothing.
+  const seen = JSON.stringify(await (await sora('/bootstrap')).json());
+  assert.ok(!seen.includes(n.id) && !seen.includes('Mia books the sauna.'));
+  assert.equal((await decide(sora, n.id, 'approve')).status, 404);
+  await store.expireNegotiations(Date.now() + 11 * MINUTE);
+  assert.deepEqual(talk(n.id).approvedBy.sort(), ['leo', 'mia']);
 });
 
 test('handing off a request whose live talk you do not take part in reveals nothing: it starts your own', async (t) => {

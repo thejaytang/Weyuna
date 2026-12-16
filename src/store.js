@@ -3,13 +3,13 @@ import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
-import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, digest, secret, approverOf, blockedBy, concludeNegotiation, demoNegotiation, demoNote, mayRead, negotiationOf, outcomesFor, recordChange, requestJoin, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions } from './agents.js';
+import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, digest, secret, approverOf, blockedBy, concludeNegotiation, demoNegotiation, demoNote, joined, mayRead, negotiationOf, outcomesFor, recordChange, requestJoin, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 // When another agent asks to talk with yours: start right away, 10 minutes after the request unless you decline, or ask you.
 const TALK_POLICIES = ['now', '10m', 'ask'];
-// A talk is requested (pending) until every owner approves; it is live until it ends.
+// A talk is requested (pending) until two owners approve; it is live until it ends.
 const LIVE = ['pending', 'open'];
 
 function at(hoursAgo, minutesAgo = 0) {
@@ -907,7 +907,7 @@ export class Store {
 
   talkOwners(n) { return [...new Set(n.parties.map((uid) => this.state.agents.find((a) => a.uid === uid)?.ownerUid))]; }
 
-  // A talk starts as a request; each owner approves by their setting, and it opens once all have.
+  // A talk starts as a request; each owner approves by their setting, and it opens once two have.
   async requestTalk(c, { parties, startedBy, topicId, subject, approvedBy, within = 24 }) {
     const now = Date.now(), n = { id: randomUUID(), ...(topicId ? { topicId } : { subject }), parties, startedBy, status: 'pending',
       approvedBy, approveAt: {}, turns: 0, summary: '', confirmedBy: [], at: new Date(now).toISOString(), deadline: new Date(now + within * HOUR).toISOString() };
@@ -928,12 +928,16 @@ export class Store {
     return result;
   }
 
+  // Only those who approve take part, so the agents of the first two start; the others join when their owner approves.
   openIfApproved(n) {
-    if (this.talkOwners(n).every((uid) => n.approvedBy.includes(uid))) Object.assign(n, { status: 'open', openedAt: new Date().toISOString() });
+    if (n.status === 'pending' && this.talkOwners({ parties: joined(this.state, n) }).length >= 2) {
+      Object.assign(n, { status: 'open', openedAt: new Date().toISOString() });
+    }
   }
 
   async approveTalk(c, n, uids) {
-    if (n.status !== 'pending') return;
+    if (!LIVE.includes(n.status)) return;
+    const was = n.status;
     await this.commit('negotiation.changed', () => {
       for (const uid of uids) {
         if (!n.approvedBy.includes(uid)) n.approvedBy.push(uid);
@@ -942,13 +946,13 @@ export class Store {
       this.openIfApproved(n);
       return { ...n, conversationId: c.id };
     });
-    this.demoTalk(c, n);
+    if (was === 'pending') this.demoTalk(c, n);
   }
 
-  // Demo only: once a talk opens, scripted agents take turns.
+  // Demo only: once a talk opens, the scripted agents that joined take turns.
   demoTalk(c, n) {
     if (!this.demoReplies || this.setting(n.startedBy, 'demoReplies') === false) return;
-    const agents = n.parties.map((uid) => this.state.agents.find((a) => a.uid === uid));
+    const agents = joined(this.state, n).map((uid) => this.state.agents.find((a) => a.uid === uid));
     const i = agents.findIndex((a) => a?.ownerUid === n.startedBy), mine = agents[i];
     // The others answer in the order the card's turns go round: the parties after mine, then those before.
     if (n.status === 'open' && mine && agents.every((a) => a?.demo)) this.playNegotiation(c, n.id, mine, ...agents.slice(i + 1), ...agents.slice(0, i));
@@ -993,7 +997,7 @@ export class Store {
   async expireNegotiations(now = Date.now()) {
     for (const c of this.state.conversations) {
       for (const n of c.negotiations || []) {
-        const due = n.status === 'pending' ? Object.keys(n.approveAt || {}).filter((uid) => Date.parse(n.approveAt[uid]) <= now) : [];
+        const due = LIVE.includes(n.status) ? Object.keys(n.approveAt || {}).filter((uid) => Date.parse(n.approveAt[uid]) <= now) : [];
         if (due.length) await this.approveTalk(c, n, due);
         if (!LIVE.includes(n.status) || !n.deadline || Date.parse(n.deadline) > now) continue;
         const mine = n.parties.find((uid) => this.state.agents.find((a) => a.uid === uid)?.ownerUid === n.startedBy);
@@ -1001,7 +1005,8 @@ export class Store {
           Object.assign(n, { status: 'expired', endedAt: new Date(now).toISOString() });
           return { ...n, conversationId: c.id };
         });
-        await this.commit('message.created', (s) => {
+        // Someone who declined their own agent's request is out of it, so nothing comes back to them.
+        if (mine) await this.commit('message.created', (s) => {
           const m = { id: randomUUID(), conversationId: c.id, senderId: mine, privateTo: n.startedBy, replyToId: n.topicId ?? null, expired: n.id,
             // The request it quotes offers Answer myself and Hand off again, so the note only says what happened, in the owner's language.
             text: this.setting(n.startedBy, 'language') === 'zh-CN' ? '这件事没有按时谈妥，现在交还给你。' : 'This was not settled in time, so it is back with you.',
@@ -1018,9 +1023,11 @@ export class Store {
     const c = this.getConversation(id), n = c.negotiations?.find((v) => v.id === nid);
     if (!takesPart(this.state, n, this.viewer)) throw new HttpError(404, 'Negotiation not found');
     if (!['stop', 'confirm', 'approve', 'decline'].includes(input.action)) throw new HttpError(400, 'Action must be approve, decline, stop or confirm');
-    if (input.action === 'stop' && n.status !== 'open') throw new HttpError(409, 'Negotiation is not open');
+    // Those who joined can stop the talk; anyone only invited approves to join it or declines to stay out, even once it is open.
+    const inTalk = this.talkOwners({ parties: joined(this.state, n) }).includes(this.viewer);
+    if (input.action === 'stop' && (n.status !== 'open' || !inTalk)) throw new HttpError(409, 'Negotiation is not open');
     if (input.action === 'confirm' && (n.status !== 'concluded' || n.confirmedBy.includes(this.viewer))) throw new HttpError(409, 'Nothing to confirm');
-    if (['approve', 'decline'].includes(input.action) && (n.status !== 'pending' || (input.action === 'approve' && n.approvedBy.includes(this.viewer)))) {
+    if (['approve', 'decline'].includes(input.action) && (!LIVE.includes(n.status) || inTalk)) {
       throw new HttpError(409, 'Nothing to approve');
     }
     if (input.action === 'approve') {
@@ -1033,8 +1040,14 @@ export class Store {
     }
     return this.commit('negotiation.changed', () => {
       if (input.action === 'stop') Object.assign(n, { status: 'stopped', stoppedBy: this.viewer, endedAt: new Date().toISOString() });
-      // shortcut: any owner's decline ends the request, however many take part; the others could go on without them later.
-      else if (input.action === 'decline') Object.assign(n, { status: 'declined', declinedBy: this.viewer, endedAt: new Date().toISOString() });
+      else if (input.action === 'decline') {
+        // The others go on without me while at least two people could still take part; I see nothing more of it.
+        const rest = n.parties.filter((uid) => this.talkOwners({ parties: [uid] })[0] !== this.viewer);
+        if (this.talkOwners({ parties: rest }).length >= 2) {
+          n.parties = rest;
+          delete n.approveAt[this.viewer];
+        } else Object.assign(n, { status: 'declined', declinedBy: this.viewer, endedAt: new Date().toISOString() });
+      }
       else n.confirmedBy.push(this.viewer);
       return { ...n, conversationId: c.id };
     });
