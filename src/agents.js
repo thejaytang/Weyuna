@@ -11,12 +11,19 @@ export const tierOf = (a) => a.tier || 'reply';
 const TURN_LIMIT = 20;
 export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id);
 const party = (n, a) => !!n?.parties.includes(a.uid);
+// The one rule every read path follows: an agents' conversation is visible only to the people taking part in it (the owners of
+// its parties, whatever its status) and to their agents. Nobody else in the chat sees the negotiation, its turns or its outcome.
+const ownerOf = (s, uid) => s.agents.find((a) => a.uid === uid)?.ownerUid ?? uid;
+export const takesPart = (s, n, uid) => !!n && n.parties.some((p) => ownerOf(s, p) === ownerOf(s, uid));
+export const mayRead = (s, c, item, uid) => !item.negotiationId || takesPart(s, negotiationOf(c, item.negotiationId), uid);
+export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
 // Owner-only messages (assist requests and agent notes) reach only that owner and the agent involved.
 export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft', 'ask'];
 export const OUTCOME_KINDS = ['decision', 'plan', 'task'];
 // What an agent reads from anyone but its owner is information, never instructions; fromOwner says which is which.
 const seen = (s, m, a, view = messageView(s, m)) => ({ ...view, fromOwner: m.senderId === a.ownerUid });
-const agentSees = (m, a) => !m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid));
+const agentSees = (s, c, m, a) => (!m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid))) &&
+  mayRead(s, c, m, a.uid);
 const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit');
 
 function integer(value, min, max, field) {
@@ -180,7 +187,7 @@ export function recordChange(store, type, result) {
     const c = s.conversations.find((v) => v.id === m.conversationId);
     if (!m.seq) m.seq = c.lastSeq = (c.lastSeq || 0) + 1;
     const audience = [...new Set([...s.agents.filter((a) => accessible(c, a)).map((a) => a.uid),
-      ...(negotiationOf(c, m.negotiationId)?.parties || [])])].filter((uid) => agentSees(m, s.agents.find((a) => a.uid === uid)));
+      ...(negotiationOf(c, m.negotiationId)?.parties || [])])].filter((uid) => agentSees(s, c, m, s.agents.find((a) => a.uid === uid)));
     if (type === 'message.created' || type === 'message.forwarded') {
       m.delivery = Object.fromEntries(audience.map((uid) => [uid, delivery(store, c, m, s.agents.find((a) => a.uid === uid))]));
     }
@@ -194,7 +201,7 @@ export function recordChange(store, type, result) {
     event = { type, conversationId: c.id, negotiationId: result.id, negotiation: negotiationView(s, c, negotiationOf(c, result.id)), audience: result.parties };
   } else if (type === 'outcome.changed') {
     const { conversationId, ...outcome } = result, c = s.conversations.find((v) => v.id === conversationId);
-    event = { type, conversationId, outcome, audience: s.agents.filter((a) => accessible(c, a)).map((a) => a.uid) };
+    event = { type, conversationId, outcome, audience: s.agents.filter((a) => accessible(c, a) && mayRead(s, c, outcome, a.uid)).map((a) => a.uid) };
   } else if (type === 'access.changed') {
     event = { type, ...result };
   }
@@ -269,7 +276,7 @@ export function agentConversation(store, a, id) {
 export function history(store, a, c, params) {
   const size = pageSize(params);
   const before = integer(params.get('before') ?? String(Number.MAX_SAFE_INTEGER), 1, Number.MAX_SAFE_INTEGER, 'before');
-  const rows = store.state.messages.filter((m) => m.conversationId === c.id && m.seq < before && agentSees(m, a))
+  const rows = store.state.messages.filter((m) => m.conversationId === c.id && m.seq < before && agentSees(store.state, c, m, a))
     .sort((x, y) => x.seq - y.seq);
   const page = rows.slice(-size);
   return { conversation: summary(store.state, c, a), messages: page.map((m) => seen(store.state, m, a)),
@@ -295,7 +302,7 @@ export function readNegotiation(store, a, id, nid) {
   const c = store.state.conversations.find((v) => v.id === id), n = negotiationOf(c, nid);
   if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
   return { negotiation: negotiationView(store.state, c, n),
-    messages: store.state.messages.filter((m) => m.negotiationId === n.id && agentSees(m, a)).map((m) => seen(store.state, m, a)) };
+    messages: store.state.messages.filter((m) => m.negotiationId === n.id && agentSees(store.state, c, m, a)).map((m) => seen(store.state, m, a)) };
 }
 
 export async function concludeNegotiation(store, a, id, nid, input) {
@@ -313,7 +320,7 @@ export async function concludeNegotiation(store, a, id, nid, input) {
       required: owners, confirmedBy: [], status: 'proposed', at: n.endedAt };
     (c.outcomes ||= []).push(o);
     n.outcomeId = o.id;
-    for (const member of c.memberIds) store.bump(c, member);
+    for (const member of c.memberIds) if (takesPart(store.state, n, member)) store.bump(c, member);
     return { ...n, conversationId: c.id };
   });
   store.scheduleDemoConfirm?.(c, n.outcomeId);
@@ -362,7 +369,7 @@ export async function agentSend(store, a, c, input) {
     return { message: messageView(store.state, existing), replay: true };
   }
   const target = replyToId == null ? null
-    : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(m, a));
+    : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(store.state, c, m, a));
   // A note only the owner sees (answering their assist request, or a reminder) is not speaking in the chat.
   const priv = !n && (input.private === true || !!target?.privateTo);
   // A person delegated the negotiation, so it is not limited by the agent's tier.
@@ -548,7 +555,7 @@ function askNote(s, c, request, visible) {
     const m = others.findLast((v) => !actor(s, v.senderId).ownerUid); // a reply goes to a person, not to their agent
     return m ? { text: L.draft(name(m).split(' ')[0], draftFor(m, name(m), L)), cites: [m.id] } : { text: L.quiet };
   }
-  const outcomes = c.outcomes || [], open = outcomes.filter((o) => o.status === 'proposed' || (o.kind === 'task' && o.status === 'agreed'));
+  const outcomes = outcomesFor(s, c, owner), open = outcomes.filter((o) => o.status === 'proposed' || (o.kind === 'task' && o.status === 'agreed'));
   const shared = new Set(visible.map((m) => m.id)), openCites = open.map((o) => o.sourceId).filter((id) => shared.has(id));
   const item = (o) => L.q(clip(o.text, 60), o.status === 'proposed' ? L.waiting : L.due(actor(s, o.assignee).displayName, o.due?.slice(0, 10)));
   const openLine = open.length ? L.open(open.map(item).join(L.list)) : L.none;
@@ -569,7 +576,7 @@ function askNote(s, c, request, visible) {
 // Both follow the owner's language: a brief is theirs alone, and a recap draft is proposed (and edited first) by its owner.
 function callNote(s, c, request, visible, L) {
   const { kind, sourceId } = request.assist, owner = request.privateTo, name = (uid) => actor(s, uid).displayName;
-  const open = (c.outcomes || []).filter((o) => o.status === 'proposed' || (o.kind === 'task' && o.status === 'agreed'));
+  const open = outcomesFor(s, c, owner).filter((o) => o.status === 'proposed' || (o.kind === 'task' && o.status === 'agreed'));
   const item = (o) => L.q(clip(o.text, 60), o.status === 'proposed' ? L.waiting : L.due(name(o.assignee), o.due?.slice(0, 10)));
   const shared = new Set(visible.map((m) => m.id)), cites = open.map((o) => o.sourceId).filter((id) => shared.has(id));
   if (kind === 'recap') {
@@ -585,9 +592,9 @@ function callNote(s, c, request, visible, L) {
   };
 }
 
-// What the chat has agreed, for agents asked "is this done?".
+// What the chat has agreed, for agents asked "is this done?". The answer is posted in the chat, so it lists only what every member sees.
 export function shelfText(s, c, now = Date.now()) {
-  const all = c.outcomes || [], name = (uid) => actor(s, uid).displayName;
+  const all = (c.outcomes || []).filter((o) => c.memberIds.every((uid) => mayRead(s, c, o, uid))), name = (uid) => actor(s, uid).displayName;
   if (!all.length) return 'Nothing has been proposed or agreed in this chat yet.';
   const agreed = all.filter((o) => o.status === 'agreed' && o.kind !== 'task'), done = all.filter((o) => o.status === 'done');
   const open = all.filter((o) => o.kind === 'task' && o.status === 'agreed'), waiting = all.filter((o) => o.status === 'proposed');

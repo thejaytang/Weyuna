@@ -3,7 +3,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store, HttpError } from './src/store.js';
-import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, participants, readNegotiation, secret, sync, tierOf } from './src/agents.js';
+import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync, tierOf } from './src/agents.js';
 import { VERSIONS, consentInfo, decide, handleMcp, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -145,7 +145,7 @@ async function handleAgent(request, response, url, store) {
     return sendJson(response, 200, await concludeNegotiation(store, a, deal[1], deal[2], input));
   }
   const outcomes = /^\/conversations\/([^/]+)\/outcomes$/.exec(path);
-  if (outcomes && request.method === 'GET') return sendJson(response, 200, { outcomes: agentConversation(store, a, outcomes[1]).outcomes ?? [] });
+  if (outcomes && request.method === 'GET') return sendJson(response, 200, { outcomes: outcomesFor(store.state, agentConversation(store, a, outcomes[1]), a.uid) });
   if (outcomes && request.method === 'POST') {
     const input = await readJson(request, 4096);
     const c = agentConversation(store, authenticate(store, auth), outcomes[1]);

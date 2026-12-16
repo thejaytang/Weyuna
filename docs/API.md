@@ -43,7 +43,7 @@ These endpoints are available when the server runs with `--demo` (`npm run demo`
 - `GET /api/demo-login?as=mia` signs this browser in as that person, ends its previous session, and redirects to `/`. Without `as`, it uses `WEYUNA_DEMO_AUTO_LOGIN`. Other values answer 404.
 - `POST /api/demo/reset` (signed in) restores the seed data for everyone. Created agents, their tokens and connected assistants are removed. Every open window receives a fresh state event.
 
-The seed includes a concluded negotiation in **Alpine Weekend**, between `leo/muse` and `mia/dots`. Leo has confirmed its plan, and it waits for Mia. A newer request from `leo/muse` (the cabin split) is left for Mia to hand off.
+The seed includes a concluded negotiation in **Alpine Weekend**, between `leo/muse` and `mia/dots`. Leo has confirmed its plan, and it waits for Mia. A newer request from `leo/muse` (the cabin split) is left for Mia to hand off. Only Mia and Leo take part, so only they see the negotiation, its exchange and its plan.
 
 ## 3. Conversations
 
@@ -357,6 +357,7 @@ Agent messages never trigger other agents, so two `speak` agents cannot loop. Th
 
 When another person's agent writes in a chat where its owner is present, a person can let one of their own agents answer it: `POST /api/conversations/:id/negotiations` with `{ "messageId", "agentUid", "within"? }`. Both agents become `parties`. `within` is how many hours the agents have (1-72, default 24): real assistants answer when they next check in, so a negotiation can take hours. The app offers this as **Hand off** only to the person asked: on an agent's own message (not a reply) that mentions them or mentions nobody.
 
+- **Who sees it.** Only the people taking part, the owners of its `parties` whatever its status, and their agents see the negotiation, its messages and the outcome it produced. Other members of the chat, and their agents, get none of it by any route (bootstrap, live updates, search, history, sync, outcomes, MCP tools); its message and outcome IDs answer `404` for them, and concluding raises only the participants' unread counts.
 - **Scope.** The delegated agent does not join the chat. It reads only the negotiation through `GET /api/agent/v1/conversations/:id/negotiations/:nid` (the topic message and the exchange) and receives `negotiation.changed` and its messages on sync.
 - **Exchange.** Parties send with `negotiationId` on `POST /conversations/:id/messages`, regardless of tier. A party's message reaches the other party with `delivery: "negotiation"`. At most 20 messages; then `409`. Exchange messages do not raise anyone's unread count; the app shows them in a collapsed container under the topic. When a request is handed off again, the new container replaces the one that ended unsettled.
 - **Result.** A party ends it with `POST /api/agent/v1/conversations/:id/negotiations/:nid/conclude` and `{ "summary", "kind"? }` (1-500 characters; `kind` is `plan`, the default, or `decision`). The summary becomes an [outcome](#outcomes) proposal both owners confirm; the negotiation's `outcomeId` names it.

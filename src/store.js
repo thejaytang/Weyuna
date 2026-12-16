@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
-import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, digest, secret, approverOf, blockedBy, concludeNegotiation, demoNegotiation, demoNote, negotiationOf, recordChange, requestJoin, shelfText, tierOf, typicalReply, upgrade, validateMentions } from './agents.js';
+import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, digest, secret, approverOf, blockedBy, concludeNegotiation, demoNegotiation, demoNote, mayRead, negotiationOf, outcomesFor, recordChange, requestJoin, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -515,19 +515,21 @@ export class Store {
   }
 
   humanConversation(c, uid = this.viewer) {
-    const { preferences, ...shared } = c;
+    const { preferences, negotiations, outcomes, ...shared } = c;
     const { pinned, muted, archived, unread, mentions = 0 } = this.chatPrefs(c, uid);
     // Read receipts are mutual: people who turn them off neither share nor see others' read positions.
     const shares = (id) => this.setting(id, 'readReceipts') !== false;
     const reads = Object.fromEntries(Object.entries(c.reads || {}).filter(([id]) => id === uid || (shares(id) && shares(uid))));
-    return { ...shared, reads, pinned, muted, archived, unread, mentions };
+    return { ...shared, ...(negotiations && { negotiations: negotiations.filter((n) => takesPart(this.state, n, uid)) }),
+      ...(outcomes && { outcomes: outcomesFor(this.state, c, uid) }), reads, pinned, muted, archived, unread, mentions };
   }
 
   snapshot(uid = this.viewer) {
     const s = this.state;
     const conversations = s.conversations.filter((c) => c.memberIds.includes(uid));
-    const ids = new Set(conversations.map((c) => c.id));
-    const messages = s.messages.filter((m) => ids.has(m.conversationId) && (!m.privateTo || (m.privateTo === uid && !m.deleted)));
+    const chats = new Map(conversations.map((c) => [c.id, c]));
+    const messages = s.messages.filter((m) => chats.has(m.conversationId) && (!m.privateTo || (m.privateTo === uid && !m.deleted)) &&
+      mayRead(s, chats.get(m.conversationId), m, uid));
     const used = new Set([...messages.map((m) => m.senderId), ...conversations.flatMap((c) => c.openAgents || [])]);
     return clone({ version: s.version, currentUserId: uid, updatedAt: s.updatedAt,
       users: s.users.map(({ keyHash, ...u }) => ({ ...u, status: this.statusOf(u.id), simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id), lastSeen: this.isOnline(u.id) ? 'online' : 'offline' })),
@@ -540,7 +542,7 @@ export class Store {
       delegate: s.delegates[uid] || null,
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
       messages: messages.map((m) => this.humanMessage(m, uid)),
-      calls: s.calls.filter((v) => ids.has(v.conversationId)), settings: this.preferences(uid) });
+      calls: s.calls.filter((v) => chats.has(v.conversationId)), settings: this.preferences(uid) });
   }
 
   async persist() {
@@ -572,7 +574,7 @@ export class Store {
   getMessage(id) {
     const message = this.state.messages.find((item) => item.id === id);
     if (!message || (message.privateTo && message.privateTo !== this.viewer)) throw new HttpError(404, 'Message not found');
-    this.getConversation(message.conversationId);
+    if (!mayRead(this.state, this.getConversation(message.conversationId), message, this.viewer)) throw new HttpError(404, 'Message not found');
     return message;
   }
 
@@ -927,8 +929,7 @@ export class Store {
 
   async updateNegotiation(id, nid, input) {
     const c = this.getConversation(id), n = c.negotiations?.find((v) => v.id === nid);
-    const owners = (n?.parties || []).map((uid) => this.state.agents.find((a) => a.uid === uid)?.ownerUid);
-    if (!n || !owners.includes(this.viewer)) throw new HttpError(404, 'Negotiation not found');
+    if (!takesPart(this.state, n, this.viewer)) throw new HttpError(404, 'Negotiation not found');
     if (input.action === 'stop' && n.status !== 'open') throw new HttpError(409, 'Negotiation is not open');
     if (input.action === 'confirm' && (n.status !== 'concluded' || n.confirmedBy.includes(this.viewer))) throw new HttpError(409, 'Nothing to confirm');
     if (!['stop', 'confirm'].includes(input.action)) throw new HttpError(400, 'Action must be stop or confirm');
@@ -1050,7 +1051,7 @@ export class Store {
   }
 
   async respondOutcome(id, oid, input) {
-    const c = this.getConversation(id), o = c.outcomes?.find((v) => v.id === oid), me = this.viewer;
+    const c = this.getConversation(id), me = this.viewer, o = outcomesFor(this.state, c, me).find((v) => v.id === oid);
     if (!o) throw new HttpError(404, 'Outcome not found');
     const proposer = this.state.agents.find((a) => a.uid === o.proposedBy)?.ownerUid ?? o.proposedBy;
     const allowed = { confirm: o.required.includes(me), decline: o.required.includes(me), cancel: me === proposer,

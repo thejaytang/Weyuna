@@ -3,7 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { HttpError } from './store.js';
 import { accessible, actor, agentConversation, agentSend, concludeNegotiation, delta, digest, history, manageAgent, openDirect,
-  participants, readNegotiation, secret, summary, tierOf, inviteWithRequest } from './agents.js';
+  outcomesFor, participants, readNegotiation, secret, summary, tierOf, inviteWithRequest } from './agents.js';
 
 export const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
 const SERVER_INFO = { name: 'weyuna', title: 'Weyuna', version: '0.6.0' };
@@ -198,7 +198,7 @@ const TOOLS = [
       return agentSend(store, a, c, { clientMessageId: `mcp:${randomUUID()}`, ...input });
     } },
   { name: 'read_outcomes', tier: 'reply', annotations: read, description: 'Decisions, plans and tasks proposed or agreed in a chat. Use it to answer "is this done?".',
-    inputSchema: object({ chatId }, ['chatId']), run: (store, a, args) => ({ outcomes: chat(store, a, args).outcomes ?? [] }) },
+    inputSchema: object({ chatId }, ['chatId']), run: (store, a, args) => ({ outcomes: outcomesFor(store.state, chat(store, a, args), a.uid) }) },
   { name: 'read_negotiation', tier: 'reply', annotations: read, description: 'A negotiation your owner delegated to you, with its turns.',
     inputSchema: object({ chatId, negotiationId: { type: 'string' } }, ['chatId', 'negotiationId']),
     run: (store, a, args) => readNegotiation(store, a, args.chatId, args.negotiationId) },

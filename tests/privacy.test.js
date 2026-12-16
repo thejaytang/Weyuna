@@ -1,0 +1,177 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { demoNote, shelfText } from '../src/agents.js';
+import { Store } from '../src/store.js';
+import { createApp } from '../server.js';
+
+// Alpine Weekend has four members. Mia handed Leo's request to her agent dots, and Leo's agent muse settled it with dots:
+// Mia and Leo take part in that conversation between agents. Ava and Sora do not, and neither do their agents.
+const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), leo: 'l'.repeat(43), sora: 's'.repeat(43) };
+const TURNS = ['m-trip-n1', 'm-trip-n2', 'm-trip-n3'];
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function fixture(t) {
+  const store = new Store({ demoReplies: false });
+  const server = await createApp({ store, loginKeys: keys });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const send = (path, method = 'GET', body, headers = {}) => fetch(base + path, { method,
+    headers: { 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body) });
+  const people = {};
+  for (const uid of Object.keys(keys)) {
+    const cookie = (await send('/api/login', 'POST', { key: keys[uid] })).headers.get('set-cookie').split(';')[0];
+    people[uid] = Object.assign((path, method, body) => send(`/api${path}`, method, body, { cookie }), { cookie });
+  }
+  const token = async (owner, uid) => (await (await people[owner]('/agents', 'POST', { action: 'rotate', uid })).json()).token;
+  const agent = (secret) => (path, method, body) => send(`/api/agent/v1${path}`, method, body, { authorization: `Bearer ${secret}` });
+  let id = 0;
+  const mcp = async (secret, name, args = {}) => (await (await send('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method: 'tools/call',
+    params: { name, arguments: args } }, { accept: 'application/json, text/event-stream', authorization: `Bearer ${secret}` })).json()).result;
+  const state = async (client) => (await client('/bootstrap')).json();
+  const trip = async (client) => (await state(client)).conversations.find((c) => c.id === 'chat-trip');
+  // An open hand-off between dots and muse, set up directly so these tests do not depend on how a negotiation starts.
+  const open = (nid = 'n-live', parties = ['leo/muse', 'mia/dots']) => {
+    const c = store.state.conversations.find((v) => v.id === 'chat-trip'), at = new Date().toISOString();
+    c.negotiations.push({ id: nid, topicId: 'm-trip-pay', parties, startedBy: 'mia', status: 'open', turns: 0, summary: '', confirmedBy: [],
+      at, deadline: new Date(Date.now() + 3_600_000).toISOString() });
+    return nid;
+  };
+  return { store, base, send, token, agent, mcp, state, trip, open, ...people };
+}
+
+// Sora's own agent, let into Alpine Weekend by Ava, who owns the group. Returns its token.
+async function soraAgent(f) {
+  const { token } = await (await f.sora('/agents', 'POST', { action: 'create', name: 'kit' })).json();
+  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
+  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
+  return token;
+}
+
+// Live updates as one person's browser receives them.
+function listen(t, f, client) {
+  const events = [], controller = new AbortController();
+  t.after(() => controller.abort());
+  fetch(`${f.base}/api/events`, { headers: { cookie: client.cookie }, signal: controller.signal }).then(async (response) => {
+    const decoder = new TextDecoder();
+    let buffer = '';
+    for await (const chunk of response.body) {
+      buffer += decoder.decode(chunk, { stream: true });
+      for (let end; (end = buffer.indexOf('\n\n')) >= 0; buffer = buffer.slice(end + 2)) {
+        const block = buffer.slice(0, end), data = block.split('\n').find((line) => line.startsWith('data: '));
+        if (block.startsWith('event: state') && data) events.push(JSON.parse(data.slice(6)));
+      }
+    }
+  }).catch(() => {});
+  return events;
+}
+
+async function until(check) {
+  for (let i = 0; i < 300 && !check(); i++) await wait(10);
+  assert.ok(check());
+}
+
+test('people who take no part in an agents\' conversation get nothing of it; the people taking part keep all of it', async (t) => {
+  const f = await fixture(t);
+  for (const outsider of [f.ava, f.sora]) {
+    const s = await f.state(outsider), c = s.conversations.find((v) => v.id === 'chat-trip'), text = JSON.stringify(s);
+    assert.deepEqual([c.negotiations, c.outcomes], [[], []]);
+    assert.ok(!s.messages.some((m) => m.negotiationId));
+    for (const trace of ['n-trip', 'o-trip', ...TURNS, 'move her seat', 'Mia takes the 10:05']) assert.ok(!text.includes(trace), trace);
+    assert.ok(!(await (await outsider('/search?q=10:05')).json()).messages.some((m) => m.negotiationId));
+    // A turn is not found by its id either: not to react to, save, forward or reply to.
+    for (const [path, body] of [['/messages/m-trip-n1/reactions', { emoji: '👍' }], ['/messages/m-trip-n1/save'],
+      ['/messages/m-trip-n1/forward', { conversationId: 'chat-trip' }], ['/conversations/chat-trip/messages', { text: 'Re', replyToId: 'm-trip-n1' }]]) {
+      assert.equal((await outsider(path, 'POST', body)).status, 404, path);
+    }
+    assert.equal((await outsider('/conversations/chat-trip/outcomes/o-trip', 'PATCH', { action: 'confirm' })).status, 404);
+    assert.equal((await outsider('/conversations/chat-trip/negotiations/n-trip', 'PATCH', { action: 'confirm' })).status, 404);
+  }
+  for (const member of [f.mia, f.leo]) {
+    const s = await f.state(member), c = s.conversations.find((v) => v.id === 'chat-trip');
+    assert.deepEqual([c.negotiations.map((n) => n.id), c.outcomes.map((o) => o.id)], [['n-trip'], ['o-trip']]);
+    assert.deepEqual(s.messages.filter((m) => m.negotiationId === 'n-trip').map((m) => m.id), TURNS);
+    assert.ok((await (await member('/search?q=10:05')).json()).messages.some((m) => m.id === 'm-trip-n1'));
+  }
+  assert.equal((await f.mia('/messages/m-trip-n1/save', 'POST')).status, 200);
+
+  // Any number of agents may talk; each one's owner takes part. Ava's agent joins a three-way talk, so Ava sees that one.
+  await f.ava('/agents', 'POST', { action: 'create', name: 'pip' });
+  f.open('n-three', ['leo/muse', 'mia/dots', 'ava/pip']);
+  assert.deepEqual((await f.trip(f.ava)).negotiations.map((n) => n.id), ['n-three']);
+  assert.deepEqual((await f.trip(f.mia)).negotiations.map((n) => n.id), ['n-trip', 'n-three']);
+  assert.deepEqual((await f.trip(f.sora)).negotiations, []);
+});
+
+test('a live hand-off reaches only the people taking part: its turns over live updates, its outcome and the unread it raises', async (t) => {
+  const f = await fixture(t);
+  const nid = f.open();
+  const dots = f.agent(await f.token('mia', 'mia/dots'));
+  const toSora = listen(t, f, f.sora), toMia = listen(t, f, f.mia);
+  await until(() => toSora.length && toMia.length);
+  const said = await dots('/conversations/chat-trip/messages', 'POST', { text: 'Mia can pay the share on Thursday.', clientMessageId: 't1', negotiationId: nid });
+  assert.equal(said.status, 201);
+  const turn = (await said.json()).message.id;
+  await until(() => toMia.some((e) => e.type === 'message.created' && e.payload?.id === turn));
+  // Something everyone sees, so Sora's stream has caught up past the turn.
+  const shared = (await (await f.ava('/conversations/chat-trip/messages', 'POST', { text: 'Packing list is up.' })).json()).message.id;
+  await until(() => toSora.some((e) => e.payload?.id === shared));
+  assert.ok(!JSON.stringify(toSora).includes(turn) && !JSON.stringify(toSora).includes('pay the share'));
+
+  const unread = async () => Promise.all([f.sora, f.ava, f.mia, f.leo].map(async (client) => (await f.trip(client)).unread));
+  const before = await unread();
+  assert.equal((await dots(`/conversations/chat-trip/negotiations/${nid}/conclude`, 'POST', { summary: 'Mia pays her share on Thursday.' })).status, 200);
+  // Concluding raises unread for Mia and Leo, who take part, and for nobody else.
+  assert.deepEqual((await unread()).map((n, i) => n - before[i]), [0, 0, 1, 1]);
+  for (const outsider of [f.sora, f.ava]) {
+    const c = await f.trip(outsider);
+    assert.ok(!c.negotiations.length && !c.outcomes.some((o) => o.negotiationId === nid));
+  }
+  const settled = await f.trip(f.leo);
+  assert.equal(settled.outcomes.find((o) => o.negotiationId === nid).text, 'Mia pays her share on Thursday.');
+});
+
+test('the agent of someone taking no part gets nothing of it: history, outcomes, the negotiation, check-ins and the MCP tools', async (t) => {
+  const f = await fixture(t);
+  const kitToken = await soraAgent(f), museToken = await f.token('leo', 'leo/muse');
+  const kit = f.agent(kitToken), muse = f.agent(museToken), dots = f.agent(await f.token('mia', 'mia/dots'));
+  const cursors = await Promise.all([kit, muse].map(async (a) => (await (await a('/sync')).json()).nextCursor));
+  await f.mcp(kitToken, 'check_inbox');
+
+  const nid = f.open();
+  const turn = (await (await dots('/conversations/chat-trip/messages', 'POST', { text: 'Mia can pay on Thursday.', clientMessageId: 't1', negotiationId: nid })).json()).message.id;
+  // Mia confirms the plan Leo already confirmed, so it is agreed and every agent in the chat hears about outcomes.
+  assert.equal((await f.mia('/conversations/chat-trip/outcomes/o-trip', 'PATCH', { action: 'confirm' })).status, 200);
+
+  const history = await (await kit('/conversations/chat-trip/messages?limit=100')).json();
+  assert.ok(history.messages.length && !history.messages.some((m) => m.negotiationId));
+  assert.deepEqual((await (await kit('/conversations/chat-trip/outcomes')).json()).outcomes, []);
+  assert.equal((await kit('/conversations/chat-trip/negotiations/n-trip')).status, 404);
+  const events = (await (await kit(`/sync?cursor=${cursors[0]}`)).json()).events;
+  assert.ok(!events.some((e) => e.message?.negotiationId || e.outcome || e.negotiation));
+
+  const read = (await f.mcp(kitToken, 'read_messages', { chatId: 'chat-trip', limit: 100 })).structuredContent;
+  assert.ok(read.messages.length && !read.messages.some((m) => m.negotiationId));
+  assert.deepEqual((await f.mcp(kitToken, 'read_outcomes', { chatId: 'chat-trip' })).structuredContent.outcomes, []);
+  assert.equal((await f.mcp(kitToken, 'read_negotiation', { chatId: 'chat-trip', negotiationId: 'n-trip' })).isError, true);
+  const inbox = JSON.stringify(await f.mcp(kitToken, 'check_inbox'));
+  for (const trace of [turn, 'pay on Thursday', 'o-trip', nid]) assert.ok(!inbox.includes(trace), trace);
+
+  // Leo's agent took part, so it reads all of it.
+  assert.ok((await (await muse('/conversations/chat-trip/messages?limit=100')).json()).messages.some((m) => m.id === turn));
+  assert.deepEqual((await (await muse('/conversations/chat-trip/outcomes')).json()).outcomes.map((o) => o.id), ['o-trip']);
+  assert.ok((await (await muse(`/sync?cursor=${cursors[1]}`)).json()).events.some((e) => e.outcome?.id === 'o-trip'));
+  assert.ok((await f.mcp(museToken, 'read_messages', { chatId: 'chat-trip', limit: 100 })).structuredContent.messages.some((m) => m.id === turn));
+});
+
+test('what agents tell people leaves out the agents\' conversations those people take no part in', () => {
+  const s = new Store({ demoReplies: false }).state, c = s.conversations.find((v) => v.id === 'chat-trip');
+  const ask = (owner) => demoNote(s, c, { privateTo: owner, text: 'What is still open?', assist: { kind: 'ask' } }).text;
+  const brief = (owner) => demoNote(s, c, { privateTo: owner, assist: { kind: 'brief', with: ['leo'] } }).text;
+  for (const note of [ask('sora'), brief('sora'), ask('ava')]) assert.doesNotMatch(note, /Mia takes the 10:05/);
+  for (const note of [ask('mia'), brief('mia')]) assert.match(note, /Mia takes the 10:05/);
+  // An agent answers "is this done?" in the chat itself, where Ava and Sora read it too.
+  assert.doesNotMatch(shelfText(s, c), /Mia takes|Waiting/);
+});
