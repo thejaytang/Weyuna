@@ -450,18 +450,26 @@ function previewForMessage(message) {
   return t('New message');
 }
 
+// What a chat is waiting on me to confirm, and how the list row and the open chat say it.
+const waitingOnMe = (conversation) => (conversation.outcomes || []).filter((o) =>
+  o.status === 'proposed' && o.required.includes(app.data.currentUserId) && !o.confirmedBy.includes(app.data.currentUserId));
+const waitingTitle = (count) => t(count > 1 ? '{count} waiting for you to confirm' : 'Waiting for you to confirm', { count });
+
 // A search hit shows that message with its sender and time; the chat's own state (unread, pin, mute) stays on its list row.
 function renderConversationRow(conversation, hit) {
   const view = conversationView(conversation);
   const message = hit || lastMessage(conversation.id);
-  // My own message is marked by its read tick, so it needs no "You:" as well.
-  const mine = message?.senderId === app.data.currentUserId;
-  const senderPrefix = message && !mine && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
-    ? `${shortByline(message)}: ` : '';
-  const preview = `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
-  const metaTime = message ? formatListTime(message.createdAt) : '';
   // A phone shows the list only while no chat is open, so no row is the open one there.
   const active = conversation.id === app.activeConversationId && !phoneLayout();
+  // A decision waiting on me takes the place of the last message, so the list says it without a second badge.
+  // The chat open beside the list already says it, so only other rows do.
+  const waiting = hit || active ? 0 : waitingOnMe(conversation).length;
+  // My own message is marked by its read tick, so it needs no "You:" as well.
+  const mine = !waiting && message?.senderId === app.data.currentUserId;
+  const senderPrefix = message && !mine && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
+    ? `${shortByline(message)}: ` : '';
+  const preview = waiting ? waitingTitle(waiting) : `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
+  const metaTime = message ? formatListTime(message.createdAt) : '';
   const kindIcon =
     conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon') : '';
   const muted = !hit && conversation.muted ? icon('volume-off') : '';
@@ -483,7 +491,7 @@ function renderConversationRow(conversation, hit) {
           <span class="conversation-kind">${kindIcon}</span>
         </span>
         <span class="conversation-previewline">
-          ${outgoingCheck}<small>${escapeHtml(preview)}</small>
+          ${outgoingCheck}<small${waiting ? ' class="is-waiting"' : ''}>${escapeHtml(preview)}</small>
         </span>
       </span>
       <span class="conversation-meta">
@@ -608,11 +616,10 @@ function renderHeader() {
   syncBadge();
 
   // What this chat is waiting on me to confirm stays in view until I answer it.
-  const me = app.data.currentUserId;
-  const waiting = (conversation.outcomes || []).filter((o) => o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me));
+  const waiting = waitingOnMe(conversation);
   elements.pinnedStrip.hidden = !waiting.length;
   if (waiting.length) {
-    element('pinned-title').textContent = t(waiting.length > 1 ? '{count} waiting for you to confirm' : 'Waiting for you to confirm', { count: waiting.length });
+    element('pinned-title').textContent = waitingTitle(waiting.length);
     elements.pinnedPreview.textContent = waiting.at(-1).text;
     elements.pinnedStrip.dataset.outcomeId = waiting.at(-1).id;
   }
@@ -1408,6 +1415,7 @@ function connectEvents() {
       const update = JSON.parse(event.data);
       if (update.state.currentUserId !== app.data.currentUserId) return location.reload();
       const oldCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
+      const waitingBefore = new Set(app.data.conversations.flatMap((c) => waitingOnMe(c).map((o) => o.id)));
       app.data = update.state;
       const newCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
       applyPreferences();
@@ -1420,11 +1428,12 @@ function connectEvents() {
       syncCall();
       syncVoice();
       if (update.type === 'message.created') notifyMessage(update);
+      notifyWaiting(waitingBefore);
       if (app.detailsOpen) hydrateIcons(elements.details);
 
       if (
         update.type === 'message.created' &&
-        update.payload?.conversationId === app.activeConversationId &&
+        chatOnScreen(update.payload?.conversationId) &&
         update.payload?.senderId !== app.data.currentUserId
       ) {
         elements.typing.hidden = true;
@@ -1433,7 +1442,7 @@ function connectEvents() {
           method: 'PATCH',
           body: { read: true },
         }).catch((error) => console.error('Could not acknowledge incoming message', error));
-      } else if (activeConversation()?.unread) {
+      } else if (chatOnScreen(app.activeConversationId) && activeConversation()?.unread) {
         // Outcome cards and conclusions raise unread counts too; an open chat has seen them.
         api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}`, { method: 'PATCH', body: { read: true } })
           .catch((error) => console.error('Could not acknowledge update', error));
@@ -1565,6 +1574,8 @@ async function archiveActiveConversation() {
 // voice mode, a dialog, or a chat opened on a phone. Each opens a history entry; closing it in the app removes it.
 const layers = [];
 const phoneLayout = () => matchMedia('(max-width: 820px)').matches;
+// On a phone the last chat stays selected after Back, but only the list is on screen; only a chat on screen is read.
+const chatOnScreen = (id) => id === app.activeConversationId && (!phoneLayout() || elements.app.classList.contains('chat-open'));
 
 function openLayer(name) {
   layers.push(name);
@@ -1946,10 +1957,25 @@ async function setNotifications(on) {
 // shortcut: no Web Push, so notifications come only while Weyuna is open (in the background, minimised or another tab).
 function notifyMessage(update) {
   const m = update.payload && app.data.messages.find((v) => v.id === update.payload.id), c = m && conversationById(m.conversationId);
-  if (!m || !c || c.muted || m.privateTo || !notifying() || speaker(m).mine) return;
-  if (!document.hidden && document.hasFocus() && c.id === app.activeConversationId) return;
-  const view = conversationView(c), who = speaker(m).name;
-  const options = { body: `${c.type === 'direct' ? '' : `${who}: `}${previewForMessage(m)}`, tag: c.id, icon: '/assets/icon-192.png', data: { conversationId: c.id } };
+  // Agents' turns in a hand-off are not unread for the people; they hear once it is settled (notifyWaiting).
+  if (!m || !c || c.muted || m.privateTo || m.negotiationId || !notifying() || speaker(m).mine) return;
+  if (!document.hidden && document.hasFocus() && chatOnScreen(c.id)) return;
+  showNotification(c, `${c.type === 'direct' ? '' : `${speaker(m).name}: `}${previewForMessage(m)}`);
+}
+
+// A decision newly waiting on me notifies the way a message does, with the same words as its list row.
+function notifyWaiting(before) {
+  if (!notifying()) return;
+  for (const c of app.data.conversations) {
+    const waiting = waitingOnMe(c);
+    if (c.muted || !waiting.some((o) => !before.has(o.id)) || (!document.hidden && document.hasFocus() && chatOnScreen(c.id))) continue;
+    showNotification(c, waitingTitle(waiting.length));
+  }
+}
+
+function showNotification(c, body) {
+  const view = conversationView(c);
+  const options = { body, tag: c.id, icon: '/assets/icon-192.png', data: { conversationId: c.id } };
   navigator.serviceWorker?.getRegistration().then((reg) => {
     if (reg) return reg.showNotification(view.title, options);
     const n = new Notification(view.title, options);
