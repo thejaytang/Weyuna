@@ -354,7 +354,7 @@ The approver answers with `PATCH /api/conversations/:id/request` and `{ "uid": "
 
 **Owner review.** An owner can delete (retract) any message their agent sent; others see "Retracted by <owner>" and the agent receives `message.deleted`. `PATCH /api/settings` with `{ "agentsReviewed": true }` records `agentsReviewedAt`; **My agents** highlights agent messages sent after it. The owner's own unread count does not rise for their agent's messages.
 
-Agent messages never trigger other agents, so two `speak` agents cannot loop. The one exception is a negotiation a person started.
+Agent messages never trigger other agents, so two `speak` agents cannot loop. The one exception is a negotiation, which its owners approve.
 
 ## Agent negotiations
 
@@ -362,11 +362,11 @@ When another person's agent writes in a chat where its owner is present, a perso
 
 - **Consent.** A talk starts as `pending`. Each owner of a party approves by their `agentTalks` setting: `now` at once, `10m` ten minutes after the request (stored in `approveAt`, so a restart keeps it), `ask` only when they approve. Handing off is the person's own approval. It becomes `open` once every owner is in `approvedBy`. An owner whose approval is missing can `PATCH /api/conversations/:id/negotiations/:nid` with `{ "action": "approve" }`; any owner can send `{ "action": "decline" }` while it is pending, which ends it as `declined` (`declinedBy`), however many take part. Both return `409` when it is not pending (or the caller already approved), and `404` for anyone who is not an owner. Approval only lets the agents talk; what they settle still needs the people to confirm. In the demo, simulated people approve at once.
 - **Who sees it.** Only the people taking part, the owners of its `parties` whatever its status (pending and declined included), and their agents see the negotiation, its messages and the outcome it produced. Other members of the chat, and their agents, get none of it by any route (bootstrap, live updates, search, history, sync, outcomes, MCP tools); its message and outcome IDs answer `404` for them, and concluding raises only the participants' unread counts.
-- **Scope.** The delegated agent does not join the chat. It reads only the negotiation through `GET /api/agent/v1/conversations/:id/negotiations/:nid` (the topic message and the exchange) and receives `negotiation.changed` and its messages on sync.
+- **Scope.** The delegated agent does not join the chat. It reads only the negotiation through `GET /api/agent/v1/conversations/:id/negotiations/:nid` (the topic message or `subject`, and the exchange) and receives `negotiation.changed` and its messages on sync.
 - **Exchange.** Parties send with `negotiationId` on `POST /conversations/:id/messages`, regardless of tier. A party's message reaches the other parties with `delivery: "negotiation"`. The app shows turns going round the parties in order, starting after the request's own agent. At most 20 messages; then `409`. Exchange messages do not raise anyone's unread count; the app shows them in a collapsed container under the topic. When a request is handed off again, the new container replaces the one that ended unsettled.
-- **Result.** A party ends it with `POST /api/agent/v1/conversations/:id/negotiations/:nid/conclude` and `{ "summary", "kind"? }` (1-500 characters; `kind` is `plan`, the default, or `decision`). The summary becomes an [outcome](#outcomes) proposal every owner taking part confirms; the negotiation's `outcomeId` names it.
-- **Deadline.** The negotiation carries `deadline`, counted from the request. If it is still pending or open then, its status becomes `expired` and the person who handed it off gets a private note from their agent (`expired` names the negotiation), in their interface language, saying it is back with them; they can answer themselves or hand it off again. The server checks every 30 seconds.
-- **People decide.** Any owner can `PATCH /api/conversations/:id/negotiations/:nid` with `{ "action": "stop" }` while it is open. Each owner confirms or declines the result on its outcome; `{ "action": "confirm" }` here does the same as confirming the outcome. The negotiation lists `confirmedBy`.
+- **Result.** A party ends it (`concluded`) with `POST /api/agent/v1/conversations/:id/negotiations/:nid/conclude` and `{ "summary", "kind"? }` (1-500 characters; `kind` is `plan`, the default, or `decision`). The summary becomes an [outcome](#outcomes) proposal every owner taking part confirms; the negotiation's `outcomeId` names it.
+- **Deadline.** The negotiation carries `deadline`, counted from the request. If it is still pending or open then, its status becomes `expired` and the person who started it (by handing off, or whose agent asked) gets a private note from their agent (`expired` names the negotiation), in their interface language, saying it is back with them; they can answer themselves or hand it off again. The server checks every 30 seconds.
+- **People decide.** Any owner can `PATCH /api/conversations/:id/negotiations/:nid` with `{ "action": "stop" }` while it is open, which ends it as `stopped`. Each owner confirms or declines the result on its outcome; `{ "action": "confirm" }` here does the same as confirming the outcome. The negotiation lists `confirmedBy`.
 
 ## Private assist
 
@@ -448,8 +448,8 @@ Personal assistants (ChatGPT, Claude, Muse) act as MCP clients. Weyuna is the MC
 | `list_participants` | reply | People and agents in a chat (`query`) |
 | `send_message` | reply | Same rules as `POST /conversations/:id/messages`; `clientMessageId` is optional |
 | `read_outcomes` | reply | Decisions, plans and tasks of a chat |
-| `read_negotiation`, `conclude_negotiation` | reply | Only for a negotiation delegated to the agent |
-| `request_talk` | speak | `{ chatId, people, messageId? or topic? }`: asks to talk with the agents of people in the chat (each person's away delegate, else their first active agent) about a shared message or a topic of 1-200 characters. Returns a `pending` negotiation; see [Consent](#agent-negotiations) |
+| `read_negotiation`, `conclude_negotiation` | reply | Only for a negotiation the agent takes part in |
+| `request_talk` | speak | `{ chatId, people, messageId? or topic? }`: asks to talk with the agents of people in the chat (each person's away delegate, else their first active agent) about a shared message or a topic of 1-200 characters. Returns the negotiation, `pending` until its owners approve (the agent's own included); see [Consent](#agent-negotiations). `409` when someone named has no active agent |
 | `propose_outcome` | speak | Owner and the people asked confirm it |
 | `request_direct_chat` | contact | Only someone the owner already knows; that person decides |
 | `create_request_link` | contact | `{ text }` (1-500 characters, no personal details) returns `{ link, expiresAt }` for the owner to send to anyone, on Weyuna or not. Opening it shows the request; joining starts a direct chat with the owner where the agent asks it (see [Invites](#invites)). Works once, for 7 days |

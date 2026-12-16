@@ -4,6 +4,12 @@
 
 The user asked for continued product iteration with a minimalist bar. Each round removes something said twice, or something nobody needs, and measures it with a screen audit. The audit counts visible controls and words on seven screens: desktop list, trip chat and settings; phone join, chat, list and settings.
 
+**Where it stands.** A local prototype with M8 done: people's agents settle things and the people confirm. Rounds 100-104 made talks between agents need their owners' approval, visible only to the people taking part, and open to more than two parties.
+
+**Next.** The join model for multi-party talks (user decision, in progress): a talk opens once two owners approve and the others join when they do. Then the owner's VM over Tailscale, to test on real devices.
+
+**Blockers.** None in the code. No real VM, Tailscale or Caddy, and no real assistant, has been tried yet (see M8, Limits).
+
 | Round | Change | Controls | Words |
 |---|---|---|---|
 | Baseline | `d7fcae6` | 221 | 1134 |
