@@ -122,7 +122,7 @@ export const zh = {
   'Proposed by {name}': '{name} 提议', Outcome: '结果', 'Propose an outcome': '提议一个结果', 'It becomes agreed when everyone asked confirms.': '被询问的每个人都确认后，才算达成。',
   What: '内容', Assignee: '负责人', 'When or due (optional)': '时间或截止（可选）', 'Who needs to confirm': '需要谁确认', 'Choose at least one other person to confirm': '请至少选一位需要确认的人', Propose: '提议',
   'Agreed ({count})': '已达成（{count}）', 'Agreed in this chat': '本聊天已达成', 'Open tasks': '未完成任务',
-  'Waiting for confirmation': '等待确认', Done: '完成', Reminder: '提醒', 'Reminder: due {time}': '提醒：{time} 截止',
+  Done: '完成', Reminder: '提醒', 'Reminder: due {time}': '提醒：{time} 截止',
   '{text} · until {time}': '{text} · 至 {time}', 'Usually replies within a minute': '通常一分钟内回复',
   'Usually replies within {count} min': '通常 {count} 分钟内回复', 'Usually replies within {count} h': '通常 {count} 小时内回复', '{name} answers for now': '{name} 暂时代答',
   'Answers when mentioned': '被 @ 时回复', 'Also speaks on its own in chats it joined': '也会在已加入的聊天里主动发言',

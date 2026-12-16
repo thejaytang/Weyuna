@@ -920,8 +920,8 @@ function openShelf(c) {
   const item = (o, kind) => `<li><button class="shelf-item" data-open-message="${escapeHtml(o.sourceId)}">${kind ? `<span class="outcome-kind">${t(OUTCOME_LABELS[o.kind])}</span>` : ''}
     <span>${escapeHtml(o.text)}</span><small>${escapeHtml([outcomeMeta(o), o.status !== 'agreed' && outcomeState(o)].filter(Boolean).join(' · '))}</small></button></li>`;
   // A card's state adds nothing under its heading when it is just "Agreed"; one group needs no heading.
+  // The shelf lists what its chip counts. A proposal still waiting is said where it is asked: its card in the chat, pinned for whoever must confirm.
   const groups = [['Open tasks', all.filter((o) => o.kind === 'task' && o.status === 'agreed')],
-    ['Waiting for confirmation', all.filter((o) => o.status === 'proposed')],
     ['Agreed', all.filter((o) => o.status === 'agreed' && o.kind !== 'task')], ['Done', all.filter((o) => o.status === 'done')]].filter(([, list]) => list.length);
   // Everything under Open tasks or Done is a task, so there the heading already says what a Task label would.
   const headed = groups.length > 1;
