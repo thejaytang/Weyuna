@@ -3384,6 +3384,8 @@ async function showJoin(token) {
     try {
       const r = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name: new FormData(e.target).get('name') } });
       if (r.key) localStorage.setItem('weyuna.key', r.key);
+      // A new account keeps the language its join page was in, so the chat does not switch to English once they have joined.
+      if (r.key && language !== 'en') await api('/api/settings', { method: 'PATCH', body: { language } }).catch(() => {});
       location.replace(`/?open=${encodeURIComponent(r.conversationId)}`);
     } catch (err) { element('login-error').textContent = t(err.message); }
   });
