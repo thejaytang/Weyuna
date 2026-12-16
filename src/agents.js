@@ -312,7 +312,7 @@ export function readNegotiation(store, a, id, nid) {
 export async function concludeNegotiation(store, a, id, nid, input) {
   const c = store.state.conversations.find((v) => v.id === id), n = negotiationOf(c, nid);
   if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
-  if (n.status !== 'open') throw new HttpError(409, 'Negotiation is closed');
+  if (n.status !== 'open') throw new HttpError(409, n.status === 'pending' ? 'This talk has not started yet' : 'Negotiation is closed');
   if (!joined(store.state, n).includes(a.uid)) throw new HttpError(409, 'Your owner has not joined this talk yet');
   if (typeof input.summary !== 'string' || !input.summary.trim() || input.summary.length > 500) throw new HttpError(400, 'summary (1-500) is required');
   const kind = input.kind ?? 'plan';
@@ -355,7 +355,7 @@ export async function agentSend(store, a, c, input) {
   const n = input.negotiationId != null ? negotiationOf(c, input.negotiationId) : null;
   if (input.negotiationId != null) {
     if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
-    if (n.status !== 'open') throw new HttpError(409, 'Negotiation is closed');
+    if (n.status !== 'open') throw new HttpError(409, n.status === 'pending' ? 'This talk has not started yet' : 'Negotiation is closed');
     if (!joined(store.state, n).includes(a.uid)) throw new HttpError(409, 'Your owner has not joined this talk yet');
     if (n.turns >= TURN_LIMIT) throw new HttpError(409, 'Turn limit reached; conclude so the people can take over');
   } else if (!accessible(c, a)) throw new HttpError(404, 'Conversation unavailable');
