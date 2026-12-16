@@ -166,6 +166,29 @@ test('the agent of someone taking no part gets nothing of it: history, outcomes,
   assert.ok((await f.mcp(museToken, 'read_messages', { chatId: 'chat-trip', limit: 100 })).structuredContent.messages.some((m) => m.id === turn));
 });
 
+test('a talk an agent asks for is hidden from those taking no part while it is pending, and after it is declined', async (t) => {
+  const f = await fixture(t);
+  const kitToken = await soraAgent(f), kit = f.agent(kitToken), museToken = await f.token('leo', 'leo/muse');
+  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  const cursor = (await (await kit('/sync')).json()).nextCursor;
+  const asked = (await f.mcp(museToken, 'request_talk', { chatId: 'chat-trip', people: ['mia'], topic: 'Who brings the sauna towels' })).structuredContent.negotiation;
+  assert.deepEqual([asked.status, asked.topicId, asked.parties], ['pending', undefined, ['leo/muse', 'mia/dots']]);
+  const hidden = async () => {
+    for (const outsider of [f.ava, f.sora]) {
+      const s = await f.state(outsider);
+      assert.ok(!JSON.stringify(s).includes(asked.id) && !JSON.stringify(s).includes('sauna towels'));
+      assert.equal((await outsider(`/conversations/chat-trip/negotiations/${asked.id}`, 'PATCH', { action: 'decline' })).status, 404);
+    }
+    const seen = JSON.stringify([await (await kit(`/sync?cursor=${cursor}`)).json(), await f.mcp(kitToken, 'check_inbox')]);
+    assert.ok(!seen.includes(asked.id) && !seen.includes('sauna towels'));
+  };
+  await hidden();
+  assert.equal((await f.trip(f.mia)).negotiations.find((n) => n.id === asked.id).status, 'pending');
+  assert.equal((await f.mia(`/conversations/chat-trip/negotiations/${asked.id}`, 'PATCH', { action: 'decline' })).status, 200);
+  await hidden();
+  assert.equal((await f.trip(f.leo)).negotiations.find((n) => n.id === asked.id).status, 'declined');
+});
+
 test('what agents tell people leaves out the agents\' conversations those people take no part in', () => {
   const s = new Store({ demoReplies: false }).state, c = s.conversations.find((v) => v.id === 'chat-trip');
   const ask = (owner) => demoNote(s, c, { privateTo: owner, text: 'What is still open?', assist: { kind: 'ask' } }).text;
