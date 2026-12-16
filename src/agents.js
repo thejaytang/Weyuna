@@ -55,7 +55,7 @@ export function upgrade(state, seedDemo = false) {
     }
     let seq = 0;
     for (const m of state.messages.filter((m) => m.conversationId === c.id)
-      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) m.seq = ++seq;
+      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) m.seq = m.negotiationId ? seq : ++seq;
     c.lastSeq = seq;
   }
 }
@@ -188,7 +188,9 @@ export function recordChange(store, type, result) {
   if (['message.created', 'message.forwarded', 'message.updated', 'message.deleted'].includes(type)) {
     const m = s.messages.find((v) => v.id === result.id);
     const c = s.conversations.find((v) => v.id === m.conversationId);
-    if (!m.seq) m.seq = c.lastSeq = (c.lastSeq || 0) + 1;
+    // A turn is hidden from members who take no part, so it takes no number of its own: it shares the number of the message
+    // before it. The chat's count, and the read positions and numbers everyone sees, move only for messages outside talks.
+    if (m.seq == null) m.seq = m.negotiationId ? c.lastSeq || 0 : (c.lastSeq = (c.lastSeq || 0) + 1);
     const audience = [...new Set([...s.agents.filter((a) => accessible(c, a)).map((a) => a.uid),
       ...(negotiationOf(c, m.negotiationId)?.parties || [])])].filter((uid) => agentSees(s, c, m, s.agents.find((a) => a.uid === uid)));
     if (type === 'message.created' || type === 'message.forwarded') {
@@ -223,7 +225,9 @@ export function delta(store, a, cursor) {
     if (e.n <= cursor) continue;
     end = e.n;
     if (!e.audience.includes(a.uid)) continue;
-    const c = s.conversations.find((v) => v.id === e.conversationId);
+    const c = s.conversations.find((v) => v.id === e.conversationId), talk = e.negotiationId ?? e.outcome?.negotiationId;
+    // An audience is fixed when the event is recorded; a talk loses whoever declines or never joined, so check again on delivery.
+    if (talk && !takesPart(s, negotiationOf(c, talk), a.uid)) continue;
     const allowed = accessible(c, a) || party(negotiationOf(c, e.negotiationId), a);
     if (e.type === 'access.changed') {
       events.push({ type: e.type, conversationId: c.id, accessible: !!allowed });
@@ -280,10 +284,13 @@ export function history(store, a, c, params) {
   const size = pageSize(params);
   const before = integer(params.get('before') ?? String(Number.MAX_SAFE_INTEGER), 1, Number.MAX_SAFE_INTEGER, 'before');
   const rows = store.state.messages.filter((m) => m.conversationId === c.id && m.seq < before && agentSees(store.state, c, m, a))
-    .sort((x, y) => x.seq - y.seq);
-  const page = rows.slice(-size);
+    .sort((x, y) => x.seq - y.seq || Date.parse(x.createdAt) - Date.parse(y.createdAt));
+  // Turns share the number of the message before them, so a page never splits one number (it can run a few over the limit).
+  let start = Math.max(0, rows.length - size);
+  while (start > 0 && rows[start - 1].seq === rows[start].seq) start--;
+  const page = rows.slice(start);
   return { conversation: summary(store.state, c, a), messages: page.map((m) => seen(store.state, m, a)),
-    nextCursor: rows.length > size ? String(page[0].seq) : null, hasMore: rows.length > size };
+    nextCursor: start > 0 ? String(page[0].seq) : null, hasMore: start > 0 };
 }
 
 export function participants(store, c, params) {
@@ -376,7 +383,8 @@ export async function agentSend(store, a, c, input) {
     return { message: messageView(store.state, existing), replay: true };
   }
   const target = replyToId == null ? null
-    : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(store.state, c, m, a));
+    : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(store.state, c, m, a) &&
+      (!m.negotiationId || m.negotiationId === n?.id)); // a turn is answered inside its talk, never quoted to the whole chat
   // A note only the owner sees (answering their assist request, or a reminder) is not speaking in the chat.
   const priv = !n && (input.private === true || !!target?.privateTo);
   // A person delegated the negotiation, so it is not limited by the agent's tier.
@@ -468,23 +476,32 @@ export async function inviteWithRequest(store, a, input) {
   return store.createInvite(null, { agentUid: a.uid, text });
 }
 
-// Demo only: the turns scripted agents take after a person hands a request off, and the summary they conclude with.
+// Demo only: the turns scripted agents take after a person hands a request off, and the summary they conclude with, given the
+// owners still in the talk. A turn names the owner whose agent speaks ('mine' is whoever handed it off).
+const and = (names) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
+const CHORES = [['mia', 'Mia', 'the food'], ['sora', 'Sora', 'the drinks'], ['leo', 'Leo', 'the firewood']];
 const SCRIPTS = {
   'm-trip-pay': (me) => ({ kind: 'decision', turns: [
     ['mine', `${me} can pay the €120 this week. Does Leo prefer a bank transfer or the group's shared pot?`],
-    ['theirs', 'The shared pot, please: Leo already paid the cabin from it, so it evens out there.'],
+    ['leo', 'The shared pot, please: Leo already paid the cabin from it, so it evens out there.'],
     ['mine', `Then ${me} puts €120 in the shared pot by Thursday evening.`]],
-    summary: `${me} pays a €120 share of the cabin into the shared pot by Thursday evening; Leo does not need to cover it.` }),
+    summary: () => `${me} pays a €120 share of the cabin into the shared pot by Thursday evening; Leo does not need to cover it.` }),
+  // The demo guide's three-way talk. Each line reads right in any order, since an agent whose owner joins late speaks last.
+  'm-trip-chores': () => ({ kind: 'plan', turns: CHORES.map(([uid, name, what]) => [uid, `${name} can bring ${what}.`]),
+    summary: (owners) => {
+      const [taken, open] = [CHORES.filter(([uid]) => owners.has(uid)), CHORES.filter(([uid]) => !owners.has(uid))];
+      return `${and(taken.map(([, name, what]) => `${name} brings ${what}`))}${open.length ? `; nobody has ${and(open.map(([, , what]) => what))} yet` : ''}.`;
+    } }),
 };
 export function demoNegotiation(s, c, n, mine, others) {
-  const first = (a) => actor(s, a.ownerUid).displayName.split(' ')[0], and = (names) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const first = (a) => actor(s, a.ownerUid).displayName.split(' ')[0], all = [mine, ...others];
   const me = first(mine), them = and(others.map(first)), topic = s.messages.find((m) => m.id === n.topicId);
-  // Two-party scripts name their turns; with more parties, everyone else answers once in order.
-  const script = others.length === 1 && SCRIPTS[n.topicId]?.(me, them);
-  if (script) return { ...script, turns: script.turns.map(([who, text]) => [who === 'mine' ? mine : others[0], text]) };
+  const script = SCRIPTS[n.topicId]?.(me, them);
+  if (script) return { ...script, turns: script.turns.map(([who, text]) => [who === 'mine' ? mine : all.find((a) => a.ownerUid === who), text]).filter(([a]) => a) };
+  // Any other request: everyone else answers once in order.
   return { kind: 'plan', turns: [[mine, `${me} is fine with the first option you suggested. Does it still work for ${them}?`],
     ...others.map((a) => [a, `Yes, it does. ${first(a)} will go with that.`])],
-    summary: `${and([me, ...others.map(first)])} go with the first option in: "${clip(topic?.text || n.subject || '', 140)}"` };
+    summary: (owners) => `${and(all.filter((a) => owners.has(a.ownerUid)).map(first))} go with the first option in: "${clip(topic?.text || n.subject || '', 140)}"` };
 }
 
 const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
