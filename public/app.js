@@ -1100,32 +1100,34 @@ function renderNegotiation(c, n) {
   // Assistants answer when they next check in, so an open negotiation says whose turn it is, and when it comes back to the person who
   // handed it off: only they get it back (a private note, Answer myself and Hand off again); the asking side just keeps Stop.
   // Once expired, the request's own Answer myself / Hand off and the starter's private note already say it is back.
-  // Turns go round the parties in order, starting after the request's own agent.
-  const last = exchange.filter((m) => !m.deleted).at(-1)?.senderId, turn = n.parties[(n.parties.indexOf(last ?? n.parties[0]) + 1) % n.parties.length];
-  // A requested talk starts once every owner approves: at the latest automatic time, or when those who choose each time say so.
-  const missing = owners.filter((o) => !n.approvedBy?.includes(o)), asks = missing.filter((o) => !n.approveAt?.[o]);
+  // Only those whose owner approved have joined (talks from before requests carry no approvals); the rest are invited.
+  const joined = n.approvedBy ? n.parties.filter((uid) => n.approvedBy.includes(uid.split('/')[0])) : n.parties;
+  const invited = n.parties.filter((uid) => !joined.includes(uid)), missing = invited.map((uid) => uid.split('/')[0]);
+  // Turns go round the agents that joined, in order, starting after the first.
+  const last = exchange.filter((m) => !m.deleted).at(-1)?.senderId, turn = joined[(joined.indexOf(last ?? joined[0]) + 1) % joined.length];
+  // A requested talk starts once two owners approve: when enough automatic times come, or sooner when someone says so.
   const requester = n.parties.find((uid) => uid.split('/')[0] === n.startedBy) ?? n.parties[0];
-  const startsAt = !asks.length && missing.length && new Date(Math.max(...missing.map((o) => Date.parse(n.approveAt[o])))).toISOString();
-  const and = (names) => new Intl.ListFormat(language).format(names);
+  const need = 2 - joined.length, startsAt = need > 0 && missing.map((o) => n.approveAt?.[o]).filter(Boolean).sort()[need - 1];
+  const and = (names, type) => new Intl.ListFormat(language, { type }).format(names);
   const state = n.status === 'pending' ? (startsAt ? t('Starts {time}', { time: formatWhen(startsAt) })
-      : asks.some((o) => o !== me) ? t('Waiting for {name}', { name: and(asks.filter((o) => o !== me).map(personName)) }) : '')
+      : missing.some((o) => o !== me) ? t('Waiting for {name}', { name: and(missing.filter((o) => o !== me).map(personName), 'disjunction') }) : '')
     : n.status === 'declined' ? (n.declinedBy === me ? t('Declined by you') : t('Declined by {name}', { name: personName(n.declinedBy) }))
     : n.status === 'open' ? [t('Waiting for {name}', { name: agentLabel(turn) }),
-      n.startedBy === me && n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
+      invited.length && t('{names} not joined yet', { names: and(invited.map(agentLabel)) }), n.startedBy === me && n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
     : n.status === 'expired' ? t('Not settled in time')
     : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy }))
     : outcome ? ''
     : pending.length ? t('Waiting for {names} to confirm', { names: listNames(pending) }) : t('Confirmed by both');
   return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">
     <header><strong>${escapeHtml(n.status === 'pending' ? t('{name} wants to talk with {names}', { name: agentLabel(requester),
-      names: and(n.parties.filter((uid) => uid !== requester).map(agentLabel)) }) : n.parties.map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
+      names: and(n.parties.filter((uid) => uid !== requester).map(agentLabel)) }) : (joined.length > 1 ? joined : n.parties).map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
     ${n.subject ? `<p class="negotiation-summary">${escapeHtml(n.subject)}</p>` : ''}
     ${outcome ? renderOutcome(outcome) : n.summary ? `<p class="negotiation-summary">${escapeHtml(n.summary)}</p>` : ''}
     <div class="negotiation-actions">
       ${exchange.length ? `<button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>` : ''}
-      ${n.status === 'pending' && missing.includes(me) ? `<button class="text-button" data-negotiation-action="decline" data-negotiation-id="${escapeHtml(n.id)}">${t("Decline")}</button>
+      ${['pending', 'open'].includes(n.status) && missing.includes(me) ? `<button class="text-button" data-negotiation-action="decline" data-negotiation-id="${escapeHtml(n.id)}">${t("Decline")}</button>
         <button class="primary-button" data-negotiation-action="approve" data-negotiation-id="${escapeHtml(n.id)}">${t("Approve")}</button>` : ''}
-      ${n.status === 'open' && owners.includes(me) ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${t("Stop and take over")}</button>` : ''}
+      ${n.status === 'open' && joined.some((uid) => uid.split('/')[0] === me) ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${t("Stop and take over")}</button>` : ''}
       ${n.status === 'concluded' && !outcome && owners.includes(me) && !n.confirmedBy.includes(me) ? `<button class="primary-button" data-negotiation-action="confirm" data-negotiation-id="${escapeHtml(n.id)}">${t("Confirm")}</button>` : ''}
     </div>
     ${open ? `<ol class="negotiation-exchange">${exchange.map((m) => `<li><strong>${escapeHtml(agentLabel(m.senderId))}</strong> ${escapeHtml(m.deleted ? t('This message was deleted') : m.text)}
