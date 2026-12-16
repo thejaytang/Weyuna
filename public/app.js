@@ -3124,6 +3124,8 @@ function bindStaticEvents() {
 
   // Arrow keys, Home and End move between the items of a menu; Escape closes it (see the keydown handler below).
   elements.menu.addEventListener('keydown', (event) => {
+    // Tab leaves the menu, as in the WAI-ARIA menu pattern: closing puts focus back on its button, and Tab moves on from there.
+    if (event.key === 'Tab') return closePopover();
     const items = [...elements.menu.querySelectorAll('[role="menuitem"]')].filter((item) => item.getClientRects().length);
     const at = items.indexOf(document.activeElement);
     const to = { ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: -1 }[event.key];
