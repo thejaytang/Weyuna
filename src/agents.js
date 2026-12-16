@@ -468,23 +468,32 @@ export async function inviteWithRequest(store, a, input) {
   return store.createInvite(null, { agentUid: a.uid, text });
 }
 
-// Demo only: the turns scripted agents take after a person hands a request off, and the summary they conclude with.
+// Demo only: the turns scripted agents take after a person hands a request off, and the summary they conclude with, given the
+// owners still in the talk. A turn names the owner whose agent speaks ('mine' is whoever handed it off).
+const and = (names) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
+const CHORES = [['mia', 'Mia', 'the food'], ['sora', 'Sora', 'the drinks'], ['leo', 'Leo', 'the firewood']];
 const SCRIPTS = {
   'm-trip-pay': (me) => ({ kind: 'decision', turns: [
     ['mine', `${me} can pay the €120 this week. Does Leo prefer a bank transfer or the group's shared pot?`],
-    ['theirs', 'The shared pot, please: Leo already paid the cabin from it, so it evens out there.'],
+    ['leo', 'The shared pot, please: Leo already paid the cabin from it, so it evens out there.'],
     ['mine', `Then ${me} puts €120 in the shared pot by Thursday evening.`]],
-    summary: `${me} pays a €120 share of the cabin into the shared pot by Thursday evening; Leo does not need to cover it.` }),
+    summary: () => `${me} pays a €120 share of the cabin into the shared pot by Thursday evening; Leo does not need to cover it.` }),
+  // The demo guide's three-way talk. Each line reads right in any order, since an agent whose owner joins late speaks last.
+  'm-trip-chores': () => ({ kind: 'plan', turns: CHORES.map(([uid, name, what]) => [uid, `${name} can bring ${what}.`]),
+    summary: (owners) => {
+      const [taken, open] = [CHORES.filter(([uid]) => owners.has(uid)), CHORES.filter(([uid]) => !owners.has(uid))];
+      return `${and(taken.map(([, name, what]) => `${name} brings ${what}`))}${open.length ? `; nobody has ${and(open.map(([, , what]) => what))} yet` : ''}.`;
+    } }),
 };
 export function demoNegotiation(s, c, n, mine, others) {
-  const first = (a) => actor(s, a.ownerUid).displayName.split(' ')[0], and = (names) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const first = (a) => actor(s, a.ownerUid).displayName.split(' ')[0], all = [mine, ...others];
   const me = first(mine), them = and(others.map(first)), topic = s.messages.find((m) => m.id === n.topicId);
-  // Two-party scripts name their turns; with more parties, everyone else answers once in order.
-  const script = others.length === 1 && SCRIPTS[n.topicId]?.(me, them);
-  if (script) return { ...script, turns: script.turns.map(([who, text]) => [who === 'mine' ? mine : others[0], text]) };
+  const script = SCRIPTS[n.topicId]?.(me, them);
+  if (script) return { ...script, turns: script.turns.map(([who, text]) => [who === 'mine' ? mine : all.find((a) => a.ownerUid === who), text]).filter(([a]) => a) };
+  // Any other request: everyone else answers once in order.
   return { kind: 'plan', turns: [[mine, `${me} is fine with the first option you suggested. Does it still work for ${them}?`],
     ...others.map((a) => [a, `Yes, it does. ${first(a)} will go with that.`])],
-    summary: `${and([me, ...others.map(first)])} go with the first option in: "${clip(topic?.text || n.subject || '', 140)}"` };
+    summary: (owners) => `${and(all.filter((a) => owners.has(a.ownerUid)).map(first))} go with the first option in: "${clip(topic?.text || n.subject || '', 140)}"` };
 }
 
 const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);

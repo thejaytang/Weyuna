@@ -2100,6 +2100,7 @@ function bindApp() {
 const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-trip', title: 'Confirm what two agents settled', body: "Leo's agent and dots settled Mia's train. Their exchange stays folded; the summary waits at the top of the chat until you confirm it." },
   { as: 'mia', chat: 'chat-trip', title: 'Hand off a request', body: "Leo's agent asks about the cabin money. Tap Hand off to dots: the agents take turns, the card shows whose turn it is, and nothing is agreed until you confirm." },
+  { as: 'mia', chat: 'chat-trip', open: 'three-way', title: 'Let three agents settle it', body: "Leo's agent asks Mia and Sora who brings what. Hand it off to dots, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline." },
   { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent', body: 'Tap Ask dots for a catch-up, or Talk to dots and ask "What did I miss?" aloud. Only you see or hear the answer.' },
   { as: 'mia', open: 'status', title: 'Be busy and let your agent answer', body: 'Set a busy status as Mia, then write to Mia as Ava. dots answers for Mia, and Mia reviews it later.' },
   { as: 'ava', chat: 'chat-trip', title: 'Invite a friend', body: 'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.' },
@@ -2135,7 +2136,17 @@ function runDemoStep(step) {
   closeDialog();
   if (step.open === 'status') return openStatusEditor();
   if (step.open === 'agents') return openMyAgents();
+  if (step.open === 'three-way') return startThreeWay();
   return void selectConversation(step.chat);
+}
+
+// Leo's agent asks Mia and Sora, and Sora becomes someone to switch to: the server says who the demo people are now.
+function startThreeWay() {
+  return void safely(async () => {
+    await api('/api/demo/three-way', { method: 'POST' });
+    [app.data, app.demo] = await Promise.all([api('/api/bootstrap'), api('/api/demo').then((v) => v.people)]);
+    selectConversation('chat-trip');
+  }, 'Could not start this step');
 }
 
 function openStatusEditor() {
@@ -3541,6 +3552,7 @@ async function initialize() {
       sessionStorage.removeItem('weyuna.demoOpen');
       if (next === 'status') openStatusEditor();
       else if (next === 'agents') openMyAgents();
+      else if (next === 'three-way') startThreeWay();
       else if (!localStorage.getItem('weyuna.demoGuideSeen')) openDemoGuide();
       localStorage.setItem('weyuna.demoGuideSeen', '1');
     }

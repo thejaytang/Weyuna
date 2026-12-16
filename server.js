@@ -404,6 +404,8 @@ export async function createApp(options = {}) {
   const cookieFlags = `HttpOnly; SameSite=Strict; Path=/api${options.publicUrl?.startsWith('https:') ? '; Secure' : ''}`;
   // shortcut: one cap for the whole server, since behind a proxy every client has the same address; per-client limits need X-Forwarded-For.
   const joins = [], JOINS_PER_HOUR = 30;
+  // The people the demo can sign in as: the local humans, and anyone a demo step brought in to play.
+  const demoPeople = () => [...new Set([...Object.keys(loginKeys), ...store.demoGuests])];
   const local = (request) => demo && ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(`http://${request.headers.host}`).hostname) &&
     ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
   // Behind a tunnel or proxy, the public URL names this server in OAuth metadata and is an allowed Host.
@@ -442,11 +444,11 @@ export async function createApp(options = {}) {
         if (url.pathname === '/api/demo' && request.method === 'GET') {
           // null outside demo mode, rather than a 404 every browser logs as an error.
           if (!local(request)) return sendJson(response, 200, { people: null });
-          return sendJson(response, 200, { people: Object.keys(loginKeys).map((uid) => ({ uid, name: store.state.users.find((u) => u.id === uid)?.name ?? uid })) });
+          return sendJson(response, 200, { people: demoPeople().map((uid) => ({ uid, name: store.state.users.find((u) => u.id === uid)?.name ?? uid })) });
         }
         if (url.pathname === '/api/demo-login' && request.method === 'GET') {
           const uid = url.searchParams.get('as') ?? demoAutoLogin;
-          if (!local(request) || !Object.hasOwn(loginKeys, uid ?? '')) throw new HttpError(404, 'Not found');
+          if (!local(request) || !demoPeople().includes(uid)) throw new HttpError(404, 'Not found');
           const existing = sessions.get(id);
           if (existing?.uid !== uid) {
             endSession(id);
@@ -497,9 +499,17 @@ export async function createApp(options = {}) {
           if (!local(request)) throw new HttpError(404, 'Not found');
           return sendJson(response, 200, store.metrics());
         }
+        if (url.pathname === '/api/demo/three-way' && request.method === 'POST') {
+          if (!local(request)) throw new HttpError(404, 'Not found');
+          await store.demoThreeWay();
+          return sendJson(response, 200, { ok: true });
+        }
         if (url.pathname === '/api/demo/reset' && request.method === 'POST') {
           if (!local(request)) throw new HttpError(404, 'Not found');
+          const guests = [...store.demoGuests];
           await store.reset();
+          // Whoever a demo step brought in is simulated again, so their sign-in ends and the sign-in screen offers the demo's people.
+          for (const [token, s] of sessions) if (guests.includes(s.uid)) endSession(token);
           return sendJson(response, 200, { ok: true });
         }
         await store.requestUser.run(session.uid, () => handleApi(request, response, url, store, session, originOf(request)));
