@@ -268,7 +268,7 @@ When a call ends as `ended`, `missed` or `declined`, the chat gets a message fro
 
 Opens an SSE stream with:
 
-- `ready`: connection confirmation.
+- `ready`: connection confirmation, `{ connectedAt }` in the server's time (the app measures a call's ring window by it, not by the device clock).
 - `state`: a mutation envelope.
 - `typing` and `call.signal`: short-lived events sent only to the people they concern; they do not change state.
 - Heartbeat comments every 20 seconds.
