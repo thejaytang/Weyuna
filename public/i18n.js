@@ -176,6 +176,7 @@ export const zh = {
   '{name} joined with your invite link': '{name} 通过你的邀请链接加入了', "{name} joined with {inviter}'s invite link": '{name} 通过 {inviter} 的邀请链接加入了',
   'Ask {name}': '问 {name}', 'Note what was agreed': '记下约定', 'More': '更多', 'Talk to {name}': '和 {name} 语音对话',
   'Answer myself': '我自己回答', 'Hand off to {name}': '交给 {name}', 'Hand off': '交给 Agent',
+  'Answer {name}...': '回答 {name}…',
   'Held for you: it contains {reason}. Others see it only if you send it.': '已为你暂扣：其中包含{reason}。只有你发送后别人才能看到。',
   'Waiting for your approval': '等你批准', 'Discard': '丢弃', 'Send it': '发送',
   'an email address': '邮箱地址', 'a password or code': '密码或验证码', 'a street address': '街道地址', 'an account number': '账号',
