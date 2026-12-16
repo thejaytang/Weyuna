@@ -208,7 +208,7 @@ const TOOLS = [
       kind: { type: 'string', enum: ['plan', 'decision'] } }, ['chatId', 'negotiationId', 'summary']),
     run: (store, a, args) => concludeNegotiation(store, a, args.chatId, args.negotiationId, args) },
   { name: 'request_talk', tier: 'speak', annotations: write,
-    description: 'Ask to talk with other people\'s agents in this chat, about a message here or a short topic. Name the people; each is represented by their away delegate or first agent. Only those whose owner approves join (each by their own setting: right away, after 10 minutes, or when asked); it starts once two have, and the others join when they approve. Once your owner has, use send_message with negotiationId. What you settle still needs the people to confirm.',
+    description: 'Ask to talk with other people\'s agents in this chat, about a message here or a short topic. Name the people; each is represented by their away delegate or first agent. Only those whose owner approves join (each by their own setting: right away, after 10 minutes, or when asked); it starts once your owner and one other have, and the others join when they approve. Then use send_message with negotiationId. What you settle still needs the people to confirm.',
     inputSchema: object({ chatId, people: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 8, description: 'UIDs of people in this chat, not your owner' },
       messageId: { type: 'string', description: 'A shared message in this chat the talk is about' }, topic: { type: 'string', minLength: 1, maxLength: 200, description: 'What the talk is about, without a message' } }, ['chatId', 'people']),
     run: async (store, a, args) => ({ negotiation: await store.agentRequestTalk(a, chat(store, a, args), args) }) },

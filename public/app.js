@@ -1136,14 +1136,18 @@ function renderNegotiation(c, n) {
   const invited = n.parties.filter((uid) => !joined.includes(uid)), missing = invited.map((uid) => uid.split('/')[0]);
   // Turns go round the agents that joined, in order, starting after the first.
   const last = exchange.filter((m) => !m.deleted).at(-1)?.senderId, turn = joined[(joined.indexOf(last ?? joined[0]) + 1) % joined.length];
-  // A requested talk starts once two owners approve: when enough automatic times come, or sooner when someone says so.
-  const need = 2 - joined.length, startsAt = need > 0 && missing.map((o) => n.approveAt?.[o]).filter(Boolean).sort()[need - 1];
-  const and = andNames;
-  const state = n.status === 'pending' ? (startsAt ? t('Starts {time}', { time: formatWhen(startsAt) })
-      : missing.some((o) => o !== me) ? t('Waiting for {name}', { name: and(missing.filter((o) => o !== me).map(personName), 'disjunction') }) : '')
+  // A requested talk starts once two owners approve, one of them whoever asked for it: when enough automatic times come, or
+  // sooner when someone says so. Until whoever asked approves, it waits for them.
+  const asker = missing.includes(n.startedBy) && n.startedBy, others = missing.filter((o) => o !== asker);
+  const need = 2 - joined.length - (asker ? 1 : 0), times = others.map((o) => n.approveAt?.[o]).filter(Boolean).sort();
+  const startsAt = (!asker || n.approveAt?.[asker]) && (need <= 0 || times[need - 1]) && [n.approveAt?.[asker], times[need - 1]].filter(Boolean).sort().at(-1);
+  const waitFor = (asker && !n.approveAt?.[asker] ? [asker] : others).filter((o) => o !== me);
+  const and = andNames, declined = n.declinedBy && t('Declined by {name}', { name: personName(n.declinedBy) });
+  const state = n.status === 'pending' ? [startsAt ? t('Starts {time}', { time: formatWhen(startsAt) })
+      : waitFor.length && t('Waiting for {name}', { name: and(waitFor.map(personName), 'disjunction') }), declined].filter(Boolean).join(' · ')
     : n.status === 'declined' ? (n.declinedBy === me ? t('Declined by you') : t('Declined by {name}', { name: personName(n.declinedBy) }))
     : n.status === 'open' ? [t('Waiting for {name}', { name: agentLabel(turn) }),
-      invited.length && t('{names} not joined yet', { names: and(invited.map(agentLabel)) }), n.startedBy === me && n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
+      invited.length && t('{names} not joined yet', { names: and(invited.map(agentLabel)) }), declined, n.startedBy === me && n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
     : n.status === 'expired' ? t('Not settled in time')
     : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy }))
     : outcome ? ''
