@@ -264,6 +264,39 @@ test('someone who declines or never joins gets nothing further, and their agent 
   for (const nid of [sauna.id, firewood.id]) assert.equal((await kit(`/conversations/chat-trip/negotiations/${nid}`)).status, 404);
 });
 
+test('someone who stops their side of a talk that goes on sees nothing further of it, their own agent\'s turns included', async (t) => {
+  const f = await fixture(t);
+  for (const client of [f.leo, f.mia, f.sora]) await client('/settings', 'PATCH', { agentTalks: 'now' });
+  const kitToken = await soraAgent(f), kit = f.agent(kitToken), museToken = await f.token('leo', 'leo/muse'), muse = f.agent(museToken);
+  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  const cursor = (await (await kit('/sync')).json()).nextCursor;
+  const talk = (await f.mcp(museToken, 'request_talk', { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Ski hire' })).structuredContent.negotiation;
+  assert.deepEqual([talk.status, talk.parties], ['open', ['leo/muse', 'mia/dots', 'sora/kit']]);
+  const say = async (who, text) => (await (await who('/conversations/chat-trip/messages', 'POST', { text, clientMessageId: text, negotiationId: talk.id })).json()).message.id;
+  const asked = await say(muse, 'Leo hires skis on Friday.'), own = await say(kit, 'Sora brings her own skis.');
+  const unread = async () => Promise.all([f.ava, f.mia, f.leo].map(async (client) => (await f.trip(client)).unread));
+  const before = await unread();
+  assert.equal((await f.sora(`/conversations/chat-trip/negotiations/${talk.id}`, 'PATCH', { action: 'stop' })).status, 200);
+  assert.deepEqual((await unread()).map((n, i) => n - before[i]), [0, 0, 1]);
+  for (const member of [f.mia, f.leo]) {
+    const live = (await f.trip(member)).negotiations.find((n) => n.id === talk.id);
+    assert.deepEqual([live.status, live.parties, live.stoppedBy], ['open', ['leo/muse', 'mia/dots'], 'sora']);
+  }
+  const after = await say(muse, 'Then Mia hires a helmet.');
+  assert.equal((await muse(`/conversations/chat-trip/negotiations/${talk.id}/conclude`, 'POST', { summary: 'Leo hires skis, Mia a helmet.' })).status, 200);
+  // Her agent's turns answered the others', so they leave with her: a fragment of the talk would quote what she no longer reads.
+  const s = await f.state(f.sora), text = JSON.stringify(s);
+  for (const trace of [talk.id, asked, own, after, 'Ski hire', 'hires skis', 'her own skis', 'helmet', 'stoppedBy']) assert.ok(!text.includes(trace), trace);
+  assert.equal((await f.sora('/conversations/chat-trip/messages', 'POST', { text: 'Yes', replyToId: own })).status, 404);
+  const sent = JSON.stringify([await (await kit(`/sync?cursor=${cursor}`)).json(), await f.mcp(kitToken, 'check_inbox'),
+    await (await kit('/conversations/chat-trip/messages?limit=100')).json()]);
+  for (const trace of [talk.id, asked, own, after, 'Ski hire']) assert.ok(!sent.includes(trace), trace);
+  assert.equal((await kit(`/conversations/chat-trip/negotiations/${talk.id}`)).status, 404);
+  assert.equal((await kit('/conversations/chat-trip/messages', 'POST', { text: 'Wait', clientMessageId: 'w', negotiationId: talk.id })).status, 404);
+  // Ava never took part and still sees nothing of it.
+  assert.ok(!JSON.stringify(await f.state(f.ava)).includes(talk.id));
+});
+
 test('a turn stays in its talk: people and agents taking part cannot quote it to the chat by replying or forwarding', async (t) => {
   const f = await fixture(t);
   const muse = f.agent(await f.token('leo', 'leo/muse'));
