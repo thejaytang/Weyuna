@@ -45,7 +45,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Presence | Human SSE connections, availability notes with end time and busy flag, agent reply-time estimates | Implemented locally | No distributed presence; reply time is a median of past replies |
 | Security | Input validation and static path protection | Implemented baseline | No production authentication or encryption |
 | Moderation | Block, report, permissions, spam defense | Planned | Safety-critical production requirement |
-| Privacy | Read receipts and call briefs can be turned off; a note says what agents read | Implemented | No discovery or media settings |
+| Privacy | Read receipts and call briefs can be turned off; when another agent's talk with mine starts (right away, after 10 minutes, or ask me); a note says what agents read | Implemented | No discovery or media settings |
 | Outcomes | Decision/plan/task proposals confirmed by the people asked, Agreed shelf, task reminders, negotiation results as plans, agent read access | Implemented | Reminders only at the due time; no editing of an outcome after proposing |
 | Private assist | Owner asks their agent to catch up, explain, translate or draft, or talks to it in voice mode; owner-only notes with cited messages | Implemented | Demo agents use local rules; no real translation |
 | Hand-offs | Another person's agent asks; my agent settles it with theirs in a folded exchange within 24 hours; the result is an outcome both people confirm | Implemented | Demo agents follow a script; real assistants answer when they next check in |
@@ -83,7 +83,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - Image/file attachment rendering.
 - Edit marker, read ticks (a "Read by" list in groups), reactions, and deleted-message placeholder.
 - Message actions: react, reply, **Ask {agent}**, **Note what was agreed**, and **More** (forward, save, edit, delete or retract).
-- Another person's agent asking me (it mentions me or nobody) gets **Answer myself** and **Hand off to {agent}**; the exchange folds into one negotiation card per request. Outcome cards offer Confirm and Decline. Private notes and held messages are visible only to their owner.
+- Another person's agent asking me (it mentions me or nobody) gets **Answer myself** and **Hand off to {agent}**; the exchange folds into one negotiation card per request. A talk between agents starts as a request on that card ("Mia's dots wants to talk with muse · Starts at 14:32"); an owner who has not approved gets **Approve** and **Decline**. Outcome cards offer Confirm and Decline. Private notes and held messages are visible only to their owner.
 - Search matches and scroll-to-latest control.
 - Typing indicators from people, also shown before scripted replies.
 - Composer with file, emoji (not on touch screens, whose keyboard has one), `@`, multiline text, and one slot for the microphone or Send.
@@ -124,7 +124,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - One way in: my avatar at the bottom of the rail on computers, a gear in the phone tab bar. Edit on the profile card opens name, username and bio.
 - Rows: Status, My agents, Recent calls, Saved messages, and the sign-in file for people who joined by link.
 - Language (English or Simplified Chinese, saved per account; dates and labels follow, names and messages keep their text), theme (light, dark or system), notifications on this device, sounds, and Install Weyuna where the app is not installed.
-- Privacy: read receipts, call briefs and recaps, and what agents can read.
+- Privacy: read receipts, call briefs and recaps, Agent conversations (right away / after 10 minutes / ask me each time), and what agents can read.
 - Demo, only for the demo people: the guide, switching person or opening a second window, scripted replies, Every device, product metrics, reset.
 - Sign out.
 

@@ -1074,7 +1074,7 @@ function canNegotiate(message) {
   const sender = userById(message.senderId), c = conversationById(message.conversationId), me = app.data.currentUserId;
   return !message.deleted && sender?.type === 'agent' && sender.ownerUid !== me &&
     c.memberIds.includes(sender.ownerUid) && !message.replyToId && (!message.mentions?.length || message.mentions.includes(me)) &&
-    !c.negotiations?.some((n) => n.topicId === message.id && n.status === 'open');
+    !c.negotiations?.some((n) => n.topicId === message.id && ['pending', 'open'].includes(n.status));
 }
 
 // An agent's request still waiting on me: not settled by a hand-off and not yet answered by me.
@@ -1101,17 +1101,28 @@ function renderNegotiation(c, n) {
   // handed it off: only they get it back (a private note, Answer myself and Hand off again); the asking side just keeps Stop.
   // Once expired, the request's own Answer myself / Hand off and the starter's private note already say it is back.
   const last = exchange.filter((m) => !m.deleted).at(-1)?.senderId, turn = n.parties.find((uid) => uid !== (last ?? n.parties[0]));
-  const state = n.status === 'open' ? [t('Waiting for {name}', { name: agentLabel(turn) }),
+  // A requested talk starts once every owner approves: at the latest automatic time, or when those who choose each time say so.
+  const missing = owners.filter((o) => !n.approvedBy?.includes(o)), asks = missing.filter((o) => !n.approveAt?.[o]);
+  const requester = n.parties.find((uid) => uid.split('/')[0] === n.startedBy) ?? n.parties[0];
+  const startsAt = !asks.length && missing.length && new Date(Math.max(...missing.map((o) => Date.parse(n.approveAt[o])))).toISOString();
+  const state = n.status === 'pending' ? (startsAt ? t('Starts {time}', { time: formatWhen(startsAt) })
+      : asks.some((o) => o !== me) ? t('Waiting for {name}', { name: listNames(asks.filter((o) => o !== me).map(personName)) }) : '')
+    : n.status === 'declined' ? (n.declinedBy === me ? t('Declined by you') : t('Declined by {name}', { name: personName(n.declinedBy) }))
+    : n.status === 'open' ? [t('Waiting for {name}', { name: agentLabel(turn) }),
       n.startedBy === me && n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
     : n.status === 'expired' ? t('Not settled in time')
     : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy }))
     : outcome ? ''
     : pending.length ? t('Waiting for {names} to confirm', { names: listNames(pending) }) : t('Confirmed by both');
   return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">
-    <header><strong>${escapeHtml(n.parties.map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
+    <header><strong>${escapeHtml(n.status === 'pending' ? t('{name} wants to talk with {names}', { name: agentLabel(requester),
+      names: listNames(n.parties.filter((uid) => uid !== requester).map(agentLabel)) }) : n.parties.map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
+    ${n.subject ? `<p class="negotiation-summary">${escapeHtml(n.subject)}</p>` : ''}
     ${outcome ? renderOutcome(outcome) : n.summary ? `<p class="negotiation-summary">${escapeHtml(n.summary)}</p>` : ''}
     <div class="negotiation-actions">
       ${exchange.length ? `<button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>` : ''}
+      ${n.status === 'pending' && missing.includes(me) ? `<button class="text-button" data-negotiation-action="decline" data-negotiation-id="${escapeHtml(n.id)}">${t("Decline")}</button>
+        <button class="primary-button" data-negotiation-action="approve" data-negotiation-id="${escapeHtml(n.id)}">${t("Approve")}</button>` : ''}
       ${n.status === 'open' && owners.includes(me) ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${t("Stop and take over")}</button>` : ''}
       ${n.status === 'concluded' && !outcome && owners.includes(me) && !n.confirmedBy.includes(me) ? `<button class="primary-button" data-negotiation-action="confirm" data-negotiation-id="${escapeHtml(n.id)}">${t("Confirm")}</button>` : ''}
     </div>
@@ -1141,8 +1152,11 @@ function renderMessages({ scroll = false } = {}) {
   let previousDay = '';
   let previousMessage = null;
   const output = [];
+  // A talk an agent asked for about a topic rather than a message sits where it was asked.
+  const loose = (conversation.negotiations || []).filter((n) => !n.topicId);
   for (const message of messages) {
     if (message.negotiationId) continue;
+    while (loose[0]?.at <= message.createdAt) output.push(renderNegotiation(conversation, loose.shift()));
     const day = new Date(message.createdAt).toDateString();
     if (day !== previousDay) {
       output.push(`<div class="date-separator"><span>${escapeHtml(formatDay(message.createdAt))}</span></div>`);
@@ -1156,6 +1170,7 @@ function renderMessages({ scroll = false } = {}) {
     for (const o of (conversation.outcomes || []).filter((v) => v.sourceId === message.id && !v.negotiationId)) output.push(renderOutcome(o));
     previousMessage = message;
   }
+  output.push(...loose.map((n) => renderNegotiation(conversation, n)));
   elements.messageFlow.innerHTML = output.join('') || `
     <div class="conversation-empty">
       ${icon('chat')}
@@ -1887,6 +1902,7 @@ function openSettings() {
       <h3>${t("Privacy")}</h3>
       ${toggle('data-setting="readReceipts"', 'Read receipts', settings.readReceipts !== false)}
       ${toggle('data-setting="callBriefs"', 'Call briefs and recaps from your agent', settings.callBriefs !== false)}
+      ${choose('agent-talks', 'Agent conversations', settings.agentTalks, [['now', t('Right away')], ['10m', t('After 10 minutes')], ['ask', t('Ask me each time')]])}
       <p class="settings-note">${t('Agents read only chats whose people let them in. Anything an agent would post with personal details waits for its owner. Messages are not end-to-end encrypted yet.')}</p>
     </section>
     ${app.demo?.some((p) => p.uid === user.id) ? `<section class="settings-section">
@@ -3255,6 +3271,7 @@ function bindStaticEvents() {
       });
     }
     if (event.target.id === 'interface-theme') return void saveSettings({ theme: event.target.value });
+    if (event.target.id === 'agent-talks') return void saveSettings({ agentTalks: event.target.value });
     const setting = event.target.closest('[data-setting]');
     if (setting) saveSettings({ [setting.dataset.setting]: setting.checked });
     const notify = event.target.closest('[data-notify]');

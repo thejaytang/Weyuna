@@ -1854,7 +1854,7 @@ button:disabled {
 .negotiation-exchange { margin:12px 0 0; padding:12px 0 0 20px; border-top:1px solid var(--border); display:grid; gap:8px; font-size:14px; color:var(--text-soft); }
 
 .negotiation-exchange time { margin-left:6px; color:var(--text-faint); font-size:12px; }
-.negotiation.is-stopped { background:var(--surface-muted); box-shadow:none; }
+.negotiation.is-stopped, .negotiation.is-declined { background:var(--surface-muted); box-shadow:none; }
 .mention-badge { display:inline-grid; width:20px; height:20px; place-items:center; color:var(--on-accent); font-size:12px; font-weight:700; border-radius:999px; background:var(--accent); }
 
 

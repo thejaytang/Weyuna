@@ -344,6 +344,8 @@ test('a person delegates a negotiation to their agent; it stays scoped, capped, 
 
   const sage = await (await noah('/agents', 'POST', { action: 'create', name: 'sage' })).json();
   const helper = agent(sage.token);
+  // Mia lets agent conversations start right away; Noah's hand-off approves his side.
+  await mia('/settings', 'PATCH', { agentTalks: 'now' });
   const start = (body) => noah(`/conversations/${id}/negotiations`, 'POST', body);
   assert.equal((await start({ messageId: ask.id, agentUid: 'mia/dots' })).status, 403);
   const own = await (await noah(`/conversations/${id}/messages`, 'POST', { text: 'mine' })).json();

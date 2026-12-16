@@ -7,7 +7,7 @@ const JOURNAL_LIMIT = 1024;
 // reply: answer mentions/delegations; speak: post freely in granted chats; contact: also open direct chats.
 export const TIERS = ['reply', 'speak', 'contact'];
 export const tierOf = (a) => a.tier || 'reply';
-// A negotiation is an exchange between two agents that one person delegated; it stays inside its container.
+// A negotiation is an exchange between agents that their owners approved; it stays inside its container.
 const TURN_LIMIT = 20;
 export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id);
 const party = (n, a) => !!n?.parties.includes(a.uid);
@@ -287,8 +287,9 @@ export function participants(store, c, params) {
 
 export function negotiationView(s, c, n) {
   const topic = s.messages.find((m) => m.id === n.topicId);
-  return { id: n.id, status: n.status, parties: n.parties.map((uid) => actor(s, uid)), startedBy: n.startedBy, turns: n.turns,
-    turnLimit: TURN_LIMIT, deadline: n.deadline ?? null, summary: n.summary || null, confirmedBy: n.confirmedBy, outcomeId: n.outcomeId ?? null, topic: topic && messageView(s, topic) };
+  return { id: n.id, status: n.status, parties: n.parties.map((uid) => actor(s, uid)), startedBy: n.startedBy, approvedBy: n.approvedBy ?? [], approveAt: n.approveAt ?? {},
+    turns: n.turns, turnLimit: TURN_LIMIT, deadline: n.deadline ?? null, summary: n.summary || null, confirmedBy: n.confirmedBy, outcomeId: n.outcomeId ?? null,
+    topic: topic ? messageView(s, topic) : null, ...(n.subject ? { subject: n.subject } : {}) };
 }
 
 export function readNegotiation(store, a, id, nid) {
@@ -468,7 +469,7 @@ export function demoNegotiation(s, c, n, mine, theirs) {
   return SCRIPTS[n.topicId]?.(me, them) ?? { kind: 'plan', turns: [
     ['mine', `${me} is fine with the first option you suggested. Does it still work for ${them}?`],
     ['theirs', `Yes, it does. ${them} will go with that.`]],
-    summary: `${me} and ${them} go with the first option in: "${clip(topic?.text || '', 140)}"` };
+    summary: `${me} and ${them} go with the first option in: "${clip(topic?.text || n.subject || '', 140)}"` };
 }
 
 const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
