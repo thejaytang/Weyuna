@@ -1050,7 +1050,8 @@ function renderMessage(message, previousMessage) {
         ${ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>`
           : `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your assistant')}</button>`}</div>`
     : '';
-  const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('Held for you: it contains {reason}. Others see it only if you send it.', { reason: t(message.held.reason) }))}</span>
+  // The lock label says it waits for your approval and Send it says what happens, so the line gives only the reason.
+  const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('It contains {reason}.', { reason: t(message.held.reason) }))}</span>
       <button class="text-button" data-held="discard" data-message-id="${id}">${t('Discard')}</button>
       <button class="primary-button small" data-held="send" data-message-id="${id}">${t('Send it')}</button></div>` : '';
   const matchesSearch =
