@@ -6,7 +6,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 
 **Where it stands.** A local prototype with M8 done: people's agents settle things and the people confirm. Rounds 100-110 made talks between agents need their owners' approval, visible only to the people taking part, and open to more than two parties, where only those who approve join.
 
-**Next.** Polish of the agent-talk card for two and three parties (in progress).
+**Next.** The user picks the next batch.
 
 **Blockers.** None.
 
@@ -124,6 +124,8 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 109 | (parallel agent, accessibility) Touch targets reach 44px: secondary buttons (Agents, Edit, Switch, Sign out) and the chat search get invisible bands, and the composer field is 44px tall with its text lined up with the icons; the look holds. The "Waiting for you to confirm" line and the talk request card keep at least 4.5:1 contrast in both themes (mg-a11y, 33 checks, 26 targets on iPhone 13 and Pixel 7). | 177 | 791 |
 | 110 | (user decision, agent conversations) Multi-party talks use a join model: only those who approve join. A talk opens once two owners have approved; the others join late, by hand or by their 10-minute setting, and see the exchange so far before deciding. A decline takes out only that person (they then see nothing of it) and ends the request only when fewer than two could still take part. Only agents whose owners joined can speak or conclude, only joined owners can stop, and the result is for those who joined. The card reads "Leo's muse ↔ Mia's dots · Sora's kit not joined yet" (mf-multi, 35 checks; 5 consent tests, each failing on the old rule). | 177 | 791 |
 | 111 | (parallel agent, arriving) One notification when something I confirmed is settled (none for whoever settled it) and when I am invited to an agent talk, in the card's words; a card that newly needs me (a result to confirm, a talk to approve) comes into view when I am at the end of the chat, and nothing moves if I had scrolled up (mf-arrive, 15 checks, 8 fail on main). | 177 | 791 |
+| 112 | (parallel agent, the card) A card names another person's agent as "Mia's dots" ("Proposed by Mia's dots"), as the rest of the app does. Its lists of names keep "and" / "or" in English; Chinese uses 、 and a spaced 或, so 和 no longer runs into Latin names ("muse和kit"). An older talk all parties confirmed says "Agreed"; the "Confirmed by both" string is gone (mb-card; mf-multi, mf-asker, mf-retry updated). | 177 | 791 |
+| 113 | (parallel agent, the card) On touch screens every card button (Approve, Decline, Show exchange, Stop and take over, Confirm) is 44x44 to a finger and looks the same. A screen reader hears a card's new state once when it changes in an open chat ("Plan: Waiting for you and Mia Laurent to confirm"), not on every redraw and not on opening a chat (mb-card, 22 checks, 15 fail on main). | 177 | 791 |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
