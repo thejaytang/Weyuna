@@ -2120,7 +2120,9 @@ a.setting-row { color: inherit; text-decoration: none; }
    their look and get an invisible band, where no other control is that close. */
 @media (pointer: coarse) {
   .chat-header .icon-button, .composer-button, .rail-button, .message-tool { min-width: 44px; min-height: 44px; }
-  .new-chat-button, .outcome-actions button, .handoff button { position: relative; }
+  .new-chat-button, .outcome-actions button, .handoff button, .negotiation-actions button { position: relative; }
   .new-chat-button::after, .dialog-close::after { position: absolute; inset: -4px; content: ''; }
-  .outcome-actions button::after, .handoff button::after { position: absolute; inset: -7px 0; content: ''; }
+  .handoff button::after { position: absolute; inset: -7px 0; content: ''; }
+  /* A card's buttons: two-character Chinese labels ("拒绝") are 40px wide, so their band reaches 2px to each side as well. */
+  .outcome-actions button::after, .negotiation-actions button::after { position: absolute; inset: -7px -2px; content: ''; }
 }

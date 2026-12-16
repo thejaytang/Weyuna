@@ -854,6 +854,16 @@ function outcomeMeta(o) {
     o.due && t(o.kind === 'task' ? 'Due {time}' : 'When: {time}', { time: formatFullDate(o.due) })].filter(Boolean).join(' · ');
 }
 
+// The flow is redrawn on every update, so a live region inside a card would speak on each redraw. A card's new state is said once
+// instead, through the page's live region, when it changes while its chat is on screen; opening a chat says nothing.
+function announceCard(id, state) {
+  if (app.cardStates?.chat !== app.activeConversationId) app.cardStates = { chat: app.activeConversationId, seen: new Map() };
+  const { seen } = app.cardStates;
+  if (state && seen.has(id) && seen.get(id) !== state && chatOnScreen(app.activeConversationId)) elements.liveRegion.textContent = state;
+  seen.set(id, state);
+}
+const spokenOutcome = (o) => t('{kind}: {state}', { kind: t(OUTCOME_LABELS[o.kind]), state: outcomeState(o) });
+
 // A proposed decision, plan or task; people answer it on the card.
 function renderOutcome(o) {
   const me = app.data.currentUserId, proposer = userById(o.proposedBy)?.ownerUid ?? o.proposedBy;
@@ -866,6 +876,7 @@ function renderOutcome(o) {
     o.status === 'proposed' && me === proposer && !asked ? button('cancel', 'Withdraw') : '',
     o.status === 'agreed' && o.kind === 'task' && [o.assignee, proposer].includes(me) ? button('done', 'Mark done', true) : '',
   ].join('');
+  if (!o.negotiationId) announceCard(o.id, spokenOutcome(o));
   return `<section class="outcome is-${o.status}${overdue ? ' is-overdue' : ''}" aria-label="${t(OUTCOME_LABELS[o.kind])}">
     <header><span class="outcome-kind">${icon('check-circle')}${t(OUTCOME_LABELS[o.kind])}</span><small>${escapeHtml(outcomeState(o))}</small></header>
     <p class="outcome-text">${escapeHtml(o.text)}</p>
@@ -1120,6 +1131,7 @@ function renderNegotiation(c, n) {
     : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy }))
     : outcome ? ''
     : pending.length ? t('Waiting for {names} to confirm', { names: andNames(pending) }) : t('Agreed');
+  announceCard(n.id, outcome ? spokenOutcome(outcome) : state);
   return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">
     <header><strong>${escapeHtml(n.status === 'pending' ? t('{name} wants to talk with {names}', { name: agentLabel(requester),
       names: and(n.parties.filter((uid) => uid !== requester).map(agentLabel)) }) : n.parties.map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
