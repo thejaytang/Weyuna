@@ -7,6 +7,10 @@ import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, digest, secr
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
+// When another agent asks to talk with yours: start right away, 10 minutes after the request unless you decline, or ask you.
+const TALK_POLICIES = ['now', '10m', 'ask'];
+// A talk is requested (pending) until every owner approves; it is live until it ends.
+const LIVE = ['pending', 'open'];
 
 function at(hoursAgo, minutesAgo = 0) {
   return new Date(Date.now() - hoursAgo * HOUR - minutesAgo * MINUTE).toISOString();
@@ -504,6 +508,7 @@ export class Store {
     settings.language ??= 'en';
     settings.readReceipts ??= true;
     settings.callBriefs ??= true;
+    settings.agentTalks ??= '10m';
     return settings;
   }
 
@@ -855,19 +860,87 @@ export class Store {
     }
     const mine = s.agents.find((a) => a.uid === input.agentUid && a.ownerUid === this.viewer && !a.revoked);
     if (!mine) throw new HttpError(403, 'Choose one of your own active agents');
-    if (c.negotiations?.some((n) => n.topicId === topic.id && n.status === 'open')) throw new HttpError(409, 'A negotiation is already open for this message');
+    if (c.negotiations?.some((n) => n.topicId === topic.id && LIVE.includes(n.status))) throw new HttpError(409, 'A negotiation is already open for this message');
     // Assistants answer when they next check in, so a negotiation takes hours; past its deadline it comes back to the people.
     const within = input.within ?? 24;
     if (!Number.isInteger(within) || within < 1 || within > 72) throw new HttpError(400, 'within must be 1-72 hours');
+    // Handing off is this person's approval; the other owners answer by their own setting.
+    return this.requestTalk(c, { parties: [theirs.uid, mine.uid], startedBy: this.viewer, topicId: topic.id, approvedBy: [this.viewer], within });
+  }
+
+  // An agent asks, in a chat it is in, to talk with other people's agents about a message there or a short topic.
+  async agentRequestTalk(a, c, input) {
+    const s = this.state, people = input.people;
+    if (!Array.isArray(people) || !people.length || people.length > 8 || new Set(people).size !== people.length) {
+      throw new HttpError(400, 'people must list 1-8 people in this chat');
+    }
+    const parties = people.map((uid) => {
+      if (uid === a.ownerUid || !c.memberIds.includes(uid)) throw new HttpError(400, 'people must be others in this chat');
+      const theirs = this.talkAgentOf(uid);
+      if (!theirs) throw new HttpError(409, `${uid} has no active agent`);
+      return theirs.uid;
+    });
+    const topic = input.messageId == null ? null
+      : s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
+    if (input.messageId != null && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat');
+    const subject = !topic && typeof input.topic === 'string' ? input.topic.trim() : '';
+    if (!topic && (!subject || subject.length > 200)) throw new HttpError(400, 'Give messageId or a topic (1-200)');
+    if (topic && c.negotiations?.some((n) => n.topicId === topic.id && LIVE.includes(n.status))) throw new HttpError(409, 'A negotiation is already open for this message');
+    return this.requestTalk(c, { parties: [a.uid, ...parties], startedBy: a.ownerUid, topicId: topic?.id, subject, approvedBy: [] });
+  }
+
+  // The agent that speaks for a person in a talk: their away delegate, else their first active agent.
+  talkAgentOf(uid) {
+    const theirs = this.state.agents.filter((a) => a.ownerUid === uid && !a.revoked);
+    return theirs.find((a) => a.uid === this.state.delegates?.[uid]) ?? theirs[0];
+  }
+
+  talkOwners(n) { return [...new Set(n.parties.map((uid) => this.state.agents.find((a) => a.uid === uid)?.ownerUid))]; }
+
+  // A talk starts as a request; each owner approves by their setting, and it opens once all have.
+  async requestTalk(c, { parties, startedBy, topicId, subject, approvedBy, within = 24 }) {
+    const now = Date.now(), n = { id: randomUUID(), ...(topicId ? { topicId } : { subject }), parties, startedBy, status: 'pending',
+      approvedBy, approveAt: {}, turns: 0, summary: '', confirmedBy: [], at: new Date(now).toISOString(), deadline: new Date(now + within * HOUR).toISOString() };
+    // Demo only: simulated people approve at once. shortcut: real people go by their setting.
+    const simulated = (uid) => !this.humanAccounts.has(uid) && this.demoReplies && this.setting(startedBy, 'demoReplies') !== false;
+    for (const uid of this.talkOwners(n)) {
+      const policy = simulated(uid) ? 'now' : this.setting(uid, 'agentTalks') ?? '10m';
+      if (approvedBy.includes(uid) || policy === 'ask') continue;
+      if (policy === 'now') approvedBy.push(uid);
+      else n.approveAt[uid] = new Date(now + 10 * MINUTE).toISOString();
+    }
     const result = await this.commit('negotiation.changed', () => {
-      const now = Date.now();
-      const n = { id: randomUUID(), topicId: topic.id, parties: [theirs.uid, mine.uid], startedBy: this.viewer,
-        status: 'open', turns: 0, summary: '', confirmedBy: [], at: new Date(now).toISOString(), deadline: new Date(now + within * HOUR).toISOString() };
       (c.negotiations ||= []).push(n);
+      this.openIfApproved(n);
       return { ...n, conversationId: c.id };
     });
-    if (theirs.demo && mine.demo && this.demoReplies && this.setting(this.viewer, 'demoReplies') !== false) this.playNegotiation(c, result.id, mine, theirs);
+    this.demoTalk(c, n);
     return result;
+  }
+
+  openIfApproved(n) {
+    if (this.talkOwners(n).every((uid) => n.approvedBy.includes(uid))) Object.assign(n, { status: 'open', openedAt: new Date().toISOString() });
+  }
+
+  async approveTalk(c, n, uids) {
+    if (n.status !== 'pending') return;
+    await this.commit('negotiation.changed', () => {
+      for (const uid of uids) {
+        if (!n.approvedBy.includes(uid)) n.approvedBy.push(uid);
+        delete n.approveAt[uid];
+      }
+      this.openIfApproved(n);
+      return { ...n, conversationId: c.id };
+    });
+    this.demoTalk(c, n);
+  }
+
+  // Demo only: once a talk opens, two scripted agents take turns.
+  demoTalk(c, n) {
+    if (!this.demoReplies || this.setting(n.startedBy, 'demoReplies') === false) return;
+    const agents = n.parties.map((uid) => this.state.agents.find((a) => a.uid === uid));
+    const mine = agents.find((a) => a.ownerUid === n.startedBy), theirs = agents.find((a) => a !== mine);
+    if (n.status === 'open' && agents.length === 2 && mine?.demo && theirs?.demo) this.playNegotiation(c, n.id, mine, theirs);
   }
 
   // Demo only: two scripted agents take turns a few seconds apart, then conclude, so the hand-off can be tried end to end.
@@ -904,18 +977,21 @@ export class Store {
     }, this.replyDelay * 2).unref();
   }
 
+  // Owners who let a talk start 10 minutes after the request approve here, so the timer survives a restart.
   // A negotiation not settled by its deadline goes back to the people, with a note to whoever handed it off.
   async expireNegotiations(now = Date.now()) {
     for (const c of this.state.conversations) {
       for (const n of c.negotiations || []) {
-        if (n.status !== 'open' || !n.deadline || Date.parse(n.deadline) > now) continue;
+        const due = n.status === 'pending' ? Object.keys(n.approveAt || {}).filter((uid) => Date.parse(n.approveAt[uid]) <= now) : [];
+        if (due.length) await this.approveTalk(c, n, due);
+        if (!LIVE.includes(n.status) || !n.deadline || Date.parse(n.deadline) > now) continue;
         const mine = n.parties.find((uid) => this.state.agents.find((a) => a.uid === uid)?.ownerUid === n.startedBy);
         await this.commit('negotiation.changed', () => {
           Object.assign(n, { status: 'expired', endedAt: new Date(now).toISOString() });
           return { ...n, conversationId: c.id };
         });
         await this.commit('message.created', (s) => {
-          const m = { id: randomUUID(), conversationId: c.id, senderId: mine, privateTo: n.startedBy, replyToId: n.topicId, expired: n.id,
+          const m = { id: randomUUID(), conversationId: c.id, senderId: mine, privateTo: n.startedBy, replyToId: n.topicId ?? null, expired: n.id,
             // The request it quotes offers Answer myself and Hand off again, so the note only says what happened, in the owner's language.
             text: this.setting(n.startedBy, 'language') === 'zh-CN' ? '这件事没有按时谈妥，现在交还给你。' : 'This was not settled in time, so it is back with you.',
             mentions: [], attachments: [], reactions: [], createdAt: new Date(now).toISOString(), status: 'delivered' };
@@ -930,15 +1006,23 @@ export class Store {
   async updateNegotiation(id, nid, input) {
     const c = this.getConversation(id), n = c.negotiations?.find((v) => v.id === nid);
     if (!takesPart(this.state, n, this.viewer)) throw new HttpError(404, 'Negotiation not found');
+    if (!['stop', 'confirm', 'approve', 'decline'].includes(input.action)) throw new HttpError(400, 'Action must be approve, decline, stop or confirm');
     if (input.action === 'stop' && n.status !== 'open') throw new HttpError(409, 'Negotiation is not open');
     if (input.action === 'confirm' && (n.status !== 'concluded' || n.confirmedBy.includes(this.viewer))) throw new HttpError(409, 'Nothing to confirm');
-    if (!['stop', 'confirm'].includes(input.action)) throw new HttpError(400, 'Action must be stop or confirm');
+    if (['approve', 'decline'].includes(input.action) && (n.status !== 'pending' || (input.action === 'approve' && n.approvedBy.includes(this.viewer)))) {
+      throw new HttpError(409, 'Nothing to approve');
+    }
+    if (input.action === 'approve') {
+      await this.approveTalk(c, n, [this.viewer]);
+      return { ...n, conversationId: c.id };
+    }
     if (input.action === 'confirm' && n.outcomeId) {
       await this.respondOutcome(id, n.outcomeId, { action: 'confirm' });
       return { ...n, conversationId: c.id };
     }
     return this.commit('negotiation.changed', () => {
       if (input.action === 'stop') Object.assign(n, { status: 'stopped', stoppedBy: this.viewer, endedAt: new Date().toISOString() });
+      else if (input.action === 'decline') Object.assign(n, { status: 'declined', declinedBy: this.viewer, endedAt: new Date().toISOString() });
       else n.confirmedBy.push(this.viewer);
       return { ...n, conversationId: c.id };
     });
@@ -1306,7 +1390,8 @@ export class Store {
     const agreed = outcomes.filter((o) => o.agreedAt && recent(o.agreedAt));
     const minutes = agreed.map((o) => (Date.parse(o.agreedAt) - Date.parse(s.messages.find((m) => m.id === o.sourceId)?.createdAt ?? o.at)) / 60_000).sort((x, y) => x - y);
     const byAgent = outcomes.filter((o) => agentIds.has(o.proposedBy) && recent(o.at) && ['agreed', 'done', 'declined'].includes(o.status));
-    const deals = chats.flatMap((c) => c.negotiations || []).filter((n) => recent(n.at) && n.status !== 'open');
+    // Talks that ran and ended: not ones still live, nor requests an owner declined.
+    const deals = chats.flatMap((c) => c.negotiations || []).filter((n) => recent(n.at) && !LIVE.includes(n.status) && n.status !== 'declined');
     const held = s.messages.filter((m) => m.held && recent(m.createdAt));
     const withAgents = chats.filter((c) => c.openAgents?.length).flatMap((c) => c.memberIds.map((uid) => this.chatPrefs(c, uid).muted));
     const rate = (n, d) => (d ? Math.round((n / d) * 100) : null);
@@ -1367,11 +1452,13 @@ export class Store {
     if (input.language !== undefined && !['en', 'zh-CN'].includes(input.language)) {
       throw new HttpError(400, 'Language must be en or zh-CN');
     }
+    if (input.agentTalks !== undefined && !TALK_POLICIES.includes(input.agentTalks)) throw new HttpError(400, 'agentTalks must be now, 10m or ask');
     const allowedThemes = ['light', 'dark', 'system'];
     const settings = this.preferences();
     return this.commit('settings.updated', () => {
       if (allowedThemes.includes(input.theme)) settings.theme = input.theme;
       if (input.language !== undefined) settings.language = input.language;
+      if (input.agentTalks !== undefined) settings.agentTalks = input.agentTalks;
       if (input.agentsReviewed === true) settings.agentsReviewedAt = new Date().toISOString();
       for (const key of ['sound', 'demoReplies', 'desktopNotifications', 'readReceipts', 'callBriefs']) {
         if (typeof input[key] === 'boolean') settings[key] = input[key];
