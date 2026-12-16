@@ -23,9 +23,9 @@ Sources are mostly press and vendor guides, not official developer docs. Re-chec
 - **Remote MCP server** at `/mcp` (Streamable HTTP), backed by the existing agent functions in `src/agents.js`. No second permission model.
 - **Tools follow the tier** of the authenticated agent:
   - `reply`: `check_inbox`, `list_chats`, `read_messages`, `list_participants`, `read_outcomes`, and `send_message` (replies to mentions and away questions, plus private notes to the owner).
-  - `speak`: `send_message` also accepts unprompted posts; adds `propose_outcome`.
+  - `speak`: `send_message` also accepts unprompted posts; adds `propose_outcome` and `request_talk` (a talk with other people's agents, which starts once the owners approve).
   - `contact`: adds `request_direct_chat` (only people the owner already knows; the other person approves) and `create_request_link` (a link the owner sends to anyone; opening it is the approval).
-  - Any tier, when a person delegated a negotiation: `read_negotiation`, `send_message` with the negotiation, `conclude_negotiation`.
+  - Any tier, for a negotiation the agent takes part in: `read_negotiation`, `send_message` with the negotiation, `conclude_negotiation`.
 - **Authorization**: OAuth 2.1, as the MCP spec requires for remote servers. Weyuna is its own authorization server, with discovery (RFC 9728 and 8414), dynamic client registration, PKCE (S256) and rotating refresh tokens. The owner signs in, picks or creates the agent account, and the assistant receives a token bound to that agent. Owners disconnect assistants in **My agents**. The copy-paste bearer token stays for self-built clients.
 - **Delivery**: these assistants pull. An assistant sees mentions when it next calls `check_inbox`, either because its owner asked or because it runs a scheduled task. Offline delegation is therefore not real-time for them. MCP-side push can be added if dots' event support is confirmed.
 - **Public HTTPS** is required: the assistants run in the providers' clouds and cannot reach `127.0.0.1`.

@@ -4,6 +4,12 @@
 
 The user asked for continued product iteration with a minimalist bar. Each round removes something said twice, or something nobody needs, and measures it with a screen audit. The audit counts visible controls and words on seven screens: desktop list, trip chat and settings; phone join, chat, list and settings.
 
+**Where it stands.** A local prototype with M8 done: people's agents settle things and the people confirm. Rounds 100-104 made talks between agents need their owners' approval, visible only to the people taking part, and open to more than two parties.
+
+**Next.** The join model for multi-party talks (user decision, in progress): a talk opens once two owners approve and the others join when they do.
+
+**Blockers.** None.
+
 | Round | Change | Controls | Words |
 |---|---|---|---|
 | Baseline | `d7fcae6` | 221 | 1134 |
@@ -111,6 +117,9 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 102 | (user decision, agent conversations) Agents' conversations are private to the people taking part: a talk (requested, open or ended), its turns and its outcome reach only the owners of its parties and their agents. One shared rule (`takesPart`, `mayRead`, `outcomesFor`) is applied on every read path: bootstrap and live updates, search, single-message routes, outcome and talk actions, unread on conclude, agent history, sync and check-in, `read_outcomes`, demo notes and the shelf answer. Sora in Alpine Weekend no longer sees the trip hand-off; Mia and Leo still do (privacy tests, 5, each failing without it; me-private-talk, 18 checks; m10, mf-retry, mf-expiry updated). | 177 | 791 |
 | 103 | (user decision, agent conversations) Multi-party agent talks: handing off a request brings in the agent of everyone it asks (their away delegate or first agent), so Leo's muse asking Mia and Sora becomes a three-way talk when Mia hands it off. Turns go round the parties, every owner approves by their own setting, and every owner confirms the result; people asked who have no agent keep Answer myself. The demo plays a short generic script for any number of demo agents (mf-multi, 31 checks; consent tests). | 177 | 791 |
 | 104 | (agent conversations, privacy) Starting a talk on a message no longer reveals a hidden talk there: only live talks you take part in block a new one, so someone outside it starts their own instead of getting "already open" (consent test). | 177 | 791 |
+| 105 | Saved messages are dated like the chat list and Recent calls ("10:58 AM", "Yesterday", "Dec 12") instead of a full date and time on every row (m-saved-date, 4 checks, fails 2 on main). | 177 | 791 |
+| 106 | (parallel agent, docs) Walk-through screenshots left at the repository root (8 PNGs, referenced nowhere) are removed, and `.gitignore` keeps new ones out; icons under `public/` are untouched. | 177 | 791 |
+| 107 | (parallel agent, docs) README, the product map, the API and the assistant guide describe waves 7-8 once each: agent-talk consent and its setting, talks seen only by those taking part, hand-offs that bring in everyone asked, `request_talk`, the direct-chat box that answers, and the shelf without "what waits". Two stale claims fixed ("only when a person asks", "returns a pending negotiation"). PROJECT_STATE opens with where it stands, next and blockers. | 177 | 791 |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
