@@ -89,7 +89,7 @@ test('a hand-off has a deadline; past it the negotiation comes back to the perso
 });
 
 test('demo: two scripted agents settle a hand-off and the simulated person confirms, so one person can close the loop', async (t) => {
-  const { mia, state } = await fixture(t, { demoReplies: true });
+  const { mia, state, store } = await fixture(t, { demoReplies: true });
   const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })).json();
   const settled = async () => (await state(mia)).conversations.find((c) => c.id === 'chat-trip');
   for (let i = 0; i < 50 && (await settled()).negotiations.find((v) => v.id === n.id).status === 'open'; i++) await wait(20);
@@ -98,8 +98,12 @@ test('demo: two scripted agents settle a hand-off and the simulated person confi
   assert.equal(deal.status, 'concluded');
   assert.equal((await state(mia)).messages.filter((m) => m.negotiationId === n.id).length, 3);
   assert.deepEqual([outcome.kind, outcome.status, outcome.confirmedBy], ['decision', 'proposed', ['leo']]);
+  const leoUnread = () => store.chatPrefs(store.state.conversations.find((v) => v.id === 'chat-trip'), 'leo').unread;
+  const before = [leoUnread(), c.unread];
   await mia(`/conversations/chat-trip/negotiations/${n.id}`, 'PATCH', { action: 'confirm' });
   assert.equal((await settled()).outcomes.find((o) => o.id === outcome.id).status, 'agreed');
+  // Leo confirmed first and moved on, so the chat turns unread for him when it is settled; Mia settled it herself.
+  assert.deepEqual([leoUnread(), (await settled()).unread], [before[0] + 1, before[1]]);
 });
 
 test('invite links: someone new joins a group with a name; a personal link opens a direct chat; links can expire', async (t) => {

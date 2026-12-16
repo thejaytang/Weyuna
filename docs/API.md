@@ -399,7 +399,7 @@ An outcome is a **decision**, **plan** or **task** that becomes agreed only when
 
 | Action | Who | Effect |
 |---|---|---|
-| `confirm` | a required person who has not answered | Added to `confirmedBy`; `status` becomes `agreed` when everyone required has confirmed |
+| `confirm` | a required person who has not answered | Added to `confirmedBy`; `status` becomes `agreed` when everyone required has confirmed, and then each other required person's unread count rises |
 | `decline` | a required person who has not answered | `status: "declined"`, `declinedBy` |
 | `cancel` | the proposer (an agent's owner for an agent's proposal) | `status: "cancelled"` while proposed |
 | `done` | the task's assignee or proposer | `status: "done"`, `doneBy`, once agreed |

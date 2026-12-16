@@ -1354,8 +1354,11 @@ async function selectConversation(conversationId, { messageId = null, scroll = t
   elements.app.classList.add('chat-open');
   if (phoneLayout() && !layers.includes('chat')) openLayer('chat');
   localStorage.setItem('weyuna.activeConversation', conversationId);
-  app.catchup = conversation.unread > 0 && conversation.type !== 'channel'
-    ? { conversationId, since: conversation.reads?.[app.data.currentUserId] ?? 0, count: conversation.unread } : null;
+  // Catch up offers what others wrote since you last read. A card that asks you or is settled marks the chat unread too, but it is already in view.
+  const me = app.data.currentUserId, since = conversation.reads?.[me] ?? 0;
+  const fresh = conversationMessages(conversationId).filter((m) => m.seq > since && !m.deleted && !m.privateTo && !m.negotiationId && !m.call
+    && ![m.senderId, userById(m.senderId)?.ownerUid].includes(me)).length;
+  app.catchup = conversation.unread > 0 && fresh && conversation.type !== 'channel' ? { conversationId, since, count: fresh } : null;
   conversation.unread = 0;
   conversation.archived = false;
   renderAll({ scroll });

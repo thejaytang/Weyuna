@@ -896,7 +896,7 @@ export class Store {
       this.commit('outcome.changed', () => {
         o.confirmedBy.push(...waiting);
         negotiationOf(c, o.negotiationId)?.confirmedBy.push(...waiting);
-        if (o.required.every((uid) => o.confirmedBy.includes(uid))) Object.assign(o, { status: 'agreed', agreedAt: new Date().toISOString() });
+        if (o.required.every((uid) => o.confirmedBy.includes(uid))) this.agree(c, o, waiting);
         return { ...o, conversationId: c.id };
       }).catch((e) => console.error('Demo confirm:', e));
     }, this.replyDelay * 2).unref();
@@ -1065,7 +1065,7 @@ export class Store {
       if (input.action === 'confirm') {
         o.confirmedBy.push(me);
         negotiationOf(c, o.negotiationId)?.confirmedBy.push(me);
-        if (o.required.every((uid) => o.confirmedBy.includes(uid))) Object.assign(o, { status: 'agreed', agreedAt: now });
+        if (o.required.every((uid) => o.confirmedBy.includes(uid))) this.agree(c, o, [me]);
       }
       if (input.action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
       if (input.action === 'cancel') Object.assign(o, { status: 'cancelled', endedAt: now });
@@ -1074,6 +1074,13 @@ export class Store {
     });
     await this.remindDue();
     return result;
+  }
+
+  // The last confirm settles it. Everyone who confirmed before it has moved on, so the chat is marked unread for them,
+  // the same way a proposal reached them: otherwise nobody tells them it is settled.
+  agree(c, o, closers) {
+    Object.assign(o, { status: 'agreed', agreedAt: new Date().toISOString() });
+    for (const uid of o.required) if (!closers.includes(uid)) this.bump(c, uid);
   }
 
   // An agreed task past its due time gets one owner-only reminder for the person it is assigned to.
