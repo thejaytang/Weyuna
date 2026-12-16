@@ -78,7 +78,6 @@ export const zh = {
   'Waiting for {name} to approve {uid}': '等待 {name} 批准 {uid}', '{name} declined {uid}': '{name} 未批准 {uid}',
   'Waiting for approval': '等待批准', Blocked: '已被屏蔽', Declined: '未获批准', '{name} approves agents joining this chat.': 'Agent 加入本聊天需要 {name} 批准。',
   'Retracted by {name}': '已被 {name} 撤回', Retract: '撤回', 'Recent activity': '最近动态',
-  'Your agents have not sent anything yet.': '你的 Agent 还没有发过消息。',
   'Agent negotiation': 'Agent 协商',
   'Stopped by {name}': '已被 {name} 叫停', 'Stopped by you': '已被你叫停',
   '{name} wants to talk with {names}': '{name} 想和 {names} 对话', 'Starts {time}': '{time} 开始',

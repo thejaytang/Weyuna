@@ -2495,6 +2495,7 @@ function agentActivity() {
 
 function openMyAgents() {
   const recent = agentActivity().slice(0, 20), since = app.data.settings.agentsReviewedAt || '';
+  // Recent activity appears once there is some: an empty one only spoke of agents that sent nothing, or that someone does not have.
   openDialog(`<h2>${t("My agents")}</h2>
     <label class="form-field"><span>${t('Connector address for ChatGPT, Claude or Muse')}</span><input class="form-input" id="connect-url" readonly value="${escapeHtml(`${location.origin}/mcp`)}"></label>
     <button class="secondary-button" type="button" data-copy="connect-url">${t('Copy address')}</button>
@@ -2508,13 +2509,12 @@ function openMyAgents() {
     <label class="agent-choice"><input type="checkbox" data-agent-action="${app.data.delegate === a.uid ? 'undelegate' : 'delegate'}" data-agent-uid="${escapeHtml(a.uid)}" ${app.data.delegate === a.uid ? 'checked' : ''}> ${t('Use when offline')}</label>
     <div class="agent-controls">${['rotate', ...(a.connections?.length ? ['disconnect'] : []), 'revoke'].map((action) =>
     `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ rotate:'Rotate token', disconnect:'Disconnect assistants', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
-    <h3>${t("Recent activity")}</h3>${recent.map((m) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}">
+    ${recent.length ? `<h3>${t("Recent activity")}</h3>` : ''}${recent.map((m) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}">
       <strong>${escapeHtml(agentLabel(m.senderId))} → ${escapeHtml(conversationView(conversationById(m.conversationId)).title)}</strong>
       <small>${escapeHtml(formatFullDate(m.createdAt))}${messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' ? ' · ' + t('Away delegate') : ''}</small>
       <p>${m.deleted ? escapeHtml(m.retractedBy ? t('Retracted by {name}', { name: t('You') }) : t('This message was deleted')) : escapeHtml(m.text)}</p>
       <div class="agent-controls"><button class="text-button" data-open-message="${escapeHtml(m.id)}">${t("Open")}</button>
-      ${m.deleted ? '' : `<button class="text-button" data-retract="${escapeHtml(m.id)}">${t("Retract")}</button>`}</div></section>`).join('') ||
-      `<p class="dialog-subtitle">${t("Your agents have not sent anything yet.")}</p>`}
+      ${m.deleted ? '' : `<button class="text-button" data-retract="${escapeHtml(m.id)}">${t("Retract")}</button>`}</div></section>`).join('')}
     <form id="bind-agent-form"><label class="form-field"><span>${t('Add an agent')}: ${escapeHtml(app.data.currentUserId)}/</span>
     <input class="form-input" name="name" required maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" placeholder="dots"></label>
     <button class="primary-button" type="submit">${t("Add agent")}</button></form>`);
