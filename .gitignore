@@ -3,3 +3,5 @@ data/
 .DS_Store
 npm-debug.log*
 *.tmp
+# Walk-through screenshots written at the repository root
+/*.png

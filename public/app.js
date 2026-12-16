@@ -1859,7 +1859,7 @@ function openSaved() {
                 return `
                   <button class="saved-message" data-saved-conversation="${escapeHtml(message.conversationId)}" data-saved-message="${escapeHtml(message.id)}">
                     <p>${escapeHtml(previewForMessage(message))}</p>
-                    <small>${escapeHtml(view?.title || t('Conversation'))} · ${escapeHtml(formatFullDate(message.createdAt))}</small>
+                    <small>${escapeHtml(view?.title || t('Conversation'))} · ${escapeHtml(formatListTime(message.createdAt))}</small>
                   </button>`;
               })
               .join('')
