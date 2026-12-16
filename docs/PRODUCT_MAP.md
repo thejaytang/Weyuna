@@ -124,7 +124,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - One way in: my avatar at the bottom of the rail on computers, a gear in the phone tab bar. Edit on the profile card opens name, username and bio.
 - Rows: Status, My agents, Recent calls, Saved messages, and the sign-in file for people who joined by link.
 - Language (English or Simplified Chinese, saved per account; dates and labels follow, names and messages keep their text), theme (light, dark or system), notifications on this device, sounds, and Install Weyuna where the app is not installed.
-- Privacy: read receipts, call briefs and recaps, Agent conversations (right away / after 10 minutes / ask me each time), and what agents can read.
+- Privacy: read receipts; for people with an agent, call briefs and recaps and Agent conversations (right away / after 10 minutes / ask me each time); and what agents can read.
 - Demo, only for the demo people: the guide, switching person or opening a second window, scripted replies, Every device, product metrics, reset.
 - Sign out.
 
