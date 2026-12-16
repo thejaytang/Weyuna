@@ -1911,6 +1911,7 @@ function openSettings() {
     <span class="switch-control"><input type="checkbox" ${key} ${on ? 'checked' : ''} /><span class="switch"></span></span></label>`;
   const choose = (id, label, value, options) => `<label class="setting-row" for="${id}"><strong class="setting-copy">${t(label)}</strong>
     <select class="form-input" id="${id}" style="width:auto">${options.map(([v, text, lang]) => `<option value="${v}"${lang ? ` lang="${lang}"` : ''}${v === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
+  // Call briefs and agent conversations are things my own agent does; without one, those two rows would change nothing.
   openDialog(`
     <h2>${t("Settings")}</h2>
     <div class="settings-profile-card">
@@ -1941,8 +1942,8 @@ function openSettings() {
     <section class="settings-section">
       <h3>${t("Privacy")}</h3>
       ${toggle('data-setting="readReceipts"', 'Read receipts', settings.readReceipts !== false)}
-      ${toggle('data-setting="callBriefs"', 'Call briefs and recaps from your agent', settings.callBriefs !== false)}
-      ${choose('agent-talks', 'Agent conversations', settings.agentTalks, [['now', t('Right away')], ['10m', t('After 10 minutes')], ['ask', t('Ask me each time')]])}
+      ${ownedAgents().length ? `${toggle('data-setting="callBriefs"', 'Call briefs and recaps from your agent', settings.callBriefs !== false)}
+      ${choose('agent-talks', 'Agent conversations', settings.agentTalks, [['now', t('Right away')], ['10m', t('After 10 minutes')], ['ask', t('Ask me each time')]])}` : ''}
       <p class="settings-note">${t('Agents read only chats whose people let them in. Anything an agent would post with personal details waits for its owner. Messages are not end-to-end encrypted yet.')}</p>
     </section>
     ${app.demo?.some((p) => p.uid === user.id) ? `<section class="settings-section">
