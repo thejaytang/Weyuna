@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
+import { joined } from '../src/agents.js';
 
 const MINUTE = 60_000;
 const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), leo: 'l'.repeat(43), sora: 's'.repeat(43) };
@@ -70,7 +71,10 @@ test('a hand-off is a request: it opens when the other owner approves, by defaul
   assert.equal((await handOff()).status, 409);
   const dots = agent(await token(mia, 'mia/dots'));
   const say = () => dots('/conversations/chat-trip/messages', 'POST', { text: 'Shared pot?', negotiationId: n.id, clientMessageId: `t${Math.random()}` });
-  assert.equal((await say()).status, 409);
+  // An agent writing before the talk starts is told just that.
+  for (const response of [await say(), await dots(`/conversations/chat-trip/negotiations/${n.id}/conclude`, 'POST', { summary: 'Shared pot.' })]) {
+    assert.deepEqual([response.status, (await response.json()).error], [409, 'This talk has not started yet']);
+  }
 
   await store.expireNegotiations(Date.now() + 9 * MINUTE);
   assert.equal(talk(n.id).status, 'pending');
@@ -256,6 +260,69 @@ test('concluding leaves out anyone still only invited: the result is for those w
   assert.equal((await decide(sora, n.id, 'approve')).status, 404);
   await store.expireNegotiations(Date.now() + 11 * MINUTE);
   assert.deepEqual(talk(n.id).approvedBy.sort(), ['leo', 'mia']);
+});
+
+test('a talk an agent asks for never runs without its owner: it waits for them, and their decline withdraws it', async (t) => {
+  const { store, mia, leo, ava, token, mcp, talk, decide } = await fixture(t);
+  const muse = await token(leo, 'leo/muse');
+  await leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  await ava('/agents', 'POST', { action: 'create', name: 'pip' });
+  await leo('/settings', 'PATCH', { agentTalks: 'ask' });
+  for (const client of [mia, ava]) await client('/settings', 'PATCH', { agentTalks: 'now' });
+  const request = async (topic) => (await mcp(muse, 'request_talk', { chatId: 'chat-trip', people: ['mia', 'ava'], topic })).result.structuredContent.negotiation;
+  // Mia and Ava agreed at once, but Leo, whose agent asked, has not: it waits for him.
+  const asked = await request('Cabin chores');
+  assert.deepEqual([asked.status, asked.approvedBy.sort()], ['pending', ['ava', 'mia']]);
+  assert.equal((await decide(leo, asked.id, 'approve')).status, 200);
+  assert.equal(talk(asked.id).status, 'open');
+  // Declining his own agent's request withdraws it, however many would still take part; nothing comes back to him.
+  const again = await request('Sauna times');
+  const c = store.state.conversations.find((v) => v.id === 'chat-trip'), before = store.chatPrefs(c, 'leo').unread;
+  assert.equal((await decide(leo, again.id, 'decline')).status, 200);
+  assert.deepEqual([talk(again.id).status, talk(again.id).declinedBy, store.chatPrefs(c, 'leo').unread], ['declined', 'leo', before]);
+});
+
+test('whoever asked for a talk hears of a decline as unread, whether the others go on or it ends; nobody else does', async (t) => {
+  const { store, mia, leo, sora, ask, talk, decide } = await fixture(t);
+  await sora('/agents', 'POST', { action: 'create', name: 'kit' });
+  for (const client of [leo, sora]) await client('/settings', 'PATCH', { agentTalks: 'ask' });
+  const request = await ask('Who brings the sledges?', ['mia', 'sora']);
+  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
+  const c = store.state.conversations.find((v) => v.id === 'chat-trip');
+  const unread = () => ['mia', 'ava', 'leo', 'sora'].map((uid) => store.chatPrefs(c, uid).unread);
+  const before = unread();
+  await decide(leo, n.id, 'decline');
+  // The talk goes on between Mia and Sora, and names who declined.
+  assert.deepEqual([talk(n.id).status, talk(n.id).declinedBy, unread()], ['pending', 'leo', [before[0] + 1, before[1], before[2], before[3]]]);
+  await decide(sora, n.id, 'decline');
+  assert.deepEqual([talk(n.id).status, talk(n.id).declinedBy, unread()], ['declined', 'sora', [before[0] + 2, before[1], before[2], before[3]]]);
+});
+
+test('four people: two open it, a third joins by timer, the fourth declines, and the result needs exactly the three who joined', async (t) => {
+  const { store, ava, mia, leo, sora, token, agent, ask, talk, decide } = await fixture(t);
+  for (const [client, name] of [[sora, 'kit'], [ava, 'pip']]) await client('/agents', 'POST', { action: 'create', name });
+  await leo('/settings', 'PATCH', { agentTalks: 'now' });
+  await ava('/settings', 'PATCH', { agentTalks: 'ask' });
+  const request = await ask('Who does what on Saturday?', ['mia', 'sora', 'ava']);
+  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
+  assert.deepEqual([n.status, n.parties, n.approvedBy.sort(), Object.keys(n.approveAt)],
+    ['open', ['leo/muse', 'mia/dots', 'sora/kit', 'ava/pip'], ['leo', 'mia'], ['sora']]);
+  const [dots, kit, pip] = await Promise.all([[mia, 'mia/dots'], [sora, 'sora/kit'], [ava, 'ava/pip']].map(async ([owner, uid]) => agent(await token(owner, uid))));
+  const say = (a, text) => a('/conversations/chat-trip/messages', 'POST', { text, negotiationId: n.id, clientMessageId: text });
+  assert.equal((await say(dots, 'Mia cooks on Saturday.')).status, 201);
+  assert.deepEqual([(await say(kit, 'Sora cleans.')).status, (await say(pip, 'Ava drives.')).status], [409, 409]);
+  await store.expireNegotiations(Date.now() + 11 * MINUTE);
+  assert.equal((await say(kit, 'Sora cleans.')).status, 201);
+  const c = store.state.conversations.find((v) => v.id === 'chat-trip'), unread = store.chatPrefs(c, 'mia').unread;
+  assert.equal((await decide(ava, n.id, 'decline')).status, 200);
+  // The others go on in the order they were asked, the turns going round them; Mia, who handed it off, hears of the decline.
+  assert.deepEqual([talk(n.id).status, joined(store.state, talk(n.id)), store.chatPrefs(c, 'mia').unread],
+    ['open', ['leo/muse', 'mia/dots', 'sora/kit'], unread + 1]);
+  assert.equal((await say(pip, 'Ava drives.')).status, 404);
+  assert.equal((await kit(`/conversations/chat-trip/negotiations/${n.id}/conclude`, 'POST', { summary: 'Mia cooks, Sora cleans, Leo gets firewood.' })).status, 200);
+  assert.deepEqual(c.outcomes.find((o) => o.id === talk(n.id).outcomeId).required, ['leo', 'mia', 'sora']);
+  const seen = JSON.stringify(await (await ava('/bootstrap')).json());
+  for (const trace of [n.id, 'Mia cooks on Saturday.', 'Sora cleans.', 'Leo gets firewood', 'sora/kit']) assert.ok(!seen.includes(trace), trace);
 });
 
 test('handing off a request whose live talk you do not take part in reveals nothing: it starts your own', async (t) => {
