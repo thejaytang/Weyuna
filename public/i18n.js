@@ -91,7 +91,7 @@ export const zh = {
   'Microphone or camera is unavailable or permission was denied': '麦克风或摄像头不可用或未获授权',
   'Ringing...': '正在响铃…', 'Connecting...': '正在连接…', 'Could not connect media with {name}': '无法与 {name} 建立音视频连接',
   '{name} is calling': '{name} 来电', '{name} is video calling': '{name} 发起视频通话', 'Call declined': '对方已拒接', 'No answer': '无人接听', 'Call ended': '通话已结束', 'This call has ended': '通话已结束',
-  'Peer-to-peer on this network · nothing is recorded': '点对点传输 · 不会录制', 'Incoming call': '来电',
+  'Nothing is recorded': '不会录制', 'Incoming call': '来电',
   'Rotate token': '更换令牌', Revoke: '撤销', 
   'Shown once': '仅显示一次', 'Connect {uid}': '连接 {uid}', 'Copy this private token into your agent client. Open the account in a chat through Agents.': '请将此令牌复制到自己的 Agent 客户端，再到聊天的 Agent 设置中开放权限。',
   'Bearer token': '访问令牌', 
