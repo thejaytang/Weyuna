@@ -928,6 +928,8 @@ export class Store {
     const result = await this.commit('negotiation.changed', () => {
       (c.negotiations ||= []).push(n);
       this.openIfApproved(n);
+      // An owner who answers each request by hand has a decision waiting, so the chat turns unread for them, as for a result to confirm.
+      for (const uid of this.talkOwners(n)) if (!approvedBy.includes(uid) && !n.approveAt[uid]) this.bump(c, uid);
       return { ...n, conversationId: c.id };
     });
     this.demoTalk(c, n);
