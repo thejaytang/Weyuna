@@ -410,6 +410,52 @@ test('whoever started a talk can take it back while it waits; nobody else can st
   assert.ok(store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.length >= 3);
 });
 
+test('a request is handed off only by someone it asks: a bystander is refused, and either person a three-way request asks can', async (t) => {
+  const { store, ava, mia, leo, sora, token, agent, ask } = await fixture(t);
+  for (const [client, name] of [[sora, 'kit'], [ava, 'pip']]) await client('/agents', 'POST', { action: 'create', name });
+  const start = async (client, messageId, agentUid) => {
+    const r = await client('/conversations/chat-trip/negotiations', 'POST', { messageId, agentUid });
+    return [r.status, (await r.json()).negotiation?.parties];
+  };
+  const c = store.state.conversations.find((v) => v.id === 'chat-trip'), talks = () => c.negotiations.length;
+  // m-trip-pay asks Mia. Ava is refused, and nothing starts, so Mia's agent is not drawn into a talk Ava began.
+  const before = talks();
+  assert.deepEqual(await start(ava, 'm-trip-pay', 'ava/pip'), [403, undefined]);
+  assert.equal(talks(), before);
+  assert.equal((await start(mia, 'm-trip-pay', 'mia/dots'))[0], 201);
+  // A request to Mia and Sora: either may hand it off, Ava may not.
+  const both = await ask('Mia and Sora: who drives on Saturday?', ['mia', 'sora']);
+  assert.equal((await start(ava, both.id, 'ava/pip'))[0], 403);
+  assert.deepEqual(await start(sora, both.id, 'sora/kit'), [201, ['leo/muse', 'sora/kit', 'mia/dots']]);
+  const again = await ask('Mia and Sora: who cooks on Sunday?', ['mia', 'sora']);
+  assert.deepEqual(await start(mia, again.id, 'mia/dots'), [201, ['leo/muse', 'mia/dots', 'sora/kit']]);
+  // A request that mentions nobody asks everyone, so anyone may hand it off, and it draws in nobody else.
+  const anyone = await ask('Is anyone free to shop on Friday?', []);
+  assert.deepEqual(await start(ava, anyone.id, 'ava/pip'), [201, ['leo/muse', 'ava/pip']]);
+  // A reply answers someone; it is not a request.
+  const muse = agent(await token(leo, 'leo/muse'));
+  const reply = (await (await muse('/conversations/chat-trip/messages', 'POST', { text: 'Ava, I can shop.', mentions: ['ava'], replyToId: anyone.id, clientMessageId: 'r1' })).json()).message;
+  assert.equal((await start(ava, reply.id, 'ava/pip'))[0], 400);
+});
+
+test('an agent has at most three proposals waiting in a chat; answers make room, and a person proposing by hand is not held back', async (t) => {
+  const { store, mia, leo, token, agent } = await fixture(t);
+  await leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  const muse = agent(await token(leo, 'leo/muse'));
+  const body = (text) => ({ kind: 'plan', text, sourceId: 'm-trip-pay', people: ['mia'] });
+  const c = store.state.conversations.find((v) => v.id === 'chat-trip'), unread = () => store.chatPrefs(c, 'mia').unread, before = unread();
+  for (const n of [1, 2, 3]) assert.equal((await muse('/conversations/chat-trip/outcomes', 'POST', body(`Plan ${n}`))).status, 201);
+  // The fourth would turn Mia's chat unread once more; it waits until she answers one.
+  assert.equal((await muse('/conversations/chat-trip/outcomes', 'POST', body('Plan 4'))).status, 429);
+  assert.equal(unread(), before + 3);
+  const first = c.outcomes.find((o) => o.text === 'Plan 1');
+  await mia(`/conversations/chat-trip/outcomes/${first.id}`, 'PATCH', { action: 'decline' });
+  assert.equal((await muse('/conversations/chat-trip/outcomes', 'POST', body('Plan 4'))).status, 201);
+  // Leo by hand: twenty waiting at once is beyond what anyone does; only past that is he asked to wait.
+  for (let n = 0; n < 20; n++) assert.equal((await leo('/conversations/chat-trip/outcomes', 'POST', body(`By hand ${n}`))).status, 201);
+  assert.equal((await leo('/conversations/chat-trip/outcomes', 'POST', body('By hand 20'))).status, 429);
+});
+
 test('handing off a request whose live talk you do not take part in reveals nothing: it starts your own', async (t) => {
   const { mia, sora, ask } = await fixture(t);
   await sora('/agents', 'POST', { action: 'create', name: 'kit' });
