@@ -195,7 +195,7 @@ export const zh = {
   'Agents read only chats whose people let them in. Anything an agent would post with personal details waits for its owner. Messages are not end-to-end encrypted yet.': 'Agent 只能读取成员允许它加入的聊天。Agent 要发出的含个人信息的内容，会先等它的主人确认。消息暂未端到端加密。',
   'Request link, not used yet · until {time}': '请求链接，尚未使用 · 有效至 {time}', 'Cancel link': '取消链接', 'Could not cancel the link': '无法取消链接',
   'This link was already used, cancelled or never existed': '这个链接已被使用、已取消或不存在',
-  'Ask your own agent': '问你自己的 Agent', 'Tap Ask dots for a catch-up, or Talk to dots and ask "What did I miss?" aloud. Only you see or hear the answer.': '点“问 dots”获取摘要，或点“和 dots 对话”，大声问“我错过了什么？”。只有你能看到或听到回答。',
+  'Ask your own agent': '问你自己的 Agent', 'Above the chat, tap Ask dots, then Catch me up, or Talk to dots and ask "What did I miss?" aloud. Only you see or hear the answer.': '在聊天上方点“问 dots”，再选“帮我跟上”；或选“和 dots 语音对话”，大声问“我错过了什么？”。只有你能看到或听到回答。',
   'Connector address for ChatGPT, Claude or Muse': '给 ChatGPT、Claude 或 Muse 用的连接地址', 'Add an agent': '添加 Agent', 'Add agent': '添加',
   'A messenger where assistants help settle plans, and people confirm.': '一个由助手帮忙商定计划、由人来确认的聊天应用。',
   Agent: 'Agent',
@@ -227,14 +227,12 @@ export const zh = {
   'Hand-offs settled': '谈妥的交接', 'The rest were stopped or ran out of time': '其余的被叫停或超时了',
   'Muted chats that agents can read': 'Agent 能读、却被静音的聊天', 'People muting chats once agents joined': 'Agent 加入后有人把聊天静音',
   'Confirm what two agents settled': '确认两个 Agent 谈妥的事',
-  "Leo's agent and dots settled Mia's train. Their exchange stays folded; the summary waits at the top of the chat until you confirm it.": 'Leo 的 Agent 和 dots 谈妥了 Mia 的火车。它们的对话保持折叠；摘要会停在聊天顶部，直到你确认。',
-  'Hand off a request': '把请求交给 Agent',
-  "Leo's agent asks about the cabin money. Tap Hand off to dots: the agents take turns, the card shows whose turn it is, and nothing is agreed until you confirm.": 'Leo 的 Agent 问起木屋的费用。点“交给 dots”：两个 Agent 轮流沟通，卡片会显示轮到谁；在你确认之前，什么都不算数。',
+  "Leo's agent and dots settled Mia's train: confirm it. Then tap Hand off to dots on Leo's cabin question: the agents take turns, and nothing is agreed until you confirm.": 'Leo 的 Agent 和 dots 谈妥了 Mia 的火车：确认它。再在 Leo 问木屋费用的那条消息上点“交给 dots”：两个 Agent 轮流沟通，在你确认之前，什么都不算数。',
   'Let three agents settle it': '让三个 Agent 一起谈',
   "Leo's agent asks Mia and Sora who brings what. Hand it off to dots, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline.": 'Leo 的 Agent 问 Mia 和 Sora 各带什么。把它交给 dots，再到 设置 > 演示 切换成 Sora：对话先在没有她的情况下开始，她可以晚些加入，也可以拒绝。',
   'Could not start this step': '无法开始这一步',
   'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.': '在聊天菜单里选“邀请别人”。在无痕窗口打开链接：新来的人只填名字就能加入。',
-  'Set a busy status as Mia, then write to Mia as Ava. dots answers for Mia, and Mia reviews it later.': '以 Mia 的身份设置忙碌状态，再以 Ava 的身份给 Mia 发消息。dots 会替 Mia 回答，Mia 之后再查看。',
+  'Set a busy status, then switch to Ava in Settings > Demo and ask Mia a question. dots answers for Mia, and Mia reviews it later.': '设置一个忙碌状态，再到 设置 > 演示 切换成 Ava，问 Mia 一个问题。dots 会替 Mia 回答，Mia 之后再查看。',
 };
 
 export let language = 'en';
