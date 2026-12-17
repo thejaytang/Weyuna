@@ -1733,8 +1733,11 @@ function openDialog(markup) {
   // A dialog starts at its top, also when it opens from a scrolled one (the guide from the end of Settings) or was closed while
   // scrolled; the same one redrawn keeps its place.
   if (title?.textContent !== was) elements.dialog.scrollTop = 0;
+  syncDialogBand();
   hydrateIcons(elements.dialogContent);
 }
+
+function syncDialogBand() { elements.dialog.classList.toggle('is-scrolled', elements.dialog.scrollTop > 0); }
 
 function closeDialog() {
   if (elements.dialog.open) elements.dialog.close();
@@ -3273,9 +3276,12 @@ function bindStaticEvents() {
     closePopover();
   });
 
+  // A click on the backdrop closes the dialog; one on the band behind the close button does not.
   elements.dialog.addEventListener('click', (event) => {
-    if (event.target === elements.dialog) closeDialog();
+    const r = elements.dialog.getBoundingClientRect(), inside = event.clientY >= r.top && event.clientY <= r.bottom && event.clientX >= r.left && event.clientX <= r.right;
+    if (event.target === elements.dialog && !inside) closeDialog();
   });
+  elements.dialog.addEventListener('scroll', syncDialogBand, { passive: true });
   element('dialog-close').addEventListener('click', closeDialog);
   elements.dialog.addEventListener('close', () => {
     if (elements.dialog.open) return;

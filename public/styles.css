@@ -1311,6 +1311,8 @@ button:disabled {
 .app-dialog { width: min(520px, calc(100vw - 28px)); max-height: min(740px, calc(100dvh - 36px)); padding: 0; overflow: auto; color: var(--text); border: 1px solid var(--border); border-radius: 20px; background: var(--surface-raised); box-shadow: var(--shadow-lg); }
 .app-dialog::backdrop { background: rgb(28 25 20 / 32%); backdrop-filter: blur(4px); }
 .dialog-close { position: sticky; z-index: 3; top: 14px; float: right; margin: 14px 14px -52px 0; background: var(--surface-hover); box-shadow: none; }
+/* Once a dialog scrolls, its close button sits on a band of the dialog's own colour instead of floating over the content. */
+.app-dialog.is-scrolled::before { content: ''; position: sticky; z-index: 2; top: 0; display: block; height: 62px; margin-bottom: -62px; border-bottom: 1px solid var(--border); background: var(--surface-raised); }
 .dialog-content { padding: 26px 28px 28px; }
 .dialog-kicker { display: block; margin-bottom: 4px; color: var(--text-faint); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .dialog-content h2 { margin: 0; padding-right: 36px; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
@@ -1343,6 +1345,8 @@ button:disabled {
   max-height: 260px;
   overflow-y: auto;
 }
+/* Create stays at the sheet's bottom edge while the form above it is taller than the screen. */
+#new-conversation-form .dialog-actions { position: sticky; z-index: 1; bottom: 0; padding: 12px 0; background: var(--surface-raised); }
 
 .member-option {
   display: flex;
