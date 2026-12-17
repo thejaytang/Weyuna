@@ -128,7 +128,7 @@ const app = {
   searchVersion: 0,
   dialogDraft: null,
   eventSource: null,
-  reconnectNotice: false,
+  reconnecting: false,
   call: null,
   callTimer: null,
   recording: null,
@@ -212,7 +212,8 @@ function replySpeed(a) {
   return [!a.online && t('Not connected'), speed].filter(Boolean).join(' · ');
 }
 
-// For a direct chat: the other person's note, and who answers for them while they are away.
+// For a direct chat: the other person's note, and who answers for them while they are away. Who answers comes first:
+// a narrow header cuts the end, and that is the part a person can act on.
 function presenceLine(c) {
   if (c.type !== 'direct') return null;
   const other = userById(c.memberIds.find((uid) => uid !== app.data.currentUserId));
@@ -220,10 +221,11 @@ function presenceLine(c) {
   const st = activeStatus(other);
   const base = st ? statusText(st) : t(other.online ? 'online' : 'offline');
   const delegate = app.data.agents.find((a) => a.ownerUid === other.id && a.delegate && c.openAgents?.includes(a.uid));
-  return delegate && (!other.online || st?.busy) ? [base, t('{name} answers for now', { name: agentLabel(delegate.uid) }), replySpeed(delegate)].filter(Boolean).join(' · ') : base;
+  return delegate && (!other.online || st?.busy) ? [t('{name} answers for now', { name: agentLabel(delegate.uid) }), base, replySpeed(delegate)].filter(Boolean).join(' · ') : base;
 }
 
-const TIER_ABILITIES = { reply: 'Answers when mentioned', speak: 'Also speaks on its own in chats it joined', contact: 'Can also ask to join chats with people its owner knows' };
+// One wording per tier wherever it shows (My agents, the consent page, the profile), so it speaks of the owner, not of "you".
+const TIER_ABILITIES = { reply: 'Answers only when someone asks it', speak: 'Also speaks up in chats opened to it', contact: 'Also starts chats with people its owner knows' };
 
 function openAgentProfile(uid) {
   const a = app.data.agents.find((v) => v.uid === uid);
@@ -420,11 +422,12 @@ async function api(path, options = {}) {
   if (options.body && !(options.body instanceof FormData)) {
     headers.set('content-type', 'application/json');
   }
+  // The browser's own words for a lost connection ("Failed to fetch", "Load failed") never reach the person.
   const response = await fetch(path, {
     ...options,
     headers,
     body: options.body && !(options.body instanceof FormData) ? JSON.stringify(options.body) : options.body,
-  });
+  }).catch(() => { throw Object.assign(new Error('Could not reach Weyuna. Check the connection and try again.'), { offline: true }); });
   const isJson = response.headers.get('content-type')?.includes('application/json');
   const data = isJson ? await response.json() : null;
   if (!response.ok) {
@@ -437,6 +440,8 @@ async function api(path, options = {}) {
 
 function showToast(message, type = 'success') {
   message = t(message);
+  // The same words twice say nothing new: the newer toast replaces the older.
+  [...elements.toastStack.children].find((v) => v.textContent === message)?.remove();
   const toast = document.createElement('div');
   toast.className = `toast${type === 'error' ? ' is-error' : ''}`;
   toast.innerHTML = `${icon(type === 'error' ? 'alert' : 'check-circle')}<span>${escapeHtml(message)}</span>`;
@@ -450,7 +455,8 @@ async function safely(action, fallbackMessage = 'The action could not be complet
     return await action();
   } catch (error) {
     console.error(fallbackMessage, error);
-    showToast(error.message || fallbackMessage, 'error');
+    // Offline, the connection line already says so; whatever was being sent stays where it was (a message stays in the box).
+    if (!(error.offline && !navigator.onLine)) showToast(error.message || fallbackMessage, 'error');
     return null;
   }
 }
@@ -1519,8 +1525,13 @@ function connectEvents() {
     clearTimeout(app.typingTimer);
     app.typingTimer = setTimeout(() => { elements.typing.hidden = true; }, 4500);
   });
-  // The server's clock when the stream opened, so a call's ring window does not depend on this device's clock.
-  app.eventSource.addEventListener('ready', (event) => { app.clockSkew = Date.parse(JSON.parse(event.data).connectedAt) - Date.now(); });
+  // The server's clock when the stream opened, so a call's ring window does not depend on this device's clock; and an open
+  // stream means live updates are back.
+  app.eventSource.addEventListener('ready', (event) => {
+    app.clockSkew = Date.parse(JSON.parse(event.data).connectedAt) - Date.now();
+    app.reconnecting = false;
+    showConnection();
+  });
   app.eventSource.addEventListener('call.signal', (event) => onCallSignal(JSON.parse(event.data)));
   app.eventSource.addEventListener('state', (event) => {
     try {
@@ -1567,20 +1578,15 @@ function connectEvents() {
         api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}`, { method: 'PATCH', body: { read: true } })
           .catch((error) => console.error('Could not acknowledge update', error));
       }
-      // The footer speaks only while live updates are down.
-      document.querySelector('.sidebar-footer').hidden = true;
-      app.reconnectNotice = false;
     } catch (error) {
       console.error('Could not process real-time update', error);
     }
   });
   app.eventSource.onerror = () => {
-    document.querySelector('.sidebar-footer').hidden = false;
-    if (!app.reconnectNotice) {
-      api('/api/bootstrap').catch((error) => { if (error.status === 401) location.reload(); });
-      showToast('Live updates are reconnecting', 'error');
-      app.reconnectNotice = true;
-    }
+    if (app.reconnecting) return;
+    api('/api/bootstrap').catch((error) => { if (error.status === 401) location.reload(); });
+    app.reconnecting = true;
+    showConnection();
   };
 }
 
@@ -2125,17 +2131,22 @@ function syncBadge() {
   else navigator.clearAppBadge?.().catch(() => {});
 }
 
+// One line at the top says the connection is down, for as long as it is, on every device: offline while the device is, else
+// reconnecting while live updates are. It is announced once when it appears.
+function showConnection() {
+  const down = !navigator.onLine ? t('You are offline') : app.reconnecting ? t('Reconnecting…') : '';
+  if (down && down !== elements.app.dataset.offlineText) elements.liveRegion.textContent = down;
+  elements.app.dataset.offlineText = down;
+  document.documentElement.toggleAttribute('data-offline', !!down);
+}
+
 function bindApp() {
   keepFocusAcrossRenders();
   addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); app.installPrompt = event; });
   addEventListener('appinstalled', () => { app.installPrompt = null; showToast('Weyuna is installed'); });
-  const online = () => {
-    elements.app.dataset.offlineText = t('You are offline');
-    document.documentElement.toggleAttribute('data-offline', !navigator.onLine);
-  };
-  addEventListener('online', online);
-  addEventListener('offline', online);
-  online();
+  addEventListener('online', showConnection);
+  addEventListener('offline', showConnection);
+  showConnection();
   navigator.serviceWorker?.addEventListener('message', (event) => {
     if (event.data?.openConversation && conversationById(event.data.openConversation)) selectConversation(event.data.openConversation);
   });
@@ -2544,7 +2555,7 @@ function openRoomAgents() {
     <form id="room-agents-form">${own.map((a) => `<label class="agent-choice">
       <input type="checkbox" name="open" value="${escapeHtml(a.uid)}" ${active.includes(a.uid) || requests.some((r) => r.uid === a.uid && r.status === 'pending') ? 'checked' : ''}> ${escapeHtml(agentLabel(a.uid))}${status(a.uid)}</label>`).join('')}
     ${approver !== app.data.currentUserId ? `<p class="dialog-subtitle">${escapeHtml(t('{name} approves agents joining this chat.', { name: userById(approver)?.name || approver }))}</p>` : ''}
-    ${c.type === 'group' && c.ownerUid === app.data.currentUserId ? `<label class="agent-choice"><input type="checkbox" name="delegation" ${c.allowDelegatedReplies ? 'checked' : ''}>${t("Allow offline delegates to reply without a mention")}</label>` : ''}
+    ${c.type === 'group' && c.ownerUid === app.data.currentUserId ? `<label class="agent-choice"><input type="checkbox" name="delegation" ${c.allowDelegatedReplies ? 'checked' : ''}>${t("Allow away delegates to reply without a mention")}</label>` : ''}
     <div class="dialog-actions"><button type="button" class="secondary-button" data-my-agents>${t("My agents")}</button>
     <button class="primary-button" type="submit">${t("Save access")}</button></div></form>`);
 }
@@ -2569,8 +2580,8 @@ function openMyAgents() {
     ${a.links?.map((l) => `<div class="agent-link"><small>${escapeHtml(t('Request link, not used yet · until {time}', { time: formatFullDate(l.expiresAt) }))}</small><p>${escapeHtml(l.text)}</p>
       <button class="text-button danger" data-cancel-link="${escapeHtml(l.id)}">${t('Cancel link')}</button></div>`).join('') ?? ''}
     <label class="form-field"><span>${t("What it may do without asking you")}</span><select class="form-input" data-agent-tier="${escapeHtml(a.uid)}">${['reply', 'speak', 'contact'].map((v) =>
-      `<option value="${v}" ${a.tier === v ? 'selected' : ''}>${t(({ reply: 'Answer only when someone asks it', speak: 'Also speak up in chats you opened to it', contact: 'Also start chats with people you know' })[v])}</option>`).join('')}</select></label>
-    <label class="agent-choice"><input type="checkbox" data-agent-action="${app.data.delegate === a.uid ? 'undelegate' : 'delegate'}" data-agent-uid="${escapeHtml(a.uid)}" ${app.data.delegate === a.uid ? 'checked' : ''}> ${t('Use when offline')}</label>
+      `<option value="${v}" ${a.tier === v ? 'selected' : ''}>${t(TIER_ABILITIES[v])}</option>`).join('')}</select></label>
+    <label class="agent-choice"><input type="checkbox" data-agent-action="${app.data.delegate === a.uid ? 'undelegate' : 'delegate'}" data-agent-uid="${escapeHtml(a.uid)}" ${app.data.delegate === a.uid ? 'checked' : ''}> ${t('Use when away')}</label>
     <div class="agent-controls">${['rotate', ...(a.connections?.length ? ['disconnect'] : []), 'revoke'].map((action) =>
     `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ rotate:'Rotate token', disconnect:'Disconnect assistants', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
     ${recent.length ? `<h3>${t("Recent activity")}</h3>` : ''}${recent.map((m) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}">
@@ -3329,7 +3340,8 @@ function bindStaticEvents() {
     const control = event.target.closest('[data-agent-action]');
     if (control) {
       const { agentUid: uid, agentAction: action } = control.dataset;
-      if (['revoke', 'rotate'].includes(action) && !window.confirm(t('Invalidate the current token for {uid}?', { uid }))) return;
+      if (action === 'rotate' && !window.confirm(t('Invalidate the current token for {uid}?', { uid }))) return;
+      if (action === 'revoke' && !window.confirm(t('Revoke {name}? It leaves every chat and can no longer act for you.', { name: agentLabel(uid) }))) return;
       if (action === 'disconnect' && !window.confirm(t('Disconnect every assistant acting as {uid}?', { uid }))) return;
       return void safely(() => applyAgentAction({ uid, action }));
     }
@@ -3625,8 +3637,8 @@ async function initialize() {
         localStorage.removeItem('weyuna.key');
       }
       const people = await demo;
-      if (navigator.language?.startsWith('zh')) setLanguage('zh-CN');
-      elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>Weyuna · Human + Agent</strong>
+      if (navigator.language?.startsWith('zh')) { setLanguage('zh-CN'); document.documentElement.lang = 'zh-CN'; }
+      elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>Weyuna · ${t('Human + Agent')}</strong>
         ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
         <span class="demo-people">${people.map((p) => `<a class="primary-button" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
         <label class="${people ? 'secondary-button' : 'primary-button'} login-key">${t("Choose sign-in file")}<input type="file" id="login-key" accept=".key"></label>
@@ -3638,11 +3650,11 @@ async function initialize() {
           if (file.size > 256) throw new Error('Choose a Weyuna .key file');
           await api('/api/login', { method: 'POST', body: { key: (await file.text()).trim() } });
           location.reload();
-        } catch (err) { element('login-error').textContent = err.message; e.target.value = ''; }
+        } catch (err) { element('login-error').textContent = t(err.message); e.target.value = ''; }
       });
       return;
     }
-    if (!navigator.onLine || error instanceof TypeError) {
+    if (!navigator.onLine || error.offline) {
       elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64" />
         <strong>${t('You are offline')}</strong><span>${t('Weyuna opens when this device is back online.')}</span>
         <button class="primary-button" id="retry-boot">${t('Try again')}</button>`;

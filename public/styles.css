@@ -471,16 +471,6 @@ button:disabled {
 .reaction-picker-menu button:hover {
   background: var(--surface-hover);
 }
-.sidebar-footer { display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 18px; color: var(--text-faint); font-size: 12px; border-top: 1px solid var(--border); }
-
-
-.sync-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--success);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 11%, transparent);
-}
 
 .chat-pane {
   position: relative;
@@ -628,6 +618,8 @@ button:disabled {
   color: var(--text-faint);
 }
 
+/* Close already clears the search, so the browser's own clear button would be a second ✕ beside it. */
+.chat-search-bar input::-webkit-search-cancel-button { display: none; }
 .chat-search-bar input {
   flex: 1;
   min-width: 0;
@@ -2010,7 +2002,6 @@ a.secondary-button { color:var(--text); }
 .details-pane { background: var(--surface-raised); }
 /* People are round, groups and channels are rounded squares, agents are small squares. */
 .avatar.round, :is(.chat-identity, .contact-card, .member-option, .call-log-row, .settings-profile-card, .details-hero, .contact-profile) .avatar.round { border-radius: 50%; }
-@media (max-width: 820px) { .sidebar-footer { display: none; } }
 
 /* Voice mode: talking to my own agent. The orb follows my voice while listening, breathes while thinking, pulses while speaking. */
 .voice-screen { --level:0; position:fixed; z-index:100; inset:0; display:flex; flex-direction:column; align-items:center; gap:18px; padding:22px 22px 26px; overflow:hidden; color:#fff;
@@ -2084,10 +2075,15 @@ body { overscroll-behavior: none; }
   .toast-stack { bottom: calc(var(--tabbar) + 12px); }
   .incoming-call { right: 12px; bottom: calc(var(--tabbar) + 12px); left: 12px; }
 }
-[data-offline] .app-shell::before { position:fixed; z-index:90; top:calc(10px + var(--call-bar, env(safe-area-inset-top))); left:50%; padding:6px 14px; color:var(--bg); font-size:13px; font-weight:600; border-radius:999px; background:var(--text); content:attr(data-offline-text); transform:translateX(-50%); pointer-events:none; }
+/* While the connection is down, a line across the top says so (offline, or reconnecting) and moves the app down, as the call bar
+   does, so it covers nothing. A call's own bar takes the place first. */
+:root[data-offline]:not(:has(#call-return:not([hidden]))) { --call-bar: calc(28px + env(safe-area-inset-top)); }
+:root[data-offline]:not(:has(#call-return:not([hidden]))) .app-shell::before { position:fixed; z-index:90; top:0; right:0; left:0; display:flex; align-items:center; justify-content:center; height:var(--call-bar); padding-top:env(safe-area-inset-top); color:var(--bg); font-size:13px; font-weight:600; background:var(--text); content:attr(data-offline-text); pointer-events:none; }
 a.setting-row { color: inherit; text-decoration: none; }
-/* Phones: dialogs are bottom sheets, as on iOS and Android; typing @ replaces the mention button. */
+/* Phones: dialogs are bottom sheets, as on iOS and Android, and chat details are a page of their own, with no sliver of the chat
+   beside them; typing @ replaces the mention button. */
 @media (max-width: 560px) {
+  .details-pane { left: 0; width: auto; border-left: 0; }
   .app-dialog { width: 100%; max-width: 100%; max-height: calc(100dvh - env(safe-area-inset-top) - 24px); margin: auto 0 0; padding-bottom: env(safe-area-inset-bottom); border-width: 1px 0 0; border-radius: 22px 22px 0 0; }
   .app-dialog[open] { animation: sheet-in 0.22s ease-out; }
 }
