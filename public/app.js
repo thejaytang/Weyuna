@@ -889,7 +889,7 @@ function outcomeState(o) {
 
 function outcomeMeta(o) {
   // A task its owner finished names them once, in "Done by".
-  return [o.assignee && !(o.status === 'done' && o.doneBy === o.assignee) && t('Owner: {name}', { name: personName(o.assignee) }),
+  return [o.assignee && !(o.status === 'done' && o.doneBy === o.assignee) && (o.assignee === app.data.currentUserId ? t('Owner: you') : t('Owner: {name}', { name: personName(o.assignee) })),
     o.due && t(o.kind === 'task' ? 'Due {time}' : 'When: {time}', { time: formatFullDate(o.due) })].filter(Boolean).join(' · ');
 }
 
@@ -919,7 +919,7 @@ function renderOutcome(o) {
   return `<section class="outcome is-${o.status}${overdue ? ' is-overdue' : ''}" aria-label="${t(OUTCOME_LABELS[o.kind])}">
     <header><span class="outcome-kind">${icon('check-circle')}${t(OUTCOME_LABELS[o.kind])}</span><small>${escapeHtml(outcomeState(o))}</small></header>
     <p class="outcome-text">${escapeHtml(o.text)}</p>
-    <p class="outcome-meta">${escapeHtml([outcomeMeta(o), !o.negotiationId && t('Proposed by {name}', { name: actorName(o.proposedBy) })].filter(Boolean).join(' · '))}</p>
+    <p class="outcome-meta">${escapeHtml([outcomeMeta(o), !o.negotiationId && (o.proposedBy === app.data.currentUserId ? t('Proposed by you') : t('Proposed by {name}', { name: actorName(o.proposedBy) }))].filter(Boolean).join(' · '))}</p>
     ${actions ? `<div class="outcome-actions">${actions}</div>` : ''}
   </section>`;
 }
