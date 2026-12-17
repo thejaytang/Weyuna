@@ -646,11 +646,7 @@ function renderHeader() {
   // What this chat is waiting on me to confirm stays in view until I answer it.
   const waiting = waitingOnMe(conversation);
   elements.pinnedStrip.hidden = !waiting.length;
-  if (waiting.length) {
-    element('pinned-title').textContent = waitingTitle(waiting.length);
-    elements.pinnedPreview.textContent = waiting.at(-1).text;
-    elements.pinnedStrip.dataset.outcomeId = waiting.at(-1).id;
-  }
+  if (waiting.length) element('pinned-title').textContent = waitingTitle(waiting.length);
   // A call I can join here: the call button reads Join (it joins as the call is) and the video button steps aside.
   const live = joinableCall(conversation.id), voice = element('voice-call-button');
   voice.disabled = element('video-call-button').disabled = conversation.type === 'channel';
@@ -1266,11 +1262,15 @@ function renderMessages({ scroll = false } = {}) {
 }
 
 // The banner stands in for Confirm buttons scrolled out of view; with all of them on screen it would only repeat the card.
+// It shows the latest card out of view, so with several waiting, View never leads to the one already on screen.
 function syncPinned() {
   const box = elements.messageScroller.getBoundingClientRect();
   const off = [...elements.messageFlow.querySelectorAll('[data-outcome-action="confirm"]')]
-    .filter((b) => { const r = b.getBoundingClientRect(); return r.bottom <= box.top || r.top >= box.bottom; });
-  elements.pinnedStrip.hidden = !off.length;
+    .filter((b) => { const r = b.getBoundingClientRect(); return r.bottom <= box.top || r.top >= box.bottom; }).at(-1);
+  elements.pinnedStrip.hidden = !off;
+  if (!off) return;
+  elements.pinnedStrip.dataset.outcomeId = off.dataset.outcomeId;
+  elements.pinnedPreview.textContent = off.closest('.outcome').querySelector('.outcome-text').textContent;
 }
 
 function scrollToLatest() {
