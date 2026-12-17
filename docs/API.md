@@ -466,11 +466,17 @@ Signed in, local demo only. Product metrics over the last 7 days, computed from 
   "window": "7 days",
   "northStar": { "name": "Agreed outcomes per active chat", "value": 0.5, "agreed": 1, "activeChats": 2 },
   "timeToAgreementMinutes": 42,
+  "talks": { "requested": 4, "opened": 3, "declined": 1, "timeToOpenMinutes": 10 },
   "guardrails": { "agentSharePercent": 20, "retractedPercent": 0, "heldPercent": 0, "agentOutcomesDeclinedPercent": 0, "negotiationsSettledPercent": 100, "mutedWithAgentsPercent": 0 }
 }
 ```
 
-A guardrail is `null` when there is nothing to divide by.
+- `timeToAgreementMinutes`: median, from the message an outcome is about (or the talk request, for a talk with only a subject) to everyone confirming.
+- `talks`: agent talks requested in the window; how many opened (two owners joined, one of them the person who asked); how many at least one invited person declined; the median minutes from request to first opening.
+- `heldPercent`: held agent messages, including talk turns, out of all agent messages in direct chats and groups. Talk turns never count as chat messages in `agentSharePercent`.
+- `negotiationsSettledPercent`: of the talks that opened and have ended, those concluded. Requests that never opened (declined, or expired while waiting) do not count.
+
+A guardrail or median is `null` when there is nothing to count. The route returns only counts, percentages and minutes for the whole server: no text, names or IDs.
 
 ## Public mode
 
