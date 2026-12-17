@@ -212,7 +212,8 @@ function replySpeed(a) {
   return [!a.online && t('Not connected'), speed].filter(Boolean).join(' · ');
 }
 
-// For a direct chat: the other person's note, and who answers for them while they are away.
+// For a direct chat: the other person's note, and who answers for them while they are away. Who answers comes first:
+// a narrow header cuts the end, and that is the part a person can act on.
 function presenceLine(c) {
   if (c.type !== 'direct') return null;
   const other = userById(c.memberIds.find((uid) => uid !== app.data.currentUserId));
@@ -220,7 +221,7 @@ function presenceLine(c) {
   const st = activeStatus(other);
   const base = st ? statusText(st) : t(other.online ? 'online' : 'offline');
   const delegate = app.data.agents.find((a) => a.ownerUid === other.id && a.delegate && c.openAgents?.includes(a.uid));
-  return delegate && (!other.online || st?.busy) ? [base, t('{name} answers for now', { name: agentLabel(delegate.uid) }), replySpeed(delegate)].filter(Boolean).join(' · ') : base;
+  return delegate && (!other.online || st?.busy) ? [t('{name} answers for now', { name: agentLabel(delegate.uid) }), base, replySpeed(delegate)].filter(Boolean).join(' · ') : base;
 }
 
 const TIER_ABILITIES = { reply: 'Answers when mentioned', speak: 'Also speaks on its own in chats it joined', contact: 'Can also ask to join chats with people its owner knows' };
