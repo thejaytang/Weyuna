@@ -179,7 +179,8 @@ function agentLabel(uid) {
 
 function speaker(message) {
   const sender = userById(message.senderId);
-  const reason = sender?.ownerUid && messageById(message.replyToId)?.delivery?.[sender.id];
+  // Only a reply has a message to look up; without one, the lookup would scan every message.
+  const reason = sender?.ownerUid && message.replyToId && messageById(message.replyToId)?.delivery?.[sender.id];
   return speakerView(sender, app.data.currentUserId, sender?.ownerUid && userById(sender.ownerUid), reason);
 }
 
@@ -314,10 +315,13 @@ function formatNumber(value) {
   return new Intl.NumberFormat(language, { notation: value >= 10_000 ? 'compact' : 'standard' }).format(value);
 }
 
+// One formatter per language: making one costs far more than using it, and a long chat shows a time on every message.
+const timeFormats = new Map();
 function formatTime(iso) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' }).format(date);
+  if (!timeFormats.has(language)) timeFormats.set(language, new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' }));
+  return timeFormats.get(language).format(date);
 }
 
 function formatListTime(iso) {
@@ -688,7 +692,7 @@ function assistAgent(c) {
 // Once answered, the private note names the agent, says only I see it, shows what it was about and dismisses both;
 // the request line stays only for a question in my own words.
 function renderAssistRequest(m) {
-  const target = messageById(m.assist.targetId ?? m.assist.sourceId), answered = app.data.messages.some((v) => v.replyToId === m.id);
+  const about = m.assist.targetId ?? m.assist.sourceId, target = about && messageById(about), answered = app.data.messages.some((v) => v.replyToId === m.id);
   if (answered && m.assist.kind !== 'ask') return '';
   return `<div class="assist-request" id="message-${escapeHtml(m.id)}">${icon('lock')}
     <span>${escapeHtml(t(ASSIST_ASKED[m.assist.kind], { uid: agentLabel(m.assist.agentUid) }))}${answered ? '' : ` · ${t('waiting')}`}</span>

@@ -86,6 +86,9 @@ async function serveStatic(response, pathname) {
   response.end(body);
 }
 
+// What one event sends each person, built once however many devices they have open: a snapshot depends only on who it is for.
+const statePerPerson = new WeakMap();
+
 function createEventStream(request, response, store) {
   const uid = store.viewer;
   store.connections.set(uid, (store.connections.get(uid) || 0) + 1);
@@ -102,10 +105,14 @@ function createEventStream(request, response, store) {
       if (event.payload.to.includes(uid)) response.write(`event: ${event.type}\ndata: ${JSON.stringify({ ...event.payload, to: undefined })}\n\n`);
       return;
     }
-    const state = store.snapshot(uid);
-    const m = event.type === 'message.created' && state.messages.find((v) => v.id === event.payload?.id);
-    response.write(`event: state\ndata: ${JSON.stringify({ type: m ? event.type : 'refresh', state,
-      payload: m ? { id: m.id, conversationId: m.conversationId, senderId: m.senderId } : null })}\n\n`);
+    const sent = statePerPerson.get(event) ?? statePerPerson.set(event, new Map()).get(event);
+    if (!sent.has(uid)) {
+      const state = store.snapshot(uid);
+      const m = event.type === 'message.created' && state.messages.find((v) => v.id === event.payload?.id);
+      sent.set(uid, `event: state\ndata: ${JSON.stringify({ type: m ? event.type : 'refresh', state,
+        payload: m ? { id: m.id, conversationId: m.conversationId, senderId: m.senderId } : null })}\n\n`);
+    }
+    response.write(sent.get(uid));
   });
   store.emit('presence');
   const heartbeat = setInterval(() => response.write(': heartbeat\n\n'), 20_000);
