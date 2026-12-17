@@ -1850,7 +1850,10 @@ button:disabled {
 .negotiation header small { color:var(--text-soft); font-size:13px; }
 .negotiation-summary { margin:8px 0 0; font-weight:600; }
 
-.negotiation-actions { display:flex; gap:10px; align-items:center; margin-top:8px; }
+.negotiation-actions { display:flex; flex-wrap:wrap; gap:14px 10px; align-items:center; margin-top:8px; }
+/* What I can do comes first and Show exchange last, so on a narrow screen the toggle moves to its own row instead of breaking
+   onto two lines; the row gap keeps the rows' 44px touch bands apart. */
+.negotiation-actions button { white-space:nowrap; }
 .negotiation-exchange { margin:12px 0 0; padding:12px 0 0 20px; border-top:1px solid var(--border); display:grid; gap:8px; font-size:14px; color:var(--text-soft); }
 
 .negotiation-exchange time { margin-left:6px; color:var(--text-faint); font-size:12px; }
