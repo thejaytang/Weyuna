@@ -860,7 +860,8 @@ export class Store {
 
   async startNegotiation(id, input) {
     const c = this.getConversation(id), s = this.state;
-    const topic = s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted);
+    // Only a message the whole chat reads: a turn or a private note would hand its text to the new talk's agents.
+    const topic = s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
     const theirs = topic && s.agents.find((a) => a.uid === topic.senderId && !a.revoked);
     // Both people must be in the chat: an agent only negotiates where its owner can watch and step in.
     if (!theirs || theirs.ownerUid === this.viewer || !c.memberIds.includes(theirs.ownerUid)) {
@@ -902,6 +903,10 @@ export class Store {
     const subject = !topic && typeof input.topic === 'string' ? input.topic.trim() : '';
     if (!topic && (!subject || subject.length > 200)) throw new HttpError(400, 'Give messageId or a topic (1-200)');
     if (topic && this.liveTalkOn(c, topic, a.uid)) throw new HttpError(409, 'A negotiation is already open for this message');
+    // Each request asks people by their own setting, so one agent keeps at most three talks it asked for going in a chat.
+    if ((c.negotiations || []).filter((n) => LIVE.includes(n.status) && n.startedBy === a.ownerUid && n.parties[0] === a.uid).length >= 3) {
+      throw new HttpError(429, 'Three talks you asked for are still waiting or going on in this chat; wait until one ends');
+    }
     return this.requestTalk(c, { parties: [a.uid, ...parties], startedBy: a.ownerUid, topicId: topic?.id, subject, approvedBy: [] });
   }
 
@@ -1102,7 +1107,11 @@ export class Store {
     const a = s.agents.find((v) => v.uid === held.senderId && v.ownerUid === this.viewer);
     if (!a || !held.held || held.deleted) throw new HttpError(404, 'Nothing is held here');
     if (!['send', 'discard'].includes(action)) throw new HttpError(400, 'action must be send or discard');
-    const c = this.getConversation(held.conversationId);
+    const c = this.getConversation(held.conversationId), n = held.negotiationId && negotiationOf(c, held.negotiationId);
+    // A held turn goes out only while its talk is open and its agent still takes part, as any turn would.
+    if (action === 'send' && held.negotiationId && (n?.status !== 'open' || !joined(s, n).includes(a.uid))) {
+      throw new HttpError(409, 'This talk is no longer open');
+    }
     if (action === 'send') await this.commit('message.created', () => {
       const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId ?? null,
         mentions: held.mentions || [], ...(held.negotiationId ? { negotiationId: held.negotiationId } : {}),
