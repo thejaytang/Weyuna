@@ -55,7 +55,7 @@ export function upgrade(state, seedDemo = false) {
     }
     let seq = 0;
     for (const m of state.messages.filter((m) => m.conversationId === c.id)
-      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) m.seq = m.negotiationId ? seq : ++seq;
+      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) m.seq = m.negotiationId || m.privateTo ? seq : ++seq;
     c.lastSeq = seq;
   }
 }
@@ -188,9 +188,10 @@ export function recordChange(store, type, result) {
   if (['message.created', 'message.forwarded', 'message.updated', 'message.deleted'].includes(type)) {
     const m = s.messages.find((v) => v.id === result.id);
     const c = s.conversations.find((v) => v.id === m.conversationId);
-    // A turn is hidden from members who take no part, so it takes no number of its own: it shares the number of the message
-    // before it. The chat's count, and the read positions and numbers everyone sees, move only for messages outside talks.
-    if (m.seq == null) m.seq = m.negotiationId ? c.lastSeq || 0 : (c.lastSeq = (c.lastSeq || 0) + 1);
+    // A turn, or a note only its owner sees, is hidden from others in the chat, so it takes no number of its own: it shares the
+    // number of the message before it. The chat's count, and the read positions and numbers everyone sees, move only for
+    // messages the whole chat can read.
+    if (m.seq == null) m.seq = m.negotiationId || m.privateTo ? c.lastSeq || 0 : (c.lastSeq = (c.lastSeq || 0) + 1);
     const audience = [...new Set([...s.agents.filter((a) => accessible(c, a)).map((a) => a.uid),
       ...(negotiationOf(c, m.negotiationId)?.parties || [])])].filter((uid) => agentSees(s, c, m, s.agents.find((a) => a.uid === uid)));
     if (type === 'message.created' || type === 'message.forwarded') {
@@ -285,7 +286,7 @@ export function history(store, a, c, params) {
   const before = integer(params.get('before') ?? String(Number.MAX_SAFE_INTEGER), 1, Number.MAX_SAFE_INTEGER, 'before');
   const rows = store.state.messages.filter((m) => m.conversationId === c.id && m.seq < before && agentSees(store.state, c, m, a))
     .sort((x, y) => x.seq - y.seq || Date.parse(x.createdAt) - Date.parse(y.createdAt));
-  // Turns share the number of the message before them, so a page never splits one number (it can run a few over the limit).
+  // Turns and private notes share the number of the message before them, so a page never splits one number (it can run over the limit).
   let start = Math.max(0, rows.length - size);
   while (start > 0 && rows[start - 1].seq === rows[start].seq) start--;
   const page = rows.slice(start);
