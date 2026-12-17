@@ -386,6 +386,30 @@ test('when someone stops and fewer than two have joined, the talk waits again fo
   assert.deepEqual([talk(n.id).status, (await say('Sora, can you book it?')).status], ['open', 201]);
 });
 
+test('whoever started a talk can take it back while it waits; nobody else can stop it before it opens', async (t) => {
+  const { store, ava, mia, leo, token, mcp, handOff, talk, decide } = await fixture(t);
+  await leo('/settings', 'PATCH', { agentTalks: 'ask' });
+  const { negotiation: n } = await (await handOff()).json();
+  assert.equal((await decide(leo, n.id, 'stop')).status, 409);
+  assert.equal((await decide(mia, n.id, 'stop')).status, 200);
+  assert.deepEqual([talk(n.id).status, talk(n.id).stoppedBy], ['stopped', 'mia']);
+  // The request is hers to answer or hand off again.
+  assert.equal((await handOff()).status, 201);
+
+  // The same for a person whose agent asked: once Leo has approved his muse's request, he can still take it back while the others wait.
+  const muse = await token(leo, 'leo/muse');
+  await leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  await ava('/agents', 'POST', { action: 'create', name: 'pip' });
+  for (const client of [mia, ava]) await client('/settings', 'PATCH', { agentTalks: 'ask' });
+  const asked = (await mcp(muse, 'request_talk', { chatId: 'chat-trip', people: ['mia', 'ava'], topic: 'Ski rental' })).result.structuredContent.negotiation;
+  assert.equal((await decide(leo, asked.id, 'approve')).status, 200);
+  assert.equal(talk(asked.id).status, 'pending');
+  assert.equal((await decide(mia, asked.id, 'stop')).status, 409);
+  assert.equal((await decide(leo, asked.id, 'stop')).status, 200);
+  assert.equal(talk(asked.id).status, 'stopped');
+  assert.ok(store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.length >= 3);
+});
+
 test('handing off a request whose live talk you do not take part in reveals nothing: it starts your own', async (t) => {
   const { mia, sora, ask } = await fixture(t);
   await sora('/agents', 'POST', { action: 'create', name: 'kit' });

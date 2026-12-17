@@ -1065,7 +1065,10 @@ export class Store {
     if (!['stop', 'confirm', 'approve', 'decline'].includes(input.action)) throw new HttpError(400, 'Action must be approve, decline, stop or confirm');
     // Those who joined can stop the talk; anyone only invited approves to join it or declines to stay out, even once it is open.
     const inTalk = this.talkOwners({ parties: joined(this.state, n) }).includes(this.viewer);
-    if (input.action === 'stop' && (n.status !== 'open' || !inTalk)) throw new HttpError(409, 'Negotiation is not open');
+    // Whoever started a request can also take it back while it waits, so one nobody answers never leaves them stuck.
+    if (input.action === 'stop' && !(n.status === 'open' ? inTalk : n.status === 'pending' && this.viewer === n.startedBy)) {
+      throw new HttpError(409, 'Negotiation is not open');
+    }
     if (input.action === 'confirm' && (n.status !== 'concluded' || n.confirmedBy.includes(this.viewer))) throw new HttpError(409, 'Nothing to confirm');
     if (['approve', 'decline'].includes(input.action) && (!LIVE.includes(n.status) || inTalk)) {
       throw new HttpError(409, 'Nothing to approve');
