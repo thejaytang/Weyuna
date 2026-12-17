@@ -2535,10 +2535,12 @@ function openRoomAgents() {
     return r ? ` <small>${t(r.status === 'pending' ? 'Waiting for approval' : r.status === 'blocked' ? 'Blocked' : 'Declined')}</small>` : '';
   };
   const others = active.filter((uid) => !own.some((a) => a.uid === uid));
-  // Only my own agents are checkboxes, so they need no heading; with none, the My agents button below is where to add one.
+  // Only my own agents are checkboxes, so they need no heading; with none, the My agents button below is where to add one,
+  // and the others are simply the agents in this chat, not "also" here.
+  const names = listNames(others.map(agentLabel));
   openDialog(`<h2>${t("Agents in this chat")}</h2>
     <p class="dialog-subtitle">${t('They can read its full history and new messages.')}</p>
-    ${others.length ? `<p class="dialog-subtitle">${escapeHtml(t('Also here: {names}', { names: listNames(others.map(agentLabel)) }))}</p>` : ''}
+    ${others.length ? `<p class="dialog-subtitle">${escapeHtml(own.length ? t('Also here: {names}', { names }) : names)}</p>` : ''}
     <form id="room-agents-form">${own.map((a) => `<label class="agent-choice">
       <input type="checkbox" name="open" value="${escapeHtml(a.uid)}" ${active.includes(a.uid) || requests.some((r) => r.uid === a.uid && r.status === 'pending') ? 'checked' : ''}> ${escapeHtml(agentLabel(a.uid))}${status(a.uid)}</label>`).join('')}
     ${approver !== app.data.currentUserId ? `<p class="dialog-subtitle">${escapeHtml(t('{name} approves agents joining this chat.', { name: userById(approver)?.name || approver }))}</p>` : ''}
@@ -3424,7 +3426,11 @@ function bindStaticEvents() {
       return void safely(async () => {
         await api(`/api/conversations/${encodeURIComponent(c.id)}/agents`, { method: 'PATCH', body });
         app.data = await api('/api/bootstrap');
-        closeDialog(); renderAll(); showToast('Agent access updated');
+        // Ticking my agent in someone else's chat only asks them, so the toast says who decides rather than that access changed.
+        const asked = (conversationById(c.id)?.agentRequests || []).filter((r) => r.status === 'pending' && body.openAgents.includes(r.uid));
+        closeDialog(); renderAll();
+        showToast(asked.length ? t('Waiting for {name} to approve {uid}', { name: personName(asked[0].approver), uid: listNames(asked.map((r) => agentLabel(r.uid))) })
+          : 'Agent access updated');
       });
     }
     if (event.target.id === 'new-conversation-form') return void createConversationFromDialog();

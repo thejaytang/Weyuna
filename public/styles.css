@@ -1952,16 +1952,13 @@ button.read-ticks { cursor:pointer; }
   .agent-strip-copy { flex:1 1 100%; min-width:0; }
   .agent-strip-icon { display:none; }
 }
-/* Phones: one scrollable row, so the strip does not take a quarter of the screen. A join request keeps its note, in full: it is what the approver decides on. */
+/* Phones: who can read the chat is always said, with a request still waiting under it; the buttons share its row when they fit and
+   wrap below when they do not. A join request keeps its note in full: it is what the approver decides on. */
 @media (max-width: 560px) {
-  .agent-strip { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding:6px 12px; }
-  .agent-strip > * { flex:none; }
-  .agent-strip:not(:has([data-request])) .agent-strip-copy small { display:none; }
-  /* With actions to show, the Agents button carries the count instead of the sentence, so the row fits a phone. */
-  .agent-strip:has([data-ask-agent], [data-shelf]):not(:has([data-request])) .agent-strip-copy { display:none; }
-  .agent-strip:has([data-request]) { flex-wrap:wrap; }
+  .agent-strip { padding:6px 12px; }
+  .agent-strip-copy { flex:1 1 auto; flex-wrap:wrap; row-gap:2px; }
+  .agent-strip-copy small { white-space:normal; }
   .agent-strip:has([data-request]) .agent-strip-copy { display:block; flex:1 1 100%; }
-  .agent-strip:has([data-request]) .agent-strip-copy small { white-space:normal; }
 }
 .demo-people { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin:6px 0 4px; }
 .demo-steps { display:grid; gap:0; margin:14px 0; padding:0; list-style:none; counter-reset:step; }
