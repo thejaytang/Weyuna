@@ -274,24 +274,30 @@ test('a held turn is sent only while the talk is open and its agent takes part: 
   assert.equal((await f.leo(`/messages/${held.message.id}/held`, 'POST', { action: 'discard' })).status, 200);
 });
 
-test('one agent cannot flood a chat with talk requests; the turn limit and the topic\'s length hold, and a topic is kept as plain text', async (t) => {
+test('one agent cannot flood a chat with talk requests or unread; the turn limit and the topic\'s length hold, and a topic is kept as plain text', async (t) => {
   const f = await fixture(t), a = await cast(f);
   await settings(f, { leo: 'now', mia: 'ask', sora: 'ask' });
   const ask = (args) => f.talk(a.muse, { people: ['mia', 'sora'], ...args });
-  const made = [];
+  const unread = async () => Promise.all([f.mia, f.sora].map(async (client) => (await (await client('/bootstrap')).json()).conversations.find((c) => c.id === 'chat-trip').unread));
+  const before = await unread(), made = [];
   for (const topic of ['One', 'Two', 'Three']) made.push((await ask({ topic })).body.result.structuredContent.negotiation);
-  // A fourth asks nobody: three are already waiting on these people from this agent, whether by topic or by message.
+  // A fourth asks nobody, whether by topic or by message: three from this agent are already waiting on these people.
   for (const args of [{ topic: 'Four' }, { messageId: 'm-trip-ask' }]) {
     const r = await ask(args);
-    assert.ok(refusedTool(r) && /three|3/i.test(r.body.result.content[0].text), JSON.stringify(r.body));
+    assert.ok(refusedTool(r) && /three/.test(r.body.result.content[0].text), JSON.stringify(r.body));
   }
   assert.equal(f.chat().negotiations.length, 1 + made.length);
+  // Mia and Sora, who answer by hand, see the chat turn unread once per request that reached them, and no more.
+  assert.deepEqual((await unread()).map((n, i) => n - before[i]), [3, 3]);
   // Another agent in the chat is not held back by muse's requests.
   await f.sora('/agents', 'POST', { action: 'tier', uid: 'sora/kit', tier: 'speak' });
   assert.ok(!refusedTool(await f.talk(a.kit, { people: ['leo'], topic: 'Sledges' })));
-  // Once one ends (Mia and Sora both decline it), muse may ask again.
+  // A request that ends still counts for the hour, so asking, ending and asking again cannot keep turning the chat unread.
   for (const client of [f.mia, f.sora]) assert.equal((await client(`/conversations/chat-trip/negotiations/${made[0].id}`, 'PATCH', { action: 'decline' })).status, 200);
   assert.equal(f.chat().negotiations.find((v) => v.id === made[0].id).status, 'declined');
+  assert.ok(refusedTool(await ask({ topic: 'Four' })));
+  // An hour after it was asked for, muse may ask again.
+  f.chat().negotiations.find((v) => v.id === made[0].id).at = new Date(Date.now() - 2 * 3_600_000).toISOString();
   assert.ok(!refusedTool(await ask({ topic: 'Four' })));
 
   // Topics: 1-200 characters, kept exactly as written; the card shows them as text (me-topic-text walk-through).
@@ -337,7 +343,10 @@ function consistent(store) {
 
 test('approvals, declines and stops in either order around a conclusion, an expiry or each other leave the talk consistent', async (t) => {
   const f = await fixture(t), a = await cast(f), HOUR = 3_600_000;
+  // muse asks for one talk after another; those that ended were asked for over an hour ago, so the flood limit does not apply.
+  const later = () => { for (const n of f.chat().negotiations) if (!['pending', 'open'].includes(n.status)) n.at = new Date(Date.now() - 2 * HOUR).toISOString(); };
   const open3 = async (topic) => {
+    later();
     await settings(f, { leo: 'now', mia: 'ask', sora: 'now' });
     const n = (await f.talk(a.muse, { people: ['mia', 'sora'], topic })).body.result.structuredContent.negotiation;
     return { id: n.id, path: `/conversations/chat-trip/negotiations/${n.id}`, live: () => f.chat().negotiations.find((v) => v.id === n.id) };
@@ -370,6 +379,7 @@ test('approvals, declines and stops in either order around a conclusion, an expi
   consistent(f.store);
 
   // An expiry before or after an approval: afterwards nothing can be approved, and nobody approves on a timer they left.
+  later();
   await settings(f, { leo: 'now', mia: '10m', sora: 'ask' });
   const timed = (await f.talk(a.muse, { people: ['mia', 'sora'], topic: 'Fifth' })).body.result.structuredContent.negotiation;
   const path = `/conversations/chat-trip/negotiations/${timed.id}`, live = () => f.chat().negotiations.find((v) => v.id === timed.id);

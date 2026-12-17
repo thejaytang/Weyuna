@@ -903,9 +903,11 @@ export class Store {
     const subject = !topic && typeof input.topic === 'string' ? input.topic.trim() : '';
     if (!topic && (!subject || subject.length > 200)) throw new HttpError(400, 'Give messageId or a topic (1-200)');
     if (topic && this.liveTalkOn(c, topic, a.uid)) throw new HttpError(409, 'A negotiation is already open for this message');
-    // Each request asks people by their own setting, so one agent keeps at most three talks it asked for going in a chat.
-    if ((c.negotiations || []).filter((n) => LIVE.includes(n.status) && n.startedBy === a.ownerUid && n.parties[0] === a.uid).length >= 3) {
-      throw new HttpError(429, 'Three talks you asked for are still waiting or going on in this chat; wait until one ends');
+    // Each request asks people, and those who answer by hand see the chat turn unread, so one agent has at most three talks it
+    // asked for in a chat that are still going on or were asked for within the hour.
+    const recent = (n) => LIVE.includes(n.status) || Date.parse(n.at) > Date.now() - HOUR;
+    if ((c.negotiations || []).filter((n) => n.startedBy === a.ownerUid && n.parties[0] === a.uid && recent(n)).length >= 3) {
+      throw new HttpError(429, 'You asked for three talks in this chat in the last hour, or they are still going on; ask again later');
     }
     return this.requestTalk(c, { parties: [a.uid, ...parties], startedBy: a.ownerUid, topicId: topic?.id, subject, approvedBy: [] });
   }
