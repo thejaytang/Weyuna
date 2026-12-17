@@ -1741,8 +1741,11 @@ function openDialog(markup) {
   // A dialog starts at its top, also when it opens from a scrolled one (the guide from the end of Settings) or was closed while
   // scrolled; the same one redrawn keeps its place.
   if (title?.textContent !== was) elements.dialog.scrollTop = 0;
+  syncDialogBand();
   hydrateIcons(elements.dialogContent);
 }
+
+function syncDialogBand() { elements.dialog.classList.toggle('is-scrolled', elements.dialog.scrollTop > 0); }
 
 function closeDialog() {
   if (elements.dialog.open) elements.dialog.close();
@@ -2548,10 +2551,12 @@ function openRoomAgents() {
     return r ? ` <small>${t(r.status === 'pending' ? 'Waiting for approval' : r.status === 'blocked' ? 'Blocked' : 'Declined')}</small>` : '';
   };
   const others = active.filter((uid) => !own.some((a) => a.uid === uid));
-  // Only my own agents are checkboxes, so they need no heading; with none, the My agents button below is where to add one.
+  // Only my own agents are checkboxes, so they need no heading; with none, the My agents button below is where to add one,
+  // and the others are simply the agents in this chat, not "also" here.
+  const names = listNames(others.map(agentLabel));
   openDialog(`<h2>${t("Agents in this chat")}</h2>
     <p class="dialog-subtitle">${t('They can read its full history and new messages.')}</p>
-    ${others.length ? `<p class="dialog-subtitle">${escapeHtml(t('Also here: {names}', { names: listNames(others.map(agentLabel)) }))}</p>` : ''}
+    ${others.length ? `<p class="dialog-subtitle">${escapeHtml(own.length ? t('Also here: {names}', { names }) : names)}</p>` : ''}
     <form id="room-agents-form">${own.map((a) => `<label class="agent-choice">
       <input type="checkbox" name="open" value="${escapeHtml(a.uid)}" ${active.includes(a.uid) || requests.some((r) => r.uid === a.uid && r.status === 'pending') ? 'checked' : ''}> ${escapeHtml(agentLabel(a.uid))}${status(a.uid)}</label>`).join('')}
     ${approver !== app.data.currentUserId ? `<p class="dialog-subtitle">${escapeHtml(t('{name} approves agents joining this chat.', { name: userById(approver)?.name || approver }))}</p>` : ''}
@@ -2590,7 +2595,7 @@ function openMyAgents() {
       <p>${m.deleted ? escapeHtml(m.retractedBy ? t('Retracted by {name}', { name: t('You') }) : t('This message was deleted')) : escapeHtml(m.text)}</p>
       <div class="agent-controls"><button class="text-button" data-open-message="${escapeHtml(m.id)}">${t("Open")}</button>
       ${m.deleted ? '' : `<button class="text-button" data-retract="${escapeHtml(m.id)}">${t("Retract")}</button>`}</div></section>`).join('')}
-    <form id="bind-agent-form"><label class="form-field"><span>${t('Add an agent')}: ${escapeHtml(app.data.currentUserId)}/</span>
+    <form id="bind-agent-form"><label class="form-field"><span>${t('Add an agent for another app')}: ${escapeHtml(app.data.currentUserId)}/</span>
     <input class="form-input" name="name" required maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" placeholder="dots"></label>
     <button class="primary-button" type="submit">${t("Add agent")}</button></form>`);
   if (recent[0] && recent[0].createdAt > since) {
@@ -2604,10 +2609,11 @@ async function applyAgentAction(body) {
   app.data = await api('/api/bootstrap');
   renderAll();
   if (!result.token) return openMyAgents();
-  openDialog(`<span class="dialog-kicker">${t("Shown once")}</span><h2>${escapeHtml(t('Connect {uid}', { uid: result.uid }))}</h2>
+  // The token is shown once: Copy puts it on the clipboard only, and closing the dialog clears it (the API docs say where it goes).
+  openDialog(`<span class="dialog-kicker">${t("Shown once")}</span><h2>${escapeHtml(t('Connect {uid}', { uid: agentLabel(result.uid) }))}</h2>
     <p class="dialog-subtitle">${t("Copy this private token into your agent client. Open the account in a chat through Agents.")}</p>
     <label class="form-field"><span>${t("Bearer token")}</span><input class="form-input" readonly id="new-agent-token"></label>
-    <p><code>GET /api/agent/v1/sync</code></p><button class="primary-button" data-dialog-action="close">${t("Done")}</button>`);
+    <div class="dialog-actions"><button class="primary-button" type="button" data-copy="new-agent-token">${t('Copy token')}</button></div>`);
   element('new-agent-token').value = result.token;
   element('new-agent-token').select();
 }
@@ -3284,9 +3290,12 @@ function bindStaticEvents() {
     closePopover();
   });
 
+  // A click on the backdrop closes the dialog; one on the band behind the close button does not.
   elements.dialog.addEventListener('click', (event) => {
-    if (event.target === elements.dialog) closeDialog();
+    const r = elements.dialog.getBoundingClientRect(), inside = event.clientY >= r.top && event.clientY <= r.bottom && event.clientX >= r.left && event.clientX <= r.right;
+    if (event.target === elements.dialog && !inside) closeDialog();
   });
+  elements.dialog.addEventListener('scroll', syncDialogBand, { passive: true });
   element('dialog-close').addEventListener('click', closeDialog);
   elements.dialog.addEventListener('close', () => {
     if (elements.dialog.open) return;
@@ -3439,7 +3448,11 @@ function bindStaticEvents() {
       return void safely(async () => {
         await api(`/api/conversations/${encodeURIComponent(c.id)}/agents`, { method: 'PATCH', body });
         app.data = await api('/api/bootstrap');
-        closeDialog(); renderAll(); showToast('Agent access updated');
+        // Ticking my agent in someone else's chat only asks them, so the toast says who decides rather than that access changed.
+        const asked = (conversationById(c.id)?.agentRequests || []).filter((r) => r.status === 'pending' && body.openAgents.includes(r.uid));
+        closeDialog(); renderAll();
+        showToast(asked.length ? t('Waiting for {name} to approve {uid}', { name: personName(asked[0].approver), uid: listNames(asked.map((r) => agentLabel(r.uid))) })
+          : 'Agent access updated');
       });
     }
     if (event.target.id === 'new-conversation-form') return void createConversationFromDialog();

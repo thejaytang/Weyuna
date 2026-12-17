@@ -1303,6 +1303,8 @@ button:disabled {
 .app-dialog { width: min(520px, calc(100vw - 28px)); max-height: min(740px, calc(100dvh - 36px)); padding: 0; overflow: auto; color: var(--text); border: 1px solid var(--border); border-radius: 20px; background: var(--surface-raised); box-shadow: var(--shadow-lg); }
 .app-dialog::backdrop { background: rgb(28 25 20 / 32%); backdrop-filter: blur(4px); }
 .dialog-close { position: sticky; z-index: 3; top: 14px; float: right; margin: 14px 14px -52px 0; background: var(--surface-hover); box-shadow: none; }
+/* Once a dialog scrolls, its close button sits on a band of the dialog's own colour instead of floating over the content. */
+.app-dialog.is-scrolled::before { content: ''; position: sticky; z-index: 2; top: 0; display: block; height: 62px; margin-bottom: -62px; border-bottom: 1px solid var(--border); background: var(--surface-raised); }
 .dialog-content { padding: 26px 28px 28px; }
 .dialog-kicker { display: block; margin-bottom: 4px; color: var(--text-faint); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .dialog-content h2 { margin: 0; padding-right: 36px; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
@@ -1335,6 +1337,8 @@ button:disabled {
   max-height: 260px;
   overflow-y: auto;
 }
+/* Create stays at the sheet's bottom edge while the form above it is taller than the screen. */
+#new-conversation-form .dialog-actions { position: sticky; z-index: 1; bottom: 0; padding: 12px 0; background: var(--surface-raised); }
 
 .member-option {
   display: flex;
@@ -1944,16 +1948,13 @@ button.read-ticks { cursor:pointer; }
   .agent-strip-copy { flex:1 1 100%; min-width:0; }
   .agent-strip-icon { display:none; }
 }
-/* Phones: one scrollable row, so the strip does not take a quarter of the screen. A join request keeps its note, in full: it is what the approver decides on. */
+/* Phones: who can read the chat is always said, with a request still waiting under it; the buttons share its row when they fit and
+   wrap below when they do not. A join request keeps its note in full: it is what the approver decides on. */
 @media (max-width: 560px) {
-  .agent-strip { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding:6px 12px; }
-  .agent-strip > * { flex:none; }
-  .agent-strip:not(:has([data-request])) .agent-strip-copy small { display:none; }
-  /* With actions to show, the Agents button carries the count instead of the sentence, so the row fits a phone. */
-  .agent-strip:has([data-ask-agent], [data-shelf]):not(:has([data-request])) .agent-strip-copy { display:none; }
-  .agent-strip:has([data-request]) { flex-wrap:wrap; }
+  .agent-strip { padding:6px 12px; }
+  .agent-strip-copy { flex:1 1 auto; flex-wrap:wrap; row-gap:2px; }
+  .agent-strip-copy small { white-space:normal; }
   .agent-strip:has([data-request]) .agent-strip-copy { display:block; flex:1 1 100%; }
-  .agent-strip:has([data-request]) .agent-strip-copy small { white-space:normal; }
 }
 .demo-people { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin:6px 0 4px; }
 .demo-steps { display:grid; gap:0; margin:14px 0; padding:0; list-style:none; counter-reset:step; }
