@@ -2579,7 +2579,7 @@ function openMyAgents() {
       <p>${m.deleted ? escapeHtml(m.retractedBy ? t('Retracted by {name}', { name: t('You') }) : t('This message was deleted')) : escapeHtml(m.text)}</p>
       <div class="agent-controls"><button class="text-button" data-open-message="${escapeHtml(m.id)}">${t("Open")}</button>
       ${m.deleted ? '' : `<button class="text-button" data-retract="${escapeHtml(m.id)}">${t("Retract")}</button>`}</div></section>`).join('')}
-    <form id="bind-agent-form"><label class="form-field"><span>${t('Add an agent')}: ${escapeHtml(app.data.currentUserId)}/</span>
+    <form id="bind-agent-form"><label class="form-field"><span>${t('Add an agent for another app')}: ${escapeHtml(app.data.currentUserId)}/</span>
     <input class="form-input" name="name" required maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" placeholder="dots"></label>
     <button class="primary-button" type="submit">${t("Add agent")}</button></form>`);
   if (recent[0] && recent[0].createdAt > since) {
@@ -2593,10 +2593,11 @@ async function applyAgentAction(body) {
   app.data = await api('/api/bootstrap');
   renderAll();
   if (!result.token) return openMyAgents();
-  openDialog(`<span class="dialog-kicker">${t("Shown once")}</span><h2>${escapeHtml(t('Connect {uid}', { uid: result.uid }))}</h2>
+  // The token is shown once: Copy puts it on the clipboard only, and closing the dialog clears it (the API docs say where it goes).
+  openDialog(`<span class="dialog-kicker">${t("Shown once")}</span><h2>${escapeHtml(t('Connect {uid}', { uid: agentLabel(result.uid) }))}</h2>
     <p class="dialog-subtitle">${t("Copy this private token into your agent client. Open the account in a chat through Agents.")}</p>
     <label class="form-field"><span>${t("Bearer token")}</span><input class="form-input" readonly id="new-agent-token"></label>
-    <p><code>GET /api/agent/v1/sync</code></p><button class="primary-button" data-dialog-action="close">${t("Done")}</button>`);
+    <div class="dialog-actions"><button class="primary-button" type="button" data-copy="new-agent-token">${t('Copy token')}</button></div>`);
   element('new-agent-token').value = result.token;
   element('new-agent-token').select();
 }
