@@ -566,7 +566,7 @@ export function demoNote(s, c, request) {
   if (kind === 'catchup') {
     const rows = visible.filter((m) => m.seq > since && m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner);
     if (!rows.length) return { text: L.nothingNew };
-    const forYou = rows.filter((m) => m.mentions?.includes(owner) || m.text.includes('?')).slice(-3);
+    const forYou = rows.filter((m) => m.mentions?.includes(owner) || asks(m.text)).slice(-3);
     const last = rows.at(-1);
     return {
       text: [L.count(rows.length, [...new Set(rows.map(name))].join(L.names)),
@@ -581,12 +581,14 @@ export function demoNote(s, c, request) {
   const before = m.replyToId ? visible.find((v) => v.id === m.replyToId) : visible.findLast((v) => v.seq < m.seq);
   return {
     text: [before ? L[m.replyToId ? 'replyTo' : 'after'](name(m), name(before)) : L.opener(name(m)),
-      m.text.includes('?') ? L.question : L.noQuestion].join(L.sep),
+      asks(m.text) ? L.question : L.noQuestion].join(L.sep),
     cites: [m.id, ...(before ? [before.id] : [])],
   };
 }
 
-const draftFor = (m, name, L) => (m.text.includes('?') ? L.yes : L.thanks)(name.split(' ')[0]);
+// A question in English or Chinese, as the delegate reply reads one.
+const asks = (text) => /[?？]/.test(text);
+const draftFor = (m, name, L) => (asks(m.text) ? L.yes : L.thanks)(name.split(' ')[0]);
 
 const ASK = {
   en: { draft: (n, d) => `You could reply to ${n}: "${d}"`, quiet: 'Nobody else has written here yet.', latest: (n, t) => `Latest from ${n}: "${t}"`,
@@ -635,7 +637,7 @@ function askNote(s, c, request, visible) {
     const agreed = outcomes.filter((o) => ['agreed', 'done'].includes(o.status) && o.kind !== 'task').length;
     return { text: [openLine, agreed ? L.agreed(agreed) : ''].filter(Boolean).join(' '), cites: openCites };
   }
-  const forYou = others.slice(-5).filter((m) => m !== last && (m.mentions?.includes(owner) || m.text.includes('?'))).slice(-2);
+  const forYou = others.slice(-5).filter((m) => m !== last && (m.mentions?.includes(owner) || asks(m.text))).slice(-2);
   const known = /catch|miss|new|happen|summar|update|going on|错过|新|发生|总结|进展|说了|怎么样/.test(q);
   return {
     text: [last ? L.latest(name(last), clip(last.text)) : L.quiet, forYou.length ? L.needs(forYou.map((m) => L.asked(name(m), clip(m.text))).join(L.list)) : '',

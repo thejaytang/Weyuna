@@ -1997,7 +1997,7 @@ a.secondary-button { color:var(--text); }
 .message-row.from-agent .message-bubble { min-width:0; padding:1px 0 1px 12px; border:0; border-left:2px solid var(--agent-line); border-radius:0; background:transparent; color:var(--text); box-shadow:none; }
 .message-row.is-outgoing.from-agent .message-bubble { padding:1px 12px 1px 0; border-left:0; border-right:2px solid var(--agent-line); }
 .message-row.from-agent .message-text { font-size:14.5px; color:color-mix(in srgb, var(--text) 86%, var(--text-soft)); }
-.message-row.from-agent .message-meta { color:var(--text-faint); }
+.message-row.from-agent:not(.is-private) .message-meta { color:var(--text-faint); } /* a private one keeps its softer, readable time */
 .message-row.from-agent .message-author strong, .message-row.from-agent .message-author .author-link { color:var(--agent); }
 .message-row.from-agent .message-author-avatar { width:26px; height:26px; border-radius:8px; font-size:10px; }
 .message-row.from-agent.is-private .message-bubble { padding:8px 12px; border:1px dashed var(--agent-line); border-radius:var(--radius-md); background:var(--agent-soft); }

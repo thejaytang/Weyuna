@@ -2529,11 +2529,12 @@ function agentActivity() {
 function openMyAgents() {
   const recent = agentActivity().slice(0, 20), since = app.data.settings.agentsReviewedAt || '';
   // Recent activity appears once there is some: an empty one only spoke of agents that sent nothing, or that someone does not have.
+  // Each row is one of your own agents, so its name says which; the owner/name ID would only repeat it.
   openDialog(`<h2>${t("My agents")}</h2>
     <label class="form-field"><span>${t('Connector address for ChatGPT, Claude or Muse')}</span><input class="form-input" id="connect-url" readonly value="${escapeHtml(`${location.origin}/mcp`)}"></label>
     <button class="secondary-button" type="button" data-copy="connect-url">${t('Copy address')}</button>
     ${ownedAgents().map((a) => `<section class="agent-panel"><strong>${escapeHtml(agentLabel(a.uid))}</strong>
-    <small>${escapeHtml(a.uid)} · ${t(a.demo ? 'Scripted demo' : a.online ? 'Connected recently' : 'Not connected')}</small>
+    <small>${t(a.demo ? 'Scripted demo' : a.online ? 'Connected recently' : 'Not connected')}</small>
     ${a.connections?.length ? `<small>${escapeHtml(t('Assistants: {list}', { list: listNames(a.connections.map((c) => `${c.name} (${t('since {time}', { time: formatFullDate(c.since) })})`)) }))}</small>` : ''}
     ${a.links?.map((l) => `<div class="agent-link"><small>${escapeHtml(t('Request link, not used yet · until {time}', { time: formatFullDate(l.expiresAt) }))}</small><p>${escapeHtml(l.text)}</p>
       <button class="text-button danger" data-cancel-link="${escapeHtml(l.id)}">${t('Cancel link')}</button></div>`).join('') ?? ''}
