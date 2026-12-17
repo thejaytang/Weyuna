@@ -1982,18 +1982,20 @@ function openSettings() {
 async function openMetrics() {
   const m = await safely(() => api('/api/metrics'), 'Could not load metrics');
   if (!m) return;
-  const pct = (v) => (v == null ? '–' : `${v}%`), g = m.guardrails;
+  const pct = (v) => (v == null ? '–' : `${v}%`), g = m.guardrails, k = m.talks;
   const row = (label, value, hint) => `<div class="setting-row"><span class="setting-copy"><strong>${escapeHtml(t(label))}</strong><small>${escapeHtml(t(hint))}</small></span><span class="metric">${escapeHtml(String(value))}</span></div>`;
   openDialog(`<span class="dialog-kicker">${t('Last 7 days')}</span><h2>${t('Product metrics')}</h2>
     <section class="settings-section"><h3>${t('North star')}</h3>
     ${row('Agreed outcomes per active chat', m.northStar.value, t('{agreed} agreed across {chats} chats where people talked', { agreed: m.northStar.agreed, chats: m.northStar.activeChats }))}
-    ${row('Time to agreement', m.timeToAgreementMinutes == null ? '–' : t('{n} min', { n: m.timeToAgreementMinutes }), 'Median, from the first message to everyone confirming')}</section>
+    ${row('Time to agreement', m.timeToAgreementMinutes == null ? '–' : t('{n} min', { n: m.timeToAgreementMinutes }), 'Median, from the ask to everyone confirming')}</section>
     <section class="settings-section"><h3>${t('Guardrails')}</h3>
     ${row('Messages sent by agents', pct(g.agentSharePercent), 'Of all shared messages; people should stay the main voice')}
     ${row('Agent messages retracted', pct(g.retractedPercent), 'A rising rate means agents overstep')}
     ${row('Agent messages held for approval', pct(g.heldPercent), 'They carried personal details')}
     ${row('Agent proposals declined', pct(g.agentOutcomesDeclinedPercent), 'Of agent proposals people answered')}
-    ${row('Hand-offs settled', pct(g.negotiationsSettledPercent), 'The rest were stopped or ran out of time')}
+    ${row('Agent conversations opened', k.requested ? t('{n} of {total}', { n: k.opened, total: k.requested }) : '–',
+      [t('{n} declined', { n: k.declined }), k.timeToOpenMinutes == null ? '' : t('{n} min until they opened', { n: k.timeToOpenMinutes })].filter(Boolean).join(' · '))}
+    ${row('Agent conversations settled', pct(g.negotiationsSettledPercent), 'Of those that opened; the rest were stopped or ran out of time')}
     ${row('Muted chats that agents can read', pct(g.mutedWithAgentsPercent), 'People muting chats once agents joined')}</section>`);
 }
 
