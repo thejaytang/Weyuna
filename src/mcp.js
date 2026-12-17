@@ -182,7 +182,9 @@ const TOOLS = [
       const s = store.state, first = (s.agentJournal[0]?.n ?? 1) - 1;
       const batch = delta(store, a, Math.max(a.inboxCursor ?? first, first));
       a.inboxCursor = Number(batch.nextCursor.slice(1));
-      await store.persist();
+      // Saved only when something was returned. Moving past events that were none of this agent's is kept in memory and saved
+      // with the next change; after a restart the agent would only skip those again, never get what it already had.
+      if (batch.events.length) await store.persist();
       // A talk's result is news for its agents once the owners settled it; each owner's single confirm is not.
       const waiting = batch.events.filter((e) => e.type === 'message.created' ? ACTIONABLE.includes(e.delivery)
         : ['access.changed', 'negotiation.changed'].includes(e.type) || (e.outcome?.negotiationId && e.outcome.status !== 'proposed'));
