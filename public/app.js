@@ -1046,14 +1046,17 @@ function renderMessage(message, previousMessage) {
         ${!message.negotiationId && conversationById(message.conversationId)?.type !== 'channel' ? `<button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>` : ''}
         <button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>
       </div>`;
-  // Where the box already answers the request, Answer myself would only repeat it. Connecting an assistant is offered, never pushed.
+  // Where the box already answers the request ("Answer Mia's dots..."), "is asking you" and Answer myself would only repeat it,
+  // so the row keeps just the other way out. Connecting an assistant is offered, never pushed.
+  const boxAnswers = awaitsMe(message) && composerAnswers(conversationById(message.conversationId)) === message;
   const handoff = awaitsMe(message)
-    ? `<div class="handoff">${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
-        ${composerAnswers(conversationById(message.conversationId)) === message ? '' : `<button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`}
+    ? `<div class="handoff">${boxAnswers ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
+        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`}
         ${ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>`
           : `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your assistant')}</button>`}</div>`
     : '';
-  const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('Held for you: it contains {reason}. Others see it only if you send it.', { reason: t(message.held.reason) }))}</span>
+  // The lock label says it waits for your approval and Send it says what happens, so the line gives only the reason.
+  const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('It contains {reason}.', { reason: t(message.held.reason) }))}</span>
       <button class="text-button" data-held="discard" data-message-id="${id}">${t('Discard')}</button>
       <button class="primary-button small" data-held="send" data-message-id="${id}">${t('Send it')}</button></div>` : '';
   const matchesSearch =
