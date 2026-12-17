@@ -185,8 +185,10 @@ test('a hand-off names a message the chat can read: a hidden turn or a private n
   }
   const read = JSON.stringify([await (await f.agent(a.kit)('/sync?cursor=0')).json(), await f.mcp(a.kit, 'check_inbox')]);
   assert.ok(!read.includes('owes 40') && !read.includes('one seat moves'));
-  // A message from muse that everyone reads is still handed off as before.
-  assert.equal((await f.sora('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-ask', agentUid: 'sora/kit' })).status, 201);
+  // A message from muse that everyone reads is still handed off as before, by someone it asks: m-trip-ask asks only Mia.
+  assert.equal((await f.sora('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-ask', agentUid: 'sora/kit' })).status, 403);
+  const ask = (await (await f.agent(a.muse)('/conversations/chat-trip/messages', 'POST', { text: 'Sora, which train?', clientMessageId: 'q1', mentions: ['sora'] })).json()).message;
+  assert.equal((await f.sora('/conversations/chat-trip/negotiations', 'POST', { messageId: ask.id, agentUid: 'sora/kit' })).status, 201);
 });
 
 test('consent is each owner\'s own: nobody approves for another, rejoins after leaving, or acts in a talk they have not joined', async (t) => {
