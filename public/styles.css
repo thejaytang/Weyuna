@@ -2118,6 +2118,10 @@ a.setting-row { color: inherit; text-decoration: none; }
    their look and get an invisible band, where no other control is that close. */
 @media (pointer: coarse) {
   .chat-header .icon-button, .composer-button, .rail-button, .message-tool { min-width: 44px; min-height: 44px; }
+  /* No hover to name a tool, so under its icon each says what it does, only while a message's tools are shown. */
+  .message-tools { align-items: flex-start; }
+  .message-tool { width: auto; max-width: 76px; height: auto; padding: 4px 6px; gap: 2px; }
+  .message-tool::after { content: attr(aria-label); font-size: 11px; line-height: 1.2; text-align: center; }
   .new-chat-button, .outcome-actions button, .handoff button, .negotiation-actions button { position: relative; }
   .new-chat-button::after, .dialog-close::after { position: absolute; inset: -4px; content: ''; }
   .handoff button::after { position: absolute; inset: -7px 0; content: ''; }
