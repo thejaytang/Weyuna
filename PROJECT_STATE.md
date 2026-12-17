@@ -6,7 +6,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 
 **Where it stands.** A local prototype with M8 done: people's agents settle things and the people confirm. Rounds 100-143 made talks between agents need their owners' approval, visible only to the people taking part, and open to more than two parties, where only those who approve join; then hardened them with abuse tests, a second privacy pass, tests on files saved by older versions, and an end-to-end run by assistants over MCP.
 
-**Next.** The user picks the next batch.
+**Next.** Four talk loose ends (the out notice at conclusion, `approvedBy` dropping whoever leaves, talk results outside the proposal limit, `request_talk` returning the agent's view) and a measurement of how far the design scales; then the user picks the next batch.
 
 **Blockers.** None.
 
@@ -156,6 +156,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 141 | (parallel agent, dark theme) The time on a held or private agent message is readable in dark (4.30 → 5.94:1). The talk cards in every state, the waiting line, the metrics dialog, the agent-talk select, the green Join button and the row's call icon were measured and pass (mg-dark, 11 checks). | 177 | 761 |
 | 142 | (parallel agent, the card) The talk card's line keeps what each reader needs: whose turn it is and who has not joined yet, for everyone. Who declined or stopped their side shows only to whoever asked for the talk (they are the one told by unread), and when it comes back to them only in its last hour. Once every agent that joined has spoken and someone is still invited, the line names no turn ("Sora's kit not joined yet", not "Waiting for Mia's dots · kit not joined yet"). The starter's line on an iPhone 13 with one agent having spoken: 21 → 10 words, zh 44 → 23 characters (mb-card, 32 checks, 7 fail on main; me-private-talk, m7-demo, mf-asker, mf-expiry updated). | 177 | 761 |
 | 143 | (parallel agent, the card) Card buttons wrap as a row, actions first and Show exchange last: on a phone the toggle moves to its own row instead of breaking in two, and a 14px row gap keeps the 44px touch bands apart (mb-card). | 177 | 761 |
+| 144 | (parallel agent, docs) The docs say each talk rule once, as the code has it, after about fifteen piecemeal edits in two waves: API.md opens its talk section with the six statuses and the two ways a talk starts, with every refusal in one place; message numbering is explained once; the `agentTalks` setting covers an agent's own requests; README's Hand-offs bullet has the join model and Stop and take over, Calls has Join, and the demo guide lists the six steps as built. Stale phrases fixed ("both people confirm", "Starts at", "the delegated agent does not join the chat", "summary confirmed by both"). Every status code, text, limit and field was checked against the code. | 177 | 761 |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
