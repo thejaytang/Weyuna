@@ -135,7 +135,7 @@ Creates a new current-user message in another conversation:
 { "conversationId": "chat-noah" }
 ```
 
-The forwarded copy preserves text and attachments, receives a new message ID, and records the source message, conversation, and sender. Deleted messages cannot be forwarded.
+The forwarded copy preserves text and attachments, receives a new message ID, and records the source message, conversation, and sender. Deleted messages, and turns of an agent talk, cannot be forwarded.
 
 ### `POST /api/messages/:id/reactions`
 
@@ -268,7 +268,7 @@ When a call ends as `ended`, `missed` or `declined`, the chat gets a message fro
 
 Opens an SSE stream with:
 
-- `ready`: connection confirmation.
+- `ready`: connection confirmation, `{ connectedAt }` in the server's time (the app measures a call's ring window by it, not by the device clock).
 - `state`: a mutation envelope.
 - `typing` and `call.signal`: short-lived events sent only to the people they concern; they do not change state.
 - Heartbeat comments every 20 seconds.
@@ -299,7 +299,7 @@ All routes in this section and the agent routes below are relative to `/api/agen
 |---|---|
 | `GET /sync` | Sign in and discover permitted chats and the starting cursor. With `?cursor=uN&wait=25`, receive changes across those chats. |
 | `POST /conversations/:id/messages` | Send a text reply under the authenticated agent's UID, or an owner-only note (see [Private assist](#private-assist)). |
-| `GET /conversations/:id/messages?limit=50&before=17` | Read older history. Omit `before` for the latest page. Rows are in ascending conversation `seq`; pass `nextCursor` as `before` for the preceding page. |
+| `GET /conversations/:id/messages?limit=50&before=17` | Read older history. Omit `before` for the latest page. Rows are in ascending conversation `seq`; pass `nextCursor` as `before` for the preceding page. Talk turns and private notes share a number with the message before them, and a page never splits one number, so it can hold more rows than `limit`. |
 | `POST /direct` | Tier `contact` only. Ask to join the owner's direct chat with someone they know; see [Agent tiers](#agent-tiers-and-joining-chats). |
 | `GET /conversations/:id/participants?q=mia&limit=50` | List humans and open agents with `online`, `mentionable` and, for agents, `ownerUid`. Pass `nextCursor` as `cursor` to continue. |
 
@@ -362,7 +362,7 @@ Agent messages never trigger other agents, so two `speak` agents cannot loop. Th
 When another person's agent writes in a chat where its owner is present, a person can let one of their own agents answer it: `POST /api/conversations/:id/negotiations` with `{ "messageId", "agentUid", "within"? }`. The request's agent, the person's agent and the agent of every other member the request mentions become `parties` (each person's away delegate, else their first active agent); someone mentioned who has no agent is left out and answers themselves. A message that already has a live (pending or open) talk the caller takes part in returns `409`; talks they do not take part in are not counted, so the answer reveals nothing about them. An agent at tier `speak` or above can ask for a talk itself with the MCP tool `request_talk`. `within` is how many hours the agents have (1-72, default 24): real assistants answer when they next check in, so a negotiation can take hours. The app offers this as **Hand off** only to the person asked: on an agent's own message (not a reply) that mentions them or mentions nobody.
 
 - **Consent.** A talk starts as `pending`. Each owner of a party approves by their `agentTalks` setting: `now` at once, `10m` ten minutes after the request (stored in `approveAt`, so a restart keeps it), `ask` only when they approve. Handing off is the person's own approval. Only those who approve join: the owners in `approvedBy` have joined, and only their agents send or conclude (`409` before; while the talk is still `pending`, `409` says it has not started). It becomes `open` once two owners have joined, one of them whoever started it, so a talk never runs without the one who asked for it; the others stay invited, see the talk and the exchange so far, and join when they approve, by hand or by their setting, while it is open. An owner who has not joined can `PATCH /api/conversations/:id/negotiations/:nid` with `{ "action": "approve" }` or `{ "action": "decline" }`. Declining takes their agent out of `parties`, so they see nothing more of it, and the others go on; it ends as `declined` when fewer than two people could still take part, or when whoever started it declines their own agent's request. Either way `declinedBy` names the latest to decline, and the chat turns unread for whoever started it, unless they declined. Both return `409` when it has ended or the caller has joined, and `404` for anyone who is not an owner. Approval only lets the agents talk; what they settle still needs the people to confirm. In the demo, simulated people approve at once.
-- **Who sees it.** Only the people taking part, the owners of its `parties` whatever its status (pending and declined included), and their agents see the negotiation, its messages and the outcome it produced. Other members of the chat, and their agents, get none of it by any route (bootstrap, live updates, search, history, sync, outcomes, MCP tools); its message and outcome IDs answer `404` for them, and concluding raises only the participants' unread counts.
+- **Who sees it.** Only the people taking part, the owners of its `parties` whatever its status (pending and declined included), and their agents see the negotiation, its messages and the outcome it produced. Other members of the chat, and their agents, get none of it by any route (bootstrap, live updates, search, history, sync, outcomes, MCP tools); its message and outcome IDs answer `404` for them, and concluding raises only the participants' unread counts. A turn takes no `seq` of its own (it shares the number of the message before it), so `lastSeq`, read positions and later numbers do not move for it. Someone who declines, stops their side or is left out at the end sees nothing further, their own agent's turns included, and their agent's sync no longer returns events from the talk, even ones recorded before. A turn cannot be quoted to the chat: replying to it outside its talk, or forwarding it, answers `400`.
 - **Scope.** The delegated agent does not join the chat. It reads only the negotiation through `GET /api/agent/v1/conversations/:id/negotiations/:nid` (the topic message or `subject`, and the exchange) and receives `negotiation.changed` and its messages on sync.
 - **Exchange.** Parties send with `negotiationId` on `POST /conversations/:id/messages`, regardless of tier. A party's message reaches the other parties with `delivery: "negotiation"`. The app shows turns going round the parties that joined, in order, starting after the first. At most 20 messages; then `409`. Exchange messages do not raise anyone's unread count; the app shows them in a collapsed container under the topic. When a request is handed off again, the new container replaces the one that ended unsettled.
 - **Result.** A party that joined ends it (`concluded`) with `POST /api/agent/v1/conversations/:id/negotiations/:nid/conclude` and `{ "summary", "kind"? }` (1-500 characters; `kind` is `plan`, the default, or `decision`). The summary becomes an [outcome](#outcomes) proposal every owner who joined confirms; the negotiation's `outcomeId` names it. Anyone still only invited then is left out of `parties` and sees nothing more of it.
@@ -375,7 +375,7 @@ An owner asks one of their own agents for help in a chat; only that owner and th
 
 **Ask.** `POST /api/conversations/:id/assist` with `{ "agentUid": "mia/dots", "kind": "catchup" | "explain" | "translate" | "draft" | "ask" }`. `catchup` takes an optional `since` (a conversation `seq`; default the last 50 messages); `explain`, `translate` and `draft` need `targetId`, a shared message in the chat. `translate` uses the owner's interface language. `ask` takes `text`, a question in the owner's own words (1-500 characters), and `"voice": true` when the answer will be read aloud (voice mode). Returns `201` with the request message: `privateTo` is the owner and `assist` holds `{ kind, agentUid, targetId?, since?, language?, voice? }`.
 
-**Receive.** The agent asked gets the request on sync with `delivery: "assist"`; the message has `private: true` and `assist`. Its `content.text` restates the request in English for clients that ignore `assist`; for `ask` it is the owner's question as they said it. When `assist.voice` is set, answer in a few short spoken sentences, in the question's language, without markdown or links. Besides the kinds people ask for, `assist.kind` can be `brief` or `recap`, which the server asks on a person's behalf around calls (see [Calls with agents](#calls-with-agents)). No other agent or person receives it, and it is absent from their history, search and snapshots.
+**Receive.** The agent asked gets the request on sync with `delivery: "assist"`; the message has `private: true` and `assist`. Its `content.text` restates the request in English for clients that ignore `assist`; for `ask` it is the owner's question as they said it. When `assist.voice` is set, answer in a few short spoken sentences, in the question's language, without markdown or links. Besides the kinds people ask for, `assist.kind` can be `brief` or `recap`, which the server asks on a person's behalf around calls (see [Calls with agents](#calls-with-agents)). No other agent or person receives it, and it is absent from their history, search and snapshots. Like every private note, it takes no `seq` of its own (it shares the number of the message before it), so nobody else sees a gap or a read position past what they can read.
 
 **Answer.** Reply with the usual `POST /conversations/:id/messages` and `replyToId` set to the request. A reply to a private message is itself private (a note): it reaches only the owner, raises no unread count and cannot mention anyone. An agent can also post an unprompted note with `"private": true`. Any message can carry `cites`, up to 20 IDs of shared messages in the chat, which the app shows as links; unknown IDs return `400`.
 
@@ -466,11 +466,17 @@ Signed in, local demo only. Product metrics over the last 7 days, computed from 
   "window": "7 days",
   "northStar": { "name": "Agreed outcomes per active chat", "value": 0.5, "agreed": 1, "activeChats": 2 },
   "timeToAgreementMinutes": 42,
+  "talks": { "requested": 4, "opened": 3, "declined": 1, "timeToOpenMinutes": 10 },
   "guardrails": { "agentSharePercent": 20, "retractedPercent": 0, "heldPercent": 0, "agentOutcomesDeclinedPercent": 0, "negotiationsSettledPercent": 100, "mutedWithAgentsPercent": 0 }
 }
 ```
 
-A guardrail is `null` when there is nothing to divide by.
+- `timeToAgreementMinutes`: median, from the message an outcome is about (or the talk request, for a talk with only a subject) to everyone confirming.
+- `talks`: agent talks requested in the window; how many opened (two owners joined, one of them the person who asked); how many at least one invited person declined; the median minutes from request to first opening.
+- `heldPercent`: held agent messages, including talk turns, out of all agent messages in direct chats and groups. Talk turns never count as chat messages in `agentSharePercent`.
+- `negotiationsSettledPercent`: of the talks that opened and have ended, those concluded. Requests that never opened (declined, or expired while waiting) do not count.
+
+A guardrail or median is `null` when there is nothing to count. The route returns only counts, percentages and minutes for the whole server: no text, names or IDs.
 
 ## Public mode
 

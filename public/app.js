@@ -474,8 +474,9 @@ function renderConversationRow(conversation, hit) {
     ? `${shortByline(message)}: ` : '';
   const preview = waiting ? waitingTitle(waiting) : `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
   const metaTime = message ? formatListTime(message.createdAt) : '';
-  const kindIcon =
-    conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon') : '';
+  const live = joinableCall(conversation.id);
+  const kindIcon = conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon')
+    : live ? `<span class="is-call" role="img" aria-label="${t('Call in progress')}">${icon(live.type === 'video' ? 'video' : 'phone')}</span>` : '';
   const muted = !hit && conversation.muted ? icon('volume-off') : '';
   const pin = !hit && conversation.pinned ? icon('pin') : '';
   const read = mine && readState(message).all;
@@ -627,8 +628,12 @@ function renderHeader() {
     elements.pinnedPreview.textContent = waiting.at(-1).text;
     elements.pinnedStrip.dataset.outcomeId = waiting.at(-1).id;
   }
-  element('voice-call-button').disabled = conversation.type === 'channel';
-  element('video-call-button').disabled = conversation.type === 'channel';
+  // A call I can join here: the call button reads Join (it joins as the call is) and the video button steps aside.
+  const live = joinableCall(conversation.id), voice = element('voice-call-button');
+  voice.disabled = element('video-call-button').disabled = conversation.type === 'channel';
+  element('video-call-button').hidden = Boolean(live);
+  voice.classList.toggle('is-join', Boolean(live));
+  voice.setAttribute('aria-label', t(live ? 'Join the call in progress' : 'Start voice call'));
 }
 
 function attachmentMarkup(attachment) {
@@ -1041,14 +1046,17 @@ function renderMessage(message, previousMessage) {
         ${!message.negotiationId && conversationById(message.conversationId)?.type !== 'channel' ? `<button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>` : ''}
         <button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>
       </div>`;
-  // Where the box already answers the request, Answer myself would only repeat it. Connecting an assistant is offered, never pushed.
+  // Where the box already answers the request ("Answer Mia's dots..."), "is asking you" and Answer myself would only repeat it,
+  // so the row keeps just the other way out. Connecting an assistant is offered, never pushed.
+  const boxAnswers = awaitsMe(message) && composerAnswers(conversationById(message.conversationId)) === message;
   const handoff = awaitsMe(message)
-    ? `<div class="handoff">${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
-        ${composerAnswers(conversationById(message.conversationId)) === message ? '' : `<button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`}
+    ? `<div class="handoff">${boxAnswers ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
+        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`}
         ${ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>`
           : `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your assistant')}</button>`}</div>`
     : '';
-  const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('Held for you: it contains {reason}. Others see it only if you send it.', { reason: t(message.held.reason) }))}</span>
+  // The lock label says it waits for your approval and Send it says what happens, so the line gives only the reason.
+  const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('It contains {reason}.', { reason: t(message.held.reason) }))}</span>
       <button class="text-button" data-held="discard" data-message-id="${id}">${t('Discard')}</button>
       <button class="primary-button small" data-held="send" data-message-id="${id}">${t('Send it')}</button></div>` : '';
   const matchesSearch =
@@ -1485,6 +1493,8 @@ function connectEvents() {
     clearTimeout(app.typingTimer);
     app.typingTimer = setTimeout(() => { elements.typing.hidden = true; }, 4500);
   });
+  // The server's clock when the stream opened, so a call's ring window does not depend on this device's clock.
+  app.eventSource.addEventListener('ready', (event) => { app.clockSkew = Date.parse(JSON.parse(event.data).connectedAt) - Date.now(); });
   app.eventSource.addEventListener('call.signal', (event) => onCallSignal(JSON.parse(event.data)));
   app.eventSource.addEventListener('state', (event) => {
     try {
@@ -1921,6 +1931,7 @@ function openSettings() {
     <span class="switch-control"><input type="checkbox" ${key} ${on ? 'checked' : ''} /><span class="switch"></span></span></label>`;
   const choose = (id, label, value, options) => `<label class="setting-row" for="${id}"><strong class="setting-copy">${t(label)}</strong>
     <select class="form-input" id="${id}" style="width:auto">${options.map(([v, text, lang]) => `<option value="${v}"${lang ? ` lang="${lang}"` : ''}${v === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
+  // Call briefs and agent conversations are things my own agent does; without one, those two rows would change nothing.
   openDialog(`
     <h2>${t("Settings")}</h2>
     <div class="settings-profile-card">
@@ -1951,8 +1962,8 @@ function openSettings() {
     <section class="settings-section">
       <h3>${t("Privacy")}</h3>
       ${toggle('data-setting="readReceipts"', 'Read receipts', settings.readReceipts !== false)}
-      ${toggle('data-setting="callBriefs"', 'Call briefs and recaps from your agent', settings.callBriefs !== false)}
-      ${choose('agent-talks', 'Agent conversations', settings.agentTalks, [['now', t('Right away')], ['10m', t('After 10 minutes')], ['ask', t('Ask me each time')]])}
+      ${ownedAgents().length ? `${toggle('data-setting="callBriefs"', 'Call briefs and recaps from your agent', settings.callBriefs !== false)}
+      ${choose('agent-talks', 'Agent conversations', settings.agentTalks, [['now', t('Right away')], ['10m', t('After 10 minutes')], ['ask', t('Ask me each time')]])}` : ''}
       <p class="settings-note">${t('Agents read only chats whose people let them in. Anything an agent would post with personal details waits for its owner. Messages are not end-to-end encrypted yet.')}</p>
     </section>
     ${app.demo?.some((p) => p.uid === user.id) ? `<section class="settings-section">
@@ -2515,6 +2526,7 @@ function agentActivity() {
 
 function openMyAgents() {
   const recent = agentActivity().slice(0, 20), since = app.data.settings.agentsReviewedAt || '';
+  // Recent activity appears once there is some: an empty one only spoke of agents that sent nothing, or that someone does not have.
   openDialog(`<h2>${t("My agents")}</h2>
     <label class="form-field"><span>${t('Connector address for ChatGPT, Claude or Muse')}</span><input class="form-input" id="connect-url" readonly value="${escapeHtml(`${location.origin}/mcp`)}"></label>
     <button class="secondary-button" type="button" data-copy="connect-url">${t('Copy address')}</button>
@@ -2528,13 +2540,12 @@ function openMyAgents() {
     <label class="agent-choice"><input type="checkbox" data-agent-action="${app.data.delegate === a.uid ? 'undelegate' : 'delegate'}" data-agent-uid="${escapeHtml(a.uid)}" ${app.data.delegate === a.uid ? 'checked' : ''}> ${t('Use when offline')}</label>
     <div class="agent-controls">${['rotate', ...(a.connections?.length ? ['disconnect'] : []), 'revoke'].map((action) =>
     `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ rotate:'Rotate token', disconnect:'Disconnect assistants', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
-    <h3>${t("Recent activity")}</h3>${recent.map((m) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}">
+    ${recent.length ? `<h3>${t("Recent activity")}</h3>` : ''}${recent.map((m) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}">
       <strong>${escapeHtml(agentLabel(m.senderId))} → ${escapeHtml(conversationView(conversationById(m.conversationId)).title)}</strong>
       <small>${escapeHtml(formatFullDate(m.createdAt))}${messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' ? ' · ' + t('Away delegate') : ''}</small>
       <p>${m.deleted ? escapeHtml(m.retractedBy ? t('Retracted by {name}', { name: t('You') }) : t('This message was deleted')) : escapeHtml(m.text)}</p>
       <div class="agent-controls"><button class="text-button" data-open-message="${escapeHtml(m.id)}">${t("Open")}</button>
-      ${m.deleted ? '' : `<button class="text-button" data-retract="${escapeHtml(m.id)}">${t("Retract")}</button>`}</div></section>`).join('') ||
-      `<p class="dialog-subtitle">${t("Your agents have not sent anything yet.")}</p>`}
+      ${m.deleted ? '' : `<button class="text-button" data-retract="${escapeHtml(m.id)}">${t("Retract")}</button>`}</div></section>`).join('')}
     <form id="bind-agent-form"><label class="form-field"><span>${t('Add an agent')}: ${escapeHtml(app.data.currentUserId)}/</span>
     <input class="form-input" name="name" required maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" placeholder="dots"></label>
     <button class="primary-button" type="submit">${t("Add agent")}</button></form>`);
@@ -2774,6 +2785,7 @@ function connectTo(call) {
 
 // How long a call rings: the caller gives up after it, and an invited person's sheet goes away after it.
 const RING_MS = 30_000;
+const serverNow = () => Date.now() + (app.clockSkew || 0);
 
 async function startCall(type = 'voice') {
   const conversation = activeConversation();
@@ -2783,6 +2795,8 @@ async function startCall(type = 'voice') {
   }
   if (app.call) return void toggleCallScreen(true);
   closeDialog();
+  // A call already going on here is joined as it is: voice or video.
+  type = app.data.calls.find((v) => v.conversationId === conversation.id && ['ringing', 'active'].includes(v.status))?.type || type;
   // Ask for the devices first, so a refused permission never rings anyone.
   if (!(await enterCall({ conversationId: conversation.id, type }))) return;
   const result = await safely(() => api('/api/calls', { method: 'POST', body: { conversationId: conversation.id, type } }), 'Could not start the call');
@@ -2809,16 +2823,28 @@ async function declineCall(callId) {
   await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/decline`, { method: 'POST' }), 'Could not decline the call');
 }
 
+// A call rings me until I join or decline it. A group call keeps ringing after others join, until its ring window passes;
+// the caller ends a call nobody answered, so a ringing call needs no clock.
+function ringsMe(v) {
+  const me = app.data.currentUserId;
+  return v.invited?.includes(me) && !(v.participants || v.joined).includes(me) && !v.declined.includes(me) && !app.declinedCalls.has(v.id) &&
+    (v.status === 'ringing' || (v.status === 'active' && serverNow() - Date.parse(v.startedAt) < RING_MS));
+}
+
+// A call going on in this chat that I am not in and that no longer rings me: the chat's call button joins it.
+function joinableCall(conversationId) {
+  const call = !app.call && app.data.calls.find((v) => v.conversationId === conversationId && ['ringing', 'active'].includes(v.status));
+  return call && !ringsMe(call) ? call : null;
+}
+
 function renderIncomingCall() {
-  const me = app.data.currentUserId, sheet = element('incoming-call');
-  // A call rings me until I join or decline it. A group call keeps ringing after others join, until its ring window passes;
-  // the caller ends a call nobody answered, so a ringing call needs no clock of mine.
-  const call = !app.call && app.data.calls.find((v) => v.invited?.includes(me) && !(v.participants || v.joined).includes(me) &&
-    !v.declined.includes(me) && !app.declinedCalls.has(v.id) &&
-    (v.status === 'ringing' || (v.status === 'active' && Date.now() - Date.parse(v.startedAt) < RING_MS)));
+  const sheet = element('incoming-call');
+  const call = !app.call && app.data.calls.find(ringsMe);
   sheet.hidden = !call;
   clearTimeout(app.ringTimer);
-  if (call?.status === 'active') app.ringTimer = setTimeout(renderIncomingCall, Date.parse(call.startedAt) + RING_MS - Date.now());
+  // When the window passes, the sheet goes and the chat list and header offer to join instead.
+  if (call?.status === 'active') app.ringTimer = setTimeout(() => { renderIncomingCall(); renderConversationList(); if (!onContactsPage()) renderHeader(); },
+    Date.parse(call.startedAt) + RING_MS - serverNow());
   const brief = call && callNote('brief', (a) => a.callId === call.id), key = call && `${call.id}:${brief?.id || ''}`;
   if (!call || sheet.dataset.key === key) return;
   const ringing = sheet.dataset.callId !== call.id;
