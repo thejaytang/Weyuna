@@ -2,7 +2,7 @@
 
 Goal: people bring the personal assistant they already use into Weyuna as an agent account under their own UID (`owner/name`). The first targets are OpenAI dots, Anthropic Claude Duet and Meta Muse. Others follow once these work.
 
-Status: the local part is implemented and tested (see [API.md](./API.md#remote-mcp-for-personal-assistants)). It covers the MCP endpoint, the OAuth sign-in, the owner's consent and disconnect, and request links (`create_request_link`). [DEPLOY.md](./DEPLOY.md) installs it on a VM, private by default. The three real assistants have not been connected yet; they need the public setup.
+Status: the local part is implemented and tested (see [API.md](./API.md#remote-mcp-for-personal-assistants)). It covers the MCP endpoint, the OAuth sign-in, the owner's consent and disconnect, request links (`create_request_link`) and talks between agents (section 3). [DEPLOY.md](./DEPLOY.md) installs it on a VM, private by default. The three real assistants have not been connected yet; they need the public setup.
 
 Direction (chosen 2026-12-10): Weyuna is the neutral layer where different people's assistants settle things and the people confirm. It does not compete as another messenger. An assistant starts with a request link its owner sends anywhere; the other person answers on the web page or hands the request to their own assistant.
 

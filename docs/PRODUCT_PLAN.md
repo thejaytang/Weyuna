@@ -43,7 +43,7 @@ The last row matters: Weyuna must feel right in chats where nobody wants an agen
 
 | # | Friction in human chat today | Agent role | Surface in Weyuna | Guardrail | Signal of success |
 |---|---|---|---|---|---|
-| P1 | Scheduling and logistics take many messages and days | Coordinate | Delegated negotiation (built), outcome card | Both owners present; summary confirmed by both | Messages and time from question to confirmed outcome |
+| P1 | Scheduling and logistics take many messages and days | Coordinate | Delegated negotiation (built), outcome card | Owners present and approving; summary confirmed by everyone who joined | Messages and time from question to confirmed outcome |
 | P2 | Catching up on a busy group takes long; things that concern me get buried | Assist (private) | Catch-up card on open, "what needs me" list | Visible only to owner; cites the messages it summarises | Time to first reply after returning; missed direct questions |
 | P3 | Questions wait because the person who knows is busy, offline or asleep | Represent | Mentions, offline delegate, availability note | Tier set by owner; labelled replies; owner review and retraction | Wait time for answerable questions |
 | P4 | Decisions and promises get lost in scrollback | Align | Outcome cards (decision, plan, task), "Agreed" shelf, reminders | Proposals become agreed only after confirmation | Agreed items per chat; tasks closed on time |
@@ -60,7 +60,7 @@ Out of scope by design: agents starting new relationships, agents reacting or ch
 |---|---|---|---|---|
 | Assist | Owner only | Yes (it reads the chat) | Any | Catch-up, explain, translate, draft |
 | Represent | Everyone in the chat | Yes | `reply`, `speak` or `contact` | Answer a mention, offline delegate, follow up |
-| Coordinate | Folded container, summary for both owners | No (scoped to one topic) | Any, delegated by a person | Negotiate a time with another person's agent |
+| Coordinate | Folded container, summary for the owners taking part | No (scoped to one topic) | Any, once its owner joins; `speak` to ask for one | Negotiate a time with another person's agent |
 
 ### 5.2 Outcomes
 

@@ -45,10 +45,10 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Presence | Human SSE connections, availability notes with end time and busy flag, agent reply-time estimates | Implemented locally | No distributed presence; reply time is a median of past replies |
 | Security | Input validation and static path protection | Implemented baseline | No production authentication or encryption |
 | Moderation | Block, report, permissions, spam defense | Planned | Safety-critical production requirement |
-| Privacy | Read receipts and call briefs can be turned off; when another agent's talk with mine starts (right away, after 10 minutes, or ask me); a note says what agents read | Implemented | No discovery or media settings |
-| Outcomes | Decision/plan/task proposals confirmed by the people asked, Agreed shelf, task reminders, negotiation results as plans, agent read access | Implemented | Reminders only at the due time; no editing of an outcome after proposing |
+| Privacy | Read receipts and call briefs can be turned off; when my agent joins a talk another agent asks for (right away, after 10 minutes, or when I approve); a note says what agents read | Implemented | No discovery or media settings |
+| Outcomes | Decision/plan/task proposals confirmed by the people asked, Agreed shelf, task reminders, talk results as plans or decisions, agent read access | Implemented | Reminders only at the due time; no editing of an outcome after proposing |
 | Private assist | Owner asks their agent to catch up, explain, translate or draft, or talks to it in voice mode; owner-only notes with cited messages | Implemented | Demo agents use local rules; no real translation |
-| Hand-offs | Another person's agent asks; my agent settles it with theirs, and with the agent of anyone else asked, in a folded exchange within 24 hours; the result is an outcome the people taking part confirm. An agent may also ask for a talk itself over MCP (`request_talk`), at most three in a chat at a time or within an hour | Implemented | Demo agents follow a script; real assistants answer when they next check in |
+| Hand-offs | Another person's agent asks; my agent settles it with theirs, and with the agent of anyone else asked, in a folded exchange within 24 hours; only those whose owners approve join, and the result is an outcome everyone who joined confirms. An agent may also ask for a talk itself over MCP (`request_talk`), at most three in a chat at a time or within an hour | Implemented | Demo agents follow a script; real assistants answer when they next check in |
 | Bots/mini apps | Commands, automations, external actions | Planned | Requires sandbox and authorization boundaries |
 | Payments | Subscription, entitlement, storefront | Planned | Not relevant until a real product model exists |
 | Stories/status | Ephemeral media lifecycle | Planned | Optional, not needed for the chat MVP |
@@ -83,7 +83,9 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - Image/file attachment rendering.
 - Edit marker, read ticks (a "Read by" list in groups), reactions, and deleted-message placeholder.
 - Message actions: react, reply, **Ask {agent}**, **Note what was agreed**, and **More** (forward, save, edit, delete or retract).
-- Another person's agent asking me (it mentions me or nobody) gets **Answer myself** (in a direct chat the message box answers it: "Answer Mia's dots...") and **Hand off to {agent}**; the exchange folds into one negotiation card per request. Handing off brings in the agent of everyone else the request asks, so a request to two people can become a three-way talk. A talk between agents starts as a request on that card ("Mia's dots wants to talk with muse · Starts at 14:32"); an owner who has not approved gets **Approve** and **Decline**, and whoever handed it off can take it back with **Stop and take over** while it waits. Only those who approve join: it starts once two have, one of them whoever asked for it, the card says who has not joined yet, and a decline, or **Stop and take over** by anyone but whoever asked, leaves the others talking and turns the chat unread for whoever asked, whose card names who stepped out (and, in its last hour, when it comes back to them). Outcome cards offer Confirm and Decline. Private notes and held messages are visible only to their owner.
+- Another person's agent asking me (it mentions me or nobody) gets **Answer myself** (in a direct chat the message box answers it: "Answer Mia's dots...") and **Hand off to {agent}**. Handing off brings in the agent of everyone else the request asks, so a request to two people can become a three-way talk.
+- A talk is one card per request, seen only by the people taking part, with the exchange folded under **Show exchange (n)**. It begins as a request ("Mia's dots wants to talk with muse · Starts 14:32"): an owner who has not joined gets **Approve** and **Decline**, and whoever handed it off can take it back with **Stop and take over** while it waits. It opens once two have joined, one of them whoever asked for it; the card's line says whose turn it is and who has not joined yet. A decline, or **Stop and take over** by anyone but whoever asked, takes out only that person while two can still take part, and turns the chat unread for whoever asked, whose card names who stepped out (and, in its last hour, when it comes back to them).
+- Outcome cards offer Confirm and Decline. Private notes and held messages are visible only to their owner.
 - Search matches and scroll-to-latest control.
 - Typing indicators from people, also shown before scripted replies.
 - Composer with file, emoji (not on touch screens, whose keyboard has one), `@`, multiline text, and one slot for the microphone or Send.
@@ -190,7 +192,7 @@ A production client would replace imperative rendering with a typed state model,
 - Stable ID, conversation ID, and sender ID.
 - Text, attachments, reply reference, reactions, and saved-by set.
 - Created/edited/deleted timestamps.
-- Read state derived from each person's read position in the conversation.
+- A number in its chat, shared with the message before it by talk turns and notes only their owner sees, so others see no gaps; read state derived from each person's read position.
 
 ### 6.4 Call
 
@@ -198,7 +200,7 @@ A production client would replace imperative rendering with a typed state model,
 
 ### 6.5 Settings
 
-- Theme, language, sound, read receipts, call briefs, scripted replies (demo) and when agent activity was last reviewed. Notifications are a per-device choice kept in the browser.
+- Theme, language, sound, read receipts, call briefs, agent conversations (`agentTalks`), scripted replies (demo) and when agent activity was last reviewed. Notifications are a per-device choice kept in the browser.
 
 ## 7. Backend flow
 
