@@ -1,5 +1,5 @@
 import { mentionAt, mentionChoices, speakerView } from './chat-view.js';
-import { bindShell, language, listNames, setLanguage, t } from './i18n.js';
+import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, installSteps, platformOf, shortcut } from './platform.js';
 import { Voice } from './voice.js';
 
@@ -10,6 +10,8 @@ const askedPlatform = new URLSearchParams(location.search).get('platform');
 const platform = PLATFORMS.includes(askedPlatform) ? askedPlatform : platformOf(navigator.userAgent, navigator.maxTouchPoints);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 document.documentElement.dataset.platform = platform;
+// Until the account's language arrives, the boot line follows the device, as the sign-in page does; the interface language is left as is.
+if (navigator.language?.startsWith('zh')) document.querySelector('#boot-screen span').firstChild.data = zh['Opening your conversations...'];
 
 const iconPaths = {
   chat: '<path d="M20 15a4 4 0 0 1-4 4H8l-5 3v-7a8 8 0 0 1 8-8h5a4 4 0 0 1 4 4v4Z"/><path d="M8 11h7M8 15h4"/>',
@@ -987,8 +989,9 @@ function openShelf(c) {
   // Everything under Open tasks or Done is a task, so there the heading already says what a Task label would.
   const headed = groups.length > 1;
   const body = groups.map(([title, list]) => `${headed ? `<h3>${t(title)}</h3>` : ''}<ul class="shelf">${list.map((o) => item(o, !headed || !['Open tasks', 'Done'].includes(title))).join('')}</ul>`).join('');
-  // Opened only from the Agreed chip, which appears once something is agreed, so the shelf is never empty.
-  openDialog(`<span class="dialog-kicker">${escapeHtml(conversationView(c).title)}</span><h2>${t('Agreed in this chat')}</h2>${body}`);
+  // Opened only from the Agreed chip, which appears once something is agreed, so the shelf is never empty; it opens over the chat,
+  // so "in this chat" needs no chat name above it.
+  openDialog(`<h2>${t('Agreed in this chat')}</h2>${body}`);
 }
 
 function renderMessage(message, previousMessage) {
@@ -1982,7 +1985,7 @@ function openSettings() {
       </span>
       <button class="secondary-button" data-dialog-action="edit-profile">${t("Edit")}</button>
     </div>
-    <button class="setting-row status-row" type="button" data-dialog-action="status">${icon('bell')}
+    <button class="setting-row status-row" type="button" data-dialog-action="status">${icon('smile')}
       <span class="setting-copy"><strong>${t('Status')}</strong><small>${escapeHtml(statusText(activeStatus(user)) || t('Let people know when you are busy'))}</small></span></button>
     <button class="setting-row status-row" type="button" data-my-agents>${icon('sparkles')}
       <span class="setting-copy"><strong>${t('My agents')}</strong><small>${t('What your assistants can do, and what they did')}</small></span></button>
