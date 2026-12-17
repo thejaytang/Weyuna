@@ -449,6 +449,11 @@ export async function createApp(options = {}) {
         if (url.pathname === '/api/demo-login' && request.method === 'GET') {
           const uid = url.searchParams.get('as') ?? demoAutoLogin;
           if (!local(request) || !demoPeople().includes(uid)) throw new HttpError(404, 'Not found');
+          // The demo keeps the language of the window it is tried in, whoever you switch to.
+          const lang = url.searchParams.get('lang');
+          if (['en', 'zh-CN'].includes(lang) && (store.setting(uid, 'language') ?? 'en') !== lang) {
+            await store.requestUser.run(uid, () => store.updateSettings({ language: lang }));
+          }
           const existing = sessions.get(id);
           if (existing?.uid !== uid) {
             endSession(id);

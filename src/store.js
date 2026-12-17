@@ -657,15 +657,16 @@ export class Store {
     if (this.demoReplies && this.preferences().demoReplies && conversation.openAgents?.length) {
       for (const a of this.state.agents.filter((v) => v.demo && accessible(conversation, v))) {
         const reason = message.delivery?.[a.uid];
-        if (reason !== 'mentioned' && !(reason === 'delegation_candidate' && message.text.includes('?'))) continue;
+        if (reason !== 'mentioned' && !(reason === 'delegation_candidate' && /[?？]/.test(message.text))) continue;
         const timer = setTimeout(() => {
           if (!a.demo || a.revoked) return;
-          // The byline already names the agent; who else could read the message is not chat content.
+          // The byline already names the agent; who else could read the message is not chat content. It writes in its owner's language.
+          const owner = actor(this.state, a.ownerUid).displayName, zh = this.setting(a.ownerUid, 'language') === 'zh-CN';
           agentSend(this, a, conversation, { text: reason === 'mentioned' && /\b(done|agreed|status|tasks?)\b/i.test(message.text)
             ? shelfText(this.state, conversation)
             : reason === 'mentioned'
-            ? 'Got it. I read this because you mentioned me.'
-            : `${actor(this.state, a.ownerUid).displayName} is away right now; I picked up your question.`,
+            ? (zh ? '收到。你提到了我，所以我读了这条消息。' : 'Got it. I read this because you mentioned me.')
+            : zh ? `${owner} 现在不在，我先接下你的问题。` : `${owner} is away right now; I picked up your question.`,
           clientMessageId: `demo:${message.id}`, replyToId: message.id }).catch((e) => {
             if (e.status !== 403 && e.status !== 404) console.error('Demo agent:', e);
           });
@@ -859,7 +860,8 @@ export class Store {
 
   async startNegotiation(id, input) {
     const c = this.getConversation(id), s = this.state;
-    const topic = s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted);
+    // Only a message the whole chat reads: a turn or a private note would hand its text to the new talk's agents.
+    const topic = s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
     const theirs = topic && s.agents.find((a) => a.uid === topic.senderId && !a.revoked);
     // Both people must be in the chat: an agent only negotiates where its owner can watch and step in.
     if (!theirs || theirs.ownerUid === this.viewer || !c.memberIds.includes(theirs.ownerUid)) {
@@ -901,6 +903,12 @@ export class Store {
     const subject = !topic && typeof input.topic === 'string' ? input.topic.trim() : '';
     if (!topic && (!subject || subject.length > 200)) throw new HttpError(400, 'Give messageId or a topic (1-200)');
     if (topic && this.liveTalkOn(c, topic, a.uid)) throw new HttpError(409, 'A negotiation is already open for this message');
+    // Each request asks people, and those who answer by hand see the chat turn unread, so one agent has at most three talks it
+    // asked for in a chat that are still going on or were asked for within the hour.
+    const recent = (n) => LIVE.includes(n.status) || Date.parse(n.at) > Date.now() - HOUR;
+    if ((c.negotiations || []).filter((n) => n.startedBy === a.ownerUid && n.parties[0] === a.uid && recent(n)).length >= 3) {
+      throw new HttpError(429, 'You asked for three talks in this chat in the last hour, or they are still going on; ask again later');
+    }
     return this.requestTalk(c, { parties: [a.uid, ...parties], startedBy: a.ownerUid, topicId: topic?.id, subject, approvedBy: [] });
   }
 
@@ -1064,7 +1072,10 @@ export class Store {
     if (!['stop', 'confirm', 'approve', 'decline'].includes(input.action)) throw new HttpError(400, 'Action must be approve, decline, stop or confirm');
     // Those who joined can stop the talk; anyone only invited approves to join it or declines to stay out, even once it is open.
     const inTalk = this.talkOwners({ parties: joined(this.state, n) }).includes(this.viewer);
-    if (input.action === 'stop' && (n.status !== 'open' || !inTalk)) throw new HttpError(409, 'Negotiation is not open');
+    // Whoever started a request can also take it back while it waits, so one nobody answers never leaves them stuck.
+    if (input.action === 'stop' && !(n.status === 'open' ? inTalk : n.status === 'pending' && this.viewer === n.startedBy)) {
+      throw new HttpError(409, 'Negotiation is not open');
+    }
     if (input.action === 'confirm' && (n.status !== 'concluded' || n.confirmedBy.includes(this.viewer))) throw new HttpError(409, 'Nothing to confirm');
     if (['approve', 'decline'].includes(input.action) && (!LIVE.includes(n.status) || inTalk)) {
       throw new HttpError(409, 'Nothing to approve');
@@ -1103,7 +1114,11 @@ export class Store {
     const a = s.agents.find((v) => v.uid === held.senderId && v.ownerUid === this.viewer);
     if (!a || !held.held || held.deleted) throw new HttpError(404, 'Nothing is held here');
     if (!['send', 'discard'].includes(action)) throw new HttpError(400, 'action must be send or discard');
-    const c = this.getConversation(held.conversationId);
+    const c = this.getConversation(held.conversationId), n = held.negotiationId && negotiationOf(c, held.negotiationId);
+    // A held turn goes out only while its talk is open and its agent still takes part, as any turn would.
+    if (action === 'send' && held.negotiationId && (n?.status !== 'open' || !joined(s, n).includes(a.uid))) {
+      throw new HttpError(409, 'This talk is no longer open');
+    }
     if (action === 'send') await this.commit('message.created', () => {
       const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId ?? null,
         mentions: held.mentions || [], ...(held.negotiationId ? { negotiationId: held.negotiationId } : {}),
