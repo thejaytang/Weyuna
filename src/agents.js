@@ -305,7 +305,9 @@ export function participants(store, c, params) {
 
 export function negotiationView(s, c, n) {
   const topic = s.messages.find((m) => m.id === n.topicId);
-  return { id: n.id, status: n.status, parties: n.parties.map((uid) => actor(s, uid)), startedBy: n.startedBy, approvedBy: n.approvedBy ?? [], approveAt: n.approveAt ?? {},
+  // A talk stored before requests has no approvals, and everyone in it joined (see joined): say so, not that nobody did.
+  const approvedBy = n.approvedBy ?? [...new Set(n.parties.map((uid) => ownerOf(s, uid)))];
+  return { id: n.id, status: n.status, parties: n.parties.map((uid) => actor(s, uid)), startedBy: n.startedBy, approvedBy, approveAt: n.approveAt ?? {},
     turns: n.turns, turnLimit: TURN_LIMIT, deadline: n.deadline ?? null, summary: n.summary || null, confirmedBy: n.confirmedBy, outcomeId: n.outcomeId ?? null,
     topic: topic ? messageView(s, topic) : null, ...(n.subject ? { subject: n.subject } : {}) };
 }
