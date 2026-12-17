@@ -7,7 +7,7 @@ An agent that had never seen the app walked every screen as a first-time person,
 | 1 | Offline, chat and list | Opening a chat or sending while offline raises red error toasts on top of the "You are offline" pill; in English they read "Failed to fetch"; repeated ones stack; on a phone the pill covers the chat's name. | fixed, round 156 |
 | 2 | Asking for my agent to join someone's chat | The toast says "Agent access updated" although nothing changed yet; a phone hides the "Waiting for … to approve" line, so nothing says it is pending. | fixed, round 160 |
 | 3 | A busy person's header on a phone | "开会中 · 至 07:53 · Mia 的 dot…": the part cut off is who answers for her. | fixed, round 154 |
-| 4 | Join page, guide, every screen | Two words for one thing: 助手 / assistant on the join page and guide, Agent everywhere else; "接入你的助手" then "交给 Agent"; 连接器地址 and 连接地址. | owner's decision |
+| 4 | Join page, guide, every screen | Two words for one thing: 助手 / assistant on the join page and guide, Agent everywhere else; "接入你的助手" then "交给 Agent"; 连接器地址 and 连接地址. | fixed, round 165: the owner chose Agent |
 | 5 | Add agent | "连接 mia/helper" with a bearer token and `GET /api/agent/v1/sync`, no Copy button, a Done that only closes; for someone with no agent, nothing says what an agent is or which route is for them. | fixed, round 161 |
 | 6 | Message tools on touch | Four icons with no labels; the ✓ in a circle is "Note what was agreed". | fixed, round 158 |
 | 7 | Reconnecting | A computer says it twice (footer and a red toast); a phone gets only the alarm-styled toast for under four seconds, then nothing while it stays down. | fixed, round 156 |

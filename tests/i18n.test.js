@@ -20,3 +20,11 @@ test("every t('...') in the client has a Chinese string", () => {
   assert.ok(keys.length > 300);
   assert.deepEqual(keys.filter((k) => !Object.hasOwn(zh, k)), []);
 });
+
+// Owner's decision: the interface says Agent, in both languages. What connects from outside is named (ChatGPT, Claude) or called an app.
+test('the interface has one word for an agent: never assistant or 助手', () => {
+  const said = Object.entries(zh).filter(([en, cn]) => /assistant/i.test(en) || cn.includes('助手')).map(([en]) => en);
+  assert.deepEqual(said, []);
+  const html = read('public', /\.html$/).join('\n').replace(/<!--[\s\S]*?-->/g, '');
+  assert.ok(!/assistant|助手/i.test(html), 'a page still says assistant');
+});

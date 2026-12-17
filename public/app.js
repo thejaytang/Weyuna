@@ -1083,7 +1083,7 @@ function renderMessage(message, previousMessage) {
     ? `<div class="handoff">${boxAnswers ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
         <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`}
         ${ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>`
-          : `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your assistant')}</button>`}</div>`
+          : `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>`}</div>`
     : '';
   // The lock label says it waits for your approval and Send it says what happens, so the line gives only the reason.
   const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('It contains {reason}.', { reason: t(message.held.reason) }))}</span>
@@ -1988,7 +1988,7 @@ function openSettings() {
     <button class="setting-row status-row" type="button" data-dialog-action="status">${icon('smile')}
       <span class="setting-copy"><strong>${t('Status')}</strong><small>${escapeHtml(statusText(activeStatus(user)) || t('Let people know when you are busy'))}</small></span></button>
     <button class="setting-row status-row" type="button" data-my-agents>${icon('sparkles')}
-      <span class="setting-copy"><strong>${t('My agents')}</strong><small>${t('What your assistants can do, and what they did')}</small></span></button>
+      <span class="setting-copy"><strong>${t('My agents')}</strong><small>${t('What your agents can do, and what they did')}</small></span></button>
     <button class="setting-row status-row" type="button" data-dialog-action="calls">${icon('phone')}<span class="setting-copy"><strong>${t('Recent calls')}</strong></span></button>
     <button class="setting-row status-row" type="button" data-dialog-action="saved">${icon('bookmark')}<span class="setting-copy"><strong>${t('Saved messages')}</strong></span></button>
     ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
@@ -2062,7 +2062,7 @@ async function openInvite(c = null) {
 
 // For someone asked by another person's agent: what to paste into their own assistant so it can answer for them.
 function openConnect() {
-  openDialog(`<h2>${t('Connect your assistant')}</h2>
+  openDialog(`<h2>${t('Connect your agent')}</h2>
     <p class="dialog-subtitle">${t('In ChatGPT, Claude or Muse, add a connector with this address. Then come back and tap Hand off.')}</p>
     <label class="form-field"><span>${t('Connector address')}</span><input class="form-input" id="connect-url" readonly value="${escapeHtml(`${location.origin}/mcp`)}"></label>
     <div class="dialog-actions"><button class="primary-button" type="button" data-copy="connect-url">${t('Copy address')}</button></div>`);
@@ -2167,7 +2167,7 @@ const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent', body: 'Above the chat, tap Ask dots, then Catch me up, or Talk to dots and ask "What did I miss?" aloud. Only you see or hear the answer.' },
   { as: 'mia', chat: 'chat-mia', open: 'status', title: 'Be busy and let your agent answer', body: 'Set a busy status, then switch to Ava in Settings > Demo and ask Mia a question. dots answers for Mia, and Mia reviews it later.' },
   { as: 'ava', chat: 'chat-trip', title: 'Invite a friend', body: 'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.' },
-  { as: 'mia', open: 'agents', title: 'Connect a real assistant', body: 'My agents shows the address an assistant connects to. You choose which agent it acts as.' },
+  { as: 'mia', open: 'agents', title: 'Connect a real agent', body: 'My agents shows the address ChatGPT, Claude or Muse connects to. You choose which agent it acts as.' },
 ];
 
 // The other loopback name has its own cookies, so a second window can be signed in as someone else.
@@ -2584,14 +2584,14 @@ function openMyAgents() {
     <button class="secondary-button" type="button" data-copy="connect-url">${t('Copy address')}</button>
     ${ownedAgents().map((a) => `<section class="agent-panel"><strong>${escapeHtml(agentLabel(a.uid))}</strong>
     <small>${t(a.demo ? 'Scripted demo' : a.online ? 'Connected recently' : 'Not connected')}</small>
-    ${a.connections?.length ? `<small>${escapeHtml(t('Assistants: {list}', { list: listNames(a.connections.map((c) => `${c.name} (${t('since {time}', { time: formatFullDate(c.since) })})`)) }))}</small>` : ''}
+    ${a.connections?.length ? `<small>${escapeHtml(t('Connected: {list}', { list: listNames(a.connections.map((c) => `${c.name} (${t('since {time}', { time: formatFullDate(c.since) })})`)) }))}</small>` : ''}
     ${a.links?.map((l) => `<div class="agent-link"><small>${escapeHtml(t('Request link, not used yet · until {time}', { time: formatFullDate(l.expiresAt) }))}</small><p>${escapeHtml(l.text)}</p>
       <button class="text-button danger" data-cancel-link="${escapeHtml(l.id)}">${t('Cancel link')}</button></div>`).join('') ?? ''}
     <label class="form-field"><span>${t("What it may do without asking you")}</span><select class="form-input" data-agent-tier="${escapeHtml(a.uid)}">${['reply', 'speak', 'contact'].map((v) =>
       `<option value="${v}" ${a.tier === v ? 'selected' : ''}>${t(TIER_ABILITIES[v])}</option>`).join('')}</select></label>
     <label class="agent-choice"><input type="checkbox" data-agent-action="${app.data.delegate === a.uid ? 'undelegate' : 'delegate'}" data-agent-uid="${escapeHtml(a.uid)}" ${app.data.delegate === a.uid ? 'checked' : ''}> ${t('Use when away')}</label>
     <div class="agent-controls">${['rotate', ...(a.connections?.length ? ['disconnect'] : []), 'revoke'].map((action) =>
-    `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ rotate:'Rotate token', disconnect:'Disconnect assistants', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
+    `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ rotate:'Rotate token', disconnect:'Disconnect', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
     ${recent.length ? `<h3>${t("Recent activity")}</h3>` : ''}${recent.map((m) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}">
       <strong>${escapeHtml(agentLabel(m.senderId))} → ${escapeHtml(conversationView(conversationById(m.conversationId)).title)}</strong>
       <small>${escapeHtml(formatFullDate(m.createdAt))}${messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' ? ' · ' + t('Away delegate') : ''}</small>
@@ -3358,7 +3358,7 @@ function bindStaticEvents() {
       const { agentUid: uid, agentAction: action } = control.dataset;
       if (action === 'rotate' && !window.confirm(t('Invalidate the current token for {uid}?', { uid }))) return;
       if (action === 'revoke' && !window.confirm(t('Revoke {name}? It leaves every chat and can no longer act for you.', { name: agentLabel(uid) }))) return;
-      if (action === 'disconnect' && !window.confirm(t('Disconnect every assistant acting as {uid}?', { uid }))) return;
+      if (action === 'disconnect' && !window.confirm(t('Disconnect everything connected as {name}?', { name: agentLabel(uid) }))) return;
       return void safely(() => applyAgentAction({ uid, action }));
     }
     const close = event.target.closest('[data-dialog-action="close"]');
@@ -3577,7 +3577,7 @@ async function showJoin(token) {
   elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64">
     <strong>${escapeHtml(info.chat ? t('{name} invited you to {chat}', { name: info.by.name, chat: info.chat.title }) : t('{name} invited you to chat on Weyuna', { name: info.by.name }))}</strong>
     ${askMarkup(info)}
-    <span>${escapeHtml(t('A messenger where assistants help settle plans, and people confirm.'))}</span>
+    <span>${escapeHtml(t('A messenger where agents help settle plans, and people confirm.'))}</span>
     <form class="join-form" id="join-form"><label class="form-field"><span>${t('Your name')}</span>
       <input class="form-input" name="name" required maxlength="40" autocomplete="name" autofocus></label>
       <button class="primary-button" type="submit">${t(info.chat ? 'Join the group' : 'Start chatting')}</button></form>

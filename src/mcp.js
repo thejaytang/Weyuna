@@ -61,7 +61,7 @@ export async function register(store, body) {
     throw oauthError(400, 'invalid_redirect_uri', 'redirect_uris must list 1-5 HTTPS or loopback URLs');
   }
   const method = ['client_secret_post', 'client_secret_basic'].includes(body.token_endpoint_auth_method) ? body.token_endpoint_auth_method : 'none';
-  const name = typeof body.client_name === 'string' && body.client_name.trim() ? body.client_name.trim().slice(0, 80) : 'Unnamed assistant';
+  const name = typeof body.client_name === 'string' && body.client_name.trim() ? body.client_name.trim().slice(0, 80) : 'Unnamed app';
   const client = { client_id: randomUUID(), client_id_issued_at: Math.floor(Date.now() / 1000), client_name: name, redirect_uris: uris,
     token_endpoint_auth_method: method, grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] };
   const clientSecret = method === 'none' ? null : secret();
