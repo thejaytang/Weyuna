@@ -339,7 +339,6 @@ function makeSeed() {
       theme: 'light',
       sound: true,
       demoReplies: true,
-      desktopNotifications: false,
     },
     calls: [
       {
@@ -864,10 +863,14 @@ export class Store {
     // Only a message the whole chat reads: a turn or a private note would hand its text to the new talk's agents.
     const topic = s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
     const theirs = topic && s.agents.find((a) => a.uid === topic.senderId && !a.revoked);
-    // Both people must be in the chat: an agent only negotiates where its owner can watch and step in.
-    if (!theirs || theirs.ownerUid === this.viewer || !c.memberIds.includes(theirs.ownerUid)) {
+    // Both people must be in the chat: an agent only negotiates where its owner can watch and step in. A reply answers someone,
+    // so only an agent's own message is a request.
+    if (!theirs || topic.replyToId || theirs.ownerUid === this.viewer || !c.memberIds.includes(theirs.ownerUid)) {
       throw new HttpError(400, "Choose a message from another person's agent in this chat");
     }
+    // A request is handed off by someone it asks: it mentions them, or mentions nobody and so asks everyone. The app offers
+    // Hand off on the same terms.
+    if (topic.mentions?.length && !topic.mentions.includes(this.viewer)) throw new HttpError(403, 'This request asks someone else');
     const mine = s.agents.find((a) => a.uid === input.agentUid && a.ownerUid === this.viewer && !a.revoked);
     if (!mine) throw new HttpError(403, 'Choose one of your own active agents');
     if (this.liveTalkOn(c, topic, this.viewer)) throw new HttpError(409, 'A negotiation is already open for this message');
@@ -1209,6 +1212,12 @@ export class Store {
     if (!Array.isArray(people) || people.some((uid) => !humans.includes(uid))) throw new HttpError(400, 'people must be members of this chat');
     const required = [...new Set([proposer, ...people, assignee].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
+    // Each proposal turns the chat unread for everyone asked to confirm, so an agent has at most three waiting on people in a
+    // chat; more fit once people answer. A person proposing by hand has far more room than anyone would use.
+    const by = agent?.uid ?? proposer;
+    if ((c.outcomes || []).filter((o) => o.status === 'proposed' && o.proposedBy === by).length >= (agent ? 3 : 20)) {
+      throw new HttpError(429, `${agent ? 'Three' : 'Twenty'} proposals from you still wait for answers in this chat; propose more once people answer`);
+    }
     return this.commit('outcome.changed', () => {
       const o = { id: randomUUID(), kind: input.kind, text, sourceId: source.id, proposedBy: agent?.uid ?? proposer, required,
         confirmedBy: agent ? [] : [proposer], status: 'proposed', at: new Date().toISOString(),
@@ -1296,12 +1305,12 @@ export class Store {
     if (c.type === 'direct' && added.some((a) => blockedBy(this.state, approverOf(c, a.ownerUid), a))) {
       throw new HttpError(403, 'This person has blocked this agent');
     }
-    return this.commit('access.changed', (s) => {
+    return this.commit('access.changed', () => {
       c.openAgents = after.filter((uid) => before.includes(uid));
       if (Object.hasOwn(input, 'openAgents')) {
         c.agentRequests = (c.agentRequests || []).filter((r) => after.includes(r.uid) || !own.some((a) => a.uid === r.uid));
       }
-      for (const a of added) requestJoin(s, c, a);
+      for (const a of added) requestJoin(c, a);
       if (Object.hasOwn(input, 'allowDelegatedReplies')) c.allowDelegatedReplies = input.allowDelegatedReplies;
       return { conversationId: id, audience: [...new Set([...before, ...after])] };
     });
@@ -1555,7 +1564,7 @@ export class Store {
       if (input.language !== undefined) settings.language = input.language;
       if (input.agentTalks !== undefined) settings.agentTalks = input.agentTalks;
       if (input.agentsReviewed === true) settings.agentsReviewedAt = new Date().toISOString();
-      for (const key of ['sound', 'demoReplies', 'desktopNotifications', 'readReceipts', 'callBriefs']) {
+      for (const key of ['sound', 'demoReplies', 'readReceipts', 'callBriefs']) {
         if (typeof input[key] === 'boolean') settings[key] = input[key];
       }
       return settings;
