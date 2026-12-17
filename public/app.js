@@ -3623,8 +3623,8 @@ async function initialize() {
         localStorage.removeItem('weyuna.key');
       }
       const people = await demo;
-      if (navigator.language?.startsWith('zh')) setLanguage('zh-CN');
-      elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>Weyuna · Human + Agent</strong>
+      if (navigator.language?.startsWith('zh')) { setLanguage('zh-CN'); document.documentElement.lang = 'zh-CN'; }
+      elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>Weyuna · ${t('Human + Agent')}</strong>
         ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
         <span class="demo-people">${people.map((p) => `<a class="primary-button" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
         <label class="${people ? 'secondary-button' : 'primary-button'} login-key">${t("Choose sign-in file")}<input type="file" id="login-key" accept=".key"></label>
@@ -3636,7 +3636,7 @@ async function initialize() {
           if (file.size > 256) throw new Error('Choose a Weyuna .key file');
           await api('/api/login', { method: 'POST', body: { key: (await file.text()).trim() } });
           location.reload();
-        } catch (err) { element('login-error').textContent = err.message; e.target.value = ''; }
+        } catch (err) { element('login-error').textContent = t(err.message); e.target.value = ''; }
       });
       return;
     }
