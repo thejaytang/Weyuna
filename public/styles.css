@@ -618,6 +618,8 @@ button:disabled {
   color: var(--text-faint);
 }
 
+/* Close already clears the search, so the browser's own clear button would be a second ✕ beside it. */
+.chat-search-bar input::-webkit-search-cancel-button { display: none; }
 .chat-search-bar input {
   flex: 1;
   min-width: 0;
@@ -2078,8 +2080,10 @@ body { overscroll-behavior: none; }
 :root[data-offline]:not(:has(#call-return:not([hidden]))) { --call-bar: calc(28px + env(safe-area-inset-top)); }
 :root[data-offline]:not(:has(#call-return:not([hidden]))) .app-shell::before { position:fixed; z-index:90; top:0; right:0; left:0; display:flex; align-items:center; justify-content:center; height:var(--call-bar); padding-top:env(safe-area-inset-top); color:var(--bg); font-size:13px; font-weight:600; background:var(--text); content:attr(data-offline-text); pointer-events:none; }
 a.setting-row { color: inherit; text-decoration: none; }
-/* Phones: dialogs are bottom sheets, as on iOS and Android; typing @ replaces the mention button. */
+/* Phones: dialogs are bottom sheets, as on iOS and Android, and chat details are a page of their own, with no sliver of the chat
+   beside them; typing @ replaces the mention button. */
 @media (max-width: 560px) {
+  .details-pane { left: 0; width: auto; border-left: 0; }
   .app-dialog { width: 100%; max-width: 100%; max-height: calc(100dvh - env(safe-area-inset-top) - 24px); margin: auto 0 0; padding-bottom: env(safe-area-inset-bottom); border-width: 1px 0 0; border-radius: 22px 22px 0 0; }
   .app-dialog[open] { animation: sheet-in 0.22s ease-out; }
 }
