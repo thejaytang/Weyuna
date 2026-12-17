@@ -156,7 +156,7 @@ test('an agent that may speak requests a talk over MCP with people in its chat; 
 
   // The requesting agent's owner decides too: Leo and Mia both keep the 10-minute default.
   const one = (await request({ people: ['mia'], topic: 'Who books the train?' })).result.structuredContent.negotiation;
-  assert.deepEqual([one.status, one.parties, one.startedBy, one.subject, one.approvedBy, Object.keys(one.approveAt).sort()],
+  assert.deepEqual([one.status, one.parties.map((p) => p.uid), one.startedBy, one.subject, one.approvedBy, Object.keys(one.approveAt).sort()],
     ['pending', ['leo/muse', 'mia/dots'], 'leo', 'Who books the train?', [], ['leo', 'mia']]);
   assert.ok(!(await refused({ people: ['mia'], messageId: 'm-trip-pay' })));
   assert.ok(await refused({ people: ['mia'], messageId: 'm-trip-pay' }));
@@ -166,7 +166,7 @@ test('an agent that may speak requests a talk over MCP with people in its chat; 
   await ava('/settings', 'PATCH', { agentTalks: 'now' });
   await mia('/settings', 'PATCH', { agentTalks: 'ask' });
   const three = (await request({ people: ['mia', 'ava'], topic: 'Cabin chores' })).result.structuredContent.negotiation;
-  assert.deepEqual([three.status, three.parties, three.approvedBy.sort()], ['open', ['leo/muse', 'mia/dots', 'ava/pip'], ['ava', 'leo']]);
+  assert.deepEqual([three.status, three.parties.map((p) => p.uid), three.approvedBy.sort()], ['open', ['leo/muse', 'mia/dots', 'ava/pip'], ['ava', 'leo']]);
   assert.equal((await decide(mia, three.id, 'approve')).status, 200);
   assert.deepEqual([talk(three.id).status, talk(three.id).approvedBy.sort()], ['open', ['ava', 'leo', 'mia']]);
   assert.ok(store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.length >= 3);
@@ -347,6 +347,8 @@ test('in a talk of three, someone other than whoever asked who stops takes back 
   const before = unread();
   assert.equal((await decide(sora, n.id, 'stop')).status, 200);
   assert.deepEqual([talk(n.id).status, talk(n.id).parties, talk(n.id).stoppedBy, unread()], ['open', ['leo/muse', 'mia/dots'], 'sora', [before[0] + 1, before[1]]]);
+  // She is no longer among those who approved either, so that list still names exactly who has joined.
+  assert.deepEqual(talk(n.id).approvedBy.sort(), ['leo', 'mia']);
   // Sora is out, the same as someone who declined: she sees nothing more of it, and her agent can no longer speak in it.
   assert.ok(!JSON.stringify(await (await sora('/bootstrap')).json()).includes(n.id));
   const say = async (owner, uid) => (await agent(await token(owner, uid))('/conversations/chat-trip/messages', 'POST', { text: 'Still here', negotiationId: n.id, clientMessageId: uid })).status;

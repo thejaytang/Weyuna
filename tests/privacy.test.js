@@ -68,12 +68,13 @@ function listen(t, f, client) {
   return events;
 }
 
-// Everything an agent is sent after its owner declined or stopped their side of a talk: one notice that it is out, checked and
-// taken out here, so the rest can be searched for any other trace of the talk. check_inbox moves past the notice, so it shows it once.
-async function told(f, agent, secret, cursor, nid, again = false) {
+// Everything an agent is sent after its owner declined, stopped their side or was left out at the end of a talk: one notice per
+// talk that it is out, checked and taken out here, so the rest can be searched for any other trace. check_inbox moves past a
+// notice, so it shows it once.
+async function told(f, agent, secret, cursor, nids, again = false) {
   const sync = await (await agent(`/sync?cursor=${cursor}`)).json(), inbox = (await f.mcp(secret, 'check_inbox')).structuredContent;
-  const out = { type: 'negotiation.changed', conversationId: 'chat-trip', negotiation: { id: nid, you: 'out' } };
-  assert.deepEqual([sync.events, inbox.waiting.filter((e) => e.negotiation)], [[out], again ? [] : [out]]);
+  const out = nids.map((id) => ({ type: 'negotiation.changed', conversationId: 'chat-trip', negotiation: { id, you: 'out' } }));
+  assert.deepEqual([sync.events, inbox.waiting.filter((e) => e.negotiation)], [out, again ? [] : out]);
   return [{ ...sync, events: [] }, { ...inbox, waiting: inbox.waiting.filter((e) => !e.negotiation) }, await (await agent('/conversations/chat-trip/messages?limit=100')).json()];
 }
 
@@ -181,7 +182,7 @@ test('a talk an agent asks for is hidden from those taking no part while it is p
   await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
   const cursor = (await (await kit('/sync')).json()).nextCursor;
   const asked = (await f.mcp(museToken, 'request_talk', { chatId: 'chat-trip', people: ['mia'], topic: 'Who brings the sauna towels' })).structuredContent.negotiation;
-  assert.deepEqual([asked.status, asked.topicId, asked.parties], ['pending', undefined, ['leo/muse', 'mia/dots']]);
+  assert.deepEqual([asked.status, asked.topic, asked.parties.map((p) => p.uid)], ['pending', null, ['leo/muse', 'mia/dots']]);
   const hidden = async () => {
     for (const outsider of [f.ava, f.sora]) {
       const s = await f.state(outsider);
@@ -299,7 +300,7 @@ test('someone who declines or never joins gets nothing further, and their agent 
   const unread = async () => Promise.all([f.ava, f.sora, f.leo].map(async (client) => (await f.trip(client)).unread));
 
   const sauna = await ask('Sauna rota');
-  assert.deepEqual([sauna.status, sauna.parties], ['open', ['leo/muse', 'mia/quill', 'sora/kit']]);
+  assert.deepEqual([sauna.status, sauna.parties.map((p) => p.uid)], ['open', ['leo/muse', 'mia/quill', 'sora/kit']]);
   const turn = await say(sauna.id, 'Leo takes Friday.');
   // Invited, Sora can read the exchange and meets quill.
   const invited = await f.state(f.sora);
@@ -321,8 +322,9 @@ test('someone who declines or never joins gets nothing further, and their agent 
   const s = await f.state(f.sora), text = JSON.stringify(s);
   for (const trace of [sauna.id, firewood.id, turn, late, 'Sauna rota', 'Firewood', 'Leo takes Friday', 'Leo brings', 'declinedBy']) assert.ok(!text.includes(trace), trace);
   assert.ok(!s.agents.some((a) => a.uid === 'mia/quill'));
-  // The one thing her agent is told of the talk she declined: that it is out of it, by the talk's ID and nothing else.
-  const sent = JSON.stringify(await told(f, kit, kitToken, cursor, sauna.id));
+  // The one thing her agent is told of the talk she declined, and of the one that ended before she joined: that it is out of
+  // each, by the talk's ID and nothing else.
+  const sent = JSON.stringify(await told(f, kit, kitToken, cursor, [sauna.id, firewood.id]));
   for (const trace of [sauna.id, firewood.id, turn, late, 'Sauna rota', 'Firewood']) assert.ok(!sent.includes(trace), trace);
   for (const nid of [sauna.id, firewood.id]) assert.equal((await kit(`/conversations/chat-trip/negotiations/${nid}`)).status, 404);
 });
@@ -334,7 +336,7 @@ test('someone who stops their side of a talk that goes on sees nothing further o
   await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
   const cursor = (await (await kit('/sync')).json()).nextCursor;
   const talk = (await f.mcp(museToken, 'request_talk', { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Ski hire' })).structuredContent.negotiation;
-  assert.deepEqual([talk.status, talk.parties], ['open', ['leo/muse', 'mia/dots', 'sora/kit']]);
+  assert.deepEqual([talk.status, talk.parties.map((p) => p.uid)], ['open', ['leo/muse', 'mia/dots', 'sora/kit']]);
   const say = async (who, text) => (await (await who('/conversations/chat-trip/messages', 'POST', { text, clientMessageId: text, negotiationId: talk.id })).json()).message.id;
   const asked = await say(muse, 'Leo hires skis on Friday.'), own = await say(kit, 'Sora brings her own skis.');
   const unread = async () => Promise.all([f.ava, f.mia, f.leo].map(async (client) => (await f.trip(client)).unread));
@@ -351,7 +353,7 @@ test('someone who stops their side of a talk that goes on sees nothing further o
   const s = await f.state(f.sora), text = JSON.stringify(s);
   for (const trace of [talk.id, asked, own, after, 'Ski hire', 'hires skis', 'her own skis', 'helmet', 'stoppedBy']) assert.ok(!text.includes(trace), trace);
   assert.equal((await f.sora('/conversations/chat-trip/messages', 'POST', { text: 'Yes', replyToId: own })).status, 404);
-  const sent = JSON.stringify(await told(f, kit, kitToken, cursor, talk.id));
+  const sent = JSON.stringify(await told(f, kit, kitToken, cursor, [talk.id]));
   for (const trace of [talk.id, asked, own, after, 'Ski hire']) assert.ok(!sent.includes(trace), trace);
   assert.equal((await kit(`/conversations/chat-trip/negotiations/${talk.id}`)).status, 404);
   assert.equal((await kit('/conversations/chat-trip/messages', 'POST', { text: 'Wait', clientMessageId: 'w', negotiationId: talk.id })).status, 404);
@@ -367,7 +369,7 @@ test('a stop that sends a talk back to waiting leaves the invitee the exchange s
   const cursor = (await (await kit('/sync')).json()).nextCursor;
   // Leo and Sora join at once; Mia is only invited.
   const talk = (await f.mcp(museToken, 'request_talk', { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Cabin keys' })).structuredContent.negotiation;
-  assert.deepEqual([talk.status, talk.parties], ['open', ['leo/muse', 'mia/dots', 'sora/kit']]);
+  assert.deepEqual([talk.status, talk.parties.map((p) => p.uid)], ['open', ['leo/muse', 'mia/dots', 'sora/kit']]);
   const say = async (who, text) => (await (await who('/conversations/chat-trip/messages', 'POST', { text, clientMessageId: text, negotiationId: talk.id })).json()).message.id;
   const turns = [await say(muse, 'Leo collects the keys.'), await say(kit, 'Sora drops them back on Sunday.')];
   assert.equal((await f.sora(`/conversations/chat-trip/negotiations/${talk.id}`, 'PATCH', { action: 'stop' })).status, 200);
@@ -381,7 +383,7 @@ test('a stop that sends a talk back to waiting leaves the invitee the exchange s
   const nothing = async (again) => {
     const { text } = await view(f.sora);
     for (const trace of [talk.id, ...turns, 'Cabin keys', 'collects the keys', 'drops them back', 'stoppedBy']) assert.ok(!text.includes(trace), trace);
-    const sent = JSON.stringify(await told(f, kit, kitToken, cursor, talk.id, again));
+    const sent = JSON.stringify(await told(f, kit, kitToken, cursor, [talk.id], again));
     for (const trace of [talk.id, ...turns, 'Cabin keys']) assert.ok(!sent.includes(trace), trace);
     assert.equal((await kit(`/conversations/chat-trip/negotiations/${talk.id}`)).status, 404);
   };

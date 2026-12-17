@@ -1101,7 +1101,9 @@ export class Store {
         const by = input.action === 'stop' ? 'stoppedBy' : 'declinedBy';
         const rest = n.parties.filter((uid) => this.talkOwners({ parties: [uid] })[0] !== this.viewer);
         if (this.viewer !== n.startedBy && this.talkOwners({ parties: rest }).length >= 2) {
-          Object.assign(n, { parties: rest, [by]: this.viewer });
+          // Whoever leaves is no longer among those who approved, so `approvedBy` keeps meaning "joined". A talk from before
+          // requests has no such list (everyone in it joined) and gets none here.
+          Object.assign(n, { parties: rest, [by]: this.viewer, ...(n.approvedBy && { approvedBy: n.approvedBy.filter((uid) => uid !== this.viewer) }) });
           delete n.approveAt[this.viewer];
           if (this.talkOwners({ parties: joined(this.state, n) }).length < 2) n.status = 'pending';
         } else Object.assign(n, { status: input.action === 'stop' ? 'stopped' : 'declined', [by]: this.viewer, endedAt: new Date().toISOString() });
@@ -1213,9 +1215,10 @@ export class Store {
     const required = [...new Set([proposer, ...people, assignee].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
     // Each proposal turns the chat unread for everyone asked to confirm, so an agent has at most three waiting on people in a
-    // chat; more fit once people answer. A person proposing by hand has far more room than anyone would use.
+    // chat; more fit once people answer. A person proposing by hand has far more room than anyone would use. The result of a
+    // talk the agent concluded is not counted: the owners approved that talk, and talks have their own limit.
     const by = agent?.uid ?? proposer;
-    if ((c.outcomes || []).filter((o) => o.status === 'proposed' && o.proposedBy === by).length >= (agent ? 3 : 20)) {
+    if ((c.outcomes || []).filter((o) => o.status === 'proposed' && o.proposedBy === by && !o.negotiationId).length >= (agent ? 3 : 20)) {
       throw new HttpError(429, `${agent ? 'Three' : 'Twenty'} proposals from you still wait for answers in this chat; propose more once people answer`);
     }
     return this.commit('outcome.changed', () => {

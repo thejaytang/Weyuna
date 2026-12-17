@@ -206,11 +206,11 @@ export function recordChange(store, type, result) {
       message: messageView(s, m), messageId: m.id, negotiationId: m.negotiationId, audience };
   } else if (type === 'negotiation.changed') {
     const c = s.conversations.find((v) => v.id === result.conversationId), n = negotiationOf(c, result.id);
-    // The one thing sent to an agent outside a talk: when its owner declines or stops their side, it is told it is out, by the
-    // talk's ID and nothing else, so it stops instead of meeting a 404.
-    // shortcut: who left is read from the talk's last journaled event; no notice once that has rolled off the journal.
+    // The one thing sent to an agent outside a talk: when it stops being a party (its owner declined or stopped their side, or
+    // the talk concluded before they joined), it is told it is out, by the talk's ID and nothing else, so it stops instead of
+    // meeting a 404. shortcut: who left is read from the talk's last journaled event; no notice once that has rolled off the journal.
     const before = s.agentJournal.findLast((e) => e.type === type && e.negotiationId === n.id)?.negotiation.parties.map((p) => p.uid) ?? [];
-    const left = before.filter((uid) => !n.parties.includes(uid) && [n.declinedBy, n.stoppedBy].includes(ownerOf(s, uid)));
+    const left = before.filter((uid) => !n.parties.includes(uid));
     event = { type, conversationId: c.id, negotiationId: n.id, negotiation: negotiationView(s, n), audience: [...n.parties, ...left], left };
   } else if (type === 'outcome.changed') {
     const { conversationId, ...outcome } = result, c = s.conversations.find((v) => v.id === conversationId);
@@ -322,10 +322,12 @@ function negotiationView(s, n) {
   const topic = s.messages.find((m) => m.id === n.topicId), speakers = joined(s, n);
   // A talk stored before requests has no approvals, and everyone in it joined (see joined): say so, not that nobody did.
   const approvedBy = n.approvedBy ?? [...new Set(n.parties.map((uid) => ownerOf(s, uid)))];
-  // Turns go round the agents that joined, in order, starting after the first: the agent the people's card says it is waiting for.
-  const last = s.messages.findLast((m) => m.negotiationId === n.id && !m.deleted && !m.privateTo)?.senderId;
+  // Whose turn it is, as the people's card says it: turns go round the agents that joined, in order, starting after the first.
+  // Once everyone who joined has spoken and someone is still invited, the talk waits for them to join, not for a turn.
+  const turns = s.messages.filter((m) => m.negotiationId === n.id && !m.privateTo), last = turns.findLast((m) => !m.deleted)?.senderId;
+  const toJoin = speakers.length < n.parties.length && speakers.every((uid) => turns.some((m) => m.senderId === uid));
   return { id: n.id, status: n.status, parties: n.parties.map((uid) => actor(s, uid)), startedBy: n.startedBy, approvedBy, approveAt: n.approveAt ?? {},
-    joined: speakers, waitingFor: n.status === 'open' ? speakers[(speakers.indexOf(last ?? speakers[0]) + 1) % speakers.length] : null,
+    joined: speakers, waitingFor: n.status === 'open' && !toJoin ? speakers[(speakers.indexOf(last ?? speakers[0]) + 1) % speakers.length] : null,
     turns: n.turns, turnLimit: TURN_LIMIT, deadline: n.deadline ?? null, summary: n.summary || null, confirmedBy: n.confirmedBy, outcomeId: n.outcomeId ?? null,
     topic: topic ? messageView(s, topic) : null, ...(n.subject ? { subject: n.subject } : {}),
     ...(n.declinedBy ? { declinedBy: n.declinedBy } : {}), ...(n.stoppedBy ? { stoppedBy: n.stoppedBy } : {}) };

@@ -53,7 +53,9 @@ test('an assistant is told where it stands in a talk: invited or joined, whether
 
   // Leo joined at once; Mia joins in ten minutes and Sora when she says so. Each agent reads its own standing, not a list of owners.
   const stands = (n) => [n.status, n.you, n.maySpeak, n.joined, n.waitingFor];
-  assert.deepEqual(stands((await inbox(muse)).news[0]), ['pending', 'joined', false, ['leo/muse'], null]);
+  // request_talk answers in the same shape as every other talk an agent reads.
+  assert.deepEqual([stands(asked), asked.parties.map((p) => p.uid), asked.subject], [['pending', 'joined', false, ['leo/muse'], null], ['leo/muse', 'mia/dots', 'sora/kit'], 'Who brings what to the cabin?']);
+  assert.deepEqual((await inbox(muse)).news[0], asked);
   const invited = await inbox(dots);
   assert.deepEqual(stands(invited.news[0]), ['pending', 'invited', false, ['leo/muse'], null]);
   assert.deepEqual(invited.talks, [{ ...talk, status: 'pending', you: 'invited', maySpeak: false, waitingFor: null }]);
@@ -74,6 +76,8 @@ test('an assistant is told where it stands in a talk: invited or joined, whether
   assert.deepEqual([toMuse.turns, toMuse.talks[0].waitingFor], [[['negotiation', 'Mia brings the food. Who has the drinks?']], 'leo/muse']);
   assert.deepEqual([toKit.turns, toKit.otherUpdates, toKit.talks[0].you], [[], 1, 'invited']);
   await muse('send_message', { ...talk, text: 'Leo brings the firewood.' });
+  // Both who joined have spoken and Sora is still invited: like the people's card, the talk now waits for her, not for a turn.
+  assert.equal((await inbox(dots)).talks[0].waitingFor, null);
 
   // Sora joins late: kit is told it may speak now and that the talk waits for it, and reads the exchange so far.
   assert.equal((await f.decide('sora', asked.id, 'approve')).status, 200);
@@ -114,7 +118,7 @@ test('the agent of someone who declines or stops their side is told once that it
   assert.deepEqual([rest.joined, rest.stoppedBy, rest.maySpeak], [['leo/muse', 'ava/pip'], 'mia', true]);
 });
 
-test('a talk\'s result reaches its agents, in the chat or not; whoever was only invited at the end gets nothing', async (t) => {
+test('a talk\'s result reaches its agents, in the chat or not; whoever was only invited at the end is told only that it is out', async (t) => {
   const f = await fixture(t, { leo: 'now', mia: 'now', sora: 'ask' }), { muse, dots, inbox } = f, kit = await f.own('sora', 'kit');
   const asked = (await muse('request_talk', { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Who books the sauna?' })).negotiation;
   const talk = { chatId: 'chat-trip', negotiationId: asked.id };
@@ -138,9 +142,22 @@ test('a talk\'s result reaches its agents, in the chat or not; whoever was only 
   assert.equal((await muse('read_outcomes', { chatId: 'chat-trip' })).outcomes.at(-1).status, 'agreed');
   assert.match((await dots('read_outcomes', { chatId: 'chat-trip' })).refused, /this chat is not open to you\. A talk you take part in there is read and answered by its negotiation ID$/);
 
-  // Sora never answered, so the talk ended without her: kit gets nothing of it, no notice either.
-  const left = JSON.stringify(await kit('check_inbox'));
-  for (const trace of [asked.id, 'sauna', ended.outcomeId]) assert.ok(!left.includes(trace), trace);
+  // Sora never answered, so the talk ended without her: kit is told it is out, and gets neither the summary nor the result.
+  const left = await kit('check_inbox');
+  assert.deepEqual([left.waiting, left.talks], [[{ type: 'negotiation.changed', conversationId: 'chat-trip', negotiation: { id: asked.id, you: 'out' } }], []]);
+  for (const trace of ['sauna', ended.outcomeId]) assert.ok(!JSON.stringify(left).includes(trace), trace);
+});
+
+test('the results of talks an agent concluded do not use up its three waiting proposals', async (t) => {
+  const { muse } = await fixture(t, { leo: 'now', mia: 'now' });
+  for (const topic of ['Sauna', 'Skis', 'Keys']) {
+    const { negotiation } = await muse('request_talk', { chatId: 'chat-trip', people: ['mia'], topic });
+    assert.equal((await muse('conclude_negotiation', { chatId: 'chat-trip', negotiationId: negotiation.id, summary: `${topic}: settled.` })).negotiation.status, 'concluded');
+  }
+  // Three results wait for Leo and Mia. muse still has three proposals of its own, and only the fourth of those is refused.
+  const propose = (text) => muse('propose_outcome', { chatId: 'chat-trip', kind: 'plan', text, sourceId: 'm-trip-pay', people: ['mia'] });
+  for (const text of ['Plan 1', 'Plan 2', 'Plan 3']) assert.equal((await propose(text)).outcome?.status, 'proposed', text);
+  assert.match((await propose('Plan 4')).refused, /^Three proposals from you still wait for answers/);
 });
 
 test('the tools and instructions describe talks of any size, in the words the results use', async () => {

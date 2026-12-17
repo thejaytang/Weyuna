@@ -157,6 +157,8 @@ test('state-before-numbering.json: someone who stopped a three-way talk sees not
   const { store, s } = await load(t, 'state-before-numbering.json');
   const n = chatOf(s, 'chat-trip').negotiations.find((v) => v.stoppedBy === 'sora');
   assert.deepEqual(ownersOf(s, n).sort(), ['leo', 'mia']);
+  // Saved when a leaver stayed listed among those who approved: the stale entry counts for nothing, since only parties join.
+  assert.deepEqual([n.approvedBy.includes('sora'), joined(s, n)], [true, ['leo/muse', 'mia/dots']]);
   const turn = s.messages.find((m) => m.negotiationId === n.id && m.senderId === 'sora/kit');
   assert.ok(turn);
   assert.equal(store.snapshot('sora').messages.some((m) => m.id === turn.id), false);
