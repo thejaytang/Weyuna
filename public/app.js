@@ -224,7 +224,8 @@ function presenceLine(c) {
   return delegate && (!other.online || st?.busy) ? [t('{name} answers for now', { name: agentLabel(delegate.uid) }), base, replySpeed(delegate)].filter(Boolean).join(' · ') : base;
 }
 
-const TIER_ABILITIES = { reply: 'Answers when mentioned', speak: 'Also speaks on its own in chats it joined', contact: 'Can also ask to join chats with people its owner knows' };
+// One wording per tier wherever it shows (My agents, the consent page, the profile), so it speaks of the owner, not of "you".
+const TIER_ABILITIES = { reply: 'Answers only when someone asks it', speak: 'Also speaks up in chats opened to it', contact: 'Also starts chats with people its owner knows' };
 
 function openAgentProfile(uid) {
   const a = app.data.agents.find((v) => v.uid === uid);
@@ -2543,7 +2544,7 @@ function openRoomAgents() {
     <form id="room-agents-form">${own.map((a) => `<label class="agent-choice">
       <input type="checkbox" name="open" value="${escapeHtml(a.uid)}" ${active.includes(a.uid) || requests.some((r) => r.uid === a.uid && r.status === 'pending') ? 'checked' : ''}> ${escapeHtml(agentLabel(a.uid))}${status(a.uid)}</label>`).join('')}
     ${approver !== app.data.currentUserId ? `<p class="dialog-subtitle">${escapeHtml(t('{name} approves agents joining this chat.', { name: userById(approver)?.name || approver }))}</p>` : ''}
-    ${c.type === 'group' && c.ownerUid === app.data.currentUserId ? `<label class="agent-choice"><input type="checkbox" name="delegation" ${c.allowDelegatedReplies ? 'checked' : ''}>${t("Allow offline delegates to reply without a mention")}</label>` : ''}
+    ${c.type === 'group' && c.ownerUid === app.data.currentUserId ? `<label class="agent-choice"><input type="checkbox" name="delegation" ${c.allowDelegatedReplies ? 'checked' : ''}>${t("Allow away delegates to reply without a mention")}</label>` : ''}
     <div class="dialog-actions"><button type="button" class="secondary-button" data-my-agents>${t("My agents")}</button>
     <button class="primary-button" type="submit">${t("Save access")}</button></div></form>`);
 }
@@ -2568,8 +2569,8 @@ function openMyAgents() {
     ${a.links?.map((l) => `<div class="agent-link"><small>${escapeHtml(t('Request link, not used yet · until {time}', { time: formatFullDate(l.expiresAt) }))}</small><p>${escapeHtml(l.text)}</p>
       <button class="text-button danger" data-cancel-link="${escapeHtml(l.id)}">${t('Cancel link')}</button></div>`).join('') ?? ''}
     <label class="form-field"><span>${t("What it may do without asking you")}</span><select class="form-input" data-agent-tier="${escapeHtml(a.uid)}">${['reply', 'speak', 'contact'].map((v) =>
-      `<option value="${v}" ${a.tier === v ? 'selected' : ''}>${t(({ reply: 'Answer only when someone asks it', speak: 'Also speak up in chats you opened to it', contact: 'Also start chats with people you know' })[v])}</option>`).join('')}</select></label>
-    <label class="agent-choice"><input type="checkbox" data-agent-action="${app.data.delegate === a.uid ? 'undelegate' : 'delegate'}" data-agent-uid="${escapeHtml(a.uid)}" ${app.data.delegate === a.uid ? 'checked' : ''}> ${t('Use when offline')}</label>
+      `<option value="${v}" ${a.tier === v ? 'selected' : ''}>${t(TIER_ABILITIES[v])}</option>`).join('')}</select></label>
+    <label class="agent-choice"><input type="checkbox" data-agent-action="${app.data.delegate === a.uid ? 'undelegate' : 'delegate'}" data-agent-uid="${escapeHtml(a.uid)}" ${app.data.delegate === a.uid ? 'checked' : ''}> ${t('Use when away')}</label>
     <div class="agent-controls">${['rotate', ...(a.connections?.length ? ['disconnect'] : []), 'revoke'].map((action) =>
     `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ rotate:'Rotate token', disconnect:'Disconnect assistants', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
     ${recent.length ? `<h3>${t("Recent activity")}</h3>` : ''}${recent.map((m) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}">
@@ -3327,7 +3328,8 @@ function bindStaticEvents() {
     const control = event.target.closest('[data-agent-action]');
     if (control) {
       const { agentUid: uid, agentAction: action } = control.dataset;
-      if (['revoke', 'rotate'].includes(action) && !window.confirm(t('Invalidate the current token for {uid}?', { uid }))) return;
+      if (action === 'rotate' && !window.confirm(t('Invalidate the current token for {uid}?', { uid }))) return;
+      if (action === 'revoke' && !window.confirm(t('Revoke {name}? It leaves every chat and can no longer act for you.', { name: agentLabel(uid) }))) return;
       if (action === 'disconnect' && !window.confirm(t('Disconnect every assistant acting as {uid}?', { uid }))) return;
       return void safely(() => applyAgentAction({ uid, action }));
     }

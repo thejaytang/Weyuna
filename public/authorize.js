@@ -2,7 +2,8 @@
 import { setLanguage, t } from '/i18n.js';
 
 const root = document.getElementById('consent'), query = location.search.slice(1);
-const TIERS = { reply: 'Reply when asked', speak: 'Speak in shared chats', contact: 'Contact people you know' };
+// The same wording per tier as My agents and the agent's profile.
+const TIERS = { reply: 'Answers only when someone asks it', speak: 'Also speaks up in chats opened to it', contact: 'Also starts chats with people its owner knows' };
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const showError = (message) => { root.querySelector('.consent-error')?.remove(); root.insertAdjacentHTML('beforeend', `<p class="consent-error" role="alert">${escape(message)}</p>`); };
 // Until the account's language is known (signed out, or before the request loads), follow the browser, as the sign-in and join screens do.
