@@ -2919,7 +2919,11 @@ function syncCall() {
   const call = currentCall();
   if (!call || !['ringing', 'active'].includes(call.status)) {
     leaveCallLocally();
-    showToast(call?.status === 'declined' ? 'Call declined' : call?.status === 'missed' ? 'No answer' : 'Call ended');
+    // The new call line says it ("Missed voice call", a call with its length) in the chat on screen; anywhere else a toast says why
+    // the call closed. A screen reader hears it once either way.
+    const said = call?.status === 'declined' ? 'Call declined' : call?.status === 'missed' ? 'No answer' : 'Call ended';
+    if (call && chatOnScreen(call.conversationId)) elements.liveRegion.textContent = t(said);
+    else showToast(said);
     return;
   }
   for (const [uid, pc] of app.call.peers) {
