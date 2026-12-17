@@ -1,0 +1,66 @@
+// Writes a state file the way an older version of Weyuna saved it, using that version's own code, after a little activity.
+// Not a test: tests/upgrade.test.js loads its output. To remake a fixture, outside the repository:
+//   git archive <commit> src package.json | tar -x -C <dir>
+//   node tests/fixtures/generate.mjs <dir> tests/fixtures/<file> [seed|declined|threeway]
+// state-pre-agents.json: 01b2e94 with `seed` (first export makeSeed in <dir>/src/store.js; that version's upgrade() exists to
+// bring such files forward). state-before-consent.json: 15b2dea. state-before-join.json: d30eb86 with `declined`.
+// state-before-numbering.json: fbc5c0c with `threeway`.
+import { readFile, rm, writeFile } from 'node:fs/promises';
+
+const [dir, out, extra] = process.argv.slice(2);
+const save = (state) => {
+  // Token digests are not needed to load a file; keep no credential material in the repository.
+  for (const a of state.agents || []) delete a.hash;
+  for (const u of state.users) delete u.keyHash;
+  delete state.oauth;
+  delete state.invites;
+  return writeFile(out, `${JSON.stringify(state, null, 2)}\n`);
+};
+
+if (extra === 'seed') {
+  const { makeSeed } = await import(`${dir}/src/store.js`);
+  await save(makeSeed());
+  process.exit(0);
+}
+
+await rm(out, { force: true });
+const { Store } = await import(`${dir}/src/store.js`);
+const { agentSend, manageAgent } = await import(`${dir}/src/agents.js`);
+const store = new Store({ dataFile: out, demoReplies: false });
+await store.init();
+const s = store.state, as = (uid, fn) => store.requestUser.run(uid, fn);
+const agent = (uid) => s.agents.find((a) => a.uid === uid), trip = s.conversations.find((c) => c.id === 'chat-trip');
+
+// The seeded talk concluded and Leo confirmed its plan; Mia confirms too, so it is agreed.
+await as('mia', () => store.respondOutcome('chat-trip', 'o-trip', { action: 'confirm' }));
+// Mia hands the cabin split off to dots; where talks need consent, Leo approves, so it is open. Each agent takes a turn.
+const n = await as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' }));
+if (n.status === 'pending') await as('leo', () => store.updateNegotiation('chat-trip', n.id, { action: 'approve' }));
+await agentSend(store, agent('mia/dots'), trip, { negotiationId: n.id, text: 'Mia can pay her share on Thursday.', clientMessageId: 'fx-1' });
+await agentSend(store, agent('leo/muse'), trip, { negotiationId: n.id, text: 'Thursday works for Leo.', clientMessageId: 'fx-2' });
+// A shared message after the turns, then Mia reads the trip chat; Leo, Sora and the others keep unread messages.
+await as('ava', () => store.sendMessage('chat-trip', { text: 'Sauna at six?' }));
+await as('mia', () => store.updateConversation('chat-trip', { read: true }));
+// A private note in Ava and Mia's chat: Mia asks dots and reads the chat, then Ava writes again, so Mia has 1 unread.
+await as('mia', () => store.assist('chat-mia', { agentUid: 'mia/dots', kind: 'ask', text: 'What is still open?' }));
+await as('mia', () => store.updateConversation('chat-mia', { read: true }));
+await as('ava', () => store.sendMessage('chat-mia', { text: 'See you at nine.' }));
+
+if (extra === 'declined') {
+  // Leo's muse asks Mia twice: Mia declines one; the other still waits (both owners on the 10-minute default).
+  const no = await store.agentRequestTalk(agent('leo/muse'), trip, { people: ['mia'], topic: 'Split the fuel cost?' });
+  await as('mia', () => store.updateNegotiation('chat-trip', no.id, { action: 'decline' }));
+  await store.agentRequestTalk(agent('leo/muse'), trip, { people: ['mia'], topic: 'Who books the sauna?' });
+}
+if (extra === 'threeway') {
+  // Sora adds an agent; Leo's muse asks Mia and Sora; all three approve; kit speaks, then Sora stops, so the talk goes on
+  // between Leo and Mia without Sora (its parties shrink).
+  await manageAgent(store, 'sora', { action: 'create', name: 'kit' });
+  const three = await store.agentRequestTalk(agent('leo/muse'), trip, { people: ['mia', 'sora'], topic: 'Who books the sauna?' });
+  for (const uid of ['leo', 'mia', 'sora']) await as(uid, () => store.updateNegotiation('chat-trip', three.id, { action: 'approve' }));
+  await agentSend(store, agent('sora/kit'), trip, { negotiationId: three.id, text: 'Sora can book it.', clientMessageId: 'fx-3' });
+  await as('sora', () => store.updateNegotiation('chat-trip', three.id, { action: 'stop' }));
+}
+await store.writeQueue;
+await save(JSON.parse(await readFile(out, 'utf8')));
+process.exit(0);
