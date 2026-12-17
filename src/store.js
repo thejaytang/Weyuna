@@ -940,7 +940,7 @@ export class Store {
   openIfApproved(n) {
     const owners = this.talkOwners({ parties: joined(this.state, n) });
     if (n.status === 'pending' && owners.length >= 2 && owners.includes(n.startedBy)) {
-      Object.assign(n, { status: 'open', openedAt: new Date().toISOString() });
+      Object.assign(n, { status: 'open', openedAt: n.openedAt ?? new Date().toISOString() });
     }
   }
 
@@ -1457,21 +1457,31 @@ export class Store {
     const active = new Set(shared.filter((m) => !agentIds.has(m.senderId)).map((m) => m.conversationId));
     const outcomes = chats.flatMap((c) => (c.outcomes || []).map((o) => ({ ...o, c })));
     const agreed = outcomes.filter((o) => o.agreedAt && recent(o.agreedAt));
-    const minutes = agreed.map((o) => (Date.parse(o.agreedAt) - Date.parse(s.messages.find((m) => m.id === o.sourceId)?.createdAt ?? o.at)) / 60_000).sort((x, y) => x - y);
+    // The loop starts at the message an outcome is about, or at the talk request when a talk had only a subject.
+    const talkOf = (o) => o.c.negotiations?.find((n) => n.id === o.negotiationId);
+    const minutes = agreed.map((o) => (Date.parse(o.agreedAt) - Date.parse(s.messages.find((m) => m.id === o.sourceId)?.createdAt ?? talkOf(o)?.at ?? o.at)) / 60_000)
+      .sort((x, y) => x - y);
     const byAgent = outcomes.filter((o) => agentIds.has(o.proposedBy) && recent(o.at) && ['agreed', 'done', 'declined'].includes(o.status));
-    // Talks that ran and ended: not ones still live, nor requests an owner declined.
-    const deals = chats.flatMap((c) => c.negotiations || []).filter((n) => recent(n.at) && !LIVE.includes(n.status) && n.status !== 'declined');
-    const held = s.messages.filter((m) => m.held && recent(m.createdAt));
+    // Talks requested in the window. One opened if two owners joined it; talks from before requests (no approvedBy) opened at once.
+    const talks = chats.flatMap((c) => c.negotiations || []).filter((n) => recent(n.at)), opened = talks.filter((n) => !n.approvedBy || n.openedAt);
+    // Talks that ran and ended: not ones still live, nor requests that never opened (declined, or expired while waiting).
+    const deals = opened.filter((n) => !LIVE.includes(n.status));
+    const waits = opened.filter((n) => n.openedAt).map((n) => (Date.parse(n.openedAt) - Date.parse(n.at)) / 60_000).sort((x, y) => x - y);
+    // Held messages and the agent messages they are compared with come from the same chats; talk turns count on both sides.
+    const turns = s.messages.filter((m) => ids.has(m.conversationId) && recent(m.createdAt) && m.negotiationId && !m.privateTo && agentIds.has(m.senderId));
+    const held = s.messages.filter((m) => m.held && ids.has(m.conversationId) && recent(m.createdAt));
     const withAgents = chats.filter((c) => c.openAgents?.length).flatMap((c) => c.memberIds.map((uid) => this.chatPrefs(c, uid).muted));
-    const rate = (n, d) => (d ? Math.round((n / d) * 100) : null);
+    const rate = (n, d) => (d ? Math.round((n / d) * 100) : null), median = (v) => (v.length ? Math.round(v[v.length >> 1]) : null);
     return {
       window: '7 days',
       northStar: { name: 'Agreed outcomes per active chat', value: active.size ? Math.round((agreed.length / active.size) * 100) / 100 : 0, agreed: agreed.length, activeChats: active.size },
-      timeToAgreementMinutes: minutes.length ? Math.round(minutes[minutes.length >> 1]) : null,
+      timeToAgreementMinutes: median(minutes),
+      // The consent step before agents talk: how many requests open, how many someone declined, and how long they wait.
+      talks: { requested: talks.length, opened: opened.length, declined: talks.filter((n) => n.declinedBy).length, timeToOpenMinutes: median(waits) },
       guardrails: {
         agentSharePercent: rate(byAgents.length, shared.length),
         retractedPercent: rate(byAgents.filter((m) => m.retractedBy).length, byAgents.length),
-        heldPercent: rate(held.length, held.length + byAgents.length),
+        heldPercent: rate(held.length, held.length + byAgents.length + turns.length),
         agentOutcomesDeclinedPercent: rate(byAgent.filter((o) => o.status === 'declined').length, byAgent.length),
         negotiationsSettledPercent: rate(deals.filter((n) => n.status === 'concluded').length, deals.length),
         mutedWithAgentsPercent: rate(withAgents.filter(Boolean).length, withAgents.length),
