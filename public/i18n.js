@@ -5,7 +5,6 @@ export const zh = {
   'New group': '新建群聊', 'Jump to initial': '按首字查找', 'Jump to {letter}': '跳到 {letter}', 'Contact profile': '联系人资料',
   Conversations: '聊天', Workspace: '工作区', Messages: '消息', 'Start a conversation': '发起聊天', 'New conversation': '发起聊天',
   'Search chats and messages': '搜索聊天和消息', 'Conversation filters': '聊天筛选', All: '全部', Unread: '未读', Groups: '群聊',
-  'Live updates are reconnecting': '正在恢复实时更新',
   
   'Back to conversations': '返回聊天列表', 'Open conversation details': '打开聊天详情', 'Search this conversation': '搜索聊天记录',
   'Search conversation': '搜索聊天记录', 'Start voice call': '发起语音通话', 'Voice call': '语音通话', 'Start video call': '发起视频通话',
@@ -105,7 +104,7 @@ export const zh = {
   'Choose sign-in file': '选择登录文件',
   'Choose a Weyuna .key file': '请选择 Weyuna 的 .key 文件', 'Could not open Weyuna': '无法打开 Weyuna', 'Try again': '重试',
   'Could not save settings': '设置未能保存', 'The action could not be completed': '操作未完成',
-  'Failed to fetch': '无法连接服务器，请检查连接后再试。', 'Invalid local sign-in key': '登录文件无效', 'Human sign-in required': '请先登录',
+  'Could not reach Weyuna. Check the connection and try again.': '无法连接 Weyuna，请检查网络后再试。', 'Invalid local sign-in key': '登录文件无效', 'Human sign-in required': '请先登录',
   'Choose at least one member': '请至少选择一位成员', 'That username is already in use': '这个用户名已被使用',
   'Username must use 3-32 letters, numbers, or underscores': '用户名须为 3 至 32 个字母、数字或下划线',
   'Bio must be a string of 140 characters or fewer': '个人简介最多 140 个字符', 'Conversation not found': '找不到这个聊天',
