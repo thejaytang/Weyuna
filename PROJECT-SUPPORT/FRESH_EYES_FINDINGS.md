@@ -5,22 +5,22 @@ An agent that had never seen the app walked every screen as a first-time person,
 | # | Screen | What a newcomer meets | Status |
 |---|---|---|---|
 | 1 | Offline, chat and list | Opening a chat or sending while offline raises red error toasts on top of the "You are offline" pill; in English they read "Failed to fetch"; repeated ones stack; on a phone the pill covers the chat's name. | fixed, round 156 |
-| 2 | Asking for my agent to join someone's chat | The toast says "Agent access updated" although nothing changed yet; a phone hides the "Waiting for … to approve" line, so nothing says it is pending. | open |
+| 2 | Asking for my agent to join someone's chat | The toast says "Agent access updated" although nothing changed yet; a phone hides the "Waiting for … to approve" line, so nothing says it is pending. | fixed, round 160 |
 | 3 | A busy person's header on a phone | "开会中 · 至 07:53 · Mia 的 dot…": the part cut off is who answers for her. | fixed, round 154 |
 | 4 | Join page, guide, every screen | Two words for one thing: 助手 / assistant on the join page and guide, Agent everywhere else; "接入你的助手" then "交给 Agent"; 连接器地址 and 连接地址. | owner's decision |
-| 5 | Add agent | "连接 mia/helper" with a bearer token and `GET /api/agent/v1/sync`, no Copy button, a Done that only closes; for someone with no agent, nothing says what an agent is or which route is for them. | open |
+| 5 | Add agent | "连接 mia/helper" with a bearer token and `GET /api/agent/v1/sync`, no Copy button, a Done that only closes; for someone with no agent, nothing says what an agent is or which route is for them. | fixed, round 161 |
 | 6 | Message tools on touch | Four icons with no labels; the ✓ in a circle is "Note what was agreed". | fixed, round 158 |
 | 7 | Reconnecting | A computer says it twice (footer and a red toast); a phone gets only the alarm-styled toast for under four seconds, then nothing while it stays down. | fixed, round 156 |
 | 8 | After I hang up | A "Call ended" toast sits on the new call line and its Propose recap on a phone; the line already says it. | fixed, round 159 |
-| 9 | The strip's "Agent" button | It names a thing, not what it does; on a phone the "… can read this chat" sentence disappears whenever Ask or Agreed is there. | open |
+| 9 | The strip's "Agent" button | It names a thing, not what it does; on a phone the "… can read this chat" sentence disappears whenever Ask or Agreed is there. | the sentence stays on a phone (fixed, round 160); the button's label is the owner's decision |
 | 10 | Outcome card | "Mia Laurent 已拒绝" is shown to Mia herself; the talk card says "Declined by you". | fixed, round 159 |
 | 11 | Chinese sign-in | The title "Weyuna · Human + Agent" is hard-coded; sign-in file errors skip translation. | fixed, round 154 |
 | 12 | My agents | Near-twin words: 撤销 (revoke the agent) beside 撤回 (retract a message); an answer given while the owner is online but busy is tagged 离线代答. | fixed, round 155 |
 | 13 | Chat details on a phone | A strip of the chat shows cut-off letters at the left. | fixed, round 157 |
-| 14 | Any long dialog | The close button floats over content once the dialog scrolls. | open |
+| 14 | Any long dialog | The close button floats over content once the dialog scrolls. | fixed, round 162 |
 | 15 | In-chat search | Two ✕ side by side (the browser's clear and Close). | fixed, round 157 |
 
-Matters of taste: the hand-off row wraps "交给 dots" alone onto a second line (16; fixed, round 158); the reply quote sits under the reply's text (17; left as it is: WeChat does the same, and moving it would change the reading order of every reply); the New group sheet's Create button is cut by the bottom edge until you scroll (18); the incoming-call sheet's two buttons stop short of the right edge (19; fixed, round 159); "这里还有：…" with nothing before it for someone with no agent (20); Status has a bell icon, which reads as notifications (21); the shelf's small heading repeats the chat title (22); one permission in three wordings across My agents, the consent page and the profile (23; fixed, round 155).
+Matters of taste: the hand-off row wraps "交给 dots" alone onto a second line (16; fixed, round 158); the reply quote sits under the reply's text (17; left as it is: WeChat does the same, and moving it would change the reading order of every reply); the New group sheet's Create button is cut by the bottom edge until you scroll (18; fixed, round 162); the incoming-call sheet's two buttons stop short of the right edge (19; fixed, round 159); "这里还有：…" with nothing before it for someone with no agent (20; fixed, round 160); Status has a bell icon, which reads as notifications (21); the shelf's small heading repeats the chat title (22); one permission in three wordings across My agents, the consent page and the profile (23; fixed, round 155).
 
 User decisions the newcomer would question (not touched):
 - Settings > Privacy, "Agent conversations: After 10 minutes": read cold, it does not say what starts or for whom. A label like "My agent joins talks others ask for" with the same three options would.
