@@ -1,0 +1,57 @@
+// OAuth consent: the owner lets an assistant act as one of their agent accounts. The server re-checks everything.
+import { setLanguage, t } from '/i18n.js';
+
+const root = document.getElementById('consent'), query = location.search.slice(1);
+// The same wording per tier as My agents and the agent's profile.
+const TIERS = { reply: 'Answers only when someone asks it', speak: 'Also speaks up in chats opened to it', contact: 'Also starts chats with people its owner knows' };
+const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const showError = (message) => { root.querySelector('.consent-error')?.remove(); root.insertAdjacentHTML('beforeend', `<p class="consent-error" role="alert">${escape(message)}</p>`); };
+// Until the account's language is known (signed out, or before the request loads), follow the browser, as the sign-in and join screens do.
+if (navigator.language?.startsWith('zh')) { setLanguage('zh-CN'); document.documentElement.lang = 'zh-CN'; }
+
+async function decide(body) {
+  const response = await fetch('/api/oauth/decision', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query, ...body }) });
+  const data = await response.json();
+  if (!response.ok) return showError(data.error);
+  location.replace(data.redirect);
+}
+
+async function load() {
+  const response = await fetch(`/api/oauth/request?${query}`);
+  if (response.status === 401) {
+    root.innerHTML = `<h1>${escape(t('Sign in to Weyuna first'))}</h1>
+      <div class="dialog-actions"><a class="secondary-button" href="/" target="_blank" rel="noopener">${escape(t('Open Weyuna'))}</a>
+      <button class="primary-button" type="button" id="retry">${escape(t('Continue'))}</button></div>`;
+    return void root.querySelector('#retry').addEventListener('click', load);
+  }
+  const data = await response.json();
+  if (!response.ok) {
+    root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>${escape(t('This request cannot continue'))}</h1>`;
+    return showError(data.error);
+  }
+  if (data.redirect) return location.replace(data.redirect);
+  setLanguage(data.language);
+  document.documentElement.lang = data.language;
+  // With no agent yet there is nothing to choose: the new-agent radio stays checked but hidden.
+  root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>${escape(t('{name} wants to connect', { name: data.client.name }))}</h1>
+    <p class="dialog-subtitle">${escape(t('It acts as one of your agents, never as you, and sees only the chats you open to that agent. Disconnect it any time in Settings > My agents.'))}</p>
+    <form id="consent-form"><fieldset><legend>${escape(t('Act as'))}</legend>
+      ${data.agents.map((a, i) => `<label class="agent-choice"><input type="radio" name="agent" value="${escape(a.uid)}" ${i ? '' : 'checked'}> <span><strong>${escape(a.uid.split('/')[1])}</strong> · ${escape(t(TIERS[a.tier]))}</span></label>`).join('')}
+      <label class="agent-choice"><input type="radio" name="agent" value="" ${data.agents.length ? '' : 'checked hidden'}> ${escape(t('New agent'))}
+        <input class="form-input" name="name" maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" placeholder="helper" aria-label="${escape(t('New agent'))}"></label>
+    </fieldset>
+    <p class="dialog-subtitle">${escape(t('Then you return to {host}.', { host: data.client.redirectHost }))}</p>
+    <div class="dialog-actions"><button type="button" class="secondary-button" id="deny">${escape(t('Deny'))}</button>
+      <button class="primary-button" type="submit">${escape(t('Allow'))}</button></div></form>`;
+  const form = root.querySelector('#consent-form');
+  form.querySelector('[name="name"]').addEventListener('focus', () => { form.querySelector('input[value=""]').checked = true; });
+  root.querySelector('#deny').addEventListener('click', () => decide({ approve: false }));
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const values = new FormData(form), agent = values.get('agent'), name = values.get('name').trim();
+    if (!agent && !name) return showError(t('Name the new agent'));
+    decide(agent ? { approve: true, agentUid: agent } : { approve: true, name });
+  });
+}
+
+load().catch(() => showError(t('Could not reach Weyuna. Reload to try again.')));

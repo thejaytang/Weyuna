@@ -1,0 +1,405 @@
+{
+  "version": 1,
+  "currentUserId": "ava",
+  "updatedAt": "2026-12-17T00:07:32.816Z",
+  "users": [
+    {
+      "id": "ava",
+      "name": "Ava Chen",
+      "username": "avachen",
+      "bio": "Designing useful things. Oslo, CET.",
+      "avatar": "AC",
+      "color": "#5f76e8",
+      "online": true,
+      "lastSeen": "online"
+    },
+    {
+      "id": "mia",
+      "name": "Mia Laurent",
+      "username": "mialaurent",
+      "bio": "Product, coffee, and cities.",
+      "avatar": "ML",
+      "color": "#e36a8d",
+      "online": true,
+      "lastSeen": "online"
+    },
+    {
+      "id": "noah",
+      "name": "Noah Williams",
+      "username": "noahw",
+      "bio": "Building quiet software.",
+      "avatar": "NW",
+      "color": "#52a77e",
+      "online": false,
+      "lastSeen": "last seen 12 min ago"
+    },
+    {
+      "id": "sora",
+      "name": "Sora Kim",
+      "username": "sorakim",
+      "bio": "Research, music, tiny notebooks.",
+      "avatar": "SK",
+      "color": "#9b6cc1",
+      "online": false,
+      "lastSeen": "last seen yesterday"
+    },
+    {
+      "id": "leo",
+      "name": "Leo Martin",
+      "username": "leomartin",
+      "bio": "Always taking the scenic route.",
+      "avatar": "LM",
+      "color": "#d88b48",
+      "online": true,
+      "lastSeen": "online"
+    },
+    {
+      "id": "nina",
+      "name": "Nina Petrov",
+      "username": "ninap",
+      "bio": "Frontend engineer.",
+      "avatar": "NP",
+      "color": "#4e93b8",
+      "online": false,
+      "lastSeen": "last seen 1 hour ago"
+    }
+  ],
+  "conversations": [
+    {
+      "id": "chat-mia",
+      "type": "direct",
+      "title": "Mia Laurent",
+      "memberIds": [
+        "ava",
+        "mia"
+      ],
+      "pinned": true,
+      "muted": false,
+      "archived": false,
+      "unread": 2
+    },
+    {
+      "id": "chat-studio",
+      "type": "group",
+      "title": "Product Studio",
+      "description": "Weekly product critique, notes, and release coordination.",
+      "memberIds": [
+        "ava",
+        "mia",
+        "noah",
+        "nina",
+        "leo"
+      ],
+      "avatar": "PS",
+      "color": "#7665d8",
+      "pinned": true,
+      "muted": false,
+      "archived": false,
+      "unread": 4
+    },
+    {
+      "id": "channel-design",
+      "type": "channel",
+      "title": "Design Dispatch",
+      "description": "Curated notes on product craft and interface design.",
+      "memberIds": [
+        "ava",
+        "mia",
+        "sora",
+        "nina"
+      ],
+      "avatar": "DD",
+      "color": "#e1a74b",
+      "pinned": false,
+      "muted": false,
+      "archived": false,
+      "unread": 1,
+      "subscribers": 2840
+    },
+    {
+      "id": "chat-noah",
+      "type": "direct",
+      "title": "Noah Williams",
+      "memberIds": [
+        "ava",
+        "noah"
+      ],
+      "pinned": false,
+      "muted": false,
+      "archived": false,
+      "unread": 0
+    },
+    {
+      "id": "chat-trip",
+      "type": "group",
+      "title": "Alpine Weekend",
+      "description": "Train times, cabins, and the all-important packing list.",
+      "memberIds": [
+        "ava",
+        "leo",
+        "sora",
+        "mia"
+      ],
+      "avatar": "AW",
+      "color": "#439b8b",
+      "pinned": false,
+      "muted": true,
+      "archived": false,
+      "unread": 0
+    },
+    {
+      "id": "chat-sora",
+      "type": "direct",
+      "title": "Sora Kim",
+      "memberIds": [
+        "ava",
+        "sora"
+      ],
+      "pinned": false,
+      "muted": false,
+      "archived": false,
+      "unread": 0
+    },
+    {
+      "id": "channel-updates",
+      "type": "channel",
+      "title": "Weyuna Updates",
+      "description": "A simulated product update channel.",
+      "memberIds": [
+        "ava",
+        "noah",
+        "nina"
+      ],
+      "avatar": "WU",
+      "color": "#4e7fd5",
+      "pinned": false,
+      "muted": true,
+      "archived": false,
+      "unread": 0,
+      "subscribers": 12400
+    }
+  ],
+  "messages": [
+    {
+      "id": "m-mia-1",
+      "conversationId": "chat-mia",
+      "senderId": "mia",
+      "text": "Morning! I finished the new onboarding flow.",
+      "createdAt": "2026-12-16T22:39:32.816Z",
+      "status": "read"
+    },
+    {
+      "id": "m-mia-2",
+      "conversationId": "chat-mia",
+      "senderId": "mia",
+      "text": "It now has a much calmer first screen. Sending you a preview.",
+      "createdAt": "2026-12-16T22:40:32.816Z",
+      "status": "read",
+      "attachments": [
+        {
+          "id": "a-preview",
+          "name": "onboarding-preview.svg",
+          "type": "image/svg+xml",
+          "size": 2460,
+          "kind": "generated",
+          "url": "/assets/onboarding-preview.svg"
+        }
+      ]
+    },
+    {
+      "id": "m-mia-3",
+      "conversationId": "chat-mia",
+      "senderId": "ava",
+      "text": "Love this direction. The hierarchy feels clearer already.",
+      "createdAt": "2026-12-16T22:51:32.816Z",
+      "status": "read",
+      "reactions": [
+        {
+          "emoji": "👏",
+          "userIds": [
+            "mia"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m-mia-4",
+      "conversationId": "chat-mia",
+      "senderId": "mia",
+      "text": "Want to review the final interaction at 14:30?",
+      "createdAt": "2026-12-16T23:48:32.816Z",
+      "status": "delivered"
+    },
+    {
+      "id": "m-mia-5",
+      "conversationId": "chat-mia",
+      "senderId": "mia",
+      "text": "I added notes directly to the prototype as well.",
+      "createdAt": "2026-12-16T23:50:32.816Z",
+      "status": "delivered"
+    },
+    {
+      "id": "m-studio-1",
+      "conversationId": "chat-studio",
+      "senderId": "noah",
+      "text": "Ship room is open. Drop your release blockers here.",
+      "createdAt": "2026-12-16T20:25:32.816Z",
+      "status": "read"
+    },
+    {
+      "id": "m-studio-2",
+      "conversationId": "chat-studio",
+      "senderId": "nina",
+      "text": "The responsive shell is merged. Keyboard navigation needs one more pass.",
+      "createdAt": "2026-12-16T20:53:32.816Z",
+      "status": "read",
+      "reactions": [
+        {
+          "emoji": "🚀",
+          "userIds": [
+            "ava",
+            "leo"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m-studio-3",
+      "conversationId": "chat-studio",
+      "senderId": "ava",
+      "text": "I can take the navigation pass after lunch.",
+      "createdAt": "2026-12-16T21:12:32.816Z",
+      "status": "read",
+      "savedBy": [
+        "ava"
+      ]
+    },
+    {
+      "id": "m-studio-4",
+      "conversationId": "chat-studio",
+      "senderId": "leo",
+      "text": "Preview build is live. The compact mode is especially nice.",
+      "createdAt": "2026-12-16T23:29:32.816Z",
+      "status": "delivered",
+      "replyToId": "m-studio-2"
+    },
+    {
+      "id": "m-design-1",
+      "conversationId": "channel-design",
+      "senderId": "sora",
+      "text": "THE QUIET INTERFACE",
+      "createdAt": "2026-12-16T19:07:32.816Z",
+      "status": "read"
+    },
+    {
+      "id": "m-design-2",
+      "conversationId": "channel-design",
+      "senderId": "sora",
+      "text": "Good interfaces do not compete with the work. They keep the next step obvious, preserve context, and get out of the way.",
+      "createdAt": "2026-12-16T19:07:32.816Z",
+      "status": "read",
+      "reactions": [
+        {
+          "emoji": "❤",
+          "userIds": [
+            "ava",
+            "mia",
+            "nina"
+          ]
+        },
+        {
+          "emoji": "🔥",
+          "userIds": [
+            "leo"
+          ]
+        }
+      ],
+      "savedBy": [
+        "ava"
+      ]
+    },
+    {
+      "id": "m-noah-1",
+      "conversationId": "chat-noah",
+      "senderId": "noah",
+      "text": "I pushed a small performance fix. The timeline loads much faster now.",
+      "createdAt": "2026-12-16T00:07:32.816Z",
+      "status": "read"
+    },
+    {
+      "id": "m-noah-2",
+      "conversationId": "chat-noah",
+      "senderId": "ava",
+      "text": "Excellent. I will test it against the large account fixture.",
+      "createdAt": "2026-12-16T01:07:32.816Z",
+      "status": "read"
+    },
+    {
+      "id": "m-trip-1",
+      "conversationId": "chat-trip",
+      "senderId": "leo",
+      "text": "Cabin is booked! Train leaves Central at 08:42.",
+      "createdAt": "2026-12-15T20:07:32.816Z",
+      "status": "read",
+      "reactions": [
+        {
+          "emoji": "🎉",
+          "userIds": [
+            "ava",
+            "sora",
+            "mia"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m-trip-2",
+      "conversationId": "chat-trip",
+      "senderId": "sora",
+      "text": "I can bring a thermos and the folding map.",
+      "createdAt": "2026-12-15T21:07:32.816Z",
+      "status": "read"
+    },
+    {
+      "id": "m-sora-1",
+      "conversationId": "chat-sora",
+      "senderId": "sora",
+      "text": "Sending you the interview synthesis when I get back.",
+      "createdAt": "2026-12-14T23:07:32.816Z",
+      "status": "read"
+    },
+    {
+      "id": "m-sora-2",
+      "conversationId": "chat-sora",
+      "senderId": "ava",
+      "text": "Perfect, no rush. Thank you!",
+      "createdAt": "2026-12-15T00:07:32.816Z",
+      "status": "read"
+    },
+    {
+      "id": "m-updates-1",
+      "conversationId": "channel-updates",
+      "senderId": "noah",
+      "text": "Weyuna 0.1 ships with conversations, search, groups, channels, reactions, attachments, settings, and simulated calls.",
+      "createdAt": "2026-12-14T00:07:32.816Z",
+      "status": "read"
+    }
+  ],
+  "settings": {
+    "theme": "light",
+    "compact": false,
+    "sound": true,
+    "demoReplies": true,
+    "desktopNotifications": false
+  },
+  "calls": [
+    {
+      "id": "call-1",
+      "conversationId": "chat-noah",
+      "type": "voice",
+      "startedAt": "2026-12-15T18:07:32.816Z",
+      "endedAt": "2026-12-15T18:15:32.816Z",
+      "status": "ended"
+    }
+  ]
+}

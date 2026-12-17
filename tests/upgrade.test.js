@@ -1,0 +1,200 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Store } from '../src/store.js';
+import { agentSend, concludeNegotiation, joined, readNegotiation, upgrade } from '../src/agents.js';
+
+// State files saved by older versions, made by each version's own code with tests/fixtures/generate.mjs.
+// Files with an agent journal keep their message numbers on load, gaps included; only a file without one is numbered.
+const JOURNAL_FILES = ['state-before-consent.json', 'state-before-join.json', 'state-before-numbering.json'];
+
+async function load(t, name) {
+  const dir = await mkdtemp(join(tmpdir(), 'weyuna-upgrade-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dataFile = join(dir, 'state.json');
+  await copyFile(new URL(`./fixtures/${name}`, import.meta.url), dataFile);
+  const raw = JSON.parse(await readFile(dataFile, 'utf8'));
+  const store = new Store({ dataFile, demoReplies: false });
+  await store.init();
+  return { raw, store, dataFile, s: store.state, as: (uid, fn) => store.requestUser.run(uid, fn) };
+}
+
+const ids = (list) => list.map((v) => v.id).sort();
+const chatOf = (s, id) => s.conversations.find((c) => c.id === id);
+const ownersOf = (s, n) => [...new Set(n.parties.map((uid) => s.agents.find((a) => a.uid === uid)?.ownerUid))];
+const unreadOf = (s, c, uid) => (uid === s.currentUserId ? c.unread : c.preferences?.[uid]?.unread) ?? 0;
+// "Read by" for a message: the other members whose read position reaches its number.
+const readBy = (c, m) => c.memberIds.filter((uid) => uid !== m.senderId && (c.reads?.[uid] ?? 0) >= m.seq).sort();
+const openTalk = (s) => chatOf(s, 'chat-trip').negotiations.find((n) => n.topicId === 'm-trip-pay' && n.status === 'open');
+const rejects = (promise, status) => assert.rejects(promise, (e) => e.status === status);
+
+for (const name of JOURNAL_FILES) {
+  test(`${name}: every person, chat and message is kept, with the numbers, read positions and unread counts it had`, async (t) => {
+    const { raw, s } = await load(t, name);
+    assert.deepEqual(ids(s.users), ids(raw.users));
+    assert.deepEqual(ids(s.conversations), ids(raw.conversations));
+    assert.deepEqual(ids(s.messages), ids(raw.messages));
+    for (const m of raw.messages) {
+      const now = s.messages.find((v) => v.id === m.id);
+      assert.equal(now.seq, m.seq, m.id);
+      assert.equal(now.text, m.text, m.id);
+    }
+    for (const old of raw.conversations) {
+      const c = chatOf(s, old.id), numbers = s.messages.filter((m) => m.conversationId === c.id).map((m) => m.seq);
+      assert.equal(c.lastSeq, old.lastSeq, c.id);
+      assert.equal(c.lastSeq, Math.max(0, ...numbers), c.id);
+      assert.deepEqual(c.reads, old.reads, c.id);
+      for (const uid of c.memberIds) assert.equal(unreadOf(s, c, uid), unreadOf(raw, old, uid), `${c.id} ${uid}`);
+    }
+  });
+
+  test(`${name}: each person's view keeps the same unread counts and "Read by"`, async (t) => {
+    const { raw, store, s } = await load(t, name);
+    for (const old of raw.conversations) {
+      for (const uid of old.memberIds) {
+        const view = store.snapshot(uid), c = view.conversations.find((v) => v.id === old.id);
+        assert.equal(c.unread, unreadOf(raw, old, uid), `${old.id} ${uid}`);
+        for (const m of view.messages.filter((v) => v.conversationId === old.id && v.senderId === uid)) {
+          assert.deepEqual(readBy(c, m), readBy(old, raw.messages.find((v) => v.id === m.id)), `${m.id} for ${uid}`);
+        }
+      }
+    }
+    assert.equal(s.conversations.length, raw.conversations.length);
+  });
+
+  test(`${name}: new messages number after the old gaps; turns and private notes share the number before them`, async (t) => {
+    const { raw, store, s, as } = await load(t, name);
+    const trip = chatOf(s, 'chat-trip'), last = chatOf(raw, 'chat-trip').lastSeq, n = openTalk(s);
+    const sora = unreadOf(s, trip, 'sora');
+    const shared = await as('ava', () => store.sendMessage('chat-trip', { text: 'Bring towels.' }));
+    assert.equal(shared.seq, last + 1);
+    const turn = await agentSend(store, s.agents.find((a) => a.uid === 'mia/dots'), trip, { negotiationId: n.id, text: 'Thursday it is.', clientMessageId: 'up-1' });
+    assert.equal(turn.message.seq, last + 1);
+    assert.equal(trip.lastSeq, last + 1);
+    assert.equal(unreadOf(s, trip, 'sora'), sora + 1);
+    await as('mia', () => store.updateConversation('chat-trip', { read: true }));
+    assert.equal(trip.reads.mia, last + 1);
+
+    const direct = chatOf(s, 'chat-mia'), before = direct.lastSeq;
+    const note = await as('mia', () => store.assist('chat-mia', { agentUid: 'mia/dots', kind: 'ask', text: 'Anything new?' }));
+    assert.equal(note.seq, before);
+    assert.equal((await as('ava', () => store.sendMessage('chat-mia', { text: 'Done.' }))).seq, before + 1);
+  });
+
+  test(`${name}: talks, their turns and their outcomes reach only the people taking part`, async (t) => {
+    const { store, s } = await load(t, name);
+    const trip = chatOf(s, 'chat-trip');
+    for (const uid of trip.memberIds) {
+      const view = store.snapshot(uid), c = view.conversations.find((v) => v.id === 'chat-trip');
+      for (const n of trip.negotiations) {
+        const part = ownersOf(s, n).includes(uid);
+        assert.equal(c.negotiations.some((v) => v.id === n.id), part, `${uid} and talk ${n.id}`);
+        for (const m of s.messages.filter((v) => v.negotiationId === n.id)) {
+          assert.equal(view.messages.some((v) => v.id === m.id), part, `${uid} and turn ${m.id}`);
+        }
+      }
+      // The seeded plan both confirmed is still agreed, on the Agreed shelf of Leo and Mia only.
+      const plan = c.outcomes.find((o) => o.id === 'o-trip');
+      assert.equal(plan?.status, ['leo', 'mia'].includes(uid) ? 'agreed' : undefined, uid);
+    }
+  });
+
+  test(`${name}: an old open talk counts as joined, goes on, concludes and is confirmed`, async (t) => {
+    const { store, s, as } = await load(t, name);
+    const trip = chatOf(s, 'chat-trip'), n = openTalk(s), agent = (uid) => s.agents.find((a) => a.uid === uid);
+    assert.deepEqual(joined(s, n), n.parties);
+    // An assistant reading it sees both owners as joined, as the people's app does.
+    assert.deepEqual(readNegotiation(store, agent('leo/muse'), 'chat-trip', n.id).negotiation.approvedBy.sort(), ['leo', 'mia']);
+    await rejects(as('leo', () => store.updateNegotiation('chat-trip', n.id, { action: 'approve' })), 409);
+    await agentSend(store, agent('leo/muse'), trip, { negotiationId: n.id, text: 'Leo agrees.', clientMessageId: 'up-2' });
+    await concludeNegotiation(store, agent('mia/dots'), 'chat-trip', n.id, { summary: 'Mia pays her share on Thursday.' });
+    const o = trip.outcomes.find((v) => v.id === n.outcomeId);
+    assert.deepEqual([...o.required].sort(), ['leo', 'mia']);
+    await as('leo', () => store.respondOutcome('chat-trip', o.id, { action: 'confirm' }));
+    await as('mia', () => store.updateNegotiation('chat-trip', n.id, { action: 'confirm' }));
+    assert.equal(o.status, 'agreed');
+  });
+
+  test(`${name}: an old open talk can still be stopped`, async (t) => {
+    const { store, s, as } = await load(t, name);
+    const n = openTalk(s);
+    await as('leo', () => store.updateNegotiation('chat-trip', n.id, { action: 'stop' }));
+    assert.equal(n.status, 'stopped');
+  });
+
+  test(`${name}: settings get their defaults, loading again changes nothing, and a save reloads as it was`, async (t) => {
+    const { store, dataFile } = await load(t, name);
+    for (const uid of ['ava', 'mia', 'leo']) {
+      const p = store.preferences(uid);
+      assert.deepEqual([p.agentTalks, p.readReceipts, p.callBriefs, p.language], ['10m', true, true, 'en'], uid);
+    }
+    const again = structuredClone(store.state);
+    upgrade(again);
+    assert.deepEqual(again, store.state);
+
+    await store.persist();
+    const second = new Store({ dataFile, demoReplies: false });
+    await second.init();
+    assert.deepEqual(second.state, store.state);
+    const sent = await second.sendMessage('chat-sora', { text: 'Saved after the update.' });
+    const third = new Store({ dataFile, demoReplies: false });
+    await third.init();
+    assert.equal(third.state.messages.find((m) => m.id === sent.id)?.seq, sent.seq);
+  });
+}
+
+test('state-before-join.json: an old request still starts on its approval time, and a declined one stays declined', async (t) => {
+  const { store, s } = await load(t, 'state-before-join.json');
+  const talks = chatOf(s, 'chat-trip').negotiations, waiting = talks.find((n) => n.status === 'pending');
+  assert.equal(talks.find((n) => n.status === 'declined').declinedBy, 'mia');
+  await store.expireNegotiations(Date.parse(waiting.at) + 11 * 60_000);
+  assert.equal(waiting.status, 'open');
+});
+
+test('state-before-numbering.json: someone who stopped a three-way talk sees nothing of it, their own agent\'s turn included', async (t) => {
+  const { store, s } = await load(t, 'state-before-numbering.json');
+  const n = chatOf(s, 'chat-trip').negotiations.find((v) => v.stoppedBy === 'sora');
+  assert.deepEqual(ownersOf(s, n).sort(), ['leo', 'mia']);
+  // Saved when a leaver stayed listed among those who approved: the stale entry counts for nothing, since only parties join.
+  assert.deepEqual([n.approvedBy.includes('sora'), joined(s, n)], [true, ['leo/muse', 'mia/dots']]);
+  const turn = s.messages.find((m) => m.negotiationId === n.id && m.senderId === 'sora/kit');
+  assert.ok(turn);
+  assert.equal(store.snapshot('sora').messages.some((m) => m.id === turn.id), false);
+  assert.equal(store.snapshot('mia').messages.some((m) => m.id === turn.id), true);
+});
+
+test('state-pre-agents.json: a file from before agents is numbered once, in time order, and nobody gains unread messages', async (t) => {
+  const { raw, store, s, dataFile } = await load(t, 'state-pre-agents.json');
+  assert.deepEqual(ids(s.users), ids(raw.users));
+  assert.deepEqual(ids(s.messages), ids(raw.messages));
+  assert.deepEqual([s.agents, s.agentJournal], [[], []]);
+  for (const old of raw.conversations) {
+    const c = chatOf(s, old.id);
+    const list = s.messages.filter((m) => m.conversationId === c.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+    assert.deepEqual(list.map((m) => m.seq), list.map((_, i) => i + 1), c.id);
+    assert.equal(c.lastSeq, list.length);
+    assert.deepEqual(c.openAgents, []);
+    if (c.type === 'group') assert.equal(c.ownerUid, c.memberIds[0]);
+    // The one person this version knew keeps their unread count; nobody else gains one.
+    for (const uid of c.memberIds) {
+      const view = store.snapshot(uid).conversations.find((v) => v.id === c.id);
+      assert.equal(view.unread, uid === raw.currentUserId ? old.unread : 0, `${c.id} ${uid}`);
+      assert.equal(c.reads[uid], Math.max(0, c.lastSeq - view.unread), `${c.id} ${uid}`);
+    }
+    // A message this version showed as read is read by everyone else in the chat.
+    for (const m of list.filter((v) => v.senderId === raw.currentUserId && v.status === 'read')) {
+      assert.deepEqual(readBy(c, m), c.memberIds.filter((uid) => uid !== m.senderId).sort(), m.id);
+    }
+  }
+  assert.equal(store.preferences('ava').agentTalks, '10m');
+  const next = await store.sendMessage('chat-mia', { text: 'Back again.' });
+  assert.equal(next.seq, raw.messages.filter((m) => m.conversationId === 'chat-mia').length + 1);
+
+  // Saved with a journal now, it loads again unchanged (compared as saved: JSON drops undefined fields).
+  await store.persist();
+  const second = new Store({ dataFile, demoReplies: false });
+  await second.init();
+  assert.deepEqual(second.state, JSON.parse(JSON.stringify(store.state)));
+});

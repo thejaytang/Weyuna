@@ -1,0 +1,39 @@
+// Keeps the app shell (pages, scripts, styles, icons) available offline, so Weyuna opens like an installed app.
+// Nothing dynamic is cached: /api, /mcp and /oauth answers carry private messages and must be current.
+const CACHE = 'weyuna-shell-v1';
+const SHELL = ['/', '/styles.css', '/app.js', '/chat-view.js', '/i18n.js', '/voice.js', '/platform.js', '/manifest.webmanifest', '/assets/mark.svg'];
+const isShell = (url) => url.pathname === '/' || /\.(html|js|css|svg|png|webmanifest)$/.test(url.pathname);
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+// Network first, so an online app is always current; the cache answers only when the network does not.
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== location.origin || !isShell(url)) return;
+  const key = url.pathname === '/index.html' ? '/' : url.pathname;
+  event.respondWith(fetch(event.request).then((response) => {
+    if (response.ok) {
+      const copy = response.clone();
+      caches.open(CACHE).then((cache) => cache.put(key, copy));
+    }
+    return response;
+  }).catch(() => caches.match(key).then((hit) => hit || Response.error())));
+});
+
+// A notification opens its chat: in an open Weyuna window if there is one, else in a new one.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const id = event.notification.data?.conversationId;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+    const open = windows[0];
+    if (open) return open.focus().then(() => open.postMessage({ openConversation: id }));
+    return self.clients.openWindow(`/?open=${encodeURIComponent(id || '')}`);
+  }));
+});
