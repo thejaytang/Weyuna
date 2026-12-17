@@ -458,6 +458,11 @@ const waitingTitle = (count) => t(count > 1 ? '{count} waiting for you to confir
 const asksMe = (conversation) => [...waitingOnMe(conversation).map((o) => o.id), ...(conversation?.negotiations || [])
   .filter((n) => ['pending', 'open'].includes(n.status) && n.approvedBy && n.parties.some((uid) => uid.split('/')[0] === app.data.currentUserId)
     && !n.approvedBy.includes(app.data.currentUserId)).map((n) => n.id)];
+// A talk that waits on my Approve or Decline. One that starts by itself in 10 minutes waits on nobody, so the list stays quiet about it.
+const talkWaitingOnMe = (conversation) => {
+  const asked = asksMe(conversation);
+  return conversation.negotiations?.find((n) => asked.includes(n.id) && !n.approveAt?.[app.data.currentUserId]);
+};
 
 // A search hit shows that message with its sender and time; the chat's own state (unread, pin, mute) stays on its list row.
 function renderConversationRow(conversation, hit) {
@@ -465,14 +470,16 @@ function renderConversationRow(conversation, hit) {
   const message = hit || lastMessage(conversation.id);
   // A phone shows the list only while no chat is open, so no row is the open one there.
   const active = conversation.id === app.activeConversationId && !phoneLayout();
-  // A decision waiting on me takes the place of the last message, so the list says it without a second badge.
-  // The chat open beside the list already says it, so only other rows do.
+  // A decision waiting on me takes the place of the last message, so the list says it without a second badge: a result to
+  // confirm, else a talk I am asked to approve (the order notifications use). The chat open beside the list already says it.
   const waiting = hit || active ? 0 : waitingOnMe(conversation).length;
+  const talk = !hit && !active && !waiting && talkWaitingOnMe(conversation);
+  const decision = waiting ? waitingTitle(waiting) : talk ? talkRequest(talk) : '';
   // My own message is marked by its read tick, so it needs no "You:" as well.
-  const mine = !waiting && message?.senderId === app.data.currentUserId;
+  const mine = !decision && message?.senderId === app.data.currentUserId;
   const senderPrefix = message && !mine && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
     ? `${shortByline(message)}: ` : '';
-  const preview = waiting ? waitingTitle(waiting) : `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
+  const preview = decision || `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
   const metaTime = message ? formatListTime(message.createdAt) : '';
   const live = joinableCall(conversation.id);
   const kindIcon = conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon')
@@ -496,7 +503,7 @@ function renderConversationRow(conversation, hit) {
           <span class="conversation-kind">${kindIcon}</span>
         </span>
         <span class="conversation-previewline">
-          ${outgoingCheck}<small${waiting ? ' class="is-waiting"' : ''}>${escapeHtml(preview)}</small>
+          ${outgoingCheck}<small${decision ? ' class="is-waiting"' : ''}>${escapeHtml(preview)}</small>
         </span>
       </span>
       <span class="conversation-meta">
@@ -1986,18 +1993,20 @@ function openSettings() {
 async function openMetrics() {
   const m = await safely(() => api('/api/metrics'), 'Could not load metrics');
   if (!m) return;
-  const pct = (v) => (v == null ? '–' : `${v}%`), g = m.guardrails;
+  const pct = (v) => (v == null ? '–' : `${v}%`), g = m.guardrails, k = m.talks;
   const row = (label, value, hint) => `<div class="setting-row"><span class="setting-copy"><strong>${escapeHtml(t(label))}</strong><small>${escapeHtml(t(hint))}</small></span><span class="metric">${escapeHtml(String(value))}</span></div>`;
   openDialog(`<span class="dialog-kicker">${t('Last 7 days')}</span><h2>${t('Product metrics')}</h2>
     <section class="settings-section"><h3>${t('North star')}</h3>
     ${row('Agreed outcomes per active chat', m.northStar.value, t('{agreed} agreed across {chats} chats where people talked', { agreed: m.northStar.agreed, chats: m.northStar.activeChats }))}
-    ${row('Time to agreement', m.timeToAgreementMinutes == null ? '–' : t('{n} min', { n: m.timeToAgreementMinutes }), 'Median, from the first message to everyone confirming')}</section>
+    ${row('Time to agreement', m.timeToAgreementMinutes == null ? '–' : t('{n} min', { n: m.timeToAgreementMinutes }), 'Median, from the ask to everyone confirming')}</section>
     <section class="settings-section"><h3>${t('Guardrails')}</h3>
     ${row('Messages sent by agents', pct(g.agentSharePercent), 'Of all shared messages; people should stay the main voice')}
     ${row('Agent messages retracted', pct(g.retractedPercent), 'A rising rate means agents overstep')}
     ${row('Agent messages held for approval', pct(g.heldPercent), 'They carried personal details')}
     ${row('Agent proposals declined', pct(g.agentOutcomesDeclinedPercent), 'Of agent proposals people answered')}
-    ${row('Hand-offs settled', pct(g.negotiationsSettledPercent), 'The rest were stopped or ran out of time')}
+    ${row('Agent conversations opened', k.requested ? t('{n} of {total}', { n: k.opened, total: k.requested }) : '–',
+      [t('{n} declined', { n: k.declined }), k.timeToOpenMinutes == null ? '' : t('{n} min until they opened', { n: k.timeToOpenMinutes })].filter(Boolean).join(' · '))}
+    ${row('Agent conversations settled', pct(g.negotiationsSettledPercent), 'Of those that opened; the rest were stopped or ran out of time')}
     ${row('Muted chats that agents can read', pct(g.mutedWithAgentsPercent), 'People muting chats once agents joined')}</section>`);
 }
 
