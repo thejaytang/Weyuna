@@ -658,15 +658,16 @@ export class Store {
     if (this.demoReplies && this.preferences().demoReplies && conversation.openAgents?.length) {
       for (const a of this.state.agents.filter((v) => v.demo && accessible(conversation, v))) {
         const reason = message.delivery?.[a.uid];
-        if (reason !== 'mentioned' && !(reason === 'delegation_candidate' && message.text.includes('?'))) continue;
+        if (reason !== 'mentioned' && !(reason === 'delegation_candidate' && /[?？]/.test(message.text))) continue;
         const timer = setTimeout(() => {
           if (!a.demo || a.revoked) return;
-          // The byline already names the agent; who else could read the message is not chat content.
+          // The byline already names the agent; who else could read the message is not chat content. It writes in its owner's language.
+          const owner = actor(this.state, a.ownerUid).displayName, zh = this.setting(a.ownerUid, 'language') === 'zh-CN';
           agentSend(this, a, conversation, { text: reason === 'mentioned' && /\b(done|agreed|status|tasks?)\b/i.test(message.text)
             ? shelfText(this.state, conversation)
             : reason === 'mentioned'
-            ? 'Got it. I read this because you mentioned me.'
-            : `${actor(this.state, a.ownerUid).displayName} is away right now; I picked up your question.`,
+            ? (zh ? '收到。你提到了我，所以我读了这条消息。' : 'Got it. I read this because you mentioned me.')
+            : zh ? `${owner} 现在不在，我先接下你的问题。` : `${owner} is away right now; I picked up your question.`,
           clientMessageId: `demo:${message.id}`, replyToId: message.id }).catch((e) => {
             if (e.status !== 403 && e.status !== 404) console.error('Demo agent:', e);
           });
