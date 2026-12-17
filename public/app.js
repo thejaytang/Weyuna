@@ -1152,14 +1152,18 @@ function renderNegotiation(c, n) {
   const need = 2 - joined.length - (asker ? 1 : 0), times = others.map((o) => n.approveAt?.[o]).filter(Boolean).sort();
   const startsAt = (!asker || n.approveAt?.[asker]) && (need <= 0 || times[need - 1]) && [n.approveAt?.[asker], times[need - 1]].filter(Boolean).sort().at(-1);
   const waitFor = (asker && !n.approveAt?.[asker] ? [asker] : others).filter((o) => o !== me);
-  // While it goes on, it names who stepped out: declined before joining, or stopped their side.
-  const and = andNames, declined = [n.declinedBy && t('Declined by {name}', { name: personName(n.declinedBy) }),
-    n.stoppedBy && t('Stopped by {name}', { name: personName(n.stoppedBy) })].filter(Boolean).join(' · ');
+  // While it goes on, the line keeps what its reader needs: whose turn it is and who has not joined yet. Whoever asked for it is
+  // also told who stepped out (declined before joining, or stopped their side; they hear of it as unread) and, in its last hour,
+  // when it comes back to them. Once everyone who joined has spoken and someone is still invited, it waits for them, not a turn.
+  const starter = n.startedBy === me, and = andNames, declined = starter ? [n.declinedBy && t('Declined by {name}', { name: personName(n.declinedBy) }),
+    n.stoppedBy && t('Stopped by {name}', { name: personName(n.stoppedBy) })].filter(Boolean).join(' · ') : '';
+  const toJoin = invited.length && joined.every((uid) => exchange.some((m) => m.senderId === uid));
+  const soon = starter && n.deadline && Date.parse(n.deadline) - Date.now() < 36e5;
   const state = n.status === 'pending' ? [startsAt ? t('Starts {time}', { time: formatWhen(startsAt) })
       : waitFor.length && t('Waiting for {name}', { name: and(waitFor.map(personName), 'disjunction') }), declined].filter(Boolean).join(' · ')
     : n.status === 'declined' ? (n.declinedBy === me ? t('Declined by you') : t('Declined by {name}', { name: personName(n.declinedBy) }))
-    : n.status === 'open' ? [t('Waiting for {name}', { name: agentLabel(turn) }),
-      invited.length && t('{names} not joined yet', { names: and(invited.map(agentLabel)) }), declined, n.startedBy === me && n.deadline && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
+    : n.status === 'open' ? [!toJoin && t('Waiting for {name}', { name: agentLabel(turn) }),
+      invited.length && t('{names} not joined yet', { names: and(invited.map(agentLabel)) }), declined, soon && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
     : n.status === 'expired' ? t('Not settled in time')
     : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy }))
     : outcome ? ''
@@ -1170,12 +1174,12 @@ function renderNegotiation(c, n) {
     ${n.subject ? `<p class="negotiation-summary">${escapeHtml(n.subject)}</p>` : ''}
     ${outcome ? renderOutcome(outcome) : n.summary ? `<p class="negotiation-summary">${escapeHtml(n.summary)}</p>` : ''}
     <div class="negotiation-actions">
-      ${exchange.length ? `<button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>` : ''}
       ${['pending', 'open'].includes(n.status) && missing.includes(me) ? `<button class="text-button" data-negotiation-action="decline" data-negotiation-id="${escapeHtml(n.id)}">${t("Decline")}</button>
         <button class="primary-button" data-negotiation-action="approve" data-negotiation-id="${escapeHtml(n.id)}">${t("Approve")}</button>` : ''}
       ${(n.status === 'open' && joined.some((uid) => uid.split('/')[0] === me)) || (n.status === 'pending' && n.startedBy === me && !missing.includes(me))
         ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${t("Stop and take over")}</button>` : ''}
       ${n.status === 'concluded' && !outcome && owners.includes(me) && !n.confirmedBy.includes(me) ? `<button class="primary-button" data-negotiation-action="confirm" data-negotiation-id="${escapeHtml(n.id)}">${t("Confirm")}</button>` : ''}
+      ${exchange.length ? `<button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>` : ''}
     </div>
     ${open ? `<ol class="negotiation-exchange">${exchange.map((m) => `<li><strong>${escapeHtml(agentLabel(m.senderId))}</strong> ${escapeHtml(m.deleted ? t('This message was deleted') : m.text)}
       <time>${escapeHtml(formatTime(m.createdAt))}</time></li>`).join('') || `<li>${t("No messages yet")}</li>`}</ol>` : ''}
