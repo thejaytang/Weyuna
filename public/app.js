@@ -875,8 +875,10 @@ function outcomeState(o) {
   if (o.status === 'proposed') return left.length === 1 && left[0] === app.data.currentUserId ? t('Waiting for you to confirm')
     : t('Waiting for {names} to confirm', { names: andNames(left.sort((a, b) => (b === app.data.currentUserId) - (a === app.data.currentUserId))
       .map((uid) => (uid === app.data.currentUserId ? t('you') : personName(uid)))) });
-  return { agreed: t('Agreed'), declined: t('Declined by {name}', { name: personName(o.declinedBy) }), cancelled: t('Withdrawn'),
-    done: t('Done by {name}', { name: personName(o.doneBy) }) }[o.status];
+  // Who declined it or did it is "you" for that person, as on the talk card.
+  const me = app.data.currentUserId;
+  return { agreed: t('Agreed'), declined: o.declinedBy === me ? t('Declined by you') : t('Declined by {name}', { name: personName(o.declinedBy) }),
+    cancelled: t('Withdrawn'), done: o.doneBy === me ? t('Done by you') : t('Done by {name}', { name: personName(o.doneBy) }) }[o.status];
 }
 
 function outcomeMeta(o) {

@@ -122,6 +122,7 @@ export const zh = {
   Decision: '决定', Plan: '计划', Task: '任务', Agreed: '已达成', 'Declined by {name}': '{name} 已拒绝', Withdrawn: '已撤回', Withdraw: '撤回',
   '{kind}: {state}': '{kind}：{state}',
   'Done by {name}': '{name} 已完成', 'Mark done': '标记完成', 'Owner: {name}': '负责人：{name}', 'Due {time}': '{time} 截止', 'When: {time}': '时间：{time}',
+  'Done by you': '你已完成',
   'Proposed by {name}': '{name} 提议', Outcome: '结果', 'Propose an outcome': '提议一个结果', 'It becomes agreed when everyone asked confirms.': '被询问的每个人都确认后，才算达成。',
   What: '内容', Assignee: '负责人', 'When or due (optional)': '时间或截止（可选）', 'Who needs to confirm': '需要谁确认', 'Choose at least one other person to confirm': '请至少选一位需要确认的人', Propose: '提议',
   'Agreed ({count})': '已达成（{count}）', 'Agreed in this chat': '本聊天已达成', 'Open tasks': '未完成任务',
