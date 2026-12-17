@@ -1863,7 +1863,7 @@ button.read-ticks { cursor:pointer; }
 .call-controls, .call-minimize, .simulation-note { z-index:3; }
 .incoming-call { position:fixed; right:20px; bottom:20px; z-index:120; display:flex; align-items:center; gap:12px; padding:14px 16px; color:white; border-radius:18px; background:#1d1b18; box-shadow:var(--shadow-lg); }
 .incoming-call[hidden] { display:none; }
-.incoming-copy { display:grid; margin-right:8px; }
+.incoming-copy { display:grid; flex-grow:1; margin-right:8px; } /* on a phone the sheet spans the width: the buttons keep to the right */
 .incoming-copy small { color:rgb(255 255 255 / 70%); }
 .accept-call { background:#2f9e6a; }
 .call-screen.is-video .call-controls { position:absolute; bottom:44px; left:50%; margin:0; transform:translateX(-50%); }

@@ -2917,8 +2917,9 @@ async function endCall() {
   const callId = app.call?.id;
   leaveCallLocally();
   if (!callId) return;
+  // The new call line in the chat says it ended; a screen reader still hears it once.
   await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/end`, { method: 'POST' }), 'Could not update the call history');
-  showToast('Call ended');
+  elements.liveRegion.textContent = t('Call ended');
 }
 
 function openChatSearch() {
