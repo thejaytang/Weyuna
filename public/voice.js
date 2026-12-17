@@ -4,14 +4,14 @@
 const tokens = (text) => text.toLowerCase().match(/[㐀-鿿]|[\p{L}\p{N}]+/gu) || [];
 
 // The language to read a text in: Chinese if it has Chinese characters, else English when it has Latin letters.
-export function speechLang(text, fallback = 'en-US') {
+function speechLang(text, fallback = 'en-US') {
   return /[㐀-鿿]/.test(text) ? 'zh-CN' : /[a-z]/i.test(text) ? 'en-US' : fallback;
 }
 
 // What the mic hears while the agent speaks is often the agent itself through the speakers.
 // Words that are mostly the agent's own are that echo, not the person interrupting.
 // shortcut: word overlap, not acoustic echo cancellation; loud speakers can still interrupt. Headphones avoid it.
-export function isEcho(heard, spoken) {
+function isEcho(heard, spoken) {
   const said = new Set(tokens(spoken)), words = tokens(heard);
   return !words.length || words.filter((w) => said.has(w)).length / words.length >= 0.7;
 }

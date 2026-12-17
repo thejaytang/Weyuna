@@ -339,7 +339,6 @@ function makeSeed() {
       theme: 'light',
       sound: true,
       demoReplies: true,
-      desktopNotifications: false,
     },
     calls: [
       {
@@ -1281,12 +1280,12 @@ export class Store {
     if (c.type === 'direct' && added.some((a) => blockedBy(this.state, approverOf(c, a.ownerUid), a))) {
       throw new HttpError(403, 'This person has blocked this agent');
     }
-    return this.commit('access.changed', (s) => {
+    return this.commit('access.changed', () => {
       c.openAgents = after.filter((uid) => before.includes(uid));
       if (Object.hasOwn(input, 'openAgents')) {
         c.agentRequests = (c.agentRequests || []).filter((r) => after.includes(r.uid) || !own.some((a) => a.uid === r.uid));
       }
-      for (const a of added) requestJoin(s, c, a);
+      for (const a of added) requestJoin(c, a);
       if (Object.hasOwn(input, 'allowDelegatedReplies')) c.allowDelegatedReplies = input.allowDelegatedReplies;
       return { conversationId: id, audience: [...new Set([...before, ...after])] };
     });
@@ -1540,7 +1539,7 @@ export class Store {
       if (input.language !== undefined) settings.language = input.language;
       if (input.agentTalks !== undefined) settings.agentTalks = input.agentTalks;
       if (input.agentsReviewed === true) settings.agentsReviewedAt = new Date().toISOString();
-      for (const key of ['sound', 'demoReplies', 'desktopNotifications', 'readReceipts', 'callBriefs']) {
+      for (const key of ['sound', 'demoReplies', 'readReceipts', 'callBriefs']) {
         if (typeof input[key] === 'boolean') settings[key] = input[key];
       }
       return settings;

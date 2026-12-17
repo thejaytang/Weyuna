@@ -10,7 +10,6 @@ const askedPlatform = new URLSearchParams(location.search).get('platform');
 const platform = PLATFORMS.includes(askedPlatform) ? askedPlatform : platformOf(navigator.userAgent, navigator.maxTouchPoints);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 document.documentElement.dataset.platform = platform;
-document.documentElement.toggleAttribute('data-standalone', standalone());
 
 const iconPaths = {
   chat: '<path d="M20 15a4 4 0 0 1-4 4H8l-5 3v-7a8 8 0 0 1 8-8h5a4 4 0 0 1 4 4v4Z"/><path d="M8 11h7M8 15h4"/>',
@@ -41,7 +40,6 @@ const iconPaths = {
   sparkles: '<path d="m12 3 1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8Z"/><path d="m19 15 .8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8Z"/>',
   'check-double': '<path d="m3 12 4 4L17 6M9 12l4 4 8-10"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
-  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.07.07l3-3A5 5 0 0 0 13 3L11.3 4.7M14 11a5 5 0 0 0-7.07-.07l-3 3A5 5 0 0 0 11 21l1.7-1.7"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
@@ -131,7 +129,6 @@ const app = {
   dialogDraft: null,
   eventSource: null,
   reconnectNotice: false,
-  pendingScroll: false,
   call: null,
   callTimer: null,
   recording: null,
@@ -1049,8 +1046,8 @@ function renderMessage(message, previousMessage) {
       <div class="message-tools" aria-label="${t("Message actions")}">
         <button class="message-tool" data-message-action="reaction-picker" data-message-id="${id}" aria-label="${t("Add reaction")}" title="${t("Add reaction")}">${icon('smile')}</button>
         <button class="message-tool" data-message-action="reply" data-message-id="${id}" aria-label="${t("Reply")}" title="${t("Reply")}">${icon('reply')}</button>
-        ${!who.mine && !message.negotiationId && mineAgent ? `<button class="message-tool" data-message-action="assist" data-message-id="${id}" aria-label="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}" title="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}">${icon('sparkles')}</button>` : ''}
-        ${!message.negotiationId && conversationById(message.conversationId)?.type !== 'channel' ? `<button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>` : ''}
+        ${!who.mine && mineAgent ? `<button class="message-tool" data-message-action="assist" data-message-id="${id}" aria-label="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}" title="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}">${icon('sparkles')}</button>` : ''}
+        ${conversationById(message.conversationId)?.type !== 'channel' ? `<button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>` : ''}
         <button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>
       </div>`;
   // Where the box already answers the request ("Answer Mia's dots..."), "is asking you" and Answer myself would only repeat it,
@@ -3173,10 +3170,6 @@ function bindStaticEvents() {
     if (!message) return;
     const action = actionButton.dataset.messageAction;
     if (action === 'reply') startReply(message);
-    if (action === 'forward') openForwardDialog(message.id);
-    if (action === 'edit') startEdit(message);
-    if (action === 'delete') askToDeleteMessage(message.id);
-    if (action === 'save') toggleSaved(message.id);
     if (action === 'negotiate') startHandoff(message);
     if (action === 'connect') openConnect();
     if (action === 'outcome') openProposeOutcome(message);

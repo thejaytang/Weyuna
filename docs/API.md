@@ -208,7 +208,6 @@ Updates supported settings:
   "language": "zh-CN",
   "sound": true,
   "demoReplies": true,
-  "desktopNotifications": false,
   "readReceipts": true,
   "callBriefs": true,
   "agentTalks": "now | 10m | ask"
