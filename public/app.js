@@ -2600,7 +2600,8 @@ function handleAttachment(file) {
     showToast('Choose a file smaller than 3 MB', 'error');
     return;
   }
-  const supported = /^(image|audio|video|application)\//i.test(file.type);
+  // What the server accepts (readDataUrl in src/store.js): these photos, audio, video, and documents that are not markup or script.
+  const supported = /^(image\/(png|jpeg|jpg|webp|gif)|audio\/|video\/|application\/)/i.test(file.type) && !/[/+]xml$|xhtml|javascript|ecmascript/i.test(file.type);
   if (!supported) {
     showToast('That file type is not supported', 'error');
     return;

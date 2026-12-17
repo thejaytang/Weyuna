@@ -84,8 +84,8 @@ test('creates, edits, reacts to, saves, and deletes an owned message', async () 
         {
           name: 'pixel.png',
           type: 'image/png',
-          size: 5,
-          url: 'data:image/png;base64,aGVsbG8=',
+          size: 8,
+          url: 'data:image/png;base64,iVBORw0KGgo=',
         },
       ],
     },

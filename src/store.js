@@ -358,6 +358,25 @@ function clone(value) {
   return structuredClone(value);
 }
 
+// An attachment is what its data URL holds, never what the client says: the server reads the type and measures the size.
+// Only what the app sends and shows: PNG, JPEG, WebP and GIF photos whose bytes start like one, audio (voice notes), video, and
+// other application/* files, which the app only offers as downloads. Markup and script (SVG, HTML, XHTML, any XML, JavaScript)
+// are refused: a browser would render or run them.
+const IMAGES = { png: '89504e47', jpeg: 'ffd8ff', jpg: 'ffd8ff', gif: '47494638', webp: '52494646' };
+function readDataUrl(url, label) {
+  const comma = url.indexOf(',');
+  const header = comma > 0 && comma <= 200 ? url.slice(0, comma) : '';
+  const parsed = /^data:([a-z0-9.+-]+)\/([a-z0-9.+-]+)(?:;[a-z0-9.+-]+=[a-z0-9.+-]+)*;base64$/i.exec(header), body = url.slice(comma + 1);
+  if (!parsed || !body || body.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(body)) throw new HttpError(400, `${label} must be a base64 data URL`);
+  const [kind, sub] = [parsed[1].toLowerCase(), parsed[2].toLowerCase()], head = Buffer.from(body.slice(0, 16), 'base64').toString('hex');
+  const allowed = kind === 'image' ? Object.hasOwn(IMAGES, sub) && head.startsWith(IMAGES[sub]) && (sub !== 'webp' || head.slice(16, 24) === '57454250')
+    : ['audio', 'video'].includes(kind) || (kind === 'application' && !/(^|\+)xml$|xhtml|javascript|ecmascript/.test(sub));
+  if (!allowed) throw new HttpError(415, `${label} must be a PNG, JPEG, WebP or GIF photo, audio, video or a document, not ${kind}/${sub}`);
+  const size = body.length / 4 * 3 - (body.endsWith('==') ? 2 : body.endsWith('=') ? 1 : 0);
+  if (size > 3_500_000) throw new HttpError(413, `${label} is larger than 3.5 MB`);
+  return { type: `${kind}/${sub}`, size };
+}
+
 function assertText(value, field, maxLength) {
   if (typeof value !== 'string') {
     throw new HttpError(400, `${field} must be a string`);
@@ -614,20 +633,8 @@ export class Store {
       if (typeof attachment.url !== 'string' || !attachment.url) {
         throw new HttpError(400, `attachment ${index + 1} URL is required`);
       }
-      if (
-        !/^data:(image|audio|video|application)\//i.test(attachment.url) ||
-        Number(attachment.size) > 3_500_000
-      ) {
-        throw new HttpError(400, 'Attachment must be a supported data URL no larger than 3.5 MB');
-      }
-      return {
-        id: randomUUID(),
-        name,
-        type: String(attachment.type || 'application/octet-stream').slice(0, 100),
-        size: Number(attachment.size) || 0,
-        kind: 'upload',
-        url: attachment.url,
-      };
+      const { type, size } = readDataUrl(attachment.url, `attachment ${index + 1}`);
+      return { id: randomUUID(), name, type, size, kind: 'upload', url: attachment.url };
     });
 
     const message = await this.commit('message.created', (state) => {

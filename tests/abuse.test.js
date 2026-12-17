@@ -399,3 +399,65 @@ test('approvals, declines and stops in either order around a conclusion, an expi
   assert.equal((await f.sora(path, 'PATCH', { action: 'approve' })).status, 409);
   consistent(f.store);
 });
+
+// Attachments arrive as data URLs; the client's own `type` and `size` are only claims.
+const b64 = (bytes) => Buffer.from(bytes).toString('base64');
+const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(56)]);
+const sendFile = async (f, attachment) => {
+  const r = await f.mia('/conversations/chat-mia/messages', 'POST', { attachments: [{ name: 'file', ...attachment }] });
+  const body = await r.json();
+  return { status: r.status, attachment: body.message?.attachments?.[0], error: body.error };
+};
+
+test('an attachment is measured and typed by the server: claimed sizes and types, markup, script and malformed data URLs are refused', async (t) => {
+  const f = await fixture(t), before = f.store.state.messages.length;
+  const big = (bytes) => `data:image/png;base64,${b64(Buffer.concat([PNG, Buffer.alloc(bytes - PNG.length)]))}`;
+  const refused = [
+    ['a declared size of 1 with a 3.6 MB body', 413, { type: 'image/png', size: 1, url: big(3_600_000) }],
+    ['a body one byte over 3.5 MB', 413, { type: 'image/png', size: 3_000_000, url: big(3_500_001) }],
+    ['HTML inside a data URL that says PNG', 415, { type: 'image/png', size: 40, url: `data:image/png;base64,${b64('<script>alert(1)</script>')}` }],
+    ['SVG declared as PNG', 415, { type: 'image/png', size: 60, url: `data:image/svg+xml;base64,${b64('<svg onload="alert(1)"/>')}` }],
+    ['SVG in capitals', 415, { type: 'image/png', size: 60, url: `DATA:IMAGE/SVG+XML;BASE64,${b64('<svg onload="alert(1)"/>')}` }],
+    ['XHTML', 415, { type: 'application/pdf', size: 60, url: `data:application/xhtml+xml;base64,${b64('<html xmlns="http://www.w3.org/1999/xhtml"/>')}` }],
+    ['XML', 415, { type: 'application/pdf', size: 20, url: `data:application/xml;base64,${b64('<a/>')}` }],
+    ['JavaScript', 415, { type: 'application/pdf', size: 20, url: `data:application/javascript;base64,${b64('alert(1)')}` }],
+    ['a photo type the app cannot show', 415, { type: 'image/png', size: 20, url: `data:image/heic;base64,${b64(PNG)}` }],
+    ['no comma', 400, { type: 'image/png', size: 10, url: 'data:image/png;base64' }],
+    ['an empty body', 400, { type: 'image/png', size: 10, url: 'data:image/png;base64,' }],
+    ['a body that is not base64', 400, { type: 'image/png', size: 10, url: 'data:image/png;base64,iVBORw0K*&^%' }],
+    ['base64 of the wrong length', 400, { type: 'image/png', size: 10, url: 'data:image/png;base64,iVBORw0KG' }],
+    ['not base64 at all, with a charset', 400, { type: 'image/png', size: 30, url: 'data:image/png;charset=utf-8,<svg onload=alert(1)>' }],
+    ['a charset after base64', 400, { type: 'image/png', size: 10, url: `data:image/png;base64;charset=utf-7,${b64(PNG)}` }],
+    ['a space in the header', 400, { type: 'image/png', size: 10, url: `data:image/png ;base64,${b64(PNG)}` }],
+    ['a huge header', 400, { type: 'image/png', size: 10, url: `data:image/png;x=${'a'.repeat(300)};base64,${b64(PNG)}` }],
+  ];
+  for (const [label, status, attachment] of refused) assert.equal((await sendFile(f, attachment)).status, status, label);
+  assert.equal(f.store.state.messages.length, before);
+});
+
+test('a photo, a voice note and a document are kept with the size and type their data URLs hold; agents still send no files', async (t) => {
+  const f = await fixture(t);
+  // As the app sends a photo: its own name, type and size.
+  const photo = await sendFile(f, { name: 'cabin.png', type: 'image/png', size: PNG.length, url: `data:image/png;base64,${b64(PNG)}` });
+  assert.deepEqual([photo.status, photo.attachment.type, photo.attachment.size], [201, 'image/png', PNG.length]);
+  // A voice note's data URL names its codec; a client that claims nothing, or claims wrongly, gets what the URL holds.
+  const webm = Buffer.concat([Buffer.from('1a45dfa3', 'hex'), Buffer.alloc(997)]);
+  const voice = await sendFile(f, { name: 'Voice message 0:03.webm', url: `data:audio/webm;codecs=opus;base64,${b64(webm)}` });
+  assert.deepEqual([voice.status, voice.attachment.type, voice.attachment.size], [201, 'audio/webm', 1001]);
+  const pdf = await sendFile(f, { name: 'plan.pdf', type: 'image/png', size: 48_213, url: `data:application/pdf;base64,${b64('%PDF-1.4 cabin')}` });
+  assert.deepEqual([pdf.status, pdf.attachment.type, pdf.attachment.size], [201, 'application/pdf', 14]);
+  // Office documents are XML inside a zip, named so; they are downloads, not markup.
+  const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  assert.equal((await sendFile(f, { name: 'rota.docx', url: `data:${docx};base64,${b64('PK\u0003\u0004 rota')}` })).attachment?.type, docx);
+  for (const [type, head] of [['jpeg', 'ffd8ffe0'], ['gif', '474946383961'], ['webp', '524946460000000057454250']]) {
+    const bytes = Buffer.concat([Buffer.from(head, 'hex'), Buffer.alloc(20)]);
+    assert.equal((await sendFile(f, { name: `p.${type}`, type: `image/${type}`, size: bytes.length, url: `data:image/${type};base64,${b64(bytes)}` })).status, 201, type);
+  }
+  // Agents cannot attach anything: the field is ignored over HTTP and MCP.
+  const muse = await f.token('leo', 'leo/muse');
+  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  const svg = [{ name: 'x.svg', type: 'image/png', size: 9, url: `data:image/svg+xml;base64,${b64('<svg/>')}` }];
+  await f.agent(muse)('/conversations/chat-trip/messages', 'POST', { text: 'Here', clientMessageId: 'att-1', attachments: svg });
+  await f.mcp(muse, 'send_message', { chatId: 'chat-trip', text: 'Here too', attachments: svg });
+  assert.ok(f.store.state.messages.filter((m) => m.senderId === 'leo/muse').every((m) => !m.attachments?.length));
+});
