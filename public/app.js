@@ -1724,10 +1724,15 @@ function closeChat() {
 function openDialog(markup) {
   // A dialog opened from a menu goes back to the menu's button on close; the menu item is gone by then.
   if (!elements.dialog.open) app.dialogOpener = elements.menu.contains(document.activeElement) ? app.menuAnchor : document.activeElement;
+  const was = elements.dialogContent.querySelector('h2')?.textContent;
   elements.dialogContent.innerHTML = `<div class="dialog-content">${markup}</div>`;
-  elements.dialogContent.querySelector('h2')?.setAttribute('id', 'dialog-title'); // the dialog's name
+  const title = elements.dialogContent.querySelector('h2');
+  title?.setAttribute('id', 'dialog-title'); // the dialog's name
   if (!elements.dialog.open) { elements.dialog.showModal(); openLayer('dialog'); }
   else if (!elements.dialog.contains(document.activeElement)) element('dialog-close').focus(); // new content replaced the focused control
+  // A dialog starts at its top, also when it opens from a scrolled one (the guide from the end of Settings) or was closed while
+  // scrolled; the same one redrawn keeps its place.
+  if (title?.textContent !== was) elements.dialog.scrollTop = 0;
   hydrateIcons(elements.dialogContent);
 }
 
