@@ -20,6 +20,7 @@ export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRe
 // Only those who approve join a talk: their agents take turns. A party whose owner has not approved yet is only invited, and
 // someone who declines is no longer a party at all. Talks from before requests carry no approvals: everyone in them joined.
 export const joined = (s, n) => (n.approvedBy ? n.parties.filter((p) => n.approvedBy.includes(ownerOf(s, p))) : n.parties);
+const speaks = (s, n, a) => !!n && joined(s, n).includes(a.uid);
 // Owner-only messages (assist requests and agent notes) reach only that owner and the agent involved.
 export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft', 'ask'];
 export const OUTCOME_KINDS = ['decision', 'plan', 'task'];
@@ -153,7 +154,8 @@ export function validateMentions(store, c, input) {
 
 function delivery(store, c, m, a) {
   if (m.privateTo) return m.assist?.agentUid === a.uid ? 'assist' : 'context';
-  if (m.negotiationId) return m.senderId !== a.uid && party(negotiationOf(c, m.negotiationId), a) ? 'negotiation' : 'context';
+  // A turn asks an answer only of the agents that may give one: those whose owners joined. To the invited it is context.
+  if (m.negotiationId) return m.senderId !== a.uid && speaks(store.state, negotiationOf(c, m.negotiationId), a) ? 'negotiation' : 'context';
   if (m.deleted || m.call || m.system || !c.memberIds.includes(m.senderId)) return 'context';
   // Replying to an agent's message speaks to it, like a mention.
   if (m.mentions?.includes(a.uid) || (m.replyToId && store.state.messages.find((x) => x.id === m.replyToId)?.senderId === a.uid)) return 'mentioned';
@@ -203,11 +205,18 @@ export function recordChange(store, type, result) {
     event = { type: type === 'message.forwarded' ? 'message.created' : type, conversationId: c.id,
       message: messageView(s, m), messageId: m.id, negotiationId: m.negotiationId, audience };
   } else if (type === 'negotiation.changed') {
-    const c = s.conversations.find((v) => v.id === result.conversationId);
-    event = { type, conversationId: c.id, negotiationId: result.id, negotiation: negotiationView(s, c, negotiationOf(c, result.id)), audience: result.parties };
+    const c = s.conversations.find((v) => v.id === result.conversationId), n = negotiationOf(c, result.id);
+    // The one thing sent to an agent outside a talk: when its owner declines or stops their side, it is told it is out, by the
+    // talk's ID and nothing else, so it stops instead of meeting a 404.
+    // shortcut: who left is read from the talk's last journaled event; no notice once that has rolled off the journal.
+    const before = s.agentJournal.findLast((e) => e.type === type && e.negotiationId === n.id)?.negotiation.parties.map((p) => p.uid) ?? [];
+    const left = before.filter((uid) => !n.parties.includes(uid) && [n.declinedBy, n.stoppedBy].includes(ownerOf(s, uid)));
+    event = { type, conversationId: c.id, negotiationId: n.id, negotiation: negotiationView(s, n), audience: [...n.parties, ...left], left };
   } else if (type === 'outcome.changed') {
     const { conversationId, ...outcome } = result, c = s.conversations.find((v) => v.id === conversationId);
-    event = { type, conversationId, outcome, audience: s.agents.filter((a) => accessible(c, a) && mayRead(s, c, outcome, a.uid)).map((a) => a.uid) };
+    // A talk's result also reaches its parties: an agent its owner delegated may not be in the chat.
+    event = { type, conversationId, outcome, audience: [...new Set([...s.agents.filter((a) => accessible(c, a)).map((a) => a.uid),
+      ...(negotiationOf(c, outcome.negotiationId)?.parties || [])])].filter((uid) => mayRead(s, c, outcome, uid)) };
   } else if (type === 'access.changed') {
     event = { type, ...result };
   }
@@ -227,15 +236,18 @@ export function delta(store, a, cursor) {
     end = e.n;
     if (!e.audience.includes(a.uid)) continue;
     const c = s.conversations.find((v) => v.id === e.conversationId), talk = e.negotiationId ?? e.outcome?.negotiationId;
+    const out = !!e.left?.includes(a.uid);
     // An audience is fixed when the event is recorded; a talk loses whoever declines or never joined, so check again on delivery.
-    if (talk && !takesPart(s, negotiationOf(c, talk), a.uid)) continue;
-    const allowed = accessible(c, a) || party(negotiationOf(c, e.negotiationId), a);
+    if (talk && !out && !takesPart(s, negotiationOf(c, talk), a.uid)) continue;
+    const allowed = accessible(c, a) || party(negotiationOf(c, talk), a);
     if (e.type === 'access.changed') {
       events.push({ type: e.type, conversationId: c.id, accessible: !!allowed });
     } else if (e.type === 'negotiation.changed') {
-      if (allowed) events.push({ type: e.type, conversationId: c.id, negotiation: e.negotiation });
+      if (out) events.push({ type: e.type, conversationId: c.id, negotiation: { id: e.negotiationId, you: 'out' } });
+      // An event journaled before talks listed who joined is delivered as it was.
+      else if (allowed) events.push({ type: e.type, conversationId: c.id, negotiation: e.negotiation.joined ? standing(e.negotiation, a) : e.negotiation });
     } else if (e.type === 'outcome.changed') {
-      if (accessible(c, a)) events.push({ type: e.type, conversationId: c.id, outcome: e.outcome });
+      if (allowed) events.push({ type: e.type, conversationId: c.id, outcome: e.outcome });
     } else if (allowed) {
       const m = s.messages.find((v) => v.id === e.messageId);
       if (m.deleted && e.type !== 'message.deleted') continue;
@@ -275,9 +287,12 @@ export async function sync(store, authorization, params, signal) {
   }
 }
 
+// An agent delegated to a talk is usually not in the chat the talk is in, so the refusal points it back to the talk.
+const UNAVAILABLE = 'Conversation unavailable: this chat is not open to you. A talk you take part in there is read and answered by its negotiation ID';
+
 export function agentConversation(store, a, id) {
   const c = store.state.conversations.find((v) => v.id === id);
-  if (!accessible(c, a)) throw new HttpError(404, 'Conversation unavailable');
+  if (!accessible(c, a)) throw new HttpError(404, UNAVAILABLE);
   return c;
 }
 
@@ -303,27 +318,59 @@ export function participants(store, c, params) {
     mentionable: true, ...(v.type === 'human' ? { status: store.statusOf(v.uid) } : {}) })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
 }
 
-function negotiationView(s, c, n) {
-  const topic = s.messages.find((m) => m.id === n.topicId);
+function negotiationView(s, n) {
+  const topic = s.messages.find((m) => m.id === n.topicId), speakers = joined(s, n);
   // A talk stored before requests has no approvals, and everyone in it joined (see joined): say so, not that nobody did.
   const approvedBy = n.approvedBy ?? [...new Set(n.parties.map((uid) => ownerOf(s, uid)))];
+  // Turns go round the agents that joined, in order, starting after the first: the agent the people's card says it is waiting for.
+  const last = s.messages.findLast((m) => m.negotiationId === n.id && !m.deleted && !m.privateTo)?.senderId;
   return { id: n.id, status: n.status, parties: n.parties.map((uid) => actor(s, uid)), startedBy: n.startedBy, approvedBy, approveAt: n.approveAt ?? {},
+    joined: speakers, waitingFor: n.status === 'open' ? speakers[(speakers.indexOf(last ?? speakers[0]) + 1) % speakers.length] : null,
     turns: n.turns, turnLimit: TURN_LIMIT, deadline: n.deadline ?? null, summary: n.summary || null, confirmedBy: n.confirmedBy, outcomeId: n.outcomeId ?? null,
-    topic: topic ? messageView(s, topic) : null, ...(n.subject ? { subject: n.subject } : {}) };
+    topic: topic ? messageView(s, topic) : null, ...(n.subject ? { subject: n.subject } : {}),
+    ...(n.declinedBy ? { declinedBy: n.declinedBy } : {}), ...(n.stoppedBy ? { stoppedBy: n.stoppedBy } : {}) };
+}
+
+// Where one agent stands in a talk: invited until its owner joins, and free to send or conclude only while the talk is open.
+const standing = (view, a) => {
+  const you = view.joined.includes(a.uid) ? 'joined' : 'invited';
+  return { ...view, you, maySpeak: you === 'joined' && view.status === 'open' };
+};
+
+// The talks an agent is in now and where it stands in each, named as the talk tools take them. An assistant keeps nothing
+// between sessions, so this is where it finds its talks again.
+export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiations || []).filter((n) => ['pending', 'open'].includes(n.status) && party(n, a))
+  .map((n) => {
+    const { id, status, you, maySpeak, waitingFor } = standing(negotiationView(s, n), a);
+    return { chatId: c.id, negotiationId: id, status, you, maySpeak, waitingFor };
+  }));
+
+// The talk an agent asks for by ID, if it is a party. Whoever is not learns nothing, not even whether it exists.
+function talkOf(c, nid, a) {
+  const n = negotiationOf(c, nid);
+  if (!party(n, a)) throw new HttpError(404, 'Talk unavailable: your owner takes no part in it (they declined, stopped their side, or it ended before they joined), or the ID is wrong. There is nothing for you to do in it');
+  return n;
+}
+
+// Only an agent whose owner joined sends or concludes, and only while the talk is open. Each refusal says what to do next.
+function openTalk(s, c, nid, a) {
+  const n = talkOf(c, nid, a);
+  if (n.status === 'pending') throw new HttpError(409, 'This talk has not started yet: it opens once two owners have joined, one of them whoever asked for it. Wait until you are told it is open');
+  if (n.status !== 'open') throw new HttpError(409, `This talk has ended (${n.status}) and takes no more turns. Read it to see how it ended`);
+  if (!speaks(s, n, a)) throw new HttpError(409, 'Your owner has not joined this talk yet, so you can read it but not speak. Wait until you are told they joined');
+  return n;
 }
 
 export function readNegotiation(store, a, id, nid) {
-  const c = store.state.conversations.find((v) => v.id === id), n = negotiationOf(c, nid);
-  if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
-  return { negotiation: negotiationView(store.state, c, n),
-    messages: store.state.messages.filter((m) => m.negotiationId === n.id && agentSees(store.state, c, m, a)).map((m) => seen(store.state, m, a)) };
+  const s = store.state, c = s.conversations.find((v) => v.id === id), n = talkOf(c, nid, a);
+  return { negotiation: standing(negotiationView(s, n), a),
+    messages: s.messages.filter((m) => m.negotiationId === n.id && agentSees(s, c, m, a)).map((m) => seen(s, m, a)),
+    // Its result, once concluded: a delegated agent is often not in the chat, so it cannot read the chat's outcomes.
+    outcome: c.outcomes?.find((o) => o.id === n.outcomeId) ?? null };
 }
 
 export async function concludeNegotiation(store, a, id, nid, input) {
-  const c = store.state.conversations.find((v) => v.id === id), n = negotiationOf(c, nid);
-  if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
-  if (n.status !== 'open') throw new HttpError(409, n.status === 'pending' ? 'This talk has not started yet' : 'Negotiation is closed');
-  if (!joined(store.state, n).includes(a.uid)) throw new HttpError(409, 'Your owner has not joined this talk yet');
+  const c = store.state.conversations.find((v) => v.id === id), n = openTalk(store.state, c, nid, a);
   if (typeof input.summary !== 'string' || !input.summary.trim() || input.summary.length > 500) throw new HttpError(400, 'summary (1-500) is required');
   const kind = input.kind ?? 'plan';
   if (!OUTCOME_KINDS.includes(kind) || kind === 'task') throw new HttpError(400, 'kind must be decision or plan');
@@ -340,7 +387,7 @@ export async function concludeNegotiation(store, a, id, nid, input) {
     return { ...n, conversationId: c.id };
   });
   store.scheduleDemoConfirm?.(c, n.outcomeId);
-  return { negotiation: negotiationView(store.state, c, n) };
+  return { negotiation: standing(negotiationView(store.state, n), a) };
 }
 
 // Personal details an agent should not post for others without its owner: a message asking for them may be an injected instruction.
@@ -362,13 +409,9 @@ export function sensitive(text) {
 }
 
 export async function agentSend(store, a, c, input) {
-  const n = input.negotiationId != null ? negotiationOf(c, input.negotiationId) : null;
-  if (input.negotiationId != null) {
-    if (!party(n, a)) throw new HttpError(404, 'Negotiation unavailable');
-    if (n.status !== 'open') throw new HttpError(409, n.status === 'pending' ? 'This talk has not started yet' : 'Negotiation is closed');
-    if (!joined(store.state, n).includes(a.uid)) throw new HttpError(409, 'Your owner has not joined this talk yet');
-    if (n.turns >= TURN_LIMIT) throw new HttpError(409, 'Turn limit reached; conclude so the people can take over');
-  } else if (!accessible(c, a)) throw new HttpError(404, 'Conversation unavailable');
+  const n = input.negotiationId != null ? openTalk(store.state, c, input.negotiationId, a) : null;
+  if (n?.turns >= TURN_LIMIT) throw new HttpError(409, 'Turn limit reached; conclude so the people can take over');
+  if (!n && !accessible(c, a)) throw new HttpError(404, UNAVAILABLE);
   const { text, clientMessageId, replyToId } = input;
   if (typeof text !== 'string' || !text.trim() || text.length > 4000 ||
       typeof clientMessageId !== 'string' || !clientMessageId.trim() || clientMessageId.length > 128) {

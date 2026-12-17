@@ -126,9 +126,14 @@ async function agentAttempts(f, secret, { talks, turns, outcomes, words }) {
   await http('outcomes', '/conversations/chat-trip/outcomes', 'GET');
   await http('sync', '/sync?cursor=0', 'GET');
   for (const name of ['read_messages', 'read_outcomes', 'check_inbox']) await tool(name, name, name === 'check_inbox' ? {} : {});
+  // The one trace allowed: sync and check_inbox tell the agent of someone who declined or stopped their side that it is out,
+  // by the talk's ID and nothing else. That notice is taken out here, plain and as quoted in the tool's text; any other mention fails.
+  const out = (id) => `"negotiation":{"id":"${id}","you":"out"}`;
+  const rest = (label, text) => (['sync', 'check_inbox'].includes(label)
+    ? talks.reduce((v, id) => v.replaceAll(out(id), '').replaceAll(JSON.stringify(out(id)).slice(1, -1), ''), text) : text);
   for (const [label, status, text, write] of results) {
     if (write) assert.ok(status >= 400 && status < 500, `${label}: ${status}`);
-    for (const trace of [...talks, ...turns, ...outcomes, ...words]) assert.ok(!text.includes(trace), `${label} shows ${trace}`);
+    for (const trace of [...talks, ...turns, ...outcomes, ...words]) assert.ok(!rest(label, text).includes(trace), `${label} shows ${trace}`);
   }
 }
 

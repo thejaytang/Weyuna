@@ -68,6 +68,15 @@ function listen(t, f, client) {
   return events;
 }
 
+// Everything an agent is sent after its owner declined or stopped their side of a talk: one notice that it is out, checked and
+// taken out here, so the rest can be searched for any other trace of the talk. check_inbox moves past the notice, so it shows it once.
+async function told(f, agent, secret, cursor, nid, again = false) {
+  const sync = await (await agent(`/sync?cursor=${cursor}`)).json(), inbox = (await f.mcp(secret, 'check_inbox')).structuredContent;
+  const out = { type: 'negotiation.changed', conversationId: 'chat-trip', negotiation: { id: nid, you: 'out' } };
+  assert.deepEqual([sync.events, inbox.waiting.filter((e) => e.negotiation)], [[out], again ? [] : [out]]);
+  return [{ ...sync, events: [] }, { ...inbox, waiting: inbox.waiting.filter((e) => !e.negotiation) }, await (await agent('/conversations/chat-trip/messages?limit=100')).json()];
+}
+
 async function until(check) {
   for (let i = 0; i < 300 && !check(); i++) await wait(10);
   assert.ok(check());
@@ -312,8 +321,8 @@ test('someone who declines or never joins gets nothing further, and their agent 
   const s = await f.state(f.sora), text = JSON.stringify(s);
   for (const trace of [sauna.id, firewood.id, turn, late, 'Sauna rota', 'Firewood', 'Leo takes Friday', 'Leo brings', 'declinedBy']) assert.ok(!text.includes(trace), trace);
   assert.ok(!s.agents.some((a) => a.uid === 'mia/quill'));
-  const sent = JSON.stringify([await (await kit(`/sync?cursor=${cursor}`)).json(), await f.mcp(kitToken, 'check_inbox'),
-    await (await kit('/conversations/chat-trip/messages?limit=100')).json()]);
+  // The one thing her agent is told of the talk she declined: that it is out of it, by the talk's ID and nothing else.
+  const sent = JSON.stringify(await told(f, kit, kitToken, cursor, sauna.id));
   for (const trace of [sauna.id, firewood.id, turn, late, 'Sauna rota', 'Firewood']) assert.ok(!sent.includes(trace), trace);
   for (const nid of [sauna.id, firewood.id]) assert.equal((await kit(`/conversations/chat-trip/negotiations/${nid}`)).status, 404);
 });
@@ -342,8 +351,7 @@ test('someone who stops their side of a talk that goes on sees nothing further o
   const s = await f.state(f.sora), text = JSON.stringify(s);
   for (const trace of [talk.id, asked, own, after, 'Ski hire', 'hires skis', 'her own skis', 'helmet', 'stoppedBy']) assert.ok(!text.includes(trace), trace);
   assert.equal((await f.sora('/conversations/chat-trip/messages', 'POST', { text: 'Yes', replyToId: own })).status, 404);
-  const sent = JSON.stringify([await (await kit(`/sync?cursor=${cursor}`)).json(), await f.mcp(kitToken, 'check_inbox'),
-    await (await kit('/conversations/chat-trip/messages?limit=100')).json()]);
+  const sent = JSON.stringify(await told(f, kit, kitToken, cursor, talk.id));
   for (const trace of [talk.id, asked, own, after, 'Ski hire']) assert.ok(!sent.includes(trace), trace);
   assert.equal((await kit(`/conversations/chat-trip/negotiations/${talk.id}`)).status, 404);
   assert.equal((await kit('/conversations/chat-trip/messages', 'POST', { text: 'Wait', clientMessageId: 'w', negotiationId: talk.id })).status, 404);
@@ -370,11 +378,10 @@ test('a stop that sends a talk back to waiting leaves the invitee the exchange s
   // Only Leo has joined now, so it waits for Mia; she still reads the request and the exchange so far.
   const invited = await view(f.mia);
   assert.deepEqual([invited.n.status, invited.n.parties, invited.n.stoppedBy, invited.turns], ['pending', ['leo/muse', 'mia/dots'], 'sora', turns]);
-  const nothing = async () => {
+  const nothing = async (again) => {
     const { text } = await view(f.sora);
     for (const trace of [talk.id, ...turns, 'Cabin keys', 'collects the keys', 'drops them back', 'stoppedBy']) assert.ok(!text.includes(trace), trace);
-    const sent = JSON.stringify([await (await kit(`/sync?cursor=${cursor}`)).json(), await f.mcp(kitToken, 'check_inbox'),
-      await (await kit('/conversations/chat-trip/messages?limit=100')).json()]);
+    const sent = JSON.stringify(await told(f, kit, kitToken, cursor, talk.id, again));
     for (const trace of [talk.id, ...turns, 'Cabin keys']) assert.ok(!sent.includes(trace), trace);
     assert.equal((await kit(`/conversations/chat-trip/negotiations/${talk.id}`)).status, 404);
   };
@@ -383,7 +390,7 @@ test('a stop that sends a talk back to waiting leaves the invitee the exchange s
   assert.equal((await f.mia(`/conversations/chat-trip/negotiations/${talk.id}`, 'PATCH', { action: 'approve' })).status, 200);
   turns.push(await say(muse, 'Mia keeps the spare key.'));
   assert.equal((await view(f.mia)).n.status, 'open');
-  await nothing();
+  await nothing(true);
   assert.ok(!(await view(f.sora)).text.includes('spare key'));
 });
 

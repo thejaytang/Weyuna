@@ -73,7 +73,8 @@ test('a hand-off is a request: it opens when the other owner approves, by defaul
   const say = () => dots('/conversations/chat-trip/messages', 'POST', { text: 'Shared pot?', negotiationId: n.id, clientMessageId: `t${Math.random()}` });
   // An agent writing before the talk starts is told just that.
   for (const response of [await say(), await dots(`/conversations/chat-trip/negotiations/${n.id}/conclude`, 'POST', { summary: 'Shared pot.' })]) {
-    assert.deepEqual([response.status, (await response.json()).error], [409, 'This talk has not started yet']);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /^This talk has not started yet/);
   }
 
   await store.expireNegotiations(Date.now() + 9 * MINUTE);
