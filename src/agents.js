@@ -303,7 +303,7 @@ export function participants(store, c, params) {
     mentionable: true, ...(v.type === 'human' ? { status: store.statusOf(v.uid) } : {}) })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
 }
 
-export function negotiationView(s, c, n) {
+function negotiationView(s, c, n) {
   const topic = s.messages.find((m) => m.id === n.topicId);
   // A talk stored before requests has no approvals, and everyone in it joined (see joined): say so, not that nobody did.
   const approvedBy = n.approvedBy ?? [...new Set(n.parties.map((uid) => ownerOf(s, uid)))];
@@ -427,7 +427,7 @@ export const approverOf = (c, ownerUid) => c.type === 'direct' ? c.memberIds.fin
 export const blockedBy = (s, uid, a) => !!s.agentBlocks?.[uid]?.includes(a.uid);
 
 // Called inside a commit, after blockedBy was checked. Returns 'open' or 'pending'.
-export function requestJoin(s, c, a, note = '') {
+export function requestJoin(c, a, note = '') {
   const approver = approverOf(c, a.ownerUid);
   c.agentRequests = (c.agentRequests || []).filter((r) => r.uid !== a.uid);
   if (approver === a.ownerUid) {
@@ -461,7 +461,7 @@ export async function openDirect(store, a, input) {
         pinned: false, muted: false, archived: false, unread: 0 };
       st.conversations.unshift(c);
     }
-    status = requestJoin(st, c, a, note.trim());
+    status = requestJoin(c, a, note.trim());
     return { conversationId: c.id, audience: [a.uid] };
   });
   return { conversationId: c.id, status };

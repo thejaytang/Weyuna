@@ -339,7 +339,6 @@ function makeSeed() {
       theme: 'light',
       sound: true,
       demoReplies: true,
-      desktopNotifications: false,
     },
     calls: [
       {
@@ -658,15 +657,16 @@ export class Store {
     if (this.demoReplies && this.preferences().demoReplies && conversation.openAgents?.length) {
       for (const a of this.state.agents.filter((v) => v.demo && accessible(conversation, v))) {
         const reason = message.delivery?.[a.uid];
-        if (reason !== 'mentioned' && !(reason === 'delegation_candidate' && message.text.includes('?'))) continue;
+        if (reason !== 'mentioned' && !(reason === 'delegation_candidate' && /[?？]/.test(message.text))) continue;
         const timer = setTimeout(() => {
           if (!a.demo || a.revoked) return;
-          // The byline already names the agent; who else could read the message is not chat content.
+          // The byline already names the agent; who else could read the message is not chat content. It writes in its owner's language.
+          const owner = actor(this.state, a.ownerUid).displayName, zh = this.setting(a.ownerUid, 'language') === 'zh-CN';
           agentSend(this, a, conversation, { text: reason === 'mentioned' && /\b(done|agreed|status|tasks?)\b/i.test(message.text)
             ? shelfText(this.state, conversation)
             : reason === 'mentioned'
-            ? 'Got it. I read this because you mentioned me.'
-            : `${actor(this.state, a.ownerUid).displayName} is away right now; I picked up your question.`,
+            ? (zh ? '收到。你提到了我，所以我读了这条消息。' : 'Got it. I read this because you mentioned me.')
+            : zh ? `${owner} 现在不在，我先接下你的问题。` : `${owner} is away right now; I picked up your question.`,
           clientMessageId: `demo:${message.id}`, replyToId: message.id }).catch((e) => {
             if (e.status !== 403 && e.status !== 404) console.error('Demo agent:', e);
           });
@@ -1295,12 +1295,12 @@ export class Store {
     if (c.type === 'direct' && added.some((a) => blockedBy(this.state, approverOf(c, a.ownerUid), a))) {
       throw new HttpError(403, 'This person has blocked this agent');
     }
-    return this.commit('access.changed', (s) => {
+    return this.commit('access.changed', () => {
       c.openAgents = after.filter((uid) => before.includes(uid));
       if (Object.hasOwn(input, 'openAgents')) {
         c.agentRequests = (c.agentRequests || []).filter((r) => after.includes(r.uid) || !own.some((a) => a.uid === r.uid));
       }
-      for (const a of added) requestJoin(s, c, a);
+      for (const a of added) requestJoin(c, a);
       if (Object.hasOwn(input, 'allowDelegatedReplies')) c.allowDelegatedReplies = input.allowDelegatedReplies;
       return { conversationId: id, audience: [...new Set([...before, ...after])] };
     });
@@ -1554,7 +1554,7 @@ export class Store {
       if (input.language !== undefined) settings.language = input.language;
       if (input.agentTalks !== undefined) settings.agentTalks = input.agentTalks;
       if (input.agentsReviewed === true) settings.agentsReviewedAt = new Date().toISOString();
-      for (const key of ['sound', 'demoReplies', 'desktopNotifications', 'readReceipts', 'callBriefs']) {
+      for (const key of ['sound', 'demoReplies', 'readReceipts', 'callBriefs']) {
         if (typeof input[key] === 'boolean') settings[key] = input[key];
       }
       return settings;

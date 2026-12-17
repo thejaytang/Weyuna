@@ -66,12 +66,10 @@
   --message-in: #ffffff;
   --danger: #b93c36; /* 4.5:1 on its own 10% tint (Delete button) */
   --success: #2f7d57;
-  --success-soft: #e3f1e8;
   --warning: #b7791f;
   --shadow-sm: 0 1px 2px rgb(28 25 20 / 5%), 0 1px 1px rgb(28 25 20 / 3%);
   --shadow-md: 0 10px 30px rgb(28 25 20 / 10%), 0 2px 6px rgb(28 25 20 / 5%);
   --shadow-lg: 0 24px 70px rgb(28 25 20 / 18%);
-  --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --rail-width: 68px;
@@ -102,7 +100,6 @@
   --message-in: #232321;
   --danger: #ef7d75;
   --success: #5cc28f;
-  --success-soft: #1d3326;
   --warning: #e0a84a;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
   --shadow-md: 0 12px 34px rgb(0 0 0 / 40%);
@@ -138,8 +135,7 @@ button {
   color: inherit;
 }
 
-button,
-[role="button"] {
+button {
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -484,13 +480,6 @@ button:disabled {
   border-radius: 50%;
   background: var(--success);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 11%, transparent);
-}
-
-.sync-latency {
-  margin-left: auto;
-  padding: 2px 5px;
-  border-radius: 4px;
-  background: var(--surface-muted);
 }
 
 .chat-pane {
@@ -1338,8 +1327,8 @@ button:disabled {
   margin: 14px 0;
 }
 .form-field > span, .form-label { color: var(--text-soft); font-size: 13px; font-weight: 600; }
-.form-input, .form-select, .form-textarea { width: 100%; min-height: 42px; padding: 10px 12px; color: var(--text); font-size: 15px; border: 1px solid var(--border-strong); border-radius: 10px; outline: 0; background: var(--surface-raised); }
-.form-input:focus, .form-select:focus, .form-textarea:focus { border-color: color-mix(in srgb, var(--accent) 50%, var(--border-strong)); box-shadow: 0 0 0 3px var(--accent-soft); }
+.form-input, .form-textarea { width: 100%; min-height: 42px; padding: 10px 12px; color: var(--text); font-size: 15px; border: 1px solid var(--border-strong); border-radius: 10px; outline: 0; background: var(--surface-raised); }
+.form-input:focus, .form-textarea:focus { border-color: color-mix(in srgb, var(--accent) 50%, var(--border-strong)); box-shadow: 0 0 0 3px var(--accent-soft); }
 
 
 .form-textarea {
@@ -2120,7 +2109,7 @@ a.setting-row { color: inherit; text-decoration: none; }
 .join-ask { width:min(440px, 90vw); margin:4px 0; padding:10px 14px; border-left:3px solid var(--agent); border-radius:var(--radius-md); background:var(--agent-soft); color:var(--text); text-align:left; }
 .join-ask > p { margin:4px 0 0; white-space:pre-wrap; }
 .join-ask > span, .boot-screen .join-ask > span { display:block; color:var(--agent); font-size:13px; font-weight:600; }
-.boot-screen .boot-note, .boot-screen small { color:var(--text-faint); font-size:13px; }
+.boot-screen small { color:var(--text-faint); font-size:13px; }
 .boot-screen span { max-width:440px; }
 .metric { font-size:20px; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; }
 
