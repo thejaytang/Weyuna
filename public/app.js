@@ -256,8 +256,25 @@ function conversationById(id) {
   return app.data.conversations.find((conversation) => conversation.id === id);
 }
 
+// Messages by ID, by chat (oldest first) and the IDs answered, built once per update. The client never changes
+// app.data.messages in place: every update replaces app.data, so a new array, or a new length, means a rebuild.
+let messageIndex = { list: null, size: -1 };
+function indexed() {
+  const list = app.data.messages;
+  if (messageIndex.list === list && messageIndex.size === list.length) return messageIndex;
+  const byId = new Map(), byChat = new Map(), answered = new Set();
+  // The same order as sorting each chat on its own: a stable sort by time.
+  for (const [, m] of list.map((v) => [Date.parse(v.createdAt), v]).sort((a, b) => a[0] - b[0])) {
+    byId.set(m.id, m);
+    if (!byChat.has(m.conversationId)) byChat.set(m.conversationId, []);
+    byChat.get(m.conversationId).push(m);
+    if (m.replyToId) answered.add(m.replyToId);
+  }
+  return (messageIndex = { list, size: list.length, byId, byChat, answered });
+}
+
 function messageById(id) {
-  return app.data.messages.find((message) => message.id === id);
+  return indexed().byId.get(id);
 }
 
 function activeConversation() {
@@ -265,13 +282,11 @@ function activeConversation() {
 }
 
 function conversationMessages(id) {
-  return app.data.messages
-    .filter((message) => message.conversationId === id)
-    .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+  return [...(indexed().byChat.get(id) || [])];
 }
 
 function lastMessage(id) {
-  return conversationMessages(id).filter((m) => !m.negotiationId && !m.privateTo).at(-1) || null;
+  return (indexed().byChat.get(id) || []).findLast((m) => !m.negotiationId && !m.privateTo) || null;
 }
 
 function conversationView(conversation) {
@@ -692,7 +707,7 @@ function assistAgent(c) {
 // Once answered, the private note names the agent, says only I see it, shows what it was about and dismisses both;
 // the request line stays only for a question in my own words.
 function renderAssistRequest(m) {
-  const about = m.assist.targetId ?? m.assist.sourceId, target = about && messageById(about), answered = app.data.messages.some((v) => v.replyToId === m.id);
+  const about = m.assist.targetId ?? m.assist.sourceId, target = about && messageById(about), answered = indexed().answered.has(m.id);
   if (answered && m.assist.kind !== 'ask') return '';
   return `<div class="assist-request" id="message-${escapeHtml(m.id)}">${icon('lock')}
     <span>${escapeHtml(t(ASSIST_ASKED[m.assist.kind], { uid: agentLabel(m.assist.agentUid) }))}${answered ? '' : ` · ${t('waiting')}`}</span>
