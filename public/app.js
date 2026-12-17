@@ -128,7 +128,7 @@ const app = {
   searchVersion: 0,
   dialogDraft: null,
   eventSource: null,
-  reconnectNotice: false,
+  reconnecting: false,
   call: null,
   callTimer: null,
   recording: null,
@@ -420,11 +420,12 @@ async function api(path, options = {}) {
   if (options.body && !(options.body instanceof FormData)) {
     headers.set('content-type', 'application/json');
   }
+  // The browser's own words for a lost connection ("Failed to fetch", "Load failed") never reach the person.
   const response = await fetch(path, {
     ...options,
     headers,
     body: options.body && !(options.body instanceof FormData) ? JSON.stringify(options.body) : options.body,
-  });
+  }).catch(() => { throw Object.assign(new Error('Could not reach Weyuna. Check the connection and try again.'), { offline: true }); });
   const isJson = response.headers.get('content-type')?.includes('application/json');
   const data = isJson ? await response.json() : null;
   if (!response.ok) {
@@ -437,6 +438,8 @@ async function api(path, options = {}) {
 
 function showToast(message, type = 'success') {
   message = t(message);
+  // The same words twice say nothing new: the newer toast replaces the older.
+  [...elements.toastStack.children].find((v) => v.textContent === message)?.remove();
   const toast = document.createElement('div');
   toast.className = `toast${type === 'error' ? ' is-error' : ''}`;
   toast.innerHTML = `${icon(type === 'error' ? 'alert' : 'check-circle')}<span>${escapeHtml(message)}</span>`;
@@ -450,7 +453,8 @@ async function safely(action, fallbackMessage = 'The action could not be complet
     return await action();
   } catch (error) {
     console.error(fallbackMessage, error);
-    showToast(error.message || fallbackMessage, 'error');
+    // Offline, the connection line already says so; whatever was being sent stays where it was (a message stays in the box).
+    if (!(error.offline && !navigator.onLine)) showToast(error.message || fallbackMessage, 'error');
     return null;
   }
 }
@@ -1517,8 +1521,13 @@ function connectEvents() {
     clearTimeout(app.typingTimer);
     app.typingTimer = setTimeout(() => { elements.typing.hidden = true; }, 4500);
   });
-  // The server's clock when the stream opened, so a call's ring window does not depend on this device's clock.
-  app.eventSource.addEventListener('ready', (event) => { app.clockSkew = Date.parse(JSON.parse(event.data).connectedAt) - Date.now(); });
+  // The server's clock when the stream opened, so a call's ring window does not depend on this device's clock; and an open
+  // stream means live updates are back.
+  app.eventSource.addEventListener('ready', (event) => {
+    app.clockSkew = Date.parse(JSON.parse(event.data).connectedAt) - Date.now();
+    app.reconnecting = false;
+    showConnection();
+  });
   app.eventSource.addEventListener('call.signal', (event) => onCallSignal(JSON.parse(event.data)));
   app.eventSource.addEventListener('state', (event) => {
     try {
@@ -1565,20 +1574,15 @@ function connectEvents() {
         api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}`, { method: 'PATCH', body: { read: true } })
           .catch((error) => console.error('Could not acknowledge update', error));
       }
-      // The footer speaks only while live updates are down.
-      document.querySelector('.sidebar-footer').hidden = true;
-      app.reconnectNotice = false;
     } catch (error) {
       console.error('Could not process real-time update', error);
     }
   });
   app.eventSource.onerror = () => {
-    document.querySelector('.sidebar-footer').hidden = false;
-    if (!app.reconnectNotice) {
-      api('/api/bootstrap').catch((error) => { if (error.status === 401) location.reload(); });
-      showToast('Live updates are reconnecting', 'error');
-      app.reconnectNotice = true;
-    }
+    if (app.reconnecting) return;
+    api('/api/bootstrap').catch((error) => { if (error.status === 401) location.reload(); });
+    app.reconnecting = true;
+    showConnection();
   };
 }
 
@@ -2123,17 +2127,22 @@ function syncBadge() {
   else navigator.clearAppBadge?.().catch(() => {});
 }
 
+// One line at the top says the connection is down, for as long as it is, on every device: offline while the device is, else
+// reconnecting while live updates are. It is announced once when it appears.
+function showConnection() {
+  const down = !navigator.onLine ? t('You are offline') : app.reconnecting ? t('Reconnecting…') : '';
+  if (down && down !== elements.app.dataset.offlineText) elements.liveRegion.textContent = down;
+  elements.app.dataset.offlineText = down;
+  document.documentElement.toggleAttribute('data-offline', !!down);
+}
+
 function bindApp() {
   keepFocusAcrossRenders();
   addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); app.installPrompt = event; });
   addEventListener('appinstalled', () => { app.installPrompt = null; showToast('Weyuna is installed'); });
-  const online = () => {
-    elements.app.dataset.offlineText = t('You are offline');
-    document.documentElement.toggleAttribute('data-offline', !navigator.onLine);
-  };
-  addEventListener('online', online);
-  addEventListener('offline', online);
-  online();
+  addEventListener('online', showConnection);
+  addEventListener('offline', showConnection);
+  showConnection();
   navigator.serviceWorker?.addEventListener('message', (event) => {
     if (event.data?.openConversation && conversationById(event.data.openConversation)) selectConversation(event.data.openConversation);
   });
@@ -3639,7 +3648,7 @@ async function initialize() {
       });
       return;
     }
-    if (!navigator.onLine || error instanceof TypeError) {
+    if (!navigator.onLine || error.offline) {
       elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64" />
         <strong>${t('You are offline')}</strong><span>${t('Weyuna opens when this device is back online.')}</span>
         <button class="primary-button" id="retry-boot">${t('Try again')}</button>`;
