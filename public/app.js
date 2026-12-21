@@ -1162,7 +1162,8 @@ function renderMessage(message, previousMessage) {
 function canNegotiate(message) {
   const sender = userById(message.senderId), c = conversationById(message.conversationId), me = app.data.currentUserId;
   const agent = sender?.type === 'agent', asker = agent ? sender.ownerUid : sender?.id;
-  return !message.deleted && asker && asker !== me && c.memberIds.includes(asker) && !message.replyToId &&
+  // Not in a channel: no agent is opened there and nothing is agreed, and the server refuses a talk in one.
+  return !message.deleted && c.type !== 'channel' && asker && asker !== me && c.memberIds.includes(asker) && !message.replyToId &&
     (agent ? !message.mentions?.length || message.mentions.includes(me)
       : message.mentions?.includes(me) && app.data.agents.some((a) => a.ownerUid === asker && !a.revoked)) &&
     !c.negotiations?.some((n) => n.topicId === message.id && ['pending', 'open'].includes(n.status));
