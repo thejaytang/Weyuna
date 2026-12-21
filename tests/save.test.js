@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../src/store.js';
@@ -101,4 +102,79 @@ test('an agent whose inbox could not be saved gets the same news again, not a ga
   await disk.mend();
   const { waiting } = (await (await tool(token, 'check_inbox')).json()).result.structuredContent;
   assert.deepEqual(waiting.map((e) => e.message?.content.text), ['Dots, when is Mia free?']);
+});
+
+// Enough text that one save is several megabytes and takes many writes.
+const fill = (store) => store.state.messages.push({ ...store.state.messages[0], id: 'm-filler', text: 'x'.repeat(8_000_000) });
+
+test('a reader during saves always finds a whole state file', async (t) => {
+  const disk = await folder(t), store = new Store({ dataFile: disk.dataFile, demoReplies: false });
+  await store.init();
+  fill(store);
+  await store.persist();
+  let saving = true, reads = 0;
+  const reader = (async () => {
+    for (; saving; reads++) JSON.parse(await readFile(disk.dataFile, 'utf8'));
+  })().then(() => null, (error) => error);
+  for (let i = 0; i < 15; i++) await store.persist();
+  saving = false;
+  assert.equal(await reader, null);
+  assert.ok(reads > 0);
+});
+
+test('a server killed in the middle of a save leaves the last whole save, and the next start loads it', async (t) => {
+  const disk = await folder(t), tmp = `${disk.dataFile}.tmp`;
+  // Another process saves the same state over and over once told to, so it can be killed while it writes.
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { Store } from ${JSON.stringify(new URL('../src/store.js', import.meta.url).href)};
+    const store = new Store({ dataFile: ${JSON.stringify(disk.dataFile)}, demoReplies: false });
+    await store.init();
+    store.state.messages.push({ ...store.state.messages[0], id: 'm-filler', text: 'x'.repeat(30_000_000) });
+    await store.persist();
+    console.log('saved');
+    process.stdin.once('data', async () => { for (;;) await store.persist(); });
+  `], { stdio: ['pipe', 'pipe', 'inherit'] });
+  t.after(() => child.kill('SIGKILL'));
+  await once(child.stdout, 'data');
+  const whole = (await stat(disk.dataFile)).size;
+  child.stdin.write('go\n');
+  // Killed at the first sign of a save under way: a temporary file, or a state file shorter than a whole one.
+  for (;;) {
+    const [partial, state] = await Promise.all([stat(tmp).catch(() => null), stat(disk.dataFile).catch(() => null)]);
+    if (partial?.size || !state || state.size < whole) break;
+  }
+  child.kill('SIGKILL');
+  await once(child, 'exit');
+
+  assert.equal((await stat(disk.dataFile)).size, whole);
+  const store = await reload(disk.dataFile);
+  assert.equal(store.state.messages.at(-1).id, 'm-filler');
+  await assert.rejects(stat(tmp), { code: 'ENOENT' });
+});
+
+test('a start removes what an interrupted save left, and a save never writes through a link left under the temporary name', async (t) => {
+  const disk = await folder(t), tmp = `${disk.dataFile}.tmp`, elsewhere = join(disk.dir, '..', 'elsewhere.txt');
+  const first = new Store({ dataFile: disk.dataFile, demoReplies: false });
+  await first.init();
+  await first.requestUser.run('mia', () => first.sendMessage('chat-mia', { text: 'Saved before the crash' }));
+  assert.deepEqual([(await stat(disk.dataFile)).mode & 0o777, (await stat(disk.dir)).mode & 0o777], [0o600, 0o700]);
+
+  await writeFile(tmp, '{ "version": 1, "users": [');
+  const second = await reload(disk.dataFile);
+  assert.equal(texts(second).at(-1), 'Saved before the crash');
+  await assert.rejects(lstat(tmp), { code: 'ENOENT' });
+
+  // A data folder copied from elsewhere can hold a link under any name; the save replaces it and leaves its target alone.
+  await writeFile(elsewhere, 'not the state');
+  await symlink(elsewhere, tmp);
+  await second.requestUser.run('mia', () => second.sendMessage('chat-mia', { text: 'Saved beside a link' }));
+  assert.equal(await readFile(elsewhere, 'utf8'), 'not the state');
+  await assert.rejects(lstat(tmp), { code: 'ENOENT' });
+  assert.ok((await lstat(disk.dataFile)).isFile());
+  assert.deepEqual([(await stat(disk.dataFile)).mode & 0o777, texts(await reload(disk.dataFile)).at(-1)], [0o600, 'Saved beside a link']);
+
+  await symlink(elsewhere, tmp);
+  await reload(disk.dataFile);
+  await assert.rejects(lstat(tmp), { code: 'ENOENT' });
+  assert.equal(await readFile(elsewhere, 'utf8'), 'not the state');
 });

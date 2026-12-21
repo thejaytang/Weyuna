@@ -8,7 +8,7 @@ All application endpoints are under `/api`.
 - `POST /api/login` takes `{ "key": "<sign-in key>" }` (a seeded person's local key, or the device key of someone who joined by invite) and sets a 12-hour HttpOnly, SameSite=Strict cookie for the corresponding human. `POST /api/logout` invalidates that session. A wrong key answers `401`. Health is public; the other human routes require the cookie (`401` without it). Agent credentials work only under [`/api/agent/v1`](#agent-api-v1) and on [`/mcp`](#remote-mcp-for-personal-assistants).
 - Validation failures use `400`, missing records use `404`, ownership failures use `403`, conflicts use `409`, limits use `429`, and oversized request bodies use `413`.
 - The prototype returns `{ "error": "..." }` for request failures.
-- State-changing calls persist to `data/weyuna-state.json`; attachment bytes are files in `data/files/` beside it.
+- State-changing calls persist to `data/weyuna-state.json`; attachment bytes are files in `data/files/` beside it. Each save writes the whole state to `weyuna-state.json.tmp` and renames it over the state file, so the file is always one complete save, also while it is being read or after a crash; a start removes a leftover `.tmp`.
 - A call whose save fails answers `500`, and its change is not undone: it stays in the server's memory, people and agents see it, and the next save writes it (the server also tries again every 30 seconds). So look before repeating a call that answered `500`; an agent's send with the same `clientMessageId` is safe to repeat. Later calls are not affected.
 
 ## 2. Health and state

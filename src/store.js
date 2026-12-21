@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -457,6 +457,8 @@ export class Store {
     this.initialized = true;
 
     if (!this.dataFile) return;
+    // What a save that never finished left behind; the state file beside it is the last whole save.
+    await rm(`${this.dataFile}.tmp`, { force: true, recursive: true });
 
     let raw;
     try {
@@ -675,13 +677,19 @@ export class Store {
 
   // Saves run one at a time and each writes the whole state. One that fails rejects for whoever asked for it and for
   // nobody after: what it could not write stays in memory and the next save writes it too.
+  // The state is written beside the state file and renamed over it, so a reader, or a start after a crash, finds the last
+  // whole save and never part of one. As for attachments (src/files.js), whatever has the temporary name is removed first
+  // and the write only makes a new file, so a link left there is never followed. It is flushed to the disk before the
+  // rename: after a power cut the name must not point at a file whose bytes never arrived.
   async persist() {
     if (!this.dataFile) return;
-    const file = this.dataFile;
+    const file = this.dataFile, tmp = `${file}.tmp`;
     const payload = `${JSON.stringify(this.state, null, 2)}\n`;
     const save = this.writeQueue.then(async () => {
       await mkdir(dirname(file), { recursive: true, mode: 0o700 });
-      await writeFile(file, payload, { encoding: 'utf8', mode: 0o600 });
+      await rm(tmp, { force: true, recursive: true });
+      await writeFile(tmp, payload, { encoding: 'utf8', mode: 0o600, flag: 'wx', flush: true });
+      await rename(tmp, file);
     });
     this.writeQueue = save.then(() => { this.unsaved = false; }, () => { this.unsaved = true; });
     return save;
