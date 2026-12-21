@@ -870,14 +870,16 @@ export class Store {
     const c = this.getConversation(id), s = this.state;
     // Only a message the whole chat reads: a turn or a private note would hand its text to the new talk's agents.
     const topic = s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
-    const theirs = topic && s.agents.find((a) => a.uid === topic.senderId && !a.revoked);
+    // A request comes from another person's agent, or from a person who mentions whoever they ask; their own agent then speaks
+    // for them, so a person with no agent is answered by people.
+    const theirs = topic && (s.agents.find((a) => a.uid === topic.senderId && !a.revoked) ?? (topic.mentions?.length ? this.talkAgentOf(topic.senderId) : undefined));
     // Both people must be in the chat: an agent only negotiates where its owner can watch and step in. A reply answers someone,
-    // so only an agent's own message is a request.
+    // so only a message of its own is a request.
     if (!theirs || topic.replyToId || theirs.ownerUid === this.viewer || !c.memberIds.includes(theirs.ownerUid)) {
-      throw new HttpError(400, "Choose a message from another person's agent in this chat");
+      throw new HttpError(400, "Choose a message from another person's agent, or from a person with an agent who mentions you");
     }
-    // A request is handed off by someone it asks: it mentions them, or mentions nobody and so asks everyone. The app offers
-    // Hand off on the same terms.
+    // A request is handed off by someone it asks: it mentions them, or an agent's request mentions nobody and so asks everyone.
+    // The app offers Hand off on the same terms.
     if (topic.mentions?.length && !topic.mentions.includes(this.viewer)) throw new HttpError(403, 'This request asks someone else');
     const mine = s.agents.find((a) => a.uid === input.agentUid && a.ownerUid === this.viewer && !a.revoked);
     if (!mine) throw new HttpError(403, 'Choose one of your own active agents');

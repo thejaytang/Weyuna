@@ -1093,8 +1093,10 @@ function renderMessage(message, previousMessage) {
   // Where the box already answers the request ("Answer Mia's dots..."), "is asking you" and Answer myself would only repeat it,
   // so the row keeps just the other way out. Connecting an assistant is offered, never pushed.
   const boxAnswers = awaitsMe(message) && composerAnswers(conversationById(message.conversationId)) === message;
-  const handoff = awaitsMe(message)
-    ? `<div class="handoff">${boxAnswers ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
+  // A person's own request gets only the way to my agent: answering it myself is just replying.
+  const fromAgent = sender?.type === 'agent';
+  const handoff = awaitsMe(message) && (fromAgent || ownedAgents().length)
+    ? `<div class="handoff">${boxAnswers || !fromAgent ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
         <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`}
         ${ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>`
           : `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>`}</div>`
@@ -1142,27 +1144,31 @@ function renderMessage(message, previousMessage) {
     </article>`;
 }
 
-// Another person's agent, with its owner in this chat, can be answered by one of my agents.
-// It asks me only in a message of its own (a reply answers someone) that mentions me or nobody.
+// A request one of my agents can take up, from someone else in this chat, in a message of its own (a reply answers someone):
+// their agent's, mentioning me or nobody, or their own, mentioning me, when they have an agent I have met to speak for them.
 function canNegotiate(message) {
   const sender = userById(message.senderId), c = conversationById(message.conversationId), me = app.data.currentUserId;
-  return !message.deleted && sender?.type === 'agent' && sender.ownerUid !== me &&
-    c.memberIds.includes(sender.ownerUid) && !message.replyToId && (!message.mentions?.length || message.mentions.includes(me)) &&
+  const agent = sender?.type === 'agent', asker = agent ? sender.ownerUid : sender?.id;
+  return !message.deleted && asker && asker !== me && c.memberIds.includes(asker) && !message.replyToId &&
+    (agent ? !message.mentions?.length || message.mentions.includes(me)
+      : message.mentions?.includes(me) && app.data.agents.some((a) => a.ownerUid === asker && !a.revoked)) &&
     !c.negotiations?.some((n) => n.topicId === message.id && ['pending', 'open'].includes(n.status));
 }
 
-// An agent's request still waiting on me: not settled by a hand-off and not yet answered by me. A result someone declined settles
-// nothing, so the request comes back as it does after a stop or expiry.
+// A request still waiting on me: not settled by a hand-off and not yet answered by me. A result someone declined settles
+// nothing, so the request comes back as it does after a stop or expiry. People answer a person without tapping Reply, so a
+// person's request also counts as answered once I have said anything after it.
 const awaitsMe = (message) => {
-  const c = conversationById(message.conversationId);
+  const c = conversationById(message.conversationId), me = app.data.currentUserId, person = userById(message.senderId)?.type !== 'agent';
   return canNegotiate(message) && !c.negotiations?.some((n) => n.topicId === message.id && n.status === 'concluded'
     && c.outcomes?.find((o) => o.id === n.outcomeId)?.status !== 'declined') &&
-    !conversationMessages(message.conversationId).some((m) => m.replyToId === message.id && m.senderId === app.data.currentUserId);
+    !conversationMessages(message.conversationId).some((m) => m.senderId === me && (m.replyToId === message.id || (person && m.createdAt > message.createdAt)));
 };
 
-// In a direct chat the box answers the latest such request. Someone who just joined from a request link types straight in, and
-// without this the agent got the answer only as background, so the request could stall. Groups keep Answer myself.
-const composerAnswers = (c = activeConversation()) => (c?.type === 'direct' && conversationMessages(c.id).findLast(awaitsMe)) || null;
+// In a direct chat the box answers the latest such request from an agent. Someone who just joined from a request link types
+// straight in, and without this the agent got the answer only as background, so the request could stall. Groups keep Answer myself.
+const composerAnswers = (c = activeConversation()) =>
+  (c?.type === 'direct' && conversationMessages(c.id).findLast((m) => userById(m.senderId)?.type === 'agent' && awaitsMe(m))) || null;
 
 // Nothing else marks a send as an answer, so the empty box says so.
 function syncComposerHint() {
