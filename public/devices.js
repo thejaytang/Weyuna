@@ -1,5 +1,7 @@
 // The devices page: switch each frame's system, and scale the stage to the window.
-const stage = document.getElementById('stage');
+import { bindShell, setLanguage } from '/i18n.js';
+
+const stage = document.getElementById('stage'), translate = bindShell(document.documentElement);
 
 function choose(group, frameId, appId) {
   for (const button of document.querySelectorAll(`[data-${group}]`)) {
@@ -22,3 +24,10 @@ function fit() {
 }
 addEventListener('resize', fit);
 fit();
+// The page's own words follow the account's language, as the app in the frames does.
+fetch('/api/bootstrap').then((r) => r.json()).then(({ settings }) => {
+  setLanguage(settings.language);
+  document.documentElement.lang = settings.language;
+  translate();
+  fit();
+}).catch(() => {});
