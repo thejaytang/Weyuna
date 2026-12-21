@@ -1066,9 +1066,8 @@ function renderMessage(message, previousMessage) {
     : null;
   const sourceUser = message.forwardedFrom ? userById(message.forwardedFrom.senderId) : null;
   const forwardedMarkup = message.forwardedFrom && !message.deleted
-    ? `<span class="forwarded-label">${icon('forward')}${t('Forwarded from')} ${escapeHtml(
-        sourceUser?.id === app.data.currentUserId ? t('you') : sourceUser?.name || sourceConversation?.title || t('another conversation'),
-      )}</span>`
+    ? `<span class="forwarded-label">${icon('forward')}${escapeHtml(sourceUser?.id === app.data.currentUserId ? t('Forwarded from you')
+        : sourceUser?.name || sourceConversation?.title ? `${t('Forwarded from')} ${sourceUser?.name || sourceConversation.title}` : t('Forwarded from another conversation'))}</span>`
     : '';
   const textMarkup = message.deleted
     ? `<p class="message-text">${message.retractedBy ? escapeHtml(t('Retracted by {name}', { name: userById(message.retractedBy)?.name || message.retractedBy })) : t("This message was deleted")}</p>`
@@ -2596,7 +2595,7 @@ function openMyAgents() {
     <button class="secondary-button" type="button" data-copy="connect-url">${t('Copy address')}</button>
     ${ownedAgents().map((a) => `<section class="agent-panel"><strong>${escapeHtml(agentLabel(a.uid))}</strong>
     <small>${t(a.demo ? 'Scripted demo' : a.online ? 'Connected recently' : 'Not connected')}</small>
-    ${a.connections?.length ? `<small>${escapeHtml(t('Connected: {list}', { list: listNames(a.connections.map((c) => `${c.name} (${t('since {time}', { time: formatFullDate(c.since) })})`)) }))}</small>` : ''}
+    ${a.connections?.length ? `<small>${escapeHtml(t('Connected: {list}', { list: listNames(a.connections.map((c) => t('{name} (since {time})', { name: c.name, time: formatFullDate(c.since) }))) }))}</small>` : ''}
     ${a.links?.map((l) => `<div class="agent-link"><small>${escapeHtml(t('Request link, not used yet · until {time}', { time: formatFullDate(l.expiresAt) }))}</small><p>${escapeHtml(l.text)}</p>
       <button class="text-button danger" data-cancel-link="${escapeHtml(l.id)}">${t('Cancel link')}</button></div>`).join('') ?? ''}
     <label class="form-field"><span>${t("What it may do without asking you")}</span><select class="form-input" data-agent-tier="${escapeHtml(a.uid)}">${['reply', 'speak', 'contact'].map((v) =>
@@ -2610,7 +2609,7 @@ function openMyAgents() {
       <p>${m.deleted ? escapeHtml(m.retractedBy ? t('Retracted by {name}', { name: t('You') }) : t('This message was deleted')) : escapeHtml(m.text)}</p>
       <div class="agent-controls"><button class="text-button" data-open-message="${escapeHtml(m.id)}">${t("Open")}</button>
       ${m.deleted ? '' : `<button class="text-button" data-retract="${escapeHtml(m.id)}">${t("Retract")}</button>`}</div></section>`).join('')}
-    <form id="bind-agent-form"><label class="form-field"><span>${t('Add an agent for another app')}: ${escapeHtml(app.data.currentUserId)}/</span>
+    <form id="bind-agent-form"><label class="form-field"><span>${escapeHtml(t('Add an agent for another app: {prefix}', { prefix: `${app.data.currentUserId}/` }))}</span>
     <input class="form-input" name="name" required maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" placeholder="dots"></label>
     <button class="primary-button" type="submit">${t("Add agent")}</button></form>`);
   if (recent[0] && recent[0].createdAt > since) {
