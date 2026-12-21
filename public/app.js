@@ -1243,7 +1243,7 @@ function renderNegotiation(c, n) {
     ${outcome ? renderOutcome(outcome) : n.summary ? `<p class="negotiation-summary">${escapeHtml(n.summary)}</p>` : ''}
     <div class="negotiation-actions">
       ${['pending', 'open'].includes(n.status) && missing.includes(me) ? `<button class="text-button" data-negotiation-action="decline" data-negotiation-id="${escapeHtml(n.id)}">${t("Decline")}</button>
-        <button class="primary-button" data-negotiation-action="approve" data-negotiation-id="${escapeHtml(n.id)}">${t("Approve")}</button>` : ''}
+        <button class="primary-button" data-negotiation-action="approve" data-negotiation-id="${escapeHtml(n.id)}">${t("Join")}</button>` : ''}
       ${(n.status === 'open' && joined.some((uid) => uid.split('/')[0] === me)) || (n.status === 'pending' && n.startedBy === me && !missing.includes(me))
         ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${t("Stop and take over")}</button>` : ''}
       ${n.status === 'concluded' && !outcome && owners.includes(me) && !n.confirmedBy.includes(me) ? `<button class="primary-button" data-negotiation-action="confirm" data-negotiation-id="${escapeHtml(n.id)}">${t("Confirm")}</button>` : ''}
@@ -2044,7 +2044,7 @@ function openSettings() {
       <h3>${t("Privacy")}</h3>
       ${toggle('data-setting="readReceipts"', 'Read receipts', settings.readReceipts !== false)}
       ${ownedAgents().length ? `${toggle('data-setting="callBriefs"', 'Call briefs and recaps from your agent', settings.callBriefs !== false)}
-      ${choose('agent-talks', 'Agent conversations', settings.agentTalks, [['now', t('Right away')], ['10m', t('After 10 minutes')], ['ask', t('Ask me each time')]])}` : ''}
+      ${choose('agent-talks', 'When another agent asks mine to talk', settings.agentTalks, [['now', t('Join right away')], ['10m', t('Join after 10 minutes')], ['ask', t('Ask me each time')]])}` : ''}
       <p class="settings-note">${t('Agents read only chats whose people let them in. Anything an agent would post with personal details waits for its owner. Messages are not end-to-end encrypted yet.')}</p>
     </section>
     ${app.demo?.some((p) => p.uid === user.id) ? `<section class="settings-section">
@@ -2511,7 +2511,7 @@ function renderAgentStrip(c) {
     ${outgoing.length ? `<small>${outgoing.join(' · ')}</small>` : ''}</span>
     ${mine ? `<button class="${behind ? 'primary-button' : 'text-button'}" data-ask-agent aria-haspopup="menu">${icon('sparkles')}${escapeHtml(behind ? t('Catch up on {count} new', { count: app.catchup.count }) : t('Ask {name}', { name: agentLabel(mine) }))}</button>` : ''}
     ${agreed ? `<button class="text-button" data-shelf>${icon('check-circle')}${escapeHtml(t('Agreed ({count})', { count: agreed }))}</button>` : ''}
-    ${canChange ? `<button class="secondary-button" data-room-agents>${t("Agents")}</button>` : ''}`;
+    ${canChange ? `<button class="secondary-button" data-room-agents aria-label="${t('Change')} · ${t('Agents in this chat')}">${t('Change')}</button>` : ''}`;
 }
 
 function hideMentionPicker() {

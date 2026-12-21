@@ -12,7 +12,7 @@ An agent that had never seen the app walked every screen as a first-time person,
 | 6 | Message tools on touch | Four icons with no labels; the ✓ in a circle is "Note what was agreed". | fixed, round 158 |
 | 7 | Reconnecting | A computer says it twice (footer and a red toast); a phone gets only the alarm-styled toast for under four seconds, then nothing while it stays down. | fixed, round 156 |
 | 8 | After I hang up | A "Call ended" toast sits on the new call line and its Propose recap on a phone; the line already says it. | fixed, round 159 |
-| 9 | The strip's "Agent" button | It names a thing, not what it does; on a phone the "… can read this chat" sentence disappears whenever Ask or Agreed is there. | the sentence stays on a phone (fixed, round 160); the button's label is the owner's decision |
+| 9 | The strip's "Agent" button | It names a thing, not what it does; on a phone the "… can read this chat" sentence disappears whenever Ask or Agreed is there. | the sentence stays on a phone (fixed, round 160); the button now says Change (更改), the owner's decision, round 191 |
 | 10 | Outcome card | "Mia Laurent 已拒绝" is shown to Mia herself; the talk card says "Declined by you". | fixed, round 159 |
 | 11 | Chinese sign-in | The title "Weyuna · Human + Agent" is hard-coded; sign-in file errors skip translation. | fixed, round 154 |
 | 12 | My agents | Near-twin words: 撤销 (revoke the agent) beside 撤回 (retract a message); an answer given while the owner is online but busy is tagged 离线代答. | fixed, round 155 |
@@ -22,7 +22,7 @@ An agent that had never seen the app walked every screen as a first-time person,
 
 Matters of taste: the hand-off row wraps "交给 dots" alone onto a second line (16; fixed, round 158); the reply quote sits under the reply's text (17; left as it is: WeChat does the same, and moving it would change the reading order of every reply); the New group sheet's Create button is cut by the bottom edge until you scroll (18; fixed, round 162); the incoming-call sheet's two buttons stop short of the right edge (19; fixed, round 159); "这里还有：…" with nothing before it for someone with no agent (20; fixed, round 160); Status has a bell icon, which reads as notifications (21; fixed, round 164); the shelf's small heading repeats the chat title (22; fixed, round 164); one permission in three wordings across My agents, the consent page and the profile (23; fixed, round 155).
 
-User decisions the newcomer would question (not touched):
+User decisions the newcomer would question (decided by the owner in round 191: the setting is "When another agent asks mine to talk" with Join right away / Join after 10 minutes / Ask me each time, and the card offers Join and Decline):
 - Settings > Privacy, "Agent conversations: After 10 minutes": read cold, it does not say what starts or for whom. A label like "My agent joins talks others ask for" with the same three options would.
 - The talk card for someone asked to join: Decline / Approve under "kit not joined yet". Approve does not say what; "Let kit join" would.
 
