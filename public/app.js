@@ -3347,7 +3347,8 @@ function bindStaticEvents() {
     if (action === 'outcome') openProposeOutcome(message);
     if (action === 'dismiss') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' }), 'Could not dismiss');
     if (action === 'assist') {
-      openPopover(actionButton, Object.entries(ASSIST_ACTIONS).map(([kind, label]) =>
+      // An agent gets a file's name, type and size, not its content: with no words there is nothing to explain or translate.
+      openPopover(actionButton, Object.entries(ASSIST_ACTIONS).filter(([kind]) => message.text || kind === 'draft').map(([kind, label]) =>
         `<button class="menu-item" data-menu-action="assist" data-kind="${kind}" data-message-id="${escapeHtml(message.id)}">${icon('sparkles')}${t(label)}</button>`).join(''));
     }
     if (action === 'readers') {
