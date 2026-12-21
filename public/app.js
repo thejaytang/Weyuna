@@ -1052,7 +1052,7 @@ function renderMessage(message, previousMessage) {
   const sourceUser = message.forwardedFrom ? userById(message.forwardedFrom.senderId) : null;
   const forwardedMarkup = message.forwardedFrom && !message.deleted
     ? `<span class="forwarded-label">${icon('forward')}${t('Forwarded from')} ${escapeHtml(
-        sourceUser?.name || sourceConversation?.title || t('another conversation'),
+        sourceUser?.id === app.data.currentUserId ? t('you') : sourceUser?.name || sourceConversation?.title || t('another conversation'),
       )}</span>`
     : '';
   const textMarkup = message.deleted
@@ -1950,10 +1950,11 @@ function openSaved() {
               .map((message) => {
                 const conversation = conversationById(message.conversationId);
                 const view = conversation ? conversationView(conversation) : null;
+                // A direct chat goes by the other person's name, which is then said once.
                 return `
                   <button class="saved-message" data-saved-conversation="${escapeHtml(message.conversationId)}" data-saved-message="${escapeHtml(message.id)}">
                     <p>${escapeHtml(previewForMessage(message))}</p>
-                    <small>${escapeHtml(view?.title || t('Conversation'))} · ${escapeHtml(formatListTime(message.createdAt))}</small>
+                    <small>${escapeHtml([...new Set([speaker(message).name, view?.title || t('Conversation')]), formatListTime(message.createdAt)].join(' · '))}</small>
                   </button>`;
               })
               .join('')
@@ -2385,7 +2386,8 @@ async function deleteMessage(messageId) {
   );
   if (!result) return;
   closeDialog();
-  showToast('Message deleted');
+  // The placeholder in the chat says it; a toast over it would only repeat it.
+  elements.liveRegion.textContent = t('Message deleted');
 }
 
 function openForwardDialog(messageId) {
@@ -2424,7 +2426,7 @@ async function forwardMessage(messageId, conversationId) {
   if (!result) return;
   closeDialog();
   await selectConversation(conversationId, { messageId: result.message.id });
-  showToast('Message forwarded');
+  elements.liveRegion.textContent = t('Message forwarded');
 }
 
 function resizeComposer() {
