@@ -75,6 +75,21 @@ test('ships an installable app: manifest, icons and service worker; pages frame 
   assert.equal((await request('/assets/apple-touch-icon.png')).status, 200);
 });
 
+// The worker answers only the app shell: a private file under /api/ ending in .png must go to the network every time.
+test('the service worker never caches anything under /api/', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const listeners = {};
+  const self = { addEventListener: (type, fn) => { listeners[type] = fn; } };
+  runInNewContext(await (await request('/sw.js')).text(), { self, URL, location: { origin: 'http://x' }, caches: {}, fetch: () => new Promise(() => {}) });
+  const answers = (path) => {
+    let answered = false;
+    listeners.fetch({ request: { method: 'GET', url: `http://x${path}` }, respondWith: () => { answered = true; } });
+    return answered;
+  };
+  assert.deepEqual(['/app.js', '/', '/assets/mark.svg'].map(answers), [true, true, true]);
+  assert.deepEqual(['/api/messages/m/files/f.png', '/api/bootstrap', '/api/x.js', '/api/a.svg'].map(answers), [false, false, false, false]);
+});
+
 test('creates, edits, reacts to, saves, and deletes an owned message', async () => {
   const createdResponse = await request('/api/conversations/chat-mia/messages', {
     method: 'POST',
