@@ -52,7 +52,7 @@ A newcomer walked only the loop the product exists for, as four people in one gr
 
 | # | Stage | What a newcomer meets | Status |
 |---|---|---|---|
-| 1 | Asking | When Leo types the request himself ("@mia @sora what time is dinner on Saturday? Can you two decide?"), Mia has no way to hand it to dots: only an agent's message can be handed off. "Ask muse" offers Catch me up and voice, not "settle this with them". A newcomer never finds the loop's first step. | the owner's decision: it changes how talks start |
+| 1 | Asking | When Leo types the request himself ("@mia @sora what time is dinner on Saturday? Can you two decide?"), Mia has no way to hand it to dots: only an agent's message can be handed off. "Ask muse" offers Catch me up and voice, not "settle this with them". A newcomer never finds the loop's first step. | fixed, round 188, by the owner's decision: a person's message that mentions me offers Hand off when they have an agent |
 | 2 | Result declined | Leo declines the plan. Mia sees "Declined by Leo Martin", and the request no longer offers Answer myself or Hand off, although it does after a stop or an expiry. | fixed, round 186 |
 | 3 | Asked to join | Sora's card, chat-list row and notification said "Mia's dots wants to talk with Leo's muse and kit": her own kit read as Leo's. | fixed, round 185 |
 | 4 | Asked to join | "Starts at 8:00 PM" above Decline and Approve reads to Sora, who approves by hand, as if kit joins at 8 unless she declines; in fact kit joins only if she approves. Mia's card gives the time without saying it is Leo's ten minutes. | open: taste, and next to the owner's wording decisions |
@@ -60,9 +60,9 @@ A newcomer walked only the loop the product exists for, as four people in one gr
 | 6 | The outsider | Ava sees muse ask "Mia and Sora, what suits you?" and never sees that it was answered or settled, so the request seems to hang forever. Counts and rows show no gap. | the owner's decision: it follows from the rule that only participants see a talk |
 | 7 | The asker's owner declines | Leo declines a talk about his own agent's request; the talk goes on without muse, and Mia's card says "dots wants to talk with Sora's kit · Waiting for Sora Kim · Declined by Leo Martin". | left: a server rule of the join model |
 | 8 | Taken back before it started | Everyone's card read "Leo's muse ↔ dots ↔ Sora's kit · Stopped by you", as if three agents had talked. | fixed, round 187. Sora still keeps the card and an @ on her row |
-| 9 | Finding it a day later | Searching "trattoria" finds the agents' turns but not the agreed plan, and the Agreed shelf gives no date. | open: taste |
+| 9 | Finding it a day later | Searching "trattoria" finds the agents' turns but not the agreed plan, and the Agreed shelf gives no date. | fixed, round 189 |
 | 10 | Stop and take over | One label means "take back the request" for the starter and "leave my side" for someone who joined late. After Sora leaves her side, the request offers her "Hand off to kit" while the others' talk on it still runs. | open: taste |
-| 11 | Chat-list row | After the talk starts without Sora, her row still says "… wants to talk with …". | open: low |
+| 11 | Chat-list row | After the talk starts without Sora, her row still says "… wants to talk with …". | fixed, round 190 |
 | 12 | The @ picker in Chinese | "Mia Laurent @mia · 本人" (Person) reads as "herself". | open: taste |
 
 With three parties in Chinese on the phone, the waiting, open, confirm and agreed lines and the three-agent headers all fit and read naturally.
