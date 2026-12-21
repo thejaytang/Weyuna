@@ -682,7 +682,7 @@ function attachmentMarkup(attachment) {
   const type = String(attachment.type || '');
   const allowed =
     attachment.url?.startsWith('/assets/') ||
-    /^data:(image\/(png|jpeg|jpg|webp|gif)|audio\/|video\/|application\/)/i.test(
+    /^data:(image\/(png|jpeg|jpg|webp|gif)|audio\/|video\/|application\/|text\/(plain|csv|markdown)[;,])/i.test(
       attachment.url || '',
     );
   if (!allowed) return '';
@@ -2642,10 +2642,12 @@ function handleAttachment(file) {
     showToast('Choose a file smaller than 3 MB', 'error');
     return;
   }
-  // What the server accepts (readDataUrl in src/store.js): these photos, audio, video, and documents that are not markup or script.
-  const supported = /^(image\/(png|jpeg|jpg|webp|gif)|audio\/|video\/|application\/)/i.test(file.type) && !/[/+]xml$|xhtml|javascript|ecmascript/i.test(file.type);
+  // What the server accepts (readDataUrl in src/store.js): these photos, audio, video, documents that are not markup or script,
+  // and plain text. A file the browser cannot type (an .md on some systems) goes as a document, which is only ever a download.
+  const type = file.type || 'application/octet-stream';
+  const supported = /^(image\/(png|jpeg|jpg|webp|gif)|audio\/|video\/|application\/|text\/(plain|csv|markdown)$)/i.test(type) && !/[/+]xml$|xhtml|javascript|ecmascript/i.test(type);
   if (!supported) {
-    showToast('That file type is not supported', 'error');
+    showToast('You can send photos (PNG, JPEG, WebP, GIF), audio, video, documents and text files', 'error');
     return;
   }
   const reader = new FileReader();
@@ -2653,13 +2655,13 @@ function handleAttachment(file) {
   reader.onload = () => {
     app.attachment = {
       name: file.name,
-      type: file.type || 'application/octet-stream',
+      type,
       size: file.size,
       url: reader.result,
     };
     renderComposerBanner();
   };
-  reader.readAsDataURL(file);
+  reader.readAsDataURL(file.type ? file : new Blob([file], { type }));
 }
 
 async function startRecording() {

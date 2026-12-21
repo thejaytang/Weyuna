@@ -370,8 +370,9 @@ function readDataUrl(url, label) {
   if (!parsed || !body || body.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(body)) throw new HttpError(400, `${label} must be a base64 data URL`);
   const [kind, sub] = [parsed[1].toLowerCase(), parsed[2].toLowerCase()], head = Buffer.from(body.slice(0, 16), 'base64').toString('hex');
   const allowed = kind === 'image' ? Object.hasOwn(IMAGES, sub) && head.startsWith(IMAGES[sub]) && (sub !== 'webp' || head.slice(16, 24) === '57454250')
-    : ['audio', 'video'].includes(kind) || (kind === 'application' && !/(^|\+)xml$|xhtml|javascript|ecmascript/.test(sub));
-  if (!allowed) throw new HttpError(415, `${label} must be a PNG, JPEG, WebP or GIF photo, audio, video or a document, not ${kind}/${sub}`);
+    : ['audio', 'video'].includes(kind) || (kind === 'application' && !/(^|\+)xml$|xhtml|javascript|ecmascript/.test(sub))
+      || (kind === 'text' && ['plain', 'csv', 'markdown'].includes(sub));
+  if (!allowed) throw new HttpError(415, `${label} must be a PNG, JPEG, WebP or GIF photo, audio, video, a document or a text file, not ${kind}/${sub}`);
   const size = body.length / 4 * 3 - (body.endsWith('==') ? 2 : body.endsWith('=') ? 1 : 0);
   if (size > 3_500_000) throw new HttpError(413, `${label} is larger than 3.5 MB`);
   return { type: `${kind}/${sub}`, size };

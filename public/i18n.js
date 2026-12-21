@@ -97,7 +97,7 @@ export const zh = {
   
   'Agent access updated': 'Agent 权限已更新', 'Invalidate the current token for {uid}?': '让 {uid} 的当前令牌失效？',
   '{name} is typing': '{name} 正在输入', Someone: '对方', 'Choose a file smaller than 3 MB': '请选择小于 3 MB 的文件',
-  'That file type is not supported': '不支持这种文件类型', 'The file could not be read': '无法读取文件', 'Calls are available in direct messages and groups': '仅支持在私聊和群聊中发起通话',
+  'You can send photos (PNG, JPEG, WebP, GIF), audio, video, documents and text files': '可以发送照片（PNG、JPEG、WebP、GIF）、音频、视频、文档和文本文件', 'The file could not be read': '无法读取文件', 'Calls are available in direct messages and groups': '仅支持在私聊和群聊中发起通话',
   'Call started': '通话已开始', 'Return to call': '返回通话',
   'Join': '加入', 'Join the call in progress': '加入正在进行的通话', 'Call in progress': '通话进行中',
   simulated: '模拟',
