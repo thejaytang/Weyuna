@@ -1217,8 +1217,10 @@ function renderNegotiation(c, n) {
     : outcome ? ''
     : pending.length ? t('Waiting for {names} to confirm', { names: andNames(pending) }) : t('Agreed');
   announceCard(n.id, outcome ? spokenOutcome(outcome) : state);
+  // A request that ended before it opened (taken back, declined, expired) keeps its request line: no agents talked.
+  const asked = n.status === 'pending' || (n.approvedBy && !n.openedAt);
   return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">
-    <header><strong>${escapeHtml(n.status === 'pending' ? talkRequest(n) : (joined.length > 1 ? joined : n.parties).map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
+    <header><strong>${escapeHtml(asked ? talkRequest(n) : (joined.length > 1 ? joined : n.parties).map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
     ${n.subject ? `<p class="negotiation-summary">${escapeHtml(n.subject)}</p>` : ''}
     ${outcome ? renderOutcome(outcome) : n.summary ? `<p class="negotiation-summary">${escapeHtml(n.summary)}</p>` : ''}
     <div class="negotiation-actions">
