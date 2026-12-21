@@ -2098,6 +2098,8 @@ a.setting-row { color: inherit; text-decoration: none; }
   .app-dialog[open] { animation: sheet-in 0.22s ease-out; }
 }
 @media (max-width: 430px) { #mention-button { display: none; } }
+/* On a phone, held either way, the devices page shrinks its phone and computer frames past reading, so the demo does not offer it. */
+@media (max-width: 430px), (max-height: 430px) { a[href="/devices.html"] { display: none; } }
 @keyframes sheet-in { from { opacity: 0.6; transform: translateY(32px); } }
 @media (prefers-reduced-motion: reduce) { .app-dialog[open] { animation: none; } }
 

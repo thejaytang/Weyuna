@@ -565,6 +565,20 @@ function renderSearchResults() {
         ),
     );
   }
+  // Agents the viewer already meets (their own, and those in their chats), by the name people see or by UID; a row opens the profile.
+  const q = app.search.trim().toLowerCase();
+  const agents = app.data.agents.filter((a) => !a.revoked && `${agentLabel(a.uid)} ${a.uid}`.toLowerCase().includes(q));
+  if (agents.length) {
+    resultMarkup.push(`<div class="list-section-label">${t("Agents")}</div>`);
+    resultMarkup.push(...agents.map((a) => `
+      <button class="conversation-row" data-agent-profile="${escapeHtml(a.uid)}">
+        ${avatarMarkup({ ...userById(a.uid), round: true })}
+        <span class="conversation-copy">
+          <span class="conversation-topline"><strong>${escapeHtml(agentLabel(a.uid))}</strong></span>
+          <span class="conversation-previewline"><small>${escapeHtml(a.uid)}</small></span>
+        </span>
+      </button>`));
+  }
   if (app.searchResults.messages.length) {
     resultMarkup.push(`<div class="list-section-label">${t("Messages")}</div>`);
     resultMarkup.push(
@@ -669,7 +683,7 @@ function attachmentMarkup(attachment) {
   const type = String(attachment.type || '');
   const allowed =
     attachment.url?.startsWith('/assets/') ||
-    /^data:(image\/(png|jpeg|jpg|webp|gif)|audio\/|video\/|application\/)/i.test(
+    /^data:(image\/(png|jpeg|jpg|webp|gif)|audio\/|video\/|application\/|text\/(plain|csv|markdown)[;,])/i.test(
       attachment.url || '',
     );
   if (!allowed) return '';
@@ -1399,14 +1413,8 @@ function applyPreferences() {
     }
     renderComposerBanner();
   }
-  const theme = app.data.settings.theme || 'system';
-  const dark =
-    theme === 'dark' ||
-    (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', dark ? '#141412' : '#f7f6f3');
+  localStorage.setItem('weyuna.theme', app.data.settings.theme || 'system');
+  window.applyTheme();
 }
 
 // Re-rendering the list, the messages or the agent strip replaces the focused control. Put focus back on its replacement
@@ -2631,10 +2639,12 @@ function handleAttachment(file) {
     showToast('Choose a file smaller than 3 MB', 'error');
     return;
   }
-  // What the server accepts (readDataUrl in src/store.js): these photos, audio, video, and documents that are not markup or script.
-  const supported = /^(image\/(png|jpeg|jpg|webp|gif)|audio\/|video\/|application\/)/i.test(file.type) && !/[/+]xml$|xhtml|javascript|ecmascript/i.test(file.type);
+  // What the server accepts (readDataUrl in src/store.js): these photos, audio, video, documents that are not markup or script,
+  // and plain text. A file the browser cannot type (an .md on some systems) goes as a document, which is only ever a download.
+  const type = file.type || 'application/octet-stream';
+  const supported = /^(image\/(png|jpeg|jpg|webp|gif)|audio\/|video\/|application\/|text\/(plain|csv|markdown)$)/i.test(type) && !/[/+]xml$|xhtml|javascript|ecmascript/i.test(type);
   if (!supported) {
-    showToast('That file type is not supported', 'error');
+    showToast('You can send photos (PNG, JPEG, WebP, GIF), audio, video, documents and text files', 'error');
     return;
   }
   const reader = new FileReader();
@@ -2642,13 +2652,13 @@ function handleAttachment(file) {
   reader.onload = () => {
     app.attachment = {
       name: file.name,
-      type: file.type || 'application/octet-stream',
+      type,
       size: file.size,
       url: reader.result,
     };
     renderComposerBanner();
   };
-  reader.readAsDataURL(file);
+  reader.readAsDataURL(file.type ? file : new Blob([file], { type }));
 }
 
 async function startRecording() {
@@ -3221,7 +3231,7 @@ function bindStaticEvents() {
     if (bubble) {
       const open = bubble.classList.contains('is-touched');
       elements.messageFlow.querySelectorAll('.is-touched').forEach((row) => row.classList.remove('is-touched'));
-      if (!open) bubble.classList.add('is-touched');
+      if (!open && event.pointerType !== 'mouse') bubble.classList.add('is-touched'); // a mouse has hover
     }
     const recapButton = event.target.closest('[data-propose-recap]');
     if (recapButton) return openRecap(recapButton.dataset.proposeRecap);
@@ -3356,6 +3366,7 @@ function bindStaticEvents() {
     if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
       await api('/api/logout', { method: 'POST' });
       localStorage.removeItem('weyuna.key');
+      localStorage.removeItem('weyuna.theme');
       location.reload();
     });
     if (event.target.closest('[data-my-agents]')) return openMyAgents();

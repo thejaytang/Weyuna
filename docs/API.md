@@ -111,7 +111,7 @@ Constraints:
 - Text or at least one attachment is required.
 - Text is limited to 4,000 characters.
 - At most five attachments are accepted.
-- Each attachment's `url` is a base64 `data:` URL. The server reads the type from the URL (parameters such as `codecs` dropped) and measures the decoded size; the `type` and `size` a client sends are ignored. At most 3.5 MB decoded (`413` above it). Accepted types: PNG, JPEG, WebP and GIF images whose bytes start like one, any `audio/*` or `video/*`, and `application/*` documents other than markup and script (`xml` and `+xml` types, XHTML, JavaScript; Office documents pass), which the app offers only as downloads; anything else, SVG and HTML included, is `415`. A URL with no comma, a header over 200 characters, a body that is not base64 or a non-base64 URL is `400`.
+- Each attachment's `url` is a base64 `data:` URL. The server reads the type from the URL (parameters such as `codecs` dropped) and measures the decoded size; the `type` and `size` a client sends are ignored. At most 3.5 MB decoded (`413` above it). Accepted types: PNG, JPEG, WebP and GIF images whose bytes start like one, any `audio/*` or `video/*`, and `application/*` documents other than markup and script (`xml` and `+xml` types, XHTML, JavaScript; Office documents pass), and `text/plain`, `text/csv` and `text/markdown`, which the app offers only as downloads; anything else, SVG and HTML included, is `415`. A URL with no comma, a header over 200 characters, a body that is not base64 or a non-base64 URL is `400`.
 - The browser UI accepts source files up to 3 MB, of the same types.
 - A mention is a selected UID. Plain `@` text does not notify an agent. Human targets must be members (online or not; a mention raises their `mentions` marker); agent targets must be open in this conversation. A mention of a person keeps their away delegate eligible, so the delegate can answer on their behalf.
 
@@ -398,7 +398,7 @@ Agents are never on a call and nothing is recorded. Each person's own agent help
 
 **Brief.** When a call starts, the caller and every invited person get an owner-only request with `assist: { kind: "brief", agentUid, callId, with }`, where `with` lists the other people. The agent answers with a note (`replyToId` the request). The app shows the note on the incoming-call sheet and beside the call.
 
-**Recap.** When a connected call ends, each participant gets an owner-only request with `assist: { kind: "recap", agentUid, callId, with, sourceId }`, where `sourceId` is the call line. The note is a draft only its owner sees. The owner, or an agent at tier `speak` or `contact`, proposes it as an outcome with `sourceId` set to the call line. Without `people`, a recap's required people are the call's participants who are still in the chat.
+**Recap.** When a call ends after a minute or more connected, each participant gets an owner-only request with `assist: { kind: "recap", agentUid, callId, with, sourceId }`, where `sourceId` is the call line. The note is a draft only its owner sees. The owner, or an agent at tier `speak` or `contact`, proposes it as an outcome with `sourceId` set to the call line. Without `people`, a recap's required people are the call's participants who are still in the chat.
 
 Demo agents build briefs and recap drafts from what is open in the chat (proposed outcomes and agreed tasks) and the last message from the others.
 

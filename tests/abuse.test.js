@@ -421,6 +421,8 @@ test('an attachment is measured and typed by the server: claimed sizes and types
     ['XHTML', 415, { type: 'application/pdf', size: 60, url: `data:application/xhtml+xml;base64,${b64('<html xmlns="http://www.w3.org/1999/xhtml"/>')}` }],
     ['XML', 415, { type: 'application/pdf', size: 20, url: `data:application/xml;base64,${b64('<a/>')}` }],
     ['JavaScript', 415, { type: 'application/pdf', size: 20, url: `data:application/javascript;base64,${b64('alert(1)')}` }],
+    ...['text/html', 'TEXT/HTML', 'text/xml', 'text/css', 'text/javascript', 'text/plain+xml', 'text/csv-schema', 'text/x-markdown'].map((type) =>
+      [type, 415, { type: 'text/plain', size: 20, url: `data:${type};base64,${b64('<script>alert(1)</script>')}` }]),
     ['a photo type the app cannot show', 415, { type: 'image/png', size: 20, url: `data:image/heic;base64,${b64(PNG)}` }],
     ['no comma', 400, { type: 'image/png', size: 10, url: 'data:image/png;base64' }],
     ['an empty body', 400, { type: 'image/png', size: 10, url: 'data:image/png;base64,' }],
@@ -449,6 +451,9 @@ test('a photo, a voice note and a document are kept with the size and type their
   // Office documents are XML inside a zip, named so; they are downloads, not markup.
   const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
   assert.equal((await sendFile(f, { name: 'rota.docx', url: `data:${docx};base64,${b64('PK\u0003\u0004 rota')}` })).attachment?.type, docx);
+  for (const type of ['text/plain', 'text/csv', 'text/markdown']) {
+    assert.equal((await sendFile(f, { name: 'notes', url: `data:${type};base64,${b64('# Cabin, 2 beds')}` })).attachment?.type, type);
+  }
   for (const [type, head] of [['jpeg', 'ffd8ffe0'], ['gif', '474946383961'], ['webp', '524946460000000057454250']]) {
     const bytes = Buffer.concat([Buffer.from(head, 'hex'), Buffer.alloc(20)]);
     assert.equal((await sendFile(f, { name: `p.${type}`, type: `image/${type}`, size: bytes.length, url: `data:image/${type};base64,${b64(bytes)}` })).status, 201, type);

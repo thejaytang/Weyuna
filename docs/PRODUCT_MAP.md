@@ -31,7 +31,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Forwarding | Forward text and attachments to another conversation | Implemented | Local copy with visible source attribution |
 | Reactions | Add/remove emoji reaction; a count from two people on | Implemented | Fixed picker |
 | Saved messages | Save/remove and personal collection | Implemented | No folders or cloud identity |
-| Attachments | Image/file selection, preview, persistence | Implemented | Data URLs, 3 MB per file; the server checks each file's type and size itself (images, audio, video, documents; no SVG, HTML or scripts) |
+| Attachments | Image/file selection, preview, persistence | Implemented | Data URLs, 3 MB per file; the server checks each file's type and size itself (images, audio, video, documents, plain text; no SVG, HTML or scripts) |
 | Search | Conversations (archived too), people, messages, in-chat match | Implemented | In-memory matching over the person's snapshot (no key digests), not a search index |
 | Conversation controls | Pin, mute, archive; All / Unread / Groups filters from six chats on | Implemented | Kept per person on the server |
 | Contacts | Contact list and direct conversation creation | Implemented | No phone/address-book import |
@@ -39,7 +39,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Voice notes | Microphone recording sent as playable audio | Implemented | Data URL, 5 minutes / 3.5 MB |
 | Calls | Ringing, accept/decline, missed, WebRTC voice/video, mute/camera, history, a line in the chat for each finished call | Implemented locally | Mesh of up to 4, no STUN/TURN, same network only |
 | Connected apps | Remote MCP server (`/mcp`) with OAuth 2.1 sign-in; the owner binds an app (ChatGPT, Claude, Muse) to one agent, which has only that agent's rights; **Disconnect** in My agents | Implemented locally | No public HTTPS yet; no Client ID Metadata Documents; tested with the MCP SDK client, not with ChatGPT, Claude or Muse |
-| Calls with agents | Owner-only pre-call brief from each person's own agent; recap draft after a connected call, proposed as an outcome everyone on the call confirms | Implemented | Agents are not on the call and nothing is recorded, so recaps start from what was open in the chat |
+| Calls with agents | Owner-only pre-call brief from each person's own agent; recap draft after a call of a minute or more, proposed as an outcome everyone on the call confirms | Implemented | Agents are not on the call and nothing is recorded, so recaps start from what was open in the chat |
 | Appearance | Light/dark/system theme | Implemented | Per human |
 | Multi-device | Authenticated browser tabs receive their human's snapshots | Implemented in demo form | No durable device cursor |
 | Presence | Human SSE connections, availability notes with end time and busy flag, agent reply-time estimates | Implemented locally | No distributed presence; reply time is a median of past replies |
@@ -128,7 +128,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - My agents: for each agent, what it may do, away answers, what it sent (with Retract), and what is connected as it ("Connected: ChatGPT (since …)", **Disconnect**); the connector address for ChatGPT, Claude or Muse; and "Add an agent for another app", whose token is shown once with **Copy token**.
 - Language (English or Simplified Chinese, saved per account; dates and labels follow, names and messages keep their text), theme (light, dark or system), notifications on this device, sounds, and Install Weyuna where the app is not installed.
 - Privacy: read receipts; for people with an agent, call briefs and recaps and Agent conversations (right away / after 10 minutes / ask me each time); and what agents can read.
-- Demo, only for the demo people: the guide, switching person or opening a second window, scripted replies, Every device, product metrics, reset.
+- Demo, only for the demo people: the guide, switching person or opening a second window, scripted replies, Every device (not offered on a phone), product metrics, reset.
 - Sign out.
 
 ## 4. Interaction state model

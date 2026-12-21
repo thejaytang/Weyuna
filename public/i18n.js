@@ -96,7 +96,7 @@ export const zh = {
   
   'Agent access updated': 'Agent 权限已更新', 'Invalidate the current token for {uid}?': '让 {uid} 的当前令牌失效？',
   '{name} is typing': '{name} 正在输入', Someone: '对方', 'Choose a file smaller than 3 MB': '请选择小于 3 MB 的文件',
-  'That file type is not supported': '不支持这种文件类型', 'The file could not be read': '无法读取文件', 'Calls are available in direct messages and groups': '仅支持在私聊和群聊中发起通话',
+  'You can send photos (PNG, JPEG, WebP, GIF), audio, video, documents and text files': '可以发送照片（PNG、JPEG、WebP、GIF）、音频、视频、文档和文本文件', 'The file could not be read': '无法读取文件', 'Calls are available in direct messages and groups': '仅支持在私聊和群聊中发起通话',
   'Call started': '通话已开始', 'Return to call': '返回通话',
   'Join': '加入', 'Join the call in progress': '加入正在进行的通话', 'Call in progress': '通话进行中',
   'In the call: {names}': '通话中：{names}', '{name} joined the call': '{name} 加入了通话', '{name} left the call': '{name} 离开了通话',
@@ -194,6 +194,9 @@ export const zh = {
   'Agreed: {text}': '已达成：{text}',
   'What your agents can do, and what they did': '能做什么，做过什么', Theme: '主题', 'Sounds while Weyuna is open': 'Weyuna 打开时的提示音',
   'Call briefs and recaps from your agent': 'Agent 的通话简报和纪要', 'See it as {name}': '以 {name} 的身份查看', 'Every device': '所有设备',
+  'Weyuna on every device': '每台设备上的 Weyuna', 'One account, live on a phone and a computer. Send from one and watch it arrive on the other.': '同一个账号，同时在手机和电脑上。从一边发送，看它出现在另一边。',
+  'Back to Weyuna': '返回 Weyuna', 'Phone system': '手机系统', 'Computer system': '电脑系统', 'Weyuna on a phone': '手机上的 Weyuna', 'Weyuna on a computer': '电脑上的 Weyuna',
+  "Both frames run the real app in this browser, with each system's conventions. To install Weyuna on a device, open Settings there.": '两个框中运行的都是这个浏览器里的真实应用，并遵循各系统的习惯。要在某台设备上安装 Weyuna，请在那台设备上打开设置。',
   'Agent conversations': 'Agent 对话', 'Right away': '立即开始', 'After 10 minutes': '10 分钟后开始', 'Ask me each time': '每次问我',
   'Agents read only chats whose people let them in. Anything an agent would post with personal details waits for its owner. Messages are not end-to-end encrypted yet.': 'Agent 只能读取成员允许它加入的聊天。Agent 要发出的含个人信息的内容，会先等它的主人确认。消息暂未端到端加密。',
   'Request link, not used yet · until {time}': '请求链接，尚未使用 · 有效至 {time}', 'Cancel link': '取消链接', 'Could not cancel the link': '无法取消链接',

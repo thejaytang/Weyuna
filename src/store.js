@@ -370,8 +370,9 @@ function readDataUrl(url, label) {
   if (!parsed || !body || body.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(body)) throw new HttpError(400, `${label} must be a base64 data URL`);
   const [kind, sub] = [parsed[1].toLowerCase(), parsed[2].toLowerCase()], head = Buffer.from(body.slice(0, 16), 'base64').toString('hex');
   const allowed = kind === 'image' ? Object.hasOwn(IMAGES, sub) && head.startsWith(IMAGES[sub]) && (sub !== 'webp' || head.slice(16, 24) === '57454250')
-    : ['audio', 'video'].includes(kind) || (kind === 'application' && !/(^|\+)xml$|xhtml|javascript|ecmascript/.test(sub));
-  if (!allowed) throw new HttpError(415, `${label} must be a PNG, JPEG, WebP or GIF photo, audio, video or a document, not ${kind}/${sub}`);
+    : ['audio', 'video'].includes(kind) || (kind === 'application' && !/(^|\+)xml$|xhtml|javascript|ecmascript/.test(sub))
+      || (kind === 'text' && ['plain', 'csv', 'markdown'].includes(sub));
+  if (!allowed) throw new HttpError(415, `${label} must be a PNG, JPEG, WebP or GIF photo, audio, video, a document or a text file, not ${kind}/${sub}`);
   const size = body.length / 4 * 3 - (body.endsWith('==') ? 2 : body.endsWith('=') ? 1 : 0);
   if (size > 3_500_000) throw new HttpError(413, `${label} is larger than 3.5 MB`);
   return { type: `${kind}/${sub}`, size };
@@ -1622,7 +1623,8 @@ export class Store {
       ? `Brief me for the ${call.type} call with ${names}.` : `Draft a recap of the ${call.type} call with ${names}; I will check it before proposing it.`);
   }
 
-  // A finished call leaves a line in the chat; a connected call also gets a recap draft for each person on it.
+  // A finished call leaves a line in the chat; a call connected for a minute or more also gets a recap draft for each person on it.
+  // A recap counts in whole minutes, and a shorter call (a dropped line, a quick hello) has settled nothing to recap.
   async logCall(call) {
     const c = this.state.conversations.find((v) => v.id === call.conversationId);
     const seconds = call.connectedAt ? Math.round((Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000) : 0;
@@ -1634,7 +1636,7 @@ export class Store {
       if (call.status === 'missed') for (const uid of call.invited) if (!call.declined.includes(uid)) this.bump(c, uid);
       return m;
     });
-    if (call.status === 'ended') for (const uid of participants) await this.askAboutCall(c, call, uid, 'recap', participants, line.id);
+    if (call.status === 'ended' && seconds >= 60) for (const uid of participants) await this.askAboutCall(c, call, uid, 'recap', participants, line.id);
   }
 
   async joinCall(callId) {
