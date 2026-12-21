@@ -1,0 +1,195 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Store } from '../src/store.js';
+import { Files } from '../src/files.js';
+import { createApp } from '../server.js';
+
+// Photos and files are kept outside the messages and served one by one, only to someone who may read their message.
+// Ava and Mia share chat-mia; Noah shares only chat-noah with Ava; Alpine Weekend (chat-trip) has Ava, Leo, Sora and Mia.
+const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), leo: 'l'.repeat(43), sora: 's'.repeat(43), noah: 'n'.repeat(43) };
+const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('a cabin by the lake')]);
+
+async function fixture(t, dataFile) {
+  const store = new Store({ demoReplies: false, dataFile });
+  const server = await createApp({ store, loginKeys: keys });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const send = (path, method = 'GET', body, headers = {}) => fetch(base + path, { method,
+    headers: { 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body) });
+  const people = { nobody: (path, method, body, headers) => send(`/api${path}`, method, body, headers) };
+  for (const uid of Object.keys(keys)) {
+    const cookie = (await send('/api/login', 'POST', { key: keys[uid] })).headers.get('set-cookie').split(';')[0];
+    people[uid] = (path, method, body, headers = {}) => send(`/api${path}`, method, body, { cookie, ...headers });
+  }
+  // A photo sent the way clients sent one before uploads: a data URL inside the message.
+  const photo = async (who, chat, name = 'cabin.png', bytes = PNG) => {
+    const r = await people[who](`/conversations/${chat}/messages`, 'POST', { attachments: [{ name, url: `data:image/png;base64,${bytes.toString('base64')}` }] });
+    assert.equal(r.status, 201);
+    const message = (await r.json()).message;
+    return { message, file: message.attachments[0], path: message.attachments[0].url.slice(4) };
+  };
+  return { store, base, send, photo, ...people };
+}
+
+// A stored file put straight into the state, on a message no person can send files to (a turn, a private note).
+async function inject(store, message) {
+  const id = randomUUID();
+  await store.files.put(id, PNG);
+  message.attachments = [{ id, name: 'plan.png', type: 'image/png', size: PNG.length, kind: 'upload', stored: true }];
+  return `/messages/${message.id}/files/${id}`;
+}
+
+test('a member gets the bytes with safe headers, a range, and a 304 while the file is unchanged; others get nothing', async (t) => {
+  const f = await fixture(t);
+  const { message, file, path } = await f.photo('mia', 'chat-mia');
+  assert.equal(file.url, `/api/messages/${message.id}/files/${file.id}`);
+  assert.deepEqual([file.type, file.size, file.stored], ['image/png', PNG.length, true]);
+
+  const r = await f.ava(path);
+  assert.equal(r.status, 200);
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()), PNG);
+  assert.equal(r.headers.get('content-type'), 'image/png');
+  assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(r.headers.get('content-security-policy'), "default-src 'none'; sandbox");
+  assert.equal(r.headers.get('content-disposition'), "inline; filename*=UTF-8''cabin.png");
+  assert.equal(r.headers.get('cache-control'), 'private, no-cache');
+  assert.equal(r.headers.get('etag'), `"${file.id}"`);
+  assert.equal(r.headers.get('accept-ranges'), 'bytes');
+
+  const part = await f.ava(path, 'GET', undefined, { range: 'bytes=8-12' });
+  assert.equal(part.status, 206);
+  assert.equal(part.headers.get('content-range'), `bytes 8-12/${PNG.length}`);
+  assert.deepEqual(Buffer.from(await part.arrayBuffer()), PNG.subarray(8, 13));
+  assert.equal((await f.ava(path, 'GET', undefined, { range: 'bytes=-4' }).then((v) => v.arrayBuffer())).byteLength, 4);
+  assert.equal((await f.ava(path, 'GET', undefined, { range: `bytes=${PNG.length}-` })).status, 416);
+  assert.equal((await f.ava(path, 'GET', undefined, { 'if-none-match': `"${file.id}"` })).status, 304);
+
+  assert.equal((await f.nobody(path)).status, 401);
+  // An agent's token is for the agent API; it never opens a person's routes.
+  assert.equal((await f.nobody(path, 'GET', undefined, { authorization: `Bearer ${'x'.repeat(43)}` })).status, 403);
+  // Noah is signed in but not in this chat, and his revalidation is refused like a first request.
+  assert.equal((await f.noah(path)).status, 404);
+  assert.equal((await f.noah(path, 'GET', undefined, { 'if-none-match': `"${file.id}"` })).status, 404);
+});
+
+test('a file is reached only through its own message: another message, another chat, or a made-up path is 404', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'weyuna-files-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const f = await fixture(t, join(dir, 'weyuna-state.json'));
+  const mine = await f.photo('mia', 'chat-mia');
+  const other = await f.photo('ava', 'chat-noah');
+  const text = (await (await f.ava('/conversations/chat-mia/messages', 'POST', { text: 'Nice' })).json()).message;
+  // Ava can read both messages, but each file only through the message that lists it.
+  assert.equal((await f.ava(`/messages/${text.id}/files/${mine.file.id}`)).status, 404);
+  assert.equal((await f.ava(`/messages/${mine.message.id}/files/${other.file.id}`)).status, 404);
+  assert.equal((await f.mia(other.path)).status, 404);
+  for (const id of ['../weyuna-state.json', '%2e%2e%2fweyuna-state.json', '..%2Fweyuna-state.json', '%2Fetc%2Fpasswd', `${mine.file.id}%00`,
+    `${mine.file.id}.png`, '%E0%A4%A', 'a-preview']) {
+    assert.equal((await f.mia(`/messages/${mine.message.id}/files/${id}`)).status, 404, id);
+  }
+  assert.equal((await f.mia(`/messages/..%2F..%2Fweyuna-state.json/files/${mine.file.id}`)).status, 404);
+  // The store itself never turns anything but its own IDs into a path.
+  const files = new Files(join(dir, 'files'));
+  assert.equal(await files.get('../weyuna-state.json'), null);
+  await assert.rejects(files.put('../escape', PNG));
+  assert.deepEqual((await readdir(dir)).sort(), ['files', 'weyuna-state.json']);
+});
+
+test('a strange file name is only display text, and the header stays well formed', async (t) => {
+  const f = await fixture(t);
+  for (const name of ['../../x', 'a\r\nset-cookie: x=1.png', 'say "hi" \'there\'.png', '照片 (1).png']) {
+    const { file, path } = await f.photo('mia', 'chat-mia', name);
+    assert.equal(file.name, name.trim());
+    const r = await f.ava(path);
+    assert.equal(r.status, 200, name);
+    assert.match(r.headers.get('content-disposition'), /^inline; filename\*=UTF-8''[A-Za-z0-9%._~!-]+$/, name);
+    assert.equal(decodeURIComponent(r.headers.get('content-disposition').split("''")[1]), name.trim());
+    assert.equal(r.headers.get('set-cookie'), null);
+  }
+});
+
+test('no snapshot, event or state file carries a photo; the client gets its URL', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'weyuna-files-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const f = await fixture(t, join(dir, 'weyuna-state.json'));
+  const { file } = await f.photo('mia', 'chat-mia');
+  const snapshot = await (await f.ava('/bootstrap')).text();
+  assert.ok(!snapshot.includes('data:') && snapshot.includes(file.url));
+  await f.store.writeQueue;
+  const saved = await readFile(join(dir, 'weyuna-state.json'), 'utf8');
+  assert.ok(!saved.includes('data:') && !saved.includes(file.url) && saved.includes(file.id));
+  assert.deepEqual(await readFile(join(dir, 'files', file.id)), PNG);
+});
+
+test('a turn of a hidden talk: its parties read its file, others and a party who stops get 404', async (t) => {
+  const f = await fixture(t);
+  await f.sora('/agents', 'POST', { action: 'create', name: 'kit' });
+  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
+  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
+  const muse = (await (await f.leo('/agents', 'POST', { action: 'rotate', uid: 'leo/muse' })).json()).token;
+  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  for (const who of ['leo', 'mia', 'sora']) await f[who]('/settings', 'PATCH', { agentTalks: 'now' });
+  const call = await f.send('/mcp', 'POST', { jsonrpc: '2.0', id: 1, method: 'tools/call',
+    params: { name: 'request_talk', arguments: { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Ski hire' } } },
+  { accept: 'application/json, text/event-stream', authorization: `Bearer ${muse}` });
+  const talk = (await call.json()).result.structuredContent.negotiation;
+  const said = await f.send('/api/agent/v1/conversations/chat-trip/messages', 'POST', { text: 'Leo hires skis.', clientMessageId: 'ski-1', negotiationId: talk.id },
+    { authorization: `Bearer ${muse}` });
+  const turnId = (await said.json()).message.id, turn = f.store.state.messages.find((m) => m.id === turnId);
+  const path = await inject(f.store, turn);
+  for (const who of ['leo', 'mia', 'sora']) assert.equal((await f[who](path)).status, 200, who);
+  for (const who of ['ava', 'noah']) assert.equal((await f[who](path)).status, 404, who);
+  assert.equal((await f.sora(`/conversations/chat-trip/negotiations/${talk.id}`, 'PATCH', { action: 'stop' })).status, 200);
+  assert.equal((await f.sora(path)).status, 404);
+  for (const who of ['leo', 'mia']) assert.equal((await f[who](path)).status, 200, who);
+});
+
+test('a private note\'s file is for its owner only', async (t) => {
+  const f = await fixture(t);
+  const note = { id: randomUUID(), conversationId: 'chat-mia', senderId: 'mia/dots', privateTo: 'mia', text: 'Only for you', mentions: [],
+    reactions: [], createdAt: new Date().toISOString(), status: 'delivered', seq: 1 };
+  f.store.state.messages.push(note);
+  const path = await inject(f.store, note);
+  assert.equal((await f.mia(path)).status, 200);
+  assert.equal((await f.ava(path)).status, 404);
+});
+
+test('deleting a message removes its file; a forwarded copy has its own and outlives the original', async (t) => {
+  const f = await fixture(t);
+  const { message, file, path } = await f.photo('mia', 'chat-mia');
+  const copy = (await (await f.mia(`/messages/${message.id}/forward`, 'POST', { conversationId: 'chat-trip' })).json()).message;
+  const copied = copy.attachments[0];
+  assert.notEqual(copied.id, file.id);
+  assert.deepEqual(await f.store.files.get(copied.id), PNG);
+  assert.equal((await f.mia(`/messages/${message.id}`, 'DELETE')).status, 200);
+  assert.equal((await f.mia(path)).status, 404);
+  assert.equal(await f.store.files.get(file.id), null);
+  const r = await f.leo(copied.url.slice(4));
+  assert.equal(r.status, 200);
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()), PNG);
+  // An agent's message its owner takes back loses its file too.
+  const said = await f.store.requestUser.run('mia', () => f.store.sendMessage('chat-mia', { text: 'From dots' }));
+  const byDots = Object.assign(f.store.state.messages.find((m) => m.id === said.id), { senderId: 'mia/dots' });
+  const id = (await inject(f.store, byDots)).split('/').pop();
+  assert.equal((await f.mia(`/messages/${said.id}`, 'DELETE')).status, 200);
+  assert.equal(byDots.retractedBy, 'mia');
+  assert.equal(await f.store.files.get(id), null);
+});
+
+test('a demo reset removes every file', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'weyuna-files-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const f = await fixture(t, join(dir, 'weyuna-state.json'));
+  const { file } = await f.photo('mia', 'chat-mia');
+  assert.deepEqual(await readdir(join(dir, 'files')), [file.id]);
+  await f.store.reset();
+  assert.ok(!(await readdir(dir)).includes('files'));
+  assert.equal(await f.store.files.get(file.id), null);
+});

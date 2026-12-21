@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
 import { joined } from '../src/agents.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
@@ -61,6 +62,16 @@ const turn = async (f, secret, nid, text) => {
   return { status: r.status, id: (await r.json()).message?.id };
 };
 
+// Each hidden turn carries a photo (put in the state directly: no one can attach files to turns), so its file route is tried too.
+const fileOf = (f, m) => f.store.state.messages.find((v) => v.id === m)?.attachments?.find((a) => a.stored)?.id;
+async function attachTo(f, ids) {
+  for (const m of f.store.state.messages.filter((v) => ids.includes(v.id))) {
+    const id = randomUUID();
+    await f.store.files.put(id, Buffer.from('89504e470d0a1a0a', 'hex'));
+    m.attachments = [{ id, name: 'plan.png', type: 'image/png', size: 8, kind: 'upload', stored: true }];
+  }
+}
+
 // Every route a person can call with the ID of a message, an outcome or a talk; none may act on or show what they cannot read.
 async function personAttempts(f, client, ownAgent, { talks, turns, outcomes, words }) {
   const results = [];
@@ -81,6 +92,7 @@ async function personAttempts(f, client, ownAgent, { talks, turns, outcomes, wor
     }
     await tryIt(`outcome on ${m}`, '/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'We agreed', sourceId: m, people: ['leo'] });
     await tryIt(`hand off ${m}`, '/conversations/chat-trip/negotiations', 'POST', { messageId: m, agentUid: ownAgent });
+    await tryIt(`file of ${m}`, `/messages/${m}/files/${fileOf(f, m)}`, 'GET');
   }
   for (const n of talks) {
     for (const action of ['approve', 'decline', 'stop', 'confirm']) {
@@ -96,6 +108,7 @@ async function personAttempts(f, client, ownAgent, { talks, turns, outcomes, wor
   await tryIt('bootstrap', '/bootstrap', 'GET');
   for (const [label, status, text] of results) {
     if (label.startsWith('search') || label === 'bootstrap') assert.ok(status === 200 || status === 401, `${label}: ${status}`);
+    else if (label.startsWith('file')) assert.equal(status, 404, label);
     else assert.ok(status >= 400 && status < 500, `${label}: ${status}`);
     for (const trace of [...talks, ...turns, ...outcomes, ...words]) assert.ok(!text.includes(trace), `${label} shows ${trace}`);
   }
@@ -121,6 +134,10 @@ async function agentAttempts(f, secret, { talks, turns, outcomes, words }) {
     await tool(`send_message reply ${m}`, 'send_message', { text: 'As you said', replyToId: m });
     await tool(`request_talk on ${m}`, 'request_talk', { people: ['leo'], messageId: m });
     await tool(`propose_outcome on ${m}`, 'propose_outcome', { kind: 'plan', text: 'We agreed', sourceId: m, people: ['leo'] });
+    // Agents read no file bytes in this version: no agent route serves them, and a token never opens a person's route.
+    await http(`file of ${m}`, `/conversations/chat-trip/messages/${m}/files/${fileOf(f, m)}`, 'GET');
+    const r = await f.send(`/api/messages/${m}/files/${fileOf(f, m)}`, 'GET', undefined, { authorization: `Bearer ${secret}` });
+    results.push([`person's file route for ${m}`, r.status, await r.text(), true]);
   }
   await http('history', '/conversations/chat-trip/messages?limit=100', 'GET');
   await http('outcomes', '/conversations/chat-trip/outcomes', 'GET');
@@ -153,12 +170,16 @@ test('nobody outside a talk reaches it through a route or tool that takes an ID:
   const left = { talks: [SEEDED.talk, ski.id, sauna.id], turns: [...SEEDED.turns, ...skiTurns, ...saunaTurns], outcomes: [SEEDED.outcome],
     words: [...SEEDED.words, 'Ski hire', 'Leo hires skis', 'Sora brings her own', 'Sauna rota', 'Leo takes Friday'] };
 
+  await attachTo(f, left.turns);
+  // Those still in the talk read its files, so the refusals below are about who asks.
+  assert.equal((await f.mia(`/messages/${SEEDED.turns[0]}/files/${fileOf(f, SEEDED.turns[0])}`)).status, 200);
   // A member who never took part, the one who stopped and declined, and someone from another chat; then nobody signed in.
   await personAttempts(f, f.ava, 'ava/pip', left);
   await personAttempts(f, f.sora, 'sora/kit', left);
   await personAttempts(f, f.noah, 'noah/owl', left);
   for (const [path, method, body] of [['/bootstrap', 'GET'], [`/conversations/chat-trip/negotiations/${ski.id}`, 'PATCH', { action: 'approve' }],
-    [`/messages/${SEEDED.turns[0]}/reactions`, 'POST', { emoji: '👍' }], ['/search?q=Ski', 'GET']]) {
+    [`/messages/${SEEDED.turns[0]}/reactions`, 'POST', { emoji: '👍' }], ['/search?q=Ski', 'GET'],
+    [`/messages/${SEEDED.turns[0]}/files/${fileOf(f, SEEDED.turns[0])}`, 'GET']]) {
     assert.equal((await f.nobody(path, method, body)).status, 401, path);
   }
   // Their agents, at every tier: Ava's pip (reply), Sora's kit (speak), Noah's owl (contact, in no chat with them); and no token.

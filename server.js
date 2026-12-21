@@ -3,6 +3,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store, HttpError } from './src/store.js';
+import { INLINE } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync, tierOf } from './src/agents.js';
 import { VERSIONS, consentInfo, decide, handleMcp, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
 
@@ -53,6 +54,44 @@ async function readJson(request, maxBytes = 5_000_000) {
   if (!value || Array.isArray(value) || typeof value !== 'object') throw new HttpError(400, 'Expected a JSON object');
   return value;
 }
+
+// An attachment, for someone the store let read it. Its type is the server's own; only images, audio and video are shown in
+// the page, the rest only downloads, and nothing in a file can run as a page even when opened directly.
+function serveFile(request, response, { attachment, bytes }) {
+  const inline = INLINE.has(attachment.type), etag = `"${attachment.id}"`;
+  const name = encodeURIComponent(attachment.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  const headers = { 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox",
+    'content-disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${name}`,
+    // Asked again on every use, so access is checked again; a max-age would outlive it.
+    'cache-control': 'private, no-cache', etag, 'accept-ranges': 'bytes' };
+  if ((request.headers['if-none-match'] || '').split(',').some((v) => v.trim() === etag)) {
+    response.writeHead(304, headers);
+    return response.end();
+  }
+  headers['content-type'] = inline ? attachment.type : 'application/octet-stream';
+  // One range is enough for media players (Safari asks for one before it plays); several are answered whole.
+  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range || ''), size = bytes.length;
+  if (range && (range[1] || range[2])) {
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start > end) {
+      response.writeHead(416, { ...headers, 'content-range': `bytes */${size}` });
+      return response.end();
+    }
+    response.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': end - start + 1 });
+    return response.end(bytes.subarray(start, end + 1));
+  }
+  response.writeHead(200, { ...headers, 'content-length': size });
+  response.end(bytes);
+}
+
+const decoded = (value) => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return '';
+  }
+};
 
 async function serveStatic(response, pathname) {
   let requestedPath;
@@ -325,6 +364,9 @@ async function handleApi(request, response, url, store, session, origin) {
     const result = await store.deleteMessage(decodeURIComponent(messageRoute[1]));
     return sendJson(response, 200, result);
   }
+
+  const fileRoute = pathname.match(/^\/api\/messages\/([^/]+)\/files\/([^/]+)$/);
+  if (fileRoute && method === 'GET') return serveFile(request, response, await store.fileFor(decoded(fileRoute[1]), decoded(fileRoute[2])));
 
   const forwardRoute = pathname.match(/^\/api\/messages\/([^/]+)\/forward$/);
   if (forwardRoute && method === 'POST') {

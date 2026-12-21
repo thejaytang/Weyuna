@@ -689,15 +689,13 @@ function renderHeader() {
   voice.setAttribute('aria-label', t(live ? 'Join the call in progress' : 'Start voice call'));
 }
 
+const servedUrl = (url) => /^\/(assets|api\/messages)\//.test(url || '');
+
 function attachmentMarkup(attachment) {
   const name = escapeHtml(attachment.name);
   const type = String(attachment.type || '');
-  const allowed =
-    attachment.url?.startsWith('/assets/') ||
-    /^data:(image\/(png|jpeg|jpg|webp|gif)|audio\/|video\/|application\/|text\/(plain|csv|markdown)[;,])/i.test(
-      attachment.url || '',
-    );
-  if (!allowed) return '';
+  // Only the server's own URLs: a bundled asset, or a file it serves after checking who asks.
+  if (!servedUrl(attachment.url)) return '';
   if (type.startsWith('audio/')) {
     return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></audio></div>`;
   }
@@ -1390,8 +1388,7 @@ function renderDetails() {
     .flatMap((message) => message.attachments || [])
     .filter(
       (attachment) =>
-        attachment.type.startsWith('image/') &&
-        (attachment.url.startsWith('/assets/') || attachment.url.startsWith('data:image/')),
+        attachment.type.startsWith('image/') && servedUrl(attachment.url),
     );
   // Only what the header, the agent strip and the chat menu do not already show: who this is, shared images, and a group's members.
   // No count beside Members (the header says how many) or beside images that are all on screen.

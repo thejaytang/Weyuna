@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../src/store.js';
+import { createApp } from '../server.js';
 import { agentSend, concludeNegotiation, joined, readNegotiation, upgrade } from '../src/agents.js';
 
 // State files saved by older versions, made by each version's own code with tests/fixtures/generate.mjs.
@@ -197,4 +199,67 @@ test('state-pre-agents.json: a file from before agents is numbered once, in time
   const second = new Store({ dataFile, demoReplies: false });
   await second.init();
   assert.deepEqual(second.state, JSON.parse(JSON.stringify(store.state)));
+});
+
+// Before files, each attachment lived inside its message as a data URL: a photo, a voice note, a forwarded copy of the photo,
+// and a deleted message whose photo had already been emptied out.
+test('state-with-data-urls.json: each data URL becomes its own file at once, safely and only once', async (t) => {
+  const fixture = new URL('./fixtures/state-with-data-urls.json', import.meta.url);
+  const { raw, store, dataFile, s } = await load(t, 'state-with-data-urls.json');
+  const filesDir = join(dataFile, '..', 'files'), saved = await readFile(dataFile, 'utf8');
+  assert.ok(!saved.includes('data:'));
+  assert.ok(saved.length < (await stat(fixture)).size);
+  const before = raw.messages.filter((m) => m.attachments?.some((a) => a.url?.startsWith('data:')));
+  assert.equal(before.length, 3);
+  for (const old of before) {
+    const [was] = old.attachments, [now] = s.messages.find((m) => m.id === old.id).attachments;
+    const bytes = Buffer.from(was.url.split(',')[1], 'base64');
+    assert.deepEqual([now.id, now.name, now.stored, now.url, now.size], [was.id, was.name, true, undefined, bytes.length]);
+    assert.deepEqual(await readFile(join(filesDir, now.id)), bytes);
+  }
+  const types = before.map((old) => s.messages.find((m) => m.id === old.id).attachments[0].type).sort();
+  assert.deepEqual(types, ['audio/webm', 'image/png', 'image/png']);
+  const copy = s.messages.find((m) => m.forwardedFrom);
+  assert.notEqual(copy.attachments[0].id, s.messages.find((m) => m.id === copy.forwardedFrom.messageId).attachments[0].id);
+  assert.ok(s.messages.some((m) => m.deleted && !m.attachments.length));
+  const files = (await readdir(filesDir)).sort();
+  assert.equal(files.length, 3);
+
+  // A second start changes neither the state nor the files.
+  const again = new Store({ dataFile, demoReplies: false });
+  await again.init();
+  await again.writeQueue;
+  assert.equal(await readFile(dataFile, 'utf8'), saved);
+  assert.deepEqual((await readdir(filesDir)).sort(), files);
+
+  // The fetch route serves the migrated photo to Mia, who is in that chat, and not to Noah.
+  const photo = before.find((m) => m.attachments[0].name === 'cabin.png' && m.conversationId === 'chat-mia');
+  const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), noah: 'n'.repeat(43) };
+  const server = await createApp({ store: again, loginKeys: keys });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const as = async (uid) => {
+    const login = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: keys[uid] }) });
+    return fetch(`${base}/api/messages/${photo.id}/files/${photo.attachments[0].id}`, { headers: { cookie: login.headers.get('set-cookie').split(';')[0] } });
+  };
+  assert.equal((await as('mia')).status, 200);
+  assert.equal((await as('noah')).status, 404);
+});
+
+test('state-with-data-urls.json: a start stopped before its save leaves the data URLs, and the next start finishes', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'weyuna-upgrade-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dataFile = join(dir, 'state.json');
+  await copyFile(new URL('./fixtures/state-with-data-urls.json', import.meta.url), dataFile);
+  const stopped = new Store({ dataFile, demoReplies: false });
+  stopped.persist = async () => { throw new Error('power cut'); };
+  await assert.rejects(stopped.init(), /power cut/);
+  assert.ok((await readFile(dataFile, 'utf8')).includes('data:'));
+  const next = new Store({ dataFile, demoReplies: false });
+  await next.init();
+  await next.writeQueue;
+  assert.ok(!(await readFile(dataFile, 'utf8')).includes('data:'));
+  assert.equal((await readdir(join(dir, 'files'))).length, 3);
 });

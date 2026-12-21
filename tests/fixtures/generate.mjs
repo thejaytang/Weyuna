@@ -4,7 +4,7 @@
 //   node tests/fixtures/generate.mjs <dir> tests/fixtures/<file> [seed|declined|threeway]
 // state-pre-agents.json: 01b2e94 with `seed` (first export makeSeed in <dir>/src/store.js; that version's upgrade() exists to
 // bring such files forward). state-before-consent.json: 15b2dea. state-before-join.json: d30eb86 with `declined`.
-// state-before-numbering.json: fbc5c0c with `threeway`.
+// state-before-numbering.json: fbc5c0c with `threeway`. state-with-data-urls.json: f4dde19 with `files`.
 import { readFile, rm, writeFile } from 'node:fs/promises';
 
 const [dir, out, extra] = process.argv.slice(2);
@@ -60,6 +60,18 @@ if (extra === 'threeway') {
   for (const uid of ['leo', 'mia', 'sora']) await as(uid, () => store.updateNegotiation('chat-trip', three.id, { action: 'approve' }));
   await agentSend(store, agent('sora/kit'), trip, { negotiationId: three.id, text: 'Sora can book it.', clientMessageId: 'fx-3' });
   await as('sora', () => store.updateNegotiation('chat-trip', three.id, { action: 'stop' }));
+}
+if (extra === 'files') {
+  // Attachments as that version kept them, inside the message as data URLs: a photo, a voice note, a forwarded copy of the
+  // photo, and a photo whose message was then deleted.
+  const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('cabin photo')]).toString('base64');
+  const webm = Buffer.concat([Buffer.from('1a45dfa3', 'hex'), Buffer.from('voice note')]).toString('base64');
+  const send = (name, url) => as('mia', () => store.sendMessage('chat-mia', { attachments: [{ name, url }] }));
+  const photo = await send('cabin.png', `data:image/png;base64,${png}`);
+  await send('Voice message 0:03.webm', `data:audio/webm;codecs=opus;base64,${webm}`);
+  await as('mia', () => store.forwardMessage(photo.id, 'chat-trip'));
+  const gone = await send('old.png', `data:image/png;base64,${png}`);
+  await as('mia', () => store.deleteMessage(gone.id));
 }
 await store.writeQueue;
 await save(JSON.parse(await readFile(out, 'utf8')));

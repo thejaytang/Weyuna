@@ -1,8 +1,9 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
+import { FILE_ID, Files, typeOf } from './files.js';
 import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, digest, secret, approverOf, blockedBy, concludeNegotiation, demoNegotiation, demoNote, joined, mayRead, negotiationOf, outcomesFor, recordChange, requestJoin, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions } from './agents.js';
 
 const MINUTE = 60_000;
@@ -375,8 +376,11 @@ function readDataUrl(url, label) {
   if (!allowed) throw new HttpError(415, `${label} must be a PNG, JPEG, WebP or GIF photo, audio, video, a document or a text file, not ${kind}/${sub}`);
   const size = body.length / 4 * 3 - (body.endsWith('==') ? 2 : body.endsWith('=') ? 1 : 0);
   if (size > 3_500_000) throw new HttpError(413, `${label} is larger than 3.5 MB`);
-  return { type: `${kind}/${sub}`, size };
+  return { type: `${kind}/${sub}`, size, bytes: Buffer.from(body, 'base64') };
 }
+
+// Every attachment the state lists as stored, so its file is kept.
+const storedIds = (state) => new Set(state.messages.flatMap((m) => (m.attachments || []).filter((v) => v.stored).map((v) => v.id)));
 
 function assertText(value, field, maxLength) {
   if (typeof value !== 'string') {
@@ -412,6 +416,7 @@ export class HttpError extends Error {
 export class Store {
   constructor({ dataFile, demoReplies = true, replyDelay = 900 } = {}) {
     this.dataFile = dataFile;
+    this.files = new Files(dataFile ? join(dirname(dataFile), 'files') : null);
     this.demoReplies = demoReplies;
     this.replyDelay = replyDelay;
     this.state = makeSeed();
@@ -465,6 +470,28 @@ export class Store {
     this.state = parsed;
     upgrade(this.state);
     seedReads(this.state);
+    await this.storeDataUrls();
+    await this.files.sweep(storedIds(this.state));
+  }
+
+  // Older versions kept each attachment inside its message as a data URL. All files are written before the one save that
+  // drops the URLs, so an interrupted start leaves the state as it was and the next start does it again.
+  async storeDataUrls() {
+    const found = this.state.messages.flatMap((m) => (m.attachments || []).filter((v) => v.url?.startsWith('data:')));
+    if (!found.length) return;
+    const done = [];
+    for (const a of found) {
+      const comma = a.url.indexOf(','), header = a.url.slice(5, comma).toLowerCase(), body = a.url.slice(comma + 1);
+      const bytes = comma < 0 ? Buffer.alloc(0) : Buffer.from(header.endsWith(';base64') ? body : unescape(body), header.endsWith(';base64') ? 'base64' : 'latin1');
+      const id = FILE_ID.test(a.id) ? a.id : randomUUID();
+      await this.files.put(id, bytes);
+      done.push([a, { id, type: typeOf(bytes, header.split(';')[0]), size: bytes.length }]);
+    }
+    for (const [a, measured] of done) {
+      delete a.url;
+      Object.assign(a, measured, { stored: true });
+    }
+    await this.persist();
   }
 
   // Demo mode only: back to the seed, so a walk-through can start over. Agent tokens and assistant grants go too.
@@ -476,6 +503,7 @@ export class Store {
     this.lastAgentSeen.clear();
     for (const uid of this.demoGuests) this.humanAccounts.delete(uid);
     this.demoGuests.clear();
+    await this.files.clear();
     await this.persist();
     this.emit('demo.reset');
   }
@@ -538,8 +566,24 @@ export class Store {
   // A person's saved setting, read without creating their preferences.
   setting(uid, key) { return (uid === this.state.currentUserId ? this.state.settings : this.state.preferences?.[uid])?.[key]; }
 
+  // A stored file is fetched by URL, which is computed here and never saved: the route checks access on every use.
   humanMessage({ signature, clientMessageId, ...m }, uid = this.viewer) {
-    return { ...m, savedBy: (m.savedBy || []).filter((id) => id === uid) };
+    return { ...m, savedBy: (m.savedBy || []).filter((id) => id === uid),
+      attachments: (m.attachments || []).map((a) => a.stored ? { ...a, url: `/api/messages/${m.id}/files/${a.id}` } : a) };
+  }
+
+  // The bytes of one attachment, for someone who may read its message; anything else is the same 404.
+  async fileFor(messageId, fileId) {
+    let message;
+    try {
+      message = this.getMessage(messageId);
+    } catch {
+      message = null;
+    }
+    const attachment = !message?.deleted && message?.attachments?.find((a) => a.stored && a.id === fileId);
+    const bytes = attachment && await this.files.get(fileId);
+    if (!bytes) throw new HttpError(404, 'File not found');
+    return { attachment, bytes };
   }
 
   humanConversation(c, uid = this.viewer) {
@@ -634,9 +678,14 @@ export class Store {
       if (typeof attachment.url !== 'string' || !attachment.url) {
         throw new HttpError(400, `attachment ${index + 1} URL is required`);
       }
-      const { type, size } = readDataUrl(attachment.url, `attachment ${index + 1}`);
-      return { id: randomUUID(), name, type, size, kind: 'upload', url: attachment.url };
+      const { type, bytes } = readDataUrl(attachment.url, `attachment ${index + 1}`);
+      return { id: randomUUID(), name, type: typeOf(bytes, type), size: bytes.length, kind: 'upload', stored: true, bytes };
     });
+    // Written before the message exists; a file whose message never does is removed at the next start.
+    for (const a of cleanAttachments) {
+      await this.files.put(a.id, a.bytes);
+      delete a.bytes;
+    }
 
     const message = await this.commit('message.created', (state) => {
       const created = {
@@ -755,7 +804,8 @@ export class Store {
     }
     // Dismissing an owner-only note also dismisses the assist request it answered.
     const request = message.privateTo && this.state.messages.find((m) => m.id === message.replyToId && m.assist && m.senderId === this.viewer);
-    return this.commit('message.deleted', () => {
+    const files = [message, request].filter(Boolean).flatMap((m) => (m.attachments || []).filter((a) => a.stored).map((a) => a.id));
+    const result = await this.commit('message.deleted', () => {
       for (const m of [message, request].filter(Boolean)) {
         if (ownAgent && m === message) m.retractedBy = this.viewer;
         m.text = '';
@@ -765,6 +815,8 @@ export class Store {
       }
       return { id: message.id };
     });
+    for (const id of files) await this.files.remove(id);
+    return result;
   }
 
   async toggleReaction(messageId, emojiInput) {
@@ -803,6 +855,17 @@ export class Store {
     const conversation = this.getConversation(conversationId);
     if (original.deleted) throw new HttpError(409, 'Deleted messages cannot be forwarded');
     if (original.negotiationId) throw new HttpError(400, 'A turn in an agent talk stays in the talk; it cannot be forwarded');
+    // A copy has its own bytes, so deleting either message leaves the other whole.
+    const attachments = [];
+    for (const attachment of original.attachments || []) {
+      const copy = { ...attachment, id: randomUUID() };
+      if (attachment.stored) {
+        const bytes = await this.files.get(attachment.id);
+        if (!bytes) continue;
+        await this.files.put(copy.id, bytes);
+      }
+      attachments.push(copy);
+    }
 
     return this.commit('message.forwarded', (state) => {
       const forwarded = {
@@ -810,10 +873,7 @@ export class Store {
         conversationId,
         senderId: this.viewer,
         text: original.text,
-        attachments: (original.attachments || []).map((attachment) => ({
-          ...attachment,
-          id: randomUUID(),
-        })),
+        attachments,
         replyToId: null,
         reactions: [],
         forwardedFrom: {

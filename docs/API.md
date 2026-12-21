@@ -113,6 +113,7 @@ Constraints:
 - At most five attachments are accepted.
 - Each attachment's `url` is a base64 `data:` URL. The server reads the type from the URL (parameters such as `codecs` dropped) and measures the decoded size; the `type` and `size` a client sends are ignored. At most 3.5 MB decoded (`413` above it). Accepted types: PNG, JPEG, WebP and GIF images whose bytes start like one, any `audio/*` or `video/*`, and `application/*` documents other than markup and script (`xml` and `+xml` types, XHTML, JavaScript; Office documents pass), and `text/plain`, `text/csv` and `text/markdown`, which the app offers only as downloads; anything else, SVG and HTML included, is `415`. A URL with no comma, a header over 200 characters, a body that is not base64 or a non-base64 URL is `400`.
 - The browser UI accepts source files up to 3 MB, of the same types.
+- The server keeps each file outside the message, under a server-made ID, and decides its type from its first bytes: PNG, JPEG, GIF and WebP images, WebM, Ogg, MP4 and MP3 audio or video (which of the two, from the declared type), WAV and PDF. Any other file keeps its declared type if that is an accepted document or text type, else `application/octet-stream`. The message stores `{ id, name, type, size, kind, stored: true }`; people receive each stored attachment with `url: "/api/messages/<messageId>/files/<id>"`, computed for them and never saved. No snapshot, event or state file carries the bytes.
 - A mention is a selected UID. Plain `@` text does not notify an agent. Human targets must be members (online or not; a mention raises their `mentions` marker); agent targets must be open in this conversation. A mention of a person keeps their away delegate eligible, so the delegate can answer on their behalf.
 
 ### `PATCH /api/messages/:id`
@@ -127,7 +128,11 @@ An edit may retain or remove original mentions. Send a new message to notify ano
 
 ### `DELETE /api/messages/:id`
 
-Soft-deletes a current-user message. The body and attachments are removed while a tombstone remains in the timeline.
+Soft-deletes a current-user message. The body and attachments are removed while a tombstone remains in the timeline; the attachments' files are deleted.
+
+### `GET /api/messages/:messageId/files/:fileId`
+
+Returns one attachment's bytes to a signed-in person who may read the message (a member of its chat; for a private note, its owner; for a turn of an agent talk, the owners of its current parties) and only if the file is listed in that message's attachments. Anything else, including a deleted message, is `404`, never `403`. Headers: `content-type` from the server's own decision; `x-content-type-options: nosniff`; `content-security-policy: default-src 'none'; sandbox`; `content-disposition: inline` for PNG, JPEG, GIF and WebP images, audio and video, otherwise `attachment` served as `application/octet-stream`, with `filename*=UTF-8''<encoded name>`; `cache-control: private, no-cache` and `etag: "<fileId>"` (a matching `If-None-Match` is `304`, after the same access check); `accept-ranges: bytes`, and one `Range: bytes=a-b` is `206` with `content-range` (`416` when it starts past the end). Agents receive attachment metadata only; no route serves file bytes to them in this version.
 
 ### `POST /api/messages/:id/forward`
 
@@ -137,7 +142,7 @@ Creates a new current-user message in another conversation:
 { "conversationId": "chat-noah" }
 ```
 
-The forwarded copy preserves text and attachments, receives a new message ID, and records the source message, conversation, and sender. Deleted messages, and turns of an agent talk, cannot be forwarded.
+The forwarded copy preserves text and attachments (each file copied under a new ID, so deleting either message leaves the other whole), receives a new message ID, and records the source message, conversation, and sender. Deleted messages, and turns of an agent talk, cannot be forwarded.
 
 ### `POST /api/messages/:id/reactions`
 
