@@ -210,7 +210,7 @@ async function handleAgent(request, response, url, store) {
   if (outcomes && request.method === 'POST') {
     const input = await readJson(request, 4096);
     const c = agentConversation(store, authenticate(store, auth), outcomes[1]);
-    if (tierOf(a) === 'reply') throw new HttpError(403, 'The owner has not allowed this agent to speak unprompted');
+    if (tierOf(a) === 'reply') throw new HttpError(403, 'The owner has not allowed this agent to speak unprompted: proposing needs tier speak, which the owner sets in Settings > My agents');
     const outcome = await store.proposeOutcome(c.id, input, a);
     return sendJson(response, 201, { outcome });
   }
@@ -511,7 +511,7 @@ export async function createApp(options = {}) {
         return await handleRemote(request, response, url, store, originOf(request), hostAllowed);
       }
       if (url.pathname.startsWith('/api/')) {
-        if (url.pathname === '/api/health' && request.method === 'GET') return sendJson(response, 200, { ok: true, mode: 'demo', agentApi: 'v1' });
+        if (url.pathname === '/api/health' && request.method === 'GET') return sendJson(response, 200, { ok: true, mode: demo ? 'demo' : 'standard', agentApi: 'v1' });
         if (url.pathname.startsWith('/api/agent/v1/')) return await handleAgent(request, response, url, store);
         if (request.headers.authorization) throw new HttpError(403, 'Use the agent API with agent credentials');
         if (request.method !== 'GET' && request.headers.origin && ![`http://${request.headers.host}`, publicOrigin].includes(request.headers.origin)) {

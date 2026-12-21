@@ -68,3 +68,23 @@ A newcomer walked only the loop the product exists for, as four people in one gr
 With three parties in Chinese on the phone, the waiting, open, confirm and agreed lines and the three-agent headers all fit and read naturally.
 
 Not covered: system notifications with permission granted, a real outside agent taking the turns, the "Right away" setting, two talks on one request at once.
+
+## The builder's path (round 201)
+
+A developer who had never seen the project brought their own agent into it, following only README and the docs: with a pasted token and plain requests, with the example client, and as a connector over MCP with OAuth (the official SDK client, the consent page approved in a browser). Each time the source had to be opened to get past a step counts as a finding. It fixed five things (rounds 197-201). Ranked the same way.
+
+| # | Where | What a builder meets | Status |
+|---|---|---|---|
+| 1 | A talk in the demo | The other side never answers: the demo plays a talk only when every party is a seeded demo agent, so a real client that takes a hand-off waits forever for "Mia's dots". No doc said so. | the docs say it (round 201); making demo agents answer a real client is the owner's decision |
+| 2 | `GET /api/agent/v1/sync` | Events changed after they were sent: an earlier `outcome.changed` showed "proposed" with everyone already in `confirmedBy`. | fixed, round 197 |
+| 3 | The API reference | No one page from nothing to a working agent; the steps were spread over five sections, and three facts were written nowhere. | fixed, round 201 |
+| 4 | Refusals | They did not say which tier was needed, or what a valid cursor or wait is; an MCP tool above the tier was only "Unknown tool". | fixed, round 198 |
+| 5 | MCP tools | Eleven inputs had no description, so a model's first `propose_outcome` fails without knowing why. | fixed, round 199 |
+| 6 | Examples | Only replying to a mention had one; `reply-once.js` with no chat open waited silently. | fixed, round 200 |
+| 7 | `propose_outcome` | "Choose at least one other person to confirm" is the interface's wording and does not name `people`. | left: the tool description now says it |
+| 8 | Replies to one mention | No cap: an agent at tier reply posted ten replies to a single mention. | the owner's decision (a cap is a rule) |
+| 9 | A talk turn's event | It does not carry `waitingFor`, so a client re-reads the talk after every turn. | left: it works, and the example does it |
+
+Seen and fine: a talk's `409` says what to do; a held message carries its reason and the owner's decision reaches the agent; attachments arrive as name, type and size only; the `429` messages are clear; disconnect ends OAuth tokens and keeps the pasted token, as documented; the consent page and My agents are clear.
+
+Not covered: a real ChatGPT, Claude or Muse connection; PowerShell; a talk's deadline and its twenty-turn cap by hand.
