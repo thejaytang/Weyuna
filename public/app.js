@@ -1107,11 +1107,11 @@ function renderMessage(message, previousMessage) {
   // so the row keeps just the other way out. Connecting an assistant is offered, never pushed.
   const boxAnswers = awaitsMe(message) && composerAnswers(conversationById(message.conversationId)) === message;
   // A person's own request gets only the way to my agent: answering it myself is just replying.
-  const fromAgent = sender?.type === 'agent';
-  const handoff = awaitsMe(message) && (fromAgent || ownedAgents().length)
+  const fromAgent = sender?.type === 'agent', left = leftTalks().has(message.id);
+  const handoff = awaitsMe(message) && (fromAgent || (ownedAgents().length && !left))
     ? `<div class="handoff">${boxAnswers || !fromAgent ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
         <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`}
-        ${ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>`
+        ${left ? '' : ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>`
           : `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>`}</div>`
     : '';
   // The lock label says it waits for your approval and Send it says what happens, so the line gives only the reason.
@@ -1167,6 +1167,10 @@ function canNegotiate(message) {
       : message.mentions?.includes(me) && app.data.agents.some((a) => a.ownerUid === asker && !a.revoked)) &&
     !c.negotiations?.some((n) => n.topicId === message.id && ['pending', 'open'].includes(n.status));
 }
+
+// Whoever leaves a talk that goes on without them sees no more of it, so Hand off would start a second talk on the same request.
+// This device remembers which requests they left (the server tells them nothing more of that talk); Answer myself stays.
+const leftTalks = (me = app.data.currentUserId) => ((app.leftTalks ??= {})[me] ??= new Set(JSON.parse(localStorage.getItem(`weyuna.left.${me}`) || '[]')));
 
 // A request still waiting on me: not settled by a hand-off and not yet answered by me. A result someone declined settles
 // nothing, so the request comes back as it does after a stop or expiry. People answer a person without tapping Reply, so a
@@ -1225,7 +1229,7 @@ function renderNegotiation(c, n) {
   // also told who stepped out (declined before joining, or stopped their side; they hear of it as unread) and, in its last hour,
   // when it comes back to them. Once everyone who joined has spoken and someone is still invited, it waits for them, not a turn.
   const starter = n.startedBy === me, and = andNames, declined = starter ? [n.declinedBy && t('Declined by {name}', { name: personName(n.declinedBy) }),
-    n.stoppedBy && t('Stopped by {name}', { name: personName(n.stoppedBy) })].filter(Boolean).join(' · ') : '';
+    n.stoppedBy && t('{name} left', { name: personName(n.stoppedBy) })].filter(Boolean).join(' · ') : '';
   const toJoin = invited.length && joined.every((uid) => exchange.some((m) => m.senderId === uid));
   const soon = starter && n.deadline && Date.parse(n.deadline) - Date.now() < 36e5;
   const state = n.status === 'pending' ? [startsAt ? (comers.length > 1 ? t('{names} join {time}', when()) : t('{names} joins {time}', when()))
@@ -1240,6 +1244,8 @@ function renderNegotiation(c, n) {
   announceCard(n.id, outcome ? spokenOutcome(outcome) : state);
   // A request that ended before it opened (taken back, declined, expired) keeps its request line: no agents talked.
   const asked = n.status === 'pending' || (n.approvedBy && !n.openedAt);
+  // Stopping takes out only my side when someone else asked and two others could go on (the server's rule); that is leaving.
+  const leaves = !starter && new Set(owners.filter((o) => o !== me)).size >= 2;
   return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">
     <header><strong>${escapeHtml(asked ? talkRequest(n) : (joined.length > 1 ? joined : n.parties).map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
     ${n.subject ? `<p class="negotiation-summary">${escapeHtml(n.subject)}</p>` : ''}
@@ -1248,7 +1254,7 @@ function renderNegotiation(c, n) {
       ${['pending', 'open'].includes(n.status) && missing.includes(me) ? `<button class="text-button" data-negotiation-action="decline" data-negotiation-id="${escapeHtml(n.id)}">${t("Decline")}</button>
         <button class="primary-button" data-negotiation-action="approve" data-negotiation-id="${escapeHtml(n.id)}">${t("Join")}</button>` : ''}
       ${(n.status === 'open' && joined.some((uid) => uid.split('/')[0] === me)) || (n.status === 'pending' && n.startedBy === me && !missing.includes(me))
-        ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${t("Stop and take over")}</button>` : ''}
+        ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${leaves ? t('Leave') : t('Stop and take over')}</button>` : ''}
       ${n.status === 'concluded' && !outcome && owners.includes(me) && !n.confirmedBy.includes(me) ? `<button class="primary-button" data-negotiation-action="confirm" data-negotiation-id="${escapeHtml(n.id)}">${t("Confirm")}</button>` : ''}
       ${exchange.length ? `<button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>` : ''}
     </div>
@@ -3307,8 +3313,11 @@ function bindStaticEvents() {
     const deal = event.target.closest('[data-negotiation-action]');
     if (deal) return void safely(async () => {
       const c = activeConversation();
-      await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations/${encodeURIComponent(deal.dataset.negotiationId)}`,
-        { method: 'PATCH', body: { action: deal.dataset.negotiationAction } });
+      const { negotiation: n } = await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations/${encodeURIComponent(deal.dataset.negotiationId)}`,
+        { method: 'PATCH', body: { action: deal.dataset.negotiationAction } }), me = app.data.currentUserId;
+      if (n.topicId && !n.parties.some((uid) => uid.split('/')[0] === me)) {
+        localStorage.setItem(`weyuna.left.${me}`, JSON.stringify([...leftTalks().add(n.topicId)]));
+      }
       app.data = await api('/api/bootstrap');
       renderAll();
     });
