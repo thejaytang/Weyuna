@@ -647,7 +647,9 @@ function renderHeader() {
     elements.chatAvatar.append(online);
   }
   elements.chatTitle.textContent = view.title;
-  elements.chatStatus.textContent = presenceLine(conversation) ?? view.status;
+  const live = joinableCall(conversation.id), voice = element('voice-call-button');
+  // A group call I could join says who is in it, where the member count was.
+  elements.chatStatus.textContent = presenceLine(conversation) ?? (live ? t('In the call: {names}', { names: andNames(live.joined.map(personName)) }) : view.status);
   document.title = `${view.title} · Weyuna`;
   syncBadge();
 
@@ -656,7 +658,6 @@ function renderHeader() {
   elements.pinnedStrip.hidden = !waiting.length;
   if (waiting.length) element('pinned-title').textContent = waitingTitle(waiting.length);
   // A call I can join here: the call button reads Join (it joins as the call is) and the video button steps aside.
-  const live = joinableCall(conversation.id), voice = element('voice-call-button');
   voice.disabled = element('video-call-button').disabled = conversation.type === 'channel';
   element('video-call-button').hidden = Boolean(live);
   voice.classList.toggle('is-join', Boolean(live));
@@ -2729,7 +2730,20 @@ function showCallScreen(call, label) {
   camera.classList.toggle('is-active', call.type === 'video');
   camera.setAttribute('aria-pressed', String(call.type === 'video'));
   camera.hidden = call.type !== 'video';
+  renderCallPeople(call);
   renderCallBrief();
+}
+
+// A group call says who is in it, me first, and a screen reader hears who joins or leaves.
+function renderCallPeople(call) {
+  const box = element('call-people'), me = app.data.currentUserId, before = app.call.joined, now = call.joined;
+  const group = conversationById(call.conversationId)?.type === 'group';
+  app.call.joined = now;
+  box.hidden = !group || now.length < 2;
+  box.textContent = andNames([...now].sort((a, b) => (b === me) - (a === me)).map((uid) => (uid === me ? t('You') : personName(uid))));
+  const said = !group || !before ? [] : [...now.filter((uid) => !before.includes(uid) && uid !== me).map((name) => t('{name} joined the call', { name: personName(name) })),
+    ...before.filter((uid) => !now.includes(uid) && uid !== me).map((name) => t('{name} left the call', { name: personName(name) }))];
+  if (said.length) elements.liveRegion.textContent = said.join(' ');
 }
 
 // My agent's brief for the call I am in, beside the call; only I see it.
@@ -2941,6 +2955,7 @@ function syncCall() {
     app.call.peers.delete(uid);
     element('call-videos').querySelector(`[data-peer="${CSS.escape(uid)}"]`)?.remove();
   }
+  renderCallPeople(call);
 }
 
 async function endCall() {

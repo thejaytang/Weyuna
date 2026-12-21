@@ -1576,6 +1576,8 @@ button:disabled {
   letter-spacing: -0.04em;
 }
 
+.call-people { margin:0 0 4px; color:rgb(255 255 255 / 72%); }
+
 .call-timer {
   color: rgb(255 255 255 / 72%);
   font-size: 15px;
