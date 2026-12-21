@@ -1267,9 +1267,11 @@ function renderNegotiation(c, n) {
 const handoffAgent = () => (ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid;
 function startHandoff(message) {
   return void safely(async () => {
-    await api(`/api/conversations/${encodeURIComponent(message.conversationId)}/negotiations`, { method: 'POST', body: { messageId: message.id, agentUid: handoffAgent() } });
+    const { negotiation } = await api(`/api/conversations/${encodeURIComponent(message.conversationId)}/negotiations`, { method: 'POST', body: { messageId: message.id, agentUid: handoffAgent() } });
     app.data = await api('/api/bootstrap');
     renderAll();
+    // The card appears under the request while focus stays in the chat: a screen reader hears its line.
+    elements.liveRegion.textContent = talkRequest(negotiation);
   }, 'Could not hand this off');
 }
 
