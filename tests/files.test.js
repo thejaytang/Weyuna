@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../src/store.js';
-import { Files } from '../src/files.js';
+import { Files, MAX_FILE } from '../src/files.js';
 import { createApp } from '../server.js';
 
 // Photos and files are kept outside the messages and served one by one, only to someone who may read their message.
@@ -24,8 +24,9 @@ async function fixture(t, dataFile) {
   const send = (path, method = 'GET', body, headers = {}) => fetch(base + path, { method,
     headers: { 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body) });
   const people = { nobody: (path, method, body, headers) => send(`/api${path}`, method, body, headers) };
+  const cookies = {};
   for (const uid of Object.keys(keys)) {
-    const cookie = (await send('/api/login', 'POST', { key: keys[uid] })).headers.get('set-cookie').split(';')[0];
+    const cookie = cookies[uid] = (await send('/api/login', 'POST', { key: keys[uid] })).headers.get('set-cookie').split(';')[0];
     people[uid] = (path, method, body, headers = {}) => send(`/api${path}`, method, body, { cookie, ...headers });
   }
   // A photo sent the way clients sent one before uploads: a data URL inside the message.
@@ -35,7 +36,17 @@ async function fixture(t, dataFile) {
     const message = (await r.json()).message;
     return { message, file: message.attachments[0], path: message.attachments[0].url.slice(4) };
   };
-  return { store, base, send, photo, ...people };
+  // As the app sends a file now: its raw bytes first, then a message that names it.
+  const upload = async (who, chat, bytes, { type = 'image/png', name = 'cabin.png' } = {}) => {
+    const r = await fetch(`${base}/api/conversations/${chat}/files`, { method: 'POST', body: bytes,
+      headers: { ...(who && { cookie: cookies[who] }), 'content-type': type, 'x-file-name': encodeURIComponent(name) } });
+    return { status: r.status, body: await r.json() };
+  };
+  const sendIds = async (who, chat, ids) => {
+    const r = await people[who](`/conversations/${chat}/messages`, 'POST', { attachments: ids.map((id) => ({ id })) });
+    return { status: r.status, message: (await r.json()).message };
+  };
+  return { server, store, base, send, photo, upload, sendIds, cookies, ...people };
 }
 
 // A stored file put straight into the state, on a message no person can send files to (a turn, a private note).
@@ -192,4 +203,94 @@ test('a demo reset removes every file', async (t) => {
   await f.store.reset();
   assert.ok(!(await readdir(dir)).includes('files'));
   assert.equal(await f.store.files.get(file.id), null);
+});
+
+test('an upload is raw bytes typed by the server, sent once by its uploader in its chat, and served to the chat', async (t) => {
+  const f = await fixture(t);
+  const up = await f.upload('mia', 'chat-mia', PNG, { type: 'application/pdf', name: 'lake.png' });
+  assert.equal(up.status, 201);
+  assert.deepEqual([up.body.name, up.body.type, up.body.size], ['lake.png', 'image/png', PNG.length]);
+  // Not Ava's to send, nor for another chat.
+  assert.equal((await f.sendIds('ava', 'chat-mia', [up.body.id])).status, 400);
+  assert.equal((await f.sendIds('mia', 'chat-trip', [up.body.id])).status, 400);
+  assert.equal((await f.sendIds('mia', 'chat-mia', [up.body.id, up.body.id])).status, 400);
+  const sent = await f.sendIds('mia', 'chat-mia', [up.body.id]);
+  assert.equal(sent.status, 201);
+  assert.equal((await f.sendIds('mia', 'chat-mia', [up.body.id])).status, 400, 'used once');
+  const r = await f.ava(sent.message.attachments[0].url.slice(4));
+  assert.equal(r.status, 200);
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()), PNG);
+  assert.equal((await f.noah(sent.message.attachments[0].url.slice(4))).status, 404);
+  // Only members upload, only people, only signed in.
+  assert.equal((await f.upload('noah', 'chat-mia', PNG)).status, 404);
+  assert.equal((await f.upload(null, 'chat-mia', PNG)).status, 401);
+  const agent = await fetch(`${f.base}/api/conversations/chat-mia/files`, { method: 'POST', body: PNG, headers: { authorization: `Bearer ${'x'.repeat(43)}` } });
+  assert.equal(agent.status, 403);
+  assert.equal((await f.upload('mia', 'chat-mia', Buffer.alloc(0))).status, 400);
+});
+
+test('an upload over 10 MB is refused while it is read, whether or not it says its length', async (t) => {
+  const f = await fixture(t);
+  assert.equal((await f.upload('mia', 'chat-mia', Buffer.alloc(MAX_FILE + 1))).status, 413);
+  // Sent in chunks with no length, as if it never ended: reading stops past the limit and the connection closes.
+  let sent = 0, read = 0;
+  f.server.on('request', (request) => request.headers['transfer-encoding'] && request.socket.on('close', () => { read = request.socket.bytesRead; }));
+  const body = new ReadableStream({ pull(controller) {
+    if (sent > 20 * MAX_FILE) return controller.close();
+    sent += 65_536;
+    controller.enqueue(new Uint8Array(65_536));
+  } });
+  const r = await fetch(`${f.base}/api/conversations/chat-mia/files`, { method: 'POST', body, duplex: 'half',
+    headers: { cookie: f.cookies.mia, 'content-type': 'application/pdf', 'x-file-name': 'big.pdf' } }).catch(() => null);
+  // The client may see the 413 or only the closed connection, depending on how far its sending got.
+  assert.ok(!r || r.status === 413);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.ok(read > MAX_FILE && read < 2 * MAX_FILE, `the server read ${read} bytes`);
+  assert.equal(f.store.pending.size, 0);
+  assert.equal((await f.upload('mia', 'chat-mia', Buffer.alloc(MAX_FILE, 1), { type: 'application/pdf', name: 'big.pdf' })).status, 201);
+});
+
+test('markup and script are only ever downloads, whatever they claim', async (t) => {
+  const f = await fixture(t);
+  for (const [name, type, bytes] of [['x.png', 'image/png', '<html><script>alert(1)</script></html>'],
+    ['x.svg', 'image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'],
+    ['x.js', 'application/javascript', 'alert(1)'], ['x.html', 'text/html', '<script>alert(1)</script>']]) {
+    const up = await f.upload('mia', 'chat-mia', Buffer.from(bytes), { type, name });
+    assert.equal(up.body.type, 'application/octet-stream', name);
+    const sent = await f.sendIds('mia', 'chat-mia', [up.body.id]);
+    const r = await f.ava(sent.message.attachments[0].url.slice(4));
+    assert.equal(r.headers.get('content-type'), 'application/octet-stream', name);
+    assert.match(r.headers.get('content-disposition'), /^attachment; /, name);
+    assert.equal(r.headers.get('content-security-policy'), "default-src 'none'; sandbox");
+  }
+  // Text files keep their type and are downloads too; a voice note is audio, shown inline.
+  const text = await f.upload('mia', 'chat-mia', Buffer.from('# Cabin'), { type: 'text/markdown', name: 'plan.md' });
+  assert.equal(text.body.type, 'text/markdown');
+  const voice = await f.upload('mia', 'chat-mia', Buffer.concat([Buffer.from('1a45dfa3', 'hex'), Buffer.alloc(40)]), { type: 'audio/webm;codecs=opus', name: 'Voice message 0:03.webm' });
+  assert.equal(voice.body.type, 'audio/webm');
+});
+
+test('a person has at most 10 uploads waiting; each waits an hour, then it is gone', async (t) => {
+  const f = await fixture(t);
+  const ids = [];
+  for (let i = 0; i < 10; i++) ids.push((await f.upload('mia', 'chat-mia', PNG)).body.id);
+  assert.equal((await f.upload('mia', 'chat-mia', PNG)).status, 429);
+  assert.equal((await f.upload('ava', 'chat-mia', PNG)).status, 201, 'the cap is per person');
+  assert.equal((await f.sendIds('mia', 'chat-mia', [ids[0]])).status, 201);
+  assert.equal((await f.upload('mia', 'chat-mia', PNG)).status, 201, 'sending frees a place');
+  f.store.prunePending(Date.now() + 60 * 60_000 + 1);
+  assert.equal(f.store.pending.size, 0);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(await f.store.files.get(ids[1]), null);
+  assert.equal((await f.sendIds('mia', 'chat-mia', [ids[1]])).status, 400);
+});
+
+test('an uploaded name is display text: control characters go, a path stays a name', async (t) => {
+  const f = await fixture(t);
+  const up = await f.upload('mia', 'chat-mia', PNG, { name: '../../x\r\nset-cookie: a=1.png' });
+  assert.equal(up.body.name, '../../xset-cookie: a=1.png');
+  const sent = await f.sendIds('mia', 'chat-mia', [up.body.id]);
+  const r = await f.ava(sent.message.attachments[0].url.slice(4));
+  assert.equal(r.headers.get('set-cookie'), null);
+  assert.equal(decodeURIComponent(r.headers.get('content-disposition').split("''")[1]), '../../xset-cookie: a=1.png');
 });

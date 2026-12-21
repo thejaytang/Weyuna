@@ -3,7 +3,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store, HttpError } from './src/store.js';
-import { INLINE } from './src/files.js';
+import { INLINE, MAX_FILE } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync, tierOf } from './src/agents.js';
 import { VERSIONS, consentInfo, decide, handleMcp, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
 
@@ -31,15 +31,29 @@ function sendJson(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
+// Stops keeping a body once it passes the limit, or before reading at all when its declared length does; Node discards
+// the rest after the answer.
+function readBytes(request, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const tooLarge = () => new HttpError(413, 'Request body is too large');
+    if (Number(request.headers['content-length']) > maxBytes) return reject(tooLarge());
+    const chunks = [];
+    let length = 0;
+    const onData = (chunk) => {
+      length += chunk.length;
+      if (length <= maxBytes) return void chunks.push(chunk);
+      request.off('data', onData);
+      chunks.length = 0;
+      reject(tooLarge());
+    };
+    request.on('data', onData);
+    request.on('end', () => resolve(Buffer.concat(chunks)));
+    request.on('error', reject);
+  });
+}
+
 async function readBody(request, maxBytes) {
-  const chunks = [];
-  let length = 0;
-  for await (const chunk of request) {
-    length += chunk.length;
-    if (length > maxBytes) throw new HttpError(413, 'Request body is too large');
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks).toString('utf8');
+  return (await readBytes(request, maxBytes)).toString('utf8');
 }
 
 async function readJson(request, maxBytes = 5_000_000) {
@@ -330,6 +344,20 @@ async function handleApi(request, response, url, store, session, origin) {
   }
   if (pathname === '/api/search' && method === 'GET') {
     return sendJson(response, 200, store.search(url.searchParams.get('q')));
+  }
+
+  // The raw bytes of one file, before the message that sends it: its type in content-type, its name in x-file-name.
+  const uploadRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/files$/);
+  if (uploadRoute && method === 'POST') {
+    const id = decoded(uploadRoute[1]);
+    store.mayUpload(id);
+    const bytes = await readBytes(request, MAX_FILE).catch((error) => {
+      // The rest of a body too large to keep is not read either: the connection closes after the answer.
+      response.setHeader('connection', 'close');
+      throw error;
+    });
+    const file = await store.upload(id, { bytes, type: request.headers['content-type'], name: decoded(request.headers['x-file-name'] || '') });
+    return sendJson(response, 201, file);
   }
 
   const messageCollection = pathname.match(/^\/api\/conversations\/([^/]+)\/messages$/);

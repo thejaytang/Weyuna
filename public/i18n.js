@@ -95,8 +95,10 @@ export const zh = {
   'Bearer token': '访问令牌', 
   
   'Agent access updated': 'Agent 权限已更新', 'Invalidate the current token for {uid}?': '让 {uid} 的当前令牌失效？',
-  '{name} is typing': '{name} 正在输入', Someone: '对方', 'Choose a file smaller than 3 MB': '请选择小于 3 MB 的文件',
-  'You can send photos (PNG, JPEG, WebP, GIF), audio, video, documents and text files': '可以发送照片（PNG、JPEG、WebP、GIF）、音频、视频、文档和文本文件', 'The file could not be read': '无法读取文件', 'Calls are available in direct messages and groups': '仅支持在私聊和群聊中发起通话',
+  '{name} is typing': '{name} 正在输入', Someone: '对方',
+  'Choose a file smaller than 10 MB': '请选择小于 10 MB 的文件', 'The file is empty': '文件是空的',
+  'Too many files are waiting to be sent. Send them first, or try again in an hour.': '等待发送的文件太多。请先发送，或一小时后再试。',
+  'You can send photos (PNG, JPEG, WebP, GIF), audio, video, documents and text files': '可以发送照片（PNG、JPEG、WebP、GIF）、音频、视频、文档和文本文件', 'Calls are available in direct messages and groups': '仅支持在私聊和群聊中发起通话',
   'Call started': '通话已开始', 'Return to call': '返回通话',
   'Join': '加入', 'Join the call in progress': '加入正在进行的通话', 'Call in progress': '通话进行中',
   'In the call: {names}': '通话中：{names}', '{name} joined the call': '{name} 加入了通话', '{name} left the call': '{name} 离开了通话',

@@ -417,6 +417,9 @@ export class Store {
   constructor({ dataFile, demoReplies = true, replyDelay = 900 } = {}) {
     this.dataFile = dataFile;
     this.files = new Files(dataFile ? join(dirname(dataFile), 'files') : null);
+    // Uploaded files not yet in a message, by ID. shortcut: kept in memory, so a restart drops them and the start-up sweep
+    // removes their files; keep them in the state if uploads must survive a restart.
+    this.pending = new Map();
     this.demoReplies = demoReplies;
     this.replyDelay = replyDelay;
     this.state = makeSeed();
@@ -431,6 +434,7 @@ export class Store {
     this.listeners = new Set();
     this.writeQueue = Promise.resolve();
     this.initialized = false;
+    setInterval(() => this.prunePending(), 60_000).unref();
     setInterval(() => this.remindDue().then(() => this.expireNegotiations()).catch((e) => console.error('Reminders:', e)), 30_000).unref();
   }
 
@@ -503,6 +507,7 @@ export class Store {
     this.lastAgentSeen.clear();
     for (const uid of this.demoGuests) this.humanAccounts.delete(uid);
     this.demoGuests.clear();
+    this.pending.clear();
     await this.files.clear();
     await this.persist();
     this.emit('demo.reset');
@@ -570,6 +575,39 @@ export class Store {
   humanMessage({ signature, clientMessageId, ...m }, uid = this.viewer) {
     return { ...m, savedBy: (m.savedBy || []).filter((id) => id === uid),
       attachments: (m.attachments || []).map((a) => a.stored ? { ...a, url: `/api/messages/${m.id}/files/${a.id}` } : a) };
+  }
+
+  // An upload waits an hour for the message that sends it; a person has at most 10 waiting, so nobody fills the disk unseen.
+  prunePending(now = Date.now()) {
+    for (const [id, p] of this.pending) {
+      if (now - p.at < HOUR) continue;
+      this.pending.delete(id);
+      this.files.remove(id).catch((error) => console.error('Could not remove an unsent file:', error));
+    }
+  }
+
+  mayUpload(conversationId) {
+    this.getConversation(conversationId);
+    this.prunePending();
+    if ([...this.pending.values()].filter((p) => p.uid === this.viewer).length >= 10) {
+      throw new HttpError(429, 'Too many files are waiting to be sent. Send them first, or try again in an hour.');
+    }
+  }
+
+  async upload(conversationId, { bytes, type, name }) {
+    this.mayUpload(conversationId);
+    if (!bytes.length) throw new HttpError(400, 'The file is empty');
+    // The name is only ever shown: control characters go, and it never becomes a path.
+    const file = { id: randomUUID(), name: assertText(String(name).replace(/[\u0000-\u001f\u007f]/g, ''), 'File name', 255),
+      type: typeOf(bytes, String(type || '').split(';')[0].trim().toLowerCase()), size: bytes.length };
+    this.pending.set(file.id, { ...file, uid: this.viewer, conversationId, at: Date.now() });
+    try {
+      await this.files.put(file.id, bytes);
+    } catch (error) {
+      this.pending.delete(file.id);
+      throw error;
+    }
+    return file;
   }
 
   // The bytes of one attachment, for someone who may read its message; anything else is the same 404.
@@ -673,7 +711,17 @@ export class Store {
       throw new HttpError(400, 'Reply target must be a shared message in this conversation');
     }
     const mentions = validateMentions(this, conversation, input.mentions);
+    // An uploaded file is named by its ID, and only its uploader can send it, in the chat it was uploaded to, once.
+    const ids = attachments.map((a) => a?.url === undefined && a?.id);
+    const uploads = ids.filter(Boolean).map((id) => this.pending.get(id));
+    if (uploads.some((p) => p?.uid !== this.viewer || p.conversationId !== conversationId) || new Set(uploads).size < uploads.length) {
+      throw new HttpError(400, 'An attachment is not a file you uploaded to this chat');
+    }
     const cleanAttachments = attachments.map((attachment, index) => {
+      if (ids[index]) {
+        const { id, name, type, size } = this.pending.get(ids[index]);
+        return { id, name, type, size, kind: 'upload', stored: true };
+      }
       const name = assertText(attachment.name, `attachment ${index + 1} name`, 255);
       if (typeof attachment.url !== 'string' || !attachment.url) {
         throw new HttpError(400, `attachment ${index + 1} URL is required`);
@@ -681,8 +729,9 @@ export class Store {
       const { type, bytes } = readDataUrl(attachment.url, `attachment ${index + 1}`);
       return { id: randomUUID(), name, type: typeOf(bytes, type), size: bytes.length, kind: 'upload', stored: true, bytes };
     });
+    for (const p of uploads) this.pending.delete(p.id);
     // Written before the message exists; a file whose message never does is removed at the next start.
-    for (const a of cleanAttachments) {
+    for (const a of cleanAttachments.filter((v) => v.bytes)) {
       await this.files.put(a.id, a.bytes);
       delete a.bytes;
     }

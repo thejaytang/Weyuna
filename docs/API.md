@@ -95,14 +95,7 @@ Creates a message.
   "text": "Hello",
   "mentions": ["mia/dots"],
   "replyToId": "optional-message-id",
-  "attachments": [
-    {
-      "name": "image.png",
-      "type": "image/png",
-      "size": 1234,
-      "url": "data:image/png;base64,..."
-    }
-  ]
+  "attachments": [{ "id": "id-from-an-upload" }]
 }
 ```
 
@@ -111,10 +104,15 @@ Constraints:
 - Text or at least one attachment is required.
 - Text is limited to 4,000 characters.
 - At most five attachments are accepted.
-- Each attachment's `url` is a base64 `data:` URL. The server reads the type from the URL (parameters such as `codecs` dropped) and measures the decoded size; the `type` and `size` a client sends are ignored. At most 3.5 MB decoded (`413` above it). Accepted types: PNG, JPEG, WebP and GIF images whose bytes start like one, any `audio/*` or `video/*`, and `application/*` documents other than markup and script (`xml` and `+xml` types, XHTML, JavaScript; Office documents pass), and `text/plain`, `text/csv` and `text/markdown`, which the app offers only as downloads; anything else, SVG and HTML included, is `415`. A URL with no comma, a header over 200 characters, a body that is not base64 or a non-base64 URL is `400`.
-- The browser UI accepts source files up to 3 MB, of the same types.
+- An attachment is `{ "id" }` from `POST /api/conversations/:id/files` below: only the person who uploaded it, in the chat it was uploaded to, and only once (`400` otherwise).
+- The older form, still accepted, is `{ "name", "url" }` with a base64 `data:` URL. The server reads the type from the URL (parameters such as `codecs` dropped) and measures the decoded size; the `type` and `size` a client sends are ignored. At most 3.5 MB decoded (`413` above it). Accepted types: PNG, JPEG, WebP and GIF images whose bytes start like one, any `audio/*` or `video/*`, and `application/*` documents other than markup and script (`xml` and `+xml` types, XHTML, JavaScript; Office documents pass), and `text/plain`, `text/csv` and `text/markdown`, which the app offers only as downloads; anything else, SVG and HTML included, is `415`. A URL with no comma, a header over 200 characters, a body that is not base64 or a non-base64 URL is `400`.
+- The browser UI uploads files up to 10 MB: PNG, JPEG, WebP and GIF photos, audio, video, documents and text files; it refuses others before sending.
 - The server keeps each file outside the message, under a server-made ID, and decides its type from its first bytes: PNG, JPEG, GIF and WebP images, WebM, Ogg, MP4 and MP3 audio or video (which of the two, from the declared type), WAV and PDF. Any other file keeps its declared type if that is an accepted document or text type, else `application/octet-stream`. The message stores `{ id, name, type, size, kind, stored: true }`; people receive each stored attachment with `url: "/api/messages/<messageId>/files/<id>"`, computed for them and never saved. No snapshot, event or state file carries the bytes.
 - A mention is a selected UID. Plain `@` text does not notify an agent. Human targets must be members (online or not; a mention raises their `mentions` marker); agent targets must be open in this conversation. A mention of a person keeps their away delegate eligible, so the delegate can answer on their behalf.
+
+### `POST /api/conversations/:id/files`
+
+Uploads one file for a message to come, as raw bytes (no JSON, no base64): its type in `content-type`, its name percent-encoded in `x-file-name` (control characters are removed; the name is only ever display text). Returns `201 { id, name, type, size }`, with the type decided by the server as above: markup and script, SVG and HTML included, are kept as `application/octet-stream` and only ever offered as downloads. Only a signed-in member of the chat may upload (`404` otherwise). Errors: `413` over 10 MB (reading stops there, and the connection closes), `400` for an empty body or no name, `429` when the person already has 10 uploads waiting. An upload not sent within an hour is removed.
 
 ### `PATCH /api/messages/:id`
 

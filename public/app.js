@@ -421,14 +421,16 @@ function richText(text, mentions = []) {
 
 async function api(path, options = {}) {
   const headers = new Headers(options.headers || {});
-  if (options.body && !(options.body instanceof FormData)) {
+  // A file goes as its own bytes; anything else as JSON.
+  const raw = options.body instanceof FormData || options.body instanceof Blob;
+  if (options.body && !raw) {
     headers.set('content-type', 'application/json');
   }
   // The browser's own words for a lost connection ("Failed to fetch", "Load failed") never reach the person.
   const response = await fetch(path, {
     ...options,
     headers,
-    body: options.body && !(options.body instanceof FormData) ? JSON.stringify(options.body) : options.body,
+    body: options.body && !raw ? JSON.stringify(options.body) : options.body,
   }).catch(() => { throw Object.assign(new Error('Could not reach Weyuna. Check the connection and try again.'), { offline: true }); });
   const isJson = response.headers.get('content-type')?.includes('application/json');
   const data = isJson ? await response.json() : null;
@@ -1478,7 +1480,7 @@ async function selectConversation(conversationId, { messageId = null, scroll = t
   app.messageSearch = '';
   app.replyToId = null;
   app.editingMessageId = null;
-  app.attachment = null;
+  dropAttachment();
   elements.messageInput.value = '';
   elements.messageInput.style.height = '';
   elements.messageSearch.value = '';
@@ -2330,6 +2332,12 @@ async function submitMessage() {
   pruneMentions();
   if (!text && !app.attachment) return;
   elements.sendButton.disabled = true;
+  // The file went up when it was chosen; Send names it once it is there.
+  const uploaded = !app.editingMessageId && app.attachment && await app.attachment.upload;
+  if (!text && !uploaded && !app.editingMessageId) {
+    elements.sendButton.disabled = false;
+    return;
+  }
   if (app.editingMessageId) {
     const result = await safely(
       () =>
@@ -2353,7 +2361,7 @@ async function submitMessage() {
             text,
             replyToId: app.replyToId || composerAnswers(conversation)?.id || null,
             mentions: [...app.mentions],
-            attachments: app.attachment ? [app.attachment] : [],
+            attachments: uploaded ? [{ id: uploaded.id }] : [],
           },
         }),
       'Could not send the message',
@@ -2377,8 +2385,7 @@ async function submitMessage() {
   hideMentionPicker();
   elements.messageInput.style.height = '';
   app.replyToId = null;
-  app.attachment = null;
-  elements.fileInput.value = '';
+  dropAttachment();
   renderComposerBanner();
   elements.messageInput.focus();
   requestAnimationFrame(scrollToLatest);
@@ -2657,32 +2664,46 @@ async function applyAgentAction(body) {
   element('new-agent-token').select();
 }
 
+// A chosen file goes up at once as its own bytes; the composer shows the local copy meanwhile.
+function stageAttachment(blob, name, type) {
+  const conversation = activeConversation();
+  const attachment = { name, type, size: blob.size, url: URL.createObjectURL(blob) };
+  attachment.upload = api(`/api/conversations/${encodeURIComponent(conversation.id)}/files`, {
+    method: 'POST', body: blob, headers: { 'content-type': type, 'x-file-name': encodeURIComponent(name) },
+  }).catch((error) => {
+    if (app.attachment === attachment) {
+      dropAttachment();
+      renderComposerBanner();
+    }
+    showToast(error.status === 413 ? 'Choose a file smaller than 10 MB' : error.message, 'error');
+    return null;
+  });
+  return attachment;
+}
+
+function dropAttachment() {
+  if (app.attachment) URL.revokeObjectURL(app.attachment.url);
+  app.attachment = null;
+  elements.fileInput.value = '';
+}
+
 function handleAttachment(file) {
   if (!file) return;
-  if (file.size > 3_000_000) {
-    showToast('Choose a file smaller than 3 MB', 'error');
+  if (file.size > 10 * 1024 * 1024) {
+    showToast('Choose a file smaller than 10 MB', 'error');
     return;
   }
-  // What the server accepts (readDataUrl in src/store.js): these photos, audio, video, documents that are not markup or script,
-  // and plain text. A file the browser cannot type (an .md on some systems) goes as a document, which is only ever a download.
+  // What the app sends: these photos, audio, video, documents that are not markup or script, and plain text. A file the
+  // browser cannot type (an .md on some systems) goes as a document, which is only ever a download.
   const type = file.type || 'application/octet-stream';
   const supported = /^(image\/(png|jpeg|jpg|webp|gif)|audio\/|video\/|application\/|text\/(plain|csv|markdown)$)/i.test(type) && !/[/+]xml$|xhtml|javascript|ecmascript/i.test(type);
   if (!supported) {
     showToast('You can send photos (PNG, JPEG, WebP, GIF), audio, video, documents and text files', 'error');
     return;
   }
-  const reader = new FileReader();
-  reader.onerror = () => showToast('The file could not be read', 'error');
-  reader.onload = () => {
-    app.attachment = {
-      name: file.name,
-      type,
-      size: file.size,
-      url: reader.result,
-    };
-    renderComposerBanner();
-  };
-  reader.readAsDataURL(file.type ? file : new Blob([file], { type }));
+  dropAttachment();
+  app.attachment = stageAttachment(file, file.name, type);
+  renderComposerBanner();
 }
 
 async function startRecording() {
@@ -2703,7 +2724,7 @@ async function startRecording() {
   app.recordingTimer = setInterval(() => {
     const elapsed = Math.floor((Date.now() - app.recording.startedAt) / 1000);
     elements.recordingTime.textContent = formatDuration(elapsed);
-    // Attachments are capped at 3.5 MB; five minutes of speech stays well below it.
+    // Files are capped at 10 MB; five minutes of speech stays well below it.
     if (elapsed >= 300) stopRecording({ send: true });
   }, 250);
   renderComposerBanner();
@@ -2717,12 +2738,9 @@ function stopRecording({ send = false } = {}) {
     stream.getTracks().forEach((track) => track.stop());
     if (!send) return;
     const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-    const reader = new FileReader();
-    reader.onload = () => {
-      app.attachment = { name: `${t('Voice message')} ${formatDuration(elapsed)}.webm`, type: blob.type.split(';')[0], size: blob.size, url: reader.result };
-      submitMessage();
-    };
-    reader.readAsDataURL(blob);
+    dropAttachment();
+    app.attachment = stageAttachment(blob, `${t('Voice message')} ${formatDuration(elapsed)}.webm`, blob.type.split(';')[0]);
+    submitMessage();
   };
   recorder.stop();
   clearInterval(app.recordingTimer);
@@ -3224,8 +3242,7 @@ function bindStaticEvents() {
   elements.fileInput.addEventListener('change', () => handleAttachment(elements.fileInput.files[0]));
   elements.attachmentPreview.addEventListener('click', (event) => {
     if (event.target.closest('#remove-attachment')) {
-      app.attachment = null;
-      elements.fileInput.value = '';
+      dropAttachment();
       renderComposerBanner();
     }
   });
