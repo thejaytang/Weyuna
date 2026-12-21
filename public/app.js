@@ -1106,14 +1106,16 @@ function renderMessage(message, previousMessage) {
   // Where the box already answers the request ("Answer Mia's dots..."), "is asking you" and Answer myself would only repeat it,
   // so the row keeps just the other way out. Connecting an assistant is offered, never pushed.
   const boxAnswers = awaitsMe(message) && composerAnswers(conversationById(message.conversationId)) === message;
-  // A person's own request gets only the way to my agent: answering it myself is just replying.
-  const fromAgent = sender?.type === 'agent';
-  const handoff = awaitsMe(message) && (fromAgent || ownedAgents().length)
-    ? `<div class="handoff">${boxAnswers || !fromAgent ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
-        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`}
-        ${ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>`
-          : `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>`}</div>`
-    : '';
+  // A person's own request gets only the way to my agent: answering it myself is just replying. Past my three hand-offs in
+  // this chat the server would refuse one more, so the offer steps aside and answering myself stays.
+  const fromAgent = sender?.type === 'agent', waits = awaitsMe(message);
+  const asks = waits && fromAgent && !boxAnswers ? `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
+        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>` : '';
+  const offer = !waits ? ''
+    : ownedAgents().length ? (handoffsUsed(conversationById(message.conversationId)) < 3 ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>` : '')
+    : fromAgent ? `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>` : '';
+  const handoff = asks || offer ? `<div class="handoff">${asks}
+        ${offer}</div>` : '';
   // The lock label says it waits for your approval and Send it says what happens, so the line gives only the reason.
   const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('It contains {reason}.', { reason: t(message.held.reason) }))}</span>
       <button class="text-button" data-held="discard" data-message-id="${id}">${t('Discard')}</button>
@@ -1258,6 +1260,10 @@ function renderNegotiation(c, n) {
 // One tap hands a request to my agent. The card that appears says whose turn it is and when it comes back, and offers Stop.
 // shortcut: always the away delegate (or first agent) and 24 hours; bring back a choice if people ask for other agents or deadlines.
 const handoffAgent = () => (ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid;
+// My hand-offs in a chat that count against the server's three: still going on, or handed off within the hour. A talk names who
+// asked for it; one saved before it did tells by its first party (see talksAskedBy in src/store.js).
+const handoffsUsed = (c) => (c.negotiations || []).filter((n) => (n.askedBy ?? (n.parties[0].split('/')[0] === n.startedBy ? n.parties[0] : n.startedBy)) === app.data.currentUserId &&
+  (['pending', 'open'].includes(n.status) || Date.parse(n.at) > Date.now() - 36e5)).length;
 function startHandoff(message) {
   return void safely(async () => {
     await api(`/api/conversations/${encodeURIComponent(message.conversationId)}/negotiations`, { method: 'POST', body: { messageId: message.id, agentUid: handoffAgent() } });

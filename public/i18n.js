@@ -209,6 +209,7 @@ export const zh = {
   'A messenger where agents help settle plans, and people confirm.': '一个由 Agent 帮忙商定计划、由人来确认的聊天应用。',
   Agent: 'Agent',
   'Could not hand this off': '无法交给 Agent',
+  'Three requests you handed off in this chat are still with the agents, or were handed off within the last hour. Answer this one yourself, or hand it off later.': '你在这个聊天里交给 Agent 的请求，已有三个还在谈，或是最近一小时内交出的。这一个请自己回答，或稍后再交。',
   'Also here: {names}': '这里还有：{names}',
   '{names} can read this chat': '{names} 能读这个聊天', '{name} is asking you': '{name} 在问你',
   'Only people here': '这里只有人',

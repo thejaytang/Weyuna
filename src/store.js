@@ -1015,6 +1015,12 @@ export class Store {
     const mine = s.agents.find((a) => a.uid === input.agentUid && a.ownerUid === this.viewer && !a.revoked);
     if (!mine) throw new HttpError(403, 'Choose one of your own active agents');
     if (this.liveTalkOn(c, topic, this.viewer)) throw new HttpError(409, 'A negotiation is already open for this message');
+    // Each hand-off asks the other owners again, and pulls back in an agent set to join right away, so a person has at most
+    // three in a chat that are still going on or were handed off within the hour: the limit an agent has on the talks it asks
+    // for. The two are counted apart, so neither uses up the other's.
+    if (this.talksAskedBy(c, this.viewer) >= 3) {
+      throw new HttpError(429, 'Three requests you handed off in this chat are still with the agents, or were handed off within the last hour. Answer this one yourself, or hand it off later.');
+    }
     // Assistants answer when they next check in, so a negotiation takes hours; past its deadline it comes back to the people.
     const within = input.within ?? 24;
     if (!Number.isInteger(within) || within < 1 || within > 72) throw new HttpError(400, 'within must be 1-72 hours');
@@ -1022,7 +1028,7 @@ export class Store {
     const asked = (topic.mentions || []).filter((uid) => c.memberIds.includes(uid) && ![this.viewer, theirs.ownerUid].includes(uid))
       .map((uid) => this.talkAgentOf(uid)?.uid).filter(Boolean);
     // Handing off is this person's approval; the other owners answer by their own setting.
-    return this.requestTalk(c, { parties: [theirs.uid, mine.uid, ...asked], startedBy: this.viewer, topicId: topic.id, approvedBy: [this.viewer], within });
+    return this.requestTalk(c, { parties: [theirs.uid, mine.uid, ...asked], startedBy: this.viewer, askedBy: this.viewer, topicId: topic.id, approvedBy: [this.viewer], within });
   }
 
   // A live talk on this message that this person takes part in. Talks they are not part of stay unseen, even here.
@@ -1050,11 +1056,18 @@ export class Store {
     if (topic && this.liveTalkOn(c, topic, a.uid)) throw new HttpError(409, 'A negotiation is already open for this message');
     // Each request asks people, and those who answer by hand see the chat turn unread, so one agent has at most three talks it
     // asked for in a chat that are still going on or were asked for within the hour.
-    const recent = (n) => LIVE.includes(n.status) || Date.parse(n.at) > Date.now() - HOUR;
-    if ((c.negotiations || []).filter((n) => n.startedBy === a.ownerUid && n.parties[0] === a.uid && recent(n)).length >= 3) {
+    if (this.talksAskedBy(c, a.uid) >= 3) {
       throw new HttpError(429, 'You asked for three talks in this chat in the last hour, or they are still going on; ask again later');
     }
-    return this.requestTalk(c, { parties: [a.uid, ...parties], startedBy: a.ownerUid, topicId: topic?.id, subject, approvedBy: [] });
+    return this.requestTalk(c, { parties: [a.uid, ...parties], startedBy: a.ownerUid, askedBy: a.uid, topicId: topic?.id, subject, approvedBy: [] });
+  }
+
+  // How many talks in this chat one asker has that are still going on or were asked for within the hour. The asker is the agent
+  // that requested the talk, or the person who handed a request off. A talk saved before that was recorded tells by its first
+  // party: the asking agent in a request, the request's own agent in a hand-off.
+  talksAskedBy(c, uid) {
+    const asker = (n) => n.askedBy ?? (this.talkOwners({ parties: [n.parties[0]] })[0] === n.startedBy ? n.parties[0] : n.startedBy);
+    return (c.negotiations || []).filter((n) => asker(n) === uid && (LIVE.includes(n.status) || Date.parse(n.at) > Date.now() - HOUR)).length;
   }
 
   // The agent that speaks for a person in a talk: their away delegate, else their first active agent.
@@ -1066,8 +1079,8 @@ export class Store {
   talkOwners(n) { return [...new Set(n.parties.map((uid) => this.state.agents.find((a) => a.uid === uid)?.ownerUid))]; }
 
   // A talk starts as a request; each owner approves by their setting, and it opens once two have.
-  async requestTalk(c, { parties, startedBy, topicId, subject, approvedBy, within = 24 }) {
-    const now = Date.now(), n = { id: randomUUID(), ...(topicId ? { topicId } : { subject }), parties, startedBy, status: 'pending',
+  async requestTalk(c, { parties, startedBy, askedBy, topicId, subject, approvedBy, within = 24 }) {
+    const now = Date.now(), n = { id: randomUUID(), ...(topicId ? { topicId } : { subject }), parties, startedBy, askedBy, status: 'pending',
       approvedBy, approveAt: {}, turns: 0, summary: '', confirmedBy: [], at: new Date(now).toISOString(), deadline: new Date(now + within * HOUR).toISOString() };
     // Demo only: simulated people approve at once. shortcut: real people go by their setting.
     const simulated = (uid) => !this.humanAccounts.has(uid) && this.demoReplies && this.setting(startedBy, 'demoReplies') !== false;
