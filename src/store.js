@@ -979,6 +979,8 @@ export class Store {
 
   async startNegotiation(id, input) {
     const c = this.getConversation(id), s = this.state;
+    // A person can mention someone in a channel, where no agent is ever opened and nothing is agreed; nothing there is handed off.
+    if (c.type === 'channel') throw new HttpError(400, 'Agents are supported in direct chats and groups');
     // Only a message the whole chat reads: a turn or a private note would hand its text to the new talk's agents.
     const topic = s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
     // A request comes from another person's agent, or from a person who mentions whoever they ask; their own agent then speaks

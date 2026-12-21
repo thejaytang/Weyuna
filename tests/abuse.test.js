@@ -640,6 +640,19 @@ test('nobody is asked for a person whose only agent is revoked, and an agent rev
   assert.equal(f.chat().negotiations.find((v) => v.id === n.id).status, 'stopped');
 });
 
+test('nothing is handed off in a channel: a mention there asks a person, and agents and what they agree stay in direct chats and groups', async (t) => {
+  const f = await fixture(t);
+  await f.create('ava', 'pip');
+  // Design Dispatch is a channel with Ava, Mia, Sora and Nina. Mia, who has agents, asks Ava there in her own words.
+  const ask = await say(f, 'mia', 'Ava, can you review the next issue?', ['ava'], 'channel-design');
+  assert.equal((await handOff(f, 'ava', ask.id, 'ava/pip', 'channel-design')).status, 400);
+  const channel = f.store.state.conversations.find((c) => c.id === 'channel-design');
+  assert.ok(!channel.negotiations?.length && !channel.outcomes?.length);
+  // The same request in the chat the two share is handed off as before.
+  const direct = await say(f, 'mia', 'Ava, can you review the next issue?', ['ava'], 'chat-mia');
+  assert.equal((await handOff(f, 'ava', direct.id, 'ava/pip', 'chat-mia')).status, 201);
+});
+
 // Calls: the line a call leaves and the recap drafts after it come from the server's own record of who joined and when.
 test("a call's times and people are the server's own: no request sets them, nobody outside the chat or after its end joins, and only those who were on it are asked for a recap", async (t) => {
   const f = await fixture(t), a = await cast(f);
