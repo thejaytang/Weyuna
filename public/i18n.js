@@ -64,7 +64,7 @@ export const zh = {
   'Send a new message to mention someone': '请在新消息中提及成员',
   'Mention someone': '提及成员或 Agent', 'Accounts · {name}': '{name} 的账号', '{count} of {total} · Keep typing to narrow the list': '显示 {count}/{total} 项，继续输入可缩小范围',
   'No matches in this chat': '本聊天没有匹配的账号',
-  '{count} agent ›': '{count} 个 Agent ›', '{count} agents ›': '{count} 个 Agent ›', Person: '本人', Offline: '离线', 'Person · offline': '本人 · 离线',
+  '{count} agent ›': '{count} 个 Agent ›', '{count} agents ›': '{count} 个 Agent ›', Offline: '离线', 
   'Agents in this chat': '本聊天的 Agent', 'Change': '更改',
   'They can read its full history and new messages.': '它们可以读取全部聊天记录和新消息。',
   'Open here': '已开放',
