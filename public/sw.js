@@ -1,7 +1,7 @@
 // Keeps the app shell (pages, scripts, styles, icons) available offline, so Weyuna opens like an installed app.
 // Nothing dynamic is cached: /api, /mcp and /oauth answers carry private messages and must be current.
 const CACHE = 'weyuna-shell-v1';
-const SHELL = ['/', '/styles.css', '/app.js', '/chat-view.js', '/i18n.js', '/voice.js', '/platform.js', '/manifest.webmanifest', '/assets/mark.svg'];
+const SHELL = ['/', '/styles.css', '/app.js', '/chat-view.js', '/i18n.js', '/voice.js', '/platform.js', '/theme.js', '/manifest.webmanifest', '/assets/mark.svg'];
 const isShell = (url) => url.pathname === '/' || /\.(html|js|css|svg|png|webmanifest)$/.test(url.pathname);
 
 self.addEventListener('install', (event) => {

@@ -1398,14 +1398,8 @@ function applyPreferences() {
     }
     renderComposerBanner();
   }
-  const theme = app.data.settings.theme || 'system';
-  const dark =
-    theme === 'dark' ||
-    (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', dark ? '#141412' : '#f7f6f3');
+  localStorage.setItem('weyuna.theme', app.data.settings.theme || 'system');
+  window.applyTheme();
 }
 
 // Re-rendering the list, the messages or the agent strip replaces the focused control. Put focus back on its replacement
@@ -3324,6 +3318,7 @@ function bindStaticEvents() {
     if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
       await api('/api/logout', { method: 'POST' });
       localStorage.removeItem('weyuna.key');
+      localStorage.removeItem('weyuna.theme');
       location.reload();
     });
     if (event.target.closest('[data-my-agents]')) return openMyAgents();
