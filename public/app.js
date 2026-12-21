@@ -498,7 +498,10 @@ function renderConversationRow(conversation, hit) {
   // confirm, else a talk I am asked to approve (the order notifications use). The chat open beside the list already says it.
   const waiting = hit || active ? 0 : waitingOnMe(conversation).length;
   const talk = !hit && !active && !waiting && talkWaitingOnMe(conversation);
-  const decision = waiting ? waitingTitle(waiting) : talk ? talkRequest(talk) : '';
+  // A talk that started without me still waits on me to join late; the row says so, as its card does, not that it is only asked for.
+  const decision = waiting ? waitingTitle(waiting) : !talk ? '' : talk.status === 'open'
+    ? t('{names} not joined yet', { names: andNames(talk.parties.filter((uid) => uid.split('/')[0] === app.data.currentUserId).map(agentLabel)) })
+    : talkRequest(talk);
   // My own message is marked by its read tick, so it needs no "You:" as well.
   const mine = !decision && message?.senderId === app.data.currentUserId;
   const senderPrefix = message?.senderId && !mine && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
