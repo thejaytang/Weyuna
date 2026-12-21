@@ -1,6 +1,6 @@
 # Product Review and Simulated Tests (2026-12-10)
 
-A product-manager review of the prototype after M0-M6, the changes made in response, and how they were tested. No real people took part: every test is a scripted simulation in a browser.
+A product-manager review of the prototype after M0-M6, the changes made in response, and how they were tested. No real people took part: every test is a scripted simulation in a browser. It was written on 2026-12-10; later rounds changed several of the changes it lists (the guide has six steps, and a hand-off starts in one tap with the 24-hour default), and `PROJECT_STATE.md` has the current state.
 
 ## 1. Verdict
 
@@ -33,7 +33,7 @@ The response narrows the product to one wedge: **small groups and pairs coordina
 
 | Item | Status |
 |---|---|
-| Real accounts (email or phone verification, recovery, rate limits) | Open. The invite flow has a `shortcut:` comment where a rate limit goes |
+| Real accounts (email or phone verification, recovery, rate limits) | Open. New accounts have one cap for the whole server, 30 an hour |
 | Web Push when Weyuna is closed; native shells for the stores | Open |
 | End-to-end encryption | Open. Agents must read a chat to help in it, so a chat cannot be end-to-end encrypted and readable by a server-side agent at once. Settings > Privacy now says what agents can read and that this version is not end-to-end encrypted. See [PRODUCT_PLAN.md](./PRODUCT_PLAN.md#8-open-decisions) |
 | Metrics | Done (local): a north star and guardrails, computed on request (Section 3.4) |

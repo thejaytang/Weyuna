@@ -510,7 +510,7 @@ export async function createApp(options = {}) {
         return await handleRemote(request, response, url, store, originOf(request), hostAllowed);
       }
       if (url.pathname.startsWith('/api/')) {
-        if (url.pathname === '/api/health' && request.method === 'GET') return sendJson(response, 200, { ok: true, mode: 'demo', agentApi: 'v1' });
+        if (url.pathname === '/api/health' && request.method === 'GET') return sendJson(response, 200, { ok: true, mode: demo ? 'demo' : 'standard', agentApi: 'v1' });
         if (url.pathname.startsWith('/api/agent/v1/')) return await handleAgent(request, response, url, store);
         if (request.headers.authorization) throw new HttpError(403, 'Use the agent API with agent credentials');
         if (request.method !== 'GET' && request.headers.origin && ![`http://${request.headers.host}`, publicOrigin].includes(request.headers.origin)) {

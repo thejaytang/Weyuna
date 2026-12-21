@@ -42,6 +42,10 @@ after(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
+test('health says which mode the server runs in', async () => {
+  assert.deepEqual(await (await request('/api/health')).json(), { ok: true, mode: 'standard', agentApi: 'v1' });
+});
+
 test('serves the app shell and complete demo bootstrap data', async () => {
   const page = await request('/');
   assert.equal(page.status, 200);

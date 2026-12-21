@@ -1125,7 +1125,7 @@ export class Store {
 
   // Demo only: the guide's three-way step. Leo's agent asks Mia and Sora who brings what, and Sora gets an agent if she has none.
   // From here on the person running the demo plays Sora too: nothing simulated approves, confirms or replies for her, so her card
-  // waits for her Approve or Decline, and Settings > Demo can switch to her. shortcut: one scene; reset the demo to play it again.
+  // waits for her Join or Decline, and Settings > Demo can switch to her. shortcut: one scene; reset the demo to play it again.
   async demoThreeWay() {
     const s = this.state, c = s.conversations.find((v) => v.id === 'chat-trip' && v.memberIds.includes('sora'));
     if (!c) throw new HttpError(404, 'Reset the demo to try this again');

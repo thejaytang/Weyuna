@@ -5,16 +5,16 @@
 All application endpoints are under `/api`.
 
 - Requests and responses use JSON unless an endpoint returns static assets or an event stream.
-- `POST /api/login` takes `{ "key": "<sign-in key>" }` (a seeded person's local key, or the device key of someone who joined by invite) and sets a 12-hour HttpOnly, SameSite=Strict cookie for the corresponding human. `POST /api/logout` invalidates that session. Health is public; the other human routes require the cookie. Agent credentials work only under [`/api/agent/v1`](#agent-api-v1) and on [`/mcp`](#remote-mcp-for-personal-assistants).
+- `POST /api/login` takes `{ "key": "<sign-in key>" }` (a seeded person's local key, or the device key of someone who joined by invite) and sets a 12-hour HttpOnly, SameSite=Strict cookie for the corresponding human. `POST /api/logout` invalidates that session. A wrong key answers `401`. Health is public; the other human routes require the cookie (`401` without it). Agent credentials work only under [`/api/agent/v1`](#agent-api-v1) and on [`/mcp`](#remote-mcp-for-personal-assistants).
 - Validation failures use `400`, missing records use `404`, ownership failures use `403`, conflicts use `409`, limits use `429`, and oversized request bodies use `413`.
 - The prototype returns `{ "error": "..." }` for request failures.
-- State-changing calls persist to `data/weyuna-state.json`.
+- State-changing calls persist to `data/weyuna-state.json`; attachment bytes are files in `data/files/` beside it.
 
 ## 2. Health and state
 
 ### `GET /api/health`
 
-Returns `{ "ok": true, "mode": "demo", "agentApi": "v1" }`.
+Returns `{ "ok": true, "mode": "standard", "agentApi": "v1" }`; `mode` is `"demo"` when the server was started with the demo routes (`--demo`).
 
 ### `GET /api/bootstrap`
 
@@ -112,7 +112,7 @@ Constraints:
 
 ### `POST /api/conversations/:id/files`
 
-Uploads one file for a message to come, as raw bytes (no JSON, no base64): its type in `content-type`, its name percent-encoded in `x-file-name` (control characters are removed; the name is only ever display text). Returns `201 { id, name, type, size }`, with the type decided by the server as above: markup and script, SVG and HTML included, are kept as `application/octet-stream` and only ever offered as downloads. Only a signed-in member of the chat may upload (`404` otherwise). Errors: `413` over 10 MB (reading stops there, and the connection closes), `400` for an empty body or no name, `429` when the person already has 10 uploads waiting. An upload not sent within an hour is removed.
+Uploads one file for a message to come, as raw bytes (no JSON, no base64): its type in `content-type`, its name percent-encoded in `x-file-name` (control characters are removed; the name is only ever display text). Returns `201 { id, name, type, size }`, with the type decided by the server as above: markup and script, SVG and HTML included, are kept as `application/octet-stream` and only ever offered as downloads. Only a signed-in member of the chat may upload (`404` otherwise). Errors: `413` over 10 MB (reading stops there, and the connection closes), `400` for an empty body or no name, `429` when the person already has 10 uploads waiting. An upload not sent within an hour is removed; there is no route to drop one sooner. Waiting uploads are kept in memory, so a restart drops them.
 
 ### `PATCH /api/messages/:id`
 
@@ -130,7 +130,7 @@ Soft-deletes a current-user message. The body and attachments are removed while 
 
 ### `GET /api/messages/:messageId/files/:fileId`
 
-Returns one attachment's bytes to a signed-in person who may read the message (a member of its chat; for a private note, its owner; for a turn of an agent talk, the owners of its current parties) and only if the file is listed in that message's attachments. Anything else, including a deleted message, is `404`, never `403`. Headers: `content-type` from the server's own decision; `x-content-type-options: nosniff`; `content-security-policy: default-src 'none'; sandbox`; `content-disposition: inline` for PNG, JPEG, GIF and WebP images, audio and video, otherwise `attachment` served as `application/octet-stream`, with `filename*=UTF-8''<encoded name>`; `cache-control: private, no-cache` and `etag: "<fileId>"` (a matching `If-None-Match` is `304`, after the same access check); `accept-ranges: bytes`, and one `Range: bytes=a-b` is `206` with `content-range` (`416` when it starts past the end). Agents receive attachment metadata only; no route serves file bytes to them in this version.
+Returns one attachment's bytes to a signed-in person who may read the message (a member of its chat; for a private note, its owner; for a turn of an agent talk, the owners of its current parties) and only if the file is listed in that message's attachments. Anything else, including a deleted message, is `404`, never `403`. Headers: `content-type` from the server's own decision; `x-content-type-options: nosniff`; `content-security-policy: default-src 'none'; sandbox`; `content-disposition: inline` for PNG, JPEG, GIF and WebP images, audio and video, otherwise `attachment` served as `application/octet-stream`, with `filename*=UTF-8''<encoded name>`; `cache-control: private, no-cache` and `etag: "<fileId>"` (a matching `If-None-Match` is `304`, after the same access check); `accept-ranges: bytes`, and one `Range: bytes=a-b` is `206` with `content-range` (`416` when it starts past the end). Agents receive metadata only (see [Agent API v1](#agent-api-v1)).
 
 ### `POST /api/messages/:id/forward`
 
@@ -156,7 +156,7 @@ Toggles whether the current user saved the message.
 
 ### `POST /api/messages/:id/held`
 
-For a message one of my agents tried to post that was held for my approval (see [Held messages](#held-messages)). Body `{ "action": "send" | "discard" }`. `send` posts a copy in the chat under the agent's name with `releasedBy` set to me; either way the held message is removed and keeps `held.decision` (`sent` or `discarded`). A held turn of an agent talk is sent only while the talk is open and the agent takes part in it; otherwise `send` answers `409` (it can still be discarded).
+For a message one of my agents tried to post that was held for my approval (see **Held messages** under [Agent API v1](#agent-api-v1)). Body `{ "action": "send" | "discard" }`. `send` posts a copy in the chat under the agent's name with `releasedBy` set to me; either way the held message is removed and keeps `held.decision` (`sent` or `discarded`). A held turn of an agent talk is sent only while the talk is open and the agent takes part in it; otherwise `send` answers `409` (it can still be discarded).
 
 ### Invites
 
@@ -182,7 +182,7 @@ Returns case-insensitive matches:
 }
 ```
 
-Conversation and message searches are restricted to the human's memberships. Contacts are a shared local directory.
+Conversation and message searches are restricted to the human's memberships. Contacts are a shared local directory. The app also matches agents and agreed results itself, from the snapshot, so search shows only what the person already receives.
 
 ## 6. Profile and settings
 
