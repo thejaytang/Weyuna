@@ -68,6 +68,16 @@ test('a message carries only a file its sender uploaded to that chat and has not
     assert.equal((await f.sendFiles('mia', 'chat-mia', [attachment], { text: 'Look' })).status, 400, JSON.stringify(attachment));
   }
   assert.equal(f.store.state.messages.length, before);
+  // A send refused for one attachment, a quote or a mention uses up none of the others: Mia's own upload still waits and still goes.
+  const own = (await f.upload('mia', 'chat-mia', PNG)).body.id;
+  for (const body of [{ attachments: [{ id: own }, { id: waiting }] }, { attachments: [{ id: own }, { name: 'x.svg', url: 'data:image/svg+xml;base64,PHN2Zy8+' }] },
+    { attachments: [{ id: own }], replyToId: 'no-such-message' }, { attachments: [{ id: own }], mentions: ['noah'] }, { attachments: [{ id: own }], text: 'x'.repeat(4001) },
+    { attachments: [{ id: own }, {}, {}, {}, {}, {}] }]) {
+    const r = await f.mia('/conversations/chat-mia/messages', 'POST', body);
+    assert.ok(r.status >= 400 && r.status < 500, JSON.stringify(body).slice(0, 80));
+    assert.ok(f.store.pending.has(own));
+  }
+  assert.equal((await f.sendFiles('mia', 'chat-mia', [{ id: own }])).status, 201);
   // Behind a data URL an ID counts for nothing: the message gets the URL's own bytes under a new ID, and Ava's upload stays hers.
   const both = await f.sendFiles('mia', 'chat-mia', [{ id: waiting, name: 'mine.png', url: `data:image/png;base64,${OTHER.toString('base64')}` }]);
   assert.equal(both.status, 201);
@@ -298,17 +308,17 @@ test('a length that lies: a body cut short is never kept and holds no place amon
   await settle();
   assert.deepEqual([f.store.pending.size, f.store.files.memory.size], [0, 0]);
 
-  // Markup after the declared end is not part of the file. (Node answers 400 for the bytes left over; the picture may already be kept.)
-  await raw(f.port, head(PNG.length), Buffer.concat([PNG, MARKUP]));
-  await settle();
-  assert.ok(f.store.pending.size <= 1);
-  for (const kept of f.store.pending.values()) assert.deepEqual([kept.size, kept.type, f.store.files.memory.get(kept.id)], [PNG.length, 'image/png', PNG]);
-  f.store.prunePending(Date.now() + 3_600_001);
+  // A length that is no length, or two that disagree, never reaches the route.
   for (const lie of [head(-5), head('abc'), head(5, `Content-Length: ${PNG.length}`), head(5, 'Transfer-Encoding: chunked')]) {
     assert.match(await raw(f.port, lie, Buffer.concat([PNG, MARKUP])), /^HTTP\/1\.1 400 /, lie[5]);
     await settle();
     assert.equal(f.store.pending.size, 0, lie[5]);
   }
+  // Markup after the declared end is not part of the file. (Node answers 400 for the bytes left over; the picture may already be kept.)
+  await raw(f.port, head(PNG.length), Buffer.concat([PNG, MARKUP]));
+  await settle();
+  assert.ok(f.store.pending.size <= 1);
+  for (const kept of f.store.pending.values()) assert.deepEqual([kept.size, kept.type, f.store.files.memory.get(kept.id)], [PNG.length, 'image/png', PNG]);
   // A stalled request does not last: Node cuts off one that has not arrived in full within the server's request timeout.
   assert.ok(f.server.requestTimeout > 0 && f.server.requestTimeout <= 300_000 && f.server.headersTimeout > 0);
 });
@@ -371,6 +381,18 @@ test('start-up writes each saved data URL under an ID of its own making: an atta
   assert.ok(now.every((a) => FILE_ID.test(a.id) && a.stored && !a.url && a.type === 'image/png'));
   assert.deepEqual((await readdir(c.files)).sort(), now.map((a) => a.id).sort());
   for (const a of now) assert.deepEqual(await readFile(join(c.files, a.id)), PNG);
+});
+
+test('a saved data URL of markup becomes a download at start-up, whatever type the old state gave it', async (t) => {
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'), html = '<script>alert(1)</script>';
+  const c = await crafted(t, ({ message }) => message('m-markup', [
+    { id: ID, name: 'drawing.svg', type: 'image/svg+xml', size: 1, url: `data:image/svg+xml;base64,${svg.toString('base64')}` },
+    { id: ID2, name: 'page.html', type: 'image/png', size: 1, url: `data:text/html,${encodeURIComponent(html)}` },
+    { id: ID3, name: 'photo.png', type: 'image/png', size: 1, url: `data:image/png;base64,${Buffer.from(html).toString('base64')}` }]));
+  assert.deepEqual(c.attachments('m-markup').map((a) => [a.type, a.size, a.stored, a.url]),
+    [['application/octet-stream', svg.length, true, undefined], ['application/octet-stream', html.length, true, undefined], ['application/octet-stream', html.length, true, undefined]]);
+  assert.deepEqual((await c.as('ava', () => c.store.fileFor('m-markup', ID2))).bytes.toString(), html);
+  await c.untouched();
 });
 
 test('a file the state lists under an ID that is a path is never opened, copied or removed', async (t) => {
