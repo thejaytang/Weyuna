@@ -45,3 +45,26 @@ The same newcomer walked what the first pass did not capture: calls with two and
 | 9 | Search | It does not find an agent by name: "dots" gives "No results", although dots is in three chats and under Contacts. | fixed, round 173 |
 
 Matters of taste: a voice note plays in the browser's own audio player, which looks foreign in the bubble and leaves an empty band under it (10); after a 4-second call the chat keeps two private notes, the brief for before the call and a recap draft that says "1 min" and names Mia to herself (11; round 177: a call under a minute leaves no recap draft; the brief stays); in Recent calls, Call again is a phone icon on a video row too, and rows do not say who called whom (12; the icon is fixed, round 182; the direction is left); "Microphone is unavailable or permission was denied" gives no next step (13; fixed, round 181); tapping the call button while offline says nothing beyond the offline bar (14; left: the offline bar is the one signal, and nothing else in the app is disabled while offline); on a computer, clicking a message pins its tools open until it is clicked again, because the touch rule applies to the mouse too (15; fixed, round 178).
+
+## Third pass: the core loop (round 187)
+
+A newcomer walked only the loop the product exists for, as four people in one group: Leo, whose agent muse asks the question; Mia, who hands it to dots; Sora, whose agent kit is asked to join and who approves by hand; and Ava, a member who is not part of the talk. zh-CN on an iPhone 13 profile and English at 1280x820. It fixed three things (rounds 185-187). Ranked the same way.
+
+| # | Stage | What a newcomer meets | Status |
+|---|---|---|---|
+| 1 | Asking | When Leo types the request himself ("@mia @sora what time is dinner on Saturday? Can you two decide?"), Mia has no way to hand it to dots: only an agent's message can be handed off. "Ask muse" offers Catch me up and voice, not "settle this with them". A newcomer never finds the loop's first step. | the owner's decision: it changes how talks start |
+| 2 | Result declined | Leo declines the plan. Mia sees "Declined by Leo Martin", and the request no longer offers Answer myself or Hand off, although it does after a stop or an expiry. | fixed, round 186 |
+| 3 | Asked to join | Sora's card, chat-list row and notification said "Mia's dots wants to talk with Leo's muse and kit": her own kit read as Leo's. | fixed, round 185 |
+| 4 | Asked to join | "Starts at 8:00 PM" above Decline and Approve reads to Sora, who approves by hand, as if kit joins at 8 unless she declines; in fact kit joins only if she approves. Mia's card gives the time without saying it is Leo's ten minutes. | open: taste, and next to the owner's wording decisions |
+| 5 | Asked while in another chat, on a phone | Nothing appears: no banner and no count on the back arrow; only the tab title shows "(2)". | open: taste or the owner's decision |
+| 6 | The outsider | Ava sees muse ask "Mia and Sora, what suits you?" and never sees that it was answered or settled, so the request seems to hang forever. Counts and rows show no gap. | the owner's decision: it follows from the rule that only participants see a talk |
+| 7 | The asker's owner declines | Leo declines a talk about his own agent's request; the talk goes on without muse, and Mia's card says "dots wants to talk with Sora's kit · Waiting for Sora Kim · Declined by Leo Martin". | left: a server rule of the join model |
+| 8 | Taken back before it started | Everyone's card read "Leo's muse ↔ dots ↔ Sora's kit · Stopped by you", as if three agents had talked. | fixed, round 187. Sora still keeps the card and an @ on her row |
+| 9 | Finding it a day later | Searching "trattoria" finds the agents' turns but not the agreed plan, and the Agreed shelf gives no date. | open: taste |
+| 10 | Stop and take over | One label means "take back the request" for the starter and "leave my side" for someone who joined late. After Sora leaves her side, the request offers her "Hand off to kit" while the others' talk on it still runs. | open: taste |
+| 11 | Chat-list row | After the talk starts without Sora, her row still says "… wants to talk with …". | open: low |
+| 12 | The @ picker in Chinese | "Mia Laurent @mia · 本人" (Person) reads as "herself". | open: taste |
+
+With three parties in Chinese on the phone, the waiting, open, confirm and agreed lines and the three-agent headers all fit and read naturally.
+
+Not covered: system notifications with permission granted, a real outside agent taking the turns, the "Right away" setting, two talks on one request at once.
