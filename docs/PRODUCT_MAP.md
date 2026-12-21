@@ -111,7 +111,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 ### 3.7 Saved messages
 
-- **Saved messages** (from Settings): preview, source chat and time; selecting one jumps to that message.
+- **Saved messages** (from Settings): preview, who wrote it ("You" for me), source chat and time; selecting one jumps to that message.
 
 ### 3.8 Calls
 
