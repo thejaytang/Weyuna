@@ -2721,9 +2721,12 @@ function showCallScreen(call, label) {
   elements.callAvatar.style.color = avatarInk(safeColor(view.color));
   elements.callScreen.classList.toggle('is-video', call.type === 'video');
   toggleCallScreen(true);
-  element('toggle-microphone').classList.add('is-active');
-  element('toggle-camera').classList.toggle('is-active', call.type === 'video');
-  element('toggle-camera').hidden = call.type !== 'video';
+  const mic = element('toggle-microphone'), camera = element('toggle-camera');
+  mic.classList.add('is-active');
+  mic.setAttribute('aria-label', t('Mute microphone')); // a call that ended muted would leave "Unmute" on the next one
+  camera.classList.toggle('is-active', call.type === 'video');
+  camera.setAttribute('aria-pressed', String(call.type === 'video'));
+  camera.hidden = call.type !== 'video';
   renderCallBrief();
 }
 
@@ -3508,6 +3511,7 @@ function bindStaticEvents() {
     app.call.camera = !app.call.camera;
     app.call.local.getVideoTracks().forEach((track) => { track.enabled = app.call.camera; });
     event.currentTarget.classList.toggle('is-active', app.call.camera);
+    event.currentTarget.setAttribute('aria-pressed', String(app.call.camera));
   });
 
   document.addEventListener('click', (event) => {

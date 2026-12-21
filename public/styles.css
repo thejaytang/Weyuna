@@ -1598,6 +1598,9 @@ button:disabled {
   height: 21px;
 }
 .call-control.end-call { background: #d64a42; transform: rotate(135deg); }
+/* A microphone or camera that is switched off is struck through, so its state is not told by the button's shade alone. */
+:is(#toggle-microphone, #toggle-camera, [data-voice="mic"]):not(.is-active) { position: relative; }
+:is(#toggle-microphone, #toggle-camera, [data-voice="mic"]):not(.is-active)::after { position: absolute; top: 50%; left: 50%; width: 30px; height: 2px; content: ''; border-radius: 1px; background: currentColor; transform: translate(-50%, -50%) rotate(45deg); }
 
 
 .simulation-note {
