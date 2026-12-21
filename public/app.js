@@ -3201,7 +3201,7 @@ function bindStaticEvents() {
     if (bubble) {
       const open = bubble.classList.contains('is-touched');
       elements.messageFlow.querySelectorAll('.is-touched').forEach((row) => row.classList.remove('is-touched'));
-      if (!open) bubble.classList.add('is-touched');
+      if (!open && event.pointerType !== 'mouse') bubble.classList.add('is-touched'); // a mouse has hover
     }
     const recapButton = event.target.closest('[data-propose-recap]');
     if (recapButton) return openRecap(recapButton.dataset.proposeRecap);
