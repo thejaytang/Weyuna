@@ -16,6 +16,7 @@ import { createApp } from '../server.js';
 // Ava and Mia share chat-mia; Noah shares only chat-noah with Ava; Alpine Weekend (chat-trip) has Ava, Leo, Sora and Mia.
 const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), leo: 'l'.repeat(43), sora: 's'.repeat(43), noah: 'n'.repeat(43) };
 const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('a cabin by the lake')]);
+const DATA_URL = `data:image/png;base64,${PNG.toString('base64')}`;
 const OTHER = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('another picture')]);
 const MARKUP = Buffer.from('<html><script>alert(1)</script></html>');
 const SANDBOX = "default-src 'none'; sandbox";
@@ -236,6 +237,22 @@ test('no declared type or first bytes get markup or script shown in the page: on
     [201, 'text/plain', 'application/octet-stream', 'attachment']);
 });
 
+test('a file name that is not well-formed text does not make its file unreadable: the file is served, under a well-formed header', async (t) => {
+  const f = await fixture(t);
+  // JSON can carry half of a surrogate pair. The upload header cannot: its percent-encoding does not decode, so it has no name.
+  const body = `{"attachments":[{"name":"cabin\\ud83d.png","url":"${DATA_URL}"}]}`;
+  const r = await fetch(`${f.base}/api/conversations/chat-mia/messages`, { method: 'POST', headers: { cookie: f.cookies.mia, 'content-type': 'application/json' }, body });
+  assert.equal(r.status, 201);
+  const sent = (await r.json()).message.attachments[0];
+  for (const who of ['mia', 'ava']) {
+    const got = await f[who](sent.url.slice(4));
+    assert.equal(got.status, 200, who);
+    assert.match(got.headers.get('content-disposition'), /^inline; filename\*=UTF-8''cabin[A-Za-z0-9%]+\.png$/);
+    assert.deepEqual(Buffer.from(await got.arrayBuffer()), PNG);
+  }
+  assert.equal((await f.upload('mia', 'chat-mia', PNG, { headers: { 'x-file-name': 'cabin%ED%A0%BD.png' } })).status, 400);
+});
+
 // One request written by hand, so its headers can say what its body does not. Resolves with everything the server answered.
 const raw = (port, head, body, { hangUpAfter } = {}) => new Promise((resolve, reject) => {
   const socket = connect(port, '127.0.0.1');
@@ -306,7 +323,6 @@ test('a demo reset is for this computer only: without demo mode, from another si
 // theirs to craft. Everything hostile points at `outside`, a folder beside the data folder. Both are inside this test's own
 // temporary folder, and every path below stays within it.
 const ID = '11111111-1111-4111-8111-111111111111', ID2 = '22222222-2222-4222-8222-222222222222';
-const DATA_URL = `data:image/png;base64,${PNG.toString('base64')}`;
 async function crafted(t, build) {
   const root = await mkdtemp(join(tmpdir(), 'weyuna-abuse-'));
   t.after(() => rm(root, { recursive: true, force: true }));

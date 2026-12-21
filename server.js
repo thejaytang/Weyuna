@@ -73,7 +73,8 @@ async function readJson(request, maxBytes = 5_000_000) {
 // the page, the rest only downloads, and nothing in a file can run as a page even when opened directly.
 function serveFile(request, response, { attachment, bytes }) {
   const inline = INLINE.has(attachment.type), etag = `"${attachment.id}"`;
-  const name = encodeURIComponent(attachment.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  // A name that came in JSON can hold half a surrogate pair, which cannot be encoded; it is served with a replacement character.
+  const name = encodeURIComponent(String(attachment.name).toWellFormed()).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
   const headers = { 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox",
     'content-disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${name}`,
     // Asked again on every use, so access is checked again; a max-age would outlive it.
