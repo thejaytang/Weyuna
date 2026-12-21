@@ -209,7 +209,7 @@ async function handleAgent(request, response, url, store) {
   if (outcomes && request.method === 'POST') {
     const input = await readJson(request, 4096);
     const c = agentConversation(store, authenticate(store, auth), outcomes[1]);
-    if (tierOf(a) === 'reply') throw new HttpError(403, 'The owner has not allowed this agent to speak unprompted');
+    if (tierOf(a) === 'reply') throw new HttpError(403, 'The owner has not allowed this agent to speak unprompted: proposing needs tier speak, which the owner sets in Settings > My agents');
     const outcome = await store.proposeOutcome(c.id, input, a);
     return sendJson(response, 201, { outcome });
   }
