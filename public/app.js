@@ -1504,6 +1504,9 @@ async function selectConversation(conversationId, { messageId = null, scroll = t
   conversation.unread = 0;
   conversation.archived = false;
   renderAll({ scroll });
+  // On a phone the list goes away, with the row that had focus.
+  const from = document.activeElement;
+  if (phoneLayout() && (from === document.body || !from.getClientRects().length)) keepFocus();
   if (messageId) {
     requestAnimationFrame(() => jumpToMessage(messageId));
   }
@@ -3416,7 +3419,7 @@ function bindStaticEvents() {
     closedLayer('dialog');
     // Escape and Close both land here. When the control that opened the dialog is gone (a menu item), focus would be lost.
     const lost = document.activeElement === document.body || elements.dialog.contains(document.activeElement);
-    if (lost && app.dialogOpener?.isConnected) app.dialogOpener.focus();
+    if (lost) keepFocus(app.dialogOpener);
   });
   elements.dialogContent.addEventListener('click', (event) => {
     if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
