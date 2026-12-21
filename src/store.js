@@ -107,6 +107,8 @@ function makeSeed() {
         muted: false,
         archived: false,
         unread: 4,
+        // Leo's question mentions Mia and is new to her.
+        preferences: { mia: { pinned: false, muted: false, archived: false, unread: 1, mentions: 1 } },
       },
       {
         id: 'channel-design',
@@ -256,6 +258,16 @@ function makeSeed() {
         createdAt: at(0, 38),
         status: 'delivered',
         replyToId: 'm-studio-2',
+      },
+      // Leo asks Mia himself, and he has an agent to speak for him, so Mia can hand this to dots: the demo's person-to-person request.
+      {
+        id: 'm-studio-ask',
+        conversationId: 'chat-studio',
+        senderId: 'leo',
+        text: 'Mia, can we go over the release notes together before we ship? When suits you?',
+        mentions: ['mia'],
+        createdAt: at(0, 30),
+        status: 'delivered',
       },
       {
         id: 'm-design-1',
@@ -724,7 +736,7 @@ export class Store {
         const { id, name, type, size } = this.pending.get(ids[index]);
         return { id, name, type, size, kind: 'upload', stored: true };
       }
-      const name = assertText(attachment.name, `attachment ${index + 1} name`, 255);
+      const name = assertText(attachment?.name, `attachment ${index + 1} name`, 255);
       if (typeof attachment.url !== 'string' || !attachment.url) {
         throw new HttpError(400, `attachment ${index + 1} URL is required`);
       }
@@ -979,8 +991,16 @@ export class Store {
 
   async startNegotiation(id, input) {
     const c = this.getConversation(id), s = this.state;
+    // A person can mention someone in a channel, where no agent is ever opened and nothing is agreed; nothing there is handed off.
+    if (c.type === 'channel') throw new HttpError(400, 'Agents are supported in direct chats and groups');
     // Only a message the whole chat reads: a turn or a private note would hand its text to the new talk's agents.
     const topic = s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
+    // Someone a person's request does not ask is refused before the asker's agent is looked for, so the answer does not tell
+    // them whether the asker has one.
+    const asksOthers = !!topic?.mentions?.length && !topic.mentions.includes(this.viewer);
+    if (asksOthers && !topic.replyToId && topic.senderId !== this.viewer && c.memberIds.includes(topic.senderId)) {
+      throw new HttpError(403, 'This request asks someone else');
+    }
     // A request comes from another person's agent, or from a person who mentions whoever they ask; their own agent then speaks
     // for them, so a person with no agent is answered by people.
     const theirs = topic && (s.agents.find((a) => a.uid === topic.senderId && !a.revoked) ?? (topic.mentions?.length ? this.talkAgentOf(topic.senderId) : undefined));
@@ -991,7 +1011,7 @@ export class Store {
     }
     // A request is handed off by someone it asks: it mentions them, or an agent's request mentions nobody and so asks everyone.
     // The app offers Hand off on the same terms.
-    if (topic.mentions?.length && !topic.mentions.includes(this.viewer)) throw new HttpError(403, 'This request asks someone else');
+    if (asksOthers) throw new HttpError(403, 'This request asks someone else');
     const mine = s.agents.find((a) => a.uid === input.agentUid && a.ownerUid === this.viewer && !a.revoked);
     if (!mine) throw new HttpError(403, 'Choose one of your own active agents');
     if (this.liveTalkOn(c, topic, this.viewer)) throw new HttpError(409, 'A negotiation is already open for this message');
