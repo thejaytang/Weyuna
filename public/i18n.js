@@ -6,7 +6,7 @@ export const zh = {
   Conversations: '聊天', Workspace: '工作区', Messages: '消息', 'Start a conversation': '发起聊天', 'New conversation': '发起聊天',
   'Search chats and messages': '搜索聊天和消息', 'Conversation filters': '聊天筛选', All: '全部', Unread: '未读', Groups: '群聊',
   
-  'Back to conversations': '返回聊天列表', 'Open conversation details': '打开聊天详情', 'Search this conversation': '搜索聊天记录',
+  'Back to conversations': '返回聊天列表', 'Back to conversations, {count} unread': '返回聊天列表，{count} 条未读', 'Open conversation details': '打开聊天详情', 'Search this conversation': '搜索聊天记录',
   'Search conversation': '搜索聊天记录', 'Start voice call': '发起语音通话', 'Voice call': '语音通话', 'Start video call': '发起视频通话',
   'Video call': '视频通话', 'Conversation options': '聊天选项', 'Find in this conversation': '搜索聊天记录', 'Find in conversation': '搜索聊天记录',
   'Close search': '关闭搜索', View: '查看', 'Message history': '聊天记录', 'Jump to latest message': '跳到最新消息',

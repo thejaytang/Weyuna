@@ -70,6 +70,8 @@ const elements = {
   boot: element('boot-screen'),
   profile: element('profile-button'),
   navUnread: element('nav-unread'),
+  mobileBack: element('mobile-back'),
+  backUnread: element('back-unread'),
   conversationList: element('conversation-list'),
   conversationSearch: element('conversation-search'),
   emptyChat: element('empty-chat'),
@@ -652,6 +654,10 @@ function renderConversationList() {
   const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.archived ? 0 : conversation.unread || 0), 0);
   elements.navUnread.textContent = unread ? (unread > 99 ? '99+' : String(unread)) : '';
   app.unreadTotal = unread;
+  // On a phone the list hides behind Back, so Back carries the count of the other chats (a chat that asks me is unread too).
+  const elsewhere = unread - (app.data.conversations.find((c) => c.id === app.activeConversationId && !c.archived)?.unread || 0);
+  elements.backUnread.textContent = elsewhere ? (elsewhere > 99 ? '99+' : String(elsewhere)) : '';
+  elements.mobileBack.setAttribute('aria-label', elsewhere ? t('Back to conversations, {count} unread', { count: elements.backUnread.textContent }) : t('Back to conversations'));
   syncBadge();
   elements.profile.textContent = currentUser()?.avatar || 'ME';
 }
@@ -3195,7 +3201,7 @@ function bindStaticEvents() {
       return void selectConversation(row.dataset.conversationId, { messageId: row.dataset.messageId });
     }
   });
-  element('mobile-back').addEventListener('click', closeChat);
+  elements.mobileBack.addEventListener('click', closeChat);
   element('chat-identity').addEventListener('click', () => {
     app.detailsOpen = true;
     renderDetails();
