@@ -719,6 +719,19 @@ test('outcomes are agreed only when every required person confirms; tasks have w
   assert.equal((await dots('/conversations/chat-noah/outcomes')).status, 404);
 });
 
+test('each event on sync keeps the state it reported, so a later confirm does not rewrite an earlier one', async (t) => {
+  const { ava, mia, agent, credential, human } = await fixture(t, people);
+  const noah = await human('noah'), dots = agent(await credential('mia/dots'));
+  const cursor = (await (await dots('/sync')).json()).nextCursor;
+  const path = '/conversations/chat-studio/outcomes';
+  const { outcome } = await (await ava(path, 'POST', { kind: 'decision', text: 'Ship on Friday', sourceId: 'm-studio-1', people: ['noah', 'mia'] })).json();
+  await noah(`${path}/${outcome.id}`, 'PATCH', { action: 'confirm' });
+  await mia(`${path}/${outcome.id}`, 'PATCH', { action: 'confirm' });
+  const events = (await (await dots(`/sync?cursor=${cursor}`)).json()).events.filter((e) => e.type === 'outcome.changed');
+  assert.deepEqual(events.map((e) => [e.outcome.status, e.outcome.confirmedBy]),
+    [['proposed', ['ava']], ['proposed', ['ava', 'noah']], ['agreed', ['ava', 'noah', 'mia']]]);
+});
+
 test('the shelf answers "is this done?" from agreed outcomes and open tasks', async () => {
   const store = new Store({ demoReplies: false }), c = store.state.conversations.find((v) => v.id === 'chat-mia');
   assert.match(shelfText(store.state, c), /Nothing has been proposed/);

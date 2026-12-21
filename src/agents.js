@@ -221,7 +221,9 @@ export function recordChange(store, type, result) {
     event = { type, ...result };
   }
   if (event) {
-    s.agentJournal.push({ ...event, n: ++s.agentCursor });
+    // A copy, so an event keeps the state it reported: a later confirm or approval must not rewrite an earlier one's lists
+    // (a restart, which reloads the journal from disk, already behaved this way).
+    s.agentJournal.push({ ...structuredClone(event), n: ++s.agentCursor });
     if (s.agentJournal.length > JOURNAL_LIMIT) s.agentJournal.shift();
   }
 }
