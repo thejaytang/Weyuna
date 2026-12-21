@@ -253,6 +253,21 @@ test('a file name that is not well-formed text does not make its file unreadable
   assert.equal((await f.upload('mia', 'chat-mia', PNG, { headers: { 'x-file-name': 'cabin%ED%A0%BD.png' } })).status, 400);
 });
 
+test('an upload needs a name of 1 to 255 characters: none, blank, only control characters, too long or not decodable is refused, and nothing is kept', async (t) => {
+  const f = await fixture(t);
+  const put = (headers) => fetch(`${f.base}/api/conversations/chat-mia/files`, { method: 'POST', body: PNG, headers: { cookie: f.cookies.mia, 'content-type': 'image/png', ...headers } });
+  for (const name of [undefined, '', '%20%20', '%00%0A%0D%1F%7F', 'a'.repeat(256), encodeURIComponent('照'.repeat(256)), '%E0%A4%A', '%ED%A0%BD', '%']) {
+    assert.equal((await put(name === undefined ? {} : { 'x-file-name': name })).status, 400, String(name).slice(0, 20));
+  }
+  assert.deepEqual([f.store.pending.size, f.store.files.memory.size], [0, 0]);
+  // The longest name allowed is kept whole and still makes a header the file is served under.
+  const long = await (await put({ 'x-file-name': encodeURIComponent('照'.repeat(255)) })).json();
+  assert.equal(long.name, '照'.repeat(255));
+  const sent = await f.sendFiles('mia', 'chat-mia', [{ id: long.id }]);
+  const r = await f.ava(sent.message.attachments[0].url.slice(4));
+  assert.deepEqual([r.status, decodeURIComponent(r.headers.get('content-disposition').split("''")[1])], [200, '照'.repeat(255)]);
+});
+
 // One request written by hand, so its headers can say what its body does not. Resolves with everything the server answered.
 const raw = (port, head, body, { hangUpAfter } = {}) => new Promise((resolve, reject) => {
   const socket = connect(port, '127.0.0.1');
