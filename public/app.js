@@ -2657,7 +2657,7 @@ async function startRecording() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch {
-    return showToast('Microphone is unavailable or permission was denied', 'error');
+    return showToast('The microphone is blocked. Allow it in your browser, or type instead.', 'error');
   }
   const recorder = new MediaRecorder(stream), chunks = [];
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
@@ -2760,7 +2760,7 @@ async function enterCall(call) {
   try {
     local = await navigator.mediaDevices.getUserMedia({ audio: true, video: call.type === 'video' });
   } catch {
-    showToast('Microphone or camera is unavailable or permission was denied', 'error');
+    showToast('The microphone or camera is blocked. Allow them in your browser, then call again.', 'error');
     return false;
   }
   app.call = { id: call.id, type: call.type, conversationId: call.conversationId, local, peers: new Map(), muted: false, camera: call.type === 'video' };
