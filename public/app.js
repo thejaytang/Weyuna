@@ -2391,7 +2391,8 @@ async function deleteMessage(messageId) {
   );
   if (!result) return;
   closeDialog();
-  showToast('Message deleted');
+  // The placeholder in the chat says it; a toast over it would only repeat it.
+  elements.liveRegion.textContent = t('Message deleted');
 }
 
 function openForwardDialog(messageId) {
@@ -2430,7 +2431,7 @@ async function forwardMessage(messageId, conversationId) {
   if (!result) return;
   closeDialog();
   await selectConversation(conversationId, { messageId: result.message.id });
-  showToast('Message forwarded');
+  elements.liveRegion.textContent = t('Message forwarded');
 }
 
 function resizeComposer() {
