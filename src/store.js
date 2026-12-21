@@ -983,6 +983,12 @@ export class Store {
     if (c.type === 'channel') throw new HttpError(400, 'Agents are supported in direct chats and groups');
     // Only a message the whole chat reads: a turn or a private note would hand its text to the new talk's agents.
     const topic = s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
+    // Someone a person's request does not ask is refused before the asker's agent is looked for, so the answer does not tell
+    // them whether the asker has one.
+    const asksOthers = !!topic?.mentions?.length && !topic.mentions.includes(this.viewer);
+    if (asksOthers && !topic.replyToId && topic.senderId !== this.viewer && c.memberIds.includes(topic.senderId)) {
+      throw new HttpError(403, 'This request asks someone else');
+    }
     // A request comes from another person's agent, or from a person who mentions whoever they ask; their own agent then speaks
     // for them, so a person with no agent is answered by people.
     const theirs = topic && (s.agents.find((a) => a.uid === topic.senderId && !a.revoked) ?? (topic.mentions?.length ? this.talkAgentOf(topic.senderId) : undefined));
@@ -993,7 +999,7 @@ export class Store {
     }
     // A request is handed off by someone it asks: it mentions them, or an agent's request mentions nobody and so asks everyone.
     // The app offers Hand off on the same terms.
-    if (topic.mentions?.length && !topic.mentions.includes(this.viewer)) throw new HttpError(403, 'This request asks someone else');
+    if (asksOthers) throw new HttpError(403, 'This request asks someone else');
     const mine = s.agents.find((a) => a.uid === input.agentUid && a.ownerUid === this.viewer && !a.revoked);
     if (!mine) throw new HttpError(403, 'Choose one of your own active agents');
     if (this.liveTalkOn(c, topic, this.viewer)) throw new HttpError(409, 'A negotiation is already open for this message');

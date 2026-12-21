@@ -653,6 +653,28 @@ test('nothing is handed off in a channel: a mention there asks a person, and age
   assert.equal((await handOff(f, 'ava', direct.id, 'ava/pip', 'chat-mia')).status, 201);
 });
 
+test("whether a person has an agent is not told to someone their request does not ask: the refusal is the same before and after they connect one", async (t) => {
+  const f = await fixture(t);
+  await f.create('sora', 'kit');
+  // Ava has no agent. She asks Mia; Sora is in the chat but not asked.
+  const ask = await say(f, 'ava', 'Mia, do you still have the thermos?', ['mia']);
+  const tries = async () => {
+    const answers = [];
+    for (const agentUid of ['sora/kit', 'ava/pip', undefined]) {
+      const r = await handOff(f, 'sora', ask.id, agentUid);
+      answers.push([r.status, await r.text()]);
+    }
+    return answers;
+  };
+  const before = await tries();
+  // Ava connects an agent and opens it in no chat: nobody has met it.
+  await f.create('ava', 'pip');
+  assert.deepEqual(await tries(), before);
+  assert.deepEqual(before.map(([status]) => status), [403, 403, 403]);
+  const seen = await (await f.sora('/bootstrap')).json();
+  assert.ok(!seen.agents.some((v) => v.uid === 'ava/pip') && !f.chat().negotiations.some((n) => n.topicId === ask.id));
+});
+
 // Calls: the line a call leaves and the recap drafts after it come from the server's own record of who joined and when.
 test("a call's times and people are the server's own: no request sets them, nobody outside the chat or after its end joins, and only those who were on it are asked for a recap", async (t) => {
   const f = await fixture(t), a = await cast(f);
