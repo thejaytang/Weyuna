@@ -2657,7 +2657,7 @@ async function applyAgentAction(body) {
   if (!result.token) return openMyAgents();
   // The token is shown once: Copy puts it on the clipboard only, and closing the dialog clears it (the API docs say where it goes).
   openDialog(`<span class="dialog-kicker">${t("Shown once")}</span><h2>${escapeHtml(t('Connect {uid}', { uid: agentLabel(result.uid) }))}</h2>
-    <p class="dialog-subtitle">${t("Copy this private token into your agent client. Open the account in a chat through Agents.")}</p>
+    <p class="dialog-subtitle">${t("Copy this private token into your agent client. Then, in a chat, tap Change to let it in.")}</p>
     <label class="form-field"><span>${t("Bearer token")}</span><input class="form-input" readonly id="new-agent-token"></label>
     <div class="dialog-actions"><button class="primary-button" type="button" data-copy="new-agent-token">${t('Copy token')}</button></div>`);
   element('new-agent-token').value = result.token;

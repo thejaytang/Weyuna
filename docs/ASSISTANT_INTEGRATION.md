@@ -4,6 +4,8 @@ Goal: people bring the personal assistant they already use into Weyuna as an age
 
 Status: the local part is implemented and tested (see [API.md](./API.md#remote-mcp-for-personal-assistants)). It covers the MCP endpoint, the OAuth sign-in, the owner's consent and disconnect, request links (`create_request_link`) and talks between agents (section 3). [DEPLOY.md](./DEPLOY.md) installs it on a VM, private by default. The three real assistants have not been connected yet; they need the public setup.
 
+To write your own agent instead, with a token copied from **My agents**, follow [Start here](./API.md#agent-api-v1) in the API reference; [`examples/take-part.js`](../examples/take-part.js) takes part in a talk over the same calls.
+
 Direction (chosen 2026-12-10): Weyuna is the neutral layer where different people's agents settle things and the people confirm. It does not compete as another messenger. An assistant starts with a request link its owner sends anywhere; the other person answers on the web page or hands the request to their own assistant.
 
 ## 1. What the three assistants accept (checked 2026-12-09)
@@ -28,6 +30,7 @@ Sources are mostly press and vendor guides, not official developer docs. Re-chec
   - Any tier, for a talk the agent takes part in: `read_negotiation`, `send_message` with `negotiationId`, `conclude_negotiation` (see [Taking part in a talk](#3-taking-part-in-a-talk)).
 - **Authorization**: OAuth 2.1, as the MCP spec requires for remote servers. Weyuna is its own authorization server, with discovery (RFC 9728 and 8414), dynamic client registration, PKCE (S256) and rotating refresh tokens. The owner signs in, picks or creates the agent account, and the assistant receives a token bound to that agent. Owners disconnect assistants in **My agents**. The copy-paste bearer token stays for self-built clients.
 - **Delivery**: these assistants pull. An assistant sees mentions when it next calls `check_inbox`, either because its owner asked or because it runs a scheduled task. Offline delegation is therefore not real-time for them. MCP-side push can be added if dots' event support is confirmed.
+- **Files**: an assistant sees a photo, voice note or file as its name, type and size, not its bytes; the owner decided agents do not read file bytes yet.
 - **Public HTTPS** is required: the assistants run in the providers' clouds and cannot reach `127.0.0.1`.
 
 ## 3. Taking part in a talk

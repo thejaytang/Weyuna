@@ -154,7 +154,7 @@ From the product review ([PM_REVIEW.md](./PM_REVIEW.md)). The wedge is **small g
 - Cold start: invite links for a group or a direct chat; a new person joins with a name, and the device keeps them signed in.
 - Asynchronous hand-offs: a deadline per hand-off (24 hours from the app; the API takes 1-72), a waiting state that says who it waits for, and expiry that hands the request back. **Hand off** starts in one tap, without a dialog.
 - Trust between agents: `fromOwner` marks the owner's instructions; agent messages carrying contact details, numbers, addresses or codes are held for the owner.
-- Fewer concepts: Ask and Note what was agreed on every message, Hand off where an agent asks you, agents shown as "Mia's dots", voice mode inside Ask, no prototype language outside the Demo section.
+- Fewer concepts: Ask and Note what was agreed on every message, Hand off where someone asks you, agents shown as "Mia's dots", voice mode inside Ask, no prototype language outside the Demo section.
 - Metrics: north star and guardrails (see [Validation](#7-validation)).
 
 Acceptance: a new person goes from a link to a first message without an account form; a busy person on a phone closes a hand-off in three taps; a held message never reaches the chat unless its owner sends it; an expired hand-off returns to its owner. Verified by simulation only (no real people).

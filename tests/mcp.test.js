@@ -173,3 +173,22 @@ test('MCP transport: notifications, methods, versions, Host and Origin checks', 
   const preflight = await f.http('/mcp', { method: 'OPTIONS' });
   assert.deepEqual([preflight.status, preflight.headers.get('access-control-allow-origin')], [204, '*']);
 });
+
+test('a refusal for lack of tier names the tier needed and where the owner sets it', async (t) => {
+  const f = await fixture(t), { tokens } = await connect(f), token = tokens.access_token;
+  const above = await f.rpc(token, 'tools/call', { name: 'create_request_link', arguments: { text: 'Hi' } });
+  assert.match(above.error.message, /^Unknown tool at tier reply: create_request_link needs tier contact, .*Settings > My agents/);
+  assert.equal((await f.rpc(token, 'tools/call', { name: 'no_such_tool', arguments: {} })).error.message, 'Unknown tool: no_such_tool');
+  const unprompted = await f.call(token, 'send_message', { chatId: 'chat-mia', text: 'Hello' });
+  assert.equal(unprompted.isError, true);
+  assert.match(unprompted.content[0].text, /replyToId must name a message that mentions you.*needs tier speak.*Settings > My agents/);
+});
+
+test('every tool input is described, so a model can fill it without the docs', async (t) => {
+  const f = await fixture(t);
+  await f.mia('/api/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'contact' });
+  const { tokens } = await connect(f), { tools } = (await f.rpc(tokens.access_token, 'tools/list', {})).result;
+  assert.equal(tools.length, 12);
+  const bare = tools.flatMap((tool) => Object.entries(tool.inputSchema.properties).filter(([, p]) => !p.description).map(([name]) => `${tool.name}.${name}`));
+  assert.deepEqual(bare, []);
+});

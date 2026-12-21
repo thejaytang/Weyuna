@@ -16,6 +16,7 @@ async function request(path, body) {
 
 const initial = await request('/sync');
 console.log(`Listening as ${initial.self.uid} in ${initial.conversations.length} conversation(s)`);
+if (!initial.conversations.length) console.log('No chat is open to it yet: in a chat, Change beside who can read it, tick it, Save access');
 let cursor = initial.nextCursor;
 for (;;) {
   const batch = await request(`/sync?wait=25&cursor=${encodeURIComponent(cursor)}`);

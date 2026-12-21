@@ -91,7 +91,7 @@ export const zh = {
   'Nothing is recorded': '不会录制', 'Incoming call': '来电',
   'Rotate token': '更换令牌', Revoke: '删除', 
   'Revoke {name}? It leaves every chat and can no longer act for you.': '删除 {name}？它会退出所有聊天，不能再替你做事。',
-  'Shown once': '仅显示一次', 'Connect {uid}': '连接 {uid}', 'Copy this private token into your agent client. Open the account in a chat through Agents.': '请将此令牌复制到自己的 Agent 客户端，再到聊天的 Agent 设置中开放权限。',
+  'Shown once': '仅显示一次', 'Connect {uid}': '连接 {uid}', 'Copy this private token into your agent client. Then, in a chat, tap Change to let it in.': '请将此令牌复制到自己的 Agent 客户端，再到聊天里点“更改”让它加入。',
   'Bearer token': '访问令牌', 
   
   'Agent access updated': 'Agent 权限已更新', 'Invalidate the current token for {uid}?': '让 {uid} 的当前令牌失效？',
