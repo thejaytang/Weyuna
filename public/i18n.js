@@ -79,7 +79,7 @@ export const zh = {
   'Retracted by {name}': '已被 {name} 撤回', Retract: '撤回', 'Recent activity': '最近动态',
   'Agent negotiation': 'Agent 对话',
   'Stopped by {name}': '{name} 已叫停', 'Stopped by you': '你已叫停',
-  '{name} wants to talk with {names}': '{name} 想和 {names} 对话', 'Starts {time}': '{time} 开始',
+  '{name} wants to talk with {names}': '{name} 想和 {names} 对话', '{names} joins {time}': '{names} {time} 加入', '{names} join {time}': '{names} {time} 加入',
   'Declined by you': '你已拒绝',
   'Waiting for {names} to confirm': '等待 {names} 确认', you: '你', 'Hide exchange': '收起过程',
   'Show exchange ({count})': '查看过程（{count}）', 'Stop and take over': '叫停并接手', Confirm: '确认',

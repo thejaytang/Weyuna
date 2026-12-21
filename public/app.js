@@ -1218,6 +1218,9 @@ function renderNegotiation(c, n) {
   const need = 2 - joined.length - (asker ? 1 : 0), times = others.map((o) => n.approveAt?.[o]).filter(Boolean).sort();
   const startsAt = (!asker || n.approveAt?.[asker]) && (need <= 0 || times[need - 1]) && [n.approveAt?.[asker], times[need - 1]].filter(Boolean).sort().at(-1);
   const waitFor = (asker && !n.approveAt?.[asker] ? [asker] : others).filter((o) => o !== me);
+  // The time is named after the agents whose owners' timers start it, so someone asked by hand does not read it as when theirs joins.
+  const comers = n.parties.filter((uid) => n.approveAt?.[uid.split('/')[0]] <= startsAt).map(agentLabel);
+  const when = () => ({ names: andNames(comers), time: formatWhen(startsAt) });
   // While it goes on, the line keeps what its reader needs: whose turn it is and who has not joined yet. Whoever asked for it is
   // also told who stepped out (declined before joining, or stopped their side; they hear of it as unread) and, in its last hour,
   // when it comes back to them. Once everyone who joined has spoken and someone is still invited, it waits for them, not a turn.
@@ -1225,7 +1228,7 @@ function renderNegotiation(c, n) {
     n.stoppedBy && t('Stopped by {name}', { name: personName(n.stoppedBy) })].filter(Boolean).join(' · ') : '';
   const toJoin = invited.length && joined.every((uid) => exchange.some((m) => m.senderId === uid));
   const soon = starter && n.deadline && Date.parse(n.deadline) - Date.now() < 36e5;
-  const state = n.status === 'pending' ? [startsAt ? t('Starts {time}', { time: formatWhen(startsAt) })
+  const state = n.status === 'pending' ? [startsAt ? (comers.length > 1 ? t('{names} join {time}', when()) : t('{names} joins {time}', when()))
       : waitFor.length && t('Waiting for {name}', { name: and(waitFor.map(personName), 'disjunction') }), declined].filter(Boolean).join(' · ')
     : n.status === 'declined' ? (n.declinedBy === me ? t('Declined by you') : t('Declined by {name}', { name: personName(n.declinedBy) }))
     : n.status === 'open' ? [!toJoin && t('Waiting for {name}', { name: agentLabel(turn) }),
