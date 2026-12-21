@@ -50,7 +50,10 @@ export class Files {
   async put(id, bytes) {
     if (this.memory) return void this.memory.set(checked(id), Buffer.from(bytes));
     await mkdir(this.dir, { recursive: true, mode: 0o700 });
-    await writeFile(this.path(id, '.tmp'), bytes, { mode: 0o600 });
+    // Whatever already has the temporary name goes first, and the write only ever makes a new file ('wx'): a link left
+    // there in a copied data folder would otherwise be followed, and the bytes written wherever it points.
+    await rm(this.path(id, '.tmp'), { force: true, recursive: true });
+    await writeFile(this.path(id, '.tmp'), bytes, { mode: 0o600, flag: 'wx' });
     await rename(this.path(id, '.tmp'), this.path(id));
   }
 

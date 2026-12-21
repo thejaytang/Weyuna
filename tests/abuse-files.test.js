@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { connect } from 'node:net';
 import { request } from 'node:http';
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../src/store.js';
@@ -322,7 +322,7 @@ test('a demo reset is for this computer only: without demo mode, from another si
 // A data folder as someone else might hand it over (a copy, a restored backup): its state file and whatever lies in files/ are
 // theirs to craft. Everything hostile points at `outside`, a folder beside the data folder. Both are inside this test's own
 // temporary folder, and every path below stays within it.
-const ID = '11111111-1111-4111-8111-111111111111', ID2 = '22222222-2222-4222-8222-222222222222';
+const ID = '11111111-1111-4111-8111-111111111111', ID2 = '22222222-2222-4222-8222-222222222222', ID3 = '33333333-3333-4333-8333-333333333333';
 async function crafted(t, build) {
   const root = await mkdtemp(join(tmpdir(), 'weyuna-abuse-'));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -379,4 +379,20 @@ test('the start-up sweep removes what the state does not list without following 
   });
   assert.deepEqual(await readdir(c.files), []);
   await c.untouched();
+});
+
+test('start-up never writes through a link planted in files/: a saved data URL becomes a plain file there, and the file the link points at keeps its content', async (t) => {
+  const c = await crafted(t, async ({ message, files, outside }) => {
+    message('m-old', [ID, ID2, ID3].map((id) => ({ id, name: 'cabin.png', url: DATA_URL })));
+    // Under the name a write passes through, pointing at a file that exists and at one that does not; and under the final name.
+    await symlink(join(outside, 'note.txt'), join(files, `${ID}.tmp`));
+    await symlink(join(outside, 'new.txt'), join(files, `${ID2}.tmp`));
+    await symlink(join(outside, 'note.txt'), join(files, ID3));
+  });
+  await c.untouched();
+  assert.deepEqual((await readdir(c.files)).sort(), [ID, ID2, ID3]);
+  for (const id of [ID, ID2, ID3]) {
+    assert.ok((await lstat(join(c.files, id))).isFile(), id);
+    assert.deepEqual(await readFile(join(c.files, id)), PNG);
+  }
 });
