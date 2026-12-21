@@ -16,7 +16,7 @@ export const zh = {
   'Send message': '发送消息', Send: '发送', Cancel: '取消',
   'Send voice note': '发送语音',
   'Conversation details': '聊天详情', 'Close dialog': '关闭弹窗', 'Minimize call': '最小化通话', 'Mute microphone': '麦克风静音',
-  'Toggle camera': '开关摄像头', 'End call': '挂断',
+  'Toggle camera': '开关摄像头', 'Camera off': '摄像头已关闭', 'End call': '挂断',
   Preferences: '偏好设置',
   Edit: '编辑', 'My agents': '我的 Agent', 'Sign out': '退出登录', Language: '语言',
   Light: '浅色', Dark: '深色', System: '跟随系统',

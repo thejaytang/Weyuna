@@ -2816,6 +2816,7 @@ function peerFor(uid) {
       box.append(media);
     }
     media.srcObject = stream;
+    showCamera(uid);
   };
   pc.onconnectionstatechange = () => {
     if (!app.call) return;
@@ -2829,7 +2830,17 @@ function peerFor(uid) {
 async function offerTo(uid) {
   const pc = peerFor(uid);
   await pc.setLocalDescription(await pc.createOffer());
-  sendSignal(uid, { description: pc.localDescription.toJSON() });
+  sendSignal(uid, { description: pc.localDescription.toJSON(), camera: app.call.camera });
+}
+
+// A camera turned off sends black frames and no event, so each side tells the others with the signalling it already uses,
+// and their black picture becomes the person's avatar and "Camera off".
+function showCamera(uid) {
+  const box = element('call-videos'), video = box.querySelector(`video[data-peer="${CSS.escape(uid)}"]`), off = app.call.peers.get(uid)?.cameraOff;
+  box.querySelector(`[data-camera-off="${CSS.escape(uid)}"]`)?.remove();
+  if (!video) return;
+  video.hidden = Boolean(off);
+  if (off) video.insertAdjacentHTML('afterend', `<div class="call-camera-off" data-camera-off="${escapeHtml(uid)}">${avatarMarkup({ ...userById(uid), round: true, online: false })}<span>${t('Camera off')}</span></div>`);
 }
 
 async function onCallSignal({ callId, from, data }) {
@@ -2841,11 +2852,15 @@ async function onCallSignal({ callId, from, data }) {
       for (const candidate of pc.pendingCandidates.splice(0)) await pc.addIceCandidate(candidate);
       if (data.description.type === 'offer') {
         await pc.setLocalDescription(await pc.createAnswer());
-        sendSignal(from, { description: pc.localDescription.toJSON() });
+        sendSignal(from, { description: pc.localDescription.toJSON(), camera: app.call.camera });
       }
     } else if (data.candidate) {
       if (pc.remoteDescription) await pc.addIceCandidate(data.candidate);
       else pc.pendingCandidates.push(data.candidate);
+    }
+    if ('camera' in data) {
+      pc.cameraOff = !data.camera;
+      showCamera(from);
     }
   } catch (error) {
     console.error('Call signalling failed', error);
@@ -3532,6 +3547,7 @@ function bindStaticEvents() {
     app.call.local.getVideoTracks().forEach((track) => { track.enabled = app.call.camera; });
     event.currentTarget.classList.toggle('is-active', app.call.camera);
     event.currentTarget.setAttribute('aria-pressed', String(app.call.camera));
+    for (const uid of app.call.peers.keys()) sendSignal(uid, { camera: app.call.camera });
   });
 
   document.addEventListener('click', (event) => {

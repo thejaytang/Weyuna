@@ -255,7 +255,7 @@ Leaves the call. An active call with at most one person left ends as `ended`; a 
 
 ### `POST /api/calls/:id/signal`
 
-Body `{ "to": "uid", "data": { ... } }`, up to 64 KB. Both people must have joined (`409` otherwise); `data` must be an object (`400`). Returns `202` and sends `call.signal` `{ callId, from, data }` only to `to`. The joiner sends offers to everyone already in the call.
+Body `{ "to": "uid", "data": { ... } }`, up to 64 KB. Both people must have joined (`409` otherwise); `data` must be an object (`400`). Returns `202` and sends `call.signal` `{ callId, from, data }` only to `to`. The joiner sends offers to everyone already in the call. The client also sends `{ camera: true|false }` with each description and whenever a camera is turned on or off, so the others show an avatar instead of black frames.
 
 A call also has `participants`: everyone who joined at some point, in join order.
 
