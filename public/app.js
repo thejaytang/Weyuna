@@ -1956,10 +1956,11 @@ function openSaved() {
               .map((message) => {
                 const conversation = conversationById(message.conversationId);
                 const view = conversation ? conversationView(conversation) : null;
+                // A direct chat goes by the other person's name, which is then said once.
                 return `
                   <button class="saved-message" data-saved-conversation="${escapeHtml(message.conversationId)}" data-saved-message="${escapeHtml(message.id)}">
                     <p>${escapeHtml(previewForMessage(message))}</p>
-                    <small>${escapeHtml(view?.title || t('Conversation'))} · ${escapeHtml(formatListTime(message.createdAt))}</small>
+                    <small>${escapeHtml([...new Set([speaker(message).name, view?.title || t('Conversation')]), formatListTime(message.createdAt)].join(' · '))}</small>
                   </button>`;
               })
               .join('')
