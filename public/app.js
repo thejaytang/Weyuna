@@ -454,6 +454,13 @@ function showToast(message, type = 'success') {
   setTimeout(() => toast.remove(), 3600);
 }
 
+// Focus that would land on something gone or hidden (a menu item, a phone's chat list behind the open chat) goes to the
+// open chat's name instead of being lost to the page.
+function keepFocus(target) {
+  const shown = (el) => el?.isConnected && el.getClientRects().length && !el.closest('[inert]');
+  [target, element('chat-identity')].find(shown)?.focus({ preventScroll: true });
+}
+
 async function safely(action, fallbackMessage = 'The action could not be completed') {
   try {
     return await action();
@@ -1969,7 +1976,7 @@ function openCalls() {
                       <strong>${escapeHtml(view.title)}</strong>
                       <small>${escapeHtml(callLabel({ ...call, seconds: call.connectedAt ? (Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000 : 0 }))} · ${escapeHtml(formatListTime(call.startedAt))}</small>
                     </span>
-                    <button class="icon-button small" data-call-conversation="${escapeHtml(conversation.id)}" data-call-type="${call.type}" aria-label="${t("Call again")}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>
+                    <button class="icon-button small" data-call-conversation="${escapeHtml(conversation.id)}" data-call-type="${call.type}" aria-label="${escapeHtml([t('Call again'), t(call.type === 'video' ? 'Video call' : 'Voice call'), view.title].join(' · '))}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>
                   </div>`;
               })
               .join('')
@@ -2763,9 +2770,16 @@ function setCallStatus(text) {
 }
 
 // Minimised, the call is a bar at the top of the app; the bar or any call button brings it back.
+// It covers the app, so the keyboard and a screen reader stay on it, and come back to what opened it (or to the bar).
 function toggleCallScreen(open) {
+  const was = !elements.callScreen.hidden, from = document.activeElement;
   elements.callScreen.hidden = !open;
   elements.callReturn.hidden = open || !app.call;
+  elements.app.inert = open;
+  if (open && !was) {
+    if (from !== elements.callReturn) app.callOpener = element('incoming-call').contains(from) ? app.beforeIncoming : from;
+    element('toggle-microphone').focus();
+  } else if (!open && (was || from === elements.callReturn)) keepFocus(app.call ? elements.callReturn : app.callOpener);
 }
 
 function showCallScreen(call, label) {
@@ -2893,7 +2907,7 @@ function showCamera(uid) {
   box.querySelector(`[data-camera-off="${CSS.escape(uid)}"]`)?.remove();
   if (!video) return;
   video.hidden = Boolean(off);
-  if (off) video.insertAdjacentHTML('afterend', `<div class="call-camera-off" data-camera-off="${escapeHtml(uid)}">${avatarMarkup({ ...userById(uid), round: true, online: false })}<span>${t('Camera off')}</span></div>`);
+  if (off) video.insertAdjacentHTML('afterend', `<div class="call-camera-off" data-camera-off="${escapeHtml(uid)}" role="img" aria-label="${escapeHtml(`${userById(uid)?.name || uid} · ${t('Camera off')}`)}">${avatarMarkup({ ...userById(uid), round: true, online: false })}<span>${t('Camera off')}</span></div>`);
 }
 
 async function onCallSignal({ callId, from, data }) {
@@ -3585,7 +3599,14 @@ function bindStaticEvents() {
   element('incoming-call').addEventListener('click', (event) => {
     const accept = event.target.closest('[data-call-accept]'), decline = event.target.closest('[data-call-decline]');
     if (accept) acceptCall(accept.dataset.callAccept);
-    if (decline) declineCall(decline.dataset.callDecline);
+    if (decline) {
+      keepFocus(app.beforeIncoming);
+      declineCall(decline.dataset.callDecline);
+    }
+  });
+  // Where the keyboard was before it went to a ringing call, to come back to.
+  element('incoming-call').addEventListener('focusin', (event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) app.beforeIncoming = event.relatedTarget;
   });
   element('toggle-microphone').addEventListener('click', (event) => {
     if (!app.call) return;
