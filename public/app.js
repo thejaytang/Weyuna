@@ -661,7 +661,9 @@ function renderHeader() {
     elements.chatAvatar.append(online);
   }
   elements.chatTitle.textContent = view.title;
-  elements.chatStatus.textContent = presenceLine(conversation) ?? view.status;
+  const live = joinableCall(conversation.id), voice = element('voice-call-button');
+  // A group call I could join says who is in it, where the member count was.
+  elements.chatStatus.textContent = presenceLine(conversation) ?? (live ? t('In the call: {names}', { names: andNames(live.joined.map(personName)) }) : view.status);
   document.title = `${view.title} · Weyuna`;
   syncBadge();
 
@@ -670,7 +672,6 @@ function renderHeader() {
   elements.pinnedStrip.hidden = !waiting.length;
   if (waiting.length) element('pinned-title').textContent = waitingTitle(waiting.length);
   // A call I can join here: the call button reads Join (it joins as the call is) and the video button steps aside.
-  const live = joinableCall(conversation.id), voice = element('voice-call-button');
   voice.disabled = element('video-call-button').disabled = conversation.type === 'channel';
   element('video-call-button').hidden = Boolean(live);
   voice.classList.toggle('is-join', Boolean(live));
@@ -2666,7 +2667,7 @@ async function startRecording() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch {
-    return showToast('Microphone is unavailable or permission was denied', 'error');
+    return showToast('The microphone is blocked. Allow it in your browser, or type instead.', 'error');
   }
   const recorder = new MediaRecorder(stream), chunks = [];
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
@@ -2739,7 +2740,20 @@ function showCallScreen(call, label) {
   camera.classList.toggle('is-active', call.type === 'video');
   camera.setAttribute('aria-pressed', String(call.type === 'video'));
   camera.hidden = call.type !== 'video';
+  renderCallPeople(call);
   renderCallBrief();
+}
+
+// A group call says who is in it, me first, and a screen reader hears who joins or leaves.
+function renderCallPeople(call) {
+  const box = element('call-people'), me = app.data.currentUserId, before = app.call.joined, now = call.joined;
+  const group = conversationById(call.conversationId)?.type === 'group';
+  app.call.joined = now;
+  box.hidden = !group || now.length < 2;
+  box.textContent = andNames([...now].sort((a, b) => (b === me) - (a === me)).map((uid) => (uid === me ? t('You') : personName(uid))));
+  const said = !group || !before ? [] : [...now.filter((uid) => !before.includes(uid) && uid !== me).map((name) => t('{name} joined the call', { name: personName(name) })),
+    ...before.filter((uid) => !now.includes(uid) && uid !== me).map((name) => t('{name} left the call', { name: personName(name) }))];
+  if (said.length) elements.liveRegion.textContent = said.join(' ');
 }
 
 // My agent's brief for the call I am in, beside the call; only I see it.
@@ -2756,7 +2770,7 @@ async function enterCall(call) {
   try {
     local = await navigator.mediaDevices.getUserMedia({ audio: true, video: call.type === 'video' });
   } catch {
-    showToast('Microphone or camera is unavailable or permission was denied', 'error');
+    showToast('The microphone or camera is blocked. Allow them in your browser, then call again.', 'error');
     return false;
   }
   app.call = { id: call.id, type: call.type, conversationId: call.conversationId, local, peers: new Map(), muted: false, camera: call.type === 'video' };
@@ -2812,6 +2826,7 @@ function peerFor(uid) {
       box.append(media);
     }
     media.srcObject = stream;
+    showCamera(uid);
   };
   pc.onconnectionstatechange = () => {
     if (!app.call) return;
@@ -2825,7 +2840,17 @@ function peerFor(uid) {
 async function offerTo(uid) {
   const pc = peerFor(uid);
   await pc.setLocalDescription(await pc.createOffer());
-  sendSignal(uid, { description: pc.localDescription.toJSON() });
+  sendSignal(uid, { description: pc.localDescription.toJSON(), camera: app.call.camera });
+}
+
+// A camera turned off sends black frames and no event, so each side tells the others with the signalling it already uses,
+// and their black picture becomes the person's avatar and "Camera off".
+function showCamera(uid) {
+  const box = element('call-videos'), video = box.querySelector(`video[data-peer="${CSS.escape(uid)}"]`), off = app.call.peers.get(uid)?.cameraOff;
+  box.querySelector(`[data-camera-off="${CSS.escape(uid)}"]`)?.remove();
+  if (!video) return;
+  video.hidden = Boolean(off);
+  if (off) video.insertAdjacentHTML('afterend', `<div class="call-camera-off" data-camera-off="${escapeHtml(uid)}">${avatarMarkup({ ...userById(uid), round: true, online: false })}<span>${t('Camera off')}</span></div>`);
 }
 
 async function onCallSignal({ callId, from, data }) {
@@ -2837,11 +2862,15 @@ async function onCallSignal({ callId, from, data }) {
       for (const candidate of pc.pendingCandidates.splice(0)) await pc.addIceCandidate(candidate);
       if (data.description.type === 'offer') {
         await pc.setLocalDescription(await pc.createAnswer());
-        sendSignal(from, { description: pc.localDescription.toJSON() });
+        sendSignal(from, { description: pc.localDescription.toJSON(), camera: app.call.camera });
       }
     } else if (data.candidate) {
       if (pc.remoteDescription) await pc.addIceCandidate(data.candidate);
       else pc.pendingCandidates.push(data.candidate);
+    }
+    if ('camera' in data) {
+      pc.cameraOff = !data.camera;
+      showCamera(from);
     }
   } catch (error) {
     console.error('Call signalling failed', error);
@@ -2951,6 +2980,7 @@ function syncCall() {
     app.call.peers.delete(uid);
     element('call-videos').querySelector(`[data-peer="${CSS.escape(uid)}"]`)?.remove();
   }
+  renderCallPeople(call);
 }
 
 async function endCall() {
@@ -3528,6 +3558,7 @@ function bindStaticEvents() {
     app.call.local.getVideoTracks().forEach((track) => { track.enabled = app.call.camera; });
     event.currentTarget.classList.toggle('is-active', app.call.camera);
     event.currentTarget.setAttribute('aria-pressed', String(app.call.camera));
+    for (const uid of app.call.peers.keys()) sendSignal(uid, { camera: app.call.camera });
   });
 
   document.addEventListener('click', (event) => {

@@ -1576,6 +1576,8 @@ button:disabled {
   letter-spacing: -0.04em;
 }
 
+.call-people { margin:0 0 4px; color:rgb(255 255 255 / 72%); }
+
 .call-timer {
   color: rgb(255 255 255 / 72%);
   font-size: 15px;
@@ -1858,6 +1860,8 @@ button.read-ticks { cursor:pointer; }
 .call-videos { position:absolute; inset:0; z-index:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:8px; padding:70px 16px 140px; }
 .call-videos audio { display:none; }
 .call-videos video { width:100%; height:100%; object-fit:cover; border-radius:18px; background:#111110; }
+.call-camera-off { display:grid; place-content:center; justify-items:center; gap:10px; border-radius:18px; color:rgb(255 255 255 / 72%); background:#111110; }
+.call-camera-off .avatar { width:96px; height:96px; font-size:34px; }
 .call-videos .call-local { position:absolute; right:22px; bottom:130px; width:180px; height:120px; z-index:2; border:2px solid rgb(255 255 255 / 25%); }
 .call-screen.is-video .call-avatar { display:none; }
 .call-screen.is-video:has(.call-videos video:not(.call-local)) .call-copy { position:absolute; top:22px; left:22px; text-align:left; }
