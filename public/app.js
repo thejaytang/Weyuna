@@ -501,7 +501,7 @@ function renderConversationRow(conversation, hit) {
   const decision = waiting ? waitingTitle(waiting) : talk ? talkRequest(talk) : '';
   // My own message is marked by its read tick, so it needs no "You:" as well.
   const mine = !decision && message?.senderId === app.data.currentUserId;
-  const senderPrefix = message && !mine && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
+  const senderPrefix = message?.senderId && !mine && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
     ? `${shortByline(message)}: ` : '';
   const preview = decision || `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
   const metaTime = message ? formatListTime(message.createdAt) : '';
@@ -544,6 +544,15 @@ function renderConversationRow(conversation, hit) {
 function renderSearchResults() {
   const conversationResults = app.searchResults.conversations;
   const resultMarkup = [];
+  // What people agreed, from the outcomes the server sent this viewer, as on the shelf; a row opens the chat at it, as a shelf entry does.
+  const q = app.search.trim().toLowerCase();
+  const agreed = app.data.conversations.flatMap((c) => (c.outcomes || []).filter((o) => ['agreed', 'done'].includes(o.status) && o.text.toLowerCase().includes(q))
+    .map((o) => [c, { id: o.sourceId, text: t('{kind}: {state}', { kind: t(OUTCOME_LABELS[o.kind]), state: o.text }), createdAt: settledAt(o) }]))
+    .sort(([, a], [, b]) => b.createdAt.localeCompare(a.createdAt));
+  if (agreed.length) {
+    resultMarkup.push(`<div class="list-section-label">${t("Agreed")}</div>`);
+    resultMarkup.push(...agreed.map(([c, hit]) => renderConversationRow(c, hit)));
+  }
   if (conversationResults.length) {
     resultMarkup.push(`<div class="list-section-label">${t("Conversations")}</div>`);
     resultMarkup.push(...conversationResults.map((conversation) => renderConversationRow(conversation)));
@@ -566,7 +575,6 @@ function renderSearchResults() {
     );
   }
   // Agents the viewer already meets (their own, and those in their chats), by the name people see or by UID; a row opens the profile.
-  const q = app.search.trim().toLowerCase();
   const agents = app.data.agents.filter((a) => !a.revoked && `${agentLabel(a.uid)} ${a.uid}`.toLowerCase().includes(q));
   if (agents.length) {
     resultMarkup.push(`<div class="list-section-label">${t("Agents")}</div>`);
@@ -883,6 +891,8 @@ function bindVoice() {
 
 const OUTCOME_LABELS = { decision: 'Decision', plan: 'Plan', task: 'Task' };
 const personName = (uid) => userById(uid)?.name || uid;
+// When an entry reached the state it shows: agreed, or done for a finished task.
+const settledAt = (o) => o.doneAt ?? o.agreedAt ?? o.at;
 // An agent goes by "Mia's dots" on the card too, the way the rest of the app names it.
 const actorName = (uid) => (app.data.agents.some((a) => a.uid === uid) ? agentLabel(uid) : personName(uid));
 // Names in a sentence: "you, Leo Martin, and Mia Laurent", "Leo Martin or Sora Kim". Chinese joins a list with 、 (listNames) and
@@ -996,7 +1006,7 @@ function openProposeOutcome(message, draft = message.text) {
 function openShelf(c) {
   const all = c.outcomes || [];
   const item = (o, kind) => `<li><button class="shelf-item" data-open-message="${escapeHtml(o.sourceId)}">${kind ? `<span class="outcome-kind">${t(OUTCOME_LABELS[o.kind])}</span>` : ''}
-    <span>${escapeHtml(o.text)}</span><small>${escapeHtml([outcomeMeta(o), o.status !== 'agreed' && outcomeState(o)].filter(Boolean).join(' · '))}</small></button></li>`;
+    <span>${escapeHtml(o.text)}</span><small>${escapeHtml([formatListTime(settledAt(o)), outcomeMeta(o), o.status !== 'agreed' && outcomeState(o)].filter(Boolean).join(' · '))}</small></button></li>`;
   // A card's state adds nothing under its heading when it is just "Agreed"; one group needs no heading.
   // The shelf lists what its chip counts. A proposal still waiting is said where it is asked: its card in the chat, pinned for whoever must confirm.
   const groups = [['Open tasks', all.filter((o) => o.kind === 'task' && o.status === 'agreed')],

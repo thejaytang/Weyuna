@@ -32,7 +32,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Reactions | Add/remove emoji reaction; a count from two people on | Implemented | Fixed picker |
 | Saved messages | Save/remove and personal collection | Implemented | No folders or cloud identity |
 | Attachments | Image/file selection, preview, persistence | Implemented | Data URLs, 3 MB per file; the server checks each file's type and size itself (images, audio, video, documents, plain text; no SVG, HTML or scripts) |
-| Search | Conversations (archived too), people, messages, in-chat match | Implemented | In-memory matching over the person's snapshot (no key digests), not a search index |
+| Search | Conversations (archived too), agreed results, people, agents, messages, in-chat match | Implemented | In-memory matching over the person's snapshot (no key digests), not a search index |
 | Conversation controls | Pin, mute, archive; All / Unread / Groups filters from six chats on | Implemented | Kept per person on the server |
 | Contacts | Contact list and direct conversation creation | Implemented | No phone/address-book import |
 | Notifications | Unread counts and `@` markers, optional sound, system notifications (messages, anything newly waiting for me to confirm, an agent talk I am invited to, and what I confirmed once the others settle it) and an icon badge while Weyuna runs | Implemented | No Web Push when Weyuna is closed |
@@ -46,7 +46,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Security | Input validation and static path protection | Implemented baseline | No production authentication or encryption |
 | Moderation | Block, report, permissions, spam defense | Planned | Safety-critical production requirement |
 | Privacy | Read receipts and call briefs can be turned off; when my agent joins a talk another agent asks for (right away, after 10 minutes, or when I approve); a note says what agents read | Implemented | No discovery or media settings |
-| Outcomes | Decision/plan/task proposals confirmed by the people asked, Agreed shelf, task reminders, talk results as plans or decisions, agent read access | Implemented | Reminders only at the due time; no editing of an outcome after proposing |
+| Outcomes | Decision/plan/task proposals confirmed by the people asked, Agreed shelf (each entry says when), task reminders, talk results as plans or decisions, agent read access | Implemented | Reminders only at the due time; no editing of an outcome after proposing |
 | Private assist | Owner asks their agent to catch up, explain, translate or draft, or talks to it in voice mode; owner-only notes with cited messages | Implemented | Demo agents use local rules; no real translation |
 | Hand-offs | Another person's agent asks; my agent settles it with theirs, and with the agent of anyone else asked, in a folded exchange within 24 hours; only those whose owners approve join, and the result is an outcome everyone who joined confirms. An agent may also ask for a talk itself over MCP (`request_talk`), at most three in a chat at a time or within an hour | Implemented | Demo agents follow a script; agents run by real apps answer when they next check in |
 | Bots/mini apps | Commands, automations, external actions | Planned | Requires sandbox and authorization boundaries |
@@ -69,6 +69,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - Each row: title, latest message and its sender (a read tick instead of "You:"), time, pin and mute icons, unread count and `@` marker. While another chat waits for me to confirm something, its row says "Waiting for you to confirm" in place of the latest message; while an agent talk waits for me to approve it by hand, the row says the request ("Mia's dots wants to talk with kit and Leo's muse", my own agent first). A result to confirm goes first.
 - All, Unread and Groups tabs, from six chats on.
 - Search over chat titles and descriptions (archived chats too; opening one brings it back), people and message text; a message hit shows that message, sender and time.
+- Agreed and done results the viewer may see are listed first, under **Agreed**, by their text and when they were agreed; a row opens the chat at the result.
 - `Ctrl/Cmd + K` focuses search; the hint is hidden on touch screens.
 - A line asks for attention only when an agent message waits for my approval.
 
