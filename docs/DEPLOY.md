@@ -5,7 +5,7 @@
 | Front door | Who can reach it | Good for | Address |
 |---|---|---|---|
 | **Tailscale** (private) | Only devices signed in to your tailnet | Real phones and computers: installing the app, notifications, the microphone | `https://<vm-name>.<tailnet>.ts.net` |
-| **Caddy** (public) | Anyone on the internet | Connecting real assistants (dots, Duet, Muse), which call from their providers' clouds | `https://<your-domain>` |
+| **Caddy** (public) | Anyone on the internet | Connecting real agents (dots, Duet, Muse), whose apps call from their providers' clouds | `https://<your-domain>` |
 
 Start private. Open the public door only for a planned test window, then close it.
 
@@ -45,7 +45,7 @@ Do not run `tailscale funnel` for this: Funnel puts the service on the internet.
 sudo deploy/install.sh https://<your-domain>
 ```
 
-4. Add `https://<your-domain>/mcp` as a connector in your assistant (see [ASSISTANT_INTEGRATION.md](./ASSISTANT_INTEGRATION.md)).
+4. Add `https://<your-domain>/mcp` as a connector in the app (ChatGPT, Claude or Muse; see [ASSISTANT_INTEGRATION.md](./ASSISTANT_INTEGRATION.md)).
 
 To close the public door, delete `/etc/caddy/weyuna.caddy`, remove its `import` line from `/etc/caddy/Caddyfile`, and run `sudo systemctl reload caddy`.
 

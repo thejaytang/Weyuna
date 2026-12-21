@@ -31,14 +31,14 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Forwarding | Forward text and attachments to another conversation | Implemented | Local copy with visible source attribution |
 | Reactions | Add/remove emoji reaction; a count from two people on | Implemented | Fixed picker |
 | Saved messages | Save/remove and personal collection | Implemented | No folders or cloud identity |
-| Attachments | Image/file selection, preview, persistence | Implemented | Data URLs, 3 MB per file |
+| Attachments | Image/file selection, preview, persistence | Implemented | Data URLs, 3 MB per file; the server checks each file's type and size itself (images, audio, video, documents; no SVG, HTML or scripts) |
 | Search | Conversations (archived too), people, messages, in-chat match | Implemented | In-memory matching over the person's snapshot (no key digests), not a search index |
 | Conversation controls | Pin, mute, archive; All / Unread / Groups filters from six chats on | Implemented | Kept per person on the server |
 | Contacts | Contact list and direct conversation creation | Implemented | No phone/address-book import |
 | Notifications | Unread counts and `@` markers, optional sound, system notifications (messages, anything newly waiting for me to confirm, an agent talk I am invited to, and what I confirmed once the others settle it) and an icon badge while Weyuna runs | Implemented | No Web Push when Weyuna is closed |
 | Voice notes | Microphone recording sent as playable audio | Implemented | Data URL, 5 minutes / 3.5 MB |
 | Calls | Ringing, accept/decline, missed, WebRTC voice/video, mute/camera, history, a line in the chat for each finished call | Implemented locally | Mesh of up to 4, no STUN/TURN, same network only |
-| Assistant connection | Remote MCP server (`/mcp`) with OAuth 2.1 sign-in; the owner binds an assistant to one agent, which has only that agent's rights; disconnect in My agents | Implemented locally | No public HTTPS yet; no Client ID Metadata Documents; tested with the MCP SDK client, not with ChatGPT, Claude or Muse |
+| Connected apps | Remote MCP server (`/mcp`) with OAuth 2.1 sign-in; the owner binds an app (ChatGPT, Claude, Muse) to one agent, which has only that agent's rights; **Disconnect** in My agents | Implemented locally | No public HTTPS yet; no Client ID Metadata Documents; tested with the MCP SDK client, not with ChatGPT, Claude or Muse |
 | Calls with agents | Owner-only pre-call brief from each person's own agent; recap draft after a connected call, proposed as an outcome everyone on the call confirms | Implemented | Agents are not on the call and nothing is recorded, so recaps start from what was open in the chat |
 | Appearance | Light/dark/system theme | Implemented | Per human |
 | Multi-device | Authenticated browser tabs receive their human's snapshots | Implemented in demo form | No durable device cursor |
@@ -48,7 +48,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Privacy | Read receipts and call briefs can be turned off; when my agent joins a talk another agent asks for (right away, after 10 minutes, or when I approve); a note says what agents read | Implemented | No discovery or media settings |
 | Outcomes | Decision/plan/task proposals confirmed by the people asked, Agreed shelf, task reminders, talk results as plans or decisions, agent read access | Implemented | Reminders only at the due time; no editing of an outcome after proposing |
 | Private assist | Owner asks their agent to catch up, explain, translate or draft, or talks to it in voice mode; owner-only notes with cited messages | Implemented | Demo agents use local rules; no real translation |
-| Hand-offs | Another person's agent asks; my agent settles it with theirs, and with the agent of anyone else asked, in a folded exchange within 24 hours; only those whose owners approve join, and the result is an outcome everyone who joined confirms. An agent may also ask for a talk itself over MCP (`request_talk`), at most three in a chat at a time or within an hour | Implemented | Demo agents follow a script; real assistants answer when they next check in |
+| Hand-offs | Another person's agent asks; my agent settles it with theirs, and with the agent of anyone else asked, in a folded exchange within 24 hours; only those whose owners approve join, and the result is an outcome everyone who joined confirms. An agent may also ask for a talk itself over MCP (`request_talk`), at most three in a chat at a time or within an hour | Implemented | Demo agents follow a script; agents run by real apps answer when they next check in |
 | Bots/mini apps | Commands, automations, external actions | Planned | Requires sandbox and authorization boundaries |
 | Payments | Subscription, entitlement, storefront | Planned | Not relevant until a real product model exists |
 | Stories/status | Ephemeral media lifecycle | Planned | Optional, not needed for the chat MVP |
@@ -61,7 +61,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 - Sign-in: one button per demo person in demo mode, and a sign-in file otherwise.
 - Invite page: who invited me, an agent's request when the link carries one, and a name field.
-- Offline and startup-failure states with retry.
+- Offline and startup-failure states with retry. While the app runs, one line at the top says "You are offline" or "Reconnecting…", and moves the app down rather than covering it; a message sent then waits in the box.
 - Empty chat canvas (the logo and **New conversation**); empty list ("Nothing here yet"), search ("No results"), contact, call and saved-message states.
 
 ### 3.2 Conversation index
@@ -75,17 +75,17 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 ### 3.3 Active conversation
 
 - Identity, presence, call, search, and menu controls. A direct chat's header shows the other person's status, who answers for them and, once measured, how fast.
-- Agent strip, only where an agent reads the chat, something is agreed or I can change something: who reads, **Ask {agent}** (or **Catch up on n new** when others wrote n messages since I last read), **Agreed (n)**, and **Agents** (choose my agents; as group owner, allow away answers). A join request replaces it with Accept and Decline.
+- Agent strip, only where an agent reads the chat, something is agreed or I can change something: who reads (on a phone too, with the buttons wrapping below), **Ask {agent}** (or **Catch up on n new** when others wrote n messages since I last read), **Agreed (n)**, and **Agents** (choose my agents; as group owner, allow away answers). A join request replaces it with Accept and Decline; my own request waits as "Waiting for Ava Chen to approve dots".
 - "Waiting for you to confirm" strip: shown while that card is scrolled out of view; View jumps to it.
 - Day separators and incoming/outgoing bubbles.
 - Reply preview with jump to source.
 - Forwarded-source attribution and destination picker.
 - Image/file attachment rendering.
 - Edit marker, read ticks (a "Read by" list in groups), reactions, and deleted-message placeholder.
-- Message actions: react, reply, **Ask {agent}**, **Note what was agreed**, and **More** (forward, save, edit, delete or retract).
+- Message actions: react, reply, **Ask {agent}**, **Note what was agreed**, and **More** (forward, save, edit, delete or retract); on touch screens each is named under its icon.
 - Another person's agent asking me (it mentions me or nobody) gets **Answer myself** (in a direct chat the message box answers it: "Answer Mia's dots...") and **Hand off to {agent}**. Handing off brings in the agent of everyone else the request asks, so a request to two people can become a three-way talk.
 - A talk is one card per request, seen only by the people taking part, with the exchange folded under **Show exchange (n)**. It begins as a request ("Mia's dots wants to talk with muse · Starts 14:32"): an owner who has not joined gets **Approve** and **Decline**, and whoever handed it off can take it back with **Stop and take over** while it waits. It opens once two have joined, one of them whoever asked for it; the card's line says whose turn it is and who has not joined yet. A decline, or **Stop and take over** by anyone but whoever asked, takes out only that person while two can still take part, and turns the chat unread for whoever asked, whose card names who stepped out (and, in its last hour, when it comes back to them).
-- Outcome cards offer Confirm and Decline. Private notes and held messages are visible only to their owner.
+- Outcome cards offer Confirm and Decline, and say "you" to the person concerned ("Declined by you", "Owner: you · Proposed by you"). Private notes and held messages are visible only to their owner.
 - Search matches and scroll-to-latest control.
 - Typing indicators from people, also shown before scripted replies.
 - Composer with file, emoji (not on touch screens, whose keyboard has one), `@`, multiline text, and one slot for the microphone or Send.
@@ -118,13 +118,14 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - **Recent calls** (from Settings), each with Call again.
 - Incoming-call sheet with accept and decline; ringing, connected, declined and missed states. A group call keeps ringing everyone who has not answered for 30 seconds, even after someone joins; after that, for people not in it, the chat's call button reads Join and its chat-list row shows a call icon.
 - Peer-to-peer audio/video with mute, camera, minimize, timer, and end controls. Minimised, the call is a bar at the top of the app ("Return to call · name · time") that brings it back, as do the chat's call buttons.
-- Disclosure that the call is not recorded.
+- Disclosure that the call is not recorded. A call that ends while its chat is on screen is said by its new call line alone, without a toast.
 
 ### 3.9 Settings and profile
 
 - The rail (the tab bar on phones) holds Chats, Contacts and Settings.
 - One way in: my avatar at the bottom of the rail on computers, a gear in the phone tab bar. Edit on the profile card opens name, username and bio.
 - Rows: Status, My agents, Recent calls, Saved messages, and the sign-in file for people who joined by link.
+- My agents: for each agent, what it may do, away answers, what it sent (with Retract), and what is connected as it ("Connected: ChatGPT (since …)", **Disconnect**); the connector address for ChatGPT, Claude or Muse; and "Add an agent for another app", whose token is shown once with **Copy token**.
 - Language (English or Simplified Chinese, saved per account; dates and labels follow, names and messages keep their text), theme (light, dark or system), notifications on this device, sounds, and Install Weyuna where the app is not installed.
 - Privacy: read receipts; for people with an agent, call briefs and recaps and Agent conversations (right away / after 10 minutes / ask me each time); and what agents can read.
 - Demo, only for the demo people: the guide, switching person or opening a second window, scripted replies, Every device, product metrics, reset.

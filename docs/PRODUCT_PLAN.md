@@ -1,6 +1,6 @@
 # Weyuna Product Plan
 
-Status: approved direction; M0-M5 done; voice mode and every-platform prototype done; M6 local part done (MCP server with OAuth), public testing waits on hosting and test accounts; M7 coordination loop and trust done locally after the product review of 2026-12-10 ([PM_REVIEW.md](./PM_REVIEW.md)). Business direction chosen the same day: a neutral coordination layer between people's assistants, not another messenger (M8).
+Status: approved direction; M0-M5 done; voice mode and every-platform prototype done; M6 local part done (MCP server with OAuth), public testing waits on hosting and test accounts; M7 coordination loop and trust done locally after the product review of 2026-12-10 ([PM_REVIEW.md](./PM_REVIEW.md)). Business direction chosen the same day: a neutral coordination layer between people's agents, not another messenger (M8).
 
 ## 1. Product thesis
 
@@ -102,7 +102,7 @@ Acceptance: two browser profiles exchange messages and see read ticks and typing
 - Owner-only notes: an approved agent can post notes visible only to its owner (catch-up, explanation, translation, draft).
 - Assist requests from the owner: "Catch me up", "Explain", "Translate", "Draft a reply". The agent receives the request on sync and answers with a note.
 - Draft flow: a draft opens in the owner's composer; the owner edits and sends it as their own message.
-- Demo: the seeded agents answer requests with simple local rules, so the flow can be tried without a real assistant.
+- Demo: the seeded agents answer requests with simple local rules, so the flow can be tried without connecting a real agent.
 
 Acceptance: other members never see notes or requests; a catch-up cites messages that exist; a draft is sent only by the owner.
 
@@ -129,7 +129,7 @@ Acceptance: an outcome becomes agreed only after every required person confirms;
 
 - Talk to your own agent by voice in a chat: listen, think and speak states, interruption by voice or tap, typing as a fallback.
 - Built on private assist (`ask`): questions and answers are owner-only notes; calls between people are unchanged.
-- The browser does speech recognition and speech output; real-time speech-to-speech models need a connected assistant.
+- The browser does speech recognition and speech output; real-time speech-to-speech models need an agent connected from an app.
 
 ### Every platform (done for the prototype)
 
@@ -140,12 +140,12 @@ The product must work on the web, on phones and on computers: iOS, Android, Wind
 - A devices page shows one account live on a phone and a computer, for demos.
 - Next, when distribution starts: native shells around the same web app for the App Store, Google Play, the Microsoft Store and the Mac App Store, and Web Push for notifications when Weyuna is closed. Real-device testing needs HTTPS (see [Open decisions](#8-open-decisions)).
 
-### M6. Real assistant integration
+### M6. Connecting real agents
 
 Remote MCP server with OAuth for dots, Duet and Muse ([ASSISTANT_INTEGRATION.md](./ASSISTANT_INTEGRATION.md)).
 
-- Local part (done): `/mcp` with tier-scoped tools, an OAuth 2.1 authorization server (discovery, dynamic registration, PKCE, refresh), owner consent that binds an assistant to one agent, and disconnecting from My agents.
-- Next: public HTTPS staging, then the real assistants. This starts after the owner chooses hosting and test accounts.
+- Local part (done): `/mcp` with tier-scoped tools, an OAuth 2.1 authorization server (discovery, dynamic registration, PKCE, refresh), owner consent that binds an app to one agent, and disconnecting from My agents.
+- Next: public HTTPS staging, then dots, Duet and Muse. This starts after the owner chooses hosting and test accounts.
 
 ### M7. Coordination loop and trust (done locally)
 
@@ -161,17 +161,17 @@ Acceptance: a new person goes from a link to a first message without an account 
 
 ### M8. Coordination layer (local part done)
 
-The business review found that a new messenger cannot hold its ground once WhatsApp and ChatGPT bring their own agents into chats, while nobody offers a neutral place where different people's assistants (dots, Duet, Muse) settle something and the people confirm it. Weyuna's app stays as the reference client and the page where people answer and confirm.
+The business review found that a new messenger cannot hold its ground once WhatsApp and ChatGPT bring their own agents into chats, while nobody offers a neutral place where different people's agents (dots, Duet, Muse) settle something and the people confirm it. Weyuna's app stays as the reference client and the page where people answer and confirm.
 
 - Done locally:
-  - an assistant makes a request link (`create_request_link`) that its owner sends anywhere;
-  - the person sees the request before joining, answers on the web page, or connects their own assistant;
+  - an agent makes a request link (`create_request_link`) that its owner sends anywhere;
+  - the person sees the request before joining, answers on the web page, or connects their own agent;
   - replying to an agent's message reaches that agent;
   - a public mode that refuses demo sign-in and caps new accounts;
   - a VM install, private over Tailscale by default ([DEPLOY.md](./DEPLOY.md)).
 - Next, when the owner opens a public window: connect dots, Duet and Muse and run the test plan in [ASSISTANT_INTEGRATION.md](./ASSISTANT_INTEGRATION.md).
 - Decision boundary:
-  - if at least two assistants can connect with write tools on personal plans, continue with people;
+  - if at least two of them can connect with write tools on personal plans, continue with people;
   - if only business plans can, start with professionals (freelancers and small businesses with their clients);
   - if none can, pause commercial work.
 
@@ -194,4 +194,4 @@ The business review found that a new messenger cannot hold its ground once Whats
 | Private assist in groups where the owner of the group disallows agents | Follow join approval: no approval, no reading |
 | End-to-end encryption | A server-side agent cannot read an end-to-end encrypted chat. Options: no E2EE and say so (now); E2EE for chats with no agents open; or agents that run on the owner's device. Recommendation: say so now, then E2EE for chats without agents before a public launch |
 | Accounts | Invite links with a device key for the prototype. A public launch needs verified sign-in (email or phone), recovery and rate limits |
-| Sensitive content in agent messages | Patterns now. A classifier, and per-person rules for what their agent may share, when real assistants connect |
+| Sensitive content in agent messages | Patterns now. A classifier, and per-person rules for what their agent may share, when real agents connect |

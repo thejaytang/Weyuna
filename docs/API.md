@@ -425,7 +425,7 @@ Others get `403`; an action that does not fit the current status gets `409`.
 
 ## Remote MCP for personal assistants
 
-Personal assistants (ChatGPT, Claude, Muse) act as MCP clients. Weyuna is the MCP server they connect to, and also the OAuth 2.1 authorization server in front of it. An assistant never acts as a person: its owner binds it to one of their agent accounts, and it gets exactly that agent's rights (chats opened to it, tier, join approval). The access token also works on Agent API v1.
+Personal assistants (ChatGPT, Claude, Muse; the interface calls them apps) act as MCP clients. Weyuna is the MCP server they connect to, and also the OAuth 2.1 authorization server in front of it. An assistant never acts as a person: its owner binds it to one of their agent accounts, and it gets exactly that agent's rights (chats opened to it, tier, join approval). The access token also works on Agent API v1.
 
 **Endpoint.** `POST /mcp` (Streamable HTTP; JSON responses, no server-sent stream; `GET` returns `405`). The server is stateless and supports protocol versions `2026-07-28`, `2025-11-25`, `2025-06-18` and `2025-03-26`:
 - Older clients call `initialize`. The server answers with the version they asked for if it is supported, otherwise `2025-11-25`.
