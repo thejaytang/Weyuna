@@ -701,6 +701,9 @@ function attachmentMarkup(attachment) {
   if (type.startsWith('audio/')) {
     return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></audio></div>`;
   }
+  if (type.startsWith('video/')) {
+    return `<div class="message-attachment"><video controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></video></div>`;
+  }
   if (type.startsWith('image/') && !type.includes('svg')) {
     return `<a class="message-attachment" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></a>`;
   }
@@ -3212,8 +3215,10 @@ function bindStaticEvents() {
     .querySelector(`[data-outcome-action="confirm"][data-outcome-id="${CSS.escape(elements.pinnedStrip.dataset.outcomeId)}"]`)
     ?.closest('.outcome').scrollIntoView({ behavior: 'smooth', block: 'center' }));
   element('jump-latest').addEventListener('click', scrollToLatest);
-  // A photo grows its bubble when it arrives, after the chat was scrolled; whoever was at the latest message stays there.
-  elements.messageFlow.addEventListener('load', (event) => event.target.tagName === 'IMG' && app.atLatest && scrollToLatest(), true);
+  // A photo or a video grows its bubble when it arrives, after the chat was scrolled; whoever was at the latest message stays there.
+  const keepLatest = (event) => /^(IMG|VIDEO)$/.test(event.target.tagName) && app.atLatest && scrollToLatest();
+  elements.messageFlow.addEventListener('load', keepLatest, true);
+  elements.messageFlow.addEventListener('loadedmetadata', keepLatest, true);
   elements.messageScroller.addEventListener('scroll', () => {
     const distance =
       elements.messageScroller.scrollHeight -
