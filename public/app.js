@@ -1166,11 +1166,13 @@ function syncComposerHint() {
   elements.messageInput.placeholder = ask ? t('Answer {name}...', { name: agentLabel(ask.senderId) }) : t('Write a message...');
 }
 
-// The request a talk starts as, on its card and in its notification: "Mia's dots wants to talk with Leo's muse and kit".
+// The request a talk starts as, on its card and in its notification: "Mia's dots wants to talk with kit and Leo's muse". My own
+// agent, named without an owner, goes first: after "Leo's muse and" it read as Leo's.
 function talkRequest(n) {
   const requester = n.parties.find((uid) => uid.split('/')[0] === n.startedBy) ?? n.parties[0];
+  const mine = (uid) => uid.split('/')[0] === app.data.currentUserId;
   return t('{name} wants to talk with {names}', { name: agentLabel(requester),
-    names: andNames(n.parties.filter((uid) => uid !== requester).map(agentLabel)) });
+    names: andNames(n.parties.filter((uid) => uid !== requester).sort((x, y) => mine(y) - mine(x)).map(agentLabel)) });
 }
 
 function renderNegotiation(c, n) {

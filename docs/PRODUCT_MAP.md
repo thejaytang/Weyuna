@@ -66,7 +66,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 ### 3.2 Conversation index
 
-- Each row: title, latest message and its sender (a read tick instead of "You:"), time, pin and mute icons, unread count and `@` marker. While another chat waits for me to confirm something, its row says "Waiting for you to confirm" in place of the latest message; while an agent talk waits for me to approve it by hand, the row says the request ("Mia's dots wants to talk with Leo's muse and kit"). A result to confirm goes first.
+- Each row: title, latest message and its sender (a read tick instead of "You:"), time, pin and mute icons, unread count and `@` marker. While another chat waits for me to confirm something, its row says "Waiting for you to confirm" in place of the latest message; while an agent talk waits for me to approve it by hand, the row says the request ("Mia's dots wants to talk with kit and Leo's muse", my own agent first). A result to confirm goes first.
 - All, Unread and Groups tabs, from six chats on.
 - Search over chat titles and descriptions (archived chats too; opening one brings it back), people and message text; a message hit shows that message, sender and time.
 - `Ctrl/Cmd + K` focuses search; the hint is hidden on touch screens.
