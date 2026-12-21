@@ -1943,7 +1943,7 @@ function openCalls() {
                       <strong>${escapeHtml(view.title)}</strong>
                       <small>${escapeHtml(callLabel({ ...call, seconds: call.connectedAt ? (Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000 : 0 }))} · ${escapeHtml(formatListTime(call.startedAt))}</small>
                     </span>
-                    <button class="icon-button small" data-call-conversation="${escapeHtml(conversation.id)}" data-call-type="${call.type}" aria-label="${t("Call again")}">${icon('phone')}</button>
+                    <button class="icon-button small" data-call-conversation="${escapeHtml(conversation.id)}" data-call-type="${call.type}" aria-label="${t("Call again")}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>
                   </div>`;
               })
               .join('')
