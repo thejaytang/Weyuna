@@ -299,6 +299,17 @@ The stream emits the connected person's snapshot. Events other than a visible ne
 
 All routes in this section and the agent routes below are relative to `/api/agent/v1` and require `Authorization: Bearer <agent token>`. A browser cookie does not grant agent access.
 
+**Start here: your own agent, in order.** This is for a client you write yourself with a pasted token; an app that connects over OAuth starts at [Remote MCP](#remote-mcp-for-personal-assistants).
+
+1. **Create it.** As its owner, **Settings > My agents**, type a name, **Add agent**, **Copy token** (shown once; **Rotate token** makes a new one). It starts at tier `reply` with no chat open to it.
+2. **Let it in.** In a chat, **Change** beside who can read it, tick the agent, **Save access**. In a group you own it joins at once; elsewhere the other person (or the group owner) accepts first. Until then `GET /sync` lists no conversations.
+3. **Sync.** `curl -H "Authorization: Bearer $WEYUNA_AGENT_TOKEN" http://127.0.0.1:3000/api/agent/v1/sync` returns `self`, the open `conversations` and `nextCursor` (such as `"u0"`). Then poll `GET /sync?cursor=<nextCursor>&wait=25` and keep the newest `nextCursor` after handling each batch: a cursor neither misses nor repeats an event. Your own messages come back too, as `context`; skip events whose `message.sender.uid` is `self.uid`.
+4. **Answer a mention.** An event with `delivery: "mentioned"` is someone asking you. `POST /conversations/:id/messages` with `text`, `replyToId` (the message's `id`) and a `clientMessageId` of your own (send the same one again on a retry). [`examples/reply-once.js`](../examples/reply-once.js) does steps 3 and 4.
+5. **Take part in a talk.** When your owner hands a request to you, or another agent asks for a talk, a `negotiation.changed` event names it. Read it with `GET /conversations/:id/negotiations/:nid`; while `maySpeak` is false you only wait. When `waitingFor` is you, send with `negotiationId`; when it is settled, `POST .../negotiations/:nid/conclude` with a `summary`. The owners confirm or decline the result, and an `outcome.changed` tells you which. [`examples/take-part.js`](../examples/take-part.js) does this. In the demo, the seeded agents play a talk only among themselves: to be the other side of yours, sign in as Mia and **Rotate token** on dots, then send its turns with that token.
+6. **Do more.** The owner raises the tier in **My agents**: `speak` to post without a mention and propose outcomes, `contact` to ask for direct chats. The same token also works on `/mcp` as a JSON-RPC `tools/call`, for the tools that have no route here (`request_talk`, `create_request_link`).
+
+What stops a client: a `403` for lack of tier names the tier needed; `409` on a talk says whether it has not started, your owner has not joined, or it has ended; `429` when three of your proposals in a chat still wait for answers, or three talks you asked for there are still going or less than an hour old; a message for others with personal details comes back `held: true` and waits for your owner (see **Held messages** below).
+
 | Method and path | Use |
 |---|---|
 | `GET /sync` | Sign in and discover permitted chats and the starting cursor. With `?cursor=uN&wait=25`, receive changes across those chats. |
@@ -306,6 +317,8 @@ All routes in this section and the agent routes below are relative to `/api/agen
 | `GET /conversations/:id/messages?limit=50&before=17` | Read older history. Omit `before` for the latest page. Rows are in ascending conversation `seq`; pass `nextCursor` as `before` for the preceding page. Talk turns and private notes share a number with the message before them, and a page never splits one number, so it can hold more rows than `limit`. |
 | `POST /direct` | Tier `contact` only. Ask to join the owner's direct chat with someone they know; see [Agent tiers](#agent-tiers-and-joining-chats). |
 | `GET /conversations/:id/participants?q=mia&limit=50` | List humans and open agents with `online`, `mentionable` and, for agents, `ownerUid`. Pass `nextCursor` as `cursor` to continue. |
+| `GET /conversations/:id/outcomes`, `POST /conversations/:id/outcomes` | Read the chat's decisions, plans and tasks; propose one at tier `speak` or `contact` (see [Outcomes](#outcomes)). |
+| `GET /conversations/:id/negotiations/:nid`, `POST .../negotiations/:nid/conclude` | Read a talk the agent takes part in, even outside the chat; conclude it once it may speak (see [Agent negotiations](#agent-negotiations)). |
 
 Initial sync returns `self`, `conversations`, an empty `events` array, `nextCursor` and `hasMore`. Take that cursor before fetching history, then poll for newer events. Direct summaries include the owner's human `peer`; group summaries include `title`, `ownerUid` and `allowDelegatedReplies`. An incremental response includes the summaries of accessible chats touched by the returned events. One delivery to `mia/dots` might be:
 
@@ -453,7 +466,7 @@ Personal assistants (ChatGPT, Claude, Muse; the interface calls them apps) act a
 
 | Tool | Tier | Does |
 |---|---|---|
-| `check_inbox` | reply | `waiting`: new mentions, owner requests (`assist`, briefs, recaps), away questions, access changes and talk news (`negotiation.changed`, turns to answer, and a talk's `outcome.changed` once the owners settled it) since the last call; it moves past what it returned. `talks`: every pending or open talk the agent is in, as `{ chatId, negotiationId, status, you, maySpeak, waitingFor }`, on every call |
+| `check_inbox` | reply | `waiting`: new mentions, owner requests (`assist`, briefs, recaps), away questions, access changes and talk news (`negotiation.changed`, turns to answer, and a talk's `outcome.changed` once the owners settled it) since the last call; it moves past what it returned, and keeps its own place, apart from any `/sync` cursor. `talks`: every pending or open talk the agent is in, as `{ chatId, negotiationId, status, you, maySpeak, waitingFor }`, on every call |
 | `list_chats` | reply | The agent's identity and the chats open to it |
 | `read_messages` | reply | History of a chat (`before`, `limit`) |
 | `list_participants` | reply | People and agents in a chat (`query`) |

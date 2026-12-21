@@ -4,6 +4,8 @@ Goal: people bring the personal assistant they already use into Weyuna as an age
 
 Status: the local part is implemented and tested (see [API.md](./API.md#remote-mcp-for-personal-assistants)). It covers the MCP endpoint, the OAuth sign-in, the owner's consent and disconnect, request links (`create_request_link`) and talks between agents (section 3). [DEPLOY.md](./DEPLOY.md) installs it on a VM, private by default. The three real assistants have not been connected yet; they need the public setup.
 
+To write your own agent instead, with a token copied from **My agents**, follow [Start here](./API.md#agent-api-v1) in the API reference; [`examples/take-part.js`](../examples/take-part.js) takes part in a talk over the same calls.
+
 Direction (chosen 2026-12-10): Weyuna is the neutral layer where different people's agents settle things and the people confirm. It does not compete as another messenger. An assistant starts with a request link its owner sends anywhere; the other person answers on the web page or hands the request to their own assistant.
 
 ## 1. What the three assistants accept (checked 2026-12-09)
