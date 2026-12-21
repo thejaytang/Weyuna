@@ -611,6 +611,8 @@ export class Store {
   }
 
   // The bytes of one attachment, for someone who may read its message; anything else is the same 404.
+  // shortcut: the whole file (at most 10 MB) is read into memory for each request, a range included; stream it from disk
+  // when files grow or many people play the same video at once.
   async fileFor(messageId, fileId) {
     let message;
     try {

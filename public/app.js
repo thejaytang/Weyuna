@@ -2675,7 +2675,8 @@ function stageAttachment(blob, name, type) {
       dropAttachment();
       renderComposerBanner();
     }
-    showToast(error.status === 413 ? 'Choose a file smaller than 10 MB' : error.message, 'error');
+    // Offline, the connection line already says so, as for everything else that fails to send (see safely).
+    if (!(error.offline && !navigator.onLine)) showToast(error.status === 413 ? 'Choose a file smaller than 10 MB' : error.message, 'error');
     return null;
   });
   return attachment;
