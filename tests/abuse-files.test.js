@@ -162,7 +162,10 @@ test('uploads come from a signed-in person in this site\'s own page: another sit
   const tool = await f.send('/mcp', 'POST', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'send_message',
     arguments: { chatId: 'chat-trip', text: 'And again', attachments: [{ id: waiting }] } } }, { ...bearer, accept: 'application/json, text/event-stream' });
   assert.equal(tool.status, 200);
-  assert.ok(f.store.state.messages.filter((m) => m.senderId === 'leo/muse').every((m) => !m.attachments?.length));
+  // Both messages went out, as words alone.
+  const sent = f.store.state.messages.filter((m) => m.senderId === 'leo/muse' && ['Here it is', 'And again'].includes(m.text));
+  assert.deepEqual(sent.map((m) => m.attachments?.length ?? 0), [0, 0]);
+  assert.ok(f.store.pending.has(waiting));
   assert.equal((await f.sendFiles('leo', 'chat-trip', [{ id: waiting }])).status, 201);
   accounted(f.store);
 });

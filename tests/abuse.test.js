@@ -43,6 +43,12 @@ async function fixture(t) {
 
 const settings = (f, policies) => Promise.all(Object.entries(policies).map(([uid, agentTalks]) => f[uid]('/settings', 'PATCH', { agentTalks })));
 const refusedTool = (r) => !!r.body?.error || r.body?.result?.isError === true;
+// Everything an agent has been sent since the start. A cursor is "u" and a number; anything else is refused, which would show nothing.
+const synced = async (f, secret) => {
+  const r = await f.agent(secret)('/sync?cursor=u0');
+  assert.equal(r.status, 200);
+  return r.json();
+};
 
 // Ava's pip is open in her own group at once; Sora's kit is let in by Ava; Leo's muse may ask for talks.
 async function cast(f) {
@@ -141,7 +147,7 @@ async function agentAttempts(f, secret, { talks, turns, outcomes, words }) {
   }
   await http('history', '/conversations/chat-trip/messages?limit=100', 'GET');
   await http('outcomes', '/conversations/chat-trip/outcomes', 'GET');
-  await http('sync', '/sync?cursor=0', 'GET');
+  await http('sync', '/sync?cursor=u0', 'GET');
   for (const name of ['read_messages', 'read_outcomes', 'check_inbox']) await tool(name, name, name === 'check_inbox' ? {} : {});
   // The one trace allowed: sync and check_inbox tell the agent of someone who declined or stopped their side that it is out,
   // by the talk's ID and nothing else. That notice is taken out here, plain and as quoted in the tool's text; any other mention fails.
@@ -150,6 +156,7 @@ async function agentAttempts(f, secret, { talks, turns, outcomes, words }) {
     ? talks.reduce((v, id) => v.replaceAll(out(id), '').replaceAll(JSON.stringify(out(id)).slice(1, -1), ''), text) : text);
   for (const [label, status, text, write] of results) {
     if (write) assert.ok(status >= 400 && status < 500, `${label}: ${status}`);
+    if (label === 'sync') assert.equal(status, 200);
     for (const trace of [...talks, ...turns, ...outcomes, ...words]) assert.ok(!rest(label, text).includes(trace), `${label} shows ${trace}`);
   }
 }
@@ -209,7 +216,7 @@ test('a hand-off names a message the chat can read: a hidden turn or a private n
     const r = await f.sora('/conversations/chat-trip/negotiations', 'POST', { messageId, agentUid: 'sora/kit' });
     assert.equal(r.status, 400, messageId);
   }
-  const read = JSON.stringify([await (await f.agent(a.kit)('/sync?cursor=0')).json(), await f.mcp(a.kit, 'check_inbox')]);
+  const read = JSON.stringify([await synced(f, a.kit), await f.mcp(a.kit, 'check_inbox')]);
   assert.ok(!read.includes('owes 40') && !read.includes('one seat moves'));
   // A message from muse that everyone reads is still handed off as before, by someone it asks: m-trip-ask asks only Mia.
   assert.equal((await f.sora('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-ask', agentUid: 'sora/kit' })).status, 403);
@@ -559,7 +566,7 @@ test("handing off a person's request shows their agent the request and the talk,
     ['/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: 'Mia writes them', sourceId: ask.id, people: ['mia'] }]]) {
     assert.equal((await muse(route, method, body)).status, 404, route);
   }
-  const all = JSON.stringify([read, await (await muse('/sync?cursor=0')).json(), await f.mcp(a.muse, 'check_inbox'), await f.mcp(a.muse, 'read_messages', { chatId: 'chat-studio' })]);
+  const all = JSON.stringify([read, await synced(f, a.muse), await f.mcp(a.muse, 'check_inbox'), await f.mcp(a.muse, 'read_messages', { chatId: 'chat-studio' })]);
   for (const words of ['budget is 4000', 'Ship room is open', 'responsive shell', 'Preview build']) assert.ok(!all.includes(words), words);
 
   // Leo declines: it ends, Mia hears of it as unread, and muse has no turn in it.
@@ -627,7 +634,7 @@ test('nobody is asked for a person whose only agent is revoked, and an agent rev
   const n = (await (await handOff(f, 'mia', first.id, 'mia/dots')).json()).negotiation, path = `/conversations/chat-trip/negotiations/${n.id}`;
   assert.deepEqual([n.status, n.parties], ['open', ['sora/kit', 'mia/dots']]);
   assert.equal((await f.sora('/agents', 'POST', { action: 'revoke', uid: 'sora/kit' })).status, 200);
-  for (const [route, method, body] of [[path], ['/sync?cursor=0'], [`${path}/conclude`, 'POST', { summary: 'Sora brings it.' }],
+  for (const [route, method, body] of [[path], ['/sync?cursor=u0'], [`${path}/conclude`, 'POST', { summary: 'Sora brings it.' }],
     ['/conversations/chat-trip/messages', 'POST', { text: 'Sora has it.', clientMessageId: 'k1', negotiationId: n.id }]]) {
     assert.equal((await f.agent(a.kit)(route, method, body)).status, 401, route);
   }
@@ -717,7 +724,7 @@ test("a call's times and people are the server's own: no request sets them, nobo
   assert.deepEqual([line(long.id).call.participants, recaps(long.id)], [['ava', 'leo'], ['ava', 'leo']]);
   assert.equal((await post(f.sora, `/calls/${long.id}/join`)).status, 409);
   for (const [client, secret] of [[f.sora, a.kit], [f.mia, a.dots]]) {
-    const seen = JSON.stringify([await (await client('/bootstrap')).json(), await (await f.agent(secret)('/sync?cursor=0')).json(),
+    const seen = JSON.stringify([await (await client('/bootstrap')).json(), await synced(f, secret),
       await (await f.agent(secret)('/conversations/chat-trip/messages?limit=100')).text()]);
     assert.ok(!seen.includes('Draft a recap') && !seen.includes('recap'), 'a recap draft reached someone who was not on the call');
   }
