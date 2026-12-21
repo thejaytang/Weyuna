@@ -3252,6 +3252,20 @@ function bindStaticEvents() {
   element('cancel-reply').addEventListener('click', cancelComposerContext);
   element('attach-button').addEventListener('click', () => elements.fileInput.click());
   elements.fileInput.addEventListener('change', () => handleAttachment(elements.fileInput.files[0]));
+  // A file dropped on the app is attached as if chosen; left to the browser, it would open in place of the app.
+  document.addEventListener('dragover', (event) => event.dataTransfer?.types.includes('Files') && event.preventDefault());
+  document.addEventListener('drop', (event) => {
+    if (!event.dataTransfer?.files.length) return;
+    event.preventDefault();
+    if (chatOnScreen(app.activeConversationId) && !elements.messageForm.hidden) handleAttachment(event.dataTransfer.files[0]);
+  });
+  // A pasted image (a screenshot) is attached; words, even with a picture of them, paste as words.
+  elements.messageInput.addEventListener('paste', (event) => {
+    const file = event.clipboardData?.files[0];
+    if (!file || event.clipboardData.getData('text/plain')) return;
+    event.preventDefault();
+    handleAttachment(file);
+  });
   elements.attachmentPreview.addEventListener('click', (event) => {
     if (event.target.closest('#remove-attachment')) {
       dropAttachment();
