@@ -7,7 +7,7 @@ import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
 
 async function fixture(t, loginKeys) {
-  const server = await createApp({ store: new Store({ demoReplies: false }), loginKeys });
+  const store = new Store({ demoReplies: false }), server = await createApp({ store, loginKeys });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
@@ -26,7 +26,7 @@ async function fixture(t, loginKeys) {
     assert.equal(response.status, 200);
     return (await response.json()).token;
   }
-  return { ava, mia, call, agent, credential, human };
+  return { ava, mia, call, agent, credential, human, store };
 }
 
 test('interface language belongs to one human, supports switching back, and rejects other languages atomically', async (t) => {
@@ -559,7 +559,7 @@ test('demo assist notes cite only shared messages that exist in the chat', () =>
 });
 
 test('calls with agents: each brief is its owner\'s alone; a connected call leaves a line and recap requests; the recap counts once everyone on the call confirms', async (t) => {
-  const { ava, mia, agent, credential, human } = await fixture(t, people);
+  const { ava, mia, agent, credential, human, store } = await fixture(t, people);
   const noah = await human('noah');
   const dots = agent(await credential('mia/dots')), duvet = agent(await credential('mia/duvet'));
   const [dc, uc] = await Promise.all([dots('/sync'), duvet('/sync')].map(async (r) => (await (await r).json()).nextCursor));
@@ -579,6 +579,7 @@ test('calls with agents: each brief is its owner\'s alone; a connected call leav
 
   await act(mia, call.id, 'join');
   assert.deepEqual((await act(noah, call.id, 'join')).participants, ['ava', 'mia', 'noah']);
+  store.state.calls.find((v) => v.id === call.id).connectedAt = new Date(Date.now() - 120_000).toISOString(); // long enough for a recap
   await act(ava, call.id, 'end');
   assert.equal((await act(mia, call.id, 'end')).status, 'ended');
 

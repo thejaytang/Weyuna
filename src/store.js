@@ -1623,7 +1623,8 @@ export class Store {
       ? `Brief me for the ${call.type} call with ${names}.` : `Draft a recap of the ${call.type} call with ${names}; I will check it before proposing it.`);
   }
 
-  // A finished call leaves a line in the chat; a connected call also gets a recap draft for each person on it.
+  // A finished call leaves a line in the chat; a call connected for a minute or more also gets a recap draft for each person on it.
+  // A recap counts in whole minutes, and a shorter call (a dropped line, a quick hello) has settled nothing to recap.
   async logCall(call) {
     const c = this.state.conversations.find((v) => v.id === call.conversationId);
     const seconds = call.connectedAt ? Math.round((Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000) : 0;
@@ -1635,7 +1636,7 @@ export class Store {
       if (call.status === 'missed') for (const uid of call.invited) if (!call.declined.includes(uid)) this.bump(c, uid);
       return m;
     });
-    if (call.status === 'ended') for (const uid of participants) await this.askAboutCall(c, call, uid, 'recap', participants, line.id);
+    if (call.status === 'ended' && seconds >= 60) for (const uid of participants) await this.askAboutCall(c, call, uid, 'recap', participants, line.id);
   }
 
   async joinCall(callId) {
