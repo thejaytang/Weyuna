@@ -183,3 +183,12 @@ test('a refusal for lack of tier names the tier needed and where the owner sets 
   assert.equal(unprompted.isError, true);
   assert.match(unprompted.content[0].text, /replyToId must name a message that mentions you.*needs tier speak.*Settings > My agents/);
 });
+
+test('every tool input is described, so a model can fill it without the docs', async (t) => {
+  const f = await fixture(t);
+  await f.mia('/api/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'contact' });
+  const { tokens } = await connect(f), { tools } = (await f.rpc(tokens.access_token, 'tools/list', {})).result;
+  assert.equal(tools.length, 12);
+  const bare = tools.flatMap((tool) => Object.entries(tool.inputSchema.properties).filter(([, p]) => !p.description).map(([name]) => `${tool.name}.${name}`));
+  assert.deepEqual(bare, []);
+});
