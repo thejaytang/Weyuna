@@ -542,6 +542,12 @@ const SCRIPTS = {
     ['leo', 'The shared pot, please: Leo already paid the cabin from it, so it evens out there.'],
     ['mine', `Then ${me} puts €120 in the shared pot by Thursday evening.`]],
     summary: () => `${me} pays a €120 share of the cabin into the shared pot by Thursday evening; Leo does not need to cover it.` }),
+  // Leo's own question in Product Studio: a person's request handed to an agent.
+  'm-studio-ask': (me) => ({ kind: 'plan', turns: [
+    ['mine', `${me} is free on Thursday at 10:00 or after 15:00. Which suits Leo?`],
+    ['leo', 'Thursday at 15:00. Leo will share the draft notes that morning.'],
+    ['mine', `Then ${me} and Leo go over the release notes on Thursday at 15:00.`]],
+    summary: () => `${me} and Leo go over the release notes together on Thursday at 15:00; Leo shares the draft that morning.` }),
   // The demo guide's three-way talk. Each line reads right in any order, since an agent whose owner joins late speaks last.
   'm-trip-chores': () => ({ kind: 'plan', turns: CHORES.map(([uid, name, what]) => [uid, `${name} can bring ${what}.`]),
     summary: (owners) => {

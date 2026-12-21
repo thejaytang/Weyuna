@@ -1738,6 +1738,7 @@ button:disabled {
   }
 
   .mobile-back {
+    position: relative;
     display: inline-grid;
     margin-right: 3px;
   }
