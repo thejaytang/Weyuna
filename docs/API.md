@@ -14,7 +14,7 @@ All application endpoints are under `/api`.
 
 ### `GET /api/health`
 
-Returns `{ "ok": true, "mode": "demo", "agentApi": "v1" }`.
+Returns `{ "ok": true, "mode": "standard", "agentApi": "v1" }`; `mode` is `"demo"` when the server was started with the demo routes (`--demo`).
 
 ### `GET /api/bootstrap`
 
