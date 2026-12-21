@@ -396,3 +396,16 @@ test('start-up never writes through a link planted in files/: a saved data URL b
     assert.deepEqual(await readFile(join(c.files, id)), PNG);
   }
 });
+
+test('a listed file is served only if it is a plain file in files/: a link or a folder under its ID is removed at start, so nothing outside is read or copied', async (t) => {
+  const c = await crafted(t, async ({ message, files, outside }) => {
+    message('m-link', [ID, ID2].map(listed));
+    await symlink(join(outside, 'note.txt'), join(files, ID));
+    await mkdir(join(files, ID2));
+    await symlink(outside, join(files, ID2, 'inner'));
+  });
+  for (const id of [ID, ID2]) await assert.rejects(c.as('ava', () => c.store.fileFor('m-link', id)), { status: 404 }, id);
+  assert.deepEqual((await c.as('mia', () => c.store.forwardMessage('m-link', 'chat-trip'))).attachments, []);
+  assert.deepEqual(await readdir(c.files), []);
+  await c.untouched();
+});

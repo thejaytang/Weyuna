@@ -1,6 +1,6 @@
 // Attachment bytes, kept outside the state file so a photo is not rewritten on every save nor sent in every snapshot.
 // A file is named only by its attachment's server-made ID, never by anything a request carries.
-import { mkdir, readFile, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export const FILE_ID = /^[0-9a-f-]{36}$/;
@@ -74,14 +74,18 @@ export class Files {
     await unlink(this.path(id)).catch((error) => { if (error.code !== 'ENOENT') throw error; });
   }
 
-  // Removes every file not in `keep`, and any write a crash left half done.
+  // Removes every file not in `keep`, any write a crash left half done, and anything that is not a plain file: a link or a
+  // folder under a kept ID, in a data folder copied from elsewhere, would be read as that file. A link is removed, never followed.
   async sweep(keep) {
     if (this.memory) {
       for (const id of this.memory.keys()) if (!keep.has(id)) this.memory.delete(id);
       return;
     }
     const names = await readdir(this.dir).catch((error) => { if (error.code === 'ENOENT') return []; throw error; });
-    for (const name of names) if (!keep.has(name)) await rm(join(this.dir, name), { force: true, recursive: true });
+    for (const name of names) {
+      const path = join(this.dir, name);
+      if (!keep.has(name) || !(await lstat(path)).isFile()) await rm(path, { force: true, recursive: true });
+    }
   }
 
   async clear() {
