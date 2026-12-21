@@ -1364,7 +1364,7 @@ function renderComposerBanner() {
       ${preview}
       <span class="attachment-preview-copy">
         <strong>${escapeHtml(app.attachment.name)}</strong>
-        <span>${escapeHtml(formatSize(app.attachment.size))}</span>
+        <span>${escapeHtml(formatSize(app.attachment.size))}${app.attachment.up ? '' : ` · ${t('Uploading…')}`}</span>
       </span>
       <button class="icon-button small" id="remove-attachment" type="button" aria-label="${t("Remove attachment")}">${icon('x')}</button>`;
   }
@@ -2671,6 +2671,10 @@ function stageAttachment(blob, name, type) {
   const attachment = { name, type, size: blob.size, url: URL.createObjectURL(blob) };
   attachment.upload = api(`/api/conversations/${encodeURIComponent(conversation.id)}/files`, {
     method: 'POST', body: blob, headers: { 'content-type': type, 'x-file-name': encodeURIComponent(name) },
+  }).then((file) => {
+    attachment.up = true;
+    if (app.attachment === attachment) renderComposerBanner();
+    return file;
   }).catch((error) => {
     if (app.attachment === attachment) {
       dropAttachment();
