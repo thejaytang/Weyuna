@@ -1663,6 +1663,7 @@ function openConversationMenu(anchor) {
   openPopover(
     anchor,
     `
+      ${conversation.type !== 'channel' && !joinableCall(conversation.id) ? `<button class="menu-item" data-menu-action="video">${icon('video')}${t("Video call")}</button>` : ''}
       <button class="menu-item" data-menu-action="search">${icon('search')}${t("Search conversation")}</button>
       ${conversation.type === 'group' ? `<button class="menu-item" data-menu-action="invite">${icon('link')}${t("Invite people")}</button>` : ''}
       <button class="menu-item" data-menu-action="pin">${icon('pin')}${t(conversation.pinned ? 'Unpin conversation' : 'Pin conversation')}</button>
@@ -3282,6 +3283,7 @@ function bindStaticEvents() {
     const item = event.target.closest('[data-menu-action]');
     if (!item) return;
     const action = item.dataset.menuAction;
+    if (action === 'video') startCall('video');
     if (action === 'search') openChatSearch();
     if (action === 'invite') openInvite(activeConversation());
     if (action === 'pin') updateActiveConversation({ pinned: !activeConversation().pinned });

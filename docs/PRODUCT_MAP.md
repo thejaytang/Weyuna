@@ -117,7 +117,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 - **Recent calls** (from Settings), each with Call again.
 - Incoming-call sheet with accept and decline; ringing, connected, declined and missed states. A group call keeps ringing everyone who has not answered for 30 seconds, even after someone joins; after that, for people not in it, the chat's call button reads Join and its chat-list row shows a call icon.
-- Peer-to-peer audio/video with mute, camera, minimize, timer, and end controls. Minimised, the call is a bar at the top of the app ("Return to call · name · time") that brings it back, as do the chat's call buttons.
+- Peer-to-peer audio/video with mute, camera, minimize, timer, and end controls. Where the header has no room for the video button (phones, narrow windows), the chat menu has **Video call**. Minimised, the call is a bar at the top of the app ("Return to call · name · time") that brings it back, as do the chat's call buttons.
 - Disclosure that the call is not recorded. A call that ends while its chat is on screen is said by its new call line alone, without a toast.
 
 ### 3.9 Settings and profile
