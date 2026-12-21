@@ -33,7 +33,7 @@ const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit
 function integer(value, min, max, field) {
   const n = Number(value);
   if (!/^\d+$/.test(value) || !Number.isSafeInteger(n) || n < min || n > max) {
-    throw new HttpError(400, `Invalid ${field}`);
+    throw new HttpError(400, `Invalid ${field}: a whole number ${max === Number.MAX_SAFE_INTEGER ? `of at least ${min}` : `from ${min} to ${max}`}`);
   }
   return n;
 }
@@ -221,7 +221,9 @@ export function recordChange(store, type, result) {
     event = { type, ...result };
   }
   if (event) {
-    s.agentJournal.push({ ...event, n: ++s.agentCursor });
+    // A copy, so an event keeps the state it reported: a later confirm or approval must not rewrite an earlier one's lists
+    // (a restart, which reloads the journal from disk, already behaved this way).
+    s.agentJournal.push({ ...structuredClone(event), n: ++s.agentCursor });
     if (s.agentJournal.length > JOURNAL_LIMIT) s.agentJournal.shift();
   }
 }
@@ -270,8 +272,11 @@ export async function sync(store, authorization, params, signal) {
       events: [], nextCursor: `u${s.agentCursor}`, hasMore: false };
   }
   const raw = /^u(\d+)$/.exec(params.get('cursor'));
-  if (!raw) throw new HttpError(400, 'Invalid sync cursor');
-  let cursor = integer(raw[1], 0, s.agentCursor, 'cursor');
+  // A cursor is only ever one this server returned; anything else means start again without one.
+  let cursor = raw ? Number(raw[1]) : NaN;
+  if (!raw || !Number.isSafeInteger(cursor) || cursor > s.agentCursor) {
+    throw new HttpError(400, 'Invalid sync cursor: pass the nextCursor of your last sync, or sync without a cursor to start again');
+  }
   const deadline = Date.now() + wait * 1000;
   for (;;) {
     authenticate(store, authorization);
@@ -443,7 +448,8 @@ export async function agentSend(store, a, c, input) {
   if (free && replyToId != null && !source) throw new HttpError(400, 'Reply target not found');
   const reason = !free && source && delivery(store, c, source, a);
   if (!free && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
-    throw new HttpError(403, 'Reply to a current mention or eligible offline delegation');
+    throw new HttpError(403, 'Reply to a current mention or eligible offline delegation: at tier reply, replyToId must name a message that ' +
+      'mentions you, or one you may answer while your owner is away. Posting without one needs tier speak, which your owner sets in Settings > My agents');
   }
   const mentions = n || priv ? [] : validateMentions(store, c, input.mentions);
   // Anything others would see that carries personal details waits for the owner, who sends or discards it.
@@ -483,8 +489,10 @@ export function requestJoin(c, a, note = '') {
   return 'pending';
 }
 
+const CONTACT_ONLY = 'The owner has not allowed this agent to start conversations: that needs tier contact, which the owner sets in Settings > My agents';
+
 export async function openDirect(store, a, input) {
-  if (tierOf(a) !== 'contact') throw new HttpError(403, 'The owner has not allowed this agent to start conversations');
+  if (tierOf(a) !== 'contact') throw new HttpError(403, CONTACT_ONLY);
   const s = store.state, peer = s.users.find((u) => u.id === input.peerUid);
   if (!peer || peer.id === a.ownerUid) throw new HttpError(400, 'Choose another person by peerUid');
   const note = input.note ?? '';
@@ -515,7 +523,7 @@ export async function openDirect(store, a, input) {
 // A link for the owner to share with someone, who may not be on Weyuna yet. Opening it starts a direct chat with the owner,
 // with this agent in it and its request as the first message. The person who opens it decides; until then the agent sees nothing.
 export async function inviteWithRequest(store, a, input) {
-  if (tierOf(a) !== 'contact') throw new HttpError(403, 'The owner has not allowed this agent to start conversations');
+  if (tierOf(a) !== 'contact') throw new HttpError(403, CONTACT_ONLY);
   const text = typeof input.text === 'string' ? input.text.trim() : '';
   if (!text || text.length > 500) throw new HttpError(400, 'text must be 1-500 characters');
   // Shown to whoever has the link, before they join: no personal details.
@@ -534,6 +542,12 @@ const SCRIPTS = {
     ['leo', 'The shared pot, please: Leo already paid the cabin from it, so it evens out there.'],
     ['mine', `Then ${me} puts €120 in the shared pot by Thursday evening.`]],
     summary: () => `${me} pays a €120 share of the cabin into the shared pot by Thursday evening; Leo does not need to cover it.` }),
+  // Leo's own question in Product Studio: a person's request handed to an agent.
+  'm-studio-ask': (me) => ({ kind: 'plan', turns: [
+    ['mine', `${me} is free on Thursday at 10:00 or after 15:00. Which suits Leo?`],
+    ['leo', 'Thursday at 15:00. Leo will share the draft notes that morning.'],
+    ['mine', `Then ${me} and Leo go over the release notes on Thursday at 15:00.`]],
+    summary: () => `${me} and Leo go over the release notes together on Thursday at 15:00; Leo shares the draft that morning.` }),
   // The demo guide's three-way talk. Each line reads right in any order, since an agent whose owner joins late speaks last.
   'm-trip-chores': () => ({ kind: 'plan', turns: CHORES.map(([uid, name, what]) => [uid, `${name} can bring ${what}.`]),
     summary: (owners) => {

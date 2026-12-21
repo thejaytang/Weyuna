@@ -267,6 +267,18 @@ test('tiers: reply-only by default, speak posts unprompted, contact only reaches
   assert.equal((await agent(own.token)('/direct', 'POST', { peerUid: 'sora' })).status, 403);
 });
 
+test('refusals tell an agent client what to do: which tier it needs, and which cursor or wait to send', async (t) => {
+  const { agent, credential } = await fixture(t);
+  const dots = agent(await credential('mia/dots'));
+  const error = async (response, status) => { assert.equal(response.status, status); return (await response.json()).error; };
+  assert.match(await error(await dots('/conversations/chat-mia/messages', 'POST', { text: 'Hi', clientMessageId: 'x' }), 403), /needs tier speak, which your owner sets in Settings > My agents/);
+  assert.match(await error(await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'x', sourceId: 'm-mia-1' }), 403), /needs tier speak/);
+  assert.match(await error(await dots('/direct', 'POST', { peerUid: 'noah' }), 403), /needs tier contact/);
+  for (const cursor of ['nope', 'u99999']) assert.match(await error(await dots(`/sync?cursor=${cursor}`), 400), /pass the nextCursor of your last sync, or sync without a cursor/);
+  assert.equal(await error(await dots('/sync?wait=99'), 400), 'Invalid wait: a whole number from 0 to 30');
+  assert.equal(await error(await dots('/conversations/chat-mia/messages?before=0'), 400), 'Invalid before: a whole number of at least 1');
+});
+
 test('an agent joins a direct chat only when the other person accepts; blocking stops further requests', async (t) => {
   const { mia, agent, credential, human } = await fixture(t, people);
   const dots = agent(await credential('mia/dots'));
@@ -717,6 +729,19 @@ test('outcomes are agreed only when every required person confirms; tasks have w
   assert.deepEqual([proposal.proposedBy, proposal.required, proposal.confirmedBy], ['mia/dots', ['mia', 'noah'], []]);
   assert.equal((await (await dots(`/sync?cursor=${cursor}`)).json()).events.at(-1).type, 'outcome.changed');
   assert.equal((await dots('/conversations/chat-noah/outcomes')).status, 404);
+});
+
+test('each event on sync keeps the state it reported, so a later confirm does not rewrite an earlier one', async (t) => {
+  const { ava, mia, agent, credential, human } = await fixture(t, people);
+  const noah = await human('noah'), dots = agent(await credential('mia/dots'));
+  const cursor = (await (await dots('/sync')).json()).nextCursor;
+  const path = '/conversations/chat-studio/outcomes';
+  const { outcome } = await (await ava(path, 'POST', { kind: 'decision', text: 'Ship on Friday', sourceId: 'm-studio-1', people: ['noah', 'mia'] })).json();
+  await noah(`${path}/${outcome.id}`, 'PATCH', { action: 'confirm' });
+  await mia(`${path}/${outcome.id}`, 'PATCH', { action: 'confirm' });
+  const events = (await (await dots(`/sync?cursor=${cursor}`)).json()).events.filter((e) => e.type === 'outcome.changed');
+  assert.deepEqual(events.map((e) => [e.outcome.status, e.outcome.confirmedBy]),
+    [['proposed', ['ava']], ['proposed', ['ava', 'noah']], ['agreed', ['ava', 'noah', 'mia']]]);
 });
 
 test('the shelf answers "is this done?" from agreed outcomes and open tasks', async () => {

@@ -2214,7 +2214,7 @@ function bindApp() {
 // Demo mode: each step names who to be and where to go. `open` opens a dialog there instead of a chat.
 // The guide starts with what only Weyuna does: agents settle things between people, and people confirm.
 const DEMO_STEPS = [
-  { as: 'mia', chat: 'chat-trip', title: 'Confirm what two agents settled', body: "Leo's agent and dots settled Mia's train: confirm it. Then tap Hand off to dots on Leo's cabin question: the agents take turns, and nothing is agreed until you confirm." },
+  { as: 'mia', chat: 'chat-trip', title: 'Confirm what two agents settled', body: "Leo's agent and dots settled Mia's train: confirm it. Then tap Hand off to dots on Leo's cabin question, or on his own question in Product Studio: the agents take turns, and nothing is agreed until you confirm." },
   { as: 'mia', chat: 'chat-trip', open: 'three-way', title: 'Let three agents settle it', body: "Leo's agent asks Mia and Sora who brings what. Hand it off to dots, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline." },
   { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent', body: 'Above the chat, tap Ask dots, then Catch me up, or Talk to dots and ask "What did I miss?" aloud. Only you see or hear the answer.' },
   { as: 'mia', chat: 'chat-mia', open: 'status', title: 'Be busy and let your agent answer', body: 'Set a busy status, then switch to Ava in Settings > Demo and ask Mia a question. dots answers for Mia, and Mia reviews it later.' },
@@ -2672,7 +2672,7 @@ async function applyAgentAction(body) {
   if (!result.token) return openMyAgents();
   // The token is shown once: Copy puts it on the clipboard only, and closing the dialog clears it (the API docs say where it goes).
   openDialog(`<span class="dialog-kicker">${t("Shown once")}</span><h2>${escapeHtml(t('Connect {uid}', { uid: agentLabel(result.uid) }))}</h2>
-    <p class="dialog-subtitle">${t("Copy this private token into your agent client. Open the account in a chat through Agents.")}</p>
+    <p class="dialog-subtitle">${t("Copy this private token into your agent client. Then, in a chat, tap Change to let it in.")}</p>
     <label class="form-field"><span>${t("Bearer token")}</span><input class="form-input" readonly id="new-agent-token"></label>
     <div class="dialog-actions"><button class="primary-button" type="button" data-copy="new-agent-token">${t('Copy token')}</button></div>`);
   element('new-agent-token').value = result.token;

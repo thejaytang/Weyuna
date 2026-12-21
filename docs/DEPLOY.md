@@ -11,7 +11,7 @@ Start private. Open the public door only for a planned test window, then close i
 
 ## 1. What the install does
 
-- Copies the app to `/opt/weyuna` (replaced on every run) and keeps data in `/var/lib/weyuna` (`weyuna-state.json` and the sign-in files), owned by a `weyuna` system user, mode 700.
+- Copies the app to `/opt/weyuna` (replaced on every run) and keeps data in `/var/lib/weyuna` (`weyuna-state.json`, the `files/` folder of photos, voice notes and files, and the sign-in files), owned by a `weyuna` system user, mode 700.
 - Writes `/etc/weyuna.env` and the `weyuna` systemd service. Weyuna listens on `127.0.0.1:3000` only, so the front door is the only way in.
 - With `WEYUNA_PUBLIC_URL` set, the server:
   - refuses demo mode;
@@ -66,7 +66,7 @@ Copy `mia-3000.key` (or `ava-3000.key`) to your computer, for example with `scp`
 | Logs | `journalctl -u weyuna -f` |
 | Update to the repository's current code | `git pull`, then run the same install command again |
 | Stop | `sudo systemctl disable --now weyuna` |
-| Back up | Copy `/var/lib/weyuna/weyuna-state.json` while the service is stopped |
+| Back up | Copy `/var/lib/weyuna/weyuna-state.json` and `/var/lib/weyuna/files/` together while the service is stopped |
 
 ## 6. Limits
 
