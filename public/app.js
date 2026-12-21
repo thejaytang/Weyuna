@@ -565,6 +565,20 @@ function renderSearchResults() {
         ),
     );
   }
+  // Agents the viewer already meets (their own, and those in their chats), by the name people see or by UID; a row opens the profile.
+  const q = app.search.trim().toLowerCase();
+  const agents = app.data.agents.filter((a) => !a.revoked && `${agentLabel(a.uid)} ${a.uid}`.toLowerCase().includes(q));
+  if (agents.length) {
+    resultMarkup.push(`<div class="list-section-label">${t("Agents")}</div>`);
+    resultMarkup.push(...agents.map((a) => `
+      <button class="conversation-row" data-agent-profile="${escapeHtml(a.uid)}">
+        ${avatarMarkup({ ...userById(a.uid), round: true })}
+        <span class="conversation-copy">
+          <span class="conversation-topline"><strong>${escapeHtml(agentLabel(a.uid))}</strong></span>
+          <span class="conversation-previewline"><small>${escapeHtml(a.uid)}</small></span>
+        </span>
+      </button>`));
+  }
   if (app.searchResults.messages.length) {
     resultMarkup.push(`<div class="list-section-label">${t("Messages")}</div>`);
     resultMarkup.push(
