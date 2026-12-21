@@ -724,7 +724,7 @@ export class Store {
         const { id, name, type, size } = this.pending.get(ids[index]);
         return { id, name, type, size, kind: 'upload', stored: true };
       }
-      const name = assertText(attachment.name, `attachment ${index + 1} name`, 255);
+      const name = assertText(attachment?.name, `attachment ${index + 1} name`, 255);
       if (typeof attachment.url !== 'string' || !attachment.url) {
         throw new HttpError(400, `attachment ${index + 1} URL is required`);
       }

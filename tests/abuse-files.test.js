@@ -63,7 +63,7 @@ test('a message carries only a file its sender uploaded to that chat and has not
   const mine = await f.file('mia', 'chat-mia'), avas = await f.file('ava', 'chat-mia'), waiting = (await f.upload('ava', 'chat-mia', PNG)).body.id;
   const before = f.store.state.messages.length;
   for (const attachment of [{ id: '../weyuna-state.json' }, { id: '/' }, { id: '__proto__' }, { id: 'constructor' }, { id: 'a-preview' },
-    { id: mine.id }, { id: avas.id }, { id: waiting }, { id: true }, { id: {} }, { id: [waiting] }, { id: waiting, url: null }, { id: 0 }, {}, 'x', 7, []]) {
+    { id: mine.id }, { id: avas.id }, { id: waiting }, { id: true }, { id: {} }, { id: [waiting] }, { id: waiting, url: null }, { id: 0 }, {}, 'x', 7, [], null]) {
     assert.equal((await f.sendFiles('mia', 'chat-mia', [attachment], { text: 'Look' })).status, 400, JSON.stringify(attachment));
   }
   assert.equal(f.store.state.messages.length, before);
