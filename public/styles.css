@@ -2125,6 +2125,8 @@ a.setting-row { color: inherit; text-decoration: none; }
   .message-tools { align-items: flex-start; }
   .message-tool { width: auto; max-width: 76px; height: auto; padding: 4px 6px; gap: 2px; }
   .message-tool::after { content: attr(aria-label); font-size: 11px; line-height: 1.2; text-align: center; }
+  /* The tools float over the message above, so the message they act on is ringed while they show. */
+  .message-row:is(.is-touched, :has(.message-tools:focus-within)) .message-bubble { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
   .new-chat-button, .outcome-actions button, .handoff button, .negotiation-actions button { position: relative; }
   .new-chat-button::after, .dialog-close::after { position: absolute; inset: -4px; content: ''; }
   .handoff button::after { position: absolute; inset: -7px 0; content: ''; }

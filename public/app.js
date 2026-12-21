@@ -3230,6 +3230,8 @@ function bindStaticEvents() {
     const message = messageById(actionButton.dataset.messageId);
     if (!message) return;
     const action = actionButton.dataset.messageAction;
+    // Once a tool is used the tools step aside, unless a menu opens from it; on touch nothing else puts them away.
+    if (!['reaction-picker', 'assist', 'more'].includes(action)) actionButton.closest('.is-touched')?.classList.remove('is-touched');
     if (action === 'reply') startReply(message);
     if (action === 'negotiate') startHandoff(message);
     if (action === 'connect') openConnect();
@@ -3286,6 +3288,7 @@ function bindStaticEvents() {
     const item = event.target.closest('[data-menu-action]');
     if (!item) return;
     const action = item.dataset.menuAction;
+    if (item.dataset.messageId) elements.messageFlow.querySelector('.is-touched')?.classList.remove('is-touched'); // a message's menu: its tools are done
     if (action === 'video') startCall('video');
     if (action === 'search') openChatSearch();
     if (action === 'invite') openInvite(activeConversation());
