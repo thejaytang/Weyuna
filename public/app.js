@@ -713,7 +713,8 @@ function attachmentMarkup(attachment) {
   }
   // The file name already ends in its type, so the line under it is only the size, as in the composer.
   return `
-    <a class="message-attachment file-attachment" href="${escapeHtml(attachment.url)}" download="${name}">
+    <a class="message-attachment file-attachment" href="${escapeHtml(attachment.url)}" download="${name}"
+      aria-label="${escapeHtml(`${t('Download {name}', { name: attachment.name })} · ${formatSize(attachment.size)}`)}">
       <span class="file-attachment-icon">${icon('file')}</span>
       <span class="file-attachment-copy">
         <strong>${name}</strong>
@@ -2715,6 +2716,8 @@ function handleAttachment(file) {
   dropAttachment();
   app.attachment = stageAttachment(file, file.name, type);
   renderComposerBanner();
+  // Focus is back on the attach button; a screen reader hears what is now in the box.
+  elements.liveRegion.textContent = `${file.name} · ${formatSize(file.size)}`;
 }
 
 async function startRecording() {
@@ -3262,6 +3265,7 @@ function bindStaticEvents() {
     if (event.target.closest('#remove-attachment')) {
       dropAttachment();
       renderComposerBanner();
+      element('attach-button').focus();
     }
   });
   element('emoji-button').addEventListener('click', (event) => {

@@ -39,7 +39,7 @@ export const zh = {
   Reply: '回复', Forward: '转发', 'Add reaction': '添加回应', 'Remove from saved': '取消收藏', 'Save message': '收藏消息', Delete: '删除',
   'React {emoji}': '回应 {emoji}', edited: '已编辑', 
   'Start the conversation': '开始聊天', 'Messages you send will appear here.': '发送的消息会显示在这里。', '{count} match': '{count} 条结果', '{count} matches': '{count} 条结果',
-  'Replying to {name}': '回复 {name}', 'Editing message': '正在编辑消息', 'Remove attachment': '移除附件',
+  'Replying to {name}': '回复 {name}', 'Editing message': '正在编辑消息', 'Remove attachment': '移除附件', 'Download {name}': '下载 {name}',
   'Close details': '关闭详情', Search: '搜索', Call: '通话',
   Username: '用户名', Members: '成员',
   None: '无',
