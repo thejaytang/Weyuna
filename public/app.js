@@ -1327,6 +1327,7 @@ function syncPinned() {
 }
 
 function scrollToLatest() {
+  app.atLatest = true;
   elements.messageScroller.scrollTop = elements.messageScroller.scrollHeight;
   element('jump-latest').hidden = true;
 }
@@ -3207,12 +3208,18 @@ function bindStaticEvents() {
     .querySelector(`[data-outcome-action="confirm"][data-outcome-id="${CSS.escape(elements.pinnedStrip.dataset.outcomeId)}"]`)
     ?.closest('.outcome').scrollIntoView({ behavior: 'smooth', block: 'center' }));
   element('jump-latest').addEventListener('click', scrollToLatest);
+  // A photo grows its bubble when it arrives, after the chat was scrolled; whoever was at the latest message stays there.
+  elements.messageFlow.addEventListener('load', (event) => event.target.tagName === 'IMG' && app.atLatest && scrollToLatest(), true);
   elements.messageScroller.addEventListener('scroll', () => {
     const distance =
       elements.messageScroller.scrollHeight -
       elements.messageScroller.scrollTop -
       elements.messageScroller.clientHeight;
     element('jump-latest').hidden = distance < 120;
+    // Only scrolling up leaves the latest message: the smooth scroll down to it, or the browser keeping my place, does not.
+    if (distance < 120) app.atLatest = true;
+    else if (elements.messageScroller.scrollTop < app.lastScrollTop) app.atLatest = false;
+    app.lastScrollTop = elements.messageScroller.scrollTop;
     syncPinned();
   });
   elements.messageInput.addEventListener('input', resizeComposer);
