@@ -1152,9 +1152,14 @@ function canNegotiate(message) {
     !c.negotiations?.some((n) => n.topicId === message.id && ['pending', 'open'].includes(n.status));
 }
 
-// An agent's request still waiting on me: not settled by a hand-off and not yet answered by me.
-const awaitsMe = (message) => canNegotiate(message) && !conversationById(message.conversationId).negotiations?.some((n) => n.topicId === message.id && n.status === 'concluded') &&
-  !conversationMessages(message.conversationId).some((m) => m.replyToId === message.id && m.senderId === app.data.currentUserId);
+// An agent's request still waiting on me: not settled by a hand-off and not yet answered by me. A result someone declined settles
+// nothing, so the request comes back as it does after a stop or expiry.
+const awaitsMe = (message) => {
+  const c = conversationById(message.conversationId);
+  return canNegotiate(message) && !c.negotiations?.some((n) => n.topicId === message.id && n.status === 'concluded'
+    && c.outcomes?.find((o) => o.id === n.outcomeId)?.status !== 'declined') &&
+    !conversationMessages(message.conversationId).some((m) => m.replyToId === message.id && m.senderId === app.data.currentUserId);
+};
 
 // In a direct chat the box answers the latest such request. Someone who just joined from a request link types straight in, and
 // without this the agent got the answer only as background, so the request could stall. Groups keep Answer myself.
