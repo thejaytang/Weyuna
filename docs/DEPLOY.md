@@ -71,6 +71,7 @@ Copy `mia-3000.key` (or `ava-3000.key`) to your computer, for example with `scp`
 ## 6. Limits
 
 - One process and a JSON file: fine for a handful of testers, not for real traffic.
+- If the disk stops taking writes (full, or the wrong owner), a request that changes something answers 500 and the log shows the error. The change stays in memory and is written once a save works again; the server tries every 30 seconds and logs `Save:` while it cannot. Mend the disk before restarting: a restart loses what was not saved.
 - Accounts from invite links are not verified, and the cap on new people is one limit for the whole server.
 - Not end-to-end encrypted. Whoever runs the VM can read every chat.
 - The install was tested in a container with systemd, Tailscale and Caddy stubbed out. The service and its front doors have not run on a real VM yet.

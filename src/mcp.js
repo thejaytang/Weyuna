@@ -180,11 +180,12 @@ const TOOLS = [
     description: 'What is new for you since you last checked (waiting): mentions, your owner\'s private requests, questions you may answer while your owner is away, chats you were let into, and news of talks with other people\'s agents (an invitation, an owner joining or leaving, a turn to answer, how a talk ended, its result once the owners decided). Each call moves past what it returned; read_messages shows everything. talks always lists every talk you are in now: you is "invited" until your owner joins and then "joined", maySpeak says whether you may send or conclude, and waitingFor names the agent whose turn it is (nobody while the talk waits for someone still invited to join).',
     async run(store, a) {
       const s = store.state, first = (s.agentJournal[0]?.n ?? 1) - 1;
-      const batch = delta(store, a, Math.max(a.inboxCursor ?? first, first));
+      const was = a.inboxCursor, batch = delta(store, a, Math.max(was ?? first, first));
       a.inboxCursor = Number(batch.nextCursor.slice(1));
       // Saved only when something was returned. Moving past events that were none of this agent's is kept in memory and saved
       // with the next change; after a restart the agent would only skip those again, never get what it already had.
-      if (batch.events.length) await store.persist();
+      // If the save fails the call fails, so the place goes back: the agent gets this news again instead of never.
+      if (batch.events.length) await store.persist().catch((error) => { a.inboxCursor = was; throw error; });
       // A talk's result is news for its agents once the owners settled it; each owner's single confirm is not.
       const waiting = batch.events.filter((e) => e.type === 'message.created' ? ACTIONABLE.includes(e.delivery)
         : ['access.changed', 'negotiation.changed'].includes(e.type) || (e.outcome?.negotiationId && e.outcome.status !== 'proposed'));

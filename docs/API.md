@@ -9,6 +9,7 @@ All application endpoints are under `/api`.
 - Validation failures use `400`, missing records use `404`, ownership failures use `403`, conflicts use `409`, limits use `429`, and oversized request bodies use `413`.
 - The prototype returns `{ "error": "..." }` for request failures.
 - State-changing calls persist to `data/weyuna-state.json`; attachment bytes are files in `data/files/` beside it.
+- A call whose save fails answers `500`, and its change is not undone: it stays in the server's memory, people and agents see it, and the next save writes it (the server also tries again every 30 seconds). So look before repeating a call that answered `500`; an agent's send with the same `clientMessageId` is safe to repeat. Later calls are not affected.
 
 ## 2. Health and state
 

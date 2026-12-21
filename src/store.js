@@ -445,8 +445,10 @@ export class Store {
     this.lastAgentSeen = new Map();
     this.listeners = new Set();
     this.writeQueue = Promise.resolve();
+    this.unsaved = false;
     this.initialized = false;
     setInterval(() => this.prunePending(), 60_000).unref();
+    setInterval(() => this.saveUnsaved().catch((e) => console.error('Save:', e)), 30_000).unref();
     setInterval(() => this.remindDue().then(() => this.expireNegotiations()).catch((e) => console.error('Reminders:', e)), 30_000).unref();
   }
 
@@ -671,23 +673,36 @@ export class Store {
       calls: s.calls.filter((v) => chats.has(v.conversationId)), settings: this.preferences(uid) });
   }
 
+  // Saves run one at a time and each writes the whole state. One that fails rejects for whoever asked for it and for
+  // nobody after: what it could not write stays in memory and the next save writes it too.
   async persist() {
     if (!this.dataFile) return;
     const file = this.dataFile;
     const payload = `${JSON.stringify(this.state, null, 2)}\n`;
-    this.writeQueue = this.writeQueue.then(async () => {
+    const save = this.writeQueue.then(async () => {
       await mkdir(dirname(file), { recursive: true, mode: 0o700 });
       await writeFile(file, payload, { encoding: 'utf8', mode: 0o600 });
     });
-    return this.writeQueue;
+    this.writeQueue = save.then(() => { this.unsaved = false; }, () => { this.unsaved = true; });
+    return save;
+  }
+
+  // The timer's retry, for when nothing else changes after a failed save.
+  async saveUnsaved() {
+    if (this.unsaved) await this.persist();
   }
 
   async commit(type, mutate) {
     const result = mutate(this.state);
     recordChange(this, type, result);
     this.state.updatedAt = new Date().toISOString();
-    await this.persist();
-    this.emit(type, result);
+    // A change cannot be taken back once made: agents read it from the journal and every later save holds it. So when
+    // its save fails people are still told of it, and the caller hears that it is not on disk yet.
+    try {
+      await this.persist();
+    } finally {
+      this.emit(type, result);
+    }
     return clone(result);
   }
 
