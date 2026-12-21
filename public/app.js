@@ -1052,7 +1052,7 @@ function renderMessage(message, previousMessage) {
   const sourceUser = message.forwardedFrom ? userById(message.forwardedFrom.senderId) : null;
   const forwardedMarkup = message.forwardedFrom && !message.deleted
     ? `<span class="forwarded-label">${icon('forward')}${t('Forwarded from')} ${escapeHtml(
-        sourceUser?.name || sourceConversation?.title || t('another conversation'),
+        sourceUser?.id === app.data.currentUserId ? t('you') : sourceUser?.name || sourceConversation?.title || t('another conversation'),
       )}</span>`
     : '';
   const textMarkup = message.deleted
