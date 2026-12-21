@@ -107,6 +107,8 @@ function makeSeed() {
         muted: false,
         archived: false,
         unread: 4,
+        // Leo's question mentions Mia and is new to her.
+        preferences: { mia: { pinned: false, muted: false, archived: false, unread: 1, mentions: 1 } },
       },
       {
         id: 'channel-design',
@@ -256,6 +258,16 @@ function makeSeed() {
         createdAt: at(0, 38),
         status: 'delivered',
         replyToId: 'm-studio-2',
+      },
+      // Leo asks Mia himself, and he has an agent to speak for him, so Mia can hand this to dots: the demo's person-to-person request.
+      {
+        id: 'm-studio-ask',
+        conversationId: 'chat-studio',
+        senderId: 'leo',
+        text: 'Mia, can we go over the release notes together before we ship? When suits you?',
+        mentions: ['mia'],
+        createdAt: at(0, 30),
+        status: 'delivered',
       },
       {
         id: 'm-design-1',
