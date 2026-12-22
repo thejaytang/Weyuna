@@ -122,7 +122,7 @@ A newcomer's walk of rounds 240-255 as one product, as Mia, Leo, Ava and Sora, i
 | # | Where | What a newcomer meets | Status |
 |---|---|---|---|
 | 1 | Confirm on my own agent's result | **Withdraw** appears where Confirm was, so a double click ends the plan for everyone, with no way back; the request is then not offered again. | fixed, round 260: Withdraw is only on what I proposed by hand |
-| 2 | "Leo's muse is asking you" | Shown in a group under any agent message that mentions nobody, also a plain statement, also from an agent I blocked or that was revoked. | open: clear |
+| 2 | "Leo's muse is asking you" | Shown in a group under any agent message that mentions nobody, also a plain statement, also from an agent I blocked or that was revoked. | fixed, round 266 |
 | 3 | "Copied" | The toast sits under an open dialog, so Copy on the Agreed shelf and Copy address in My agents seem to do nothing. | fixed, round 261 |
 | 4 | An agent's request to join | The person who approves it is told only inside that chat; the list shows nothing, so the other side can wait for ever. | fixed, round 262 |
 | 5 | An agent arriving | Leaving is a line in the chat; starting to read its full history is not. | fixed, round 263 |
@@ -131,7 +131,7 @@ A newcomer's walk of rounds 240-255 as one product, as Mia, Leo, Ava and Sora, i
 | 8 | Block | "Block" beside "Leo Martin wants muse to join" reads as blocking Leo; afterwards the strip says "paused", as after Ask for Leo, though one never ends by itself. Block exists only in that request. | open: wording clear; a second place for Block is the owner's |
 | 9 | Ask for Leo | It also stops a running talk without saying so, and does not say that Leo was told; Leo's note stays after he has written. | open: wording clear |
 | 10 | Opening a chat on the phone | The chat scrolls through its whole history for about a second. | fixed, round 261 |
-| 11 | What I just opened | "Show exchange" and a new talk card land below the edge. | open: clear |
+| 11 | What I just opened | "Show exchange" and a new talk card land below the edge. | fixed, round 266 |
 | 12 | The list on a computer | "Waiting for you to confi…": the time takes width from the second line too. | fixed, round 261 |
 | 13 | My agents | It does not say which chats each agent reads; that is only on the profile. | open: clear |
 | 14 | My agents | It opens with a connector address, before the agents. | open: taste |
