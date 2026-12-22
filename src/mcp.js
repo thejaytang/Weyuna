@@ -181,11 +181,17 @@ export async function token(store, body, authorization, origin) {
   return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL / 1000, refresh_token: refresh, scope: SCOPE };
 }
 
-// The assistants connected to each agent, for its owner, with when each last used its connection (a call, or renewing it).
+// The assistants connected to each agent, for its owner.
 export const connectionsOf = (s, uid) => [...new Map((s.oauth?.tokens || []).filter((t) => t.agentUid === uid && t.kind === 'refresh' &&
   Date.parse(t.expiresAt) > Date.now()).map((t) => [t.clientId, { clientId: t.clientId, since: t.grantedAt,
-  usedAt: s.oauth.tokens.filter((v) => v.agentUid === uid && v.clientId === t.clientId && v.usedAt).map((v) => v.usedAt).sort().at(-1) ?? null,
   name: s.oauth.clients.find((c) => c.client_id === t.clientId)?.client_name ?? 'Removed client' }])).values()];
+
+// When each of a person's agents last used its own token, and each connected app its connection (a call, or renewing it).
+// It moves with every request an agent makes, so it is asked for (My agents) and is no part of anyone's snapshot.
+export const lastUse = (s, owner) => s.agents.filter((a) => a.ownerUid === owner && !a.revoked).map((a) => ({ uid: a.uid,
+  ...(a.hash ? { tokenUsedAt: a.tokenUsedAt ?? null } : {}),
+  connections: connectionsOf(s, a.uid).map(({ clientId }) => ({ clientId,
+    usedAt: s.oauth.tokens.filter((t) => t.agentUid === a.uid && t.clientId === clientId && t.usedAt).map((t) => t.usedAt).sort().at(-1) ?? null })) }));
 
 // --- MCP ---------------------------------------------------------------------------------------------------------
 

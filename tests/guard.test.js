@@ -336,39 +336,43 @@ async function connectApp(f, owner, name) {
   return (await form('/oauth/token', new URLSearchParams({ grant_type: 'authorization_code', code: new URL(redirect).searchParams.get('code'), code_verifier: verifier, client_id: client.client_id }))).json();
 }
 
-test('a token of its own is the fallback an owner can watch: an app connects without one, and My agents is told when each was last used', async (t) => {
+test('a token of its own is the fallback an owner can watch: an app connects without one, and its owner can ask when each was last used', async (t) => {
   const f = await fixture(t), mine = async (uid) => (await f.mia('/bootstrap')).agents.find((a) => a.uid === uid);
+  // Last use moves with every request an agent makes, so it is asked for and is in nobody's snapshot.
+  const use = async (uid, who = 'mia') => (await f[who]('/agents')).agents.find((a) => a.uid === uid);
   const sync = (token) => f.send('/api/agent/v1/sync', 'GET', undefined, { authorization: `Bearer ${token}` });
   // Added by hand: a token is shown once, and its owner reads that it has not been used.
   const made = await f.mia('/agents', 'POST', { action: 'create', name: 'kit' });
   assert.match(made.token, /^[\w-]{43}$/);
-  assert.equal((await mine('mia/kit')).tokenUsedAt, null);
+  assert.deepEqual([(await mine('mia/kit')).hasToken, (await use('mia/kit')).tokenUsedAt], [true, null]);
   const before = Date.now();
   assert.equal((await sync(made.token)).status, 200);
-  const used = (await mine('mia/kit')).tokenUsedAt;
+  const used = (await use('mia/kit')).tokenUsedAt;
   assert.ok(Date.parse(used) >= before - 1000 && Date.parse(used) <= Date.now(), used);
-  // Nobody else is told, and neither the token nor its digest is in anyone's snapshot.
+  // The time is in nobody's snapshot, its owner's included (no event tells of a use), and nobody but its owner can ask.
+  assert.ok(!/tokenUsedAt|usedAt/.test(JSON.stringify(await f.mia('/bootstrap'))));
+  assert.deepEqual([await use('mia/kit', 'leo'), (await f.leo('/agents')).agents.map((a) => a.uid)], [undefined, ['leo/muse']]);
   const theirs = (await f.leo('/bootstrap')).agents.find((a) => a.uid === 'mia/dots');
-  assert.ok(theirs && !('tokenUsedAt' in theirs) && !JSON.stringify(await f.sora('/bootstrap')).includes('tokenUsedAt'));
-  assert.ok(!JSON.stringify(await f.mia('/bootstrap')).includes(f.store.state.agents.find((a) => a.uid === 'mia/kit').hash));
+  assert.ok(theirs && !('hasToken' in theirs) && !/hasToken|tokenUsedAt/.test(JSON.stringify(await f.sora('/bootstrap'))));
+  assert.ok(!JSON.stringify([await f.mia('/bootstrap'), await f.mia('/agents')]).includes(f.store.state.agents.find((a) => a.uid === 'mia/kit').hash));
   // A new token starts unused; the old one is dead at once. It has no lifetime: it works until rotated or revoked.
   const next = await f.mia('/agents', 'POST', { action: 'rotate', uid: 'mia/kit' });
-  assert.deepEqual([(await sync(made.token)).status, (await mine('mia/kit')).tokenUsedAt], [401, null]);
+  assert.deepEqual([(await sync(made.token)).status, (await use('mia/kit')).tokenUsedAt], [401, null]);
   assert.equal((await sync(next.token)).status, 200);
   await f.mia('/agents', 'POST', { action: 'revoke', uid: 'mia/kit' });
   assert.equal((await sync(next.token)).status, 401);
   const gone = f.store.state.agents.find((a) => a.uid === 'mia/kit');
-  assert.deepEqual([gone.hash, gone.tokenUsedAt, gone.revoked], [undefined, undefined, true]);
+  assert.deepEqual([gone.hash, gone.tokenUsedAt, gone.revoked, await use('mia/kit')], [undefined, undefined, true, undefined]);
 
   // An agent made while connecting an app has no token of its own: nothing that never expires exists unless its owner makes it.
   const tokens = await connectApp(f, 'mia', 'pal');
   const stored = f.store.state.agents.find((a) => a.uid === 'mia/pal');
-  assert.deepEqual([stored.hash, 'tokenUsedAt' in (await mine('mia/pal')), tokens.expires_in], [undefined, false, 3600]);
+  assert.deepEqual([stored.hash, (await mine('mia/pal')).hasToken, 'tokenUsedAt' in (await use('mia/pal')), tokens.expires_in], [undefined, undefined, false, 3600]);
   assert.equal((await sync(tokens.access_token)).status, 200);
-  const [connection] = (await mine('mia/pal')).connections;
-  assert.deepEqual([connection.name, Date.parse(connection.usedAt) >= before - 1000, 'tokenUsedAt' in (await mine('mia/pal'))], ['Test App', true, false]);
+  const [connection] = (await mine('mia/pal')).connections, [last] = (await use('mia/pal')).connections;
+  assert.deepEqual([connection.name, Object.keys(connection).sort(), last.clientId, Date.parse(last.usedAt) >= before - 1000], ['Test App', ['clientId', 'name', 'since'], connection.clientId, true]);
   // Its owner can still make one, and then watches it like any other; the seeded demo agents have none either.
   const own = await f.mia('/agents', 'POST', { action: 'rotate', uid: 'mia/pal' });
-  assert.deepEqual([(await mine('mia/pal')).tokenUsedAt, (await sync(own.token)).status, 'tokenUsedAt' in (await mine('mia/duvet'))], [null, 200, false]);
-  assert.ok((await mine('mia/pal')).tokenUsedAt);
+  assert.deepEqual([(await mine('mia/pal')).hasToken, (await use('mia/pal')).tokenUsedAt, (await sync(own.token)).status, (await mine('mia/duvet')).hasToken], [true, null, 200, undefined]);
+  assert.ok((await use('mia/pal')).tokenUsedAt);
 });

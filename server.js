@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store, HttpError } from './src/store.js';
 import { INLINE, MAX_FILE } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync, tierOf } from './src/agents.js';
-import { VERSIONS, consentInfo, decide, handleMcp, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
+import { VERSIONS, consentInfo, decide, handleMcp, register, resourceMetadata, serverMetadata, token, lastUse } from './src/mcp.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicDirectory = join(root, 'public');
@@ -330,6 +330,7 @@ async function handleApi(request, response, url, store, session, origin) {
   if (pathname === '/api/oauth/decision' && method === 'POST') {
     return sendJson(response, 200, await decide(store, store.viewer, await readJson(request, 8192), origin));
   }
+  if (pathname === '/api/agents' && method === 'GET') return sendJson(response, 200, { agents: lastUse(store.state, store.viewer) });
   if (pathname === '/api/agents' && method === 'POST') {
     return sendJson(response, 200, await manageAgent(store, store.viewer, await readJson(request, 4096)));
   }

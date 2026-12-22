@@ -2726,9 +2726,10 @@ function agentActivity() {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-// An agent has a token of its own only if its owner made one: an app connected by the address above needs none, and
-// tokenUsedAt is in my snapshot only for an agent that has one.
-const hasToken = (a) => 'tokenUsedAt' in a;
+// The apps connected as one of my agents, with when each last used its connection once that has been read.
+const connectedLine = (a, used = {}) => t('Connected: {list}', { list: listNames(a.connections.map((c) => (used[c.clientId]
+  ? t('{name} (since {time}, last used {used})', { name: c.name, time: formatFullDate(c.since), used: formatFullDate(used[c.clientId]) })
+  : t('{name} (since {time})', { name: c.name, time: formatFullDate(c.since) })))) });
 
 function openMyAgents() {
   const recent = agentActivity().slice(0, 20), since = app.data.settings.agentsReviewedAt || '';
@@ -2737,19 +2738,17 @@ function openMyAgents() {
   openDialog(`<h2>${t("My agents")}</h2>
     <label class="form-field"><span>${t('Connector address for ChatGPT, Claude or Muse')}</span><input class="form-input" id="connect-url" readonly value="${escapeHtml(`${location.origin}/mcp`)}"></label>
     <button class="secondary-button" type="button" data-copy="connect-url">${t('Copy address')}</button>
-    ${ownedAgents().map((a) => `<section class="agent-panel"><strong>${escapeHtml(agentLabel(a.uid))}</strong>
+    ${ownedAgents().map((a) => `<section class="agent-panel" data-agent-panel="${escapeHtml(a.uid)}"><strong>${escapeHtml(agentLabel(a.uid))}</strong>
     <small>${t(a.demo ? 'Scripted demo' : a.online ? 'Connected recently' : 'Not connected')}</small>
-    ${a.connections?.length ? `<small>${escapeHtml(t('Connected: {list}', { list: listNames(a.connections.map((c) => (c.usedAt
-      ? t('{name} (since {time}, last used {used})', { name: c.name, time: formatFullDate(c.since), used: formatFullDate(c.usedAt) })
-      : t('{name} (since {time})', { name: c.name, time: formatFullDate(c.since) })))) }))}</small>` : ''}
-    ${hasToken(a) ? `<small>${escapeHtml(a.tokenUsedAt ? t('Token last used {time}', { time: formatFullDate(a.tokenUsedAt) }) : t('Token not used yet'))}</small>` : ''}
+    ${a.connections?.length ? `<small data-connections>${escapeHtml(connectedLine(a))}</small>` : ''}
+    ${a.hasToken ? '<small data-token-use hidden></small>' : ''}
     ${a.links?.map((l) => `<div class="agent-link"><small>${escapeHtml(t('Request link, not used yet · until {time}', { time: formatFullDate(l.expiresAt) }))}</small><p>${escapeHtml(l.text)}</p>
       <button class="text-button danger" data-cancel-link="${escapeHtml(l.id)}">${t('Cancel link')}</button></div>`).join('') ?? ''}
     <label class="form-field"><span>${t("What it may do without asking you")}</span><select class="form-input" data-agent-tier="${escapeHtml(a.uid)}">${['reply', 'speak', 'contact'].map((v) =>
       `<option value="${v}" ${a.tier === v ? 'selected' : ''}>${t(TIER_ABILITIES[v])}</option>`).join('')}</select></label>
     <label class="agent-choice"><input type="checkbox" data-agent-action="${app.data.delegate === a.uid ? 'undelegate' : 'delegate'}" data-agent-uid="${escapeHtml(a.uid)}" ${app.data.delegate === a.uid ? 'checked' : ''}> ${t('Use when away')}</label>
     <div class="agent-controls">${['rotate', ...(a.connections?.length ? ['disconnect'] : []), 'revoke'].map((action) =>
-    `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ rotate: hasToken(a) ? 'Rotate token' : 'Make a token', disconnect:'Disconnect', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
+    `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ rotate: a.hasToken ? 'Rotate token' : 'Make a token', disconnect:'Disconnect', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
     ${recent.length ? `<h3>${t("Recent activity")}</h3>` : ''}${recent.map((m) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}">
       <strong>${escapeHtml(agentLabel(m.senderId))} → ${escapeHtml(conversationView(conversationById(m.conversationId)).title)}</strong>
       <small>${escapeHtml(formatFullDate(m.createdAt))}${messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' ? ' · ' + t('Away delegate') : ''}</small>
@@ -2759,6 +2758,19 @@ function openMyAgents() {
     <form id="bind-agent-form"><label class="form-field"><span>${escapeHtml(t('Or add an agent with a token, for a client of your own: {prefix}', { prefix: `${app.data.currentUserId}/` }))}</span>
     <input class="form-input" name="name" required maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" placeholder="dots"></label>
     <button class="primary-button" type="submit">${t("Add agent")}</button></form>`);
+  // When a token or a connected app was last used moves with every request an agent makes, so it is not in the state the
+  // server sends on a change: it is read when this opens. An agent has a token of its own only if its owner made one.
+  api('/api/agents').then(({ agents }) => {
+    for (const use of agents) {
+      const panel = [...elements.dialogContent.querySelectorAll('[data-agent-panel]')].find((el) => el.dataset.agentPanel === use.uid);
+      const token = panel?.querySelector('[data-token-use]'), apps = panel?.querySelector('[data-connections]');
+      if (token) {
+        token.textContent = use.tokenUsedAt ? t('Token last used {time}', { time: formatFullDate(use.tokenUsedAt) }) : t('Token not used yet');
+        token.hidden = false;
+      }
+      if (apps) apps.textContent = connectedLine(ownedAgents().find((a) => a.uid === use.uid), Object.fromEntries(use.connections.map((c) => [c.clientId, c.usedAt])));
+    }
+  }).catch(() => {});
   if (recent[0] && recent[0].createdAt > since) {
     api('/api/settings', { method: 'PATCH', body: { agentsReviewed: true } })
       .then((r) => { app.data.settings = r.settings; renderConversationList(); }).catch(() => {});
@@ -3685,7 +3697,7 @@ function bindStaticEvents() {
       const { agentUid: uid, agentAction: action } = control.dataset;
       // Only a token that exists is invalidated; a scripted demo agent is asked too, since a token ends its scripted replies.
       const owned = app.data.agents.find((a) => a.uid === uid);
-      if (action === 'rotate' && (hasToken(owned) || owned.demo) && !window.confirm(t('Invalidate the current token for {uid}?', { uid }))) return;
+      if (action === 'rotate' && (owned.hasToken || owned.demo) && !window.confirm(t('Invalidate the current token for {uid}?', { uid }))) return;
       if (action === 'revoke' && !window.confirm(t('Revoke {name}? It leaves every chat and talk, and can no longer act for you.', { name: agentLabel(uid) }))) return;
       if (action === 'disconnect' && !window.confirm(t('Disconnect everything connected as {name}?', { name: agentLabel(uid) }))) return;
       return void safely(() => applyAgentAction({ uid, action }));
