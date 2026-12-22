@@ -891,11 +891,11 @@ button:disabled {
   font-weight: 700;
 }
 
-.message-row.is-highlighted .message-bubble {
+.message-row.is-highlighted .message-bubble, .negotiation .is-highlighted {
   animation: highlight-message 1.5s ease;
 }
 
-.message-row.is-search-match .message-bubble {
+.message-row.is-search-match .message-bubble, .negotiation .is-search-match {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 

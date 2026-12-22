@@ -1368,7 +1368,8 @@ function renderNegotiation(c, n) {
   const outcome = c.outcomes.find((o) => o.id === n.outcomeId);
   // What my agent notes about the talk for me alone, such as a result that says what was never agreed. The latest one, until I have answered.
   const note = (isLive(n) || (outcome?.status === 'proposed' && !outcome.confirmedBy.includes(me))) && mine.findLast((m) => m.privateTo && !m.held && !m.deleted);
-  const open = app.expandedNegotiations.has(n.id);
+  const found = (m) => matchesQuery(m, app.messageSearch.toLocaleLowerCase()); // Find in chat reads inside the fold too
+  const open = app.expandedNegotiations.has(n.id) || exchange.some(found);
   const pending = owners.filter((o) => !n.confirmedBy.includes(o)).map(personName);
   // Only those whose owner approved have joined (talks from before requests carry no approvals); the rest are invited.
   const joined = n.approvedBy ? n.parties.filter((uid) => n.approvedBy.includes(ownerOf(uid))) : n.parties;
@@ -1427,7 +1428,7 @@ function renderNegotiation(c, n) {
       ${n.status === 'concluded' && !outcome && !n.confirmedBy.includes(me) ? `<button class="primary-button" data-negotiation-action="confirm" data-negotiation-id="${escapeHtml(n.id)}">${t("Confirm")}</button>` : ''}
       ${exchange.length ? `<button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>` : ''}
     </div>
-    ${open ? `<ol class="negotiation-exchange">${exchange.map((m) => `<li><strong>${escapeHtml(agentLabel(m.senderId))}</strong> ${escapeHtml(m.deleted ? t('This message was deleted') : m.text)}
+    ${open ? `<ol class="negotiation-exchange">${exchange.map((m) => `<li id="message-${escapeHtml(m.id)}"${found(m) ? ' class="is-search-match"' : ''}><strong>${escapeHtml(agentLabel(m.senderId))}</strong> ${escapeHtml(m.deleted ? t('This message was deleted') : m.text)}
       <time>${escapeHtml(formatTime(m.createdAt))}</time></li>`).join('')}</ol>` : ''}
   </section>`;
 }
@@ -1520,6 +1521,7 @@ function renderMessages({ scroll = false } = {}) {
       <strong>${t("Start the chat")}</strong>
       <span>${t("Messages you send will appear here.")}</span>
     </div>`);
+  if (app.highlighted) element(app.highlighted)?.classList.add('is-highlighted');
   if (opened) app.drawn = { chat: conversation.id, from }; // set once it is drawn: until then its cards say nothing
   else sayMessages(all.slice(app.drawn.count));
   app.drawn.count = all.length;
@@ -1594,8 +1596,14 @@ function drawBack(index) {
 const drawEarlier = () => drawBack(Math.max(0, app.drawn.from - DRAWN / 2));
 
 function jumpToMessage(messageId) {
-  drawBack((indexed().byChat.get(app.activeConversationId) || []).indexOf(messageById(messageId)));
-  const target = element(`message-${messageId}`);
+  const talk = messageById(messageId)?.negotiationId;
+  drawBack(talk ? cardIndex(activeConversation(), talk) : (indexed().byChat.get(app.activeConversationId) || []).indexOf(messageById(messageId)));
+  // What an agent said in a talk is folded into the talk's card, which opens for it.
+  if (talk && !element(`message-${messageId}`)) {
+    app.expandedNegotiations.add(talk);
+    renderMessages();
+  }
+  const target = element(`message-${messageId}`) ?? (talk && elements.messageFlow.querySelector(`[data-card="${CSS.escape(talk)}"]`));
   if (!target) return;
   // Whoever is taken up to a message has left the latest one before the glide starts: the box finding its size meanwhile, as
   // when a phone opens the chat for this, must not pull them back to it.
@@ -1603,8 +1611,14 @@ function jumpToMessage(messageId) {
   app.atLatest = scroller.scrollHeight - scroller.scrollTop - (at.top + at.height / 2 - view.top) - view.height / 2 < 120;
   target.scrollIntoView({ block: 'center' }); // glides as the scroller's own style says: not for whoever asked for less motion
   target.classList.remove('is-highlighted');
-  requestAnimationFrame(() => target.classList.add('is-highlighted'));
-  setTimeout(() => target.classList.remove('is-highlighted'), 1800);
+  requestAnimationFrame(() => element(target.id)?.classList.add('is-highlighted'));
+  // Kept by name: opening the chat reads it, which redraws it at once (see renderMessages).
+  app.highlighted = target.id;
+  clearTimeout(app.highlightTimer);
+  app.highlightTimer = setTimeout(() => {
+    app.highlighted = null;
+    element(target.id)?.classList.remove('is-highlighted');
+  }, 1800);
 }
 
 // The same inside the chat on screen, from a quote, a file or an Agreed entry.
