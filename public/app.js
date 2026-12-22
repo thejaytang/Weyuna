@@ -1195,9 +1195,7 @@ function renderMessage(message, previousMessage) {
   // A person's own request gets only the way to my agent: answering it myself is just replying. Past my three hand-offs in
   // this chat the server would refuse one more, so the offer steps aside and answering myself stays. The same for a request
   // whose talk I declined or left: that talk may still go on unseen by me, and the server names such requests in my view of the chat.
-  // Nor for a request from someone whose agent I keep away here: I asked for the person, so I answer the person.
-  const fromAgent = sender?.type === 'agent', waits = awaitsMe(message), left = conversationById(message.conversationId)?.leftRequests?.includes(message.id)
-    || keepsAway(sender?.ownerUid ?? message.senderId, message.conversationId);
+  const fromAgent = sender?.type === 'agent', waits = awaitsMe(message), left = conversationById(message.conversationId)?.leftRequests?.includes(message.id);
   const asks = waits && fromAgent && !boxAnswers ? `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
         <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>` : '';
   const offer = !waits || left ? ''
@@ -1266,14 +1264,16 @@ function keepsMineAway(message) {
 const hasAgent = (uid) => app.data.agents.some((a) => a.ownerUid === uid && !a.revoked);
 
 // A request one of my agents can take up, from someone else in this chat, in a message of its own (a reply answers someone):
-// their agent's, mentioning me or nobody, or their own, mentioning me. When they have an agent I have met, it speaks for them;
+// their agent's, or their own, mentioning me; in a direct chat an agent need not, as nobody else is there to be asked. Not of
+// an agent that was revoked, nor anything from the side of one I keep away: nobody there would act on what I answer. When they have an agent I have met, it speaks for them;
 // when they have none, my agent asks them itself, so it must already be in this chat.
 function canNegotiate(message) {
   const sender = userById(message.senderId), c = conversationById(message.conversationId), me = app.data.currentUserId;
   const agent = sender?.type === 'agent', asker = agent ? sender.ownerUid : sender?.id;
   // Not in a channel: no agent is opened there and nothing is agreed, and the server refuses a talk in one.
   return !message.deleted && c.type !== 'channel' && asker && asker !== me && c.memberIds.includes(asker) && !message.replyToId && !message.handedTo &&
-    (agent ? !message.mentions?.length || message.mentions.includes(me)
+    !keepsAway(asker, c.id) &&
+    (agent ? app.data.agents.some((a) => a.uid === sender.id && !a.revoked) && (message.mentions?.includes(me) || (c.type === 'direct' && !message.mentions?.length))
       : message.mentions?.includes(me) && (hasAgent(asker) || !!assistAgent(c))) &&
     !liveTalkOn(message);
 }
@@ -1410,11 +1410,20 @@ const handoffAgent = (message) => {
 const handoffsUsed = (c) => (c.negotiations || []).filter((n) => (n.askedBy ?? (n.parties[0].split('/')[0] === n.startedBy ? n.parties[0] : n.startedBy)) === app.data.currentUserId &&
   (['pending', 'open'].includes(n.status) || (n.status !== 'concluded' && Date.parse(n.at) > Date.now() - 36e5))).length +
   (indexed().settles.get(c.id) || []).filter((m) => !m.assist.ended || (m.assist.ended !== 'proposed' && Date.parse(m.createdAt) > Date.now() - 36e5)).length;
+// A card I just opened or made comes into view whole; one taller than the chat, from its top.
+function showCard(id) {
+  requestAnimationFrame(() => {
+    const card = elements.messageFlow.querySelector(`[data-outcome-id="${CSS.escape(id)}"], [data-negotiation-id="${CSS.escape(id)}"], [data-negotiation-toggle="${CSS.escape(id)}"]`)?.closest('.outcome, .negotiation');
+    card?.scrollIntoView({ block: card.offsetHeight > elements.messageScroller.clientHeight ? 'start' : 'nearest' });
+  });
+}
+
 function startHandoff(message) {
   return void safely(async () => {
     const { negotiation, message: request } = await api(`/api/conversations/${encodeURIComponent(message.conversationId)}/negotiations`, { method: 'POST', body: { messageId: message.id, agentUid: handoffAgent(message) } });
     app.data = await api('/api/bootstrap');
     renderAll();
+    if (negotiation) showCard(negotiation.id);
     // The card, or the line that says who has it, appears under the request while focus stays in the chat: a screen reader hears it.
     elements.liveRegion.textContent = negotiation ? talkRequest(negotiation) : t('Handed to {name}', { name: agentLabel(request.assist.agentUid) });
   }, 'Could not hand this off');
@@ -1845,8 +1854,7 @@ function connectEvents() {
       const asked = nearBottom && asksMe(activeConversation()).find((id) => !askedBefore.has(id));
       if (asked) {
         drawBack(cardIndex(activeConversation(), asked));
-        requestAnimationFrame(() => elements.messageFlow.querySelector(`[data-outcome-id="${CSS.escape(asked)}"], [data-negotiation-id="${CSS.escape(asked)}"]`)
-          ?.closest('.outcome, .negotiation').scrollIntoView({ block: 'nearest' }));
+        showCard(asked);
       }
       renderDetails();
       syncCall();
@@ -3710,8 +3718,10 @@ function bindStaticEvents() {
     const toggle = event.target.closest('[data-negotiation-toggle]');
     if (toggle) {
       const id = toggle.dataset.negotiationToggle;
-      if (!app.expandedNegotiations.delete(id)) app.expandedNegotiations.add(id);
-      return renderMessages();
+      const opens = !app.expandedNegotiations.delete(id);
+      if (opens) app.expandedNegotiations.add(id);
+      renderMessages();
+      return opens ? showCard(id) : undefined;
     }
     const answer = event.target.closest('[data-outcome-action]');
     if (answer) return void safely(() => api(`/api/conversations/${encodeURIComponent(activeConversation().id)}/outcomes/${encodeURIComponent(answer.dataset.outcomeId)}`,
