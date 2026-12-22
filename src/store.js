@@ -1272,6 +1272,7 @@ export class Store {
     const within = input.within ?? 24;
     if (!Number.isInteger(within) || within < 1 || within > 72) throw new HttpError(400, 'within must be 1-72 hours');
     if (solo) return this.handToAgent(c, topic, mine, within);
+    this.notReturned(topic);
     // The request's own agent, mine, and the agent of everyone else it asks; someone asked who has no agent answers themselves.
     const asked = (topic.mentions || []).filter((uid) => c.memberIds.includes(uid) && ![this.viewer, theirs.ownerUid].includes(uid))
       .map((uid) => this.talkAgentOf(uid)?.uid).filter(Boolean);
@@ -1296,14 +1297,19 @@ export class Store {
     if (!accessible(c, mine)) {
       throw new HttpError(400, `${asker} has no agent for yours to talk with, and ${mine.uid} is not in this chat to ask them itself: let it into the chat first, or answer yourself`);
     }
-    if (s.messages.some((m) => m.assist?.kind === 'settle' && m.assist.targetId === topic.id && m.privateTo === this.viewer && m.assist.ended === 'returned')) {
-      throw new HttpError(409, `${asker} asked for you on this request: answer it yourself`);
-    }
+    this.notReturned(topic);
     // The text is my word to my agent, so it names the asker by UID: their name is theirs to write, up to 80 characters of it.
     return this.askAgent(c, this.viewer, mine, { kind: 'settle', targetId: topic.id, with: topic.senderId, deadline: new Date(Date.now() + within * HOUR).toISOString() },
       `Settle this with @${topic.senderId}, who has no agent: ask them in this chat what you need to know, as yourself and in plain words, in a reply to their message ` +
       'that mentions them, then wait for their answer. When it is clear, propose the result with their message as sourceId, for the people to confirm. ' +
       'Ask about this request only, and decide nothing yourself.', () => { topic.handedTo = mine.uid; });
+  }
+
+  // Whoever asked sent this request back to me: none of my agents takes it again, nor meets one they have by now about it.
+  notReturned(topic) {
+    if (this.state.messages.some((m) => m.assist?.kind === 'settle' && m.assist.targetId === topic.id && m.privateTo === this.viewer && m.assist.ended === 'returned')) {
+      throw new HttpError(409, `${actor(this.state, topic.senderId).displayName} asked for you on this request: answer it yourself`);
+    }
   }
 
   // The open hand-off of a message to an agent with its asker, if there is one: the owner's request that made it.
@@ -1376,6 +1382,8 @@ export class Store {
     const found = sensitive(subject);
     if (found) throw new HttpError(400, `The topic contains ${found}; leave it out, or let your owner share it themselves`);
     if (topic && this.liveTalkOn(c, topic, a.uid)) throw new HttpError(409, 'A negotiation is already open for this message');
+    // A talk's result is a proposal on its message, and this agent proposes nothing on a request that was sent back to its owner.
+    if (topic && sentBack(s, topic, a)) throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: ask for no talk about it');
     // The same door for an agent: its owner stepped out of a talk about this message, so it asks for no other about it.
     if (topic && this.leftRequests(c, a.ownerUid).includes(topic.id)) {
       throw new HttpError(409, 'Your owner declined or left a talk about this message, so you cannot ask for another about it. Leave it to your owner, who can still answer it');

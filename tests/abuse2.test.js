@@ -186,3 +186,24 @@ test('a link that carries an agent\'s request works once, also for two people wh
   assert.deepEqual(opened.map((r) => r.status).sort(), [200, 404, 404]);
   assert.deepEqual([f.store.state.users.length - people, f.store.state.conversations.length - chats, f.store.state.messages.filter((m) => m.text.includes('the viewing')).length], [1, 1, 1]);
 });
+
+test('a request sent back to the person stays with them: the agent takes it into no talk, with anyone, and it is not handed off again once its asker has an agent', async (t) => {
+  const f = await fixture(t), dots = await f.token('mia', 'dots', 'speak');
+  await f.token('leo', 'muse');
+  await f.now('mia', 'leo', 'nina');
+  const handOff = (agentUid) => f.mia('/conversations/chat-studio/negotiations', 'POST', { messageId: 'm-studio-nina', agentUid });
+  assert.equal((await handOff('mia/dots')).status, 201);
+  const question = (await f.post(dots, 'chat-studio', { text: 'When suits you, Nina?', replyToId: 'm-studio-nina', mentions: ['nina'] })).body.message;
+  assert.equal((await f.nina('/messages/m-studio-nina/handoff', 'DELETE')).status, 200);
+  // It may still talk with Leo's agent, but not about Nina's request, nor about what was said under it.
+  const talk = (people, about) => f.tool(dots, 'request_talk', { chatId: 'chat-studio', people, ...about });
+  for (const messageId of ['m-studio-nina', question.id]) assert.match((await talk(['leo'], { messageId })).content[0].text, /^The person who asked would rather have your owner/);
+  assert.equal((await talk(['leo'], { topic: 'Who books the room?' })).isError, false);
+  await f.token('nina', 'nib');
+  assert.equal((await talk(['nina'], { messageId: 'm-studio-nina' })).isError, true);
+  for (const uid of ['mia/dots', 'mia/duvet']) {
+    const again = await handOff(uid);
+    assert.deepEqual([again.status, again.body.error], [409, 'Nina Petrov asked for you on this request: answer it yourself'], uid);
+  }
+  assert.deepEqual(f.chat('chat-studio').negotiations.map((n) => n.topicId), [undefined]);
+});
