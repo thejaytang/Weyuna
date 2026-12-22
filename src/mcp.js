@@ -15,6 +15,7 @@ const ACCESS_TTL = 3_600_000, REFRESH_TTL = 30 * 86_400_000, CODE_TTL = 60_000, 
 // shortcut: one cap for the whole server, as for new people (server.js): behind a proxy every caller has the same address.
 // Anyone can use it up for the hour; per-caller limits need X-Forwarded-For.
 const REGISTRATIONS_PER_HOUR = 30, HOUR = 3_600_000;
+const UNNAMED = 'Unnamed app';
 
 const INSTRUCTIONS = `Weyuna is a messenger where you act as an agent account that belongs to one person, your owner. People stay in charge:
 you see only the chats your owner opened to you, and your tier (reply, speak or contact) limits what you may do.
@@ -91,7 +92,8 @@ export async function register(store, body) {
   }
   recent.push(now);
   const method = ['client_secret_post', 'client_secret_basic'].includes(body.token_endpoint_auth_method) ? body.token_endpoint_auth_method : 'none';
-  const name = typeof body.client_name === 'string' && body.client_name.trim() ? body.client_name.trim().slice(0, 80) : 'Unnamed app';
+  // Shown to people beside the address it returns to, so nothing in it may be invisible or turn the text around it.
+  const name = (typeof body.client_name === 'string' ? body.client_name.replace(/\p{C}/gu, ' ').trim().slice(0, 80) : '') || UNNAMED;
   const client = { client_id: randomUUID(), client_id_issued_at: Math.floor(now / 1000), client_name: name, redirect_uris: uris,
     token_endpoint_auth_method: method, grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] };
   const clientSecret = method === 'none' ? null : secret();
@@ -127,10 +129,16 @@ function authorizeRequest(store, query, origin) {
   return { client, redirectUri, challenge, back, error };
 }
 
+// Where an app's access goes, which is all the server knows of it: the host the browser returns to, or this device itself,
+// where nothing says which program listens.
+const goesTo = (host) => ({ host, local: /^(127\.[\d.]+|\[::1\]|([^:]+\.)?localhost)\.?(:\d+)?$/.test(host) });
+
 export function consentInfo(store, owner, query, origin) {
   const r = authorizeRequest(store, query, origin);
   if (r.error) return { redirect: r.error };
-  return { client: { name: r.client.client_name, redirectHost: new URL(r.redirectUri).host }, owner, language: store.preferences(owner).language,
+  const { host, local } = goesTo(new URL(r.redirectUri).host), name = r.client.client_name;
+  // An app that gave no name calls itself nothing.
+  return { client: { name: name === UNNAMED ? null : name, redirectHost: host, local }, owner, language: store.preferences(owner).language,
     agents: store.state.agents.filter((a) => a.ownerUid === owner && !a.revoked).map((a) => ({ uid: a.uid, tier: tierOf(a) })) };
 }
 
@@ -162,7 +170,7 @@ export async function token(store, body, authorization, origin) {
   if (!client || (client.secretHash && digest(given || '') !== client.secretHash)) throw oauthError(401, 'invalid_client', 'Unknown client or wrong secret');
   if (otherResource(p, origin)) throw oauthError(400, 'invalid_target', `resource must be ${origin}/mcp`);
   const now = Date.now(), presented = p.get('refresh_token') || '';
-  let agentUid, used = null, asked;
+  let agentUid, used = null, asked, host;
   if (p.get('grant_type') === 'authorization_code') {
     const key = digest(p.get('code') || ''), c = store.oauthCodes?.get(key);
     store.oauthCodes?.delete(key);
@@ -171,6 +179,7 @@ export async function token(store, body, authorization, origin) {
       throw oauthError(400, 'invalid_grant', 'The code is invalid, expired, already used or does not match');
     }
     agentUid = c.agentUid;
+    host = new URL(c.redirectUri).host; // kept with the grant: an app may have registered several
     asked = `${c.resource}/${resourceForm(p, origin)}`;
   } else if (p.get('grant_type') === 'refresh_token') {
     const hash = digest(presented), live = (t) => t.clientId === client.client_id && Date.parse(t.expiresAt) > now;
@@ -185,7 +194,7 @@ export async function token(store, body, authorization, origin) {
       throw oauthError(400, 'invalid_grant', 'The refresh token was already used, so the connection has ended; connect again');
     }
     if (!used) throw oauthError(400, 'invalid_grant', 'The refresh token is invalid or expired');
-    agentUid = used.agentUid;
+    ({ agentUid, host } = used);
   } else throw oauthError(400, 'unsupported_grant_type', 'Use authorization_code or refresh_token');
   if (!store.state.agents.some((a) => a.uid === agentUid && !a.revoked)) throw oauthError(400, 'invalid_grant', 'The agent was revoked');
   // A token issued before grants had a part of their own gets one at its first renewal.
@@ -193,7 +202,7 @@ export async function token(store, body, authorization, origin) {
   const access = secret(), refresh = `${part}.${secret()}`, grantedAt = used?.grantedAt ?? new Date(now).toISOString();
   const issue = () => {
     g.tokens = g.tokens.filter((t) => t !== used && Date.parse(t.expiresAt) > now);
-    const base = { agentUid, clientId: client.client_id, grantedAt, grant: digest(part), usedAt: new Date(now).toISOString() };
+    const base = { agentUid, clientId: client.client_id, grantedAt, host, grant: digest(part), usedAt: new Date(now).toISOString() };
     g.tokens.push({ ...base, kind: 'access', hash: digest(access), expiresAt: new Date(now + ACCESS_TTL).toISOString() },
       { ...base, kind: 'refresh', hash: digest(refresh), expiresAt: new Date(now + REFRESH_TTL).toISOString() });
     return {};
@@ -210,10 +219,14 @@ export async function token(store, body, authorization, origin) {
   return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL / 1000, refresh_token: refresh, scope: SCOPE };
 }
 
-// The assistants connected to each agent, for its owner.
+// The assistants connected to each agent, for its owner: the name each gave itself, and where its access went. A connection made
+// before that was kept with it tells it only when its app registered one host.
 export const connectionsOf = (s, uid) => [...new Map((s.oauth?.tokens || []).filter((t) => t.agentUid === uid && t.kind === 'refresh' &&
-  Date.parse(t.expiresAt) > Date.now()).map((t) => [t.clientId, { clientId: t.clientId, since: t.grantedAt,
-  name: s.oauth.clients.find((c) => c.client_id === t.clientId)?.client_name ?? 'Removed client' }])).values()];
+  Date.parse(t.expiresAt) > Date.now()).map((t) => {
+  const client = s.oauth.clients.find((c) => c.client_id === t.clientId), hosts = new Set((client?.redirect_uris || []).map((u) => new URL(u).host));
+  const host = t.host ?? (hosts.size === 1 ? [...hosts][0] : null);
+  return [t.clientId, { clientId: t.clientId, since: t.grantedAt, name: client?.client_name ?? 'Removed client', ...(host ? goesTo(host) : {}) }];
+})).values()];
 
 // One line the first time a connection reaches /mcp, and one more for each different way it is first refused over how it
 // speaks the protocol: what a trial needs to tell which revision an app uses, how it named itself and whether it sends what that

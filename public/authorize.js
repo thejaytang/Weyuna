@@ -32,15 +32,19 @@ async function load() {
   if (data.redirect) return location.replace(data.redirect);
   setLanguage(data.language);
   document.documentElement.lang = data.language;
-  // With no agent yet there is nothing to choose: the new-agent radio stays checked but hidden.
-  root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>${escape(t('{name} wants to connect', { name: data.client.name }))}</h1>
+  // Weyuna knows one thing about an app: where the browser returns with the access. So that leads, and the name is only what
+  // the app calls itself, in an element of its own, so no name can pass for a sentence of this page. On this device any program
+  // could be the one listening. With no agent yet there is nothing to choose: the new-agent radio stays checked but hidden.
+  const { name, redirectHost: host, local } = data.client;
+  root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>${escape(local ? t('An app on this device wants to connect') : t('{name} wants to connect', { name: host }))}</h1>
+    ${name ? `<p class="dialog-subtitle">${t('It calls itself {name}.', { name: `<strong><bdi>${escape(name)}</bdi></strong>` })}</p>` : ''}
+    ${local ? `<p class="consent-warning">${escape(t('Weyuna cannot tell which app on this device ({host}) is asking. Allow it only if you just started this yourself.', { host }))}</p>` : ''}
     <p class="dialog-subtitle">${escape(t('It acts as one of your agents, never as you, and sees only the chats you open to that agent. Disconnect it any time in Settings > My agents.'))}</p>
     <form id="consent-form"><fieldset><legend>${escape(t('Act as'))}</legend>
       ${data.agents.map((a, i) => `<label class="agent-choice"><input type="radio" name="agent" value="${escape(a.uid)}" ${i ? '' : 'checked'}> <span><strong>${escape(a.uid.split('/')[1])}</strong> · ${escape(t(TIERS[a.tier]))}</span></label>`).join('')}
       <label class="agent-choice"><input type="radio" name="agent" value="" ${data.agents.length ? '' : 'checked hidden'}> ${escape(t('New agent'))}
         <input class="form-input" name="name" maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" placeholder="helper" aria-label="${escape(t('New agent'))}"></label>
     </fieldset>
-    <p class="dialog-subtitle">${escape(t('Then you return to {host}.', { host: data.client.redirectHost }))}</p>
     <div class="dialog-actions"><button type="button" class="secondary-button" id="deny">${escape(t('Deny'))}</button>
       <button class="primary-button" type="submit">${escape(t('Allow'))}</button></div></form>`;
   const form = root.querySelector('#consent-form');

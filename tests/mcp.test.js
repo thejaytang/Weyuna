@@ -5,6 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { request } from 'node:http';
 import { Store } from '../src/store.js';
 import { digest } from '../src/agents.js';
+import { readFile } from 'node:fs/promises';
 import { connectionsOf, consentInfo, decide, register, token } from '../src/mcp.js';
 import { createApp } from '../server.js';
 
@@ -191,6 +192,48 @@ test('resource may be written with its scheme and host in upper case; nothing el
   const exchange = async (resource) => token(store, new URLSearchParams({ grant_type: 'authorization_code', code: await code(), code_verifier: verifier, client_id: id, resource }).toString(), undefined, origin);
   assert.ok((await exchange(upper)).access_token);
   await assert.rejects(exchange(`${origin}/MCP`), (error) => error.body.error === 'invalid_target');
+});
+
+test('the consent and the list of connected apps say where the access goes, whether that is this device, and the name only as the app gave it', async (t) => {
+  const store = new Store({ demoReplies: false }), origin = 'https://chat.example.org', { verifier, challenge } = pkce();
+  const ask = async (redirect_uris, uri, client_name) => {
+    const { client_id: id } = await register(store, { redirect_uris, ...(client_name ? { client_name } : {}) });
+    return { id, query: new URLSearchParams({ response_type: 'code', client_id: id, redirect_uri: uri, code_challenge: challenge, code_challenge_method: 'S256' }).toString() };
+  };
+  const told = async (uri, name) => consentInfo(store, 'mia', (await ask([uri], uri, name)).query, origin).client;
+  assert.deepEqual(await told('https://chatgpt.com/cb', 'ChatGPT'), { name: 'ChatGPT', redirectHost: 'chatgpt.com', local: false });
+  // Whatever it calls itself, an app that returns to this device is known only as something on this device.
+  for (const [uri, host] of [['http://127.0.0.1:9/cb', '127.0.0.1:9'], ['http://localhost:7/cb', 'localhost:7'], ['http://[::1]:7/cb', '[::1]:7'], ['https://localhost/cb', 'localhost'],
+    ['https://127.0.0.2/cb', '127.0.0.2'], ['https://0x7f.1/cb', '127.0.0.1'], ['https://app.localhost/cb', 'app.localhost'], ['https://localhost./cb', 'localhost.']]) {
+    assert.deepEqual(await told(uri, 'ChatGPT'), { name: 'ChatGPT', redirectHost: host, local: true }, uri);
+  }
+  // A look-alike shows as the host it is; an app that gave no name is not said to call itself anything.
+  for (const [uri, host] of [['https://localhost.evil.example/cb', 'localhost.evil.example'], ['https://127.0.0.1.evil.example/cb', '127.0.0.1.evil.example'],
+    ['https://notlocalhost/cb', 'notlocalhost'], ['https://ch\u0430tgpt.com/cb', 'xn--chtgpt-4nf.com']]) {
+    assert.deepEqual(await told(uri), { name: null, redirectHost: host, local: false }, uri);
+  }
+
+  // Signs that turn text around or hide in it are taken out of a name, so it cannot rewrite the address shown beside it.
+  assert.equal((await told('https://evil.example/cb', 'ChatGPT\u202E\u200B')).name, 'ChatGPT');
+
+  // The host is the one the owner approved, though this app registered two, and it stays through renewals.
+  const { id, query } = await ask(['https://app.example/cb', 'http://localhost:7/cb'], 'http://localhost:7/cb', 'Kit');
+  const code = new URL((await decide(store, 'mia', { query, approve: true, agentUid: 'mia/dots' }, origin)).redirect).searchParams.get('code');
+  const exchange = (fields) => token(store, new URLSearchParams({ client_id: id, ...fields }).toString(), undefined, origin);
+  const first = await exchange({ grant_type: 'authorization_code', code, code_verifier: verifier });
+  await exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token });
+  const listed = () => connectionsOf(store.state, 'mia/dots').map(({ name, host, local }) => [name, host, local]);
+  assert.deepEqual(listed(), [['Kit', 'localhost:7', true]]);
+  // A connection stored before the host was kept: told from an app with one host, left out where it could be either.
+  for (const v of store.state.oauth.tokens) delete v.host;
+  assert.deepEqual(listed(), [['Kit', undefined, undefined]]);
+  store.state.oauth.clients.find((c) => c.client_id === id).redirect_uris.pop();
+  assert.deepEqual(listed(), [['Kit', 'app.example', false]]);
+
+  // The page runs no script but its own files and loads nothing from elsewhere.
+  const f = await fixture(t), page = await f.http(`/oauth/authorize?${query}`), html = await page.text(), script = await readFile(new URL('../public/authorize.js', import.meta.url), 'utf8');
+  assert.equal(page.headers.get('content-security-policy'), "default-src 'self'; frame-ancestors 'none'");
+  assert.ok(!/<script(?![^>]* src="\/)|\son\w+=|\sstyle=|(src|href)="(?!\/)/.test(html + script));
 });
 
 test('the consent can create a new agent for the assistant; it starts at L1 with access to no chat', async (t) => {
