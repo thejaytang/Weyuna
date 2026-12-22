@@ -13,7 +13,7 @@ test('Chinese localizes agent roles without translating names or UIDs matching i
     assert.equal(view.name, 'Settings 的 you/dots');
     assert.equal(view.role, 'Agent');
     const rows = mentionChoices({ memberIds: ['you'], openAgents: ['you/dots'] }, [owner], 'me', 'you/').rows;
-    assert.deepEqual(rows.map(({ label, note }) => [label, note]), [['Settings', '本人'], ['you/dots', 'Settings 的 Agent']]);
+    assert.deepEqual(rows.map(({ label, note }) => [label, note]), [['Settings', '@you'], ['you/dots', 'Settings 的 Agent']]);
   } finally { setLanguage('en'); }
 });
 
@@ -32,7 +32,7 @@ test('100 people with 300 open accounts: bounded suggestions, owner drill-down a
   // Offline people can be mentioned: they see it when they return, and their delegate may answer now.
   assert.deepEqual(inside.map((r) => r.uid), ['u99', 'u99/dots', 'u99/duvet', 'u99/relay']);
   assert.ok(inside.every((r) => !r.disabled));
-  assert.equal(inside[0].note, 'Person · offline');
+  assert.equal(inside[0].note, '@u99 · Offline');
   assert.equal(search('u99/duv').rows[0].uid, 'u99/duvet');
   assert.equal(search('u0/').rows.some((r) => r.uid === 'u0'), false);
   assert.equal(search('u100').total, 0);
