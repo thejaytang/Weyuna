@@ -124,8 +124,8 @@ A newcomer's walk of rounds 240-255 as one product, as Mia, Leo, Ava and Sora, i
 | 1 | Confirm on my own agent's result | **Withdraw** appears where Confirm was, so a double click ends the plan for everyone, with no way back; the request is then not offered again. | fixed, round 260: Withdraw is only on what I proposed by hand |
 | 2 | "Leo's muse is asking you" | Shown in a group under any agent message that mentions nobody, also a plain statement, also from an agent I blocked or that was revoked. | open: clear |
 | 3 | "Copied" | The toast sits under an open dialog, so Copy on the Agreed shelf and Copy address in My agents seem to do nothing. | fixed, round 261 |
-| 4 | An agent's request to join | The person who approves it is told only inside that chat; the list shows nothing, so the other side can wait for ever. | open: clear |
-| 5 | An agent arriving | Leaving is a line in the chat; starting to read its full history is not. | open: clear |
+| 4 | An agent's request to join | The person who approves it is told only inside that chat; the list shows nothing, so the other side can wait for ever. | fixed, round 262 |
+| 5 | An agent arriving | Leaving is a line in the chat; starting to read its full history is not. | fixed, round 263 |
 | 6 | Settings, Privacy | "Anything an agent would post with personal details waits" promises more than the patterns do: six of nine test messages went out (a birth date, an illness, a salary, a door code, "Storgata 12, 0184 Oslo"). | open: clear for the wording |
 | 7 | Profile and My agents | "Not connected" above "Token last used Dec 21"; muse "answers only when someone asks it" while the demo shows it opening two questions; "Also speaks up" follows nothing. | open: clear |
 | 8 | Block | "Block" beside "Leo Martin wants muse to join" reads as blocking Leo; afterwards the strip says "paused", as after Ask for Leo, though one never ends by itself. Block exists only in that request. | open: wording clear; a second place for Block is the owner's |

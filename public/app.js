@@ -458,12 +458,12 @@ async function safely(action, fallbackMessage = 'The action could not be complet
   }
 }
 
-// A line the chat itself keeps, in the reader's language: who joined by a link, or an agent that no longer reads the chat.
+// A line the chat itself keeps, in the reader's language: who joined by a link, or an agent that now reads the chat or no longer does.
 function systemLine(message) {
-  if (message.system.kind === 'left') {
+  if (message.system.kind !== 'joined') {
     // Named from the line itself: an agent that left may be in none of my chats any more, and then I hold no row for it.
     const [owner, name] = message.system.uid.split('/');
-    return t('{name} no longer reads this chat', { name: owner === app.data.currentUserId ? name : t("{owner}'s {name}", { owner: personName(owner).split(' ')[0], name }) });
+    return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} no longer reads this chat', { name: owner === app.data.currentUserId ? name : t("{owner}'s {name}", { owner: personName(owner).split(' ')[0], name }) });
   }
   return message.system.by === app.data.currentUserId ? t('{name} joined with your invite link', { name: personName(message.senderId) })
     : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) });
@@ -511,9 +511,11 @@ function renderConversationRow(conversation, hit) {
   // A decision waiting on me takes the place of the last message, so the list says it without a second badge: a result to
   // confirm, else a talk I am asked to approve (the order notifications use). The chat open beside the list already says it.
   const waiting = hit || active ? 0 : waitingOnMe(conversation).length;
-  const talk = !hit && !active && !waiting && talkWaitingOnMe(conversation);
+  // Then an agent that asks to join and waits for my approval; nobody else can let it in.
+  const joins = !hit && !active && !waiting && conversation.agentRequests?.find((r) => r.status === 'pending' && r.approver === app.data.currentUserId);
+  const talk = !hit && !active && !waiting && !joins && talkWaitingOnMe(conversation);
   // A talk that started without me still waits on me to join late; the row says so, as its card does, not that it is only asked for.
-  const decision = waiting ? waitingTitle(waiting) : !talk ? '' : talk.status === 'open'
+  const decision = waiting ? waitingTitle(waiting) : joins ? t('{name} wants to join', { name: agentLabel(joins.uid) }) : !talk ? '' : talk.status === 'open'
     ? t('{names} not joined yet', { names: andNames(talk.parties.filter((uid) => uid.split('/')[0] === app.data.currentUserId).map(agentLabel)) })
     : talkRequest(talk);
   // Next, what I left unsent there, marked so it cannot be read as a message someone sent.
@@ -1098,8 +1100,8 @@ function renderMessage(message, previousMessage) {
   if (message.assist) return ASSIST_ASKED[message.assist.kind] ? renderAssistRequest(message) : '';
   if (message.reminder) return renderReminder(message);
   if (message.call) return renderCallLine(message);
-  // The newcomer knows they joined; the line is for everyone else. An agent that left is said to all, its owner too.
-  if (message.system) return message.system.kind !== 'left' && message.senderId === app.data.currentUserId ? '' : `<div class="call-line" id="message-${escapeHtml(message.id)}">${icon('users')}<span>${escapeHtml(systemLine(message))}</span>
+  // The newcomer knows they joined; the line is for everyone else. An agent that came or left is said to all, its owner too.
+  if (message.system) return message.system.kind === 'joined' && message.senderId === app.data.currentUserId ? '' : `<div class="call-line" id="message-${escapeHtml(message.id)}">${icon('users')}<span>${escapeHtml(systemLine(message))}</span>
     <time>${escapeHtml(formatTime(message.createdAt))}</time></div>`;
   const sender = userById(message.senderId);
   const who = speaker(message);

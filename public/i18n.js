@@ -193,7 +193,7 @@ export const zh = {
   // Coordination loop: hand-off, held messages, invites, metrics.
   "{owner}'s {name}": '{owner} 的 {name}', 'at {time}': '{time}', 'Reconnecting…': '正在重新连接…',
   '{name} joined with your invite link': '{name} 通过你的邀请链接加入了', "{name} joined with {inviter}'s invite link": '{name} 通过 {inviter} 的邀请链接加入了',
-  '{name} no longer reads this chat': '{name} 不再读这个聊天',
+  '{name} no longer reads this chat': '{name} 不再读这个聊天', '{name} can now read this chat': '{name} 现在能读这个聊天', '{name} wants to join': '{name} 想加入',
   'You blocked {who}. It cannot answer or mention you in any chat.': '你已屏蔽 {who}。它在任何聊天里都不能回复或提到你。',
   'Ask {name}': '问 {name}', 'Note what was agreed': '记下约定', 'More': '更多', 'Talk to {name}': '和 {name} 语音对话',
   'Answer myself': '我自己回答', 'Hand off to {name}': '交给 {name}', 'Hand off': '交给 Agent',
