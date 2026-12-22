@@ -242,8 +242,7 @@ export const connectionsOf = (s, uid) => [...new Map((s.oauth?.tokens || []).fil
 })).values()];
 
 // One line the first time a connection reaches /mcp, and one more for each different way it is first refused over how it
-// speaks the protocol: what a trial needs to tell which revision an app uses, how it named itself and whether it sends what that
-// revision requires. Nothing a person or an agent wrote is in it and no token; what the app says of itself is quoted and
+// speaks the protocol. Nothing a person or an agent wrote is in it and no token; what the app says of itself is quoted and
 // cut short. `resource` is how the authorization and the token request named it, on the first line after connecting.
 // Kept in memory only, so each connection is seen once more after a restart. Returns null when there is no news.
 export function connectionLine(store, a, headers, m, answer) {

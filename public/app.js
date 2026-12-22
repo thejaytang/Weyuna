@@ -462,7 +462,7 @@ async function safely(action, fallbackMessage = 'The action could not be complet
   }
 }
 
-// A line the chat itself keeps, in the reader's language: who joined by a link, or an agent that now reads the chat or no longer does.
+// A line the chat itself keeps, in the reader's language.
 function systemLine(message) {
   if (message.system.kind !== 'joined') return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} no longer reads this chat', { name: agentLabel(message.system.uid) });
   return message.system.by === app.data.currentUserId ? t('{name} joined with your invite link', { name: personName(message.senderId) })
@@ -1321,9 +1321,6 @@ function renderNegotiation(c, n) {
   const outcome = c.outcomes.find((o) => o.id === n.outcomeId);
   const open = app.expandedNegotiations.has(n.id);
   const pending = owners.filter((o) => !n.confirmedBy.includes(o)).map(personName);
-  // Assistants answer when they next check in, so an open negotiation says whose turn it is, and when it comes back to the person who
-  // handed it off: only they get it back (a private note, Answer myself and Hand off again); the asking side just keeps Stop.
-  // Once expired, the request's own Answer myself / Hand off and the starter's private note already say it is back.
   // Only those whose owner approved have joined (talks from before requests carry no approvals); the rest are invited.
   const joined = n.approvedBy ? n.parties.filter((uid) => n.approvedBy.includes(ownerOf(uid))) : n.parties;
   const invited = n.parties.filter((uid) => !joined.includes(uid)), missing = invited.map(ownerOf);
@@ -1352,7 +1349,7 @@ function renderNegotiation(c, n) {
     : n.status === 'open' ? [n.heldFor?.includes(me) ? t('Waiting for your approval') : n.heldFor ? t('Waiting for {name}', { name: andNames(n.heldFor.map(personName)) })
         : !toJoin && t('Waiting for {name}', { name: agentLabel(turn) }),
       invited.length && t('{names} not joined yet', { names: andNames(invited.map(agentLabel)) }), declined, soon && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
-    : n.status === 'expired' ? t('Not settled in time')
+    : n.status === 'expired' ? t('Not settled in time') // the request's own buttons and the starter's private note say it is back
     : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: personName(n.stoppedBy) }))
     : outcome ? ''
     : pending.length ? t('Waiting for {names} to confirm', { names: andNames(pending) }) : t('Agreed');
@@ -1408,9 +1405,8 @@ function startHandoff(message) {
   }, 'Could not hand this off');
 }
 
-// The open chat draws its latest messages: with thousands in the page, laying them out made opening it, each update and each
-// keystroke slow. Earlier ones are drawn when the person scrolls up to them or follows something that points at one (drawBack).
-// 100 is several screens, and on a slow phone each further hundred adds about a quarter of a second to every update.
+// The open chat draws its latest messages, 100 being several screens: on a slow phone each further hundred adds about a quarter
+// of a second to every update. Earlier ones are drawn when the person scrolls up or follows something that points at one (drawBack).
 // shortcut: what is drawn only grows until another chat is opened, so after reading far up each update costs what it did; draw
 // a span around the place being read if people do that often.
 const DRAWN = 100;

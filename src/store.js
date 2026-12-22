@@ -1162,7 +1162,6 @@ export class Store {
       });
       return;
     }
-    // Asked already, or blocked: the agent is kept away as it is.
     if (keptAway(s, me, a, c)) return;
     const noteId = randomUUID(), name = actor(s, me).displayName;
     await this.commitAll((change) => {
@@ -1277,22 +1276,18 @@ export class Store {
     return c.negotiations?.some((n) => n.topicId === topic.id && LIVE.includes(n.status) && takesPart(this.state, n, uid));
   }
 
-  // A request handed to my agent whose asker has no agent. There is nobody for it to talk with, so it settles the request with
-  // the person: it asks them in the chat, as itself, they answer as they answer anyone, and it proposes a result that they and
-  // I confirm. The hand-off is my owner-only request to the agent (assist kind settle), which is what lets an agent at tier
-  // reply answer that one message and propose on it. It is open until the agent proposes, I take it back, the asker asks for me
-  // instead, or its deadline; while it is open the message names the agent (`handedTo`) for everyone who reads the chat.
-  // Others the request mentions are not brought in: a talk is among agents and would leave the asker out of their own request,
-  // so they answer for themselves, and one agent at a time has the message.
+  // A request handed to my agent whose asker has no agent for it to talk with: it asks them in the chat, as itself, and proposes
+  // a result that they and I confirm. The hand-off is my owner-only request to the agent (assist kind settle), which lets an
+  // agent at tier reply answer that one message and propose on it. It is open until the agent proposes, I take it back, the
+  // asker asks for me instead, or its deadline. Others the request mentions are not brought in: a talk is among agents and
+  // would leave the asker out of their own request.
   async handToAgent(c, topic, mine, within) {
     const s = this.state, asker = actor(s, topic.senderId).displayName;
-    // It would ask someone who keeps it away in this chat: they asked for me in person, or blocked it.
     if (keptAway(s, topic.senderId, mine, c)) throw new HttpError(403, ASKED_FOR_YOU);
     // It speaks in the chat itself, so the people there must already have let it in.
     if (!accessible(c, mine)) {
       throw new HttpError(400, `${asker} has no agent for yours to talk with, and ${mine.uid} is not in this chat to ask them itself: let it into the chat first, or answer yourself`);
     }
-    // Whoever asked for me instead of my agent has said no to it on this request.
     if (s.messages.some((m) => m.assist?.kind === 'settle' && m.assist.targetId === topic.id && m.privateTo === this.viewer && m.assist.ended === 'returned')) {
       throw new HttpError(409, `${asker} asked for you on this request: answer it yourself`);
     }
@@ -1407,11 +1402,10 @@ export class Store {
 
   // A talk starts as a request; each owner approves by their setting, and it opens once two have.
   async requestTalk(c, { parties, startedBy, askedBy, topicId, subject, approvedBy, within = 24 }) {
-    // Nobody is put in a talk with an agent they keep away (they asked for its owner in this chat, or blocked it). When that
-    // agent's side asks, the agent itself or its owner handing a request to it, the talk is refused; so is a hand-off, by
-    // whoever keeps it away, of a request from its side. A talk anyone else asks for goes ahead, since refusing it would
-    // tell a third person what is not theirs to know: whoever keeps the agent away then joins only by hand, whatever their
-    // setting, and so decides knowing it is there.
+    // Nobody is put in a talk with an agent they keep away. When that agent's side asks, the agent itself or its owner handing
+    // a request to it, the talk is refused; so is a hand-off, by whoever keeps it away, of a request from its side. A talk
+    // anyone else asks for goes ahead, since refusing it would tell a third person what is not theirs to know: whoever keeps
+    // the agent away then joins only by hand, whatever their setting, and so decides knowing it is there.
     const byHand = new Set();
     for (const uid of ownersOf(this.state, parties)) {
       for (const a of parties.map((party) => this.state.agents.find((v) => v.uid === party))) {
@@ -1770,7 +1764,6 @@ export class Store {
         for (const uid of required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);
         return { ...o, conversationId: c.id };
       });
-      // What the agent proposes on a request handed to it ends the hand-off, in the same save.
       if (handed) change('message.updated', () => this.endHandOff(handed, 'proposed', { outcomeId: made.id }));
     });
     this.scheduleDemoConfirm(c, made.id);
@@ -1880,12 +1873,11 @@ export class Store {
     return clone(result);
   }
 
-  // The line a chat keeps when an agent starts to read it (`reads`: its full history, so everyone should know from when on), and
-  // when one no longer can (`left`: its owner took it out or revoked it), so nobody goes on writing for a reader that is gone.
-  // Called inside a change. Everyone in the chat sees it; it says nothing about why, turns nothing unread, and is a record like
-  // a call's line. Stored as a message of the owner, whose doing it is, as a join is the newcomer's: as the agent's own it
-  // would read as a request from it that someone could hand off. Someone who joins by a link that carries an agent's request
-  // gets none: that request, which they just let in, is the next thing they read.
+  // Inside a change: the line a chat keeps when an agent starts to read it (`reads`: its full history, so everyone should know
+  // from when on) or no longer can (`left`), so nobody goes on writing for a reader that is gone. It says nothing about why and
+  // turns nothing unread. Stored as a message of the owner, whose doing it is: as the agent's own it would read as a request
+  // someone could hand off. Someone who joins by a link that carries an agent's request gets none: that request, which they
+  // just let in, is the next thing they read.
   accessLine(c, a, kind) {
     return this.post({ conversationId: c.id, senderId: a.ownerUid, system: { kind, uid: a.uid },
       text: `${actor(this.state, a.ownerUid).displayName}'s ${a.name} ${kind === 'reads' ? 'can now read' : 'no longer reads'} this chat.` });

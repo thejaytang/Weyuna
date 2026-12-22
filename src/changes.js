@@ -1,7 +1,7 @@
 // Who a change concerns: the people whose snapshot it alters, so only they are sent one. The store asks before each commit
 // and again right after it, because a few changes take something away (a talk from whoever leaves it) and only the state
 // before says from whom. Every answer comes from the functions that decide who may see what; a type not listed here, or an
-// answer that cannot be worked out, concerns everyone, as every change did before.
+// answer that cannot be worked out, concerns everyone.
 import { keptBy, mayRead, negotiationOf, takesPart } from './agents.js';
 import { connectionsOf } from './mcp.js';
 
