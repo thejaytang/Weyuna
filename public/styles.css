@@ -768,8 +768,9 @@ button:disabled {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.is-outgoing .reply-quote { background: color-mix(in srgb, var(--message-out-text) 12%, transparent); border-left-color: color-mix(in srgb, var(--message-out-text) 60%, transparent); }
-.is-outgoing .reply-quote strong, .is-outgoing .reply-quote span { color: color-mix(in srgb, var(--message-out-text) 88%, transparent); }
+/* My own agent's message is on my side without my dark bubble, so the quote in it keeps the colours of an incoming one. */
+.is-outgoing:not(.from-agent) .reply-quote { background: color-mix(in srgb, var(--message-out-text) 12%, transparent); border-left-color: color-mix(in srgb, var(--message-out-text) 60%, transparent); }
+.is-outgoing:not(.from-agent) .reply-quote strong, .is-outgoing:not(.from-agent) .reply-quote span { color: color-mix(in srgb, var(--message-out-text) 88%, transparent); }
 
 
 .message-attachment {
