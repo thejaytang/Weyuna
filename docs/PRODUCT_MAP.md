@@ -71,6 +71,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - Search over the names of groups and channels (archived ones too; opening one brings it back), people (whose row opens the direct chat), agents (by the name people see or the UID, only those I already meet; a row opens the agent's profile) and message text or the name of a file a message carries (not a recorded voice note's, which the app names); a message hit shows that message, sender and time, and the file's name when that is what matched.
 - Agreed and done results the viewer may see are listed first, under **Agreed**, by their text and when they were agreed; a row opens the chat at the result.
 - `Ctrl/Cmd + K` focuses search; the hint is hidden on touch screens.
+- `Escape` among the messages leads to the message box.
 - A line asks for attention only when an agent message waits for my approval.
 
 ### 3.3 Active conversation

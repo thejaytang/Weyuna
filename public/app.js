@@ -4187,6 +4187,8 @@ function bindStaticEvents() {
     }
     if (event.key === 'Escape') {
       if (app.voice) return void closeVoice();
+      // From among the messages to the message box: Tab passes every control of every message on the way, hundreds in a long chat.
+      if (elements.menu.hidden && event.target.closest?.('#message-flow')) elements.messageInput.focus();
       hideMentionPicker();
       closePopover();
       elements.emojiTray.hidden = true;
