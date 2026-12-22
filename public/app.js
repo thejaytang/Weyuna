@@ -3122,7 +3122,8 @@ function restoreBox(draft) {
   elements.fileInput.value = '';
 }
 
-function handleAttachment(file) {
+function handleAttachment(files) {
+  const file = files?.[0];
   if (!file) return;
   if (file.size > 10 * 1024 * 1024) {
     showToast('Choose a file smaller than 10 MB', 'error');
@@ -3141,6 +3142,7 @@ function handleAttachment(file) {
   renderComposerBanner();
   // A screen reader hears what is now in the box, in the box's words; the upload finishing says nothing more.
   say(`${file.name} · ${formatSize(file.size)} · ${t('Uploading…')}`);
+  if (files.length > 1) showToast(t('A message carries one file. Only {name} was added', { name: file.name }));
 }
 
 async function startRecording() {
@@ -3157,13 +3159,14 @@ async function startRecording() {
   app.recording = { startedAt: Date.now(), recorder, chunks, stream };
   elements.messageForm.hidden = true;
   elements.recordingBar.hidden = false;
-  elements.recordingTime.textContent = '00:00';
-  app.recordingTimer = setInterval(() => {
+  // Files are capped at 10 MB; five minutes of speech stays well below it. The limit stands beside the time, since the note is sent there.
+  const limit = 300, tick = () => {
     const elapsed = Math.floor((Date.now() - app.recording.startedAt) / 1000);
-    elements.recordingTime.textContent = formatDuration(elapsed);
-    // Files are capped at 10 MB; five minutes of speech stays well below it.
-    if (elapsed >= 300) stopRecording({ send: true });
-  }, 250);
+    elements.recordingTime.textContent = `${formatDuration(elapsed)} / ${formatDuration(limit)}`;
+    if (elapsed >= limit) stopRecording({ send: true });
+  };
+  tick();
+  app.recordingTimer = setInterval(tick, 250);
   renderComposerBanner();
 }
 
@@ -3710,20 +3713,20 @@ function bindStaticEvents() {
   });
   element('cancel-reply').addEventListener('click', cancelComposerContext);
   element('attach-button').addEventListener('click', () => elements.fileInput.click());
-  elements.fileInput.addEventListener('change', () => handleAttachment(elements.fileInput.files[0]));
+  elements.fileInput.addEventListener('change', () => handleAttachment(elements.fileInput.files));
   // A file dropped on the app is attached as if chosen; left to the browser, it would open in place of the app.
   document.addEventListener('dragover', (event) => event.dataTransfer?.types.includes('Files') && event.preventDefault());
   document.addEventListener('drop', (event) => {
     if (!event.dataTransfer?.files.length) return;
     event.preventDefault();
-    if (chatOnScreen(app.activeConversationId) && !elements.messageForm.hidden) handleAttachment(event.dataTransfer.files[0]);
+    if (chatOnScreen(app.activeConversationId) && !elements.messageForm.hidden) handleAttachment(event.dataTransfer.files);
   });
   // A pasted image (a screenshot) is attached; words, even with a picture of them, paste as words.
   elements.messageInput.addEventListener('paste', (event) => {
-    const file = event.clipboardData?.files[0];
-    if (!file || event.clipboardData.getData('text/plain')) return;
+    const files = event.clipboardData?.files;
+    if (!files?.length || event.clipboardData.getData('text/plain')) return;
     event.preventDefault();
-    handleAttachment(file);
+    handleAttachment(files);
   });
   elements.attachmentPreview.addEventListener('click', (event) => {
     if (event.target.closest('#remove-attachment')) {

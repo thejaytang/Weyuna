@@ -105,11 +105,11 @@ A newcomer sent photos, files and voice notes after they became files (rounds 19
 | 8 | A chosen file and another chat | "I chose a photo, looked at another chat, came back, and it was gone, with my typed words." There are no drafts per chat. | fixed, round 237: each chat keeps its draft, on this device |
 | 9 | Removing a chosen file | The upload keeps going and the bytes stay on the server unused for an hour; no route drops them. | fixed, round 245: a file taken out of the box or replaced is dropped on the server at once |
 | 10 | Staging a file | The preview grows and pushes the last message out of view, so Latest appears; the reply bar does the same. | fixed, round 255: whoever is at the latest message stays at it |
-| 11 | A voice note | Recording stops and sends itself at 5:00, and nothing shows the limit. | open: taste |
+| 11 | A voice note | Recording stops and sends itself at 5:00, and nothing shows the limit. | fixed, round 303 |
 | 12 | A voice note's name for a screen reader | An English reader's player is named in the sender's language, with the file extension ("语音消息 00:03.webm"). | fixed, round 229 |
 | 13 | Replying to a photo | The quote says only "Photo", with no thumbnail. | open: taste |
 | 14 | HEIC | Accepted, but sent as a download chip, not a photo. | open: taste |
-| 15 | Two files | The picker takes one without saying so; a drop of two takes the first. | open: taste |
+| 15 | Two files | The picker takes one without saying so; a drop of two takes the first. | fixed, round 303: a drop or paste of two says which was added |
 
 Seen and fine: the messages for a refused type, a file over 10 MB and an empty file in both languages; choosing a file offline; a refused microphone; a forward with its source line; Save; delete (the other side sees the photo go, and its address answers 404 for both); the list and notification previews; names in Chinese, with emoji, very long, or with no extension; the names of downloaded files.
 
@@ -160,7 +160,7 @@ A fourth walk, over what the third did not cover, as Mia, Leo, Ava and Sora in b
 | 11 | Calls I made | The caller reads "Missed voice call" and "Declined voice call". | fixed, round 276 |
 | 12 | English names for answering while away | "Use when away", "answers for now", "Away delegate", "is away right now". | "Away delegate" is gone, round 275 |
 | 13 | "Busy: let dots answer questions while this is set" | True only in direct chats; groups need the owner's switch. | fixed, round 275 |
-| 14 | The strip on the phone | With "Catch up on n new" shown, Change falls alone onto a second row. | open: taste |
+| 14 | The strip on the phone | With "Catch up on n new" shown, Change falls alone onto a second row. | fixed, round 302 |
 | 15 | Incoming call, dark | The sheet has no edge. | fixed, round 276 |
 
 Worked well: coming back after two days (what needs me stands apart in ten seconds); the held turn and the consent page in both themes; joining a group call or a talk late.

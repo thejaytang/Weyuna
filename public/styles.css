@@ -1976,11 +1976,13 @@ button.read-ticks { cursor:pointer; }
   .agent-strip-copy { flex:1 1 100%; min-width:0; }
   .agent-strip-icon { display:none; }
 }
-/* Phones: who can read the chat is always said, with a request still waiting under it; the buttons share its row when they fit and
-   wrap below when they do not. A join request keeps its note in full: it is what the approver decides on. */
+/* Phones: who can read the chat is always said, with a request still waiting under it. The words take a second line beside the
+   buttons before a button takes a second row. A join request keeps its note in full: it is what the approver decides on. */
 @media (max-width: 560px) {
-  .agent-strip { padding:6px 12px; }
-  .agent-strip-copy { flex:1 1 auto; }
+  .agent-strip { padding:6px 12px; column-gap:6px; }
+  .agent-strip-copy { flex:1 1 90px; }
+  .agent-strip .secondary-button { padding-inline:10px; }
+  .agent-strip button svg { display:none; } /* the words beside them say it, and need the room */
   .agent-strip-copy small { white-space:normal; }
   .agent-strip:has([data-request]) .agent-strip-copy { display:block; flex:1 1 100%; }
 }

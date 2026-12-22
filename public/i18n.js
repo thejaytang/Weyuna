@@ -91,7 +91,7 @@ export const zh = {
   'Bearer token': '访问令牌', 
   'Agent access updated': 'Agent 权限已更新', 'Invalidate the current token for {uid}?': '让 {uid} 的当前令牌失效？',
   '{name} is typing': '{name} 正在输入', Someone: '对方',
-  'Choose a file smaller than 10 MB': '请选择小于 10 MB 的文件', 'That file expired. Choose it again.': '这个文件已过期，请重新选择。', 'The file is empty': '文件是空的',
+  'Choose a file smaller than 10 MB': '请选择小于 10 MB 的文件', 'A message carries one file. Only {name} was added': '一条消息只能带一个文件，只添加了 {name}', 'That file expired. Choose it again.': '这个文件已过期，请重新选择。', 'The file is empty': '文件是空的',
   'Too many files are waiting to be sent. Send them first, or try again in an hour.': '等待发送的文件太多。请先发送，或一小时后再试。',
   'You can send photos (PNG, JPEG, WebP, GIF), audio, video, documents and text files': '可以发送照片（PNG、JPEG、WebP、GIF）、音频、视频、文档和文本文件', 'Calls are available in direct messages and groups': '仅支持在私聊和群聊中发起通话',
   'Call started': '通话已开始', 'Return to call': '返回通话',
