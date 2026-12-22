@@ -242,7 +242,7 @@ async function handleRemote(request, response, url, store, origin, hostAllowed) 
   }
   // Assistants and browser-based test clients call these from other origins; none of them carries cookies.
   response.setHeader('access-control-allow-origin', '*');
-  response.setHeader('access-control-expose-headers', 'www-authenticate');
+  response.setHeader('access-control-expose-headers', 'www-authenticate, retry-after');
   if (method === 'OPTIONS') {
     response.writeHead(204, { 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-max-age': '600',
       'access-control-allow-headers': 'authorization, content-type, mcp-protocol-version, mcp-method, mcp-name' });
@@ -606,6 +606,7 @@ export async function createApp(options = {}) {
       }
       const status = error instanceof HttpError ? error.status : 500;
       if (status >= 500) console.error(error);
+      if (error.retryAfter) response.setHeader('retry-after', error.retryAfter);
       sendJson(response, status, error.body ?? {
         error: status >= 500 ? 'Internal server error' : error.message,
       });

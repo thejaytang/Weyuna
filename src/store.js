@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -445,8 +445,10 @@ export class Store {
     this.lastAgentSeen = new Map();
     this.listeners = new Set();
     this.writeQueue = Promise.resolve();
+    this.unsaved = false;
     this.initialized = false;
     setInterval(() => this.prunePending(), 60_000).unref();
+    setInterval(() => this.saveUnsaved().catch((e) => console.error('Save:', e)), 30_000).unref();
     setInterval(() => this.remindDue().then(() => this.expireNegotiations()).catch((e) => console.error('Reminders:', e)), 30_000).unref();
   }
 
@@ -455,6 +457,8 @@ export class Store {
     this.initialized = true;
 
     if (!this.dataFile) return;
+    // What a save that never finished left behind; the state file beside it is the last whole save.
+    await rm(`${this.dataFile}.tmp`, { force: true, recursive: true });
 
     let raw;
     try {
@@ -671,24 +675,57 @@ export class Store {
       calls: s.calls.filter((v) => chats.has(v.conversationId)), settings: this.preferences(uid) });
   }
 
+  // Saves run one at a time and each writes the whole state. One that fails rejects for whoever asked for it and for
+  // nobody after: what it could not write stays in memory and the next save writes it too.
+  // The state is written beside the state file and renamed over it, so a reader, or a start after a crash, finds the last
+  // whole save and never part of one. As for attachments (src/files.js), whatever has the temporary name is removed first
+  // and the write only makes a new file, so a link left there is never followed. It is flushed to the disk before the
+  // rename: after a power cut the name must not point at a file whose bytes never arrived.
   async persist() {
     if (!this.dataFile) return;
-    const file = this.dataFile;
+    const file = this.dataFile, tmp = `${file}.tmp`;
     const payload = `${JSON.stringify(this.state, null, 2)}\n`;
-    this.writeQueue = this.writeQueue.then(async () => {
+    const save = this.writeQueue.then(async () => {
       await mkdir(dirname(file), { recursive: true, mode: 0o700 });
-      await writeFile(file, payload, { encoding: 'utf8', mode: 0o600 });
+      await rm(tmp, { force: true, recursive: true });
+      await writeFile(tmp, payload, { encoding: 'utf8', mode: 0o600, flag: 'wx', flush: true });
+      await rename(tmp, file);
     });
-    return this.writeQueue;
+    this.writeQueue = save.then(() => { this.unsaved = false; }, () => { this.unsaved = true; });
+    return save;
+  }
+
+  // The timer's retry, for when nothing else changes after a failed save.
+  async saveUnsaved() {
+    if (this.unsaved) await this.persist();
   }
 
   async commit(type, mutate) {
-    const result = mutate(this.state);
-    recordChange(this, type, result);
-    this.state.updatedAt = new Date().toISOString();
-    await this.persist();
-    this.emit(type, result);
+    let result;
+    await this.commitAll((change) => { result = change(type, mutate); });
     return clone(result);
+  }
+
+  // Several changes as one save and one event. `collect` makes them with change(type, mutate); each is journaled for agents
+  // as its own change, in order. One change is announced as itself; more go out together as 'batch', with the list.
+  async commitAll(collect) {
+    const changes = [];
+    collect((type, mutate) => {
+      const payload = mutate(this.state);
+      recordChange(this, type, payload);
+      changes.push({ type, payload });
+      return payload;
+    });
+    if (!changes.length) return;
+    this.state.updatedAt = new Date().toISOString();
+    // A change cannot be taken back once made: agents read it from the journal and every later save holds it. So when
+    // its save fails people are still told of it, and the caller hears that it is not on disk yet.
+    try {
+      await this.persist();
+    } finally {
+      if (changes.length === 1) this.emit(changes[0].type, changes[0].payload);
+      else this.emit('batch', { changes });
+    }
   }
 
   getConversation(id) {
@@ -1097,17 +1134,19 @@ export class Store {
     }
   }
 
+  approve(c, n, uids) {
+    for (const uid of uids) {
+      if (!n.approvedBy.includes(uid)) n.approvedBy.push(uid);
+      delete n.approveAt[uid];
+    }
+    this.openIfApproved(n);
+    return { ...n, conversationId: c.id };
+  }
+
   async approveTalk(c, n, uids) {
     if (!LIVE.includes(n.status)) return;
     const was = n.status;
-    await this.commit('negotiation.changed', () => {
-      for (const uid of uids) {
-        if (!n.approvedBy.includes(uid)) n.approvedBy.push(uid);
-        delete n.approveAt[uid];
-      }
-      this.openIfApproved(n);
-      return { ...n, conversationId: c.id };
-    });
+    await this.commit('negotiation.changed', () => this.approve(c, n, uids));
     if (was === 'pending') this.demoTalk(c, n);
   }
 
@@ -1186,29 +1225,37 @@ export class Store {
 
   // Owners who let a talk start 10 minutes after the request approve here, so the timer survives a restart.
   // A negotiation not settled by its deadline goes back to the people, with a note to whoever handed it off.
+  // All that is due is one save and one event: after a pause or a restart that can be every talk there is.
   async expireNegotiations(now = Date.now()) {
-    for (const c of this.state.conversations) {
-      for (const n of c.negotiations || []) {
-        const due = LIVE.includes(n.status) ? Object.keys(n.approveAt || {}).filter((uid) => Date.parse(n.approveAt[uid]) <= now) : [];
-        if (due.length) await this.approveTalk(c, n, due);
-        if (!LIVE.includes(n.status) || !n.deadline || Date.parse(n.deadline) > now) continue;
-        const mine = n.parties.find((uid) => this.state.agents.find((a) => a.uid === uid)?.ownerUid === n.startedBy);
-        await this.commit('negotiation.changed', () => {
-          Object.assign(n, { status: 'expired', endedAt: new Date(now).toISOString() });
-          return { ...n, conversationId: c.id };
-        });
-        // Someone who declined their own agent's request is out of it, so nothing comes back to them.
-        if (mine) await this.commit('message.created', (s) => {
-          const m = { id: randomUUID(), conversationId: c.id, senderId: mine, privateTo: n.startedBy, replyToId: n.topicId ?? null, expired: n.id,
-            // The request it quotes offers Answer myself and Hand off again, so the note only says what happened, in the owner's language.
-            text: this.setting(n.startedBy, 'language') === 'zh-CN' ? '这件事没有按时谈妥，现在交还给你。' : 'This was not settled in time, so it is back with you.',
-            mentions: [], attachments: [], reactions: [], createdAt: new Date(now).toISOString(), status: 'delivered' };
-          s.messages.push(m);
-          this.bump(c, n.startedBy);
-          return m;
-        });
+    const started = [];
+    await this.commitAll((change) => {
+      for (const c of this.state.conversations) {
+        for (const n of c.negotiations || []) {
+          const due = LIVE.includes(n.status) ? Object.keys(n.approveAt || {}).filter((uid) => Date.parse(n.approveAt[uid]) <= now) : [];
+          if (due.length) {
+            if (n.status === 'pending') started.push([c, n]);
+            change('negotiation.changed', () => this.approve(c, n, due));
+          }
+          if (!LIVE.includes(n.status) || !n.deadline || Date.parse(n.deadline) > now) continue;
+          const mine = n.parties.find((uid) => this.state.agents.find((a) => a.uid === uid)?.ownerUid === n.startedBy);
+          change('negotiation.changed', () => {
+            Object.assign(n, { status: 'expired', endedAt: new Date(now).toISOString() });
+            return { ...n, conversationId: c.id };
+          });
+          // Someone who declined their own agent's request is out of it, so nothing comes back to them.
+          if (mine) change('message.created', (s) => {
+            const m = { id: randomUUID(), conversationId: c.id, senderId: mine, privateTo: n.startedBy, replyToId: n.topicId ?? null, expired: n.id,
+              // The request it quotes offers Answer myself and Hand off again, so the note only says what happened, in the owner's language.
+              text: this.setting(n.startedBy, 'language') === 'zh-CN' ? '这件事没有按时谈妥，现在交还给你。' : 'This was not settled in time, so it is back with you.',
+              mentions: [], attachments: [], reactions: [], createdAt: new Date(now).toISOString(), status: 'delivered' };
+            s.messages.push(m);
+            this.bump(c, n.startedBy);
+            return m;
+          });
+        }
       }
-    }
+    });
+    for (const [c, n] of started) this.demoTalk(c, n);
   }
 
   async updateNegotiation(id, nid, input) {
@@ -1408,19 +1455,21 @@ export class Store {
 
   // An agreed task past its due time gets one owner-only reminder for the person it is assigned to.
   async remindDue(now = Date.now()) {
-    for (const c of this.state.conversations) {
-      for (const o of c.outcomes || []) {
-        if (o.kind !== 'task' || o.status !== 'agreed' || !o.due || o.remindedAt || Date.parse(o.due) > now) continue;
-        await this.commit('message.created', (s) => {
-          o.remindedAt = new Date().toISOString();
-          const m = { id: randomUUID(), conversationId: c.id, senderId: o.assignee, privateTo: o.assignee, reminder: o.id,
-            text: `Reminder: "${o.text}" was due ${o.due}.`, mentions: [], attachments: [], reactions: [], createdAt: o.remindedAt, status: 'delivered' };
-          s.messages.push(m);
-          this.bump(c, o.assignee);
-          return m;
-        });
+    await this.commitAll((change) => {
+      for (const c of this.state.conversations) {
+        for (const o of c.outcomes || []) {
+          if (o.kind !== 'task' || o.status !== 'agreed' || !o.due || o.remindedAt || Date.parse(o.due) > now) continue;
+          change('message.created', (s) => {
+            o.remindedAt = new Date().toISOString();
+            const m = { id: randomUUID(), conversationId: c.id, senderId: o.assignee, privateTo: o.assignee, reminder: o.id,
+              text: `Reminder: "${o.text}" was due ${o.due}.`, mentions: [], attachments: [], reactions: [], createdAt: o.remindedAt, status: 'delivered' };
+            s.messages.push(m);
+            this.bump(c, o.assignee);
+            return m;
+          });
+        }
       }
-    }
+    });
   }
 
   // Ephemeral: only connected members hear it; nothing is stored.

@@ -9,6 +9,9 @@ export const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26']
 const SERVER_INFO = { name: 'weyuna', title: 'Weyuna', version: '0.6.0' };
 const SCOPE = 'agent';
 const ACCESS_TTL = 3_600_000, REFRESH_TTL = 30 * 86_400_000, CODE_TTL = 60_000, CLIENT_LIMIT = 200;
+// shortcut: one cap for the whole server, as for new people (server.js): behind a proxy every caller has the same address.
+// Anyone can use it up for the hour; per-caller limits need X-Forwarded-For.
+const REGISTRATIONS_PER_HOUR = 30, HOUR = 3_600_000;
 
 const INSTRUCTIONS = `Weyuna is a messenger where you act as an agent account that belongs to one person, your owner. People stay in charge:
 you see only the chats your owner opened to you, and your tier (reply, speak or contact) limits what you may do.
@@ -60,21 +63,30 @@ export async function register(store, body) {
   if (!Array.isArray(uris) || !uris.length || uris.length > 5 || !uris.every((u) => typeof u === 'string' && redirectAllowed(u))) {
     throw oauthError(400, 'invalid_redirect_uri', 'redirect_uris must list 1-5 HTTPS or loopback URLs');
   }
+  // Registration needs no sign-in and each one is a save of the whole state, so only so many are made in an hour. A request
+  // refused above is not counted.
+  const recent = (store.registrations ||= []), now = Date.now();
+  while (recent.length && recent[0] <= now - HOUR) recent.shift();
+  if (recent.length >= REGISTRATIONS_PER_HOUR) {
+    const seconds = Math.ceil((recent[0] + HOUR - now) / 1000), minutes = Math.ceil(seconds / 60);
+    throw Object.assign(oauthError(429, 'too_many_requests', `Too many apps registered in the last hour; try again in ${minutes} minute${minutes === 1 ? '' : 's'}`),
+      { retryAfter: seconds });
+  }
+  recent.push(now);
   const method = ['client_secret_post', 'client_secret_basic'].includes(body.token_endpoint_auth_method) ? body.token_endpoint_auth_method : 'none';
   const name = typeof body.client_name === 'string' && body.client_name.trim() ? body.client_name.trim().slice(0, 80) : 'Unnamed app';
-  const client = { client_id: randomUUID(), client_id_issued_at: Math.floor(Date.now() / 1000), client_name: name, redirect_uris: uris,
+  const client = { client_id: randomUUID(), client_id_issued_at: Math.floor(now / 1000), client_name: name, redirect_uris: uris,
     token_endpoint_auth_method: method, grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] };
   const clientSecret = method === 'none' ? null : secret();
-  await store.commit('oauth.changed', () => {
-    const g = grants(store);
-    // Registration needs no sign-in, so keep the list bounded: drop the oldest client nobody has authorized.
-    if (g.clients.length >= CLIENT_LIMIT) {
-      const idle = g.clients.findIndex((c) => !g.tokens.some((t) => t.clientId === c.client_id));
-      g.clients.splice(idle < 0 ? 0 : idle, 1);
-    }
-    g.clients.push({ ...client, ...(clientSecret ? { secretHash: digest(clientSecret) } : {}) });
-    return {};
-  });
+  const g = grants(store);
+  // Keep the list bounded as well: drop the oldest client nobody has authorized.
+  if (g.clients.length >= CLIENT_LIMIT) {
+    const idle = g.clients.findIndex((c) => !g.tokens.some((t) => t.clientId === c.client_id));
+    g.clients.splice(idle < 0 ? 0 : idle, 1);
+  }
+  g.clients.push({ ...client, ...(clientSecret ? { secretHash: digest(clientSecret) } : {}) });
+  // No person sees a client until someone connects it, so it is saved without an event: nobody is sent anything.
+  await store.persist();
   return { ...client, ...(clientSecret ? { client_secret: clientSecret, client_secret_expires_at: 0 } : {}) };
 }
 
@@ -150,13 +162,19 @@ export async function token(store, body, authorization, origin) {
   } else throw oauthError(400, 'unsupported_grant_type', 'Use authorization_code or refresh_token');
   if (!store.state.agents.some((a) => a.uid === agentUid && !a.revoked)) throw oauthError(400, 'invalid_grant', 'The agent was revoked');
   const access = secret(), refresh = secret(), grantedAt = used?.grantedAt ?? new Date(now).toISOString();
-  await store.commit('oauth.changed', () => {
+  const issue = () => {
     g.tokens = g.tokens.filter((t) => t !== used && Date.parse(t.expiresAt) > now);
     const base = { agentUid, clientId: client.client_id, grantedAt };
     g.tokens.push({ ...base, kind: 'access', hash: digest(access), expiresAt: new Date(now + ACCESS_TTL).toISOString() },
       { ...base, kind: 'refresh', hash: digest(refresh), expiresAt: new Date(now + REFRESH_TTL).toISOString() });
     return {};
-  });
+  };
+  // A new connection shows in its owner's list of connected apps, so it is an event. Renewing one changes nothing anyone
+  // sees: it is saved at once, since the replaced token must stay dead after a restart, and nobody is sent anything.
+  if (used) {
+    issue();
+    await store.persist();
+  } else await store.commit('oauth.changed', issue);
   return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL / 1000, refresh_token: refresh, scope: SCOPE };
 }
 
@@ -180,11 +198,12 @@ const TOOLS = [
     description: 'What is new for you since you last checked (waiting): mentions, your owner\'s private requests, questions you may answer while your owner is away, chats you were let into, and news of talks with other people\'s agents (an invitation, an owner joining or leaving, a turn to answer, how a talk ended, its result once the owners decided). Each call moves past what it returned; read_messages shows everything. talks always lists every talk you are in now: you is "invited" until your owner joins and then "joined", maySpeak says whether you may send or conclude, and waitingFor names the agent whose turn it is (nobody while the talk waits for someone still invited to join).',
     async run(store, a) {
       const s = store.state, first = (s.agentJournal[0]?.n ?? 1) - 1;
-      const batch = delta(store, a, Math.max(a.inboxCursor ?? first, first));
+      const was = a.inboxCursor, batch = delta(store, a, Math.max(was ?? first, first));
       a.inboxCursor = Number(batch.nextCursor.slice(1));
       // Saved only when something was returned. Moving past events that were none of this agent's is kept in memory and saved
       // with the next change; after a restart the agent would only skip those again, never get what it already had.
-      if (batch.events.length) await store.persist();
+      // If the save fails the call fails, so the place goes back: the agent gets this news again instead of never.
+      if (batch.events.length) await store.persist().catch((error) => { a.inboxCursor = was; throw error; });
       // A talk's result is news for its agents once the owners settled it; each owner's single confirm is not.
       const waiting = batch.events.filter((e) => e.type === 'message.created' ? ACTIONABLE.includes(e.delivery)
         : ['access.changed', 'negotiation.changed'].includes(e.type) || (e.outcome?.negotiationId && e.outcome.status !== 'proposed'));
