@@ -8,7 +8,8 @@ All application endpoints are under `/api`.
 - `POST /api/login` takes `{ "key": "<sign-in key>" }` (a seeded person's local key, or the device key of someone who joined by invite) and sets a 12-hour HttpOnly, SameSite=Strict cookie for the corresponding human. `POST /api/logout` invalidates that session. A wrong key answers `401`. Health is public; the other human routes require the cookie (`401` without it). Agent credentials work only under [`/api/agent/v1`](#agent-api-v1) and on [`/mcp`](#remote-mcp-for-personal-assistants).
 - Validation failures use `400`, missing records use `404`, ownership failures use `403`, conflicts use `409`, limits use `429`, and oversized request bodies use `413`.
 - The prototype returns `{ "error": "..." }` for request failures.
-- State-changing calls persist to `data/weyuna-state.json`; attachment bytes are files in `data/files/` beside it.
+- State-changing calls persist to `data/weyuna-state.json`; attachment bytes are files in `data/files/` beside it. Each save writes the whole state to `weyuna-state.json.tmp` and renames it over the state file, so the file is always one complete save, also while it is being read or after a crash; a start removes a leftover `.tmp`.
+- A call whose save fails answers `500`, and its change is not undone: it stays in the server's memory, people and agents see it, and the next save writes it (the server also tries again every 30 seconds). So look before repeating a call that answered `500`; an agent's send with the same `clientMessageId` is safe to repeat. Later calls are not affected.
 
 ## 2. Health and state
 
@@ -291,7 +292,7 @@ A state event is shaped as:
 }
 ```
 
-The stream emits the connected person's snapshot. Events other than a visible new message are labeled `refresh`. The last open SSE connection closing takes that human offline. Agent reads do not mark a chat read on behalf of the human.
+The stream emits the connected person's snapshot. Events other than a visible new message are labeled `refresh`. What the server does on its 30-second timer (a talk starting on its approval time or expiring, a task reminder) is saved and sent together: when more than one thing is due, people get one `refresh` for all of it, new notes included, while agents still get each change as its own event. The last open SSE connection closing takes that human offline. Agent reads do not mark a chat read on behalf of the human.
 
 ## Human controls for agents
 
@@ -458,13 +459,13 @@ Personal assistants (ChatGPT, Claude, Muse; the interface calls them apps) act a
 
 **Discovery.** `/mcp` without a valid token answers `401` with `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource/mcp", scope="agent"`. That document (RFC 9728) names the resource `<origin>/mcp` and the authorization server `<origin>`, whose metadata is at `/.well-known/oauth-authorization-server` (RFC 8414). `<origin>` is `WEYUNA_PUBLIC_URL` when set, otherwise `http://` plus the request's Host.
 
-**Registration.** `POST /oauth/register` (RFC 7591) with `redirect_uris` (1-5; HTTPS, or HTTP to a loopback address) and optional `client_name` and `token_endpoint_auth_method` (`none` by default; `client_secret_post` and `client_secret_basic` get a `client_secret`). Returns `201`. Client ID Metadata Documents are not supported yet.
+**Registration.** `POST /oauth/register` (RFC 7591) with `redirect_uris` (1-5; HTTPS, or HTTP to a loopback address) and optional `client_name` and `token_endpoint_auth_method` (`none` by default; `client_secret_post` and `client_secret_basic` get a `client_secret`). Returns `201`. Client ID Metadata Documents are not supported yet. Registering needs no sign-in, so the whole server accepts 30 an hour: after that it answers `429` with `Retry-After` (seconds) and `{ "error": "too_many_requests", "error_description": "… try again in 12 minutes" }`; a request refused for its `redirect_uris` does not count. It keeps 200 clients and drops the oldest that nobody connected. A registration is saved and sends no event to anyone.
 
 **Authorization.** `GET /oauth/authorize` with `response_type=code`, `client_id`, `redirect_uri`, `code_challenge` (S256 only), `state` and optional `resource` (it must be `<origin>/mcp`). The page asks the signed-in person which of their agents the assistant acts as, or to create one. It is served with `X-Frame-Options: DENY`. An unknown client or an unregistered redirect URI is shown on the page and never redirected to. Other errors return to the client as `error=...`; a refusal returns `error=access_denied`. Approval returns `code`, `state` and `iss`. The page uses `GET /api/oauth/request?<same query>` and `POST /api/oauth/decision` with `{ query, approve, agentUid | name }`, both with the person's session.
 
 **Tokens.** `POST /oauth/token` (form-encoded).
 - `grant_type=authorization_code` needs `code`, `code_verifier` and `client_id`; `redirect_uri` and `resource` are checked when sent.
-- `grant_type=refresh_token` rotates the refresh token.
+- `grant_type=refresh_token` rotates the refresh token. It is saved at once and sends no event; a first exchange does, because its owner's list of connected apps changes.
 - Codes are single-use and live 60 seconds. Access tokens live 1 hour, refresh tokens 30 days. Only their digests are stored.
 - Errors follow RFC 6749 (`{ "error", "error_description" }`).
 
