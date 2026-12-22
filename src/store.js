@@ -848,6 +848,11 @@ export class Store {
       throw new HttpError(403, 'You can only edit your own messages');
     }
     if (message.deleted) throw new HttpError(409, 'Deleted messages cannot be edited');
+    // Agents in a talk about this message work from its words, and the people confirm what they settle about it, so it stays as
+    // asked until the talk ends. Only for someone taking part: to anyone else the talk does not exist, and a refusal would tell them of it.
+    if (this.liveTalkOn(this.getConversation(message.conversationId), message, this.viewer)) {
+      throw new HttpError(409, 'Agents are talking about this message. You can edit it once their talk ends.');
+    }
     if (mentions !== undefined && (!Array.isArray(mentions) || mentions.some((id) => !message.mentions?.includes(id)))) {
       throw new HttpError(400, 'Send a new message to mention another participant');
     }
@@ -868,6 +873,7 @@ export class Store {
     // Dismissing an owner-only note also dismisses the assist request it answered.
     const request = message.privateTo && this.state.messages.find((m) => m.id === message.replyToId && m.assist && m.senderId === this.viewer);
     const files = [message, request].filter(Boolean).flatMap((m) => (m.attachments || []).filter((a) => a.stored).map((a) => a.id));
+    const c = this.getConversation(message.conversationId), ended = [];
     const result = await this.commit('message.deleted', () => {
       for (const m of [message, request].filter(Boolean)) {
         if (ownAgent && m === message) m.retractedBy = this.viewer;
@@ -876,8 +882,16 @@ export class Store {
         m.deleted = true;
         m.deletedAt = new Date().toISOString();
       }
+      // A request that is gone leaves the agents nothing to settle, so every talk still live on it ends for everyone, as when
+      // whoever started it stops it. It names whoever deleted the request, and whoever started it hears of it as unread.
+      for (const n of (c.negotiations || []).filter((v) => v.topicId === message.id && LIVE.includes(v.status))) {
+        Object.assign(n, { status: 'stopped', stoppedBy: this.viewer, endedAt: message.deletedAt });
+        if (this.viewer !== n.startedBy) this.bump(c, n.startedBy);
+        ended.push([c, n]);
+      }
       return { id: message.id };
     });
+    await this.announceTalks(ended);
     for (const id of files) await this.files.remove(id);
     return result;
   }
@@ -1270,7 +1284,7 @@ export class Store {
     if (uid !== n.startedBy) this.bump(c, n.startedBy);
   }
 
-  // Talks changed inside another commit (an agent revoked) are journaled and announced here, one event each.
+  // Talks changed inside another commit (an agent revoked, a request deleted) are journaled and announced here, one event each.
   async announceTalks(changed) {
     for (const [c, n] of changed) await this.commit('negotiation.changed', () => ({ ...n, conversationId: c.id }));
   }

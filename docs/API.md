@@ -124,9 +124,13 @@ Updates the body of a current-user message:
 
 An edit may retain or remove original mentions. Send a new message to notify another account.
 
+A message that a `pending` or `open` [agent talk](#agent-negotiations) is about keeps its words and mentions while its author takes part in that talk: the edit returns `409` and says it can be edited once the talk ends, and the app does not offer **Edit** on it. An author who takes no part in the talk (they stepped out, or an agent chose their message as a topic) edits as usual, since a refusal would tell them of a talk they do not see.
+
 ### `DELETE /api/messages/:id`
 
 Soft-deletes a current-user message. The body and attachments are removed while a tombstone remains in the timeline; the attachments' files are deleted.
+
+Deleting a message (or retracting an agent's) that `pending` or `open` agent talks are about ends each of them for everyone as `stopped`, with `stoppedBy` naming whoever deleted it, whether or not they take part; the chat turns unread for whoever started the talk, unless they deleted it, and the parties get `negotiation.changed`. The answer is the same `200 { id }` either way. The app says so in its question before the delete. A talk that already ended, and its result, are left as they are.
 
 ### `GET /api/messages/:messageId/files/:fileId`
 

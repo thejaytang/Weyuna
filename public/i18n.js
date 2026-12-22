@@ -112,6 +112,8 @@ export const zh = {
   'Bio must be a string of 140 characters or fewer': '个人简介最多 140 个字符', 'Conversation not found': '找不到这个聊天',
   'Message not found': '找不到这条消息', 'Message must be 4000 characters or fewer': '消息最多 4000 个字符',
   'Message text or an attachment is required': '请输入消息或添加附件', 'Deleted messages cannot be edited': '已删除的消息无法编辑',
+  'Agents are talking about this message. You can edit it once their talk ends.': 'Agent 正在就这条消息对话，对话结束后才能编辑。',
+  'Agents are talking about it. Deleting it stops their talk.': 'Agent 正在就它对话，删除后对话随即停止。',
   'Mention target is unavailable in this conversation': '无法在本聊天中提及该账号', 'Agent UID already exists': '这个 Agent 账号已存在',
   'Use 1-32 lowercase letters, digits, hyphens or underscores': '请使用 1 至 32 个小写字母、数字、连字符或下划线',
   'Active owned agent not found': '找不到你名下有效的 Agent', 'Only the group owner can set delegation policy': '只有群主可以更改代答设置',

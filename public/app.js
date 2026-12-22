@@ -1177,8 +1177,11 @@ function canNegotiate(message) {
   return !message.deleted && c.type !== 'channel' && asker && asker !== me && c.memberIds.includes(asker) && !message.replyToId &&
     (agent ? !message.mentions?.length || message.mentions.includes(me)
       : message.mentions?.includes(me) && app.data.agents.some((a) => a.ownerUid === asker && !a.revoked)) &&
-    !c.negotiations?.some((n) => n.topicId === message.id && ['pending', 'open'].includes(n.status));
+    !liveTalkOn(message);
 }
+
+// A talk I take part in that is still going on about this message (talks I take no part in never reach me).
+const liveTalkOn = (message) => !!conversationById(message?.conversationId)?.negotiations?.some((n) => n.topicId === message.id && ['pending', 'open'].includes(n.status));
 
 // Whoever leaves a talk that goes on without them sees no more of it, so Hand off would start a second talk on the same request.
 // This device remembers which requests they left (the server tells them nothing more of that talk); Answer myself stays.
@@ -2440,8 +2443,10 @@ async function toggleReaction(messageId, emoji) {
 }
 
 function askToDeleteMessage(messageId) {
+  // Deleting a request ends the talk about it for everyone in it, so the question says so before it is answered.
   openDialog(`
     <h2>${t("Delete this message?")}</h2>
+    ${liveTalkOn(messageById(messageId)) ? `<p class="dialog-subtitle">${t('Agents are talking about it. Deleting it stops their talk.')}</p>` : ''}
     <div class="dialog-actions">
       <button class="secondary-button" data-dialog-action="close">${t("Cancel")}</button>
       <button class="danger-button" data-delete-message="${escapeHtml(messageId)}">${t("Delete message")}</button>
@@ -3398,7 +3403,8 @@ function bindStaticEvents() {
       openPopover(actionButton, [
         elsewhere ? `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>` : '',
         `<button class="menu-item" data-menu-action="save" data-message-id="${id}">${icon('bookmark')}${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}</button>`,
-        who.canEdit ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('edit')}${t('Edit')}</button>` : '',
+        // While agents talk about a message its words stay as asked (the server refuses an edit), so Edit steps aside until the talk ends.
+        who.canEdit && !liveTalkOn(message) ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('edit')}${t('Edit')}</button>` : '',
         who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('trash')}${t(who.role ? 'Retract' : 'Delete')}</button>` : '',
       ].join(''));
     }

@@ -205,3 +205,95 @@ test('revoking an agent ends a talk nobody else could carry on, and one its owne
   assert.deepEqual([f.talk('n-trip').status, f.talk('n-trip').parties], ['concluded', ['leo/muse', 'mia/dots']]);
   assert.equal(f.chat().outcomes.find((o) => o.id === 'o-trip').status, 'proposed');
 });
+
+const edit = (f, who, id, body) => f[who](`/messages/${id}`, 'PATCH', body);
+const text = (f, id) => f.store.state.messages.find((m) => m.id === id).text;
+
+test('a request is not edited by someone in a talk about it until the talk ends; someone outside the talk is told nothing by a refusal', async (t) => {
+  const f = await fixture(t);
+  await f.create('sora', 'kit');
+  await f.create('ava', 'pip');
+  await f.settings({ leo: 'ask', mia: 'now', sora: 'now', ava: 'now' });
+  const dots = await f.token('mia', 'mia/dots');
+  const ask = await f.say('leo', 'Mia, can you bring the folding map?', ['mia']);
+  const n = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
+  // While it waits for Leo, and once it is open, his request keeps its words and whom it asks.
+  for (const step of ['pending', 'open']) {
+    assert.equal(f.talk(n.id).status, step);
+    for (const body of [{ text: 'Mia, can you pay for the map?' }, { text: 'Can anyone bring the folding map?', mentions: [] }]) {
+      const r = await edit(f, 'leo', ask.id, body);
+      assert.equal(r.status, 409, step);
+      assert.equal((await r.json()).error, 'Agents are talking about this message. You can edit it once their talk ends.');
+    }
+    if (step === 'pending') assert.equal((await f.decide('leo', n.id, 'approve')).status, 200);
+  }
+  const stored = f.store.state.messages.find((m) => m.id === ask.id);
+  assert.deepEqual([stored.text, stored.mentions, stored.editedAt], ['Mia, can you bring the folding map?', ['mia'], undefined]);
+  // Any other message of his is edited as before, and so is the request once the talk has ended.
+  const other = await f.say('leo', 'See you all on Saturday.', []);
+  assert.equal((await edit(f, 'leo', other.id, { text: 'See you all on Sunday.' })).status, 200);
+  assert.equal((await f.agent(dots)(`/conversations/chat-trip/negotiations/${n.id}/conclude`, 'POST', { summary: 'Mia brings the map.' })).status, 200);
+  assert.equal((await edit(f, 'leo', ask.id, { text: 'Mia, can you bring the folding map, please?' })).status, 200);
+
+  // Leo declines his side of a three-way talk on his own request: it goes on without him and he sees nothing of it. His edit
+  // is taken as for any message, so the answer does not tell him whether that talk is still going on.
+  const three = await f.say('leo', 'Mia and Sora, who drives on Saturday?', ['mia', 'sora']);
+  const m = (await (await f.handOff('mia', three.id, 'mia/dots')).json()).negotiation;
+  assert.equal((await f.decide('leo', m.id, 'decline')).status, 200);
+  assert.deepEqual([f.talk(m.id).status, f.talk(m.id).parties], ['open', ['mia/dots', 'sora/kit']]);
+  assert.equal((await edit(f, 'leo', three.id, { text: 'Mia and Sora, who drives on Sunday?' })).status, 200);
+  // The same for a bystander whose message an agent chose as a talk's topic: Ava takes no part in the talk about her message.
+  const muse = await f.token('leo', 'leo/muse', 'speak');
+  const avas = await f.say('ava', 'The cabin has two sledges.', []);
+  const talk = (await f.mcp(muse, 'request_talk', { chatId: 'chat-trip', people: ['mia'], messageId: avas.id })).result.structuredContent.negotiation;
+  assert.ok(['pending', 'open'].includes(f.talk(talk.id).status) && !(await sees(f, 'ava', talk.id)));
+  assert.equal((await edit(f, 'ava', avas.id, { text: 'The cabin has three sledges.' })).status, 200);
+});
+
+test('deleting or retracting a request ends every live talk about it for everyone, as when whoever started it stops it', async (t) => {
+  const f = await fixture(t);
+  await f.create('sora', 'kit');
+  await f.settings({ leo: 'now', mia: 'now', sora: 'now' });
+  const dots = await f.token('mia', 'mia/dots'), remove = (who, id) => f[who](`/messages/${id}`, 'DELETE');
+  const stopped = (nid) => [f.talk(nid).status, f.talk(nid).stoppedBy, !!f.talk(nid).endedAt];
+  // Leo deletes his own request while the agents talk about it: the talk ends, Mia, who handed it off, hears of it as unread,
+  // her agent is told and has nobody left to answer, and the request is not handed off again.
+  const ask = await f.say('leo', 'Mia, can you book the taxi?', ['mia']);
+  const n = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
+  assert.equal(n.status, 'open');
+  const unread = f.unread('mia'), cursor = f.store.state.agentCursor;
+  assert.equal((await remove('leo', ask.id)).status, 200);
+  assert.deepEqual([...stopped(n.id), f.unread('mia')], ['stopped', 'leo', true, unread + 1]);
+  assert.equal(await turn(f, dots, n.id, 'Mia can book it.'), 409);
+  const told = (await (await f.agent(dots)(`/sync?cursor=u${cursor}`)).json()).events.filter((e) => e.type === 'negotiation.changed').at(-1);
+  assert.deepEqual([told.negotiation.status, told.negotiation.stoppedBy, told.negotiation.topic.content], ['stopped', 'leo', null]);
+  assert.equal((await f.handOff('mia', ask.id, 'mia/dots')).status, 400);
+  // A day later it is still stopped: it did not wait for its deadline, and nothing comes back as "not settled in time".
+  await f.store.expireNegotiations(Date.now() + 25 * HOUR);
+  assert.ok(f.talk(n.id).status === 'stopped' && !f.store.state.messages.some((v) => v.expired === n.id));
+
+  // An agent's request retracted by its owner: the same. m-trip-pay is muse's; Mia handed it off.
+  const pay = (await (await f.handOff('mia', 'm-trip-pay', 'mia/dots')).json()).negotiation;
+  assert.equal((await remove('leo', 'm-trip-pay')).status, 200);
+  assert.deepEqual(stopped(pay.id), ['stopped', 'leo', true]);
+
+  // Deleted by its author after he stepped out of the talk: it ends for the two who went on, and he learns nothing from it.
+  const three = await f.say('leo', 'Mia and Sora, who cooks on Sunday?', ['mia', 'sora']);
+  const m = (await (await f.handOff('mia', three.id, 'mia/dots')).json()).negotiation;
+  assert.equal((await f.decide('leo', m.id, 'stop')).status, 200);
+  assert.deepEqual([f.talk(m.id).status, f.talk(m.id).parties], ['open', ['mia/dots', 'sora/kit']]);
+  const gone = await remove('leo', three.id);
+  assert.deepEqual([gone.status, await gone.json()], [200, { id: three.id }]);
+  assert.deepEqual(stopped(m.id), ['stopped', 'leo', true]);
+  assert.ok(!(await sees(f, 'leo', m.id)) && await sees(f, 'sora', m.id));
+
+  // Whoever started the talk deleting its topic gets no unread for it; a talk that already concluded keeps its result.
+  const muse = await f.token('leo', 'leo/muse', 'speak');
+  const own = await f.say('leo', 'We still need a sledge.', []);
+  const asked = (await f.mcp(muse, 'request_talk', { chatId: 'chat-trip', people: ['sora'], messageId: own.id })).result.structuredContent.negotiation;
+  const mine = f.unread('leo');
+  assert.equal((await remove('leo', own.id)).status, 200);
+  assert.deepEqual([...stopped(asked.id), f.unread('leo')], ['stopped', 'leo', true, mine]);
+  assert.equal((await remove('leo', 'm-trip-ask')).status, 200);
+  assert.deepEqual([f.talk('n-trip').status, f.chat().outcomes.find((o) => o.id === 'o-trip').status], ['concluded', 'proposed']);
+});
