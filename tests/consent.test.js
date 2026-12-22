@@ -117,6 +117,9 @@ test('"right away" opens at once; "ask me" waits for the owner, who approves or 
   assert.deepEqual([talk(declined.id).status, talk(declined.id).declinedBy], ['declined', 'leo']);
   const dots = agent(await token(mia, 'mia/dots'));
   assert.equal((await dots('/conversations/chat-trip/messages', 'POST', { text: 'Hi', negotiationId: declined.id, clientMessageId: 'd' })).status, 409);
+  // A declined request can be handed off again. It is Mia's fourth here, and three within the hour is her limit, so the first is
+  // moved back to over an hour ago.
+  talk(first.id).at = new Date(Date.now() - 61 * MINUTE).toISOString();
   assert.equal((await handOff()).status, 201);
 });
 
