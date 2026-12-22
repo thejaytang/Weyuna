@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
 import { concerned } from './changes.js';
-import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, digest, secret, approverOf, blockedBy, concludeNegotiation, demoNegotiation, demoNote, demoSettled, joined, mayRead, negotiationOf, outcomesFor, recordChange, requestJoin, sentBack, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions } from './agents.js';
+import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, blockedBy, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoSettled, joined, mayRead, negotiationOf, outcomesFor, recordChange, requestJoin, sentBack, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -698,7 +698,9 @@ export class Store {
     const left = this.leftRequests(c, uid);
     // The two lists are always there, empty or not: a list that appeared with a chat's first talk, or with its result, would
     // tell someone outside the talk that it began.
-    return { ...shared, negotiations: (negotiations || []).filter((n) => takesPart(this.state, n, uid)), outcomes: outcomesFor(this.state, c, uid),
+    // heldFor: the owners an open talk waits for, while something their agent wrote is held for their approval.
+    const waits = (n) => { const heldFor = awaited(this.state, n); return heldFor.length ? { ...n, heldFor } : n; };
+    return { ...shared, negotiations: (negotiations || []).filter((n) => takesPart(this.state, n, uid)).map(waits), outcomes: outcomesFor(this.state, c, uid),
       ...(left.length && { leftRequests: left }), reads, pinned, muted, archived, unread, mentions };
   }
 
@@ -718,6 +720,8 @@ export class Store {
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typical(a.uid),
+        // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
+        ...(a.ownerUid === uid && a.hash ? { hasToken: true } : {}),
         ...(a.ownerUid === uid ? { connections: connectionsOf(s, a.uid), links: (s.invites || []).filter((v) => v.ask?.agentUid === a.uid && Date.parse(v.expiresAt) > Date.now())
           .map((v) => ({ id: v.hash, text: v.ask.text, expiresAt: v.expiresAt })) } : {}),
       })),
@@ -1259,6 +1263,9 @@ export class Store {
     if (input.messageId != null && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat');
     const subject = !topic && typeof input.topic === 'string' ? input.topic.trim() : '';
     if (!topic && (!subject || subject.length > 200)) throw new HttpError(400, 'Give messageId or a topic (1-200)');
+    // A topic is shown to the others before any owner approved the talk, so it carries no personal details (as a request link).
+    const found = sensitive(subject);
+    if (found) throw new HttpError(400, `The topic contains ${found}; leave it out, or let your owner share it themselves`);
     if (topic && this.liveTalkOn(c, topic, a.uid)) throw new HttpError(409, 'A negotiation is already open for this message');
     // The same door for an agent: its owner stepped out of a talk about this message, so it asks for no other about it.
     if (topic && this.leftRequests(c, a.ownerUid).includes(topic.id)) {
@@ -1509,7 +1516,10 @@ export class Store {
     if (action === 'send' && held.negotiationId && (n?.status !== 'open' || !joined(s, n).includes(a.uid))) {
       throw new HttpError(409, 'This talk is no longer open');
     }
-    if (action === 'send') await this.commit('message.created', () => {
+    // A held result or proposal goes out as what it is: the talk concludes with it, or it becomes a card for the people asked.
+    if (action === 'send' && held.held.concludes) await concludeNegotiation(this, a, c.id, n.id, { summary: held.text, kind: held.held.concludes }, true);
+    else if (action === 'send' && held.held.proposes) await this.proposeOutcome(c.id, { ...held.held.proposes, text: held.text }, a, true);
+    else if (action === 'send') await this.commit('message.created', () => {
       const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId ?? null,
         mentions: held.mentions || [], ...(held.negotiationId ? { negotiationId: held.negotiationId } : {}),
         ...(held.scripted ? { scripted: true } : {}), releasedBy: this.viewer, createdAt: new Date().toISOString(), status: 'delivered' };
@@ -1582,7 +1592,8 @@ export class Store {
 
   // Outcomes: decisions, plans and tasks that become agreed when every required person confirms.
   // An agent proposes on its owner's behalf, so the owner confirms too.
-  async proposeOutcome(id, input, agent = null) {
+  // `approved` is set only when the owner sends a held proposal (releaseHeld); no route passes it.
+  async proposeOutcome(id, input, agent = null, approved = false) {
     const s = this.state, c = agent ? s.conversations.find((v) => v.id === id) : this.getConversation(id);
     const proposer = agent ? agent.ownerUid : this.viewer, humans = c.memberIds;
     if (c.type === 'channel') throw new HttpError(400, 'Outcomes belong to direct chats and groups');
@@ -1592,10 +1603,11 @@ export class Store {
     const source = s.messages.find((m) => m.id === input.sourceId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
     if (!source) throw new HttpError(400, 'sourceId must be a shared message in this chat');
     // An agent proposes unprompted from tier speak. At tier reply it proposes one thing: the result of a request its owner
-    // handed to it, which ends the hand-off whatever the tier.
+    // handed to it, which ends the hand-off whatever the tier. Refused here, before anything is held; what its owner sends
+    // after a hold goes out on the owner's word, whatever has become of the tier or the hand-off meanwhile.
     const handed = agent && this.handOff(source)?.assist.agentUid === agent.uid ? this.handOff(source) : null;
     if (agent && sentBack(s, source, agent)) throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: propose nothing on it');
-    if (agent && tierOf(agent) === 'reply' && !handed) {
+    if (agent && !approved && tierOf(agent) === 'reply' && !handed) {
       throw new HttpError(403, 'The owner has not allowed this agent to speak unprompted: proposing needs tier speak, which the owner sets in Settings > My agents. ' +
         'At tier reply you propose only the result of a request your owner handed to you, with that request as sourceId');
     }
@@ -1616,6 +1628,17 @@ export class Store {
     if ((c.outcomes || []).filter((o) => o.status === 'proposed' && o.proposedBy === by && !o.negotiationId).length >= (agent ? 3 : 20)) {
       throw new HttpError(429, `${agent ? 'Three' : 'Twenty'} proposals from you still wait for answers in this chat; propose more once people answer`);
     }
+    // What an agent proposes becomes a card for everyone asked, so its text passes the same hold as a message of its own:
+    // with personal details it waits for the owner, one such proposal at a time, and is proposed when they send it. Until
+    // then it ends no hand-off, and it keeps whom it asks: whoever made the request confirms it even if the hand-off lapsed.
+    const reason = agent && !approved && sensitive(text);
+    if (reason) {
+      if (s.messages.some((m) => m.conversationId === c.id && m.senderId === agent.uid && m.held?.proposes && !m.deleted)) {
+        throw new HttpError(409, 'A proposal of yours in this chat is held for your owner, who sends or discards it; propose again once they have decided');
+      }
+      return hold(this, c, agent, { text, replyToId: source.id, held: { reason, proposes: { kind: input.kind, sourceId: source.id, people: required,
+        ...(assignee ? { assignee } : {}), ...(input.due != null ? { due: input.due } : {}) } } });
+    }
     let made;
     await this.commitAll((change) => {
       made = change('outcome.changed', () => {
@@ -1623,6 +1646,7 @@ export class Store {
         const o = { id: randomUUID(), kind: input.kind, text, sourceId: source.id, proposedBy: agent?.uid ?? proposer, required,
           confirmedBy: agent ? [] : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, status: 'proposed', at,
           ...(assignee ? { assignee } : {}), ...(input.due != null ? { due: new Date(input.due).toISOString() } : {}) };
+        if (approved) o.releasedBy = proposer; // held for its owner first, who sent it
         (c.outcomes ||= []).push(o);
         for (const uid of required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);
         return { ...o, conversationId: c.id };
