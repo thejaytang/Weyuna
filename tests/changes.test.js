@@ -265,6 +265,18 @@ test('a talk between agents reaches exactly the people taking part: its request,
   // A held turn is its owner's to read, but it counts as a turn on the card of everyone in the talk.
   const { result: held } = await step('a held turn', () => say('mia/dots', 'chat-trip', { negotiationId: talk.id, text: 'Her number is +44 20 7946 0958.' }), { exactly: PAIR });
   await step('sent by its owner', () => as('mia', () => store.releaseHeld(held.message.id, 'send')), { exactly: PAIR });
+  // While something is held in a talk, everyone in it reads whose approval it waits for (heldFor), and that it no longer
+  // does once its owner drops it: a turn, and the result a talk would end with.
+  const waitsFor = (uid) => store.snapshot(uid).conversations.find((c) => c.id === 'chat-trip').negotiations.find((n) => n.id === talk.id).heldFor;
+  const { result: dropped } = await step('another held turn', () => say('leo/muse', 'chat-trip', { negotiationId: talk.id, text: 'Call Leo on +44 20 7946 0958.' }), { exactly: PAIR });
+  assert.deepEqual([waitsFor('mia'), waitsFor('leo')], [['leo'], ['leo']]);
+  await step('dropped by its owner', () => as('leo', () => store.releaseHeld(dropped.message.id, 'discard')), { exactly: PAIR });
+  assert.deepEqual([waitsFor('mia'), waitsFor('leo')], [undefined, undefined]);
+  const { result: kept } = await step('a result held for its owner', () => concludeNegotiation(store, agent('leo/muse'), 'chat-trip', talk.id, { summary: 'Meet at 12 Baker Street.' }), { exactly: PAIR });
+  await step('and dropped', () => as('leo', () => store.releaseHeld(kept.message.id, 'discard')), { exactly: PAIR });
+  // A proposal an agent makes with personal details is its owner's alone until they send it; then it is the chat's.
+  const { result: proposal } = await step('a held proposal', () => store.proposeOutcome('chat-trip', { kind: 'plan', text: 'Dinner at 12 Baker Street.', sourceId: 'm-trip-ask', people: ['mia'] }, agent('leo/muse')), { exactly: ['leo'] });
+  await step('sent by its owner as a card', () => as('leo', () => store.releaseHeld(proposal.message.id, 'send')), { exactly: TRIP });
   await step('a turn taken back by its owner', () => as('mia', () => store.deleteMessage(turn.message.id)), { exactly: PAIR });
   await step('the talk concludes', () => concludeNegotiation(store, agent('mia/dots'), 'chat-trip', talk.id, { summary: 'Mia pays on Thursday.' }), { exactly: PAIR });
   const result = () => store.state.conversations.find((c) => c.id === 'chat-trip').outcomes.find((o) => o.negotiationId === talk.id);

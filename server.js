@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store, HttpError } from './src/store.js';
 import { INLINE, MAX_FILE } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync, tierOf } from './src/agents.js';
-import { VERSIONS, consentInfo, decide, handleMcp, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
+import { VERSIONS, consentInfo, decide, handleMcp, register, resourceMetadata, serverMetadata, token, lastUse } from './src/mcp.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicDirectory = join(root, 'public');
@@ -23,6 +23,12 @@ const contentTypes = {
   '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json',
 };
+
+// A page loads scripts, images, media and frames from this server only and connects only to it, whatever ends up in its
+// HTML: text an agent or anyone else wrote can make the browser ask no other server for anything. Photos and voice notes
+// being sent are blob: URLs and styles are set on elements, so those stay allowed; neither reaches another server. And no
+// request a page makes to another site says which page it came from.
+const PAGE_POLICY = "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
 
 function sendJson(response, status, data) {
   response.writeHead(status, {
@@ -141,7 +147,7 @@ async function serveStatic(response, pathname) {
     'cache-control': ['.html', '.js', '.css'].includes(extname(filePath)) ? 'no-cache' : 'public, max-age=3600',
     'x-content-type-options': 'nosniff',
     // Pages may be framed only by Weyuna itself (the devices page), never by other sites.
-    ...(extname(filePath) === '.html' ? { 'x-frame-options': 'SAMEORIGIN', 'content-security-policy': "frame-ancestors 'self'" } : {}),
+    ...(extname(filePath) === '.html' ? { 'x-frame-options': 'SAMEORIGIN', 'content-security-policy': PAGE_POLICY, 'referrer-policy': 'same-origin' } : {}),
   });
   response.end(body);
 }
@@ -229,7 +235,9 @@ async function handleAgent(request, response, url, store) {
   if (deal && request.method === 'POST' && deal[3]) {
     const input = await readJson(request, 4096);
     authenticate(store, auth);
-    return sendJson(response, 200, await concludeNegotiation(store, a, deal[1], deal[2], input));
+    // 202 when the result is held for the owner's approval and the talk stays open.
+    const result = await concludeNegotiation(store, a, deal[1], deal[2], input);
+    return sendJson(response, result.held ? 202 : 200, result);
   }
   const outcomes = /^\/conversations\/([^/]+)\/outcomes$/.exec(path);
   if (outcomes && request.method === 'GET') return sendJson(response, 200, { outcomes: outcomesFor(store.state, agentConversation(store, a, outcomes[1]), a.uid) });
@@ -237,8 +245,9 @@ async function handleAgent(request, response, url, store) {
     const input = await readJson(request, 4096);
     const c = agentConversation(store, authenticate(store, auth), outcomes[1]);
     if (tierOf(a) === 'reply') throw new HttpError(403, 'The owner has not allowed this agent to speak unprompted: proposing needs tier speak, which the owner sets in Settings > My agents');
-    const outcome = await store.proposeOutcome(c.id, input, a);
-    return sendJson(response, 201, { outcome });
+    // 202 when the proposal is held for the owner's approval: no outcome exists until they send it.
+    const result = await store.proposeOutcome(c.id, input, a);
+    return result.held ? sendJson(response, 202, result) : sendJson(response, 201, { outcome: result });
   }
   const match = /^\/conversations\/([^/]+)\/(messages|participants)$/.exec(path);
   if (!match) throw new HttpError(404, 'Unknown agent endpoint');
@@ -323,6 +332,7 @@ async function handleApi(request, response, url, store, session, origin) {
   if (pathname === '/api/oauth/decision' && method === 'POST') {
     return sendJson(response, 200, await decide(store, store.viewer, await readJson(request, 8192), origin));
   }
+  if (pathname === '/api/agents' && method === 'GET') return sendJson(response, 200, { agents: lastUse(store.state, store.viewer) });
   if (pathname === '/api/agents' && method === 'POST') {
     return sendJson(response, 200, await manageAgent(store, store.viewer, await readJson(request, 4096)));
   }
@@ -401,6 +411,13 @@ async function handleApi(request, response, url, store, session, origin) {
     }
     const file = await store.upload(id, { bytes, type: request.headers['content-type'], name: decoded(request.headers['x-file-name'] || '') });
     return sendJson(response, 201, file);
+  }
+  // A file taken out of the box before it was sent. The answer is the same whether or not there was one to drop.
+  const unsentRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/files\/([^/]+)$/);
+  if (unsentRoute && method === 'DELETE') {
+    await store.dropUpload(decoded(unsentRoute[1]), decoded(unsentRoute[2]));
+    response.writeHead(204, { 'cache-control': 'no-store' });
+    return response.end();
   }
 
   const messageCollection = pathname.match(/^\/api\/conversations\/([^/]+)\/messages$/);
