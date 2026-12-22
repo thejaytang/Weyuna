@@ -1092,10 +1092,16 @@ function openShelf(c) {
   openDialog(`<h2>${t('Agreed in this chat')}</h2>${body}`);
 }
 
-// The lock label (or a talk's card) says it waits for your approval and Send it says what happens, so the line gives only the reason.
-const heldActions = (m) => `<div class="held-actions"><span>${escapeHtml(t('It contains {reason}.', { reason: t(m.held.reason) }))}</span>
+// The lock label (or a talk's card) says it waits for your approval and Send it says what happens, so the line gives the reason
+// and who would read it: the other people of its talk, or the other person of a direct chat, by name, else the whole chat.
+function heldActions(m) {
+  const c = conversationById(m.conversationId), talk = m.negotiationId && c.negotiations.find((n) => n.id === m.negotiationId);
+  const people = talk ? talk.parties.map((uid) => uid.split('/')[0]) : c.type === 'direct' ? c.memberIds : [];
+  const names = andNames([...new Set(people)].filter((uid) => uid !== app.data.currentUserId).map(personName)), reason = t(m.held.reason);
+  return `<div class="held-actions"><span>${escapeHtml(names ? t('It contains {reason}. {names} would read it.', { reason, names }) : t('It contains {reason}. Everyone in this chat would read it.', { reason }))}</span>
   <button class="text-button" data-held="discard" data-message-id="${escapeHtml(m.id)}">${t('Discard')}</button>
   <button class="primary-button small" data-held="send" data-message-id="${escapeHtml(m.id)}">${t('Send it')}</button></div>`;
+}
 
 function renderMessage(message, previousMessage) {
   // Call briefs and recap drafts are asked for automatically; the note itself says who wrote it, so no request line.
@@ -2221,7 +2227,7 @@ function openSettings() {
     <button class="setting-row status-row" type="button" data-dialog-action="status">${icon('smile')}
       <span class="setting-copy"><strong>${t('Status')}</strong><small>${escapeHtml(statusText(activeStatus(user)) || t('Let people know when you are busy'))}</small></span></button>
     <button class="setting-row status-row" type="button" data-my-agents>${icon('sparkles')}
-      <span class="setting-copy"><strong>${t('My agents')}</strong><small>${t('What your agents can do, and what they did')}</small></span></button>
+      <span class="setting-copy"><strong>${t('My agents')}</strong></span></button>
     <button class="setting-row status-row" type="button" data-dialog-action="calls">${icon('phone')}<span class="setting-copy"><strong>${t('Recent calls')}</strong></span></button>
     <button class="setting-row status-row" type="button" data-dialog-action="saved">${icon('bookmark')}<span class="setting-copy"><strong>${t('Saved messages')}</strong></span></button>
     ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
@@ -2240,7 +2246,7 @@ function openSettings() {
       ${toggle('data-setting="readReceipts"', 'Read receipts', settings.readReceipts !== false)}
       ${ownedAgents().length ? `${toggle('data-setting="callBriefs"', 'Call briefs and recaps from your agent', settings.callBriefs !== false)}
       ${choose('agent-talks', 'When another agent asks mine to talk', settings.agentTalks, [['now', t('Join right away')], ['10m', t('Join after 10 minutes')], ['ask', t('Ask me each time')]])}` : ''}
-      <p class="settings-note">${t('Agents read only chats whose people let them in. Anything an agent would post with personal details waits for its owner. Messages are not end-to-end encrypted yet.')}</p>
+      <p class="settings-note">${t('Agents read only chats that let them in. They ask their owner before sending anything like an email or street address, phone, card or account number, or words like password. Messages are not end-to-end encrypted yet.')}</p>
     </section>
     ${app.demo?.some((p) => p.uid === user.id) ? `<section class="settings-section">
       <h3>${t("Demo")}</h3>
