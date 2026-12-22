@@ -495,17 +495,16 @@ export async function agentSend(store, a, c, input) {
     throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: say nothing more on it');
   }
   const reason = !free && source && delivery(store, c, source, a);
-  if (!free && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
-    // Its owner handed it this request, which is the owner's word to answer it, as joining a talk is for its turns: that
-    // message only, and one answer at a time.
-    if (!source || store.handOff(source)?.assist.agentUid !== a.uid) {
-      throw new HttpError(403, 'Reply to a current mention or eligible offline delegation: at tier reply, replyToId must name a message that ' +
-        'mentions you, one you may answer while your owner is away, or a request your owner handed to you. Posting without one needs tier speak, ' +
-        'which your owner sets in Settings > My agents');
-    }
-    if (waitsForAnswer(store.state, c, source, a)) {
-      throw new HttpError(409, 'You asked about this request and the person has not written since. Wait for their answer: you say nothing more on it until then');
-    }
+  // Its owner handed it this request, which is the owner's word to answer it, as joining a talk is for its turns: that message
+  // only. Under it the agent asks and then waits, whatever else would let it post there.
+  const handed = !n && !priv && !!source && store.handOff(source)?.assist.agentUid === a.uid;
+  if (!free && !handed && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
+    throw new HttpError(403, 'Reply to a current mention or eligible offline delegation: at tier reply, replyToId must name a message that ' +
+      'mentions you, one you may answer while your owner is away, or a request your owner handed to you. Posting without one needs tier speak, ' +
+      'which your owner sets in Settings > My agents');
+  }
+  if (handed && waitsForAnswer(store.state, c, source, a)) {
+    throw new HttpError(409, 'You asked about this request and the person has not written since. Wait for their answer: you say nothing more on it until then');
   }
   // A mention lets a reply-tier agent answer; it is not leave to keep posting, so one message gets at most three replies from
   // it. Notes to its owner and a talk's turns are not replies in the chat, and an agent its owner lets post unprompted (speak,

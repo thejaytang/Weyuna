@@ -122,6 +122,10 @@ test('at tier reply my agent answers exactly the request handed to it, one quest
   const again = await post(dots, 'chat-mia', { text: 'Ava?', replyToId: ask.id, clientMessageId: 'q2' });
   assert.equal(again.status, 409);
   assert.match(await error(again), /Wait for their answer/);
+  // Nor at a higher tier: under a hand-off an agent asks and waits, whatever else it may post.
+  await f.mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'speak' });
+  assert.equal((await post(dots, 'chat-mia', { text: 'Ava?', replyToId: ask.id, clientMessageId: 'q2s' })).status, 409);
+  await f.mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'reply' });
   // Stopping and handing it off again gets no second question in either.
   assert.equal((await f.back('mia', ask.id)).status, 200);
   assert.equal((await post(dots, 'chat-mia', { text: 'Ava?', replyToId: ask.id, clientMessageId: 'q3' })).status, 403);
