@@ -1581,9 +1581,9 @@ export class Store {
       `${user.name} @${user.username} ${user.bio || ''}`.toLowerCase().includes(query),
     );
     // A message is found by its words or by the name of a file it carries. Not a voice note's: the app names those
-    // ("Voice message 00:03.webm", in the sender's language) and never shows the name, so "message" would find every one.
+    // ("Voice message 00:03.webm", in the sender's language), so "message" would find every one.
     const messages = snapshot.messages.filter((message) => !message.deleted && (message.text.toLowerCase().includes(query)
-      || (message.attachments || []).some((a) => !a.type?.startsWith('audio/') && a.name?.toLowerCase().includes(query))));
+      || (message.attachments || []).some((a) => !(a.type?.startsWith('audio/') && /\d+:\d{2}/.test(a.name)) && a.name?.toLowerCase().includes(query))));
     return { conversations: clone(conversations), users: clone(users), messages: clone(messages) };
   }
 

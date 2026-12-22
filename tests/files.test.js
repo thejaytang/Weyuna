@@ -209,6 +209,10 @@ test('search finds a message by its file\'s name, only for those who may read it
   const voice = await f.upload('mia', 'chat-mia', webm, { type: 'audio/webm', name: 'Voice message 00:03.webm' });
   assert.equal((await f.sendIds('mia', 'chat-mia', [voice.body.id])).status, 201);
   assert.deepEqual(await found('ava', 'voice message'), []);
+  // An audio file someone chose keeps its own name, and is found by it.
+  const song = await f.upload('mia', 'chat-mia', webm, { type: 'audio/webm', name: 'Lullaby.webm' });
+  const { message: sent } = await f.sendIds('mia', 'chat-mia', [song.body.id]);
+  assert.deepEqual(await found('ava', 'lullaby'), [sent.id]);
 });
 
 test('deleting a message removes its file; a forwarded copy has its own and outlives the original', async (t) => {

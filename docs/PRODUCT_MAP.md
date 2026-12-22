@@ -68,7 +68,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 - Each row: title, latest message and its sender (a read tick instead of "You:"), time, pin and mute icons, unread count and `@` marker. While another chat waits for me to confirm something, its row says "Waiting for you to confirm" in place of the latest message; while an agent talk waits for me to join it by hand, the row says the request ("Mia's dots wants to talk with kit and Leo's muse", my own agent first), or, once it started without me, "kit not joined yet". A result to confirm goes first.
 - All, Unread and Groups tabs, from six chats on.
-- Search over chat titles and descriptions (archived chats too; opening one brings it back), people, agents (by the name people see or the UID, only those I already meet; a row opens the agent's profile) and message text or the name of a file a message carries (not a voice note's, which the app names); a message hit shows that message, sender and time, and the file's name when that is what matched.
+- Search over chat titles and descriptions (archived chats too; opening one brings it back), people, agents (by the name people see or the UID, only those I already meet; a row opens the agent's profile) and message text or the name of a file a message carries (not a recorded voice note's, which the app names); a message hit shows that message, sender and time, and the file's name when that is what matched.
 - Agreed and done results the viewer may see are listed first, under **Agreed**, by their text and when they were agreed; a row opens the chat at the result.
 - `Ctrl/Cmd + K` focuses search; the hint is hidden on touch screens.
 - A line asks for attention only when an agent message waits for my approval.

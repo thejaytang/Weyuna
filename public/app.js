@@ -485,9 +485,11 @@ function previewForMessage(message) {
   return t('New message');
 }
 
+// The length in a recorded voice note's name ("Voice message 00:03.webm"); an audio file someone chose has its own name and none.
+const voiceLength = (a) => (a.type?.startsWith('audio/') && a.name?.match(/\d+:\d{2}/)?.[0]) || '';
 // A message is found by its words or by the name of a file it carries, as the server's search does. Not a voice note's:
-// the app names those ("Voice message 00:03.webm", in the sender's language) and never shows the name.
-const namedFile = (message, q) => (message.attachments || []).find((a) => !a.type?.startsWith('audio/') && a.name?.toLowerCase().includes(q));
+// the app wrote that, in the sender's language, so "message" would find every one.
+const namedFile = (message, q) => (message.attachments || []).find((a) => !voiceLength(a) && a.name?.toLowerCase().includes(q));
 const matchesQuery = (message, q) => Boolean(q) && !message.deleted && (message.text.toLowerCase().includes(q) || Boolean(namedFile(message, q)));
 
 // What a chat is waiting on me to confirm, and how the list row and the open chat say it.
@@ -721,7 +723,7 @@ function attachmentMarkup(attachment) {
   if (type.startsWith('audio/')) {
     // Named in the reader's language with its length; the file name was written by the sender's app, in the sender's language.
     // The length is the name's until the file's own is known (see the loadedmetadata listener).
-    const length = attachment.name.match(/\d+:\d{2}/)?.[0];
+    const length = voiceLength(attachment);
     const label = length ? `${t('Voice message')} · ${length}` : attachment.name;
     return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${escapeHtml(label)}"${length ? ' data-voice-note' : ''}></audio></div>`;
   }
@@ -1440,8 +1442,8 @@ function renderDetails() {
   const fileRow = ([m, a]) => {
     const line = `${shortByline(m)} · ${formatListTime(m.createdAt)}`;
     if (/^(audio|video)\//.test(a.type)) {
-      const audio = a.type.startsWith('audio/');
-      return fileChip(`data-jump-message="${escapeHtml(m.id)}"`, audio ? 'mic' : 'video', audio ? t('Voice message') : a.name, line);
+      const length = voiceLength(a);
+      return fileChip(`data-jump-message="${escapeHtml(m.id)}"`, a.type.startsWith('audio/') ? 'mic' : 'video', length ? `${t('Voice message')} · ${length}` : a.name, line);
     }
     return fileChip(`href="${escapeHtml(a.url)}" download="${escapeHtml(a.name)}"`, 'file', a.name, `${formatSize(a.size)} · ${line}`);
   };
@@ -3464,6 +3466,7 @@ function bindStaticEvents() {
     if (jump) {
       app.detailsOpen = false;
       renderDetails();
+      keepFocus();
       return void jumpToMessage(jump.dataset.jumpMessage);
     }
     const actionButton = event.target.closest('[data-details-action]');
