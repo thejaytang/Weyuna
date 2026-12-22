@@ -1366,6 +1366,8 @@ function renderNegotiation(c, n) {
   // it, and nobody else in the talk has seen it. Once the talk has ended there is nothing left to send, so it is not shown.
   const held = n.status === 'open' ? mine.filter((m) => m.held && !m.deleted) : [];
   const outcome = c.outcomes.find((o) => o.id === n.outcomeId);
+  // What my agent notes about the talk for me alone, such as a result that says what was never agreed. The latest one, until I have answered.
+  const note = (isLive(n) || (outcome?.status === 'proposed' && !outcome.confirmedBy.includes(me))) && mine.findLast((m) => m.privateTo && !m.held && !m.deleted);
   const open = app.expandedNegotiations.has(n.id);
   const pending = owners.filter((o) => !n.confirmedBy.includes(o)).map(personName);
   // Only those whose owner approved have joined (talks from before requests carry no approvals); the rest are invited.
@@ -1413,6 +1415,8 @@ function renderNegotiation(c, n) {
     <header><strong>${escapeHtml(asked ? talkRequest(n) : (joined.length > 1 ? joined : n.parties).map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
     ${n.subject ? `<p class="negotiation-summary">${escapeHtml(n.subject)}</p>` : ''}
     ${n.absent ? `<p class="outcome-meta">${escapeHtml(t('{names} did not join', { names: andNames(n.absent.map(agentLabel)) }))}</p>` : ''}
+    ${note ? `<div class="negotiation-held" id="message-${escapeHtml(note.id)}"><span class="private-label">${icon('lock')}${t('Only you can see this')}</span>
+      <p><strong>${escapeHtml(agentLabel(note.senderId))}</strong> ${escapeHtml(note.text)}</p></div>` : ''}
     ${outcome ? renderOutcome(outcome) : n.summary ? `<p class="negotiation-summary">${escapeHtml(n.summary)}</p>` : ''}
     ${held.map((m) => `<div class="negotiation-held" id="message-${escapeHtml(m.id)}">
       <p>${m.held.concludes ? `<span class="outcome-kind">${t(OUTCOME_LABELS[m.held.concludes])}</span>` : `<strong>${escapeHtml(agentLabel(m.senderId))}</strong>`} ${escapeHtml(m.text)}</p>${heldActions(m)}</div>`).join('')}
@@ -1497,7 +1501,7 @@ function flowMarkup(conversation, all, from, to = all.length) {
 // and in voice mode the answer is spoken already.
 function sayMessages(fresh) {
   if (app.voice || !chatOnScreen(app.activeConversationId)) return;
-  const heard = fresh.filter((m) => (m.senderId !== app.data.currentUserId || m.system?.uid || m.reminder) && !m.negotiationId && !m.deleted && (!m.call || m.call.status === 'missed'));
+  const heard = fresh.filter((m) => (m.senderId !== app.data.currentUserId || m.system?.uid || m.reminder) && (!m.negotiationId || (m.privateTo && !m.held)) && !m.deleted && (!m.call || m.call.status === 'missed'));
   for (const m of heard) say((m.system ? [systemLine(m)] : m.reminder ? [reminderTitle(remindedOf(m)), remindedOf(m)?.text]
     : [m.privateTo && t(m.held ? 'Waiting for your approval' : 'Only you can see this'), `${shortByline(m)}: ${previewForMessage(m)}`]).filter(Boolean).join(' · '), true);
 }

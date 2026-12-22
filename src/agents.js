@@ -453,7 +453,7 @@ export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
     (accessible(c, a) || party(negotiationOf(c, o.negotiationId), a)));
   const talks = (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(n, a) && !speaks(s, n, a));
   return [
-    ...results.map((o) => ({ kind: 'confirm', ...chat, id: o.id, ...(o.negotiationId ? { negotiationId: o.negotiationId } : {}), text: o.text, ...(o.due ? { due: o.due } : {}), confirmedBy: o.confirmedBy, since: o.at })),
+    ...results.map((o) => ({ kind: 'confirm', ...chat, id: o.id, ...(o.negotiationId ? { negotiationId: o.negotiationId } : {}), text: o.text, ...(o.due ? { due: o.due } : {}), proposedBy: o.proposedBy, confirmedBy: o.confirmedBy, since: o.at })),
     // `joinsAt`: their setting joins them then, unless they decline first.
     ...talks.map((n) => ({ kind: 'join', ...chat, negotiationId: n.id, text: s.messages.find((m) => m.id === n.topicId)?.text ?? n.subject, since: n.at,
       ...(n.approveAt?.[me] ? { joinsAt: n.approveAt[me] } : {}) })),
@@ -577,8 +577,12 @@ export async function hold(store, c, a, fields) {
 }
 
 export async function agentSend(store, a, c, input) {
-  const n = input.negotiationId != null ? openTalk(store.state, c, input.negotiationId, a) : null;
-  if (n?.turns >= TURN_LIMIT) throw new HttpError(409, 'Turn limit reached; conclude so the people can take over');
+  // A note on a talk stands on its card, for this agent's owner alone. It is no turn, so it needs none: an agent only invited may
+  // write it, and one whose talk another agent ended with a result, for as long as its owner has not answered that.
+  const about = input.negotiationId != null && input.private === true && talkOf(c, input.negotiationId, a);
+  const aside = !!about && (LIVE.includes(about.status) || c.outcomes?.some((o) => o.id === about.outcomeId && o.status === 'proposed' && !o.confirmedBy.includes(a.ownerUid)));
+  const n = aside ? about : input.negotiationId != null ? openTalk(store.state, c, input.negotiationId, a) : null;
+  if (!aside && n?.turns >= TURN_LIMIT) throw new HttpError(409, 'Turn limit reached; conclude so the people can take over');
   if (!n && !accessible(c, a)) throw new HttpError(404, UNAVAILABLE);
   const { text, clientMessageId, replyToId } = input;
   if (typeof text !== 'string' || !text.trim() || text.length > 4000 ||
@@ -596,13 +600,14 @@ export async function agentSend(store, a, c, input) {
     return { message: messageView(store.state, existing), replay: true,
       ...(existing.held && !existing.deleted ? { held: true, notice: heldNotice(store, a, existing) } : {}) };
   }
-  if (n) oneHeld(store.state, n, a);
+  if (aside && text.length > 300) throw new HttpError(400, 'A note on a talk stands on its card, above Confirm: at most 300 characters. Nothing was sent');
+  if (n && !aside) oneHeld(store.state, n, a);
   const target = replyToId == null ? null
     : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(store.state, c, m, a) &&
       (!m.negotiationId || m.negotiationId === n?.id)); // a turn is answered inside its talk, never quoted to the whole chat
   // A note only the owner sees (answering their assist request, or a reminder) is not speaking in the chat.
   const priv = input.private === true || !!target?.privateTo;
-  if (n && priv) throw new HttpError(400, 'The others in a talk read its turns, so a private note, or an answer to your owner\'s private request, cannot go with negotiationId. Nothing was sent: send it without negotiationId');
+  if (n && target?.privateTo) throw new HttpError(400, 'An answer to your owner\'s private request goes without negotiationId: the others in a talk read its turns. Nothing was sent');
   // A person delegated the negotiation, so it is not limited by the agent's tier.
   const free = !!n || priv || tierOf(a) !== 'reply';
   const source = replyToId == null
@@ -646,7 +651,7 @@ export async function agentSend(store, a, c, input) {
       ...(a.demo ? { scripted: true } : {}), ...(n ? { negotiationId: n.id } : {}),
       ...(priv || heldFor ? { privateTo: a.ownerUid } : {}), ...(heldFor ? { held: { reason: heldFor } } : {}), ...(cites.length ? { cites } : {}),
       mentions, clientMessageId, signature });
-    if (n) n.turns++;
+    if (n && !aside) n.turns++;
     if (heldFor) store.bump(c, a.ownerUid);
     else if (!n && !priv) for (const member of c.memberIds) if (member !== a.ownerUid) store.bump(c, member, mentions.includes(member));
     return m;

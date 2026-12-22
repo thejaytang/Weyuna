@@ -53,14 +53,14 @@ const ids = (rows) => rows.map((r) => [r.kind, r.id ?? r.negotiationId]);
 test('check_inbox lists the results that wait for the owner to confirm, with a link, until they answer in Weyuna', async (t) => {
   const f = await fixture(t), dots = await f.own('mia', 'dots'), muse = await f.own('leo', 'muse', 'speak'), seeded = f.trip().outcomes[0];
   // dots is not in the chat, but it took part in the talk. Leo confirmed already, so nothing waits for muse's owner.
-  assert.deepEqual(await dots.waits(), [{ kind: 'confirm', chatId: TRIP, link: f.link, id: 'o-trip', negotiationId: 'n-trip', text: seeded.text, confirmedBy: ['leo'], since: seeded.at }]);
+  assert.deepEqual(await dots.waits(), [{ kind: 'confirm', chatId: TRIP, link: f.link, id: 'o-trip', negotiationId: 'n-trip', text: seeded.text, proposedBy: seeded.proposedBy, confirmedBy: ['leo'], since: seeded.at }]);
   assert.deepEqual(await muse.waits(), []);
   // It is state, not news: every call says it again.
   assert.deepEqual(ids(await dots.waits()), [['confirm', 'o-trip']]);
 
   // A plan muse proposes in the chat waits for Leo, its own owner, as well as for Mia. dots cannot read that chat, so it is not told.
   const { outcome: plan } = await muse('propose_outcome', { chatId: TRIP, kind: 'plan', text: 'Leave Friday at 18:00', sourceId: 'm-trip-pay', people: ['mia'] });
-  assert.deepEqual(await muse.waits(), [{ kind: 'confirm', chatId: TRIP, link: f.link, id: plan.id, text: 'Leave Friday at 18:00', confirmedBy: plan.confirmedBy, since: plan.at }]);
+  assert.deepEqual(await muse.waits(), [{ kind: 'confirm', chatId: TRIP, link: f.link, id: plan.id, text: 'Leave Friday at 18:00', proposedBy: 'leo/muse', confirmedBy: plan.confirmedBy, since: plan.at }]);
   assert.deepEqual(ids(await dots.waits()), [['confirm', 'o-trip']]);
   assert.equal((await f.answer('leo', plan.id)).status, 200);
   assert.deepEqual([await muse.waits(), (await muse('read_outcomes', { chatId: TRIP })).outcomes.at(-1).confirmedBy], [[], ['leo']]);
@@ -130,7 +130,7 @@ test('a talk its owner is asked to join is listed with a link until they join, d
   assert.deepEqual([await dots.waits(), await muse.waits()], [[], []]);
   await f.mia(`/messages/${store.state.messages.at(-1).id}/held`, 'POST', { action: 'send' });
   const result = f.trip().outcomes.at(-1);
-  for (const agent of [dots, muse]) assert.deepEqual(await agent.waits(), [{ kind: 'confirm', chatId: TRIP, link: f.link, id: result.id, negotiationId: n.id, text: result.text, confirmedBy: [], since: result.at }]);
+  for (const agent of [dots, muse]) assert.deepEqual(await agent.waits(), [{ kind: 'confirm', chatId: TRIP, link: f.link, id: result.id, negotiationId: n.id, text: result.text, proposedBy: 'mia/dots', confirmedBy: [], since: result.at }]);
   assert.equal((await muse('propose_outcome', { chatId: TRIP, kind: 'plan', text: 'Call Leo on +44 20 7946 0958', sourceId: 'm-trip-pay', people: ['mia'] })).held, true);
   assert.deepEqual(ids(await muse.waits()), [['confirm', result.id]]);
   await f.leo(`/messages/${store.state.messages.at(-1).id}/held`, 'POST', { action: 'send' });

@@ -24,8 +24,9 @@ const message = (store, type) => (result) => {
   const people = new Set(readers(s, c, m));
   // A turn counts in its talk's row for everyone in the talk, also when its text is held for its owner. What is held there
   // (a turn, or the result the talk would end with) also names, for everyone in the talk, whose approval it waits for, and
-  // that ends when its owner sends or drops it: so its leaving concerns them as its arrival did.
-  if (m.negotiationId && (type === 'message.created' || m.held)) for (const uid of talkPeople(s, c, negotiationOf(c, m.negotiationId))) people.add(uid);
+  // that ends when its owner sends or drops it: so its leaving concerns them as its arrival did. A note on the talk for its
+  // agent's owner is neither, and nobody else is told that there is one.
+  if (m.negotiationId && (m.held || (type === 'message.created' && !m.privateTo))) for (const uid of talkPeople(s, c, negotiationOf(c, m.negotiationId))) people.add(uid);
   // A request that hands a message to its owner's agent is the owner's alone, but making it, ending it or deleting it puts
   // `handedTo` on that message or takes it off, and everyone who reads the message holds that.
   const handed = m.assist?.kind === 'settle' && s.messages.find((v) => v.id === m.assist.targetId);

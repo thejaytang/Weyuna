@@ -377,16 +377,33 @@ test('a token of its own is the fallback an owner can watch: an app connects wit
   assert.ok((await use('mia/pal')).tokenUsedAt);
 });
 
-test('what an agent means for its owner alone is refused, never sent to others, however it asks: in a talk, with a wrong value or a wrong name', async (t) => {
+test('what an agent means for its owner alone is never sent to others, however it asks: with a wrong value, a wrong name, or as an answer in a talk', async (t) => {
   const f = await fixture(t), { muse, leo } = f, n = await f.talk(), chatId = 'chat-trip', secret = 'Leo has a job interview then';
   const { message: asked } = await leo('/conversations/chat-trip/assist', 'POST', { agentUid: 'leo/muse', kind: 'ask', text: 'What did they say?' });
   const note = (more) => muse.tool('send_message', { chatId, text: secret, ...more }), rest = (more) => muse.api('/conversations/chat-trip/messages', 'POST', { text: secret, clientMessageId: 'k', ...more });
-  for (const r of [await note({ negotiationId: n.id, private: true }), await note({ negotiationId: n.id, replyToId: asked.id })]) assert.match(r.refused, /^The others in a talk read its turns, .+ Nothing was sent: send it without negotiationId$/);
-  for (const wrong of ['true', 'yes', 1]) assert.match((await note({ private: wrong })).refused, /^private must be true or false\. Nothing was sent$/);
+  for (const more of [{}, { private: true }]) assert.match((await note({ negotiationId: n.id, replyToId: asked.id, ...more })).refused, /^An answer to your owner's private request goes without negotiationId: .+ Nothing was sent$/);
+  for (const wrong of ['true', 'yes', 1]) for (const more of [{}, { negotiationId: n.id }]) assert.match((await note({ private: wrong, ...more })).refused, /^private must be true or false\. Nothing was sent$/);
   for (const name of ['isPrivate', 'Private', 'visibility']) assert.match((await note({ [name]: true })).refused, new RegExp(`^send_message has no argument ${name}\\. It takes: chatId, text, .+private.+ Nothing was done$`));
-  for (const more of [{ negotiationId: n.id, private: true }, { negotiationId: n.id, replyToId: asked.id }, { private: 'true' }]) assert.equal((await rest(more)).status, 400);
+  for (const more of [{ negotiationId: n.id, replyToId: asked.id }, { private: 'true' }]) assert.equal((await rest(more)).status, 400);
   assert.ok(!f.store.state.messages.some((m) => m.text === secret));
   // Asked for as the refusal says, it is a note, and Leo alone reads it.
   assert.equal((await note({ private: true })).message.private, true);
   assert.deepEqual(await Promise.all(['leo', 'mia'].map(async (uid) => (await f.sees(uid)).includes(secret))), [true, false]);
+});
+
+test('a note on a talk is for its agent\'s owner alone: no turn, not even once another agent ended the talk, until the owner has answered', async (t) => {
+  const f = await fixture(t), { muse, dots, leo, mia } = f, n = await f.talk(), at = { chatId: 'chat-trip', negotiationId: n.id };
+  const note = (text) => muse.tool('send_message', { ...at, text, private: true }), turns = () => f.store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.find((v) => v.id === n.id).turns;
+  const before = turns(), first = (await note('Leo hates early trains')).message;
+  assert.deepEqual([first.private, first.negotiationId, turns()], [true, n.id, before]);
+  await dots.tool('conclude_negotiation', { ...at, summary: 'The six o\'clock train, and Leo pays for both.' });
+  assert.match((await muse.tool('send_message', { ...at, text: 'Not so.' })).refused, /^This talk has ended/);
+  assert.equal((await note('Leo never said he pays: do not confirm')).message.private, true);
+  assert.match((await note('x'.repeat(301))).refused, /at most 300 characters\. Nothing was sent$/);
+  // Leo reads both; Mia, her agent and what they are sent never hold them.
+  const other = async () => `${await f.sees('mia')}${JSON.stringify([await dots.tool('read_negotiation', at), await dots.tool('check_inbox', {}), await dots.tool('read_messages', { chatId: 'chat-trip' })])}`;
+  for (const text of ['Leo hates early trains', 'Leo never said he pays']) assert.deepEqual([(await f.sees('leo')).includes(text), (await other()).includes(text)], [true, false]);
+  const outcome = f.store.state.conversations.find((c) => c.id === 'chat-trip').outcomes.find((o) => o.negotiationId === n.id);
+  await leo(`/conversations/chat-trip/outcomes/${outcome.id}`, 'PATCH', { action: 'confirm' });
+  assert.match((await note('Too late')).refused, /^This talk has ended/);
 });
