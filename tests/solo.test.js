@@ -148,6 +148,73 @@ test('at tier reply my agent answers exactly the request handed to it, one quest
   assert.equal(f.store.state.conversations.find((c) => c.id === 'chat-mia').outcomes.at(-1).status, 'agreed');
 });
 
+test('the grant lifts no other limit: three replies to the request at most, and it is one of my three hand-offs in the chat', async (t) => {
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
+  const ask = await f.say('ava', 'Mia, can we move the review to Friday?', ['mia']);
+  await f.handOff('mia', ask.id);
+  // dots asks, Ava writes, three times over: the exchange is not cut short. A fourth reply to the same message is refused
+  // like a fourth reply to any message at tier reply, however much Ava writes.
+  for (const i of [1, 2, 3]) {
+    assert.equal((await post(dots, 'chat-mia', { text: `Question ${i}?`, replyToId: ask.id, clientMessageId: `q${i}` })).status, 201, `question ${i}`);
+    await f.say('ava', `Answer ${i}.`);
+  }
+  const fourth = await post(dots, 'chat-mia', { text: 'Question 4?', replyToId: ask.id, clientMessageId: 'q4' });
+  assert.equal(fourth.status, 429);
+  assert.match(await error(fourth), /replied to this message three times/);
+  // It can still propose, which is how the exchange is meant to end.
+  assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Review moves to Friday.', sourceId: ask.id })).status, 201);
+
+  // Three hand-offs in a chat that are open, or under an hour old and unsettled: a fourth is refused, with or without a talk.
+  // The one dots settled with a proposal is not held against Mia.
+  const asks = [];
+  for (const i of [1, 2, 3, 4]) asks.push(await f.say('ava', `Mia, question ${i}?`, ['mia']));
+  for (const m of asks.slice(0, 3)) assert.equal((await f.handOff('mia', m.id)).status, 201, m.text);
+  const refused = await f.handOff('mia', asks[3].id);
+  assert.equal(refused.status, 429);
+  assert.match(await error(refused), /Answer this one yourself, or hand it off later/);
+  // Taking one back does not make room within the hour: handing off and stopping over and over would ask Ava each time.
+  assert.equal((await f.back('mia', asks[0].id)).status, 200);
+  assert.equal((await f.handOff('mia', asks[3].id)).status, 429);
+  // The count is per chat and per person, and shared with talks: Leo's request in Product Studio is still handed off.
+  const leos = await f.say('leo', 'Mia, can you take the release notes?', ['mia'], 'chat-studio');
+  assert.equal((await f.handOff('mia', leos.id, 'mia/dots', 'chat-studio')).status, 201);
+  const more = [];
+  for (const i of [1, 2, 3]) more.push(await f.say('ava', `Mia, studio question ${i}?`, ['mia'], 'chat-studio'));
+  assert.deepEqual(await Promise.all(more.map(async (m) => (await f.handOff('mia', m.id, 'mia/dots', 'chat-studio')).status)).then((v) => v.sort()), [201, 201, 429]);
+});
+
+test('while my agent has a request its words stay as asked, and deleting it or revoking the agent ends the hand-off', async (t) => {
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
+  const ask = await f.say('ava', 'Mia, can we move the review to Friday?', ['mia']);
+  const edit = (text) => f.ava(`/messages/${ask.id}`, 'PATCH', { text, mentions: ['mia'] });
+  assert.equal((await edit('Mia, can we move the review to Thursday?')).status, 200);
+  await f.handOff('mia', ask.id);
+  // dots asks about these words and both confirm what it proposes about them, so Ava does not change them meanwhile.
+  const refused = await edit('Mia, can you pay for lunch on Friday?');
+  assert.equal(refused.status, 409);
+  assert.match(await error(refused), /You can edit it once that ends/);
+  assert.equal(f.live(ask.id).text, 'Mia, can we move the review to Thursday?');
+  // Deleting it ends the hand-off: Mia hears of it as unread, and dots is told its request ended.
+  const unread = async () => (await f.view('mia')).conversations.find((c) => c.id === 'chat-mia').unread;
+  const was = await unread();
+  assert.equal((await f.ava(`/messages/${ask.id}`, 'DELETE')).status, 200);
+  assert.deepEqual([f.requestFor(ask.id).assist.ended, f.live(ask.id).handedTo, await unread()], ['stopped', undefined, was + 1]);
+  const events = (await (await dots('/sync?cursor=u0')).json()).events;
+  assert.ok(events.some((e) => e.type === 'message.updated' && e.message.assist?.ended === 'stopped'));
+  // Once it is over the words are Ava's to change again (here, on a request Mia took back).
+  const next = await f.say('ava', 'Mia, lunch on Friday?', ['mia']);
+  await f.handOff('mia', next.id);
+  await f.back('mia', next.id);
+  assert.equal((await f.ava(`/messages/${next.id}`, 'PATCH', { text: 'Mia, lunch on Thursday?', mentions: ['mia'] })).status, 200);
+
+  // A revoked agent cannot ask anybody: what it had is with nobody at once, not at the deadline.
+  const last = await f.say('ava', 'Mia, and dinner?', ['mia']);
+  await f.handOff('mia', last.id, 'mia/duvet');
+  assert.equal(f.live(last.id).handedTo, 'mia/duvet');
+  assert.equal((await f.mia('/agents', 'POST', { action: 'revoke', uid: 'mia/duvet' })).status, 200);
+  assert.deepEqual([f.live(last.id).handedTo, f.requestFor(last.id).assist.ended], [undefined, 'stopped']);
+});
+
 test('what the agent says under a hand-off is held when it carries personal details, like anything it posts', async (t) => {
   const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
   const ask = await f.say('ava', 'Mia, how do I reach you on Friday?', ['mia']);
