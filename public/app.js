@@ -721,14 +721,20 @@ function attachmentMarkup(attachment) {
     return `<a class="message-attachment" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></a>`;
   }
   // The file name already ends in its type, so the line under it is only the size, as in the composer.
+  return fileChip(`href="${escapeHtml(attachment.url)}" download="${name}"`, 'file', attachment.name, formatSize(attachment.size));
+}
+
+// A file as a chip: a link that downloads it, or (in a chat's details) a button that jumps to its message.
+function fileChip(attributes, symbol, name, line) {
+  const tag = attributes.startsWith('href') ? 'a' : 'button';
   return `
-    <a class="message-attachment file-attachment" href="${escapeHtml(attachment.url)}" download="${name}">
-      <span class="file-attachment-icon">${icon('file')}</span>
+    <${tag} class="message-attachment file-attachment" ${attributes}>
+      <span class="file-attachment-icon">${icon(symbol)}</span>
       <span class="file-attachment-copy">
-        <strong>${name}</strong>
-        <small>${escapeHtml(formatSize(attachment.size))}</small>
+        <strong>${escapeHtml(name)}</strong>
+        <small>${escapeHtml(line)}</small>
       </span>
-    </a>`;
+    </${tag}>`;
 }
 
 function readTicks(message) {
@@ -1413,6 +1419,18 @@ function renderDetails() {
       (attachment) =>
         attachment.type.startsWith('image/') && servedUrl(attachment.url),
     );
+  // The other files, newest first, each with who sent it and when. A file downloads as in its bubble; a voice note or a video
+  // jumps to its message instead, where it plays: twenty players in a narrow pane would be heavy.
+  const files = conversationMessages(conversation.id).flatMap((m) => (m.attachments || [])
+    .filter((a) => !a.type.startsWith('image/') && servedUrl(a.url)).map((a) => [m, a])).reverse();
+  const fileRow = ([m, a]) => {
+    const line = `${shortByline(m)} · ${formatListTime(m.createdAt)}`;
+    if (/^(audio|video)\//.test(a.type)) {
+      const audio = a.type.startsWith('audio/');
+      return fileChip(`data-jump-message="${escapeHtml(m.id)}"`, audio ? 'mic' : 'video', audio ? t('Voice message') : a.name, line);
+    }
+    return fileChip(`href="${escapeHtml(a.url)}" download="${escapeHtml(a.name)}"`, 'file', a.name, `${formatSize(a.size)} · ${line}`);
+  };
   // Only what the header, the agent strip and the chat menu do not already show: who this is, shared images, and a group's members.
   // No count beside Members (the header says how many) or beside images that are all on screen.
   // A channel's readers are its subscribers, counted in the header; listing the few people known here would contradict that.
@@ -1434,6 +1452,10 @@ function renderDetails() {
       <div class="details-section-title"><h4>${t("Shared media")}</h4>${sharedImages.length > 6 ? `<span>${sharedImages.length}</span>` : ''}</div>
       <div class="shared-media">${sharedImages.slice(0, 6).map((attachment) =>
         `<a class="shared-media-item" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" /></a>`).join('')}</div>
+    </section>` : ''}
+    ${files.length ? `<section class="details-section">
+      ${sharedImages.length ? `<div class="details-section-title"><h4>${t('Files')}</h4></div>` : ''}
+      <div class="details-files">${files.map(fileRow).join('')}</div>
     </section>` : ''}
     ${members.length ? `<section class="details-section">
       <div class="details-section-title"><h4>${t("Members")}</h4></div>
@@ -3404,6 +3426,13 @@ function bindStaticEvents() {
   });
 
   elements.details.addEventListener('click', (event) => {
+    // A voice note or a video: the pane steps aside for its message, which it would cover.
+    const jump = event.target.closest('[data-jump-message]');
+    if (jump) {
+      app.detailsOpen = false;
+      renderDetails();
+      return void jumpToMessage(jump.dataset.jumpMessage);
+    }
     const actionButton = event.target.closest('[data-details-action]');
     if (!actionButton) return;
     if (actionButton.dataset.detailsAction === 'close') {

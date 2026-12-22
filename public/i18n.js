@@ -43,7 +43,7 @@ export const zh = {
   'Close details': '关闭详情', Search: '搜索', Call: '通话',
   Username: '用户名', Members: '成员',
   None: '无',
-  'Shared media': '聊天中的图片', ' (you)': '（我）',
+  'Shared media': '聊天中的图片', Files: '文件', ' (you)': '（我）',
   'Mute notifications': '消息免打扰', 'Unmute notifications': '恢复消息通知', 'Pin conversation': '置顶聊天', 'Unpin conversation': '取消置顶',
   'Archive conversation': '归档聊天', 'Conversation archived': '聊天已归档', Create: '新建',
   Direct: '私聊', Group: '群聊', Channel: '频道', 'Create group': '创建群聊', 'Create channel': '创建频道', 'Group created': '群聊已创建', 'Channel created': '频道已创建',

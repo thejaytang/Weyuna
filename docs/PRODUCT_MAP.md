@@ -97,6 +97,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 - Name, @handle and description.
 - Shared images, when there are any.
+- The chat's other files, when there are any, newest first, with size, sender and time. A file downloads, as in its bubble; a voice note or a video closes the pane and jumps to its message, where it plays.
 - A group's members with presence.
 
 ### 3.5 New conversation
