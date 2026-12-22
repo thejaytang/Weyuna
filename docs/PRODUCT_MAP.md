@@ -77,7 +77,8 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 - Identity, presence, call, search, and menu controls. A direct chat's header shows the other person's status, who answers for them and, once measured, how fast.
 - Agent strip, only where an agent reads the chat, something is agreed or I can change something: who reads (on a phone too, with the buttons wrapping below), **Ask {agent}** (or **Catch up on n new** when others wrote n messages since I last read), **Agreed (n)**, and **Change** (choose my agents; as group owner, allow away answers). A join request replaces it with Accept and Decline; my own request waits as "Waiting for Ava Chen to approve dots".
-- "Waiting for you to confirm" strip: shown while that card is scrolled out of view; View jumps to it.
+- A chat opens with its latest 100 messages drawn. Earlier ones are drawn as I scroll up, a screen ahead, and whatever points at an earlier message (a reply quote, a search hit, a saved message, an Agreed entry, a file in the details, View on the strip below) draws it first.
+- "Waiting for you to confirm" strip: shown while that card is scrolled out of view, or further up than what is drawn; View jumps to it.
 - Day separators and incoming/outgoing bubbles.
 - Reply preview with jump to source.
 - Forwarded-source attribution ("Forwarded from you" to me) and destination picker; forwarding opens the target chat on the copy.
