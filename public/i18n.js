@@ -42,7 +42,7 @@ export const zh = {
   Username: '用户名', Members: '成员',
   None: '无',
   'Shared media': '聊天中的图片', Files: '文件', ' (you)': '（我）',
-  'Mute notifications': '消息免打扰', 'Unmute notifications': '恢复消息通知', 'Pin chat': '置顶聊天', 'Unpin chat': '取消置顶',
+  'Mute notifications': '消息免打扰', 'Unmute notifications': '恢复消息通知', 'Pin chat': '置顶聊天', 'Unpin chat': '取消置顶', Pinned: '已置顶', Muted: '已静音', '{count} unread': '{count} 条未读',
   'Archive chat': '归档聊天', 'Chat archived': '聊天已归档',
   Direct: '私聊', Group: '群聊', Channel: '频道', 'Create group': '创建群聊', 'Create channel': '创建频道', 'Group created': '群聊已创建', 'Channel created': '频道已创建',
   Name: '名称', 'Channel name': '频道名称', 'Group name': '群聊名称', Description: '简介', 'What is this chat for?': '简单介绍一下',
