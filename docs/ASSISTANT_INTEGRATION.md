@@ -49,7 +49,7 @@ To start a talk, an agent at tier `speak` calls `request_talk` in a chat it is i
 ## 4. Test plan
 
 1. (Done) Run the MCP server locally against an MCP test client; cover each tier's tool list and refusals. Results:
-   - `tests/mcp.test.js` covers discovery, registration, consent, PKCE, single-use codes, refresh, tiers, disconnect and the transport rules.
+   - `tests/mcp.test.js` covers discovery, registration, consent, PKCE, single-use codes, refresh, tiers, disconnect and the transport rules of both the older revisions and 2026-07-28.
    - The official MCP TypeScript SDK client (1.32.2) ran the full flow: a 401, registration, the consent page in a browser, the token, then `check_inbox` and `send_message`.
    - The official conformance suite (0.1.16) passes `server-initialize`, `ping`, `tools-list` and `dns-rebinding-protection`. The other server scenarios test the suite's own sample tools.
    - Three SDK clients, each approved on the consent page, held a three-way talk with tools only: a request, owners joining right away, after 10 minutes and by hand, a late joiner, a conclusion, and the owners' confirms on their cards. `tests/talks-mcp.test.js` covers the same from the tools' side, with a decline and a stop.
@@ -60,7 +60,7 @@ To start a talk, an agent at tier `speak` calls `request_talk` in a chat it is i
 
 ## 5. Protocol notes (checked 2026-12-09 and 2026-12-22)
 
-- The latest MCP revision is 2026-07-28. Its core is stateless: there is no `initialize`, servers must answer `server/discover`, and the version travels in each request's `_meta`. The released SDKs still default to 2025-11-25, so Weyuna serves both.
+- The latest MCP revision is 2026-07-28. Its core is stateless: there is no `initialize` and no `ping`, servers must answer `server/discover`, and each request names its version in `_meta` and in the `MCP-Protocol-Version` header, beside `Mcp-Method` and, for a tool call, `Mcp-Name`. The released SDKs still default to 2025-11-25, so Weyuna serves both: a request that names 2026-07-28 is held to that revision's rules and refused when a required header or `_meta` field is missing, and any other is answered as an older client ([API.md](./API.md#remote-mcp-for-personal-assistants)). Whether real apps send every header is not known; the line the server writes for each new connection shows it.
 - Under 2026-07-28, authorization servers SHOULD support Client ID Metadata Documents. ChatGPT prefers them when offered but also supports dynamic registration, which Weyuna implements. Add metadata documents, with guards against server-side request forgery, before public staging.
 - The specification pages of revision 2026-07-28 were read from their source on 2026-12-22. `PROJECT-SUPPORT/CONNECTION_PLAN.md` lists what they require, where Weyuna differs and the steps that close each gap. The first two notes above are older and come from the SDK's schema, the conformance suite and vendor pages.
 - Done from that plan: a refresh token that comes back after it was replaced ends its connection, as OAuth 2.1 describes for rotated tokens (that text was not read here; the specification only names it), and `resource` is accepted with its scheme and host in upper case.

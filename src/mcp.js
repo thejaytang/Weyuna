@@ -6,6 +6,9 @@ import { accessible, actor, agentConversation, agentSend, concludeNegotiation, d
   outcomesFor, participants, readNegotiation, secret, summary, tierOf, inviteWithRequest } from './agents.js';
 
 export const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
+// 2026-07-28 has no handshake: each request names its version, in a header and in its _meta. The revisions before it open
+// with initialize, and only they can be agreed on there.
+const MODERN = VERSIONS[0], HANDSHAKE = VERSIONS.slice(1), META = 'io.modelcontextprotocol/';
 const SERVER_INFO = { name: 'weyuna', title: 'Weyuna', version: '0.6.0' };
 const SCOPE = 'agent';
 const ACCESS_TTL = 3_600_000, REFRESH_TTL = 30 * 86_400_000, CODE_TTL = 60_000, CLIENT_LIMIT = 200;
@@ -50,6 +53,8 @@ const grants = (store) => (store.state.oauth ||= { clients: [], tokens: [] });
 // upper case is accepted as well. The path is compared as written.
 const lowerHost = (uri) => uri.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, (m) => m.toLowerCase());
 const otherResource = (p, origin) => p.has('resource') && lowerHost(p.get('resource')) !== lowerHost(`${origin}/mcp`);
+// How an accepted request named the resource, for the line a new connection is logged with.
+const resourceForm = (p, origin) => (!p.has('resource') ? 'none' : p.get('resource') === `${origin}/mcp` ? 'exact' : 'upper-case');
 // A refresh token is two parts: the first stays the same for as long as its grant is renewed, the second is new each time.
 // So a token that was already replaced can be told from a stranger's guess without keeping every token ever issued.
 const grantPart = (token) => /^([\w-]{22})\.[\w-]{43}$/.exec(token)?.[1];
@@ -136,7 +141,8 @@ export async function decide(store, owner, input, origin) {
   if (a.demo) await store.commit('agent.changed', () => { a.demo = false; return { uid: a.uid }; });
   const code = secret(), codes = (store.oauthCodes ||= new Map()), now = Date.now();
   for (const [k, v] of codes) if (v.expires < now) codes.delete(k);
-  codes.set(digest(code), { clientId: r.client.client_id, redirectUri: r.redirectUri, challenge: r.challenge, agentUid: a.uid, expires: now + CODE_TTL });
+  codes.set(digest(code), { clientId: r.client.client_id, redirectUri: r.redirectUri, challenge: r.challenge, agentUid: a.uid, expires: now + CODE_TTL,
+    resource: resourceForm(new URLSearchParams(input.query), origin) });
   return { redirect: r.back({ code }) };
 }
 
@@ -151,7 +157,7 @@ export async function token(store, body, authorization, origin) {
   if (!client || (client.secretHash && digest(given || '') !== client.secretHash)) throw oauthError(401, 'invalid_client', 'Unknown client or wrong secret');
   if (otherResource(p, origin)) throw oauthError(400, 'invalid_target', `resource must be ${origin}/mcp`);
   const now = Date.now(), presented = p.get('refresh_token') || '';
-  let agentUid, used = null;
+  let agentUid, used = null, asked;
   if (p.get('grant_type') === 'authorization_code') {
     const key = digest(p.get('code') || ''), c = store.oauthCodes?.get(key);
     store.oauthCodes?.delete(key);
@@ -160,6 +166,7 @@ export async function token(store, body, authorization, origin) {
       throw oauthError(400, 'invalid_grant', 'The code is invalid, expired, already used or does not match');
     }
     agentUid = c.agentUid;
+    asked = `${c.resource}/${resourceForm(p, origin)}`;
   } else if (p.get('grant_type') === 'refresh_token') {
     const hash = digest(presented), live = (t) => t.clientId === client.client_id && Date.parse(t.expiresAt) > now;
     const known = g.tokens.find((t) => t.hash === hash && t.kind === 'refresh');
@@ -191,7 +198,10 @@ export async function token(store, body, authorization, origin) {
   if (used) {
     issue();
     await store.persist();
-  } else await store.commit('oauth.changed', issue);
+  } else {
+    await store.commit('oauth.changed', issue);
+    (store.resourceAsked ||= new Map()).set(digest(part), asked);
+  }
   return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL / 1000, refresh_token: refresh, scope: SCOPE };
 }
 
@@ -199,6 +209,30 @@ export async function token(store, body, authorization, origin) {
 export const connectionsOf = (s, uid) => [...new Map((s.oauth?.tokens || []).filter((t) => t.agentUid === uid && t.kind === 'refresh' &&
   Date.parse(t.expiresAt) > Date.now()).map((t) => [t.clientId, { clientId: t.clientId, since: t.grantedAt,
   name: s.oauth.clients.find((c) => c.client_id === t.clientId)?.client_name ?? 'Removed client' }])).values()];
+
+// One line the first time a connection reaches /mcp, and one more the first time it is refused for the way it speaks the
+// protocol: what a trial needs to tell which revision an app uses, how it named itself and whether it sends what that
+// revision requires. Nothing a person or an agent wrote is in it and no token; what the app says of itself is quoted and
+// cut short. `resource` is how the authorization and the token request named it, on the first line after connecting.
+// Kept in memory only, so each connection is seen once more after a restart. Returns null when there is no news.
+export function connectionLine(store, a, headers, m, answer) {
+  const bearer = /^Bearer (\S+)$/.exec(headers.authorization || '')?.[1] ?? '';
+  const t = store.state.oauth?.tokens.find((v) => v.kind === 'access' && v.hash === digest(bearer));
+  const key = `${a.uid} ${t ? t.grant ?? `${t.clientId} ${t.grantedAt}` : a.hash} ${answer}`, seen = (store.connectionsSeen ||= new Set());
+  if (seen.has(key)) return null;
+  if (seen.size >= 5000) seen.clear();
+  seen.add(key);
+  const quote = (value) => JSON.stringify(String(value ?? 'none').replace(/[\p{C}\p{Z}]/gu, ' ').slice(0, 60));
+  const client = t && store.state.oauth.clients.find((c) => c.client_id === t.clientId);
+  const info = m?.params?._meta?.[`${META}clientInfo`] ?? m?.params?.clientInfo;
+  const resource = store.resourceAsked?.get(t?.grant);
+  store.resourceAsked?.delete(t?.grant);
+  return [`MCP connection: agent=${a.uid}`, ...(t ? ['via=oauth', `app=${quote(client?.client_name)}`, 'identified=registration',
+    `returns=${[...new Set((client?.redirect_uris || []).map((u) => new URL(u).host))].join(',') || 'none'}`, ...(resource ? [`resource=${resource}`] : [])] : ['via=pasted-token']),
+  `version=${quote(headers['mcp-protocol-version'])}`, `meta=${quote(m?.params?._meta?.[`${META}protocolVersion`])}`,
+  `client=${quote(info ? `${info.name} ${info.version}` : null)}`, `method=${quote(m?.method)}`,
+  `headers=${['mcp-method', 'mcp-name'].filter((h) => headers[h] !== undefined).join(',') || 'none'}`, `answer=${answer}`].join(' ');
+}
 
 // --- MCP ---------------------------------------------------------------------------------------------------------
 
@@ -289,26 +323,55 @@ const RANK = { reply: 0, speak: 1, contact: 2 };
 const toolsFor = (a) => TOOLS.filter((t) => RANK[t.tier] <= RANK[tierOf(a)]);
 
 const fail = (id, code, message, data) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message, ...(data ? { data } : {}) } });
+// A refusal that 2026-07-28 gives an HTTP status of its own: the server answers with that status and this JSON-RPC error.
+const refuse = (status, id, code, message, data) => Object.assign(new HttpError(status, message), { body: fail(id, code, message, data) });
+// A name that does not fit a header travels as =?base64?...?= and is compared decoded.
+const decoded = (value) => (/^=\?base64\?.*\?=$/.test(value) ? Buffer.from(value.slice(9, -2), 'base64').toString() : value);
 
 // One JSON-RPC message from an authenticated agent. Stateless: nothing depends on an earlier initialize.
-// Returns null for notifications and responses, which get 202.
-export async function handleMcp(store, a, m, origin) {
+// Returns null for notifications and responses, which get 202. A request that names 2026-07-28 is held to that revision:
+// its headers must be there and say what the body says, and what it refuses has a status of its own (thrown, see refuse).
+// Anything else is an older client and is answered as before.
+export async function handleMcp(store, a, m, origin, headers = {}) {
+  const id = m?.id, meta = m?.params?._meta, named = meta?.[`${META}protocolVersion`], sent = headers['mcp-protocol-version'];
+  // A header that is sent must say what the body says, whatever the version: something on the way may have acted on it.
+  const same = (header, value, read = (v) => v) => {
+    const given = headers[header.toLowerCase()];
+    if (given !== undefined && read(given) !== value) throw refuse(400, id, -32020, `Header mismatch: ${header} header value '${given}' does not match body value '${value}'`);
+  };
+  same('Mcp-Method', m?.method);
+  if (named !== undefined) same('MCP-Protocol-Version', named);
+  const version = named ?? sent;
+  if (version !== undefined && !VERSIONS.includes(version)) throw refuse(400, id, -32022, 'Unsupported protocol version', { supported: VERSIONS, requested: version });
   if (m?.jsonrpc !== '2.0' || typeof m.method !== 'string') return m?.jsonrpc === '2.0' && ('result' in m || 'error' in m) ? null : fail(m?.id, -32600, 'Invalid request');
   if (m.id === undefined) return null;
-  const requested = m.params?._meta?.['io.modelcontextprotocol/protocolVersion'];
-  if (requested !== undefined && !VERSIONS.includes(requested)) return fail(m.id, -32602, 'Unsupported protocol version', { supported: VERSIONS, requested });
-  // 2026-07-28 results name the server in _meta; earlier clients expect bare results (a ping answers exactly {}).
-  const modern = requested === '2026-07-28' || m.method === 'server/discover';
-  const ok = (id, result) => ({ jsonrpc: '2.0', id, result: modern ? { ...result, _meta: { 'io.modelcontextprotocol/serverInfo': SERVER_INFO } } : result });
+  const modern = version === MODERN, call = m.method === 'tools/call';
+  if (call) same('Mcp-Name', m.params?.name, decoded);
+  if (modern) {
+    const missing = ['MCP-Protocol-Version', 'Mcp-Method', ...(call ? ['Mcp-Name'] : [])].find((header) => headers[header.toLowerCase()] === undefined);
+    if (missing) throw refuse(400, id, -32020, `Header mismatch: the ${missing} header is missing`);
+    const capabilities = meta?.[`${META}clientCapabilities`];
+    if (named === undefined || !capabilities || typeof capabilities !== 'object' || Array.isArray(capabilities)) {
+      throw refuse(400, id, -32602, `Invalid params: _meta must carry ${META}protocolVersion and ${META}clientCapabilities`);
+    }
+  }
+  // 2026-07-28 results say they are complete and name the server; the lists also say how long they may be kept, and for
+  // whom. Earlier clients expect bare results (a ping answers exactly {}). server/discover exists only in the new shape.
+  const shaped = modern || m.method === 'server/discover';
+  const ok = (result, cache) => ({ jsonrpc: '2.0', id, result: shaped ? { resultType: 'complete', ...result, ...cache, _meta: { [`${META}serverInfo`]: SERVER_INFO } } : result });
   const capabilities = { tools: { listChanged: false } };
-  switch (m.method) {
+  // 2026-07-28 has no handshake and no ping: there they are methods this server does not have.
+  switch (modern && ['initialize', 'ping'].includes(m.method) ? '' : m.method) {
     case 'initialize': {
       const v = m.params?.protocolVersion;
-      return ok(m.id, { protocolVersion: VERSIONS.includes(v) ? v : VERSIONS[1], capabilities, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS });
+      return ok({ protocolVersion: HANDSHAKE.includes(v) ? v : HANDSHAKE[0], capabilities, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS });
     }
-    case 'server/discover': return ok(m.id, { supportedVersions: VERSIONS, capabilities, instructions: INSTRUCTIONS });
-    case 'ping': return ok(m.id, {});
-    case 'tools/list': return ok(m.id, { tools: toolsFor(a).map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations })) });
+    // The same for everyone, so anyone may keep it for an hour.
+    case 'server/discover': return ok({ supportedVersions: VERSIONS, capabilities, instructions: INSTRUCTIONS }, { ttlMs: 3_600_000, cacheScope: 'public' });
+    case 'ping': return ok({});
+    // The list follows the agent's tier, which its owner may change at any time: kept for a minute, and only for this caller.
+    case 'tools/list': return ok({ tools: toolsFor(a).map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations })) },
+      { ttlMs: 60_000, cacheScope: 'private' });
     case 'tools/call': {
       const tool = toolsFor(a).find((t) => t.name === m.params?.name), args = m.params?.arguments ?? {};
       if (!tool) {
@@ -320,12 +383,14 @@ export async function handleMcp(store, a, m, origin) {
       if (!args || typeof args !== 'object' || Array.isArray(args)) return fail(m.id, -32602, 'arguments must be an object');
       try {
         const result = await tool.run(store, a, args, origin);
-        return ok(m.id, { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result, isError: false });
+        return ok({ content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result, isError: false });
       } catch (error) {
         if (!(error instanceof HttpError)) throw error;
-        return ok(m.id, { content: [{ type: 'text', text: error.message }], isError: true });
+        return ok({ content: [{ type: 'text', text: error.message }], isError: true });
       }
     }
-    default: return fail(m.id, -32601, `Method not found: ${m.method}`);
+    default:
+      if (modern) throw refuse(404, id, -32601, `Method not found: ${m.method}`);
+      return fail(m.id, -32601, `Method not found: ${m.method}`);
   }
 }
