@@ -136,3 +136,20 @@ test('someone who asked for the person is not reached by what the agent wrote be
   // What it wrote to someone else goes out as before, and hers can be discarded.
   assert.deepEqual([(await send(toLeo)).status, (await send(toAva[0], 'discard')).status], [200, 200]);
 });
+
+test('nobody else learns that someone keeps an agent away, not by what the server notes on their messages: a mention of it looks the same from them as from anyone', async (t) => {
+  const f = await fixture(t), dots = await f.token('mia', 'dots');
+  await f.ask('ava', 'chat-studio', 'mia/dots');
+  const [hers, his] = [await f.say('ava', 'chat-studio', 'dots, any news?', { mentions: ['mia/dots'] }), await f.say('noah', 'chat-studio', 'dots, any news?', { mentions: ['mia/dots'] })];
+  const alike = ({ id, seq, senderId, createdAt, ...m }) => m;
+  for (const who of ['leo', 'nina', 'mia', 'noah']) {
+    const { messages } = await f.view(who), [a, b] = [hers, his].map(({ id }) => alike(messages.find((m) => m.id === id)));
+    assert.deepEqual(a, b, who);
+  }
+  assert.deepEqual(alike(hers), alike(his), 'nor by what the request that sends it is answered');
+  // An answer given for an absent owner still says so to whoever reads it.
+  const question = await f.say('ava', 'chat-mia', 'Are you in on Friday?');
+  const reply = (await f.post(dots, 'chat-mia', { text: 'She is.', replyToId: question.id })).body.message;
+  const seen = (await f.view('ava')).messages;
+  assert.deepEqual([seen.find((m) => m.id === reply.id).text, seen.find((m) => m.id === question.id).delivery], ['She is.', { 'mia/dots': 'delegation_candidate' }]);
+});

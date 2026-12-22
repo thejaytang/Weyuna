@@ -638,8 +638,11 @@ export class Store {
   setting(uid, key) { return (uid === this.state.currentUserId ? this.state.settings : this.state.preferences?.[uid])?.[key]; }
 
   // A stored file is fetched by URL, which is computed here and never saved: the route checks access on every use.
-  humanMessage({ signature, clientMessageId, ...m }, uid = this.viewer) {
-    return { ...m, savedBy: (m.savedBy || []).filter((id) => id === uid),
+  // What each agent made of a message (`delivery`) is not for the chat: "context" on one that mentions an agent would tell
+  // everyone that its sender keeps that agent away. Only an answer they can read says that it was given for an absent owner.
+  humanMessage({ signature, clientMessageId, delivery, ...m }, uid = this.viewer, answeredBy = []) {
+    const away = answeredBy.filter((a) => delivery?.[a] === 'delegation_candidate');
+    return { ...m, ...(away.length && { delivery: Object.fromEntries(away.map((a) => [a, delivery[a]])) }), savedBy: (m.savedBy || []).filter((id) => id === uid),
       attachments: (m.attachments || []).map((a) => a.stored ? { ...a, url: `/api/messages/${m.id}/files/${a.id}` } : a) };
   }
 
@@ -745,6 +748,8 @@ export class Store {
     const chats = new Map(conversations.map((c) => [c.id, c]));
     const messages = s.messages.filter((m) => chats.has(m.conversationId) && (!m.privateTo || (m.privateTo === uid && !m.deleted)) &&
       mayRead(s, chats.get(m.conversationId), m, uid));
+    const answers = new Map();
+    for (const m of messages) if (m.replyToId && m.senderId.includes('/')) answers.set(m.replyToId, [...(answers.get(m.replyToId) ?? []), m.senderId]);
     // Agents I may meet: senders I can read, agents open in my chats, and the parties of talks I take part in.
     // The agents I keep away are mine alone to see; I hold a row for each, so I can always open it and undo that.
     const kept = keptBy(s, uid).map(({ uid, chatId, stopped }) => ({ uid, ...(chatId && { chatId }), ...(stopped && { stopped }) }));
@@ -761,7 +766,7 @@ export class Store {
       })),
       delegate: s.delegates[uid] || null,
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
-      messages: messages.map((m) => this.humanMessage(m, uid)),
+      messages: messages.map((m) => this.humanMessage(m, uid, answers.get(m.id))),
       calls: s.calls.filter((v) => chats.has(v.conversationId)), settings: this.preferences(uid) };
   }
 
