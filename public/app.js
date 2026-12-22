@@ -1552,6 +1552,10 @@ function jumpToMessage(messageId) {
   drawBack((indexed().byChat.get(app.activeConversationId) || []).indexOf(messageById(messageId)));
   const target = element(`message-${messageId}`);
   if (!target) return;
+  // Whoever is taken up to a message has left the latest one before the glide starts: the box finding its size meanwhile, as
+  // when a phone opens the chat for this, must not pull them back to it.
+  const scroller = elements.messageScroller, at = target.getBoundingClientRect(), view = scroller.getBoundingClientRect();
+  app.atLatest = scroller.scrollHeight - scroller.scrollTop - (at.top + at.height / 2 - view.top) - view.height / 2 < 120;
   target.scrollIntoView({ behavior: 'smooth', block: 'center' });
   target.classList.remove('is-highlighted');
   requestAnimationFrame(() => target.classList.add('is-highlighted'));
