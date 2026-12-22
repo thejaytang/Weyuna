@@ -261,10 +261,12 @@ test('a new connection is told to people; renewing its tokens is saved and tells
   const renewed = await (await form({ grant_type: 'refresh_token', refresh_token: first.refresh_token, client_id: id })).json();
   assert.ok(renewed.access_token && renewed.refresh_token !== first.refresh_token);
   assert.deepEqual(seen, { saves: 1, events: [] });
-  // Saved at once: after a restart the new refresh token works and the one it replaced does not.
+  // Saved at once: after a restart the new refresh token works. The one it replaced does not, and its coming back ends the
+  // connection, as it would have before the restart.
   const again = await serve(t, await reload(disk.dataFile));
   const retry = (token) => fetch(`${again.base}/oauth/token`, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: token, client_id: id }) });
-  assert.deepEqual([(await retry(first.refresh_token)).status, (await retry(renewed.refresh_token)).status], [400, 200]);
+  const third = await retry(renewed.refresh_token);
+  assert.deepEqual([third.status, (await retry(first.refresh_token)).status, (await retry((await third.json()).refresh_token)).status], [200, 400, 400]);
 
   // Wrong codes, secrets and tokens never reach a save.
   clear();

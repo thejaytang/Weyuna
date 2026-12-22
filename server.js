@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store, HttpError } from './src/store.js';
 import { INLINE, MAX_FILE } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
-import { VERSIONS, consentInfo, decide, handleMcp, register, resourceMetadata, serverMetadata, token, lastUse } from './src/mcp.js';
+import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicDirectory = join(root, 'public');
@@ -266,7 +266,7 @@ async function handleAgent(request, response, url, store) {
 }
 
 // The remote MCP endpoint for assistants and the OAuth 2.1 authorization server in front of it (see src/mcp.js).
-async function handleRemote(request, response, url, store, origin, hostAllowed) {
+async function handleRemote(request, response, url, store, origin, hostAllowed, log) {
   const path = url.pathname, method = request.method;
   if (path === '/oauth/authorize' && method === 'GET') {
     const page = await readFile(join(publicDirectory, 'authorize.html'));
@@ -297,8 +297,6 @@ async function handleRemote(request, response, url, store, origin, hostAllowed) 
     response.writeHead(405, { allow: 'POST' });
     return response.end();
   }
-  const version = request.headers['mcp-protocol-version'];
-  if (version && !VERSIONS.includes(version)) throw new HttpError(400, `Unsupported MCP-Protocol-Version; use one of ${VERSIONS.join(', ')}`);
   let a;
   try {
     a = authenticate(store, request.headers.authorization);
@@ -314,14 +312,23 @@ async function handleRemote(request, response, url, store, origin, hostAllowed) 
     if (error instanceof HttpError) throw error;
     return sendJson(response, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
   }
-  if (request.headers['mcp-method'] && request.headers['mcp-method'] !== message?.method) throw new HttpError(400, 'Mcp-Method does not match the request');
   authenticate(store, request.headers.authorization);
-  const reply = await handleMcp(store, a, message, origin);
-  if (!reply) {
-    response.writeHead(202);
-    return response.end();
+  // What the protocol itself refuses is thrown with its status and its JSON-RPC error; the versions and headers are checked there.
+  let answer = 'ok';
+  try {
+    const reply = await handleMcp(store, a, message, origin, request.headers);
+    if (!reply) {
+      response.writeHead(202);
+      return response.end();
+    }
+    return sendJson(response, 200, reply);
+  } catch (error) {
+    answer = `${error.status ?? 500}${error.body?.error ? ` ${error.body.error.code}` : ''}`;
+    throw error;
+  } finally {
+    const line = log && connectionLine(store, a, request.headers, message, answer);
+    if (line) log(line);
   }
-  return sendJson(response, 200, reply);
 }
 
 async function handleApi(request, response, url, store, session, origin) {
@@ -578,7 +585,7 @@ export async function createApp(options = {}) {
     try {
       const url = new URL(request.url || '/', 'http://localhost');
       if (url.pathname === '/mcp' || url.pathname.startsWith('/oauth/') || url.pathname.startsWith('/.well-known/oauth-')) {
-        return await handleRemote(request, response, url, store, originOf(request), hostAllowed);
+        return await handleRemote(request, response, url, store, originOf(request), hostAllowed, options.log);
       }
       if (url.pathname.startsWith('/api/')) {
         if (url.pathname === '/api/health' && request.method === 'GET') return sendJson(response, 200, { ok: true, mode: demo ? 'demo' : 'standard', agentApi: 'v1' });
@@ -694,7 +701,7 @@ if (isMain) {
   const host = process.env.HOST || '127.0.0.1';
   const directory = resolve(process.env.WEYUNA_DATA_DIR || join(root, 'data'));
   const server = await createApp({ dataFile: join(directory, 'weyuna-state.json'),
-    demo: process.argv.includes('--demo'), demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL });
+    demo: process.argv.includes('--demo'), demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL, log: console.log });
   server.listen(port, host, async () => {
     await mkdir(directory, { recursive: true, mode: 0o700 });
     for (const [uid, key] of Object.entries(server.loginKeys)) {

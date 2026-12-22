@@ -403,6 +403,22 @@ export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiation
     return { chatId: c.id, negotiationId: id, status, you, maySpeak, waitingFor };
   }));
 
+// What waits for an agent's owner, who alone can answer it: results to confirm, and talks to join. Their assistant tells them
+// and passes on the link, which opens the chat in Weyuna and does nothing else; it carries no token. Nothing here is news to
+// the agent: results of chats open to it (outcomesFor), and of talks it is a party to, which it reads without the chat.
+export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
+  const chat = { chatId: c.id, link: `${origin}/?open=${encodeURIComponent(c.id)}` }, me = a.ownerUid;
+  const results = outcomesFor(s, c, a.uid).filter((o) => o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me) &&
+    (accessible(c, a) || party(negotiationOf(c, o.negotiationId), a)));
+  const talks = (c.negotiations || []).filter((n) => ['pending', 'open'].includes(n.status) && party(n, a) && !speaks(s, n, a));
+  return [
+    ...results.map((o) => ({ kind: 'confirm', ...chat, id: o.id, ...(o.negotiationId ? { negotiationId: o.negotiationId } : {}), text: o.text, since: o.at })),
+    // `joinsAt`: their setting joins them then, unless they decline first.
+    ...talks.map((n) => ({ kind: 'join', ...chat, negotiationId: n.id, text: s.messages.find((m) => m.id === n.topicId)?.text ?? n.subject, since: n.at,
+      ...(n.approveAt?.[me] ? { joinsAt: n.approveAt[me] } : {}) })),
+  ];
+});
+
 // The talk an agent asks for by ID, if it is a party. Whoever is not learns nothing, not even whether it exists.
 function talkOf(c, nid, a) {
   const n = negotiationOf(c, nid);

@@ -2891,10 +2891,12 @@ function agentActivity() {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-// The apps connected as one of my agents, with when each last used its connection once that has been read.
-const connectedLine = (a, used = {}) => t('Connected: {list}', { list: listNames(a.connections.map((c) => (used[c.clientId]
-  ? t('{name} (since {time}, last used {used})', { name: c.name, time: formatFullDate(c.since), used: formatFullDate(used[c.clientId]) })
-  : t('{name} (since {time})', { name: c.name, time: formatFullDate(c.since) })))) });
+// The apps connected as one of my agents: what each calls itself, where its access went, and when it last used its connection
+// once that has been read.
+const connectedLine = (a, used = {}) => t('Connected: {list}', { list: listNames(a.connections.map((c) => {
+  const name = [c.name, c.local ? t('this device') : c.host].filter(Boolean).join(' · '), time = formatFullDate(c.since);
+  return used[c.clientId] ? t('{name} (since {time}, last used {used})', { name, time, used: formatFullDate(used[c.clientId]) }) : t('{name} (since {time})', { name, time });
+})) });
 
 function openMyAgents() {
   const recent = agentActivity().slice(0, 20), since = app.data.settings.agentsReviewedAt || '';
