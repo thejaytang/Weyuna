@@ -109,6 +109,9 @@ export function actor(state, uid) {
   return { uid, type: 'human', displayName: state.users.find((u) => u.id === uid)?.name || uid };
 }
 
+// What an agent is told about itself.
+export const selfOf = (s, a) => ({ ...actor(s, a.uid), tier: tierOf(a) });
+
 export function accessible(c, a) {
   return c && c.type !== 'channel' && !a.revoked && c.memberIds.includes(a.ownerUid) && c.openAgents?.includes(a.uid);
 }
@@ -343,7 +346,7 @@ export async function sync(store, authorization, params, signal) {
   const wait = integer(params.get('wait') ?? '0', 0, 30, 'wait');
   const s = store.state;
   if (!params.has('cursor')) {
-    return { self: { ...actor(s, a.uid), tier: tierOf(a) }, conversations: s.conversations.filter((c) => accessible(c, a)).map((c) => summary(s, c, a)),
+    return { self: selfOf(s, a), conversations: s.conversations.filter((c) => accessible(c, a)).map((c) => summary(s, c, a)),
       events: [], nextCursor: countAt(s, a, s.agentCursor), hasMore: false };
   }
   const raw = /^u(\d+)$/.exec(params.get('cursor'));

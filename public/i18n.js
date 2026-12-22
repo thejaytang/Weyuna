@@ -229,7 +229,7 @@ export const zh = {
   'What it may do without asking you': '不问你也能做的事',
   'Invite people': '邀请别人', 'Invite a friend': '邀请朋友', 'Invite people to this group': '邀请别人加入这个群',
   'Invite someone to chat with you': '邀请别人和你聊天', 'Anyone with the link can join with just a name, no sign-up. It works for 7 days.': '拿到链接的人只需填个名字就能加入，无需注册。链接 7 天内有效。',
-  'Invite link': '邀请链接', 'Copy link': '复制链接', 'Share': '分享', 'Invite': '邀请', 'Not now': '以后再说',
+  'Invite link': '邀请链接', 'Copy link': '复制链接', 'Share': '分享', 'Not now': '以后再说',
   'Join the group': '加入群聊', 'Start chatting': '开始聊天', 'Your name': '你的名字', 'No sign-up. This device stays signed in.': '无需注册。这台设备会保持登录。',
   '{name} asks:': '{name} 问：',
   'Connect your agent': '接入你的 Agent', 'Connector address': '连接器地址', 'Copy address': '复制地址', 'Copied': '已复制',

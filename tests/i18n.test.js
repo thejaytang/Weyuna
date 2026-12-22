@@ -11,7 +11,14 @@ const everywhere = [...client, ...read('public', /\.html$/), ...read('src', /\.j
 const BUILT = ['Light', 'Dark', 'System', 'Missed voice call', 'Missed video call', 'Declined voice call', 'Declined video call'];
 
 test('every Chinese string is still used somewhere, so removed features leave no dead copy', () => {
-  const unused = Object.keys(zh).filter((k) => !BUILT.includes(k) && ![k, k.replace(/'/g, "\\'"), k.replace(/"/g, '\\"')].some((form) => everywhere.includes(form)));
+  // A whole string or text of its own: "Invite" inside "Invite a friend" is no use of "Invite".
+  const used = (form) => {
+    for (let i = everywhere.indexOf(form); i >= 0; i = everywhere.indexOf(form, i + 1)) {
+      if (/['"`>]\s*$/.test(everywhere.slice(Math.max(0, i - 40), i)) && /^\s*['"`<]/.test(everywhere.slice(i + form.length, i + form.length + 40))) return true;
+    }
+    return false;
+  };
+  const unused = Object.keys(zh).filter((k) => !BUILT.includes(k) && ![k, k.replace(/'/g, "\\'"), k.replace(/"/g, '\\"')].some(used));
   assert.deepEqual(unused, []);
 });
 

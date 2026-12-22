@@ -1671,31 +1671,31 @@ export class Store {
     if (!a || !held.held || held.deleted || this.deciding.has(held.id)) throw new HttpError(404, 'Nothing is held here');
     if (!['send', 'discard'].includes(action)) throw new HttpError(400, 'action must be send or discard');
     const c = this.getConversation(held.conversationId), n = held.negotiationId && negotiationOf(c, held.negotiationId);
-    // A held turn goes out only while its talk is open and its agent still takes part, as any turn would.
-    if (action === 'send' && held.negotiationId && (n?.status !== 'open' || !joined(s, n).includes(a.uid))) {
-      throw new HttpError(409, 'This talk is no longer open');
+    const send = action === 'send';
+    if (send && held.negotiationId) {
+      // A held turn goes out only while its talk is open and its agent still takes part, as any turn would.
+      if (n?.status !== 'open' || !joined(s, n).includes(a.uid)) throw new HttpError(409, 'This talk is no longer open');
+    } else if (send) {
+      // An agent that was revoked or taken out says nothing more in the chat, whoever sends it.
+      if (!accessible(c, a)) throw new HttpError(409, 'This agent no longer reads the chat, so this can only be discarded');
+      // Whoever asked wanted the person instead of this agent, and that holds for what it wrote under their request before.
+      if (sentBack(s, held, a)) throw new HttpError(409, 'Whoever asked would rather hear from you, so this can only be discarded: answer them yourself');
+      // Nor does it go to someone who has since asked for this owner in person, or blocked the agent: it is still the agent speaking.
+      const to = held.held.proposes?.people ?? [s.messages.find((m) => m.id === held.replyToId)?.senderId, ...held.mentions, ...(c.type === 'direct' ? c.memberIds : [])];
+      if (to.some((uid) => uid && keptAway(s, ownerOf(s, uid), a, c))) throw new HttpError(403, ASKED_FOR_YOU);
     }
-    // An agent that was revoked or taken out says nothing more in the chat, whoever sends it.
-    if (action === 'send' && !n && !accessible(c, a)) throw new HttpError(409, 'This agent no longer reads the chat, so this can only be discarded');
-    // Whoever asked wanted the person instead of this agent, and that holds for what it wrote under their request before.
-    if (action === 'send' && !held.negotiationId && sentBack(s, held, a)) {
-      throw new HttpError(409, 'Whoever asked would rather hear from you, so this can only be discarded: answer them yourself');
-    }
-    // Nor does it go to someone who has since asked for this owner in person, or blocked the agent: it is still the agent speaking.
-    const to = held.negotiationId ? [] : held.held.proposes?.people ?? [s.messages.find((m) => m.id === held.replyToId)?.senderId, ...held.mentions, ...(c.type === 'direct' ? c.memberIds : [])];
-    if (action === 'send' && to.some((uid) => uid && keptAway(s, ownerOf(s, uid), a, c))) throw new HttpError(403, ASKED_FOR_YOU);
     this.deciding.add(held.id);
     try {
       // A held result or proposal goes out as what it is: the talk concludes with it, or it becomes a card for the people asked.
-      if (action === 'send' && held.held.concludes) await concludeNegotiation(this, a, c.id, n.id, { summary: held.text, kind: held.held.concludes }, true);
-      else if (action === 'send' && held.held.proposes) await this.proposeOutcome(c.id, { ...held.held.proposes, text: held.text }, a, true);
-      else if (action === 'send') await this.commit('message.created', () => {
+      if (send && held.held.concludes) await concludeNegotiation(this, a, c.id, n.id, { summary: held.text, kind: held.held.concludes }, true);
+      else if (send && held.held.proposes) await this.proposeOutcome(c.id, { ...held.held.proposes, text: held.text }, a, true);
+      else if (send) await this.commit('message.created', () => {
         if (!n) for (const member of c.memberIds) if (member !== a.ownerUid) this.bump(c, member, held.mentions.includes(member));
         return this.post({ conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId, mentions: held.mentions,
           ...(n ? { negotiationId: n.id } : {}), ...(held.scripted ? { scripted: true } : {}), releasedBy: this.viewer });
       });
       await this.commit('message.deleted', () => {
-        Object.assign(held, { text: '', deleted: true, deletedAt: new Date().toISOString(), held: { ...held.held, decision: action === 'send' ? 'sent' : 'discarded' } });
+        Object.assign(held, { text: '', deleted: true, deletedAt: new Date().toISOString(), held: { ...held.held, decision: send ? 'sent' : 'discarded' } });
         return { id: held.id };
       });
     } finally {
