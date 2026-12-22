@@ -297,3 +297,38 @@ test('deleting or retracting a request ends every live talk about it for everyon
   assert.equal((await remove('leo', 'm-trip-ask')).status, 200);
   assert.deepEqual([f.talk('n-trip').status, f.chat().outcomes.find((o) => o.id === 'o-trip').status], ['concluded', 'proposed']);
 });
+
+test("a call's line is a record: nobody edits or deletes it, so a recap can still be proposed; forwarding, saving, replying and reacting are as before", async (t) => {
+  const f = await fixture(t);
+  // Ava calls Alpine Weekend, Leo answers, and it lasts two minutes (its connection time is moved back in the state).
+  const call = (await (await f.ava('/calls', 'POST', { conversationId: 'chat-trip', type: 'voice' })).json()).call;
+  assert.equal((await f.leo(`/calls/${call.id}/join`, 'POST')).status, 200);
+  f.store.state.calls.find((v) => v.id === call.id).connectedAt = new Date(Date.now() - 120_000).toISOString();
+  assert.equal((await f.ava(`/calls/${call.id}/end`, 'POST')).status, 200);
+  const line = () => f.store.state.messages.find((m) => m.call?.id === call.id), id = line().id, was = structuredClone(line());
+  assert.deepEqual([was.senderId, was.call.participants], ['ava', ['ava', 'leo']]);
+  // The caller, whose message it is stored as, and everyone else: the same plain refusal, and the line is untouched.
+  for (const who of ['ava', 'leo', 'mia']) {
+    for (const [method, body] of [['PATCH', { text: 'We talked for two hours' }], ['PATCH', { text: 'x', mentions: [] }], ['DELETE']]) {
+      const r = await f[who](`/messages/${id}`, method, body);
+      assert.equal(r.status, 400, `${who} ${method}`);
+      assert.equal((await r.json()).error, "A call's line is its record in the chat. It cannot be edited or deleted.");
+    }
+  }
+  assert.deepEqual(line(), was);
+  // So the other person on the call can still propose its recap, which the caller's delete used to break.
+  const recap = await f.leo('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'Ava books the cabin for the 14th.', sourceId: id });
+  assert.equal(recap.status, 201);
+  assert.deepEqual((await recap.json()).outcome.required.sort(), ['ava', 'leo']);
+
+  // What else a person can do with a line is unchanged: react, save, reply to it, forward it.
+  assert.equal((await f.mia(`/messages/${id}/reactions`, 'POST', { emoji: '👍' })).status, 200);
+  assert.equal((await f.mia(`/messages/${id}/save`, 'POST')).status, 200);
+  assert.equal((await f.mia('/conversations/chat-trip/messages', 'POST', { text: 'Sorry I missed it.', replyToId: id })).status, 201);
+  assert.equal((await f.mia(`/messages/${id}/forward`, 'POST', { conversationId: 'chat-mia' })).status, 201);
+  assert.deepEqual([line().reactions.map((v) => v.emoji), line().savedBy, line().deleted, line().editedAt], [['👍'], ['mia'], undefined, undefined]);
+  // Any other message is edited and deleted as before.
+  const own = await f.say('ava', 'Thanks both.', []);
+  assert.equal((await f.ava(`/messages/${own.id}`, 'PATCH', { text: 'Thanks, both.' })).status, 200);
+  assert.equal((await f.ava(`/messages/${own.id}`, 'DELETE')).status, 200);
+});

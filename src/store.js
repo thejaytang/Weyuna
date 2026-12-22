@@ -12,6 +12,9 @@ const HOUR = 60 * MINUTE;
 const TALK_POLICIES = ['now', '10m', 'ask'];
 // A talk is requested (pending) until two owners approve; it is live until it ends.
 const LIVE = ['pending', 'open'];
+// The line a call leaves is stored as the caller's message, but it is the chat's record of the call, and a recap is proposed
+// on it: nobody edits or deletes it, the caller included.
+const CALL_RECORD = "A call's line is its record in the chat. It cannot be edited or deleted.";
 
 function at(hoursAgo, minutesAgo = 0) {
   return new Date(Date.now() - hoursAgo * HOUR - minutesAgo * MINUTE).toISOString();
@@ -844,6 +847,7 @@ export class Store {
   async editMessage(messageId, textInput, mentions) {
     const text = assertText(textInput, 'Message', 4000);
     const message = this.getMessage(messageId);
+    if (message.call) throw new HttpError(400, CALL_RECORD);
     if (message.senderId !== this.viewer) {
       throw new HttpError(403, 'You can only edit your own messages');
     }
@@ -866,6 +870,7 @@ export class Store {
 
   async deleteMessage(messageId) {
     const message = this.getMessage(messageId);
+    if (message.call) throw new HttpError(400, CALL_RECORD);
     const ownAgent = this.state.agents.some((a) => a.uid === message.senderId && a.ownerUid === this.viewer);
     if (message.senderId !== this.viewer && !ownAgent) {
       throw new HttpError(403, 'You can only delete your own or your agents\' messages');
