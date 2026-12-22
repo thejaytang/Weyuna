@@ -739,7 +739,9 @@ export class Store {
   }
 
   humanConversation(c, uid = this.viewer) {
-    const { preferences, negotiations, outcomes, ...shared } = c;
+    // The marks of one person, whom an old state calls the current user, are kept on the chat itself (chatPrefs). They come off
+    // before the rest is shared: their value is replaced below, but where they stand in it would still tell when they appeared.
+    const { preferences, negotiations, outcomes, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, reads: _reads, ...shared } = c;
     const { pinned, muted, archived, unread, mentions = 0 } = this.chatPrefs(c, uid);
     const reads = Object.fromEntries(Object.entries(c.reads || {}).filter(([id]) => id === uid || (this.sharesReads(id) && this.sharesReads(uid))));
     // Whoever stepped out of a talk sees no more of it, so their own view names the requests concerned: the app then offers
@@ -1011,6 +1013,8 @@ export class Store {
     if (message.senderId !== this.viewer && !ownAgent) {
       throw new HttpError(403, 'You can only delete your own or your agents\' messages');
     }
+    // Asked twice, it is as gone as after the first time, and nobody is told again.
+    if (message.deleted) return { id: message.id };
     // Dismissing an owner-only note also dismisses the assist request it answered.
     const request = message.privateTo && this.state.messages.find((m) => m.id === message.replyToId && m.assist && m.assist.kind !== 'settle' && m.senderId === this.viewer);
     const files = [message, request].filter(Boolean).flatMap((m) => (m.attachments || []).filter((a) => a.stored).map((a) => a.id));

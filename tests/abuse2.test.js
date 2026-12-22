@@ -336,3 +336,19 @@ test('a message deleted while someone forwards it is not passed on: no copy of i
   assert.equal((await f.ava(`/messages/${sent.id}/forward`, 'POST', { conversationId: 'chat-noah' })).status, 409);
   assert.deepEqual([f.store.state.messages.length, f.unread('noah', 'chat-noah'), copies.length, await f.store.files.get(copies[0])], [count, unread, 1, null]);
 });
+
+test('what one person\'s mark on a chat looks like to others is nothing, to the letter: asking for them, pinning it, or deleting twice moves nobody else\'s view or event count', async (t) => {
+  const f = await fixture(t);
+  await f.token('ava', 'pip');
+  await f.ava('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['ava/pip'] });
+  const said = await f.say('leo', 'chat-trip', 'Never mind');
+  await f.leo(`/messages/${said.id}`, 'DELETE');
+  // Ava's own marks are kept with the chat itself (the old state's current user), so hers are the ones that could show.
+  const seen = async () => Object.fromEntries(await Promise.all(['mia', 'leo', 'noah'].map(async (who) => [who, (await f[who]('/bootstrap')).text])));
+  for (const act of [() => f.ask('sora', 'chat-trip', 'ava/pip'), () => f.ask('sora', 'chat-trip', 'ava/pip', true), () => f.ava('/conversations/chat-trip', 'PATCH', { pinned: true }),
+    () => f.leo(`/messages/${said.id}`, 'DELETE')]) {
+    const before = await seen();
+    assert.equal((await act()).status, 200);
+    assert.deepEqual(await seen(), before);
+  }
+});
