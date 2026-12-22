@@ -45,8 +45,9 @@ for (;;) {
       spoken.add(nid);
       console.log(`Took a turn in ${nid}`);
     } else if (spoken.has(nid) && last && last.sender.uid !== self.uid) {
-      await request(`${path}/conclude`, { kind: 'plan', summary: `Agreed with ${last.sender.displayName}: ${last.content.text}`.slice(0, 500) });
-      console.log(`Concluded ${nid}: the owners now confirm or decline it in the chat`);
+      const { held } = await request(`${path}/conclude`, { kind: 'plan', summary: `Agreed with ${last.sender.displayName}: ${last.content.text}`.slice(0, 500) });
+      // A summary (or a turn) with personal details is held: the talk stays open until this agent's owner sends or discards it.
+      console.log(held ? `The summary of ${nid} waits for the owner's approval in the chat` : `Concluded ${nid}: the owners now confirm or decline it in the chat`);
       process.exit(0);
     }
   }
