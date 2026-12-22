@@ -1789,6 +1789,8 @@ export class Store {
         'At tier reply you propose only the result of a request your owner handed to you, with that request as sourceId');
     }
     const assignee = input.kind === 'task' ? input.assignee : undefined;
+    // Left out in silence, whoever proposed it would believe that someone had taken it on.
+    if (input.kind !== 'task' && input.assignee != null) throw new HttpError(400, 'assignee goes with kind "task" only: a decision or plan has nobody who does it. Nothing was proposed');
     if (input.kind === 'task' && !humans.includes(assignee)) throw new HttpError(400, 'A task needs an assignee from this chat');
     const due = dueOf(input);
     // A call recap goes to everyone who was on the call.

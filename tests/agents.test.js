@@ -693,7 +693,7 @@ test('outcomes are agreed only when every required person confirms; tasks have w
   const path = '/conversations/chat-studio/outcomes';
   const propose = async (client, body) => client(path, 'POST', { sourceId: 'm-studio-1', ...body });
   const respond = (client, oid, action) => client(`${path}/${oid}`, 'PATCH', { action });
-  for (const body of [{ kind: 'vote', text: 'x' }, { kind: 'task', text: 'x' }, { kind: 'task', text: 'x', assignee: 'sora' },
+  for (const body of [{ kind: 'vote', text: 'x' }, { kind: 'plan', text: 'x', assignee: 'leo' }, { kind: 'task', text: 'x' }, { kind: 'task', text: 'x', assignee: 'sora' },
     { kind: 'decision', text: 'x', sourceId: 'missing' }, { kind: 'decision', text: '' }, { kind: 'decision', text: 'x', people: ['ava'] },
     { kind: 'plan', text: 'x', due: 'soon' }]) {
     assert.equal((await propose(ava, body)).status, 400, JSON.stringify(body));

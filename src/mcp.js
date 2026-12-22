@@ -338,7 +338,7 @@ const TOOLS = [
     inputSchema: object({ chatId, kind: { type: 'string', enum: ['decision', 'plan', 'task'], description: 'A task also needs an assignee' },
       text: { type: 'string', minLength: 1, maxLength: 500, description: 'The decision, plan or task, in a sentence' },
       sourceId: { type: 'string', description: 'ID of the shared message in this chat it comes from' },
-      assignee: { type: 'string', description: 'UID of the person in this chat who does it; required for a task' },
+      assignee: { type: 'string', description: 'UID of the person in this chat who does it; required for a task, refused for the others' },
       due,
       people: { type: 'array', items: { type: 'string' }, description: 'UIDs of people in this chat who must confirm, besides your owner and the assignee. Without it, the other person of a direct chat, or in a group the author of sourceId (an agent\'s owner); at least one person other than your owner must be asked' } }, ['chatId', 'kind', 'text', 'sourceId']),
     run: async (store, a, args) => {
