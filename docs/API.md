@@ -35,6 +35,10 @@ Returns the signed-in human's browser state:
 }
 ```
 
+### `GET /api/session`
+
+Answers `204` with no body to a signed-in browser and `401` to any other. The app asks it each time its event stream drops, to tell a lost connection from a sign-in that ended (the server restarted, or the 12 hours ran out), without loading anything.
+
 ### Demo mode
 
 These endpoints are available when the server runs with `--demo` (`npm run demo`) or `WEYUNA_DEMO_AUTO_LOGIN`. They are served only to a browser on the same computer: both the Host and the client address must be loopback.

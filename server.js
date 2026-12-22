@@ -140,8 +140,9 @@ async function serveStatic(response, pathname) {
   response.end(body);
 }
 
-// What one event sends each person, built once however many devices they have open: a snapshot depends only on who it is for.
-const statePerPerson = new WeakMap();
+// What one event works out once: each person's snapshot, however many devices they have open (it depends only on who it is
+// for), and each agent's typical reply time, however many of those people can see the agent.
+const perEvent = new WeakMap();
 
 function createEventStream(request, response, store) {
   const uid = store.viewer;
@@ -159,14 +160,14 @@ function createEventStream(request, response, store) {
       if (event.payload.to.includes(uid)) response.write(`event: ${event.type}\ndata: ${JSON.stringify({ ...event.payload, to: undefined })}\n\n`);
       return;
     }
-    const sent = statePerPerson.get(event) ?? statePerPerson.set(event, new Map()).get(event);
-    if (!sent.has(uid)) {
-      const state = store.snapshot(uid);
+    const once = perEvent.get(event) ?? perEvent.set(event, { states: new Map(), replyTimes: new Map() }).get(event);
+    if (!once.states.has(uid)) {
+      const state = store.snapshot(uid, once.replyTimes);
       const m = event.type === 'message.created' && state.messages.find((v) => v.id === event.payload?.id);
-      sent.set(uid, `event: state\ndata: ${JSON.stringify({ type: m ? event.type : 'refresh', state,
+      once.states.set(uid, `event: state\ndata: ${JSON.stringify({ type: m ? event.type : 'refresh', state,
         payload: m ? { id: m.id, conversationId: m.conversationId, senderId: m.senderId } : null })}\n\n`);
     }
-    response.write(sent.get(uid));
+    response.write(once.states.get(uid));
   });
   store.emit('presence');
   const heartbeat = setInterval(() => response.write(': heartbeat\n\n'), 20_000);
@@ -337,6 +338,11 @@ async function handleApi(request, response, url, store, session, origin) {
 
   if (pathname === '/api/bootstrap' && method === 'GET') {
     return sendJson(response, 200, store.snapshot());
+  }
+  // Carries nothing: a device that lost its stream asks here whether it is still signed in (401 when it is not).
+  if (pathname === '/api/session' && method === 'GET') {
+    response.writeHead(204, { 'cache-control': 'no-store' });
+    return response.end();
   }
   if (pathname === '/api/events' && method === 'GET') {
     session.streams.add(response);

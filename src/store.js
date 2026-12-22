@@ -648,8 +648,11 @@ export class Store {
       ...(outcomes && { outcomes: outcomesFor(this.state, c, uid) }), reads, pinned, muted, archived, unread, mentions };
   }
 
-  snapshot(uid = this.viewer) {
+  // Built to be serialised at once: it shares objects with the state, so a caller that keeps or changes what it gets copies
+  // it first. `replyTimes` lets one event work out an agent's typical reply once, however many people can see the agent.
+  snapshot(uid = this.viewer, replyTimes = new Map()) {
     const s = this.state;
+    const typical = (id) => (replyTimes.has(id) ? replyTimes : replyTimes.set(id, typicalReply(s, id))).get(id);
     const conversations = s.conversations.filter((c) => c.memberIds.includes(uid));
     const chats = new Map(conversations.map((c) => [c.id, c]));
     const messages = s.messages.filter((m) => chats.has(m.conversationId) && (!m.privateTo || (m.privateTo === uid && !m.deleted)) &&
@@ -657,18 +660,18 @@ export class Store {
     // Agents I may meet: senders I can read, agents open in my chats, and the parties of talks I take part in.
     const used = new Set([...messages.map((m) => m.senderId), ...conversations.flatMap((c) => [...(c.openAgents || []),
       ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties)])]);
-    return clone({ version: s.version, currentUserId: uid, updatedAt: s.updatedAt,
+    return { version: s.version, currentUserId: uid, updatedAt: s.updatedAt,
       users: s.users.map(({ keyHash, ...u }) => ({ ...u, status: this.statusOf(u.id), simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id), lastSeen: this.isOnline(u.id) ? 'online' : 'offline' })),
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
-        delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typicalReply(s, a.uid),
+        delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typical(a.uid),
         ...(a.ownerUid === uid ? { connections: connectionsOf(s, a.uid), links: (s.invites || []).filter((v) => v.ask?.agentUid === a.uid && Date.parse(v.expiresAt) > Date.now())
           .map((v) => ({ id: v.hash, text: v.ask.text, expiresAt: v.expiresAt })) } : {}),
       })),
       delegate: s.delegates[uid] || null,
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
       messages: messages.map((m) => this.humanMessage(m, uid)),
-      calls: s.calls.filter((v) => chats.has(v.conversationId)), settings: this.preferences(uid) });
+      calls: s.calls.filter((v) => chats.has(v.conversationId)), settings: this.preferences(uid) };
   }
 
   async persist() {

@@ -1621,9 +1621,10 @@ function connectEvents() {
       console.error('Could not process real-time update', error);
     }
   });
+  // Asked on every lost connection, not only the first: a server that restarted has forgotten this device, and the stream
+  // then fails for good instead of coming back, so only this question finds out and returns to sign-in.
   app.eventSource.onerror = () => {
-    if (app.reconnecting) return;
-    api('/api/bootstrap').catch((error) => { if (error.status === 401) location.reload(); });
+    api('/api/session').catch((error) => { if (error.status === 401) location.reload(); });
     app.reconnecting = true;
     showConnection();
   };
