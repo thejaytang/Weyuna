@@ -1290,10 +1290,10 @@ function renderNegotiation(c, n) {
 // One tap hands a request to my agent. The card that appears says whose turn it is and when it comes back, and offers Stop.
 // shortcut: always the away delegate (or first agent) and 24 hours; bring back a choice if people ask for other agents or deadlines.
 const handoffAgent = () => (ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid;
-// My hand-offs in a chat that count against the server's three: still going on, or handed off within the hour. A talk names who
+// My hand-offs in a chat that count against the server's three: still going on, or handed off within the hour and not settled. A talk names who
 // asked for it; one saved before it did tells by its first party (see talksAskedBy in src/store.js).
 const handoffsUsed = (c) => (c.negotiations || []).filter((n) => (n.askedBy ?? (n.parties[0].split('/')[0] === n.startedBy ? n.parties[0] : n.startedBy)) === app.data.currentUserId &&
-  (['pending', 'open'].includes(n.status) || Date.parse(n.at) > Date.now() - 36e5)).length;
+  (['pending', 'open'].includes(n.status) || (n.status !== 'concluded' && Date.parse(n.at) > Date.now() - 36e5))).length;
 function startHandoff(message) {
   return void safely(async () => {
     const { negotiation } = await api(`/api/conversations/${encodeURIComponent(message.conversationId)}/negotiations`, { method: 'POST', body: { messageId: message.id, agentUid: handoffAgent() } });

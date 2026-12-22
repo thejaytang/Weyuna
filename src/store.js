@@ -1158,7 +1158,10 @@ export class Store {
   // party: the asking agent in a request, the request's own agent in a hand-off.
   talksAskedBy(c, uid) {
     const asker = (n) => n.askedBy ?? (this.talkOwners({ parties: [n.parties[0]] })[0] === n.startedBy ? n.parties[0] : n.startedBy);
-    return (c.negotiations || []).filter((n) => asker(n) === uid && (LIVE.includes(n.status) || Date.parse(n.at) > Date.now() - HOUR)).length;
+    // A person's hand-off that the agents settled is not held against them: the limit is on asking the others again and again,
+    // and that one asked once and ended well. An agent's own requests all count, as before.
+    const settled = (n) => n.status === 'concluded' && !uid.includes('/');
+    return (c.negotiations || []).filter((n) => asker(n) === uid && (LIVE.includes(n.status) || (Date.parse(n.at) > Date.now() - HOUR && !settled(n)))).length;
   }
 
   // The agent that speaks for a person in a talk: their away delegate, else their first active agent.

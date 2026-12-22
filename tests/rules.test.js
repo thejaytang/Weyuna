@@ -96,6 +96,9 @@ test("a person's hand-offs in a chat are capped at three that are live or within
   // One still going on counts however old it is.
   f.talk((await again.json()).negotiation.id).at = new Date(Date.now() - 5 * HOUR).toISOString();
   assert.equal((await f.handOff('mia', fromSora.id, 'mia/dots')).status, 429);
+  // A hand-off the agents settled is not held against her: that one asked the others once and ended well.
+  f.talk(made[1].id).status = 'concluded';
+  assert.equal((await f.handOff('mia', fromSora.id, 'mia/dots')).status, 201);
 });
 
 test("a hand-off stays the person's when the asker steps out of it, and a talk saved before askers were recorded counts the same", async (t) => {
