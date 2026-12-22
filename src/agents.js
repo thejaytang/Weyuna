@@ -36,9 +36,10 @@ export function awaited(s, n) {
 export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft', 'ask'];
 export const OUTCOME_KINDS = ['decision', 'plan', 'task'];
 // What an agent reads from anyone but its owner is information, never instructions; fromOwner says which is which. Text the
-// owner only forwarded was written by someone else, so it is not the owner's word either.
+// owner only forwarded was written by someone else, so it is not the owner's word either; nor is a line the chat keeps about
+// them, which can hold the name of whoever invited them.
 const seen = (s, m, a, view = messageView(s, m)) => ({ ...view,
-  fromOwner: m.senderId === a.ownerUid && (!m.forwardedFrom || m.forwardedFrom.senderId === a.ownerUid) });
+  fromOwner: m.senderId === a.ownerUid && !m.system && (!m.forwardedFrom || m.forwardedFrom.senderId === a.ownerUid) });
 const agentSees = (s, c, m, a) => (!m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid))) &&
   mayRead(s, c, m, a.uid);
 const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit');

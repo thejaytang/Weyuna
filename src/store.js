@@ -2196,7 +2196,8 @@ export class Store {
   async askAboutCall(c, call, uid, kind, people, sourceId) {
     const a = this.talkAgentOf(uid, c);
     if (!a || this.setting(uid, 'callBriefs') === false) return;
-    const others = people.filter((v) => v !== uid), names = others.map((v) => actor(this.state, v).displayName).join(', ');
+    // The request is this person's word to their agent, so it names the others by UID (see handToAgent): a name is its owner's to write.
+    const others = people.filter((v) => v !== uid), names = others.map((v) => `@${v}`).join(', ');
     await this.askAgent(c, uid, a, { kind, callId: call.id, with: others, ...(sourceId ? { sourceId } : {}) }, kind === 'brief'
       ? `Brief me for the ${call.type} call with ${names}.` : `Draft a recap of the ${call.type} call with ${names}; I will check it before proposing it.`);
   }
