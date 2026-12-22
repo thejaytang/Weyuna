@@ -41,7 +41,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Connected apps | Remote MCP server (`/mcp`) with OAuth 2.1 sign-in; the owner binds an app (ChatGPT, Claude, Muse) to one agent, which has only that agent's rights; **Disconnect** in My agents | Implemented locally | No public HTTPS yet; no Client ID Metadata Documents; tested with the MCP SDK client, not with ChatGPT, Claude or Muse |
 | Calls with agents | Owner-only pre-call brief from each person's own agent; recap draft after a call of a minute or more, proposed as an outcome everyone on the call confirms | Implemented | Agents are not on the call and nothing is recorded, so recaps start from what was open in the chat |
 | Appearance | Light/dark/system theme, also on the sign-in, join and consent pages from the first paint (`public/theme.js`) | Implemented | Per human, remembered on the device |
-| Multi-device | Authenticated browser tabs receive their human's snapshots | Implemented in demo form | No durable device cursor |
+| Multi-device | Authenticated browser tabs receive their human's snapshots, each only for changes that concern that person | Implemented in demo form | No durable device cursor |
 | Presence | Human SSE connections, availability notes with end time and busy flag, agent reply-time estimates | Implemented locally | No distributed presence; reply time is a median of past replies |
 | Security | Input validation and static path protection | Implemented baseline | No production authentication or encryption |
 | Moderation | Block, report, permissions, spam defense | Planned | Safety-critical production requirement |
@@ -212,10 +212,10 @@ A production client would replace imperative rendering with a typed state model,
 Browser
   ├─ GET /api/bootstrap ───────────────┐
   ├─ REST mutation request ──> validate ──> mutate in-memory domain ──> persist JSON (file bytes apart, in files/)
-  └─ SSE /api/events <────────────── emit versioned full-state event
+  └─ SSE /api/events <────────────── emit to the people concerned: their snapshot, or one person's row
 ```
 
-The REST API is the authority; SSE sends full snapshots, which is not a production synchronization protocol.
+The REST API is the authority. An event reaches only the people it concerns, but still as a full snapshot, which is not a production synchronization protocol (`PROJECT-SUPPORT/DELTA_PLAN.md` has the next steps).
 
 ## 8. Production architecture path
 

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
+import { concerned } from './changes.js';
 import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, blockedBy, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, joined, mayRead, negotiationOf, outcomesFor, recordChange, requestJoin, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions } from './agents.js';
 
 const MINUTE = 60_000;
@@ -450,6 +451,8 @@ export class Store {
     this.connections = new Map();
     this.lastAgentSeen = new Map();
     this.listeners = new Set();
+    // How many events have reached everyone, and each person alone, since this server started (see emit).
+    this.reached = { all: 0, own: new Map() };
     this.writeQueue = Promise.resolve();
     this.unsaved = false;
     this.initialized = false;
@@ -540,14 +543,23 @@ export class Store {
     return () => this.listeners.delete(listener);
   }
 
-  emit(type, payload = null) {
-    const event = {
-      type,
-      payload,
-      at: new Date().toISOString(),
-    };
+  // `to` says who an event concerns (src/changes.js): null for everyone, else { people: who gets their snapshot, rows: whose
+  // own row every device gets instead }. Each event is counted for the people it reaches, so a device that opens its stream
+  // can say the count it loaded with and get a snapshot only if something reached that person in between. Typing and call
+  // signals change nothing a device holds and are not counted. The counts live in memory, like the sessions.
+  emit(type, payload = null, to = null) {
+    const event = { type, payload, at: new Date().toISOString(), people: to?.people ?? null, rows: to?.rows ?? [] };
+    if (!Array.isArray(payload?.to)) {
+      if (!event.people || event.rows.length) this.reached.all++;
+      else for (const uid of event.people) this.reached.own.set(uid, (this.reached.own.get(uid) || 0) + 1);
+    }
     for (const listener of this.listeners) listener(event);
   }
+
+  eventCount(uid) { return this.reached.all + (this.reached.own.get(uid) || 0); }
+
+  // One person's row changed outside any commit (they came or went, or are new): every device gets that row.
+  announce(uid) { this.emit('presence', null, { people: new Set(), rows: [uid] }); }
 
   get viewer() { return this.requestUser.getStore() ?? this.state.currentUserId; }
 
@@ -659,23 +671,34 @@ export class Store {
     return { attachment, size, read: (start, end) => this.files.read(fileId, size, start, end) };
   }
 
+  // Read receipts are mutual: people who turn them off neither share nor see others' read positions.
+  sharesReads(uid) { return this.setting(uid, 'readReceipts') !== false; }
+
+  // A person's row as everyone gets it: never the digest of their key, and presence as it is now.
+  humanUser({ keyHash, ...u }) {
+    return { ...u, status: this.statusOf(u.id), simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id), lastSeen: this.isOnline(u.id) ? 'online' : 'offline' };
+  }
+
   humanConversation(c, uid = this.viewer) {
     const { preferences, negotiations, outcomes, ...shared } = c;
     const { pinned, muted, archived, unread, mentions = 0 } = this.chatPrefs(c, uid);
-    // Read receipts are mutual: people who turn them off neither share nor see others' read positions.
-    const shares = (id) => this.setting(id, 'readReceipts') !== false;
-    const reads = Object.fromEntries(Object.entries(c.reads || {}).filter(([id]) => id === uid || (shares(id) && shares(uid))));
-    // heldFor: the owners an open talk waits for, while something their agent wrote is held for their approval.
-    const waits = (n) => { const heldFor = awaited(this.state, n); return heldFor.length ? { ...n, heldFor } : n; };
+    const reads = Object.fromEntries(Object.entries(c.reads || {}).filter(([id]) => id === uid || (this.sharesReads(id) && this.sharesReads(uid))));
     // Whoever stepped out of a talk sees no more of it, so their own view names the requests concerned: the app then offers
     // them no second hand-off, on any device. Nobody else's view carries it.
     const left = this.leftRequests(c, uid);
-    return { ...shared, ...(negotiations && { negotiations: negotiations.filter((n) => takesPart(this.state, n, uid)).map(waits) }),
-      ...(outcomes && { outcomes: outcomesFor(this.state, c, uid) }), ...(left.length && { leftRequests: left }), reads, pinned, muted, archived, unread, mentions };
+    // The two lists are always there, empty or not: a list that appeared with a chat's first talk, or with its result, would
+    // tell someone outside the talk that it began.
+    // heldFor: the owners an open talk waits for, while something their agent wrote is held for their approval.
+    const waits = (n) => { const heldFor = awaited(this.state, n); return heldFor.length ? { ...n, heldFor } : n; };
+    return { ...shared, negotiations: (negotiations || []).filter((n) => takesPart(this.state, n, uid)).map(waits), outcomes: outcomesFor(this.state, c, uid),
+      ...(left.length && { leftRequests: left }), reads, pinned, muted, archived, unread, mentions };
   }
 
-  snapshot(uid = this.viewer) {
+  // Built to be serialised at once: it shares objects with the state, so a caller that keeps or changes what it gets copies
+  // it first. `replyTimes` lets one event work out an agent's typical reply once, however many people can see the agent.
+  snapshot(uid = this.viewer, replyTimes = new Map()) {
     const s = this.state;
+    const typical = (id) => (replyTimes.has(id) ? replyTimes : replyTimes.set(id, typicalReply(s, id))).get(id);
     const conversations = s.conversations.filter((c) => c.memberIds.includes(uid));
     const chats = new Map(conversations.map((c) => [c.id, c]));
     const messages = s.messages.filter((m) => chats.has(m.conversationId) && (!m.privateTo || (m.privateTo === uid && !m.deleted)) &&
@@ -685,11 +708,10 @@ export class Store {
       ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties)])]);
     // And the agent that first wrote what someone forwarded here, so a forwarded message can say an agent wrote it.
     for (const m of messages) if (m.forwardedFrom) used.add(m.forwardedFrom.senderId);
-    return clone({ version: s.version, currentUserId: uid,
-      users: s.users.map(({ keyHash, ...u }) => ({ ...u, status: this.statusOf(u.id), simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id), lastSeen: this.isOnline(u.id) ? 'online' : 'offline' })),
+    return { version: s.version, currentUserId: uid, users: s.users.map((u) => this.humanUser(u)),
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
-        delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typicalReply(s, a.uid),
+        delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typical(a.uid),
         // tokenUsedAt is there only when the agent has a token of its own (one its owner copied): null until it is first used.
         ...(a.ownerUid === uid && a.hash ? { tokenUsedAt: a.tokenUsedAt ?? null } : {}),
         ...(a.ownerUid === uid ? { connections: connectionsOf(s, a.uid), links: (s.invites || []).filter((v) => v.ask?.agentUid === a.uid && Date.parse(v.expiresAt) > Date.now())
@@ -698,7 +720,7 @@ export class Store {
       delegate: s.delegates[uid] || null,
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
       messages: messages.map((m) => this.humanMessage(m, uid)),
-      calls: s.calls.filter((v) => chats.has(v.conversationId)), settings: this.preferences(uid) });
+      calls: s.calls.filter((v) => chats.has(v.conversationId)), settings: this.preferences(uid) };
   }
 
   // Saves run one at a time and each writes the whole state. One that fails rejects for whoever asked for it and for
@@ -734,23 +756,28 @@ export class Store {
 
   // Several changes as one save and one event. `collect` makes them with change(type, mutate); each is journaled for agents
   // as its own change, in order. One change is announced as itself; more go out together as 'batch', with the list.
+  // The event goes to the people any of its changes concerns, and to everyone as soon as one of them concerns everyone.
   async commitAll(collect) {
-    const changes = [];
+    const changes = [], concerns = [];
     collect((type, mutate) => {
+      const who = concerned(this, type);
       const payload = mutate(this.state);
       recordChange(this, type, payload);
       changes.push({ type, payload });
+      concerns.push(who(payload));
       return payload;
     });
     if (!changes.length) return;
+    const to = concerns.includes(null) ? null
+      : { people: new Set(concerns.flatMap((v) => [...v.people])), rows: [...new Set(concerns.flatMap((v) => v.rows))] };
     this.state.updatedAt = new Date().toISOString();
     // A change cannot be taken back once made: agents read it from the journal and every later save holds it. So when
     // its save fails people are still told of it, and the caller hears that it is not on disk yet.
     try {
       await this.persist();
     } finally {
-      if (changes.length === 1) this.emit(changes[0].type, changes[0].payload);
-      else this.emit('batch', { changes });
+      if (changes.length === 1) this.emit(changes[0].type, changes[0].payload, to);
+      else this.emit('batch', { changes }, to);
     }
   }
 
@@ -1269,6 +1296,8 @@ export class Store {
     if (!c) throw new HttpError(404, 'Reset the demo to try this again');
     this.demoGuests.add('sora');
     this.humanAccounts.add('sora');
+    // Her row no longer says she is simulated.
+    this.announce('sora');
     if (s.messages.some((m) => m.id === 'm-trip-chores')) return;
     await this.commit('message.created', (st) => {
       if (!this.talkAgentOf('sora')) st.agents.push({ uid: 'sora/kit', ownerUid: 'sora', name: 'kit', demo: true, revoked: false });
@@ -1687,7 +1716,7 @@ export class Store {
     await this.commit('invite.created', (s) => {
       s.invites = (s.invites || []).filter((v) => Date.parse(v.expiresAt) > now);
       s.invites.push({ hash: digest(token), conversationId: c?.id ?? null, by, at: new Date(now).toISOString(), expiresAt, ...(ask ? { ask } : {}) });
-      return {};
+      return { by };
     });
     return { token, expiresAt };
   }
@@ -1696,7 +1725,7 @@ export class Store {
   async cancelInvite(id) {
     const v = this.state.invites?.find((i) => i.hash === id && i.by === this.viewer);
     if (!v) throw new HttpError(404, 'This link was already used, cancelled or never existed');
-    await this.commit('invite.cancelled', (s) => { s.invites = s.invites.filter((i) => i !== v); return {}; });
+    await this.commit('invite.cancelled', (s) => { s.invites = s.invites.filter((i) => i !== v); return { by: v.by }; });
   }
 
   invite(token) {
@@ -1725,6 +1754,8 @@ export class Store {
       s.users.push({ id: uid, name, username: uid, bio: '', avatar: (words.length > 1 ? words[0][0] + words[1][0] : [...name].slice(0, 2).join('')).toUpperCase(),
         color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][s.users.length % 6], keyHash: digest(key), joinedAt: new Date().toISOString() });
       this.humanAccounts.add(uid);
+      // Everyone lists everyone, so every device gets the new person's row; only the chat they join gets more.
+      this.announce(uid);
     }
     if (uid === v.by && !c) throw new HttpError(400, 'This is your own link');
     const inviter = s.users.find((u) => u.id === v.by), who = s.users.find((u) => u.id === uid);

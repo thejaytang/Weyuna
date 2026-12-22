@@ -50,21 +50,26 @@ async function soraAgent(f) {
   return token;
 }
 
-// Live updates as one person's browser receives them.
-function listen(t, f, client) {
-  const events = [], controller = new AbortController();
+// Live updates as one person's browser receives them: it loads, then opens its stream saying the count it loaded with. The
+// array holds each snapshot it is sent; `heard` names every event of any kind that reaches it once the stream is open.
+async function listen(t, f, client) {
+  const events = Object.assign([], { heard: [] }), controller = new AbortController();
   t.after(() => controller.abort());
-  fetch(`${f.base}/api/events`, { headers: { cookie: client.cookie }, signal: controller.signal }).then(async (response) => {
+  let ready = false;
+  fetch(`${f.base}/api/events?after=${(await f.state(client)).sync.n}`, { headers: { cookie: client.cookie }, signal: controller.signal }).then(async (response) => {
     const decoder = new TextDecoder();
     let buffer = '';
     for await (const chunk of response.body) {
       buffer += decoder.decode(chunk, { stream: true });
       for (let end; (end = buffer.indexOf('\n\n')) >= 0; buffer = buffer.slice(end + 2)) {
-        const block = buffer.slice(0, end), data = block.split('\n').find((line) => line.startsWith('data: '));
-        if (block.startsWith('event: state') && data) events.push(JSON.parse(data.slice(6)));
+        const [name, data] = buffer.slice(0, end).split('\n');
+        if (name === 'event: ready') ready = true;
+        else if (name.startsWith('event: ')) events.heard.push(name.slice(7));
+        if (name === 'event: state') events.push(JSON.parse(data.slice(6)));
       }
     }
   }).catch(() => {});
+  await until(() => ready);
   return events;
 }
 
@@ -119,8 +124,9 @@ test('a live hand-off reaches only the people taking part: its turns over live u
   const f = await fixture(t);
   const nid = f.open();
   const dots = f.agent(await f.token('mia', 'mia/dots'));
-  const toSora = listen(t, f, f.sora), toMia = listen(t, f, f.mia);
-  await until(() => toSora.length && toMia.length);
+  // Sora and Ava are in the chat and outside the talk. Each stream first hears who came online: itself and whoever follows.
+  const toSora = await listen(t, f, f.sora), toAva = await listen(t, f, f.ava), toMia = await listen(t, f, f.mia);
+  await until(() => toSora.heard.length === 3 && toAva.heard.length === 2);
   const said = await dots('/conversations/chat-trip/messages', 'POST', { text: 'Mia can pay the share on Thursday.', clientMessageId: 't1', negotiationId: nid });
   assert.equal(said.status, 201);
   const turn = (await said.json()).message.id;
@@ -141,6 +147,15 @@ test('a live hand-off reaches only the people taking part: its turns over live u
   }
   const settled = await f.trip(f.leo);
   assert.equal(settled.outcomes.find((o) => o.negotiationId === nid).text, 'Mia pays her share on Thursday.');
+
+  // The outsiders' streams stayed silent through all of it, the turn, the conclusion and the unread it raised: no snapshot,
+  // nothing that says something happened. All they were sent is the two messages the whole chat reads.
+  const last = (await (await f.ava('/conversations/chat-trip/messages', 'POST', { text: 'See you there.' })).json()).message.id;
+  await until(() => [toSora, toAva, toMia].every((stream) => stream.some((e) => e.payload?.id === last)));
+  assert.deepEqual([toSora.heard.slice(3), toSora.map((e) => e.payload?.id)], [['state', 'state'], [shared, last]]);
+  assert.deepEqual([toAva.heard.slice(2), toAva.map((e) => e.payload?.id)], [['state', 'state'], [shared, last]]);
+  // Mia, who takes part, was sent each step.
+  assert.deepEqual(toMia.map((e) => e.payload?.id ?? e.type), [turn, shared, 'refresh', last]);
 });
 
 test('the agent of someone taking no part gets nothing of it: history, outcomes, the negotiation, check-ins and the MCP tools', async (t) => {
