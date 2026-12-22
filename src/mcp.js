@@ -213,8 +213,8 @@ export const connectionsOf = (s, uid) => [...new Map((s.oauth?.tokens || []).fil
   Date.parse(t.expiresAt) > Date.now()).map((t) => [t.clientId, { clientId: t.clientId, since: t.grantedAt,
   name: s.oauth.clients.find((c) => c.client_id === t.clientId)?.client_name ?? 'Removed client' }])).values()];
 
-// One line the first time a connection reaches /mcp, and one more the first time it is refused for the way it speaks the
-// protocol: what a trial needs to tell which revision an app uses, how it named itself and whether it sends what that
+// One line the first time a connection reaches /mcp, and one more for each different way it is first refused over how it
+// speaks the protocol: what a trial needs to tell which revision an app uses, how it named itself and whether it sends what that
 // revision requires. Nothing a person or an agent wrote is in it and no token; what the app says of itself is quoted and
 // cut short. `resource` is how the authorization and the token request named it, on the first line after connecting.
 // Kept in memory only, so each connection is seen once more after a restart. Returns null when there is no news.
@@ -225,7 +225,7 @@ export function connectionLine(store, a, headers, m, answer) {
   if (seen.has(key)) return null;
   if (seen.size >= 5000) seen.clear();
   seen.add(key);
-  const quote = (value) => JSON.stringify(String(value ?? 'none').replace(/[\p{C}\p{Z}]/gu, ' ').slice(0, 60));
+  const quote = (value) => JSON.stringify(plain(value ?? 'none').replace(/[\p{C}\p{Z}]/gu, ' ').slice(0, 60));
   const client = t && store.state.oauth.clients.find((c) => c.client_id === t.clientId);
   const info = m?.params?._meta?.[`${META}clientInfo`] ?? m?.params?.clientInfo;
   const resource = store.resourceAsked?.get(t?.grant);
@@ -233,7 +233,7 @@ export function connectionLine(store, a, headers, m, answer) {
   return [`MCP connection: agent=${a.uid}`, ...(t ? ['via=oauth', `app=${quote(client?.client_name)}`, 'identified=registration',
     `returns=${[...new Set((client?.redirect_uris || []).map((u) => new URL(u).host))].join(',') || 'none'}`, ...(resource ? [`resource=${resource}`] : [])] : ['via=pasted-token']),
   `version=${quote(headers['mcp-protocol-version'])}`, `meta=${quote(m?.params?._meta?.[`${META}protocolVersion`])}`,
-  `client=${quote(info ? `${info.name} ${info.version}` : null)}`, `method=${quote(m?.method)}`,
+  `client=${quote(info ? `${plain(info.name)} ${plain(info.version)}` : null)}`, `method=${quote(m?.method)}`,
   `headers=${['mcp-method', 'mcp-name'].filter((h) => headers[h] !== undefined).join(',') || 'none'}`, `answer=${answer}`].join(' ');
 }
 
@@ -340,8 +340,16 @@ const toolsFor = (a) => TOOLS.filter((t) => RANK[t.tier] <= RANK[tierOf(a)]);
 const fail = (id, code, message, data) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message, ...(data ? { data } : {}) } });
 // A refusal that 2026-07-28 gives an HTTP status of its own: the server answers with that status and this JSON-RPC error.
 const refuse = (status, id, code, message, data) => Object.assign(new HttpError(status, message), { body: fail(id, code, message, data) });
-// A name that does not fit a header travels as =?base64?...?= and is compared decoded.
-const decoded = (value) => (/^=\?base64\?.*\?=$/.test(value) ? Buffer.from(value.slice(9, -2), 'base64').toString() : value);
+// A name that does not fit a header travels as =?base64?...?= and is compared decoded. Base64 that is not written out exactly
+// decodes to nothing: what stands in between may read it differently than Node, which skips what does not belong.
+function decoded(value) {
+  const written = /^=\?base64\?(.*)\?=$/.exec(value)?.[1];
+  if (written === undefined) return value;
+  const bytes = Buffer.from(written, 'base64');
+  return bytes.toString('base64') === written ? bytes.toString() : null;
+}
+// What a client sent, put into a sentence: a value that is no text would otherwise decide for itself how it is written, or fail.
+const plain = (value) => (value && typeof value === 'object' ? JSON.stringify(value) : String(value));
 
 // One JSON-RPC message from an authenticated agent. Stateless: nothing depends on an earlier initialize.
 // Returns null for notifications and responses, which get 202. A request that names 2026-07-28 is held to that revision:
@@ -352,7 +360,7 @@ export async function handleMcp(store, a, m, origin, headers = {}) {
   // A header that is sent must say what the body says, whatever the version: something on the way may have acted on it.
   const same = (header, value, read = (v) => v) => {
     const given = headers[header.toLowerCase()];
-    if (given !== undefined && read(given) !== value) throw refuse(400, id, -32020, `Header mismatch: ${header} header value '${given}' does not match body value '${value}'`);
+    if (given !== undefined && read(given) !== value) throw refuse(400, id, -32020, `Header mismatch: ${header} header value '${given}' does not match body value '${plain(value)}'`);
   };
   same('Mcp-Method', m?.method);
   if (named !== undefined) same('MCP-Protocol-Version', named);
@@ -393,7 +401,7 @@ export async function handleMcp(store, a, m, origin, headers = {}) {
         // A tool of a higher tier says which tier it needs, so the assistant can tell its owner instead of guessing.
         const above = TOOLS.find((t) => t.name === m.params?.name);
         return fail(m.id, -32602, above ? `Unknown tool at tier ${tierOf(a)}: ${above.name} needs tier ${above.tier}, which only your owner can set, in Settings > My agents`
-          : `Unknown tool: ${m.params?.name}`);
+          : `Unknown tool: ${plain(m.params?.name)}`);
       }
       if (!args || typeof args !== 'object' || Array.isArray(args)) return fail(m.id, -32602, 'arguments must be an object');
       try {

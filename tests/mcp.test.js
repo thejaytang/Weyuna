@@ -281,6 +281,11 @@ test('a 2026-07-28 request without what that revision requires is refused with 4
     // A header says something else than the body.
     ['tools/call', note, { 'mcp-name': 'list_chats' }, {}, -32020, /Mcp-Name header value 'list_chats' does not match body value 'send_message'/],
     ['tools/call', note, { 'mcp-name': other }, {}, -32020, /Mcp-Name/],
+    // Base64 with a stray sign in it, or without its padding, is no name, even where a lenient reader would find the right one.
+    ['tools/call', note, { 'mcp-name': '=?base64?c2VuZF9t*ZXNzYWdl?=' }, {}, -32020, /Mcp-Name/],
+    ['tools/call', { name: 'list_chats', arguments: {} }, { 'mcp-name': '=?base64?bGlzdF9jaGF0cw?=' }, {}, -32020, /Mcp-Name/],
+    // A name that is no text is refused like any other mismatch.
+    ['tools/call', { name: { toString: 1 }, arguments: {} }, { 'mcp-name': 'list_chats' }, {}, -32020, /does not match body value '\{"toString":1\}'/],
     ['tools/call', note, { 'mcp-method': 'tools/list' }, {}, -32020, /Mcp-Method header value 'tools\/list' does not match body value 'tools\/call'/],
     ['tools/list', {}, {}, { [`${META}protocolVersion`]: '2025-11-25' }, -32020, /MCP-Protocol-Version header value '2026-07-28' does not match body value '2025-11-25'/],
     ['tools/list', {}, { 'mcp-protocol-version': '2025-11-25' }, {}, -32020, /MCP-Protocol-Version/],
@@ -342,6 +347,10 @@ test('the server writes one line for each new connection, with no token and noth
   for (let i = 0; i < 2; i++) await say('tools/call', { name: 'list_chats', arguments: {} }, { 'mcp-name': undefined });
   assert.deepEqual(lines.slice(1), ['MCP connection: agent=mia/dots via=oauth app="Test Assistant" identified=registration returns=127.0.0.1:9 ' +
     'version="2026-07-28" meta="2026-07-28" client="Modern 2" method="tools/call" headers=mcp-method answer=400 -32020']);
+  // Another refusal is another line, and what an app says of itself cannot break the line or the answer, whatever it sends.
+  const odd = await say('tools/list', {}, {}, { [`${META}clientCapabilities`]: undefined, [`${META}clientInfo`]: { name: { toString: 1 } } });
+  assert.deepEqual([odd.status, odd.code], [400, -32602]);
+  assert.match(lines.at(-1), /client="\{\\"toString\\":1\} undefined" method="tools\/list" headers=mcp-method answer=400 -32602$/);
   // Another connection of the same agent, one that sent no resource, and an agent's own pasted token are each new.
   const { client_id: id } = await (await f.http('/oauth/register', { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ client_name: 'x'.repeat(200), redirect_uris: ['https://app.example/cb', 'http://localhost:7/cb'] }) })).json();
@@ -352,12 +361,12 @@ test('the server writes one line for each new connection, with no token and noth
   await speaker(f, second.access_token)('tools/list');
   const pasted = (await (await f.mia('/api/agents', 'POST', { action: 'create', name: 'own' })).json()).token;
   await f.rpc(pasted, 'tools/list');
-  assert.deepEqual(lines.slice(2), [`MCP connection: agent=mia/dots via=oauth app="${'x'.repeat(60)}" identified=registration returns=app.example,localhost:7 resource=none/upper-case ` +
+  assert.deepEqual(lines.slice(3), [`MCP connection: agent=mia/dots via=oauth app="${'x'.repeat(60)}" identified=registration returns=app.example,localhost:7 resource=none/upper-case ` +
     'version="2026-07-28" meta="2026-07-28" client="Modern 2" method="tools/list" headers=mcp-method answer=ok',
   'MCP connection: agent=mia/own via=pasted-token version="none" meta="none" client="none" method="tools/list" headers=none answer=ok']);
   // A request without a valid token is no connection.
   await f.rpc('z'.repeat(43), 'tools/list');
-  assert.equal(lines.length, 4);
+  assert.equal(lines.length, 5);
   const written = lines.join('\n');
   for (const secret of [token, tokens.refresh_token, second.access_token, second.refresh_token, pasted, 'A private matter']) assert.ok(!written.includes(secret));
   assert.ok(lines.every((line) => !/[\p{C}\u2028\u2029]/u.test(line)), 'one line each, whatever an app calls itself');
