@@ -106,7 +106,7 @@ A newcomer sent photos, files and voice notes after they became files (rounds 19
 | 9 | Removing a chosen file | The upload keeps going and the bytes stay on the server unused for an hour; no route drops them. | open: needs a small route |
 | 10 | Staging a file | The preview grows and pushes the last message out of view, so Latest appears; the reply bar does the same. | open: clear and small |
 | 11 | A voice note | Recording stops and sends itself at 5:00, and nothing shows the limit. | open: taste |
-| 12 | A voice note's name for a screen reader | An English reader's player is named in the sender's language, with the file extension ("语音消息 00:03.webm"). | open: accessibility |
+| 12 | A voice note's name for a screen reader | An English reader's player is named in the sender's language, with the file extension ("语音消息 00:03.webm"). | fixed, round 229 |
 | 13 | Replying to a photo | The quote says only "Photo", with no thumbnail. | open: taste |
 | 14 | HEIC | Accepted, but sent as a download chip, not a photo. | open: taste |
 | 15 | Two files | The picker takes one without saying so; a drop of two takes the first. | open: taste |

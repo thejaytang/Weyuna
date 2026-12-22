@@ -432,6 +432,8 @@ export class Store {
     // Uploaded files not yet in a message, by ID. shortcut: kept in memory, so a restart drops them and the start-up sweep
     // removes their files; keep them in the state if uploads must survive a restart.
     this.pending = new Map();
+    // How many uploads of each person are arriving: their bodies are being read and not yet stored.
+    this.arriving = new Map();
     this.demoReplies = demoReplies;
     this.replyDelay = replyDelay;
     this.state = makeSeed();
@@ -593,7 +595,8 @@ export class Store {
       attachments: (m.attachments || []).map((a) => a.stored ? { ...a, url: `/api/messages/${m.id}/files/${a.id}` } : a) };
   }
 
-  // An upload waits an hour for the message that sends it; a person has at most 10 waiting, so nobody fills the disk unseen.
+  // An upload waits an hour for the message that sends it; a person has at most 10 waiting or arriving, so nobody fills the
+  // disk unseen, nor memory with bodies that never end.
   prunePending(now = Date.now()) {
     for (const [id, p] of this.pending) {
       if (now - p.at < HOUR) continue;
@@ -605,9 +608,19 @@ export class Store {
   mayUpload(conversationId) {
     this.getConversation(conversationId);
     this.prunePending();
-    if ([...this.pending.values()].filter((p) => p.uid === this.viewer).length >= 10) {
+    if ([...this.pending.values()].filter((p) => p.uid === this.viewer).length + (this.arriving.get(this.viewer) || 0) >= 10) {
       throw new HttpError(429, 'Too many files are waiting to be sent. Send them first, or try again in an hour.');
     }
+  }
+
+  // Takes one of the person's ten places before an upload's body is read. What it returns gives the place back, however
+  // the reading ended: a body that arrived takes its place again in `upload`, in the same turn, so no other request
+  // slips in between.
+  startUpload(conversationId) {
+    this.mayUpload(conversationId);
+    const uid = this.viewer;
+    this.arriving.set(uid, (this.arriving.get(uid) || 0) + 1);
+    return () => this.arriving.set(uid, this.arriving.get(uid) - 1);
   }
 
   async upload(conversationId, { bytes, type, name }) {
@@ -626,9 +639,9 @@ export class Store {
     return file;
   }
 
-  // The bytes of one attachment, for someone who may read its message; anything else is the same 404.
-  // shortcut: the whole file (at most 10 MB) is read into memory for each request, a range included; stream it from disk
-  // when files grow or many people play the same video at once.
+  // One attachment, for someone who may read its message; anything else is the same 404. Nothing is opened here: `size` is
+  // the file's own, whatever the message says, and `read(start, end)` opens the file once there are bytes to send, for a
+  // stream of them, or null if the file has gone or changed since.
   async fileFor(messageId, fileId) {
     let message;
     try {
@@ -637,9 +650,9 @@ export class Store {
       message = null;
     }
     const attachment = !message?.deleted && message?.attachments?.find((a) => a.stored && a.id === fileId);
-    const bytes = attachment && await this.files.get(fileId);
-    if (!bytes) throw new HttpError(404, 'File not found');
-    return { attachment, bytes };
+    const size = attachment ? await this.files.size(fileId) : null;
+    if (size === null) throw new HttpError(404, 'File not found');
+    return { attachment, size, read: (start, end) => this.files.read(fileId, size, start, end) };
   }
 
   humanConversation(c, uid = this.viewer) {
@@ -959,11 +972,7 @@ export class Store {
     const attachments = [];
     for (const attachment of original.attachments || []) {
       const copy = { ...attachment, id: randomUUID() };
-      if (attachment.stored) {
-        const bytes = await this.files.get(attachment.id);
-        if (!bytes) continue;
-        await this.files.put(copy.id, bytes);
-      }
+      if (attachment.stored && !(await this.files.copy(attachment.id, copy.id))) continue;
       attachments.push(copy);
     }
 
