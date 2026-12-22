@@ -433,6 +433,9 @@ function showToast(message, type = 'success') {
   toast.className = `toast${type === 'error' ? ' is-error' : ''}`;
   toast.innerHTML = `${icon(type === 'error' ? 'alert' : 'check-circle')}<span>${escapeHtml(message)}</span>`;
   elements.toastStack.append(toast);
+  // A dialog covers the page; what is opened after it lies above it. An older browser shows the toast beneath, as before.
+  elements.toastStack.hidePopover?.();
+  elements.toastStack.showPopover?.();
   elements.liveRegion.textContent = message;
   setTimeout(() => toast.remove(), 3600);
 }
@@ -542,18 +545,16 @@ function renderConversationRow(conversation, hit) {
         <span class="conversation-topline">
           <strong>${escapeHtml(view.title)}</strong>
           <span class="conversation-kind">${kindIcon}</span>
+          <time>${escapeHtml(metaTime)}</time>
         </span>
         <span class="conversation-previewline">
           ${outgoingCheck}${unsent ? `<small><b class="is-draft">${t('Draft:')}</b> ${escapeHtml(unsent)}</small>`
             : `<small${decision ? ' class="is-waiting"' : ''}>${escapeHtml(preview)}</small>`}
-        </span>
-      </span>
-      <span class="conversation-meta">
-        <time>${escapeHtml(metaTime)}</time>
-        <span class="conversation-indicators">
-          ${muted}${pin}
-          ${!hit && conversation.mentions ? `<span class="mention-badge" aria-label="${t("You were mentioned")}">@</span>` : ''}
-          ${!hit && conversation.unread ? `<span class="unread-badge">${conversation.unread > 99 ? '99+' : conversation.unread}</span>` : ''}
+          <span class="conversation-indicators">
+            ${muted}${pin}
+            ${!hit && conversation.mentions ? `<span class="mention-badge" aria-label="${t("You were mentioned")}">@</span>` : ''}
+            ${!hit && conversation.unread ? `<span class="unread-badge">${conversation.unread > 99 ? '99+' : conversation.unread}</span>` : ''}
+          </span>
         </span>
       </span>
     </button>`;
@@ -992,10 +993,11 @@ function renderOutcome(o) {
   const overdue = o.kind === 'task' && o.status === 'agreed' && o.due && Date.parse(o.due) < Date.now();
   const button = (action, label, primary) => `<button class="${primary ? 'primary-button small' : 'text-button'}" data-outcome-action="${action}" data-outcome-id="${escapeHtml(o.id)}">${t(label)}</button>`;
   const asked = o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me);
-  // Asked to confirm what my own agent proposed, Decline already ends it; Withdraw is for when I only wait on others.
+  // What my agent proposed I confirm or decline, once: Withdraw in the place of the Confirm just clicked would end it for
+  // everyone on a second click. What I proposed by hand never asked me, so that I can withdraw.
   const actions = [
     asked ? button('decline', 'Decline') + button('confirm', 'Confirm', true) : '',
-    o.status === 'proposed' && me === proposer && !asked ? button('cancel', 'Withdraw') : '',
+    o.status === 'proposed' && me === o.proposedBy ? button('cancel', 'Withdraw') : '',
     o.status === 'agreed' && o.kind === 'task' && [o.assignee, proposer].includes(me) ? button('done', 'Mark done', true) : '',
   ].join('');
   if (!o.negotiationId) announceCard(o.id, spokenOutcome(o));
@@ -1398,8 +1400,8 @@ function renderMessages({ scroll = false } = {}) {
     elements.messageFlow.innerHTML = '';
     return;
   }
-  const all = conversationMessages(conversation.id), scroller = elements.messageScroller;
-  if (app.drawn?.chat !== conversation.id) app.drawn = { chat: conversation.id, from: Math.max(0, all.length - DRAWN) };
+  const all = conversationMessages(conversation.id), scroller = elements.messageScroller, opened = app.drawn?.chat !== conversation.id;
+  if (opened) app.drawn = { chat: conversation.id, from: Math.max(0, all.length - DRAWN) };
   elements.messageFlow.innerHTML = flowMarkup(conversation, all, app.drawn.from) || (app.drawn.from ? '' : `
     <div class="conversation-empty">
       ${icon('chat')}
@@ -1416,7 +1418,8 @@ function renderMessages({ scroll = false } = {}) {
 
   syncPinned();
   syncComposerHint();
-  if (scroll) requestAnimationFrame(scrollToLatest);
+  // A chat just opened is at its end at once, not after a ride through its history.
+  if (scroll) requestAnimationFrame(() => scrollToLatest(opened));
 }
 
 // The banner stands in for Confirm buttons scrolled out of view; with all of them on screen it would only repeat the card.
@@ -1434,9 +1437,9 @@ function syncPinned() {
   elements.pinnedPreview.textContent = o.text;
 }
 
-function scrollToLatest() {
+function scrollToLatest(atOnce = false) {
   app.atLatest = true;
-  elements.messageScroller.scrollTop = elements.messageScroller.scrollHeight;
+  elements.messageScroller.scrollTo({ top: elements.messageScroller.scrollHeight, behavior: atOnce === true ? 'instant' : 'auto' });
   element('jump-latest').hidden = true;
   newBelow(0);
 }
@@ -3532,7 +3535,7 @@ function bindStaticEvents() {
   });
   // The box growing (a chosen file, a reply bar, more lines, the keyboard) takes room from the messages: whoever was at the
   // latest one stays at it.
-  new ResizeObserver(() => { if (app.atLatest) scrollToLatest(); }).observe(elements.messageScroller);
+  new ResizeObserver(() => { if (app.atLatest) scrollToLatest(true); }).observe(elements.messageScroller);
   elements.messageInput.addEventListener('input', resizeComposer);
   elements.messageInput.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229) return;
@@ -4121,7 +4124,7 @@ async function initialize() {
     elements.boot.hidden = true;
     elements.app.hidden = false;
     if (elements.messageInput.value) resizeComposer(); // a draft kept from before the reload, measured now that it is on screen
-    requestAnimationFrame(scrollToLatest);
+    requestAnimationFrame(() => scrollToLatest(true));
     // Arriving for one chat (a join or a notification) opens it, on phones too, instead of the list or the demo guide.
     if (opened && conversationById(opened)) selectConversation(opened);
     if (invite) acceptInvite(invite);
