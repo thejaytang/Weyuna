@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
 import { concerned } from './changes.js';
-import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, blockedBy, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoSettled, joined, mayRead, negotiationOf, outcomesFor, recordChange, requestJoin, sentBack, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions } from './agents.js';
+import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, blockedBy, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoSettled, joined, mayRead, negotiationOf, outcomesFor, recordChange, requestJoin, sentBack, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -16,7 +16,14 @@ const LIVE = ['pending', 'open'];
 // The line a call leaves is stored as the caller's message, but it is the chat's record of the call, and a recap is proposed
 // on it: nobody edits or deletes it, the caller included.
 const CALL_RECORD = "A call's line is its record in the chat. It cannot be edited or deleted.";
+// So is a line the chat itself keeps (who joined by a link, an agent that no longer reads the chat): it is stored as a message
+// of whoever it is about, and neither they nor the owner of an agent it names may reword it or take it away.
+const CHAT_RECORD = "This line is the chat's own record. It cannot be edited or deleted.";
 const LEFT_TALK = 'You declined or left the talk about this request, so you cannot hand it off again. You can still answer it yourself.';
+// A hand-off that would put an agent across from someone who keeps it away (see keptAway in src/agents.js): to that agent's
+// owner, and to the person who keeps it away.
+const ASKED_FOR_YOU = 'They asked for you in person, or blocked your agent, so it cannot take this. Answer it yourself.';
+const KEPT_AWAY = 'You asked for the owner of this agent in person, or blocked it, so it takes no talk with yours. Undo that on its profile first.';
 
 function at(hoursAgo, minutesAgo = 0) {
   return new Date(Date.now() - hoursAgo * HOUR - minutesAgo * MINUTE).toISOString();
@@ -714,9 +721,11 @@ export class Store {
     const messages = s.messages.filter((m) => chats.has(m.conversationId) && (!m.privateTo || (m.privateTo === uid && !m.deleted)) &&
       mayRead(s, chats.get(m.conversationId), m, uid));
     // Agents I may meet: senders I can read, agents open in my chats, and the parties of talks I take part in.
-    const used = new Set([...messages.map((m) => m.senderId), ...conversations.flatMap((c) => [...(c.openAgents || []),
+    // The agents I keep away are mine alone to see; I hold a row for each, so I can always open it and undo that.
+    const kept = keptBy(s, uid).map((h) => ({ uid: h.uid, ...(h.chatId && { chatId: h.chatId }) }));
+    const used = new Set([...messages.map((m) => m.senderId), ...kept.map((h) => h.uid), ...conversations.flatMap((c) => [...(c.openAgents || []),
       ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties)])]);
-    return { version: s.version, currentUserId: uid, users: s.users.map((u) => this.humanUser(u)),
+    return { version: s.version, currentUserId: uid, users: s.users.map((u) => this.humanUser(u)), agentBlocks: kept,
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typical(a.uid),
@@ -869,6 +878,7 @@ export class Store {
       }
       // recordChange gives this message lastSeq + 1 right after this mutation.
       (conversation.reads ||= {})[this.viewer] = (conversation.lastSeq || 0) + 1;
+      this.ownerCame(conversation, this.viewer);
       return created;
     });
 
@@ -950,6 +960,7 @@ export class Store {
     const text = assertText(textInput, 'Message', 4000);
     const message = this.getMessage(messageId);
     if (message.call) throw new HttpError(400, CALL_RECORD);
+    if (message.system) throw new HttpError(400, CHAT_RECORD);
     if (message.senderId !== this.viewer) {
       throw new HttpError(403, 'You can only edit your own messages');
     }
@@ -976,6 +987,7 @@ export class Store {
   async deleteMessage(messageId) {
     const message = this.getMessage(messageId);
     if (message.call) throw new HttpError(400, CALL_RECORD);
+    if (message.system) throw new HttpError(400, CHAT_RECORD);
     const ownAgent = this.state.agents.some((a) => a.uid === message.senderId && a.ownerUid === this.viewer);
     if (message.senderId !== this.viewer && !ownAgent) {
       throw new HttpError(403, 'You can only delete your own or your agents\' messages');
@@ -1081,6 +1093,7 @@ export class Store {
       state.messages.push(forwarded);
       this.chatPrefs(conversation).unread = 0;
       this.chatPrefs(conversation).archived = false;
+      this.ownerCame(conversation, this.viewer);
       return forwarded;
     });
   }
@@ -1108,16 +1121,110 @@ export class Store {
     if (!['accept', 'decline', 'block'].includes(input.decision) || (input.decision === 'block' && c.type !== 'direct')) {
       throw new HttpError(400, 'Decision must be accept or decline, or block in a direct chat');
     }
-    return this.commit('access.changed', (s) => {
-      if (input.decision === 'accept') {
-        c.agentRequests = c.agentRequests.filter((r) => r !== req);
-        c.openAgents = [...new Set([...(c.openAgents || []), req.uid])];
-      } else {
-        req.status = input.decision === 'block' ? 'blocked' : 'declined';
-        if (input.decision === 'block') ((s.agentBlocks ||= {})[this.viewer] ||= []).push(req.uid);
-      }
-      return { conversationId: id, audience: [req.uid] };
+    const s = this.state, me = this.viewer, block = input.decision === 'block';
+    let result;
+    await this.commitAll((change) => {
+      result = change('access.changed', () => {
+        if (input.decision === 'accept') {
+          c.agentRequests = c.agentRequests.filter((r) => r !== req);
+          c.openAgents = [...new Set([...(c.openAgents || []), req.uid])];
+        } else {
+          req.status = block ? 'blocked' : 'declined';
+          if (block) (s.agentBlocks ||= {})[me] = [...keptBy(s, me), { uid: req.uid }];
+        }
+        return { conversationId: id, audience: [req.uid] };
+      });
+      // A block holds in every chat, so also in the talks already going on with that agent.
+      if (block) this.leaveTalksWith(change, me, s.agents.find((a) => a.uid === req.uid), s.conversations.filter((v) => v.memberIds.includes(me)));
     });
+    return clone(result);
+  }
+
+  // Taking a block back. The request it was made on then reads as declined, so the agent's owner sees they may ask again.
+  // The answer is the same when there was none: it is the person's own list.
+  async unblock(uid) {
+    const s = this.state, me = this.viewer;
+    if (!keptBy(s, me).some((h) => h.uid === uid && !h.chatId)) return;
+    await this.commitAll((change) => {
+      change('block.changed', () => {
+        s.agentBlocks[me] = keptBy(s, me).filter((h) => h.uid !== uid || h.chatId);
+        return { by: me };
+      });
+      for (const c of s.conversations) {
+        const req = c.agentRequests?.find((r) => r.uid === uid && r.approver === me && r.status === 'blocked');
+        if (req) change('access.changed', () => { req.status = 'declined'; return { conversationId: c.id, audience: [uid] }; });
+      }
+    });
+  }
+
+  // Ask for the person: someone in a chat wants an agent's owner, not the agent. From then on they keep the agent away in
+  // this chat (keptAway in src/agents.js says what that refuses) until its owner writes here or they take it back. Only the
+  // two of them learn of it: the owner by a note in the agent's name that only they see, which turns the chat unread like
+  // a mention, and which goes again if the asking is taken back.
+  async askForOwner(id, input) {
+    const c = this.getConversation(id), s = this.state, me = this.viewer;
+    // Only an agent this person meets in this chat (it reads the chat, wrote something they can read here, or is in a talk
+    // of theirs here), so the answer never tells them whether an agent they cannot see exists.
+    const a = c.type !== 'channel' && s.agents.find((v) => v.uid === input.uid && v.ownerUid !== me && c.memberIds.includes(v.ownerUid));
+    const met = a && (c.openAgents?.includes(a.uid) || c.negotiations?.some((n) => n.parties.includes(a.uid) && takesPart(s, n, me))
+      || s.messages.some((m) => m.conversationId === c.id && m.senderId === a.uid && !m.privateTo && mayRead(s, c, m, me)));
+    const asked = met && keptBy(s, me).find((h) => h.uid === a.uid && h.chatId === c.id);
+    if (!met || (a.revoked && !asked)) throw new HttpError(404, 'No such agent in this chat');
+    if (input.undo === true) {
+      const note = asked && s.messages.find((m) => m.id === asked.noteId && !m.deleted);
+      if (asked) await this.commitAll((change) => {
+        change('block.changed', () => {
+          s.agentBlocks[me] = keptBy(s, me).filter((h) => !(h.uid === a.uid && h.chatId === c.id));
+          return { by: me };
+        });
+        if (note) change('message.deleted', () => {
+          Object.assign(note, { text: '', deleted: true, deletedAt: new Date().toISOString() });
+          return { id: note.id };
+        });
+      });
+      return;
+    }
+    // Asked already, or blocked: the agent is kept away as it is.
+    if (keptAway(s, me, a, c)) return;
+    const noteId = randomUUID(), now = new Date().toISOString(), name = actor(s, me).displayName;
+    await this.commitAll((change) => {
+      change('block.changed', () => {
+        (s.agentBlocks ||= {})[me] = [...keptBy(s, me), { uid: a.uid, chatId: c.id, at: now, noteId }];
+        return { by: me };
+      });
+      change('message.created', () => {
+        const m = { id: noteId, conversationId: c.id, senderId: a.uid, privateTo: a.ownerUid, asked: me, replyToId: null,
+          // In the owner's language, as the note that a talk came back to them is.
+          text: this.setting(a.ownerUid, 'language') === 'zh-CN' ? `${name} 想找你本人。在你亲自在这个聊天里发言之前，我不会在这里回复或提到 ${name}。`
+            : `${name} asked for you in person. Until you write in this chat yourself, I will not answer or mention ${name} here.`,
+          mentions: [], attachments: [], reactions: [], createdAt: now, status: 'delivered' };
+        s.messages.push(m);
+        const prefs = this.bump(c, a.ownerUid);
+        prefs.mentions = (prefs.mentions || 0) + 1;
+        return m;
+      });
+      this.leaveTalksWith(change, me, a, [c]);
+    });
+  }
+
+  // Whoever starts keeping an agent away also leaves the talks still going on with it in the chats that covers, as stepping
+  // out by hand would: a stop if they had joined, a decline if they were only invited. Called inside commitAll.
+  leaveTalksWith(change, uid, a, chats) {
+    for (const c of chats) {
+      for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && v.parties.includes(a.uid) && takesPart(this.state, v, uid))) {
+        change('negotiation.changed', () => {
+          this.stepOut(c, n, uid, this.talkOwners({ parties: joined(this.state, n) }).includes(uid) ? 'stop' : 'decline');
+          return { ...n, conversationId: c.id };
+        });
+      }
+    }
+  }
+
+  // The owner writing in the chat themselves is what whoever asked for them there wanted, so from then on their agents are
+  // no longer kept away in it. Called inside the change that adds the owner's message. A block names no chat and stays.
+  ownerCame(c, uid) {
+    const kept = this.state.agentBlocks;
+    for (const by of Object.keys(kept || {})) kept[by] = kept[by].filter((h) => !(h.chatId === c.id && h.uid.startsWith(`${uid}/`)));
   }
 
   async startNegotiation(id, input) {
@@ -1305,12 +1412,27 @@ export class Store {
 
   // A talk starts as a request; each owner approves by their setting, and it opens once two have.
   async requestTalk(c, { parties, startedBy, askedBy, topicId, subject, approvedBy, within = 24 }) {
+    // Nobody is put in a talk with an agent they keep away (they asked for its owner in this chat, or blocked it). When that
+    // agent's side asks, the agent itself or its owner handing a request to it, the talk is refused; so is a hand-off, by
+    // whoever keeps it away, of a request from its side. A talk anyone else asks for goes ahead, since refusing it would
+    // tell a third person what is not theirs to know: whoever keeps the agent away then joins only by hand, whatever their
+    // setting, and so decides knowing it is there.
+    const byHand = new Set();
+    for (const uid of this.talkOwners({ parties })) {
+      for (const a of parties.map((party) => this.state.agents.find((v) => v.uid === party))) {
+        if (a.ownerUid === uid || !keptAway(this.state, uid, a, c)) continue;
+        if (a.uid === askedBy) turnedAway(this.state, c, uid, a);
+        if (a.ownerUid === startedBy) throw new HttpError(403, ASKED_FOR_YOU);
+        if (uid === askedBy) throw new HttpError(409, KEPT_AWAY);
+        byHand.add(uid);
+      }
+    }
     const now = Date.now(), n = { id: randomUUID(), ...(topicId ? { topicId } : { subject }), parties, startedBy, askedBy, status: 'pending',
       approvedBy, approveAt: {}, turns: 0, summary: '', confirmedBy: [], at: new Date(now).toISOString(), deadline: new Date(now + within * HOUR).toISOString() };
     // Demo only: simulated people approve at once. shortcut: real people go by their setting.
     const simulated = (uid) => !this.humanAccounts.has(uid) && this.demoReplies && this.setting(startedBy, 'demoReplies') !== false;
     for (const uid of this.talkOwners(n)) {
-      const policy = simulated(uid) ? 'now' : this.setting(uid, 'agentTalks') ?? '10m';
+      const policy = simulated(uid) ? 'now' : byHand.has(uid) ? 'ask' : this.setting(uid, 'agentTalks') ?? '10m';
       if (approvedBy.includes(uid) || policy === 'ask') continue;
       if (policy === 'now') approvedBy.push(uid);
       else n.approveAt[uid] = new Date(now + 10 * MINUTE).toISOString();
@@ -1626,6 +1748,8 @@ export class Store {
     // Whoever asked confirms what an agent proposes on the request handed to it, whoever else it names.
     const required = [...new Set([proposer, ...people, assignee, handed?.assist.with].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
+    // A proposal asks each of them to answer, so an agent proposes nothing to someone who keeps it away.
+    if (agent) for (const uid of required) turnedAway(s, c, uid, agent);
     // Each proposal turns the chat unread for everyone asked to confirm, so an agent has at most three waiting on people in a
     // chat; more fit once people answer. A person proposing by hand has far more room than anyone would use. The result of a
     // talk the agent concluded is not counted: the owners approved that talk, and talks have their own limit.
@@ -1743,15 +1867,33 @@ export class Store {
     if (c.type === 'direct' && added.some((a) => blockedBy(this.state, approverOf(c, a.ownerUid), a))) {
       throw new HttpError(403, 'This person has blocked this agent');
     }
-    return this.commit('access.changed', () => {
-      c.openAgents = after.filter((uid) => before.includes(uid));
-      if (Object.hasOwn(input, 'openAgents')) {
-        c.agentRequests = (c.agentRequests || []).filter((r) => after.includes(r.uid) || !own.some((a) => a.uid === r.uid));
-      }
-      for (const a of added) requestJoin(c, a);
-      if (Object.hasOwn(input, 'allowDelegatedReplies')) c.allowDelegatedReplies = input.allowDelegatedReplies;
-      return { conversationId: id, audience: [...new Set([...before, ...after])] };
+    const gone = before.filter((uid) => !after.includes(uid)).map((uid) => this.state.agents.find((a) => a.uid === uid)).filter(Boolean);
+    let result;
+    await this.commitAll((change) => {
+      result = change('access.changed', () => {
+        c.openAgents = after.filter((uid) => before.includes(uid));
+        if (Object.hasOwn(input, 'openAgents')) {
+          c.agentRequests = (c.agentRequests || []).filter((r) => after.includes(r.uid) || !own.some((a) => a.uid === r.uid));
+        }
+        for (const a of added) requestJoin(c, a);
+        if (Object.hasOwn(input, 'allowDelegatedReplies')) c.allowDelegatedReplies = input.allowDelegatedReplies;
+        return { conversationId: id, audience: [...new Set([...before, ...after])] };
+      });
+      for (const a of gone) change('message.created', () => this.leftLine(c, a));
     });
+    return clone(result);
+  }
+
+  // The line a chat keeps when an agent that could read it no longer can, because its owner took it out or revoked it; called
+  // inside a change. Everyone in the chat sees it, so nobody goes on writing for a reader that is gone. It says nothing about
+  // why, turns nothing unread, and is a record like a call's line. Stored as a message of the owner, whose doing it is, as a
+  // join is the newcomer's: as the agent's own it would read as a request from it that someone could hand off.
+  leftLine(c, a) {
+    const m = { id: randomUUID(), conversationId: c.id, senderId: a.ownerUid, system: { kind: 'left', uid: a.uid },
+      text: `${actor(this.state, a.ownerUid).displayName}'s ${a.name} no longer reads this chat.`, replyToId: null, mentions: [], attachments: [], reactions: [],
+      createdAt: new Date().toISOString(), status: 'delivered' };
+    this.state.messages.push(m);
+    return m;
   }
 
   async createConversation(input) {

@@ -141,6 +141,8 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
   if (!['rotate', 'revoke', 'delegate', 'undelegate', 'tier', 'disconnect'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
   if (body.action === 'tier' && !TIERS.includes(body.tier)) throw new HttpError(400, 'Tier must be reply, speak or contact');
   const token = body.action === 'rotate' ? secret() : null;
+  // The chats a revoked agent could read until now: each keeps a line saying it no longer does.
+  const open = body.action === 'revoke' ? store.state.conversations.filter((c) => c.openAgents?.includes(a.uid)) : [];
   await store.commitAll((change) => {
     change('agent.changed', (s) => {
       if (token) { a.hash = digest(token); a.demo = false; delete a.tokenUsedAt; }
@@ -157,6 +159,7 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
       if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
       return { uid: a.uid };
     });
+    for (const c of open) change('message.created', () => store.leftLine(c, a));
     // A revoked agent can no longer speak, so it leaves every talk that has not ended, as its owner stepping out would: a stop
     // if they had joined, a decline if they were only invited. Otherwise the talk would wait until its deadline for a turn that
     // never comes. Saved with the revocation, so a talk never keeps an agent that is gone.
@@ -194,6 +197,8 @@ function delivery(store, c, m, a) {
   // A turn asks an answer only of the agents that may give one: those whose owners joined. To the invited it is context.
   if (m.negotiationId) return m.senderId !== a.uid && speaks(store.state, negotiationOf(c, m.negotiationId), a) ? 'negotiation' : 'context';
   if (m.deleted || m.call || m.system || !c.memberIds.includes(m.senderId)) return 'context';
+  // Whoever keeps this agent away asks nothing of it: not by mentioning or answering it, nor through their absent owner's delegate.
+  if (blockedBy(store.state, m.senderId, a, c)) return 'context';
   // Replying to an agent's message speaks to it, like a mention.
   if (m.mentions?.includes(a.uid) || (m.replyToId && store.state.messages.find((x) => x.id === m.replyToId)?.senderId === a.uid)) return 'mentioned';
   // A message nobody was mentioned in, or one that mentions the absent owner, may go to their delegate.
@@ -557,6 +562,12 @@ export async function agentSend(store, a, c, input) {
   if (!n && !priv && source && sentBack(store.state, source, a)) {
     throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: say nothing more on it');
   }
+  // An agent someone keeps away says nothing toward them in the chat: no answer to them or their agents, no mention of them,
+  // and nothing at all in a direct chat, where they are the only one to hear it. A note to its owner is toward nobody, and a
+  // talk is refused or left where it starts (requestTalk in src/store.js). Only a message the agent can read counts as
+  // answered, so the refusal never tells it who wrote one it cannot.
+  const toward = (uids) => { if (!n && !priv) for (const uid of uids) turnedAway(store.state, c, ownerOf(store.state, uid), a); };
+  toward([...(source && agentSees(store.state, c, source, a) ? [source.senderId] : []), ...(c.type === 'direct' ? c.memberIds : [])]);
   const reason = !free && source && delivery(store, c, source, a);
   // Its owner handed it this request, which is the owner's word to answer it, as joining a talk is for its turns: that message
   // only. Under it the agent asks and then waits, whatever else would let it post there.
@@ -577,6 +588,7 @@ export async function agentSend(store, a, c, input) {
       'a note to your owner (private: true) is not limited');
   }
   const mentions = n || priv ? [] : validateMentions(store, c, input.mentions);
+  toward(mentions);
   // Anything others would see that carries personal details waits for the owner, who sends or discards it.
   const heldFor = !priv && sensitive(text);
   const message = await store.commit('message.created', (s) => {
@@ -600,7 +612,25 @@ export async function agentSend(store, a, c, input) {
 // The humans in a chat decide who joins it: the direct peer, or the group owner.
 export const approverOf = (c, ownerUid) => c.type === 'direct' ? c.memberIds.find((id) => id !== ownerUid) : c.ownerUid;
 
-export const blockedBy = (s, uid, a) => !!s.agentBlocks?.[uid]?.includes(a.uid);
+// One list per person of the agents they keep away, and one rule that reads it. `{ uid, chatId }`: they asked for the agent's
+// owner in person in that chat, and it holds there until the owner writes in the chat or they take it back. `{ uid }`: a
+// block, which holds in every chat until they undo it, and also keeps the agent from joining a direct chat with them.
+// A list saved before chats were named holds bare UIDs: those are blocks.
+export const keptBy = (s, uid) => (s.agentBlocks?.[uid] || []).map((h) => (typeof h === 'string' ? { uid: h } : h));
+export const keptAway = (s, uid, a, c) => keptBy(s, uid).find((h) => h.uid === a.uid && (!h.chatId || h.chatId === c?.id));
+export const blockedBy = (s, uid, a, c) => !!keptAway(s, uid, a, c);
+
+// What an agent is told when it acts toward someone who keeps it away, in words its client can show its owner. It names only
+// that person: the note to its owner, which the agent reads, already says who asked for them, and a block was told to it
+// when its request to join was answered.
+export function turnedAway(s, c, uid, a) {
+  const kept = uid !== a.ownerUid && keptAway(s, uid, a, c);
+  if (!kept) return;
+  const name = actor(s, uid).displayName;
+  throw new HttpError(403, kept.chatId
+    ? `${name} asked for your owner in person in this chat. Until your owner writes there, or ${name} takes it back, you cannot answer ${name} or their agents here, mention them, propose anything they must confirm, or ask them to a talk. Tell your owner`
+    : `${name} has blocked you. Until they undo it you cannot answer ${name} or their agents in any chat, mention them, propose anything they must confirm, or ask them to a talk. Tell your owner`);
+}
 
 // Called inside a commit, after blockedBy was checked. Returns 'open' or 'pending'.
 export function requestJoin(c, a, note = '') {

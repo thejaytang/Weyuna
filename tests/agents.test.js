@@ -114,7 +114,8 @@ test('binding, per-chat grants, access changes, rotation and revocation also cov
   assert.equal((await ava('/conversations/chat-mia/request', 'PATCH', { uid: account.uid, decision: 'accept' })).status, 200);
   const change = await (await client(`/sync?cursor=${first.nextCursor}`)).json();
   assert.equal(change.events.at(-1).accessible, true);
-  assert.equal((await (await client('/conversations/chat-mia/messages')).json()).messages.length, 5);
+  // The five seeded messages, and the two lines that say dots and duvet no longer read the chat: Mia's new list left them out.
+  assert.equal((await (await client('/conversations/chat-mia/messages')).json()).messages.length, 7);
   const roster = await (await client('/conversations/chat-mia/participants?q=my-client')).json();
   assert.equal(roster.participants[0].uid, account.uid);
   const humans = await (await client('/conversations/chat-mia/participants?q=Ava')).json();
