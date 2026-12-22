@@ -268,14 +268,14 @@ test('deleting or retracting a request ends every live talk about it for everyon
   const ask = await f.say('leo', 'Mia, can you book the taxi?', ['mia']);
   const n = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
   assert.equal(n.status, 'open');
-  const unread = f.unread('mia'), cursor = f.store.state.agentCursor;
+  const unread = f.unread('mia'), cursor = (await (await f.agent(dots)('/sync')).json()).nextCursor;
   const events = [], heard = f.store.subscribe((e) => events.push(e.type));
   assert.equal((await remove('leo', ask.id)).status, 200);
   heard();
   assert.deepEqual(events, ['batch'], 'the deletion and the end of its talk are one save and one event');
   assert.deepEqual([...stopped(n.id), f.unread('mia')], ['stopped', 'leo', true, unread + 1]);
   assert.equal(await turn(f, dots, n.id, 'Mia can book it.'), 409);
-  const told = (await (await f.agent(dots)(`/sync?cursor=u${cursor}`)).json()).events.filter((e) => e.type === 'negotiation.changed').at(-1);
+  const told = (await (await f.agent(dots)(`/sync?cursor=${cursor}`)).json()).events.filter((e) => e.type === 'negotiation.changed').at(-1);
   assert.deepEqual([told.negotiation.status, told.negotiation.stoppedBy, told.negotiation.topic.content], ['stopped', 'leo', null]);
   assert.equal((await f.handOff('mia', ask.id, 'mia/dots')).status, 400);
   // A day later it is still stopped: it did not wait for its deadline, and nothing comes back as "not settled in time".

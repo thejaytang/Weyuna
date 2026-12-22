@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { upgrade } from '../src/agents.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
 
@@ -243,4 +244,35 @@ test('nobody\'s unread count grows without something to read: asking for a perso
     await repeat(cid);
     assert.deepEqual([read.unread, grown(read)], [0, once]);
   }
+});
+
+test('an agent\'s sync cursor says nothing of what is not its own: it stays put through a hidden talk, private notes and other chats, and neither skips nor repeats what is', async (t) => {
+  const f = await fixture(t), kit = f.agent(await f.token('sora', 'kit')), muse = await f.token('leo', 'muse'), dots = await f.token('mia', 'dots');
+  await f.now('mia', 'leo');
+  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
+  await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' });
+  const sync = async (cursor) => (await kit(`/sync${cursor ? `?cursor=${cursor}` : ''}`)).body, start = (await sync()).nextCursor;
+  const next = `u${Number(start.slice(1)) + 1}`, ahead = async () => (await kit(`/sync?cursor=${next}`)).status;
+  assert.equal(await ahead(), 400);
+  // In the chat kit reads, Mia's and Leo's agents talk; elsewhere people write, ask their agents, and one gets a note.
+  const talk = (await f.mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })).body.negotiation;
+  await f.post(dots, 'chat-trip', { negotiationId: talk.id, text: 'Mia can pay this week.' });
+  await f.post(muse, 'chat-trip', { private: true, text: 'Mia pays.' });
+  await f.say('ava', 'chat-mia', 'Lunch?');
+  const same = await sync(start);
+  assert.deepEqual([same.nextCursor, same.events, same.hasMore, await ahead(), (await sync()).nextCursor], [start, [], false, 400, start]);
+  // What the chat reads is its own: each once, in order, whatever happens in between.
+  const said = [await f.say('leo', 'chat-trip', 'Snow!')];
+  await f.post(muse, 'chat-trip', { negotiationId: talk.id, text: 'Thanks.' });
+  said.push(await f.say('ava', 'chat-trip', 'At last.'));
+  const got = await sync(start), rest = await sync(next);
+  assert.deepEqual([got, rest].map((b) => b.events.map((e) => e.message.id)), [said.map((m) => m.id), [said[1].id]]);
+  assert.deepEqual([got.nextCursor, (await sync(got.nextCursor)).events], [`u${Number(start.slice(1)) + 2}`, []]);
+
+  // A cursor from before was a number of the journal. After the upgrade it still brings everything since, if anything twice.
+  const old = f.store.state.agentCursor;
+  const last = await f.say('leo', 'chat-trip', 'Skis are waxed.');
+  for (const a of f.store.state.agents) delete a.heard;
+  upgrade(f.store.state);
+  assert.equal((await sync(`u${old}`)).events.at(-1).message.id, last.id);
 });

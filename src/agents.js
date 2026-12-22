@@ -53,6 +53,8 @@ function integer(value, min, max, field) {
 }
 
 export function upgrade(state, seedDemo = false) {
+  // Cursors used to be numbers of the journal itself; an agent's own count goes on from there, so none it still holds skips anything.
+  for (const a of state.agents || []) a.heard ??= state.agentCursor;
   if (state.agentJournal) return;
   state.agents = (seedDemo ? ['dots', 'duvet'] : []).map((name) => ({
     uid: `mia/${name}`, ownerUid: 'mia', name, demo: true, revoked: false,
@@ -266,6 +268,7 @@ export function recordChange(store, type, result) {
     event = { type, ...result };
   }
   if (event) {
+    for (const a of s.agents) if (event.audience.includes(a.uid)) a.heard = (a.heard ?? 0) + 1;
     // A copy, so an event keeps the state it reported: a later confirm or approval must not rewrite an earlier one's lists
     // (a restart, which reloads the journal from disk, already behaved this way).
     s.agentJournal.push({ ...structuredClone(event), n: ++s.agentCursor });
@@ -309,7 +312,18 @@ export function delta(store, a, cursor) {
     if (allowed) summaries.set(c.id, summary(s, c, a));
     if (events.length === 100) break;
   }
-  return { conversations: [...summaries.values()], events, nextCursor: `u${end}`, hasMore: end < s.agentCursor };
+  return { conversations: [...summaries.values()], events, nextCursor: `u${end}`, hasMore: s.agentJournal.some((e) => e.n > end && e.audience.includes(a.uid)) };
+}
+
+// An agent's cursor counts the events it was sent (`heard`), never the numbers of the journal: those run on with every change
+// anywhere, so an agent that watched them move would know that something happened where it may not look, as in a talk it is
+// not in. From a journal number to the agent's count, and back to the number just before the next event it was sent.
+const sent = (s, a) => s.agentJournal.filter((e) => e.audience.includes(a.uid));
+const countAt = (s, a, n) => `u${(a.heard ?? 0) - sent(s, a).filter((e) => e.n > n).length}`;
+function numberAt(s, a, count) {
+  const rest = (a.heard ?? 0) - count, events = sent(s, a);
+  // Older than the journal: refused as delta refuses it.
+  return !rest ? s.agentCursor : events[events.length - rest] ? events[events.length - rest].n - 1 : -1;
 }
 
 export async function sync(store, authorization, params, signal) {
@@ -318,19 +332,20 @@ export async function sync(store, authorization, params, signal) {
   const s = store.state;
   if (!params.has('cursor')) {
     return { self: { ...actor(s, a.uid), tier: tierOf(a) }, conversations: s.conversations.filter((c) => accessible(c, a)).map((c) => summary(s, c, a)),
-      events: [], nextCursor: `u${s.agentCursor}`, hasMore: false };
+      events: [], nextCursor: countAt(s, a, s.agentCursor), hasMore: false };
   }
   const raw = /^u(\d+)$/.exec(params.get('cursor'));
   // A cursor is only ever one this server returned; anything else means start again without one.
-  let cursor = raw ? Number(raw[1]) : NaN;
-  if (!raw || !Number.isSafeInteger(cursor) || cursor > s.agentCursor) {
+  const count = raw ? Number(raw[1]) : NaN;
+  if (!raw || !Number.isSafeInteger(count) || count > (a.heard ?? 0)) {
     throw new HttpError(400, 'Invalid sync cursor: pass the nextCursor of your last sync, or sync without a cursor to start again');
   }
   const deadline = Date.now() + wait * 1000;
+  let cursor = numberAt(s, a, count);
   for (;;) {
     authenticate(store, authorization);
     const batch = delta(store, a, cursor);
-    if (batch.events.length || Date.now() >= deadline || signal.aborted) return batch;
+    if (batch.events.length || Date.now() >= deadline || signal.aborted) return { ...batch, nextCursor: countAt(s, a, Number(batch.nextCursor.slice(1))) };
     cursor = Number(batch.nextCursor.slice(1));
     await new Promise((resolve) => {
       const finish = () => { unsubscribe(); clearTimeout(timer); signal.removeEventListener('abort', finish); resolve(); };
