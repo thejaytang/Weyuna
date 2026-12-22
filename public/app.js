@@ -1031,7 +1031,7 @@ function renderOutcome(o) {
   return `<section class="outcome is-${o.status}${overdue ? ' is-overdue' : ''}" data-card="${escapeHtml(o.id)}" aria-label="${t(OUTCOME_LABELS[o.kind])}">
     <header><span class="outcome-kind">${icon('check-circle')}${t(OUTCOME_LABELS[o.kind])}</span><small>${escapeHtml(outcomeState(o))}</small></header>
     <p class="outcome-text">${escapeHtml(o.text)}</p>
-    <p class="outcome-meta">${escapeHtml([outcomeMeta(o), (settled || !o.negotiationId) && proposedBy(o)].filter(Boolean).join(' · '))}</p>
+    <p class="outcome-meta">${escapeHtml([outcomeMeta(o), proposedBy(o)].filter(Boolean).join(' · '))}</p>
     ${settled ? `<p class="outcome-record">${escapeHtml(confirmedLines(o).join(' · '))}</p>` : ''}
     ${actions ? `<div class="outcome-actions">${actions}</div>` : ''}
   </section>`;

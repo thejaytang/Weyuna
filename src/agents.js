@@ -419,7 +419,7 @@ function negotiationView(s, n) {
   // Once everyone who joined has spoken and someone is still invited, the talk waits for them to join, not for a turn.
   const turns = s.messages.filter((m) => m.negotiationId === n.id && !m.privateTo), last = turns.findLast((m) => !m.deleted)?.senderId;
   const toJoin = speakers.length < n.parties.length && speakers.every((uid) => turns.some((m) => m.senderId === uid));
-  return { id: n.id, status: n.status, parties: n.parties.map((uid) => actor(s, uid)), startedBy: n.startedBy, approvedBy, approveAt: n.approveAt ?? {},
+  return { id: n.id, status: n.status, parties: n.parties.map((uid) => actor(s, uid)), startedBy: n.startedBy, approvedBy, ...(Object.keys(n.approveAt ?? {}).length ? { approveAt: n.approveAt } : {}),
     // An owner's UID while something their agent wrote waits for their approval; otherwise the agent whose turn it is.
     joined: speakers, waitingFor: n.status !== 'open' ? null : awaited(s, n)[0] ?? (toJoin ? null : speakers[(speakers.indexOf(last ?? speakers[0]) + 1) % speakers.length]),
     turns: n.turns, turnLimit: TURN_LIMIT, deadline: n.deadline ?? null, summary: n.summary || null, confirmedBy: n.confirmedBy, outcomeId: n.outcomeId ?? null,

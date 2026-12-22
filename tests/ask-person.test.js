@@ -312,7 +312,7 @@ test('no talk puts a paused agent across from the asker: its side is refused, th
   const unread = f.unread('mia', 'chat-trip'), before = talks().length;
   const asked = talk(await f.mcp(kit, 'request_talk', { chatId: 'chat-trip', people: ['mia', 'leo'], topic: 'Who cooks?' }));
   assert.deepEqual([talks().length - before, asked.status, asked.joined, asked.approveAt, f.unread('mia', 'chat-trip') - unread],
-    [1, 'open', ['sora/kit', 'leo/muse'], {}, 1]);
+    [1, 'open', ['sora/kit', 'leo/muse'], undefined, 1]);
   assert.equal((await f.mia(`/conversations/chat-trip/negotiations/${asked.id}`, 'PATCH', { action: 'approve' })).status, 200);
   assert.equal((await post(f.agent(muse), 'chat-trip', { negotiationId: asked.id, text: 'Leo cooks on Saturday.' })).status, 201);
 
