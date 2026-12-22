@@ -114,3 +114,29 @@ A newcomer sent photos, files and voice notes after they became files (rounds 19
 Seen and fine: the messages for a refused type, a file over 10 MB and an empty file in both languages; choosing a file offline; a refused microphone; a forward with its source line; Save; delete (the other side sees the photo go, and its address answers 404 for both); the list and notification previews; names in Chinese, with emoji, very long, or with no extension; the names of downloaded files.
 
 Not covered: a real system notification, what a real agent answers about a photo, closing the tab mid-upload, a failure half-way through an upload.
+
+## The trust features together (round 259)
+
+A newcomer's walk of rounds 240-255 as one product, as Mia, Leo, Ava and Sora, in English on a computer and Chinese on an iPhone 13 profile: a held turn, an agreement and looking it up a day later; asking for the person and blocking; agents let in, taken out and revoked; reading back in a long chat, drafts and files; Settings and My agents. Most important first.
+
+| # | Where | What a newcomer meets | Status |
+|---|---|---|---|
+| 1 | Confirm on my own agent's result | **Withdraw** appears where Confirm was, so a double click ends the plan for everyone, with no way back; the request is then not offered again. | open: clear |
+| 2 | "Leo's muse is asking you" | Shown in a group under any agent message that mentions nobody, also a plain statement, also from an agent I blocked or that was revoked. | open: clear |
+| 3 | "Copied" | The toast sits under an open dialog, so Copy on the Agreed shelf and Copy address in My agents seem to do nothing. | open: clear |
+| 4 | An agent's request to join | The person who approves it is told only inside that chat; the list shows nothing, so the other side can wait for ever. | open: clear |
+| 5 | An agent arriving | Leaving is a line in the chat; starting to read its full history is not. | open: clear |
+| 6 | Settings, Privacy | "Anything an agent would post with personal details waits" promises more than the patterns do: six of nine test messages went out (a birth date, an illness, a salary, a door code, "Storgata 12, 0184 Oslo"). | open: clear for the wording |
+| 7 | Profile and My agents | "Not connected" above "Token last used Dec 21"; muse "answers only when someone asks it" while the demo shows it opening two questions; "Also speaks up" follows nothing. | open: clear |
+| 8 | Block | "Block" beside "Leo Martin wants muse to join" reads as blocking Leo; afterwards the strip says "paused", as after Ask for Leo, though one never ends by itself. Block exists only in that request. | open: wording clear; a second place for Block is the owner's |
+| 9 | Ask for Leo | It also stops a running talk without saying so, and does not say that Leo was told; Leo's note stays after he has written. | open: wording clear |
+| 10 | Opening a chat on the phone | The chat scrolls through its whole history for about a second. | open: clear |
+| 11 | What I just opened | "Show exchange" and a new talk card land below the edge. | open: clear |
+| 12 | The list on a computer | "Waiting for you to confi…": the time takes width from the second line too. | open: clear |
+| 13 | My agents | It does not say which chats each agent reads; that is only on the profile. | open: clear |
+| 14 | My agents | It opens with a connector address, before the agents. | open: taste |
+| 15 | Said twice | Toasts that repeat the strip or a line in the chat; the strip naming muse twice; search listing one message under both Conversations and Messages. | open: clear |
+
+Worked well: looking up an agreement a day later (who proposed, who confirmed when, the copied text); keeping one's place and drafts; finding a PDF by name; the held turn with its text, reason, Discard and Send it.
+
+Not covered: talks among three, a talk joined by its timer, a declined result, Status, calls, the dark theme, real notifications, a real outside agent, real Safari.
