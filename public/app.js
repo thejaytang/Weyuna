@@ -102,6 +102,7 @@ const elements = {
   dialogContent: element('dialog-content'),
   toastStack: element('toast-stack'),
   liveRegion: element('live-region'),
+  dialogRegion: element('dialog-region'),
   recordingBar: element('recording-bar'),
   recordingTime: element('recording-time'),
   callScreen: element('call-screen'),
@@ -430,6 +431,21 @@ async function api(path, options = {}) {
   return data;
 }
 
+// Says something once to a screen reader, together with whatever else is said in the same moment; of many messages (`written`),
+// after the connection was lost, only how many. While a dialog is open everything outside it is inert, the page's region and the
+// toasts included, so the dialog has a region of its own; which of the two is read is asked only when the words go in, after a
+// dialog that opened or closed with them.
+function say(text, written = false) {
+  if (!app.saying) setTimeout(() => {
+    const said = [...app.saying.entries()], count = said.filter(([, w]) => w).length, region = elements.dialog.open ? elements.dialogRegion : elements.liveRegion;
+    app.saying = null;
+    const words = [...said.filter(([, w]) => !w || count <= 3).map(([v]) => v), count > 3 && t('{count} new', { count })].filter(Boolean).join(' · ');
+    // The same words a second time ("Copied") are no change, and would not be read: a space makes them one.
+    if (words) region.textContent = region.textContent === words ? `${words}\u00a0` : words;
+  }, 80);
+  (app.saying ??= new Map()).set(text, written);
+}
+
 function showToast(message, type = 'success') {
   message = t(message);
   // The same words twice say nothing new: the newer toast replaces the older.
@@ -441,7 +457,7 @@ function showToast(message, type = 'success') {
   // A dialog covers the page; what is opened after it lies above it. An older browser shows the toast beneath, as before.
   elements.toastStack.hidePopover?.();
   elements.toastStack.showPopover?.();
-  elements.liveRegion.textContent = message;
+  say(message);
   setTimeout(() => toast.remove(), 3600);
 }
 
@@ -972,12 +988,13 @@ function outcomeMeta(o, { me, due } = toMe) {
     o.due && t(o.kind === 'task' ? 'Due {time}' : 'When: {time}', { time: due(o.due) })].filter(Boolean).join(' · ');
 }
 
-// The flow is redrawn on every update, so a live region inside a card would speak on each redraw. A card's new state is said once
-// instead, through the page's live region, when it changes while its chat is on screen; opening a chat says nothing.
-function announceCard(id, state) {
+// The chat is redrawn on every update, so a live region inside it would speak on each redraw. What a card, a request's row or the
+// agent strip says is spoken once instead, when it changes or appears (`fresh` when that needs more words) while its chat is on
+// screen. Opening a chat, or drawing what is further up in it, says nothing.
+function announceCard(id, state, fresh = state) {
   if (app.cardStates?.chat !== app.activeConversationId) app.cardStates = { chat: app.activeConversationId, seen: new Map() };
-  const { seen } = app.cardStates;
-  if (state && seen.has(id) && seen.get(id) !== state && chatOnScreen(app.activeConversationId)) elements.liveRegion.textContent = state;
+  const { seen } = app.cardStates, quiet = app.drawn?.chat !== app.activeConversationId || app.drawnBack;
+  if (state && !quiet && seen.get(id) !== state && chatOnScreen(app.activeConversationId)) say(seen.has(id) ? state : fresh);
   seen.set(id, state);
 }
 const spokenOutcome = (o) => t('{kind}: {state}', { kind: t(OUTCOME_LABELS[o.kind]), state: outcomeState(o) });
@@ -996,7 +1013,7 @@ function renderOutcome(o) {
     o.status === 'proposed' && me === o.proposedBy ? button('cancel', 'Withdraw') : '',
     o.status === 'agreed' && o.kind === 'task' && [o.assignee, proposer].includes(me) ? button('done', 'Mark done', true) : '',
   ].join('');
-  if (!o.negotiationId) announceCard(o.id, spokenOutcome(o));
+  if (!o.negotiationId) announceCard(o.id, spokenOutcome(o), `${spokenOutcome(o)} · ${o.text}`);
   return `<section class="outcome is-${o.status}${overdue ? ' is-overdue' : ''}" aria-label="${t(OUTCOME_LABELS[o.kind])}">
     <header><span class="outcome-kind">${icon('check-circle')}${t(OUTCOME_LABELS[o.kind])}</span><small>${escapeHtml(outcomeState(o))}</small></header>
     <p class="outcome-text">${escapeHtml(o.text)}</p>
@@ -1006,10 +1023,13 @@ function renderOutcome(o) {
   </section>`;
 }
 
+const remindedOf = (m) => conversationById(m.conversationId)?.outcomes.find((v) => v.id === m.reminder);
+const reminderTitle = (o) => (o?.due ? t('Reminder: due {time}', { time: formatFullDate(o.due) }) : t('Reminder'));
+
 function renderReminder(m) {
-  const o = conversationById(m.conversationId)?.outcomes.find((v) => v.id === m.reminder);
+  const o = remindedOf(m);
   return `<div class="assist-request is-reminder" id="message-${escapeHtml(m.id)}">${icon('bell')}
-    <span>${escapeHtml(o?.due ? t('Reminder: due {time}', { time: formatFullDate(o.due) }) : t('Reminder'))}</span>
+    <span>${escapeHtml(reminderTitle(o))}</span>
     ${o ? `<button class="assist-target" data-jump-message="${escapeHtml(o.sourceId)}">${escapeHtml(o.text)}</button>` : ''}
     ${o?.status === 'agreed' ? `<button class="text-button" data-outcome-action="done" data-outcome-id="${escapeHtml(o.id)}">${t('Mark done')}</button>` : ''}
     <button class="icon-button small" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button>
@@ -1194,7 +1214,9 @@ function renderMessage(message, previousMessage) {
   // whose talk I declined or left: that talk may still go on unseen by me, and the server names such requests in my view of the chat.
   const waits = awaitsMe(message);
   // I was asked into the talk about it and never joined: it is over, and once everyone who took part confirmed, settled.
-  const missed = c.missed?.find((v) => v.topicId === message.id), without = missed && { name: agentLabel(missed.uid) };
+  const missed = c.missed?.find((v) => v.topicId === message.id);
+  const without = missed && t(missed.settled ? 'Settled without {name}' : 'The agents finished without {name}', { name: agentLabel(missed.uid) });
+  if (missed) announceCard(`missed ${message.id}`, without);
   const offer = !waits || c.leftRequests?.includes(message.id) ? ''
     : ownedAgents().length ? (handoffsUsed(c) < 3 && !keepsMineAway(ownerOf(message.senderId), c.id, handoffAgent(message)) ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent(message)) }))}</button>` : '')
     : who.role ? `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>` : '';
@@ -1207,7 +1229,7 @@ function renderMessage(message, previousMessage) {
         <button class="text-button" data-message-action="take-back" data-message-id="${id}">${t('Stop and take over')}</button>`
     : asked?.ask === message ? `${answer()}
         <button class="text-button" data-message-action="take-back" data-message-id="${escapeHtml(asked.request.id)}">${escapeHtml(t('Ask {name} instead', { name: personName(sender.ownerUid).split(' ')[0] }))}</button>`
-    : missed ? `${icon('users')}<span>${escapeHtml(missed.settled ? t('Settled without {name}', without) : t('The agents finished without {name}', without))}</span>
+    : missed ? `${icon('users')}<span>${escapeHtml(without)}</span>
         ${!missed.settled && waits && who.role ? `<button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>` : ''}`
     : (waits && who.role ? answer() : '') + offer;
   const heldMarkup = held ? heldActions(message) : '';
@@ -1368,9 +1390,9 @@ function renderNegotiation(c, n) {
     : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: personName(n.stoppedBy) }))
     : outcome ? ''
     : pending.length ? t('Waiting for {names} to confirm', { names: andNames(pending) }) : t('Agreed');
-  announceCard(n.id, outcome ? spokenOutcome(outcome) : state);
   // A request that ended before it opened (taken back, declined, expired) keeps its request line: no agents talked.
   const asked = n.status === 'pending' || (n.approvedBy && !n.openedAt);
+  announceCard(n.id, outcome ? spokenOutcome(outcome) : state, asked && !outcome ? [talkRequest(n), state].filter(Boolean).join(' · ') : undefined);
   // Stopping takes out only my side when someone else asked and two others could go on (the server's rule); that is leaving.
   const leaves = !starter && new Set(owners.filter((o) => o !== me)).size >= 2;
   return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">
@@ -1415,9 +1437,8 @@ function startHandoff(message) {
   return void safely(async () => {
     const { negotiation, message: request } = await api(`/api/conversations/${encodeURIComponent(message.conversationId)}/negotiations`, { method: 'POST', body: { messageId: message.id, agentUid: handoffAgent(message) } });
     await refresh();
-    if (negotiation) showCard(negotiation.id);
-    // The card, or the line that says who has it, appears under the request while focus stays in the chat: a screen reader hears it.
-    elements.liveRegion.textContent = negotiation ? talkRequest(negotiation) : t('Handed to {name}', { name: agentLabel(request.assist.agentUid) });
+    if (negotiation) showCard(negotiation.id); // and it says itself
+    else say(t('Handed to {name}', { name: agentLabel(request.assist.agentUid) }));
   }, 'Could not hand this off');
 }
 
@@ -1457,6 +1478,16 @@ function flowMarkup(conversation, all, from, to = all.length) {
   return output.join('');
 }
 
+// What others, or my own agent to me, wrote in the chat on screen, said as it arrives. My own words I know (a reminder, or a line
+// about my agent coming or going, only bears my name), an agents' talk speaks through its card, a call's end is said by the call,
+// and in voice mode the answer is spoken already.
+function sayMessages(fresh) {
+  if (app.voice || !chatOnScreen(app.activeConversationId)) return;
+  const heard = fresh.filter((m) => (m.senderId !== app.data.currentUserId || m.system?.uid || m.reminder) && !m.negotiationId && !m.deleted && (!m.call || m.call.status === 'missed'));
+  for (const m of heard) say((m.system ? [systemLine(m)] : m.reminder ? [reminderTitle(remindedOf(m)), remindedOf(m)?.text]
+    : [m.privateTo && t(m.held ? 'Waiting for your approval' : 'Only you can see this'), `${shortByline(m)}: ${previewForMessage(m)}`]).filter(Boolean).join(' · '), true);
+}
+
 function renderMessages({ scroll = false } = {}) {
   const conversation = activeConversation();
   if (!conversation) {
@@ -1464,13 +1495,16 @@ function renderMessages({ scroll = false } = {}) {
     return;
   }
   const all = conversationMessages(conversation.id), scroller = elements.messageScroller, opened = app.drawn?.chat !== conversation.id;
-  if (opened) app.drawn = { chat: conversation.id, from: Math.max(0, all.length - DRAWN) };
-  elements.messageFlow.innerHTML = flowMarkup(conversation, all, app.drawn.from) || (app.drawn.from ? '' : `
+  const from = opened ? Math.max(0, all.length - DRAWN) : app.drawn.from;
+  elements.messageFlow.innerHTML = flowMarkup(conversation, all, from) || (from ? '' : `
     <div class="conversation-empty">
       ${icon('chat')}
       <strong>${t("Start the chat")}</strong>
       <span>${t("Messages you send will appear here.")}</span>
     </div>`);
+  if (opened) app.drawn = { chat: conversation.id, from }; // set once it is drawn: until then its cards say nothing
+  else sayMessages(all.slice(app.drawn.count));
+  app.drawn.count = all.length;
   // Agents' turns fold into their talk's card, so a long run of them can leave too little to scroll, and nothing would ask for
   // what came before.
   while (app.drawn.from && scroller.clientHeight && scroller.scrollHeight <= scroller.clientHeight) if (!drawEarlier()) break;
@@ -1532,7 +1566,9 @@ function drawBack(index) {
   // Filling a screen that had too little leaves them at it.
   if (scroller.scrollHeight > scroller.clientHeight) app.atLatest = false;
   app.drawn.from = from;
+  app.drawnBack = true;
   elements.messageFlow.insertAdjacentHTML('afterbegin', flowMarkup(c, indexed().byChat.get(c.id), from, was));
+  app.drawnBack = false;
   scroller.scrollTo({ top: scroller.scrollHeight - below, behavior: 'instant' });
   app.lastScrollTop = scroller.scrollTop; // moved by what was added, not by the reader
   return true;
@@ -2034,7 +2070,8 @@ function openDialog(markup) {
   elements.dialogContent.innerHTML = `<div class="dialog-content">${markup}</div>`;
   const title = elements.dialogContent.querySelector('h2');
   title?.setAttribute('id', 'dialog-title'); // the dialog's name
-  if (!elements.dialog.open) { elements.dialog.showModal(); openLayer('dialog'); }
+  // Words left in a region that comes back from under a dialog could be read a second time.
+  if (!elements.dialog.open) { elements.liveRegion.textContent = ''; elements.dialog.showModal(); openLayer('dialog'); }
   else if (!elements.dialog.contains(document.activeElement)) element('dialog-close').focus(); // new content replaced the focused control
   // A dialog starts at its top, also when it opens from a scrolled one (the guide from the end of Settings) or was closed while
   // scrolled; the same one redrawn keeps its place.
@@ -2441,7 +2478,7 @@ function syncBadge() {
 // reconnecting while live updates are. It is announced once when it appears.
 function showConnection() {
   const down = !navigator.onLine ? t('You are offline') : app.reconnecting ? t('Reconnecting…') : '';
-  if (down && down !== elements.app.dataset.offlineText) elements.liveRegion.textContent = down;
+  if (down && down !== elements.app.dataset.offlineText) say(down);
   elements.app.dataset.offlineText = down;
   document.documentElement.toggleAttribute('data-offline', !!down);
 }
@@ -2713,7 +2750,7 @@ async function deleteMessage(messageId) {
   if (!result) return;
   closeDialog();
   // The placeholder in the chat says it; a toast over it would only repeat it.
-  elements.liveRegion.textContent = t('Message deleted');
+  say(t('Message deleted'));
 }
 
 function openForwardDialog(messageId) {
@@ -2752,7 +2789,7 @@ async function forwardMessage(messageId, conversationId) {
   if (!result) return;
   closeDialog();
   await selectConversation(conversationId, { messageId: result.message.id });
-  elements.liveRegion.textContent = t('Message forwarded');
+  say(t('Message forwarded'));
 }
 
 function resizeComposer() {
@@ -2770,17 +2807,21 @@ function renderAgentStrip(c) {
   const me = app.data.currentUserId, requests = c.agentRequests || [];
   const incoming = requests.find((r) => r.status === 'pending' && r.approver === me);
   if (incoming) {
-    const [uid, name] = incoming.uid.split('/'), owner = personName(uid);
+    const [uid, name] = incoming.uid.split('/'), owner = personName(uid), wants = t('{owner} wants their agent {name} to join', { owner, name });
+    announceCard(`${incoming.uid} ${incoming.at}`, wants);
     strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
-      <span class="agent-strip-copy"><strong>${escapeHtml(t('{owner} wants their agent {name} to join', { owner, name }))}</strong>
+      <span class="agent-strip-copy"><strong>${escapeHtml(wants)}</strong>
       <small>${escapeHtml(incoming.note || t('It could read this chat\'s full history and reply here.'))}</small></span>
       ${c.type === 'direct' ? `<button class="text-button" data-request="block" data-request-uid="${escapeHtml(incoming.uid)}">${escapeHtml(t('Block {name}', { name }))}</button>` : ''}
       <button class="text-button" data-request="decline" data-request-uid="${escapeHtml(incoming.uid)}">${t("Decline")}</button>
       <button class="primary-button" data-request="accept" data-request-uid="${escapeHtml(incoming.uid)}">${t("Accept")}</button>`;
     return;
   }
-  const outgoing = requests.filter((r) => r.uid.startsWith(`${me}/`)).map((r) => escapeHtml(t(r.status === 'pending' ? 'Waiting for {name} to approve {uid}' : '{name} declined {uid}',
-    { name: personName(r.approver), uid: agentLabel(r.uid) })));
+  const outgoing = requests.filter((r) => r.uid.startsWith(`${me}/`)).map((r) => {
+    const line = t(r.status === 'pending' ? 'Waiting for {name} to approve {uid}' : '{name} declined {uid}', { name: personName(r.approver), uid: agentLabel(r.uid) });
+    announceCard(r.uid, line);
+    return escapeHtml(line);
+  });
   // An agent whose owner I asked for here, or that I blocked, stays quiet toward me: that stands beside its name where it reads
   // this chat (such agents first), else on a line of its own. Its name opens its profile, where I can take that back.
   const profileLink = (uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`;
@@ -3076,7 +3117,7 @@ function handleAttachment(file) {
   app.attachment = stageAttachment(file, file.name, type);
   renderComposerBanner();
   // A screen reader hears what is now in the box, in the box's words; the upload finishing says nothing more.
-  elements.liveRegion.textContent = `${file.name} · ${formatSize(file.size)} · ${t('Uploading…')}`;
+  say(`${file.name} · ${formatSize(file.size)} · ${t('Uploading…')}`);
 }
 
 async function startRecording() {
@@ -3150,7 +3191,8 @@ function toggleCallScreen(open) {
 function showCallScreen(call, label) {
   const view = conversationView(conversationById(call.conversationId));
   elements.callName.textContent = element('call-return-name').textContent = view.title;
-  setCallStatus(elements.liveRegion.textContent = label);
+  setCallStatus(label);
+  say(label);
   elements.callAvatar.textContent = view.initials;
   elements.callAvatar.style.setProperty('--call-color', safeColor(view.color));
   elements.callAvatar.style.color = avatarInk(safeColor(view.color));
@@ -3175,7 +3217,7 @@ function renderCallPeople(call) {
   box.textContent = andNames([...now].sort((a, b) => (b === me) - (a === me)).map((uid) => (uid === me ? t('You') : personName(uid))));
   const said = !group || !before ? [] : [...now.filter((uid) => !before.includes(uid) && uid !== me).map((name) => t('{name} joined the call', { name: personName(name) })),
     ...before.filter((uid) => !now.includes(uid) && uid !== me).map((name) => t('{name} left the call', { name: personName(name) }))];
-  if (said.length) elements.liveRegion.textContent = said.join(' ');
+  if (said.length) say(said.join(' '));
 }
 
 // My agent's brief for the call I am in, beside the call; only I see it.
@@ -3223,7 +3265,7 @@ function markConnected() {
   app.call.connectedAt = Date.now();
   clearTimeout(app.call.ringTimeout);
   setCallStatus(formatDuration(0));
-  elements.liveRegion.textContent = t('Call started');
+  say(t('Call started'));
   app.callTimer = setInterval(() => {
     if (app.call) setCallStatus(formatDuration(Math.floor((Date.now() - app.call.connectedAt) / 1000)));
   }, 1000);
@@ -3379,6 +3421,7 @@ function renderIncomingCall() {
     <button class="call-control end-call" data-call-decline="${escapeHtml(call.id)}" aria-label="${t("Decline")}">${icon('phone')}</button>
     <button class="call-control accept-call" data-call-accept="${escapeHtml(call.id)}" aria-label="${t("Accept")}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>`;
   if (ringing && app.data.settings.sound) playTone();
+  if (ringing && elements.dialog.open) say(`${t('Incoming call')} · ${sheet.querySelector('.incoming-copy').innerText}`); // the sheet is out of reach under a dialog
 }
 
 // Follow the server's view of my call: others leaving, or the call ending, declined or missed.
@@ -3392,7 +3435,7 @@ function syncCall() {
     // The new call line says it ("Missed voice call", a call with its length) in the chat on screen; anywhere else a toast says why
     // the call closed. A screen reader hears it once either way.
     const said = call?.status === 'declined' ? 'Call declined' : call?.status === 'missed' ? 'No answer' : 'Call ended';
-    if (call && chatOnScreen(call.conversationId)) elements.liveRegion.textContent = t(said);
+    if (call && chatOnScreen(call.conversationId)) say(t(said));
     else showToast(said);
     return;
   }
@@ -3411,7 +3454,7 @@ async function endCall() {
   if (!callId) return;
   // The new call line in the chat says it ended; a screen reader still hears it once.
   await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/end`, { method: 'POST' }), 'Could not update the call history');
-  elements.liveRegion.textContent = t('Call ended');
+  say(t('Call ended'));
 }
 
 function openChatSearch() {
@@ -3712,8 +3755,11 @@ function bindStaticEvents() {
       return elements.messageInput.focus();
     }
     const heldButton = event.target.closest('[data-held]');
-    if (heldButton) return void safely(() => api(`/api/messages/${encodeURIComponent(heldButton.dataset.messageId)}/held`,
-      { method: 'POST', body: { action: heldButton.dataset.held } }), 'Could not update the message');
+    if (heldButton) return void safely(async () => {
+      const { messageId, held: action } = heldButton.dataset;
+      await api(`/api/messages/${encodeURIComponent(messageId)}/held`, { method: 'POST', body: { action } });
+      say(t(action === 'send' ? 'Sent' : 'Message deleted'));
+    }, 'Could not update the message');
     const toggle = event.target.closest('[data-negotiation-toggle]');
     if (toggle) {
       const id = toggle.dataset.negotiationToggle;
@@ -3741,7 +3787,11 @@ function bindStaticEvents() {
     if (!['reaction-picker', 'assist', 'more'].includes(action)) actionButton.closest('.is-touched')?.classList.remove('is-touched');
     if (action === 'reply') startReply(message);
     if (action === 'negotiate') startHandoff(message);
-    if (action === 'take-back') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}/handoff`, { method: 'DELETE' }), 'Could not update the message');
+    if (action === 'take-back') safely(async () => {
+      const owner = ownerOf(message.handedTo);
+      await api(`/api/messages/${encodeURIComponent(message.id)}/handoff`, { method: 'DELETE' });
+      say(owner === app.data.currentUserId ? t('Stopped by you') : t('Waiting for {name}', { name: personName(owner) })); // on screen only the button goes
+    }, 'Could not update the message');
     if (action === 'connect') openConnect();
     if (action === 'outcome') openProposeOutcome(message);
     if (action === 'dismiss') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' }), 'Could not dismiss');
@@ -3834,6 +3884,7 @@ function bindStaticEvents() {
   elements.dialog.addEventListener('close', () => {
     if (elements.dialog.open) return;
     elements.dialogContent.replaceChildren();
+    elements.dialogRegion.textContent = '';
     closedLayer('dialog');
     // Escape and Close both land here. When the control that opened the dialog is gone (a menu item), focus would be lost.
     const lost = document.activeElement === document.body || elements.dialog.contains(document.activeElement);
@@ -3853,6 +3904,7 @@ function bindStaticEvents() {
       await api(`/api/blocks/${encodeURIComponent(unblock)}`, { method: 'DELETE' });
       await refresh();
       openAgentProfile(unblock);
+      say(t('{name} is not blocked any more', { name: agentLabel(unblock) }));
     });
     const askOwner = event.target.closest('[data-ask-owner]');
     if (askOwner) return void safely(async () => {
@@ -3860,7 +3912,7 @@ function bindStaticEvents() {
       await api(`/api/conversations/${encodeURIComponent(chat)}/ask`, { method: 'POST', body: { uid, undo } });
       await refresh();
       openAgentProfile(uid);
-      if (!undo) elements.liveRegion.textContent = t('{name} is paused for you', { name: agentLabel(uid) });
+      if (!undo) say(t('{name} is paused for you', { name: agentLabel(uid) }));
     });
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
@@ -4008,13 +4060,10 @@ function bindStaticEvents() {
       return void safely(async () => {
         await api(`/api/conversations/${encodeURIComponent(c.id)}/agents`, { method: 'PATCH', body });
         app.data = await api('/api/bootstrap');
-        // Ticking my agent in someone else's chat only asks them, so this says who decides rather than that access changed. The
-        // strip and a line in the chat show either, so it is only spoken; the setting for away replies shows nowhere, so it gets a toast.
-        const asked = (conversationById(c.id)?.agentRequests || []).filter((r) => r.status === 'pending' && body.openAgents.includes(r.uid));
+        // The strip (asked, and by whom it is decided) and a line in the chat (let in, or taken out) show what came of it and are
+        // spoken; the setting for away replies shows nowhere, so it gets a toast.
         closeDialog(); renderAll();
-        if ((body.allowDelegatedReplies ?? !!c.allowDelegatedReplies) !== !!c.allowDelegatedReplies) return showToast('Agent access updated');
-        elements.liveRegion.textContent = asked.length ? t('Waiting for {name} to approve {uid}', { name: personName(asked[0].approver), uid: listNames(asked.map((r) => agentLabel(r.uid))) })
-          : t('Agent access updated');
+        if ((body.allowDelegatedReplies ?? !!c.allowDelegatedReplies) !== !!c.allowDelegatedReplies) showToast('Agent access updated');
       });
     }
     if (event.target.id === 'new-conversation-form') return void createConversationFromDialog();

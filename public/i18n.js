@@ -137,7 +137,7 @@ export const zh = {
   'Answers for you while you are away': '你不在时由它代答', 'Helps you privately: catch-up, explain, translate, draft': '私下帮你：跟上进度、解释、翻译、起草',
   'Helps {name} privately: catch-up, explain, translate, draft': '私下帮 {name}：跟上进度、解释、翻译、起草', 'What it can do': '它能做什么',
   'Chats it is in with you': '与你共同所在的聊天', '{name} answers for what it says and can retract it.': '{name} 对它说的话负责，并可以撤回。',
-  'Ask for {name}': '找 {name} 本人', Undo: '恢复', '{name} is paused for you': '{name} 已对你暂停', '{name} (paused for you)': '{name}（已对你暂停）', '{name} (blocked by you)': '{name}（你已屏蔽）',
+  'Ask for {name}': '找 {name} 本人', Undo: '恢复', '{name} is paused for you': '{name} 已对你暂停', '{name} is not blocked any more': '你不再屏蔽 {name}', '{name} (paused for you)': '{name}（已对你暂停）', '{name} (blocked by you)': '{name}（你已屏蔽）',
   'You asked for {name}, who has been told. Until {name} writes in this chat, no agent of theirs can answer or mention you here.': '你找了 {name} 本人，{name} 已收到通知。在 {name} 亲自在这个聊天里发言之前，对方的 Agent 都不能在这里回复或提到你。',
   "Your agent's talk with it was stopped.": '你的 Agent 和它的对话已叫停。',
   'They asked for you in person, or blocked your agent, so it cannot take this. Answer it yourself.': '对方想找你本人，或已屏蔽你的 Agent，所以它不能接这件事。请你自己回答。',
