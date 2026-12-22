@@ -360,9 +360,14 @@ async function handleApi(request, response, url, store, session, origin) {
     store.typing(decodeURIComponent(typingRoute[1]));
     return sendJson(response, 202, { ok: true });
   }
+  const blockRoute = pathname.match(/^\/api\/blocks\/([^/]+)$/);
+  if (blockRoute && method === 'DELETE') {
+    await store.unblock(decoded(blockRoute[1]));
+    return sendJson(response, 200, { ok: true });
+  }
   const askRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/ask$/);
   if (askRoute && method === 'POST') {
-    await store.askForOwner(decodeURIComponent(askRoute[1]), await readJson(request, 1024));
+    await store.askForOwner(decoded(askRoute[1]), await readJson(request, 1024));
     return sendJson(response, 200, { ok: true });
   }
   const requestRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/request$/);

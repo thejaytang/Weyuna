@@ -247,6 +247,12 @@ test('asking for an agent\'s owner reaches the two of them and nobody else in th
   // The owner's message reaches the chat as any message does, and the asker's list is empty again with it.
   await step('the owner writes in the chat, which ends it', () => as('mia', () => store.sendMessage('chat-studio', { text: 'I am here.' })), { exactly: STUDIO });
   assert.deepEqual(store.snapshot('ava').agentBlocks, []);
+  // A block and taking it back: the chat it is made in sees the request change, and nobody else hears of it.
+  await as('mia', () => store.setAccess('chat-mia', { openAgents: [] }));
+  await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/dots'] }));
+  await step('an agent is blocked', () => as('ava', () => store.answerRequest('chat-mia', { uid: 'mia/dots', decision: 'block' })), { exactly: PAIR });
+  await step('a block is taken back', () => as('ava', () => store.unblock('mia/dots')), { exactly: PAIR });
+  await step('there is nothing left to take back', () => as('ava', () => store.unblock('mia/dots')), { exactly: [], nothing: true });
   // Asking while a talk with that agent goes on is also leaving the talk: its people are the same two, and Ava and Sora hear nothing.
   await as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' }));
   await step('asking for the person during a talk with their agent', () => ask('mia', 'chat-trip', 'leo/muse'), { exactly: ['leo', 'mia'] });

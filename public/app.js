@@ -236,8 +236,10 @@ function openAgentProfile(uid) {
   const c = !own && !onContactsPage() && activeConversation();
   const here = c && chatOnScreen(c.id) && c.type !== 'channel' && c.memberIds.includes(a.ownerUid) && (c.openAgents?.includes(uid)
     || c.negotiations?.some((n) => n.parties.includes(uid)) || conversationMessages(c.id).some((m) => m.senderId === uid && !m.privateTo)) ? c : null;
-  const first = owner.split(' ')[0], asked = askedFor(uid, here);
-  const person = asked ? `<p class="dialog-subtitle">${escapeHtml(t('You asked for {name}. Until {name} writes in this chat, {agent} cannot answer or mention you here.', { name: first, agent: agentLabel(uid) }))}</p>
+  const first = owner.split(' ')[0], asked = askedFor(uid, here), blocked = (app.data.agentBlocks || []).some((h) => h.uid === uid && !h.chatId);
+  const person = blocked ? `<p class="dialog-subtitle">${escapeHtml(t('You blocked {who}. It cannot answer or mention you in any chat.', { who: agentLabel(uid) }))}</p>
+      <div class="dialog-actions"><button class="secondary-button" type="button" data-unblock="${escapeHtml(uid)}">${t('Undo')}</button></div>`
+    : asked ? `<p class="dialog-subtitle">${escapeHtml(t('You asked for {name}. Until {name} writes in this chat, {who} cannot answer or mention you here.', { name: first, who: agentLabel(uid) }))}</p>
       <div class="dialog-actions"><button class="secondary-button" type="button" data-ask-owner="${escapeHtml(uid)}" data-chat="${escapeHtml(here.id)}" data-undo>${t('Undo')}</button></div>`
     : `<p class="dialog-subtitle">${escapeHtml(t('{name} answers for what it says and can retract it.', { name: owner }))}</p>
       ${here && !a.revoked ? `<div class="dialog-actions"><button class="secondary-button" type="button" data-ask-owner="${escapeHtml(uid)}" data-chat="${escapeHtml(here.id)}">${escapeHtml(t('Ask for {name}', { name: first }))}</button></div>` : ''}`;
@@ -2688,8 +2690,8 @@ function renderAgentStrip(c) {
   }
   const outgoing = requests.filter((r) => r.uid.startsWith(`${me}/`)).map((r) => escapeHtml(t(r.status === 'pending' ? 'Waiting for {name} to approve {uid}' : '{name} declined {uid}',
     { name: userById(r.approver)?.name || r.approver, uid: agentLabel(r.uid) })));
-  // An agent whose owner I asked for here stays quiet toward me; its name opens its profile, where I can take that back.
-  const paused = (app.data.agentBlocks || []).filter((h) => h.chatId === c.id).map((h) => t('{name} is paused for you',
+  // An agent whose owner I asked for here, or that I blocked and that reads this chat, stays quiet toward me; its name opens its profile, where I can take that back.
+  const paused = (app.data.agentBlocks || []).filter((h) => (h.chatId ? h.chatId === c.id : ids.includes(h.uid))).map((h) => t('{name} is paused for you',
     { name: `<button class="author-link" data-agent-profile="${escapeHtml(h.uid)}">${escapeHtml(agentLabel(h.uid))}</button>` }));
   // One place to ask my own agent (catch up, or talk to it by voice), one for what this chat agreed, one for who may join.
   const mine = assistAgent(c), behind = app.catchup?.conversationId === c.id;
@@ -3744,6 +3746,13 @@ function bindStaticEvents() {
       location.reload();
     });
     if (event.target.closest('[data-my-agents]')) return openMyAgents();
+    const unblock = event.target.closest('[data-unblock]')?.dataset.unblock;
+    if (unblock) return void safely(async () => {
+      await api(`/api/blocks/${encodeURIComponent(unblock)}`, { method: 'DELETE' });
+      app.data = await api('/api/bootstrap');
+      renderAll();
+      openAgentProfile(unblock);
+    });
     const askOwner = event.target.closest('[data-ask-owner]');
     if (askOwner) return void safely(async () => {
       const { askOwner: uid, chat } = askOwner.dataset, undo = askOwner.hasAttribute('data-undo');

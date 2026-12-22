@@ -287,3 +287,48 @@ test('no talk puts a paused agent across from the asker: its side is refused, th
   await ask(f, 'mia', 'chat-trip', 'leo/muse', true);
   assert.equal((await f.mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-keys', agentUid: 'mia/dots' })).status, 201);
 });
+
+test('a block holds in every chat and in talks, ends the talks going on, is only its maker\'s to undo, and undoing it lets the owner ask again', async (t) => {
+  const f = await fixture(t);
+  await f.create('ava', 'echo');
+  await f.ava('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['ava/echo'] });
+  const dots = await f.token('mia', 'mia/dots', 'speak');
+  for (const uid of ['ava', 'mia', 'leo']) await f[uid]('/settings', 'PATCH', { agentTalks: 'now' });
+  const talkWith = (topic) => f.mcp(dots, 'request_talk', { chatId: 'chat-studio', people: ['ava'], topic });
+  const mention = () => post(f.agent(dots), 'chat-studio', { text: 'Ava, a question', mentions: ['ava'] });
+  const live = (await talkWith('The release date')).structuredContent.negotiation;
+  assert.equal(live.status, 'open');
+  // Mia takes dots out of her chat with Ava and asks to let it back in; Ava blocks it there.
+  await f.mia('/conversations/chat-mia/agents', 'PATCH', { openAgents: [] });
+  await f.mia('/conversations/chat-mia/agents', 'PATCH', { openAgents: ['mia/dots'] });
+  assert.equal((await f.ava('/conversations/chat-mia/request', 'PATCH', { uid: 'mia/dots', decision: 'block' })).status, 200);
+  assert.deepEqual((await f.view('ava')).agentBlocks, [{ uid: 'mia/dots' }]);
+  const after = f.chat('chat-studio').negotiations.find((n) => n.id === live.id);
+  assert.deepEqual([after.status, after.stoppedBy], ['stopped', 'ava'], 'the talk in another chat ended with it');
+
+  // In that other chat, which it still reads: no mention, no talk, no hand-off of Ava's request to it.
+  assert.match(await text(await mention(), 403), /^Ava Chen has blocked you\./);
+  const refusal = await talkWith('The release date, again');
+  assert.deepEqual([refusal.isError, /^Ava Chen has blocked you\./.test(refusal.content[0].text)], [true, true]);
+  const hers = await f.say('ava', 'chat-studio', 'Mia, can you take the notes?', { mentions: ['mia'] });
+  await text(await f.mia('/conversations/chat-studio/negotiations', 'POST', { messageId: hers.id, agentUid: 'mia/dots' }), 403);
+  // Mia writing in the chat ends an asking for her, not a block; and nobody else can undo Ava's.
+  await f.say('mia', 'chat-mia', 'Sorry about that.');
+  assert.equal((await f.leo('/blocks/mia%2Fdots', 'DELETE')).status, 200);
+  assert.equal((await mention()).status, 403);
+
+  const request = () => f.chat('chat-mia').agentRequests.find((r) => r.uid === 'mia/dots').status;
+  assert.equal(request(), 'blocked');
+  assert.equal((await f.ava('/blocks/mia%2Fdots', 'DELETE')).status, 200);
+  assert.deepEqual([(await f.view('ava')).agentBlocks, request()], [[], 'declined']);
+  assert.equal((await mention()).status, 201);
+  assert.equal((await talkWith('The release date, at last')).isError, false);
+  await f.mia('/conversations/chat-mia/agents', 'PATCH', { openAgents: ['mia/dots'] });
+  assert.equal(request(), 'pending');
+
+  // A block saved before lists named chats is a bare UID, and is undone the same way.
+  f.store.state.agentBlocks.ava = ['mia/dots'];
+  assert.equal((await mention()).status, 403);
+  await f.ava('/blocks/mia%2Fdots', 'DELETE');
+  assert.equal((await mention()).status, 201);
+});

@@ -1103,15 +1103,39 @@ export class Store {
     if (!['accept', 'decline', 'block'].includes(input.decision) || (input.decision === 'block' && c.type !== 'direct')) {
       throw new HttpError(400, 'Decision must be accept or decline, or block in a direct chat');
     }
-    return this.commit('access.changed', (s) => {
-      if (input.decision === 'accept') {
-        c.agentRequests = c.agentRequests.filter((r) => r !== req);
-        c.openAgents = [...new Set([...(c.openAgents || []), req.uid])];
-      } else {
-        req.status = input.decision === 'block' ? 'blocked' : 'declined';
-        if (input.decision === 'block') ((s.agentBlocks ||= {})[this.viewer] ||= []).push(req.uid);
+    const s = this.state, me = this.viewer, block = input.decision === 'block';
+    let result;
+    await this.commitAll((change) => {
+      result = change('access.changed', () => {
+        if (input.decision === 'accept') {
+          c.agentRequests = c.agentRequests.filter((r) => r !== req);
+          c.openAgents = [...new Set([...(c.openAgents || []), req.uid])];
+        } else {
+          req.status = block ? 'blocked' : 'declined';
+          if (block) (s.agentBlocks ||= {})[me] = [...keptBy(s, me), { uid: req.uid }];
+        }
+        return { conversationId: id, audience: [req.uid] };
+      });
+      // A block holds in every chat, so also in the talks already going on with that agent.
+      if (block) this.leaveTalksWith(change, me, s.agents.find((a) => a.uid === req.uid), s.conversations.filter((v) => v.memberIds.includes(me)));
+    });
+    return clone(result);
+  }
+
+  // Taking a block back. The request it was made on then reads as declined, so the agent's owner sees they may ask again.
+  // The answer is the same when there was none: it is the person's own list.
+  async unblock(uid) {
+    const s = this.state, me = this.viewer;
+    if (!keptBy(s, me).some((h) => h.uid === uid && !h.chatId)) return;
+    await this.commitAll((change) => {
+      change('block.changed', () => {
+        s.agentBlocks[me] = keptBy(s, me).filter((h) => h.uid !== uid || h.chatId);
+        return { by: me };
+      });
+      for (const c of s.conversations) {
+        const req = c.agentRequests?.find((r) => r.uid === uid && r.approver === me && r.status === 'blocked');
+        if (req) change('access.changed', () => { req.status = 'declined'; return { conversationId: c.id, audience: [uid] }; });
       }
-      return { conversationId: id, audience: [req.uid] };
     });
   }
 
