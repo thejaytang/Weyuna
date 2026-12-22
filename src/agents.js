@@ -661,6 +661,8 @@ export async function openDirect(store, a, input) {
   let c = s.conversations.find((v) => v.type === 'direct' && v.memberIds.length === 2 &&
     v.memberIds.includes(peer.id) && v.memberIds.includes(a.ownerUid));
   if (c && accessible(c, a)) return { conversationId: c.id, status: 'open' };
+  // Someone who asked for its owner in this chat is not to hear from it here, and a request with its note is hearing from it.
+  turnedAway(s, c, peer.id, a);
   if (c?.agentRequests?.some((r) => r.uid === a.uid && r.status === 'pending')) return { conversationId: c.id, status: 'pending' };
   let status;
   await store.commit('access.changed', (st) => {

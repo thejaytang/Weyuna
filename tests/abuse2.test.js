@@ -207,3 +207,15 @@ test('a request sent back to the person stays with them: the agent takes it into
   }
   assert.deepEqual(f.chat('chat-studio').negotiations.map((n) => n.topicId), [undefined]);
 });
+
+test('an agent someone asked not to hear from in their direct chat does not come back into it with a note: taken out, it cannot ask to join while the asking stands', async (t) => {
+  const f = await fixture(t), dots = await f.token('mia', 'dots', 'contact');
+  await f.ask('ava', 'chat-mia', 'mia/dots');
+  await f.mia('/conversations/chat-mia/agents', 'PATCH', { openAgents: [] });
+  const unread = f.unread('ava', 'chat-mia'), knock = () => f.tool(dots, 'request_direct_chat', { peerUid: 'ava', note: 'Ava, please answer me about Friday.' });
+  assert.match((await knock()).content[0].text, /^Ava Chen asked for your owner in person in this chat\./);
+  assert.deepEqual([f.unread('ava', 'chat-mia'), JSON.stringify(await f.view('ava')).includes('about Friday')], [unread, false]);
+  // Once Mia has written there it may ask, and Ava decides as before.
+  await f.say('mia', 'chat-mia', 'Here I am.');
+  assert.equal((await knock()).structuredContent.status, 'pending');
+});
