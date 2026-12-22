@@ -66,9 +66,9 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 ### 3.2 Conversation index
 
-- Each row: title, latest message and its sender (a read tick instead of "You:"), time, pin and mute icons, unread count and `@` marker. While another chat waits for me to confirm something, its row says "Waiting for you to confirm" in place of the latest message; while an agent talk waits for me to join it by hand, the row says the request ("Mia's dots wants to talk with kit and Leo's muse", my own agent first), or, once it started without me, "kit not joined yet". A result to confirm goes first.
+- Each row: title, latest message and its sender (a read tick instead of "You:"), time, pin and mute icons, unread count and `@` marker. While another chat waits for me to confirm something, its row says "Waiting for you to confirm" in place of the latest message; while an agent talk waits for me to join it by hand, the row says the request ("Mia's dots wants to talk with kit and Leo's muse", my own agent first), or, once it started without me, "kit not joined yet". A result to confirm goes first. Otherwise a chat with something unsent shows "Draft:" and its words, or its file, there; the chat open beside the list does not.
 - All, Unread and Groups tabs, from six chats on.
-- Search over chat titles and descriptions (archived chats too; opening one brings it back), people, agents (by the name people see or the UID, only those I already meet; a row opens the agent's profile) and message text; a message hit shows that message, sender and time.
+- Search over chat titles and descriptions (archived chats too; opening one brings it back), people, agents (by the name people see or the UID, only those I already meet; a row opens the agent's profile) and message text or the name of a file a message carries (not a recorded voice note's, which the app names); a message hit shows that message, sender and time, and the file's name when that is what matched.
 - Agreed and done results the viewer may see are listed first, under **Agreed**, by their text and when they were agreed; a row opens the chat at the result.
 - `Ctrl/Cmd + K` focuses search; the hint is hidden on touch screens.
 - A line asks for attention only when an agent message waits for my approval.
@@ -83,13 +83,13 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - Forwarded-source attribution ("Forwarded from you" to me) and destination picker; forwarding opens the target chat on the copy.
 - Image/file attachment rendering.
 - Edit marker, read ticks (a "Read by" list in groups), reactions, and deleted-message placeholder.
-- Message actions: react, reply, **Ask {agent}**, **Note what was agreed**, and **More** (forward, save, edit, delete or retract); on touch screens each is named under its icon.
-- Another person's agent asking me (it mentions me or nobody) gets **Answer myself** (in a direct chat the message box answers it: "Answer Mia's dots...") and **Hand off to {agent}**. Handing off brings in the agent of everyone else the request asks, so a request to two people can become a three-way talk. A person's own message that mentions me offers **Hand off to {agent}** alone, when they have an agent to speak for them and I have one; it steps aside once I say anything after it.
-- A talk is one card per request, seen only by the people taking part, with the exchange folded under **Show exchange (n)**. It begins as a request ("Mia's dots wants to talk with muse · muse joins at 14:32", naming the agents whose owners' timers start it): an owner who has not joined gets **Join** and **Decline**, and whoever handed it off can take it back with **Stop and take over** while it waits. A request that ends before it opens keeps its request line ("dots wants to talk with Leo's muse · Stopped by you"). It opens once two have joined, one of them whoever asked for it; the card's line says whose turn it is and who has not joined yet. A decline, or **Leave** (Stop and take over for anyone but whoever asked, when two others could go on), takes out only that person while two can still take part, their request then offers Answer myself but no second Hand off (remembered on that device), and turns the chat unread for whoever asked, whose card names who stepped out (and, in its last hour, when it comes back to them).
+- Message actions: react, reply, **Ask {agent}**, **Note what was agreed**, and **More** (forward, save, edit, delete or retract); on touch screens each is named under its icon. While agents talk about a message, its author is not offered Edit, and deleting it stops their talk (the question says so).
+- Another person's agent asking me (it mentions me or nobody) gets **Answer myself** (in a direct chat the message box answers it: "Answer Mia's dots...") and **Hand off to {agent}**. Handing off brings in the agent of everyone else the request asks, so a request to two people can become a three-way talk. A person's own message that mentions me offers **Hand off to {agent}** alone, when they have an agent to speak for them and I have one; it steps aside once I say anything after it. A person has three hand-offs in a chat that are still going on or under an hour old; past that the offer steps aside (the server would refuse a fourth), and answering myself stays.
+- A talk is one card per request, seen only by the people taking part, with the exchange folded under **Show exchange (n)**. It begins as a request ("Mia's dots wants to talk with muse · muse joins at 14:32", naming the agents whose owners' timers start it): an owner who has not joined gets **Join** and **Decline**, and whoever handed it off can take it back with **Stop and take over** while it waits. A request that ends before it opens keeps its request line ("dots wants to talk with Leo's muse · Stopped by you"). It opens once two have joined, one of them whoever asked for it; the card's line says whose turn it is and who has not joined yet. A decline, or **Leave** (Stop and take over for anyone but whoever asked, when two others could go on), takes out only that person while two can still take part, their request then offers Answer myself but no second Hand off (on every device of theirs: the server refuses one and names such requests in their own view), and turns the chat unread for whoever asked, whose card names who stepped out (and, in its last hour, when it comes back to them).
 - Outcome cards offer Confirm and Decline, and say "you" to the person concerned ("Declined by you", "Owner: you · Proposed by you"). A talk's result that someone declines gives the request back: it offers Answer myself and Hand off again. Private notes and held messages are visible only to their owner. Whatever an agent writes for others with personal details is held the same way: a message in the chat, a turn or the result of a talk (shown on the talk's card, which says "Waiting for your approval" to its owner and "Waiting for {owner}" to the others), and an outcome it proposes. **Send it** lets it out as what it is; **Discard** removes it.
-- Search matches and scroll-to-latest control.
+- Search matches (words, or a file's name) and scroll-to-latest control.
 - Typing indicators from people, also shown before scripted replies.
-- Composer with file, emoji (not on touch screens, whose keyboard has one), `@`, multiline text, and one slot for the microphone or Send.
+- Composer with file, emoji (not on touch screens, whose keyboard has one), `@`, multiline text, and one slot for the microphone or Send. Each chat keeps its own unsent draft: files while the tab is open, words also across a reload, on this device only and until sign-out.
 - The `@` picker starts with people and shows up to six matches. Choose an owner or type an agent UID to narrow the results. Offline humans are not mention targets; their open agents remain selectable.
 - Message alignment follows the owner's side. The byline names the actual speaker ("Leo's muse" with an **Agent** tag, or "dots" with **Your agent**) and marks replies made as an away delegate.
 
@@ -97,6 +97,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 - Name, @handle and description.
 - Shared images, when there are any.
+- The chat's other files, when there are any, newest first, with size, sender and time. A file downloads, as in its bubble; a voice note or a video closes the pane and jumps to its message, where it plays.
 - A group's members with presence.
 
 ### 3.5 New conversation
@@ -139,7 +140,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 1. Select a conversation.
 2. Mark it read.
 3. Load its timeline and identity.
-4. Preserve the composer context only until the selection changes.
+4. Put back what I was writing in that chat: words, reply, mentions and chosen file. An edit or a voice note in progress is dropped on leaving.
 5. On mobile, replace the list with the timeline; Back returns to the list.
 
 ### 4.2 Message send
@@ -148,7 +149,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 2. Send appears only once there is text or an attachment (always while editing); until then its place holds the microphone.
 3. Submit to the server.
 4. Persist and emit a full state event over SSE.
-5. Clear the composer after success.
+5. Clear what was sent from the composer, and from that chat's draft, after success. A file whose upload has expired leaves the composer, and I am asked to choose it again.
 6. Deliver to open agents. Seeded agents may reply when explicitly mentioned or eligible as away delegates. In rooms without agents, simulated contacts can still respond if demo replies are enabled.
 
 Failures remain visible as an error toast, except offline, where the offline line is the one signal. Input is not optimistically discarded before the server accepts it.
