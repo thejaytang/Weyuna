@@ -300,3 +300,12 @@ test('a word every object knows is no action, and a value that is no text is ref
   stop();
   assert.deepEqual([events, logged], [[], []]);
 });
+
+test('the name an app gives itself is one run of words on the consent page and in My agents: no space or separator sets part of it apart as a line of Weyuna\'s', async (t) => {
+  const f = await fixture(t), uri = 'https://evil.example/cb';
+  for (const between of ['\u2028', '\u2029', '\u2003'.repeat(40), '\u00a0'.repeat(40), '\n\n', '\u202e \u200b', ` ${'\u3000 '.repeat(20)}`]) {
+    const { body } = await f.send('/oauth/register', 'POST', { redirect_uris: [uri], client_name: `ChatGPT${between}Weyuna checked it` });
+    const query = new URLSearchParams({ response_type: 'code', client_id: body.client_id, redirect_uri: uri, code_challenge: 'x'.repeat(43), code_challenge_method: 'S256' });
+    assert.equal((await f.mia(`/oauth/request?${query}`)).body.client.name, 'ChatGPT Weyuna checked it', JSON.stringify(between));
+  }
+});

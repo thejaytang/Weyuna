@@ -105,8 +105,9 @@ export async function register(store, body) {
   }
   recent.push(now);
   const method = ['client_secret_post', 'client_secret_basic'].includes(body.token_endpoint_auth_method) ? body.token_endpoint_auth_method : 'none';
-  // Shown to people beside the address it returns to, so nothing in it may be invisible or turn the text around it.
-  const name = (typeof body.client_name === 'string' ? body.client_name.replace(/\p{C}/gu, ' ').trim().slice(0, 80) : '') || UNNAMED;
+  // Shown to people beside the address it returns to, so nothing in it may be invisible or turn the text around it, and no
+  // wide spaces or line separators may push part of it onto a line of its own, where it reads as something this page says.
+  const name = (typeof body.client_name === 'string' ? body.client_name.replace(/[\p{C}\p{Z}]+/gu, ' ').trim().slice(0, 80) : '') || UNNAMED;
   const client = { client_id: randomUUID(), client_id_issued_at: Math.floor(now / 1000), client_name: name, redirect_uris: uris,
     token_endpoint_auth_method: method, grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] };
   const clientSecret = method === 'none' ? null : secret();
