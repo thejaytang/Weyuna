@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { lstat, mkdtemp, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -177,4 +178,98 @@ test('a start removes what an interrupted save left, and a save never writes thr
   await reload(disk.dataFile);
   await assert.rejects(lstat(tmp), { code: 'ENOENT' });
   assert.equal(await readFile(elsewhere, 'utf8'), 'not the state');
+});
+
+// What a request without a sign-in can make the server do. A watcher counts saves and the events people would be sent.
+function watch(store) {
+  const seen = { saves: 0, events: [] }, persist = store.persist.bind(store);
+  store.persist = () => { seen.saves++; return persist(); };
+  store.subscribe((e) => seen.events.push(e.type));
+  return { seen, clear() { seen.saves = 0; seen.events.length = 0; } };
+}
+const app = (name = 'An app') => ({ client_name: name, redirect_uris: ['http://127.0.0.1:9/cb'] });
+
+test('without a sign-in, registering an app saves it and tells nobody, and no other request saves or tells anyone', async (t) => {
+  const disk = await folder(t), store = new Store({ dataFile: disk.dataFile, demoReplies: false });
+  const { call } = await serve(t, store);
+  const { seen, clear } = watch(store);
+  const made = await call('/oauth/register', 'POST', app('Quiet app'));
+  assert.equal(made.status, 201);
+  assert.deepEqual(seen, { saves: 1, events: [] });
+  const { client_id: id } = await made.json();
+  assert.equal((await reload(disk.dataFile)).state.oauth.clients.find((c) => c.client_id === id)?.client_name, 'Quiet app');
+
+  clear();
+  const none = 'x'.repeat(43), statuses = [];
+  for (const [path, method, body] of [['/api/health'], ['/.well-known/oauth-protected-resource'], ['/.well-known/oauth-protected-resource/mcp'],
+    ['/.well-known/oauth-authorization-server'], [`/oauth/authorize?client_id=${id}`], ['/oauth/register', 'OPTIONS'], ['/oauth/register', 'POST', { redirect_uris: [] }],
+    ['/mcp', 'POST', {}], ['/api/agent/v1/sync'], ['/api/login', 'POST', { key: 'wrong' }], ['/api/bootstrap'], ['/api/demo'], [`/api/invites/${none}`],
+    [`/api/invites/${none}/accept`, 'POST', { name: 'Nobody' }], [`/api/oauth/request?client_id=${id}`], ['/api/oauth/decision', 'POST', { query: `client_id=${id}`, approve: true }], ['/']]) {
+    statuses.push((await call(path, method, body)).status);
+  }
+  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 204, 400, 401, 401, 401, 401, 200, 404, 404, 401, 401, 200]);
+  assert.deepEqual(seen, { saves: 0, events: [] });
+});
+
+test('at most 30 apps register in an hour; the refusal says when to try again, and refused requests do not count', async (t) => {
+  const store = new Store({ demoReplies: false });
+  const { call } = await serve(t, store);
+  const { seen, clear } = watch(store);
+  const start = Date.now();
+  let now = start;
+  t.mock.method(Date, 'now', () => now);
+  const register = (body = app()) => call('/oauth/register', 'POST', body);
+  for (let i = 0; i < 29; i++) assert.equal((await register()).status, 201, `app ${i + 1}`);
+  for (let i = 0; i < 40; i++) assert.equal((await register({ redirect_uris: ['http://evil.example/cb'] })).status, 400);
+  now = start + 20 * 60_000;
+  assert.equal((await register()).status, 201);
+
+  clear();
+  const refused = await register();
+  assert.equal(refused.status, 429);
+  // The first of the 30 leaves the hour 40 minutes from now.
+  assert.equal(refused.headers.get('retry-after'), '2400');
+  assert.deepEqual(await refused.json(), { error: 'too_many_requests', error_description: 'Too many apps registered in the last hour; try again in 40 minutes' });
+  assert.deepEqual(seen, { saves: 0, events: [] });
+  assert.equal(store.state.oauth.clients.length, 30);
+
+  now = start + 60 * 60_000 - 1000;
+  assert.deepEqual([(await register()).status, (await register()).headers.get('retry-after')], [429, '1']);
+  // An hour after the first 29, their places are free again; the one made 20 minutes in still counts.
+  now = start + 60 * 60_000;
+  for (let i = 0; i < 29; i++) assert.equal((await register()).status, 201, `app ${i + 31}`);
+  assert.deepEqual([(await register()).status, (await register()).headers.get('retry-after')], [429, '1200']);
+});
+
+test('a new connection is told to people; renewing its tokens is saved and tells nobody', async (t) => {
+  const disk = await folder(t), store = new Store({ dataFile: disk.dataFile, demoReplies: false });
+  const { base, call, human } = await serve(t, store);
+  const mia = await human('mia');
+  const form = (fields) => fetch(`${base}/oauth/token`, { method: 'POST', body: new URLSearchParams(fields) });
+  const { client_id: id } = await (await call('/oauth/register', 'POST', app())).json();
+  const verifier = randomBytes(32).toString('base64url');
+  const query = new URLSearchParams({ response_type: 'code', client_id: id, redirect_uri: 'http://127.0.0.1:9/cb',
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' }).toString();
+  const { redirect } = await (await mia('/oauth/decision', 'POST', { query, approve: true, agentUid: 'mia/dots' })).json();
+  const { seen, clear } = watch(store);
+
+  const first = await (await form({ grant_type: 'authorization_code', code: new URL(redirect).searchParams.get('code'), code_verifier: verifier, client_id: id })).json();
+  // Mia's list of connected apps gains one, so this is an event.
+  assert.deepEqual(seen, { saves: 1, events: ['oauth.changed'] });
+
+  clear();
+  const renewed = await (await form({ grant_type: 'refresh_token', refresh_token: first.refresh_token, client_id: id })).json();
+  assert.ok(renewed.access_token && renewed.refresh_token !== first.refresh_token);
+  assert.deepEqual(seen, { saves: 1, events: [] });
+  // Saved at once: after a restart the new refresh token works and the one it replaced does not.
+  const again = await serve(t, await reload(disk.dataFile));
+  const retry = (token) => fetch(`${again.base}/oauth/token`, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: token, client_id: id }) });
+  assert.deepEqual([(await retry(first.refresh_token)).status, (await retry(renewed.refresh_token)).status], [400, 200]);
+
+  // Wrong codes, secrets and tokens never reach a save.
+  clear();
+  assert.equal((await form({ grant_type: 'refresh_token', refresh_token: 'x'.repeat(43), client_id: id })).status, 400);
+  assert.equal((await form({ grant_type: 'authorization_code', code: 'x'.repeat(43), code_verifier: verifier, client_id: id })).status, 400);
+  assert.equal((await form({ grant_type: 'refresh_token', refresh_token: renewed.refresh_token, client_id: 'nobody' })).status, 401);
+  assert.deepEqual(seen, { saves: 0, events: [] });
 });

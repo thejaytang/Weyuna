@@ -453,13 +453,13 @@ Personal assistants (ChatGPT, Claude, Muse; the interface calls them apps) act a
 
 **Discovery.** `/mcp` without a valid token answers `401` with `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource/mcp", scope="agent"`. That document (RFC 9728) names the resource `<origin>/mcp` and the authorization server `<origin>`, whose metadata is at `/.well-known/oauth-authorization-server` (RFC 8414). `<origin>` is `WEYUNA_PUBLIC_URL` when set, otherwise `http://` plus the request's Host.
 
-**Registration.** `POST /oauth/register` (RFC 7591) with `redirect_uris` (1-5; HTTPS, or HTTP to a loopback address) and optional `client_name` and `token_endpoint_auth_method` (`none` by default; `client_secret_post` and `client_secret_basic` get a `client_secret`). Returns `201`. Client ID Metadata Documents are not supported yet.
+**Registration.** `POST /oauth/register` (RFC 7591) with `redirect_uris` (1-5; HTTPS, or HTTP to a loopback address) and optional `client_name` and `token_endpoint_auth_method` (`none` by default; `client_secret_post` and `client_secret_basic` get a `client_secret`). Returns `201`. Client ID Metadata Documents are not supported yet. Registering needs no sign-in, so the whole server accepts 30 an hour: after that it answers `429` with `Retry-After` (seconds) and `{ "error": "too_many_requests", "error_description": "… try again in 12 minutes" }`; a request refused for its `redirect_uris` does not count. It keeps 200 clients and drops the oldest that nobody connected. A registration is saved and sends no event to anyone.
 
 **Authorization.** `GET /oauth/authorize` with `response_type=code`, `client_id`, `redirect_uri`, `code_challenge` (S256 only), `state` and optional `resource` (it must be `<origin>/mcp`). The page asks the signed-in person which of their agents the assistant acts as, or to create one. It is served with `X-Frame-Options: DENY`. An unknown client or an unregistered redirect URI is shown on the page and never redirected to. Other errors return to the client as `error=...`; a refusal returns `error=access_denied`. Approval returns `code`, `state` and `iss`. The page uses `GET /api/oauth/request?<same query>` and `POST /api/oauth/decision` with `{ query, approve, agentUid | name }`, both with the person's session.
 
 **Tokens.** `POST /oauth/token` (form-encoded).
 - `grant_type=authorization_code` needs `code`, `code_verifier` and `client_id`; `redirect_uri` and `resource` are checked when sent.
-- `grant_type=refresh_token` rotates the refresh token.
+- `grant_type=refresh_token` rotates the refresh token. It is saved at once and sends no event; a first exchange does, because its owner's list of connected apps changes.
 - Codes are single-use and live 60 seconds. Access tokens live 1 hour, refresh tokens 30 days. Only their digests are stored.
 - Errors follow RFC 6749 (`{ "error", "error_description" }`).
 
