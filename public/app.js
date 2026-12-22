@@ -478,6 +478,11 @@ function previewForMessage(message) {
   return t('New message');
 }
 
+// A message is found by its words or by the name of a file it carries, as the server's search does. Not a voice note's:
+// the app names those ("Voice message 00:03.webm", in the sender's language) and never shows the name.
+const namedFile = (message, q) => (message.attachments || []).find((a) => !a.type?.startsWith('audio/') && a.name?.toLowerCase().includes(q));
+const matchesQuery = (message, q) => Boolean(q) && !message.deleted && (message.text.toLowerCase().includes(q) || Boolean(namedFile(message, q)));
+
 // What a chat is waiting on me to confirm, and how the list row and the open chat say it.
 const waitingOnMe = (conversation) => (conversation.outcomes || []).filter((o) =>
   o.status === 'proposed' && o.required.includes(app.data.currentUserId) && !o.confirmedBy.includes(app.data.currentUserId));
@@ -600,7 +605,9 @@ function renderSearchResults() {
       ...app.searchResults.messages.slice(0, 12).map((message) => {
         const conversation = conversationById(message.conversationId);
         if (!conversation) return '';
-        return renderConversationRow(conversation, message);
+        // Found by a file's name: the row shows that name, not the words or the first file.
+        const file = !message.text.toLowerCase().includes(q) && namedFile(message, q);
+        return renderConversationRow(conversation, file ? { ...message, text: file.name } : message);
       }),
     );
   }
@@ -1127,9 +1134,7 @@ function renderMessage(message, previousMessage) {
   const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('It contains {reason}.', { reason: t(message.held.reason) }))}</span>
       <button class="text-button" data-held="discard" data-message-id="${id}">${t('Discard')}</button>
       <button class="primary-button small" data-held="send" data-message-id="${id}">${t('Send it')}</button></div>` : '';
-  const matchesSearch =
-    app.messageSearch &&
-    message.text.toLowerCase().includes(app.messageSearch.toLocaleLowerCase());
+  const matchesSearch = matchesQuery(message, app.messageSearch.toLocaleLowerCase());
   return `
     <article
       class="message-row${outgoing ? ' is-outgoing' : ''}${who.role ? ' from-agent' : ''}${priv ? ' is-private' : ''}${isNewGroup ? ' is-new-group' : ''}${matchesSearch ? ' is-search-match' : ''}"
@@ -1319,11 +1324,7 @@ function renderMessages({ scroll = false } = {}) {
       <strong>${t("Start the conversation")}</strong>
       <span>${t("Messages you send will appear here.")}</span>
     </div>`;
-  const matchCount = messages.filter(
-    (message) =>
-      app.messageSearch &&
-      message.text.toLowerCase().includes(app.messageSearch.toLocaleLowerCase()),
-  ).length;
+  const matchCount = messages.filter((message) => matchesQuery(message, app.messageSearch.toLocaleLowerCase())).length;
   elements.messageSearchCount.textContent = app.messageSearch
     ? t(matchCount === 1 ? '{count} match' : '{count} matches', { count: matchCount })
     : '';
@@ -3088,9 +3089,7 @@ function handleSearchInput() {
           .toLowerCase()
           .includes(query.toLowerCase()),
     ),
-    messages: app.data.messages.filter(
-      (message) => !message.deleted && message.text.toLowerCase().includes(query.toLowerCase()),
-    ),
+    messages: app.data.messages.filter((message) => matchesQuery(message, query.toLowerCase())),
     users: app.data.users.filter((user) =>
       `${user.name} @${user.username} ${user.bio}`
         .toLowerCase()

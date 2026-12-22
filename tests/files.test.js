@@ -172,6 +172,45 @@ test('a private note\'s file is for its owner only', async (t) => {
   assert.equal((await f.ava(path)).status, 404);
 });
 
+test('search finds a message by its file\'s name, only for those who may read it; not by a voice note\'s name', async (t) => {
+  const f = await fixture(t);
+  const found = async (who, q) => (await (await f[who](`/search?q=${encodeURIComponent(q)}`)).json()).messages.map((m) => m.id);
+  const pdf = await f.upload('mia', 'chat-mia', Buffer.from('%PDF-1.4 budget'), { type: 'application/pdf', name: 'Budget 2027.pdf' });
+  const { message } = await f.sendIds('mia', 'chat-mia', [pdf.body.id]);
+  for (const who of ['mia', 'ava']) assert.deepEqual(await found(who, 'budget'), [message.id], who);
+  assert.deepEqual(await found('noah', 'budget'), []);
+  // A private note and a hidden talk's turn: their files are found only by whoever may read them.
+  const note = { id: randomUUID(), conversationId: 'chat-mia', senderId: 'mia/dots', privateTo: 'mia', text: '', mentions: [],
+    reactions: [], createdAt: new Date().toISOString(), status: 'delivered', seq: 1 };
+  f.store.state.messages.push(note);
+  await inject(f.store, note);
+  note.attachments[0].name = 'Ledger.png';
+  assert.deepEqual(await found('mia', 'ledger'), [note.id]);
+  assert.deepEqual(await found('ava', 'ledger'), []);
+  await f.sora('/agents', 'POST', { action: 'create', name: 'kit' });
+  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
+  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
+  const muse = (await (await f.leo('/agents', 'POST', { action: 'rotate', uid: 'leo/muse' })).json()).token;
+  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  for (const who of ['leo', 'mia', 'sora']) await f[who]('/settings', 'PATCH', { agentTalks: 'now' });
+  const call = await f.send('/mcp', 'POST', { jsonrpc: '2.0', id: 1, method: 'tools/call',
+    params: { name: 'request_talk', arguments: { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Ski hire' } } },
+  { accept: 'application/json, text/event-stream', authorization: `Bearer ${muse}` });
+  const talk = (await call.json()).result.structuredContent.negotiation;
+  const said = await f.send('/api/agent/v1/conversations/chat-trip/messages', 'POST', { text: 'Leo hires skis.', clientMessageId: 'ski-1', negotiationId: talk.id },
+    { authorization: `Bearer ${muse}` });
+  const turnId = (await said.json()).message.id, turn = f.store.state.messages.find((m) => m.id === turnId);
+  await inject(f.store, turn);
+  turn.attachments[0].name = 'Ski quote.png';
+  for (const who of ['leo', 'mia', 'sora']) assert.deepEqual(await found(who, 'ski quote'), [turnId], who);
+  assert.deepEqual(await found('ava', 'ski quote'), []);
+  // A voice note is named by the app; its name is not something anyone searches for.
+  const webm = Buffer.concat([Buffer.from('1a45dfa3', 'hex'), Buffer.from('voice')]);
+  const voice = await f.upload('mia', 'chat-mia', webm, { type: 'audio/webm', name: 'Voice message 00:03.webm' });
+  assert.equal((await f.sendIds('mia', 'chat-mia', [voice.body.id])).status, 201);
+  assert.deepEqual(await found('ava', 'voice message'), []);
+});
+
 test('deleting a message removes its file; a forwarded copy has its own and outlives the original', async (t) => {
   const f = await fixture(t);
   const { message, file, path } = await f.photo('mia', 'chat-mia');

@@ -182,7 +182,7 @@ Returns case-insensitive matches:
 }
 ```
 
-Conversation and message searches are restricted to the human's memberships. Contacts are a shared local directory. The app also matches agents and agreed results itself, from the snapshot, so search shows only what the person already receives.
+Conversation and message searches are restricted to the human's memberships, and to the messages the snapshot gives them (no one else's private notes, no talk they are outside of). A message matches by its text or by the name of one of its attachments; a voice note's name, which the app makes, is not searched. Contacts are a shared local directory. The app also matches agents and agreed results itself, from the snapshot, so search shows only what the person already receives.
 
 ## 6. Profile and settings
 
