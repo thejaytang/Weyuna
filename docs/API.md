@@ -121,6 +121,10 @@ Constraints:
 
 Uploads one file for a message to come, as raw bytes (no JSON, no base64): its type in `content-type`, its name percent-encoded in `x-file-name` (control characters are removed; the name is only ever display text). Returns `201 { id, name, type, size }`, with the type decided by the server as above: markup and script, SVG and HTML included, are kept as `application/octet-stream` and only ever offered as downloads. Only a signed-in member of the chat may upload (`404` otherwise). Errors: `413` over 10 MB (reading stops there, and the connection closes), `400` for an empty body or no name, `429` when the person already has 10 uploads waiting or arriving: an upload counts from the moment its body starts to be read, the 11th is refused before its body is read, and one that fails or is cut off gives its place back. An upload not sent within an hour is removed; there is no route to drop one sooner. Waiting uploads are kept in memory, so a restart drops them.
 
+### `DELETE /api/conversations/:id/files/:fileId`
+
+Drops an upload that was not sent, so its place among the person's ten is free at once instead of after the hour. Only the uploader's own waiting upload in that chat is removed; anything else (another person's, another chat's, a file a message already carries, an unknown ID) is left as it is. The answer is `204` in every one of those cases, so it tells nothing about other people's uploads; `404` for someone who is not in the chat. The app sends it when a file is taken out of the message box or replaced by another.
+
 ### `PATCH /api/messages/:id`
 
 Updates the body of a current-user message:
