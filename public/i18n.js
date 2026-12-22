@@ -184,6 +184,7 @@ export const zh = {
   '{name} joined with your invite link': '{name} 通过你的邀请链接加入了', "{name} joined with {inviter}'s invite link": '{name} 通过 {inviter} 的邀请链接加入了',
   'Ask {name}': '问 {name}', 'Note what was agreed': '记下约定', 'More': '更多', 'Talk to {name}': '和 {name} 语音对话',
   'Answer myself': '我自己回答', 'Hand off to {name}': '交给 {name}', 'Hand off': '交给 Agent',
+  'Handed to {name}': '已交给 {name}', 'Ask {name} instead': '改问 {name} 本人',
   'Answer {name}...': '回答 {name}…',
   'It contains {reason}.': '其中包含{reason}。',
   'Waiting for your approval': '等你批准', 'Discard': '丢弃', 'Send it': '发送',

@@ -268,15 +268,17 @@ let messageIndex = { list: null, size: -1 };
 function indexed() {
   const list = app.data.messages;
   if (messageIndex.list === list && messageIndex.size === list.length) return messageIndex;
-  const byId = new Map(), byChat = new Map(), answered = new Set();
+  const byId = new Map(), byChat = new Map(), answered = new Set(), handed = new Map();
   // The same order as sorting each chat on its own: a stable sort by time.
   for (const [, m] of list.map((v) => [Date.parse(v.createdAt), v]).sort((a, b) => a[0] - b[0])) {
     byId.set(m.id, m);
     if (!byChat.has(m.conversationId)) byChat.set(m.conversationId, []);
     byChat.get(m.conversationId).push(m);
     if (m.replyToId) answered.add(m.replyToId);
+    // My latest request to my agent to settle a message with whoever asked (only I am sent it).
+    if (m.assist?.kind === 'settle') handed.set(m.assist.targetId, m.assist);
   }
-  return (messageIndex = { list, size: list.length, byId, byChat, answered });
+  return (messageIndex = { list, size: list.length, byId, byChat, answered, handed, asks: new Map() });
 }
 
 function messageById(id) {
@@ -1129,10 +1131,20 @@ function renderMessage(message, previousMessage) {
   const boxAnswers = awaitsMe(message) && composerAnswers(conversationById(message.conversationId)) === message;
   // A person's own request gets only the way to my agent: answering it myself is just replying.
   const fromAgent = sender?.type === 'agent', left = leftTalks().has(message.id);
-  const handoff = awaitsMe(message) && (fromAgent || (ownedAgents().length && !left))
+  // Handed to my agent with a person who has none: the request says who has it and offers the way back, as a talk's card does.
+  // What the agent then asks reaches that person as any agent's request does (the box in a direct chat, Answer myself in a
+  // group); their other way out is the person who handed it off, since nobody has to connect an agent to be asked.
+  const asked = !message.deleted && handedQuestion(conversationById(message.conversationId)), asks = asked?.ask === message;
+  const handoff = !message.deleted && message.handedTo && userById(message.handedTo)?.ownerUid === app.data.currentUserId
+    ? `<div class="handoff">${icon('users')}<span>${escapeHtml(t('Handed to {name}', { name: agentLabel(message.handedTo) }))}</span>
+        <button class="text-button" data-message-action="take-back" data-message-id="${id}">${t('Stop and take over')}</button></div>`
+    : asks ? `<div class="handoff">${composerAnswers(conversationById(message.conversationId)) === message ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
+        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`}
+        <button class="text-button" data-message-action="take-back" data-message-id="${escapeHtml(asked.request.id)}">${escapeHtml(t('Ask {name} instead', { name: personName(sender.ownerUid).split(' ')[0] }))}</button></div>`
+    : awaitsMe(message) && (fromAgent || (ownedAgents().length && !left))
     ? `<div class="handoff">${boxAnswers || !fromAgent ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
         <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`}
-        ${left ? '' : ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>`
+        ${left ? '' : ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent(message)) }))}</button>`
           : `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>`}</div>`
     : '';
   // The lock label says it waits for your approval and Send it says what happens, so the line gives only the reason.
@@ -1178,15 +1190,19 @@ function renderMessage(message, previousMessage) {
     </article>`;
 }
 
+// Whether I have met an agent that speaks for this person. Most people have none.
+const hasAgent = (uid) => app.data.agents.some((a) => a.ownerUid === uid && !a.revoked);
+
 // A request one of my agents can take up, from someone else in this chat, in a message of its own (a reply answers someone):
-// their agent's, mentioning me or nobody, or their own, mentioning me, when they have an agent I have met to speak for them.
+// their agent's, mentioning me or nobody, or their own, mentioning me. When they have an agent I have met, it speaks for them;
+// when they have none, my agent asks them itself, so it must already be in this chat.
 function canNegotiate(message) {
   const sender = userById(message.senderId), c = conversationById(message.conversationId), me = app.data.currentUserId;
   const agent = sender?.type === 'agent', asker = agent ? sender.ownerUid : sender?.id;
   // Not in a channel: no agent is opened there and nothing is agreed, and the server refuses a talk in one.
-  return !message.deleted && c.type !== 'channel' && asker && asker !== me && c.memberIds.includes(asker) && !message.replyToId &&
+  return !message.deleted && c.type !== 'channel' && asker && asker !== me && c.memberIds.includes(asker) && !message.replyToId && !message.handedTo &&
     (agent ? !message.mentions?.length || message.mentions.includes(me)
-      : message.mentions?.includes(me) && app.data.agents.some((a) => a.ownerUid === asker && !a.revoked)) &&
+      : message.mentions?.includes(me) && (hasAgent(asker) || !!assistAgent(c))) &&
     !c.negotiations?.some((n) => n.topicId === message.id && ['pending', 'open'].includes(n.status));
 }
 
@@ -1196,18 +1212,35 @@ const leftTalks = (me = app.data.currentUserId) => ((app.leftTalks ??= {})[me] ?
 
 // A request still waiting on me: not settled by a hand-off and not yet answered by me. A result someone declined settles
 // nothing, so the request comes back as it does after a stop or expiry. People answer a person without tapping Reply, so a
-// person's request also counts as answered once I have said anything after it.
+// person's request also counts as answered once I have said anything after it in the chat (what I ask my own agent is not that).
 const awaitsMe = (message) => {
   const c = conversationById(message.conversationId), me = app.data.currentUserId, person = userById(message.senderId)?.type !== 'agent';
+  // What my agent proposed after asking the person settles it the same way; and once they asked for me instead, it is mine to answer.
+  const mine = indexed().handed.get(message.id), result = (id) => c.outcomes?.find((o) => o.id === id)?.status;
   return canNegotiate(message) && !c.negotiations?.some((n) => n.topicId === message.id && n.status === 'concluded'
-    && c.outcomes?.find((o) => o.id === n.outcomeId)?.status !== 'declined') &&
-    !conversationMessages(message.conversationId).some((m) => m.senderId === me && (m.replyToId === message.id || (person && m.createdAt > message.createdAt)));
+    && result(n.outcomeId) !== 'declined') &&
+    !(mine?.ended === 'returned' || (mine?.ended === 'proposed' && !['declined', 'cancelled'].includes(result(mine.outcomeId)))) &&
+    !conversationMessages(message.conversationId).some((m) => m.senderId === me && !m.privateTo && (m.replyToId === message.id || (person && m.createdAt > message.createdAt)));
 };
+
+// A request of mine that someone handed to their agent (`handedTo`), and the latest thing that agent has said since, while I
+// have written nothing after it: what it asks me. Looked up once per update for each chat.
+function handedQuestion(c) {
+  const { asks, byChat } = indexed();
+  if (!asks.has(c.id)) {
+    const me = app.data.currentUserId, shared = (byChat.get(c.id) || []).filter((m) => !m.privateTo && !m.negotiationId);
+    const agents = new Set(shared.filter((m) => m.senderId === me && m.handedTo && !m.deleted).map((m) => m.handedTo));
+    const ask = agents.size ? shared.findLast((m) => m.senderId === me || agents.has(m.senderId)) : null;
+    asks.set(c.id, ask && ask.senderId !== me && !ask.deleted
+      ? { ask, request: shared.findLast((m) => m.senderId === me && m.handedTo === ask.senderId && m.createdAt <= ask.createdAt) } : null);
+  }
+  return asks.get(c.id);
+}
 
 // In a direct chat the box answers the latest such request from an agent. Someone who just joined from a request link types
 // straight in, and without this the agent got the answer only as background, so the request could stall. Groups keep Answer myself.
 const composerAnswers = (c = activeConversation()) =>
-  (c?.type === 'direct' && conversationMessages(c.id).findLast((m) => userById(m.senderId)?.type === 'agent' && awaitsMe(m))) || null;
+  (c?.type === 'direct' && (handedQuestion(c)?.ask ?? conversationMessages(c.id).findLast((m) => userById(m.senderId)?.type === 'agent' && awaitsMe(m)))) || null;
 
 // Nothing else marks a send as an answer, so the empty box says so.
 function syncComposerHint() {
@@ -1287,14 +1320,19 @@ function renderNegotiation(c, n) {
 
 // One tap hands a request to my agent. The card that appears says whose turn it is and when it comes back, and offers Stop.
 // shortcut: always the away delegate (or first agent) and 24 hours; bring back a choice if people ask for other agents or deadlines.
-const handoffAgent = () => (ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid;
+// A person with no agent is asked in the chat itself, so their request goes to the agent that helps me here.
+const handoffAgent = (message) => {
+  const sender = userById(message.senderId);
+  return sender?.type === 'agent' || hasAgent(sender?.id) ? (ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid
+    : assistAgent(conversationById(message.conversationId));
+};
 function startHandoff(message) {
   return void safely(async () => {
-    const { negotiation } = await api(`/api/conversations/${encodeURIComponent(message.conversationId)}/negotiations`, { method: 'POST', body: { messageId: message.id, agentUid: handoffAgent() } });
+    const { negotiation, message: request } = await api(`/api/conversations/${encodeURIComponent(message.conversationId)}/negotiations`, { method: 'POST', body: { messageId: message.id, agentUid: handoffAgent(message) } });
     app.data = await api('/api/bootstrap');
     renderAll();
-    // The card appears under the request while focus stays in the chat: a screen reader hears its line.
-    elements.liveRegion.textContent = talkRequest(negotiation);
+    // The card, or the line that says who has it, appears under the request while focus stays in the chat: a screen reader hears it.
+    elements.liveRegion.textContent = negotiation ? talkRequest(negotiation) : t('Handed to {name}', { name: agentLabel(request.assist.agentUid) });
   }, 'Could not hand this off');
 }
 
@@ -3406,6 +3444,7 @@ function bindStaticEvents() {
     if (!['reaction-picker', 'assist', 'more'].includes(action)) actionButton.closest('.is-touched')?.classList.remove('is-touched');
     if (action === 'reply') startReply(message);
     if (action === 'negotiate') startHandoff(message);
+    if (action === 'take-back') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}/handoff`, { method: 'DELETE' }), 'Could not update the message');
     if (action === 'connect') openConnect();
     if (action === 'outcome') openProposeOutcome(message);
     if (action === 'dismiss') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' }), 'Could not dismiss');

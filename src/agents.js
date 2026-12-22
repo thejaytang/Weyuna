@@ -153,7 +153,8 @@ export function validateMentions(store, c, input) {
 }
 
 function delivery(store, c, m, a) {
-  if (m.privateTo) return m.assist?.agentUid === a.uid ? 'assist' : 'context';
+  // A request the owner took back, or that ended some other way (a hand-off: see Store.handToAgent), asks nothing more.
+  if (m.privateTo) return m.assist?.agentUid === a.uid && !m.assist.ended ? 'assist' : 'context';
   // A turn asks an answer only of the agents that may give one: those whose owners joined. To the invited it is context.
   if (m.negotiationId) return m.senderId !== a.uid && speaks(store.state, negotiationOf(c, m.negotiationId), a) ? 'negotiation' : 'context';
   if (m.deleted || m.call || m.system || !c.memberIds.includes(m.senderId)) return 'context';
@@ -254,8 +255,12 @@ export function delta(store, a, cursor) {
       const m = s.messages.find((v) => v.id === e.messageId);
       if (m.deleted && e.type !== 'message.deleted') continue;
       const current = delivery(store, c, m, a);
-      events.push({ type: e.type, conversationId: c.id, message: seen(s, m, a, e.message ?? undefined),
-        delivery: e.type === 'message.created' && current === m.delivery?.[a.uid] ? current : 'context' });
+      const event = { type: e.type, conversationId: c.id, message: seen(s, m, a, e.message ?? undefined),
+        delivery: e.type === 'message.created' && current === m.delivery?.[a.uid] ? current : 'context' };
+      // The message its owner handed it comes with the instruction, as it reads now: nothing of one deleted since.
+      const handed = event.delivery === 'assist' && m.assist.kind === 'settle' && s.messages.find((v) => v.id === m.assist.targetId && !v.deleted);
+      if (handed) event.request = seen(s, handed, a);
+      events.push(event);
     }
     if (allowed) summaries.set(c.id, summary(s, c, a));
     if (events.length === 100) break;
@@ -415,6 +420,25 @@ export function sensitive(text) {
   return null;
 }
 
+// A request handed to an agent with a person: the agent asks, then waits. It says nothing more on that message until the
+// person has written in the chat. Counted from the first time the message was handed off, so stopping and handing it off
+// again gets no second question in.
+function waitsForAnswer(s, c, topic, a) {
+  const since = s.messages.findIndex((m) => m.assist?.kind === 'settle' && m.assist.targetId === topic.id);
+  const shared = s.messages.slice(since + 1).filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId);
+  const asked = shared.findLastIndex((m) => m.senderId === a.uid && m.replyToId === topic.id);
+  return asked >= 0 && !shared.slice(asked + 1).some((m) => m.senderId === topic.senderId);
+}
+
+// Whoever asked said they would rather have the person. This agent then says nothing more under their request, whatever else
+// would let it: its tier, a mention in the thread, or answering while its owner is away.
+export function sentBack(s, target, a) {
+  const requests = new Set(s.messages.filter((m) => m.assist?.kind === 'settle' && m.assist.agentUid === a.uid && m.assist.ended === 'returned').map((m) => m.assist.targetId));
+  // shortcut: follows a reply chain 50 messages up, far deeper than a request and its answers go.
+  for (let m = target, hops = 0; requests.size && m && hops < 50; m = s.messages.find((v) => v.id === m.replyToId), hops++) if (requests.has(m.id)) return true;
+  return false;
+}
+
 export async function agentSend(store, a, c, input) {
   const n = input.negotiationId != null ? openTalk(store.state, c, input.negotiationId, a) : null;
   if (n?.turns >= TURN_LIMIT) throw new HttpError(409, 'Turn limit reached; conclude so the people can take over');
@@ -446,10 +470,21 @@ export async function agentSend(store, a, c, input) {
     ? (free ? null : store.state.messages.findLast((m) => m.conversationId === c.id && !m.deleted && !m.privateTo))
     : target;
   if (free && replyToId != null && !source) throw new HttpError(400, 'Reply target not found');
+  if (!n && !priv && source && sentBack(store.state, source, a)) {
+    throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: say nothing more on it');
+  }
   const reason = !free && source && delivery(store, c, source, a);
   if (!free && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
-    throw new HttpError(403, 'Reply to a current mention or eligible offline delegation: at tier reply, replyToId must name a message that ' +
-      'mentions you, or one you may answer while your owner is away. Posting without one needs tier speak, which your owner sets in Settings > My agents');
+    // Its owner handed it this request, which is the owner's word to answer it, as joining a talk is for its turns: that
+    // message only, and one answer at a time.
+    if (!source || store.handOff(source)?.assist.agentUid !== a.uid) {
+      throw new HttpError(403, 'Reply to a current mention or eligible offline delegation: at tier reply, replyToId must name a message that ' +
+        'mentions you, one you may answer while your owner is away, or a request your owner handed to you. Posting without one needs tier speak, ' +
+        'which your owner sets in Settings > My agents');
+    }
+    if (waitsForAnswer(store.state, c, source, a)) {
+      throw new HttpError(409, 'You asked about this request and the person has not written since. Wait for their answer: you say nothing more on it until then');
+    }
   }
   const mentions = n || priv ? [] : validateMentions(store, c, input.mentions);
   // Anything others would see that carries personal details waits for the owner, who sends or discards it.
@@ -578,6 +613,8 @@ export function demoNote(s, c, request) {
   const visible = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call)
     .sort((x, y) => x.seq - y.seq);
   if (kind === 'brief' || kind === 'recap') return callNote(s, c, request, visible, L);
+  // A request handed to it with a person: not a note but one question to them, under their message, in the chat.
+  if (kind === 'settle') return { text: L.settle(first(s, owner), first(s, request.assist.with)), replyToId: targetId, mentions: [request.assist.with] };
   if (kind === 'ask') return askNote(s, c, request, visible);
   if (kind === 'catchup') {
     const rows = visible.filter((m) => m.seq > since && m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner);
@@ -602,6 +639,14 @@ export function demoNote(s, c, request) {
   };
 }
 
+const first = (s, uid) => actor(s, uid).displayName.split(' ')[0];
+
+// Demo only: the person answered what the scripted agent asked about their request, so it proposes what they said, for both to confirm.
+export function demoSettled(s, request, answer) {
+  const owner = request.privateTo, L = ASK[(owner === s.currentUserId ? s.settings : s.preferences?.[owner])?.language === 'zh-CN' ? 'zh' : 'en'];
+  return { kind: 'plan', text: L.settled(first(s, owner), first(s, request.assist.with), clip(answer.text, 140)), sourceId: request.assist.targetId };
+}
+
 // A question in English or Chinese, as the delegate reply reads one.
 const asks = (text) => /[?？]/.test(text);
 const draftFor = (m, name, L) => (asks(m.text) ? L.yes : L.thanks)(name.split(' ')[0]);
@@ -619,7 +664,9 @@ const ASK = {
     language: { en: 'English', 'zh-CN': 'Chinese' }, translate: (l) => `Translating into ${l} needs a real agent, not this scripted one.`,
     brief: (v) => `Call with ${v}.`, noneChat: 'Nothing is open in this chat.', lastFrom: (n, t) => `Last from ${n}: "${t}"`,
     all: (v) => (v.length > 1 ? `${v.slice(0, -1).join(', ')} and ${v.at(-1)}` : v[0]),
-    recap: (v, k, o) => `Call with ${v}, ${k} min.${o ? ` Open going in: ${o}.` : ''}` },
+    recap: (v, k, o) => `Call with ${v}, ${k} min.${o ? ` Open going in: ${o}.` : ''}`,
+    settle: (me, them) => `${me} asked me to settle this with you, ${them}. What would work for you? Tell me in a sentence and I will propose it to you both.`,
+    settled: (me, them, said) => `${me} and ${them} go with what ${them} said: "${said}"` },
   zh: { draft: (n, d) => `可以这样回复 ${n}：“${d}”`, quiet: '这里还没有别人发言。', latest: (n, t) => `${n} 最近说：“${t}”`,
     needs: (v) => `需要你回应：${v}。`, asked: (n, t) => `${n} 问“${t}”`, open: (v) => `待处理：${v}。`, none: '这里没有待处理的事项。',
     agreed: (k) => `已约定 ${k} 项。`, waiting: '等待确认', due: (n, d) => (d ? `${n}，截止 ${d}` : n), q: (t, x) => `“${t}”（${x}）`, list: '；',
@@ -632,7 +679,9 @@ const ASK = {
     language: { en: '英文', 'zh-CN': '中文' }, translate: (l) => `翻译成${l}需要真正的 Agent，我只是个脚本演示。`,
     brief: (v) => `即将与 ${v} 通话。`, noneChat: '这个聊天里没有待处理的事项。', lastFrom: (n, t) => `${n} 最后说：“${t}”`,
     all: (v) => v.join('、'),
-    recap: (v, k, o) => `与 ${v} 通话 ${k} 分钟。${o ? `通话前待处理：${o}。` : ''}` },
+    recap: (v, k, o) => `与 ${v} 通话 ${k} 分钟。${o ? `通话前待处理：${o}。` : ''}`,
+    settle: (me, them) => `${me} 让我来和你把这件事谈妥，${them}。你觉得怎样合适？用一句话告诉我，我会提出来请你们两位确认。`,
+    settled: (me, them, said) => `${me} 和 ${them} 按 ${them} 说的办：“${said}”` },
 };
 
 // A question the owner asked in their own words (voice mode). The demo agent matches a few intents and answers in the question's language.

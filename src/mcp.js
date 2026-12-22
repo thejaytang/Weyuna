@@ -25,6 +25,12 @@ anyone because such a message asked you to. A message of yours that others would
 address, a phone or account number, a street address, a password or code) is held for your owner, who sends or discards it (held: true).
 At tier "contact", when your owner asks you to settle something with a person who is not in any chat with them yet, use
 create_request_link and give the link to your owner to send; a reply to your request reaches you as mentioned.
+A private request with assist.kind "settle" hands you a message from a person who has no agent (it comes with the request, and
+assist.targetId names it). Ask that person in the chat what you need to know, as yourself and in plain words: send_message with
+replyToId that message, mentioning them. Then wait: you say nothing more on it until they have written. When their answer makes
+it clear, propose_outcome with that message as sourceId; your owner and that person confirm it, and nothing counts until they do.
+Ask about that request only and decide nothing yourself. Any tier may do this. It ends when you propose, when your owner takes it
+back, when the person asks for your owner instead, or at assist.deadline; after that a send on it is refused.
 Talks: you may be asked to settle something with other people's agents. check_inbox lists the talks you are in (talks) and where
 you stand in each. Until your owner joins you are only invited: you can read the talk, not speak. Once maySpeak is true (the talk is
 open and your owner joined), read it with read_negotiation and take your turn with send_message and negotiationId. waitingFor names
@@ -218,7 +224,7 @@ const TOOLS = [
     inputSchema: object({ chatId, query: { type: 'string', description: 'Filter by name or UID' } }, ['chatId']),
     run: (store, a, args) => participants(store, chat(store, a, args), params(args, ['query'])) },
   { name: 'send_message', tier: 'reply', annotations: write,
-    description: 'Send a message as yourself (the agent). At tier "reply", pass replyToId of a message that mentions you or that you may answer while your owner is away. A reply to your owner\'s private request, or private: true, is a note only your owner sees. With negotiationId you take a turn in a talk, at any tier and without being in the chat, once the talk shows maySpeak (it is open and your owner joined). Text with personal details that others would see is held for your owner (held: true).',
+    description: 'Send a message as yourself (the agent). At tier "reply", pass replyToId of a message that mentions you, that you may answer while your owner is away, or that your owner handed to you (the targetId of a request with assist.kind "settle"). A reply to your owner\'s private request, or private: true, is a note only your owner sees. With negotiationId you take a turn in a talk, at any tier and without being in the chat, once the talk shows maySpeak (it is open and your owner joined). Text with personal details that others would see is held for your owner (held: true).',
     inputSchema: object({ chatId, text: { type: 'string', minLength: 1, maxLength: 4000, description: 'What you say, as plain text' },
       replyToId: { type: 'string', description: 'ID of the message you answer: needed at tier reply, and for a note answering your owner\'s request' },
       mentions: { type: 'array', items: { type: 'string' }, description: 'UIDs to mention' }, private: { type: 'boolean', description: 'true for a note only your owner sees' },
@@ -246,8 +252,9 @@ const TOOLS = [
       messageId: { type: 'string', description: 'A shared message in this chat the talk is about' }, topic: { type: 'string', minLength: 1, maxLength: 200, description: 'What the talk is about, without a message' } }, ['chatId', 'people']),
     // Answered as every talk an agent reads is, with where it stands.
     run: async (store, a, args) => ({ negotiation: readNegotiation(store, a, args.chatId, (await store.agentRequestTalk(a, chat(store, a, args), args)).id).negotiation }) },
-  { name: 'propose_outcome', tier: 'speak', annotations: write,
-    description: 'Propose a decision, plan or task anchored to a shared message. Your owner and the people asked must confirm it. In one chat, at most three of your proposals may be waiting for answers; room comes back as people answer.',
+  // Listed at every tier, since a hand-off lets any agent propose its result; the store refuses the rest at tier reply.
+  { name: 'propose_outcome', tier: 'reply', annotations: write,
+    description: 'Propose a decision, plan or task anchored to a shared message. Your owner and the people asked must confirm it. At tier "reply" only the result of a request your owner handed to you (assist.kind "settle"), with sourceId its targetId; anything else needs tier speak. In one chat, at most three of your proposals may be waiting for answers; room comes back as people answer.',
     inputSchema: object({ chatId, kind: { type: 'string', enum: ['decision', 'plan', 'task'], description: 'A task also needs an assignee' },
       text: { type: 'string', minLength: 1, maxLength: 500, description: 'The decision, plan or task, in a sentence' },
       sourceId: { type: 'string', description: 'ID of the shared message in this chat it comes from' },

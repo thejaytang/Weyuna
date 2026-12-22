@@ -5,7 +5,7 @@ import { Readable, pipeline } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store, HttpError } from './src/store.js';
 import { INLINE, MAX_FILE } from './src/files.js';
-import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync, tierOf } from './src/agents.js';
+import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
 import { VERSIONS, consentInfo, decide, handleMcp, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -216,7 +216,6 @@ async function handleAgent(request, response, url, store) {
   if (outcomes && request.method === 'POST') {
     const input = await readJson(request, 4096);
     const c = agentConversation(store, authenticate(store, auth), outcomes[1]);
-    if (tierOf(a) === 'reply') throw new HttpError(403, 'The owner has not allowed this agent to speak unprompted: proposing needs tier speak, which the owner sets in Settings > My agents');
     const outcome = await store.proposeOutcome(c.id, input, a);
     return sendJson(response, 201, { outcome });
   }
@@ -308,7 +307,9 @@ async function handleApi(request, response, url, store, session, origin) {
   }
   const negotiations = pathname.match(/^\/api\/conversations\/([^/]+)\/negotiations(?:\/([^/]+))?$/);
   if (negotiations && method === 'POST' && !negotiations[2]) {
-    return sendJson(response, 201, { negotiation: await store.startNegotiation(decodeURIComponent(negotiations[1]), await readJson(request, 1024)) });
+    // A talk between agents; or, when the person who asked has none, the caller's request to their own agent to settle it with them.
+    const started = await store.startNegotiation(decodeURIComponent(negotiations[1]), await readJson(request, 1024));
+    return sendJson(response, 201, started.assist ? { message: store.humanMessage(started) } : { negotiation: started });
   }
   if (negotiations && method === 'PATCH' && negotiations[2]) {
     return sendJson(response, 200, { negotiation: await store.updateNegotiation(decodeURIComponent(negotiations[1]), negotiations[2], await readJson(request, 1024)) });
@@ -432,6 +433,11 @@ async function handleApi(request, response, url, store, session, origin) {
   }
   if (pathname === '/api/invites' && method === 'POST') {
     return sendJson(response, 201, await store.createInvite((await readJson(request, 256)).conversationId));
+  }
+  const handedRoute = pathname.match(/^\/api\/messages\/([^/]+)\/handoff$/);
+  if (handedRoute && method === 'DELETE') {
+    await store.takeBack(decodeURIComponent(handedRoute[1]));
+    return sendJson(response, 200, { ok: true });
   }
   const heldRoute = pathname.match(/^\/api\/messages\/([^/]+)\/held$/);
   if (heldRoute && method === 'POST') {

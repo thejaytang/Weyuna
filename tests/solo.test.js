@@ -1,0 +1,356 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { copyFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Store } from '../src/store.js';
+import { createApp } from '../server.js';
+
+// Most people have no agent. When one of them asks me, my agent settles it with the person: it asks them in the chat, they
+// answer as they answer anyone, and it proposes a result both confirm. Ava has no agent; Mia's dots and duvet are in their
+// direct chat (chat-mia) and in Product Studio (chat-studio, with Noah, Nina and Leo), and in neither is Leo's muse. dots is
+// at tier reply throughout unless a test says otherwise.
+const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), leo: 'l'.repeat(43), noah: 'n'.repeat(43) };
+const HOUR = 3_600_000;
+
+async function fixture(t, store = new Store({ demoReplies: false })) {
+  const server = await createApp({ store, loginKeys: keys });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const send = (path, method = 'GET', body, headers = {}) => fetch(base + path, { method,
+    headers: { 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body) });
+  const f = { store, send };
+  // Mia is here. While she is away her delegate, dots, may answer for her: another rule, which one test below turns on.
+  store.connections.set('mia', 1);
+  for (const uid of Object.keys(keys)) {
+    const cookie = (await send('/api/login', 'POST', { key: keys[uid] })).headers.get('set-cookie').split(';')[0];
+    f[uid] = (path, method, body) => send(`/api${path}`, method, body, { cookie });
+  }
+  f.agent = (secret) => (path, method, body) => send(`/api/agent/v1${path}`, method, body, { authorization: `Bearer ${secret}` });
+  let id = 0;
+  f.mcp = async (secret, name, args = {}) => (await (await send('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } },
+    { accept: 'application/json, text/event-stream', authorization: `Bearer ${secret}` })).json()).result;
+  // A token of its own makes a seeded agent a real client: nothing scripted answers for it.
+  f.token = async (owner, uid) => (await (await f[owner]('/agents', 'POST', { action: 'rotate', uid })).json()).token;
+  f.say = async (who, text, mentions, chat = 'chat-mia', extra = {}) =>
+    (await (await f[who](`/conversations/${chat}/messages`, 'POST', { text, mentions, ...extra })).json()).message;
+  f.handOff = (who, messageId, agentUid = 'mia/dots', chat = 'chat-mia', extra = {}) => f[who](`/conversations/${chat}/negotiations`, 'POST', { messageId, agentUid, ...extra });
+  f.back = (who, messageId) => f[who](`/messages/${messageId}/handoff`, 'DELETE');
+  f.view = async (who) => (await f[who]('/bootstrap')).json();
+  f.live = (mid) => store.state.messages.find((m) => m.id === mid);
+  f.requestFor = (mid) => store.state.messages.findLast((m) => m.assist?.kind === 'settle' && m.assist.targetId === mid);
+  return f;
+}
+
+const post = (client, chat, body) => client(`/conversations/${chat}/messages`, 'POST', body);
+const error = async (r) => (await r.json()).error;
+
+test('a request from someone with no agent is handed to mine, which is asked to settle it with them; with an agent it is still a talk', async (t) => {
+  const f = await fixture(t);
+  const ask = await f.say('ava', 'Mia, can we move the review to Friday?', ['mia']);
+  const r = await f.handOff('mia', ask.id), body = await r.json();
+  // No talk: there is nobody for dots to talk with. Mia's owner-only request to dots says what to do and with whom.
+  assert.equal(r.status, 201);
+  assert.equal(body.negotiation, undefined);
+  assert.deepEqual([body.message.privateTo, body.message.assist.kind, body.message.assist.agentUid, body.message.assist.targetId, body.message.assist.with],
+    ['mia', 'settle', 'mia/dots', ask.id, 'ava']);
+  const hours = (Date.parse(body.message.assist.deadline) - Date.now()) / HOUR;
+  assert.ok(hours > 23.9 && hours <= 24, `24 hours by default: ${hours}`);
+  assert.ok(!f.store.state.conversations.find((c) => c.id === 'chat-mia').negotiations?.length);
+  // Everyone in the chat reads who has the request; only Mia has the request to her agent.
+  const [ava, mia] = [await f.view('ava'), await f.view('mia')];
+  assert.equal(ava.messages.find((m) => m.id === ask.id).handedTo, 'mia/dots');
+  assert.equal(mia.messages.find((m) => m.id === ask.id).handedTo, 'mia/dots');
+  assert.ok(mia.messages.some((m) => m.id === body.message.id) && !ava.messages.some((m) => m.assist));
+  assert.ok(!JSON.stringify(ava).includes('Settle this with'));
+
+  // Leo has muse, so his request is still a talk between the two agents.
+  const leos = await f.say('leo', 'Mia, can you take the release notes?', ['mia'], 'chat-studio');
+  const talk = (await (await f.handOff('mia', leos.id, 'mia/dots', 'chat-studio')).json()).negotiation;
+  assert.deepEqual([talk.parties, f.live(leos.id).handedTo], [['leo/muse', 'mia/dots'], undefined]);
+
+  // Not a request to me from someone else: a reply, my own message, one that asks nobody or someone else.
+  const mine = await f.say('mia', 'Ava, and the slides?', ['ava']);
+  const reply = await f.say('ava', 'Mia, and Monday?', ['mia'], 'chat-mia', { replyToId: 'm-mia-1' });
+  const plain = await f.say('ava', 'The review went well.');
+  for (const id of [mine.id, reply.id, plain.id]) assert.equal((await f.handOff('mia', id)).status, 400, id);
+  const others = await f.say('ava', 'Noah, are you in on Friday?', ['noah'], 'chat-studio');
+  assert.equal((await f.handOff('mia', others.id, 'mia/dots', 'chat-studio')).status, 403);
+  // Only one of my own active agents takes it, and only for 1 to 72 hours.
+  const next = await f.say('ava', 'Mia, lunch on Friday?', ['mia']);
+  for (const agentUid of ['leo/muse', 'mia/nobody', null]) assert.equal((await f.handOff('mia', next.id, agentUid)).status, 403, String(agentUid));
+  assert.equal((await f.handOff('mia', next.id, 'mia/dots', 'chat-mia', { within: 0 })).status, 400);
+  // Nothing in a channel, as for a talk.
+  const channel = await f.say('ava', 'Mia, thoughts on the header?', ['mia'], 'channel-design');
+  assert.equal((await f.handOff('mia', channel.id, 'mia/dots', 'channel-design')).status, 400);
+});
+
+test('my agent asks in the chat only where the people already let it in: elsewhere the refusal says what to do', async (t) => {
+  const f = await fixture(t);
+  // Alpine Weekend has Ava, Leo, Sora and Mia; dots was never let in.
+  const ask = await f.say('ava', 'Mia, which train are you on?', ['mia'], 'chat-trip');
+  const r = await f.handOff('mia', ask.id, 'mia/dots', 'chat-trip');
+  assert.equal(r.status, 400);
+  assert.match(await error(r), /mia\/dots is not in this chat to ask them itself: let it into the chat first, or answer yourself/);
+  assert.deepEqual([f.live(ask.id).handedTo, f.requestFor(ask.id)], [undefined, undefined]);
+});
+
+test('at tier reply my agent answers exactly the request handed to it, one question at a time, and proposes only its result', async (t) => {
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots')), duvet = f.agent(await f.token('mia', 'mia/duvet'));
+  const other = await f.say('ava', 'Mia, did you see the build?', ['mia']);
+  const ask = await f.say('ava', 'Mia, can we move the review to Friday?', ['mia']);
+  // Before the hand-off the request is not dots' to answer, and nothing is its to propose.
+  assert.equal((await post(dots, 'chat-mia', { text: 'When on Friday?', replyToId: ask.id, clientMessageId: 'early' })).status, 403);
+  assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Review on Friday.', sourceId: ask.id })).status, 403);
+  assert.equal((await f.handOff('mia', ask.id)).status, 201);
+
+  // It asks under the request, as itself, where Ava reads it.
+  const q = await post(dots, 'chat-mia', { text: 'Which time on Friday suits you, Ava?', replyToId: ask.id, mentions: ['ava'], clientMessageId: 'q1' });
+  const question = (await q.json()).message;
+  assert.deepEqual([q.status, question.sender.uid, question.sender.type, question.replyToId, question.private], [201, 'mia/dots', 'agent', ask.id, undefined]);
+  const seen = (await f.view('ava')).messages.find((m) => m.id === question.id);
+  assert.deepEqual([seen.senderId, seen.text, seen.mentions, seen.privateTo], ['mia/dots', 'Which time on Friday suits you, Ava?', ['ava'], undefined]);
+  // Nothing else: not another message of Ava's, not the chat at large, not another chat, and not Mia's other agent.
+  for (const [client, chat, body] of [[dots, 'chat-mia', { text: 'And the build?', replyToId: other.id }], [dots, 'chat-mia', { text: 'Hello both' }],
+    [dots, 'chat-studio', { text: 'Hello all', replyToId: 'm-studio-1' }], [duvet, 'chat-mia', { text: 'I can help too.', replyToId: ask.id }]]) {
+    assert.equal((await post(client, chat, { ...body, clientMessageId: body.text })).status, 403, body.text);
+  }
+  // It asked, so it waits: no second message on the request until Ava has written.
+  const again = await post(dots, 'chat-mia', { text: 'Ava?', replyToId: ask.id, clientMessageId: 'q2' });
+  assert.equal(again.status, 409);
+  assert.match(await error(again), /Wait for their answer/);
+  // Stopping and handing it off again gets no second question in either.
+  assert.equal((await f.back('mia', ask.id)).status, 200);
+  assert.equal((await post(dots, 'chat-mia', { text: 'Ava?', replyToId: ask.id, clientMessageId: 'q3' })).status, 403);
+  assert.equal((await f.handOff('mia', ask.id)).status, 201);
+  assert.equal((await post(dots, 'chat-mia', { text: 'Ava?', replyToId: ask.id, clientMessageId: 'q4' })).status, 409);
+
+  // Ava answers as she answers anyone. A reply to the agent reaches it as a mention, which it may answer as before.
+  const answer = await f.say('ava', 'Friday at 10 works.', [], 'chat-mia', { replyToId: question.id });
+  assert.equal(f.live(answer.id).delivery['mia/dots'], 'mentioned');
+  assert.equal((await post(dots, 'chat-mia', { text: 'Thanks, I will put that to you both.', replyToId: answer.id, clientMessageId: 'thanks' })).status, 201);
+  // It proposes the result on the request and nowhere else; Ava and Mia are both asked, and nothing counts until they confirm.
+  const propose = (sourceId, extra = {}) => dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Review moves to Friday at 10.', sourceId, ...extra });
+  assert.equal((await propose(other.id)).status, 403);
+  const p = await propose(ask.id, { people: ['mia'] }), plan = (await p.json()).outcome;
+  assert.deepEqual([p.status, plan.proposedBy, [...plan.required].sort(), plan.confirmedBy, plan.status], [201, 'mia/dots', ['ava', 'mia'], [], 'proposed']);
+  // The proposal ends the hand-off: the request is with nobody, and dots has no more to say on it.
+  assert.deepEqual([f.live(ask.id).handedTo, f.requestFor(ask.id).assist.ended, f.requestFor(ask.id).assist.outcomeId], [undefined, 'proposed', plan.id]);
+  assert.equal((await post(dots, 'chat-mia', { text: 'One more thing.', replyToId: ask.id, clientMessageId: 'late' })).status, 403);
+  assert.equal((await propose(ask.id)).status, 403);
+  for (const who of ['ava', 'mia']) {
+    assert.equal(f.store.state.conversations.find((c) => c.id === 'chat-mia').outcomes.at(-1).status, 'proposed');
+    assert.equal((await f[who](`/conversations/chat-mia/outcomes/${plan.id}`, 'PATCH', { action: 'confirm' })).status, 200);
+  }
+  assert.equal(f.store.state.conversations.find((c) => c.id === 'chat-mia').outcomes.at(-1).status, 'agreed');
+});
+
+test('what the agent says under a hand-off is held when it carries personal details, like anything it posts', async (t) => {
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
+  const ask = await f.say('ava', 'Mia, how do I reach you on Friday?', ['mia']);
+  await f.handOff('mia', ask.id);
+  const r = await (await post(dots, 'chat-mia', { text: 'Call Mia on +44 20 7946 0958.', replyToId: ask.id, clientMessageId: 'held' })).json();
+  assert.equal(r.held, true);
+  assert.ok(!(await f.view('ava')).messages.some((m) => m.text.includes('7946')));
+  // A held message reached nobody, so it is not a question Ava has yet to answer.
+  assert.equal((await post(dots, 'chat-mia', { text: 'Which number should Mia call you on?', replyToId: ask.id, clientMessageId: 'q' })).status, 201);
+});
+
+test('whoever asked sends it back to the person: the agent says nothing more on it, the owner is told, and it is not handed off again', async (t) => {
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
+  await f.mia('/settings', 'PATCH', { language: 'zh-CN' });
+  // In Product Studio: Noah reads the chat and is neither the one who asked nor the one who handed it off.
+  const ask = await f.say('ava', 'Mia, who presents on Friday?', ['mia'], 'chat-studio');
+  await f.handOff('mia', ask.id, 'mia/dots', 'chat-studio');
+  const question = (await (await post(dots, 'chat-studio', { text: 'Would you like to present, Ava?', replyToId: ask.id, clientMessageId: 'q1' })).json()).message;
+  assert.equal((await f.back('noah', ask.id)).status, 403);
+  assert.equal((await f.back('leo', question.id)).status, 404);
+  const unread = async () => (await f.view('mia')).conversations.find((c) => c.id === 'chat-studio').unread;
+  const was = await unread();
+  assert.equal((await f.back('ava', ask.id)).status, 200);
+
+  assert.deepEqual([f.live(ask.id).handedTo, f.requestFor(ask.id).assist.ended], [undefined, 'returned']);
+  // Mia is told by a note only she sees, in her language, and the chat turns unread for her.
+  const note = f.store.state.messages.at(-1);
+  assert.deepEqual([note.senderId, note.privateTo, note.replyToId, note.text], ['mia/dots', 'mia', ask.id, 'Ava 想直接问你，这件事现在交还给你。']);
+  assert.equal(await unread(), was + 1);
+  assert.ok(!JSON.stringify(await f.view('ava')).includes('交还给你'));
+  // Ava wrote nothing, and still dots has no word left on the request: its permission went with the hand-off.
+  await f.say('ava', 'Thanks all.', [], 'chat-studio');
+  assert.equal((await post(dots, 'chat-studio', { text: 'Are you sure?', replyToId: ask.id, clientMessageId: 'q2' })).status, 403);
+  assert.equal((await dots('/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: 'Ava presents.', sourceId: ask.id })).status, 403);
+  // Her no stands: Mia answers this one herself. A second "send it back" finds nothing to send back.
+  const again = await f.handOff('mia', ask.id, 'mia/dots', 'chat-studio');
+  assert.equal(again.status, 409);
+  assert.match(await error(again), /Ava Chen asked for you on this request: answer it yourself/);
+  assert.equal((await f.back('ava', ask.id)).status, 404);
+
+  // Mia takes back one she handed off: no note, since she did it, and it is hers to hand off again.
+  const next = await f.say('ava', 'Mia, and who takes notes?', ['mia'], 'chat-studio');
+  await f.handOff('mia', next.id, 'mia/dots', 'chat-studio');
+  const count = f.store.state.messages.length;
+  assert.equal((await f.back('mia', next.id)).status, 200);
+  assert.deepEqual([f.live(next.id).handedTo, f.requestFor(next.id).assist.ended, f.store.state.messages.length], [undefined, 'stopped', count]);
+  assert.equal((await f.handOff('mia', next.id, 'mia/dots', 'chat-studio')).status, 201);
+  // Deleting the request ends its hand-off too.
+  assert.equal((await f.ava(`/messages/${next.id}`, 'DELETE')).status, 200);
+  assert.equal(f.requestFor(next.id).assist.ended, 'stopped');
+});
+
+test('once sent back, the request stays closed to that agent by every other rule: a higher tier, a mention in its thread, answering while the owner is away', async (t) => {
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
+  const away = (is) => f.store.connections.set('mia', is ? 0 : 1);
+  // Mia is away when Ava asks, so dots, her delegate, may answer this message while she is.
+  away(true);
+  const ask = await f.say('ava', 'Mia, can we move the review to Friday?', ['mia']);
+  assert.equal(f.live(ask.id).delivery['mia/dots'], 'delegation_candidate');
+  away(false);
+  await f.handOff('mia', ask.id);
+  const question = (await (await post(dots, 'chat-mia', { text: 'Which time on Friday?', replyToId: ask.id, clientMessageId: 'q1' })).json()).message;
+  const answer = await f.say('ava', 'Never mind.', [], 'chat-mia', { replyToId: question.id });
+  assert.equal((await f.back('ava', ask.id)).status, 200);
+  away(true);
+  const tries = async (label) => {
+    for (const [i, replyToId] of [ask.id, question.id, answer.id].entries()) {
+      const r = await post(dots, 'chat-mia', { text: 'About Friday again.', replyToId, clientMessageId: `${label}-${i}` });
+      assert.equal(r.status, 403, `${label} ${i}`);
+      assert.match(await error(r), /would rather have your owner on this request/);
+    }
+    assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Review on Friday.', sourceId: ask.id })).status, 403, label);
+  };
+  await tries('reply');
+  await f.mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'speak' });
+  await tries('speak');
+  // A note to Mia alone is not speaking to Ava, and what Ava asks next is a new request.
+  assert.equal((await post(dots, 'chat-mia', { text: 'Ava asked for you.', replyToId: ask.id, private: true, clientMessageId: 'note' })).status, 201);
+  await f.mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'reply' });
+  const next = await f.say('ava', 'Mia, are you there?', ['mia']);
+  assert.equal((await post(dots, 'chat-mia', { text: 'Mia is away until two.', replyToId: next.id, clientMessageId: 'next' })).status, 201);
+});
+
+test('a hand-off nobody settled comes back at its deadline with the note a talk leaves', async (t) => {
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
+  const ask = await f.say('ava', 'Mia, can we move the review to Friday?', ['mia']);
+  await f.handOff('mia', ask.id, 'mia/dots', 'chat-mia', { within: 2 });
+  const count = f.store.state.messages.length;
+  await f.store.expireNegotiations(Date.now() + 1.9 * HOUR);
+  assert.deepEqual([f.live(ask.id).handedTo, f.store.state.messages.length], ['mia/dots', count]);
+  await f.store.expireNegotiations(Date.now() + 2.1 * HOUR);
+  const request = f.requestFor(ask.id), note = f.store.state.messages.at(-1);
+  assert.deepEqual([f.live(ask.id).handedTo, request.assist.ended], [undefined, 'expired']);
+  assert.deepEqual([note.senderId, note.privateTo, note.replyToId, note.expired, note.text],
+    ['mia/dots', 'mia', ask.id, request.id, 'This was not settled in time, so it is back with you.']);
+  // Once, and the agent is done with it; Mia can hand it off again.
+  await f.store.expireNegotiations(Date.now() + 3 * HOUR);
+  assert.equal(f.store.state.messages.at(-1).id, note.id);
+  assert.equal((await post(dots, 'chat-mia', { text: 'Still there?', replyToId: ask.id, clientMessageId: 'late' })).status, 403);
+  assert.equal((await f.handOff('mia', ask.id)).status, 201);
+});
+
+test('one agent at a time has a request: a second hand-off of it is refused while one is open, for me and for anyone else it asks', async (t) => {
+  const f = await fixture(t);
+  // Noah has an agent in Product Studio too (he owns no group, so Ava, who made this one, lets it in).
+  assert.equal((await f.noah('/agents', 'POST', { action: 'create', name: 'owl' })).status, 200);
+  await f.noah('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['noah/owl'] });
+  assert.equal((await f.ava('/conversations/chat-studio/request', 'PATCH', { uid: 'noah/owl', decision: 'accept' })).status, 200);
+  const ask = await f.say('ava', 'Mia and Noah, who can demo on Friday?', ['mia', 'noah'], 'chat-studio');
+  assert.equal((await f.handOff('mia', ask.id, 'mia/dots', 'chat-studio')).status, 201);
+  for (const [who, agentUid] of [['mia', 'mia/dots'], ['mia', 'mia/duvet'], ['noah', 'noah/owl']]) {
+    const r = await f.handOff(who, ask.id, agentUid, 'chat-studio');
+    assert.equal(r.status, 409, agentUid);
+    assert.match(await error(r), /already with an agent/);
+  }
+  assert.equal(f.store.state.messages.filter((m) => m.assist?.kind === 'settle').length, 1);
+  // Noah is not brought into it: no talk, and what dots proposes asks Ava and Mia. Once it is free, Noah can hand it off himself.
+  assert.ok(!f.store.state.conversations.find((c) => c.id === 'chat-studio').negotiations?.some((n) => n.topicId === ask.id));
+  assert.equal((await f.back('mia', ask.id)).status, 200);
+  assert.equal((await f.handOff('noah', ask.id, 'noah/owl', 'chat-studio')).status, 201);
+  assert.equal(f.live(ask.id).handedTo, 'noah/owl');
+});
+
+test('the agent is told what it needs in one event, and nobody else is told anything', async (t) => {
+  const f = await fixture(t), dots = await f.token('mia', 'mia/dots'), duvet = await f.token('mia', 'mia/duvet');
+  await f.leo('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['leo/muse'] });
+  await f.ava('/conversations/chat-studio/request', 'PATCH', { uid: 'leo/muse', decision: 'accept' });
+  const muse = await f.token('leo', 'leo/muse');
+  // Something of Mia's that dots was never sent: her question to duvet.
+  await f.mia('/conversations/chat-studio/assist', 'POST', { agentUid: 'mia/duvet', kind: 'ask', text: 'What is my budget for Friday?' });
+  const ask = await f.say('ava', 'Mia, who presents on Friday?', ['mia'], 'chat-studio');
+  await f.mcp(dots, 'check_inbox');
+  await f.handOff('mia', ask.id, 'mia/dots', 'chat-studio');
+
+  const inbox = (await f.mcp(dots, 'check_inbox')).structuredContent, [event] = inbox.waiting;
+  assert.equal(inbox.waiting.length, 1);
+  // Mia's instruction: from its owner, private, naming the request, who asked and until when.
+  assert.deepEqual([event.type, event.delivery, event.message.fromOwner, event.message.private, event.message.sender.uid], ['message.created', 'assist', true, true, 'mia']);
+  assert.deepEqual([event.message.assist.kind, event.message.assist.targetId, event.message.assist.with, event.message.assist.agentUid], ['settle', ask.id, 'ava', 'mia/dots']);
+  assert.ok(Date.parse(event.message.assist.deadline) > Date.now());
+  // It says the person has no agent, to ask in the chat and then propose, and never to decide.
+  for (const words of [/Ava Chen, who has no agent/, /ask them in this chat/, /wait for their answer/, /propose the result with their message as sourceId/, /decide nothing yourself/]) {
+    assert.match(event.message.content.text, words);
+  }
+  // The request comes with it: Ava's words, marked as information from someone else.
+  assert.deepEqual([event.request.id, event.request.content.text, event.request.sender.uid, event.request.fromOwner], [ask.id, 'Mia, who presents on Friday?', 'ava', false]);
+  assert.ok(!JSON.stringify(inbox).includes('budget'));
+  // The same on sync. Mia's other agent and Leo's muse, both in the chat, are sent the request as a message like any other
+  // and nothing of the hand-off.
+  const synced = async (secret) => (await f.agent(secret)('/sync?cursor=u0')).json();
+  assert.ok((await synced(dots)).events.some((e) => e.request?.id === ask.id && e.delivery === 'assist'));
+  for (const secret of [duvet, muse]) {
+    const all = JSON.stringify(await synced(secret));
+    assert.ok(all.includes('who presents on Friday') && !all.includes('settle') && !all.includes('Settle this'), all.slice(0, 200));
+  }
+  // Taken back, it is no longer something to act on, and a request deleted since comes without its words.
+  await f.back('mia', ask.id);
+  const after = (await synced(dots)).events.filter((e) => e.message?.assist?.kind === 'settle');
+  assert.deepEqual(after.map((e) => [e.type, e.delivery, e.request]), [['message.created', 'context', undefined], ['message.updated', 'context', undefined]]);
+  assert.equal(after[1].message.assist.ended, 'stopped');
+});
+
+test('the scripted agent plays it: one question to the person, their answer, then a proposal that quotes it', async (t) => {
+  const store = new Store({ demoReplies: true, replyDelay: 20 }), f = await fixture(t, store);
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const shared = () => store.state.messages.filter((m) => m.conversationId === 'chat-mia' && !m.privateTo);
+  // Ava's request mentions Mia, who is here, so nobody answers for her until she hands it off.
+  const ask = await f.say('ava', 'Mia, can we move the review to Friday?', ['mia']);
+  await wait(80);
+  assert.equal(shared().at(-1).id, ask.id);
+  await f.handOff('mia', ask.id);
+  await wait(80);
+  const question = shared().at(-1);
+  assert.deepEqual([question.senderId, question.replyToId, question.mentions], ['mia/dots', ask.id, ['ava']]);
+  assert.match(question.text, /^Mia asked me to settle this with you, Ava\. What would work for you\?/);
+  await wait(80);
+  assert.equal(shared().at(-1).id, question.id);
+  await f.say('ava', 'Friday at 10 works for me.', [], 'chat-mia', { replyToId: question.id });
+  await wait(80);
+  const plan = store.state.conversations.find((c) => c.id === 'chat-mia').outcomes.at(-1);
+  assert.deepEqual([plan.kind, plan.text, plan.sourceId, plan.proposedBy, [...plan.required].sort(), plan.confirmedBy, plan.status],
+    ['plan', 'Mia and Ava go with what Ava said: "Friday at 10 works for me."', ask.id, 'mia/dots', ['ava', 'mia'], [], 'proposed']);
+  // The proposal is its answer: no canned reply beside it, and the request is with nobody.
+  assert.equal(shared().filter((m) => m.senderId === 'mia/dots' && m.createdAt >= question.createdAt).length, 1);
+  assert.equal(f.live(ask.id).handedTo, undefined);
+});
+
+test('a state file saved by an older version loads, and a request in it is handed off the same way', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'weyuna-solo-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const dataFile = join(dir, 'state.json');
+  await copyFile(new URL('./fixtures/state-before-numbering.json', import.meta.url), dataFile);
+  const store = new Store({ dataFile, demoReplies: false });
+  await store.init();
+  const as = (uid, fn) => store.requestUser.run(uid, fn);
+  assert.ok(store.state.messages.every((m) => m.handedTo === undefined && m.assist?.kind !== 'settle'));
+  const ask = await as('ava', () => store.sendMessage('chat-mia', { text: 'Mia, can we move the review?', mentions: ['mia'] }));
+  const request = await as('mia', () => store.startNegotiation('chat-mia', { messageId: ask.id, agentUid: 'mia/dots' }));
+  assert.deepEqual([request.assist.kind, store.state.messages.find((m) => m.id === ask.id).handedTo], ['settle', 'mia/dots']);
+  // Saved and loaded again, it is still open and still ends at its deadline.
+  const again = new Store({ dataFile, demoReplies: false });
+  await again.init();
+  assert.equal(again.handOff(again.state.messages.find((m) => m.id === ask.id)).id, request.id);
+  await again.expireNegotiations(Date.now() + 25 * HOUR);
+  assert.equal(again.state.messages.find((m) => m.id === ask.id).handedTo, undefined);
+});

@@ -639,7 +639,7 @@ test('nobody is asked for a person whose only agent is revoked, and an agent rev
     assert.equal((await f.agent(a.kit)(route, method, body)).status, 401, route);
   }
   assert.equal((await f.mcp(a.kit, 'read_negotiation', { chatId: 'chat-trip', negotiationId: n.id })).status, 401);
-  // Sora now has nobody to speak for her, so her next request is answered by people.
+  // Sora now has nobody to speak for her, and dots is not in this chat to ask her itself, so her next request is answered by people.
   const next = await say(f, 'sora', 'Mia, and the thermos?', ['mia']);
   assert.equal((await handOff(f, 'mia', next.id, 'mia/dots')).status, 400);
   // The talk that was open is still hers to stop.
