@@ -596,6 +596,13 @@ export async function createApp(options = {}) {
         }
         const cookie = (request.headers.cookie || '').split(';').map((v) => v.trim()).find((v) => v.startsWith(`${cookieName}=`));
         const id = cookie?.slice(cookieName.length + 1);
+        const signIn = (uid) => {
+          endSession(id);
+          const token = secret();
+          const timer = setTimeout(() => endSession(token), 43_200_000).unref();
+          sessions.set(token, { uid, streams: new Set(), timer });
+          response.setHeader('Set-Cookie', `${cookieName}=${token}; ${cookieFlags}; Max-Age=43200`);
+        };
         if (url.pathname === '/api/demo' && request.method === 'GET') {
           // null outside demo mode, rather than a 404 every browser logs as an error.
           if (!local(request)) return sendJson(response, 200, { people: null });
@@ -609,24 +616,10 @@ export async function createApp(options = {}) {
           if (['en', 'zh-CN'].includes(lang) && (store.setting(uid, 'language') ?? 'en') !== lang) {
             await store.requestUser.run(uid, () => store.updateSettings({ language: lang }));
           }
-          const existing = sessions.get(id);
-          if (existing?.uid !== uid) {
-            endSession(id);
-            const token = secret();
-            const timer = setTimeout(() => endSession(token), 43_200_000).unref();
-            sessions.set(token, { uid, streams: new Set(), timer });
-            response.setHeader('Set-Cookie', `${cookieName}=${token}; ${cookieFlags}; Max-Age=43200`);
-          }
+          if (sessions.get(id)?.uid !== uid) signIn(uid);
           response.writeHead(302, { location: '/', 'cache-control': 'no-store' });
           return response.end();
         }
-        const signIn = (uid) => {
-          endSession(id);
-          const token = secret();
-          const timer = setTimeout(() => endSession(token), 43_200_000).unref();
-          sessions.set(token, { uid, streams: new Set(), timer });
-          response.setHeader('Set-Cookie', `${cookieName}=${token}; ${cookieFlags}; Max-Age=43200`);
-        };
         if (url.pathname === '/api/login' && request.method === 'POST') {
           const { key } = await readJson(request, 512);
           const uid = Object.entries(loginKeys).find(([, v]) => v === key)?.[0] ?? store.keyOwner(key);

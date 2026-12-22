@@ -231,6 +231,8 @@ export function summary(state, c, a) {
 
 export function recordChange(store, type, result) {
   const s = store.state;
+  // The agents in a chat, and those party to a talk: one its owner delegated may not be in the chat.
+  const hearing = (c, nid) => s.agents.filter((a) => accessible(c, a) || party(negotiationOf(c, nid), a));
   let event;
   if (['message.created', 'message.forwarded', 'message.updated', 'message.deleted'].includes(type)) {
     const m = s.messages.find((v) => v.id === result.id);
@@ -239,16 +241,13 @@ export function recordChange(store, type, result) {
     // number of the message before it. The chat's count, and the read positions and numbers everyone sees, move only for
     // messages the whole chat can read.
     if (m.seq == null) m.seq = m.negotiationId || m.privateTo ? c.lastSeq || 0 : (c.lastSeq = (c.lastSeq || 0) + 1);
-    const audience = [...new Set([...s.agents.filter((a) => accessible(c, a)).map((a) => a.uid),
-      ...(negotiationOf(c, m.negotiationId)?.parties || [])])].filter((uid) => agentSees(s, c, m, s.agents.find((a) => a.uid === uid)));
-    if (type === 'message.created' || type === 'message.forwarded') {
-      m.delivery = Object.fromEntries(audience.map((uid) => [uid, delivery(store, c, m, s.agents.find((a) => a.uid === uid))]));
-    }
+    const audience = hearing(c, m.negotiationId).filter((a) => agentSees(s, c, m, a));
+    if (type === 'message.created' || type === 'message.forwarded') m.delivery = Object.fromEntries(audience.map((a) => [a.uid, delivery(store, c, m, a)]));
     if (m.deleted) {
       for (const e of s.agentJournal) if (e.messageId === m.id) delete e.message;
     }
     event = { type: type === 'message.forwarded' ? 'message.created' : type, conversationId: c.id,
-      message: messageView(s, m), messageId: m.id, negotiationId: m.negotiationId, audience };
+      message: messageView(s, m), messageId: m.id, negotiationId: m.negotiationId, audience: audience.map((a) => a.uid) };
   } else if (type === 'negotiation.changed') {
     const c = s.conversations.find((v) => v.id === result.conversationId), n = negotiationOf(c, result.id);
     // The one thing sent to an agent outside a talk: when it stops being a party (its owner declined or stopped their side, or
@@ -261,9 +260,7 @@ export function recordChange(store, type, result) {
     event = { type, conversationId: c.id, negotiationId: n.id, negotiation: negotiationView(s, n), audience: [...n.parties.filter(active), ...left], left };
   } else if (type === 'outcome.changed') {
     const { conversationId, ...outcome } = result, c = s.conversations.find((v) => v.id === conversationId);
-    // A talk's result also reaches its parties: an agent its owner delegated may not be in the chat.
-    event = { type, conversationId, outcome, audience: [...new Set([...s.agents.filter((a) => accessible(c, a)).map((a) => a.uid),
-      ...(negotiationOf(c, outcome.negotiationId)?.parties || [])])].filter((uid) => mayRead(s, c, outcome, uid)) };
+    event = { type, conversationId, outcome, audience: hearing(c, outcome.negotiationId).filter((a) => mayRead(s, c, outcome, a.uid)).map((a) => a.uid) };
   } else if (type === 'access.changed') {
     event = { type, ...result };
   }
@@ -716,7 +713,7 @@ const SCRIPTS = {
 export function demoNegotiation(s, c, n, mine, others) {
   const first = (a) => actor(s, a.ownerUid).displayName.split(' ')[0], all = [mine, ...others];
   const me = first(mine), them = and(others.map(first)), topic = s.messages.find((m) => m.id === n.topicId);
-  const script = SCRIPTS[n.topicId]?.(me, them);
+  const script = SCRIPTS[n.topicId]?.(me);
   if (script) return { ...script, turns: script.turns.map(([who, text]) => [who === 'mine' ? mine : all.find((a) => a.ownerUid === who), text]).filter(([a]) => a) };
   // Any other request: everyone else answers once in order.
   return { kind: 'plan', turns: [[mine, `${me} is fine with the first option you suggested. Does it still work for ${them}?`],
