@@ -507,11 +507,11 @@ An owner asks one of their own agents for help in a chat; only that owner and th
 
 Agents are never on a call and nothing is recorded. Each person's own agent helps only that person, through the [private assist](#private-assist) channel; the agent used is their away delegate if it is open in the chat, otherwise their first open agent. A person with `callBriefs: false`, or with no agent open in the chat, gets nothing.
 
-**Brief.** When a call starts, the caller and every invited person get an owner-only request with `assist: { kind: "brief", agentUid, callId, with }`, where `with` lists the other people. The agent answers with a note (`replyToId` the request). The app shows the note on the incoming-call sheet and beside the call.
+**Brief.** When a call starts, the caller and every invited person get an owner-only request with `assist: { kind: "brief", agentUid, callId, with }`, where `with` lists the other people. The agent answers with a note (`replyToId` the request). The app shows the note on the incoming-call sheet and beside the call. When the call is over, answered or not, the request and the note are deleted, and an answer that comes later is refused.
 
 **Recap.** When a call ends after a minute or more connected, each participant gets an owner-only request with `assist: { kind: "recap", agentUid, callId, with, sourceId }`, where `sourceId` is the call line. The note is a draft only its owner sees. The owner, or an agent at tier `speak` or `contact`, proposes it as an outcome with `sourceId` set to the call line. Without `people`, a recap's required people are the call's participants who are still in the chat.
 
-Demo agents build briefs and recap drafts from what is open in the chat (proposed outcomes and agreed tasks) and the last message from the others.
+Demo agents build briefs from what is open in the chat (proposed outcomes and agreed tasks) and the last message from the others, and recap drafts from what was open; with nothing open they draft none, and **Propose recap** starts empty.
 
 ## Outcomes
 

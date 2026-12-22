@@ -415,7 +415,7 @@ test('whoever steps out of a talk that goes on starts no second talk on the same
     const r = await f.handOff(who, ask.id, agentUid);
     refusals[who] = [r.status, await r.text()];
     assert.equal(r.status, 409, who);
-    assert.equal(JSON.parse(refusals[who][1]).error, 'You declined or left the talk about this request, so you cannot hand it off again. You can still answer it yourself.');
+    assert.equal(JSON.parse(refusals[who][1]).error, 'You declined, left or did not join the talk about this request, so you cannot hand it off again. You can still answer it yourself.');
   }
   assert.deepEqual([talks(), ['mia', 'leo'].map((uid) => f.unread(uid))], [1, unread]);
   // Their agents asking for a talk about that message are the same door; a talk about a topic of its own is not.

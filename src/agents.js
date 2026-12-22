@@ -458,7 +458,8 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
   await store.commit('negotiation.changed', () => {
     Object.assign(n, { status: 'concluded', summary: input.summary.trim(), concludedBy: a.uid, endedAt: new Date().toISOString() });
     // The summary is a proposal: it is agreed when every owner who joined confirms it. Anyone still only invited is left out.
-    Object.assign(n, { parties: joined(store.state, n), approveAt: {} });
+    const parties = joined(store.state, n), absent = n.parties.filter((uid) => !parties.includes(uid));
+    Object.assign(n, { parties, approveAt: {}, ...(absent.length && { absent }) });
     const o = { id: randomUUID(), kind, text: n.summary, sourceId: n.topicId, negotiationId: n.id, proposedBy: a.uid,
       required: ownersOf(store.state, n.parties), confirmedBy: [], confirmedAt: {}, status: 'proposed', at: n.endedAt };
     if (approved) o.releasedBy = a.ownerUid; // held for its owner first, who sent it
@@ -840,6 +841,7 @@ function callNote(s, c, request, visible, L) {
   const item = (o) => L.q(clip(o.text, 60), o.status === 'proposed' ? L.waiting : L.due(name(o.assignee), o.due?.slice(0, 10)));
   const shared = new Set(visible.map((m) => m.id)), cites = open.map((o) => o.sourceId).filter((id) => shared.has(id));
   if (kind === 'recap') {
+    if (!open.length) return null; // the call's own line already says who and how long: nothing to draft
     // The recap becomes a shared card, so it names everyone on the call rather than "the others".
     const call = s.messages.find((m) => m.id === sourceId)?.call, names = (call?.participants ?? request.assist.with).map(name);
     return { text: L.recap(L.all(names), Math.max(1, Math.round((call?.seconds ?? 0) / 60)), open.map(item).join(L.list)), cites };

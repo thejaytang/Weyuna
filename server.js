@@ -161,7 +161,7 @@ const perEvent = new WeakMap();
 function stateEvent(store, uid, event, replyTimes) {
   const state = store.snapshot(uid, replyTimes);
   // The line a chat keeps when an agent starts or stops reading it is only a refresh: people see it there, and nothing rings.
-  const created = (event?.type === 'batch' ? event.payload.changes : [event]).filter((v) => v?.type === 'message.created' && !['reads', 'left'].includes(v.payload?.system?.kind))
+  const created = (event?.type === 'batch' ? event.payload.changes : [event]).filter((v) => ['message.created', 'message.forwarded'].includes(v?.type) && !['reads', 'left'].includes(v.payload?.system?.kind))
     .map((v) => v.payload?.id);
   const m = created.length ? state.messages.findLast((v) => created.includes(v.id)) : null;
   return `event: state\ndata: ${JSON.stringify({ type: m ? 'message.created' : 'refresh', state,

@@ -19,7 +19,7 @@ const CALL_RECORD = "A call's line is its record in the chat. It cannot be edite
 // So is a line the chat itself keeps (who joined by a link, an agent that no longer reads the chat): it is stored as a message
 // of whoever it is about, and neither they nor the owner of an agent it names may reword it or take it away.
 const CHAT_RECORD = "This line is the chat's own record. It cannot be edited or deleted.";
-const LEFT_TALK = 'You declined or left the talk about this request, so you cannot hand it off again. You can still answer it yourself.';
+const LEFT_TALK = 'You declined, left or did not join the talk about this request, so you cannot hand it off again. You can still answer it yourself.';
 // A hand-off that would put an agent across from someone who keeps it away (see keptAway in src/agents.js): to that agent's
 // owner, and to the person who keeps it away.
 const ASKED_FOR_YOU = 'They asked for you in person, or blocked your agent, so it cannot take this. Answer it yourself.';
@@ -1074,6 +1074,7 @@ export class Store {
     return this.commitWritten('message.forwarded', conversation, () => {
       this.chatPrefs(conversation).unread = 0;
       this.chatPrefs(conversation).archived = false;
+      for (const uid of conversation.memberIds) if (uid !== this.viewer) this.bump(conversation, uid);
       return this.post({ conversationId, senderId: this.viewer, text: original.text, attachments,
         forwardedFrom: { messageId: original.id, conversationId: original.conversationId, senderId: original.senderId } });
     });
@@ -1336,13 +1337,14 @@ export class Store {
       text: this.setting(owner, 'language') === 'zh-CN' ? `${asker} 想直接问你，这件事现在交还给你。` : `${asker} would rather ask you, so this is back with you.` }));
   }
 
-  // The owners who stepped out of a talk that went on without them. A talk saved before the list was kept names only the
+  // The owners who stepped out of a talk that went on without them, or never joined one that was settled (`absent`). A talk saved before the list was kept names only the
   // latest to decline and the latest to stop, so those are read from it.
   leftTalk(n) {
-    return n.leftBy ?? [...new Set([n.declinedBy, n.stoppedBy])].filter((uid) => uid && !ownersOf(this.state, n.parties).includes(uid));
+    return [...(n.leftBy ?? [...new Set([n.declinedBy, n.stoppedBy])].filter((uid) => uid && !ownersOf(this.state, n.parties).includes(uid))), ...ownersOf(this.state, n.absent ?? [])];
   }
 
-  // The requests in a chat whose talk this person stepped out of: known from their own actions alone, whatever became of the talk.
+  // The requests in a chat whose talk this person stepped out of or did not join in time. For good, whatever became of the
+  // talk: an offer that came back when its result was declined would tell them so.
   leftRequests(c, uid) {
     return [...new Set((c.negotiations || []).filter((n) => n.topicId && this.leftTalk(n).includes(uid)).map((n) => n.topicId))];
   }
@@ -1670,8 +1672,10 @@ export class Store {
       setTimeout(() => {
         const live = this.state.messages.find((m) => m.id === request.id);
         if (!live || live.deleted || live.assist.ended || !a.demo || a.revoked) return;
+        const note = demoNote(this.state, c, live);
+        if (!note) return;
         // A note answers the request; what it asks about a request handed to it goes under that request (409: it already asked).
-        agentSend(this, a, c, { replyToId: request.id, ...demoNote(this.state, c, live), clientMessageId: `demo:${request.id}` })
+        agentSend(this, a, c, { replyToId: request.id, ...note, clientMessageId: `demo:${request.id}` })
           .then(({ message }) => { if (assist.kind === 'settle') this.demoAnswer(c, a, live, message.id); })
           .catch((e) => { if (![403, 404, 409].includes(e.status)) console.error('Demo assist:', e); });
       }, this.replyDelay).unref();
@@ -1781,6 +1785,8 @@ export class Store {
       if (input.action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
       if (input.action === 'cancel') Object.assign(o, { status: 'cancelled', endedAt: now });
       if (input.action === 'done') Object.assign(o, { status: 'done', doneBy: me, doneAt: now });
+      // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed.
+      if (['decline', 'cancel'].includes(input.action)) for (const uid of o.confirmedBy) if (uid !== me) this.bump(c, uid);
       return { ...o, conversationId: c.id };
     });
     await this.remindDue();
@@ -2179,9 +2185,17 @@ export class Store {
     const c = this.state.conversations.find((v) => v.id === call.conversationId);
     const seconds = call.connectedAt ? Math.round((Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000) : 0;
     const participants = call.participants || [call.startedBy];
-    const line = await this.commit('message.created', () => {
-      if (call.status === 'missed') for (const uid of call.invited) if (!call.declined.includes(uid)) this.bump(c, uid);
-      return this.post({ conversationId: c.id, senderId: call.startedBy, text: '', call: { id: call.id, type: call.type, status: call.status, seconds, participants }, createdAt: call.endedAt });
+    let line;
+    await this.commitAll((change) => {
+      line = change('message.created', () => {
+        if (call.status === 'missed') for (const uid of call.invited) if (!call.declined.includes(uid)) this.bump(c, uid);
+        return this.post({ conversationId: c.id, senderId: call.startedBy, text: '', call: { id: call.id, type: call.type, status: call.status, seconds, participants }, createdAt: call.endedAt });
+      });
+      // A brief is for the call: over, or never answered, "about to call" is no longer true. One still being written does not come.
+      const briefs = this.state.messages.filter((m) => m.assist?.kind === 'brief' && m.assist.callId === call.id && !m.deleted).map((m) => m.id);
+      for (const m of this.state.messages.filter((v) => !v.deleted && (briefs.includes(v.id) || (v.privateTo && briefs.includes(v.replyToId))))) {
+        change('message.deleted', () => { Object.assign(m, { text: '', deleted: true, deletedAt: call.endedAt }); return { id: m.id }; });
+      }
     });
     if (call.status === 'ended' && seconds >= 60) for (const uid of participants) await this.askAboutCall(c, call, uid, 'recap', participants, line.id);
   }

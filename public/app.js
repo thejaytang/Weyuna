@@ -1367,6 +1367,7 @@ function renderNegotiation(c, n) {
   return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">
     <header><strong>${escapeHtml(asked ? talkRequest(n) : (joined.length > 1 ? joined : n.parties).map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
     ${n.subject ? `<p class="negotiation-summary">${escapeHtml(n.subject)}</p>` : ''}
+    ${n.absent ? `<p class="outcome-meta">${escapeHtml(t('{names} did not join', { names: andNames(n.absent.map(agentLabel)) }))}</p>` : ''}
     ${outcome ? renderOutcome(outcome) : n.summary ? `<p class="negotiation-summary">${escapeHtml(n.summary)}</p>` : ''}
     ${held.map((m) => `<div class="negotiation-held" id="message-${escapeHtml(m.id)}">
       <p>${m.held.concludes ? `<span class="outcome-kind">${t(OUTCOME_LABELS[m.held.concludes])}</span>` : `<strong>${escapeHtml(agentLabel(m.senderId))}</strong>`} ${escapeHtml(m.text)}</p>${heldActions(m)}</div>`).join('')}
