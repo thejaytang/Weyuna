@@ -393,6 +393,7 @@ button:disabled {
 .conversation-previewline { margin-top: 3px; color: var(--text-soft); }
 .conversation-previewline small { min-width: 0; overflow: hidden; font-size: 13.5px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 .conversation-previewline small.is-waiting { color: var(--accent-strong); font-weight: 600; }
+.conversation-previewline .is-draft { color: var(--danger); font-weight: 600; }
 
 
 .conversation-previewline svg {
@@ -1266,6 +1267,9 @@ button:disabled {
   border-radius: 8px;
   background: var(--surface-muted);
 }
+
+.details-files { display: grid; gap: 6px; }
+.details-files .file-attachment { width: 100%; max-width: none; min-width: 0; margin: 0; border: 0; text-align: left; cursor: pointer; }
 
 .shared-media-item img {
   width: 100%;
