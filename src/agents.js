@@ -729,7 +729,7 @@ export function demoNote(s, c, request) {
   const name = (m) => actor(s, m.senderId).displayName;
   // Notes the owner did not word themselves (catch-up, explain, draft, translate, call brief, recap) follow the owner's interface language.
   // Their cited messages show as chips under the note, so these notes name who wrote them instead of quoting them again.
-  const L = ASK[(owner === s.currentUserId ? s.settings : s.preferences?.[owner])?.language === 'zh-CN' ? 'zh' : 'en'];
+  const L = wordsFor(s, owner);
   const visible = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call)
     .sort((x, y) => x.seq - y.seq);
   if (kind === 'brief' || kind === 'recap') return callNote(s, c, request, visible, L);
@@ -760,10 +760,11 @@ export function demoNote(s, c, request) {
 }
 
 const first = (s, uid) => actor(s, uid).displayName.split(' ')[0];
+const wordsFor = (s, owner) => ASK[(owner === s.currentUserId ? s.settings : s.preferences?.[owner])?.language === 'zh-CN' ? 'zh' : 'en'];
 
 // Demo only: the person answered what the scripted agent asked about their request, so it proposes what they said, for both to confirm.
 export function demoSettled(s, request, answer) {
-  const owner = request.privateTo, L = ASK[(owner === s.currentUserId ? s.settings : s.preferences?.[owner])?.language === 'zh-CN' ? 'zh' : 'en'];
+  const owner = request.privateTo, L = wordsFor(s, owner);
   return { kind: 'plan', text: L.settled(first(s, owner), first(s, request.assist.with), clip(answer.text, 140)), sourceId: request.assist.targetId };
 }
 

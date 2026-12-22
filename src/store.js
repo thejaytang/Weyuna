@@ -565,7 +565,7 @@ export class Store {
   // can say the count it loaded with and get a snapshot only if something reached that person in between. Typing and call
   // signals change nothing a device holds and are not counted. The counts live in memory, like the sessions.
   emit(type, payload = null, to = null) {
-    const event = { type, payload, at: new Date().toISOString(), people: to?.people ?? null, rows: to?.rows ?? [] };
+    const event = { type, payload, people: to?.people ?? null, rows: to?.rows ?? [] };
     if (!Array.isArray(payload?.to)) {
       if (!event.people || event.rows.length) this.reached.all++;
       else for (const uid of event.people) this.reached.own.set(uid, (this.reached.own.get(uid) || 0) + 1);
@@ -1394,9 +1394,9 @@ export class Store {
     return alone + (c.negotiations || []).filter((n) => asker(n) === uid && (LIVE.includes(n.status) || (Date.parse(n.at) > Date.now() - HOUR && !settled(n)))).length;
   }
 
-  // The agent that speaks for a person in a talk: their away delegate, else their first active agent.
-  talkAgentOf(uid) {
-    const theirs = this.state.agents.filter((a) => a.ownerUid === uid && !a.revoked);
+  // The agent that speaks for a person: their away delegate, else their first active agent. With a chat, only one open there.
+  talkAgentOf(uid, c) {
+    const theirs = this.state.agents.filter((a) => a.ownerUid === uid && (c ? accessible(c, a) : !a.revoked));
     return theirs.find((a) => a.uid === this.state.delegates?.[uid]) ?? theirs[0];
   }
 
@@ -1658,12 +1658,6 @@ export class Store {
     const text = { catchup: `Catch me up on this chat after message ${assist.since}.`, explain: 'Explain this message to me.',
       translate: `Translate this message into ${assist.language}.`, draft: 'Draft a reply to this message; I will edit and send it myself.', ask: question }[input.kind];
     return this.askAgent(c, this.viewer, a, assist, text);
-  }
-
-  // The agent that helps a person in a chat: their away delegate when it is open here, else their first open agent.
-  assistantOf(c, uid) {
-    const mine = this.state.agents.filter((a) => a.ownerUid === uid && accessible(c, a));
-    return mine.find((a) => a.uid === this.state.delegates?.[uid]) ?? mine[0];
   }
 
   // An owner-only request to one of the owner's agents; a demo agent answers with an owner-only note.
@@ -2172,7 +2166,7 @@ export class Store {
 
   // Each person's own agent briefs them before a call and drafts a recap after one, unless they turned call briefs off.
   async askAboutCall(c, call, uid, kind, people, sourceId) {
-    const a = this.assistantOf(c, uid);
+    const a = this.talkAgentOf(uid, c);
     if (!a || this.setting(uid, 'callBriefs') === false) return;
     const others = people.filter((v) => v !== uid), names = others.map((v) => actor(this.state, v).displayName).join(', ');
     await this.askAgent(c, uid, a, { kind, callId: call.id, with: others, ...(sourceId ? { sourceId } : {}) }, kind === 'brief'
