@@ -49,6 +49,7 @@ async function fixture(t, policies = {}) {
 
 test('an assistant is told where it stands in a talk: invited or joined, whether it may speak, and whose turn it is', async (t) => {
   const f = await fixture(t, { leo: 'now', sora: 'ask' }), { muse, dots, inbox } = f, kit = await f.own('sora', 'kit');
+  assert.match((await muse('request_talk', { chatId: 'chat-trip', people: ['mia/dots'], topic: 'Who brings what?' })).refused, /name its owner: mia$/);
   const asked = (await muse('request_talk', { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Who brings what to the cabin?' })).negotiation;
   const talk = { chatId: 'chat-trip', negotiationId: asked.id };
 

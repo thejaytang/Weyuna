@@ -1402,7 +1402,7 @@ export class Store {
       throw new HttpError(400, 'people must list 1-8 people in this chat');
     }
     const parties = people.map((uid) => {
-      if (uid === a.ownerUid || !c.memberIds.includes(uid)) throw new HttpError(400, 'people must be others in this chat');
+      if (uid === a.ownerUid || !c.memberIds.includes(uid)) throw new HttpError(400, 'people takes the UIDs of people in this chat other than your owner. For an agent, such as mia/dots, name its owner: mia');
       const theirs = this.talkAgentOf(uid);
       if (!theirs) throw new HttpError(409, `${uid} has no active agent`);
       return theirs.uid;

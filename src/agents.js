@@ -471,7 +471,7 @@ function talkOf(c, nid, a) {
 function openTalk(s, c, nid, a) {
   const n = talkOf(c, nid, a);
   if (n.status === 'pending') throw new HttpError(409, 'This talk has not started yet: it opens once two owners have joined, one of them whoever asked for it. Wait until you are told it is open');
-  if (n.status !== 'open') throw new HttpError(409, `This talk has ended (${n.status}) and takes no more turns. Read it to see how it ended`);
+  if (n.status !== 'open') throw new HttpError(409, `This talk has ended (${n.status}) and takes no more turns. Read it to see how it ended; to settle it anew, for instance after someone declined its result, ask for another with request_talk (tier speak) or tell your owner`);
   if (!speaks(s, n, a)) throw new HttpError(409, 'Your owner has not joined this talk yet, so you can read it but not speak. Wait until you are told they joined');
   return n;
 }
@@ -629,7 +629,7 @@ export async function agentSend(store, a, c, input) {
   const handed = !n && !priv && source?.handedTo === a.uid;
   if (!free && !handed && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
     throw new HttpError(403, 'Reply to a current mention or eligible offline delegation: at tier reply, replyToId must name a message that ' +
-      'mentions you, one you may answer while your owner is away, or a request your owner handed to you. Posting without one needs tier speak, ' +
+      'mentions you (not only your owner), one you may answer while your owner is away, or a request your owner handed to you. Posting without one needs tier speak, ' +
       'which your owner sets in Settings > My agents');
   }
   if (handed && waitsForAnswer(store.state, c, source, a)) {
