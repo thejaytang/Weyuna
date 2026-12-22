@@ -1197,7 +1197,7 @@ function renderMessage(message, previousMessage) {
   const asks = waits && fromAgent && !boxAnswers ? `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
         <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>` : '';
   const offer = !waits || left ? ''
-    : ownedAgents().length ? (handoffsUsed(conversationById(message.conversationId)) < 3 ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent(message)) }))}</button>` : '')
+    : ownedAgents().length ? (handoffsUsed(conversationById(message.conversationId)) < 3 && !keepsMineAway(message) ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent(message)) }))}</button>` : '')
     : fromAgent ? `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>` : '';
   // Handed to my agent with a person who has none: the request says who has it and offers the way back, as a talk's card does.
   // What the agent then asks reaches that person as any agent's request does (the box in a direct chat, Answer myself in a
@@ -1249,6 +1249,15 @@ function renderMessage(message, previousMessage) {
     </article>`;
 }
 
+// Whether whoever made this request keeps my agent away here, as far as I was told: by its note that they asked for me, which
+// holds until I write in this chat, or by their block of its request to join. The server would refuse it the request.
+function keepsMineAway(message) {
+  const me = app.data.currentUserId, uid = handoffAgent(message), asker = userById(message.senderId)?.ownerUid ?? message.senderId;
+  const list = conversationMessages(message.conversationId), told = list.findLastIndex((m) => m.asked === asker && m.senderId === uid);
+  return (told >= 0 && !list.slice(told + 1).some((m) => m.senderId === me && !m.privateTo && !m.negotiationId && !m.system && !m.call)) ||
+    app.data.conversations.some((c) => c.agentRequests?.some((r) => r.uid === uid && r.approver === asker && r.status === 'blocked'));
+}
+
 // Whether I have met an agent that speaks for this person. Most people have none.
 const hasAgent = (uid) => app.data.agents.some((a) => a.ownerUid === uid && !a.revoked);
 
@@ -1286,7 +1295,7 @@ const awaitsMe = (message) => {
 function handedQuestion(c) {
   const { asks, byChat } = indexed();
   if (!asks.has(c.id)) {
-    const me = app.data.currentUserId, shared = (byChat.get(c.id) || []).filter((m) => !m.privateTo && !m.negotiationId);
+    const me = app.data.currentUserId, shared = (byChat.get(c.id) || []).filter((m) => !m.privateTo && !m.negotiationId && !m.system && !m.call);
     const agents = new Set(shared.filter((m) => m.senderId === me && m.handedTo && !m.deleted).map((m) => m.handedTo));
     const ask = agents.size ? shared.findLast((m) => m.senderId === me || agents.has(m.senderId)) : null;
     asks.set(c.id, ask && ask.senderId !== me && !ask.deleted
@@ -1820,8 +1829,10 @@ function connectEvents() {
       renderHeader();
       if (!element('mention-picker').hidden) renderMentionPicker();
       // A new message brings the chat to its end for whoever is at it, or wrote it. Whoever reads further up stays there, and
-      // the button that leads to the latest message says how many arrived (agents' turns fold into a card, so they do not count).
-      const fresh = newCount > oldCount ? conversationMessages(app.activeConversationId).slice(oldCount).filter((m) => !m.negotiationId) : [];
+      // the button that leads to the latest message says how many arrived (agents' turns fold into a card, and
+      // what I hand to my agent or a call asks of it is drawn nowhere, so they do not count).
+      const fresh = newCount > oldCount ? conversationMessages(app.activeConversationId).slice(oldCount)
+        .filter((m) => !m.negotiationId && !(m.assist && !ASSIST_ASKED[m.assist.kind])) : [];
       const follow = newCount > oldCount && (nearBottom || fresh.some((m) => m.senderId === app.data.currentUserId));
       renderMessages({ scroll: follow });
       if (!follow && fresh.length) newBelow(app.newBelow + fresh.length);

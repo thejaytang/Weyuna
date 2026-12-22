@@ -172,9 +172,7 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
       }
     }
     // A request it was settling with a person is with nobody then, for the same reason.
-    if (body.action === 'revoke') for (const m of store.state.messages.filter((v) => v.assist?.kind === 'settle' && v.assist.agentUid === a.uid && !v.assist.ended && !v.deleted)) {
-      change('message.updated', () => store.endHandOff(m, 'stopped'));
-    }
+    if (body.action === 'revoke') for (const m of store.handOffsOf(a)) change('message.updated', () => store.endHandOff(m, 'stopped'));
   });
   return token ? { uid: a.uid, token } : { uid: a.uid };
 }
@@ -480,10 +478,10 @@ export function sensitive(text) {
 
 // A request handed to an agent with a person: the agent asks, then waits. It says nothing more on that message until the
 // person has written in the chat. Counted from the first time the message was handed off, so stopping and handing it off
-// again gets no second question in.
+// again gets no second question in. A call they made or a line the chat keeps about them is stored as theirs, but is no answer.
 function waitsForAnswer(s, c, topic, a) {
   const since = s.messages.findIndex((m) => m.assist?.kind === 'settle' && m.assist.targetId === topic.id);
-  const shared = s.messages.slice(since + 1).filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId);
+  const shared = s.messages.slice(since + 1).filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call);
   const asked = shared.findLastIndex((m) => m.senderId === a.uid && m.replyToId === topic.id);
   return asked >= 0 && !shared.slice(asked + 1).some((m) => m.senderId === topic.senderId);
 }

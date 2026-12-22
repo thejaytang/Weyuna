@@ -1208,9 +1208,11 @@ export class Store {
   }
 
   // Whoever starts keeping an agent away also leaves the talks still going on with it in the chats that covers, as stepping
-  // out by hand would: a stop if they had joined, a decline if they were only invited. Called inside commitAll.
+  // out by hand would: a stop if they had joined, a decline if they were only invited. A request of theirs that the agent was
+  // to settle with them goes back to its owner, as when they ask for that person on it. Called inside commitAll.
   leaveTalksWith(change, uid, a, chats) {
     for (const c of chats) {
+      for (const m of this.handOffsOf(a, c).filter((v) => v.assist.with === uid)) this.sendBack(change, m);
       for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && v.parties.includes(a.uid) && takesPart(this.state, v, uid))) {
         change('negotiation.changed', () => {
           this.stepOut(c, n, uid, this.talkOwners({ parties: joined(this.state, n) }).includes(uid) ? 'stop' : 'decline');
@@ -1292,6 +1294,8 @@ export class Store {
   // so they answer for themselves, and one agent at a time has the message.
   async handToAgent(c, topic, mine, within) {
     const s = this.state, asker = actor(s, topic.senderId).displayName;
+    // It would ask someone who keeps it away in this chat: they asked for me in person, or blocked it.
+    if (keptAway(s, topic.senderId, mine, c)) throw new HttpError(403, ASKED_FOR_YOU);
     // It speaks in the chat itself, so the people there must already have let it in.
     if (!accessible(c, mine)) {
       throw new HttpError(400, `${asker} has no agent for yours to talk with, and ${mine.uid} is not in this chat to ask them itself: let it into the chat first, or answer yourself`);
@@ -1310,6 +1314,11 @@ export class Store {
   // The open hand-off of a message to an agent with its asker, if there is one: the owner's request that made it.
   handOff(topic) {
     return (topic?.handedTo && this.state.messages.findLast((m) => m.assist?.kind === 'settle' && m.assist.targetId === topic.id && !m.assist.ended && !m.deleted)) || null;
+  }
+
+  // The requests an agent still has to settle with a person: in one chat, or in all of them.
+  handOffsOf(a, c = null) {
+    return this.state.messages.filter((m) => m.assist?.kind === 'settle' && m.assist.agentUid === a.uid && !m.assist.ended && !m.deleted && (!c || m.conversationId === c.id));
   }
 
   // Inside a commit: the message is with nobody again, and its agent may say nothing more on it.
@@ -1335,12 +1344,20 @@ export class Store {
     const topic = this.getMessage(messageId), request = this.handOff(topic), owner = request?.privateTo;
     if (!request) throw new HttpError(404, 'This message is not with an agent');
     if (![owner, topic.senderId].includes(this.viewer)) throw new HttpError(403, 'Only whoever handed this off, or whoever asked, can take it back');
-    const c = this.getConversation(topic.conversationId), mine = this.viewer === owner, asker = actor(this.state, topic.senderId).displayName.split(' ')[0];
     await this.commitAll((change) => {
-      change('message.updated', () => this.endHandOff(request, mine ? 'stopped' : 'returned'));
-      if (!mine) change('message.created', () => this.backNote(c, { agentUid: request.assist.agentUid, owner, topicId: topic.id,
-        text: this.setting(owner, 'language') === 'zh-CN' ? `${asker} 想直接问你，这件事现在交还给你。` : `${asker} would rather ask you, so this is back with you.` }));
+      if (this.viewer === owner) change('message.updated', () => this.endHandOff(request, 'stopped'));
+      else this.sendBack(change, request);
     });
+  }
+
+  // Whoever asked wants the person who handed their request to an agent: it ends there, and that person is told privately, in
+  // their language. Called inside commitAll.
+  sendBack(change, request) {
+    const c = this.state.conversations.find((v) => v.id === request.conversationId), { agentUid, targetId, with: by } = request.assist, owner = request.privateTo;
+    const asker = actor(this.state, by).displayName.split(' ')[0];
+    change('message.updated', () => this.endHandOff(request, 'returned'));
+    change('message.created', () => this.backNote(c, { agentUid, owner, topicId: targetId,
+      text: this.setting(owner, 'language') === 'zh-CN' ? `${asker} 想直接问你，这件事现在交还给你。` : `${asker} would rather ask you, so this is back with you.` }));
   }
 
   // The owners who stepped out of a talk that went on without them. A talk saved before the list was kept names only the
@@ -1879,7 +1896,11 @@ export class Store {
         if (Object.hasOwn(input, 'allowDelegatedReplies')) c.allowDelegatedReplies = input.allowDelegatedReplies;
         return { conversationId: id, audience: [...new Set([...before, ...after])] };
       });
-      for (const a of gone) change('message.created', () => this.leftLine(c, a));
+      for (const a of gone) {
+        change('message.created', () => this.leftLine(c, a));
+        // What it was to settle with a person here is with nobody, as when it is revoked: it can no longer ask them.
+        for (const m of this.handOffsOf(a, c)) change('message.updated', () => this.endHandOff(m, 'stopped'));
+      }
     });
     return clone(result);
   }
