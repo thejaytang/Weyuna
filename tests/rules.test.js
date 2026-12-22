@@ -386,3 +386,104 @@ test('a reply-tier agent answers one mention at most three times; notes to its o
   for (const text of ['A', 'B', 'C', 'D', 'E']) assert.equal((await post(f.agent(muse), { text, clientMessageId: `s-${text}`, replyToId: mention.id })).status, 201, text);
   assert.equal((await post(f.agent(muse), { text: 'Unprompted.', clientMessageId: 's-free' })).status, 201);
 });
+
+test('whoever steps out of a talk that goes on starts no second talk on the same request, for good, and only their own view says so', async (t) => {
+  const f = await fixture(t);
+  const kit = await f.create('sora', 'kit'), pip = await f.create('ava', 'pip');
+  await f.settings({ leo: 'now', mia: 'now', sora: 'now', ava: 'ask' });
+  const muse = await f.token('leo', 'leo/muse', 'speak'), dots = await f.token('mia', 'mia/dots');
+  const post = (secret, body) => f.agent(secret)('/conversations/chat-trip/messages', 'POST', body);
+  // muse asks Mia, Sora and Ava. Mia hands it off: muse, dots and kit join, and Ava's pip is invited.
+  const ask = (await (await post(muse, { text: 'Who brings what to the cabin?', mentions: ['mia', 'sora', 'ava'], clientMessageId: 'cabin' })).json()).message;
+  const n = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
+  assert.deepEqual([n.status, n.parties, n.approvedBy.sort()], ['open', ['leo/muse', 'mia/dots', 'sora/kit', 'ava/pip'], ['leo', 'mia', 'sora']]);
+  const talks = () => f.chat().negotiations.filter((v) => v.topicId === ask.id).length;
+  const view = async (who) => (await (await f[who]('/bootstrap')).json()).conversations.find((c) => c.id === 'chat-trip');
+  for (const who of ['mia', 'sora', 'ava', 'leo']) assert.equal((await view(who)).leftRequests, undefined, who);
+
+  // Sora leaves, then Ava declines: the talk goes on between muse and dots, and names only Ava as the latest to step out by a decline.
+  assert.equal((await f.decide('sora', n.id, 'stop')).status, 200);
+  assert.equal((await f.decide('ava', n.id, 'decline')).status, 200);
+  assert.deepEqual([f.talk(n.id).status, f.talk(n.id).parties, f.talk(n.id).leftBy], ['open', ['leo/muse', 'mia/dots'], ['sora', 'ava']]);
+  // Neither can hand the same request off: no second talk, nobody asked again, and the words say what they can do.
+  const unread = ['mia', 'leo'].map((uid) => f.unread(uid));
+  const refusals = {};
+  for (const [who, agentUid] of [['sora', 'sora/kit'], ['ava', 'ava/pip']]) {
+    const r = await f.handOff(who, ask.id, agentUid);
+    refusals[who] = [r.status, await r.text()];
+    assert.equal(r.status, 409, who);
+    assert.equal(JSON.parse(refusals[who][1]).error, 'You declined or left the talk about this request, so you cannot hand it off again. You can still answer it yourself.');
+  }
+  assert.deepEqual([talks(), ['mia', 'leo'].map((uid) => f.unread(uid))], [1, unread]);
+  // Their agents asking for a talk about that message are the same door; a talk about a topic of its own is not.
+  await f.sora('/agents', 'POST', { action: 'tier', uid: 'sora/kit', tier: 'speak' });
+  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
+  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
+  const again = await f.mcp(kit, 'request_talk', { chatId: 'chat-trip', people: ['mia'], messageId: ask.id });
+  assert.ok(refused(again) && /^Your owner declined or left a talk about this message/.test(again.result.content[0].text));
+  assert.ok(!refused(await f.mcp(kit, 'request_talk', { chatId: 'chat-trip', people: ['mia'], topic: 'Sledges' })));
+  assert.equal(talks(), 1);
+
+  // The marker is in their own view only: not Mia's or Leo's, who are in the talk, and not in what any agent reads.
+  assert.deepEqual([(await view('sora')).leftRequests, (await view('ava')).leftRequests, (await view('mia')).leftRequests, (await view('leo')).leftRequests],
+    [[ask.id], [ask.id], undefined, undefined]);
+  for (const secret of [kit, pip, dots, muse]) {
+    const read = JSON.stringify([await (await f.agent(secret)('/sync')).json(), await (await f.agent(secret)('/sync?cursor=u0')).json(),
+      await f.mcp(secret, 'check_inbox'), await f.mcp(secret, 'list_chats'), await f.mcp(secret, 'read_negotiation', { chatId: 'chat-trip', negotiationId: n.id })]);
+    assert.ok(!read.includes('leftRequests') && !read.includes('leftBy'), 'an agent reads the marker');
+  }
+  // They still answer the request themselves, and hand off any other.
+  assert.equal((await f.sora('/conversations/chat-trip/messages', 'POST', { text: 'I bring the drinks.', replyToId: ask.id })).status, 201);
+  const other = (await (await post(muse, { text: 'Sora, can you bring the sledge?', mentions: ['sora'], clientMessageId: 'sledge' })).json()).message;
+  assert.equal((await f.handOff('sora', other.id, 'sora/kit')).status, 201);
+
+  // For good: however the talk ends, the answer and the marker stay word for word the same, so neither tells them how it went.
+  const same = async (label) => {
+    for (const [who, agentUid] of [['sora', 'sora/kit'], ['ava', 'ava/pip']]) {
+      const r = await f.handOff(who, ask.id, agentUid);
+      assert.deepEqual([r.status, await r.text()], refusals[who], `${who} ${label}`);
+      assert.deepEqual((await view(who)).leftRequests, [ask.id], `${who} ${label}`);
+    }
+  };
+  assert.equal((await f.agent(dots)(`/conversations/chat-trip/negotiations/${n.id}/conclude`, 'POST', { summary: 'Mia brings food, Leo firewood.' })).status, 200);
+  await same('after it concluded');
+  const plan = f.chat().outcomes.find((o) => o.id === f.talk(n.id).outcomeId);
+  assert.equal((await f.leo(`/conversations/chat-trip/outcomes/${plan.id}`, 'PATCH', { action: 'decline' })).status, 200);
+  await same('after its result was declined');
+  // Mia, who is in it, gets the request back and hands it off again. Sora's kit is asked into the new talk, and she may join it.
+  const retry = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
+  assert.ok(retry.parties.includes('sora/kit') && retry.approvedBy.includes('sora'));
+  assert.equal((await f.decide('mia', retry.id, 'stop')).status, 200);
+  await same('after a second talk was stopped by whoever started it');
+});
+
+test('a decline that ends the talk leaves the request with everyone, and a talk saved before leavers were listed still counts', async (t) => {
+  const f = await fixture(t);
+  await f.create('sora', 'kit');
+  await f.settings({ leo: 'ask', mia: 'now', sora: 'ask' });
+  const muse = await f.token('leo', 'leo/muse', 'speak');
+  const ask = (await (await f.agent(muse)('/conversations/chat-trip/messages', 'POST', { text: 'Who drives on Saturday?', mentions: ['mia', 'sora'], clientMessageId: 'drive' })).json()).message;
+  const n = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
+  // Leo declines and it waits for Sora; her decline leaves nobody for dots to talk to, so it ends. She is still in it and sees
+  // how it ended, so nothing is hidden from her: the request is hers to hand off, as it is Mia's.
+  assert.equal((await f.decide('leo', n.id, 'decline')).status, 200);
+  assert.equal((await f.decide('sora', n.id, 'decline')).status, 200);
+  assert.deepEqual([f.talk(n.id).status, f.talk(n.id).leftBy, f.talk(n.id).parties], ['declined', ['leo'], ['mia/dots', 'sora/kit']]);
+  assert.ok(await sees(f, 'sora', n.id));
+  assert.equal((await f.handOff('sora', ask.id, 'sora/kit')).status, 201);
+
+  // Saved by an older version: no list, only the latest to decline and the latest to stop. Whoever of them is no longer a
+  // party stepped out; whoever still is ended it.
+  const old = (id, topicId, more) => ({ id, topicId, parties: ['leo/muse', 'mia/dots'], startedBy: 'mia', status: 'open', approvedBy: ['leo', 'mia'], approveAt: {},
+    turns: 0, summary: '', confirmedBy: [], at: new Date(Date.now() - 3 * HOUR).toISOString(), ...more });
+  const two = (await (await f.agent(muse)('/conversations/chat-trip/messages', 'POST', { text: 'Who cooks on Sunday?', mentions: ['mia', 'sora'], clientMessageId: 'cook' })).json()).message;
+  f.chat().negotiations = [old('old-1', two.id, { declinedBy: 'sora' }), old('old-2', 'm-trip-pay', { status: 'stopped', stoppedBy: 'mia' })];
+  assert.deepEqual([f.store.leftRequests(f.chat(), 'sora'), f.store.leftRequests(f.chat(), 'mia'), f.store.leftRequests(f.chat(), 'leo')], [[two.id], [], []]);
+  assert.equal((await f.handOff('sora', two.id, 'sora/kit')).status, 409);
+  assert.equal((await f.handOff('mia', 'm-trip-pay', 'mia/dots')).status, 201);
+  // Someone else stepping out of that old talk later keeps her on its list.
+  await f.create('ava', 'pip');
+  f.chat().negotiations[0].parties.push('ava/pip');
+  assert.equal((await f.decide('ava', 'old-1', 'decline')).status, 200);
+  assert.deepEqual(f.talk('old-1').leftBy, ['sora', 'ava']);
+});

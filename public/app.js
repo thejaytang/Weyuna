@@ -1116,8 +1116,9 @@ function renderMessage(message, previousMessage) {
   // so the row keeps just the other way out. Connecting an assistant is offered, never pushed.
   const boxAnswers = awaitsMe(message) && composerAnswers(conversationById(message.conversationId)) === message;
   // A person's own request gets only the way to my agent: answering it myself is just replying. Past my three hand-offs in
-  // this chat the server would refuse one more, so the offer steps aside and answering myself stays.
-  const fromAgent = sender?.type === 'agent', waits = awaitsMe(message), left = leftTalks().has(message.id);
+  // this chat the server would refuse one more, so the offer steps aside and answering myself stays. The same for a request
+  // whose talk I declined or left: that talk may still go on unseen by me, and the server names such requests in my view of the chat.
+  const fromAgent = sender?.type === 'agent', waits = awaitsMe(message), left = conversationById(message.conversationId)?.leftRequests?.includes(message.id);
   const asks = waits && fromAgent && !boxAnswers ? `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
         <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>` : '';
   const offer = !waits || left ? ''
@@ -1182,10 +1183,6 @@ function canNegotiate(message) {
 
 // A talk I take part in that is still going on about this message (talks I take no part in never reach me).
 const liveTalkOn = (message) => !!conversationById(message?.conversationId)?.negotiations?.some((n) => n.topicId === message.id && ['pending', 'open'].includes(n.status));
-
-// Whoever leaves a talk that goes on without them sees no more of it, so Hand off would start a second talk on the same request.
-// This device remembers which requests they left (the server tells them nothing more of that talk); Answer myself stays.
-const leftTalks = (me = app.data.currentUserId) => ((app.leftTalks ??= {})[me] ??= new Set(JSON.parse(localStorage.getItem(`weyuna.left.${me}`) || '[]')));
 
 // A request still waiting on me: not settled by a hand-off and not yet answered by me. A result someone declined settles
 // nothing, so the request comes back as it does after a stop or expiry. People answer a person without tapping Reply, so a
@@ -3367,11 +3364,8 @@ function bindStaticEvents() {
     const deal = event.target.closest('[data-negotiation-action]');
     if (deal) return void safely(async () => {
       const c = activeConversation();
-      const { negotiation: n } = await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations/${encodeURIComponent(deal.dataset.negotiationId)}`,
-        { method: 'PATCH', body: { action: deal.dataset.negotiationAction } }), me = app.data.currentUserId;
-      if (n.topicId && !n.parties.some((uid) => uid.split('/')[0] === me)) {
-        localStorage.setItem(`weyuna.left.${me}`, JSON.stringify([...leftTalks().add(n.topicId)]));
-      }
+      await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations/${encodeURIComponent(deal.dataset.negotiationId)}`,
+        { method: 'PATCH', body: { action: deal.dataset.negotiationAction } });
       app.data = await api('/api/bootstrap');
       renderAll();
     });
