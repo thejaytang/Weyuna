@@ -1,7 +1,9 @@
 // Attachment bytes, kept outside the state file so a photo is not rewritten on every save nor sent in every snapshot.
 // A file is named only by its attachment's server-made ID, never by anything a request carries.
-import { lstat, mkdir, readFile, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { copyFile, lstat, mkdir, open, readFile, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 
 export const FILE_ID = /^[0-9a-f-]{36}$/;
 export const MAX_FILE = 10 * 1024 * 1024;
@@ -36,11 +38,19 @@ function checked(id) {
   return id;
 }
 
+const missing = (error) => { if (error.code !== 'ENOENT') throw error; };
+// A store in memory hands its bytes out in the pieces a file on disk is read in.
+function* pieces(bytes, start, end, step = 65_536) {
+  for (let at = start; at <= end; at += step) yield bytes.subarray(at, Math.min(at + step, end + 1));
+}
+
 // On disk beside the state file, or in memory for a store without one (tests and walk-throughs).
 export class Files {
   constructor(dir) {
     this.dir = dir;
     this.memory = dir ? null : new Map();
+    // Each stream sending a file right now, and the ID of its file.
+    this.readers = new Map();
   }
 
   path(id, suffix = '') {
@@ -60,18 +70,71 @@ export class Files {
   async get(id) {
     if (typeof id !== 'string' || !FILE_ID.test(id)) return null;
     if (this.memory) return this.memory.get(id) ?? null;
-    try {
-      return await readFile(this.path(id));
-    } catch (error) {
-      if (error.code === 'ENOENT') return null;
-      throw error;
+    return await readFile(this.path(id)).catch(missing) ?? null;
+  }
+
+  // A second file with the same bytes, copied by the system without passing through this process's memory; false when
+  // there is no plain file to copy. A link is not copied through (it is looked at first), and the copy only ever makes a
+  // new file, removed again if the copying fails.
+  async copy(from, to) {
+    if (this.memory) {
+      const bytes = this.memory.get(from);
+      if (bytes) this.memory.set(checked(to), bytes);
+      return !!bytes;
     }
+    if (await this.size(from) === null) return false;
+    return copyFile(this.path(from), this.path(to), constants.COPYFILE_EXCL).then(() => true, (error) => missing(error) ?? false);
+  }
+
+  // The size of a plain file, or null. Nothing is opened, and a link is looked at, not followed.
+  async size(id) {
+    if (typeof id !== 'string' || !FILE_ID.test(id)) return null;
+    if (this.memory) return this.memory.get(id)?.length ?? null;
+    const found = await lstat(this.path(id)).catch(missing);
+    return found?.isFile() ? found.size : null;
+  }
+
+  // A stream of the bytes from `start` to `end` of a file that is `size` long, or null when no such file is there now.
+  // The open itself refuses a link (O_NOFOLLOW), so nothing can be put in the file's place between a check and the open;
+  // a platform without that flag gets an lstat first. What was opened must be a plain file of that size that still has
+  // its name (one removed while it was being opened has none). The stream closes the file however the reading ends.
+  async read(id, size, start, end) {
+    if (typeof id !== 'string' || !FILE_ID.test(id)) return null;
+    if (this.memory) {
+      const bytes = this.memory.get(id);
+      return bytes?.length === size ? this.sending(id, Readable.from(pieces(bytes, start, end), { objectMode: false })) : null;
+    }
+    if (!constants.O_NOFOLLOW && await this.size(id) === null) return null;
+    const handle = await open(this.path(id), constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)).catch((error) => {
+      if (!['ENOENT', 'ELOOP', 'EMLINK'].includes(error.code)) throw error;
+    });
+    if (!handle) return null;
+    let stream;
+    try {
+      const found = await handle.stat();
+      if (found.isFile() && found.nlink && found.size === size) stream = handle.createReadStream({ start, end });
+    } finally {
+      if (!stream) await handle.close();
+    }
+    return stream ? this.sending(id, stream) : null;
+  }
+
+  sending(id, stream) {
+    this.readers.set(stream, id);
+    return stream.once('close', () => this.readers.delete(stream));
+  }
+
+  // A file being sent stops being sent: what is removed is not served a moment longer, and no open descriptor keeps its
+  // bytes on disk after its name is gone.
+  stopSending(id) {
+    for (const [stream, sent] of this.readers) if (id === undefined || sent === id) stream.destroy();
   }
 
   async remove(id) {
     if (typeof id !== 'string' || !FILE_ID.test(id)) return;
-    if (this.memory) return void this.memory.delete(id);
-    await unlink(this.path(id)).catch((error) => { if (error.code !== 'ENOENT') throw error; });
+    if (this.memory) this.memory.delete(id);
+    else await unlink(this.path(id)).catch(missing);
+    this.stopSending(id);
   }
 
   // Removes every file not in `keep`, any write a crash left half done, and anything that is not a plain file: a link or a
@@ -89,7 +152,8 @@ export class Files {
   }
 
   async clear() {
-    if (this.memory) return this.memory.clear();
-    await rm(this.dir, { recursive: true, force: true });
+    if (this.memory) this.memory.clear();
+    else await rm(this.dir, { recursive: true, force: true });
+    this.stopSending();
   }
 }

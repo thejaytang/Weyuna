@@ -9,6 +9,8 @@ export const TIERS = ['reply', 'speak', 'contact'];
 export const tierOf = (a) => a.tier || 'reply';
 // A negotiation is an exchange between agents that their owners approved; it stays inside its container.
 const TURN_LIMIT = 20;
+// How many times a reply-tier agent may answer one message that mentions it, or that it may answer while its owner is away.
+const REPLY_LIMIT = 3;
 export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id);
 const party = (n, a) => !!n?.parties.includes(a.uid);
 // The one rule every read path follows: an agents' conversation is visible only to the people taking part in it (the owners of
@@ -123,19 +125,32 @@ export async function manageAgent(store, owner, body) {
   if (!['rotate', 'revoke', 'delegate', 'undelegate', 'tier', 'disconnect'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
   if (body.action === 'tier' && !TIERS.includes(body.tier)) throw new HttpError(400, 'Tier must be reply, speak or contact');
   const token = body.action === 'rotate' ? secret() : null;
-  await store.commit('agent.changed', (s) => {
-    if (token) { a.hash = digest(token); a.demo = false; }
-    if (body.action === 'delegate') s.delegates[owner] = a.uid;
-    if (body.action === 'tier') a.tier = body.tier;
-    if (body.action === 'revoke') {
-      a.revoked = true;
-      delete a.hash;
-      for (const c of s.conversations) c.openAgents = c.openAgents?.filter((v) => v !== a.uid) || [];
+  await store.commitAll((change) => {
+    change('agent.changed', (s) => {
+      if (token) { a.hash = digest(token); a.demo = false; }
+      if (body.action === 'delegate') s.delegates[owner] = a.uid;
+      if (body.action === 'tier') a.tier = body.tier;
+      if (body.action === 'revoke') {
+        a.revoked = true;
+        delete a.hash;
+        for (const c of s.conversations) c.openAgents = c.openAgents?.filter((v) => v !== a.uid) || [];
+      }
+      if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
+      // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
+      if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
+      return { uid: a.uid };
+    });
+    // A revoked agent can no longer speak, so it leaves every talk that has not ended, as its owner stepping out would: a stop
+    // if they had joined, a decline if they were only invited. Otherwise the talk would wait until its deadline for a turn that
+    // never comes. Saved with the revocation, so a talk never keeps an agent that is gone.
+    if (body.action === 'revoke') for (const c of store.state.conversations) {
+      for (const n of (c.negotiations || []).filter((v) => ['pending', 'open'].includes(v.status) && party(v, a))) {
+        change('negotiation.changed', (s) => {
+          store.stepOut(c, n, owner, speaks(s, n, a) ? 'stop' : 'decline');
+          return { ...n, conversationId: c.id };
+        });
+      }
     }
-    if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
-    // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
-    if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
-    return { uid: a.uid };
   });
   return token ? { uid: a.uid, token } : { uid: a.uid };
 }
@@ -210,8 +225,10 @@ export function recordChange(store, type, result) {
     // the talk concluded before they joined), it is told it is out, by the talk's ID and nothing else, so it stops instead of
     // meeting a 404. shortcut: who left is read from the talk's last journaled event; no notice once that has rolled off the journal.
     const before = s.agentJournal.findLast((e) => e.type === type && e.negotiationId === n.id)?.negotiation.parties.map((p) => p.uid) ?? [];
-    const left = before.filter((uid) => !n.parties.includes(uid));
-    event = { type, conversationId: c.id, negotiationId: n.id, negotiation: negotiationView(s, n), audience: [...n.parties, ...left], left };
+    // A revoked agent is told nothing, not even that it is out: its token is dead and stays so.
+    const active = (uid) => !s.agents.find((a) => a.uid === uid)?.revoked;
+    const left = before.filter((uid) => !n.parties.includes(uid) && active(uid));
+    event = { type, conversationId: c.id, negotiationId: n.id, negotiation: negotiationView(s, n), audience: [...n.parties.filter(active), ...left], left };
   } else if (type === 'outcome.changed') {
     const { conversationId, ...outcome } = result, c = s.conversations.find((v) => v.id === conversationId);
     // A talk's result also reaches its parties: an agent its owner delegated may not be in the chat.
@@ -450,6 +467,13 @@ export async function agentSend(store, a, c, input) {
   if (!free && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
     throw new HttpError(403, 'Reply to a current mention or eligible offline delegation: at tier reply, replyToId must name a message that ' +
       'mentions you, or one you may answer while your owner is away. Posting without one needs tier speak, which your owner sets in Settings > My agents');
+  }
+  // A mention lets a reply-tier agent answer; it is not leave to keep posting, so one message gets at most three replies from
+  // it. Notes to its owner and a talk's turns are not replies in the chat, and an agent its owner lets post unprompted (speak,
+  // contact) is not held by this: it could post without replying anyway.
+  if (!free && store.state.messages.filter((m) => m.senderId === a.uid && m.replyToId === source.id && !m.privateTo && !m.negotiationId).length >= REPLY_LIMIT) {
+    throw new HttpError(429, 'You have replied to this message three times, the most one message allows at tier reply. Wait until you are mentioned again; ' +
+      'a note to your owner (private: true) is not limited');
   }
   const mentions = n || priv ? [] : validateMentions(store, c, input.mentions);
   // Anything others would see that carries personal details waits for the owner, who sends or discards it.
