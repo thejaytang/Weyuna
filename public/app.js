@@ -371,12 +371,13 @@ function formatListTime(iso) {
   return new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric' }).format(date);
 }
 
-function formatFullDate(iso) {
+function formatFullDate(iso, more) {
   return new Intl.DateTimeFormat(language, {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    ...more,
   }).format(new Date(iso));
 }
 
@@ -954,9 +955,11 @@ function bindVoice() {
 const OUTCOME_LABELS = { decision: 'Decision', plan: 'Plan', task: 'Task' };
 const personName = (uid) => userById(uid)?.name || uid;
 // How a result is told to me on screen, and in a copy that others read: there everyone goes by full name and times say the year and zone.
-const toMe = { get me() { return app.data.currentUserId; }, name: (uid) => actorName(uid), time: (iso) => formatMoment(iso), due: (iso) => formatFullDate(iso) };
-const formatExact = (iso) => new Intl.DateTimeFormat(language, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).format(new Date(iso));
-const toAnyone = { me: null, time: formatExact, due: formatExact, name: (uid) => {
+// When a result happens says its weekday: an agent that wrote the wrong date beside "Friday" is caught by whoever confirms.
+const DUE = { weekday: 'short' };
+const toMe = { get me() { return app.data.currentUserId; }, name: (uid) => actorName(uid), time: (iso) => formatMoment(iso), due: (iso) => formatFullDate(iso, DUE) };
+const formatExact = (iso, more) => new Intl.DateTimeFormat(language, { ...more, year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).format(new Date(iso));
+const toAnyone = { me: null, time: formatExact, due: (iso) => formatExact(iso, DUE), name: (uid) => {
   const owner = userById(uid)?.ownerUid;
   return owner ? t("{owner}'s {name}", { owner: personName(owner), name: personName(uid) }) : personName(uid);
 } };
