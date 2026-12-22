@@ -169,7 +169,8 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
     await step(`an agent's ${body.action}`, () => manageAgent(store, 'sora', { uid: 'sora/kit', ...body }), { exactly: aroundSora, nothing: body.action === 'rotate' });
   }
   await step('a request to join a group', () => as('sora', () => store.setAccess('chat-trip', { openAgents: ['sora/kit'] })), { exactly: TRIP });
-  await step('the group\'s owner lets it in', () => as('ava', () => store.answerRequest('chat-trip', { uid: 'sora/kit', decision: 'accept' })), { exactly: TRIP });
+  const { types: came } = await step('the group\'s owner lets it in', () => as('ava', () => store.answerRequest('chat-trip', { uid: 'sora/kit', decision: 'accept' })), { exactly: TRIP });
+  assert.deepEqual([store.state.messages.at(-1).system, came.ava, came.sora], [{ kind: 'reads', uid: 'sora/kit' }, ['refresh'], ['refresh']]);
   await step('who may be answered for', () => as('ava', () => store.setAccess('chat-studio', { allowDelegatedReplies: true })), { exactly: STUDIO });
   // An owner takes an agent out: the chat gets the change and the line it leaves in one event, and nothing rings for it.
   const { types: gone } = await step('an agent taken out of a chat leaves a line there', () => as('mia', () => store.setAccess('chat-studio', { openAgents: ['mia/dots'] })), { exactly: STUDIO });

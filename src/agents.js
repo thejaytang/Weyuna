@@ -159,7 +159,7 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
       if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
       return { uid: a.uid };
     });
-    for (const c of open) change('message.created', () => store.leftLine(c, a));
+    for (const c of open) change('message.created', () => store.accessLine(c, a, 'left'));
     // A revoked agent can no longer speak, so it leaves every talk that has not ended, as its owner stepping out would: a stop
     // if they had joined, a decline if they were only invited. Otherwise the talk would wait until its deadline for a turn that
     // never comes. Saved with the revocation, so a talk never keeps an agent that is gone.
@@ -687,6 +687,7 @@ export async function openDirect(store, a, input) {
       st.conversations.unshift(c);
     }
     status = requestJoin(c, a, note.trim());
+    if (status === 'pending') store.bump(c, peer.id);
     return { conversationId: c.id, audience: [a.uid] };
   });
   return { conversationId: c.id, status };

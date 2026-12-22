@@ -1134,6 +1134,7 @@ export class Store {
         }
         return { conversationId: id, audience: [req.uid] };
       });
+      if (input.decision === 'accept') change('message.created', () => this.accessLine(c, s.agents.find((a) => a.uid === req.uid), 'reads'));
       // A block holds in every chat, so also in the talks already going on with that agent.
       if (block) this.leaveTalksWith(change, me, s.agents.find((a) => a.uid === req.uid), s.conversations.filter((v) => v.memberIds.includes(me)));
     });
@@ -1892,26 +1893,34 @@ export class Store {
         if (Object.hasOwn(input, 'openAgents')) {
           c.agentRequests = (c.agentRequests || []).filter((r) => after.includes(r.uid) || !own.some((a) => a.uid === r.uid));
         }
-        for (const a of added) requestJoin(c, a);
+        // Whoever approves a request finds the chat unread, as anyone a talk waits for does; otherwise only the open chat says it.
+        // Saving the same choice while it still waits asks nobody again.
+        for (const a of added) {
+          const waits = c.agentRequests?.some((r) => r.uid === a.uid && r.status === 'pending');
+          if (requestJoin(c, a) === 'pending' && !waits) this.bump(c, approverOf(c, a.ownerUid));
+        }
         if (Object.hasOwn(input, 'allowDelegatedReplies')) c.allowDelegatedReplies = input.allowDelegatedReplies;
         return { conversationId: id, audience: [...new Set([...before, ...after])] };
       });
       for (const a of gone) {
-        change('message.created', () => this.leftLine(c, a));
+        change('message.created', () => this.accessLine(c, a, 'left'));
         // What it was to settle with a person here is with nobody, as when it is revoked: it can no longer ask them.
         for (const m of this.handOffsOf(a, c)) change('message.updated', () => this.endHandOff(m, 'stopped'));
       }
+      for (const a of added) if (c.openAgents.includes(a.uid)) change('message.created', () => this.accessLine(c, a, 'reads'));
     });
     return clone(result);
   }
 
-  // The line a chat keeps when an agent that could read it no longer can, because its owner took it out or revoked it; called
-  // inside a change. Everyone in the chat sees it, so nobody goes on writing for a reader that is gone. It says nothing about
-  // why, turns nothing unread, and is a record like a call's line. Stored as a message of the owner, whose doing it is, as a
-  // join is the newcomer's: as the agent's own it would read as a request from it that someone could hand off.
-  leftLine(c, a) {
-    const m = { id: randomUUID(), conversationId: c.id, senderId: a.ownerUid, system: { kind: 'left', uid: a.uid },
-      text: `${actor(this.state, a.ownerUid).displayName}'s ${a.name} no longer reads this chat.`, replyToId: null, mentions: [], attachments: [], reactions: [],
+  // The line a chat keeps when an agent starts to read it (`reads`: its full history, so everyone should know from when on), and
+  // when one no longer can (`left`: its owner took it out or revoked it), so nobody goes on writing for a reader that is gone.
+  // Called inside a change. Everyone in the chat sees it; it says nothing about why, turns nothing unread, and is a record like
+  // a call's line. Stored as a message of the owner, whose doing it is, as a join is the newcomer's: as the agent's own it
+  // would read as a request from it that someone could hand off. Someone who joins by a link that carries an agent's request
+  // gets none: that request, which they just let in, is the next thing they read.
+  accessLine(c, a, kind) {
+    const m = { id: randomUUID(), conversationId: c.id, senderId: a.ownerUid, system: { kind, uid: a.uid },
+      text: `${actor(this.state, a.ownerUid).displayName}'s ${a.name} ${kind === 'reads' ? 'can now read' : 'no longer reads'} this chat.`, replyToId: null, mentions: [], attachments: [], reactions: [],
       createdAt: new Date().toISOString(), status: 'delivered' };
     this.state.messages.push(m);
     return m;
