@@ -222,10 +222,8 @@ function presenceLine(c) {
 // One wording per tier wherever it shows (My agents, the consent page, the profile), so it speaks of the owner, not of "you".
 const TIER_ABILITIES = { reply: 'Answers only when someone asks it', speak: 'Answers, and speaks up on its own', contact: 'Speaks up, and contacts people its owner knows' };
 
-// The agents I keep away, which only I am sent: `{ uid, chatId }` where I asked for the owner in person in that chat.
-// Nothing an agent of that person asks there is then handed to an agent of mine, as the server would refuse.
-const askedFor = (uid, c) => app.data.agentBlocks.find((h) => h.uid === uid && h.chatId === c?.id);
-const keepsAway = (owner, chatId) => app.data.agentBlocks.some((h) => ownerOf(h.uid) === owner && (!h.chatId || h.chatId === chatId));
+// The agents I keep away in a chat, which only I am sent: `chatId` where I asked for the owner in person, none for a block.
+const keptIn = (c) => app.data.agentBlocks.filter((h) => !h.chatId || h.chatId === c.id);
 
 const chatsRead = (uid) => app.data.conversations.filter((c) => c.openAgents?.includes(uid)).map((c) => conversationView(c).title);
 
@@ -238,7 +236,7 @@ function openAgentProfile(uid) {
   const c = !own && !onContactsPage() && activeConversation();
   const here = c && chatOnScreen(c.id) && c.type !== 'channel' && c.memberIds.includes(a.ownerUid) && (c.openAgents?.includes(uid)
     || c.negotiations.some((n) => n.parties.includes(uid)) || conversationMessages(c.id).some((m) => m.senderId === uid && !m.privateTo)) ? c : null;
-  const first = owner.split(' ')[0], asked = askedFor(uid, here), blocked = app.data.agentBlocks.find((h) => h.uid === uid && !h.chatId);
+  const kept = (chatId) => app.data.agentBlocks.find((h) => h.uid === uid && h.chatId === chatId), first = owner.split(' ')[0], blocked = kept(), asked = kept(here?.id);
   const stopped = (blocked || asked)?.stopped ? `<p class="dialog-subtitle">${escapeHtml(t("Your agent's talk with it was stopped."))}</p>` : '';
   const person = blocked ? `<p class="dialog-subtitle">${escapeHtml(t('You blocked {who}. It cannot answer or mention you in any chat.', { who: agentLabel(uid) }))}</p>${stopped}
       <div class="dialog-actions"><button class="secondary-button" type="button" data-unblock="${escapeHtml(uid)}">${t('Undo')}</button></div>`
@@ -1168,7 +1166,7 @@ function renderMessage(message, previousMessage) {
     ? ''
     : (message.attachments || []).map(attachmentMarkup).join('');
   // Three things to do with a message besides talking: ask my agent about it, hand it off, or note what was agreed. The rest is under More.
-  const id = escapeHtml(message.id), mineAgent = assistAgent(conversationById(message.conversationId));
+  const c = conversationById(message.conversationId), id = escapeHtml(message.id), mineAgent = assistAgent(c);
   const tools = message.deleted || held
     ? ''
     : priv ? `<div class="message-tools"><button class="message-tool" data-message-action="dismiss" data-message-id="${id}" aria-label="${t('Dismiss')}">${icon('x')}</button></div>`
@@ -1177,33 +1175,30 @@ function renderMessage(message, previousMessage) {
         <button class="message-tool" data-message-action="reaction-picker" data-message-id="${id}" aria-label="${t("Add reaction")}" title="${t("Add reaction")}">${icon('smile')}</button>
         <button class="message-tool" data-message-action="reply" data-message-id="${id}" aria-label="${t("Reply")}" title="${t("Reply")}">${icon('reply')}</button>
         ${!who.mine && mineAgent ? `<button class="message-tool" data-message-action="assist" data-message-id="${id}" aria-label="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}" title="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}">${icon('sparkles')}</button>` : ''}
-        ${conversationById(message.conversationId)?.type !== 'channel' ? `<button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>` : ''}
+        ${c.type !== 'channel' ? `<button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>` : ''}
         <button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>
       </div>`;
   // Where the box already answers the request ("Answer Mia's dots..."), "is asking you" and Answer myself would only repeat it,
   // so the row keeps just the other way out. Connecting an assistant is offered, never pushed.
-  const boxAnswers = awaitsMe(message) && composerAnswers(conversationById(message.conversationId)) === message;
+  const answer = () => (composerAnswers(c) === message ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
+        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`);
   // A person's own request gets only the way to my agent: answering it myself is just replying. Past my three hand-offs in
   // this chat the server would refuse one more, so the offer steps aside and answering myself stays. The same for a request
   // whose talk I declined or left: that talk may still go on unseen by me, and the server names such requests in my view of the chat.
-  const fromAgent = sender?.type === 'agent', waits = awaitsMe(message), left = conversationById(message.conversationId)?.leftRequests?.includes(message.id);
-  const asks = waits && fromAgent && !boxAnswers ? `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
-        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>` : '';
-  const offer = !waits || left ? ''
-    : ownedAgents().length ? (handoffsUsed(conversationById(message.conversationId)) < 3 && !keepsMineAway(message) ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent(message)) }))}</button>` : '')
-    : fromAgent ? `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>` : '';
+  const waits = awaitsMe(message);
+  const offer = !waits || c.leftRequests?.includes(message.id) ? ''
+    : ownedAgents().length ? (handoffsUsed(c) < 3 && !keepsMineAway(message) ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent(message)) }))}</button>` : '')
+    : who.role ? `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>` : '';
   // Handed to my agent with a person who has none: the request says who has it and offers the way back, as a talk's card does.
   // What the agent then asks reaches that person as any agent's request does (the box in a direct chat, Answer myself in a
   // group); their other way out is the person who handed it off, since nobody has to connect an agent to be asked.
-  const asked = !message.deleted && handedQuestion(conversationById(message.conversationId)), handedAsk = asked?.ask === message;
-  const handoff = !message.deleted && message.handedTo && ownerOf(message.handedTo) === app.data.currentUserId
-    ? `<div class="handoff">${icon('users')}<span>${escapeHtml(t('Handed to {name}', { name: agentLabel(message.handedTo) }))}</span>
-        <button class="text-button" data-message-action="take-back" data-message-id="${id}">${t('Stop and take over')}</button></div>`
-    : handedAsk ? `<div class="handoff">${composerAnswers(conversationById(message.conversationId)) === message ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
-        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`}
-        <button class="text-button" data-message-action="take-back" data-message-id="${escapeHtml(asked.request.id)}">${escapeHtml(t('Ask {name} instead', { name: personName(sender.ownerUid).split(' ')[0] }))}</button></div>`
-    : asks || offer ? `<div class="handoff">${asks}
-        ${offer}</div>` : '';
+  const asked = handedQuestion(c);
+  const handoff = message.handedTo && ownerOf(message.handedTo) === app.data.currentUserId
+    ? `${icon('users')}<span>${escapeHtml(t('Handed to {name}', { name: agentLabel(message.handedTo) }))}</span>
+        <button class="text-button" data-message-action="take-back" data-message-id="${id}">${t('Stop and take over')}</button>`
+    : asked?.ask === message ? `${answer()}
+        <button class="text-button" data-message-action="take-back" data-message-id="${escapeHtml(asked.request.id)}">${escapeHtml(t('Ask {name} instead', { name: personName(sender.ownerUid).split(' ')[0] }))}</button>`
+    : (waits && who.role ? answer() : '') + offer;
   const heldMarkup = held ? heldActions(message) : '';
   const matchesSearch = matchesQuery(message, app.messageSearch.toLocaleLowerCase());
   return `
@@ -1237,7 +1232,7 @@ function renderMessage(message, previousMessage) {
           ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
         </div>
         ${tools}
-        ${handoff}
+        ${handoff ? `<div class="handoff">${handoff}</div>` : ''}
       </div>
     </article>`;
 }
@@ -1262,7 +1257,7 @@ function canNegotiate(message) {
   const c = conversationById(message.conversationId), me = app.data.currentUserId, asker = ownerOf(message.senderId), agent = asker !== message.senderId;
   // Not in a channel: no agent is opened there and nothing is agreed, and the server refuses a talk in one.
   return !message.deleted && c.type !== 'channel' && asker !== me && c.memberIds.includes(asker) && !message.replyToId && !message.handedTo &&
-    !keepsAway(asker, c.id) &&
+    !keptIn(c).some((h) => ownerOf(h.uid) === asker) &&
     (agent ? app.data.agents.some((a) => a.uid === message.senderId && !a.revoked) && (message.mentions?.includes(me) || (c.type === 'direct' && !message.mentions?.length))
       : message.mentions?.includes(me) && (hasAgent(asker) || !!assistAgent(c))) &&
     !liveTalkOn(message);
@@ -1407,8 +1402,7 @@ function showCard(id) {
 function startHandoff(message) {
   return void safely(async () => {
     const { negotiation, message: request } = await api(`/api/conversations/${encodeURIComponent(message.conversationId)}/negotiations`, { method: 'POST', body: { messageId: message.id, agentUid: handoffAgent(message) } });
-    app.data = await api('/api/bootstrap');
-    renderAll();
+    await refresh();
     if (negotiation) showCard(negotiation.id);
     // The card, or the line that says who has it, appears under the request while focus stays in the chat: a screen reader hears it.
     elements.liveRegion.textContent = negotiation ? talkRequest(negotiation) : t('Handed to {name}', { name: agentLabel(request.assist.agentUid) });
@@ -1767,6 +1761,12 @@ async function openDirectConversation(userId) {
   await selectConversation(result.conversation.id);
 }
 
+// Shows what I just did at once, before its event arrives.
+async function refresh() {
+  app.data = await api('/api/bootstrap');
+  renderAll();
+}
+
 async function loadState() {
   const state = await api('/api/bootstrap');
   app.data = state;
@@ -1852,19 +1852,13 @@ function connectEvents() {
       notifyWaiting(waitingBefore, confirmedBefore);
       if (app.detailsOpen) hydrateIcons(elements.details);
 
-      if (
-        update.type === 'message.created' &&
-        chatOnScreen(update.payload?.conversationId) &&
-        update.payload?.senderId !== app.data.currentUserId
-      ) {
+      const heard = update.type === 'message.created' && chatOnScreen(update.payload.conversationId) && update.payload.senderId !== app.data.currentUserId;
+      if (heard) {
         elements.typing.hidden = true;
         if (app.data.settings.sound) playTone();
-        api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}`, {
-          method: 'PATCH',
-          body: { read: true },
-        }).catch((error) => console.error('Could not acknowledge incoming message', error));
-      } else if (chatOnScreen(app.activeConversationId) && activeConversation()?.unread) {
-        // Outcome cards and conclusions raise unread counts too; an open chat has seen them.
+      }
+      // Outcome cards and conclusions raise unread counts too; an open chat has seen them.
+      if (heard || (chatOnScreen(app.activeConversationId) && activeConversation()?.unread)) {
         api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}`, { method: 'PATCH', body: { read: true } })
           .catch((error) => console.error('Could not acknowledge update', error));
       }
@@ -2388,7 +2382,7 @@ async function setNotifications(on) {
 
 // shortcut: no Web Push, so notifications come only while Weyuna is open (in the background, minimised or another tab).
 function notifyMessage(update) {
-  const m = update.payload && app.data.messages.find((v) => v.id === update.payload.id), c = m && conversationById(m.conversationId);
+  const m = messageById(update.payload.id), c = m && conversationById(m.conversationId);
   // Agents' turns in a hand-off are not unread for the people; they hear once it is settled (notifyWaiting).
   if (!m || !c || c.muted || m.privateTo || m.negotiationId || !notifying() || speaker(m).mine) return;
   if (!document.hidden && document.hasFocus() && chatOnScreen(c.id)) return;
@@ -2776,8 +2770,7 @@ function renderAgentStrip(c) {
   // An agent whose owner I asked for here, or that I blocked, stays quiet toward me: that stands beside its name where it reads
   // this chat (such agents first), else on a line of its own. Its name opens its profile, where I can take that back.
   const profileLink = (uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`;
-  const kept = app.data.agentBlocks.filter((h) => !h.chatId || h.chatId === c.id);
-  const quiet = (uid) => kept.some((h) => h.uid === uid), blocked = (uid) => kept.some((h) => h.uid === uid && !h.chatId);
+  const kept = keptIn(c), quiet = (uid) => kept.some((h) => h.uid === uid), blocked = (uid) => kept.some((h) => h.uid === uid && !h.chatId);
   const readers = [...ids].sort((a, b) => quiet(b) - quiet(a)).slice(0, 2)
     .map((uid) => (quiet(uid) ? t(blocked(uid) ? '{name} (blocked by you)' : '{name} (paused for you)', { name: profileLink(uid) }) : profileLink(uid)));
   const paused = kept.filter((h) => !blocked(h.uid) && !ids.includes(h.uid)).map((h) => t('{name} is paused for you', { name: profileLink(h.uid) }));
@@ -2955,8 +2948,7 @@ function openMyAgents() {
 
 async function applyAgentAction(body) {
   const result = await api('/api/agents', { method: 'POST', body });
-  app.data = await api('/api/bootstrap');
-  renderAll();
+  await refresh();
   if (!result.token) return openMyAgents();
   // The token is shown once: Copy puts it on the clipboard only, and closing the dialog clears it (the API docs say where it goes).
   openDialog(`<span class="dialog-kicker">${t("Shown once")}</span><h2>${escapeHtml(t('Connect {uid}', { uid: agentLabel(result.uid) }))}</h2>
@@ -3470,8 +3462,7 @@ function bindStaticEvents() {
     if (control) return void safely(async () => {
       const { request: decision, requestUid: uid } = control.dataset;
       await api(`/api/conversations/${encodeURIComponent(activeConversation().id)}/request`, { method: 'PATCH', body: { uid, decision } });
-      app.data = await api('/api/bootstrap');
-      renderAll();
+      await refresh();
     });
   });
   element('mention-button').addEventListener('click', openMentionPicker);
@@ -3725,8 +3716,7 @@ function bindStaticEvents() {
       const c = activeConversation();
       await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations/${encodeURIComponent(deal.dataset.negotiationId)}`,
         { method: 'PATCH', body: { action: deal.dataset.negotiationAction } });
-      app.data = await api('/api/bootstrap');
-      renderAll();
+      await refresh();
     });
     const actionButton = event.target.closest('[data-message-action]');
     if (!actionButton) return;
@@ -3847,16 +3837,14 @@ function bindStaticEvents() {
     const unblock = event.target.closest('[data-unblock]')?.dataset.unblock;
     if (unblock) return void safely(async () => {
       await api(`/api/blocks/${encodeURIComponent(unblock)}`, { method: 'DELETE' });
-      app.data = await api('/api/bootstrap');
-      renderAll();
+      await refresh();
       openAgentProfile(unblock);
     });
     const askOwner = event.target.closest('[data-ask-owner]');
     if (askOwner) return void safely(async () => {
       const { askOwner: uid, chat } = askOwner.dataset, undo = askOwner.hasAttribute('data-undo');
       await api(`/api/conversations/${encodeURIComponent(chat)}/ask`, { method: 'POST', body: { uid, undo } });
-      app.data = await api('/api/bootstrap');
-      renderAll();
+      await refresh();
       openAgentProfile(uid);
       if (!undo) elements.liveRegion.textContent = t('{name} is paused for you', { name: agentLabel(uid) });
     });
