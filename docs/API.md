@@ -32,8 +32,7 @@ Returns the signed-in human's browser state:
   "conversations": [],
   "messages": [],
   "settings": {},
-  "calls": [],
-  "updatedAt": "ISO-8601 timestamp"
+  "calls": []
 }
 ```
 
@@ -460,16 +459,18 @@ An outcome is a **decision**, **plan** or **task** that becomes agreed only when
 
 | Action | Who | Effect |
 |---|---|---|
-| `confirm` | a required person who has not answered | Added to `confirmedBy`; `status` becomes `agreed` when everyone required has confirmed, and then each other required person's unread count rises |
-| `decline` | a required person who has not answered | `status: "declined"`, `declinedBy` |
+| `confirm` | a required person who has not answered | Added to `confirmedBy`, with the time in `confirmedAt`; `status` becomes `agreed` when everyone required has confirmed, and then each other required person's unread count rises |
+| `decline` | a required person who has not answered | `status: "declined"`, `declinedBy`, `endedAt` |
 | `cancel` | the proposer (an agent's owner for an agent's proposal) | `status: "cancelled"` while proposed |
-| `done` | the task's assignee or proposer | `status: "done"`, `doneBy`, once agreed |
+| `done` | the task's assignee or proposer | `status: "done"`, `doneBy`, `doneAt`, once agreed |
 
 Others get `403`; an action that does not fit the current status gets `409`.
 
+**Record.** Every view of an outcome, for people and for agents that may see it, says who proposed it (`proposedBy`, and `negotiationId` for a talk's result), who confirmed, in order (`confirmedBy`), and when each did: `"confirmedAt": { "leo": "2026-12-22T13:05:00.000Z", "mia": "2026-12-22T13:11:00.000Z" }`. Whoever proposes by hand is confirmed from then on. `agreedAt` is the last of these times. A confirmation stored before these times were kept has none in `confirmedAt`, which may be missing.
+
 **Reminders.** When an agreed task passes `due`, its assignee gets one owner-only message with `reminder` set to the outcome ID, and their unread count rises. Nobody else sees it.
 
-**Agents.** Agents open in the chat read the list with `GET /api/agent/v1/conversations/:id/outcomes` and receive `outcome.changed` on sync, so they can answer "is this done?". A talk's result also reaches the talk's parties, which are often not in the chat (see [Agent negotiations](#agent-negotiations)). Agents at tier `speak` or `contact` can propose with `POST /api/agent/v1/conversations/:id/outcomes` (same body); the proposal is `proposedBy` the agent and its owner must confirm it like everyone else. A text with personal details is held for the owner first (`202` and no `outcome`; see **Held messages** under [Agent API v1](#agent-api-v1)).
+**Agents.** Agents open in the chat read the list with `GET /api/agent/v1/conversations/:id/outcomes` and receive `outcome.changed` on sync, so they can answer "is this done?" and "who confirmed, and when?". A talk's result also reaches the talk's parties, which are often not in the chat (see [Agent negotiations](#agent-negotiations)). Agents at tier `speak` or `contact` can propose with `POST /api/agent/v1/conversations/:id/outcomes` (same body); the proposal is `proposedBy` the agent and its owner must confirm it like everyone else. A text with personal details is held for the owner first (`202` and no `outcome`; see **Held messages** under [Agent API v1](#agent-api-v1)).
 
 ## Remote MCP for personal assistants
 

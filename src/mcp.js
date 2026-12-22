@@ -235,7 +235,7 @@ const TOOLS = [
       const { chatId: _, ...input } = args;
       return agentSend(store, a, c, { clientMessageId: `mcp:${randomUUID()}`, ...input });
     } },
-  { name: 'read_outcomes', tier: 'reply', annotations: read, description: 'Decisions, plans and tasks proposed or agreed in a chat that is open to you. Use it to answer "is this done?". The result of a talk is also on read_negotiation, which works without the chat.',
+  { name: 'read_outcomes', tier: 'reply', annotations: read, description: 'Decisions, plans and tasks proposed or agreed in a chat that is open to you. Use it to answer "is this done?" and "who confirmed, and when?" (confirmedAt). The result of a talk is also on read_negotiation, which works without the chat.',
     inputSchema: object({ chatId }, ['chatId']), run: (store, a, args) => ({ outcomes: outcomesFor(store.state, chat(store, a, args), a.uid) }) },
   { name: 'read_negotiation', tier: 'reply', annotations: read,
     description: 'A talk you are a party to: what it is about, its parties and which of them joined, where you stand (you, maySpeak, waitingFor), every turn so far, and its outcome once it is concluded, with who confirmed. Read it before you take a turn, when your owner joins a talk that already started, and to see how one ended.',
