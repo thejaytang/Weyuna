@@ -62,4 +62,5 @@ test('check_inbox saves the state only when it returned events; after a restart 
   const restarted = await serve(t, again);
   const after = await restarted.inbox(token);
   assert.deepEqual([after.waiting.length, after.otherUpdates], [0, 0]);
+  await again.writeQueue; // the token's first use after the restart is being saved; the folder must not go meanwhile
 });
