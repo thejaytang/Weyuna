@@ -1224,9 +1224,7 @@ export class Store {
       const waiting = o.required.filter((uid) => !this.humanAccounts.has(uid) && !o.confirmedBy.includes(uid));
       if (o.status !== 'proposed' || !waiting.length) return;
       this.commit('outcome.changed', () => {
-        o.confirmedBy.push(...waiting);
-        negotiationOf(c, o.negotiationId)?.confirmedBy.push(...waiting);
-        if (o.required.every((uid) => o.confirmedBy.includes(uid))) this.agree(c, o, waiting);
+        this.confirm(c, o, waiting);
         return { ...o, conversationId: c.id };
       }).catch((e) => console.error('Demo confirm:', e));
     }, this.replyDelay * 2).unref();
@@ -1419,8 +1417,9 @@ export class Store {
       throw new HttpError(429, `${agent ? 'Three' : 'Twenty'} proposals from you still wait for answers in this chat; propose more once people answer`);
     }
     return this.commit('outcome.changed', () => {
+      const at = new Date().toISOString();
       const o = { id: randomUUID(), kind: input.kind, text, sourceId: source.id, proposedBy: agent?.uid ?? proposer, required,
-        confirmedBy: agent ? [] : [proposer], status: 'proposed', at: new Date().toISOString(),
+        confirmedBy: agent ? [] : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, status: 'proposed', at,
         ...(assignee ? { assignee } : {}), ...(input.due != null ? { due: new Date(input.due).toISOString() } : {}) };
       (c.outcomes ||= []).push(o);
       for (const uid of required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);
@@ -1441,11 +1440,7 @@ export class Store {
     }
     const result = await this.commit('outcome.changed', () => {
       const now = new Date().toISOString();
-      if (input.action === 'confirm') {
-        o.confirmedBy.push(me);
-        negotiationOf(c, o.negotiationId)?.confirmedBy.push(me);
-        if (o.required.every((uid) => o.confirmedBy.includes(uid))) this.agree(c, o, [me]);
-      }
+      if (input.action === 'confirm') this.confirm(c, o, [me], now);
       if (input.action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
       if (input.action === 'cancel') Object.assign(o, { status: 'cancelled', endedAt: now });
       if (input.action === 'done') Object.assign(o, { status: 'done', doneBy: me, doneAt: now });
@@ -1455,11 +1450,16 @@ export class Store {
     return result;
   }
 
+  // `confirmedAt` says when each person confirmed; results stored before it have none for whoever confirmed until then.
   // The last confirm settles it. Everyone who confirmed before it has moved on, so the chat is marked unread for them,
   // the same way a proposal reached them: otherwise nobody tells them it is settled.
-  agree(c, o, closers) {
-    Object.assign(o, { status: 'agreed', agreedAt: new Date().toISOString() });
-    for (const uid of o.required) if (!closers.includes(uid)) this.bump(c, uid);
+  confirm(c, o, people, now = new Date().toISOString()) {
+    o.confirmedBy.push(...people);
+    o.confirmedAt = { ...o.confirmedAt, ...Object.fromEntries(people.map((uid) => [uid, now])) };
+    negotiationOf(c, o.negotiationId)?.confirmedBy.push(...people);
+    if (!o.required.every((uid) => o.confirmedBy.includes(uid))) return;
+    Object.assign(o, { status: 'agreed', agreedAt: now });
+    for (const uid of o.required) if (!people.includes(uid)) this.bump(c, uid);
   }
 
   // An agreed task past its due time gets one owner-only reminder for the person it is assigned to.
