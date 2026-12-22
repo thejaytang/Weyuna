@@ -53,9 +53,8 @@ const iconPaths = {
 };
 
 function icon(name, className = '') {
-  const path = iconPaths[name] || iconPaths.info;
   const classAttribute = className ? ` class="${className}"` : '';
-  return `<svg${classAttribute} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+  return `<svg${classAttribute} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]}</svg>`;
 }
 
 function hydrateIcons(root = document) {
@@ -336,13 +335,13 @@ function conversationView(conversation) {
   };
 }
 
-function avatarMarkup(view, extraClass = '') {
+function avatarMarkup(view) {
   const initials = escapeHtml(view.avatar || view.initials || view.name?.slice(0, 2) || '?');
   const color = safeColor(view.color);
   const online = view.online ? '<span class="avatar-online"></span>' : '';
   const round = view.round ? ' round' : '';
   // Initials only repeat the name beside them, so screen readers skip them.
-  return `<span class="avatar${round} ${extraClass}" style="--avatar-color:${color};color:${avatarInk(color)}" aria-hidden="true">${initials}${online}</span>`;
+  return `<span class="avatar${round}" style="--avatar-color:${color};color:${avatarInk(color)}" aria-hidden="true">${initials}${online}</span>`;
 }
 
 function formatNumber(value) {
@@ -1690,7 +1689,7 @@ function renderAll({ scroll = false } = {}) {
   hydrateIcons();
 }
 
-async function selectConversation(conversationId, { messageId = null, scroll = true } = {}) {
+async function selectConversation(conversationId, { messageId = null } = {}) {
   const conversation = conversationById(conversationId);
   if (!conversation) return;
   if (onContactsPage()) navigateWorkspace('');
@@ -1715,7 +1714,7 @@ async function selectConversation(conversationId, { messageId = null, scroll = t
   app.catchup = conversation.unread > 0 && fresh && conversation.type !== 'channel' ? { conversationId, since, count: fresh } : null;
   conversation.unread = 0;
   conversation.archived = false;
-  renderAll({ scroll });
+  renderAll({ scroll: true });
   resizeComposer(); // now that the box is on screen, it can be measured
   // On a phone the list goes away, with the row that had focus.
   const from = document.activeElement;

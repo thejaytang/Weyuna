@@ -5,7 +5,7 @@ import { HttpError } from './store.js';
 import { accessible, actor, agentConversation, agentSend, concludeNegotiation, delta, digest, forOwner, history, liveTalks, manageAgent, openDirect,
   outcomesFor, participants, readNegotiation, secret, summary, tierOf, inviteWithRequest } from './agents.js';
 
-export const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
+const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
 // 2026-07-28 has no handshake: each request names its version, in a header and in its _meta. The revisions before it open
 // with initialize, and only they can be agreed on there.
 const MODERN = VERSIONS[0], HANDSHAKE = VERSIONS.slice(1), META = 'io.modelcontextprotocol/';

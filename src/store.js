@@ -1164,14 +1164,14 @@ export class Store {
     }
     // Asked already, or blocked: the agent is kept away as it is.
     if (keptAway(s, me, a, c)) return;
-    const noteId = randomUUID(), now = new Date().toISOString(), name = actor(s, me).displayName;
+    const noteId = randomUUID(), name = actor(s, me).displayName;
     await this.commitAll((change) => {
       change('block.changed', () => {
-        (s.agentBlocks ||= {})[me] = [...keptBy(s, me), { uid: a.uid, chatId: c.id, at: now, noteId }];
+        (s.agentBlocks ||= {})[me] = [...keptBy(s, me), { uid: a.uid, chatId: c.id, noteId }];
         return { by: me };
       });
       // In the owner's language, as the note that a talk came back to them is.
-      change('message.created', () => this.note(c, a.ownerUid, { id: noteId, senderId: a.uid, asked: me, createdAt: now,
+      change('message.created', () => this.note(c, a.ownerUid, { id: noteId, senderId: a.uid, asked: me,
         text: this.setting(a.ownerUid, 'language') === 'zh-CN' ? `${name} 想找你本人。在你亲自在这个聊天里发言之前，我不会在这里回复或提到 ${name}。`
           : `${name} asked for you in person. Until you write in this chat yourself, I will not answer or mention ${name} here.` }, true));
       this.leaveTalksWith(change, me, a, [c]);
