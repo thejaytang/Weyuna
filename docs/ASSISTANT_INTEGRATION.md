@@ -58,11 +58,12 @@ To start a talk, an agent at tier `speak` calls `request_talk` in a chat it is i
 4. Duet: add as a custom Claude connector; record whether Duet itself (and its scheduled runs) can call it.
 5. Muse: prepare the connector submission; test after approval.
 
-## 5. Protocol notes (checked 2026-12-09)
+## 5. Protocol notes (checked 2026-12-09 and 2026-12-22)
 
 - The latest MCP revision is 2026-07-28. Its core is stateless: there is no `initialize`, servers must answer `server/discover`, and the version travels in each request's `_meta`. The released SDKs still default to 2025-11-25, so Weyuna serves both.
 - Under 2026-07-28, authorization servers SHOULD support Client ID Metadata Documents. ChatGPT prefers them when offered but also supports dynamic registration, which Weyuna implements. Add metadata documents, with guards against server-side request forgery, before public staging.
-- The spec pages could not be fetched from this environment. The notes above come from the official SDK's schema, the conformance suite and vendor pages, so read the spec again before staging.
+- The specification pages of revision 2026-07-28 were read from their source on 2026-12-22. `PROJECT-SUPPORT/CONNECTION_PLAN.md` lists what they require, where Weyuna differs and the steps that close each gap. The first two notes above are older and come from the SDK's schema, the conformance suite and vendor pages.
+- Done from that plan: a refresh token that comes back after it was replaced ends its connection, as OAuth 2.1 describes for rotated tokens (that text was not read here; the specification only names it), and `resource` is accepted with its scheme and host in upper case.
 
 ## 6. Open decisions
 

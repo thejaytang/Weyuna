@@ -198,7 +198,11 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
   const { result: grant } = await step('the app connects', () => exchange({ grant_type: 'authorization_code', code: kitCode, code_verifier: verifier }), { exactly: ['sora'] });
   await step('and renews', () => exchange({ grant_type: 'refresh_token', refresh_token: grant.refresh_token }), { exactly: [], nothing: true });
   // Mia shares a chat with everyone: Product Studio holds all but Sora, and Alpine Weekend holds Sora.
-  await step('connecting a scripted agent ends its script', () => code('mia', 'mia/duvet'), { exactly: PEOPLE });
+  const { result: duvetCode } = await step('connecting a scripted agent ends its script', () => code('mia', 'mia/duvet'), { exactly: PEOPLE });
+  // A refresh token that comes back after it was replaced ends its connection, which only its owner lists.
+  const first = await exchange({ grant_type: 'authorization_code', code: duvetCode, code_verifier: verifier });
+  await exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token });
+  await step('a used refresh token comes back', () => exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token }).catch((error) => error), { exactly: ['mia'] });
   await step('disconnecting', () => manageAgent(store, 'sora', { uid: 'sora/kit', action: 'disconnect' }), { exactly: aroundSora });
   await step('revoking takes it out of its chats', () => manageAgent(store, 'sora', { uid: 'sora/kit', action: 'revoke' }), { exactly: aroundSora });
 });

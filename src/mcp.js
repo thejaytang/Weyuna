@@ -46,6 +46,13 @@ export const serverMetadata = (origin) => ({ issuer: origin, authorization_endpo
 
 const oauthError = (status, error, description) => Object.assign(new HttpError(status, description), { body: { error, error_description: description } });
 const grants = (store) => (store.state.oauth ||= { clients: [], tokens: [] });
+// A token is asked for one resource, this server's MCP endpoint. The canonical form has its scheme and host in lower case;
+// upper case is accepted as well. The path is compared as written.
+const lowerHost = (uri) => uri.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, (m) => m.toLowerCase());
+const otherResource = (p, origin) => p.has('resource') && lowerHost(p.get('resource')) !== lowerHost(`${origin}/mcp`);
+// A refresh token is two parts: the first stays the same for as long as its grant is renewed, the second is new each time.
+// So a token that was already replaced can be told from a stranger's guess without keeping every token ever issued.
+const grantPart = (token) => /^([\w-]{22})\.[\w-]{43}$/.exec(token)?.[1];
 
 // OAuth 2.1 redirects go to HTTPS, or over HTTP only to a loopback address.
 // shortcut: no private-use URI schemes (native apps); add them if a desktop client needs one.
@@ -105,7 +112,7 @@ function authorizeRequest(store, query, origin) {
   const challenge = p.get('code_challenge') || '';
   const error = p.get('response_type') !== 'code' ? back({ error: 'unsupported_response_type' })
     : p.get('code_challenge_method') !== 'S256' || !/^[\w.~-]{43,128}$/.test(challenge) ? back({ error: 'invalid_request', error_description: 'PKCE with S256 is required' })
-    : p.has('resource') && p.get('resource') !== `${origin}/mcp` ? back({ error: 'invalid_target', error_description: `resource must be ${origin}/mcp` })
+    : otherResource(p, origin) ? back({ error: 'invalid_target', error_description: `resource must be ${origin}/mcp` })
     : null;
   return { client, redirectUri, challenge, back, error };
 }
@@ -142,8 +149,8 @@ export async function token(store, body, authorization, origin) {
   }
   const g = grants(store), client = g.clients.find((c) => c.client_id === clientId);
   if (!client || (client.secretHash && digest(given || '') !== client.secretHash)) throw oauthError(401, 'invalid_client', 'Unknown client or wrong secret');
-  if (p.has('resource') && p.get('resource') !== `${origin}/mcp`) throw oauthError(400, 'invalid_target', `resource must be ${origin}/mcp`);
-  const now = Date.now();
+  if (otherResource(p, origin)) throw oauthError(400, 'invalid_target', `resource must be ${origin}/mcp`);
+  const now = Date.now(), presented = p.get('refresh_token') || '';
   let agentUid, used = null;
   if (p.get('grant_type') === 'authorization_code') {
     const key = digest(p.get('code') || ''), c = store.oauthCodes?.get(key);
@@ -154,17 +161,27 @@ export async function token(store, body, authorization, origin) {
     }
     agentUid = c.agentUid;
   } else if (p.get('grant_type') === 'refresh_token') {
-    // shortcut: rotation without reuse detection; revoke the whole grant on a replayed refresh token before production.
-    const hash = digest(p.get('refresh_token') || '');
-    used = g.tokens.find((t) => t.hash === hash && t.kind === 'refresh' && t.clientId === client.client_id && Date.parse(t.expiresAt) > now);
+    const hash = digest(presented), live = (t) => t.clientId === client.client_id && Date.parse(t.expiresAt) > now;
+    const known = g.tokens.find((t) => t.hash === hash && t.kind === 'refresh');
+    used = known && live(known) ? known : null;
+    // A refresh token is replaced each time it is used, so one that comes back afterwards was copied: by the app itself or by
+    // someone else, and the server cannot tell which. The grant ends for both (OAuth 2.1, 4.3.1) and the owner connects the
+    // app again. Their list of connected apps loses it, so this is an event.
+    const grant = !known && grantPart(presented) && digest(grantPart(presented));
+    if (grant && g.tokens.some((t) => t.grant === grant && live(t))) {
+      await store.commit('oauth.changed', () => { g.tokens = g.tokens.filter((t) => t.grant !== grant); return {}; });
+      throw oauthError(400, 'invalid_grant', 'The refresh token was already used, so the connection has ended; connect again');
+    }
     if (!used) throw oauthError(400, 'invalid_grant', 'The refresh token is invalid or expired');
     agentUid = used.agentUid;
   } else throw oauthError(400, 'unsupported_grant_type', 'Use authorization_code or refresh_token');
   if (!store.state.agents.some((a) => a.uid === agentUid && !a.revoked)) throw oauthError(400, 'invalid_grant', 'The agent was revoked');
-  const access = secret(), refresh = secret(), grantedAt = used?.grantedAt ?? new Date(now).toISOString();
+  // A token issued before grants had a part of their own gets one at its first renewal.
+  const part = (used && grantPart(presented)) || secret().slice(0, 22);
+  const access = secret(), refresh = `${part}.${secret()}`, grantedAt = used?.grantedAt ?? new Date(now).toISOString();
   const issue = () => {
     g.tokens = g.tokens.filter((t) => t !== used && Date.parse(t.expiresAt) > now);
-    const base = { agentUid, clientId: client.client_id, grantedAt };
+    const base = { agentUid, clientId: client.client_id, grantedAt, grant: digest(part) };
     g.tokens.push({ ...base, kind: 'access', hash: digest(access), expiresAt: new Date(now + ACCESS_TTL).toISOString() },
       { ...base, kind: 'refresh', hash: digest(refresh), expiresAt: new Date(now + REFRESH_TTL).toISOString() });
     return {};
