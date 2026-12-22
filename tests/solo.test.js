@@ -505,8 +505,8 @@ test('the agent is told what it needs in one event, and nobody else is told anyt
   assert.deepEqual([event.type, event.delivery, event.message.fromOwner, event.message.private, event.message.sender.uid], ['message.created', 'assist', true, true, 'mia']);
   assert.deepEqual([event.message.assist.kind, event.message.assist.targetId, event.message.assist.with, event.message.assist.agentUid], ['settle', ask.id, 'ava', 'mia/dots']);
   assert.ok(Date.parse(event.message.assist.deadline) > Date.now());
-  // It says the person has no agent, to ask in the chat and then propose, and never to decide.
-  for (const words of [/Settle this with @ava, who has no agent/, /ask them in this chat/, /wait for their answer/, /propose the result with their message as sourceId/, /decide nothing yourself/]) {
+  // It says the person has no agent, to ask in the chat and then propose, which decides nothing.
+  for (const words of [/Settle this with @ava, who has no agent/, /ask them in this chat/, /wait for their answer/, /propose the result with that message of theirs as sourceId \(assist\.targetId\)/, /make it without asking me first/]) {
     assert.match(event.message.content.text, words);
   }
   // What reads as Mia's own word holds nothing Ava wrote: not her request, and not her name, which she can change to anything.

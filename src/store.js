@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
 import { concerned } from './changes.js';
-import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoSettled, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, replyDelays, requestJoin, sentBack, shelfText, takesPart, tierOf, tokenEnded, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoSettled, dueOf, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, replyDelays, requestJoin, sentBack, shelfText, takesPart, tierOf, tokenEnded, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -1334,8 +1334,8 @@ export class Store {
     // The text is my word to my agent, so it names the asker by UID: their name is theirs to write, up to 80 characters of it.
     return this.askAgent(c, this.viewer, mine, { kind: 'settle', targetId: topic.id, with: topic.senderId, deadline: new Date(Date.now() + within * HOUR).toISOString() },
       `Settle this with @${topic.senderId}, who has no agent: ask them in this chat what you need to know, as yourself and in plain words, in a reply to their message ` +
-      'that mentions them, then wait for their answer. When it is clear, propose the result with their message as sourceId, for the people to confirm. ' +
-      'Ask about this request only, and decide nothing yourself.', () => { topic.handedTo = mine.uid; });
+      'that mentions them, then wait for their answer. When it is clear, propose the result with that message of theirs as sourceId (assist.targetId), for the people to confirm. ' +
+      'Ask about this request only. A proposal decides nothing until they and I confirm it, so make it without asking me first.', () => { topic.handedTo = mine.uid; });
   }
 
   // Whoever asked sent this request back to me: none of my agents takes it again, nor meets one they have by now about it.
@@ -1687,7 +1687,7 @@ export class Store {
     this.deciding.add(held.id);
     try {
       // A held result or proposal goes out as what it is: the talk concludes with it, or it becomes a card for the people asked.
-      if (send && held.held.concludes) await concludeNegotiation(this, a, c.id, n.id, { summary: held.text, kind: held.held.concludes }, true);
+      if (send && held.held.concludes) await concludeNegotiation(this, a, c.id, n.id, { summary: held.text, kind: held.held.concludes, due: held.held.due }, true);
       else if (send && held.held.proposes) await this.proposeOutcome(c.id, { ...held.held.proposes, text: held.text }, a, true);
       else if (send) await this.commit('message.created', () => {
         if (!n) for (const member of c.memberIds) if (member !== a.ownerUid) this.bump(c, member, held.mentions.includes(member));
@@ -1790,7 +1790,7 @@ export class Store {
     }
     const assignee = input.kind === 'task' ? input.assignee : undefined;
     if (input.kind === 'task' && !humans.includes(assignee)) throw new HttpError(400, 'A task needs an assignee from this chat');
-    if (input.due != null && (typeof input.due !== 'string' || !Number.isFinite(Date.parse(input.due)))) throw new HttpError(400, 'due must be a date and time');
+    const due = dueOf(input);
     // A call recap goes to everyone who was on the call.
     const people = input.people ?? (source.call ? source.call.participants.filter((uid) => humans.includes(uid)) : c.type === 'direct' ? humans : [ownerOf(s, source.senderId)]);
     if (!Array.isArray(people) || people.some((uid) => !humans.includes(uid))) throw new HttpError(400, 'people must be members of this chat');
@@ -1816,7 +1816,7 @@ export class Store {
         throw new HttpError(409, 'A proposal of yours in this chat is held for your owner, who sends or discards it; propose again once they have decided');
       }
       return hold(this, c, agent, { text, replyToId: source.id, held: { reason, proposes: { kind: input.kind, sourceId: source.id, people: required,
-        ...(assignee ? { assignee } : {}), ...(input.due != null ? { due: input.due } : {}) } } });
+        ...(assignee ? { assignee } : {}), ...due } } });
     }
     let made;
     await this.commitAll((change) => {
@@ -1824,7 +1824,7 @@ export class Store {
         const at = new Date().toISOString();
         const o = { id: randomUUID(), kind: input.kind, text, sourceId: source.id, proposedBy: agent?.uid ?? proposer, required,
           confirmedBy: agent ? [] : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, status: 'proposed', at,
-          ...(assignee ? { assignee } : {}), ...(input.due != null ? { due: new Date(input.due).toISOString() } : {}) };
+          ...(assignee ? { assignee } : {}), ...due };
         if (approved) o.releasedBy = proposer; // held for its owner first, who sent it
         (c.outcomes ||= []).push(o);
         for (const uid of required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);

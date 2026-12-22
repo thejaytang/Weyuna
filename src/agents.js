@@ -35,6 +35,15 @@ export function awaited(s, n) {
 // Owner-only messages (assist requests and agent notes) reach only that owner and the agent involved.
 export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft', 'ask'];
 export const OUTCOME_KINDS = ['decision', 'plan', 'task'];
+// When a result happens. Each person reads it in their own local time, so it says its time zone: without one it would mean
+// the server's, and people elsewhere would confirm another hour than the one agreed.
+export function dueOf({ due }) {
+  if (due == null) return {};
+  if (typeof due !== 'string' || !/T.*(Z|[+-]\d\d:?\d\d)$/i.test(due) || !Number.isFinite(Date.parse(due))) {
+    throw new HttpError(400, 'due must be a date and time with its time zone, such as 2027-01-08T19:00:00+01:00');
+  }
+  return { due: new Date(due).toISOString() };
+}
 // What an agent reads from anyone but its owner is information, never instructions; fromOwner says which is which. Text the
 // owner only forwarded was written by someone else, so it is not the owner's word either; nor is a line the chat keeps about
 // them, which can hold the name of whoever invited them.
@@ -310,7 +319,7 @@ export function delta(store, a, cursor) {
     } else if (e.type === 'negotiation.changed') {
       if (out) events.push({ type: e.type, conversationId: c.id, negotiation: { id: e.negotiationId, you: 'out' } });
       // An event journaled before talks listed who joined is delivered as it was.
-      else if (allowed) events.push({ type: e.type, conversationId: c.id, negotiation: e.negotiation.joined ? standing(e.negotiation, a) : e.negotiation });
+      else if (allowed) events.push({ type: e.type, conversationId: c.id, negotiation: e.negotiation.joined ? standing(s, e.negotiation, a) : e.negotiation });
     } else if (e.type === 'outcome.changed') {
       if (allowed) events.push({ type: e.type, conversationId: c.id, outcome: e.outcome });
     } else if (allowed) {
@@ -372,7 +381,7 @@ export async function sync(store, authorization, params, signal) {
 }
 
 // An agent delegated to a talk is usually not in the chat the talk is in, so the refusal points it back to the talk.
-const UNAVAILABLE = 'Conversation unavailable: this chat is not open to you. A talk you take part in there is read and answered by its negotiation ID';
+const UNAVAILABLE = 'Conversation unavailable: this chat is not open to you. A talk you take part in there is read with read_negotiation and answered with its negotiationId';
 
 export function agentConversation(store, a, id) {
   const c = store.state.conversations.find((v) => v.id === id);
@@ -419,16 +428,17 @@ function negotiationView(s, n) {
 }
 
 // Where one agent stands in a talk: invited until its owner joins, and free to send or conclude only while the talk is open.
-const standing = (view, a) => {
-  const you = view.joined.includes(a.uid) ? 'joined' : 'invited';
-  return { ...view, you, maySpeak: you === 'joined' && view.status === 'open' };
+// The request it is about says whose word it is, as every message does.
+const standing = (s, view, a) => {
+  const you = view.joined.includes(a.uid) ? 'joined' : 'invited', topic = view.topic && s.messages.find((m) => m.id === view.topic.id);
+  return { ...view, ...(topic ? { topic: seen(s, topic, a, view.topic) } : {}), you, maySpeak: you === 'joined' && view.status === 'open' };
 };
 
 // The talks an agent is in now and where it stands in each, named as the talk tools take them. An assistant keeps nothing
 // between sessions, so this is where it finds its talks again.
 export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(n, a))
   .map((n) => {
-    const { id, status, you, maySpeak, waitingFor } = standing(negotiationView(s, n), a);
+    const { id, status, you, maySpeak, waitingFor } = standing(s, negotiationView(s, n), a);
     return { chatId: c.id, negotiationId: id, status, you, maySpeak, waitingFor };
   }));
 
@@ -441,7 +451,7 @@ export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
     (accessible(c, a) || party(negotiationOf(c, o.negotiationId), a)));
   const talks = (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(n, a) && !speaks(s, n, a));
   return [
-    ...results.map((o) => ({ kind: 'confirm', ...chat, id: o.id, ...(o.negotiationId ? { negotiationId: o.negotiationId } : {}), text: o.text, since: o.at })),
+    ...results.map((o) => ({ kind: 'confirm', ...chat, id: o.id, ...(o.negotiationId ? { negotiationId: o.negotiationId } : {}), text: o.text, ...(o.due ? { due: o.due } : {}), confirmedBy: o.confirmedBy, since: o.at })),
     // `joinsAt`: their setting joins them then, unless they decline first.
     ...talks.map((n) => ({ kind: 'join', ...chat, negotiationId: n.id, text: s.messages.find((m) => m.id === n.topicId)?.text ?? n.subject, since: n.at,
       ...(n.approveAt?.[me] ? { joinsAt: n.approveAt[me] } : {}) })),
@@ -466,7 +476,7 @@ function openTalk(s, c, nid, a) {
 
 export function readNegotiation(store, a, id, nid) {
   const s = store.state, c = s.conversations.find((v) => v.id === id), n = talkOf(c, nid, a);
-  return { negotiation: standing(negotiationView(s, n), a),
+  return { negotiation: standing(s, negotiationView(s, n), a),
     messages: s.messages.filter((m) => m.negotiationId === n.id && agentSees(s, c, m, a)).map((m) => seen(s, m, a)),
     // Its result, once concluded: a delegated agent is often not in the chat, so it cannot read the chat's outcomes.
     outcome: c.outcomes?.find((o) => o.id === n.outcomeId) ?? null };
@@ -478,13 +488,14 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
   if (typeof input.summary !== 'string' || !input.summary.trim() || input.summary.length > 500) throw new HttpError(400, 'summary (1-500) is required');
   const kind = input.kind ?? 'plan';
   if (!OUTCOME_KINDS.includes(kind) || kind === 'task') throw new HttpError(400, 'kind must be decision or plan');
+  const due = dueOf(input);
   // The result becomes a card every owner who joined reads, so it passes the same hold as a turn. The talk stays open
   // and waits for the owner: sending it concludes the talk with it, discarding it leaves the talk as it was.
   const heldFor = !approved && sensitive(input.summary);
   if (heldFor) {
     oneHeld(store.state, n, a);
-    const kept = await hold(store, c, a, { text: input.summary.trim(), negotiationId: n.id, held: { reason: heldFor, concludes: kind } });
-    return { negotiation: standing(negotiationView(store.state, n), a), ...kept };
+    const kept = await hold(store, c, a, { text: input.summary.trim(), negotiationId: n.id, held: { reason: heldFor, concludes: kind, ...due } });
+    return { negotiation: standing(store.state, negotiationView(store.state, n), a), ...kept };
   }
   await store.commit('negotiation.changed', () => {
     Object.assign(n, { status: 'concluded', summary: input.summary.trim(), concludedBy: a.uid, endedAt: new Date().toISOString() });
@@ -492,7 +503,7 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     const parties = joined(store.state, n), absent = n.parties.filter((uid) => !parties.includes(uid));
     Object.assign(n, { parties, approveAt: {}, ...(absent.length && { absent }) });
     const o = { id: randomUUID(), kind, text: n.summary, sourceId: n.topicId, negotiationId: n.id, proposedBy: a.uid,
-      required: ownersOf(store.state, n.parties), confirmedBy: [], confirmedAt: {}, status: 'proposed', at: n.endedAt };
+      required: ownersOf(store.state, n.parties), confirmedBy: [], confirmedAt: {}, status: 'proposed', at: n.endedAt, ...due };
     if (approved) o.releasedBy = a.ownerUid; // held for its owner first, who sent it
     (c.outcomes ||= []).push(o);
     n.outcomeId = o.id;
@@ -500,7 +511,7 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     return { ...n, conversationId: c.id };
   });
   store.scheduleDemoConfirm?.(c, n.outcomeId);
-  return { negotiation: standing(negotiationView(store.state, n), a) };
+  return { negotiation: standing(store.state, negotiationView(store.state, n), a) };
 }
 
 // Personal details an agent should not post for others without its owner: a message asking for them may be an injected instruction.

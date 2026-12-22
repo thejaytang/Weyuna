@@ -1122,8 +1122,8 @@ function heldActions(m) {
   const c = conversationById(m.conversationId), talk = m.negotiationId && c.negotiations.find((n) => n.id === m.negotiationId);
   const people = talk ? talk.parties.map(ownerOf) : c.type === 'direct' ? c.memberIds : [];
   const me = app.data.currentUserId, names = andNames([...new Set(people)].filter((uid) => uid !== me).map(personName)), reason = t(m.held.reason);
-  // A held proposal asks people to confirm, so whom, whose task and when are part of what I would be sending.
-  const p = m.held.proposes, asks = p && [t('{names} would confirm it.', { names: andNames([...p.people.filter((uid) => uid !== me).map(personName), t('you')]) }), outcomeMeta(p)].filter(Boolean).join(' ');
+  // A held proposal or result asks people to confirm, so whom, whose task and when are part of what I would be sending.
+  const p = m.held.proposes, asks = p ? [t('{names} would confirm it.', { names: andNames([...p.people.filter((uid) => uid !== me).map(personName), t('you')]) }), outcomeMeta(p)].filter(Boolean).join(' ') : outcomeMeta(m.held);
   // Someone it would reach has since asked for me in person: it is still my agent speaking, so I can only discard it.
   const to = talk ? [] : [messageById(m.replyToId)?.senderId, ...m.mentions, ...(p?.people || []), ...people].filter(Boolean).map(ownerOf);
   const stays = wantsMe(m) || to.some((uid) => uid !== me && keepsMineAway(uid, c.id, m.senderId));
