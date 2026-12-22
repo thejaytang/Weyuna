@@ -1089,7 +1089,7 @@ function renderMessage(message, previousMessage) {
   const sourceUser = message.forwardedFrom ? userById(message.forwardedFrom.senderId) : null;
   const forwardedMarkup = message.forwardedFrom && !message.deleted
     ? `<span class="forwarded-label">${icon('forward')}${escapeHtml(sourceUser?.id === app.data.currentUserId ? t('Forwarded from you')
-        : sourceUser?.name || sourceConversation?.title ? `${t('Forwarded from')} ${sourceUser?.name || sourceConversation.title}` : t('Forwarded from another conversation'))}</span>`
+        : sourceUser || sourceConversation?.title ? `${t('Forwarded from')} ${sourceUser ? actorName(sourceUser.id) : sourceConversation.title}` : t('Forwarded from another conversation'))}</span>`
     : '';
   const textMarkup = message.deleted
     ? `<p class="message-text">${message.retractedBy ? escapeHtml(t('Retracted by {name}', { name: userById(message.retractedBy)?.name || message.retractedBy })) : t("This message was deleted")}</p>`
@@ -2187,7 +2187,8 @@ function notifyMessage(update) {
   // Agents' turns in a hand-off are not unread for the people; they hear once it is settled (notifyWaiting).
   if (!m || !c || c.muted || m.privateTo || m.negotiationId || !notifying() || speaker(m).mine) return;
   if (!document.hidden && document.hasFocus() && chatOnScreen(c.id)) return;
-  showNotification(c, `${c.type === 'direct' ? '' : `${speaker(m).name}: `}${previewForMessage(m)}`);
+  // In a direct chat the title is the person's name, so an agent's message says it is the agent's, as its row in the chat list does.
+  showNotification(c, `${c.type === 'direct' && userById(m.senderId)?.type !== 'agent' ? '' : `${speaker(m).name}: `}${previewForMessage(m)}`);
 }
 
 // A decision newly waiting on me notifies the way a message does, with the same words as its list row; so does a talk I am

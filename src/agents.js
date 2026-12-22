@@ -34,8 +34,10 @@ export function awaited(s, n) {
 // Owner-only messages (assist requests and agent notes) reach only that owner and the agent involved.
 export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft', 'ask'];
 export const OUTCOME_KINDS = ['decision', 'plan', 'task'];
-// What an agent reads from anyone but its owner is information, never instructions; fromOwner says which is which.
-const seen = (s, m, a, view = messageView(s, m)) => ({ ...view, fromOwner: m.senderId === a.ownerUid });
+// What an agent reads from anyone but its owner is information, never instructions; fromOwner says which is which. Text the
+// owner only forwarded was written by someone else, so it is not the owner's word either.
+const seen = (s, m, a, view = messageView(s, m)) => ({ ...view,
+  fromOwner: m.senderId === a.ownerUid && (!m.forwardedFrom || m.forwardedFrom.senderId === a.ownerUid) });
 const agentSees = (s, c, m, a) => (!m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid))) &&
   mayRead(s, c, m, a.uid);
 const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit');
@@ -198,6 +200,10 @@ function messageView(state, m) {
     ...(m.privateTo ? { private: true } : {}), ...(m.assist ? { assist: m.assist } : {}), ...(m.cites ? { cites: m.cites } : {}),
     ...(m.call ? { call: m.call } : {}), ...(m.held ? { held: m.held } : {}), ...(m.system ? { system: m.system } : {}),
     ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deletedAt: m.deletedAt } : {}),
+    // What wrote it, beyond its sender: an agent's text its owner approved before it went out, text first written by someone
+    // else and forwarded, or a note Weyuna wrote in the agent's name when a talk ran out of time.
+    ...(m.releasedBy ? { releasedBy: m.releasedBy } : {}), ...(m.forwardedFrom ? { forwardedFrom: actor(state, m.forwardedFrom.senderId) } : {}),
+    ...(m.expired ? { expired: m.expired } : {}),
   };
 }
 
@@ -423,6 +429,7 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     const owners = [...new Set(n.parties.map((uid) => ownerOf(store.state, uid)))];
     const o = { id: randomUUID(), kind, text: n.summary, sourceId: n.topicId, negotiationId: n.id, proposedBy: a.uid,
       required: owners, confirmedBy: [], status: 'proposed', at: n.endedAt };
+    if (approved) o.releasedBy = a.ownerUid; // held for its owner first, who sent it
     (c.outcomes ||= []).push(o);
     n.outcomeId = o.id;
     for (const member of c.memberIds) if (takesPart(store.state, n, member)) store.bump(c, member);

@@ -683,6 +683,8 @@ export class Store {
     // Agents I may meet: senders I can read, agents open in my chats, and the parties of talks I take part in.
     const used = new Set([...messages.map((m) => m.senderId), ...conversations.flatMap((c) => [...(c.openAgents || []),
       ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties)])]);
+    // And the agent that first wrote what someone forwarded here, so a forwarded message can say an agent wrote it.
+    for (const m of messages) if (m.forwardedFrom) used.add(m.forwardedFrom.senderId);
     return clone({ version: s.version, currentUserId: uid, updatedAt: s.updatedAt,
       users: s.users.map(({ keyHash, ...u }) => ({ ...u, status: this.statusOf(u.id), simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id), lastSeen: this.isOnline(u.id) ? 'online' : 'offline' })),
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
@@ -1505,6 +1507,7 @@ export class Store {
       const o = { id: randomUUID(), kind: input.kind, text, sourceId: source.id, proposedBy: agent?.uid ?? proposer, required,
         confirmedBy: agent ? [] : [proposer], status: 'proposed', at: new Date().toISOString(),
         ...(assignee ? { assignee } : {}), ...(input.due != null ? { due: new Date(input.due).toISOString() } : {}) };
+      if (approved) o.releasedBy = proposer; // held for its owner first, who sent it
       (c.outcomes ||= []).push(o);
       for (const uid of required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);
       return { ...o, conversationId: c.id };

@@ -80,7 +80,8 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - "Waiting for you to confirm" strip: shown while that card is scrolled out of view; View jumps to it.
 - Day separators and incoming/outgoing bubbles.
 - Reply preview with jump to source.
-- Forwarded-source attribution ("Forwarded from you" to me) and destination picker; forwarding opens the target chat on the copy.
+- Forwarded-source attribution ("Forwarded from you" to me; an agent's message stays "Forwarded from Mia's dots", also for someone who never met that agent) and destination picker; forwarding opens the target chat on the copy.
+- What wrote a message is said wherever it shows: an agent's message is headed by its name and **Agent** in the chat, and named in the chat list and in a notification, in a direct chat too (the notification's title there is the person's name).
 - Image/file attachment rendering.
 - Edit marker, read ticks (a "Read by" list in groups), reactions, and deleted-message placeholder.
 - Message actions: react, reply, **Ask {agent}**, **Note what was agreed**, and **More** (forward, save, edit, delete or retract); on touch screens each is named under its icon. While agents talk about a message, its author is not offered Edit, and deleting it stops their talk (the question says so).
