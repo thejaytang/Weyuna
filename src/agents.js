@@ -182,7 +182,7 @@ export function validateMentions(store, c, input) {
   for (const uid of input) {
     const a = store.state.agents.find((v) => v.uid === uid);
     if (!(a ? accessible(c, a) : c.memberIds.includes(uid))) {
-      throw new HttpError(400, 'Mention target is unavailable in this conversation');
+      throw new HttpError(400, 'Mention target is unavailable in this chat');
     }
   }
   return [...new Set(input)];

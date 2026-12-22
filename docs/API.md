@@ -189,7 +189,7 @@ A person joins through a link instead of a sign-up form.
 
 ### `GET /api/search?q=query`
 
-Returns case-insensitive matches:
+Returns case-insensitive matches: `conversations` are groups and channels, by name; a direct chat is found by its person, in `users`.
 
 ```json
 {

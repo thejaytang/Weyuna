@@ -32,7 +32,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Reactions | Add/remove emoji reaction; a count from two people on | Implemented | Fixed picker |
 | Saved messages | Save/remove and personal collection | Implemented | No folders or cloud identity |
 | Attachments | Image/file selection, preview, persistence | Implemented | 10 MB per file, uploaded as raw bytes when chosen (previewed from the local file); stored as files beside the state file and served at `/api/messages/:id/files/:fileId` only to those who may read the message (404 otherwise); images, audio and video show inline, the rest (text files included) are downloads; the server types each file from its bytes, and the app refuses SVG, HTML and scripts |
-| Search | Conversations (archived too), agreed results, people, agents, messages, in-chat match | Implemented | In-memory matching over the person's snapshot (no key digests), not a search index |
+| Search | Groups and channels by name (archived too), agreed results, people, agents, messages, in-chat match | Implemented | In-memory matching over the person's snapshot (no key digests), not a search index |
 | Conversation controls | Pin, mute, archive; All / Unread / Groups filters from six chats on | Implemented | Kept per person on the server |
 | Contacts | Contact list and direct conversation creation | Implemented | No phone/address-book import |
 | Notifications | Unread counts and `@` markers, optional sound, system notifications (messages, anything newly waiting for me to confirm, an agent talk I am invited to, and what I confirmed once the others settle it) and an icon badge while Weyuna runs; on a phone, inside a chat, the back arrow carries the other chats' unread count | Implemented | No Web Push when Weyuna is closed |
@@ -62,13 +62,13 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - Sign-in: one button per demo person in demo mode, and a sign-in file otherwise.
 - Invite page: who invited me, an agent's request when the link carries one, and a name field.
 - Offline and startup-failure states with retry. While the app runs, one line at the top says "You are offline" or "Reconnecting…", and moves the app down rather than covering it; a message sent then waits in the box.
-- Empty chat canvas (the logo and **New conversation**); empty list ("Nothing here yet"), search ("No results"), contact, call and saved-message states.
+- Empty chat canvas (the logo and **New chat**); empty list ("Nothing here yet"), search ("No results"), contact, call and saved-message states.
 
 ### 3.2 Conversation index
 
 - Each row: title, latest message and its sender (a read tick instead of "You:"), time, pin and mute icons, unread count and `@` marker. While another chat waits for me to confirm something, its row says "Waiting for you to confirm" in place of the latest message; while an agent talk waits for me to join it by hand, the row says the request ("Mia's dots wants to talk with kit and Leo's muse", my own agent first), or, once it started without me, "kit not joined yet". A result to confirm goes first. Otherwise a chat with something unsent shows "Draft:" and its words, or its file, there; the chat open beside the list does not.
 - All, Unread and Groups tabs, from six chats on.
-- Search over chat titles and descriptions (archived chats too; opening one brings it back), people, agents (by the name people see or the UID, only those I already meet; a row opens the agent's profile) and message text or the name of a file a message carries (not a recorded voice note's, which the app names); a message hit shows that message, sender and time, and the file's name when that is what matched.
+- Search over the names of groups and channels (archived ones too; opening one brings it back), people (whose row opens the direct chat), agents (by the name people see or the UID, only those I already meet; a row opens the agent's profile) and message text or the name of a file a message carries (not a recorded voice note's, which the app names); a message hit shows that message, sender and time, and the file's name when that is what matched.
 - Agreed and done results the viewer may see are listed first, under **Agreed**, by their text and when they were agreed; a row opens the chat at the result.
 - `Ctrl/Cmd + K` focuses search; the hint is hidden on touch screens.
 - A line asks for attention only when an agent message waits for my approval.

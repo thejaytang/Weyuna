@@ -196,7 +196,7 @@ test('only an agent the person meets in the chat can be asked about, and the ans
     refusals.push(response.status === 404 && (await response.json()).error);
   }
   assert.deepEqual(new Set(refusals.slice(0, 3)), new Set(['No such agent in this chat']));
-  assert.deepEqual(refusals.slice(3), ['Conversation not found', 'No such agent in this chat']);
+  assert.deepEqual(refusals.slice(3), ['Chat not found', 'No such agent in this chat']);
   assert.equal(f.store.state.agentBlocks, undefined);
 });
 

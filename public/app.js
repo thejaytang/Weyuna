@@ -11,7 +11,7 @@ const platform = PLATFORMS.includes(askedPlatform) ? askedPlatform : platformOf(
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 document.documentElement.dataset.platform = platform;
 // Until the account's language arrives, the boot line follows the device, as the sign-in page does; the interface language is left as is.
-if (navigator.language?.startsWith('zh')) document.querySelector('#boot-screen span').firstChild.data = zh['Opening your conversations...'];
+if (navigator.language?.startsWith('zh')) document.querySelector('#boot-screen span').firstChild.data = zh['Opening your chats...'];
 
 const iconPaths = {
   chat: '<path d="M20 15a4 4 0 0 1-4 4H8l-5 3v-7a8 8 0 0 1 8-8h5a4 4 0 0 1 4 4v4Z"/><path d="M8 11h7M8 15h4"/>',
@@ -577,7 +577,7 @@ function renderSearchResults() {
     resultMarkup.push(...agreed.map(([c, hit]) => renderConversationRow(c, hit)));
   }
   if (conversationResults.length) {
-    resultMarkup.push(`<div class="list-section-label">${t("Conversations")}</div>`);
+    resultMarkup.push(`<div class="list-section-label">${t("Chats")}</div>`);
     resultMarkup.push(...conversationResults.map((conversation) => renderConversationRow(conversation)));
   }
   if (app.searchResults.users.length) {
@@ -677,7 +677,7 @@ function renderConversationList() {
   // On a phone the list hides behind Back, so Back carries the count of the other chats (a chat that asks me is unread too).
   const elsewhere = unread - (app.data.conversations.find((c) => c.id === app.activeConversationId && !c.archived)?.unread || 0);
   elements.backUnread.textContent = elsewhere ? (elsewhere > 99 ? '99+' : String(elsewhere)) : '';
-  elements.mobileBack.setAttribute('aria-label', elsewhere ? t('Back to conversations, {count} unread', { count: elements.backUnread.textContent }) : t('Back to conversations'));
+  elements.mobileBack.setAttribute('aria-label', elsewhere ? t('Back to chats, {count} unread', { count: elements.backUnread.textContent }) : t('Back to chats'));
   syncBadge();
   elements.profile.textContent = currentUser()?.avatar || 'ME';
 }
@@ -1160,7 +1160,7 @@ function renderMessage(message, previousMessage) {
   const from = message.forwardedFrom?.senderId, sourceUser = from ? userById(from) ?? (from.includes('/') ? { id: from } : null) : null;
   const forwardedMarkup = message.forwardedFrom && !message.deleted
     ? `<span class="forwarded-label">${icon('forward')}${escapeHtml(sourceUser?.id === app.data.currentUserId ? t('Forwarded from you')
-        : sourceUser || sourceConversation?.title ? `${t('Forwarded from')} ${sourceUser ? (from.includes('/') ? agentLabel(from) : personName(from)) : sourceConversation.title}` : t('Forwarded from another conversation'))}</span>`
+        : sourceUser || sourceConversation?.title ? `${t('Forwarded from')} ${sourceUser ? (from.includes('/') ? agentLabel(from) : personName(from)) : sourceConversation.title}` : t('Forwarded from another chat'))}</span>`
     : '';
   const textMarkup = message.deleted
     ? `<p class="message-text">${message.retractedBy ? escapeHtml(t('Retracted by {name}', { name: userById(message.retractedBy)?.name || message.retractedBy })) : t("This message was deleted")}</p>`
@@ -1415,7 +1415,7 @@ function renderMessages({ scroll = false } = {}) {
   elements.messageFlow.innerHTML = flowMarkup(conversation, all, app.drawn.from) || (app.drawn.from ? '' : `
     <div class="conversation-empty">
       ${icon('chat')}
-      <strong>${t("Start the conversation")}</strong>
+      <strong>${t("Start the chat")}</strong>
       <span>${t("Messages you send will appear here.")}</span>
     </div>`);
   // Agents' turns fold into their talk's card, so a long run of them can leave too little to scroll, and nothing would ask for
@@ -1569,7 +1569,7 @@ function renderDetails() {
   elements.details.hidden = false;
   elements.details.innerHTML = `
     <header class="details-header">
-      <h2>${t("Conversation details")}</h2>
+      <h2>${t("Chat details")}</h2>
       <button class="icon-button small" data-details-action="close" aria-label="${t("Close details")}">${icon('x')}</button>
     </header>
     <div class="details-hero">
@@ -1683,7 +1683,7 @@ async function selectConversation(conversationId, { messageId = null, scroll = t
         method: 'PATCH',
         body: { read: true, archived: false },
       }),
-    'Could not mark the conversation as read',
+    'Could not mark the chat as read',
   );
 }
 
@@ -1707,7 +1707,7 @@ async function openDirectConversation(userId) {
         method: 'POST',
         body: { type: 'direct', title: user.name, memberIds: [userId] },
       }),
-    'Could not create the conversation',
+    'Could not create the chat',
   );
   if (!result) return;
   closeDialog();
@@ -1900,12 +1900,12 @@ function openConversationMenu(anchor) {
     anchor,
     `
       ${conversation.type !== 'channel' && !joinableCall(conversation.id) ? `<button class="menu-item" data-menu-action="video">${icon('video')}${t("Video call")}</button>` : ''}
-      <button class="menu-item" data-menu-action="search">${icon('search')}${t("Search conversation")}</button>
+      <button class="menu-item" data-menu-action="search">${icon('search')}${t("Search chat")}</button>
       ${conversation.type === 'group' ? `<button class="menu-item" data-menu-action="invite">${icon('link')}${t("Invite people")}</button>` : ''}
-      <button class="menu-item" data-menu-action="pin">${icon('pin')}${t(conversation.pinned ? 'Unpin conversation' : 'Pin conversation')}</button>
+      <button class="menu-item" data-menu-action="pin">${icon('pin')}${t(conversation.pinned ? 'Unpin chat' : 'Pin chat')}</button>
       <button class="menu-item" data-menu-action="mute">${icon('volume-off')}${t(conversation.muted ? 'Unmute notifications' : 'Mute notifications')}</button>
       <div class="menu-divider"></div>
-      <button class="menu-item danger" data-menu-action="archive">${icon('archive')}${t("Archive conversation")}</button>
+      <button class="menu-item danger" data-menu-action="archive">${icon('archive')}${t("Archive chat")}</button>
     `,
   );
 }
@@ -1919,7 +1919,7 @@ async function updateActiveConversation(patch) {
         method: 'PATCH',
         body: patch,
       }),
-    'Could not update the conversation',
+    'Could not update the chat',
   );
   if (!result) return false;
   Object.assign(conversation, result.conversation);
@@ -1933,7 +1933,7 @@ async function archiveActiveConversation() {
   app.activeConversationId = null;
   closeChat();
   renderAll();
-  showToast('Conversation archived');
+  showToast('Chat archived');
 }
 
 // The system back button or gesture (Android, iOS swipe, the browser's back) closes what is on top:
@@ -2011,7 +2011,7 @@ function renderNewConversationDialog() {
   const groupLike = draft.type !== 'direct';
   // Picking people needs a face, a name and the @handle that tells two of the same name apart; presence is in the chat once it opens.
   openDialog(`
-    <h2>${t("Start a conversation")}</h2>
+    <h2>${t("Start a chat")}</h2>
     <div class="dialog-tabs" role="tablist">
       ${['direct', 'group', 'channel']
         .map(
@@ -2024,7 +2024,7 @@ function renderNewConversationDialog() {
       ${
         groupLike
           ? `<label class="form-field"><span>${t("Name")}</span><input class="form-input" id="new-chat-title" maxlength="120" value="${escapeHtml(draft.title)}" placeholder="${t(draft.type === 'channel' ? 'Channel name' : 'Group name')}" required /></label>
-             <label class="form-field"><span>${t("Description")}</span><textarea class="form-textarea" id="new-chat-description" maxlength="280" placeholder="${t("What is this conversation for?")}">${escapeHtml(draft.description)}</textarea></label>`
+             <label class="form-field"><span>${t("Description")}</span><textarea class="form-textarea" id="new-chat-description" maxlength="280" placeholder="${t("What is this chat for?")}">${escapeHtml(draft.description)}</textarea></label>`
           : ''
       }
       ${groupLike ? `<span class="form-label">${t(draft.type === 'channel' ? 'Add initial subscribers (optional)' : 'Choose people')}</span>` : ''}
@@ -2071,7 +2071,7 @@ async function createConversationFromDialog() {
           memberIds,
         },
       }),
-    'Could not create the conversation',
+    'Could not create the chat',
   );
   if (!result) return;
   closeDialog();
@@ -2197,7 +2197,7 @@ function openSaved() {
                 return `
                   <button class="saved-message" data-saved-conversation="${escapeHtml(message.conversationId)}" data-saved-message="${escapeHtml(message.id)}">
                     <p>${escapeHtml(previewForMessage(message))}</p>
-                    <small>${escapeHtml([...new Set([speaker(message).name, view?.title || t('Conversation')]), formatListTime(message.createdAt)].join(' · '))}</small>
+                    <small>${escapeHtml([...new Set([speaker(message).name, view?.title || t('Chat')]), formatListTime(message.createdAt)].join(' · '))}</small>
                   </button>`;
               })
               .join('')
@@ -2279,9 +2279,9 @@ async function openMetrics() {
     ${row('Agent messages retracted', pct(g.retractedPercent), 'A rising rate means agents overstep')}
     ${row('Agent messages held for approval', pct(g.heldPercent), 'They carried personal details')}
     ${row('Agent proposals declined', pct(g.agentOutcomesDeclinedPercent), 'Of agent proposals people answered')}
-    ${row('Agent conversations opened', k.requested ? t('{n} of {total}', { n: k.opened, total: k.requested }) : '–',
+    ${row('Agent talks opened', k.requested ? t('{n} of {total}', { n: k.opened, total: k.requested }) : '–',
       [t('{n} declined', { n: k.declined }), k.timeToOpenMinutes == null ? '' : t('{n} min until they opened', { n: k.timeToOpenMinutes })].filter(Boolean).join(' · '))}
-    ${row('Agent conversations settled', pct(g.negotiationsSettledPercent), 'Of those that opened; the rest were stopped or ran out of time')}
+    ${row('Agent talks settled', pct(g.negotiationsSettledPercent), 'Of those that opened; the rest were stopped or ran out of time')}
     ${row('Muted chats that agents can read', pct(g.mutedWithAgentsPercent), 'People muting chats once agents joined')}</section>`);
 }
 
@@ -3379,9 +3379,7 @@ function handleSearchInput() {
   app.searchResults = {
     conversations: app.data.conversations.filter(
       (conversation) =>
-        `${conversation.title} ${conversation.description || ''}`
-          .toLowerCase()
-          .includes(query.toLowerCase()),
+        conversation.type !== 'direct' && conversation.title.toLowerCase().includes(query.toLowerCase()),
     ),
     messages: app.data.messages.filter((message) => matchesQuery(message, query.toLowerCase())),
     users: app.data.users.filter((user) =>
@@ -3952,11 +3950,13 @@ function bindStaticEvents() {
       return void safely(async () => {
         await api(`/api/conversations/${encodeURIComponent(c.id)}/agents`, { method: 'PATCH', body });
         app.data = await api('/api/bootstrap');
-        // Ticking my agent in someone else's chat only asks them, so the toast says who decides rather than that access changed.
+        // Ticking my agent in someone else's chat only asks them, so this says who decides rather than that access changed. The
+        // strip and a line in the chat show either, so it is only spoken; the setting for away replies shows nowhere, so it gets a toast.
         const asked = (conversationById(c.id)?.agentRequests || []).filter((r) => r.status === 'pending' && body.openAgents.includes(r.uid));
         closeDialog(); renderAll();
-        showToast(asked.length ? t('Waiting for {name} to approve {uid}', { name: personName(asked[0].approver), uid: listNames(asked.map((r) => agentLabel(r.uid))) })
-          : 'Agent access updated');
+        if ((body.allowDelegatedReplies ?? !!c.allowDelegatedReplies) !== !!c.allowDelegatedReplies) return showToast('Agent access updated');
+        elements.liveRegion.textContent = asked.length ? t('Waiting for {name} to approve {uid}', { name: personName(asked[0].approver), uid: listNames(asked.map((r) => agentLabel(r.uid))) })
+          : t('Agent access updated');
       });
     }
     if (event.target.id === 'new-conversation-form') return void createConversationFromDialog();

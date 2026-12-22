@@ -23,7 +23,7 @@
     <div class="boot-screen" id="boot-screen">
       <img src="/assets/mark.svg" alt="" width="64" height="64" />
       <strong>Weyuna</strong>
-      <span>Opening your conversations...</span>
+      <span>Opening your chats...</span>
       <div class="boot-spinner" aria-hidden="true"></div>
     </div>
 
@@ -63,13 +63,13 @@
         </section>
         <section class="contact-profile" id="contact-profile" aria-label="Contact profile"></section>
       </main>
-      <aside class="conversation-pane" id="chats-index" aria-label="Conversations">
+      <aside class="conversation-pane" id="chats-index" aria-label="Chats">
         <header class="conversation-header">
           <div class="pane-title-row">
             <div>
               <h1>Messages</h1>
             </div>
-            <button class="icon-button new-chat-button" id="new-chat-button" aria-label="Start a conversation" title="New conversation">
+            <button class="icon-button new-chat-button" id="new-chat-button" aria-label="Start a chat" title="New chat">
               <span data-icon="compose"></span>
             </button>
           </div>
@@ -84,7 +84,7 @@
             />
             <kbd id="search-shortcut">Ctrl K</kbd>
           </label>
-          <div class="filter-tabs" role="tablist" aria-label="Conversation filters">
+          <div class="filter-tabs" role="tablist" aria-label="Chat filters">
             <button class="filter-tab is-active" data-filter="all" role="tab" aria-selected="true">All</button>
             <button class="filter-tab" data-filter="unread" role="tab" aria-selected="false">Unread</button>
             <button class="filter-tab" data-filter="groups" role="tab" aria-selected="false">Groups</button>
@@ -102,17 +102,17 @@
           </div>
           <button class="primary-button" data-open-new-chat>
             <span data-icon="plus"></span>
-            New conversation
+            New chat
           </button>
         </section>
 
         <section class="active-chat" id="active-chat" hidden>
           <header class="chat-header">
-            <button class="icon-button mobile-back" id="mobile-back" aria-label="Back to conversations">
+            <button class="icon-button mobile-back" id="mobile-back" aria-label="Back to chats">
               <span data-icon="arrow-left"></span>
               <span class="rail-badge" id="back-unread"></span>
             </button>
-            <button class="chat-identity" id="chat-identity" title="Open conversation details">
+            <button class="chat-identity" id="chat-identity" title="Open chat details">
               <span class="avatar" id="chat-avatar" aria-hidden="true"></span>
               <span class="chat-identity-copy">
                 <strong id="chat-title"></strong>
@@ -120,7 +120,7 @@
               </span>
             </button>
             <div class="chat-header-actions">
-              <button class="icon-button" id="chat-search-button" aria-label="Search this conversation" title="Search conversation">
+              <button class="icon-button" id="chat-search-button" aria-label="Search this chat" title="Search chat">
                 <span data-icon="search"></span>
               </button>
               <button class="icon-button" id="voice-call-button" aria-label="Start voice call" title="Voice call">
@@ -129,7 +129,7 @@
               <button class="icon-button video-call-action" id="video-call-button" aria-label="Start video call" title="Video call">
                 <span data-icon="video"></span>
               </button>
-              <button class="icon-button" id="conversation-menu-button" aria-label="Conversation options" title="Conversation options" aria-haspopup="menu">
+              <button class="icon-button" id="conversation-menu-button" aria-label="Chat options" title="Chat options" aria-haspopup="menu">
                 <span data-icon="more"></span>
               </button>
             </div>
@@ -138,7 +138,7 @@
           <div class="agent-strip" id="agent-strip" hidden></div>
           <div class="chat-search-bar" id="chat-search-bar" hidden>
             <span data-icon="search"></span>
-            <input id="message-search" type="search" placeholder="Find in this conversation" aria-label="Find in conversation" />
+            <input id="message-search" type="search" placeholder="Find in this chat" aria-label="Find in chat" />
             <span id="message-search-count"></span>
             <button class="icon-button small" id="close-message-search" aria-label="Close search">
               <span data-icon="x"></span>
@@ -234,7 +234,7 @@
         </section>
       </main>
 
-      <aside class="details-pane" id="details-pane" aria-label="Conversation details" hidden></aside>
+      <aside class="details-pane" id="details-pane" aria-label="Chat details" hidden></aside>
     </div>
 
     <div class="menu-popover" id="menu-popover" role="menu" hidden></div>

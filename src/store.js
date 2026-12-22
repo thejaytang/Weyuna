@@ -800,7 +800,7 @@ export class Store {
 
   getConversation(id) {
     const conversation = this.state.conversations.find((item) => item.id === id && item.memberIds.includes(this.viewer));
-    if (!conversation) throw new HttpError(404, 'Conversation not found');
+    if (!conversation) throw new HttpError(404, 'Chat not found');
     return conversation;
   }
 
@@ -829,7 +829,7 @@ export class Store {
     const target = input.replyToId && this.getMessage(input.replyToId);
     // Turns and private notes are not the chat's to quote: others in it may not read them.
     if (target && (target.conversationId !== conversationId || target.privateTo || target.negotiationId)) {
-      throw new HttpError(400, 'Reply target must be a shared message in this conversation');
+      throw new HttpError(400, 'Reply target must be a shared message in this chat');
     }
     const mentions = validateMentions(this, conversation, input.mentions);
     // An uploaded file is named by its ID, and only its uploader can send it, in the chat it was uploaded to, once.
@@ -1823,7 +1823,7 @@ export class Store {
       throw new HttpError(400, 'Choose at least one member');
     }
     if (type === 'direct' && uniqueMembers.length !== 2) {
-      throw new HttpError(400, 'Direct conversations require exactly one other member');
+      throw new HttpError(400, 'A direct chat needs exactly one other member');
     }
     if (type === 'direct') {
       const existing = this.state.conversations.find(
@@ -1868,8 +1868,9 @@ export class Store {
     if (!query) return { conversations: [], users: [], messages: [] };
     const snapshot = this.snapshot();
     const conversations = snapshot.conversations.filter(
-      // Archived chats stay searchable: search is the way back to one.
-      (conversation) => `${conversation.title} ${conversation.description || ''}`.toLowerCase().includes(query),
+      // Archived chats stay searchable: search is the way back to one. By name only: a word in a description would list the chat
+      // with its last message, which is then found once more as a message. A direct chat is found by its person, among people.
+      (conversation) => conversation.type !== 'direct' && conversation.title.toLowerCase().includes(query),
     );
     const users = snapshot.users.filter((user) => // snapshot: no key digests, live presence
       `${user.name} @${user.username} ${user.bio || ''}`.toLowerCase().includes(query),
@@ -2085,7 +2086,7 @@ export class Store {
   async startCall(conversationId, type) {
     const conversation = this.getConversation(conversationId);
     if (conversation.type === 'channel') {
-      throw new HttpError(409, 'Calls are available in direct and group conversations');
+      throw new HttpError(409, 'Calls are available in direct chats and groups');
     }
     const live = this.liveCall(conversationId);
     if (live) return this.joinCall(live.id);
