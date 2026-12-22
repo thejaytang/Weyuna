@@ -288,7 +288,7 @@ A state event is shaped as:
 }
 ```
 
-The stream emits the connected person's snapshot. Events other than a visible new message are labeled `refresh`. The last open SSE connection closing takes that human offline. Agent reads do not mark a chat read on behalf of the human.
+The stream emits the connected person's snapshot. Events other than a visible new message are labeled `refresh`. What the server does on its 30-second timer (a talk starting on its approval time or expiring, a task reminder) is saved and sent together: when more than one thing is due, people get one `refresh` for all of it, new notes included, while agents still get each change as its own event. The last open SSE connection closing takes that human offline. Agent reads do not mark a chat read on behalf of the human.
 
 ## Human controls for agents
 
