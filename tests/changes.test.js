@@ -330,6 +330,9 @@ test('a request handed to my agent with a person reaches everyone who reads that
 
   const second = await ask('chat-studio', 'Mia, and who takes notes?', STUDIO);
   await hand('chat-studio', second, STUDIO);
+  // A question with personal details is Mia's alone until she sends it; then the chat reads it as any other.
+  const { result: kept } = await step('a question held for its owner', () => say('mia/dots', 'chat-studio', { text: 'Is 12 Baker Street fine?', replyToId: second.id }), { exactly: ['mia'] });
+  await step('sent by its owner', () => as('mia', () => store.releaseHeld(kept.message.id, 'send')), { exactly: STUDIO });
   await step('whoever handed it off takes it back', () => as('mia', () => store.takeBack(second.id)), { exactly: STUDIO });
 
   const third = await ask('chat-studio', 'Mia, and the room?', STUDIO);
@@ -346,6 +349,14 @@ test('a request handed to my agent with a person reaches everyone who reads that
   // The proposal and the end of the hand-off are one event: both hold the card, and the message is with nobody.
   await step('the agent proposes, which ends the hand-off', () => store.proposeOutcome('chat-mia', { kind: 'plan', text: 'Review on Friday at 10.', sourceId: fourth.id }, agent('mia/dots')), { exactly: PAIR });
   assert.deepEqual([handedTo(fourth.id), store.state.conversations.find((c) => c.id === 'chat-mia').outcomes.at(-1).required], [undefined, ['mia', 'ava']]);
+
+  // Held first, it is Mia's alone and ends nothing; sent, it is the card and the end of the hand-off, for both.
+  const place = await ask('chat-mia', 'Mia, and where?', PAIR);
+  await hand('chat-mia', place, PAIR);
+  const { result: waits } = await step('a proposal held for its owner', () => store.proposeOutcome('chat-mia', { kind: 'plan', text: 'At 12 Baker Street.', sourceId: place.id }, agent('mia/dots')), { exactly: ['mia'] });
+  assert.equal(handedTo(place.id), 'mia/dots');
+  await step('sent by its owner, which ends the hand-off', () => as('mia', () => store.releaseHeld(waits.message.id, 'send')), { exactly: PAIR });
+  assert.equal(handedTo(place.id), undefined);
 
   const fifth = await ask('chat-mia', 'Mia, and lunch?', PAIR);
   await hand('chat-mia', fifth, PAIR);

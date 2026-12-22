@@ -883,7 +883,7 @@ export class Store {
             m.conversationId === conversation.id && m.assist.agentUid === a.uid && m.assist.with === message.senderId);
           if (handed) {
             return void this.proposeOutcome(conversation.id, demoSettled(this.state, handed, message), a)
-              .catch((e) => { if (e.status !== 403 && e.status !== 429) console.error('Demo agent:', e); });
+              .catch((e) => { if (![403, 409, 429].includes(e.status)) console.error('Demo agent:', e); });
           }
           // The byline already names the agent; who else could read the message is not chat content. It writes in its owner's language.
           const owner = actor(this.state, a.ownerUid).displayName, zh = this.setting(a.ownerUid, 'language') === 'zh-CN';
@@ -1193,8 +1193,9 @@ export class Store {
     if (s.messages.some((m) => m.assist?.kind === 'settle' && m.assist.targetId === topic.id && m.privateTo === this.viewer && m.assist.ended === 'returned')) {
       throw new HttpError(409, `${asker} asked for you on this request: answer it yourself`);
     }
+    // The text is my word to my agent, so it names the asker by UID: their name is theirs to write, up to 80 characters of it.
     return this.askAgent(c, this.viewer, mine, { kind: 'settle', targetId: topic.id, with: topic.senderId, deadline: new Date(Date.now() + within * HOUR).toISOString() },
-      `Settle this with ${asker}, who has no agent: ask them in this chat what you need to know, as yourself and in plain words, in a reply to their message ` +
+      `Settle this with @${topic.senderId}, who has no agent: ask them in this chat what you need to know, as yourself and in plain words, in a reply to their message ` +
       'that mentions them, then wait for their answer. When it is clear, propose the result with their message as sourceId, for the people to confirm. ' +
       'Ask about this request only, and decide nothing yourself.', () => { topic.handedTo = mine.uid; });
   }
@@ -1515,6 +1516,10 @@ export class Store {
     // A held turn goes out only while its talk is open and its agent still takes part, as any turn would.
     if (action === 'send' && held.negotiationId && (n?.status !== 'open' || !joined(s, n).includes(a.uid))) {
       throw new HttpError(409, 'This talk is no longer open');
+    }
+    // Whoever asked wanted the person instead of this agent, and that holds for what it wrote under their request before.
+    if (action === 'send' && !held.negotiationId && sentBack(s, held, a)) {
+      throw new HttpError(409, 'Whoever asked would rather hear from you, so this can only be discarded: answer them yourself');
     }
     // A held result or proposal goes out as what it is: the talk concludes with it, or it becomes a card for the people asked.
     if (action === 'send' && held.held.concludes) await concludeNegotiation(this, a, c.id, n.id, { summary: held.text, kind: held.held.concludes }, true);

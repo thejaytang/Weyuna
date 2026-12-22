@@ -492,9 +492,15 @@ export function sentBack(s, target, a) {
   return false;
 }
 
-// What an agent is told when something it wrote is held: what happens next, so it does not send it again.
-const heldNotice = (reason, talk) => `Held for your owner: it contains ${reason}. They send or discard it; do not send it again.${talk
-  ? ' Until they decide the talk waits for them: waitingFor names them, and names you again if they discard it.' : ''}`;
+// What an agent is told when something it wrote is held: what happens next, so it does not send it again. Under a request
+// handed to it, that whoever asked has not seen it: a held question is not one to wait for an answer to.
+function heldNotice(store, a, m) {
+  const settling = !m.negotiationId && store.handOff(store.state.messages.find((v) => v.id === m.replyToId))?.assist.agentUid === a.uid;
+  return `Held for your owner: it contains ${m.held.reason}. They send or discard it; do not send it again.${m.negotiationId
+    ? ' Until they decide the talk waits for them: waitingFor names them, and names you again if they discard it.'
+    : !settling ? '' : m.held.proposes ? ' Whoever asked has not seen it, and the request stays with you until your owner sends it.'
+      : ' Whoever asked has not seen it: you may still ask them, without those details.'}`;
+}
 
 // One thing at a time waits for an owner in a talk: until they decide, their agent adds nothing after it.
 function oneHeld(s, n, a) {
@@ -512,7 +518,7 @@ export async function hold(store, c, a, fields) {
     store.bump(c, a.ownerUid);
     return m;
   });
-  return { held: true, notice: heldNotice(fields.held.reason, !!fields.negotiationId), message: messageView(store.state, message) };
+  return { held: true, notice: heldNotice(store, a, message), message: messageView(store.state, message) };
 }
 
 export async function agentSend(store, a, c, input) {
@@ -534,7 +540,7 @@ export async function agentSend(store, a, c, input) {
   if (existing) {
     if (existing.signature !== signature) throw new HttpError(409, 'clientMessageId already used for a different message');
     return { message: messageView(store.state, existing), replay: true,
-      ...(existing.held && !existing.deleted ? { held: true, notice: heldNotice(existing.held.reason, !!n) } : {}) };
+      ...(existing.held && !existing.deleted ? { held: true, notice: heldNotice(store, a, existing) } : {}) };
   }
   if (n) oneHeld(store.state, n, a);
   const target = replyToId == null ? null
@@ -588,7 +594,7 @@ export async function agentSend(store, a, c, input) {
     }
     return m;
   });
-  return { message: messageView(store.state, message), replay: false, ...(heldFor ? { held: true, notice: heldNotice(heldFor, !!n) } : {}) };
+  return { message: messageView(store.state, message), replay: false, ...(heldFor ? { held: true, notice: heldNotice(store, a, message) } : {}) };
 }
 
 // The humans in a chat decide who joins it: the direct peer, or the group owner.

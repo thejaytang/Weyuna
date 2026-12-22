@@ -1064,7 +1064,16 @@ function openShelf(c) {
 // The lock label (or a talk's card) says it waits for your approval and Send it says what happens, so the line gives only the reason.
 const heldActions = (m) => `<div class="held-actions"><span>${escapeHtml(t('It contains {reason}.', { reason: t(m.held.reason) }))}</span>
   <button class="text-button" data-held="discard" data-message-id="${escapeHtml(m.id)}">${t('Discard')}</button>
-  <button class="primary-button small" data-held="send" data-message-id="${escapeHtml(m.id)}">${t('Send it')}</button></div>`;
+  ${wantsMe(m) ? '' : `<button class="primary-button small" data-held="send" data-message-id="${escapeHtml(m.id)}">${t('Send it')}</button>`}</div>`;
+
+// Whether my agent wrote this under a request whose asker then asked for me instead: it can only be discarded, as the server holds too.
+function wantsMe(m) {
+  for (let v = messageById(m.replyToId); v; v = messageById(v.replyToId)) {
+    const handed = indexed().handed.get(v.id);
+    if (handed?.ended === 'returned' && handed.agentUid === m.senderId) return true;
+  }
+  return false;
+}
 
 function renderMessage(message, previousMessage) {
   // Call briefs and recap drafts are asked for automatically; the note itself says who wrote it, so no request line.

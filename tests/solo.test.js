@@ -226,8 +226,75 @@ test('what the agent says under a hand-off is held when it carries personal deta
   const r = await (await post(dots, 'chat-mia', { text: 'Call Mia on +44 20 7946 0958.', replyToId: ask.id, clientMessageId: 'held' })).json();
   assert.equal(r.held, true);
   assert.ok(!(await f.view('ava')).messages.some((m) => m.text.includes('7946')));
-  // A held message reached nobody, so it is not a question Ava has yet to answer.
+  // A held message reached nobody, so it is not a question Ava has yet to answer, and the notice says so: what dots is told
+  // here and the "wait for their answer" it is told after a question Ava has read do not pull it two ways.
+  assert.match(r.notice, /do not send it again\. Whoever asked has not seen it: you may still ask them, without those details/);
   assert.equal((await post(dots, 'chat-mia', { text: 'Which number should Mia call you on?', replyToId: ask.id, clientMessageId: 'q' })).status, 201);
+  const again = await post(dots, 'chat-mia', { text: 'Ava?', replyToId: ask.id, clientMessageId: 'q2' });
+  assert.deepEqual([again.status, /Wait for their answer/.test(await error(again))], [409, true]);
+});
+
+test('a proposal with personal details on a request handed to my agent waits for me: the request stays with the agent until I send it, and whoever asked confirms it', async (t) => {
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
+  const chat = () => f.store.state.conversations.find((c) => c.id === 'chat-mia');
+  const propose = async (sourceId, text = 'Dinner at 12 Baker Street on Friday.') => {
+    const r = await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text, sourceId, people: ['mia'] });
+    return { status: r.status, ...(await r.json()) };
+  };
+  const decide = (id, action) => f.mia(`/messages/${id}/held`, 'POST', { action });
+  const ask = await f.say('ava', 'Mia, where is dinner on Friday?', ['mia']);
+  // Not handed to it: at tier reply it is refused outright, and nothing is kept for Mia to send.
+  const count = f.store.state.messages.length, refused = await propose(ask.id);
+  assert.deepEqual([refused.status, refused.held, f.store.state.messages.length], [403, undefined, count]);
+  assert.match(refused.error, /needs tier speak/);
+
+  await f.handOff('mia', ask.id);
+  const first = await propose(ask.id);
+  assert.deepEqual([first.status, first.held, first.outcome, first.message.held.proposes.kind], [202, true, undefined, 'plan']);
+  assert.match(first.notice, /Whoever asked has not seen it, and the request stays with you until your owner sends it/);
+  // Nothing is proposed, so nothing has ended, and Ava reads nothing of it. One such proposal waits at a time.
+  assert.deepEqual([f.live(ask.id).handedTo, f.requestFor(ask.id).assist.ended, chat().outcomes ?? []], ['mia/dots', undefined, []]);
+  assert.ok(!JSON.stringify(await f.view('ava')).includes('Baker'));
+  assert.equal((await propose(ask.id)).status, 409);
+  // Discarded, the request is still with dots, which may propose again.
+  assert.equal((await decide(first.message.id, 'discard')).status, 200);
+  assert.equal(f.live(ask.id).handedTo, 'mia/dots');
+  const second = await propose(ask.id);
+  assert.equal((await decide(second.message.id, 'send')).status, 200);
+  const plan = chat().outcomes.at(-1);
+  assert.deepEqual([plan.text, plan.proposedBy, plan.releasedBy, [...plan.required].sort(), plan.confirmedBy], ['Dinner at 12 Baker Street on Friday.', 'mia/dots', 'mia', ['ava', 'mia'], []]);
+  assert.deepEqual([f.live(ask.id).handedTo, f.requestFor(ask.id).assist.ended, f.requestFor(ask.id).assist.outcomeId], [undefined, 'proposed', plan.id]);
+  assert.equal((await f.mia(`/conversations/chat-mia/outcomes/${plan.id}`, 'PATCH', { action: 'confirm' })).status, 200);
+  assert.equal(chat().outcomes.at(-1).status, 'proposed');
+  assert.equal((await f.ava(`/conversations/chat-mia/outcomes/${plan.id}`, 'PATCH', { action: 'confirm' })).status, 200);
+  assert.equal(chat().outcomes.at(-1).status, 'agreed');
+
+  // Held when the hand-off ran out: Mia's Send it is her word, whatever has become of the hand-off, and Ava is still asked.
+  const next = await f.say('ava', 'Mia, and lunch?', ['mia']);
+  await f.handOff('mia', next.id);
+  const late = await propose(next.id, 'Lunch at 14 Baker Street.');
+  await f.store.expireNegotiations(Date.now() + 25 * HOUR);
+  assert.deepEqual([f.live(next.id).handedTo, f.requestFor(next.id).assist.ended], [undefined, 'expired']);
+  assert.equal((await decide(late.message.id, 'send')).status, 200);
+  assert.deepEqual([chat().outcomes.at(-1).text, [...chat().outcomes.at(-1).required].sort()], ['Lunch at 14 Baker Street.', ['ava', 'mia']]);
+});
+
+test('what my agent has held when whoever asked sends the request back stays unsent: I can only discard it', async (t) => {
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
+  const ask = await f.say('ava', 'Mia, where is dinner on Friday?', ['mia']);
+  await f.handOff('mia', ask.id);
+  const asked = await (await post(dots, 'chat-mia', { text: 'Is 12 Baker Street fine?', replyToId: ask.id, clientMessageId: 'q' })).json();
+  const proposed = await (await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Dinner at 12 Baker Street.', sourceId: ask.id })).json();
+  assert.deepEqual([asked.held, proposed.held], [true, true]);
+  assert.equal((await f.back('ava', ask.id)).status, 200);
+  for (const { message } of [asked, proposed]) {
+    const r = await f.mia(`/messages/${message.id}/held`, 'POST', { action: 'send' });
+    assert.equal(r.status, 409);
+    assert.match(await error(r), /would rather hear from you, so this can only be discarded/);
+    assert.equal((await f.mia(`/messages/${message.id}/held`, 'POST', { action: 'discard' })).status, 200);
+  }
+  assert.ok(!JSON.stringify(await f.view('ava')).includes('Baker'));
+  assert.equal(f.store.state.conversations.find((c) => c.id === 'chat-mia').outcomes?.length ?? 0, 0);
 });
 
 test('whoever asked sends it back to the person: the agent says nothing more on it, the owner is told, and it is not handed off again', async (t) => {
@@ -360,9 +427,11 @@ test('the agent is told what it needs in one event, and nobody else is told anyt
   assert.deepEqual([event.message.assist.kind, event.message.assist.targetId, event.message.assist.with, event.message.assist.agentUid], ['settle', ask.id, 'ava', 'mia/dots']);
   assert.ok(Date.parse(event.message.assist.deadline) > Date.now());
   // It says the person has no agent, to ask in the chat and then propose, and never to decide.
-  for (const words of [/Ava Chen, who has no agent/, /ask them in this chat/, /wait for their answer/, /propose the result with their message as sourceId/, /decide nothing yourself/]) {
+  for (const words of [/Settle this with @ava, who has no agent/, /ask them in this chat/, /wait for their answer/, /propose the result with their message as sourceId/, /decide nothing yourself/]) {
     assert.match(event.message.content.text, words);
   }
+  // What reads as Mia's own word holds nothing Ava wrote: not her request, and not her name, which she can change to anything.
+  assert.ok(!/Ava Chen|presents/.test(event.message.content.text));
   // The request comes with it: Ava's words, marked as information from someone else.
   assert.deepEqual([event.request.id, event.request.content.text, event.request.sender.uid, event.request.fromOwner], [ask.id, 'Mia, who presents on Friday?', 'ava', false]);
   assert.ok(!JSON.stringify(inbox).includes('budget'));
