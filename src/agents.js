@@ -77,7 +77,8 @@ export function upgrade(state, seedDemo = false) {
 function seedNegotiation(state) {
   const c = state.conversations.find((v) => v.id === 'chat-trip');
   const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
-  state.agents.push({ uid: 'leo/muse', ownerUid: 'leo', name: 'muse', demo: true, revoked: false });
+  // Its requests below come unasked, so it has the tier that allows that.
+  state.agents.push({ uid: 'leo/muse', ownerUid: 'leo', name: 'muse', demo: true, tier: 'speak', revoked: false });
   // Leo's requests mention Mia, so only Mia is asked; the rest of the group just reads along.
   const say = (id, senderId, text, minutes, n) => state.messages.push({ id, conversationId: c.id, senderId, text, replyToId: null,
     scripted: true, mentions: n ? [] : ['mia'], createdAt: ago(minutes), status: 'read', ...(n ? { negotiationId: 'n-trip' } : {}) });

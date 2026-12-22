@@ -220,7 +220,7 @@ function presenceLine(c) {
 }
 
 // One wording per tier wherever it shows (My agents, the consent page, the profile), so it speaks of the owner, not of "you".
-const TIER_ABILITIES = { reply: 'Answers only when someone asks it', speak: 'Also speaks up in chats opened to it', contact: 'Also starts chats with people its owner knows' };
+const TIER_ABILITIES = { reply: 'Answers only when someone asks it', speak: 'Answers, and speaks up on its own', contact: 'Speaks up, and contacts people its owner knows' };
 
 // The agents I keep away, which only I am sent: `{ uid, chatId }` where I asked for the owner in person in that chat.
 // Nothing an agent of that person asks there is then handed to an agent of mine, as the server would refuse.
