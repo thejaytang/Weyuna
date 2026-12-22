@@ -456,6 +456,13 @@ function showToast(message, type = 'success') {
   setTimeout(() => toast.remove(), 3600);
 }
 
+// Focus that would land on something gone or hidden (a menu item, a phone's chat list behind the open chat) goes to the
+// open chat's name instead of being lost to the page.
+function keepFocus(target) {
+  const shown = (el) => el?.isConnected && el.getClientRects().length && !el.closest('[inert]');
+  [target, element('chat-identity')].find(shown)?.focus({ preventScroll: true });
+}
+
 async function safely(action, fallbackMessage = 'The action could not be completed') {
   try {
     return await action();
@@ -705,17 +712,22 @@ function attachmentMarkup(attachment) {
   // Only the server's own URLs: a bundled asset, or a file it serves after checking who asks.
   if (!servedUrl(attachment.url)) return '';
   if (type.startsWith('audio/')) {
-    return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></audio></div>`;
+    // Named in the reader's language with its length; the file name was written by the sender's app, in the sender's language.
+    // The length is the name's until the file's own is known (see the loadedmetadata listener).
+    const length = attachment.name.match(/\d+:\d{2}/)?.[0];
+    const label = length ? `${t('Voice message')} · ${length}` : attachment.name;
+    return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${escapeHtml(label)}"${length ? ' data-voice-note' : ''}></audio></div>`;
   }
   if (type.startsWith('video/')) {
     return `<div class="message-attachment"><video controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></video></div>`;
   }
   if (type.startsWith('image/') && !type.includes('svg')) {
-    return `<a class="message-attachment" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></a>`;
+    return `<a class="message-attachment" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer" aria-label="${t('Open')} ${name}"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></a>`;
   }
   // The file name already ends in its type, so the line under it is only the size, as in the composer.
   return `
-    <a class="message-attachment file-attachment" href="${escapeHtml(attachment.url)}" download="${name}">
+    <a class="message-attachment file-attachment" href="${escapeHtml(attachment.url)}" download="${name}"
+      aria-label="${escapeHtml(`${t('Download {name}', { name: attachment.name })} · ${formatSize(attachment.size)}`)}">
       <span class="file-attachment-icon">${icon('file')}</span>
       <span class="file-attachment-copy">
         <strong>${name}</strong>
@@ -1278,9 +1290,11 @@ function renderNegotiation(c, n) {
 const handoffAgent = () => (ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid;
 function startHandoff(message) {
   return void safely(async () => {
-    await api(`/api/conversations/${encodeURIComponent(message.conversationId)}/negotiations`, { method: 'POST', body: { messageId: message.id, agentUid: handoffAgent() } });
+    const { negotiation } = await api(`/api/conversations/${encodeURIComponent(message.conversationId)}/negotiations`, { method: 'POST', body: { messageId: message.id, agentUid: handoffAgent() } });
     app.data = await api('/api/bootstrap');
     renderAll();
+    // The card appears under the request while focus stays in the chat: a screen reader hears its line.
+    elements.liveRegion.textContent = talkRequest(negotiation);
   }, 'Could not hand this off');
 }
 
@@ -1517,6 +1531,9 @@ async function selectConversation(conversationId, { messageId = null, scroll = t
   conversation.unread = 0;
   conversation.archived = false;
   renderAll({ scroll });
+  // On a phone the list goes away, with the row that had focus.
+  const from = document.activeElement;
+  if (phoneLayout() && (from === document.body || !from.getClientRects().length)) keepFocus();
   if (messageId) {
     requestAnimationFrame(() => jumpToMessage(messageId));
   }
@@ -1989,7 +2006,7 @@ function openCalls() {
                       <strong>${escapeHtml(view.title)}</strong>
                       <small>${escapeHtml(callLabel({ ...call, seconds: call.connectedAt ? (Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000 : 0 }))} · ${escapeHtml(formatListTime(call.startedAt))}</small>
                     </span>
-                    <button class="icon-button small" data-call-conversation="${escapeHtml(conversation.id)}" data-call-type="${call.type}" aria-label="${t("Call again")}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>
+                    <button class="icon-button small" data-call-conversation="${escapeHtml(conversation.id)}" data-call-type="${call.type}" aria-label="${escapeHtml([t('Call again'), t(call.type === 'video' ? 'Video call' : 'Voice call'), view.title].join(' · '))}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>
                   </div>`;
               })
               .join('')
@@ -2729,6 +2746,8 @@ function handleAttachment(file) {
   dropAttachment();
   app.attachment = stageAttachment(file, file.name, type);
   renderComposerBanner();
+  // A screen reader hears what is now in the box, in the box's words; the upload finishing says nothing more.
+  elements.liveRegion.textContent = `${file.name} · ${formatSize(file.size)} · ${t('Uploading…')}`;
 }
 
 async function startRecording() {
@@ -2787,9 +2806,16 @@ function setCallStatus(text) {
 }
 
 // Minimised, the call is a bar at the top of the app; the bar or any call button brings it back.
+// It covers the app, so the keyboard and a screen reader stay on it, and come back to what opened it (or to the bar).
 function toggleCallScreen(open) {
+  const was = !elements.callScreen.hidden, from = document.activeElement;
   elements.callScreen.hidden = !open;
   elements.callReturn.hidden = open || !app.call;
+  elements.app.inert = open;
+  if (open && !was) {
+    if (from !== elements.callReturn) app.callOpener = element('incoming-call').contains(from) ? app.beforeIncoming : from;
+    element('toggle-microphone').focus();
+  } else if (!open && (was || from === elements.callReturn)) keepFocus(app.call ? elements.callReturn : app.callOpener);
 }
 
 function showCallScreen(call, label) {
@@ -2917,7 +2943,7 @@ function showCamera(uid) {
   box.querySelector(`[data-camera-off="${CSS.escape(uid)}"]`)?.remove();
   if (!video) return;
   video.hidden = Boolean(off);
-  if (off) video.insertAdjacentHTML('afterend', `<div class="call-camera-off" data-camera-off="${escapeHtml(uid)}">${avatarMarkup({ ...userById(uid), round: true, online: false })}<span>${t('Camera off')}</span></div>`);
+  if (off) video.insertAdjacentHTML('afterend', `<div class="call-camera-off" data-camera-off="${escapeHtml(uid)}" role="img" aria-label="${escapeHtml(`${userById(uid)?.name || uid} · ${t('Camera off')}`)}">${avatarMarkup({ ...userById(uid), round: true, online: false })}<span>${t('Camera off')}</span></div>`);
 }
 
 async function onCallSignal({ callId, from, data }) {
@@ -3291,6 +3317,7 @@ function bindStaticEvents() {
     if (event.target.closest('#remove-attachment')) {
       dropAttachment();
       renderComposerBanner();
+      element('attach-button').focus();
     }
   });
   element('emoji-button').addEventListener('click', (event) => {
@@ -3312,6 +3339,11 @@ function bindStaticEvents() {
   element('cancel-recording').addEventListener('click', () => stopRecording());
   element('send-recording').addEventListener('click', () => stopRecording({ send: true }));
 
+  // A voice note's own length, once its file says it (a recording often does not, and keeps the length from its name).
+  elements.messageFlow.addEventListener('loadedmetadata', (event) => {
+    const audio = event.target;
+    if (audio.matches?.('audio[data-voice-note]') && Number.isFinite(audio.duration)) audio.setAttribute('aria-label', `${t('Voice message')} · ${formatDuration(audio.duration)}`);
+  }, true);
   elements.messageFlow.addEventListener('click', (event) => {
     const jumpButton = event.target.closest('[data-jump-message]');
     if (jumpButton) return void jumpToMessage(jumpButton.dataset.jumpMessage);
@@ -3319,7 +3351,8 @@ function bindStaticEvents() {
     const byTouch = event.pointerType ? event.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches;
     // A photo fills its bubble, so on touch the first tap on it shows the message's tools, as a tap anywhere else does;
     // without this a photo with no words could not be replied to or forwarded. The next tap opens it.
-    const photo = byTouch && !!event.target.closest('a.message-attachment')?.querySelector('img') && !event.target.closest('.message-row.is-touched');
+    // Enter on the link (a click with no detail) is not a tap, and opens it at once.
+    const photo = byTouch && event.detail !== 0 && !!event.target.closest('a.message-attachment')?.querySelector('img') && !event.target.closest('.message-row.is-touched');
     if (photo) event.preventDefault();
     const bubble = (photo || !event.target.closest('button, a, audio, video')) && event.target.closest('.message-row');
     if (bubble) {
@@ -3458,7 +3491,7 @@ function bindStaticEvents() {
     closedLayer('dialog');
     // Escape and Close both land here. When the control that opened the dialog is gone (a menu item), focus would be lost.
     const lost = document.activeElement === document.body || elements.dialog.contains(document.activeElement);
-    if (lost && app.dialogOpener?.isConnected) app.dialogOpener.focus();
+    if (lost) keepFocus(app.dialogOpener);
   });
   elements.dialogContent.addEventListener('click', (event) => {
     if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
@@ -3641,7 +3674,14 @@ function bindStaticEvents() {
   element('incoming-call').addEventListener('click', (event) => {
     const accept = event.target.closest('[data-call-accept]'), decline = event.target.closest('[data-call-decline]');
     if (accept) acceptCall(accept.dataset.callAccept);
-    if (decline) declineCall(decline.dataset.callDecline);
+    if (decline) {
+      keepFocus(app.beforeIncoming);
+      declineCall(decline.dataset.callDecline);
+    }
+  });
+  // Where the keyboard was before it went to a ringing call, to come back to.
+  element('incoming-call').addEventListener('focusin', (event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) app.beforeIncoming = event.relatedTarget;
   });
   element('toggle-microphone').addEventListener('click', (event) => {
     if (!app.call) return;
