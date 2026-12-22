@@ -15,7 +15,8 @@ export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id
 const party = (n, a) => !!n?.parties.includes(a.uid);
 // The one rule every read path follows: an agents' conversation is visible only to the people taking part in it (the owners of
 // its parties, whatever its status) and to their agents. Nobody else in the chat sees the negotiation, its turns or its outcome.
-const ownerOf = (s, uid) => s.agents.find((a) => a.uid === uid)?.ownerUid ?? uid;
+export const ownerOf = (s, uid) => s.agents.find((a) => a.uid === uid)?.ownerUid ?? uid;
+export const ownersOf = (s, uids) => [...new Set(uids.map((uid) => ownerOf(s, uid)))];
 export const takesPart = (s, n, uid) => !!n && n.parties.some((p) => ownerOf(s, p) === ownerOf(s, uid));
 export const mayRead = (s, c, item, uid) => !item.negotiationId || takesPart(s, negotiationOf(c, item.negotiationId), uid);
 export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
@@ -377,7 +378,7 @@ export function participants(store, c, params) {
 function negotiationView(s, n) {
   const topic = s.messages.find((m) => m.id === n.topicId), speakers = joined(s, n);
   // A talk stored before requests has no approvals, and everyone in it joined (see joined): say so, not that nobody did.
-  const approvedBy = n.approvedBy ?? [...new Set(n.parties.map((uid) => ownerOf(s, uid)))];
+  const approvedBy = n.approvedBy ?? ownersOf(s, n.parties);
   // Whose turn it is, as the people's card says it: turns go round the agents that joined, in order, starting after the first.
   // Once everyone who joined has spoken and someone is still invited, the talk waits for them to join, not for a turn.
   const turns = s.messages.filter((m) => m.negotiationId === n.id && !m.privateTo), last = turns.findLast((m) => !m.deleted)?.senderId;
@@ -462,9 +463,8 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     Object.assign(n, { status: 'concluded', summary: input.summary.trim(), concludedBy: a.uid, endedAt: new Date().toISOString() });
     // The summary is a proposal: it is agreed when every owner who joined confirms it. Anyone still only invited is left out.
     Object.assign(n, { parties: joined(store.state, n), approveAt: {} });
-    const owners = [...new Set(n.parties.map((uid) => ownerOf(store.state, uid)))];
     const o = { id: randomUUID(), kind, text: n.summary, sourceId: n.topicId, negotiationId: n.id, proposedBy: a.uid,
-      required: owners, confirmedBy: [], confirmedAt: {}, status: 'proposed', at: n.endedAt };
+      required: ownersOf(store.state, n.parties), confirmedBy: [], confirmedAt: {}, status: 'proposed', at: n.endedAt };
     if (approved) o.releasedBy = a.ownerUid; // held for its owner first, who sent it
     (c.outcomes ||= []).push(o);
     n.outcomeId = o.id;
