@@ -16,6 +16,9 @@ const LIVE = ['pending', 'open'];
 // The line a call leaves is stored as the caller's message, but it is the chat's record of the call, and a recap is proposed
 // on it: nobody edits or deletes it, the caller included.
 const CALL_RECORD = "A call's line is its record in the chat. It cannot be edited or deleted.";
+// So is a line the chat itself keeps (who joined by a link, an agent that no longer reads the chat): it is stored as a message
+// of whoever it is about, and neither they nor the owner of an agent it names may reword it or take it away.
+const CHAT_RECORD = "This line is the chat's own record. It cannot be edited or deleted.";
 const LEFT_TALK = 'You declined or left the talk about this request, so you cannot hand it off again. You can still answer it yourself.';
 
 function at(hoursAgo, minutesAgo = 0) {
@@ -929,6 +932,7 @@ export class Store {
     const text = assertText(textInput, 'Message', 4000);
     const message = this.getMessage(messageId);
     if (message.call) throw new HttpError(400, CALL_RECORD);
+    if (message.system) throw new HttpError(400, CHAT_RECORD);
     if (message.senderId !== this.viewer) {
       throw new HttpError(403, 'You can only edit your own messages');
     }
@@ -952,6 +956,7 @@ export class Store {
   async deleteMessage(messageId) {
     const message = this.getMessage(messageId);
     if (message.call) throw new HttpError(400, CALL_RECORD);
+    if (message.system) throw new HttpError(400, CHAT_RECORD);
     const ownAgent = this.state.agents.some((a) => a.uid === message.senderId && a.ownerUid === this.viewer);
     if (message.senderId !== this.viewer && !ownAgent) {
       throw new HttpError(403, 'You can only delete your own or your agents\' messages');
@@ -1600,15 +1605,33 @@ export class Store {
     if (c.type === 'direct' && added.some((a) => blockedBy(this.state, approverOf(c, a.ownerUid), a))) {
       throw new HttpError(403, 'This person has blocked this agent');
     }
-    return this.commit('access.changed', () => {
-      c.openAgents = after.filter((uid) => before.includes(uid));
-      if (Object.hasOwn(input, 'openAgents')) {
-        c.agentRequests = (c.agentRequests || []).filter((r) => after.includes(r.uid) || !own.some((a) => a.uid === r.uid));
-      }
-      for (const a of added) requestJoin(c, a);
-      if (Object.hasOwn(input, 'allowDelegatedReplies')) c.allowDelegatedReplies = input.allowDelegatedReplies;
-      return { conversationId: id, audience: [...new Set([...before, ...after])] };
+    const gone = before.filter((uid) => !after.includes(uid)).map((uid) => this.state.agents.find((a) => a.uid === uid)).filter(Boolean);
+    let result;
+    await this.commitAll((change) => {
+      result = change('access.changed', () => {
+        c.openAgents = after.filter((uid) => before.includes(uid));
+        if (Object.hasOwn(input, 'openAgents')) {
+          c.agentRequests = (c.agentRequests || []).filter((r) => after.includes(r.uid) || !own.some((a) => a.uid === r.uid));
+        }
+        for (const a of added) requestJoin(c, a);
+        if (Object.hasOwn(input, 'allowDelegatedReplies')) c.allowDelegatedReplies = input.allowDelegatedReplies;
+        return { conversationId: id, audience: [...new Set([...before, ...after])] };
+      });
+      for (const a of gone) change('message.created', () => this.leftLine(c, a));
     });
+    return clone(result);
+  }
+
+  // The line a chat keeps when an agent that could read it no longer can, because its owner took it out or revoked it; called
+  // inside a change. Everyone in the chat sees it, so nobody goes on writing for a reader that is gone. It says nothing about
+  // why, turns nothing unread, and is a record like a call's line. Stored as a message of the owner, whose doing it is, as a
+  // join is the newcomer's: as the agent's own it would read as a request from it that someone could hand off.
+  leftLine(c, a) {
+    const m = { id: randomUUID(), conversationId: c.id, senderId: a.ownerUid, system: { kind: 'left', uid: a.uid },
+      text: `${actor(this.state, a.ownerUid).displayName}'s ${a.name} no longer reads this chat.`, replyToId: null, mentions: [], attachments: [], reactions: [],
+      createdAt: new Date().toISOString(), status: 'delivered' };
+    this.state.messages.push(m);
+    return m;
   }
 
   async createConversation(input) {

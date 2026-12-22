@@ -476,7 +476,19 @@ async function safely(action, fallbackMessage = 'The action could not be complet
   }
 }
 
+// A line the chat itself keeps, in the reader's language: who joined by a link, or an agent that no longer reads the chat.
+function systemLine(message) {
+  if (message.system.kind === 'left') {
+    // Named from the line itself: an agent that left may be in none of my chats any more, and then I hold no row for it.
+    const [owner, name] = message.system.uid.split('/');
+    return t('{name} no longer reads this chat', { name: owner === app.data.currentUserId ? name : t("{owner}'s {name}", { owner: personName(owner).split(' ')[0], name }) });
+  }
+  return message.system.by === app.data.currentUserId ? t('{name} joined with your invite link', { name: personName(message.senderId) })
+    : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) });
+}
+
 function previewForMessage(message) {
+  if (message.system) return systemLine(message);
   if (message.deleted) return message.retractedBy ? t('Retracted by {name}', { name: userById(message.retractedBy)?.name || message.retractedBy }) : t('Message deleted');
   if (message.call) return callLabel(message.call);
   if (message.text) return message.text;
@@ -526,8 +538,8 @@ function renderConversationRow(conversation, hit) {
   const draft = !hit && !active && !decision && draftsFor().get(conversation.id);
   const unsent = draft && (draft.text.trim() || (draft.attachment && (draft.attachment.type.startsWith('image/') ? t('Photo') : draft.attachment.name)));
   // My own message is marked by its read tick, so it needs no "You:" as well.
-  const mine = !decision && !unsent && message?.senderId === app.data.currentUserId;
-  const senderPrefix = message?.senderId && !mine && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
+  const mine = !decision && !unsent && !message?.system && message?.senderId === app.data.currentUserId;
+  const senderPrefix = message?.senderId && !mine && !message.system && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
     ? `${shortByline(message)}: ` : '';
   const preview = decision || `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
   const metaTime = message ? formatListTime(message.createdAt) : '';
@@ -1098,10 +1110,8 @@ function renderMessage(message, previousMessage) {
   if (message.assist) return ASSIST_ASKED[message.assist.kind] ? renderAssistRequest(message) : '';
   if (message.reminder) return renderReminder(message);
   if (message.call) return renderCallLine(message);
-  // The newcomer knows they joined; the line is for everyone else.
-  if (message.system) return message.senderId === app.data.currentUserId ? '' : `<div class="call-line" id="message-${escapeHtml(message.id)}">${icon('users')}<span>${escapeHtml(message.system.by === app.data.currentUserId
-    ? t('{name} joined with your invite link', { name: personName(message.senderId) })
-    : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) }))}</span>
+  // The newcomer knows they joined; the line is for everyone else. An agent that left is said to all, its owner too.
+  if (message.system) return message.system.kind !== 'left' && message.senderId === app.data.currentUserId ? '' : `<div class="call-line" id="message-${escapeHtml(message.id)}">${icon('users')}<span>${escapeHtml(systemLine(message))}</span>
     <time>${escapeHtml(formatTime(message.createdAt))}</time></div>`;
   const sender = userById(message.senderId);
   const who = speaker(message);
@@ -1251,7 +1261,7 @@ const awaitsMe = (message) => {
   const c = conversationById(message.conversationId), me = app.data.currentUserId, person = userById(message.senderId)?.type !== 'agent';
   return canNegotiate(message) && !c.negotiations?.some((n) => n.topicId === message.id && n.status === 'concluded'
     && c.outcomes?.find((o) => o.id === n.outcomeId)?.status !== 'declined') &&
-    !conversationMessages(message.conversationId).some((m) => m.senderId === me && (m.replyToId === message.id || (person && m.createdAt > message.createdAt)));
+    !conversationMessages(message.conversationId).some((m) => m.senderId === me && !m.system && (m.replyToId === message.id || (person && m.createdAt > message.createdAt)));
 };
 
 // In a direct chat the box answers the latest such request from an agent. Someone who just joined from a request link types
@@ -1591,7 +1601,7 @@ async function selectConversation(conversationId, { messageId = null, scroll = t
   localStorage.setItem('weyuna.activeConversation', conversationId);
   // Catch up offers what others wrote since you last read. A card that asks you or is settled marks the chat unread too, but it is already in view.
   const me = app.data.currentUserId, since = conversation.reads?.[me] ?? 0;
-  const fresh = conversationMessages(conversationId).filter((m) => m.seq > since && !m.deleted && !m.privateTo && !m.negotiationId && !m.call
+  const fresh = conversationMessages(conversationId).filter((m) => m.seq > since && !m.deleted && !m.privateTo && !m.negotiationId && !m.call && !m.system
     && ![m.senderId, userById(m.senderId)?.ownerUid].includes(me)).length;
   app.catchup = conversation.unread > 0 && fresh && conversation.type !== 'channel' ? { conversationId, since, count: fresh } : null;
   conversation.unread = 0;

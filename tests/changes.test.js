@@ -171,6 +171,9 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
   await step('a request to join a group', () => as('sora', () => store.setAccess('chat-trip', { openAgents: ['sora/kit'] })), { exactly: TRIP });
   await step('the group\'s owner lets it in', () => as('ava', () => store.answerRequest('chat-trip', { uid: 'sora/kit', decision: 'accept' })), { exactly: TRIP });
   await step('who may be answered for', () => as('ava', () => store.setAccess('chat-studio', { allowDelegatedReplies: true })), { exactly: STUDIO });
+  // An owner takes an agent out: the chat gets the change and the line it leaves in one event, and nothing rings for it.
+  const { types: gone } = await step('an agent taken out of a chat leaves a line there', () => as('mia', () => store.setAccess('chat-studio', { openAgents: ['mia/dots'] })), { exactly: STUDIO });
+  assert.deepEqual([store.state.messages.at(-1).system, gone.ava, gone.mia], [{ kind: 'left', uid: 'mia/duvet' }, ['refresh'], ['refresh']]);
   await step('an agent opens a direct chat', () => openDirect(store, agent('sora/kit'), { peerUid: 'mia', note: 'About the trip' }), { exactly: ['mia', 'sora'] });
   const direct = store.state.conversations.find((c) => c.type === 'direct' && c.memberIds.includes('sora') && c.memberIds.includes('mia'));
   await step('and is turned away', () => as('mia', () => store.answerRequest(direct.id, { uid: 'sora/kit', decision: 'block' })), { exactly: ['mia', 'sora'] });

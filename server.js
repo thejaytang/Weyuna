@@ -154,7 +154,9 @@ const perEvent = new WeakMap();
 // read, so the app sounds and notifies; when the timer made several at once, the newest of them. Anything else is a refresh.
 function stateEvent(store, uid, event, replyTimes) {
   const state = store.snapshot(uid, replyTimes);
-  const created = (event?.type === 'batch' ? event.payload.changes : [event]).filter((v) => v?.type === 'message.created').map((v) => v.payload?.id);
+  // The line an agent leaves when it stops reading a chat is only a refresh: people see it there, and nothing rings for it.
+  const created = (event?.type === 'batch' ? event.payload.changes : [event]).filter((v) => v?.type === 'message.created' && v.payload?.system?.kind !== 'left')
+    .map((v) => v.payload?.id);
   const m = created.length ? state.messages.findLast((v) => created.includes(v.id)) : null;
   return `event: state\ndata: ${JSON.stringify({ type: m ? 'message.created' : 'refresh', state,
     payload: m ? { id: m.id, conversationId: m.conversationId, senderId: m.senderId } : null })}\n\n`;

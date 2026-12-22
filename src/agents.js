@@ -125,6 +125,8 @@ export async function manageAgent(store, owner, body) {
   if (!['rotate', 'revoke', 'delegate', 'undelegate', 'tier', 'disconnect'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
   if (body.action === 'tier' && !TIERS.includes(body.tier)) throw new HttpError(400, 'Tier must be reply, speak or contact');
   const token = body.action === 'rotate' ? secret() : null;
+  // The chats a revoked agent could read until now: each keeps a line saying it no longer does.
+  const open = body.action === 'revoke' ? store.state.conversations.filter((c) => c.openAgents?.includes(a.uid)) : [];
   await store.commitAll((change) => {
     change('agent.changed', (s) => {
       if (token) { a.hash = digest(token); a.demo = false; }
@@ -140,6 +142,7 @@ export async function manageAgent(store, owner, body) {
       if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
       return { uid: a.uid };
     });
+    for (const c of open) change('message.created', () => store.leftLine(c, a));
     // A revoked agent can no longer speak, so it leaves every talk that has not ended, as its owner stepping out would: a stop
     // if they had joined, a decline if they were only invited. Otherwise the talk would wait until its deadline for a turn that
     // never comes. Saved with the revocation, so a talk never keeps an agent that is gone.
