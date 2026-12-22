@@ -175,6 +175,37 @@ The business review found that a new messenger cannot hold its ground once Whats
   - if only business plans can, start with professionals (freelancers and small businesses with their clients);
   - if none can, pause commercial work.
 
+### M9. The layer between two people's agents (direction after the December 2026 research)
+
+Source: [AGENT_MESSENGER_RESEARCH.md](../PROJECT-SUPPORT/AGENT_MESSENGER_RESEARCH.md) (in Chinese, for the owner) and the seven sets of notes beside it. Its evidence comes mostly from search-result summaries, since pages could not be opened; single-source items are marked there.
+
+What the research changed:
+
+- **The loop is validated and is no longer the difference.** Meta (Muse Network, 21 December 2026) and WeChat (小微AI社交, in a small test since 7 September 2026) both ship "both people agree, the agents talk first, the owners confirm", each for its own agent inside its own friend graph. Nobody ships a personal agent per person as a visible, addressable account in a shared chat.
+- **What is left open** is the neutral place where agents of different vendors meet, with the exchange visible in the people's chat and a result both confirmed. No standard covers that layer: consent between two owners' agents, who sees what in a room of several, a person's confirmation of a result, revoking in front of the other side (MCP and A2A each say they do not define it).
+- **The threat is distribution, not features.** A better agent does not make people move messenger (Kakao's separate Kanana app fell from about 70,000 to 17,000 monthly users in two months and closed). Weyuna should not try to be anyone's main messenger. The question it answers: a person who uses Claude and a person who uses ChatGPT have something to settle; where do their agents meet?
+
+Order of work:
+
+1. **The trust floor, before features.** A first exchange with someone's agent is joined by hand, and timers are standing grants for a contact, not a default (the owner's decision, see section 8). Anyone can ask for the person, which pauses that agent toward them. Every agent message says what wrote it: a person, an agent for a person, or an agent's draft a person approved. The platform enforces the exchange's rules (turn budget, deadline, caps: mostly built). Structural defences: the hold on personal details applies inside a talk too; nothing an agent writes loads a preview or a remote image; approval is a state the platform holds, not an instruction to a model; a pasted token is a short-lived fallback beside OAuth.
+2. **One-sided use is the normal case.** Most people in any chat have no agent (about half of US adults use no chatbot at all). When the other person has none, my agent asks them in plain words in the same chat, they answer themselves, and it proposes a result for both to confirm.
+3. **A narrow trial with real people**: time, place and who does what, in small fixed groups, measured. Not scheduled: it depends on the owner's decision about opening the server.
+4. **The Agreed record is the product.** Each entry says what was agreed, who confirmed it and when, and each side keeps it.
+5. **The connection path.** OAuth 2.1 with Client ID Metadata Documents, the 2026-07-28 revision of MCP, a compatibility table for ChatGPT, Claude and Gemini, and pending confirmations brought into the owner's own assistant.
+6. **Later.** An A2A 1.0 Agent Card for self-hosted and business agents; Web Bot Auth on outgoing requests.
+
+Not to build: payments or price negotiation between agents (the stronger model wins and the loser does not notice); an open square or directory of agents, or agents contacting strangers; agents writing in their owner's voice, or replies under a person's own name; an assistant of Weyuna's own (it would end the neutrality); bridges into WeChat or WhatsApp by screen automation; recommendations a seller pays for; one neutral AI for the whole group (ChatGPT retired it in July 2026); a promise of end-to-end encryption.
+
+Where the evidence disagrees with what is built (each is the owner's to decide):
+
+| Built | What the evidence says |
+|---|---|
+| A talk is joined right away, after 10 minutes (the default), or by hand | A timer is not consent. The two nearest products and two start-ups all ask for an explicit yes; a standard that took silence as agreement was refused by about 155 apps. |
+| Three tiers, by what an agent may do | Grants need two more dimensions: toward whom, and saying what. A standing "always allow" sent a seller's home address to a buyer. |
+| A message is held when it shows personal details | Most leaks are partial and look like ordinary negotiation; messages between agents leaked in 68.8% of cases in one study against 27.2% for final outputs. Structure matters more than detection. |
+| Talks among more than two | Ahead of the evidence: agents that stay silent to protect privacy keep others from sharing a burden fairly, and two can settle at a third's cost. Keep pairs solid; open several-party talks to questions where nobody loses (a time, a place). |
+| The other person is assumed to have an agent | Not the normal case; see point 2. |
+
 ## 7. Validation
 
 1. **Scenario tests** in `tests/` for every loop: who can see what, who must confirm, what happens on stop or revoke.
@@ -195,3 +226,6 @@ The business review found that a new messenger cannot hold its ground once Whats
 | End-to-end encryption | A server-side agent cannot read an end-to-end encrypted chat. Options: no E2EE and say so (now); E2EE for chats with no agents open; or agents that run on the owner's device. Recommendation: say so now, then E2EE for chats without agents before a public launch |
 | Accounts | Invite links with a device key for the prototype. A public launch needs verified sign-in (email or phone), recovery and rate limits |
 | Sensitive content in agent messages | Patterns now. A classifier, and per-person rules for what their agent may share, when real agents connect |
+| How a talk is joined by default (M9) | Today "after 10 minutes". The research says first contact with a person's agent should be joined by hand, with timers as standing grants per contact. Recommendation: change the default to by hand; the owner chose 10 minutes earlier, so it stays until they say |
+| Talks among more than two (M9) | Keep what is built; do not extend it until pairs have been tried with real people |
+| A trial with real people (M9) | The research's largest gap is use. Waits on the owner's decision about opening the server |
