@@ -227,11 +227,12 @@ const TIER_ABILITIES = { reply: 'Answers only when someone asks it', speak: 'Als
 const askedFor = (uid, c) => (app.data.agentBlocks || []).find((h) => h.uid === uid && h.chatId === c?.id);
 const keepsAway = (owner, chatId) => (app.data.agentBlocks || []).some((h) => h.uid.split('/')[0] === owner && (!h.chatId || h.chatId === chatId));
 
+const chatsRead = (uid) => app.data.conversations.filter((c) => c.openAgents?.includes(uid)).map((c) => conversationView(c).title);
+
 function openAgentProfile(uid) {
   const a = app.data.agents.find((v) => v.uid === uid);
   if (!a) return;
   const owner = personName(a.ownerUid), own = a.ownerUid === app.data.currentUserId;
-  const chats = app.data.conversations.filter((c) => c.openAgents?.includes(uid));
   // Someone else's agent that I meet in the chat on screen (it reads the chat, wrote in it, or is in a talk of mine there):
   // I can ask for its owner instead, here, where every mention of the agent leads; and take that back in the same place.
   const c = !own && !onContactsPage() && activeConversation();
@@ -252,7 +253,7 @@ function openAgentProfile(uid) {
     <h2>${escapeHtml(agentLabel(uid))}</h2>
     <p class="dialog-subtitle">${escapeHtml([uid, replySpeed(a), a.demo && t('Scripted demo')].filter(Boolean).join(' · '))}</p>
     <h3>${t('What it can do')}</h3><ul class="agent-abilities">${abilities.map((v) => `<li>${escapeHtml(t(v))}</li>`).join('')}</ul>
-    <h3>${t('Chats it is in with you')}</h3><p>${chats.map((c) => escapeHtml(conversationView(c).title)).join(' · ') || t('None')}</p>
+    <h3>${t('Chats it is in with you')}</h3><p>${chatsRead(uid).map(escapeHtml).join(' · ') || t('None')}</p>
     ${own ? '' : person}`);
 }
 
@@ -2833,17 +2834,20 @@ const connectedLine = (a, used = {}) => t('Connected: {list}', { list: listNames
   return used[c.clientId] ? t('{name} (since {time}, last used {used})', { name, time, used: formatFullDate(used[c.clientId]) }) : t('{name} (since {time})', { name, time });
 })) });
 
+// How my agent is reached and when that was last used, in one line. `use` is what /api/agents says of it, once read.
+const reachedLine = (a, use) => [
+  a.connections?.length && connectedLine(a, use && Object.fromEntries(use.connections.map((c) => [c.clientId, c.usedAt]))),
+  use && a.hasToken && (use.tokenUsedAt ? t('Token last used {time}', { time: formatFullDate(use.tokenUsedAt) }) : t('Token not used yet')),
+].filter(Boolean).join(' · ') || (a.hasToken ? '' : t(a.demo ? 'Scripted demo' : 'Not connected'));
+
 function openMyAgents() {
   const recent = agentActivity().slice(0, 20), since = app.data.settings.agentsReviewedAt || '';
   // Recent activity appears once there is some: an empty one only spoke of agents that sent nothing, or that someone does not have.
   // Each row is one of your own agents, so its name says which; the owner/name ID would only repeat it.
   openDialog(`<h2>${t("My agents")}</h2>
-    <label class="form-field"><span>${t('Connector address for ChatGPT, Claude or Muse')}</span><input class="form-input" id="connect-url" readonly value="${escapeHtml(`${location.origin}/mcp`)}"></label>
-    <button class="secondary-button" type="button" data-copy="connect-url">${t('Copy address')}</button>
     ${ownedAgents().map((a) => `<section class="agent-panel" data-agent-panel="${escapeHtml(a.uid)}"><strong>${escapeHtml(agentLabel(a.uid))}</strong>
-    <small>${t(a.demo ? 'Scripted demo' : a.online ? 'Connected recently' : 'Not connected')}</small>
-    ${a.connections?.length ? `<small data-connections>${escapeHtml(connectedLine(a))}</small>` : ''}
-    ${a.hasToken ? '<small data-token-use hidden></small>' : ''}
+    <small data-connections>${escapeHtml(reachedLine(a))}</small>
+    <small>${escapeHtml(t('Chats it can read: {list}', { list: listNames(chatsRead(a.uid)) || t('None') }))}</small>
     ${a.links?.map((l) => `<div class="agent-link"><small>${escapeHtml(t('Request link, not used yet · until {time}', { time: formatFullDate(l.expiresAt) }))}</small><p>${escapeHtml(l.text)}</p>
       <button class="text-button danger" data-cancel-link="${escapeHtml(l.id)}">${t('Cancel link')}</button></div>`).join('') ?? ''}
     <label class="form-field"><span>${t("What it may do without asking you")}</span><select class="form-input" data-agent-tier="${escapeHtml(a.uid)}">${['reply', 'speak', 'contact'].map((v) =>
@@ -2851,26 +2855,25 @@ function openMyAgents() {
     <label class="agent-choice"><input type="checkbox" data-agent-action="${app.data.delegate === a.uid ? 'undelegate' : 'delegate'}" data-agent-uid="${escapeHtml(a.uid)}" ${app.data.delegate === a.uid ? 'checked' : ''}> ${t('Use when away')}</label>
     <div class="agent-controls">${['rotate', ...(a.connections?.length ? ['disconnect'] : []), 'revoke'].map((action) =>
     `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ rotate: a.hasToken ? 'Rotate token' : 'Make a token', disconnect:'Disconnect', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
+    <h3>${t('Add an agent')}</h3>
+    <label class="form-field"><span>${t('Connector address for ChatGPT, Claude or Muse')}</span><input class="form-input" id="connect-url" readonly value="${escapeHtml(`${location.origin}/mcp`)}"></label>
+    <button class="secondary-button" type="button" data-copy="connect-url">${t('Copy address')}</button>
+    <form id="bind-agent-form"><label class="form-field"><span>${escapeHtml(t('Or with a token, for a client of your own: {prefix}', { prefix: `${app.data.currentUserId}/` }))}</span>
+    <input class="form-input" name="name" required maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" placeholder="dots"></label>
+    <button class="primary-button" type="submit">${t("Add agent")}</button></form>
     ${recent.length ? `<h3>${t("Recent activity")}</h3>` : ''}${recent.map((m) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}">
       <strong>${escapeHtml(agentLabel(m.senderId))} → ${escapeHtml(conversationView(conversationById(m.conversationId)).title)}</strong>
       <small>${escapeHtml(formatFullDate(m.createdAt))}${messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' ? ' · ' + t('Away delegate') : ''}</small>
       <p>${m.deleted ? escapeHtml(m.retractedBy ? t('Retracted by {name}', { name: t('You') }) : t('This message was deleted')) : escapeHtml(m.text)}</p>
       <div class="agent-controls"><button class="text-button" data-open-message="${escapeHtml(m.id)}">${t("Open")}</button>
-      ${m.deleted ? '' : `<button class="text-button" data-retract="${escapeHtml(m.id)}">${t("Retract")}</button>`}</div></section>`).join('')}
-    <form id="bind-agent-form"><label class="form-field"><span>${escapeHtml(t('Or add an agent with a token, for a client of your own: {prefix}', { prefix: `${app.data.currentUserId}/` }))}</span>
-    <input class="form-input" name="name" required maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" placeholder="dots"></label>
-    <button class="primary-button" type="submit">${t("Add agent")}</button></form>`);
+      ${m.deleted ? '' : `<button class="text-button" data-retract="${escapeHtml(m.id)}">${t("Retract")}</button>`}</div></section>`).join('')}`);
   // When a token or a connected app was last used moves with every request an agent makes, so it is not in the state the
   // server sends on a change: it is read when this opens. An agent has a token of its own only if its owner made one.
   api('/api/agents').then(({ agents }) => {
     for (const use of agents) {
       const panel = [...elements.dialogContent.querySelectorAll('[data-agent-panel]')].find((el) => el.dataset.agentPanel === use.uid);
-      const token = panel?.querySelector('[data-token-use]'), apps = panel?.querySelector('[data-connections]');
-      if (token) {
-        token.textContent = use.tokenUsedAt ? t('Token last used {time}', { time: formatFullDate(use.tokenUsedAt) }) : t('Token not used yet');
-        token.hidden = false;
-      }
-      if (apps) apps.textContent = connectedLine(ownedAgents().find((a) => a.uid === use.uid), Object.fromEntries(use.connections.map((c) => [c.clientId, c.usedAt])));
+      const a = panel && ownedAgents().find((v) => v.uid === use.uid);
+      if (a) panel.querySelector('[data-connections]').textContent = reachedLine(a, use);
     }
   }).catch(() => {});
   if (recent[0] && recent[0].createdAt > since) {
