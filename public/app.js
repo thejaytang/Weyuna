@@ -915,16 +915,23 @@ function bindVoice() {
 
 const OUTCOME_LABELS = { decision: 'Decision', plan: 'Plan', task: 'Task' };
 const personName = (uid) => userById(uid)?.name || uid;
+// How a result is told to me on screen, and in a copy that others read: there everyone goes by full name and times say the year and zone.
+const toMe = { get me() { return app.data.currentUserId; }, name: (uid) => actorName(uid), time: (iso) => formatMoment(iso), due: (iso) => formatFullDate(iso) };
+const formatExact = (iso) => new Intl.DateTimeFormat(language, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).format(new Date(iso));
+const toAnyone = { me: null, time: formatExact, due: formatExact, name: (uid) => {
+  const owner = userById(uid)?.ownerUid;
+  return owner ? t("{owner}'s {name}", { owner: personName(owner), name: personName(uid) }) : personName(uid);
+} };
 // Who proposed a result, and for a talk's result away from the talk's card, whom that agent talked with.
-function proposedBy(o, talk) {
+function proposedBy(o, talk, { me, name } = toMe) {
   const others = talk?.parties.filter((uid) => uid !== o.proposedBy);
-  if (others?.length) return t('Proposed by {name} after talking with {names}', { name: actorName(o.proposedBy), names: andNames(others.map(actorName)) });
-  return o.proposedBy === app.data.currentUserId ? t('Proposed by you') : t('Proposed by {name}', { name: actorName(o.proposedBy) });
+  if (others?.length) return t('Proposed by {name} after talking with {names}', { name: name(o.proposedBy), names: andNames(others.map(name)) });
+  return o.proposedBy === me ? t('Proposed by you') : t('Proposed by {name}', { name: name(o.proposedBy) });
 }
 // Who confirmed and when, in the order they did. A result stored before each time was kept knows only the last one: when it was agreed.
-const confirmedLines = (o) => o.confirmedBy.map((uid, i, all) => {
+const confirmedLines = (o, { me, time } = toMe) => o.confirmedBy.map((uid, i, all) => {
   const at = o.confirmedAt?.[uid] ?? (i === all.length - 1 && o.agreedAt);
-  return [uid === app.data.currentUserId ? t('You confirmed') : t('{name} confirmed', { name: personName(uid) }), at && formatMoment(at)].filter(Boolean).join(' ');
+  return [uid === me ? t('You confirmed') : t('{name} confirmed', { name: personName(uid) }), at && time(at)].filter(Boolean).join(' ');
 });
 // When an entry reached the state it shows: agreed, or done for a finished task.
 const settledAt = (o) => o.doneAt ?? o.agreedAt ?? o.at;
@@ -936,7 +943,7 @@ const andNames = (names, type = 'conjunction') => (language !== 'zh-CN' ? new In
   : type === 'conjunction' ? listNames(names)
   : new Intl.ListFormat(language, { type }).formatToParts(names).map((p) => (p.type === 'literal' && p.value !== '、' ? ` ${p.value} ` : p.value)).join(''));
 
-function outcomeState(o) {
+function outcomeState(o, { me } = toMe) {
   const left = o.required.filter((uid) => !o.confirmedBy.includes(uid));
   // Only me left: the pinned strip's words, which read naturally in Chinese; "you" in a name slot does not.
   // With others, "you" comes first ("you and Leo Martin", "你和Leo Martin"), joined the way the interface language joins a list.
@@ -944,15 +951,14 @@ function outcomeState(o) {
     : t('Waiting for {names} to confirm', { names: andNames(left.sort((a, b) => (b === app.data.currentUserId) - (a === app.data.currentUserId))
       .map((uid) => (uid === app.data.currentUserId ? t('you') : personName(uid)))) });
   // Who declined it or did it is "you" for that person, as on the talk card.
-  const me = app.data.currentUserId;
   return { agreed: t('Agreed'), declined: o.declinedBy === me ? t('Declined by you') : t('Declined by {name}', { name: personName(o.declinedBy) }),
     cancelled: t('Withdrawn'), done: o.doneBy === me ? t('Done by you') : t('Done by {name}', { name: personName(o.doneBy) }) }[o.status];
 }
 
-function outcomeMeta(o) {
+function outcomeMeta(o, { me, due } = toMe) {
   // A task its owner finished names them once, in "Done by".
-  return [o.assignee && !(o.status === 'done' && o.doneBy === o.assignee) && (o.assignee === app.data.currentUserId ? t('Owner: you') : t('Owner: {name}', { name: personName(o.assignee) })),
-    o.due && t(o.kind === 'task' ? 'Due {time}' : 'When: {time}', { time: formatFullDate(o.due) })].filter(Boolean).join(' · ');
+  return [o.assignee && !(o.status === 'done' && o.doneBy === o.assignee) && (o.assignee === me ? t('Owner: you') : t('Owner: {name}', { name: personName(o.assignee) })),
+    o.due && t(o.kind === 'task' ? 'Due {time}' : 'When: {time}', { time: due(o.due) })].filter(Boolean).join(' · ');
 }
 
 // The flow is redrawn on every update, so a live region inside a card would speak on each redraw. A card's new state is said once
@@ -1040,12 +1046,20 @@ function openProposeOutcome(message, draft = message.text) {
     </form>`);
 }
 
+const talkOf = (c, o) => c.negotiations?.find((n) => n.id === o.negotiationId);
+// An agreed result as plain text, for whoever its reader shows it to.
+function recordText(c, o) {
+  return [t('{kind}: {state}', { kind: t(OUTCOME_LABELS[o.kind]), state: o.text }), outcomeMeta(o, toAnyone), proposedBy(o, talkOf(c, o), toAnyone),
+    ...confirmedLines(o, toAnyone), o.status === 'done' && `${outcomeState(o, toAnyone)} ${formatExact(o.doneAt)}`,
+    t('Chat: {name}', { name: c.type === 'direct' ? andNames(c.memberIds.map(personName)) : c.title }), t('Confirmed in Weyuna')].filter(Boolean).join('\n');
+}
+
 function openShelf(c) {
   const all = c.outcomes || [];
   const item = (o, kind) => `<li><button class="shelf-item" data-open-message="${escapeHtml(o.sourceId)}">${kind ? `<span class="outcome-kind">${t(OUTCOME_LABELS[o.kind])}</span>` : ''}
     <span>${escapeHtml(o.text)}</span>${[[outcomeMeta(o), o.status === 'done' && `${outcomeState(o)} ${formatMoment(o.doneAt)}`,
-      proposedBy(o, c.negotiations?.find((n) => n.id === o.negotiationId))], confirmedLines(o)]
-      .map((line) => line.filter(Boolean).join(' · ')).filter(Boolean).map((line) => `<small>${escapeHtml(line)}</small>`).join('')}</button></li>`;
+      proposedBy(o, talkOf(c, o))], confirmedLines(o)]
+      .map((line) => line.filter(Boolean).join(' · ')).filter(Boolean).map((line) => `<small>${escapeHtml(line)}</small>`).join('')}</button><button class="text-button" data-copy-record="${escapeHtml(o.id)}">${t('Copy')}</button></li>`;
   // A card's state adds nothing under its heading when it is just "Agreed"; one group needs no heading.
   // The shelf lists what its chip counts. A proposal still waiting is said where it is asked: its card in the chat, pinned for whoever must confirm.
   const groups = [['Open tasks', all.filter((o) => o.kind === 'task' && o.status === 'agreed')],
@@ -3522,6 +3536,16 @@ function bindStaticEvents() {
     const copy = event.target.closest('[data-copy]');
     if (copy) return void navigator.clipboard?.writeText(element(copy.dataset.copy).value)
       .then(() => showToast('Copied'), () => element(copy.dataset.copy).select());
+    const record = event.target.closest('[data-copy-record]')?.dataset.copyRecord;
+    if (record) return void (async () => {
+      const c = app.data.conversations.find((v) => v.outcomes?.some((o) => o.id === record));
+      try {
+        await navigator.clipboard.writeText(recordText(c, c.outcomes.find((o) => o.id === record)));
+        showToast('Copied');
+      } catch {
+        showToast('Could not copy', 'error');
+      }
+    })();
     if (event.target.closest('[data-share-invite]')) return void navigator.share?.({ title: 'Weyuna', url: element('invite-link').value }).catch(() => {});
     const demoStep = event.target.closest('[data-demo-step]');
     if (demoStep) return runDemoStep(DEMO_STEPS[demoStep.dataset.demoStep]);
