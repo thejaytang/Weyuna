@@ -673,7 +673,7 @@ export async function openDirect(store, a, input) {
       st.conversations.unshift(c);
     }
     status = requestJoin(c, a, note.trim());
-    if (status === 'pending') store.bump(c, peer.id);
+    if (status === 'pending') store.bumpOnce(c, peer.id, a.uid);
     return { conversationId: c.id, audience: [a.uid] };
   });
   return { conversationId: c.id, status };

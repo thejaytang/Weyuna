@@ -458,6 +458,8 @@ export class Store {
     this.arriving = new Map();
     // Held messages whose owner's answer is being carried out.
     this.deciding = new Set();
+    // What each person was asked and may be asked again (see bumpOnce).
+    this.askedOnce = new Set();
     this.demoReplies = demoReplies;
     this.replyDelay = replyDelay;
     this.state = makeSeed();
@@ -552,6 +554,7 @@ export class Store {
     for (const uid of this.demoGuests) this.humanAccounts.delete(uid);
     this.demoGuests.clear();
     this.pending.clear();
+    this.askedOnce.clear();
     await this.files.clear();
     await this.persist();
     this.emit('demo.reset');
@@ -604,6 +607,15 @@ export class Store {
     if (!prefs.muted) prefs.archived = false;
   }
 
+  // Inside a change: this person is asked something that can be taken back and asked again (`what`: to let an agent in, to come
+  // in person). It adds to their unread once until they have read the chat; repeating it would raise the count without end and
+  // leave nothing there to read. Kept in memory, so after a restart it can count once more.
+  bumpOnce(c, uid, what, mentioned) {
+    const key = `${c.id} ${uid} ${what}`;
+    if (!this.askedOnce.has(key) || !this.chatPrefs(c, uid).unread) this.bump(c, uid, mentioned);
+    this.askedOnce.add(key);
+  }
+
   // Inside a change: a new message, with what every message has.
   post(fields) {
     const m = { id: randomUUID(), replyToId: null, mentions: [], attachments: [], reactions: [], createdAt: new Date().toISOString(), status: 'delivered', ...fields };
@@ -611,9 +623,11 @@ export class Store {
     return m;
   }
 
-  // Inside a change: a note only this person sees, which turns the chat unread for them.
-  note(c, owner, fields, mentioned) {
-    this.bump(c, owner, mentioned);
+  // Inside a change: a note only this person sees, which turns the chat unread for them; like a mention, and once (bumpOnce),
+  // when it is something they are asked.
+  note(c, owner, fields, asked) {
+    if (asked) this.bumpOnce(c, owner, asked, true);
+    else this.bump(c, owner);
     return this.post({ conversationId: c.id, privateTo: owner, ...fields });
   }
 
@@ -1180,7 +1194,7 @@ export class Store {
       // In the owner's language, as the note that a talk came back to them is.
       change('message.created', () => this.note(c, a.ownerUid, { id: noteId, senderId: a.uid, asked: me,
         text: this.setting(a.ownerUid, 'language') === 'zh-CN' ? `${name} 想找你本人。在你亲自在这个聊天里发言之前，我不会在这里回复或提到 ${name}。`
-          : `${name} asked for you in person. Until you write in this chat yourself, I will not answer or mention ${name} here.` }, true));
+          : `${name} asked for you in person. Until you write in this chat yourself, I will not answer or mention ${name} here.` }, `${me} asks for ${a.uid}`));
       this.leaveTalksWith(change, me, a, [c]);
     });
   }
@@ -1882,7 +1896,7 @@ export class Store {
         // Saving the same choice while it still waits asks nobody again.
         for (const a of added) {
           const waits = c.agentRequests?.some((r) => r.uid === a.uid && r.status === 'pending');
-          if (requestJoin(c, a) === 'pending' && !waits) this.bump(c, approverOf(c, a.ownerUid));
+          if (requestJoin(c, a) === 'pending' && !waits) this.bumpOnce(c, approverOf(c, a.ownerUid), a.uid);
         }
         if (Object.hasOwn(input, 'allowDelegatedReplies')) c.allowDelegatedReplies = input.allowDelegatedReplies;
         return { conversationId: id, audience: [...new Set([...before, ...after])] };

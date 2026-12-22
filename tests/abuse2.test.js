@@ -219,3 +219,28 @@ test('an agent someone asked not to hear from in their direct chat does not come
   await f.say('mia', 'chat-mia', 'Here I am.');
   assert.equal((await knock()).structuredContent.status, 'pending');
 });
+
+test('nobody\'s unread count grows without something to read: asking for a person, or to let an agent in, and taking it back, over and over, counts once until they have read the chat', async (t) => {
+  const f = await fixture(t), dots = await f.token('mia', 'dots', 'contact');
+  const agents = (cid, ...openAgents) => f.mia(`/conversations/${cid}/agents`, 'PATCH', { openAgents });
+  const loops = [
+    // Ava asks for Mia and takes it back.
+    ['mia', 'chat-studio', { unread: 1, mentions: 1 }, async () => { await f.ask('ava', 'chat-studio', 'mia/dots'); await f.ask('ava', 'chat-studio', 'mia/dots', true); }],
+    // Mia asks Ava, who approves for the group, to let dots in, and takes it back.
+    ['ava', 'chat-trip', { unread: 1, mentions: 0 }, async () => { await agents('chat-trip', 'mia/dots'); await agents('chat-trip'); }],
+    // The agent asks for itself, in a chat its owner starts with Sora for it.
+    ['sora', (await f.mia('/conversations', 'POST', { type: 'direct', title: 'Sora Kim', memberIds: ['sora'] })).body.conversation.id, { unread: 1, mentions: 0 },
+      async (cid) => { assert.equal((await f.tool(dots, 'request_direct_chat', { peerUid: 'sora' })).structuredContent.status, 'pending'); await agents(cid); }],
+  ];
+  for (const [who, cid, once, repeat] of loops) {
+    const grown = (from) => { const now = f.unread(who, cid); return { unread: now.unread - from.unread, mentions: now.mentions - from.mentions }; };
+    const before = f.unread(who, cid);
+    for (let i = 0; i < 5; i++) await repeat(cid);
+    assert.deepEqual(grown(before), once, `${who} in ${cid}`);
+    // Read, and asked again: that is news again.
+    await f[who](`/conversations/${cid}`, 'PATCH', { read: true });
+    const read = f.unread(who, cid);
+    await repeat(cid);
+    assert.deepEqual([read.unread, grown(read)], [0, once]);
+  }
+});
