@@ -70,6 +70,8 @@ const elements = {
   boot: element('boot-screen'),
   profile: element('profile-button'),
   navUnread: element('nav-unread'),
+  mobileBack: element('mobile-back'),
+  backUnread: element('back-unread'),
   conversationList: element('conversation-list'),
   conversationSearch: element('conversation-search'),
   emptyChat: element('empty-chat'),
@@ -652,6 +654,10 @@ function renderConversationList() {
   const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.archived ? 0 : conversation.unread || 0), 0);
   elements.navUnread.textContent = unread ? (unread > 99 ? '99+' : String(unread)) : '';
   app.unreadTotal = unread;
+  // On a phone the list hides behind Back, so Back carries the count of the other chats (a chat that asks me is unread too).
+  const elsewhere = unread - (app.data.conversations.find((c) => c.id === app.activeConversationId && !c.archived)?.unread || 0);
+  elements.backUnread.textContent = elsewhere ? (elsewhere > 99 ? '99+' : String(elsewhere)) : '';
+  elements.mobileBack.setAttribute('aria-label', elsewhere ? t('Back to conversations, {count} unread', { count: elements.backUnread.textContent }) : t('Back to conversations'));
   syncBadge();
   elements.profile.textContent = currentUser()?.avatar || 'ME';
 }
@@ -700,6 +706,9 @@ function attachmentMarkup(attachment) {
   if (!servedUrl(attachment.url)) return '';
   if (type.startsWith('audio/')) {
     return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></audio></div>`;
+  }
+  if (type.startsWith('video/')) {
+    return `<div class="message-attachment"><video controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></video></div>`;
   }
   if (type.startsWith('image/') && !type.includes('svg')) {
     return `<a class="message-attachment" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></a>`;
@@ -1107,11 +1116,11 @@ function renderMessage(message, previousMessage) {
   // so the row keeps just the other way out. Connecting an assistant is offered, never pushed.
   const boxAnswers = awaitsMe(message) && composerAnswers(conversationById(message.conversationId)) === message;
   // A person's own request gets only the way to my agent: answering it myself is just replying.
-  const fromAgent = sender?.type === 'agent';
-  const handoff = awaitsMe(message) && (fromAgent || ownedAgents().length)
+  const fromAgent = sender?.type === 'agent', left = leftTalks().has(message.id);
+  const handoff = awaitsMe(message) && (fromAgent || (ownedAgents().length && !left))
     ? `<div class="handoff">${boxAnswers || !fromAgent ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
         <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`}
-        ${ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>`
+        ${left ? '' : ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>`
           : `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>`}</div>`
     : '';
   // The lock label says it waits for your approval and Send it says what happens, so the line gives only the reason.
@@ -1169,6 +1178,10 @@ function canNegotiate(message) {
     !c.negotiations?.some((n) => n.topicId === message.id && ['pending', 'open'].includes(n.status));
 }
 
+// Whoever leaves a talk that goes on without them sees no more of it, so Hand off would start a second talk on the same request.
+// This device remembers which requests they left (the server tells them nothing more of that talk); Answer myself stays.
+const leftTalks = (me = app.data.currentUserId) => ((app.leftTalks ??= {})[me] ??= new Set(JSON.parse(localStorage.getItem(`weyuna.left.${me}`) || '[]')));
+
 // A request still waiting on me: not settled by a hand-off and not yet answered by me. A result someone declined settles
 // nothing, so the request comes back as it does after a stop or expiry. People answer a person without tapping Reply, so a
 // person's request also counts as answered once I have said anything after it.
@@ -1219,14 +1232,17 @@ function renderNegotiation(c, n) {
   const need = 2 - joined.length - (asker ? 1 : 0), times = others.map((o) => n.approveAt?.[o]).filter(Boolean).sort();
   const startsAt = (!asker || n.approveAt?.[asker]) && (need <= 0 || times[need - 1]) && [n.approveAt?.[asker], times[need - 1]].filter(Boolean).sort().at(-1);
   const waitFor = (asker && !n.approveAt?.[asker] ? [asker] : others).filter((o) => o !== me);
+  // The time is named after the agents whose owners' timers start it, so someone asked by hand does not read it as when theirs joins.
+  const comers = n.parties.filter((uid) => n.approveAt?.[uid.split('/')[0]] <= startsAt).map(agentLabel);
+  const when = () => ({ names: andNames(comers), time: formatWhen(startsAt) });
   // While it goes on, the line keeps what its reader needs: whose turn it is and who has not joined yet. Whoever asked for it is
   // also told who stepped out (declined before joining, or stopped their side; they hear of it as unread) and, in its last hour,
   // when it comes back to them. Once everyone who joined has spoken and someone is still invited, it waits for them, not a turn.
   const starter = n.startedBy === me, and = andNames, declined = starter ? [n.declinedBy && t('Declined by {name}', { name: personName(n.declinedBy) }),
-    n.stoppedBy && t('Stopped by {name}', { name: personName(n.stoppedBy) })].filter(Boolean).join(' · ') : '';
+    n.stoppedBy && t('{name} left', { name: personName(n.stoppedBy) })].filter(Boolean).join(' · ') : '';
   const toJoin = invited.length && joined.every((uid) => exchange.some((m) => m.senderId === uid));
   const soon = starter && n.deadline && Date.parse(n.deadline) - Date.now() < 36e5;
-  const state = n.status === 'pending' ? [startsAt ? t('Starts {time}', { time: formatWhen(startsAt) })
+  const state = n.status === 'pending' ? [startsAt ? (comers.length > 1 ? t('{names} join {time}', when()) : t('{names} joins {time}', when()))
       : waitFor.length && t('Waiting for {name}', { name: and(waitFor.map(personName), 'disjunction') }), declined].filter(Boolean).join(' · ')
     : n.status === 'declined' ? (n.declinedBy === me ? t('Declined by you') : t('Declined by {name}', { name: personName(n.declinedBy) }))
     : n.status === 'open' ? [!toJoin && t('Waiting for {name}', { name: agentLabel(turn) }),
@@ -1238,6 +1254,8 @@ function renderNegotiation(c, n) {
   announceCard(n.id, outcome ? spokenOutcome(outcome) : state);
   // A request that ended before it opened (taken back, declined, expired) keeps its request line: no agents talked.
   const asked = n.status === 'pending' || (n.approvedBy && !n.openedAt);
+  // Stopping takes out only my side when someone else asked and two others could go on (the server's rule); that is leaving.
+  const leaves = !starter && new Set(owners.filter((o) => o !== me)).size >= 2;
   return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">
     <header><strong>${escapeHtml(asked ? talkRequest(n) : (joined.length > 1 ? joined : n.parties).map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
     ${n.subject ? `<p class="negotiation-summary">${escapeHtml(n.subject)}</p>` : ''}
@@ -1246,7 +1264,7 @@ function renderNegotiation(c, n) {
       ${['pending', 'open'].includes(n.status) && missing.includes(me) ? `<button class="text-button" data-negotiation-action="decline" data-negotiation-id="${escapeHtml(n.id)}">${t("Decline")}</button>
         <button class="primary-button" data-negotiation-action="approve" data-negotiation-id="${escapeHtml(n.id)}">${t("Join")}</button>` : ''}
       ${(n.status === 'open' && joined.some((uid) => uid.split('/')[0] === me)) || (n.status === 'pending' && n.startedBy === me && !missing.includes(me))
-        ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${t("Stop and take over")}</button>` : ''}
+        ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${leaves ? t('Leave') : t('Stop and take over')}</button>` : ''}
       ${n.status === 'concluded' && !outcome && owners.includes(me) && !n.confirmedBy.includes(me) ? `<button class="primary-button" data-negotiation-action="confirm" data-negotiation-id="${escapeHtml(n.id)}">${t("Confirm")}</button>` : ''}
       ${exchange.length ? `<button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>` : ''}
     </div>
@@ -1328,6 +1346,7 @@ function syncPinned() {
 }
 
 function scrollToLatest() {
+  app.atLatest = true;
   elements.messageScroller.scrollTop = elements.messageScroller.scrollHeight;
   element('jump-latest').hidden = true;
 }
@@ -1364,7 +1383,7 @@ function renderComposerBanner() {
       ${preview}
       <span class="attachment-preview-copy">
         <strong>${escapeHtml(app.attachment.name)}</strong>
-        <span>${escapeHtml(formatSize(app.attachment.size))}</span>
+        <span>${escapeHtml(formatSize(app.attachment.size))}${app.attachment.up ? '' : ` · ${t('Uploading…')}`}</span>
       </span>
       <button class="icon-button small" id="remove-attachment" type="button" aria-label="${t("Remove attachment")}">${icon('x')}</button>`;
   }
@@ -2671,6 +2690,10 @@ function stageAttachment(blob, name, type) {
   const attachment = { name, type, size: blob.size, url: URL.createObjectURL(blob) };
   attachment.upload = api(`/api/conversations/${encodeURIComponent(conversation.id)}/files`, {
     method: 'POST', body: blob, headers: { 'content-type': type, 'x-file-name': encodeURIComponent(name) },
+  }).then((file) => {
+    attachment.up = true;
+    if (app.attachment === attachment) renderComposerBanner();
+    return file;
   }).catch((error) => {
     if (app.attachment === attachment) {
       dropAttachment();
@@ -3187,7 +3210,7 @@ function bindStaticEvents() {
       return void selectConversation(row.dataset.conversationId, { messageId: row.dataset.messageId });
     }
   });
-  element('mobile-back').addEventListener('click', closeChat);
+  elements.mobileBack.addEventListener('click', closeChat);
   element('chat-identity').addEventListener('click', () => {
     app.detailsOpen = true;
     renderDetails();
@@ -3208,12 +3231,20 @@ function bindStaticEvents() {
     .querySelector(`[data-outcome-action="confirm"][data-outcome-id="${CSS.escape(elements.pinnedStrip.dataset.outcomeId)}"]`)
     ?.closest('.outcome').scrollIntoView({ behavior: 'smooth', block: 'center' }));
   element('jump-latest').addEventListener('click', scrollToLatest);
+  // A photo or a video grows its bubble when it arrives, after the chat was scrolled; whoever was at the latest message stays there.
+  const keepLatest = (event) => /^(IMG|VIDEO)$/.test(event.target.tagName) && app.atLatest && scrollToLatest();
+  elements.messageFlow.addEventListener('load', keepLatest, true);
+  elements.messageFlow.addEventListener('loadedmetadata', keepLatest, true);
   elements.messageScroller.addEventListener('scroll', () => {
     const distance =
       elements.messageScroller.scrollHeight -
       elements.messageScroller.scrollTop -
       elements.messageScroller.clientHeight;
     element('jump-latest').hidden = distance < 120;
+    // Only scrolling up leaves the latest message: the smooth scroll down to it, or the browser keeping my place, does not.
+    if (distance < 120) app.atLatest = true;
+    else if (elements.messageScroller.scrollTop < app.lastScrollTop) app.atLatest = false;
+    app.lastScrollTop = elements.messageScroller.scrollTop;
     syncPinned();
   });
   elements.messageInput.addEventListener('input', resizeComposer);
@@ -3242,6 +3273,20 @@ function bindStaticEvents() {
   element('cancel-reply').addEventListener('click', cancelComposerContext);
   element('attach-button').addEventListener('click', () => elements.fileInput.click());
   elements.fileInput.addEventListener('change', () => handleAttachment(elements.fileInput.files[0]));
+  // A file dropped on the app is attached as if chosen; left to the browser, it would open in place of the app.
+  document.addEventListener('dragover', (event) => event.dataTransfer?.types.includes('Files') && event.preventDefault());
+  document.addEventListener('drop', (event) => {
+    if (!event.dataTransfer?.files.length) return;
+    event.preventDefault();
+    if (chatOnScreen(app.activeConversationId) && !elements.messageForm.hidden) handleAttachment(event.dataTransfer.files[0]);
+  });
+  // A pasted image (a screenshot) is attached; words, even with a picture of them, paste as words.
+  elements.messageInput.addEventListener('paste', (event) => {
+    const file = event.clipboardData?.files[0];
+    if (!file || event.clipboardData.getData('text/plain')) return;
+    event.preventDefault();
+    handleAttachment(file);
+  });
   elements.attachmentPreview.addEventListener('click', (event) => {
     if (event.target.closest('#remove-attachment')) {
       dropAttachment();
@@ -3270,11 +3315,17 @@ function bindStaticEvents() {
   elements.messageFlow.addEventListener('click', (event) => {
     const jumpButton = event.target.closest('[data-jump-message]');
     if (jumpButton) return void jumpToMessage(jumpButton.dataset.jumpMessage);
-    const bubble = !event.target.closest('button, a, audio, video') && event.target.closest('.message-row');
+    // A mouse has hover; a browser that does not say what clicked is asked what its main pointer is.
+    const byTouch = event.pointerType ? event.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches;
+    // A photo fills its bubble, so on touch the first tap on it shows the message's tools, as a tap anywhere else does;
+    // without this a photo with no words could not be replied to or forwarded. The next tap opens it.
+    const photo = byTouch && !!event.target.closest('a.message-attachment')?.querySelector('img') && !event.target.closest('.message-row.is-touched');
+    if (photo) event.preventDefault();
+    const bubble = (photo || !event.target.closest('button, a, audio, video')) && event.target.closest('.message-row');
     if (bubble) {
       const open = bubble.classList.contains('is-touched');
       elements.messageFlow.querySelectorAll('.is-touched').forEach((row) => row.classList.remove('is-touched'));
-      if (!open && event.pointerType !== 'mouse') bubble.classList.add('is-touched'); // a mouse has hover
+      if (!open && byTouch) bubble.classList.add('is-touched');
     }
     const recapButton = event.target.closest('[data-propose-recap]');
     if (recapButton) return openRecap(recapButton.dataset.proposeRecap);
@@ -3305,8 +3356,11 @@ function bindStaticEvents() {
     const deal = event.target.closest('[data-negotiation-action]');
     if (deal) return void safely(async () => {
       const c = activeConversation();
-      await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations/${encodeURIComponent(deal.dataset.negotiationId)}`,
-        { method: 'PATCH', body: { action: deal.dataset.negotiationAction } });
+      const { negotiation: n } = await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations/${encodeURIComponent(deal.dataset.negotiationId)}`,
+        { method: 'PATCH', body: { action: deal.dataset.negotiationAction } }), me = app.data.currentUserId;
+      if (n.topicId && !n.parties.some((uid) => uid.split('/')[0] === me)) {
+        localStorage.setItem(`weyuna.left.${me}`, JSON.stringify([...leftTalks().add(n.topicId)]));
+      }
       app.data = await api('/api/bootstrap');
       renderAll();
     });
@@ -3323,7 +3377,8 @@ function bindStaticEvents() {
     if (action === 'outcome') openProposeOutcome(message);
     if (action === 'dismiss') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' }), 'Could not dismiss');
     if (action === 'assist') {
-      openPopover(actionButton, Object.entries(ASSIST_ACTIONS).map(([kind, label]) =>
+      // An agent gets a file's name, type and size, not its content: with no words there is nothing to explain or translate.
+      openPopover(actionButton, Object.entries(ASSIST_ACTIONS).filter(([kind]) => message.text || kind === 'draft').map(([kind, label]) =>
         `<button class="menu-item" data-menu-action="assist" data-kind="${kind}" data-message-id="${escapeHtml(message.id)}">${icon('sparkles')}${t(label)}</button>`).join(''));
     }
     if (action === 'readers') {
