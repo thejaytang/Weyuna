@@ -712,7 +712,11 @@ function attachmentMarkup(attachment) {
   // Only the server's own URLs: a bundled asset, or a file it serves after checking who asks.
   if (!servedUrl(attachment.url)) return '';
   if (type.startsWith('audio/')) {
-    return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></audio></div>`;
+    // Named in the reader's language with its length; the file name was written by the sender's app, in the sender's language.
+    // The length is the name's until the file's own is known (see the loadedmetadata listener).
+    const length = attachment.name.match(/\d+:\d{2}/)?.[0];
+    const label = length ? `${t('Voice message')} · ${length}` : attachment.name;
+    return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${escapeHtml(label)}"${length ? ' data-voice-note' : ''}></audio></div>`;
   }
   if (type.startsWith('video/')) {
     return `<div class="message-attachment"><video controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></video></div>`;
@@ -3335,6 +3339,11 @@ function bindStaticEvents() {
   element('cancel-recording').addEventListener('click', () => stopRecording());
   element('send-recording').addEventListener('click', () => stopRecording({ send: true }));
 
+  // A voice note's own length, once its file says it (a recording often does not, and keeps the length from its name).
+  elements.messageFlow.addEventListener('loadedmetadata', (event) => {
+    const audio = event.target;
+    if (audio.matches?.('audio[data-voice-note]') && Number.isFinite(audio.duration)) audio.setAttribute('aria-label', `${t('Voice message')} · ${formatDuration(audio.duration)}`);
+  }, true);
   elements.messageFlow.addEventListener('click', (event) => {
     const jumpButton = event.target.closest('[data-jump-message]');
     if (jumpButton) return void jumpToMessage(jumpButton.dataset.jumpMessage);
