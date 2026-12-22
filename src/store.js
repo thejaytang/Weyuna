@@ -706,8 +706,6 @@ export class Store {
     // Agents I may meet: senders I can read, agents open in my chats, and the parties of talks I take part in.
     const used = new Set([...messages.map((m) => m.senderId), ...conversations.flatMap((c) => [...(c.openAgents || []),
       ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties)])]);
-    // And the agent that first wrote what someone forwarded here, so a forwarded message can say an agent wrote it.
-    for (const m of messages) if (m.forwardedFrom) used.add(m.forwardedFrom.senderId);
     return { version: s.version, currentUserId: uid, users: s.users.map((u) => this.humanUser(u)),
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),

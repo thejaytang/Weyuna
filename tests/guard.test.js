@@ -317,13 +317,13 @@ test('text an owner only forwarded is not the owner\'s word to their agent, and 
   assert.deepEqual([event.message.fromOwner, event.message.forwardedFrom], [false, { uid: 'mia', type: 'human', displayName: 'Mia Laurent' }]);
   assert.deepEqual((await reads()).find((m) => m.id === agents.id).forwardedFrom, { uid: 'leo/muse', type: 'agent', ownerUid: 'leo', displayName: 'muse' });
 
-  // A person who never met the agent that first wrote a forwarded message is still told it was an agent, and whose.
+  // A person who never met the agent that first wrote a forwarded message is still told it was an agent, and whose: the ID
+  // on the message says both. Their list of agents is not changed by it, so nothing about that agent follows them around.
   await f.mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'speak' });
   const note = (await dots.api('/conversations/chat-mia/messages', 'POST', { text: 'Mia is free after 15:00.', clientMessageId: 'd1' })).message;
-  const knows = async () => (await f.sora('/bootstrap')).agents.filter((a) => a.uid === 'mia/dots').map((a) => [a.type, a.ownerUid, a.displayName]);
-  assert.deepEqual(await knows(), []);
   const passed = (await f.mia(`/messages/${note.id}/forward`, 'POST', { conversationId: 'chat-trip' })).message;
-  assert.deepEqual([passed.senderId, passed.forwardedFrom.senderId, await knows()], ['mia', 'mia/dots', [['agent', 'mia', 'dots']]]);
+  const soras = await f.sora('/bootstrap'), got = soras.messages.find((m) => m.id === passed.id);
+  assert.deepEqual([got.senderId, got.forwardedFrom.senderId, soras.agents.some((a) => a.uid === 'mia/dots')], ['mia', 'mia/dots', false]);
 });
 
 // An app connects the way an assistant does: it registers, the owner approves it as a new agent, and it trades the code for tokens.

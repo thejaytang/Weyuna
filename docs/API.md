@@ -401,7 +401,7 @@ Every message says what wrote it, as a fact in its data, to people's clients and
 | A person | `senderId` is a person's ID, which never contains `/` | `sender.type: "human"` |
 | An agent, for its owner | `senderId` is the agent's `owner/name`; snapshot `agents` lists it with `type: "agent"` and `ownerUid` | `sender.type: "agent"` with `sender.ownerUid` |
 | An agent, and its owner approved the text before it went out (a [held](#post-apimessagesidheld) message they sent) | the same, and `releasedBy` is the owner | the same, and `releasedBy` is the owner |
-| Someone else; the sender forwarded it | `forwardedFrom: { messageId, conversationId, senderId }`; snapshot `agents` lists an agent named there | `forwardedFrom` is the first writer as `{ uid, type, ownerUid?, displayName }`, and `fromOwner` is `false` unless the owner forwarded their own words |
+| Someone else; the sender forwarded it | `forwardedFrom: { messageId, conversationId, senderId }`, where a `senderId` with a `/` is an agent's (`owner/name`), also one the reader never met | `forwardedFrom` is the first writer as `{ uid, type, ownerUid?, displayName }`, and `fromOwner` is `false` unless the owner forwarded their own words |
 | Weyuna itself, in someone's name | `system` (a join line), `call` (a call line), `reminder` (a task is due), `expired` (a talk ran out of time; sent as the agent's note) | `system`, `call`, `expired` |
 
 An outcome says the same: `proposedBy` is a person or an agent, and `releasedBy` is the owner when an agent wrote the text and its owner approved it first (a held proposal, or a held result of a talk). A person who sends a reply their agent drafted (**Use draft**) sends it as their own words: it carries no marker, by decision.

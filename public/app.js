@@ -164,7 +164,8 @@ function userById(id) {
 
 // An agent goes by its owner's name: "Mia's dots", or just "dots" when it is mine. Its UID shows on its profile.
 function agentLabel(uid) {
-  const a = app.data.agents.find((v) => v.uid === uid);
+  // An agent I never met (one whose message someone forwarded here) is not in my list, but its ID says whose it is and its name.
+  const at = uid.indexOf('/'), a = app.data.agents.find((v) => v.uid === uid) ?? (at > 0 && { ownerUid: uid.slice(0, at), displayName: uid.slice(at + 1) });
   if (!a) return uid;
   return a.ownerUid === app.data.currentUserId ? a.displayName
     : t("{owner}'s {name}", { owner: (userById(a.ownerUid)?.name || a.ownerUid).split(' ')[0], name: a.displayName });
@@ -1115,10 +1116,11 @@ function renderMessage(message, previousMessage) {
   const sourceConversation = message.forwardedFrom
     ? conversationById(message.forwardedFrom.conversationId)
     : null;
-  const sourceUser = message.forwardedFrom ? userById(message.forwardedFrom.senderId) : null;
+  // Who first wrote it: a person, or an agent, which is named with its owner even if I never met it.
+  const from = message.forwardedFrom?.senderId, sourceUser = from ? userById(from) ?? (from.includes('/') ? { id: from } : null) : null;
   const forwardedMarkup = message.forwardedFrom && !message.deleted
     ? `<span class="forwarded-label">${icon('forward')}${escapeHtml(sourceUser?.id === app.data.currentUserId ? t('Forwarded from you')
-        : sourceUser || sourceConversation?.title ? `${t('Forwarded from')} ${sourceUser ? actorName(sourceUser.id) : sourceConversation.title}` : t('Forwarded from another conversation'))}</span>`
+        : sourceUser || sourceConversation?.title ? `${t('Forwarded from')} ${sourceUser ? (from.includes('/') ? agentLabel(from) : personName(from)) : sourceConversation.title}` : t('Forwarded from another conversation'))}</span>`
     : '';
   const textMarkup = message.deleted
     ? `<p class="message-text">${message.retractedBy ? escapeHtml(t('Retracted by {name}', { name: userById(message.retractedBy)?.name || message.retractedBy })) : t("This message was deleted")}</p>`
