@@ -32,7 +32,7 @@ export const zh = {
   'Simulated replies': '模拟回复',
   online: '在线', offline: '离线', '{count} members': '{count} 位成员', '{count} subscribers': '{count} 位订阅者',
   Yesterday: '昨天', Today: '今天', You: '我', Unknown: '未知账号', 'Your agent': '我的 Agent', "{owner}'s agent": '{owner} 的 Agent',
-  Demo: '演示', 'Message deleted': '消息已删除', Photo: '图片', 'New message': '新消息', 'No messages yet': '暂无消息',
+  Demo: '演示', 'Message deleted': '消息已删除', Photo: '图片', 'New message': '新消息', 'No messages yet': '暂无消息', 'Draft:': '[草稿]',
   People: '联系人', 'No results': '没有找到结果', 
   'Nothing here yet': '暂无聊天', 
   'Forwarded from': '转发自', 'Forwarded from you': '转发自你', 'Forwarded from another conversation': '转发自其他聊天', 'This message was deleted': '此消息已删除', 'Message actions': '消息操作',
@@ -96,7 +96,7 @@ export const zh = {
   
   'Agent access updated': 'Agent 权限已更新', 'Invalidate the current token for {uid}?': '让 {uid} 的当前令牌失效？',
   '{name} is typing': '{name} 正在输入', Someone: '对方',
-  'Choose a file smaller than 10 MB': '请选择小于 10 MB 的文件', 'The file is empty': '文件是空的',
+  'Choose a file smaller than 10 MB': '请选择小于 10 MB 的文件', 'That file expired. Choose it again.': '这个文件已过期，请重新选择。', 'The file is empty': '文件是空的',
   'Too many files are waiting to be sent. Send them first, or try again in an hour.': '等待发送的文件太多。请先发送，或一小时后再试。',
   'You can send photos (PNG, JPEG, WebP, GIF), audio, video, documents and text files': '可以发送照片（PNG、JPEG、WebP、GIF）、音频、视频、文档和文本文件', 'Calls are available in direct messages and groups': '仅支持在私聊和群聊中发起通话',
   'Call started': '通话已开始', 'Return to call': '返回通话',
