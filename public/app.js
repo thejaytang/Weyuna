@@ -233,11 +233,26 @@ function presenceLine(c) {
 // One wording per tier wherever it shows (My agents, the consent page, the profile), so it speaks of the owner, not of "you".
 const TIER_ABILITIES = { reply: 'Answers only when someone asks it', speak: 'Also speaks up in chats opened to it', contact: 'Also starts chats with people its owner knows' };
 
+// The agents I keep away, which only I am sent: `{ uid, chatId }` where I asked for the owner in person in that chat.
+// Nothing an agent of that person asks there is then handed to an agent of mine, as the server would refuse.
+const askedFor = (uid, c) => (app.data.agentBlocks || []).find((h) => h.uid === uid && h.chatId === c?.id);
+const keepsAway = (owner, chatId) => (app.data.agentBlocks || []).some((h) => h.uid.split('/')[0] === owner && (!h.chatId || h.chatId === chatId));
+
 function openAgentProfile(uid) {
   const a = app.data.agents.find((v) => v.uid === uid);
   if (!a) return;
   const owner = personName(a.ownerUid), own = a.ownerUid === app.data.currentUserId;
   const chats = app.data.conversations.filter((c) => c.openAgents?.includes(uid));
+  // Someone else's agent that I meet in the chat on screen (it reads the chat, wrote in it, or is in a talk of mine there):
+  // I can ask for its owner instead, here, where every mention of the agent leads; and take that back in the same place.
+  const c = !own && !onContactsPage() && activeConversation();
+  const here = c && chatOnScreen(c.id) && c.type !== 'channel' && c.memberIds.includes(a.ownerUid) && (c.openAgents?.includes(uid)
+    || c.negotiations?.some((n) => n.parties.includes(uid)) || conversationMessages(c.id).some((m) => m.senderId === uid && !m.privateTo)) ? c : null;
+  const first = owner.split(' ')[0], asked = askedFor(uid, here);
+  const person = asked ? `<p class="dialog-subtitle">${escapeHtml(t('You asked for {name}. Until {name} writes in this chat, {agent} cannot answer or mention you here.', { name: first, agent: agentLabel(uid) }))}</p>
+      <div class="dialog-actions"><button class="secondary-button" type="button" data-ask-owner="${escapeHtml(uid)}" data-chat="${escapeHtml(here.id)}" data-undo>${t('Undo')}</button></div>`
+    : `<p class="dialog-subtitle">${escapeHtml(t('{name} answers for what it says and can retract it.', { name: owner }))}</p>
+      ${here && !a.revoked ? `<div class="dialog-actions"><button class="secondary-button" type="button" data-ask-owner="${escapeHtml(uid)}" data-chat="${escapeHtml(here.id)}">${escapeHtml(t('Ask for {name}', { name: first }))}</button></div>` : ''}`;
   // My own agent speaks of me as "you"; who answers for an agent is news only to other people.
   const abilities = [TIER_ABILITIES[a.tier],
     a.delegate && (own ? t('Answers for you while you are away') : t('Answers for {name} while they are away', { name: owner })),
@@ -247,7 +262,7 @@ function openAgentProfile(uid) {
     <p class="dialog-subtitle">${escapeHtml([uid, replySpeed(a), a.demo && t('Scripted demo')].filter(Boolean).join(' · '))}</p>
     <h3>${t('What it can do')}</h3><ul class="agent-abilities">${abilities.map((v) => `<li>${escapeHtml(t(v))}</li>`).join('')}</ul>
     <h3>${t('Chats it is in with you')}</h3><p>${chats.map((c) => escapeHtml(conversationView(c).title)).join(' · ') || t('None')}</p>
-    ${own ? '' : `<p class="dialog-subtitle">${escapeHtml(t('{name} answers for what it says and can retract it.', { name: owner }))}</p>`}`);
+    ${own ? '' : person}`);
 }
 
 function shortByline(message) {
@@ -1190,7 +1205,9 @@ function renderMessage(message, previousMessage) {
   // A person's own request gets only the way to my agent: answering it myself is just replying. Past my three hand-offs in
   // this chat the server would refuse one more, so the offer steps aside and answering myself stays. The same for a request
   // whose talk I declined or left: that talk may still go on unseen by me, and the server names such requests in my view of the chat.
-  const fromAgent = sender?.type === 'agent', waits = awaitsMe(message), left = conversationById(message.conversationId)?.leftRequests?.includes(message.id);
+  // Nor for a request from someone whose agent I keep away here: I asked for the person, so I answer the person.
+  const fromAgent = sender?.type === 'agent', waits = awaitsMe(message), left = conversationById(message.conversationId)?.leftRequests?.includes(message.id)
+    || keepsAway(sender?.ownerUid ?? message.senderId, message.conversationId);
   const asks = waits && fromAgent && !boxAnswers ? `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
         <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>` : '';
   const offer = !waits || left ? ''
@@ -2647,6 +2664,9 @@ function renderAgentStrip(c) {
   }
   const outgoing = requests.filter((r) => r.uid.startsWith(`${me}/`)).map((r) => escapeHtml(t(r.status === 'pending' ? 'Waiting for {name} to approve {uid}' : '{name} declined {uid}',
     { name: userById(r.approver)?.name || r.approver, uid: agentLabel(r.uid) })));
+  // An agent whose owner I asked for here stays quiet toward me; its name opens its profile, where I can take that back.
+  const paused = (app.data.agentBlocks || []).filter((h) => h.chatId === c.id).map((h) => t('{name} is paused for you',
+    { name: `<button class="author-link" data-agent-profile="${escapeHtml(h.uid)}">${escapeHtml(agentLabel(h.uid))}</button>` }));
   // One place to ask my own agent (catch up, or talk to it by voice), one for what this chat agreed, one for who may join.
   const mine = assistAgent(c), behind = app.catchup?.conversationId === c.id;
   // Proposals waiting on me are pinned above the chat and sit in it as cards, so the shelf counts only what was agreed.
@@ -2654,11 +2674,11 @@ function renderAgentStrip(c) {
   // Agents is for choosing my own agents, or offline delegates as the group's owner; without either there is nothing to change.
   const canChange = ownedAgents().length || (c.type === 'group' && c.ownerUid === me);
   // A chat no agent reads, with nothing agreed or to change, needs no strip; its absence says only people are here.
-  strip.hidden = !ids.length && !agreed && !canChange;
+  strip.hidden = !ids.length && !agreed && !canChange && !paused.length;
   if (strip.hidden) return;
   strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
     <span class="agent-strip-copy"><strong>${ids.length ? t('{names} can read this chat', { names: listNames(ids.slice(0, 2).map((uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`)) + (ids.length > 2 ? ` +${ids.length - 2}` : '') }) : t('Only people here')}</strong>
-    ${outgoing.length ? `<small>${outgoing.join(' · ')}</small>` : ''}</span>
+    ${outgoing.length || paused.length ? `<small>${[...outgoing, ...paused].join(' · ')}</small>` : ''}</span>
     ${mine ? `<button class="${behind ? 'primary-button' : 'text-button'}" data-ask-agent aria-haspopup="menu">${icon('sparkles')}${escapeHtml(behind ? t('Catch up on {count} new', { count: app.catchup.count }) : t('Ask {name}', { name: agentLabel(mine) }))}</button>` : ''}
     ${agreed ? `<button class="text-button" data-shelf>${icon('check-circle')}${escapeHtml(t('Agreed ({count})', { count: agreed }))}</button>` : ''}
     ${canChange ? `<button class="secondary-button" data-room-agents aria-label="${t('Change')} · ${t('Agents in this chat')}">${t('Change')}</button>` : ''}`;
@@ -3667,6 +3687,15 @@ function bindStaticEvents() {
       location.reload();
     });
     if (event.target.closest('[data-my-agents]')) return openMyAgents();
+    const askOwner = event.target.closest('[data-ask-owner]');
+    if (askOwner) return void safely(async () => {
+      const { askOwner: uid, chat } = askOwner.dataset, undo = askOwner.hasAttribute('data-undo');
+      await api(`/api/conversations/${encodeURIComponent(chat)}/ask`, { method: 'POST', body: { uid, undo } });
+      app.data = await api('/api/bootstrap');
+      renderAll();
+      openAgentProfile(uid);
+      if (!undo) elements.liveRegion.textContent = t('{name} is paused for you', { name: agentLabel(uid) });
+    });
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
     if (event.target.closest('[data-metrics]')) return void openMetrics();

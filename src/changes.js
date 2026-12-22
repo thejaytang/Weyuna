@@ -24,6 +24,8 @@ function meets(s, a) {
     if (c.openAgents?.includes(a.uid) || spoke.has(c.id)) for (const uid of c.memberIds) people.add(uid);
     for (const n of c.negotiations || []) if (n.parties.includes(a.uid) || turns.has(n.id)) for (const uid of talkPeople(s, c, n)) people.add(uid);
   }
+  // Whoever keeps the agent away lists it too, to be able to undo that.
+  for (const [uid, kept] of Object.entries(s.agentBlocks || {})) if (kept.some((h) => (h.uid ?? h) === a.uid)) people.add(uid);
   return people;
 }
 
@@ -59,6 +61,9 @@ const RULES = {
   'conversation.created': () => (result) => only(result.memberIds),
   // Saved is each person's own mark.
   'message.saved': (store) => () => only([store.viewer]),
+  // The agents a person keeps away (they asked for its owner, or blocked it) are theirs alone to see. The owner hears of
+  // being asked for by a private note, which is a change of its own.
+  'block.changed': () => (result) => only([result.by]),
   // My pin, mute, archive and unread are mine alone; my read position also shows to the members who share theirs with me.
   'conversation.updated'(store) {
     const s = store.state, me = store.viewer, was = new Map(s.conversations.map((c) => [c.id, c.reads?.[me]]));
