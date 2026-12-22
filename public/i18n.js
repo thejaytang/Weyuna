@@ -255,7 +255,7 @@ export const zh = {
   'Agent conversations settled': '谈妥的 Agent 对话', 'Of those that opened; the rest were stopped or ran out of time': '按已开始的对话计算；其余的被叫停或超时',
   'Muted chats that agents can read': 'Agent 能读、却被静音的聊天', 'People muting chats once agents joined': 'Agent 加入后有人把聊天静音',
   'Confirm what two agents settled': '确认两个 Agent 谈妥的事',
-  "Leo's agent and dots settled Mia's train: confirm it. Then tap Hand off to dots on Leo's cabin question, or on his own question in Product Studio: the agents take turns, and nothing is agreed until you confirm.": 'Leo 的 Agent 和 dots 已经谈妥 Mia 的车次，请确认。然后在 Leo 问木屋费用的那条消息上，或 Product Studio 里 Leo 亲自问你的那条上，点“交给 dots”：两个 Agent 轮流沟通，你确认之前什么都不算数。',
+  "Leo's agent and dots settled Mia's train: confirm it. Then tap Hand off to dots on Leo's cabin question: the agents take turns. Do the same in Product Studio for Nina, who has no agent: dots asks Nina. Nothing is agreed until you confirm.": 'Leo 的 Agent 和 dots 已经谈妥 Mia 的车次，请确认。然后在 Leo 问木屋费用的那条消息上点“交给 dots”：两个 Agent 轮流沟通。再到 Product Studio，对 Nina 的消息做同样的事：Nina 没有 Agent，所以 dots 直接去问 Nina。你确认之前什么都不算数。',
   'Let three agents settle it': '让三个 Agent 一起谈',
   "Leo's agent asks Mia and Sora who brings what. Hand it off to dots, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline.": 'Leo 的 Agent 问 Mia 和 Sora 各带什么。把它交给 dots，再到 设置 > 演示 切换成 Sora：对话会先开始，她可以晚些加入，也可以拒绝。',
   'Could not start this step': '无法开始这一步',

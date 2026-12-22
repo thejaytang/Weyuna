@@ -591,12 +591,14 @@ Signed in, local demo only. Product metrics over the last 7 days, computed from 
   "northStar": { "name": "Agreed outcomes per active chat", "value": 0.5, "agreed": 1, "activeChats": 2 },
   "timeToAgreementMinutes": 42,
   "talks": { "requested": 4, "opened": 3, "declined": 1, "timeToOpenMinutes": 10 },
+  "withPeople": { "handed": 5, "proposed": 3, "returned": 1, "expired": 0 },
   "guardrails": { "agentSharePercent": 20, "retractedPercent": 0, "heldPercent": 0, "agentOutcomesDeclinedPercent": 0, "negotiationsSettledPercent": 100, "mutedWithAgentsPercent": 0 }
 }
 ```
 
 - `timeToAgreementMinutes`: median, from the message an outcome is about (or the talk request, for a talk with only a subject) to everyone confirming.
 - `talks`: agent talks requested in the window; how many opened (two owners joined, one of them the person who asked); how many someone declined; the median minutes from request to first opening.
+- `withPeople`: requests handed to an agent to settle with a person who has none; how many ended with a proposal, how many that person sent back (**Ask Mia instead**), how many ran out of time. One still open, or taken back by whoever handed it off, counts only in `handed`.
 - `heldPercent`: what was held of agents' writing (messages, talk turns, results and proposals), out of all agent messages in direct chats and groups. Talk turns never count as chat messages in `agentSharePercent`.
 - `negotiationsSettledPercent`: of the talks that opened and have ended, those concluded. Requests that never opened (declined, or expired while waiting) do not count.
 

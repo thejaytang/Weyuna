@@ -554,6 +554,24 @@ test('the scripted agent plays it: one question to the person, their answer, the
   assert.equal(f.live(ask.id).handedTo, undefined);
 });
 
+test('the demo plays both sides: Nina, simulated and without an agent, answers what dots asks, and only Mia is left to confirm', async (t) => {
+  const store = new Store({ demoReplies: true, replyDelay: 10 }), f = await fixture(t, store);
+  store.humanAccounts.delete('nina');
+  const chat = () => store.state.conversations.find((c) => c.id === 'chat-studio'), said = (uid) => store.state.messages.filter((m) => m.conversationId === 'chat-studio' && m.senderId === uid);
+  const ready = async (what) => { for (let i = 0; i < 100 && !what(); i++) await new Promise((resolve) => setTimeout(resolve, 10)); return what(); };
+  const before = said('nina').length;
+  await f.handOff('mia', 'm-studio-nina', 'mia/dots', 'chat-studio');
+  const plan = await ready(() => chat().outcomes?.find((o) => o.sourceId === 'm-studio-nina' && o.confirmedBy.includes('nina')));
+  assert.equal(plan?.text, 'Mia and Nina go with what Nina said: "Tomorrow at three works for me."');
+  assert.deepEqual([[...plan.required].sort(), plan.confirmedBy, plan.status, said('nina').length - before], [['mia', 'nina'], ['nina'], 'proposed', 1]);
+  // Someone who signs in as Nina answers for themselves: nothing is said in their name.
+  Object.assign(chat(), { outcomes: [] }); store.state.messages.find((m) => m.id === 'm-studio-nina').handedTo = undefined;
+  store.humanAccounts.add('nina');
+  await f.handOff('mia', 'm-studio-nina', 'mia/dots', 'chat-studio');
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  assert.equal(said('nina').length - before, 1);
+});
+
 test('a state file saved by an older version loads, and a request in it is handed off the same way', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-solo-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

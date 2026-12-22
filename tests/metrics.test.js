@@ -69,6 +69,17 @@ test('metrics: of the talks requested, how many opened, how many someone decline
   assert.deepEqual(metrics().talks, { requested: 5, opened: 3, declined: 1, timeToOpenMinutes: 10 });
 });
 
+test('metrics: requests handed to an agent with a person who has none, and how each ended; one still open counts only as handed', () => {
+  const { store, metrics } = setup();
+  assert.deepEqual(metrics().withPeople, { handed: 0, proposed: 0, returned: 0, expired: 0 });
+  const handed = (ended, minutes = 30) => store.state.messages.push({ id: `h-${store.state.messages.length}`, conversationId: 'chat-mia', senderId: 'mia', privateTo: 'mia', text: 'Settle this',
+    mentions: [], attachments: [], reactions: [], createdAt: ago(minutes), status: 'delivered', assist: { kind: 'settle', agentUid: 'mia/dots', targetId: 'm-1', with: 'ava', ...(ended && { ended }) } });
+  handed(); handed('proposed'); handed('proposed'); handed('returned'); handed('expired'); handed('stopped'); handed('proposed', 8 * 24 * 60);
+  assert.deepEqual(metrics().withPeople, { handed: 6, proposed: 2, returned: 1, expired: 1 });
+  // They are the owner's private word to an agent, so they never count as chat messages.
+  assert.equal(metrics().talks.requested, 1);
+});
+
 test('metrics: a talk that goes back to waiting and opens again keeps the time it first opened', () => {
   const { store, talk } = setup();
   const n = talk({ status: 'pending', at: ago(40), openedAt: ago(30) }), first = n.openedAt;
