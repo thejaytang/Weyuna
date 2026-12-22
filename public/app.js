@@ -722,7 +722,7 @@ function attachmentMarkup(attachment) {
     return `<div class="message-attachment"><video controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></video></div>`;
   }
   if (type.startsWith('image/') && !type.includes('svg')) {
-    return `<a class="message-attachment" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></a>`;
+    return `<a class="message-attachment" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer" aria-label="${t('Open')} ${name}"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></a>`;
   }
   // The file name already ends in its type, so the line under it is only the size, as in the composer.
   return `
@@ -2746,8 +2746,8 @@ function handleAttachment(file) {
   dropAttachment();
   app.attachment = stageAttachment(file, file.name, type);
   renderComposerBanner();
-  // Focus is back on the attach button; a screen reader hears what is now in the box.
-  elements.liveRegion.textContent = `${file.name} · ${formatSize(file.size)}`;
+  // A screen reader hears what is now in the box, in the box's words; the upload finishing says nothing more.
+  elements.liveRegion.textContent = `${file.name} · ${formatSize(file.size)} · ${t('Uploading…')}`;
 }
 
 async function startRecording() {
@@ -3351,7 +3351,8 @@ function bindStaticEvents() {
     const byTouch = event.pointerType ? event.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches;
     // A photo fills its bubble, so on touch the first tap on it shows the message's tools, as a tap anywhere else does;
     // without this a photo with no words could not be replied to or forwarded. The next tap opens it.
-    const photo = byTouch && !!event.target.closest('a.message-attachment')?.querySelector('img') && !event.target.closest('.message-row.is-touched');
+    // Enter on the link (a click with no detail) is not a tap, and opens it at once.
+    const photo = byTouch && event.detail !== 0 && !!event.target.closest('a.message-attachment')?.querySelector('img') && !event.target.closest('.message-row.is-touched');
     if (photo) event.preventDefault();
     const bubble = (photo || !event.target.closest('button, a, audio, video')) && event.target.closest('.message-row');
     if (bubble) {
