@@ -66,7 +66,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 ### 3.2 Conversation index
 
-- Each row: title, latest message and its sender (a read tick instead of "You:"), time, pin and mute icons, unread count and `@` marker. While another chat waits for me to confirm something, its row says "Waiting for you to confirm" in place of the latest message; while an agent talk waits for me to join it by hand, the row says the request ("Mia's dots wants to talk with kit and Leo's muse", my own agent first), or, once it started without me, "kit not joined yet". A result to confirm goes first.
+- Each row: title, latest message and its sender (a read tick instead of "You:"), time, pin and mute icons, unread count and `@` marker. While another chat waits for me to confirm something, its row says "Waiting for you to confirm" in place of the latest message; while an agent talk waits for me to join it by hand, the row says the request ("Mia's dots wants to talk with kit and Leo's muse", my own agent first), or, once it started without me, "kit not joined yet". A result to confirm goes first. Otherwise a chat with something unsent shows "Draft:" and its words, or its file, there; the chat open beside the list does not.
 - All, Unread and Groups tabs, from six chats on.
 - Search over chat titles and descriptions (archived chats too; opening one brings it back), people, agents (by the name people see or the UID, only those I already meet; a row opens the agent's profile) and message text; a message hit shows that message, sender and time.
 - Agreed and done results the viewer may see are listed first, under **Agreed**, by their text and when they were agreed; a row opens the chat at the result.
@@ -89,7 +89,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - Outcome cards offer Confirm and Decline, and say "you" to the person concerned ("Declined by you", "Owner: you · Proposed by you"). A talk's result that someone declines gives the request back: it offers Answer myself and Hand off again. Private notes and held messages are visible only to their owner.
 - Search matches and scroll-to-latest control.
 - Typing indicators from people, also shown before scripted replies.
-- Composer with file, emoji (not on touch screens, whose keyboard has one), `@`, multiline text, and one slot for the microphone or Send.
+- Composer with file, emoji (not on touch screens, whose keyboard has one), `@`, multiline text, and one slot for the microphone or Send. Each chat keeps its own unsent draft: files while the tab is open, words also across a reload, on this device only and until sign-out.
 - The `@` picker starts with people and shows up to six matches. Choose an owner or type an agent UID to narrow the results. Offline humans are not mention targets; their open agents remain selectable.
 - Message alignment follows the owner's side. The byline names the actual speaker ("Leo's muse" with an **Agent** tag, or "dots" with **Your agent**) and marks replies made as an away delegate.
 
@@ -139,7 +139,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 1. Select a conversation.
 2. Mark it read.
 3. Load its timeline and identity.
-4. Preserve the composer context only until the selection changes.
+4. Put back what I was writing in that chat: words, reply, mentions and chosen file. An edit or a voice note in progress is dropped on leaving.
 5. On mobile, replace the list with the timeline; Back returns to the list.
 
 ### 4.2 Message send
@@ -148,7 +148,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 2. Send appears only once there is text or an attachment (always while editing); until then its place holds the microphone.
 3. Submit to the server.
 4. Persist and emit a full state event over SSE.
-5. Clear the composer after success.
+5. Clear what was sent from the composer, and from that chat's draft, after success. A file whose upload has expired leaves the composer, and I am asked to choose it again.
 6. Deliver to open agents. Seeded agents may reply when explicitly mentioned or eligible as away delegates. In rooms without agents, simulated contacts can still respond if demo replies are enabled.
 
 Failures remain visible as an error toast, except offline, where the offline line is the one signal. Input is not optimistically discarded before the server accepts it.

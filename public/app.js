@@ -127,6 +127,8 @@ const app = {
   replyToId: null,
   editingMessageId: null,
   attachment: null,
+  drafts: null,
+  sending: new Set(),
   detailsOpen: false,
   searchTimer: null,
   searchVersion: 0,
@@ -506,8 +508,11 @@ function renderConversationRow(conversation, hit) {
   const decision = waiting ? waitingTitle(waiting) : !talk ? '' : talk.status === 'open'
     ? t('{names} not joined yet', { names: andNames(talk.parties.filter((uid) => uid.split('/')[0] === app.data.currentUserId).map(agentLabel)) })
     : talkRequest(talk);
+  // Next, what I left unsent there, marked so it cannot be read as a message someone sent.
+  const draft = !hit && !active && !decision && draftsFor().get(conversation.id);
+  const unsent = draft && (draft.text.trim() || (draft.attachment && (draft.attachment.type.startsWith('image/') ? t('Photo') : draft.attachment.name)));
   // My own message is marked by its read tick, so it needs no "You:" as well.
-  const mine = !decision && message?.senderId === app.data.currentUserId;
+  const mine = !decision && !unsent && message?.senderId === app.data.currentUserId;
   const senderPrefix = message?.senderId && !mine && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
     ? `${shortByline(message)}: ` : '';
   const preview = decision || `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
@@ -534,7 +539,8 @@ function renderConversationRow(conversation, hit) {
           <span class="conversation-kind">${kindIcon}</span>
         </span>
         <span class="conversation-previewline">
-          ${outgoingCheck}<small${decision ? ' class="is-waiting"' : ''}>${escapeHtml(preview)}</small>
+          ${outgoingCheck}${unsent ? `<small><b class="is-draft">${t('Draft:')}</b> ${escapeHtml(unsent)}</small>`
+            : `<small${decision ? ' class="is-waiting"' : ''}>${escapeHtml(preview)}</small>`}
         </span>
       </span>
       <span class="conversation-meta">
@@ -1393,9 +1399,10 @@ function renderComposerBanner() {
 // Mic and Send share one slot, as in phone messengers: the mic while there is nothing to send.
 // An edit always ends in Send, so a voice note cannot replace the message being edited.
 function syncSendSlot() {
+  syncDraft(); // every change to the box passes here
   const empty = !elements.messageInput.value.trim() && !app.attachment;
   elements.sendButton.hidden = empty && !app.editingMessageId;
-  elements.sendButton.disabled = empty;
+  elements.sendButton.disabled = empty || app.sending.has(app.activeConversationId);
   element('voice-button').hidden = !elements.sendButton.hidden;
 }
 
@@ -1494,15 +1501,14 @@ async function selectConversation(conversationId, { messageId = null, scroll = t
   const conversation = conversationById(conversationId);
   if (!conversation) return;
   if (onContactsPage()) navigateWorkspace('');
+  // A voice note belongs to the chat it was started in, so leaving cancels it; an edit in progress is dropped, as Cancel would.
+  if (conversationId !== app.activeConversationId && app.recording) stopRecording();
+  syncDraft();
   app.activeConversationId = conversationId;
-  app.mentions.clear();
-  hideMentionPicker();
-  app.messageSearch = '';
-  app.replyToId = null;
   app.editingMessageId = null;
-  dropAttachment();
-  elements.messageInput.value = '';
-  elements.messageInput.style.height = '';
+  hideMentionPicker();
+  restoreBox(draftsFor().get(conversationId));
+  app.messageSearch = '';
   elements.messageSearch.value = '';
   elements.chatSearchBar.hidden = true;
   elements.emojiTray.hidden = true;
@@ -1517,6 +1523,7 @@ async function selectConversation(conversationId, { messageId = null, scroll = t
   conversation.unread = 0;
   conversation.archived = false;
   renderAll({ scroll });
+  resizeComposer(); // now that the box is on screen, it can be measured
   if (messageId) {
     requestAnimationFrame(() => jumpToMessage(messageId));
   }
@@ -1561,6 +1568,7 @@ async function openDirectConversation(userId) {
 async function loadState() {
   const state = await api('/api/bootstrap');
   app.data = state;
+  const before = app.activeConversationId;
   const savedConversationId = localStorage.getItem('weyuna.activeConversation');
   if (!conversationById(savedConversationId)) {
     app.activeConversationId =
@@ -1570,6 +1578,7 @@ async function loadState() {
   } else {
     app.activeConversationId = savedConversationId;
   }
+  if (app.activeConversationId !== before) restoreBox(draftsFor().get(app.activeConversationId));
   renderAll({ scroll: true });
 }
 
@@ -1783,6 +1792,7 @@ function onPopState() {
 
 function closeChat() {
   elements.app.classList.remove('chat-open');
+  renderConversationList(); // on a phone the list comes back, with this chat's draft on its row
   app.detailsOpen = false;
   renderDetails();
   closedLayer('chat');
@@ -2336,10 +2346,8 @@ function startReply(message) {
 
 function cancelComposerContext() {
   app.replyToId = null;
-  if (app.editingMessageId) {
-    elements.messageInput.value = '';
-    app.mentions.clear();
-  }
+  // What I was writing before the edit comes back.
+  if (app.editingMessageId) restoreBox(draftsFor().get(app.activeConversationId));
   app.editingMessageId = null;
   resizeComposer();
   renderComposerBanner();
@@ -2347,51 +2355,68 @@ function cancelComposerContext() {
 
 async function submitMessage() {
   const conversation = activeConversation();
-  if (!conversation) return;
+  if (!conversation || app.sending.has(conversation.id)) return;
+  app.sending.add(conversation.id);
+  syncSendSlot();
+  try { await sendBox(conversation); } finally {
+    app.sending.delete(conversation.id);
+    syncSendSlot();
+  }
+}
+
+// Everything is read from the box first: by the time a slow file is up, the box may belong to another chat.
+async function sendBox(conversation) {
   const text = elements.messageInput.value.trim();
   pruneMentions();
-  if (!text && !app.attachment) return;
-  elements.sendButton.disabled = true;
-  // The file went up when it was chosen; Send names it once it is there.
-  const uploaded = !app.editingMessageId && app.attachment && await app.attachment.upload;
-  if (!text && !uploaded && !app.editingMessageId) {
-    elements.sendButton.disabled = false;
-    return;
-  }
-  if (app.editingMessageId) {
+  const { attachment, editingMessageId } = app, mentions = [...app.mentions];
+  const replyToId = app.replyToId, answers = replyToId || composerAnswers(conversation)?.id || null;
+  if (!text && !attachment) return;
+  const open = () => app.activeConversationId === conversation.id;
+  if (editingMessageId) {
     const result = await safely(
       () =>
-        api(`/api/messages/${encodeURIComponent(app.editingMessageId)}`, {
+        api(`/api/messages/${encodeURIComponent(editingMessageId)}`, {
           method: 'PATCH',
-          body: { text, mentions: [...app.mentions] },
+          body: { text, mentions },
         }),
       'Could not edit the message',
     );
-    if (!result) {
-      elements.sendButton.disabled = false;
-      return;
-    }
-    app.editingMessageId = null;
+    if (!result || app.editingMessageId !== editingMessageId) return;
+    cancelComposerContext();
   } else {
+    // The file went up when it was chosen; Send names it once it is there.
+    const uploaded = attachment && await attachment.upload;
+    if (!text && !uploaded) return;
     const result = await safely(
       () =>
         api(`/api/conversations/${encodeURIComponent(conversation.id)}/messages`, {
           method: 'POST',
           body: {
             text,
-            replyToId: app.replyToId || composerAnswers(conversation)?.id || null,
-            mentions: [...app.mentions],
+            replyToId: answers,
+            mentions,
             attachments: uploaded ? [{ id: uploaded.id }] : [],
           },
+        }).catch((error) => {
+          // An upload waits on the server for an hour, and not across a restart. After that, sending it would fail every time.
+          if (error.message === 'An attachment is not a file you uploaded to this chat') {
+            forgetAttachment(attachment);
+            error.message = 'That file expired. Choose it again.';
+          }
+          throw error;
         }),
       'Could not send the message',
     );
-    if (!result) {
-      elements.sendButton.disabled = false;
-      return;
-    }
+    if (!result) return;
+    // Only what was sent leaves the draft; words typed since stay.
+    forgetAttachment(attachment);
+    const draft = draftsFor().get(conversation.id);
+    if (draft?.text.trim() === text) Object.assign(draft, { text: '', mentions: [] });
+    if (draft?.replyToId === replyToId) draft.replyToId = null;
+    saveDrafts();
+    if (!open()) return renderConversationList();
     if (app.data.settings.demoReplies && !conversation.openAgents?.length && conversation.type !== 'channel' &&
-        conversation.memberIds.some((id) => userById(id)?.simulated) && !app.mentions.size) {
+        conversation.memberIds.some((id) => userById(id)?.simulated) && !mentions.length) {
       const view = conversationView(conversation);
       elements.typingName.textContent = t('{name} is typing', { name: view.user?.name || t('Someone') });
       elements.typing.hidden = false;
@@ -2399,14 +2424,12 @@ async function submitMessage() {
         elements.typing.hidden = true;
       }, 1800);
     }
+    if (app.editingMessageId) return;
+    restoreBox(draft);
+    hideMentionPicker();
+    resizeComposer();
+    renderComposerBanner();
   }
-  elements.messageInput.value = '';
-  app.mentions.clear();
-  hideMentionPicker();
-  elements.messageInput.style.height = '';
-  app.replyToId = null;
-  dropAttachment();
-  renderComposerBanner();
   elements.messageInput.focus();
   requestAnimationFrame(scrollToLatest);
 }
@@ -2695,10 +2718,7 @@ function stageAttachment(blob, name, type) {
     if (app.attachment === attachment) renderComposerBanner();
     return file;
   }).catch((error) => {
-    if (app.attachment === attachment) {
-      dropAttachment();
-      renderComposerBanner();
-    }
+    forgetAttachment(attachment);
     // Offline, the connection line already says so, as for everything else that fails to send (see safely).
     if (!(error.offline && !navigator.onLine)) showToast(error.status === 413 ? 'Choose a file smaller than 10 MB' : error.message, 'error');
     return null;
@@ -2709,6 +2729,61 @@ function stageAttachment(blob, name, type) {
 function dropAttachment() {
   if (app.attachment) URL.revokeObjectURL(app.attachment.url);
   app.attachment = null;
+  elements.fileInput.value = '';
+}
+
+// A file that can no longer be sent leaves the box and any chat's draft holding it.
+function forgetAttachment(attachment) {
+  if (!attachment) return;
+  for (const d of draftsFor().values()) if (d.attachment === attachment) d.attachment = null;
+  URL.revokeObjectURL(attachment.url);
+  if (app.attachment === attachment) {
+    dropAttachment();
+    renderComposerBanner();
+  }
+}
+
+// What I was writing, per chat: the words, the message they answer, their mentions and a chosen file. Only the words (with
+// what they answer and mention) outlive a reload, on this device and for this person; sign-out clears them, as on a shared
+// computer unsent words are private. A file stays while this tab is open (its upload waits on the server for an hour).
+// shortcut: per device and not synced, and of two tabs the last to write is kept; keep them on the server if people start a message on one device and finish on another.
+function draftsFor() {
+  const uid = app.data.currentUserId;
+  if (app.drafts?.uid !== uid) {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem('weyuna.drafts')); } catch {}
+    app.drafts = { uid, chats: new Map(saved?.uid === uid ? Object.entries(saved.chats) : []) };
+  }
+  return app.drafts.chats;
+}
+
+function saveDrafts() {
+  const words = [...draftsFor()].filter(([, d]) => d.text.trim()).map(([id, { text, replyToId, mentions }]) => [id, { text, replyToId, mentions }]);
+  const saved = JSON.stringify({ uid: app.drafts.uid, chats: Object.fromEntries(words) });
+  // Drawing passes here too: writing only a change keeps a late event from putting back what sign-out just cleared.
+  if (saved === app.drafts.saved) return;
+  app.drafts.saved = saved;
+  if (words.length) localStorage.setItem('weyuna.drafts', saved);
+  else localStorage.removeItem('weyuna.drafts');
+}
+
+// The box, as it is now, becomes the open chat's draft; an edit is not a draft, and an empty box is none.
+function syncDraft() {
+  const id = app.activeConversationId;
+  if (!app.data || !id || app.editingMessageId) return;
+  const text = elements.messageInput.value;
+  if (text.trim() || app.attachment || app.replyToId) {
+    draftsFor().set(id, { text, replyToId: app.replyToId, mentions: [...app.mentions], attachment: app.attachment });
+  } else if (!draftsFor().delete(id)) return;
+  saveDrafts();
+}
+
+function restoreBox(draft) {
+  const reply = draft?.replyToId && messageById(draft.replyToId);
+  elements.messageInput.value = draft?.text || '';
+  app.replyToId = reply && !reply.deleted ? reply.id : null;
+  app.mentions = new Set(draft?.mentions);
+  app.attachment = draft?.attachment || null;
   elements.fileInput.value = '';
 }
 
@@ -3465,6 +3540,7 @@ function bindStaticEvents() {
       await api('/api/logout', { method: 'POST' });
       localStorage.removeItem('weyuna.key');
       localStorage.removeItem('weyuna.theme');
+      localStorage.removeItem('weyuna.drafts');
       location.reload();
     });
     if (event.target.closest('[data-my-agents]')) return openMyAgents();
@@ -3785,6 +3861,7 @@ async function initialize() {
     connectEvents();
     elements.boot.hidden = true;
     elements.app.hidden = false;
+    if (elements.messageInput.value) resizeComposer(); // a draft kept from before the reload, measured now that it is on screen
     requestAnimationFrame(scrollToLatest);
     // Arriving for one chat (a join or a notification) opens it, on phones too, instead of the list or the demo guide.
     if (opened && conversationById(opened)) selectConversation(opened);
