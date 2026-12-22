@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
 import { concerned } from './changes.js';
-import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, blockedBy, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, joined, mayRead, negotiationOf, outcomesFor, recordChange, requestJoin, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, blockedBy, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoSettled, joined, mayRead, negotiationOf, outcomesFor, recordChange, requestJoin, sentBack, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -887,6 +887,13 @@ export class Store {
         if (reason !== 'mentioned' && !(reason === 'delegation_candidate' && /[?？]/.test(message.text))) continue;
         const timer = setTimeout(() => {
           if (!a.demo || a.revoked) return;
+          // What it asked about a request handed to it has an answer: it proposes that, for the people to confirm.
+          const handed = reason === 'mentioned' && message.text && this.state.messages.findLast((m) => m.assist?.kind === 'settle' && !m.assist.ended && !m.deleted &&
+            m.conversationId === conversation.id && m.assist.agentUid === a.uid && m.assist.with === message.senderId);
+          if (handed) {
+            return void this.proposeOutcome(conversation.id, demoSettled(this.state, handed, message), a)
+              .catch((e) => { if (![403, 409, 429].includes(e.status)) console.error('Demo agent:', e); });
+          }
           // The byline already names the agent; who else could read the message is not chat content. It writes in its owner's language.
           const owner = actor(this.state, a.ownerUid).displayName, zh = this.setting(a.ownerUid, 'language') === 'zh-CN';
           agentSend(this, a, conversation, { text: reason === 'mentioned' && /\b(done|agreed|status|tasks?)\b/i.test(message.text)
@@ -962,6 +969,9 @@ export class Store {
     if (this.liveTalkOn(this.getConversation(message.conversationId), message, this.viewer)) {
       throw new HttpError(409, 'Agents are talking about this message. You can edit it once their talk ends.');
     }
+    // The same while one agent is settling it with its sender: that agent asks about these words, and both confirm what it
+    // proposes about them. `handedTo` is on the message for the whole chat, so the refusal tells nothing new.
+    if (this.handOff(message)) throw new HttpError(409, 'An agent is settling this message with you. You can edit it once that ends.');
     if (mentions !== undefined && (!Array.isArray(mentions) || mentions.some((id) => !message.mentions?.includes(id)))) {
       throw new HttpError(400, 'Send a new message to mention another participant');
     }
@@ -982,11 +992,14 @@ export class Store {
       throw new HttpError(403, 'You can only delete your own or your agents\' messages');
     }
     // Dismissing an owner-only note also dismisses the assist request it answered.
-    const request = message.privateTo && this.state.messages.find((m) => m.id === message.replyToId && m.assist && m.senderId === this.viewer);
+    const request = message.privateTo && this.state.messages.find((m) => m.id === message.replyToId && m.assist && m.assist.kind !== 'settle' && m.senderId === this.viewer);
     const files = [message, request].filter(Boolean).flatMap((m) => (m.attachments || []).filter((a) => a.stored).map((a) => a.id));
     const c = this.getConversation(message.conversationId);
+    // A request an agent is settling with whoever asked is with nobody once it is gone, and deleting the hand-off itself takes it back.
+    const handed = message.assist?.kind === 'settle' && !message.assist.ended ? message : this.handOff(message);
     await this.commitAll((change) => {
       change('message.deleted', () => {
+        if (handed === message) this.endHandOff(handed, 'stopped');
         for (const m of [message, request].filter(Boolean)) {
           if (ownAgent && m === message) m.retractedBy = this.viewer;
           m.text = '';
@@ -1005,6 +1018,11 @@ export class Store {
           return { ...n, conversationId: c.id };
         });
       }
+      // The same for the one agent asking its sender about it: its owner hears of it as unread, and the agent that it ended.
+      if (handed && handed !== message) change('message.updated', () => {
+        if (this.viewer !== handed.privateTo) this.bump(c, handed.privateTo);
+        return this.endHandOff(handed, 'stopped');
+      });
     });
     for (const id of files) await this.files.remove(id);
     return { id: message.id };
@@ -1186,9 +1204,11 @@ export class Store {
 
   // Whoever starts keeping an agent away also leaves the talks still going on with it in the chats that covers, as stepping
   // out by hand would: a stop if they had joined, a decline if they were only invited. Their entry for the agent then says
-  // that one was stopped, for its profile to tell them. Called inside commitAll.
+  // that one was stopped, for its profile to tell them. A request of theirs that the agent was to settle with them goes back
+  // to its owner, as when they ask for that person on it. Called inside commitAll.
   leaveTalksWith(change, uid, a, chats) {
     for (const c of chats) {
+      for (const m of this.handOffsOf(a, c).filter((v) => v.assist.with === uid)) this.sendBack(change, m);
       for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && v.parties.includes(a.uid) && takesPart(this.state, v, uid))) {
         change('negotiation.changed', () => {
           this.stepOut(c, n, uid, this.talkOwners({ parties: joined(this.state, n) }).includes(uid) ? 'stop' : 'decline');
@@ -1243,10 +1263,12 @@ export class Store {
     // A request comes from another person's agent, or from a person who mentions whoever they ask; their own agent then speaks
     // for them, so a person with no agent is answered by people.
     const theirs = topic && (s.agents.find((a) => a.uid === topic.senderId && !a.revoked) ?? (topic.mentions?.length ? this.talkAgentOf(topic.senderId) : undefined));
+    // Most people have no agent. Nobody speaks for one who asks me, so my agent takes their request up with them (handToAgent).
+    const solo = !theirs && !!topic && !topic.replyToId && !!topic.mentions?.includes(this.viewer) && topic.senderId !== this.viewer && c.memberIds.includes(topic.senderId);
     // Both people must be in the chat: an agent only negotiates where its owner can watch and step in. A reply answers someone,
     // so only a message of its own is a request.
-    if (!theirs || topic.replyToId || theirs.ownerUid === this.viewer || !c.memberIds.includes(theirs.ownerUid)) {
-      throw new HttpError(400, "Choose a message from another person's agent, or from a person with an agent who mentions you");
+    if (!solo && (!theirs || topic.replyToId || theirs.ownerUid === this.viewer || !c.memberIds.includes(theirs.ownerUid))) {
+      throw new HttpError(400, "Choose a message from another person's agent, or from a person who mentions you");
     }
     // A request is handed off by someone it asks: it mentions them, or an agent's request mentions nobody and so asks everyone.
     // The app offers Hand off on the same terms.
@@ -1254,6 +1276,8 @@ export class Store {
     const mine = s.agents.find((a) => a.uid === input.agentUid && a.ownerUid === this.viewer && !a.revoked);
     if (!mine) throw new HttpError(403, 'Choose one of your own active agents');
     if (this.liveTalkOn(c, topic, this.viewer)) throw new HttpError(409, 'A negotiation is already open for this message');
+    // One agent at a time asks a person about their request; `handedTo` is on the message, so this tells nobody anything new.
+    if (this.handOff(topic)) throw new HttpError(409, 'This message is already with an agent; it can be handed off again once that ends');
     // Whoever stepped out of a talk about this request while it went on starts no other on it: the first may still be going on,
     // unseen by them, and its people would be asked twice. It holds for good, so neither this answer nor the offer coming back
     // ever tells them how that talk went. They can still answer the request, and join a talk someone else starts on it.
@@ -1267,6 +1291,7 @@ export class Store {
     // Assistants answer when they next check in, so a negotiation takes hours; past its deadline it comes back to the people.
     const within = input.within ?? 24;
     if (!Number.isInteger(within) || within < 1 || within > 72) throw new HttpError(400, 'within must be 1-72 hours');
+    if (solo) return this.handToAgent(c, topic, mine, within);
     // The request's own agent, mine, and the agent of everyone else it asks; someone asked who has no agent answers themselves.
     const asked = (topic.mentions || []).filter((uid) => c.memberIds.includes(uid) && ![this.viewer, theirs.ownerUid].includes(uid))
       .map((uid) => this.talkAgentOf(uid)?.uid).filter(Boolean);
@@ -1277,6 +1302,81 @@ export class Store {
   // A live talk on this message that this person takes part in. Talks they are not part of stay unseen, even here.
   liveTalkOn(c, topic, uid) {
     return c.negotiations?.some((n) => n.topicId === topic.id && LIVE.includes(n.status) && takesPart(this.state, n, uid));
+  }
+
+  // A request handed to my agent whose asker has no agent. There is nobody for it to talk with, so it settles the request with
+  // the person: it asks them in the chat, as itself, they answer as they answer anyone, and it proposes a result that they and
+  // I confirm. The hand-off is my owner-only request to the agent (assist kind settle), which is what lets an agent at tier
+  // reply answer that one message and propose on it. It is open until the agent proposes, I take it back, the asker asks for me
+  // instead, or its deadline; while it is open the message names the agent (`handedTo`) for everyone who reads the chat.
+  // Others the request mentions are not brought in: a talk is among agents and would leave the asker out of their own request,
+  // so they answer for themselves, and one agent at a time has the message.
+  async handToAgent(c, topic, mine, within) {
+    const s = this.state, asker = actor(s, topic.senderId).displayName;
+    // It would ask someone who keeps it away in this chat: they asked for me in person, or blocked it.
+    if (keptAway(s, topic.senderId, mine, c)) throw new HttpError(403, ASKED_FOR_YOU);
+    // It speaks in the chat itself, so the people there must already have let it in.
+    if (!accessible(c, mine)) {
+      throw new HttpError(400, `${asker} has no agent for yours to talk with, and ${mine.uid} is not in this chat to ask them itself: let it into the chat first, or answer yourself`);
+    }
+    // Whoever asked for me instead of my agent has said no to it on this request.
+    if (s.messages.some((m) => m.assist?.kind === 'settle' && m.assist.targetId === topic.id && m.privateTo === this.viewer && m.assist.ended === 'returned')) {
+      throw new HttpError(409, `${asker} asked for you on this request: answer it yourself`);
+    }
+    // The text is my word to my agent, so it names the asker by UID: their name is theirs to write, up to 80 characters of it.
+    return this.askAgent(c, this.viewer, mine, { kind: 'settle', targetId: topic.id, with: topic.senderId, deadline: new Date(Date.now() + within * HOUR).toISOString() },
+      `Settle this with @${topic.senderId}, who has no agent: ask them in this chat what you need to know, as yourself and in plain words, in a reply to their message ` +
+      'that mentions them, then wait for their answer. When it is clear, propose the result with their message as sourceId, for the people to confirm. ' +
+      'Ask about this request only, and decide nothing yourself.', () => { topic.handedTo = mine.uid; });
+  }
+
+  // The open hand-off of a message to an agent with its asker, if there is one: the owner's request that made it.
+  handOff(topic) {
+    return (topic?.handedTo && this.state.messages.findLast((m) => m.assist?.kind === 'settle' && m.assist.targetId === topic.id && !m.assist.ended && !m.deleted)) || null;
+  }
+
+  // The requests an agent still has to settle with a person: in one chat, or in all of them.
+  handOffsOf(a, c = null) {
+    return this.state.messages.filter((m) => m.assist?.kind === 'settle' && m.assist.agentUid === a.uid && !m.assist.ended && !m.deleted && (!c || m.conversationId === c.id));
+  }
+
+  // Inside a commit: the message is with nobody again, and its agent may say nothing more on it.
+  endHandOff(request, ended, more) {
+    Object.assign(request.assist, { ended, ...more });
+    const topic = this.state.messages.find((m) => m.id === request.assist.targetId);
+    if (topic) delete topic.handedTo;
+    return request;
+  }
+
+  // Inside a commit: an agent's owner-only note under a request that is back with its owner.
+  backNote(c, { agentUid, owner, topicId, text, now = Date.now(), ...mark }) {
+    const m = { id: randomUUID(), conversationId: c.id, senderId: agentUid, privateTo: owner, replyToId: topicId ?? null, ...mark, text,
+      mentions: [], attachments: [], reactions: [], createdAt: new Date(now).toISOString(), status: 'delivered' };
+    this.state.messages.push(m);
+    this.bump(c, owner);
+    return m;
+  }
+
+  // Whoever handed a message to their agent takes it back. Whoever asked can send it back to the person instead: nobody has to
+  // word "I would rather talk to you" for an agent to understand, and the person is told.
+  async takeBack(messageId) {
+    const topic = this.getMessage(messageId), request = this.handOff(topic), owner = request?.privateTo;
+    if (!request) throw new HttpError(404, 'This message is not with an agent');
+    if (![owner, topic.senderId].includes(this.viewer)) throw new HttpError(403, 'Only whoever handed this off, or whoever asked, can take it back');
+    await this.commitAll((change) => {
+      if (this.viewer === owner) change('message.updated', () => this.endHandOff(request, 'stopped'));
+      else this.sendBack(change, request);
+    });
+  }
+
+  // Whoever asked wants the person who handed their request to an agent: it ends there, and that person is told privately, in
+  // their language. Called inside commitAll.
+  sendBack(change, request) {
+    const c = this.state.conversations.find((v) => v.id === request.conversationId), { agentUid, targetId, with: by } = request.assist, owner = request.privateTo;
+    const asker = actor(this.state, by).displayName.split(' ')[0];
+    change('message.updated', () => this.endHandOff(request, 'returned'));
+    change('message.created', () => this.backNote(c, { agentUid, owner, topicId: targetId,
+      text: this.setting(owner, 'language') === 'zh-CN' ? `${asker} 想直接问你，这件事现在交还给你。` : `${asker} would rather ask you, so this is back with you.` }));
   }
 
   // The owners who stepped out of a talk that went on without them. A talk saved before the list was kept names only the
@@ -1331,7 +1431,11 @@ export class Store {
     // A person's hand-off that the agents settled is not held against them: the limit is on asking the others again and again,
     // and that one asked once and ended well. An agent's own requests all count, as before.
     const settled = (n) => n.status === 'concluded' && !uid.includes('/');
-    return (c.negotiations || []).filter((n) => asker(n) === uid && (LIVE.includes(n.status) || (Date.parse(n.at) > Date.now() - HOUR && !settled(n)))).length;
+    // A request handed to my agent with a person who has none is a hand-off like any other: it lets an agent ask someone, so it
+    // counts among the person's three while it is open, or for an hour unless the agent proposed a result.
+    const alone = this.state.messages.filter((m) => m.assist?.kind === 'settle' && m.conversationId === c.id && m.privateTo === uid &&
+      (!m.assist.ended || (Date.parse(m.createdAt) > Date.now() - HOUR && m.assist.ended !== 'proposed'))).length;
+    return alone + (c.negotiations || []).filter((n) => asker(n) === uid && (LIVE.includes(n.status) || (Date.parse(n.at) > Date.now() - HOUR && !settled(n)))).length;
   }
 
   // The agent that speaks for a person in a talk: their away delegate, else their first active agent.
@@ -1483,6 +1587,8 @@ export class Store {
   // All that is due is one save and one event: after a pause or a restart that can be every talk there is.
   async expireNegotiations(now = Date.now()) {
     const started = [];
+    // The request it quotes offers Answer myself and Hand off again, so the note only says what happened, in the owner's language.
+    const unsettled = (owner) => (this.setting(owner, 'language') === 'zh-CN' ? '这件事没有按时谈妥，现在交还给你。' : 'This was not settled in time, so it is back with you.');
     await this.commitAll((change) => {
       for (const c of this.state.conversations) {
         for (const n of c.negotiations || []) {
@@ -1498,16 +1604,14 @@ export class Store {
             return { ...n, conversationId: c.id };
           });
           // Someone who declined their own agent's request is out of it, so nothing comes back to them.
-          if (mine) change('message.created', (s) => {
-            const m = { id: randomUUID(), conversationId: c.id, senderId: mine, privateTo: n.startedBy, replyToId: n.topicId ?? null, expired: n.id,
-              // The request it quotes offers Answer myself and Hand off again, so the note only says what happened, in the owner's language.
-              text: this.setting(n.startedBy, 'language') === 'zh-CN' ? '这件事没有按时谈妥，现在交还给你。' : 'This was not settled in time, so it is back with you.',
-              mentions: [], attachments: [], reactions: [], createdAt: new Date(now).toISOString(), status: 'delivered' };
-            s.messages.push(m);
-            this.bump(c, n.startedBy);
-            return m;
-          });
+          if (mine) change('message.created', () => this.backNote(c, { agentUid: mine, owner: n.startedBy, topicId: n.topicId, expired: n.id, text: unsettled(n.startedBy), now }));
         }
+      }
+      // A request handed to an agent with a person comes back the same way.
+      for (const m of this.state.messages.filter((v) => v.assist?.kind === 'settle' && !v.assist.ended && !v.deleted && Date.parse(v.assist.deadline) <= now)) {
+        const c = this.state.conversations.find((v) => v.id === m.conversationId);
+        change('message.updated', () => this.endHandOff(m, 'expired'));
+        change('message.created', () => this.backNote(c, { agentUid: m.assist.agentUid, owner: m.privateTo, topicId: m.assist.targetId, expired: m.id, text: unsettled(m.privateTo), now }));
       }
     });
     for (const [c, n] of started) this.demoTalk(c, n);
@@ -1571,6 +1675,10 @@ export class Store {
     if (action === 'send' && held.negotiationId && (n?.status !== 'open' || !joined(s, n).includes(a.uid))) {
       throw new HttpError(409, 'This talk is no longer open');
     }
+    // Whoever asked wanted the person instead of this agent, and that holds for what it wrote under their request before.
+    if (action === 'send' && !held.negotiationId && sentBack(s, held, a)) {
+      throw new HttpError(409, 'Whoever asked would rather hear from you, so this can only be discarded: answer them yourself');
+    }
     // A held result or proposal goes out as what it is: the talk concludes with it, or it becomes a card for the people asked.
     if (action === 'send' && held.held.concludes) await concludeNegotiation(this, a, c.id, n.id, { summary: held.text, kind: held.held.concludes }, true);
     else if (action === 'send' && held.held.proposes) await this.proposeOutcome(c.id, { ...held.held.proposes, text: held.text }, a, true);
@@ -1625,19 +1733,21 @@ export class Store {
   }
 
   // An owner-only request to one of the owner's agents; a demo agent answers with an owner-only note.
-  async askAgent(c, owner, a, assist, text) {
+  async askAgent(c, owner, a, assist, text, also) {
     const request = await this.commit('message.created', (s) => {
       const m = { id: randomUUID(), conversationId: c.id, senderId: owner, privateTo: owner, assist: { ...assist, agentUid: a.uid }, text,
         mentions: [], attachments: [], reactions: [], createdAt: new Date().toISOString(), status: 'delivered' };
       s.messages.push(m);
+      also?.(m);
       return m;
     });
     if (a.demo && this.demoReplies && this.setting(owner, 'demoReplies') !== false) {
       setTimeout(() => {
         const live = this.state.messages.find((m) => m.id === request.id);
-        if (!live || live.deleted || !a.demo || a.revoked) return;
-        agentSend(this, a, c, { ...demoNote(this.state, c, live), clientMessageId: `demo:${request.id}`, replyToId: request.id })
-          .catch((e) => { if (e.status !== 403 && e.status !== 404) console.error('Demo assist:', e); });
+        if (!live || live.deleted || live.assist.ended || !a.demo || a.revoked) return;
+        // A note answers the request; what it asks about a request handed to it goes under that request (409: it already asked).
+        agentSend(this, a, c, { replyToId: request.id, ...demoNote(this.state, c, live), clientMessageId: `demo:${request.id}` })
+          .catch((e) => { if (![403, 404, 409].includes(e.status)) console.error('Demo assist:', e); });
       }, this.replyDelay).unref();
     }
     return request;
@@ -1655,6 +1765,15 @@ export class Store {
     if (!text || text.length > 500) throw new HttpError(400, 'text (1-500) is required');
     const source = s.messages.find((m) => m.id === input.sourceId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
     if (!source) throw new HttpError(400, 'sourceId must be a shared message in this chat');
+    // An agent proposes unprompted from tier speak. At tier reply it proposes one thing: the result of a request its owner
+    // handed to it, which ends the hand-off whatever the tier. Refused here, before anything is held; what its owner sends
+    // after a hold goes out on the owner's word, whatever has become of the tier or the hand-off meanwhile.
+    const handed = agent && this.handOff(source)?.assist.agentUid === agent.uid ? this.handOff(source) : null;
+    if (agent && sentBack(s, source, agent)) throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: propose nothing on it');
+    if (agent && !approved && tierOf(agent) === 'reply' && !handed) {
+      throw new HttpError(403, 'The owner has not allowed this agent to speak unprompted: proposing needs tier speak, which the owner sets in Settings > My agents. ' +
+        'At tier reply you propose only the result of a request your owner handed to you, with that request as sourceId');
+    }
     const assignee = input.kind === 'task' ? input.assignee : undefined;
     if (input.kind === 'task' && !humans.includes(assignee)) throw new HttpError(400, 'A task needs an assignee from this chat');
     if (input.due != null && !Number.isFinite(Date.parse(input.due))) throw new HttpError(400, 'due must be a date and time');
@@ -1662,7 +1781,8 @@ export class Store {
     // A call recap goes to everyone who was on the call.
     const people = input.people ?? (source.call ? source.call.participants.filter((uid) => humans.includes(uid)) : c.type === 'direct' ? humans : [author]);
     if (!Array.isArray(people) || people.some((uid) => !humans.includes(uid))) throw new HttpError(400, 'people must be members of this chat');
-    const required = [...new Set([proposer, ...people, assignee].filter(Boolean))];
+    // Whoever asked confirms what an agent proposes on the request handed to it, whoever else it names.
+    const required = [...new Set([proposer, ...people, assignee, handed?.assist.with].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
     // A proposal asks each of them to answer, so an agent proposes nothing to someone who keeps it away.
     if (agent) for (const uid of required) turnedAway(s, c, uid, agent);
@@ -1674,25 +1794,33 @@ export class Store {
       throw new HttpError(429, `${agent ? 'Three' : 'Twenty'} proposals from you still wait for answers in this chat; propose more once people answer`);
     }
     // What an agent proposes becomes a card for everyone asked, so its text passes the same hold as a message of its own:
-    // with personal details it waits for the owner, one such proposal at a time, and is proposed when they send it.
+    // with personal details it waits for the owner, one such proposal at a time, and is proposed when they send it. Until
+    // then it ends no hand-off, and it keeps whom it asks: whoever made the request confirms it even if the hand-off lapsed.
     const reason = agent && !approved && sensitive(text);
     if (reason) {
       if (s.messages.some((m) => m.conversationId === c.id && m.senderId === agent.uid && m.held?.proposes && !m.deleted)) {
         throw new HttpError(409, 'A proposal of yours in this chat is held for your owner, who sends or discards it; propose again once they have decided');
       }
-      return hold(this, c, agent, { text, replyToId: source.id, held: { reason, proposes: { kind: input.kind, sourceId: source.id, people,
+      return hold(this, c, agent, { text, replyToId: source.id, held: { reason, proposes: { kind: input.kind, sourceId: source.id, people: required,
         ...(assignee ? { assignee } : {}), ...(input.due != null ? { due: input.due } : {}) } } });
     }
-    return this.commit('outcome.changed', () => {
-      const at = new Date().toISOString();
-      const o = { id: randomUUID(), kind: input.kind, text, sourceId: source.id, proposedBy: agent?.uid ?? proposer, required,
-        confirmedBy: agent ? [] : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, status: 'proposed', at,
-        ...(assignee ? { assignee } : {}), ...(input.due != null ? { due: new Date(input.due).toISOString() } : {}) };
-      if (approved) o.releasedBy = proposer; // held for its owner first, who sent it
-      (c.outcomes ||= []).push(o);
-      for (const uid of required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);
-      return { ...o, conversationId: c.id };
-    }).then((o) => { this.scheduleDemoConfirm(c, o.id); return o; });
+    let made;
+    await this.commitAll((change) => {
+      made = change('outcome.changed', () => {
+        const at = new Date().toISOString();
+        const o = { id: randomUUID(), kind: input.kind, text, sourceId: source.id, proposedBy: agent?.uid ?? proposer, required,
+          confirmedBy: agent ? [] : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, status: 'proposed', at,
+          ...(assignee ? { assignee } : {}), ...(input.due != null ? { due: new Date(input.due).toISOString() } : {}) };
+        if (approved) o.releasedBy = proposer; // held for its owner first, who sent it
+        (c.outcomes ||= []).push(o);
+        for (const uid of required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);
+        return { ...o, conversationId: c.id };
+      });
+      // What the agent proposes on a request handed to it ends the hand-off, in the same save.
+      if (handed) change('message.updated', () => this.endHandOff(handed, 'proposed', { outcomeId: made.id }));
+    });
+    this.scheduleDemoConfirm(c, made.id);
+    return clone(made);
   }
 
   async respondOutcome(id, oid, input) {
@@ -1792,7 +1920,11 @@ export class Store {
         if (Object.hasOwn(input, 'allowDelegatedReplies')) c.allowDelegatedReplies = input.allowDelegatedReplies;
         return { conversationId: id, audience: [...new Set([...before, ...after])] };
       });
-      for (const a of gone) change('message.created', () => this.accessLine(c, a, 'left'));
+      for (const a of gone) {
+        change('message.created', () => this.accessLine(c, a, 'left'));
+        // What it was to settle with a person here is with nobody, as when it is revoked: it can no longer ask them.
+        for (const m of this.handOffsOf(a, c)) change('message.updated', () => this.endHandOff(m, 'stopped'));
+      }
       for (const a of added) if (c.openAgents.includes(a.uid)) change('message.created', () => this.accessLine(c, a, 'reads'));
     });
     return clone(result);

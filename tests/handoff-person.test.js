@@ -21,7 +21,7 @@ test("a person's request is handed off by someone it mentions, to talk with the 
   // Not a request to me: it mentions nobody, or only someone else.
   assert.equal(await handOff('mia', (await say('leo', 'Dinner was great.')).id, 'mia/dots'), 400);
   assert.equal(await handOff('mia', (await say('leo', 'Sora, your call.', ['sora'])).id, 'mia/dots'), 403);
-  // Nobody to talk with: the asker has no agent. Ava answers people herself.
+  // Nobody to talk with: Ava has no agent, and dots is not in this chat to ask her itself (tests/solo.test.js has it where it is).
   assert.equal(await handOff('mia', (await say('ava', 'Mia, which train?', ['mia'])).id, 'mia/dots'), 400);
   // My own message is not a request to me, and a reply answers someone.
   assert.equal(await handOff('leo', (await say('leo', 'Mia?', ['mia'])).id, 'leo/muse'), 400);

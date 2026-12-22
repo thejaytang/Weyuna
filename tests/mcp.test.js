@@ -107,8 +107,12 @@ test('the owner chooses the agent; codes are single-use and need the PKCE verifi
   assert.deepEqual([init.result.protocolVersion, init.result.serverInfo.name], ['2025-11-25', 'weyuna']);
   assert.equal((await rpc(token, 'initialize', { protocolVersion: '1999-01-01' })).result.protocolVersion, '2025-11-25');
   const names = (await rpc(token, 'tools/list')).result.tools.map((v) => v.name);
-  assert.ok(names.includes('check_inbox') && !names.includes('propose_outcome') && !names.includes('request_direct_chat'));
-  assert.equal((await rpc(token, 'tools/call', { name: 'propose_outcome', arguments: {} })).error.code, -32602);
+  assert.ok(names.includes('check_inbox') && !names.includes('request_talk') && !names.includes('request_direct_chat'));
+  assert.equal((await rpc(token, 'tools/call', { name: 'request_talk', arguments: {} })).error.code, -32602);
+  // Proposing is listed at every tier, for a request the owner hands to the agent; anything else is refused with the tier it needs.
+  const proposed = await call(token, 'propose_outcome', { chatId: 'chat-mia', kind: 'plan', text: 'x', sourceId: 'm-mia-1' });
+  assert.ok(names.includes('propose_outcome') && proposed.isError);
+  assert.match(proposed.content[0].text, /needs tier speak.*only the result of a request your owner handed to you/);
   assert.equal((await call(token, 'list_chats')).structuredContent.self.uid, 'mia/dots');
 
   // Ava mentions the agent; the inbox shows it once; the agent replies and cannot speak unprompted.
