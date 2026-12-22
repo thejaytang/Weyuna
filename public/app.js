@@ -461,12 +461,23 @@ function showToast(message, type = 'success') {
   setTimeout(() => toast.remove(), 3600);
 }
 
-// Focus that would land on something gone or hidden (a menu item, a phone's chat list behind the open chat) goes to the
-// open chat's name instead of being lost to the page.
-function keepFocus(target) {
-  const shown = (el) => el?.isConnected && el.getClientRects().length && !el.closest('[inert]');
-  [target, element('chat-identity')].find(shown)?.focus({ preventScroll: true });
+const shown = (el) => el?.isConnected && el.getClientRects().length && !el.closest('[inert]');
+// The control that stands where this one stood before its part of the page was redrawn: the one with the same data, or link.
+function redrawn(el, root = document) {
+  const key = [...(el?.attributes || [])].filter((a) => a.name.startsWith('data-') || a.name === 'href').map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
+  return key ? root.querySelector(key) : null;
 }
+// Moves focus there without moving the page. A message or a card can hold it once something led to it, but is no Tab stop.
+function focusAt(el) {
+  if (el && el.tabIndex < 0) el.tabIndex = -1;
+  el?.focus({ preventScroll: true });
+}
+// Focus goes along with whoever is led to a message or a card, or the next Tab would lead back to what was left behind. Someone
+// still in the message box (a tap on a phone) stays there, with the keyboard up.
+const followTo = (el) => document.activeElement !== elements.messageInput && focusAt(el);
+// Focus that would land on something gone or hidden (a menu item, a phone's chat list behind the open chat) goes to what was
+// redrawn in its place, else to the open chat's name, instead of being lost to the page.
+const keepFocus = (target) => focusAt([target, redrawn(target), element('chat-identity')].find(shown));
 
 async function safely(action, fallbackMessage = 'The action could not be completed') {
   try {
@@ -1014,7 +1025,7 @@ function renderOutcome(o) {
     o.status === 'agreed' && o.kind === 'task' && [o.assignee, proposer].includes(me) ? button('done', 'Mark done', true) : '',
   ].join('');
   if (!o.negotiationId) announceCard(o.id, spokenOutcome(o), `${spokenOutcome(o)} · ${o.text}`);
-  return `<section class="outcome is-${o.status}${overdue ? ' is-overdue' : ''}" aria-label="${t(OUTCOME_LABELS[o.kind])}">
+  return `<section class="outcome is-${o.status}${overdue ? ' is-overdue' : ''}" data-card="${escapeHtml(o.id)}" aria-label="${t(OUTCOME_LABELS[o.kind])}">
     <header><span class="outcome-kind">${icon('check-circle')}${t(OUTCOME_LABELS[o.kind])}</span><small>${escapeHtml(outcomeState(o))}</small></header>
     <p class="outcome-text">${escapeHtml(o.text)}</p>
     <p class="outcome-meta">${escapeHtml([outcomeMeta(o), (settled || !o.negotiationId) && proposedBy(o)].filter(Boolean).join(' · '))}</p>
@@ -1395,7 +1406,7 @@ function renderNegotiation(c, n) {
   announceCard(n.id, outcome ? spokenOutcome(outcome) : state, asked && !outcome ? [talkRequest(n), state].filter(Boolean).join(' · ') : undefined);
   // Stopping takes out only my side when someone else asked and two others could go on (the server's rule); that is leaving.
   const leaves = !starter && new Set(owners.filter((o) => o !== me)).size >= 2;
-  return `<section class="negotiation is-${n.status}" aria-label="${t("Agent negotiation")}">
+  return `<section class="negotiation is-${n.status}" data-card="${escapeHtml(n.id)}" aria-label="${t("Agent negotiation")}">
     <header><strong>${escapeHtml(asked ? talkRequest(n) : (joined.length > 1 ? joined : n.parties).map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
     ${n.subject ? `<p class="negotiation-summary">${escapeHtml(n.subject)}</p>` : ''}
     ${n.absent ? `<p class="outcome-meta">${escapeHtml(t('{names} did not join', { names: andNames(n.absent.map(agentLabel)) }))}</p>` : ''}
@@ -1428,7 +1439,7 @@ const handoffsUsed = (c) => c.negotiations.filter((n) => (n.askedBy ?? (ownerOf(
 // A card I just opened or made comes into view whole; one taller than the chat, from its top.
 function showCard(id) {
   requestAnimationFrame(() => {
-    const card = elements.messageFlow.querySelector(`[data-outcome-id="${CSS.escape(id)}"], [data-negotiation-id="${CSS.escape(id)}"], [data-negotiation-toggle="${CSS.escape(id)}"]`)?.closest('.outcome, .negotiation');
+    const card = elements.messageFlow.querySelector(`[data-card="${CSS.escape(id)}"]`);
     card?.scrollIntoView({ block: card.offsetHeight > elements.messageScroller.clientHeight ? 'start' : 'nearest' });
   });
 }
@@ -1583,10 +1594,16 @@ function jumpToMessage(messageId) {
   // when a phone opens the chat for this, must not pull them back to it.
   const scroller = elements.messageScroller, at = target.getBoundingClientRect(), view = scroller.getBoundingClientRect();
   app.atLatest = scroller.scrollHeight - scroller.scrollTop - (at.top + at.height / 2 - view.top) - view.height / 2 < 120;
-  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  target.scrollIntoView({ block: 'center' }); // glides as the scroller's own style says: not for whoever asked for less motion
   target.classList.remove('is-highlighted');
   requestAnimationFrame(() => target.classList.add('is-highlighted'));
   setTimeout(() => target.classList.remove('is-highlighted'), 1800);
+}
+
+// The same inside the chat on screen, from a quote, a file or an Agreed entry.
+function goToMessage(messageId) {
+  jumpToMessage(messageId);
+  followTo(element(`message-${messageId}`));
 }
 
 function renderComposerBanner() {
@@ -1710,17 +1727,16 @@ function applyPreferences() {
   window.applyTheme();
 }
 
-// Re-rendering the list, the messages or the agent strip replaces the focused control. Put focus back on its replacement
-// (same data-* attributes), or on the composer when it is gone (an answered card), so keyboard users keep their place.
+// Re-rendering the list, the messages, the agent strip or the details replaces the focused control, or hides it with its strip.
+// Put focus back on its replacement, or on the composer when it is gone (an answered card), so keyboard users keep their place.
 function keepFocusAcrossRenders() {
   let last = null, region = null;
-  document.addEventListener('focusin', (event) => { last = event.target; region = last.closest?.('#conversation-list, #message-flow, #agent-strip'); });
+  document.addEventListener('focusin', (event) => { last = event.target; region = last.closest?.('#conversation-list, #message-flow, #agent-strip, #details-pane'); });
   new MutationObserver(() => {
-    if (!region || last.isConnected || document.activeElement !== document.body) return;
-    const key = [...last.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
-    const next = (key && region.querySelector(key)) || (region === elements.conversationList ? null : elements.messageInput);
+    if (!region || shown(last) || ![document.body, last].includes(document.activeElement)) return;
+    const next = [redrawn(last, region), region !== elements.conversationList && elements.messageInput].find(shown);
     region = null;
-    next?.focus({ preventScroll: true });
+    focusAt(next);
   }).observe(elements.app, { childList: true, subtree: true });
 }
 
@@ -2060,6 +2076,7 @@ function closeChat() {
   renderConversationList(); // on a phone the list comes back, with this chat's draft on its row
   app.detailsOpen = false;
   renderDetails();
+  if (!shown(document.activeElement)) focusAt(elements.conversationList.querySelector(`[data-conversation-id="${CSS.escape(app.activeConversationId ?? '')}"]`));
   closedLayer('chat');
 }
 
@@ -2067,12 +2084,17 @@ function openDialog(markup) {
   // A dialog opened from a menu goes back to the menu's button on close; the menu item is gone by then.
   if (!elements.dialog.open) app.dialogOpener = elements.menu.contains(document.activeElement) ? app.menuAnchor : document.activeElement;
   const was = elements.dialogContent.querySelector('h2')?.textContent;
+  const controls = () => [...elements.dialog.querySelectorAll('button, input, select, textarea, a[href]')], at = controls().indexOf(document.activeElement);
   elements.dialogContent.innerHTML = `<div class="dialog-content">${markup}</div>`;
   const title = elements.dialogContent.querySelector('h2');
   title?.setAttribute('id', 'dialog-title'); // the dialog's name
   // Words left in a region that comes back from under a dialog could be read a second time.
   if (!elements.dialog.open) { elements.liveRegion.textContent = ''; elements.dialog.showModal(); openLayer('dialog'); }
-  else if (!elements.dialog.contains(document.activeElement)) element('dialog-close').focus(); // new content replaced the focused control
+  else if (!elements.dialog.contains(document.activeElement)) {
+    // New content replaced the focused control. The same dialog has another in its place (Undo after Ask for Mia, the choice just made).
+    if (title?.textContent === was) controls()[at]?.focus({ preventScroll: true });
+    if (!elements.dialog.contains(document.activeElement)) element('dialog-close').focus();
+  }
   // A dialog starts at its top, also when it opens from a scrolled one (the guide from the end of Settings) or was closed while
   // scrolled; the same one redrawn keeps its place.
   if (title?.textContent !== was) elements.dialog.scrollTop = 0;
@@ -3607,6 +3629,7 @@ function bindStaticEvents() {
   element('chat-identity').addEventListener('click', () => {
     app.detailsOpen = true;
     renderDetails();
+    elements.details.querySelector('[data-details-action="close"]').focus(); // the pane is the last thing on the page
   });
   element('chat-search-button').addEventListener('click', openChatSearch);
   element('close-message-search').addEventListener('click', closeChatSearch);
@@ -3622,16 +3645,24 @@ function bindStaticEvents() {
   element('video-call-button').addEventListener('click', () => startCall('video'));
   element('jump-pinned').addEventListener('click', () => {
     drawBack(cardIndex(activeConversation(), elements.pinnedStrip.dataset.outcomeId));
-    elements.messageFlow.querySelector(`[data-outcome-action="confirm"][data-outcome-id="${CSS.escape(elements.pinnedStrip.dataset.outcomeId)}"]`)
-      ?.closest('.outcome').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const card = elements.messageFlow.querySelector(`[data-card="${CSS.escape(elements.pinnedStrip.dataset.outcomeId)}"]`);
+    card?.scrollIntoView({ block: 'center' });
+    followTo(card); // the strip goes once its card is in view
   });
-  element('jump-latest').addEventListener('click', scrollToLatest);
+  element('jump-latest').addEventListener('click', () => {
+    scrollToLatest();
+    followTo([...elements.messageFlow.querySelectorAll('.message-row')].at(-1)); // the button goes
+  });
+  // Walking back with Shift+Tab can reach the first message drawn before the page has scrolled to it; the next step would leave the chat.
+  elements.messageFlow.addEventListener('focusin', (event) => {
+    if (app.drawn?.from && event.target.closest('.message-row') === elements.messageFlow.querySelector('.message-row') && drawEarlier()) event.target.scrollIntoView({ block: 'center' });
+  });
   // A photo or a video grows its bubble when it arrives, after the chat was scrolled; whoever was at the latest message stays there.
   // A message just jumped to (still highlighted) stays in the middle: videos drawn for the jump find their size after it began.
   const keepPlace = (event) => {
     if (!/^(IMG|VIDEO)$/.test(event.target.tagName)) return;
     if (app.atLatest) scrollToLatest();
-    else elements.messageFlow.querySelector('.is-highlighted')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    else elements.messageFlow.querySelector('.is-highlighted')?.scrollIntoView({ block: 'center' });
   };
   elements.messageFlow.addEventListener('load', keepPlace, true);
   elements.messageFlow.addEventListener('loadedmetadata', keepPlace, true);
@@ -3726,7 +3757,7 @@ function bindStaticEvents() {
   }, true);
   elements.messageFlow.addEventListener('click', (event) => {
     const jumpButton = event.target.closest('[data-jump-message]');
-    if (jumpButton) return void jumpToMessage(jumpButton.dataset.jumpMessage);
+    if (jumpButton) return void goToMessage(jumpButton.dataset.jumpMessage);
     // A mouse has hover; a browser that does not say what clicked is asked what its main pointer is.
     const byTouch = event.pointerType ? event.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches;
     // A photo fills its bubble, so on touch the first tap on it shows the message's tools, as a tap anywhere else does;
@@ -3831,14 +3862,14 @@ function bindStaticEvents() {
     if (jump) {
       app.detailsOpen = false;
       renderDetails();
-      keepFocus();
-      return void jumpToMessage(jump.dataset.jumpMessage);
+      return void goToMessage(jump.dataset.jumpMessage);
     }
     const actionButton = event.target.closest('[data-details-action]');
     if (!actionButton) return;
     if (actionButton.dataset.detailsAction === 'close') {
       app.detailsOpen = false;
       renderDetails();
+      keepFocus();
     }
   });
 
@@ -3955,7 +3986,7 @@ function bindStaticEvents() {
     if (jump) {
       const target = messageById(jump.dataset.openMessage);
       closeDialog();
-      if (target?.conversationId === app.activeConversationId) return void jumpToMessage(target.id);
+      if (target?.conversationId === app.activeConversationId) return void goToMessage(target.id);
       return void selectConversation(target.conversationId, { messageId: target.id });
     }
     const control = event.target.closest('[data-agent-action]');
