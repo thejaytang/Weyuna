@@ -271,6 +271,16 @@ function makeSeed() {
         status: 'delivered',
         replyToId: 'm-studio-2',
       },
+      // Nina has no agent, as most people: handed to dots, it asks Nina itself.
+      {
+        id: 'm-studio-nina',
+        conversationId: 'chat-studio',
+        senderId: 'nina',
+        text: 'Mia, the keyboard test needs a second pair of eyes. When could you look at it with me?',
+        mentions: ['mia'],
+        createdAt: at(0, 34),
+        status: 'delivered',
+      },
       // Leo asks Mia himself, and he has an agent to speak for him, so Mia can hand this to dots: the demo's person-to-person request.
       {
         id: 'm-studio-ask',
@@ -1747,10 +1757,31 @@ export class Store {
         if (!live || live.deleted || live.assist.ended || !a.demo || a.revoked) return;
         // A note answers the request; what it asks about a request handed to it goes under that request (409: it already asked).
         agentSend(this, a, c, { replyToId: request.id, ...demoNote(this.state, c, live), clientMessageId: `demo:${request.id}` })
+          .then(({ message }) => { if (assist.kind === 'settle') this.demoAnswer(c, a, live, message.id); })
           .catch((e) => { if (![403, 404, 409].includes(e.status)) console.error('Demo assist:', e); });
       }, this.replyDelay).unref();
     }
     return request;
+  }
+
+  // Demo only: whoever asked is simulated too, so they answer what the scripted agent asked them, and it proposes what they said.
+  demoAnswer(c, a, request, questionId) {
+    const { with: person } = request.assist, over = () => request.assist.ended || request.deleted || this.humanAccounts.has(person);
+    setTimeout(async () => {
+      if (over()) return;
+      try {
+        const answer = await this.commit('message.created', (s) => {
+          const m = { id: randomUUID(), conversationId: c.id, senderId: person, scripted: true, text: 'Tomorrow at three works for me.', replyToId: questionId,
+            mentions: [], attachments: [], reactions: [], createdAt: new Date().toISOString(), status: 'delivered' };
+          s.messages.push(m);
+          this.bump(c, request.privateTo);
+          return m;
+        });
+        setTimeout(() => {
+          if (!over() && a.demo && !a.revoked) this.proposeOutcome(c.id, demoSettled(this.state, request, answer), a).catch((e) => { if (![403, 409, 429].includes(e.status)) console.error('Demo agent:', e); });
+        }, this.replyDelay).unref();
+      } catch (error) { console.error('Could not persist simulated reply:', error); }
+    }, this.replyDelay * 2).unref();
   }
 
   // Outcomes: decisions, plans and tasks that become agreed when every required person confirms.
@@ -2123,6 +2154,8 @@ export class Store {
     const talks = chats.flatMap((c) => c.negotiations || []).filter((n) => recent(n.at)), opened = talks.filter((n) => !n.approvedBy || n.openedAt);
     // Talks that ran and ended: not ones still live, nor requests that never opened (declined, or expired while waiting).
     const deals = opened.filter((n) => !LIVE.includes(n.status));
+    // Requests handed to an agent with a person who has none. `returned`: they asked for the person instead of the agent.
+    const alone = s.messages.filter((m) => m.assist?.kind === 'settle' && ids.has(m.conversationId) && recent(m.createdAt)), ended = (how) => alone.filter((m) => m.assist.ended === how).length;
     const waits = opened.filter((n) => n.openedAt).map((n) => (Date.parse(n.openedAt) - Date.parse(n.at)) / 60_000).sort((x, y) => x - y);
     // Held messages and the agent messages they are compared with come from the same chats; talk turns count on both sides.
     const turns = s.messages.filter((m) => ids.has(m.conversationId) && recent(m.createdAt) && m.negotiationId && !m.privateTo && agentIds.has(m.senderId));
@@ -2135,6 +2168,7 @@ export class Store {
       timeToAgreementMinutes: median(minutes),
       // The consent step before agents talk: how many requests open, how many someone declined, and how long they wait.
       talks: { requested: talks.length, opened: opened.length, declined: talks.filter((n) => n.declinedBy).length, timeToOpenMinutes: median(waits) },
+      withPeople: { handed: alone.length, proposed: ended('proposed'), returned: ended('returned'), expired: ended('expired') },
       guardrails: {
         agentSharePercent: rate(byAgents.length, shared.length),
         retractedPercent: rate(byAgents.filter((m) => m.retractedBy).length, byAgents.length),
