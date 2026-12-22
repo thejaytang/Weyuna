@@ -79,3 +79,46 @@ test('a brief goes when its call is over, answered or not, and one still being w
   // The call's own line stays, and nothing else was touched.
   assert.equal(store.state.messages.filter((m) => m.call && [answered.call.id, missed.call.id].includes(m.call.id) && !m.deleted).length, 2);
 });
+
+test('asking for the person keeps every agent of theirs quiet toward the asker in that chat, and taking it back on any of them ends it', async () => {
+  const { store, as, chat, agent } = setup(), studio = chat('chat-studio');
+  for (const uid of ['mia/dots', 'mia/duvet']) agent(uid).tier = 'speak';
+  const mention = (uid, n) => agentSend(store, agent(uid), studio, { text: 'Ava, a question', mentions: ['ava'], clientMessageId: `${uid}-${n}` });
+  await as('ava', () => store.askForOwner('chat-studio', { uid: 'mia/dots' }));
+  for (const uid of ['mia/dots', 'mia/duvet']) await assert.rejects(() => mention(uid, 1), { status: 403, message: /^Ava Chen asked for your owner in person/ }, uid);
+  // Asking again, of the other one, is the same asking: one entry, one note.
+  await as('ava', () => store.askForOwner('chat-studio', { uid: 'mia/duvet' }));
+  assert.deepEqual([store.snapshot('ava').agentBlocks.length, store.state.messages.filter((m) => m.asked === 'ava' && !m.deleted).length], [1, 1]);
+  // Elsewhere, and toward everybody else, they are as before.
+  await agentSend(store, agent('mia/duvet'), studio, { text: 'Leo, the notes are in', mentions: ['leo'], clientMessageId: 'leo' });
+  await as('ava', () => store.askForOwner('chat-studio', { uid: 'mia/duvet', undo: true }));
+  for (const uid of ['mia/dots', 'mia/duvet']) await mention(uid, 2);
+});
+
+test('a message people are asked to confirm something about keeps its words until they have answered; nobody else is told why', async () => {
+  const { store, as } = setup(), say = await as('ava', () => store.sendMessage('chat-trip', { text: 'The taxi is 12 euros each.', mentions: [] }));
+  const plan = await as('leo', () => store.proposeOutcome('chat-trip', { kind: 'decision', text: 'We share the taxi', sourceId: say.id, people: ['ava'] }));
+  const edit = () => as('ava', () => store.editMessage(say.id, 'The taxi is 1200 euros each.'));
+  await assert.rejects(edit, { status: 409, message: /^People are asked to confirm something about this message/ });
+  await as('ava', () => store.respondOutcome('chat-trip', plan.id, { action: 'confirm' }));
+  assert.equal((await edit()).text, 'The taxi is 1200 euros each.');
+});
+
+test('at tier reply, what an agent proposes on a request handed to it asks its owner and whoever asked, and nobody else', async () => {
+  const { store, as, agent } = setup(), mia = await as('nina', () => store.sendMessage('chat-studio', { text: 'Mia, when could you look at it?', mentions: ['mia'] }));
+  await as('mia', () => store.startNegotiation('chat-studio', { messageId: mia.id, agentUid: 'mia/dots' }));
+  const propose = (people) => store.proposeOutcome('chat-studio', { kind: 'plan', text: 'Tomorrow at three', sourceId: mia.id, people }, agent('mia/dots'));
+  await assert.rejects(() => propose(['nina', 'ava', 'leo', 'noah']), { status: 403, message: /for your owner and whoever asked/ });
+  assert.deepEqual((await propose(['nina'])).required.sort(), ['mia', 'nina']);
+});
+
+test('what an agent has held is only discarded once it no longer reads the chat: taken out or revoked, it says nothing more there', async () => {
+  const { store, as, chat, agent } = setup();
+  agent('mia/dots').tier = 'speak';
+  const { message } = await agentSend(store, agent('mia/dots'), chat('chat-studio'), { text: 'Mia is at 12 Baker Street', mentions: [], clientMessageId: 'held' });
+  assert.ok(message.held);
+  await as('mia', () => store.setAccess('chat-studio', { openAgents: ['mia/duvet'] }));
+  await assert.rejects(() => as('mia', () => store.releaseHeld(message.id, 'send')), { status: 409, message: /no longer reads the chat/ });
+  await as('mia', () => store.releaseHeld(message.id, 'discard'));
+  assert.ok(store.state.messages.find((m) => m.id === message.id).deleted);
+});

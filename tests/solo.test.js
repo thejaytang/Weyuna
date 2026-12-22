@@ -378,7 +378,7 @@ test('whoever asks for the person keeps that agent from their requests: none is 
   // Of its two ends "Ask for Mia" is the wider: this request goes back as "Ask Mia instead" sends it, and dots is paused in the chat.
   assert.equal((await askFor('mia/dots')).status, 200);
   assert.deepEqual([f.live(ask.id).handedTo, f.requestFor(ask.id).assist.ended], [undefined, 'returned']);
-  assert.deepEqual(notes(), [['mia/dots', null, 'Ava Chen asked for you in person. Until you write in this chat yourself, I will not answer or mention Ava Chen here.'],
+  assert.deepEqual(notes(), [['mia/dots', null, 'Ava Chen asked for you in person. Until you write in this chat yourself, no agent of yours will answer or mention Ava Chen here.'],
     ['mia/dots', ask.id, 'Ava would rather ask you, so this is back with you.']]);
   assert.equal((await post(dots, 'chat-studio', { text: 'Would you like to, Ava?', replyToId: ask.id, clientMessageId: 'q1' })).status, 403);
   // While it lasts nothing else of hers in this chat is handed to dots, in the words a talk is refused with; elsewhere it is.

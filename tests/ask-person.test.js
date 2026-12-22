@@ -158,7 +158,7 @@ test('asking for the person keeps that agent away from the asker in that chat, t
   await ask(f, 'ava', 'chat-studio', 'mia/dots');
   const notes = (await f.view('mia')).messages.filter((m) => m.asked);
   assert.deepEqual(notes.map((m) => [m.conversationId, m.senderId, m.privateTo, m.asked, m.text]),
-    [['chat-studio', 'mia/dots', 'mia', 'ava', 'Ava Chen asked for you in person. Until you write in this chat yourself, I will not answer or mention Ava Chen here.']]);
+    [['chat-studio', 'mia/dots', 'mia', 'ava', 'Ava Chen asked for you in person. Until you write in this chat yourself, no agent of yours will answer or mention Ava Chen here.']]);
   assert.deepEqual([f.unread('mia', 'chat-studio') - unread, f.store.chatPrefs(f.chat('chat-studio'), 'mia').mentions - mentions], [1, 1]);
   // Nobody else in the group holds anything new: not the note, not the pause, and the asker does not see the note either.
   assert.deepEqual(others(), before);

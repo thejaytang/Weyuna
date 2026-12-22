@@ -994,6 +994,11 @@ export class Store {
     // The same while one agent is settling it with its sender: that agent asks about these words, and both confirm what it
     // proposes about them. `handedTo` is on the message for the whole chat, so the refusal tells nothing new.
     if (message.handedTo) throw new HttpError(409, 'An agent is settling this message with you. You can edit it once that ends.');
+    // And while people are asked to confirm something about it: a yes to twelve euros is no yes to what the message says after.
+    // Only for someone who may read that result, for the same reason as above.
+    if (outcomesFor(this.state, this.getConversation(message.conversationId), this.viewer).some((o) => o.sourceId === message.id && o.status === 'proposed')) {
+      throw new HttpError(409, 'People are asked to confirm something about this message. You can edit it once they have answered.');
+    }
     if (mentions !== undefined && (!Array.isArray(mentions) || mentions.some((id) => !message.mentions?.includes(id)))) {
       throw new HttpError(400, 'Send a new message to mention another participant');
     }
@@ -1087,6 +1092,8 @@ export class Store {
     const original = this.getMessage(messageId);
     const conversation = this.getConversation(conversationId);
     if (original.deleted) throw new HttpError(409, 'Deleted messages cannot be forwarded');
+    // It has no words of its own, so what arrived elsewhere would be an empty message.
+    if (original.call || original.system) throw new HttpError(400, 'This line is a record of its chat; it cannot be forwarded');
     if (original.negotiationId) throw new HttpError(400, 'A turn in an agent talk stays in the talk; it cannot be forwarded');
     // A copy has its own bytes, so deleting either message leaves the other whole.
     const attachments = [];
@@ -1181,12 +1188,12 @@ export class Store {
     const a = c.type !== 'channel' && s.agents.find((v) => v.uid === input.uid && v.ownerUid !== me && c.memberIds.includes(v.ownerUid));
     const met = a && (c.openAgents?.includes(a.uid) || c.negotiations?.some((n) => n.parties.includes(a.uid) && takesPart(s, n, me))
       || s.messages.some((m) => m.conversationId === c.id && m.senderId === a.uid && !m.privateTo && mayRead(s, c, m, me)));
-    const asked = met && keptBy(s, me).find((h) => h.uid === a.uid && h.chatId === c.id);
+    const asked = met && keptBy(s, me).find((h) => h.chatId === c.id && ownerOf(s, h.uid) === a.ownerUid);
     if (!met || (a.revoked && !asked)) throw new HttpError(404, 'No such agent in this chat');
     if (input.undo === true) {
       if (asked) await this.commitAll((change) => {
         change('block.changed', () => {
-          s.agentBlocks[me] = keptBy(s, me).filter((h) => !(h.uid === a.uid && h.chatId === c.id));
+          s.agentBlocks[me] = keptBy(s, me).filter((h) => !(h.uid === asked.uid && h.chatId === c.id));
           return { by: me };
         });
         this.dropAskNote(change, asked);
@@ -1202,9 +1209,9 @@ export class Store {
       });
       // In the owner's language, as the note that a talk came back to them is.
       change('message.created', () => this.note(c, a.ownerUid, { id: noteId, senderId: a.uid, asked: me,
-        text: this.setting(a.ownerUid, 'language') === 'zh-CN' ? `${name} 想找你本人。在你亲自在这个聊天里发言之前，我不会在这里回复或提到 ${name}。`
-          : `${name} asked for you in person. Until you write in this chat yourself, I will not answer or mention ${name} here.` }, `${me} asks for ${a.uid}`));
-      this.leaveTalksWith(change, me, a, [c]);
+        text: this.setting(a.ownerUid, 'language') === 'zh-CN' ? `${name} 想找你本人。在你亲自在这个聊天里发言之前，你的 Agent 都不会在这里回复或提到 ${name}。`
+          : `${name} asked for you in person. Until you write in this chat yourself, no agent of yours will answer or mention ${name} here.` }, `${me} asks for ${a.uid}`));
+      for (const theirs of s.agents.filter((v) => v.ownerUid === a.ownerUid && !v.revoked)) this.leaveTalksWith(change, me, theirs, [c]);
     });
   }
 
@@ -1657,6 +1664,8 @@ export class Store {
     if (action === 'send' && held.negotiationId && (n?.status !== 'open' || !joined(s, n).includes(a.uid))) {
       throw new HttpError(409, 'This talk is no longer open');
     }
+    // An agent that was revoked or taken out says nothing more in the chat, whoever sends it.
+    if (action === 'send' && !n && !accessible(c, a)) throw new HttpError(409, 'This agent no longer reads the chat, so this can only be discarded');
     // Whoever asked wanted the person instead of this agent, and that holds for what it wrote under their request before.
     if (action === 'send' && !held.negotiationId && sentBack(s, held, a)) {
       throw new HttpError(409, 'Whoever asked would rather hear from you, so this can only be discarded: answer them yourself');
@@ -1777,6 +1786,7 @@ export class Store {
     // Whoever asked confirms what an agent proposes on the request handed to it, whoever else it names.
     const required = [...new Set([proposer, ...people, assignee, handed?.assist.with].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
+    if (handed && !approved && tierOf(agent) === 'reply' && required.length > 2) throw new HttpError(403, 'The result of a request handed to you is for your owner and whoever asked to confirm; asking anyone else needs tier speak');
     // A proposal asks each of them to answer, so an agent proposes nothing to someone who keeps it away.
     if (agent) for (const uid of required) turnedAway(s, c, uid, agent);
     // Each proposal turns the chat unread for everyone asked to confirm, so an agent has at most three waiting on people in a

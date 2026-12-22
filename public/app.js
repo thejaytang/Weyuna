@@ -235,11 +235,12 @@ function openAgentProfile(uid) {
   const c = !own && !onContactsPage() && activeConversation();
   const here = c && chatOnScreen(c.id) && c.type !== 'channel' && c.memberIds.includes(a.ownerUid) && (c.openAgents?.includes(uid)
     || c.negotiations.some((n) => n.parties.includes(uid)) || conversationMessages(c.id).some((m) => m.senderId === uid && !m.privateTo)) ? c : null;
-  const kept = (chatId) => app.data.agentBlocks.find((h) => h.uid === uid && h.chatId === chatId), first = owner.split(' ')[0], blocked = kept(), asked = kept(here?.id);
+  const first = owner.split(' ')[0], blocked = app.data.agentBlocks.find((h) => h.uid === uid && !h.chatId),
+    asked = here && app.data.agentBlocks.find((h) => h.chatId === here.id && ownerOf(h.uid) === a.ownerUid);
   const stopped = (blocked || asked)?.stopped ? `<p class="dialog-subtitle">${escapeHtml(t("Your agent's talk with it was stopped."))}</p>` : '';
   const person = blocked ? `<p class="dialog-subtitle">${escapeHtml(t('You blocked {who}. It cannot answer or mention you in any chat.', { who: agentLabel(uid) }))}</p>${stopped}
       <div class="dialog-actions"><button class="secondary-button" type="button" data-unblock="${escapeHtml(uid)}">${t('Undo')}</button></div>`
-    : asked ? `<p class="dialog-subtitle">${escapeHtml(t('You asked for {name}, who has been told. Until {name} writes in this chat, {who} cannot answer or mention you here.', { name: first, who: agentLabel(uid) }))}</p>${stopped}
+    : asked ? `<p class="dialog-subtitle">${escapeHtml(t('You asked for {name}, who has been told. Until {name} writes in this chat, no agent of theirs can answer or mention you here.', { name: first }))}</p>${stopped}
       <div class="dialog-actions"><button class="secondary-button" type="button" data-ask-owner="${escapeHtml(uid)}" data-chat="${escapeHtml(here.id)}" data-undo>${t('Undo')}</button></div>`
     : `<p class="dialog-subtitle">${escapeHtml(t('{name} answers for what it says and can retract it.', { name: owner }))}</p>
       ${here && !a.revoked ? `<div class="dialog-actions"><button class="secondary-button" type="button" data-ask-owner="${escapeHtml(uid)}" data-chat="${escapeHtml(here.id)}">${escapeHtml(t('Ask for {name}', { name: first }))}</button></div>` : ''}`;
@@ -1089,11 +1090,16 @@ function openShelf(c) {
 function heldActions(m) {
   const c = conversationById(m.conversationId), talk = m.negotiationId && c.negotiations.find((n) => n.id === m.negotiationId);
   const people = talk ? talk.parties.map(ownerOf) : c.type === 'direct' ? c.memberIds : [];
-  const names = andNames([...new Set(people)].filter((uid) => uid !== app.data.currentUserId).map(personName)), reason = t(m.held.reason);
-  const line = wantsMe(m) ? t('It contains {reason}.', { reason }) : names ? t('It contains {reason}. {names} would read it.', { reason, names }) : t('It contains {reason}. Everyone in this chat would read it.', { reason });
-  return `<div class="held-actions"><span>${escapeHtml(line)}</span>
+  const me = app.data.currentUserId, names = andNames([...new Set(people)].filter((uid) => uid !== me).map(personName)), reason = t(m.held.reason);
+  // A held proposal asks people to confirm, so whom, whose task and when are part of what I would be sending.
+  const p = m.held.proposes, asks = p && [t('{names} would confirm it.', { names: andNames([...p.people.filter((uid) => uid !== me).map(personName), t('you')]) }), outcomeMeta(p)].filter(Boolean).join(' ');
+  // Someone it would reach has since asked for me in person: it is still my agent speaking, so I can only discard it.
+  const to = talk ? [] : [messageById(m.replyToId)?.senderId, ...m.mentions, ...(p?.people || []), ...people].filter(Boolean).map(ownerOf);
+  const stays = wantsMe(m) || to.some((uid) => uid !== me && keepsMineAway(uid, c.id, m.senderId));
+  const line = stays ? t('It contains {reason}.', { reason }) : names ? t('It contains {reason}. {names} would read it.', { reason, names }) : t('It contains {reason}. Everyone in this chat would read it.', { reason });
+  return `<div class="held-actions"><span>${escapeHtml([line, !stays && asks].filter(Boolean).join(' '))}</span>
   <button class="text-button" data-held="discard" data-message-id="${escapeHtml(m.id)}">${t('Discard')}</button>
-  ${wantsMe(m) ? '' : `<button class="primary-button small" data-held="send" data-message-id="${escapeHtml(m.id)}">${t('Send it')}</button>`}</div>`;
+  ${stays ? '' : `<button class="primary-button small" data-held="send" data-message-id="${escapeHtml(m.id)}">${t('Send it')}</button>`}</div>`;
 }
 
 // Whether my agent wrote this under a request whose asker then asked for me instead: it can only be discarded, as the server holds too.
@@ -1188,7 +1194,7 @@ function renderMessage(message, previousMessage) {
   // whose talk I declined or left: that talk may still go on unseen by me, and the server names such requests in my view of the chat.
   const waits = awaitsMe(message);
   const offer = !waits || c.leftRequests?.includes(message.id) ? ''
-    : ownedAgents().length ? (handoffsUsed(c) < 3 && !keepsMineAway(message) ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent(message)) }))}</button>` : '')
+    : ownedAgents().length ? (handoffsUsed(c) < 3 && !keepsMineAway(ownerOf(message.senderId), c.id, handoffAgent(message)) ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent(message)) }))}</button>` : '')
     : who.role ? `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>` : '';
   // Handed to my agent with a person who has none: the request says who has it and offers the way back, as a talk's card does.
   // What the agent then asks reaches that person as any agent's request does (the box in a direct chat, Answer myself in a
@@ -1240,9 +1246,8 @@ function renderMessage(message, previousMessage) {
 
 // Whether whoever made this request keeps my agent away here, as far as I was told: by its note that they asked for me, which
 // holds until I write in this chat, or by their block of its request to join. The server would refuse it the request.
-function keepsMineAway(message) {
-  const me = app.data.currentUserId, uid = handoffAgent(message), asker = ownerOf(message.senderId);
-  const list = conversationMessages(message.conversationId), told = list.findLastIndex((m) => m.asked === asker && m.senderId === uid);
+function keepsMineAway(asker, chatId, uid) {
+  const me = app.data.currentUserId, list = conversationMessages(chatId), told = list.findLastIndex((m) => m.asked === asker && !m.deleted);
   return (told >= 0 && !list.slice(told + 1).some((m) => m.senderId === me && !m.privateTo && !m.negotiationId && !m.system && !m.call)) ||
     app.data.conversations.some((c) => c.agentRequests?.some((r) => r.uid === uid && r.approver === asker && r.status === 'blocked'));
 }
@@ -2775,7 +2780,7 @@ function renderAgentStrip(c) {
   // An agent whose owner I asked for here, or that I blocked, stays quiet toward me: that stands beside its name where it reads
   // this chat (such agents first), else on a line of its own. Its name opens its profile, where I can take that back.
   const profileLink = (uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`;
-  const kept = keptIn(c), quiet = (uid) => kept.some((h) => h.uid === uid), blocked = (uid) => kept.some((h) => h.uid === uid && !h.chatId);
+  const kept = keptIn(c), quiet = (uid) => kept.some((h) => (h.chatId ? ownerOf(h.uid) === ownerOf(uid) : h.uid === uid)), blocked = (uid) => kept.some((h) => h.uid === uid && !h.chatId);
   const readers = [...ids].sort((a, b) => quiet(b) - quiet(a)).slice(0, 2)
     .map((uid) => (quiet(uid) ? t(blocked(uid) ? '{name} (blocked by you)' : '{name} (paused for you)', { name: profileLink(uid) }) : profileLink(uid)));
   const paused = kept.filter((h) => !blocked(h.uid) && !ids.includes(h.uid)).map((h) => t('{name} is paused for you', { name: profileLink(h.uid) }));
@@ -3758,9 +3763,9 @@ function bindStaticEvents() {
       openPopover(actionButton, [
         elsewhere ? `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>` : '',
         `<button class="menu-item" data-menu-action="save" data-message-id="${id}">${icon('bookmark')}${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}</button>`,
-        // While agents talk about a message, or one agent is settling it with me, its words stay as asked (the server refuses an
-        // edit), so Edit steps aside until that ends.
-        who.canEdit && !liveTalkOn(message) && !message.handedTo ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('edit')}${t('Edit')}</button>` : '',
+        // While agents talk about a message, one agent is settling it with me, or people are asked to confirm something about it,
+        // its words stay as asked (the server refuses an edit), so Edit steps aside until that ends.
+        who.canEdit && !liveTalkOn(message) && !message.handedTo && !conversationById(message.conversationId).outcomes.some((o) => o.sourceId === message.id && o.status === 'proposed') ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('edit')}${t('Edit')}</button>` : '',
         who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('trash')}${t(who.role ? 'Retract' : 'Delete')}</button>` : '',
       ].join(''));
     }

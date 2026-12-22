@@ -37,7 +37,7 @@ async function load() {
   // could be the one listening. With no agent yet there is nothing to choose: the new-agent radio stays checked but hidden.
   const { name, redirectHost: host, local } = data.client;
   root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>${escape(local ? t('An app on this device wants to connect') : t('{name} wants to connect', { name: host }))}</h1>
-    ${name ? `<p class="dialog-subtitle">${t('It calls itself {name}.', { name: `<strong><bdi>${escape(name)}</bdi></strong>` })}</p>` : ''}
+    ${name ? `<p class="dialog-subtitle">${t('It calls itself “{name}”.', { name: `<strong><bdi>${escape(name)}</bdi></strong>` })}</p>` : ''}
     ${local ? `<p class="consent-warning">${escape(t('Weyuna cannot tell which app on this device ({host}) is asking. Allow it only if you just started this yourself.', { host }))}</p>` : ''}
     <p class="dialog-subtitle">${escape(t('It acts as one of your agents, never as you, and sees only the chats you open to that agent. Disconnect it any time in Settings > My agents.'))}</p>
     <form id="consent-form"><fieldset><legend>${escape(t('Act as'))}</legend>

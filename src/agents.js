@@ -627,11 +627,12 @@ export async function agentSend(store, a, c, input) {
 export const approverOf = (c, ownerUid) => c.type === 'direct' ? c.memberIds.find((id) => id !== ownerUid) : c.ownerUid;
 
 // One list per person of the agents they keep away, and one rule that reads it. `{ uid, chatId }`: they asked for the agent's
-// owner in person in that chat, and it holds there until the owner writes in the chat or they take it back. `{ uid }`: a
+// owner in person in that chat, and it holds there, for every agent of that owner, until the owner writes in the chat or they
+// take it back: whoever wants Mia does not want her other agent instead. `{ uid }`: a
 // block, which holds in every chat until they undo it, and also keeps the agent from joining a direct chat with them.
 // A list saved before chats were named holds bare UIDs: those are blocks.
 export const keptBy = (s, uid) => (s.agentBlocks?.[uid] || []).map((h) => (typeof h === 'string' ? { uid: h } : h));
-export const keptAway = (s, uid, a, c) => keptBy(s, uid).find((h) => h.uid === a.uid && (!h.chatId || h.chatId === c?.id));
+export const keptAway = (s, uid, a, c) => keptBy(s, uid).find((h) => (h.chatId ? h.chatId === c?.id && ownerOf(s, h.uid) === a.ownerUid : h.uid === a.uid));
 
 // What an agent is told when it acts toward someone who keeps it away, in words its client can show its owner. It names only
 // that person: the note to its owner, which the agent reads, already says who asked for them, and a block was told to it

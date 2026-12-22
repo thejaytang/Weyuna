@@ -240,6 +240,10 @@ test('a request is not edited by someone in a talk about it until the talk ends;
   const other = await f.say('leo', 'See you all on Saturday.', []);
   assert.equal((await edit(f, 'leo', other.id, { text: 'See you all on Sunday.' })).status, 200);
   assert.equal((await f.agent(dots)(`/conversations/chat-trip/negotiations/${n.id}/conclude`, 'POST', { summary: 'Mia brings the map.' })).status, 200);
+  // What they settled now waits for a yes, and that yes is about these words; once both have answered, he may edit them.
+  const waiting = await edit(f, 'leo', ask.id, { text: 'Mia, can you pay for the map?' });
+  assert.deepEqual([waiting.status, (await waiting.json()).error], [409, 'People are asked to confirm something about this message. You can edit it once they have answered.']);
+  for (const uid of ['mia', 'leo']) assert.equal((await f[uid](`/conversations/chat-trip/outcomes/${f.talk(n.id).outcomeId}`, 'PATCH', { action: 'confirm' })).status, 200);
   assert.equal((await edit(f, 'leo', ask.id, { text: 'Mia, can you bring the folding map, please?' })).status, 200);
 
   // Leo declines his side of a three-way talk on his own request: it goes on without him and he sees nothing of it. His edit
@@ -308,7 +312,7 @@ test('deleting or retracting a request ends every live talk about it for everyon
   assert.deepEqual([f.talk('n-trip').status, f.chat().outcomes.find((o) => o.id === 'o-trip').status], ['concluded', 'proposed']);
 });
 
-test("a call's line is a record: nobody edits or deletes it, so a recap can still be proposed; forwarding, saving, replying and reacting are as before", async (t) => {
+test("a call's line is a record: nobody edits or deletes it, so a recap can still be proposed; it stays in its chat; saving, replying and reacting are as before", async (t) => {
   const f = await fixture(t);
   // Ava calls Alpine Weekend, Leo answers, and it lasts two minutes (its connection time is moved back in the state).
   const call = (await (await f.ava('/calls', 'POST', { conversationId: 'chat-trip', type: 'voice' })).json()).call;
@@ -331,11 +335,11 @@ test("a call's line is a record: nobody edits or deletes it, so a recap can stil
   assert.equal(recap.status, 201);
   assert.deepEqual((await recap.json()).outcome.required.sort(), ['ava', 'leo']);
 
-  // What else a person can do with a line is unchanged: react, save, reply to it, forward it.
+  // What else a person can do with a line is unchanged: react, save, reply to it. Forwarded, it would be a message with no words.
   assert.equal((await f.mia(`/messages/${id}/reactions`, 'POST', { emoji: '👍' })).status, 200);
   assert.equal((await f.mia(`/messages/${id}/save`, 'POST')).status, 200);
   assert.equal((await f.mia('/conversations/chat-trip/messages', 'POST', { text: 'Sorry I missed it.', replyToId: id })).status, 201);
-  assert.equal((await f.mia(`/messages/${id}/forward`, 'POST', { conversationId: 'chat-mia' })).status, 201);
+  assert.equal((await f.mia(`/messages/${id}/forward`, 'POST', { conversationId: 'chat-mia' })).status, 400);
   assert.deepEqual([line().reactions.map((v) => v.emoji), line().savedBy, line().deleted, line().editedAt], [['👍'], ['mia'], undefined, undefined]);
   // Any other message is edited and deleted as before.
   const own = await f.say('ava', 'Thanks both.', []);
