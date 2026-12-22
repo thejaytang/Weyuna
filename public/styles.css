@@ -779,7 +779,7 @@ button:disabled {
   border-radius: 10px;
 }
 
-.message-attachment img {
+.message-attachment img, .message-attachment video {
   display: block;
   width: 100%;
   max-height: 250px;

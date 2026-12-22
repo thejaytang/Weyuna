@@ -88,3 +88,29 @@ A developer who had never seen the project brought their own agent into it, foll
 Seen and fine: a talk's `409` says what to do; a held message carries its reason and the owner's decision reaches the agent; attachments arrive as name, type and size only; the `429` messages are clear; disconnect ends OAuth tokens and keeps the pasted token, as documented; the consent page and My agents are clear.
 
 Not covered: a real ChatGPT, Claude or Muse connection; PowerShell; a talk's deadline and its twenty-turn cap by hand.
+
+## Sending things (round 219)
+
+A newcomer sent photos, files and voice notes after they became files (rounds 192-194): zh-CN on an iPhone 13 profile and English at 1280x820, with a slow line for the large ones, from the sender's side and the receiver's. It fixed five things (rounds 215-219). Ranked the same way.
+
+| # | Screen | What a newcomer meets | Status |
+|---|---|---|---|
+| 1 | A chat that ends in a photo | "I sent a photo and only see half of it." The chat scrolled to its end before the photo loaded; with 50 photos a phone opened 12,000 px above the end. | fixed, round 215 |
+| 2 | A large file on a slow line | "8.8 MB, and nothing moves. I tapped Send and it went grey without saying why." | fixed, round 216 |
+| 3 | A photo with no words, on a phone | Tapping the photo opens it in a new tab and the message tools never appear, so it cannot be replied to or forwarded; only the thin line with the time opens them. | fixed, round 220: the first tap shows the tools, as on any message; the next opens the photo |
+| 4 | Finding a file again | Searching "Budget" finds nothing: search matches only a message's words, not a file's name. Shared media shows only photos, so a PDF, a .docx, a zip and voice notes are nowhere. | open: search by file name needs the server's search to match names; Shared media is taste |
+| 5 | Drag and paste on a computer | A photo dragged onto the chat replaced the app with the file; a pasted screenshot did nothing. | fixed, round 217 |
+| 6 | Asking my agent about a photo | It offered Explain and Translate, as if the agent could see it. | fixed, round 218 |
+| 7 | A video | It came through as a document chip that downloads. | fixed, round 219 |
+| 8 | A chosen file and another chat | "I chose a photo, looked at another chat, came back, and it was gone, with my typed words." There are no drafts per chat. | the owner's decision |
+| 9 | Removing a chosen file | The upload keeps going and the bytes stay on the server unused for an hour; no route drops them. | open: needs a small route |
+| 10 | Staging a file | The preview grows and pushes the last message out of view, so Latest appears; the reply bar does the same. | open: clear and small |
+| 11 | A voice note | Recording stops and sends itself at 5:00, and nothing shows the limit. | open: taste |
+| 12 | A voice note's name for a screen reader | An English reader's player is named in the sender's language, with the file extension ("语音消息 00:03.webm"). | open: accessibility |
+| 13 | Replying to a photo | The quote says only "Photo", with no thumbnail. | open: taste |
+| 14 | HEIC | Accepted, but sent as a download chip, not a photo. | open: taste |
+| 15 | Two files | The picker takes one without saying so; a drop of two takes the first. | open: taste |
+
+Seen and fine: the messages for a refused type, a file over 10 MB and an empty file in both languages; choosing a file offline; a refused microphone; a forward with its source line; Save; delete (the other side sees the photo go, and its address answers 404 for both); the list and notification previews; names in Chinese, with emoji, very long, or with no extension; the names of downloaded files.
+
+Not covered: a real system notification, what a real agent answers about a photo, closing the tab mid-upload, a failure half-way through an upload.

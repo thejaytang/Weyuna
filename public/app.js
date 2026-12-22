@@ -714,6 +714,9 @@ function attachmentMarkup(attachment) {
   if (type.startsWith('audio/')) {
     return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></audio></div>`;
   }
+  if (type.startsWith('video/')) {
+    return `<div class="message-attachment"><video controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></video></div>`;
+  }
   if (type.startsWith('image/') && !type.includes('svg')) {
     return `<a class="message-attachment" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></a>`;
   }
@@ -1353,6 +1356,7 @@ function syncPinned() {
 }
 
 function scrollToLatest() {
+  app.atLatest = true;
   elements.messageScroller.scrollTop = elements.messageScroller.scrollHeight;
   element('jump-latest').hidden = true;
 }
@@ -1389,7 +1393,7 @@ function renderComposerBanner() {
       ${preview}
       <span class="attachment-preview-copy">
         <strong>${escapeHtml(app.attachment.name)}</strong>
-        <span>${escapeHtml(formatSize(app.attachment.size))}</span>
+        <span>${escapeHtml(formatSize(app.attachment.size))}${app.attachment.up ? '' : ` · ${t('Uploading…')}`}</span>
       </span>
       <button class="icon-button small" id="remove-attachment" type="button" aria-label="${t("Remove attachment")}">${icon('x')}</button>`;
   }
@@ -2699,6 +2703,10 @@ function stageAttachment(blob, name, type) {
   const attachment = { name, type, size: blob.size, url: URL.createObjectURL(blob) };
   attachment.upload = api(`/api/conversations/${encodeURIComponent(conversation.id)}/files`, {
     method: 'POST', body: blob, headers: { 'content-type': type, 'x-file-name': encodeURIComponent(name) },
+  }).then((file) => {
+    attachment.up = true;
+    if (app.attachment === attachment) renderComposerBanner();
+    return file;
   }).catch((error) => {
     if (app.attachment === attachment) {
       dropAttachment();
@@ -3245,12 +3253,20 @@ function bindStaticEvents() {
     .querySelector(`[data-outcome-action="confirm"][data-outcome-id="${CSS.escape(elements.pinnedStrip.dataset.outcomeId)}"]`)
     ?.closest('.outcome').scrollIntoView({ behavior: 'smooth', block: 'center' }));
   element('jump-latest').addEventListener('click', scrollToLatest);
+  // A photo or a video grows its bubble when it arrives, after the chat was scrolled; whoever was at the latest message stays there.
+  const keepLatest = (event) => /^(IMG|VIDEO)$/.test(event.target.tagName) && app.atLatest && scrollToLatest();
+  elements.messageFlow.addEventListener('load', keepLatest, true);
+  elements.messageFlow.addEventListener('loadedmetadata', keepLatest, true);
   elements.messageScroller.addEventListener('scroll', () => {
     const distance =
       elements.messageScroller.scrollHeight -
       elements.messageScroller.scrollTop -
       elements.messageScroller.clientHeight;
     element('jump-latest').hidden = distance < 120;
+    // Only scrolling up leaves the latest message: the smooth scroll down to it, or the browser keeping my place, does not.
+    if (distance < 120) app.atLatest = true;
+    else if (elements.messageScroller.scrollTop < app.lastScrollTop) app.atLatest = false;
+    app.lastScrollTop = elements.messageScroller.scrollTop;
     syncPinned();
   });
   elements.messageInput.addEventListener('input', resizeComposer);
@@ -3279,6 +3295,20 @@ function bindStaticEvents() {
   element('cancel-reply').addEventListener('click', cancelComposerContext);
   element('attach-button').addEventListener('click', () => elements.fileInput.click());
   elements.fileInput.addEventListener('change', () => handleAttachment(elements.fileInput.files[0]));
+  // A file dropped on the app is attached as if chosen; left to the browser, it would open in place of the app.
+  document.addEventListener('dragover', (event) => event.dataTransfer?.types.includes('Files') && event.preventDefault());
+  document.addEventListener('drop', (event) => {
+    if (!event.dataTransfer?.files.length) return;
+    event.preventDefault();
+    if (chatOnScreen(app.activeConversationId) && !elements.messageForm.hidden) handleAttachment(event.dataTransfer.files[0]);
+  });
+  // A pasted image (a screenshot) is attached; words, even with a picture of them, paste as words.
+  elements.messageInput.addEventListener('paste', (event) => {
+    const file = event.clipboardData?.files[0];
+    if (!file || event.clipboardData.getData('text/plain')) return;
+    event.preventDefault();
+    handleAttachment(file);
+  });
   elements.attachmentPreview.addEventListener('click', (event) => {
     if (event.target.closest('#remove-attachment')) {
       dropAttachment();
@@ -3308,11 +3338,17 @@ function bindStaticEvents() {
   elements.messageFlow.addEventListener('click', (event) => {
     const jumpButton = event.target.closest('[data-jump-message]');
     if (jumpButton) return void jumpToMessage(jumpButton.dataset.jumpMessage);
-    const bubble = !event.target.closest('button, a, audio, video') && event.target.closest('.message-row');
+    // A mouse has hover; a browser that does not say what clicked is asked what its main pointer is.
+    const byTouch = event.pointerType ? event.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches;
+    // A photo fills its bubble, so on touch the first tap on it shows the message's tools, as a tap anywhere else does;
+    // without this a photo with no words could not be replied to or forwarded. The next tap opens it.
+    const photo = byTouch && !!event.target.closest('a.message-attachment')?.querySelector('img') && !event.target.closest('.message-row.is-touched');
+    if (photo) event.preventDefault();
+    const bubble = (photo || !event.target.closest('button, a, audio, video')) && event.target.closest('.message-row');
     if (bubble) {
       const open = bubble.classList.contains('is-touched');
       elements.messageFlow.querySelectorAll('.is-touched').forEach((row) => row.classList.remove('is-touched'));
-      if (!open && event.pointerType !== 'mouse') bubble.classList.add('is-touched'); // a mouse has hover
+      if (!open && byTouch) bubble.classList.add('is-touched');
     }
     const recapButton = event.target.closest('[data-propose-recap]');
     if (recapButton) return openRecap(recapButton.dataset.proposeRecap);
@@ -3364,7 +3400,8 @@ function bindStaticEvents() {
     if (action === 'outcome') openProposeOutcome(message);
     if (action === 'dismiss') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' }), 'Could not dismiss');
     if (action === 'assist') {
-      openPopover(actionButton, Object.entries(ASSIST_ACTIONS).map(([kind, label]) =>
+      // An agent gets a file's name, type and size, not its content: with no words there is nothing to explain or translate.
+      openPopover(actionButton, Object.entries(ASSIST_ACTIONS).filter(([kind]) => message.text || kind === 'draft').map(([kind, label]) =>
         `<button class="menu-item" data-menu-action="assist" data-kind="${kind}" data-message-id="${escapeHtml(message.id)}">${icon('sparkles')}${t(label)}</button>`).join(''));
     }
     if (action === 'readers') {
