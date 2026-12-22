@@ -249,9 +249,14 @@ test('asking for an agent\'s owner reaches the two of them and nobody else in th
   await step('asking again changes nothing', () => ask('ava', 'chat-studio', 'mia/dots'), { exactly: [], nothing: true });
   await step('taking it back takes the note back too', () => ask('ava', 'chat-studio', 'mia/dots', true), { exactly: PAIR });
   await step('asked once more', () => ask('ava', 'chat-studio', 'mia/dots'), { exactly: PAIR });
-  // The owner's message reaches the chat as any message does, and the asker's list is empty again with it.
-  await step('the owner writes in the chat, which ends it', () => as('mia', () => store.sendMessage('chat-studio', { text: 'I am here.' })), { exactly: STUDIO });
-  assert.deepEqual(store.snapshot('ava').agentBlocks, []);
+  // The owner's message reaches the chat as any message does, announced as one; with it the asker's list is empty again and
+  // the note that told the owner is gone. A forward does the same.
+  const over = () => [store.snapshot('ava').agentBlocks, store.snapshot('mia').messages.filter((m) => m.asked)];
+  const { types: came } = await step('the owner writes in the chat, which ends it', () => as('mia', () => store.sendMessage('chat-studio', { text: 'I am here.' })), { exactly: STUDIO });
+  assert.deepEqual([over(), new Set(STUDIO.map((uid) => String(came[uid])))], [[[], []], new Set(['message.created'])]);
+  await step('asked again', () => ask('ava', 'chat-studio', 'mia/dots'), { exactly: PAIR });
+  await step('a forward by the owner ends it too', () => as('mia', () => store.forwardMessage('m-mia-1', 'chat-studio')), { exactly: STUDIO });
+  assert.deepEqual(over(), [[], []]);
   // A block and taking it back: the chat it is made in sees the request change, and nobody else hears of it.
   await as('mia', () => store.setAccess('chat-mia', { openAgents: [] }));
   await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/dots'] }));
@@ -262,6 +267,7 @@ test('asking for an agent\'s owner reaches the two of them and nobody else in th
   await as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' }));
   await step('asking for the person during a talk with their agent', () => ask('mia', 'chat-trip', 'leo/muse'), { exactly: ['leo', 'mia'] });
   assert.equal(store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.at(-1).status, 'stopped');
+  assert.deepEqual(store.snapshot('mia').agentBlocks, [{ uid: 'leo/muse', chatId: 'chat-trip', stopped: true }]);
 });
 
 test('a talk between agents reaches exactly the people taking part: its request, turns, held turns, result and end', async (t) => {

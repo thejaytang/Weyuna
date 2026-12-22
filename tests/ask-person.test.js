@@ -200,7 +200,7 @@ test('only an agent the person meets in the chat can be asked about, and the ans
   assert.equal(f.store.state.agentBlocks, undefined);
 });
 
-test('the pause ends when the owner writes in that chat themselves, or when the asker takes it back, which takes the note back too', async (t) => {
+test('the pause ends, and the owner\'s note goes, when the owner writes in that chat themselves or the asker takes it back', async (t) => {
   const f = await fixture(t);
   const dots = f.agent(await f.token('mia', 'mia/dots'));
   const answers = async () => {
@@ -212,13 +212,14 @@ test('the pause ends when the owner writes in that chat themselves, or when the 
   // Not by what the owner does elsewhere, nor by asking her own agent something in private.
   await f.say('mia', 'chat-mia', 'On my way.');
   await f.mia('/conversations/chat-studio/assist', 'POST', { agentUid: 'mia/dots', kind: 'catchup' });
-  assert.deepEqual([await answers(), (await kept(f, 'ava')).length], [403, 1]);
+  const note = (await f.view('mia')).messages.find((m) => m.asked), cursor = (await (await dots('/sync')).json()).nextCursor;
+  assert.deepEqual([await answers(), (await kept(f, 'ava')).length, !!note], [403, 1, true]);
 
+  // Her message is announced as one; the note, which said "Until you write in this chat", goes with it, for her agent too.
   await f.say('mia', 'chat-studio', 'I am here, Ava.');
-  assert.deepEqual([await kept(f, 'ava'), await answers()], [[], 201]);
-  // The note stays as what happened; she may dismiss it.
-  const note = (await f.view('mia')).messages.find((m) => m.asked);
-  assert.equal((await f.mia(`/messages/${note.id}`, 'DELETE')).status, 200);
+  assert.deepEqual([await kept(f, 'ava'), await answers(), (await f.view('mia')).messages.filter((m) => m.asked)], [[], 201, []]);
+  const events = (await (await dots(`/sync?cursor=${cursor}`)).json()).events;
+  assert.ok(events.some((e) => e.type === 'message.deleted' && e.message.id === note.id));
 
   // Asked again and taken back: the agent answers again, and the owner's note is gone with it.
   await ask(f, 'ava', 'chat-studio', 'mia/dots');
@@ -231,7 +232,15 @@ test('the pause ends when the owner writes in that chat themselves, or when the 
   // A message the owner forwards into the chat is her writing there too.
   await ask(f, 'ava', 'chat-studio', 'mia/dots');
   await f.mia('/messages/m-mia-1/forward', 'POST', { conversationId: 'chat-studio' });
-  assert.deepEqual(await kept(f, 'ava'), []);
+  assert.deepEqual([await kept(f, 'ava'), (await f.view('mia')).messages.filter((m) => m.asked)], [[], []]);
+
+  // Each person who asked is answered by the one message, and a note she dismissed herself is not in the way.
+  await ask(f, 'ava', 'chat-studio', 'mia/dots');
+  await ask(f, 'leo', 'chat-studio', 'mia/dots');
+  const [first] = (await f.view('mia')).messages.filter((m) => m.asked);
+  assert.equal((await f.mia(`/messages/${first.id}`, 'DELETE')).status, 200);
+  await f.say('mia', 'chat-studio', 'Here for you both.');
+  assert.deepEqual([await kept(f, 'ava'), await kept(f, 'leo'), (await f.view('mia')).messages.filter((m) => m.asked)], [[], [], []]);
 });
 
 test('a paused agent does not answer for its absent owner either, says nothing in a direct chat, and a scripted one behaves the same', async (t) => {
@@ -326,7 +335,7 @@ test('a block holds in every chat and in talks, ends the talks going on, is only
   await f.mia('/conversations/chat-mia/agents', 'PATCH', { openAgents: [] });
   await f.mia('/conversations/chat-mia/agents', 'PATCH', { openAgents: ['mia/dots'] });
   assert.equal((await f.ava('/conversations/chat-mia/request', 'PATCH', { uid: 'mia/dots', decision: 'block' })).status, 200);
-  assert.deepEqual((await f.view('ava')).agentBlocks, [{ uid: 'mia/dots' }]);
+  assert.deepEqual((await f.view('ava')).agentBlocks, [{ uid: 'mia/dots', stopped: true }], 'and her entry says a talk was stopped by it');
   const after = f.chat('chat-studio').negotiations.find((n) => n.id === live.id);
   assert.deepEqual([after.status, after.stoppedBy], ['stopped', 'ava'], 'the talk in another chat ended with it');
 

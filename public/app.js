@@ -238,10 +238,11 @@ function openAgentProfile(uid) {
   const c = !own && !onContactsPage() && activeConversation();
   const here = c && chatOnScreen(c.id) && c.type !== 'channel' && c.memberIds.includes(a.ownerUid) && (c.openAgents?.includes(uid)
     || c.negotiations?.some((n) => n.parties.includes(uid)) || conversationMessages(c.id).some((m) => m.senderId === uid && !m.privateTo)) ? c : null;
-  const first = owner.split(' ')[0], asked = askedFor(uid, here), blocked = (app.data.agentBlocks || []).some((h) => h.uid === uid && !h.chatId);
-  const person = blocked ? `<p class="dialog-subtitle">${escapeHtml(t('You blocked {who}. It cannot answer or mention you in any chat.', { who: agentLabel(uid) }))}</p>
+  const first = owner.split(' ')[0], asked = askedFor(uid, here), blocked = (app.data.agentBlocks || []).find((h) => h.uid === uid && !h.chatId);
+  const stopped = (blocked || asked)?.stopped ? `<p class="dialog-subtitle">${escapeHtml(t("Your agent's talk with it was stopped."))}</p>` : '';
+  const person = blocked ? `<p class="dialog-subtitle">${escapeHtml(t('You blocked {who}. It cannot answer or mention you in any chat.', { who: agentLabel(uid) }))}</p>${stopped}
       <div class="dialog-actions"><button class="secondary-button" type="button" data-unblock="${escapeHtml(uid)}">${t('Undo')}</button></div>`
-    : asked ? `<p class="dialog-subtitle">${escapeHtml(t('You asked for {name}. Until {name} writes in this chat, {who} cannot answer or mention you here.', { name: first, who: agentLabel(uid) }))}</p>
+    : asked ? `<p class="dialog-subtitle">${escapeHtml(t('You asked for {name}, who has been told. Until {name} writes in this chat, {who} cannot answer or mention you here.', { name: first, who: agentLabel(uid) }))}</p>${stopped}
       <div class="dialog-actions"><button class="secondary-button" type="button" data-ask-owner="${escapeHtml(uid)}" data-chat="${escapeHtml(here.id)}" data-undo>${t('Undo')}</button></div>`
     : `<p class="dialog-subtitle">${escapeHtml(t('{name} answers for what it says and can retract it.', { name: owner }))}</p>
       ${here && !a.revoked ? `<div class="dialog-actions"><button class="secondary-button" type="button" data-ask-owner="${escapeHtml(uid)}" data-chat="${escapeHtml(here.id)}">${escapeHtml(t('Ask for {name}', { name: first }))}</button></div>` : ''}`;
@@ -2701,20 +2702,25 @@ function renderAgentStrip(c) {
   const me = app.data.currentUserId, requests = c.agentRequests || [];
   const incoming = requests.find((r) => r.status === 'pending' && r.approver === me);
   if (incoming) {
-    const owner = userById(incoming.uid.split('/')[0])?.name || incoming.uid;
+    const [uid, name] = incoming.uid.split('/'), owner = userById(uid)?.name || uid;
     strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
-      <span class="agent-strip-copy"><strong>${escapeHtml(t('{owner} wants {uid} to join', { owner, uid: incoming.uid.split('/')[1] }))}</strong>
+      <span class="agent-strip-copy"><strong>${escapeHtml(t('{owner} wants their agent {name} to join', { owner, name }))}</strong>
       <small>${escapeHtml(incoming.note || t('It could read this chat\'s full history and reply here.'))}</small></span>
-      ${c.type === 'direct' ? `<button class="text-button" data-request="block" data-request-uid="${escapeHtml(incoming.uid)}">${t("Block")}</button>` : ''}
+      ${c.type === 'direct' ? `<button class="text-button" data-request="block" data-request-uid="${escapeHtml(incoming.uid)}">${escapeHtml(t('Block {name}', { name }))}</button>` : ''}
       <button class="text-button" data-request="decline" data-request-uid="${escapeHtml(incoming.uid)}">${t("Decline")}</button>
       <button class="primary-button" data-request="accept" data-request-uid="${escapeHtml(incoming.uid)}">${t("Accept")}</button>`;
     return;
   }
   const outgoing = requests.filter((r) => r.uid.startsWith(`${me}/`)).map((r) => escapeHtml(t(r.status === 'pending' ? 'Waiting for {name} to approve {uid}' : '{name} declined {uid}',
     { name: userById(r.approver)?.name || r.approver, uid: agentLabel(r.uid) })));
-  // An agent whose owner I asked for here, or that I blocked and that reads this chat, stays quiet toward me; its name opens its profile, where I can take that back.
-  const paused = (app.data.agentBlocks || []).filter((h) => (h.chatId ? h.chatId === c.id : ids.includes(h.uid))).map((h) => t('{name} is paused for you',
-    { name: `<button class="author-link" data-agent-profile="${escapeHtml(h.uid)}">${escapeHtml(agentLabel(h.uid))}</button>` }));
+  // An agent whose owner I asked for here, or that I blocked, stays quiet toward me: that stands beside its name where it reads
+  // this chat (such agents first), else on a line of its own. Its name opens its profile, where I can take that back.
+  const profileLink = (uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`;
+  const kept = (app.data.agentBlocks || []).filter((h) => !h.chatId || h.chatId === c.id);
+  const quiet = (uid) => kept.some((h) => h.uid === uid), blocked = (uid) => kept.some((h) => h.uid === uid && !h.chatId);
+  const readers = [...ids].sort((a, b) => quiet(b) - quiet(a)).slice(0, 2)
+    .map((uid) => (quiet(uid) ? t(blocked(uid) ? '{name} (blocked by you)' : '{name} (paused for you)', { name: profileLink(uid) }) : profileLink(uid)));
+  const paused = kept.filter((h) => !blocked(h.uid) && !ids.includes(h.uid)).map((h) => t('{name} is paused for you', { name: profileLink(h.uid) }));
   // One place to ask my own agent (catch up, or talk to it by voice), one for what this chat agreed, one for who may join.
   const mine = assistAgent(c), behind = app.catchup?.conversationId === c.id;
   // Proposals waiting on me are pinned above the chat and sit in it as cards, so the shelf counts only what was agreed.
@@ -2725,7 +2731,7 @@ function renderAgentStrip(c) {
   strip.hidden = !ids.length && !agreed && !canChange && !paused.length;
   if (strip.hidden) return;
   strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
-    <span class="agent-strip-copy"><strong>${ids.length ? t('{names} can read this chat', { names: listNames(ids.slice(0, 2).map((uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`)) + (ids.length > 2 ? ` +${ids.length - 2}` : '') }) : t('Only people here')}</strong>
+    <span class="agent-strip-copy"><strong>${ids.length ? t('{names} can read this chat', { names: listNames(readers) + (ids.length > 2 ? ` +${ids.length - 2}` : '') }) : t('Only people here')}</strong>
     ${outgoing.length || paused.length ? `<small>${[...outgoing, ...paused].join(' · ')}</small>` : ''}</span>
     ${mine ? `<button class="${behind ? 'primary-button' : 'text-button'}" data-ask-agent aria-haspopup="menu">${icon('sparkles')}${escapeHtml(behind ? t('Catch up on {count} new', { count: app.catchup.count }) : t('Ask {name}', { name: agentLabel(mine) }))}</button>` : ''}
     ${agreed ? `<button class="text-button" data-shelf>${icon('check-circle')}${escapeHtml(t('Agreed ({count})', { count: agreed }))}</button>` : ''}
