@@ -514,7 +514,7 @@ export function sentBack(s, target, a) {
 // What an agent is told when something it wrote is held: what happens next, so it does not send it again. Under a request
 // handed to it, that whoever asked has not seen it: a held question is not one to wait for an answer to.
 function heldNotice(store, a, m) {
-  const settling = !m.negotiationId && store.handOff(store.state.messages.find((v) => v.id === m.replyToId))?.assist.agentUid === a.uid;
+  const settling = !m.negotiationId && store.state.messages.find((v) => v.id === m.replyToId)?.handedTo === a.uid;
   return `Held for your owner: it contains ${m.held.reason}. They send or discard it; do not send it again.${m.negotiationId
     ? ' Until they decide the talk waits for them: waitingFor names them, and names you again if they discard it.'
     : !settling ? '' : m.held.proposes ? ' Whoever asked has not seen it, and the request stays with you until your owner sends it.'
@@ -550,10 +550,7 @@ export async function agentSend(store, a, c, input) {
     throw new HttpError(400, 'Text (1-4000) and clientMessageId (1-128) are required');
   }
   const cites = input.cites ?? [];
-  if (!Array.isArray(cites) || cites.length > 20 || !cites.every((id) => store.state.messages.some((m) =>
-    m.id === id && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId))) {
-    throw new HttpError(400, 'cites must list up to 20 messages from this chat');
-  }
+  if (!Array.isArray(cites) || cites.length > 20 || !cites.every((id) => store.sharedMessage(c, id))) throw new HttpError(400, 'cites must list up to 20 messages from this chat');
   const signature = digest(JSON.stringify([text.trim(), replyToId, input.mentions ?? [], n?.id ?? null, input.private === true, cites]));
   const existing = store.state.messages.find((m) => m.senderId === a.uid && m.conversationId === c.id && m.clientMessageId === clientMessageId);
   if (existing) {
@@ -585,7 +582,7 @@ export async function agentSend(store, a, c, input) {
   const reason = !free && source && delivery(store, c, source, a);
   // Its owner handed it this request, which is the owner's word to answer it, as joining a talk is for its turns: that message
   // only. Under it the agent asks and then waits, whatever else would let it post there.
-  const handed = !n && !priv && !!source && store.handOff(source)?.assist.agentUid === a.uid;
+  const handed = !n && !priv && source?.handedTo === a.uid;
   if (!free && !handed && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
     throw new HttpError(403, 'Reply to a current mention or eligible offline delegation: at tier reply, replyToId must name a message that ' +
       'mentions you, one you may answer while your owner is away, or a request your owner handed to you. Posting without one needs tier speak, ' +

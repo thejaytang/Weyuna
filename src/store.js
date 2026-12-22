@@ -821,6 +821,9 @@ export class Store {
     return message;
   }
 
+  // A message the whole chat reads: a turn or a private note would hand its text to whoever is pointed at it.
+  sharedMessage(c, id) { return this.state.messages.find((m) => m.id === id && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId); }
+
   async sendMessage(conversationId, input) {
     const conversation = this.getConversation(conversationId);
     const text = typeof input.text === 'string' ? input.text.trim() : '';
@@ -898,8 +901,7 @@ export class Store {
         const timer = setTimeout(() => {
           if (!a.demo || a.revoked) return;
           // What it asked about a request handed to it has an answer: it proposes that, for the people to confirm.
-          const handed = reason === 'mentioned' && message.text && this.state.messages.findLast((m) => m.assist?.kind === 'settle' && !m.assist.ended && !m.deleted &&
-            m.conversationId === conversation.id && m.assist.agentUid === a.uid && m.assist.with === message.senderId);
+          const handed = reason === 'mentioned' && message.text && this.handOffsOf(a, conversation).findLast((m) => m.assist.with === message.senderId);
           if (handed) {
             return void this.proposeOutcome(conversation.id, demoSettled(this.state, handed, message), a)
               .catch((e) => { if (![403, 409, 429].includes(e.status)) console.error('Demo agent:', e); });
@@ -981,7 +983,7 @@ export class Store {
     }
     // The same while one agent is settling it with its sender: that agent asks about these words, and both confirm what it
     // proposes about them. `handedTo` is on the message for the whole chat, so the refusal tells nothing new.
-    if (this.handOff(message)) throw new HttpError(409, 'An agent is settling this message with you. You can edit it once that ends.');
+    if (message.handedTo) throw new HttpError(409, 'An agent is settling this message with you. You can edit it once that ends.');
     if (mentions !== undefined && (!Array.isArray(mentions) || mentions.some((id) => !message.mentions?.includes(id)))) {
       throw new HttpError(400, 'Send a new message to mention another participant');
     }
@@ -1261,19 +1263,17 @@ export class Store {
     const c = this.getConversation(id), s = this.state;
     // A person can mention someone in a channel, where no agent is ever opened and nothing is agreed; nothing there is handed off.
     if (c.type === 'channel') throw new HttpError(400, 'Agents are supported in direct chats and groups');
-    // Only a message the whole chat reads: a turn or a private note would hand its text to the new talk's agents.
-    const topic = s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
+    const topic = this.sharedMessage(c, input.messageId);
     // Someone a person's request does not ask is refused before the asker's agent is looked for, so the answer does not tell
     // them whether the asker has one.
     const asksOthers = !!topic?.mentions?.length && !topic.mentions.includes(this.viewer);
-    if (asksOthers && !topic.replyToId && topic.senderId !== this.viewer && c.memberIds.includes(topic.senderId)) {
-      throw new HttpError(403, 'This request asks someone else');
-    }
+    const personal = topic && !topic.replyToId && topic.senderId !== this.viewer && c.memberIds.includes(topic.senderId);
+    if (personal && asksOthers) throw new HttpError(403, 'This request asks someone else');
     // A request comes from another person's agent, or from a person who mentions whoever they ask; their own agent then speaks
     // for them, so a person with no agent is answered by people.
     const theirs = topic && (s.agents.find((a) => a.uid === topic.senderId && !a.revoked) ?? (topic.mentions?.length ? this.talkAgentOf(topic.senderId) : undefined));
     // Most people have no agent. Nobody speaks for one who asks me, so my agent takes their request up with them (handToAgent).
-    const solo = !theirs && !!topic && !topic.replyToId && !!topic.mentions?.includes(this.viewer) && topic.senderId !== this.viewer && c.memberIds.includes(topic.senderId);
+    const solo = !theirs && personal && topic.mentions?.includes(this.viewer);
     // Both people must be in the chat: an agent only negotiates where its owner can watch and step in. A reply answers someone,
     // so only a message of its own is a request.
     if (!solo && (!theirs || topic.replyToId || theirs.ownerUid === this.viewer || !c.memberIds.includes(theirs.ownerUid))) {
@@ -1286,7 +1286,7 @@ export class Store {
     if (!mine) throw new HttpError(403, 'Choose one of your own active agents');
     if (this.liveTalkOn(c, topic, this.viewer)) throw new HttpError(409, 'A negotiation is already open for this message');
     // One agent at a time asks a person about their request; `handedTo` is on the message, so this tells nobody anything new.
-    if (this.handOff(topic)) throw new HttpError(409, 'This message is already with an agent; it can be handed off again once that ends');
+    if (topic.handedTo) throw new HttpError(409, 'This message is already with an agent; it can be handed off again once that ends');
     // Whoever stepped out of a talk about this request while it went on starts no other on it: the first may still be going on,
     // unseen by them, and its people would be asked twice. It holds for good, so neither this answer nor the offer coming back
     // ever tells them how that talk went. They can still answer the request, and join a talk someone else starts on it.
@@ -1340,13 +1340,11 @@ export class Store {
   }
 
   // The open hand-off of a message to an agent with its asker, if there is one: the owner's request that made it.
-  handOff(topic) {
-    return (topic?.handedTo && this.state.messages.findLast((m) => m.assist?.kind === 'settle' && m.assist.targetId === topic.id && !m.assist.ended && !m.deleted)) || null;
-  }
+  handOff(topic) { return topic.handedTo && this.handOffsOf().find((m) => m.assist.targetId === topic.id); }
 
-  // The requests an agent still has to settle with a person: in one chat, or in all of them.
-  handOffsOf(a, c = null) {
-    return this.state.messages.filter((m) => m.assist?.kind === 'settle' && m.assist.agentUid === a.uid && !m.assist.ended && !m.deleted && (!c || m.conversationId === c.id));
+  // The requests agents still have to settle with a person: all, or one agent's, or that agent's in one chat.
+  handOffsOf(a, c) {
+    return this.state.messages.filter((m) => m.assist?.kind === 'settle' && !m.assist.ended && !m.deleted && (!a || m.assist.agentUid === a.uid) && (!c || m.conversationId === c.id));
   }
 
   // Inside a commit: the message is with nobody again, and its agent may say nothing more on it.
@@ -1411,8 +1409,7 @@ export class Store {
       if (!theirs) throw new HttpError(409, `${uid} has no active agent`);
       return theirs.uid;
     });
-    const topic = input.messageId == null ? null
-      : s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
+    const topic = input.messageId == null ? null : this.sharedMessage(c, input.messageId);
     if (input.messageId != null && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat');
     const subject = !topic && typeof input.topic === 'string' ? input.topic.trim() : '';
     if (!topic && (!subject || subject.length > 200)) throw new HttpError(400, 'Give messageId or a topic (1-200)');
@@ -1606,7 +1603,7 @@ export class Store {
         }
       }
       // A request handed to an agent with a person comes back the same way.
-      for (const m of this.state.messages.filter((v) => v.assist?.kind === 'settle' && !v.assist.ended && !v.deleted && Date.parse(v.assist.deadline) <= now)) {
+      for (const m of this.handOffsOf().filter((v) => Date.parse(v.assist.deadline) <= now)) {
         const c = this.state.conversations.find((v) => v.id === m.conversationId);
         change('message.updated', () => this.endHandOff(m, 'expired'));
         change('message.created', () => this.backNote(c, { agentUid: m.assist.agentUid, owner: m.privateTo, topicId: m.assist.targetId, expired: m.id, text: unsettled(m.privateTo), now }));
@@ -1715,7 +1712,7 @@ export class Store {
       assist.since = input.since ?? Math.max(0, (c.lastSeq || 0) - 50);
       if (!Number.isSafeInteger(assist.since) || assist.since < 0 || assist.since > (c.lastSeq || 0)) throw new HttpError(400, 'Invalid since');
     } else {
-      const target = this.state.messages.find((m) => m.id === input.targetId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
+      const target = this.sharedMessage(c, input.targetId);
       if (!target) throw new HttpError(400, 'targetId must be a shared message in this chat');
       assist.targetId = target.id;
       if (input.kind === 'translate') assist.language = this.preferences().language;
@@ -1783,12 +1780,12 @@ export class Store {
     if (!OUTCOME_KINDS.includes(input.kind)) throw new HttpError(400, 'kind must be decision, plan or task');
     const text = typeof input.text === 'string' ? input.text.trim() : '';
     if (!text || text.length > 500) throw new HttpError(400, 'text (1-500) is required');
-    const source = s.messages.find((m) => m.id === input.sourceId && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId);
+    const source = this.sharedMessage(c, input.sourceId);
     if (!source) throw new HttpError(400, 'sourceId must be a shared message in this chat');
     // An agent proposes unprompted from tier speak. At tier reply it proposes one thing: the result of a request its owner
     // handed to it, which ends the hand-off whatever the tier. Refused here, before anything is held; what its owner sends
     // after a hold goes out on the owner's word, whatever has become of the tier or the hand-off meanwhile.
-    const handed = agent && this.handOff(source)?.assist.agentUid === agent.uid ? this.handOff(source) : null;
+    const handed = agent && source.handedTo === agent.uid ? this.handOff(source) : null;
     if (agent && sentBack(s, source, agent)) throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: propose nothing on it');
     if (agent && !approved && tierOf(agent) === 'reply' && !handed) {
       throw new HttpError(403, 'The owner has not allowed this agent to speak unprompted: proposing needs tier speak, which the owner sets in Settings > My agents. ' +
