@@ -1574,7 +1574,8 @@ async function loadState() {
 }
 
 function connectEvents() {
-  app.eventSource = new EventSource('/api/events');
+  // The count this device loaded with: the stream sends everything again only if something reached me since.
+  app.eventSource = new EventSource(`/api/events?after=${encodeURIComponent(app.data.sync?.n ?? '')}`);
   app.eventSource.addEventListener('typing', (event) => {
     const { conversationId, uid } = JSON.parse(event.data);
     if (conversationId !== app.activeConversationId) return;
@@ -1591,6 +1592,18 @@ function connectEvents() {
     showConnection();
   });
   app.eventSource.addEventListener('call.signal', (event) => onCallSignal(JSON.parse(event.data)));
+  // One person's row: they came online or left, changed their profile or status, or are new here.
+  app.eventSource.addEventListener('user', (event) => {
+    const user = JSON.parse(event.data), at = app.data.users.findIndex((u) => u.id === user.id);
+    app.data.users.splice(at < 0 ? app.data.users.length : at, at < 0 ? 0 : 1, user);
+    renderConversationList();
+    if (onContactsPage()) return renderDirectory();
+    renderHeader();
+    if (!element('mention-picker').hidden) renderMentionPicker();
+    renderMessages();
+    renderDetails();
+    if (app.detailsOpen) hydrateIcons(elements.details);
+  });
   app.eventSource.addEventListener('state', (event) => {
     try {
       const update = JSON.parse(event.data);

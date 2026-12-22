@@ -1,0 +1,322 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { agentSend, concludeNegotiation, inviteWithRequest, manageAgent, openDirect } from '../src/agents.js';
+import { decide, register, token } from '../src/mcp.js';
+import { Store } from '../src/store.js';
+import { createApp } from '../server.js';
+
+// An event goes only to the people it concerns (src/changes.js). The rule these tests hold every kind of change to:
+// whoever is sent no snapshot holds one that the change did not alter, and whoever is sent only a person's row needs
+// nothing more than that row. Each person has a real stream, opened the way the app opens it; the changes are made through
+// the store, as the routes and the agents' API make them. `exactly` names who must be sent a snapshot where it matters
+// that nobody else learns anything happened: a talk, its turns and its result, and what only its owner sees.
+const PEOPLE = ['ava', 'mia', 'noah', 'sora', 'leo', 'nina'];
+const TRIP = ['ava', 'leo', 'mia', 'sora'], STUDIO = ['ava', 'leo', 'mia', 'nina', 'noah'];
+
+async function world(t, options = {}) {
+  const store = new Store({ demoReplies: false, ...options });
+  const loginKeys = Object.fromEntries(PEOPLE.map((uid) => [uid, uid.padEnd(43, '-')]));
+  const server = await createApp({ store, loginKeys });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const controller = new AbortController();
+  t.after(() => { controller.abort(); server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
+  const base = `http://127.0.0.1:${server.address().port}`, streams = new Map();
+  const until = async (done, what = 'the streams to catch up') => {
+    for (let i = 0; i < 2000; i++) { if (done()) return; await new Promise((resolve) => setTimeout(resolve, 5)); }
+    assert.fail(`Timed out waiting for ${what}`);
+  };
+  // A device: it loads, then opens its stream saying the count it loaded with.
+  const connect = async (uid, key = loginKeys[uid], signal = controller.signal) => {
+    const cookie = (await fetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key }) }))
+      .headers.get('set-cookie').split(';')[0];
+    const loaded = await (await fetch(`${base}/api/bootstrap`, { headers: { cookie } })).json();
+    const device = { states: [], rows: [], mark: 0, ready: false };
+    fetch(`${base}/api/events?after=${loaded.sync.n}`, { headers: { cookie }, signal }).then(async (response) => {
+      const decoder = new TextDecoder();
+      let buffer = '';
+      for await (const chunk of response.body) {
+        buffer += decoder.decode(chunk, { stream: true });
+        for (let end; (end = buffer.indexOf('\n\n')) >= 0; buffer = buffer.slice(end + 2)) {
+          const [name, data] = buffer.slice(0, end).split('\n');
+          if (name === 'event: ready') device.ready = true;
+          if (name === 'event: state') device.states.push(JSON.parse(data.slice(6)).type);
+          if (name === 'event: user') device.rows.push(JSON.parse(data.slice(6)));
+          if (name === 'event: typing') device.mark = JSON.parse(data.slice(6)).mark;
+        }
+      }
+    }).catch(() => {});
+    await until(() => device.ready, `${uid} to connect`);
+    return device;
+  };
+  for (const uid of PEOPLE) streams.set(uid, await connect(uid));
+  // An event only these streams get, sent after everything else: once it has arrived, so has all that came before it.
+  let marks = 0;
+  const flush = async () => {
+    const mark = ++marks;
+    store.emit('typing', { mark, to: [...streams.keys()] });
+    await until(() => [...streams.values()].every((device) => device.mark === mark));
+  };
+  const views = () => new Map([...streams.keys()].map((uid) => [uid, JSON.stringify(store.snapshot(uid))]));
+  const withRows = (view, rows) => {
+    if (!rows.length) return view;
+    const state = JSON.parse(view);
+    for (const row of rows) {
+      const at = state.users.findIndex((u) => u.id === row.id);
+      state.users.splice(at < 0 ? state.users.length : at, at < 0 ? 0 : 1, row);
+    }
+    return JSON.stringify(state);
+  };
+  // Where two snapshots part, for a failure to say more than "not equal".
+  const differs = (was, now) => {
+    const [a, b] = [JSON.parse(was), JSON.parse(now)];
+    return Object.keys({ ...a, ...b }).filter((key) => JSON.stringify(a[key]) !== JSON.stringify(b[key])).map((key) => {
+      if (!Array.isArray(a[key]) || !Array.isArray(b[key])) return key;
+      const id = (v) => v.id ?? v.uid, old = new Map(a[key].map((v) => [id(v), JSON.stringify(v)]));
+      return `${key}: ${[...b[key].filter((v) => old.get(id(v)) !== JSON.stringify(v)).map(id), ...a[key].map(id).filter((v) => !b[key].some((w) => id(w) === v))].join(', ')}`;
+    }).join('; ');
+  };
+
+  // Makes one change and holds every stream to the rule. Returns what each person was sent.
+  const step = async (label, change, { exactly, rows, settle, nothing = false } = {}) => {
+    await flush();
+    const before = views();
+    for (const device of streams.values()) Object.assign(device, { states: [], rows: [] });
+    const result = await change();
+    if (settle) await until(settle, `${label} to settle`);
+    await flush();
+    const after = views(), sent = [...streams].filter(([, device]) => device.states.length).map(([uid]) => uid).sort();
+    for (const [uid, device] of streams) {
+      if (device.states.length || !before.has(uid)) continue;
+      const held = withRows(before.get(uid), device.rows);
+      assert.ok(held === after.get(uid), `${label}: ${uid} was sent no snapshot, so theirs must be as it was, but this changed: ${held === after.get(uid) || differs(held, after.get(uid))}`);
+      if (rows) assert.deepEqual(device.rows.map((row) => row.id), rows, `${label}: the rows ${uid} was sent`);
+    }
+    if (exactly) assert.deepEqual(sent, [...exactly].sort(), `${label}: who is sent a snapshot`);
+    // A step that changed nothing for anyone would prove nothing, unless that is what it is here to show.
+    assert.equal([...before].every(([uid, view]) => view === after.get(uid)), nothing, `${label}: ${nothing ? 'changes nothing anyone holds' : 'changes what someone holds'}`);
+    return { result, sent, types: Object.fromEntries([...streams].map(([uid, device]) => [uid, device.states])) };
+  };
+  const as = (uid, action) => store.requestUser.run(uid, action);
+  const agent = (uid) => store.state.agents.find((a) => a.uid === uid), chat = (id) => store.state.conversations.find((c) => c.id === id);
+  let sends = 0;
+  const say = (uid, chatId, input) => agentSend(store, agent(uid), chat(chatId), { clientMessageId: `c${++sends}`, ...input });
+  return { store, base, streams, connect, flush, step, as, agent, chat, say, until };
+}
+
+test('messages, reads, saved marks and settings reach the chat, or only me', async (t) => {
+  const { store, step, as } = await world(t);
+  const { result: hello } = await step('a message in a group', () => as('ava', () => store.sendMessage('chat-trip', { text: 'Who brings the map?' })), { exactly: TRIP });
+  await step('a message in a direct chat', () => as('noah', () => store.sendMessage('chat-noah', { text: 'Lunch?' })), { exactly: ['ava', 'noah'] });
+  await step('an edit', () => as('ava', () => store.editMessage(hello.id, 'Who brings the paper map?')), { exactly: TRIP });
+  await step('a reaction', () => as('sora', () => store.toggleReaction(hello.id, '👍')), { exactly: TRIP });
+  await step('a saved mark is mine alone', () => as('leo', () => store.toggleSaved(hello.id)), { exactly: ['leo'] });
+  await step('a forward reaches the chat it lands in', () => as('ava', () => store.forwardMessage(hello.id, 'chat-sora')), { exactly: ['ava', 'sora'] });
+
+  await step('reading moves my position for everyone who shares theirs', () => as('mia', () => store.updateConversation('chat-trip', { read: true })), { exactly: TRIP });
+  await step('reading again moves nothing', () => as('mia', () => store.updateConversation('chat-trip', { read: true })), { exactly: ['mia'], nothing: true });
+  await step('a pin is mine alone', () => as('mia', () => store.updateConversation('chat-trip', { pinned: true })), { exactly: ['mia'] });
+  await step('so are mute and archive', () => as('mia', () => store.updateConversation('chat-trip', { muted: true, archived: true })), { exactly: ['mia'] });
+
+  // Sora shares chats with everyone but Noah.
+  const aroundSora = ['ava', 'leo', 'mia', 'nina', 'sora'];
+  await step('a theme is mine alone', () => as('sora', () => store.updateSettings({ theme: 'dark' })), { exactly: ['sora'] });
+  await step('read receipts off hides positions in every chat I am in', () => as('sora', () => store.updateSettings({ readReceipts: false })), { exactly: aroundSora });
+  await as('ava', () => store.sendMessage('chat-trip', { text: 'One more thing.' }));
+  await step('a read reaches only those who still share', () => as('leo', () => store.updateConversation('chat-trip', { read: true })), { exactly: ['ava', 'leo', 'mia'] });
+  await step('and a read by someone who shares nothing reaches only them', () => as('sora', () => store.updateConversation('chat-trip', { read: true })), { exactly: ['sora'] });
+  await step('read receipts back on', () => as('sora', () => store.updateSettings({ readReceipts: true })), { exactly: aroundSora });
+
+  await step('a deleted message', () => as('ava', () => store.deleteMessage(hello.id)), { exactly: TRIP });
+  await step('a new group', () => as('noah', () => store.createConversation({ type: 'group', title: 'Climbing', memberIds: ['nina', 'leo'] })), { exactly: ['leo', 'nina', 'noah'] });
+});
+
+test('a profile, a status and coming or going send everyone one row and nobody a snapshot', async (t) => {
+  const { store, streams, connect, step, as } = await world(t);
+  await step('a profile', () => as('nina', () => store.updateProfile({ bio: 'Frontend, and bread.' })), { exactly: [], rows: ['nina'] });
+  await step('a status', () => as('mia', () => store.updateProfile({ status: { text: 'In calls', busy: true } })), { exactly: [], rows: ['mia'] });
+
+  // Someone new joins the group by its link: the group gets the line, everyone gets the new person's row.
+  const { token: link } = await as('ava', () => store.createInvite('chat-trip'));
+  const { result: casey } = await step('a new person joins by a group link', () => store.acceptInvite(link, null, 'Casey Lin'), { exactly: TRIP, rows: ['caseylin'] });
+  // Their first device: everyone, Casey included, gets the row that says they are online. Nobody gets a snapshot, the new
+  // device neither: its page has just loaded.
+  const controller = new AbortController();
+  await step('someone comes online', async () => { streams.set('caseylin', await connect('caseylin', casey.key, controller.signal)); }, { exactly: [], rows: ['caseylin'] });
+  const device = streams.get('caseylin');
+  assert.deepEqual([device.states, device.rows.map((row) => [row.id, row.online])], [[], [['caseylin', true]]]);
+  streams.delete('caseylin');
+  await step('and goes', () => controller.abort(), { exactly: [], rows: ['caseylin'], settle: () => !store.connections.get('caseylin') });
+
+  await step('someone here already opens a person\'s own link', async () => {
+    const { token: mine } = await as('noah', () => store.createInvite(null));
+    await store.acceptInvite(mine, 'sora');
+  }, { exactly: ['noah', 'sora'], rows: [] });
+});
+
+test('agents: letting them in reaches the chat, managing one reaches the chats its owner is in, a link only its owner', async (t) => {
+  const { store, step, as, agent, say } = await world(t);
+  // Sora shares chats with everyone but Noah.
+  const aroundSora = ['ava', 'leo', 'mia', 'nina', 'sora'];
+  await step('a new agent', () => manageAgent(store, 'sora', { action: 'create', name: 'kit' }), { exactly: aroundSora });
+  for (const body of [{ action: 'tier', tier: 'contact' }, { action: 'delegate' }, { action: 'undelegate' }, { action: 'rotate' }]) {
+    await step(`an agent's ${body.action}`, () => manageAgent(store, 'sora', { uid: 'sora/kit', ...body }), { exactly: aroundSora, nothing: body.action === 'rotate' });
+  }
+  await step('a request to join a group', () => as('sora', () => store.setAccess('chat-trip', { openAgents: ['sora/kit'] })), { exactly: TRIP });
+  await step('the group\'s owner lets it in', () => as('ava', () => store.answerRequest('chat-trip', { uid: 'sora/kit', decision: 'accept' })), { exactly: TRIP });
+  await step('who may be answered for', () => as('ava', () => store.setAccess('chat-studio', { allowDelegatedReplies: true })), { exactly: STUDIO });
+  await step('an agent opens a direct chat', () => openDirect(store, agent('sora/kit'), { peerUid: 'mia', note: 'About the trip' }), { exactly: ['mia', 'sora'] });
+  const direct = store.state.conversations.find((c) => c.type === 'direct' && c.memberIds.includes('sora') && c.memberIds.includes('mia'));
+  await step('and is turned away', () => as('mia', () => store.answerRequest(direct.id, { uid: 'sora/kit', decision: 'block' })), { exactly: ['mia', 'sora'] });
+
+  // A request link shows only to the owner of the agent that made it; a plain link shows to nobody.
+  await step('a plain invite link', () => as('ava', () => store.createInvite('chat-trip')), { exactly: ['ava'], nothing: true });
+  await step('an agent\'s request link', () => inviteWithRequest(store, agent('sora/kit'), { text: 'Can you bring skis?' }), { exactly: ['sora'] });
+  await step('cancelled by its owner', () => as('sora', () => store.cancelInvite(store.state.invites.find((v) => v.ask).hash)), { exactly: ['sora'] });
+  const { result: link } = await step('another one', () => inviteWithRequest(store, agent('sora/kit'), { text: 'Can you bring skis?' }), { exactly: ['sora'] });
+  await step('opened by someone here: a chat, the agent in it, its request', () => store.acceptInvite(link.token, 'nina'), { exactly: ['nina', 'sora'] });
+
+  // An agent's reply moves its typical reply time, which everyone who can see the agent has in its row: dots is also open
+  // in Product Studio, so the people there are sent it too. Sora, who never meets dots, is not.
+  const { result: asked } = await step('a mention of an agent', () => as('ava', () => store.sendMessage('chat-mia', { text: 'dots, is Mia free at 3?', mentions: ['mia/dots'] })), { exactly: ['ava', 'mia'] });
+  await step('the agent\'s reply', () => say('mia/dots', 'chat-mia', { text: 'She is.', replyToId: asked.id }), { exactly: STUDIO });
+
+  // An app connects to an agent: only the owner lists connected apps. Registering and renewing show to nobody.
+  const origin = 'http://127.0.0.1', verifier = 'v'.repeat(43);
+  const { result: client } = await step('an app registers', () => register(store, { redirect_uris: ['http://127.0.0.1/cb'] }), { exactly: [], nothing: true });
+  const query = new URLSearchParams({ client_id: client.client_id, redirect_uri: 'http://127.0.0.1/cb', response_type: 'code', state: 's',
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' }).toString();
+  const code = async (owner, agentUid) => new URL((await decide(store, owner, { query, approve: true, agentUid }, origin)).redirect).searchParams.get('code');
+  const kitCode = await code('sora', 'sora/kit');
+  const exchange = (body) => token(store, new URLSearchParams({ client_id: client.client_id, ...body }).toString(), undefined, origin);
+  const { result: grant } = await step('the app connects', () => exchange({ grant_type: 'authorization_code', code: kitCode, code_verifier: verifier }), { exactly: ['sora'] });
+  await step('and renews', () => exchange({ grant_type: 'refresh_token', refresh_token: grant.refresh_token }), { exactly: [], nothing: true });
+  // Mia shares a chat with everyone: Product Studio holds all but Sora, and Alpine Weekend holds Sora.
+  await step('connecting a scripted agent ends its script', () => code('mia', 'mia/duvet'), { exactly: PEOPLE });
+  await step('disconnecting', () => manageAgent(store, 'sora', { uid: 'sora/kit', action: 'disconnect' }), { exactly: aroundSora });
+  await step('revoking takes it out of its chats', () => manageAgent(store, 'sora', { uid: 'sora/kit', action: 'revoke' }), { exactly: aroundSora });
+});
+
+test('what only its owner sees reaches only its owner: a request to my agent, its note, a held message, a dismissal', async (t) => {
+  const { store, step, as, say } = await world(t);
+  const { result: request } = await step('a private request', () => as('mia', () => store.assist('chat-mia', { agentUid: 'mia/dots', kind: 'catchup' })), { exactly: ['mia'] });
+  const { result: note } = await step('the agent\'s private note', () => say('mia/dots', 'chat-mia', { text: 'Ava asked about Friday.', replyToId: request.id }), { exactly: ['mia'] });
+  await step('dismissing the note takes the request with it', () => as('mia', () => store.deleteMessage(note.message.id)), { exactly: ['mia'] });
+  const { result: asked } = await step('a private question in my own words', () => as('mia', () => store.assist('chat-mia', { agentUid: 'mia/dots', kind: 'ask', text: 'What is open?' })), { exactly: ['mia'] });
+  await step('edited', () => as('mia', () => store.editMessage(asked.id, 'What is still open?')), { exactly: ['mia'] });
+
+  // A message with personal details waits for its owner. Sent, it reaches the chat (and whoever else can see the agent,
+  // for its reply time); discarded, nobody else ever learns of it.
+  const { result: mention } = await step('a mention', () => as('ava', () => store.sendMessage('chat-mia', { text: 'dots, what is Mia\'s email?', mentions: ['mia/dots'] })), { exactly: ['ava', 'mia'] });
+  const held = async (label) => (await step(label, () => say('mia/dots', 'chat-mia', { text: 'It is mia@example.com.', replyToId: mention.id }), { exactly: ['mia'] })).result.message.id;
+  const first = await held('a held message');
+  await step('discarded', () => as('mia', () => store.releaseHeld(first, 'discard')), { exactly: ['mia'] });
+  const second = await held('another held message');
+  await step('sent as written', () => as('mia', () => store.releaseHeld(second, 'send')), { exactly: STUDIO });
+
+  // A reminder is private, but it stamps the task, and everyone in the chat holds the task.
+  const due = new Date(Date.now() + 60_000).toISOString();
+  const { result: task } = await step('a task', () => as('ava', () => store.proposeOutcome('chat-studio', { kind: 'task', text: 'Send the notes', sourceId: 'm-studio-1', assignee: 'noah', due })), { exactly: STUDIO });
+  await step('agreed', () => as('noah', () => store.respondOutcome('chat-studio', task.id, { action: 'confirm' })), { exactly: STUDIO });
+  const { types } = await step('its reminder', () => store.remindDue(Date.now() + 120_000), { exactly: STUDIO });
+  // Only the person reminded is told of a new message.
+  assert.deepEqual([types.noah, types.ava], [['message.created'], ['refresh']]);
+  await step('done', () => as('noah', () => store.respondOutcome('chat-studio', task.id, { action: 'done' })), { exactly: STUDIO });
+  const { result: plan } = await step('a plan', () => as('ava', () => store.proposeOutcome('chat-trip', { kind: 'plan', text: 'Leave at 8', sourceId: 'm-trip-1' })), { exactly: TRIP });
+  await step('declined', () => as('leo', () => store.respondOutcome('chat-trip', plan.id, { action: 'decline' })), { exactly: TRIP });
+});
+
+test('a talk between agents reaches exactly the people taking part: its request, turns, held turns, result and end', async (t) => {
+  const { store, step, as, say, agent } = await world(t);
+  const PAIR = ['leo', 'mia'];
+  await step('the seeded result is confirmed', () => as('mia', () => store.updateNegotiation('chat-trip', 'n-trip', { action: 'confirm' })), { exactly: PAIR });
+  const { result: talk } = await step('a hand-off', () => as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })), { exactly: PAIR });
+  await step('the other owner joins', () => as('leo', () => store.updateNegotiation('chat-trip', talk.id, { action: 'approve' })), { exactly: PAIR });
+  const { result: turn } = await step('a turn', () => say('mia/dots', 'chat-trip', { negotiationId: talk.id, text: 'Mia can pay on Thursday.' }), { exactly: PAIR });
+  await step('the answer', () => say('leo/muse', 'chat-trip', { negotiationId: talk.id, text: 'Thursday works.' }), { exactly: PAIR });
+  await step('a reaction to a turn', () => as('leo', () => store.toggleReaction(turn.message.id, '👍')), { exactly: PAIR });
+  // A held turn is its owner's to read, but it counts as a turn on the card of everyone in the talk.
+  const { result: held } = await step('a held turn', () => say('mia/dots', 'chat-trip', { negotiationId: talk.id, text: 'Her number is +44 20 7946 0958.' }), { exactly: PAIR });
+  await step('sent by its owner', () => as('mia', () => store.releaseHeld(held.message.id, 'send')), { exactly: PAIR });
+  await step('a turn taken back by its owner', () => as('mia', () => store.deleteMessage(turn.message.id)), { exactly: PAIR });
+  await step('the talk concludes', () => concludeNegotiation(store, agent('mia/dots'), 'chat-trip', talk.id, { summary: 'Mia pays on Thursday.' }), { exactly: PAIR });
+  const result = () => store.state.conversations.find((c) => c.id === 'chat-trip').outcomes.find((o) => o.negotiationId === talk.id);
+  await step('its result is confirmed by one', () => as('leo', () => store.respondOutcome('chat-trip', result().id, { action: 'confirm' })), { exactly: PAIR });
+  await step('and agreed by the other', () => as('mia', () => store.respondOutcome('chat-trip', result().id, { action: 'confirm' })), { exactly: PAIR });
+
+  // Leo's own question in Product Studio, handed off and never settled: Leo joins on the timer, then it expires, and a
+  // private note goes back to Mia, all in one tick. Mia is told of a new message, Leo only that something changed.
+  const { result: late } = await step('another hand-off', () => as('mia', () => store.startNegotiation('chat-studio', { messageId: 'm-studio-ask', agentUid: 'mia/dots', within: 1 })), { exactly: PAIR });
+  const { types } = await step('it expires', () => store.expireNegotiations(Date.now() + 2 * 3_600_000), { exactly: PAIR });
+  assert.equal(store.state.conversations.find((c) => c.id === 'chat-studio').negotiations.find((n) => n.id === late.id).status, 'expired');
+  assert.deepEqual([types.mia, types.leo], [['message.created'], ['refresh']]);
+});
+
+test('whoever leaves a talk, or never joined it, is sent the change that takes it from them, and nothing after', async (t) => {
+  const { store, step, as, say, agent, chat } = await world(t);
+  await manageAgent(store, 'sora', { action: 'create', name: 'kit' });
+  await manageAgent(store, 'ava', { action: 'create', name: 'pip' });
+  await as('sora', () => store.setAccess('chat-trip', { openAgents: ['sora/kit'] }));
+  await as('ava', () => store.answerRequest('chat-trip', { uid: 'sora/kit', decision: 'accept' }));
+  const ask = (people, topic) => store.agentRequestTalk(agent('sora/kit'), chat('chat-trip'), { people, topic });
+  const act = (uid, id, action) => as(uid, () => store.updateNegotiation('chat-trip', id, { action }));
+
+  // Three people: Mia declines, so she is out and the other two go on.
+  const { result: three } = await step('an agent asks two others to talk', () => ask(['mia', 'leo'], 'Who drives'), { exactly: ['leo', 'mia', 'sora'] });
+  await step('one declines: she is told, and so are the two still in it', () => act('mia', three.id, 'decline'), { exactly: ['leo', 'mia', 'sora'] });
+  await step('the others join', async () => { await act('leo', three.id, 'approve'); await act('sora', three.id, 'approve'); }, { exactly: ['leo', 'sora'] });
+  await step('a turn after she left', () => say('sora/kit', 'chat-trip', { negotiationId: three.id, text: 'Sora can drive.' }), { exactly: ['leo', 'sora'] });
+  await step('one of two stops: it ends for both', () => act('leo', three.id, 'stop'), { exactly: ['leo', 'sora'] });
+
+  // Four people: Mia joins and then stops her side, Ava never answers, and the talk concludes without either.
+  const { result: four } = await step('an agent asks three others', () => ask(['mia', 'leo', 'ava'], 'Who cooks'), { exactly: TRIP });
+  await step('three join', async () => { for (const uid of ['sora', 'mia', 'leo']) await act(uid, four.id, 'approve'); }, { exactly: TRIP });
+  await step('a turn everyone asked can read', () => say('mia/dots', 'chat-trip', { negotiationId: four.id, text: 'Mia can cook on Saturday.' }), { exactly: TRIP });
+  await step('one stops her side: she is told, with those still in it', () => act('mia', four.id, 'stop'), { exactly: TRIP });
+  await step('a turn after she stopped', () => say('leo/muse', 'chat-trip', { negotiationId: four.id, text: 'Leo cooks on Sunday.' }), { exactly: ['ava', 'leo', 'sora'] });
+  await step('it concludes without the one who never joined: she is told', () => concludeNegotiation(store, agent('sora/kit'), 'chat-trip', four.id, { summary: 'Leo cooks on Sunday.' }),
+    { exactly: ['ava', 'leo', 'sora'] });
+  const result = chat('chat-trip').outcomes.find((o) => o.negotiationId === four.id);
+  await step('its result is for the two who stayed', () => as('leo', () => store.respondOutcome('chat-trip', result.id, { action: 'decline' })), { exactly: ['leo', 'sora'] });
+});
+
+test('calls reach the chat they ring in; a brief before one reaches only its owner', async (t) => {
+  const { store, step, as } = await world(t);
+  const { result: call } = await step('a call rings', () => as('ava', () => store.startCall('chat-noah', 'voice')), { exactly: ['ava', 'noah'] });
+  await step('is joined', () => as('noah', () => store.joinCall(call.id)), { exactly: ['ava', 'noah'] });
+  await step('and ends, leaving a line', () => as('noah', () => store.endCall(call.id)), { exactly: ['ava', 'noah'] });
+  const { result: second } = await step('another rings', () => as('ava', () => store.startCall('chat-sora', 'video')), { exactly: ['ava', 'sora'] });
+  await step('and is declined', () => as('sora', () => store.declineCall(second.id)), { exactly: ['ava', 'sora'] });
+  // Mia's agent is in this chat and briefs her, privately; Ava has none there.
+  await step('a call where an agent briefs its owner', () => as('ava', () => store.startCall('chat-mia', 'voice')), { exactly: ['ava', 'mia'] });
+  assert.equal(store.state.messages.at(-1).privateTo, 'mia');
+});
+
+test('a change the rules do not know, and a reset, reach everyone', async (t) => {
+  const { store, step } = await world(t);
+  await step('an unknown change', () => store.commit('something.new', (s) => { s.users[0].bio = 'Changed.'; return {}; }), { exactly: PEOPLE });
+  await step('a reset', () => store.reset(), { exactly: PEOPLE });
+});
+
+// The demo's scripted people and agents make their changes on timers, through the same commits.
+test('scripted replies, talks and confirmations reach the same people as real ones', async (t) => {
+  const { store, step, as, chat } = await world(t, { demoReplies: true, replyDelay: 5 });
+  store.humanAccounts = new Set(['ava', 'mia']);
+  const last = () => store.state.messages.at(-1);
+  await step('a simulated person replies', () => as('ava', () => store.sendMessage('chat-noah', { text: 'Lunch?' })), { exactly: ['ava', 'noah'], settle: () => last().senderId === 'noah' });
+  await step('a scripted agent answers a mention', () => as('ava', () => store.sendMessage('chat-mia', { text: 'dots, noted?', mentions: ['mia/dots'] })),
+    { exactly: STUDIO, settle: () => last().senderId === 'mia/dots' });
+  await step('a scripted agent answers its owner', () => as('mia', () => store.assist('chat-mia', { agentUid: 'mia/dots', kind: 'catchup' })),
+    { exactly: ['mia'], settle: () => last().senderId === 'mia/dots' && last().privateTo === 'mia' });
+  const settled = (topicId) => chat('chat-trip').outcomes.some((o) => o.sourceId === topicId && o.negotiationId !== 'n-trip' && o.confirmedBy.length);
+  await step('a hand-off the scripted agents settle and a simulated person confirms',
+    () => as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })), { exactly: ['leo', 'mia'], settle: () => settled('m-trip-pay') });
+  // The guide's three-way step: Sora is played by the person at the demo from here on, which her row says to everyone.
+  await step('the three-way step', () => store.demoThreeWay(), { exactly: TRIP, rows: ['sora'] });
+  const { result: talk } = await step('handed off to three agents', () => as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-chores', agentUid: 'mia/dots' })),
+    { exactly: ['leo', 'mia', 'sora'], settle: () => chat('chat-trip').negotiations.at(-1).turns === 2 });
+  await step('the third declines and the two conclude', () => as('sora', () => store.updateNegotiation('chat-trip', talk.id, { action: 'decline' })),
+    { exactly: ['leo', 'mia', 'sora'], settle: () => settled('m-trip-chores') });
+});

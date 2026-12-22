@@ -17,23 +17,40 @@ async function fixture(t) {
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (path, body, headers) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
   const cookie = async (uid) => (await post('/api/login', { key: keys[uid] })).headers.get('set-cookie').split(';')[0];
-  // The data of each state event one device receives, as the bytes the server wrote.
-  const listen = (c) => {
-    const events = [];
-    fetch(`${base}/api/events`, { headers: { cookie: c }, signal: controller.signal }).then(async (response) => {
+  // One device's stream. The array holds the data of each state event, as the bytes the server wrote; `users` holds the
+  // rows it was sent. `after` is the count the device loaded with; an app from before events were narrowed sends none.
+  const open = new Set();
+  const listen = (c, after, signal = controller.signal) => {
+    const events = Object.assign([], { users: [], mark: 0 });
+    open.add(events);
+    signal.addEventListener('abort', () => open.delete(events));
+    fetch(`${base}/api/events${after === undefined ? '' : `?after=${after}`}`, { headers: { cookie: c }, signal }).then(async (response) => {
       const decoder = new TextDecoder();
       let buffer = '';
       for await (const chunk of response.body) {
         buffer += decoder.decode(chunk, { stream: true });
         for (let end; (end = buffer.indexOf('\n\n')) >= 0; buffer = buffer.slice(end + 2)) {
-          const block = buffer.slice(0, end);
-          if (block.startsWith('event: state')) events.push(block.split('\n').find((line) => line.startsWith('data: ')).slice(6));
+          const [name, data] = buffer.slice(0, end).split('\n');
+          if (name === 'event: state') events.push(data.slice(6));
+          if (name === 'event: user') events.users.push(JSON.parse(data.slice(6)));
+          if (name === 'event: typing') events.mark = JSON.parse(data.slice(6)).mark;
         }
       }
     }).catch(() => {});
     return events;
   };
-  return { server, base, post, listen, mia: await cookie('mia'), ava: await cookie('ava') };
+  // Resolves once every open stream has received all that was sent so far: a last event, for these streams only, has arrived.
+  let marks = 0;
+  const caughtUp = async () => {
+    const mark = ++marks;
+    for (let i = 0; [...open].some((events) => events.mark !== mark); i++) {
+      assert.ok(i < 400, 'the streams caught up');
+      server.store.emit('typing', { mark, to: Object.keys(keys) });
+      await wait(10);
+    }
+  };
+  const loaded = async (c) => (await (await fetch(`${base}/api/bootstrap`, { headers: { cookie: c } })).json()).sync.n;
+  return { server, base, post, listen, caughtUp, loaded, mia: await cookie('mia'), ava: await cookie('ava') };
 }
 
 // The server builds what one event sends each person once and writes it to every device they have open, so it must be keyed
@@ -87,4 +104,56 @@ test('a device asks whether it is still signed in without loading anything', asy
   const signedIn = await fetch(`${base}/api/session`, { headers: { cookie: mia } });
   assert.deepEqual([signedIn.status, await signedIn.text()], [204, '']);
   assert.equal((await fetch(`${base}/api/session`)).status, 401);
+});
+
+// A page loads everything and then opens its stream, saying the count it loaded with. Nothing is sent twice; what happened
+// in between, or while a stream was away, is made up for with one snapshot, to that device alone.
+test('a page that has just loaded is sent nothing again; one that missed something, or reconnects, is sent its snapshot', async (t) => {
+  const { server, post, listen, caughtUp, loaded, mia, ava } = await fixture(t);
+  const avas = listen(ava, await loaded(ava));
+  await caughtUp();
+  const n = await loaded(mia), away = new AbortController(), phone = listen(mia, n, away.signal);
+  await caughtUp();
+  // Each device learns who is online from that person's row, its own included; nobody is sent a snapshot.
+  assert.deepEqual([phone.length, avas.length, avas.users.map((u) => [u.id, u.online]), phone.users.map((u) => [u.id, u.online])],
+    [0, 0, [['ava', true], ['mia', true]], [['mia', true]]]);
+
+  // The browser reconnects with the same address, so the same count. Mia's own arrival moved it: she is sent a snapshot.
+  away.abort();
+  while (server.store.connections.get('mia')) await wait(5);
+  const back = listen(mia, n);
+  await caughtUp();
+  assert.deepEqual([back.length, JSON.parse(back[0]).type, avas.length, avas.users.slice(2).map((u) => [u.id, u.online])], [1, 'refresh', 0, [['mia', false], ['mia', true]]]);
+
+  // A message that lands between loading and opening the stream is not lost.
+  const before = await loaded(mia);
+  const { message } = await (await post('/api/conversations/chat-mia/messages', { text: 'Are you there?' }, { cookie: ava })).json();
+  const laptop = listen(mia, before);
+  await caughtUp();
+  assert.equal(laptop.length, 1);
+  assert.ok(JSON.parse(laptop[0]).state.messages.some((m) => m.id === message.id));
+  const tablet = listen(mia, await loaded(mia));
+  await caughtUp();
+  assert.equal(tablet.length, 0);
+});
+
+// A cached copy of the app from before this change opens the stream without a count and knows only `state` events.
+test('an app from before is sent a snapshot when it connects and wherever a row would do, and never a row', async (t) => {
+  const { base, post, listen, caughtUp, loaded, mia, ava } = await fixture(t);
+  const old = listen(mia);
+  await caughtUp();
+  assert.deepEqual([old.length, JSON.parse(old[0]).type, old.users], [1, 'refresh', []]);
+  // Ava arrives in a current app: the old app is sent a snapshot that says she is online, the current one a row.
+  const current = listen(ava, await loaded(ava));
+  await caughtUp();
+  assert.deepEqual([old.length, current.length, old.users.length, current.users.map((u) => u.id)], [2, 0, 0, ['ava']]);
+  assert.equal(JSON.parse(old[1]).state.users.find((u) => u.id === 'ava').online, true);
+  await fetch(`${base}/api/profile`, { method: 'PATCH', headers: { 'content-type': 'application/json', cookie: ava }, body: JSON.stringify({ status: { text: 'In calls' } }) });
+  await caughtUp();
+  assert.deepEqual([old.length, JSON.parse(old[2]).state.users.find((u) => u.id === 'ava').status.text, current.length, current.users.at(-1).status.text],
+    [3, 'In calls', 0, 'In calls']);
+  // What does not concern it sends it nothing, as for everyone else.
+  await post('/api/conversations/chat-noah/messages', { text: 'Not for Mia.' }, { cookie: ava });
+  await caughtUp();
+  assert.deepEqual([old.length, current.length], [3, 1]);
 });
