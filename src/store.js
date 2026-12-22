@@ -2029,6 +2029,9 @@ export class Store {
       this.announce(uid);
     }
     if (uid === v.by && !c) throw new HttpError(400, 'This is your own link');
+    // A link that shows an agent's request works once: used up here, before anything is saved, so of two people who open it at
+    // the same moment one is told it is gone.
+    if (v.ask) s.invites = s.invites.filter((i) => i !== v);
     const inviter = s.users.find((u) => u.id === v.by), who = s.users.find((u) => u.id === uid);
     let chat = c ?? s.conversations.find((x) => x.type === 'direct' && x.memberIds.length === 2 && x.memberIds.includes(uid) && x.memberIds.includes(v.by));
     if (!chat || !chat.memberIds.includes(uid)) {
@@ -2042,9 +2045,8 @@ export class Store {
         return this.post({ conversationId: chat.id, senderId: uid, system: { kind: 'joined', by: v.by }, text: `${who.name} joined with ${inviter.name}'s invite link.` });
       });
     } else if (key) await this.persist();
-    // Opening a link that showed the agent's request is the approval: the agent joins this chat and asks. The link is then used up.
+    // Opening a link that showed the agent's request is the approval: the agent joins this chat and asks.
     const asker = v.ask && s.agents.find((a) => a.uid === v.ask.agentUid && !a.revoked);
-    if (v.ask) s.invites = s.invites.filter((i) => i !== v);
     if (asker && !keptAway(s, uid, asker)) {
       await this.commit('access.changed', () => {
         chat.openAgents = [...new Set([...(chat.openAgents || []), asker.uid])];
