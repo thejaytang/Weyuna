@@ -487,6 +487,13 @@ function previewForMessage(message) {
   return t('New message');
 }
 
+// The length in a recorded voice note's name ("Voice message 00:03.webm"); an audio file someone chose has its own name and none.
+const voiceLength = (a) => (a.type?.startsWith('audio/') && a.name?.match(/\d+:\d{2}/)?.[0]) || '';
+// A message is found by its words or by the name of a file it carries, as the server's search does. Not a voice note's:
+// the app wrote that, in the sender's language, so "message" would find every one.
+const namedFile = (message, q) => (message.attachments || []).find((a) => !voiceLength(a) && a.name?.toLowerCase().includes(q));
+const matchesQuery = (message, q) => Boolean(q) && !message.deleted && (message.text.toLowerCase().includes(q) || Boolean(namedFile(message, q)));
+
 // What a chat is waiting on me to confirm, and how the list row and the open chat say it.
 const waitingOnMe = (conversation) => (conversation.outcomes || []).filter((o) =>
   o.status === 'proposed' && o.required.includes(app.data.currentUserId) && !o.confirmedBy.includes(app.data.currentUserId));
@@ -613,7 +620,9 @@ function renderSearchResults() {
       ...app.searchResults.messages.slice(0, 12).map((message) => {
         const conversation = conversationById(message.conversationId);
         if (!conversation) return '';
-        return renderConversationRow(conversation, message);
+        // Found by a file's name: the row shows that name, not the words or the first file.
+        const file = !message.text.toLowerCase().includes(q) && namedFile(message, q);
+        return renderConversationRow(conversation, file ? { ...message, text: file.name } : message);
       }),
     );
   }
@@ -720,7 +729,7 @@ function attachmentMarkup(attachment) {
   if (type.startsWith('audio/')) {
     // Named in the reader's language with its length; the file name was written by the sender's app, in the sender's language.
     // The length is the name's until the file's own is known (see the loadedmetadata listener).
-    const length = attachment.name.match(/\d+:\d{2}/)?.[0];
+    const length = voiceLength(attachment);
     const label = length ? `${t('Voice message')} · ${length}` : attachment.name;
     return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${escapeHtml(label)}"${length ? ' data-voice-note' : ''}></audio></div>`;
   }
@@ -731,15 +740,21 @@ function attachmentMarkup(attachment) {
     return `<a class="message-attachment" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer" aria-label="${t('Open')} ${name}"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></a>`;
   }
   // The file name already ends in its type, so the line under it is only the size, as in the composer.
+  return fileChip(`href="${escapeHtml(attachment.url)}" download="${name}"`, 'file', attachment.name, formatSize(attachment.size));
+}
+
+// A file as a chip: a link that downloads it, or (in a chat's details) a button that jumps to its message.
+function fileChip(attributes, symbol, name, line) {
+  const link = attributes.startsWith('href'), tag = link ? 'a' : 'button';
+  const label = link ? ` aria-label="${escapeHtml(`${t('Download {name}', { name })} · ${line}`)}"` : '';
   return `
-    <a class="message-attachment file-attachment" href="${escapeHtml(attachment.url)}" download="${name}"
-      aria-label="${escapeHtml(`${t('Download {name}', { name: attachment.name })} · ${formatSize(attachment.size)}`)}">
-      <span class="file-attachment-icon">${icon('file')}</span>
+    <${tag} class="message-attachment file-attachment" ${attributes}${label}>
+      <span class="file-attachment-icon">${icon(symbol)}</span>
       <span class="file-attachment-copy">
-        <strong>${name}</strong>
-        <small>${escapeHtml(formatSize(attachment.size))}</small>
+        <strong>${escapeHtml(name)}</strong>
+        <small>${escapeHtml(line)}</small>
       </span>
-    </a>`;
+    </${tag}>`;
 }
 
 function readTicks(message) {
@@ -1148,9 +1163,7 @@ function renderMessage(message, previousMessage) {
   const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('It contains {reason}.', { reason: t(message.held.reason) }))}</span>
       <button class="text-button" data-held="discard" data-message-id="${id}">${t('Discard')}</button>
       <button class="primary-button small" data-held="send" data-message-id="${id}">${t('Send it')}</button></div>` : '';
-  const matchesSearch =
-    app.messageSearch &&
-    message.text.toLowerCase().includes(app.messageSearch.toLocaleLowerCase());
+  const matchesSearch = matchesQuery(message, app.messageSearch.toLocaleLowerCase());
   return `
     <article
       class="message-row${outgoing ? ' is-outgoing' : ''}${who.role ? ' from-agent' : ''}${priv ? ' is-private' : ''}${isNewGroup ? ' is-new-group' : ''}${matchesSearch ? ' is-search-match' : ''}"
@@ -1345,11 +1358,7 @@ function renderMessages({ scroll = false } = {}) {
       <strong>${t("Start the conversation")}</strong>
       <span>${t("Messages you send will appear here.")}</span>
     </div>`;
-  const matchCount = messages.filter(
-    (message) =>
-      app.messageSearch &&
-      message.text.toLowerCase().includes(app.messageSearch.toLocaleLowerCase()),
-  ).length;
+  const matchCount = messages.filter((message) => matchesQuery(message, app.messageSearch.toLocaleLowerCase())).length;
   elements.messageSearchCount.textContent = app.messageSearch
     ? t(matchCount === 1 ? '{count} match' : '{count} matches', { count: matchCount })
     : '';
@@ -1439,6 +1448,18 @@ function renderDetails() {
       (attachment) =>
         attachment.type.startsWith('image/') && servedUrl(attachment.url),
     );
+  // The other files, newest first, each with who sent it and when. A file downloads as in its bubble; a voice note or a video
+  // jumps to its message instead, where it plays: twenty players in a narrow pane would be heavy.
+  const files = conversationMessages(conversation.id).flatMap((m) => (m.attachments || [])
+    .filter((a) => !a.type.startsWith('image/') && servedUrl(a.url)).map((a) => [m, a])).reverse();
+  const fileRow = ([m, a]) => {
+    const line = `${shortByline(m)} · ${formatListTime(m.createdAt)}`;
+    if (/^(audio|video)\//.test(a.type)) {
+      const length = voiceLength(a);
+      return fileChip(`data-jump-message="${escapeHtml(m.id)}"`, a.type.startsWith('audio/') ? 'mic' : 'video', length ? `${t('Voice message')} · ${length}` : a.name, line);
+    }
+    return fileChip(`href="${escapeHtml(a.url)}" download="${escapeHtml(a.name)}"`, 'file', a.name, `${formatSize(a.size)} · ${line}`);
+  };
   // Only what the header, the agent strip and the chat menu do not already show: who this is, shared images, and a group's members.
   // No count beside Members (the header says how many) or beside images that are all on screen.
   // A channel's readers are its subscribers, counted in the header; listing the few people known here would contradict that.
@@ -1460,6 +1481,10 @@ function renderDetails() {
       <div class="details-section-title"><h4>${t("Shared media")}</h4>${sharedImages.length > 6 ? `<span>${sharedImages.length}</span>` : ''}</div>
       <div class="shared-media">${sharedImages.slice(0, 6).map((attachment) =>
         `<a class="shared-media-item" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" /></a>`).join('')}</div>
+    </section>` : ''}
+    ${files.length ? `<section class="details-section">
+      ${sharedImages.length ? `<div class="details-section-title"><h4>${t('Files')}</h4></div>` : ''}
+      <div class="details-files">${files.map(fileRow).join('')}</div>
     </section>` : ''}
     ${members.length ? `<section class="details-section">
       <div class="details-section-title"><h4>${t("Members")}</h4></div>
@@ -3197,9 +3222,7 @@ function handleSearchInput() {
           .toLowerCase()
           .includes(query.toLowerCase()),
     ),
-    messages: app.data.messages.filter(
-      (message) => !message.deleted && message.text.toLowerCase().includes(query.toLowerCase()),
-    ),
+    messages: app.data.messages.filter((message) => matchesQuery(message, query.toLowerCase())),
     users: app.data.users.filter((user) =>
       `${user.name} @${user.username} ${user.bio}`
         .toLowerCase()
@@ -3519,6 +3542,14 @@ function bindStaticEvents() {
   });
 
   elements.details.addEventListener('click', (event) => {
+    // A voice note or a video: the pane steps aside for its message, which it would cover.
+    const jump = event.target.closest('[data-jump-message]');
+    if (jump) {
+      app.detailsOpen = false;
+      renderDetails();
+      keepFocus();
+      return void jumpToMessage(jump.dataset.jumpMessage);
+    }
     const actionButton = event.target.closest('[data-details-action]');
     if (!actionButton) return;
     if (actionButton.dataset.detailsAction === 'close') {
