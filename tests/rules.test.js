@@ -140,7 +140,11 @@ test('a revoked agent leaves a talk that goes on without it: its owner is out as
   assert.deepEqual([n.status, n.parties, n.approvedBy.sort()], ['open', ['leo/muse', 'mia/dots', 'sora/kit'], ['leo', 'mia', 'sora']]);
   assert.equal(await turn(f, kit, n.id, 'Sora can drive.'), 201);
   const cursor = f.store.state.agentCursor, unread = f.unread('mia'), agent = f.store.state.agents.find((a) => a.uid === 'sora/kit');
+  const events = [], heard = f.store.subscribe((e) => events.push(e.type));
   assert.equal((await revoke(f, 'sora', 'sora/kit')).status, 200);
+  heard();
+  // The revocation and the talk it changes are one save and one event, so no talk is ever left holding an agent that is gone.
+  assert.deepEqual(events, ['batch']);
   // The same as Sora stopping her side: it goes on between the other two, Mia, who handed it off, hears of it as unread, and
   // Sora sees nothing more of it.
   const live = f.talk(n.id);
@@ -262,7 +266,10 @@ test('deleting or retracting a request ends every live talk about it for everyon
   const n = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
   assert.equal(n.status, 'open');
   const unread = f.unread('mia'), cursor = f.store.state.agentCursor;
+  const events = [], heard = f.store.subscribe((e) => events.push(e.type));
   assert.equal((await remove('leo', ask.id)).status, 200);
+  heard();
+  assert.deepEqual(events, ['batch'], 'the deletion and the end of its talk are one save and one event');
   assert.deepEqual([...stopped(n.id), f.unread('mia')], ['stopped', 'leo', true, unread + 1]);
   assert.equal(await turn(f, dots, n.id, 'Mia can book it.'), 409);
   const told = (await (await f.agent(dots)(`/sync?cursor=u${cursor}`)).json()).events.filter((e) => e.type === 'negotiation.changed').at(-1);

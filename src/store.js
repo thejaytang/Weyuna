@@ -915,27 +915,30 @@ export class Store {
     // Dismissing an owner-only note also dismisses the assist request it answered.
     const request = message.privateTo && this.state.messages.find((m) => m.id === message.replyToId && m.assist && m.senderId === this.viewer);
     const files = [message, request].filter(Boolean).flatMap((m) => (m.attachments || []).filter((a) => a.stored).map((a) => a.id));
-    const c = this.getConversation(message.conversationId), ended = [];
-    const result = await this.commit('message.deleted', () => {
-      for (const m of [message, request].filter(Boolean)) {
-        if (ownAgent && m === message) m.retractedBy = this.viewer;
-        m.text = '';
-        m.attachments = [];
-        m.deleted = true;
-        m.deletedAt = new Date().toISOString();
-      }
+    const c = this.getConversation(message.conversationId);
+    await this.commitAll((change) => {
+      change('message.deleted', () => {
+        for (const m of [message, request].filter(Boolean)) {
+          if (ownAgent && m === message) m.retractedBy = this.viewer;
+          m.text = '';
+          m.attachments = [];
+          m.deleted = true;
+          m.deletedAt = new Date().toISOString();
+        }
+        return { id: message.id };
+      });
       // A request that is gone leaves the agents nothing to settle, so every talk still live on it ends for everyone, as when
       // whoever started it stops it. It names whoever deleted the request, and whoever started it hears of it as unread.
       for (const n of (c.negotiations || []).filter((v) => v.topicId === message.id && LIVE.includes(v.status))) {
-        Object.assign(n, { status: 'stopped', stoppedBy: this.viewer, endedAt: message.deletedAt });
-        if (this.viewer !== n.startedBy) this.bump(c, n.startedBy);
-        ended.push([c, n]);
+        change('negotiation.changed', () => {
+          Object.assign(n, { status: 'stopped', stoppedBy: this.viewer, endedAt: message.deletedAt });
+          if (this.viewer !== n.startedBy) this.bump(c, n.startedBy);
+          return { ...n, conversationId: c.id };
+        });
       }
-      return { id: message.id };
     });
-    await this.announceTalks(ended);
     for (const id of files) await this.files.remove(id);
-    return result;
+    return { id: message.id };
   }
 
   async toggleReaction(messageId, emojiInput) {
@@ -1319,7 +1322,7 @@ export class Store {
     });
   }
 
-  // One owner steps out of a live talk; called inside a commit. Declining keeps their agent out and stopping takes their side
+  // One owner steps out of a live talk; called inside a change. Declining keeps their agent out and stopping takes their side
   // back; either way the others go on without them while at least two people could still take part, and they see nothing more
   // of it. It waits again until the one who asked and one other have joined. Whoever asked ends it for everyone, so it never
   // runs without them; they hear of anyone else as unread, and the card names who declined or stopped.
@@ -1334,11 +1337,6 @@ export class Store {
       if (this.talkOwners({ parties: joined(this.state, n) }).length < 2) n.status = 'pending';
     } else Object.assign(n, { status: action === 'stop' ? 'stopped' : 'declined', [by]: uid, endedAt: new Date().toISOString() });
     if (uid !== n.startedBy) this.bump(c, n.startedBy);
-  }
-
-  // Talks changed inside another commit (an agent revoked, a request deleted) are journaled and announced here, one event each.
-  async announceTalks(changed) {
-    for (const [c, n] of changed) await this.commit('negotiation.changed', () => ({ ...n, conversationId: c.id }));
   }
 
   // A held agent message (it carried personal details): the owner sends it as written, or discards it.

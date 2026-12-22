@@ -124,30 +124,34 @@ export async function manageAgent(store, owner, body) {
   if (!a || a.revoked) throw new HttpError(404, 'Active owned agent not found');
   if (!['rotate', 'revoke', 'delegate', 'undelegate', 'tier', 'disconnect'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
   if (body.action === 'tier' && !TIERS.includes(body.tier)) throw new HttpError(400, 'Tier must be reply, speak or contact');
-  const token = body.action === 'rotate' ? secret() : null, talks = [];
-  await store.commit('agent.changed', (s) => {
-    if (token) { a.hash = digest(token); a.demo = false; }
-    if (body.action === 'delegate') s.delegates[owner] = a.uid;
-    if (body.action === 'tier') a.tier = body.tier;
-    if (body.action === 'revoke') {
-      a.revoked = true;
-      delete a.hash;
-      for (const c of s.conversations) {
-        c.openAgents = c.openAgents?.filter((v) => v !== a.uid) || [];
-        // It can no longer speak, so it leaves every talk that has not ended, as its owner stepping out would: a stop if they
-        // had joined, a decline if they were only invited. Otherwise the talk would wait until its deadline for a turn that never comes.
-        for (const n of (c.negotiations || []).filter((v) => ['pending', 'open'].includes(v.status) && party(v, a))) {
+  const token = body.action === 'rotate' ? secret() : null;
+  await store.commitAll((change) => {
+    change('agent.changed', (s) => {
+      if (token) { a.hash = digest(token); a.demo = false; }
+      if (body.action === 'delegate') s.delegates[owner] = a.uid;
+      if (body.action === 'tier') a.tier = body.tier;
+      if (body.action === 'revoke') {
+        a.revoked = true;
+        delete a.hash;
+        for (const c of s.conversations) c.openAgents = c.openAgents?.filter((v) => v !== a.uid) || [];
+      }
+      if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
+      // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
+      if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
+      return { uid: a.uid };
+    });
+    // A revoked agent can no longer speak, so it leaves every talk that has not ended, as its owner stepping out would: a stop
+    // if they had joined, a decline if they were only invited. Otherwise the talk would wait until its deadline for a turn that
+    // never comes. Saved with the revocation, so a talk never keeps an agent that is gone.
+    if (body.action === 'revoke') for (const c of store.state.conversations) {
+      for (const n of (c.negotiations || []).filter((v) => ['pending', 'open'].includes(v.status) && party(v, a))) {
+        change('negotiation.changed', (s) => {
           store.stepOut(c, n, owner, speaks(s, n, a) ? 'stop' : 'decline');
-          talks.push([c, n]);
-        }
+          return { ...n, conversationId: c.id };
+        });
       }
     }
-    if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
-    // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
-    if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
-    return { uid: a.uid };
   });
-  await store.announceTalks(talks);
   return token ? { uid: a.uid, token } : { uid: a.uid };
 }
 
