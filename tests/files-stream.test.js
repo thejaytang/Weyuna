@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { connect } from 'node:net';
 import { readdirSync, readlinkSync } from 'node:fs';
-import { lstat, mkdir, mkdtemp, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -39,7 +39,8 @@ async function fixture(t, kind) {
   for (const uid of Object.keys(keys)) {
     cookies[uid] = (await fetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ key: keys[uid] }) })).headers.get('set-cookie').split(';')[0];
-    people[uid] = (path, headers = {}, method = 'GET') => fetch(base + path, { method, headers: { cookie: cookies[uid], ...headers } });
+    people[uid] = (path, headers = {}, method = 'GET', body) => fetch(base + path, { method, body: body && JSON.stringify(body),
+      headers: { cookie: cookies[uid], ...(body && { 'content-type': 'application/json' }), ...headers } });
   }
   // A file in a message of Mia's in her chat with Ava, put there directly: no upload is as large as FILM.
   const file = async (bytes, type = 'image/png') => {
@@ -287,4 +288,38 @@ test('an upload holds one of its person\'s ten places from the moment its body s
   for (const one of stalled) one.socket.destroy();
   await settled(0);
   assert.equal(f.store.pending.size, 6);
+});
+
+test('a forward copies each file without reading it into memory, makes a file of its own, and copies nothing through a link or a folder', async (t) => {
+  const f = await fixture(t, 'disk');
+  const sent = await f.file(PHOTO), files = join(f.dir, 'files'), outside = join(f.dir, 'outside.txt');
+  const whole = t.mock.method(f.store.files, 'get'), forward = async (message) => {
+    const r = await f.mia(`/api/messages/${message.id}/forward`, {}, 'POST', { conversationId: 'chat-trip' });
+    return { status: r.status, attachments: (await r.json()).message?.attachments };
+  };
+  const copy = await forward(sent.message);
+  assert.deepEqual([copy.status, copy.attachments.length, whole.mock.callCount()], [201, 1, 0]);
+  const copied = copy.attachments[0].id;
+  assert.notEqual(copied, sent.id);
+  assert.deepEqual((await readdir(files)).sort(), [sent.id, copied].sort());
+  assert.deepEqual([await readFile(join(files, copied)), (await lstat(join(files, copied))).mode & 0o777], [PHOTO, 0o600]);
+  // Each has its own bytes: the original goes, the copy stays whole for the chat it went to.
+  assert.equal((await f.mia(`/api/messages/${sent.message.id}`, {}, 'DELETE')).status, 200);
+  const r = await f.mia(copy.attachments[0].url);
+  assert.deepEqual([r.status, Buffer.from(await r.arrayBuffer())], [200, PHOTO]);
+
+  // A link or a folder under a listed ID is passed over: the forward goes out without that file, and nothing new is kept.
+  const again = await f.file(PHOTO), planted = join(files, again.id);
+  await writeFile(outside, 'not a file of this chat');
+  await rm(planted);
+  for (const plant of [() => symlink(outside, planted), () => mkdir(planted)]) {
+    await plant();
+    const none = await forward(again.message);
+    assert.deepEqual([none.status, none.attachments], [201, []]);
+    assert.deepEqual((await readdir(files)).sort(), [again.id, copied].sort());
+    await rm(planted, { recursive: true });
+  }
+  assert.equal(await f.store.files.copy('../weyuna-state.json', randomUUID()), false);
+  await assert.rejects(f.store.files.copy(copied, '../escape'));
+  assert.deepEqual([(await readdir(f.dir)).sort(), await readFile(outside, 'utf8')], [['files', 'outside.txt', 'weyuna-state.json'], 'not a file of this chat']);
 });

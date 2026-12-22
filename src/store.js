@@ -935,11 +935,7 @@ export class Store {
     const attachments = [];
     for (const attachment of original.attachments || []) {
       const copy = { ...attachment, id: randomUUID() };
-      if (attachment.stored) {
-        const bytes = await this.files.get(attachment.id);
-        if (!bytes) continue;
-        await this.files.put(copy.id, bytes);
-      }
+      if (attachment.stored && !(await this.files.copy(attachment.id, copy.id))) continue;
       attachments.push(copy);
     }
 

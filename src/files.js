@@ -1,7 +1,7 @@
 // Attachment bytes, kept outside the state file so a photo is not rewritten on every save nor sent in every snapshot.
 // A file is named only by its attachment's server-made ID, never by anything a request carries.
 import { constants } from 'node:fs';
-import { lstat, mkdir, open, readFile, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, open, readFile, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 
@@ -71,6 +71,19 @@ export class Files {
     if (typeof id !== 'string' || !FILE_ID.test(id)) return null;
     if (this.memory) return this.memory.get(id) ?? null;
     return await readFile(this.path(id)).catch(missing) ?? null;
+  }
+
+  // A second file with the same bytes, copied by the system without passing through this process's memory; false when
+  // there is no plain file to copy. A link is not copied through (it is looked at first), and the copy only ever makes a
+  // new file, removed again if the copying fails.
+  async copy(from, to) {
+    if (this.memory) {
+      const bytes = this.memory.get(from);
+      if (bytes) this.memory.set(checked(to), bytes);
+      return !!bytes;
+    }
+    if (await this.size(from) === null) return false;
+    return copyFile(this.path(from), this.path(to), constants.COPYFILE_EXCL).then(() => true, (error) => missing(error) ?? false);
   }
 
   // The size of a plain file, or null. Nothing is opened, and a link is looked at, not followed.
