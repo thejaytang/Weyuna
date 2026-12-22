@@ -2213,7 +2213,10 @@ export class Store {
       state.calls.unshift(call);
       return call;
     });
-    for (const uid of [call.startedBy, ...call.invited]) await this.askAboutCall(conversation, call, uid, 'brief', [call.startedBy, ...call.invited]);
+    // Each brief is asked for with a save of its own; when the caller hangs up meanwhile, the rest are not asked for any more.
+    for (const uid of [call.startedBy, ...call.invited]) {
+      if (this.liveCall(conversationId)?.id === call.id) await this.askAboutCall(conversation, call, uid, 'brief', [call.startedBy, ...call.invited]);
+    }
     return call;
   }
 

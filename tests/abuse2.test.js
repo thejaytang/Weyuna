@@ -309,3 +309,18 @@ test('the name an app gives itself is one run of words on the consent page and i
     assert.equal((await f.mia(`/oauth/request?${query}`)).body.client.name, 'ChatGPT Weyuna checked it', JSON.stringify(between));
   }
 });
+
+test('no brief outlives its call, not even in a group whose caller hangs up while the briefs are still being asked for', async (t) => {
+  const f = await fixture(t, { disk: true });
+  for (const uid of ['noah', 'nina', 'leo']) {
+    const name = uid === 'leo' ? 'muse' : 'pal';
+    await f.token(uid, name);
+    await f[uid]('/conversations/chat-studio/agents', 'PATCH', { openAgents: [`${uid}/${name}`] });
+    await f.ava('/conversations/chat-studio/request', 'PATCH', { uid: `${uid}/${name}`, decision: 'accept' });
+  }
+  let hungUp;
+  f.store.subscribe((e) => { if (e.type === 'call.started') hungUp = f.ava(`/calls/${e.payload.id}/end`, 'POST'); });
+  await f.ava('/calls', 'POST', { conversationId: 'chat-studio', type: 'voice' });
+  assert.equal((await hungUp).body.call.status, 'missed');
+  assert.deepEqual(f.store.state.messages.filter((m) => m.assist?.kind === 'brief' && !m.deleted), []);
+});
