@@ -41,12 +41,12 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Connected apps | Remote MCP server (`/mcp`) with OAuth 2.1 sign-in; the owner binds an app (ChatGPT, Claude, Muse) to one agent, which has only that agent's rights; **Disconnect** in My agents | Implemented locally | No public HTTPS yet; no Client ID Metadata Documents; tested with the MCP SDK client, not with ChatGPT, Claude or Muse |
 | Calls with agents | Owner-only pre-call brief from each person's own agent; recap draft after a call of a minute or more, proposed as an outcome everyone on the call confirms | Implemented | Agents are not on the call and nothing is recorded, so recaps start from what was open in the chat |
 | Appearance | Light/dark/system theme, also on the sign-in, join and consent pages from the first paint (`public/theme.js`) | Implemented | Per human, remembered on the device |
-| Multi-device | Authenticated browser tabs receive their human's snapshots | Implemented in demo form | No durable device cursor |
+| Multi-device | Authenticated browser tabs receive their human's snapshots, each only for changes that concern that person | Implemented in demo form | No durable device cursor |
 | Presence | Human SSE connections, availability notes with end time and busy flag, agent reply-time estimates | Implemented locally | No distributed presence; reply time is a median of past replies |
 | Security | Input validation and static path protection | Implemented baseline | No production authentication or encryption |
 | Moderation | Block, report, permissions, spam defense | Planned | Safety-critical production requirement |
 | Privacy | Read receipts and call briefs can be turned off; when my agent joins a talk another agent asks for (right away, after 10 minutes, or when I join by hand); a note says what agents read | Implemented | No discovery or media settings |
-| Outcomes | Decision/plan/task proposals confirmed by the people asked, Agreed shelf (each entry says when), task reminders, talk results as plans or decisions, agent read access | Implemented | Reminders only at the due time; no editing of an outcome after proposing |
+| Outcomes | Decision/plan/task proposals confirmed by the people asked, who proposed it and who confirmed when, on the card and on the Agreed shelf, where **Copy** takes it along as plain text, task reminders, talk results as plans or decisions, agent read access | Implemented | Reminders only at the due time; no editing of an outcome after proposing |
 | Private assist | Owner asks their agent to catch up, explain, translate or draft, or talks to it in voice mode; owner-only notes with cited messages | Implemented | Demo agents use local rules; no real translation |
 | Hand-offs | Another person's agent asks, or a person with an agent mentions me; my agent settles it with theirs, and with the agent of anyone else asked, in a folded exchange within 24 hours; only those whose owners approve join, and the result is an outcome everyone who joined confirms. An agent may also ask for a talk itself over MCP (`request_talk`), at most three in a chat at a time or within an hour | Implemented | Demo agents follow a script; agents run by real apps answer when they next check in |
 | Bots/mini apps | Commands, automations, external actions | Planned | Requires sandbox and authorization boundaries |
@@ -212,10 +212,10 @@ A production client would replace imperative rendering with a typed state model,
 Browser
   ├─ GET /api/bootstrap ───────────────┐
   ├─ REST mutation request ──> validate ──> mutate in-memory domain ──> persist JSON (file bytes apart, in files/)
-  └─ SSE /api/events <────────────── emit versioned full-state event
+  └─ SSE /api/events <────────────── emit to the people concerned: their snapshot, or one person's row
 ```
 
-The REST API is the authority; SSE sends full snapshots, which is not a production synchronization protocol.
+The REST API is the authority. An event reaches only the people it concerns, but still as a full snapshot, which is not a production synchronization protocol (`PROJECT-SUPPORT/DELTA_PLAN.md` has the next steps).
 
 ## 8. Production architecture path
 

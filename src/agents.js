@@ -82,7 +82,7 @@ function seedNegotiation(state) {
     summary, confirmedBy: ['leo'], at: ago(93), concludedBy: 'mia/dots', endedAt: ago(88), outcomeId: 'o-trip' }];
   // Leo already confirmed; the plan waits for Mia.
   c.outcomes = [{ id: 'o-trip', kind: 'plan', text: summary, sourceId: 'm-trip-ask', negotiationId: 'n-trip', proposedBy: 'mia/dots',
-    required: ['leo', 'mia'], confirmedBy: ['leo'], status: 'proposed', at: ago(88) }];
+    required: ['leo', 'mia'], confirmedBy: ['leo'], confirmedAt: { leo: ago(86) }, status: 'proposed', at: ago(88) }];
   Object.assign(c, { muted: false, unread: 2, preferences: { mia: { pinned: false, muted: false, archived: false, unread: 2, mentions: 0 } } });
 }
 
@@ -404,7 +404,7 @@ export async function concludeNegotiation(store, a, id, nid, input) {
     Object.assign(n, { parties: joined(store.state, n), approveAt: {} });
     const owners = [...new Set(n.parties.map((uid) => ownerOf(store.state, uid)))];
     const o = { id: randomUUID(), kind, text: n.summary, sourceId: n.topicId, negotiationId: n.id, proposedBy: a.uid,
-      required: owners, confirmedBy: [], status: 'proposed', at: n.endedAt };
+      required: owners, confirmedBy: [], confirmedAt: {}, status: 'proposed', at: n.endedAt };
     (c.outcomes ||= []).push(o);
     n.outcomeId = o.id;
     for (const member of c.memberIds) if (takesPart(store.state, n, member)) store.bump(c, member);

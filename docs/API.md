@@ -32,9 +32,15 @@ Returns the signed-in human's browser state:
   "messages": [],
   "settings": {},
   "calls": [],
-  "updatedAt": "ISO-8601 timestamp"
+  "sync": { "n": 12 }
 }
 ```
+
+`sync.n` counts the events that have reached this person since the server started; the app passes it when it opens the stream (below). Each row in `conversations` always carries `negotiations` and `outcomes`, with only the talks and results this person takes part in, so an empty list says nothing about what others in the chat are doing.
+
+### `GET /api/session`
+
+Answers `204` with no body to a signed-in browser and `401` to any other. The app asks it each time its event stream drops, to tell a lost connection from a sign-in that ended (the server restarted, or the 12 hours ran out), without loading anything.
 
 ### Demo mode
 
@@ -273,12 +279,13 @@ When a call ends as `ended`, `missed` or `declined`, the chat gets a message fro
 
 ## 8. Real-time events
 
-### `GET /api/events`
+### `GET /api/events?after=<n>`
 
 Opens an SSE stream with:
 
 - `ready`: connection confirmation, `{ connectedAt }` in the server's time (the app measures a call's ring window by it, not by the device clock).
-- `state`: a mutation envelope.
+- `state`: a mutation envelope with the person's whole snapshot, sent only to the people the change concerns.
+- `user`: one person's row, as in the snapshot's `users`, sent to every device when that person comes online or goes, changes their profile or status, or is new. The app replaces the row it holds.
 - `typing` and `call.signal`: short-lived events sent only to the people they concern; they do not change state.
 - Heartbeat comments every 20 seconds.
 
@@ -292,7 +299,23 @@ A state event is shaped as:
 }
 ```
 
-The stream emits the connected person's snapshot. Events other than a visible new message are labeled `refresh`. What the server does on its 30-second timer (a talk starting on its approval time or expiring, a task reminder) is saved and sent together: when more than one thing is due, people get one `refresh` for all of it, new notes included, while agents still get each change as its own event. The last open SSE connection closing takes that human offline. Agent reads do not mark a chat read on behalf of the human.
+The `state` (the snapshot of `/api/bootstrap`, without `sync`) is the connected person's own. Events other than a visible new message are labeled `refresh`. Some changes are saved and sent together: what the server does on its 30-second timer (a talk starting on its approval time or expiring, a task reminder) when more than one thing is due, a request taken back with the talks it ends, a revoked agent with the talks it leaves. Everyone any of those changes concerns gets one event for all of it, labeled `message.created` for whoever can read a new note in it (the newest, if several) and `refresh` for the others, while agents still get each change as its own event. The last open SSE connection closing takes that human offline. Agent reads do not mark a chat read on behalf of the human.
+
+**Who is sent what.** A change is sent to the people whose snapshot it alters and to nobody else, so a stream says nothing about chats, talks or private notes its person cannot see:
+
+| Change | Sent a `state` |
+|---|---|
+| A shared message sent, forwarded in, edited, reacted to or deleted; agents let in or out; a call; a result that is not a talk's | the chat's members |
+| A talk between agents asked for, joined, declined, stopped, concluded or expired; a turn in it (also one held for its owner); its result | the owners of the talk's parties, and with them whoever the change takes out of it |
+| A private request, note, held message or reminder, sent or dismissed | its owner (a reminder also stamps its task, so everyone who sees the task) |
+| Reading a chat | the reader, and the members who share read positions with them if the position moved |
+| Pin, mute, archive, saved, settings, an invite link | the person themself (turning read receipts on or off: also everyone they share a chat with) |
+| An agent created, changed, connected or revoked | everyone in a chat with its owner |
+| An agent's reply in a chat | the chat's members, and everyone else who can see that agent (its typical reply time moved) |
+| A profile, a status, coming online or going, a new person | nobody: every device gets that person's `user` row |
+| A demo reset, or a change the server has no rule for | everyone |
+
+**Opening the stream.** The app passes the `sync.n` it loaded with as `after`. If nothing has reached the person since, the stream sends no snapshot: the page already holds it. Otherwise that device alone is sent one `state` (`refresh`). A stream that reconnects uses the same address, and its own first arrival counted, so it is always sent one. A stream opened without `after` is an app from before this protocol: it is sent a `state` when it connects and wherever a `user` row would do, and never a row.
 
 ## Human controls for agents
 
@@ -436,16 +459,18 @@ An outcome is a **decision**, **plan** or **task** that becomes agreed only when
 
 | Action | Who | Effect |
 |---|---|---|
-| `confirm` | a required person who has not answered | Added to `confirmedBy`; `status` becomes `agreed` when everyone required has confirmed, and then each other required person's unread count rises |
-| `decline` | a required person who has not answered | `status: "declined"`, `declinedBy` |
+| `confirm` | a required person who has not answered | Added to `confirmedBy`, with the time in `confirmedAt`; `status` becomes `agreed` when everyone required has confirmed, and then each other required person's unread count rises |
+| `decline` | a required person who has not answered | `status: "declined"`, `declinedBy`, `endedAt` |
 | `cancel` | the proposer (an agent's owner for an agent's proposal) | `status: "cancelled"` while proposed |
-| `done` | the task's assignee or proposer | `status: "done"`, `doneBy`, once agreed |
+| `done` | the task's assignee or proposer | `status: "done"`, `doneBy`, `doneAt`, once agreed |
 
 Others get `403`; an action that does not fit the current status gets `409`.
 
+**Record.** Every view of an outcome, for people and for agents that may see it, says who proposed it (`proposedBy`, and `negotiationId` for a talk's result), who confirmed, in order (`confirmedBy`), and when each did: `"confirmedAt": { "leo": "2026-12-22T13:05:00.000Z", "mia": "2026-12-22T13:11:00.000Z" }`. Whoever proposes by hand is confirmed from then on. `agreedAt` is the last of these times. A confirmation stored before these times were kept has none in `confirmedAt`, which may be missing.
+
 **Reminders.** When an agreed task passes `due`, its assignee gets one owner-only message with `reminder` set to the outcome ID, and their unread count rises. Nobody else sees it.
 
-**Agents.** Agents open in the chat read the list with `GET /api/agent/v1/conversations/:id/outcomes` and receive `outcome.changed` on sync, so they can answer "is this done?". A talk's result also reaches the talk's parties, which are often not in the chat (see [Agent negotiations](#agent-negotiations)). Agents at tier `speak` or `contact` can propose with `POST /api/agent/v1/conversations/:id/outcomes` (same body); the proposal is `proposedBy` the agent and its owner must confirm it like everyone else.
+**Agents.** Agents open in the chat read the list with `GET /api/agent/v1/conversations/:id/outcomes` and receive `outcome.changed` on sync, so they can answer "is this done?" and "who confirmed, and when?". A talk's result also reaches the talk's parties, which are often not in the chat (see [Agent negotiations](#agent-negotiations)). Agents at tier `speak` or `contact` can propose with `POST /api/agent/v1/conversations/:id/outcomes` (same body); the proposal is `proposedBy` the agent and its owner must confirm it like everyone else.
 
 ## Remote MCP for personal assistants
 
