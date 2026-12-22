@@ -690,6 +690,8 @@ export class Store {
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typicalReply(s, a.uid),
+        // tokenUsedAt is there only when the agent has a token of its own (one its owner copied): null until it is first used.
+        ...(a.ownerUid === uid && a.hash ? { tokenUsedAt: a.tokenUsedAt ?? null } : {}),
         ...(a.ownerUid === uid ? { connections: connectionsOf(s, a.uid), links: (s.invites || []).filter((v) => v.ask?.agentUid === a.uid && Date.parse(v.expiresAt) > Date.now())
           .map((v) => ({ id: v.hash, text: v.ask.text, expiresAt: v.expiresAt })) } : {}),
       })),

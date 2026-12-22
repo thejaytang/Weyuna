@@ -125,7 +125,7 @@ export async function decide(store, owner, input, origin) {
   const r = authorizeRequest(store, input.query, origin);
   if (r.error) return { redirect: r.error };
   if (input.approve !== true) return { redirect: r.back({ error: 'access_denied' }) };
-  const uid = input.name != null ? (await manageAgent(store, owner, { action: 'create', name: input.name })).uid : input.agentUid;
+  const uid = input.name != null ? (await manageAgent(store, owner, { action: 'create', name: input.name }, { token: false })).uid : input.agentUid;
   const a = store.state.agents.find((v) => v.uid === uid && v.ownerUid === owner && !v.revoked);
   if (!a) throw new HttpError(400, 'Choose one of your agents');
   // A real assistant now speaks for this agent, so its scripted demo replies stop (as when a token is rotated).
@@ -167,7 +167,7 @@ export async function token(store, body, authorization, origin) {
   const access = secret(), refresh = secret(), grantedAt = used?.grantedAt ?? new Date(now).toISOString();
   const issue = () => {
     g.tokens = g.tokens.filter((t) => t !== used && Date.parse(t.expiresAt) > now);
-    const base = { agentUid, clientId: client.client_id, grantedAt };
+    const base = { agentUid, clientId: client.client_id, grantedAt, usedAt: new Date(now).toISOString() };
     g.tokens.push({ ...base, kind: 'access', hash: digest(access), expiresAt: new Date(now + ACCESS_TTL).toISOString() },
       { ...base, kind: 'refresh', hash: digest(refresh), expiresAt: new Date(now + REFRESH_TTL).toISOString() });
     return {};
@@ -181,9 +181,10 @@ export async function token(store, body, authorization, origin) {
   return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL / 1000, refresh_token: refresh, scope: SCOPE };
 }
 
-// The assistants connected to each agent, for its owner.
+// The assistants connected to each agent, for its owner, with when each last used its connection (a call, or renewing it).
 export const connectionsOf = (s, uid) => [...new Map((s.oauth?.tokens || []).filter((t) => t.agentUid === uid && t.kind === 'refresh' &&
   Date.parse(t.expiresAt) > Date.now()).map((t) => [t.clientId, { clientId: t.clientId, since: t.grantedAt,
+  usedAt: s.oauth.tokens.filter((v) => v.agentUid === uid && v.clientId === t.clientId && v.usedAt).map((v) => v.usedAt).sort().at(-1) ?? null,
   name: s.oauth.clients.find((c) => c.client_id === t.clientId)?.client_name ?? 'Removed client' }])).values()];
 
 // --- MCP ---------------------------------------------------------------------------------------------------------

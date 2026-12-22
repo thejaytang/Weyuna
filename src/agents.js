@@ -113,22 +113,28 @@ export function authenticate(store, authorization) {
   const grant = hash && store.state.oauth?.tokens.find((t) => t.hash === hash && t.kind === 'access' && Date.parse(t.expiresAt) > Date.now());
   const a = hash && store.state.agents.find((v) => !v.revoked && (grant ? v.uid === grant.agentUid : v.hash === hash));
   if (!a) throw new HttpError(401, 'Valid agent token required');
+  // When each credential was last used, so its owner can tell a key still in use from one long forgotten (My agents). Noted
+  // in memory and saved with the next change: a save here would be one for every poll.
+  const at = new Date().toISOString();
+  if (grant) grant.usedAt = at; else a.tokenUsedAt = at;
   return a;
 }
 
-export async function manageAgent(store, owner, body) {
+// A token is made for an agent its owner adds by hand, to paste into a client of their own. An agent made while connecting an
+// app (OAuth) gets none: the app holds short-lived tokens of its own, and nobody should hold a key that never expires unasked.
+export async function manageAgent(store, owner, body, { token: withToken = true } = {}) {
   if (body.action === 'create') {
     if (typeof body.name !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(body.name)) {
       throw new HttpError(400, 'Use 1-32 lowercase letters, digits, hyphens or underscores');
     }
     const uid = `${owner}/${body.name}`;
     if (store.state.agents.some((a) => a.uid === uid)) throw new HttpError(409, 'Agent UID already exists');
-    const token = secret();
+    const token = withToken ? secret() : null;
     await store.commit('agent.changed', (s) => {
-      s.agents.push({ uid, name: body.name, ownerUid: owner, hash: digest(token), revoked: false });
+      s.agents.push({ uid, name: body.name, ownerUid: owner, ...(token ? { hash: digest(token) } : {}), revoked: false });
       return { uid };
     });
-    return { uid, token };
+    return token ? { uid, token } : { uid };
   }
   const a = store.state.agents.find((v) => v.uid === body.uid && v.ownerUid === owner);
   if (!a || a.revoked) throw new HttpError(404, 'Active owned agent not found');
@@ -137,12 +143,13 @@ export async function manageAgent(store, owner, body) {
   const token = body.action === 'rotate' ? secret() : null;
   await store.commitAll((change) => {
     change('agent.changed', (s) => {
-      if (token) { a.hash = digest(token); a.demo = false; }
+      if (token) { a.hash = digest(token); a.demo = false; delete a.tokenUsedAt; }
       if (body.action === 'delegate') s.delegates[owner] = a.uid;
       if (body.action === 'tier') a.tier = body.tier;
       if (body.action === 'revoke') {
         a.revoked = true;
         delete a.hash;
+        delete a.tokenUsedAt;
         for (const c of s.conversations) c.openAgents = c.openAgents?.filter((v) => v !== a.uid) || [];
       }
       if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
