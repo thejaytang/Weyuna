@@ -681,7 +681,7 @@ export class Store {
     // Agents I may meet: senders I can read, agents open in my chats, and the parties of talks I take part in.
     const used = new Set([...messages.map((m) => m.senderId), ...conversations.flatMap((c) => [...(c.openAgents || []),
       ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties)])]);
-    return clone({ version: s.version, currentUserId: uid, updatedAt: s.updatedAt,
+    return clone({ version: s.version, currentUserId: uid,
       users: s.users.map(({ keyHash, ...u }) => ({ ...u, status: this.statusOf(u.id), simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id), lastSeen: this.isOnline(u.id) ? 'online' : 'offline' })),
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
