@@ -479,7 +479,7 @@ function systemLine(message) {
 function previewForMessage(message) {
   if (message.system) return systemLine(message);
   if (message.deleted) return message.retractedBy ? t('Retracted by {name}', { name: userById(message.retractedBy)?.name || message.retractedBy }) : t('Message deleted');
-  if (message.call) return callLabel(message.call);
+  if (message.call) return callLabel(message.call, message.senderId);
   if (message.text) return message.text;
   const attachment = message.attachments?.[0];
   if (attachment?.type?.startsWith('image/')) return t('Photo');
@@ -523,7 +523,7 @@ function renderConversationRow(conversation, hit) {
   const talk = !hit && !active && !waiting && !joins && talkWaitingOnMe(conversation);
   // A talk that started without me still waits on me to join late; the row says so, as its card does, not that it is only asked for.
   const decision = waiting ? waitingTitle(waiting) : joins ? t('{name} wants to join', { name: agentLabel(joins.uid) }) : !talk ? '' : talk.status === 'open'
-    ? t('{names} not joined yet', { names: andNames(talk.parties.filter((uid) => uid.split('/')[0] === app.data.currentUserId).map(agentLabel)) })
+    ? t('{names} can still join', { names: andNames(talk.parties.filter((uid) => uid.split('/')[0] === app.data.currentUserId).map(agentLabel)) })
     : talkRequest(talk);
   // Next, what I left unsent there, marked so it cannot be read as a message someone sent.
   const draft = !hit && !active && !decision && draftsFor().get(conversation.id);
@@ -1029,8 +1029,10 @@ function renderReminder(m) {
   </div>`;
 }
 
-function callLabel(call) {
+function callLabel(call, caller) {
   const kind = call.type === 'video' ? 'video' : 'voice';
+  // Whoever called missed and declined nothing: for them it is what the other side did.
+  if (call.status !== 'ended' && caller === app.data.currentUserId) return t(call.status === 'declined' ? 'Call declined' : 'No answer');
   if (call.status !== 'ended') return t(`${call.status === 'declined' ? 'Declined' : 'Missed'} ${kind} call`);
   return t(kind === 'video' ? 'Video call · {duration}' : 'Voice call · {duration}', { duration: formatDuration(call.seconds || 0) });
 }
@@ -1046,7 +1048,7 @@ function renderCallLine(m) {
   const me = app.data.currentUserId, recap = m.call.status === 'ended' && m.call.participants.includes(me) &&
     !(conversationById(m.conversationId)?.outcomes || []).some((o) => o.sourceId === m.id && ['proposed', 'agreed', 'done'].includes(o.status));
   return `<div class="call-line is-${m.call.status}" id="message-${escapeHtml(m.id)}">${icon(m.call.type === 'video' ? 'video' : 'phone')}
-    <span>${escapeHtml(callLabel(m.call))}</span><time>${escapeHtml(formatTime(m.createdAt))}</time>
+    <span>${escapeHtml(callLabel(m.call, m.senderId))}</span><time>${escapeHtml(formatTime(m.createdAt))}</time>
     ${recap ? `<button class="text-button" data-propose-recap="${escapeHtml(m.id)}">${t('Propose recap')}</button>` : ''}
   </div>`;
 }
@@ -1238,7 +1240,7 @@ function renderMessage(message, previousMessage) {
       <div class="message-body-wrap">
         ${isNewGroup || who.role ? `<div class="message-author">${sender?.type === 'agent' ? `<button class="author-link" data-agent-profile="${escapeHtml(sender.id)}">${escapeHtml(who.name)}</button>` : `<strong>${escapeHtml(who.name)}</strong>`}
           ${who.role ? `<span class="agent-tag">${escapeHtml(who.role)}</span>` : ''}
-          ${who.delegated ? `<small>${t("Away delegate")}</small>` : ''}</div>` : ''}
+          ${who.delegated ? `<small>${t('Answers while away')}</small>` : ''}</div>` : ''}
         <div class="message-bubble${message.deleted ? ' is-deleted' : ''}">
           ${priv ? `<span class="private-label">${icon('lock')}${t(held ? 'Waiting for your approval' : 'Only you can see this')}</span>` : ''}
           ${forwardedMarkup}
@@ -1370,8 +1372,12 @@ function renderNegotiation(c, n) {
     n.stoppedBy && t('{name} left', { name: personName(n.stoppedBy) })].filter(Boolean).join(' · ') : '';
   const toJoin = invited.length && joined.every((uid) => exchange.some((m) => m.senderId === uid));
   const soon = starter && n.deadline && Date.parse(n.deadline) - Date.now() < 36e5;
-  const state = n.status === 'pending' ? [startsAt ? (comers.length > 1 ? t('{names} join {time}', when()) : t('{names} joins {time}', when()))
-      : waitFor.length && t('Waiting for {name}', { name: and(waitFor.map(personName), 'disjunction') }), declined].filter(Boolean).join(' · ')
+  // Whoever a timer joins is told that doing nothing is a yes; whoever must answer by hand is named beside the time.
+  const mineJoins = startsAt && missing.includes(me) && n.approveAt?.[me] <= startsAt, byHand = waitFor.filter((o) => !n.approveAt?.[o]);
+  const state = n.status === 'pending' ? [startsAt && t(mineJoins ? (comers.length > 1 ? '{names} join {time} unless you decline' : '{names} joins {time} unless you decline')
+        : comers.length > 1 ? '{names} join {time}' : '{names} joins {time}', when()),
+      startsAt ? byHand.length && t('Waiting for {name}', { name: and(byHand.map(personName)) })
+        : waitFor.length && t('Waiting for {name}', { name: and(waitFor.map(personName), 'disjunction') }), declined].filter(Boolean).join(' · ')
     : n.status === 'declined' ? (n.declinedBy === me ? t('Declined by you') : t('Declined by {name}', { name: personName(n.declinedBy) }))
     // While something an agent wrote waits for its owner's approval, the talk waits for that person, not for an agent's turn.
     : n.status === 'open' ? [n.heldFor?.includes(me) ? t('Waiting for your approval') : n.heldFor ? t('Waiting for {name}', { name: and(n.heldFor.map(personName)) })
@@ -2212,7 +2218,7 @@ function renderDirectory() {
     ${activeStatus(selected) ? `<p class="profile-status">${escapeHtml(statusText(activeStatus(selected)))}</p>` : ''}
     <p class="profile-bio">${escapeHtml(selected.bio)}</p>
     ${theirAgents.length ? `<section class="profile-agents"><h3>${t('Agents')}</h3>${theirAgents.map((a) => `<button class="agent-row" data-agent-profile="${escapeHtml(a.uid)}">
-      <strong>${escapeHtml(agentLabel(a.uid))}</strong>${a.delegate || replySpeed(a) ? `<small>${escapeHtml([a.delegate && t('Away delegate'), replySpeed(a)].filter(Boolean).join(' · '))}</small>` : ''}</button>`).join('')}</section>` : ''}
+      <strong>${escapeHtml(agentLabel(a.uid))}</strong>${a.delegate || replySpeed(a) ? `<small>${escapeHtml([a.delegate && t('Answers while away'), replySpeed(a)].filter(Boolean).join(' · '))}</small>` : ''}</button>`).join('')}</section>` : ''}
     <button class="primary-button" data-start-direct="${escapeHtml(selected.id)}">${icon('chat')} ${t("Send message")}</button></article>` :
     `<div class="conversation-empty">${icon('users')}<strong>${t("Select a contact")}</strong></div>`;
   // Keep the focused row and scroll position across unrelated SSE refreshes.
@@ -2245,7 +2251,7 @@ function openCalls() {
                     ${avatarMarkup(view)}
                     <span class="call-log-copy">
                       <strong>${escapeHtml(view.title)}</strong>
-                      <small>${escapeHtml(callLabel({ ...call, seconds: call.connectedAt ? (Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000 : 0 }))} · ${escapeHtml(formatListTime(call.startedAt))}</small>
+                      <small>${escapeHtml(callLabel({ ...call, seconds: call.connectedAt ? (Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000 : 0 }, call.startedBy))} · ${escapeHtml(formatListTime(call.startedAt))}</small>
                     </span>
                     <button class="icon-button small" data-call-conversation="${escapeHtml(conversation.id)}" data-call-type="${call.type}" aria-label="${escapeHtml([t('Call again'), t(call.type === 'video' ? 'Video call' : 'Voice call'), view.title].join(' · '))}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>
                   </div>`;
@@ -2301,7 +2307,8 @@ function openSettings() {
       <button class="secondary-button" data-dialog-action="edit-profile">${t("Edit")}</button>
     </div>
     <button class="setting-row status-row" type="button" data-dialog-action="status">${icon('smile')}
-      <span class="setting-copy"><strong>${t('Status')}</strong><small>${escapeHtml(statusText(activeStatus(user)) || t('Let people know when you are busy'))}</small></span></button>
+      <span class="setting-copy"><strong>${t('Status')}</strong><small>${escapeHtml([statusText(activeStatus(user)) || t('Let people know when you are busy'),
+        activeStatus(user)?.busy && app.data.delegate && t('{name} answers for you', { name: agentLabel(app.data.delegate) })].filter(Boolean).join(' · '))}</small></span></button>
     <button class="setting-row status-row" type="button" data-my-agents>${icon('sparkles')}
       <span class="setting-copy"><strong>${t('My agents')}</strong></span></button>
     <button class="setting-row status-row" type="button" data-dialog-action="calls">${icon('phone')}<span class="setting-copy"><strong>${t('Recent calls')}</strong></span></button>
@@ -2427,10 +2434,12 @@ function notifyWaiting(before, confirmed) {
   if (!notifying()) return;
   for (const c of app.data.conversations) {
     if (c.muted || (!document.hidden && document.hasFocus() && chatOnScreen(c.id))) continue;
-    const waiting = waitingOnMe(c), settled = (c.outcomes || []).filter((o) => o.status === 'agreed' && confirmed.has(o.id));
+    const waiting = waitingOnMe(c), settled = (c.outcomes || []).filter((o) => o.status === 'agreed' && confirmed.has(o.id)),
+      declined = (c.outcomes || []).find((o) => o.status === 'declined' && confirmed.has(o.id));
     const talk = c.negotiations?.find((n) => asksMe(c).includes(n.id) && !before.has(n.id));
     if (waiting.some((o) => !before.has(o.id))) showNotification(c, waitingTitle(waiting.length));
     else if (talk) showNotification(c, talkRequest(talk));
+    else if (declined) showNotification(c, t('Declined by {name}: {text}', { name: personName(declined.declinedBy), text: declined.text }));
     else if (settled.length) showNotification(c, settled.length > 1 ? t('Agreed ({count})', { count: settled.length }) : t('Agreed: {text}', { text: settled[0].text }));
   }
 }
@@ -2534,8 +2543,8 @@ function openStatusEditor() {
     <form id="status-form" class="outcome-form">
       <label>${t('Status')}<input class="form-input" name="text" maxlength="80" required value="${escapeHtml(st?.text || '')}" placeholder="${escapeHtml(t('In calls'))}"></label>
       <label>${t('Clear after')}<select class="form-input" name="clear">
-        ${[['', 'Do not clear'], ['60', '1 hour'], ['240', '4 hours'], ['today', 'Today']].map(([v, label]) => `<option value="${v}">${t(label)}</option>`).join('')}</select></label>
-      ${delegate ? `<label class="agent-choice"><input type="checkbox" name="busy" ${st?.busy ?? true ? 'checked' : ''}> ${escapeHtml(t('Busy: let {uid} answer questions while this is set', { uid: agentLabel(delegate.uid) }))}</label>` : ''}
+        ${[['', 'Do not clear'], ['60', '1 hour'], ['240', '4 hours'], ['today', 'Today']].map(([v, label]) => `<option value="${v}"${v === (st && !st.until ? '' : 'today') ? ' selected' : ''}>${t(label)}</option>`).join('')}</select></label>
+      ${delegate ? `<label class="agent-choice"><input type="checkbox" name="busy" ${st?.busy ?? true ? 'checked' : ''}> ${escapeHtml(t('Busy: {uid} answers direct chats while this is set', { uid: agentLabel(delegate.uid) }))}</label>` : ''}
       <div class="dialog-actions">${st ? `<button type="button" class="secondary-button" data-dialog-action="clear-status">${t('Clear status')}</button>` : ''}
       <button class="primary-button" type="submit">${t('Save')}</button></div>
     </form>`);
@@ -2958,7 +2967,7 @@ function openMyAgents() {
     <button class="primary-button" type="submit">${t("Add agent")}</button></form>
     ${recent.length ? `<h3>${t("Recent activity")}</h3>` : ''}${recent.map((m) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}">
       <strong>${escapeHtml(agentLabel(m.senderId))} → ${escapeHtml(conversationView(conversationById(m.conversationId)).title)}</strong>
-      <small>${escapeHtml(formatFullDate(m.createdAt))}${messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' ? ' · ' + t('Away delegate') : ''}</small>
+      <small>${escapeHtml(formatFullDate(m.createdAt))}${messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' ? ' · ' + t('Answers while away') : ''}</small>
       <p>${m.deleted ? escapeHtml(m.retractedBy ? t('Retracted by {name}', { name: t('You') }) : t('This message was deleted')) : escapeHtml(m.text)}</p>
       <div class="agent-controls"><button class="text-button" data-open-message="${escapeHtml(m.id)}">${t("Open")}</button>
       ${m.deleted ? '' : `<button class="text-button" data-retract="${escapeHtml(m.id)}">${t("Retract")}</button>`}</div></section>`).join('')}`);

@@ -149,19 +149,19 @@ A fourth walk, over what the third did not cover, as Mia, Leo, Ava and Sora in b
 |---|---|---|---|
 | 1 | A result someone declines | Whoever confirmed before is told nothing: no unread mark, no change in the list, no notification. They believe it is settled. | open: clear |
 | 2 | Asked into a talk, never answered | When the others conclude, the card goes and "Leo's muse is asking you · Hand off to kit" comes back; tapping it opens a second talk on the settled request. | open: the offer is clear; telling them it was settled is the owner's |
-| 3 | Busy status | "Clear after" starts on "Do not clear", and once saved nothing on the person's own screen says their agent is answering for them; it went on answering after they were back. | open: clear |
+| 3 | Busy status | "Clear after" starts on "Do not clear", and once saved nothing on the person's own screen says their agent is answering for them; it went on answering after they were back. | fixed, round 275 |
 | 4 | Propose recap | With nothing open going in, the form is prefilled with "Call with Ava Chen and Mia Laurent, 3 min." as a decision; one tap sends it. | open: clear |
-| 5 | Incoming call on the phone | With the agent's brief shown, Accept and Decline are squashed (37 px wide). | open: clear |
+| 5 | Incoming call on the phone | With the agent's brief shown, Accept and Decline are squashed (37 px wide). | fixed, round 276 |
 | 6 | Missed and declined calls | Each leaves its brief in the chat ("about to call"), above the line that says it was missed. | open: clear, a removal |
-| 7 | A talk joined by its timer | "muse joins at 12:30 PM" does not say that doing nothing means joining; in Chinese it reads as "joined at 12:30". The list row says nothing while the time runs. | open: wording clear; the row is the owner's |
-| 8 | "Declined by …" | The faintest text on the card (contrast 2.3:1). | open: clear, a removal |
+| 7 | A talk joined by its timer | "muse joins at 12:30 PM" does not say that doing nothing means joining; in Chinese it reads as "joined at 12:30". The list row says nothing while the time runs. | wording fixed, round 274; the row is the owner's |
+| 8 | "Declined by …" | The faintest text on the card (contrast 2.3:1). | fixed, round 276 |
 | 9 | Handing off to three | The card names only who joins by the timer, not who must answer by hand; once settled it does not say that the third never joined. | open: clear |
-| 10 | "kit not joined yet" in the list | Reads as a fault, not as a question. | open: taste |
-| 11 | Calls I made | The caller reads "Missed voice call" and "Declined voice call". | open: clear |
-| 12 | English names for answering while away | "Use when away", "answers for now", "Away delegate", "is away right now". | open: taste |
-| 13 | "Busy: let dots answer questions while this is set" | True only in direct chats; groups need the owner's switch. | open: clear, wording |
+| 10 | "kit not joined yet" in the list | Reads as a fault, not as a question. | fixed, round 274 |
+| 11 | Calls I made | The caller reads "Missed voice call" and "Declined voice call". | fixed, round 276 |
+| 12 | English names for answering while away | "Use when away", "answers for now", "Away delegate", "is away right now". | "Away delegate" is gone, round 275 |
+| 13 | "Busy: let dots answer questions while this is set" | True only in direct chats; groups need the owner's switch. | fixed, round 275 |
 | 14 | The strip on the phone | With "Catch up on n new" shown, Change falls alone onto a second row. | open: taste |
-| 15 | Incoming call, dark | The sheet has no edge. | open: taste |
+| 15 | Incoming call, dark | The sheet has no edge. | fixed, round 276 |
 
 Worked well: coming back after two days (what needs me stands apart in ten seconds); the held turn and the consent page in both themes; joining a group call or a talk late.
 
