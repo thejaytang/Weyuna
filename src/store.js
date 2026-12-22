@@ -655,6 +655,16 @@ export class Store {
     return file;
   }
 
+  // Gives a place among the person's ten back at once, without waiting the hour. Only their own upload that still waits, in
+  // the chat it was made for: a file a message carries is no longer in `pending`, so it cannot be removed here.
+  async dropUpload(conversationId, id) {
+    this.getConversation(conversationId);
+    const p = this.pending.get(id);
+    if (p?.uid !== this.viewer || p.conversationId !== conversationId) return;
+    this.pending.delete(id);
+    await this.files.remove(id);
+  }
+
   // One attachment, for someone who may read its message; anything else is the same 404. Nothing is opened here: `size` is
   // the file's own, whatever the message says, and `read(start, end)` opens the file once there are bytes to send, for a
   // stream of them, or null if the file has gone or changed since.
