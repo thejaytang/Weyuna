@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { Readable, pipeline } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store, HttpError } from './src/store.js';
 import { INLINE, MAX_FILE } from './src/files.js';
@@ -71,7 +72,7 @@ async function readJson(request, maxBytes = 5_000_000) {
 
 // An attachment, for someone the store let read it. Its type is the server's own; only images, audio and video are shown in
 // the page, the rest only downloads, and nothing in a file can run as a page even when opened directly.
-function serveFile(request, response, { attachment, bytes }) {
+async function serveFile(request, response, { attachment, size, read }) {
   const inline = INLINE.has(attachment.type), etag = `"${attachment.id}"`;
   // A name that came in JSON can hold half a surrogate pair, which cannot be encoded; it is served with a replacement character.
   const name = encodeURIComponent(String(attachment.name).toWellFormed()).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
@@ -85,19 +86,24 @@ function serveFile(request, response, { attachment, bytes }) {
   }
   headers['content-type'] = inline ? attachment.type : 'application/octet-stream';
   // One range is enough for media players (Safari asks for one before it plays); several are answered whole.
-  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range || ''), size = bytes.length;
-  if (range && (range[1] || range[2])) {
-    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
-    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
-    if (start > end) {
-      response.writeHead(416, { ...headers, 'content-range': `bytes */${size}` });
-      return response.end();
-    }
-    response.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': end - start + 1 });
-    return response.end(bytes.subarray(start, end + 1));
+  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range || ''), part = !!range && !!(range[1] || range[2]);
+  const start = !part ? 0 : range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+  const end = part && range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  if (part && start > end) {
+    response.writeHead(416, { ...headers, 'content-range': `bytes */${size}` });
+    return response.end();
   }
-  response.writeHead(200, { ...headers, 'content-length': size });
-  response.end(bytes);
+  // The file is opened only now that there are bytes to send, and before the status goes out: a file deleted since the
+  // access check is still the plain 404.
+  const bytes = size ? await read(start, end) : Readable.from([]);
+  if (!bytes) throw new HttpError(404, 'File not found');
+  response.writeHead(part ? 206 : 200, { ...headers, ...(part && { 'content-range': `bytes ${start}-${end}/${size}` }), 'content-length': end - start + 1 });
+  // Sent as it is read, so a reader who stalls holds a descriptor and one piece, not the file. However the sending ends
+  // (the reader hangs up, the file is removed, a read fails), the file is closed, and an answer cut short closes its
+  // connection, so nobody takes part of a file for the whole of it.
+  pipeline(bytes, response, (error) => {
+    if (error && error.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('Could not finish sending a file:', error);
+  });
 }
 
 const decoded = (value) => {

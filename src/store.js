@@ -622,9 +622,9 @@ export class Store {
     return file;
   }
 
-  // The bytes of one attachment, for someone who may read its message; anything else is the same 404.
-  // shortcut: the whole file (at most 10 MB) is read into memory for each request, a range included; stream it from disk
-  // when files grow or many people play the same video at once.
+  // One attachment, for someone who may read its message; anything else is the same 404. Nothing is opened here: `size` is
+  // the file's own, whatever the message says, and `read(start, end)` opens the file once there are bytes to send, for a
+  // stream of them, or null if the file has gone or changed since.
   async fileFor(messageId, fileId) {
     let message;
     try {
@@ -633,9 +633,9 @@ export class Store {
       message = null;
     }
     const attachment = !message?.deleted && message?.attachments?.find((a) => a.stored && a.id === fileId);
-    const bytes = attachment && await this.files.get(fileId);
-    if (!bytes) throw new HttpError(404, 'File not found');
-    return { attachment, bytes };
+    const size = attachment ? await this.files.size(fileId) : null;
+    if (size === null) throw new HttpError(404, 'File not found');
+    return { attachment, size, read: (start, end) => this.files.read(fileId, size, start, end) };
   }
 
   humanConversation(c, uid = this.viewer) {

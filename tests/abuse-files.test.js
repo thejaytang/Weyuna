@@ -6,6 +6,7 @@ import { request } from 'node:http';
 import { lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buffer } from 'node:stream/consumers';
 import { Store } from '../src/store.js';
 import { FILE_ID, INLINE } from '../src/files.js';
 import { createApp } from '../server.js';
@@ -394,7 +395,8 @@ test('a saved data URL of markup becomes a download at start-up, whatever type t
     { id: ID3, name: 'photo.png', type: 'image/png', size: 1, url: `data:image/png;base64,${Buffer.from(html).toString('base64')}` }]));
   assert.deepEqual(c.attachments('m-markup').map((a) => [a.type, a.size, a.stored, a.url]),
     [['application/octet-stream', svg.length, true, undefined], ['application/octet-stream', html.length, true, undefined], ['application/octet-stream', html.length, true, undefined]]);
-  assert.deepEqual((await c.as('ava', () => c.store.fileFor('m-markup', ID2))).bytes.toString(), html);
+  const served = await c.as('ava', () => c.store.fileFor('m-markup', ID2));
+  assert.deepEqual((await buffer(await served.read(0, served.size - 1))).toString(), html);
   await c.untouched();
 });
 
