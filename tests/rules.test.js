@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { delta } from '../src/agents.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
 
@@ -123,4 +124,84 @@ test("a hand-off stays the person's when the asker steps out of it, and a talk s
   assert.deepEqual([f.store.talksAskedBy(f.chat(), 'mia'), f.store.talksAskedBy(f.chat(), 'mia/dots')], [2, 1]);
   assert.equal((await f.handOff('mia', more.id, 'mia/dots')).status, 201);
   assert.equal((await f.handOff('mia', 'm-trip-pay', 'mia/dots')).status, 429);
+});
+
+const revoke = (f, owner, uid) => f[owner]('/agents', 'POST', { action: 'revoke', uid });
+const turn = async (f, secret, nid, text) => (await f.agent(secret)('/conversations/chat-trip/messages', 'POST', { text, clientMessageId: text, negotiationId: nid })).status;
+const sees = async (f, who, trace) => JSON.stringify(await (await f[who]('/bootstrap')).json()).includes(trace);
+
+test('a revoked agent leaves a talk that goes on without it: its owner is out as if they had stopped or declined, and it is told nothing', async (t) => {
+  const f = await fixture(t), kit = await f.create('sora', 'kit');
+  await f.settings({ leo: 'now', mia: 'now', sora: 'now' });
+  const muse = await f.token('leo', 'leo/muse'), dots = await f.token('mia', 'mia/dots');
+  // Mia hands off Leo's request to her and Sora: all three agents join, and kit takes a turn.
+  const ask = await f.say('leo', 'Mia and Sora, who drives on Saturday?', ['mia', 'sora']);
+  const n = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
+  assert.deepEqual([n.status, n.parties, n.approvedBy.sort()], ['open', ['leo/muse', 'mia/dots', 'sora/kit'], ['leo', 'mia', 'sora']]);
+  assert.equal(await turn(f, kit, n.id, 'Sora can drive.'), 201);
+  const cursor = f.store.state.agentCursor, unread = f.unread('mia'), agent = f.store.state.agents.find((a) => a.uid === 'sora/kit');
+  assert.equal((await revoke(f, 'sora', 'sora/kit')).status, 200);
+  // The same as Sora stopping her side: it goes on between the other two, Mia, who handed it off, hears of it as unread, and
+  // Sora sees nothing more of it.
+  const live = f.talk(n.id);
+  assert.deepEqual([live.status, live.parties, live.approvedBy.sort(), live.stoppedBy, f.unread('mia')], ['open', ['leo/muse', 'mia/dots'], ['leo', 'mia'], 'sora', unread + 1]);
+  assert.ok(!(await sees(f, 'sora', n.id)) && await sees(f, 'mia', n.id));
+  assert.deepEqual([await turn(f, dots, n.id, 'Then Mia rides with Sora.'), await turn(f, kit, n.id, 'Still here?')], [201, 401]);
+  // The others' agents are told who left. Nothing is addressed to kit after it was revoked, not even that it is out.
+  const told = (await (await f.agent(muse)(`/sync?cursor=u${cursor}`)).json()).events.find((e) => e.type === 'negotiation.changed');
+  assert.deepEqual([told.negotiation.parties.map((p) => p.uid), told.negotiation.stoppedBy], [['leo/muse', 'mia/dots'], 'sora']);
+  assert.ok(!f.store.state.agentJournal.some((e) => e.n > cursor && e.audience.includes('sora/kit')));
+  assert.deepEqual(delta(f.store, agent, cursor).events, []);
+
+  // Only invited when its agent is revoked: the same as a decline.
+  await f.create('sora', 'fox');
+  await f.settings({ sora: 'ask' });
+  const next = await f.say('leo', 'Mia and Sora, who cooks on Sunday?', ['mia', 'sora']);
+  const m = (await (await f.handOff('mia', next.id, 'mia/dots')).json()).negotiation;
+  assert.deepEqual([m.status, m.parties, m.approvedBy.sort()], ['open', ['leo/muse', 'mia/dots', 'sora/fox'], ['leo', 'mia']]);
+  assert.equal((await revoke(f, 'sora', 'sora/fox')).status, 200);
+  assert.deepEqual([f.talk(m.id).status, f.talk(m.id).parties, f.talk(m.id).declinedBy], ['open', ['leo/muse', 'mia/dots'], 'sora']);
+  assert.equal((await f.decide('sora', m.id, 'approve')).status, 404);
+});
+
+test('revoking an agent ends a talk nobody else could carry on, and one its owner asked for; a talk that already ended is left as it is', async (t) => {
+  const f = await fixture(t), kit = await f.create('sora', 'kit');
+  await f.settings({ leo: 'now', mia: 'now', sora: 'now' });
+  const dots = await f.token('mia', 'mia/dots');
+  // Two people: Mia hands off Sora's request. Without kit nobody is left for dots to talk to, so it ends at once and Mia hears of it.
+  const ask = await f.say('sora', 'Mia, do you have the map?', ['mia']);
+  const two = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
+  assert.deepEqual([two.status, two.parties], ['open', ['sora/kit', 'mia/dots']]);
+  const unread = f.unread('mia');
+  assert.equal((await revoke(f, 'sora', 'sora/kit')).status, 200);
+  assert.deepEqual([f.talk(two.id).status, f.talk(two.id).stoppedBy, !!f.talk(two.id).endedAt, f.unread('mia')], ['stopped', 'sora', true, unread + 1]);
+  assert.equal(await turn(f, dots, two.id, 'Hello?'), 409);
+  assert.equal(await turn(f, kit, two.id, 'Hello?'), 401);
+  // It does not wait for its deadline: a day later nothing has changed, and Mia gets no "not settled in time" note.
+  await f.store.expireNegotiations(Date.now() + 25 * HOUR);
+  assert.equal(f.talk(two.id).status, 'stopped');
+  assert.ok(!f.store.state.messages.some((v) => v.expired === two.id));
+
+  // Asked for before the agent was revoked, and due to open by timer: it never opens for an agent that cannot speak.
+  await f.create('sora', 'fox');
+  await f.settings({ leo: '10m', mia: '10m', sora: '10m' });
+  const muse = await f.token('leo', 'leo/muse', 'speak');
+  const asked = async (people, topic) => (await f.mcp(muse, 'request_talk', { chatId: 'chat-trip', people, topic })).result.structuredContent.negotiation;
+  const alone = await asked(['sora'], 'Sledges'), three = await asked(['sora', 'mia'], 'Skis');
+  assert.deepEqual([alone.status, three.status, Object.keys(three.approveAt).sort()], ['pending', 'pending', ['leo', 'mia', 'sora']]);
+  assert.equal((await revoke(f, 'sora', 'sora/fox')).status, 200);
+  assert.deepEqual([f.talk(alone.id).status, f.talk(alone.id).declinedBy], ['declined', 'sora']);
+  assert.deepEqual([f.talk(three.id).status, f.talk(three.id).parties, Object.keys(f.talk(three.id).approveAt).sort()], ['pending', ['leo/muse', 'mia/dots'], ['leo', 'mia']]);
+  await f.store.expireNegotiations(Date.now() + 11 * 60_000);
+  assert.deepEqual([f.talk(alone.id).status, f.talk(three.id).status, f.talk(three.id).approvedBy.sort()], ['declined', 'open', ['leo', 'mia']]);
+
+  // The agent of whoever asked for the talk: it ends for everyone, as when they stop it, and nothing comes back to them as unread.
+  const mine = f.unread('leo');
+  assert.equal((await revoke(f, 'leo', 'leo/muse')).status, 200);
+  assert.deepEqual([f.talk(three.id).status, f.talk(three.id).stoppedBy, f.talk(three.id).parties, f.unread('leo')], ['stopped', 'leo', ['leo/muse', 'mia/dots'], mine]);
+  assert.equal(await turn(f, dots, three.id, 'Anyone?'), 409);
+  for (const who of ['leo', 'mia']) assert.ok(await sees(f, who, three.id), who);
+  // The seeded talk between muse and dots concluded long ago: it and its plan stay as they were.
+  assert.deepEqual([f.talk('n-trip').status, f.talk('n-trip').parties], ['concluded', ['leo/muse', 'mia/dots']]);
+  assert.equal(f.chat().outcomes.find((o) => o.id === 'o-trip').status, 'proposed');
 });

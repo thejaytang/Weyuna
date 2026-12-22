@@ -3506,7 +3506,7 @@ function bindStaticEvents() {
     if (control) {
       const { agentUid: uid, agentAction: action } = control.dataset;
       if (action === 'rotate' && !window.confirm(t('Invalidate the current token for {uid}?', { uid }))) return;
-      if (action === 'revoke' && !window.confirm(t('Revoke {name}? It leaves every chat and can no longer act for you.', { name: agentLabel(uid) }))) return;
+      if (action === 'revoke' && !window.confirm(t('Revoke {name}? It leaves every chat and talk, and can no longer act for you.', { name: agentLabel(uid) }))) return;
       if (action === 'disconnect' && !window.confirm(t('Disconnect everything connected as {name}?', { name: agentLabel(uid) }))) return;
       return void safely(() => applyAgentAction({ uid, action }));
     }

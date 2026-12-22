@@ -90,7 +90,7 @@ export const zh = {
   '{name} is calling': '{name} 来电', '{name} is video calling': '{name} 发起视频通话', 'Call declined': '对方已拒接', 'No answer': '无人接听', 'Call ended': '通话已结束', 'This call has ended': '通话已结束',
   'Nothing is recorded': '不会录制', 'Incoming call': '来电',
   'Rotate token': '更换令牌', Revoke: '删除', 
-  'Revoke {name}? It leaves every chat and can no longer act for you.': '删除 {name}？它会退出所有聊天，不能再替你做事。',
+  'Revoke {name}? It leaves every chat and talk, and can no longer act for you.': '删除 {name}？它会退出所有聊天和对话，不能再替你做事。',
   'Shown once': '仅显示一次', 'Connect {uid}': '连接 {uid}', 'Copy this private token into your agent client. Then, in a chat, tap Change to let it in.': '请将此令牌复制到自己的 Agent 客户端，再到聊天里点“更改”让它加入。',
   'Bearer token': '访问令牌', 
   

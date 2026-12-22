@@ -1247,25 +1247,32 @@ export class Store {
       return { ...n, conversationId: c.id };
     }
     return this.commit('negotiation.changed', () => {
-      if (['stop', 'decline'].includes(input.action)) {
-        // Declining keeps my agent out and stopping takes my side back; either way the others go on without me while at least
-        // two people could still take part, and I see nothing more of it. It waits again until the one who asked and one other
-        // have joined. Whoever asked ends it for everyone, so it never runs without them; they hear of anyone else as unread,
-        // and the card names who declined or stopped.
-        const by = input.action === 'stop' ? 'stoppedBy' : 'declinedBy';
-        const rest = n.parties.filter((uid) => this.talkOwners({ parties: [uid] })[0] !== this.viewer);
-        if (this.viewer !== n.startedBy && this.talkOwners({ parties: rest }).length >= 2) {
-          // Whoever leaves is no longer among those who approved, so `approvedBy` keeps meaning "joined". A talk from before
-          // requests has no such list (everyone in it joined) and gets none here.
-          Object.assign(n, { parties: rest, [by]: this.viewer, ...(n.approvedBy && { approvedBy: n.approvedBy.filter((uid) => uid !== this.viewer) }) });
-          delete n.approveAt[this.viewer];
-          if (this.talkOwners({ parties: joined(this.state, n) }).length < 2) n.status = 'pending';
-        } else Object.assign(n, { status: input.action === 'stop' ? 'stopped' : 'declined', [by]: this.viewer, endedAt: new Date().toISOString() });
-        if (this.viewer !== n.startedBy) this.bump(c, n.startedBy);
-      }
+      if (['stop', 'decline'].includes(input.action)) this.stepOut(c, n, this.viewer, input.action);
       else n.confirmedBy.push(this.viewer);
       return { ...n, conversationId: c.id };
     });
+  }
+
+  // One owner steps out of a live talk; called inside a commit. Declining keeps their agent out and stopping takes their side
+  // back; either way the others go on without them while at least two people could still take part, and they see nothing more
+  // of it. It waits again until the one who asked and one other have joined. Whoever asked ends it for everyone, so it never
+  // runs without them; they hear of anyone else as unread, and the card names who declined or stopped.
+  stepOut(c, n, uid, action) {
+    const by = action === 'stop' ? 'stoppedBy' : 'declinedBy';
+    const rest = n.parties.filter((party) => this.talkOwners({ parties: [party] })[0] !== uid);
+    if (uid !== n.startedBy && this.talkOwners({ parties: rest }).length >= 2) {
+      // Whoever leaves is no longer among those who approved, so `approvedBy` keeps meaning "joined". A talk from before
+      // requests has no such list (everyone in it joined) and gets none here.
+      Object.assign(n, { parties: rest, [by]: uid, ...(n.approvedBy && { approvedBy: n.approvedBy.filter((v) => v !== uid) }) });
+      delete n.approveAt?.[uid];
+      if (this.talkOwners({ parties: joined(this.state, n) }).length < 2) n.status = 'pending';
+    } else Object.assign(n, { status: action === 'stop' ? 'stopped' : 'declined', [by]: uid, endedAt: new Date().toISOString() });
+    if (uid !== n.startedBy) this.bump(c, n.startedBy);
+  }
+
+  // Talks changed inside another commit (an agent revoked) are journaled and announced here, one event each.
+  async announceTalks(changed) {
+    for (const [c, n] of changed) await this.commit('negotiation.changed', () => ({ ...n, conversationId: c.id }));
   }
 
   // A held agent message (it carried personal details): the owner sends it as written, or discards it.

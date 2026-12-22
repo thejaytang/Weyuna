@@ -122,7 +122,7 @@ export async function manageAgent(store, owner, body) {
   if (!a || a.revoked) throw new HttpError(404, 'Active owned agent not found');
   if (!['rotate', 'revoke', 'delegate', 'undelegate', 'tier', 'disconnect'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
   if (body.action === 'tier' && !TIERS.includes(body.tier)) throw new HttpError(400, 'Tier must be reply, speak or contact');
-  const token = body.action === 'rotate' ? secret() : null;
+  const token = body.action === 'rotate' ? secret() : null, talks = [];
   await store.commit('agent.changed', (s) => {
     if (token) { a.hash = digest(token); a.demo = false; }
     if (body.action === 'delegate') s.delegates[owner] = a.uid;
@@ -130,13 +130,22 @@ export async function manageAgent(store, owner, body) {
     if (body.action === 'revoke') {
       a.revoked = true;
       delete a.hash;
-      for (const c of s.conversations) c.openAgents = c.openAgents?.filter((v) => v !== a.uid) || [];
+      for (const c of s.conversations) {
+        c.openAgents = c.openAgents?.filter((v) => v !== a.uid) || [];
+        // It can no longer speak, so it leaves every talk that has not ended, as its owner stepping out would: a stop if they
+        // had joined, a decline if they were only invited. Otherwise the talk would wait until its deadline for a turn that never comes.
+        for (const n of (c.negotiations || []).filter((v) => ['pending', 'open'].includes(v.status) && party(v, a))) {
+          store.stepOut(c, n, owner, speaks(s, n, a) ? 'stop' : 'decline');
+          talks.push([c, n]);
+        }
+      }
     }
     if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
     // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
     if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
     return { uid: a.uid };
   });
+  await store.announceTalks(talks);
   return token ? { uid: a.uid, token } : { uid: a.uid };
 }
 
@@ -210,8 +219,10 @@ export function recordChange(store, type, result) {
     // the talk concluded before they joined), it is told it is out, by the talk's ID and nothing else, so it stops instead of
     // meeting a 404. shortcut: who left is read from the talk's last journaled event; no notice once that has rolled off the journal.
     const before = s.agentJournal.findLast((e) => e.type === type && e.negotiationId === n.id)?.negotiation.parties.map((p) => p.uid) ?? [];
-    const left = before.filter((uid) => !n.parties.includes(uid));
-    event = { type, conversationId: c.id, negotiationId: n.id, negotiation: negotiationView(s, n), audience: [...n.parties, ...left], left };
+    // A revoked agent is told nothing, not even that it is out: its token is dead and stays so.
+    const active = (uid) => !s.agents.find((a) => a.uid === uid)?.revoked;
+    const left = before.filter((uid) => !n.parties.includes(uid) && active(uid));
+    event = { type, conversationId: c.id, negotiationId: n.id, negotiation: negotiationView(s, n), audience: [...n.parties.filter(active), ...left], left };
   } else if (type === 'outcome.changed') {
     const { conversationId, ...outcome } = result, c = s.conversations.find((v) => v.id === conversationId);
     // A talk's result also reaches its parties: an agent its owner delegated may not be in the chat.

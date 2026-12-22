@@ -642,9 +642,10 @@ test('nobody is asked for a person whose only agent is revoked, and an agent rev
   // Sora now has nobody to speak for her, so her next request is answered by people.
   const next = await say(f, 'sora', 'Mia, and the thermos?', ['mia']);
   assert.equal((await handOff(f, 'mia', next.id, 'mia/dots')).status, 400);
-  // The talk that was open is still hers to stop.
-  assert.equal((await f.sora(path, 'PATCH', { action: 'stop' })).status, 200);
-  assert.equal(f.chat().negotiations.find((v) => v.id === n.id).status, 'stopped');
+  // Revoking kit took her side out of the talk that was open, which ended it (tests/rules.test.js): nothing is left for her to stop.
+  const ended = f.chat().negotiations.find((v) => v.id === n.id);
+  assert.deepEqual([ended.status, ended.stoppedBy], ['stopped', 'sora']);
+  assert.equal((await f.sora(path, 'PATCH', { action: 'stop' })).status, 409);
 });
 
 test('nothing is handed off in a channel: a mention there asks a person, and agents and what they agree stay in direct chats and groups', async (t) => {
