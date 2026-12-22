@@ -273,3 +273,62 @@ test('a new connection is told to people; renewing its tokens is saved and tells
   assert.equal((await form({ grant_type: 'refresh_token', refresh_token: renewed.refresh_token, client_id: 'nobody' })).status, 401);
   assert.deepEqual(seen, { saves: 0, events: [] });
 });
+
+// The 30-second timer after a pause or a restart: many talks and tasks are due at once.
+test('everything the timer finds due is one save and one event, and each talk still gets its own notices, note and unread', async () => {
+  const store = new Store({ demoReplies: false }), s = store.state, trip = s.conversations.find((c) => c.id === 'chat-trip');
+  store.preferences('mia').language = 'zh-CN';
+  const made = {}, by = (list) => ({ agentTalks: list });
+  const talk = async (label, settings, options) => {
+    for (const uid of ['mia', 'leo']) Object.assign(store.preferences(uid), settings);
+    made[label] = (await store.requestTalk(trip, { approvedBy: [], ...options })).id;
+  };
+  // Leo joins this one after 10 minutes; its deadline is hours away.
+  made.handoff = (await store.requestUser.run('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots', within: 5 }))).id;
+  await talk('bothLate', by('10m'), { parties: ['leo/muse', 'mia/dots'], startedBy: 'leo', subject: 'Ski hire', within: 1 });
+  await talk('openLate', by('now'), { parties: ['mia/duvet', 'leo/muse'], startedBy: 'mia', subject: 'Lift passes', within: 1 });
+  await talk('unanswered', by('ask'), { parties: ['leo/muse', 'mia/dots'], startedBy: 'leo', subject: 'Who drives', within: 1 });
+  await talk('notDue', by('ask'), { parties: ['leo/muse', 'mia/dots'], startedBy: 'leo', subject: 'Dinner', within: 5 });
+  const label = (id) => Object.keys(made).find((k) => made[k] === id);
+  const unread = () => Object.fromEntries(trip.memberIds.map((uid) => [uid, store.chatPrefs(trip, uid).unread]));
+  const before = { journal: s.agentJournal.length, messages: s.messages.length, unread: unread() };
+  const { seen, clear } = watch(store);
+
+  await store.expireNegotiations(Date.now() + 2 * 3_600_000);
+  assert.deepEqual(seen, { saves: 1, events: ['batch'] });
+  const now = (k) => trip.negotiations.find((n) => n.id === made[k]);
+  assert.deepEqual(Object.keys(made).map((k) => [k, now(k).status, now(k).approvedBy, !!now(k).endedAt]), [['handoff', 'open', ['mia', 'leo'], false],
+    ['bothLate', 'expired', ['leo', 'mia'], true], ['openLate', 'expired', ['mia', 'leo'], true], ['unanswered', 'expired', [], true], ['notDue', 'pending', [], false]]);
+  // One private note for whoever asked, from their own agent and in their language; the chat turns unread for them alone.
+  assert.deepEqual(s.messages.slice(before.messages).map((m) => [label(m.expired), m.senderId, m.privateTo, m.text]), [
+    ['bothLate', 'leo/muse', 'leo', 'This was not settled in time, so it is back with you.'],
+    ['openLate', 'mia/duvet', 'mia', '这件事没有按时谈妥，现在交还给你。'],
+    ['unanswered', 'leo/muse', 'leo', 'This was not settled in time, so it is back with you.']]);
+  assert.deepEqual(Object.entries(unread()).map(([uid, n]) => [uid, n - before.unread[uid]]).filter(([, n]) => n), [['leo', 2], ['mia', 1]]);
+  // Agents are told of each step as its own change, in order: joined, expired, the note.
+  assert.deepEqual(s.agentJournal.slice(before.journal).map((e) => e.type === 'negotiation.changed' ? [label(e.negotiationId), e.negotiation.status, e.audience]
+    : [label(s.messages.find((m) => m.id === e.messageId).expired), 'note', e.audience]), [
+    ['handoff', 'open', ['leo/muse', 'mia/dots']],
+    ['bothLate', 'open', ['leo/muse', 'mia/dots']], ['bothLate', 'expired', ['leo/muse', 'mia/dots']], ['bothLate', 'note', ['leo/muse']],
+    ['openLate', 'expired', ['mia/duvet', 'leo/muse']], ['openLate', 'note', []],
+    ['unanswered', 'expired', ['leo/muse', 'mia/dots']], ['unanswered', 'note', ['leo/muse']]]);
+
+  // Nothing due: nothing saved, nobody told. One thing due is announced as itself, as before.
+  clear();
+  await store.expireNegotiations(Date.now() + 2 * 3_600_000);
+  assert.deepEqual(seen, { saves: 0, events: [] });
+  await store.expireNegotiations(Date.now() + 6 * 3_600_000);
+  assert.deepEqual([seen.saves, seen.events, now('handoff').status, now('notDue').status], [1, ['batch'], 'expired', 'expired']);
+
+  // Agreed tasks past their time: each assignee gets their own reminder, all in one save.
+  const task = (id, assignee) => ({ id, kind: 'task', status: 'agreed', text: `Task ${id}`, assignee, due: new Date(Date.now() - 1000).toISOString() });
+  trip.outcomes = [...(trip.outcomes || []), task('t1', 'mia'), task('t2', 'leo')];
+  clear();
+  await store.remindDue();
+  assert.deepEqual(seen, { saves: 1, events: ['batch'] });
+  assert.deepEqual(s.messages.filter((m) => m.reminder).map((m) => [m.reminder, m.privateTo]), [['t1', 'mia'], ['t2', 'leo']]);
+  trip.outcomes.push(task('t3', 'mia'));
+  clear();
+  await store.remindDue();
+  assert.deepEqual(seen, { saves: 1, events: ['message.created'] });
+});
