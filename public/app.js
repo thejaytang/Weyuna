@@ -3315,11 +3315,17 @@ function bindStaticEvents() {
   elements.messageFlow.addEventListener('click', (event) => {
     const jumpButton = event.target.closest('[data-jump-message]');
     if (jumpButton) return void jumpToMessage(jumpButton.dataset.jumpMessage);
-    const bubble = !event.target.closest('button, a, audio, video') && event.target.closest('.message-row');
+    // A mouse has hover; a browser that does not say what clicked is asked what its main pointer is.
+    const byTouch = event.pointerType ? event.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches;
+    // A photo fills its bubble, so on touch the first tap on it shows the message's tools, as a tap anywhere else does;
+    // without this a photo with no words could not be replied to or forwarded. The next tap opens it.
+    const photo = byTouch && !!event.target.closest('a.message-attachment')?.querySelector('img') && !event.target.closest('.message-row.is-touched');
+    if (photo) event.preventDefault();
+    const bubble = (photo || !event.target.closest('button, a, audio, video')) && event.target.closest('.message-row');
     if (bubble) {
       const open = bubble.classList.contains('is-touched');
       elements.messageFlow.querySelectorAll('.is-touched').forEach((row) => row.classList.remove('is-touched'));
-      if (!open && event.pointerType !== 'mouse') bubble.classList.add('is-touched'); // a mouse has hover
+      if (!open && byTouch) bubble.classList.add('is-touched');
     }
     const recapButton = event.target.closest('[data-propose-recap]');
     if (recapButton) return openRecap(recapButton.dataset.proposeRecap);
