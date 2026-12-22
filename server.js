@@ -674,7 +674,8 @@ export async function createApp(options = {}) {
         response.end();
         return;
       }
-      const status = error instanceof HttpError ? error.status : 500;
+      // An address or a sign-in whose percent signs spell nothing is the caller's mistake.
+      const status = error instanceof HttpError ? error.status : error instanceof URIError ? 400 : 500;
       if (status >= 500) console.error(error);
       if (error.retryAfter) response.setHeader('retry-after', error.retryAfter);
       sendJson(response, status, error.body ?? {

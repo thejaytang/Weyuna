@@ -1761,7 +1761,7 @@ export class Store {
     }
     const assignee = input.kind === 'task' ? input.assignee : undefined;
     if (input.kind === 'task' && !humans.includes(assignee)) throw new HttpError(400, 'A task needs an assignee from this chat');
-    if (input.due != null && !Number.isFinite(Date.parse(input.due))) throw new HttpError(400, 'due must be a date and time');
+    if (input.due != null && (typeof input.due !== 'string' || !Number.isFinite(Date.parse(input.due)))) throw new HttpError(400, 'due must be a date and time');
     // A call recap goes to everyone who was on the call.
     const people = input.people ?? (source.call ? source.call.participants.filter((uid) => humans.includes(uid)) : c.type === 'direct' ? humans : [ownerOf(s, source.senderId)]);
     if (!Array.isArray(people) || people.some((uid) => !humans.includes(uid))) throw new HttpError(400, 'people must be members of this chat');
@@ -1810,9 +1810,10 @@ export class Store {
     const c = this.getConversation(id), me = this.viewer, o = outcomesFor(this.state, c, me).find((v) => v.id === oid);
     if (!o) throw new HttpError(404, 'Outcome not found');
     const proposer = ownerOf(this.state, o.proposedBy);
+    // Looked up by name below, where a word every object knows ("constructor") would pass for an action.
+    if (!['confirm', 'decline', 'cancel', 'done'].includes(input.action)) throw new HttpError(400, 'action must be confirm, decline, cancel or done');
     const allowed = { confirm: o.required.includes(me), decline: o.required.includes(me), cancel: me === proposer,
       done: o.kind === 'task' && [o.assignee, proposer].includes(me) }[input.action];
-    if (allowed === undefined) throw new HttpError(400, 'action must be confirm, decline, cancel or done');
     if (!allowed) throw new HttpError(403, 'This outcome is not yours to change');
     if (input.action === 'done' ? o.status !== 'agreed' : o.status !== 'proposed' || (input.action !== 'cancel' && o.confirmedBy.includes(me))) {
       throw new HttpError(409, 'The outcome is not waiting for this');

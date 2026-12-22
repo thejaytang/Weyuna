@@ -124,7 +124,7 @@ export async function register(store, body) {
 
 // Checks an authorization request. Until the client and its redirect URI check out, errors are shown, never redirected.
 function authorizeRequest(store, query, origin) {
-  const p = new URLSearchParams(query);
+  const p = new URLSearchParams(typeof query === 'string' ? query : '');
   const client = store.state.oauth?.clients.find((c) => c.client_id === p.get('client_id'));
   if (!client) throw new HttpError(400, 'Unknown client; the assistant must register first');
   const redirectUri = p.get('redirect_uri') ?? (client.redirect_uris.length === 1 ? client.redirect_uris[0] : null);
@@ -277,7 +277,7 @@ const object = (properties, required = []) => ({ type: 'object', properties, req
 const chatId = { type: 'string', description: 'Chat ID, from list_chats or check_inbox' };
 const talkId = { type: 'string', description: 'ID of a talk, from check_inbox or request_talk' };
 const read = { readOnlyHint: true, openWorldHint: false }, write = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
-const params = (args, keys) => new URLSearchParams(keys.filter((k) => args[k] != null).map((k) => [k === 'query' ? 'q' : k, String(args[k])]));
+const params = (args, keys) => new URLSearchParams(keys.filter((k) => args[k] != null).map((k) => [k === 'query' ? 'q' : k, plain(args[k])]));
 const chat = (store, a, args) => agentConversation(store, a, args.chatId);
 const ACTIONABLE = ['mentioned', 'assist', 'delegation_candidate', 'negotiation'];
 

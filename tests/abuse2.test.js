@@ -276,3 +276,27 @@ test('an agent\'s sync cursor says nothing of what is not its own: it stays put 
   upgrade(f.store.state);
   assert.equal((await sync(`u${old}`)).events.at(-1).message.id, last.id);
 });
+
+test('a word every object knows is no action, and a value that is no text is refused as one: nothing changes, nobody is told, and the server has nothing to log', async (t) => {
+  const f = await fixture(t), dots = await f.token('mia', 'dots', 'speak'), logged = [], error = console.error;
+  console.error = (...v) => logged.push(v);
+  t.after(() => { console.error = error; });
+  const plan = (await f.mia('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'We leave at nine', sourceId: 'm-trip-1', people: ['leo'] })).body.outcome;
+  const nothing = { toString: 1, valueOf: 1 }, events = [], stop = f.store.subscribe((e) => events.push(e.type));
+  // Sora reads the plan but is asked nothing; Leo is.
+  for (const who of ['sora', 'leo']) for (const action of ['constructor', 'toString', '__proto__', nothing, ['confirm']]) {
+    assert.equal((await f[who](`/conversations/chat-trip/outcomes/${plan.id}`, 'PATCH', { action })).status, 400, `${who} ${JSON.stringify(action)}`);
+  }
+  for (const due of [nothing, 2027, ['2027-01-01T10:00:00Z']]) {
+    assert.equal((await f.mia('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'x', sourceId: 'm-trip-1', people: ['leo'], due })).status, 400);
+  }
+  for (const [name, args] of [['read_messages', { before: nothing }], ['read_messages', { limit: nothing }], ['propose_outcome', { kind: 'plan', text: 'x', sourceId: 'm-studio-4', due: nothing }]]) {
+    assert.equal((await f.tool(dots, name, { chatId: 'chat-studio', ...args })).isError, true, name);
+  }
+  assert.equal((await f.tool(dots, 'list_participants', { chatId: 'chat-studio', query: nothing })).structuredContent.participants.length, 0);
+  for (const query of [[[]], ['client_id'], nothing]) assert.equal((await f.mia('/oauth/decision', 'POST', { query, approve: true, agentUid: 'mia/dots' })).status, 400);
+  assert.equal((await f.mia('/messages/%ZZ', 'DELETE')).status, 400);
+  assert.equal((await f.send('/oauth/token', 'POST', {}, { authorization: `Basic ${Buffer.from('%ZZ:x').toString('base64')}` })).status, 400);
+  stop();
+  assert.deepEqual([events, logged], [[], []]);
+});
