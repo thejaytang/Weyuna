@@ -434,6 +434,9 @@ function showToast(message, type = 'success') {
   toast.className = `toast${type === 'error' ? ' is-error' : ''}`;
   toast.innerHTML = `${icon(type === 'error' ? 'alert' : 'check-circle')}<span>${escapeHtml(message)}</span>`;
   elements.toastStack.append(toast);
+  // A dialog covers the page; what is opened after it lies above it. An older browser shows the toast beneath, as before.
+  elements.toastStack.hidePopover?.();
+  elements.toastStack.showPopover?.();
   elements.liveRegion.textContent = message;
   setTimeout(() => toast.remove(), 3600);
 }
@@ -456,12 +459,12 @@ async function safely(action, fallbackMessage = 'The action could not be complet
   }
 }
 
-// A line the chat itself keeps, in the reader's language: who joined by a link, or an agent that no longer reads the chat.
+// A line the chat itself keeps, in the reader's language: who joined by a link, or an agent that now reads the chat or no longer does.
 function systemLine(message) {
-  if (message.system.kind === 'left') {
+  if (message.system.kind !== 'joined') {
     // Named from the line itself: an agent that left may be in none of my chats any more, and then I hold no row for it.
     const [owner, name] = message.system.uid.split('/');
-    return t('{name} no longer reads this chat', { name: owner === app.data.currentUserId ? name : t("{owner}'s {name}", { owner: personName(owner).split(' ')[0], name }) });
+    return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} no longer reads this chat', { name: owner === app.data.currentUserId ? name : t("{owner}'s {name}", { owner: personName(owner).split(' ')[0], name }) });
   }
   return message.system.by === app.data.currentUserId ? t('{name} joined with your invite link', { name: personName(message.senderId) })
     : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) });
@@ -509,9 +512,11 @@ function renderConversationRow(conversation, hit) {
   // A decision waiting on me takes the place of the last message, so the list says it without a second badge: a result to
   // confirm, else a talk I am asked to approve (the order notifications use). The chat open beside the list already says it.
   const waiting = hit || active ? 0 : waitingOnMe(conversation).length;
-  const talk = !hit && !active && !waiting && talkWaitingOnMe(conversation);
+  // Then an agent that asks to join and waits for my approval; nobody else can let it in.
+  const joins = !hit && !active && !waiting && conversation.agentRequests?.find((r) => r.status === 'pending' && r.approver === app.data.currentUserId);
+  const talk = !hit && !active && !waiting && !joins && talkWaitingOnMe(conversation);
   // A talk that started without me still waits on me to join late; the row says so, as its card does, not that it is only asked for.
-  const decision = waiting ? waitingTitle(waiting) : !talk ? '' : talk.status === 'open'
+  const decision = waiting ? waitingTitle(waiting) : joins ? t('{name} wants to join', { name: agentLabel(joins.uid) }) : !talk ? '' : talk.status === 'open'
     ? t('{names} not joined yet', { names: andNames(talk.parties.filter((uid) => uid.split('/')[0] === app.data.currentUserId).map(agentLabel)) })
     : talkRequest(talk);
   // Next, what I left unsent there, marked so it cannot be read as a message someone sent.
@@ -543,18 +548,16 @@ function renderConversationRow(conversation, hit) {
         <span class="conversation-topline">
           <strong>${escapeHtml(view.title)}</strong>
           <span class="conversation-kind">${kindIcon}</span>
+          <time>${escapeHtml(metaTime)}</time>
         </span>
         <span class="conversation-previewline">
           ${outgoingCheck}${unsent ? `<small><b class="is-draft">${t('Draft:')}</b> ${escapeHtml(unsent)}</small>`
             : `<small${decision ? ' class="is-waiting"' : ''}>${escapeHtml(preview)}</small>`}
-        </span>
-      </span>
-      <span class="conversation-meta">
-        <time>${escapeHtml(metaTime)}</time>
-        <span class="conversation-indicators">
-          ${muted}${pin}
-          ${!hit && conversation.mentions ? `<span class="mention-badge" aria-label="${t("You were mentioned")}">@</span>` : ''}
-          ${!hit && conversation.unread ? `<span class="unread-badge">${conversation.unread > 99 ? '99+' : conversation.unread}</span>` : ''}
+          <span class="conversation-indicators">
+            ${muted}${pin}
+            ${!hit && conversation.mentions ? `<span class="mention-badge" aria-label="${t("You were mentioned")}">@</span>` : ''}
+            ${!hit && conversation.unread ? `<span class="unread-badge">${conversation.unread > 99 ? '99+' : conversation.unread}</span>` : ''}
+          </span>
         </span>
       </span>
     </button>`;
@@ -993,10 +996,11 @@ function renderOutcome(o) {
   const overdue = o.kind === 'task' && o.status === 'agreed' && o.due && Date.parse(o.due) < Date.now();
   const button = (action, label, primary) => `<button class="${primary ? 'primary-button small' : 'text-button'}" data-outcome-action="${action}" data-outcome-id="${escapeHtml(o.id)}">${t(label)}</button>`;
   const asked = o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me);
-  // Asked to confirm what my own agent proposed, Decline already ends it; Withdraw is for when I only wait on others.
+  // What my agent proposed I confirm or decline, once: Withdraw in the place of the Confirm just clicked would end it for
+  // everyone on a second click. What I proposed by hand never asked me, so that I can withdraw.
   const actions = [
     asked ? button('decline', 'Decline') + button('confirm', 'Confirm', true) : '',
-    o.status === 'proposed' && me === proposer && !asked ? button('cancel', 'Withdraw') : '',
+    o.status === 'proposed' && me === o.proposedBy ? button('cancel', 'Withdraw') : '',
     o.status === 'agreed' && o.kind === 'task' && [o.assignee, proposer].includes(me) ? button('done', 'Mark done', true) : '',
   ].join('');
   if (!o.negotiationId) announceCard(o.id, spokenOutcome(o));
@@ -1097,8 +1101,8 @@ function renderMessage(message, previousMessage) {
   if (message.assist) return ASSIST_ASKED[message.assist.kind] ? renderAssistRequest(message) : '';
   if (message.reminder) return renderReminder(message);
   if (message.call) return renderCallLine(message);
-  // The newcomer knows they joined; the line is for everyone else. An agent that left is said to all, its owner too.
-  if (message.system) return message.system.kind !== 'left' && message.senderId === app.data.currentUserId ? '' : `<div class="call-line" id="message-${escapeHtml(message.id)}">${icon('users')}<span>${escapeHtml(systemLine(message))}</span>
+  // The newcomer knows they joined; the line is for everyone else. An agent that came or left is said to all, its owner too.
+  if (message.system) return message.system.kind === 'joined' && message.senderId === app.data.currentUserId ? '' : `<div class="call-line" id="message-${escapeHtml(message.id)}">${icon('users')}<span>${escapeHtml(systemLine(message))}</span>
     <time>${escapeHtml(formatTime(message.createdAt))}</time></div>`;
   const sender = userById(message.senderId);
   const who = speaker(message);
@@ -1399,8 +1403,8 @@ function renderMessages({ scroll = false } = {}) {
     elements.messageFlow.innerHTML = '';
     return;
   }
-  const all = conversationMessages(conversation.id), scroller = elements.messageScroller;
-  if (app.drawn?.chat !== conversation.id) app.drawn = { chat: conversation.id, from: Math.max(0, all.length - DRAWN) };
+  const all = conversationMessages(conversation.id), scroller = elements.messageScroller, opened = app.drawn?.chat !== conversation.id;
+  if (opened) app.drawn = { chat: conversation.id, from: Math.max(0, all.length - DRAWN) };
   elements.messageFlow.innerHTML = flowMarkup(conversation, all, app.drawn.from) || (app.drawn.from ? '' : `
     <div class="conversation-empty">
       ${icon('chat')}
@@ -1417,7 +1421,8 @@ function renderMessages({ scroll = false } = {}) {
 
   syncPinned();
   syncComposerHint();
-  if (scroll) requestAnimationFrame(scrollToLatest);
+  // A chat just opened is at its end at once, not after a ride through its history.
+  if (scroll) requestAnimationFrame(() => scrollToLatest(opened));
 }
 
 // The banner stands in for Confirm buttons scrolled out of view; with all of them on screen it would only repeat the card.
@@ -1435,9 +1440,9 @@ function syncPinned() {
   elements.pinnedPreview.textContent = o.text;
 }
 
-function scrollToLatest() {
+function scrollToLatest(atOnce = false) {
   app.atLatest = true;
-  elements.messageScroller.scrollTop = elements.messageScroller.scrollHeight;
+  elements.messageScroller.scrollTo({ top: elements.messageScroller.scrollHeight, behavior: atOnce === true ? 'instant' : 'auto' });
   element('jump-latest').hidden = true;
   newBelow(0);
 }
@@ -3535,7 +3540,7 @@ function bindStaticEvents() {
   });
   // The box growing (a chosen file, a reply bar, more lines, the keyboard) takes room from the messages: whoever was at the
   // latest one stays at it.
-  new ResizeObserver(() => { if (app.atLatest) scrollToLatest(); }).observe(elements.messageScroller);
+  new ResizeObserver(() => { if (app.atLatest) scrollToLatest(true); }).observe(elements.messageScroller);
   elements.messageInput.addEventListener('input', resizeComposer);
   elements.messageInput.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229) return;
@@ -4124,7 +4129,7 @@ async function initialize() {
     elements.boot.hidden = true;
     elements.app.hidden = false;
     if (elements.messageInput.value) resizeComposer(); // a draft kept from before the reload, measured now that it is on screen
-    requestAnimationFrame(scrollToLatest);
+    requestAnimationFrame(() => scrollToLatest(true));
     // Arriving for one chat (a join or a notification) opens it, on phones too, instead of the list or the demo guide.
     if (opened && conversationById(opened)) selectConversation(opened);
     if (invite) acceptInvite(invite);

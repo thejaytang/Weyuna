@@ -73,6 +73,30 @@ test('an owner who takes their agent out of a chat leaves one line there, for th
   assert.equal((await f.leo('/conversations/chat-studio/negotiations', 'POST', { messageId: line.id, agentUid: 'leo/muse' })).status, 400);
 });
 
+test('an agent that starts to read a chat is said there once, when it is let in, and whoever lets it in finds the chat unread', async (t) => {
+  const f = await fixture(t);
+  await f.create('sora', 'kit');
+  const lines = async (who, cid) => (await f.view(who)).messages.filter((m) => m.conversationId === cid && m.system?.kind === 'reads').map((m) => [m.senderId, m.system.uid, m.text]);
+  const unread = Object.fromEntries(['ava', 'leo', 'sora'].map((uid) => [uid, f.unread(uid, 'chat-trip')]));
+  // Asking says nothing in the chat; only Ava, who approves for this group, has something waiting.
+  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
+  assert.deepEqual([await lines('leo', 'chat-trip'), ...['ava', 'leo', 'sora'].map((uid) => f.unread(uid, 'chat-trip') - unread[uid])], [[], 1, 0, 0]);
+  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
+  assert.equal(f.unread('ava', 'chat-trip') - unread.ava, 1, 'saving the same choice again asks nobody again');
+  // Turned down: still nothing. Let in: one line for everyone in the chat, nothing unread for it, and none for others.
+  await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'decline' });
+  assert.deepEqual(await lines('leo', 'chat-trip'), []);
+  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: [] });
+  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
+  await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' });
+  for (const who of ['ava', 'leo', 'sora']) assert.deepEqual(await lines(who, 'chat-trip'), [['sora', 'sora/kit', "Sora Kim's kit can now read this chat."]], who);
+  assert.deepEqual([await lines('noah', 'chat-trip'), f.unread('leo', 'chat-trip') - unread.leo], [[], 0]);
+  // The group's owner needs nobody's approval for their own agent: the line comes with it.
+  await f.create('ava', 'echo');
+  await f.ava('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['ava/echo'] });
+  assert.equal((await lines('leo', 'chat-trip')).length, 2);
+});
+
 test('revoking an agent leaves the line in each chat it could read, and the revoked agent is told nothing', async (t) => {
   const f = await fixture(t);
   const journal = f.store.state.agentJournal.length;
