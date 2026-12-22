@@ -328,6 +328,34 @@ test('a person has at most 10 uploads waiting; each waits an hour, then it is go
   assert.equal((await f.sendIds('mia', 'chat-mia', [ids[1]])).status, 400);
 });
 
+test('an upload taken back before it is sent frees its place at once; nobody drops another person\'s, or a file a message carries', async (t) => {
+  const f = await fixture(t);
+  const drop = (who, chat, id) => f[who](`/conversations/${chat}/files/${id}`, 'DELETE');
+  const ids = [];
+  for (let i = 0; i < 10; i++) ids.push((await f.upload('mia', 'chat-mia', PNG)).body.id);
+  assert.equal((await f.upload('mia', 'chat-mia', PNG)).status, 429);
+  // Not someone else's, not through another chat of mine, not from outside the chat: each answers as if there were nothing.
+  assert.equal((await drop('ava', 'chat-mia', ids[0])).status, 204);
+  assert.equal((await drop('mia', 'chat-trip', ids[0])).status, 204);
+  assert.equal((await drop('noah', 'chat-mia', ids[0])).status, 404);
+  assert.equal((await drop('nobody', 'chat-mia', ids[0])).status, 401);
+  assert.equal(f.store.pending.size, 10);
+  assert.equal((await f.upload('mia', 'chat-mia', PNG)).status, 429);
+  // My own: the place is back, the bytes are gone, and the ID can no longer be sent.
+  const gone = await drop('mia', 'chat-mia', ids[0]);
+  assert.equal(gone.status, 204);
+  assert.equal(await gone.text(), '');
+  assert.equal(await f.store.files.get(ids[0]), null);
+  assert.equal((await f.sendIds('mia', 'chat-mia', [ids[0]])).status, 400);
+  assert.equal((await f.upload('mia', 'chat-mia', PNG)).status, 201);
+  assert.equal((await drop('mia', 'chat-mia', ids[0])).status, 204, 'dropping it twice is the same answer');
+  // A file a message carries is not an upload any more: the same request leaves it where it is.
+  const sent = await f.sendIds('mia', 'chat-mia', [ids[1]]);
+  assert.equal(sent.status, 201);
+  assert.equal((await drop('mia', 'chat-mia', ids[1])).status, 204);
+  assert.equal((await f.ava(sent.message.attachments[0].url.slice(4))).status, 200);
+});
+
 test('an uploaded name is display text: control characters go, a path stays a name', async (t) => {
   const f = await fixture(t);
   const up = await f.upload('mia', 'chat-mia', PNG, { name: '../../x\r\nset-cookie: a=1.png' });

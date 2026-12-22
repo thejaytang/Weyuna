@@ -395,6 +395,13 @@ async function handleApi(request, response, url, store, session, origin) {
     const file = await store.upload(id, { bytes, type: request.headers['content-type'], name: decoded(request.headers['x-file-name'] || '') });
     return sendJson(response, 201, file);
   }
+  // A file taken out of the box before it was sent. The answer is the same whether or not there was one to drop.
+  const unsentRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/files\/([^/]+)$/);
+  if (unsentRoute && method === 'DELETE') {
+    await store.dropUpload(decoded(unsentRoute[1]), decoded(unsentRoute[2]));
+    response.writeHead(204, { 'cache-control': 'no-store' });
+    return response.end();
+  }
 
   const messageCollection = pathname.match(/^\/api\/conversations\/([^/]+)\/messages$/);
   if (messageCollection && method === 'POST') {

@@ -2804,7 +2804,10 @@ async function applyAgentAction(body) {
 function stageAttachment(blob, name, type) {
   const conversation = activeConversation();
   const attachment = { name, type, size: blob.size, url: URL.createObjectURL(blob) };
-  attachment.upload = api(`/api/conversations/${encodeURIComponent(conversation.id)}/files`, {
+  const files = `/api/conversations/${encodeURIComponent(conversation.id)}/files`;
+  // Taken out of the box unsent: its place among my ten waiting files is given back. If that fails, the hour's wait does it.
+  attachment.unsend = () => attachment.upload.then((file) => file && api(`${files}/${file.id}`, { method: 'DELETE' })).catch(() => {});
+  attachment.upload = api(files, {
     method: 'POST', body: blob, headers: { 'content-type': type, 'x-file-name': encodeURIComponent(name) },
   }).then((file) => {
     attachment.up = true;
@@ -2819,8 +2822,10 @@ function stageAttachment(blob, name, type) {
   return attachment;
 }
 
-function dropAttachment() {
+// `unsent` is false when the file was sent, has expired or never arrived: the server holds nothing to drop then.
+function dropAttachment(unsent = true) {
   if (app.attachment) URL.revokeObjectURL(app.attachment.url);
+  if (app.attachment && unsent) app.attachment.unsend();
   app.attachment = null;
   elements.fileInput.value = '';
 }
@@ -2831,7 +2836,7 @@ function forgetAttachment(attachment) {
   for (const d of draftsFor().values()) if (d.attachment === attachment) d.attachment = null;
   URL.revokeObjectURL(attachment.url);
   if (app.attachment === attachment) {
-    dropAttachment();
+    dropAttachment(false);
     renderComposerBanner();
   }
 }
