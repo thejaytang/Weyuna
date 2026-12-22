@@ -296,6 +296,8 @@ whom, saying what).
   prose and examples. The date 2026-07-28 was published is [S]; the folder's name and the "current" label are [P].
 - **The Events and MCP Apps extension specifications were not read**, only an overview page and the support matrix.
   Whether a card inside an assistant can call tools is not stated here; rule 3 of section 5 holds either way.
-- **Nothing was tried with a real ChatGPT, Claude or Gemini client.** Every [S] and [?] in section 6 stands as marked.
+- **Nothing was tried with ChatGPT, Claude or Gemini on the web.** Every [S] and [?] in section 6 stands as marked. Claude Code,
+  Codex, Gemini CLI, mcp-remote and MCP Inspector were tried later on one computer (round 304; the table in section 5 of
+  `docs/ASSISTANT_INTEGRATION.md`).
 - **Sizes** are estimates from reading the code, not from a prototype. `net.BlockList` and URL parsing were checked
   on Node 22; package.json allows 20.

@@ -2417,11 +2417,18 @@ async function openInvite(c = null) {
 }
 
 // For someone asked by another person's agent: what to paste into their own assistant so it can answer for them.
+// How an app connects. ChatGPT or Claude on the web cannot reach an address of this computer or a private network, so there it is a
+// command for what runs on the person's own computer; both sign in on Weyuna's consent page.
+function connectWays() {
+  const url = `${location.origin}/mcp`, near = /^(localhost|127\.0\.0\.1|\[::1\])$|\.ts\.net$/.test(location.hostname);
+  return `<p class="dialog-subtitle">${t(near ? 'Run one of these in a terminal on your computer, then allow it in the browser.' : 'In ChatGPT, Claude or Muse, add a connector with this address.')}</p>
+    ${(near ? [['Claude Code', `claude mcp add -s user -t http weyuna ${url}; claude mcp login weyuna`], ['Codex', `codex mcp add weyuna --url ${url}`]] : [[t('Connector address'), url]])
+      .map(([name, value], i) => `<div class="connect-way"><label class="form-field"><span>${name}</span><input class="form-input" id="connect-${i}" readonly value="${escapeHtml(value)}"></label>
+    <button class="secondary-button" type="button" data-copy="connect-${i}" aria-label="${escapeHtml(`${t('Copy')} · ${name}`)}">${t('Copy')}</button></div>`).join('')}`;
+}
+
 function openConnect() {
-  openDialog(`<h2>${t('Connect your agent')}</h2>
-    <p class="dialog-subtitle">${t('In ChatGPT, Claude or Muse, add a connector with this address. Then come back and tap Hand off.')}</p>
-    <label class="form-field"><span>${t('Connector address')}</span><input class="form-input" id="connect-url" readonly value="${escapeHtml(`${location.origin}/mcp`)}"></label>
-    <div class="dialog-actions"><button class="primary-button" type="button" data-copy="connect-url">${t('Copy address')}</button></div>`);
+  openDialog(`<h2>${t('Connect your agent')}</h2>${connectWays()}<p class="dialog-subtitle">${t('Then come back and tap Hand off.')}</p>`);
 }
 
 // --- Installed app, notifications and the unread badge: the same web app on iOS, Android, Windows and Mac.
@@ -2526,7 +2533,7 @@ const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent', body: 'Above the chat, tap Ask dots, then Catch me up, or Talk to dots and ask "What did I miss?" aloud. Only you see or hear the answer.' },
   { as: 'mia', chat: 'chat-mia', open: 'status', title: 'Be busy and let your agent answer', body: 'Set a busy status, then switch to Ava in Settings > Demo and ask Mia a question. dots answers for Mia, and Mia reviews it later.' },
   { as: 'ava', chat: 'chat-trip', title: 'Invite a friend', body: 'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.' },
-  { as: 'mia', open: 'agents', title: 'Connect a real agent', body: 'My agents shows the address ChatGPT, Claude or Muse connects to. You choose which agent it acts as.' },
+  { as: 'mia', open: 'agents', title: 'Connect a real agent', body: 'My agents shows the command that connects Claude Code or Codex. You choose which agent it acts as.' },
 ];
 
 // The other loopback name has its own cookies, so a second window can be signed in as someone else.
@@ -2998,8 +3005,7 @@ function openMyAgents() {
     <div class="agent-controls">${['rotate', ...(a.connections.length ? ['disconnect'] : []), 'revoke'].map((action) =>
     `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ rotate: a.hasToken ? 'Rotate token' : 'Make a token', disconnect:'Disconnect', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
     <h3>${t('Add an agent')}</h3>
-    <label class="form-field"><span>${t('Connector address for ChatGPT, Claude or Muse')}</span><input class="form-input" id="connect-url" readonly value="${escapeHtml(`${location.origin}/mcp`)}"></label>
-    <button class="secondary-button" type="button" data-copy="connect-url">${t('Copy address')}</button>
+    ${connectWays()}
     <form id="bind-agent-form"><label class="form-field"><span>${escapeHtml(t('Or with a token, for a client of your own: {prefix}', { prefix: `${app.data.currentUserId}/` }))}</span>
     <input class="form-input" name="name" required maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" placeholder="dots"></label>
     <button class="primary-button" type="submit">${t("Add agent")}</button></form>

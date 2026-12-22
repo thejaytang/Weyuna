@@ -11,6 +11,9 @@
 .agent-panel small { display:block; margin-top:4px; color:var(--text-soft); }
 .agent-choice,.agent-controls { display:flex; align-items:center; gap:8px; margin:12px 0; }
 .agent-choice { min-height:24px; }
+.connect-way { display:flex; align-items:end; gap:8px; margin:12px 0; }
+.connect-way .form-field { flex:1; min-width:0; margin:0; }
+.connect-way .secondary-button { min-height:42px; }
 .mention-picker {
   position: absolute;
   bottom: calc(100% + 3px);
