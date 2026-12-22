@@ -7,7 +7,8 @@ const TIERS = { reply: 'Answers only when someone asks it', speak: 'Answers, and
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const showError = (message) => { root.querySelector('.consent-error')?.remove(); root.insertAdjacentHTML('beforeend', `<p class="consent-error" role="alert">${escape(message)}</p>`); };
 // Until the account's language is known (signed out, or before the request loads), follow the browser, as the sign-in and join screens do.
-if (navigator.language?.startsWith('zh')) { setLanguage('zh-CN'); document.documentElement.lang = 'zh-CN'; }
+const speak = (language) => { setLanguage(language); document.documentElement.lang = language; document.title = `${t('Connect your agent')} · Weyuna`; };
+speak(navigator.language?.startsWith('zh') ? 'zh-CN' : 'en');
 
 async function decide(body) {
   const response = await fetch('/api/oauth/decision', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query, ...body }) });
@@ -30,8 +31,7 @@ async function load() {
     return showError(data.error);
   }
   if (data.redirect) return location.replace(data.redirect);
-  setLanguage(data.language);
-  document.documentElement.lang = data.language;
+  speak(data.language);
   // Weyuna knows one thing about an app: where the browser returns with the access. So that leads, and the name is only what
   // the app calls itself, in an element of its own, so no name can pass for a sentence of this page. On this device any program
   // could be the one listening. With no agent yet there is nothing to choose: the new-agent radio stays checked but hidden.
@@ -48,7 +48,8 @@ async function load() {
     <div class="dialog-actions"><button type="button" class="secondary-button" id="deny">${escape(t('Deny'))}</button>
       <button class="primary-button" type="submit">${escape(t('Allow'))}</button></div></form>`;
   const form = root.querySelector('#consent-form');
-  form.querySelector('[name="name"]').addEventListener('focus', () => { form.querySelector('input[value=""]').checked = true; });
+  // A click or a letter in the name chooses the new agent. Focus alone must not: Tab passes here on the way from an agent to Allow.
+  for (const type of ['click', 'input']) form.querySelector('[name="name"]').addEventListener(type, () => { form.querySelector('input[value=""]').checked = true; });
   root.querySelector('#deny').addEventListener('click', () => decide({ approve: false }));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
