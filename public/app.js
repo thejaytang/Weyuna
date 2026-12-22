@@ -127,6 +127,8 @@ const app = {
   replyToId: null,
   editingMessageId: null,
   attachment: null,
+  drafts: null,
+  sending: new Set(),
   detailsOpen: false,
   searchTimer: null,
   searchVersion: 0,
@@ -485,6 +487,13 @@ function previewForMessage(message) {
   return t('New message');
 }
 
+// The length in a recorded voice note's name ("Voice message 00:03.webm"); an audio file someone chose has its own name and none.
+const voiceLength = (a) => (a.type?.startsWith('audio/') && a.name?.match(/\d+:\d{2}/)?.[0]) || '';
+// A message is found by its words or by the name of a file it carries, as the server's search does. Not a voice note's:
+// the app wrote that, in the sender's language, so "message" would find every one.
+const namedFile = (message, q) => (message.attachments || []).find((a) => !voiceLength(a) && a.name?.toLowerCase().includes(q));
+const matchesQuery = (message, q) => Boolean(q) && !message.deleted && (message.text.toLowerCase().includes(q) || Boolean(namedFile(message, q)));
+
 // What a chat is waiting on me to confirm, and how the list row and the open chat say it.
 const waitingOnMe = (conversation) => (conversation.outcomes || []).filter((o) =>
   o.status === 'proposed' && o.required.includes(app.data.currentUserId) && !o.confirmedBy.includes(app.data.currentUserId));
@@ -513,8 +522,11 @@ function renderConversationRow(conversation, hit) {
   const decision = waiting ? waitingTitle(waiting) : !talk ? '' : talk.status === 'open'
     ? t('{names} not joined yet', { names: andNames(talk.parties.filter((uid) => uid.split('/')[0] === app.data.currentUserId).map(agentLabel)) })
     : talkRequest(talk);
+  // Next, what I left unsent there, marked so it cannot be read as a message someone sent.
+  const draft = !hit && !active && !decision && draftsFor().get(conversation.id);
+  const unsent = draft && (draft.text.trim() || (draft.attachment && (draft.attachment.type.startsWith('image/') ? t('Photo') : draft.attachment.name)));
   // My own message is marked by its read tick, so it needs no "You:" as well.
-  const mine = !decision && message?.senderId === app.data.currentUserId;
+  const mine = !decision && !unsent && message?.senderId === app.data.currentUserId;
   const senderPrefix = message?.senderId && !mine && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
     ? `${shortByline(message)}: ` : '';
   const preview = decision || `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
@@ -541,7 +553,8 @@ function renderConversationRow(conversation, hit) {
           <span class="conversation-kind">${kindIcon}</span>
         </span>
         <span class="conversation-previewline">
-          ${outgoingCheck}<small${decision ? ' class="is-waiting"' : ''}>${escapeHtml(preview)}</small>
+          ${outgoingCheck}${unsent ? `<small><b class="is-draft">${t('Draft:')}</b> ${escapeHtml(unsent)}</small>`
+            : `<small${decision ? ' class="is-waiting"' : ''}>${escapeHtml(preview)}</small>`}
         </span>
       </span>
       <span class="conversation-meta">
@@ -607,7 +620,9 @@ function renderSearchResults() {
       ...app.searchResults.messages.slice(0, 12).map((message) => {
         const conversation = conversationById(message.conversationId);
         if (!conversation) return '';
-        return renderConversationRow(conversation, message);
+        // Found by a file's name: the row shows that name, not the words or the first file.
+        const file = !message.text.toLowerCase().includes(q) && namedFile(message, q);
+        return renderConversationRow(conversation, file ? { ...message, text: file.name } : message);
       }),
     );
   }
@@ -714,7 +729,7 @@ function attachmentMarkup(attachment) {
   if (type.startsWith('audio/')) {
     // Named in the reader's language with its length; the file name was written by the sender's app, in the sender's language.
     // The length is the name's until the file's own is known (see the loadedmetadata listener).
-    const length = attachment.name.match(/\d+:\d{2}/)?.[0];
+    const length = voiceLength(attachment);
     const label = length ? `${t('Voice message')} · ${length}` : attachment.name;
     return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${escapeHtml(label)}"${length ? ' data-voice-note' : ''}></audio></div>`;
   }
@@ -725,15 +740,21 @@ function attachmentMarkup(attachment) {
     return `<a class="message-attachment" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer" aria-label="${t('Open')} ${name}"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></a>`;
   }
   // The file name already ends in its type, so the line under it is only the size, as in the composer.
+  return fileChip(`href="${escapeHtml(attachment.url)}" download="${name}"`, 'file', attachment.name, formatSize(attachment.size));
+}
+
+// A file as a chip: a link that downloads it, or (in a chat's details) a button that jumps to its message.
+function fileChip(attributes, symbol, name, line) {
+  const link = attributes.startsWith('href'), tag = link ? 'a' : 'button';
+  const label = link ? ` aria-label="${escapeHtml(`${t('Download {name}', { name })} · ${line}`)}"` : '';
   return `
-    <a class="message-attachment file-attachment" href="${escapeHtml(attachment.url)}" download="${name}"
-      aria-label="${escapeHtml(`${t('Download {name}', { name: attachment.name })} · ${formatSize(attachment.size)}`)}">
-      <span class="file-attachment-icon">${icon('file')}</span>
+    <${tag} class="message-attachment file-attachment" ${attributes}${label}>
+      <span class="file-attachment-icon">${icon(symbol)}</span>
       <span class="file-attachment-copy">
-        <strong>${name}</strong>
-        <small>${escapeHtml(formatSize(attachment.size))}</small>
+        <strong>${escapeHtml(name)}</strong>
+        <small>${escapeHtml(line)}</small>
       </span>
-    </a>`;
+    </${tag}>`;
 }
 
 function readTicks(message) {
@@ -1156,21 +1177,22 @@ function renderMessage(message, previousMessage) {
   // Where the box already answers the request ("Answer Mia's dots..."), "is asking you" and Answer myself would only repeat it,
   // so the row keeps just the other way out. Connecting an assistant is offered, never pushed.
   const boxAnswers = awaitsMe(message) && composerAnswers(conversationById(message.conversationId)) === message;
-  // A person's own request gets only the way to my agent: answering it myself is just replying.
-  const fromAgent = sender?.type === 'agent', left = leftTalks().has(message.id);
-  const handoff = awaitsMe(message) && (fromAgent || (ownedAgents().length && !left))
-    ? `<div class="handoff">${boxAnswers || !fromAgent ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
-        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`}
-        ${left ? '' : ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>`
-          : `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>`}</div>`
-    : '';
+  // A person's own request gets only the way to my agent: answering it myself is just replying. Past my three hand-offs in
+  // this chat the server would refuse one more, so the offer steps aside and answering myself stays. The same for a request
+  // whose talk I declined or left: that talk may still go on unseen by me, and the server names such requests in my view of the chat.
+  const fromAgent = sender?.type === 'agent', waits = awaitsMe(message), left = conversationById(message.conversationId)?.leftRequests?.includes(message.id);
+  const asks = waits && fromAgent && !boxAnswers ? `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
+        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>` : '';
+  const offer = !waits || left ? ''
+    : ownedAgents().length ? (handoffsUsed(conversationById(message.conversationId)) < 3 ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>` : '')
+    : fromAgent ? `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>` : '';
+  const handoff = asks || offer ? `<div class="handoff">${asks}
+        ${offer}</div>` : '';
   // The lock label says it waits for your approval and Send it says what happens, so the line gives only the reason.
   const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('It contains {reason}.', { reason: t(message.held.reason) }))}</span>
       <button class="text-button" data-held="discard" data-message-id="${id}">${t('Discard')}</button>
       <button class="primary-button small" data-held="send" data-message-id="${id}">${t('Send it')}</button></div>` : '';
-  const matchesSearch =
-    app.messageSearch &&
-    message.text.toLowerCase().includes(app.messageSearch.toLocaleLowerCase());
+  const matchesSearch = matchesQuery(message, app.messageSearch.toLocaleLowerCase());
   return `
     <article
       class="message-row${outgoing ? ' is-outgoing' : ''}${who.role ? ' from-agent' : ''}${priv ? ' is-private' : ''}${isNewGroup ? ' is-new-group' : ''}${matchesSearch ? ' is-search-match' : ''}"
@@ -1216,12 +1238,11 @@ function canNegotiate(message) {
   return !message.deleted && c.type !== 'channel' && asker && asker !== me && c.memberIds.includes(asker) && !message.replyToId &&
     (agent ? !message.mentions?.length || message.mentions.includes(me)
       : message.mentions?.includes(me) && app.data.agents.some((a) => a.ownerUid === asker && !a.revoked)) &&
-    !c.negotiations?.some((n) => n.topicId === message.id && ['pending', 'open'].includes(n.status));
+    !liveTalkOn(message);
 }
 
-// Whoever leaves a talk that goes on without them sees no more of it, so Hand off would start a second talk on the same request.
-// This device remembers which requests they left (the server tells them nothing more of that talk); Answer myself stays.
-const leftTalks = (me = app.data.currentUserId) => ((app.leftTalks ??= {})[me] ??= new Set(JSON.parse(localStorage.getItem(`weyuna.left.${me}`) || '[]')));
+// A talk I take part in that is still going on about this message (talks I take no part in never reach me).
+const liveTalkOn = (message) => !!conversationById(message?.conversationId)?.negotiations?.some((n) => n.topicId === message.id && ['pending', 'open'].includes(n.status));
 
 // A request still waiting on me: not settled by a hand-off and not yet answered by me. A result someone declined settles
 // nothing, so the request comes back as it does after a stop or expiry. People answer a person without tapping Reply, so a
@@ -1317,6 +1338,10 @@ function renderNegotiation(c, n) {
 // One tap hands a request to my agent. The card that appears says whose turn it is and when it comes back, and offers Stop.
 // shortcut: always the away delegate (or first agent) and 24 hours; bring back a choice if people ask for other agents or deadlines.
 const handoffAgent = () => (ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid;
+// My hand-offs in a chat that count against the server's three: still going on, or handed off within the hour and not settled. A talk names who
+// asked for it; one saved before it did tells by its first party (see talksAskedBy in src/store.js).
+const handoffsUsed = (c) => (c.negotiations || []).filter((n) => (n.askedBy ?? (n.parties[0].split('/')[0] === n.startedBy ? n.parties[0] : n.startedBy)) === app.data.currentUserId &&
+  (['pending', 'open'].includes(n.status) || (n.status !== 'concluded' && Date.parse(n.at) > Date.now() - 36e5))).length;
 function startHandoff(message) {
   return void safely(async () => {
     const { negotiation } = await api(`/api/conversations/${encodeURIComponent(message.conversationId)}/negotiations`, { method: 'POST', body: { messageId: message.id, agentUid: handoffAgent() } });
@@ -1362,11 +1387,7 @@ function renderMessages({ scroll = false } = {}) {
       <strong>${t("Start the conversation")}</strong>
       <span>${t("Messages you send will appear here.")}</span>
     </div>`;
-  const matchCount = messages.filter(
-    (message) =>
-      app.messageSearch &&
-      message.text.toLowerCase().includes(app.messageSearch.toLocaleLowerCase()),
-  ).length;
+  const matchCount = messages.filter((message) => matchesQuery(message, app.messageSearch.toLocaleLowerCase())).length;
   elements.messageSearchCount.textContent = app.messageSearch
     ? t(matchCount === 1 ? '{count} match' : '{count} matches', { count: matchCount })
     : '';
@@ -1436,9 +1457,10 @@ function renderComposerBanner() {
 // Mic and Send share one slot, as in phone messengers: the mic while there is nothing to send.
 // An edit always ends in Send, so a voice note cannot replace the message being edited.
 function syncSendSlot() {
+  syncDraft(); // every change to the box passes here
   const empty = !elements.messageInput.value.trim() && !app.attachment;
   elements.sendButton.hidden = empty && !app.editingMessageId;
-  elements.sendButton.disabled = empty;
+  elements.sendButton.disabled = empty || app.sending.has(app.activeConversationId);
   element('voice-button').hidden = !elements.sendButton.hidden;
 }
 
@@ -1455,6 +1477,18 @@ function renderDetails() {
       (attachment) =>
         attachment.type.startsWith('image/') && servedUrl(attachment.url),
     );
+  // The other files, newest first, each with who sent it and when. A file downloads as in its bubble; a voice note or a video
+  // jumps to its message instead, where it plays: twenty players in a narrow pane would be heavy.
+  const files = conversationMessages(conversation.id).flatMap((m) => (m.attachments || [])
+    .filter((a) => !a.type.startsWith('image/') && servedUrl(a.url)).map((a) => [m, a])).reverse();
+  const fileRow = ([m, a]) => {
+    const line = `${shortByline(m)} · ${formatListTime(m.createdAt)}`;
+    if (/^(audio|video)\//.test(a.type)) {
+      const length = voiceLength(a);
+      return fileChip(`data-jump-message="${escapeHtml(m.id)}"`, a.type.startsWith('audio/') ? 'mic' : 'video', length ? `${t('Voice message')} · ${length}` : a.name, line);
+    }
+    return fileChip(`href="${escapeHtml(a.url)}" download="${escapeHtml(a.name)}"`, 'file', a.name, `${formatSize(a.size)} · ${line}`);
+  };
   // Only what the header, the agent strip and the chat menu do not already show: who this is, shared images, and a group's members.
   // No count beside Members (the header says how many) or beside images that are all on screen.
   // A channel's readers are its subscribers, counted in the header; listing the few people known here would contradict that.
@@ -1476,6 +1510,10 @@ function renderDetails() {
       <div class="details-section-title"><h4>${t("Shared media")}</h4>${sharedImages.length > 6 ? `<span>${sharedImages.length}</span>` : ''}</div>
       <div class="shared-media">${sharedImages.slice(0, 6).map((attachment) =>
         `<a class="shared-media-item" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" /></a>`).join('')}</div>
+    </section>` : ''}
+    ${files.length ? `<section class="details-section">
+      ${sharedImages.length ? `<div class="details-section-title"><h4>${t('Files')}</h4></div>` : ''}
+      <div class="details-files">${files.map(fileRow).join('')}</div>
     </section>` : ''}
     ${members.length ? `<section class="details-section">
       <div class="details-section-title"><h4>${t("Members")}</h4></div>
@@ -1537,15 +1575,14 @@ async function selectConversation(conversationId, { messageId = null, scroll = t
   const conversation = conversationById(conversationId);
   if (!conversation) return;
   if (onContactsPage()) navigateWorkspace('');
+  // A voice note belongs to the chat it was started in, so leaving cancels it; an edit in progress is dropped, as Cancel would.
+  if (conversationId !== app.activeConversationId && app.recording) stopRecording();
+  syncDraft();
   app.activeConversationId = conversationId;
-  app.mentions.clear();
-  hideMentionPicker();
-  app.messageSearch = '';
-  app.replyToId = null;
   app.editingMessageId = null;
-  dropAttachment();
-  elements.messageInput.value = '';
-  elements.messageInput.style.height = '';
+  hideMentionPicker();
+  restoreBox(draftsFor().get(conversationId));
+  app.messageSearch = '';
   elements.messageSearch.value = '';
   elements.chatSearchBar.hidden = true;
   elements.emojiTray.hidden = true;
@@ -1560,6 +1597,7 @@ async function selectConversation(conversationId, { messageId = null, scroll = t
   conversation.unread = 0;
   conversation.archived = false;
   renderAll({ scroll });
+  resizeComposer(); // now that the box is on screen, it can be measured
   // On a phone the list goes away, with the row that had focus.
   const from = document.activeElement;
   if (phoneLayout() && (from === document.body || !from.getClientRects().length)) keepFocus();
@@ -1607,6 +1645,7 @@ async function openDirectConversation(userId) {
 async function loadState() {
   const state = await api('/api/bootstrap');
   app.data = state;
+  const before = app.activeConversationId;
   const savedConversationId = localStorage.getItem('weyuna.activeConversation');
   if (!conversationById(savedConversationId)) {
     app.activeConversationId =
@@ -1616,6 +1655,7 @@ async function loadState() {
   } else {
     app.activeConversationId = savedConversationId;
   }
+  if (app.activeConversationId !== before) restoreBox(draftsFor().get(app.activeConversationId));
   renderAll({ scroll: true });
 }
 
@@ -1829,6 +1869,7 @@ function onPopState() {
 
 function closeChat() {
   elements.app.classList.remove('chat-open');
+  renderConversationList(); // on a phone the list comes back, with this chat's draft on its row
   app.detailsOpen = false;
   renderDetails();
   closedLayer('chat');
@@ -2382,10 +2423,8 @@ function startReply(message) {
 
 function cancelComposerContext() {
   app.replyToId = null;
-  if (app.editingMessageId) {
-    elements.messageInput.value = '';
-    app.mentions.clear();
-  }
+  // What I was writing before the edit comes back.
+  if (app.editingMessageId) restoreBox(draftsFor().get(app.activeConversationId));
   app.editingMessageId = null;
   resizeComposer();
   renderComposerBanner();
@@ -2393,51 +2432,68 @@ function cancelComposerContext() {
 
 async function submitMessage() {
   const conversation = activeConversation();
-  if (!conversation) return;
+  if (!conversation || app.sending.has(conversation.id)) return;
+  app.sending.add(conversation.id);
+  syncSendSlot();
+  try { await sendBox(conversation); } finally {
+    app.sending.delete(conversation.id);
+    syncSendSlot();
+  }
+}
+
+// Everything is read from the box first: by the time a slow file is up, the box may belong to another chat.
+async function sendBox(conversation) {
   const text = elements.messageInput.value.trim();
   pruneMentions();
-  if (!text && !app.attachment) return;
-  elements.sendButton.disabled = true;
-  // The file went up when it was chosen; Send names it once it is there.
-  const uploaded = !app.editingMessageId && app.attachment && await app.attachment.upload;
-  if (!text && !uploaded && !app.editingMessageId) {
-    elements.sendButton.disabled = false;
-    return;
-  }
-  if (app.editingMessageId) {
+  const { attachment, editingMessageId } = app, mentions = [...app.mentions];
+  const replyToId = app.replyToId, answers = replyToId || composerAnswers(conversation)?.id || null;
+  if (!text && !attachment) return;
+  const open = () => app.activeConversationId === conversation.id;
+  if (editingMessageId) {
     const result = await safely(
       () =>
-        api(`/api/messages/${encodeURIComponent(app.editingMessageId)}`, {
+        api(`/api/messages/${encodeURIComponent(editingMessageId)}`, {
           method: 'PATCH',
-          body: { text, mentions: [...app.mentions] },
+          body: { text, mentions },
         }),
       'Could not edit the message',
     );
-    if (!result) {
-      elements.sendButton.disabled = false;
-      return;
-    }
-    app.editingMessageId = null;
+    if (!result || app.editingMessageId !== editingMessageId) return;
+    cancelComposerContext();
   } else {
+    // The file went up when it was chosen; Send names it once it is there.
+    const uploaded = attachment && await attachment.upload;
+    if (!text && !uploaded) return;
     const result = await safely(
       () =>
         api(`/api/conversations/${encodeURIComponent(conversation.id)}/messages`, {
           method: 'POST',
           body: {
             text,
-            replyToId: app.replyToId || composerAnswers(conversation)?.id || null,
-            mentions: [...app.mentions],
+            replyToId: answers,
+            mentions,
             attachments: uploaded ? [{ id: uploaded.id }] : [],
           },
+        }).catch((error) => {
+          // An upload waits on the server for an hour, and not across a restart. After that, sending it would fail every time.
+          if (error.message === 'An attachment is not a file you uploaded to this chat') {
+            forgetAttachment(attachment);
+            error.message = 'That file expired. Choose it again.';
+          }
+          throw error;
         }),
       'Could not send the message',
     );
-    if (!result) {
-      elements.sendButton.disabled = false;
-      return;
-    }
+    if (!result) return;
+    // Only what was sent leaves the draft; words typed since stay.
+    forgetAttachment(attachment);
+    const draft = draftsFor().get(conversation.id);
+    if (draft?.text.trim() === text) Object.assign(draft, { text: '', mentions: [] });
+    if (draft?.replyToId === replyToId) draft.replyToId = null;
+    saveDrafts();
+    if (!open()) return renderConversationList();
     if (app.data.settings.demoReplies && !conversation.openAgents?.length && conversation.type !== 'channel' &&
-        conversation.memberIds.some((id) => userById(id)?.simulated) && !app.mentions.size) {
+        conversation.memberIds.some((id) => userById(id)?.simulated) && !mentions.length) {
       const view = conversationView(conversation);
       elements.typingName.textContent = t('{name} is typing', { name: view.user?.name || t('Someone') });
       elements.typing.hidden = false;
@@ -2445,14 +2501,12 @@ async function submitMessage() {
         elements.typing.hidden = true;
       }, 1800);
     }
+    if (app.editingMessageId) return;
+    restoreBox(draft);
+    hideMentionPicker();
+    resizeComposer();
+    renderComposerBanner();
   }
-  elements.messageInput.value = '';
-  app.mentions.clear();
-  hideMentionPicker();
-  elements.messageInput.style.height = '';
-  app.replyToId = null;
-  dropAttachment();
-  renderComposerBanner();
   elements.messageInput.focus();
   requestAnimationFrame(scrollToLatest);
 }
@@ -2480,8 +2534,10 @@ async function toggleReaction(messageId, emoji) {
 }
 
 function askToDeleteMessage(messageId) {
+  // Deleting a request ends the talk about it for everyone in it, so the question says so before it is answered.
   openDialog(`
     <h2>${t("Delete this message?")}</h2>
+    ${liveTalkOn(messageById(messageId)) ? `<p class="dialog-subtitle">${t('Agents are talking about it. Deleting it stops their talk.')}</p>` : ''}
     <div class="dialog-actions">
       <button class="secondary-button" data-dialog-action="close">${t("Cancel")}</button>
       <button class="danger-button" data-delete-message="${escapeHtml(messageId)}">${t("Delete message")}</button>
@@ -2741,10 +2797,7 @@ function stageAttachment(blob, name, type) {
     if (app.attachment === attachment) renderComposerBanner();
     return file;
   }).catch((error) => {
-    if (app.attachment === attachment) {
-      dropAttachment();
-      renderComposerBanner();
-    }
+    forgetAttachment(attachment);
     // Offline, the connection line already says so, as for everything else that fails to send (see safely).
     if (!(error.offline && !navigator.onLine)) showToast(error.status === 413 ? 'Choose a file smaller than 10 MB' : error.message, 'error');
     return null;
@@ -2755,6 +2808,61 @@ function stageAttachment(blob, name, type) {
 function dropAttachment() {
   if (app.attachment) URL.revokeObjectURL(app.attachment.url);
   app.attachment = null;
+  elements.fileInput.value = '';
+}
+
+// A file that can no longer be sent leaves the box and any chat's draft holding it.
+function forgetAttachment(attachment) {
+  if (!attachment) return;
+  for (const d of draftsFor().values()) if (d.attachment === attachment) d.attachment = null;
+  URL.revokeObjectURL(attachment.url);
+  if (app.attachment === attachment) {
+    dropAttachment();
+    renderComposerBanner();
+  }
+}
+
+// What I was writing, per chat: the words, the message they answer, their mentions and a chosen file. Only the words (with
+// what they answer and mention) outlive a reload, on this device and for this person; sign-out clears them, as on a shared
+// computer unsent words are private. A file stays while this tab is open (its upload waits on the server for an hour).
+// shortcut: per device and not synced, and of two tabs the last to write is kept; keep them on the server if people start a message on one device and finish on another.
+function draftsFor() {
+  const uid = app.data.currentUserId;
+  if (app.drafts?.uid !== uid) {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem('weyuna.drafts')); } catch {}
+    app.drafts = { uid, chats: new Map(saved?.uid === uid ? Object.entries(saved.chats) : []) };
+  }
+  return app.drafts.chats;
+}
+
+function saveDrafts() {
+  const words = [...draftsFor()].filter(([, d]) => d.text.trim()).map(([id, { text, replyToId, mentions }]) => [id, { text, replyToId, mentions }]);
+  const saved = JSON.stringify({ uid: app.drafts.uid, chats: Object.fromEntries(words) });
+  // Drawing passes here too: writing only a change keeps a late event from putting back what sign-out just cleared.
+  if (saved === app.drafts.saved) return;
+  app.drafts.saved = saved;
+  if (words.length) localStorage.setItem('weyuna.drafts', saved);
+  else localStorage.removeItem('weyuna.drafts');
+}
+
+// The box, as it is now, becomes the open chat's draft; an edit is not a draft, and an empty box is none.
+function syncDraft() {
+  const id = app.activeConversationId;
+  if (!app.data || !id || app.editingMessageId) return;
+  const text = elements.messageInput.value;
+  if (text.trim() || app.attachment || app.replyToId) {
+    draftsFor().set(id, { text, replyToId: app.replyToId, mentions: [...app.mentions], attachment: app.attachment });
+  } else if (!draftsFor().delete(id)) return;
+  saveDrafts();
+}
+
+function restoreBox(draft) {
+  const reply = draft?.replyToId && messageById(draft.replyToId);
+  elements.messageInput.value = draft?.text || '';
+  app.replyToId = reply && !reply.deleted ? reply.id : null;
+  app.mentions = new Set(draft?.mentions);
+  app.attachment = draft?.attachment || null;
   elements.fileInput.value = '';
 }
 
@@ -3143,9 +3251,7 @@ function handleSearchInput() {
           .toLowerCase()
           .includes(query.toLowerCase()),
     ),
-    messages: app.data.messages.filter(
-      (message) => !message.deleted && message.text.toLowerCase().includes(query.toLowerCase()),
-    ),
+    messages: app.data.messages.filter((message) => matchesQuery(message, query.toLowerCase())),
     users: app.data.users.filter((user) =>
       `${user.name} @${user.username} ${user.bio}`
         .toLowerCase()
@@ -3418,11 +3524,8 @@ function bindStaticEvents() {
     const deal = event.target.closest('[data-negotiation-action]');
     if (deal) return void safely(async () => {
       const c = activeConversation();
-      const { negotiation: n } = await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations/${encodeURIComponent(deal.dataset.negotiationId)}`,
-        { method: 'PATCH', body: { action: deal.dataset.negotiationAction } }), me = app.data.currentUserId;
-      if (n.topicId && !n.parties.some((uid) => uid.split('/')[0] === me)) {
-        localStorage.setItem(`weyuna.left.${me}`, JSON.stringify([...leftTalks().add(n.topicId)]));
-      }
+      await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations/${encodeURIComponent(deal.dataset.negotiationId)}`,
+        { method: 'PATCH', body: { action: deal.dataset.negotiationAction } });
       app.data = await api('/api/bootstrap');
       renderAll();
     });
@@ -3460,13 +3563,22 @@ function bindStaticEvents() {
       openPopover(actionButton, [
         elsewhere ? `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>` : '',
         `<button class="menu-item" data-menu-action="save" data-message-id="${id}">${icon('bookmark')}${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}</button>`,
-        who.canEdit ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('edit')}${t('Edit')}</button>` : '',
+        // While agents talk about a message its words stay as asked (the server refuses an edit), so Edit steps aside until the talk ends.
+        who.canEdit && !liveTalkOn(message) ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('edit')}${t('Edit')}</button>` : '',
         who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('trash')}${t(who.role ? 'Retract' : 'Delete')}</button>` : '',
       ].join(''));
     }
   });
 
   elements.details.addEventListener('click', (event) => {
+    // A voice note or a video: the pane steps aside for its message, which it would cover.
+    const jump = event.target.closest('[data-jump-message]');
+    if (jump) {
+      app.detailsOpen = false;
+      renderDetails();
+      keepFocus();
+      return void jumpToMessage(jump.dataset.jumpMessage);
+    }
     const actionButton = event.target.closest('[data-details-action]');
     if (!actionButton) return;
     if (actionButton.dataset.detailsAction === 'close') {
@@ -3527,6 +3639,7 @@ function bindStaticEvents() {
       await api('/api/logout', { method: 'POST' });
       localStorage.removeItem('weyuna.key');
       localStorage.removeItem('weyuna.theme');
+      localStorage.removeItem('weyuna.drafts');
       location.reload();
     });
     if (event.target.closest('[data-my-agents]')) return openMyAgents();
@@ -3578,7 +3691,7 @@ function bindStaticEvents() {
     if (control) {
       const { agentUid: uid, agentAction: action } = control.dataset;
       if (action === 'rotate' && !window.confirm(t('Invalidate the current token for {uid}?', { uid }))) return;
-      if (action === 'revoke' && !window.confirm(t('Revoke {name}? It leaves every chat and can no longer act for you.', { name: agentLabel(uid) }))) return;
+      if (action === 'revoke' && !window.confirm(t('Revoke {name}? It leaves every chat and talk, and can no longer act for you.', { name: agentLabel(uid) }))) return;
       if (action === 'disconnect' && !window.confirm(t('Disconnect everything connected as {name}?', { name: agentLabel(uid) }))) return;
       return void safely(() => applyAgentAction({ uid, action }));
     }
@@ -3864,6 +3977,7 @@ async function initialize() {
     connectEvents();
     elements.boot.hidden = true;
     elements.app.hidden = false;
+    if (elements.messageInput.value) resizeComposer(); // a draft kept from before the reload, measured now that it is on screen
     requestAnimationFrame(scrollToLatest);
     // Arriving for one chat (a join or a notification) opens it, on phones too, instead of the list or the demo guide.
     if (opened && conversationById(opened)) selectConversation(opened);
