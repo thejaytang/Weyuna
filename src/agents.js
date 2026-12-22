@@ -559,7 +559,7 @@ export async function agentSend(store, a, c, input) {
   // A person delegated the negotiation, so it is not limited by the agent's tier.
   const free = !!n || priv || tierOf(a) !== 'reply';
   const source = replyToId == null
-    ? (free ? null : store.state.messages.findLast((m) => m.conversationId === c.id && !m.deleted && !m.privateTo))
+    ? (free ? null : store.state.messages.findLast((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId))
     : target;
   if (free && replyToId != null && !source) throw new HttpError(400, 'Reply target not found');
   if (!n && !priv && source && sentBack(store.state, source, a)) {

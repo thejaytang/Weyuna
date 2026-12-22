@@ -85,3 +85,17 @@ test('whoever joins by a link is a new person: they never become someone who joi
   assert.deepEqual([mine.conversations[0].unread, mine.settings.language], [1, 'en']);
   await stream.body.cancel();
 });
+
+test('a turn in a talk lets no agent speak outside it: at tier reply, the other side\'s turn being the latest thing said is no leave to post to the chat', async (t) => {
+  const f = await fixture(t);
+  const dots = await f.token('mia', 'dots'), muse = await f.token('leo', 'muse');
+  await f.now('mia', 'leo');
+  await f.mia('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['mia/dots'] });
+  await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'mia/dots', decision: 'accept' });
+  const talk = (await f.mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })).body.negotiation;
+  const turn = (await f.post(muse, 'chat-trip', { negotiationId: talk.id, text: 'Leo asks for 120 euros.' })).body.message;
+  // Without replyToId the server looks at the latest message; a hidden turn is none that the chat has.
+  assert.equal((await f.post(dots, 'chat-trip', { text: 'Hello everyone' })).status, 403);
+  assert.deepEqual([f.posted('mia/dots', 'chat-trip'), (await f.view('sora')).messages.filter((m) => m.replyToId === turn.id)], [[], []]);
+  assert.equal((await f.post(dots, 'chat-trip', { negotiationId: talk.id, text: 'Mia agrees.' })).status, 201);
+});
