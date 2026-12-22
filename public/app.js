@@ -646,7 +646,9 @@ function renderConversationList() {
 
   // Interrupt only for a decision: a message one of my agents is holding for my approval. Everything else waits in My agents.
   // On a computer the chat open beside the list already shows its held messages, so only other chats count.
+  // What is held in a talk waits only while the talk is open: once it ended there is nothing left to send.
   const held = app.data.messages.filter((m) => m.held && !m.deleted && userById(m.senderId)?.ownerUid === app.data.currentUserId &&
+    (!m.negotiationId || conversationById(m.conversationId)?.negotiations?.find((n) => n.id === m.negotiationId)?.status === 'open') &&
     (phoneLayout() || m.conversationId !== app.activeConversationId));
   elements.conversationList.innerHTML = (held.length ? `<button class="agent-review" data-review-held="${escapeHtml(held[0].id)}">
       ${escapeHtml(t(held.length === 1 ? '{count} message from your agent needs your approval' : '{count} messages from your agents need your approval', { count: held.length }))}</button>` : '') +
@@ -1043,6 +1045,11 @@ function openShelf(c) {
   openDialog(`<h2>${t('Agreed in this chat')}</h2>${body}`);
 }
 
+// The lock label (or a talk's card) says it waits for your approval and Send it says what happens, so the line gives only the reason.
+const heldActions = (m) => `<div class="held-actions"><span>${escapeHtml(t('It contains {reason}.', { reason: t(m.held.reason) }))}</span>
+  <button class="text-button" data-held="discard" data-message-id="${escapeHtml(m.id)}">${t('Discard')}</button>
+  <button class="primary-button small" data-held="send" data-message-id="${escapeHtml(m.id)}">${t('Send it')}</button></div>`;
+
 function renderMessage(message, previousMessage) {
   // Call briefs and recap drafts are asked for automatically; the note itself says who wrote it, so no request line.
   if (message.assist) return ASSIST_ASKED[message.assist.kind] ? renderAssistRequest(message) : '';
@@ -1106,7 +1113,7 @@ function renderMessage(message, previousMessage) {
   const textMarkup = message.deleted
     ? `<p class="message-text">${message.retractedBy ? escapeHtml(t('Retracted by {name}', { name: userById(message.retractedBy)?.name || message.retractedBy })) : t("This message was deleted")}</p>`
     : message.text
-      ? `<p class="message-text">${richText(message.text, message.mentions)}</p>`
+      ? `<p class="message-text">${held && message.held.proposes ? `<span class="outcome-kind">${t(OUTCOME_LABELS[message.held.proposes.kind])}</span> ` : ''}${richText(message.text, message.mentions)}</p>`
       : '';
   const attachments = message.deleted
     ? ''
@@ -1135,10 +1142,7 @@ function renderMessage(message, previousMessage) {
         ${left ? '' : ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>`
           : `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>`}</div>`
     : '';
-  // The lock label says it waits for your approval and Send it says what happens, so the line gives only the reason.
-  const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('It contains {reason}.', { reason: t(message.held.reason) }))}</span>
-      <button class="text-button" data-held="discard" data-message-id="${id}">${t('Discard')}</button>
-      <button class="primary-button small" data-held="send" data-message-id="${id}">${t('Send it')}</button></div>` : '';
+  const heldMarkup = held ? heldActions(message) : '';
   const matchesSearch =
     app.messageSearch &&
     message.text.toLowerCase().includes(app.messageSearch.toLocaleLowerCase());
@@ -1226,7 +1230,10 @@ function talkRequest(n) {
 
 function renderNegotiation(c, n) {
   const me = app.data.currentUserId, owners = n.parties.map((uid) => uid.split('/')[0]);
-  const exchange = conversationMessages(c.id).filter((m) => m.negotiationId === n.id);
+  const mine = conversationMessages(c.id).filter((m) => m.negotiationId === n.id), exchange = mine.filter((m) => !m.privateTo);
+  // A turn or a result my agent wrote with personal details: it stays on the card, outside the fold, until I send or discard
+  // it, and nobody else in the talk has seen it. Once the talk has ended there is nothing left to send, so it is not shown.
+  const held = n.status === 'open' ? mine.filter((m) => m.held && !m.deleted) : [];
   const outcome = c.outcomes?.find((o) => o.id === n.outcomeId);
   const open = app.expandedNegotiations.has(n.id);
   const pending = owners.filter((o) => !n.confirmedBy.includes(o)).map((o) => userById(o)?.name || o);
@@ -1257,7 +1264,9 @@ function renderNegotiation(c, n) {
   const state = n.status === 'pending' ? [startsAt ? (comers.length > 1 ? t('{names} join {time}', when()) : t('{names} joins {time}', when()))
       : waitFor.length && t('Waiting for {name}', { name: and(waitFor.map(personName), 'disjunction') }), declined].filter(Boolean).join(' · ')
     : n.status === 'declined' ? (n.declinedBy === me ? t('Declined by you') : t('Declined by {name}', { name: personName(n.declinedBy) }))
-    : n.status === 'open' ? [!toJoin && t('Waiting for {name}', { name: agentLabel(turn) }),
+    // While something an agent wrote waits for its owner's approval, the talk waits for that person, not for an agent's turn.
+    : n.status === 'open' ? [n.heldFor?.includes(me) ? t('Waiting for your approval') : n.heldFor ? t('Waiting for {name}', { name: and(n.heldFor.map(personName)) })
+        : !toJoin && t('Waiting for {name}', { name: agentLabel(turn) }),
       invited.length && t('{names} not joined yet', { names: and(invited.map(agentLabel)) }), declined, soon && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
     : n.status === 'expired' ? t('Not settled in time')
     : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy }))
@@ -1272,6 +1281,8 @@ function renderNegotiation(c, n) {
     <header><strong>${escapeHtml(asked ? talkRequest(n) : (joined.length > 1 ? joined : n.parties).map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
     ${n.subject ? `<p class="negotiation-summary">${escapeHtml(n.subject)}</p>` : ''}
     ${outcome ? renderOutcome(outcome) : n.summary ? `<p class="negotiation-summary">${escapeHtml(n.summary)}</p>` : ''}
+    ${held.map((m) => `<div class="negotiation-held" id="message-${escapeHtml(m.id)}">
+      <p>${m.held.concludes ? `<span class="outcome-kind">${t(OUTCOME_LABELS[m.held.concludes])}</span>` : `<strong>${escapeHtml(agentLabel(m.senderId))}</strong>`} ${escapeHtml(m.text)}</p>${heldActions(m)}</div>`).join('')}
     <div class="negotiation-actions">
       ${['pending', 'open'].includes(n.status) && missing.includes(me) ? `<button class="text-button" data-negotiation-action="decline" data-negotiation-id="${escapeHtml(n.id)}">${t("Decline")}</button>
         <button class="primary-button" data-negotiation-action="approve" data-negotiation-id="${escapeHtml(n.id)}">${t("Join")}</button>` : ''}

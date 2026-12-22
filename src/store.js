@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
-import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, digest, secret, approverOf, blockedBy, concludeNegotiation, demoNegotiation, demoNote, joined, mayRead, negotiationOf, outcomesFor, recordChange, requestJoin, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions } from './agents.js';
+import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, blockedBy, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, joined, mayRead, negotiationOf, outcomesFor, recordChange, requestJoin, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -661,7 +661,9 @@ export class Store {
     // Read receipts are mutual: people who turn them off neither share nor see others' read positions.
     const shares = (id) => this.setting(id, 'readReceipts') !== false;
     const reads = Object.fromEntries(Object.entries(c.reads || {}).filter(([id]) => id === uid || (shares(id) && shares(uid))));
-    return { ...shared, ...(negotiations && { negotiations: negotiations.filter((n) => takesPart(this.state, n, uid)) }),
+    // heldFor: the owners an open talk waits for, while something their agent wrote is held for their approval.
+    const waits = (n) => { const heldFor = awaited(this.state, n); return heldFor.length ? { ...n, heldFor } : n; };
+    return { ...shared, ...(negotiations && { negotiations: negotiations.filter((n) => takesPart(this.state, n, uid)).map(waits) }),
       ...(outcomes && { outcomes: outcomesFor(this.state, c, uid) }), reads, pinned, muted, archived, unread, mentions };
   }
 
@@ -1093,6 +1095,9 @@ export class Store {
     if (input.messageId != null && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat');
     const subject = !topic && typeof input.topic === 'string' ? input.topic.trim() : '';
     if (!topic && (!subject || subject.length > 200)) throw new HttpError(400, 'Give messageId or a topic (1-200)');
+    // A topic is shown to the others before any owner approved the talk, so it carries no personal details (as a request link).
+    const found = sensitive(subject);
+    if (found) throw new HttpError(400, `The topic contains ${found}; leave it out, or let your owner share it themselves`);
     if (topic && this.liveTalkOn(c, topic, a.uid)) throw new HttpError(409, 'A negotiation is already open for this message');
     // Each request asks people, and those who answer by hand see the chat turn unread, so one agent has at most three talks it
     // asked for in a chat that are still going on or were asked for within the hour.
@@ -1322,7 +1327,10 @@ export class Store {
     if (action === 'send' && held.negotiationId && (n?.status !== 'open' || !joined(s, n).includes(a.uid))) {
       throw new HttpError(409, 'This talk is no longer open');
     }
-    if (action === 'send') await this.commit('message.created', () => {
+    // A held result or proposal goes out as what it is: the talk concludes with it, or it becomes a card for the people asked.
+    if (action === 'send' && held.held.concludes) await concludeNegotiation(this, a, c.id, n.id, { summary: held.text, kind: held.held.concludes }, true);
+    else if (action === 'send' && held.held.proposes) await this.proposeOutcome(c.id, { ...held.held.proposes, text: held.text }, a, true);
+    else if (action === 'send') await this.commit('message.created', () => {
       const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId ?? null,
         mentions: held.mentions || [], ...(held.negotiationId ? { negotiationId: held.negotiationId } : {}),
         ...(held.scripted ? { scripted: true } : {}), releasedBy: this.viewer, createdAt: new Date().toISOString(), status: 'delivered' };
@@ -1393,7 +1401,8 @@ export class Store {
 
   // Outcomes: decisions, plans and tasks that become agreed when every required person confirms.
   // An agent proposes on its owner's behalf, so the owner confirms too.
-  async proposeOutcome(id, input, agent = null) {
+  // `approved` is set only when the owner sends a held proposal (releaseHeld); no route passes it.
+  async proposeOutcome(id, input, agent = null, approved = false) {
     const s = this.state, c = agent ? s.conversations.find((v) => v.id === id) : this.getConversation(id);
     const proposer = agent ? agent.ownerUid : this.viewer, humans = c.memberIds;
     if (c.type === 'channel') throw new HttpError(400, 'Outcomes belong to direct chats and groups');
@@ -1417,6 +1426,16 @@ export class Store {
     const by = agent?.uid ?? proposer;
     if ((c.outcomes || []).filter((o) => o.status === 'proposed' && o.proposedBy === by && !o.negotiationId).length >= (agent ? 3 : 20)) {
       throw new HttpError(429, `${agent ? 'Three' : 'Twenty'} proposals from you still wait for answers in this chat; propose more once people answer`);
+    }
+    // What an agent proposes becomes a card for everyone asked, so its text passes the same hold as a message of its own:
+    // with personal details it waits for the owner, one such proposal at a time, and is proposed when they send it.
+    const reason = agent && !approved && sensitive(text);
+    if (reason) {
+      if (s.messages.some((m) => m.conversationId === c.id && m.senderId === agent.uid && m.held?.proposes && !m.deleted)) {
+        throw new HttpError(409, 'A proposal of yours in this chat is held for your owner, who sends or discards it; propose again once they have decided');
+      }
+      return hold(this, c, agent, { text, replyToId: source.id, held: { reason, proposes: { kind: input.kind, sourceId: source.id, people,
+        ...(assignee ? { assignee } : {}), ...(input.due != null ? { due: input.due } : {}) } } });
     }
     return this.commit('outcome.changed', () => {
       const o = { id: randomUUID(), kind: input.kind, text, sourceId: source.id, proposedBy: agent?.uid ?? proposer, required,

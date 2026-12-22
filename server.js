@@ -209,7 +209,9 @@ async function handleAgent(request, response, url, store) {
   if (deal && request.method === 'POST' && deal[3]) {
     const input = await readJson(request, 4096);
     authenticate(store, auth);
-    return sendJson(response, 200, await concludeNegotiation(store, a, deal[1], deal[2], input));
+    // 202 when the result is held for the owner's approval and the talk stays open.
+    const result = await concludeNegotiation(store, a, deal[1], deal[2], input);
+    return sendJson(response, result.held ? 202 : 200, result);
   }
   const outcomes = /^\/conversations\/([^/]+)\/outcomes$/.exec(path);
   if (outcomes && request.method === 'GET') return sendJson(response, 200, { outcomes: outcomesFor(store.state, agentConversation(store, a, outcomes[1]), a.uid) });
@@ -217,8 +219,9 @@ async function handleAgent(request, response, url, store) {
     const input = await readJson(request, 4096);
     const c = agentConversation(store, authenticate(store, auth), outcomes[1]);
     if (tierOf(a) === 'reply') throw new HttpError(403, 'The owner has not allowed this agent to speak unprompted: proposing needs tier speak, which the owner sets in Settings > My agents');
-    const outcome = await store.proposeOutcome(c.id, input, a);
-    return sendJson(response, 201, { outcome });
+    // 202 when the proposal is held for the owner's approval: no outcome exists until they send it.
+    const result = await store.proposeOutcome(c.id, input, a);
+    return result.held ? sendJson(response, 202, result) : sendJson(response, 201, { outcome: result });
   }
   const match = /^\/conversations\/([^/]+)\/(messages|participants)$/.exec(path);
   if (!match) throw new HttpError(404, 'Unknown agent endpoint');

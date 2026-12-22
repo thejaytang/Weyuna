@@ -21,6 +21,14 @@ export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRe
 // someone who declines is no longer a party at all. Talks from before requests carry no approvals: everyone in them joined.
 export const joined = (s, n) => (n.approvedBy ? n.parties.filter((p) => n.approvedBy.includes(ownerOf(s, p))) : n.parties);
 const speaks = (s, n, a) => !!n && joined(s, n).includes(a.uid);
+// What an agent wrote in a talk that carries personal details is held for its owner. While it is, the open talk waits for
+// that person: `awaited` names them, for the people's card and for the agents.
+const heldIn = (n, a) => (m) => m.negotiationId === n.id && m.held && !m.deleted && (!a || m.senderId === a.uid);
+export function awaited(s, n) {
+  if (n.status !== 'open') return [];
+  const speakers = joined(s, n);
+  return [...new Set(s.messages.filter(heldIn(n)).filter((m) => speakers.includes(m.senderId)).map((m) => m.privateTo))];
+}
 // Owner-only messages (assist requests and agent notes) reach only that owner and the agent involved.
 export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft', 'ask'];
 export const OUTCOME_KINDS = ['decision', 'plan', 'task'];
@@ -332,7 +340,8 @@ function negotiationView(s, n) {
   const turns = s.messages.filter((m) => m.negotiationId === n.id && !m.privateTo), last = turns.findLast((m) => !m.deleted)?.senderId;
   const toJoin = speakers.length < n.parties.length && speakers.every((uid) => turns.some((m) => m.senderId === uid));
   return { id: n.id, status: n.status, parties: n.parties.map((uid) => actor(s, uid)), startedBy: n.startedBy, approvedBy, approveAt: n.approveAt ?? {},
-    joined: speakers, waitingFor: n.status === 'open' && !toJoin ? speakers[(speakers.indexOf(last ?? speakers[0]) + 1) % speakers.length] : null,
+    // An owner's UID while something their agent wrote waits for their approval; otherwise the agent whose turn it is.
+    joined: speakers, waitingFor: n.status !== 'open' ? null : awaited(s, n)[0] ?? (toJoin ? null : speakers[(speakers.indexOf(last ?? speakers[0]) + 1) % speakers.length]),
     turns: n.turns, turnLimit: TURN_LIMIT, deadline: n.deadline ?? null, summary: n.summary || null, confirmedBy: n.confirmedBy, outcomeId: n.outcomeId ?? null,
     topic: topic ? messageView(s, topic) : null, ...(n.subject ? { subject: n.subject } : {}),
     ...(n.declinedBy ? { declinedBy: n.declinedBy } : {}), ...(n.stoppedBy ? { stoppedBy: n.stoppedBy } : {}) };
@@ -376,11 +385,20 @@ export function readNegotiation(store, a, id, nid) {
     outcome: c.outcomes?.find((o) => o.id === n.outcomeId) ?? null };
 }
 
-export async function concludeNegotiation(store, a, id, nid, input) {
+// `approved` is set only when the owner sends a held result (store.releaseHeld); no route passes it.
+export async function concludeNegotiation(store, a, id, nid, input, approved = false) {
   const c = store.state.conversations.find((v) => v.id === id), n = openTalk(store.state, c, nid, a);
   if (typeof input.summary !== 'string' || !input.summary.trim() || input.summary.length > 500) throw new HttpError(400, 'summary (1-500) is required');
   const kind = input.kind ?? 'plan';
   if (!OUTCOME_KINDS.includes(kind) || kind === 'task') throw new HttpError(400, 'kind must be decision or plan');
+  // The result becomes a card every owner who joined reads, so it passes the same hold as a turn. The talk stays open
+  // and waits for the owner: sending it concludes the talk with it, discarding it leaves the talk as it was.
+  const heldFor = !approved && sensitive(input.summary);
+  if (heldFor) {
+    oneHeld(store.state, n, a);
+    const kept = await hold(store, c, a, { text: input.summary.trim(), negotiationId: n.id, held: { reason: heldFor, concludes: kind } });
+    return { negotiation: standing(negotiationView(store.state, n), a), ...kept };
+  }
   await store.commit('negotiation.changed', () => {
     Object.assign(n, { status: 'concluded', summary: input.summary.trim(), concludedBy: a.uid, endedAt: new Date().toISOString() });
     // The summary is a proposal: it is agreed when every owner who joined confirms it. Anyone still only invited is left out.
@@ -415,6 +433,29 @@ export function sensitive(text) {
   return null;
 }
 
+// What an agent is told when something it wrote is held: what happens next, so it does not send it again.
+const heldNotice = (reason, talk) => `Held for your owner: it contains ${reason}. They send or discard it; do not send it again.${talk
+  ? ' Until they decide the talk waits for them: waitingFor names them, and names you again if they discard it.' : ''}`;
+
+// One thing at a time waits for an owner in a talk: until they decide, their agent adds nothing after it.
+function oneHeld(s, n, a) {
+  if (s.messages.some(heldIn(n, a))) {
+    throw new HttpError(409, 'Your last turn or result in this talk is held for your owner, who sends or discards it. Send nothing more here until waitingFor names an agent again: you, if your owner discarded it');
+  }
+}
+
+// A result or proposal with personal details, kept as a note to the agent's owner until they send or discard it.
+export async function hold(store, c, a, fields) {
+  const message = await store.commit('message.created', (s) => {
+    const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, replyToId: null, mentions: [], ...fields, privateTo: a.ownerUid,
+      createdAt: new Date().toISOString(), status: 'delivered' };
+    s.messages.push(m);
+    store.bump(c, a.ownerUid);
+    return m;
+  });
+  return { held: true, notice: heldNotice(fields.held.reason, !!fields.negotiationId), message: messageView(store.state, message) };
+}
+
 export async function agentSend(store, a, c, input) {
   const n = input.negotiationId != null ? openTalk(store.state, c, input.negotiationId, a) : null;
   if (n?.turns >= TURN_LIMIT) throw new HttpError(409, 'Turn limit reached; conclude so the people can take over');
@@ -433,8 +474,10 @@ export async function agentSend(store, a, c, input) {
   const existing = store.state.messages.find((m) => m.senderId === a.uid && m.conversationId === c.id && m.clientMessageId === clientMessageId);
   if (existing) {
     if (existing.signature !== signature) throw new HttpError(409, 'clientMessageId already used for a different message');
-    return { message: messageView(store.state, existing), replay: true };
+    return { message: messageView(store.state, existing), replay: true,
+      ...(existing.held && !existing.deleted ? { held: true, notice: heldNotice(existing.held.reason, !!n) } : {}) };
   }
+  if (n) oneHeld(store.state, n, a);
   const target = replyToId == null ? null
     : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(store.state, c, m, a) &&
       (!m.negotiationId || m.negotiationId === n?.id)); // a turn is answered inside its talk, never quoted to the whole chat
@@ -469,7 +512,7 @@ export async function agentSend(store, a, c, input) {
     }
     return m;
   });
-  return { message: messageView(store.state, message), replay: false, ...(heldFor ? { held: true } : {}) };
+  return { message: messageView(store.state, message), replay: false, ...(heldFor ? { held: true, notice: heldNotice(heldFor, !!n) } : {}) };
 }
 
 // The humans in a chat decide who joins it: the direct peer, or the group owner.
@@ -497,6 +540,9 @@ export async function openDirect(store, a, input) {
   if (!peer || peer.id === a.ownerUid) throw new HttpError(400, 'Choose another person by peerUid');
   const note = input.note ?? '';
   if (typeof note !== 'string' || note.length > 280) throw new HttpError(400, 'note must be text up to 280 characters');
+  // The note is shown to that person before anyone approved anything, so it carries no personal details (as a request link).
+  const found = sensitive(note);
+  if (found) throw new HttpError(400, `The note contains ${found}; leave it out, or let your owner share it themselves`);
   // Relationships belong to people: an agent only reaches someone its owner already shares a chat with.
   if (!s.conversations.some((c) => c.type !== 'channel' && c.memberIds.includes(peer.id) && c.memberIds.includes(a.ownerUid))) {
     throw new HttpError(403, 'Your owner does not know this person yet');
