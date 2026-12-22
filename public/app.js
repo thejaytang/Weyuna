@@ -1395,19 +1395,24 @@ function startHandoff(message) {
   }, 'Could not hand this off');
 }
 
-function renderMessages({ scroll = false } = {}) {
-  const conversation = activeConversation();
-  if (!conversation) {
-    elements.messageFlow.innerHTML = '';
-    return;
-  }
-  const messages = conversationMessages(conversation.id);
-  let previousDay = '';
-  let previousMessage = null;
+// The open chat draws its latest messages: with thousands in the page, laying them out made opening it, each update and each
+// keystroke slow. Earlier ones are drawn when the person scrolls up to them or follows something that points at one (drawBack).
+// 100 is several screens, and on a slow phone each further hundred adds about a quarter of a second to every update.
+// shortcut: what is drawn only grows until another chat is opened, so after reading far up each update costs what it did; draw
+// a span around the place being read if people do that often.
+const DRAWN = 100;
+
+// The messages of a chat from one place to another (oldest first), with the cards that hang under them. Each is drawn knowing
+// what came before it, so a stretch drawn later joins what is already in the page.
+function flowMarkup(conversation, all, from, to = all.length) {
+  let before = from - 1;
+  while (all[before]?.negotiationId) before--;
+  let previousMessage = all[before] ?? null;
+  let previousDay = previousMessage ? new Date(previousMessage.createdAt).toDateString() : '';
   const output = [];
   // A talk an agent asked for about a topic rather than a message sits where it was asked.
-  const loose = (conversation.negotiations || []).filter((n) => !n.topicId);
-  for (const message of messages) {
+  const loose = (conversation.negotiations || []).filter((n) => !n.topicId && !(n.at <= all[from - 1]?.createdAt) && (to === all.length || n.at <= all[to - 1].createdAt));
+  for (const message of all.slice(from, to)) {
     if (message.negotiationId) continue;
     while (loose[0]?.at <= message.createdAt) output.push(renderNegotiation(conversation, loose.shift()));
     const day = new Date(message.createdAt).toDateString();
@@ -1424,13 +1429,27 @@ function renderMessages({ scroll = false } = {}) {
     previousMessage = message;
   }
   output.push(...loose.map((n) => renderNegotiation(conversation, n)));
-  elements.messageFlow.innerHTML = output.join('') || `
+  return output.join('');
+}
+
+function renderMessages({ scroll = false } = {}) {
+  const conversation = activeConversation();
+  if (!conversation) {
+    elements.messageFlow.innerHTML = '';
+    return;
+  }
+  const all = conversationMessages(conversation.id), scroller = elements.messageScroller;
+  if (app.drawn?.chat !== conversation.id) app.drawn = { chat: conversation.id, from: Math.max(0, all.length - DRAWN) };
+  elements.messageFlow.innerHTML = flowMarkup(conversation, all, app.drawn.from) || (app.drawn.from ? '' : `
     <div class="conversation-empty">
       ${icon('chat')}
       <strong>${t("Start the conversation")}</strong>
       <span>${t("Messages you send will appear here.")}</span>
-    </div>`;
-  const matchCount = messages.filter((message) => matchesQuery(message, app.messageSearch.toLocaleLowerCase())).length;
+    </div>`);
+  // Agents' turns fold into their talk's card, so a long run of them can leave too little to scroll, and nothing would ask for
+  // what came before.
+  while (app.drawn.from && scroller.clientHeight && scroller.scrollHeight <= scroller.clientHeight) if (!drawEarlier()) break;
+  const matchCount = all.filter((message) => matchesQuery(message, app.messageSearch.toLocaleLowerCase())).length;
   elements.messageSearchCount.textContent = app.messageSearch
     ? t(matchCount === 1 ? '{count} match' : '{count} matches', { count: matchCount })
     : '';
@@ -1443,13 +1462,16 @@ function renderMessages({ scroll = false } = {}) {
 // The banner stands in for Confirm buttons scrolled out of view; with all of them on screen it would only repeat the card.
 // It shows the latest card out of view, so with several waiting, View never leads to the one already on screen.
 function syncPinned() {
-  const box = elements.messageScroller.getBoundingClientRect();
+  const box = elements.messageScroller.getBoundingClientRect(), c = activeConversation();
   const off = [...elements.messageFlow.querySelectorAll('[data-outcome-action="confirm"]')]
-    .filter((b) => { const r = b.getBoundingClientRect(); return r.bottom <= box.top || r.top >= box.bottom; }).at(-1);
-  elements.pinnedStrip.hidden = !off;
-  if (!off) return;
-  elements.pinnedStrip.dataset.outcomeId = off.dataset.outcomeId;
-  elements.pinnedPreview.textContent = off.closest('.outcome').querySelector('.outcome-text').textContent;
+    .filter((b) => { const r = b.getBoundingClientRect(); return r.bottom <= box.top || r.top >= box.bottom; }).at(-1)?.dataset.outcomeId;
+  // A card further up than what is drawn is out of view as well.
+  const o = off ? c?.outcomes?.find((v) => v.id === off)
+    : c && waitingOnMe(c).findLast((v) => { const i = cardIndex(c, v.id); return i >= 0 && i < app.drawn?.from; });
+  elements.pinnedStrip.hidden = !o;
+  if (!o) return;
+  elements.pinnedStrip.dataset.outcomeId = o.id;
+  elements.pinnedPreview.textContent = o.text;
 }
 
 function scrollToLatest() {
@@ -1458,7 +1480,32 @@ function scrollToLatest() {
   element('jump-latest').hidden = true;
 }
 
+// Where a card sits among its chat's messages: under its message, or where a talk asked for without one was asked.
+function cardIndex(c, id) {
+  const all = indexed().byChat.get(c.id) || [], o = c.outcomes?.find((v) => v.id === id);
+  const n = c.negotiations?.find((v) => v.id === (o?.negotiationId ?? id));
+  return n && !n.topicId ? all.findLastIndex((m) => m.createdAt < n.at) + 1 : all.indexOf(messageById(n ? n.topicId : o?.sourceId));
+}
+
+// Draws back to the message at this place in the open chat, and some before it so that a jump lands among messages. They
+// are added above what is drawn, which stays as it is and where it is on screen.
+function drawBack(index) {
+  const from = Math.max(0, index - DRAWN / 2), was = app.drawn?.from, c = activeConversation(), scroller = elements.messageScroller;
+  if (index < 0 || !(from < was) || c?.id !== app.drawn.chat) return false;
+  const below = scroller.scrollHeight - scroller.scrollTop;
+  // Whoever is taken further up, or scrolls there, has left the latest message: a video drawn up there must not pull them back.
+  // Filling a screen that had too little leaves them at it.
+  if (scroller.scrollHeight > scroller.clientHeight) app.atLatest = false;
+  app.drawn.from = from;
+  elements.messageFlow.insertAdjacentHTML('afterbegin', flowMarkup(c, indexed().byChat.get(c.id), from, was));
+  scroller.scrollTo({ top: scroller.scrollHeight - below, behavior: 'instant' });
+  app.lastScrollTop = scroller.scrollTop; // moved by what was added, not by the reader
+  return true;
+}
+const drawEarlier = () => drawBack(Math.max(0, app.drawn.from - DRAWN / 2));
+
 function jumpToMessage(messageId) {
+  drawBack((indexed().byChat.get(app.activeConversationId) || []).indexOf(messageById(messageId)));
   const target = element(`message-${messageId}`);
   if (!target) return;
   target.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1753,8 +1800,11 @@ function connectEvents() {
       renderMessages({ scroll: newCount > oldCount });
       // A card that newly needs me comes into view the way a new message does, unless I had scrolled up to read.
       const asked = nearBottom && asksMe(activeConversation()).find((id) => !askedBefore.has(id));
-      if (asked) requestAnimationFrame(() => elements.messageFlow.querySelector(`[data-outcome-id="${CSS.escape(asked)}"], [data-negotiation-id="${CSS.escape(asked)}"]`)
-        ?.closest('.outcome, .negotiation').scrollIntoView({ block: 'nearest' }));
+      if (asked) {
+        drawBack(cardIndex(activeConversation(), asked));
+        requestAnimationFrame(() => elements.messageFlow.querySelector(`[data-outcome-id="${CSS.escape(asked)}"], [data-negotiation-id="${CSS.escape(asked)}"]`)
+          ?.closest('.outcome, .negotiation').scrollIntoView({ block: 'nearest' }));
+      }
       renderDetails();
       syncCall();
       syncVoice();
@@ -3452,24 +3502,33 @@ function bindStaticEvents() {
   element('voice-call-button').addEventListener('click', () => startCall('voice'));
   bindVoice();
   element('video-call-button').addEventListener('click', () => startCall('video'));
-  element('jump-pinned').addEventListener('click', () => elements.messageFlow
-    .querySelector(`[data-outcome-action="confirm"][data-outcome-id="${CSS.escape(elements.pinnedStrip.dataset.outcomeId)}"]`)
-    ?.closest('.outcome').scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  element('jump-pinned').addEventListener('click', () => {
+    drawBack(cardIndex(activeConversation(), elements.pinnedStrip.dataset.outcomeId));
+    elements.messageFlow.querySelector(`[data-outcome-action="confirm"][data-outcome-id="${CSS.escape(elements.pinnedStrip.dataset.outcomeId)}"]`)
+      ?.closest('.outcome').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
   element('jump-latest').addEventListener('click', scrollToLatest);
   // A photo or a video grows its bubble when it arrives, after the chat was scrolled; whoever was at the latest message stays there.
-  const keepLatest = (event) => /^(IMG|VIDEO)$/.test(event.target.tagName) && app.atLatest && scrollToLatest();
-  elements.messageFlow.addEventListener('load', keepLatest, true);
-  elements.messageFlow.addEventListener('loadedmetadata', keepLatest, true);
+  // A message just jumped to (still highlighted) stays in the middle: videos drawn for the jump find their size after it began.
+  const keepPlace = (event) => {
+    if (!/^(IMG|VIDEO)$/.test(event.target.tagName)) return;
+    if (app.atLatest) scrollToLatest();
+    else elements.messageFlow.querySelector('.is-highlighted')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  elements.messageFlow.addEventListener('load', keepPlace, true);
+  elements.messageFlow.addEventListener('loadedmetadata', keepPlace, true);
   elements.messageScroller.addEventListener('scroll', () => {
-    const distance =
-      elements.messageScroller.scrollHeight -
-      elements.messageScroller.scrollTop -
-      elements.messageScroller.clientHeight;
+    const scroller = elements.messageScroller, moved = scroller.scrollTop - app.lastScrollTop;
+    app.lastScrollTop = scroller.scrollTop;
+    // Scrolling up is the request for earlier messages, drawn a screen ahead. Only up: the glide to the latest message when a
+    // chat opens starts near the top too.
+    while (moved < 0 && app.drawn?.from && scroller.scrollTop < scroller.clientHeight) if (!drawEarlier()) break;
+    const distance = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
     element('jump-latest').hidden = distance < 120;
     // Only scrolling up leaves the latest message: the smooth scroll down to it, or the browser keeping my place, does not.
-    if (distance < 120) app.atLatest = true;
-    else if (elements.messageScroller.scrollTop < app.lastScrollTop) app.atLatest = false;
-    app.lastScrollTop = elements.messageScroller.scrollTop;
+    // Nor does scrolling up arrive at it: a jump from there to something far up starts within reach of it.
+    if (moved < 0 && distance >= 120) app.atLatest = false;
+    else if (moved > 0 && distance < 120) app.atLatest = true;
     syncPinned();
   });
   elements.messageInput.addEventListener('input', resizeComposer);
