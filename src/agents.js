@@ -530,13 +530,7 @@ function oneHeld(s, n, a) {
 
 // A result or proposal with personal details, kept as a note to the agent's owner until they send or discard it.
 export async function hold(store, c, a, fields) {
-  const message = await store.commit('message.created', (s) => {
-    const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, replyToId: null, mentions: [], ...fields, privateTo: a.ownerUid,
-      createdAt: new Date().toISOString(), status: 'delivered' };
-    s.messages.push(m);
-    store.bump(c, a.ownerUid);
-    return m;
-  });
+  const message = await store.commit('message.created', () => store.note(c, a.ownerUid, { senderId: a.uid, ...fields }));
   return { held: true, notice: heldNotice(store, a, message), message: messageView(store.state, message) };
 }
 
@@ -602,19 +596,14 @@ export async function agentSend(store, a, c, input) {
   toward(mentions);
   // Anything others would see that carries personal details waits for the owner, who sends or discards it.
   const heldFor = !priv && sensitive(text);
-  const message = await store.commit('message.created', (s) => {
-    const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source?.id ?? null,
+  const message = await store.commit('message.created', () => {
+    const m = store.post({ conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source?.id ?? null,
       ...(a.demo ? { scripted: true } : {}), ...(n ? { negotiationId: n.id } : {}),
       ...(priv || heldFor ? { privateTo: a.ownerUid } : {}), ...(heldFor ? { held: { reason: heldFor } } : {}), ...(cites.length ? { cites } : {}),
-      mentions, clientMessageId, signature, createdAt: new Date().toISOString(), status: 'delivered' };
-    s.messages.push(m);
+      mentions, clientMessageId, signature });
     if (n) n.turns++;
     if (heldFor) store.bump(c, a.ownerUid);
-    else if (!n && !priv) for (const member of c.memberIds) {
-      if (member === a.ownerUid) continue;
-      const prefs = store.bump(c, member);
-      if (mentions.includes(member)) prefs.mentions = (prefs.mentions || 0) + 1;
-    }
+    else if (!n && !priv) for (const member of c.memberIds) if (member !== a.ownerUid) store.bump(c, member, mentions.includes(member));
     return m;
   });
   return { message: messageView(store.state, message), replay: false, ...(heldFor ? { held: true, notice: heldNotice(store, a, message) } : {}) };

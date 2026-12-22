@@ -595,11 +595,24 @@ export class Store {
   isAway(uid) { return !this.isOnline(uid) || !!this.statusOf(uid)?.busy; }
 
   // New activity brings an archived chat back to the list, unless the chat is muted.
-  bump(c, uid = this.viewer) {
+  bump(c, uid = this.viewer, mentioned = false) {
     const prefs = this.chatPrefs(c, uid);
     prefs.unread++;
+    if (mentioned) prefs.mentions = (prefs.mentions || 0) + 1;
     if (!prefs.muted) prefs.archived = false;
-    return prefs;
+  }
+
+  // Inside a change: a new message, with what every message has.
+  post(fields) {
+    const m = { id: randomUUID(), replyToId: null, mentions: [], attachments: [], reactions: [], createdAt: new Date().toISOString(), status: 'delivered', ...fields };
+    this.state.messages.push(m);
+    return m;
+  }
+
+  // Inside a change: a note only this person sees, which turns the chat unread for them.
+  note(c, owner, fields, mentioned) {
+    this.bump(c, owner, mentioned);
+    return this.post({ conversationId: c.id, privateTo: owner, ...fields });
   }
 
   chatPrefs(c, uid = this.viewer) {
@@ -870,28 +883,14 @@ export class Store {
       delete a.bytes;
     }
 
-    const message = await this.commitWritten('message.created', conversation, (state) => {
-      const created = {
-        id: randomUUID(),
-        conversationId,
-        senderId: this.viewer,
-        mentions,
-        text,
-        attachments: cleanAttachments,
-        replyToId: input.replyToId || null,
-        reactions: [],
-        createdAt: new Date().toISOString(),
-        status: 'delivered',
-      };
-      state.messages.push(created);
+    const message = await this.commitWritten('message.created', conversation, () => {
       for (const id of conversation.memberIds) {
-        const prefs = this.chatPrefs(conversation, id);
-        if (id === this.viewer) { prefs.unread = 0; prefs.mentions = 0; prefs.archived = false; }
-        else { this.bump(conversation, id); if (mentions.includes(id)) prefs.mentions = (prefs.mentions || 0) + 1; }
+        if (id === this.viewer) Object.assign(this.chatPrefs(conversation), { unread: 0, mentions: 0, archived: false });
+        else this.bump(conversation, id, mentions.includes(id));
       }
       // recordChange gives this message lastSeq + 1 right after this mutation.
       (conversation.reads ||= {})[this.viewer] = (conversation.lastSeq || 0) + 1;
-      return created;
+      return this.post({ conversationId, senderId: this.viewer, mentions, text, attachments: cleanAttachments, replyToId: input.replyToId || null });
     });
 
     if (this.demoReplies && this.preferences().demoReplies && conversation.openAgents?.length) {
@@ -943,22 +942,10 @@ export class Store {
       ];
       const response = replies[previousMessage.text.length % replies.length];
       try {
-        await this.commit('message.created', (state) => {
-          const reply = {
-            id: randomUUID(),
-            conversationId: conversation.id,
-            senderId: otherId,
-            scripted: true,
-            text: response,
-            attachments: [],
-            reactions: [],
-            createdAt: new Date().toISOString(),
-            status: 'delivered',
-          };
-          state.messages.push(reply);
+        await this.commit('message.created', () => {
           this.bump(candidate);
           candidate.reads[otherId] = (candidate.lastSeq || 0) + 1;
-          return reply;
+          return this.post({ conversationId: conversation.id, senderId: otherId, scripted: true, text: response });
         });
       } catch (error) {
         console.error('Could not persist simulated reply:', error);
@@ -1084,27 +1071,11 @@ export class Store {
       attachments.push(copy);
     }
 
-    return this.commitWritten('message.forwarded', conversation, (state) => {
-      const forwarded = {
-        id: randomUUID(),
-        conversationId,
-        senderId: this.viewer,
-        text: original.text,
-        attachments,
-        replyToId: null,
-        reactions: [],
-        forwardedFrom: {
-          messageId: original.id,
-          conversationId: original.conversationId,
-          senderId: original.senderId,
-        },
-        createdAt: new Date().toISOString(),
-        status: 'delivered',
-      };
-      state.messages.push(forwarded);
+    return this.commitWritten('message.forwarded', conversation, () => {
       this.chatPrefs(conversation).unread = 0;
       this.chatPrefs(conversation).archived = false;
-      return forwarded;
+      return this.post({ conversationId, senderId: this.viewer, text: original.text, attachments,
+        forwardedFrom: { messageId: original.id, conversationId: original.conversationId, senderId: original.senderId } });
     });
   }
 
@@ -1199,17 +1170,10 @@ export class Store {
         (s.agentBlocks ||= {})[me] = [...keptBy(s, me), { uid: a.uid, chatId: c.id, at: now, noteId }];
         return { by: me };
       });
-      change('message.created', () => {
-        const m = { id: noteId, conversationId: c.id, senderId: a.uid, privateTo: a.ownerUid, asked: me, replyToId: null,
-          // In the owner's language, as the note that a talk came back to them is.
-          text: this.setting(a.ownerUid, 'language') === 'zh-CN' ? `${name} 想找你本人。在你亲自在这个聊天里发言之前，我不会在这里回复或提到 ${name}。`
-            : `${name} asked for you in person. Until you write in this chat yourself, I will not answer or mention ${name} here.`,
-          mentions: [], attachments: [], reactions: [], createdAt: now, status: 'delivered' };
-        s.messages.push(m);
-        const prefs = this.bump(c, a.ownerUid);
-        prefs.mentions = (prefs.mentions || 0) + 1;
-        return m;
-      });
+      // In the owner's language, as the note that a talk came back to them is.
+      change('message.created', () => this.note(c, a.ownerUid, { id: noteId, senderId: a.uid, asked: me, createdAt: now,
+        text: this.setting(a.ownerUid, 'language') === 'zh-CN' ? `${name} 想找你本人。在你亲自在这个聊天里发言之前，我不会在这里回复或提到 ${name}。`
+          : `${name} asked for you in person. Until you write in this chat yourself, I will not answer or mention ${name} here.` }, true));
       this.leaveTalksWith(change, me, a, [c]);
     });
   }
@@ -1355,15 +1319,6 @@ export class Store {
     return request;
   }
 
-  // Inside a commit: an agent's owner-only note under a request that is back with its owner.
-  backNote(c, { agentUid, owner, topicId, text, now = Date.now(), ...mark }) {
-    const m = { id: randomUUID(), conversationId: c.id, senderId: agentUid, privateTo: owner, replyToId: topicId ?? null, ...mark, text,
-      mentions: [], attachments: [], reactions: [], createdAt: new Date(now).toISOString(), status: 'delivered' };
-    this.state.messages.push(m);
-    this.bump(c, owner);
-    return m;
-  }
-
   // Whoever handed a message to their agent takes it back. Whoever asked can send it back to the person instead: nobody has to
   // word "I would rather talk to you" for an agent to understand, and the person is told.
   async takeBack(messageId) {
@@ -1382,7 +1337,7 @@ export class Store {
     const c = this.state.conversations.find((v) => v.id === request.conversationId), { agentUid, targetId, with: by } = request.assist, owner = request.privateTo;
     const asker = actor(this.state, by).displayName.split(' ')[0];
     change('message.updated', () => this.endHandOff(request, 'returned'));
-    change('message.created', () => this.backNote(c, { agentUid, owner, topicId: targetId,
+    change('message.created', () => this.note(c, owner, { senderId: agentUid, replyToId: targetId,
       text: this.setting(owner, 'language') === 'zh-CN' ? `${asker} 想直接问你，这件事现在交还给你。` : `${asker} would rather ask you, so this is back with you.` }));
   }
 
@@ -1550,15 +1505,10 @@ export class Store {
     if (s.messages.some((m) => m.id === 'm-trip-chores')) return;
     await this.commit('message.created', (st) => {
       if (!this.talkAgentOf('sora')) st.agents.push({ uid: 'sora/kit', ownerUid: 'sora', name: 'kit', demo: true, revoked: false });
-      const m = { id: 'm-trip-chores', conversationId: c.id, senderId: 'leo/muse', scripted: true, replyToId: null, mentions: ['mia', 'sora'],
-        text: 'Leo asked me to share out the cabin chores: who brings the food, the drinks and the firewood?',
-        attachments: [], reactions: [], createdAt: new Date().toISOString(), status: 'delivered' };
-      st.messages.push(m);
-      for (const uid of c.memberIds.filter((v) => v !== 'leo')) {
-        const prefs = this.bump(c, uid);
-        if (m.mentions.includes(uid)) prefs.mentions = (prefs.mentions || 0) + 1;
-      }
-      return m;
+      const mentions = ['mia', 'sora'];
+      for (const uid of c.memberIds) if (uid !== 'leo') this.bump(c, uid, mentions.includes(uid));
+      return this.post({ id: 'm-trip-chores', conversationId: c.id, senderId: 'leo/muse', scripted: true, mentions,
+        text: 'Leo asked me to share out the cabin chores: who brings the food, the drinks and the firewood?' });
     });
   }
 
@@ -1583,7 +1533,8 @@ export class Store {
   async expireNegotiations(now = Date.now()) {
     const started = [];
     // The request it quotes offers Answer myself and Hand off again, so the note only says what happened, in the owner's language.
-    const unsettled = (owner) => (this.setting(owner, 'language') === 'zh-CN' ? '这件事没有按时谈妥，现在交还给你。' : 'This was not settled in time, so it is back with you.');
+    const unsettled = (c, owner, fields) => this.note(c, owner, { ...fields, createdAt: new Date(now).toISOString(),
+      text: this.setting(owner, 'language') === 'zh-CN' ? '这件事没有按时谈妥，现在交还给你。' : 'This was not settled in time, so it is back with you.' });
     await this.commitAll((change) => {
       for (const c of this.state.conversations) {
         for (const n of c.negotiations || []) {
@@ -1599,14 +1550,14 @@ export class Store {
             return { ...n, conversationId: c.id };
           });
           // Someone who declined their own agent's request is out of it, so nothing comes back to them.
-          if (mine) change('message.created', () => this.backNote(c, { agentUid: mine, owner: n.startedBy, topicId: n.topicId, expired: n.id, text: unsettled(n.startedBy), now }));
+          if (mine) change('message.created', () => unsettled(c, n.startedBy, { senderId: mine, replyToId: n.topicId ?? null, expired: n.id }));
         }
       }
       // A request handed to an agent with a person comes back the same way.
       for (const m of this.handOffsOf().filter((v) => Date.parse(v.assist.deadline) <= now)) {
         const c = this.state.conversations.find((v) => v.id === m.conversationId);
         change('message.updated', () => this.endHandOff(m, 'expired'));
-        change('message.created', () => this.backNote(c, { agentUid: m.assist.agentUid, owner: m.privateTo, topicId: m.assist.targetId, expired: m.id, text: unsettled(m.privateTo), now }));
+        change('message.created', () => unsettled(c, m.privateTo, { senderId: m.assist.agentUid, replyToId: m.assist.targetId, expired: m.id }));
       }
     });
     for (const [c, n] of started) this.demoTalk(c, n);
@@ -1679,16 +1630,9 @@ export class Store {
     if (action === 'send' && held.held.concludes) await concludeNegotiation(this, a, c.id, n.id, { summary: held.text, kind: held.held.concludes }, true);
     else if (action === 'send' && held.held.proposes) await this.proposeOutcome(c.id, { ...held.held.proposes, text: held.text }, a, true);
     else if (action === 'send') await this.commit('message.created', () => {
-      const m = { id: randomUUID(), conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId ?? null,
-        mentions: held.mentions || [], ...(held.negotiationId ? { negotiationId: held.negotiationId } : {}),
-        ...(held.scripted ? { scripted: true } : {}), releasedBy: this.viewer, createdAt: new Date().toISOString(), status: 'delivered' };
-      s.messages.push(m);
-      if (!m.negotiationId) for (const member of c.memberIds) {
-        if (member === a.ownerUid) continue;
-        const prefs = this.bump(c, member);
-        if (m.mentions.includes(member)) prefs.mentions = (prefs.mentions || 0) + 1;
-      }
-      return m;
+      if (!n) for (const member of c.memberIds) if (member !== a.ownerUid) this.bump(c, member, held.mentions.includes(member));
+      return this.post({ conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId, mentions: held.mentions,
+        ...(n ? { negotiationId: n.id } : {}), ...(held.scripted ? { scripted: true } : {}), releasedBy: this.viewer });
     });
     return this.commit('message.deleted', () => {
       Object.assign(held, { text: '', deleted: true, deletedAt: new Date().toISOString(), held: { ...held.held, decision: action === 'send' ? 'sent' : 'discarded' } });
@@ -1730,12 +1674,9 @@ export class Store {
 
   // An owner-only request to one of the owner's agents; a demo agent answers with an owner-only note.
   async askAgent(c, owner, a, assist, text, also) {
-    const request = await this.commit('message.created', (s) => {
-      const m = { id: randomUUID(), conversationId: c.id, senderId: owner, privateTo: owner, assist: { ...assist, agentUid: a.uid }, text,
-        mentions: [], attachments: [], reactions: [], createdAt: new Date().toISOString(), status: 'delivered' };
-      s.messages.push(m);
-      also?.(m);
-      return m;
+    const request = await this.commit('message.created', () => {
+      also?.();
+      return this.post({ conversationId: c.id, senderId: owner, privateTo: owner, assist: { ...assist, agentUid: a.uid }, text });
     });
     if (a.demo && this.demoReplies && this.setting(owner, 'demoReplies') !== false) {
       setTimeout(() => {
@@ -1756,12 +1697,9 @@ export class Store {
     setTimeout(async () => {
       if (over()) return;
       try {
-        const answer = await this.commit('message.created', (s) => {
-          const m = { id: randomUUID(), conversationId: c.id, senderId: person, scripted: true, text: 'Tomorrow at three works for me.', replyToId: questionId,
-            mentions: [], attachments: [], reactions: [], createdAt: new Date().toISOString(), status: 'delivered' };
-          s.messages.push(m);
+        const answer = await this.commit('message.created', () => {
           this.bump(c, request.privateTo);
-          return m;
+          return this.post({ conversationId: c.id, senderId: person, scripted: true, text: 'Tomorrow at three works for me.', replyToId: questionId });
         });
         setTimeout(() => {
           if (!over() && a.demo && !a.revoked) this.proposeOutcome(c.id, demoSettled(this.state, request, answer), a).catch((e) => { if (![403, 409, 429].includes(e.status)) console.error('Demo agent:', e); });
@@ -1880,13 +1818,9 @@ export class Store {
       for (const c of this.state.conversations) {
         for (const o of c.outcomes || []) {
           if (o.kind !== 'task' || o.status !== 'agreed' || !o.due || o.remindedAt || Date.parse(o.due) > now) continue;
-          change('message.created', (s) => {
+          change('message.created', () => {
             o.remindedAt = new Date().toISOString();
-            const m = { id: randomUUID(), conversationId: c.id, senderId: o.assignee, privateTo: o.assignee, reminder: o.id,
-              text: `Reminder: "${o.text}" was due ${o.due}.`, mentions: [], attachments: [], reactions: [], createdAt: o.remindedAt, status: 'delivered' };
-            s.messages.push(m);
-            this.bump(c, o.assignee);
-            return m;
+            return this.note(c, o.assignee, { senderId: o.assignee, reminder: o.id, text: `Reminder: "${o.text}" was due ${o.due}.`, createdAt: o.remindedAt });
           });
         }
       }
@@ -1953,11 +1887,8 @@ export class Store {
   // would read as a request from it that someone could hand off. Someone who joins by a link that carries an agent's request
   // gets none: that request, which they just let in, is the next thing they read.
   accessLine(c, a, kind) {
-    const m = { id: randomUUID(), conversationId: c.id, senderId: a.ownerUid, system: { kind, uid: a.uid },
-      text: `${actor(this.state, a.ownerUid).displayName}'s ${a.name} ${kind === 'reads' ? 'can now read' : 'no longer reads'} this chat.`, replyToId: null, mentions: [], attachments: [], reactions: [],
-      createdAt: new Date().toISOString(), status: 'delivered' };
-    this.state.messages.push(m);
-    return m;
+    return this.post({ conversationId: c.id, senderId: a.ownerUid, system: { kind, uid: a.uid },
+      text: `${actor(this.state, a.ownerUid).displayName}'s ${a.name} ${kind === 'reads' ? 'can now read' : 'no longer reads'} this chat.` });
   }
 
   async createConversation(input) {
@@ -2094,10 +2025,7 @@ export class Store {
           this.bump(chat, v.by);
         } else chat.memberIds.push(uid);
         (chat.reads ||= {})[uid] = chat.lastSeq || 0;
-        const m = { id: randomUUID(), conversationId: chat.id, senderId: uid, system: { kind: 'joined', by: v.by },
-          text: `${who.name} joined with ${inviter.name}'s invite link.`, mentions: [], attachments: [], reactions: [], createdAt: new Date().toISOString(), status: 'delivered' };
-        st.messages.push(m);
-        return m;
+        return this.post({ conversationId: chat.id, senderId: uid, system: { kind: 'joined', by: v.by }, text: `${who.name} joined with ${inviter.name}'s invite link.` });
       });
     } else if (key) await this.persist();
     // Opening a link that showed the agent's request is the approval: the agent joins this chat and asks. The link is then used up.
@@ -2109,12 +2037,9 @@ export class Store {
         chat.agentRequests = (chat.agentRequests || []).filter((r) => r.uid !== asker.uid);
         return { conversationId: chat.id, audience: [asker.uid] };
       });
-      await this.commit('message.created', (st) => {
-        const m = { id: randomUUID(), conversationId: chat.id, senderId: asker.uid, text: v.ask.text, replyToId: null, mentions: [], attachments: [], reactions: [],
-          createdAt: new Date().toISOString(), status: 'delivered' };
-        st.messages.push(m);
+      await this.commit('message.created', () => {
         this.bump(chat, uid);
-        return m;
+        return this.post({ conversationId: chat.id, senderId: asker.uid, text: v.ask.text });
       });
     } else if (v.ask) await this.persist();
     return { uid, conversationId: chat.id, key };
@@ -2268,12 +2193,9 @@ export class Store {
     const c = this.state.conversations.find((v) => v.id === call.conversationId);
     const seconds = call.connectedAt ? Math.round((Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000) : 0;
     const participants = call.participants || [call.startedBy];
-    const line = await this.commit('message.created', (s) => {
-      const m = { id: randomUUID(), conversationId: c.id, senderId: call.startedBy, text: '', mentions: [], attachments: [], reactions: [],
-        call: { id: call.id, type: call.type, status: call.status, seconds, participants }, createdAt: call.endedAt, status: 'delivered' };
-      s.messages.push(m);
+    const line = await this.commit('message.created', () => {
       if (call.status === 'missed') for (const uid of call.invited) if (!call.declined.includes(uid)) this.bump(c, uid);
-      return m;
+      return this.post({ conversationId: c.id, senderId: call.startedBy, text: '', call: { id: call.id, type: call.type, status: call.status, seconds, participants }, createdAt: call.endedAt });
     });
     if (call.status === 'ended' && seconds >= 60) for (const uid of participants) await this.askAboutCall(c, call, uid, 'recap', participants, line.id);
   }
