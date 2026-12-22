@@ -116,3 +116,23 @@ test('what is held goes out once, however often its owner clicks and on however 
   assert.deepEqual((await answer(both.id, 'discard', 'send')).sort(), [200, 404]);
   assert.equal(f.posted('mia/dots', 'chat-studio').length - 1, f.store.state.messages.find((m) => m.id === both.id).held.decision === 'sent' ? 1 : 0);
 });
+
+test('someone who asked for the person is not reached by what the agent wrote before that: held for its owner, it can then only be discarded', async (t) => {
+  const f = await fixture(t), dots = await f.token('mia', 'dots', 'speak');
+  const phone = 'on 555 123 4567.';
+  const held = async (cid, body) => { const r = (await f.post(dots, cid, body)).body; assert.equal(r.held, true); return r.message.id; };
+  const toAva = [await held('chat-studio', { text: `Ava, call Mia ${phone}`, mentions: ['ava'] }), await held('chat-studio', { text: `Call her ${phone}`, replyToId: 'm-studio-3' }),
+    await held('chat-mia', { text: `Mia is ${phone}` }),
+    (await f.agent(dots)('/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: `Ava calls Mia ${phone}`, sourceId: 'm-studio-3' })).body.message.id];
+  const toLeo = await held('chat-studio', { text: `Leo, call Mia ${phone}`, mentions: ['leo'] });
+  for (const cid of ['chat-studio', 'chat-mia']) await f.ask('ava', cid, 'mia/dots');
+  const unread = f.unread('ava', 'chat-studio'), send = (id, action = 'send') => f.mia(`/messages/${id}/held`, 'POST', { action });
+  for (const id of toAva) {
+    const refused = await send(id);
+    // Its owner reads the refusal, so it is worded for her.
+    assert.deepEqual([refused.status, refused.body.error], [403, 'They asked for you in person, or blocked your agent, so it cannot take this. Answer it yourself.']);
+  }
+  assert.deepEqual([f.posted('mia/dots', 'chat-studio'), f.posted('mia/dots', 'chat-mia'), f.unread('ava', 'chat-studio'), (await f.view('ava')).messages.some((m) => m.text.includes('555'))], [[], [], unread, false]);
+  // What it wrote to someone else goes out as before, and hers can be discarded.
+  assert.deepEqual([(await send(toLeo)).status, (await send(toAva[0], 'discard')).status], [200, 200]);
+});

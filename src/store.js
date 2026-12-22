@@ -1625,6 +1625,9 @@ export class Store {
     if (action === 'send' && !held.negotiationId && sentBack(s, held, a)) {
       throw new HttpError(409, 'Whoever asked would rather hear from you, so this can only be discarded: answer them yourself');
     }
+    // Nor does it go to someone who has since asked for this owner in person, or blocked the agent: it is still the agent speaking.
+    const to = held.negotiationId ? [] : held.held.proposes?.people ?? [s.messages.find((m) => m.id === held.replyToId)?.senderId, ...held.mentions, ...(c.type === 'direct' ? c.memberIds : [])];
+    if (action === 'send' && to.some((uid) => uid && keptAway(s, ownerOf(s, uid), a, c))) throw new HttpError(403, ASKED_FOR_YOU);
     this.deciding.add(held.id);
     try {
       // A held result or proposal goes out as what it is: the talk concludes with it, or it becomes a card for the people asked.
