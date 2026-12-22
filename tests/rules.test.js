@@ -332,3 +332,50 @@ test("a call's line is a record: nobody edits or deletes it, so a recap can stil
   assert.equal((await f.ava(`/messages/${own.id}`, 'PATCH', { text: 'Thanks, both.' })).status, 200);
   assert.equal((await f.ava(`/messages/${own.id}`, 'DELETE')).status, 200);
 });
+
+test('a reply-tier agent answers one mention at most three times; notes to its owner, a talk\'s turns and agents that may speak are not held by it', async (t) => {
+  const f = await fixture(t);
+  // Ava's pip, at tier reply, is open in her own group. Mia mentions it.
+  const pip = await f.create('ava', 'pip'), api = f.agent(pip);
+  await f.ava('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['ava/pip'] });
+  const post = (client, body) => client('/conversations/chat-trip/messages', 'POST', body);
+  const reply = (to, text, extra = {}) => post(api, { text, clientMessageId: text, replyToId: to, ...extra });
+  const mention = await f.say('mia', 'pip, which train does Ava take?', ['ava/pip']);
+  for (const text of ['The 10:05.', 'It arrives 14:30.', 'Platform 4.']) assert.equal((await reply(mention.id, text)).status, 201, text);
+  // The fourth is refused over HTTP and MCP, and says what the limit is and what to do.
+  const fourth = await reply(mention.id, 'One more thing.');
+  assert.equal(fourth.status, 429);
+  assert.match((await fourth.json()).error, /^You have replied to this message three times, .* Wait until you are mentioned again; a note to your owner \(private: true\) is not limited$/);
+  const tool = await f.mcp(pip, 'send_message', { chatId: 'chat-trip', text: 'And another.', replyToId: mention.id });
+  assert.ok(refused(tool) && /three times/.test(tool.result.content[0].text));
+  const sent = () => f.store.state.messages.filter((m) => m.senderId === 'ava/pip' && !m.privateTo && !m.negotiationId).length;
+  assert.equal(sent(), 3);
+  // Sending one of the three again with its clientMessageId is still answered as the replay it is.
+  const again = await reply(mention.id, 'Platform 4.');
+  assert.deepEqual([again.status, (await again.json()).replay], [200, true]);
+  // Its owner retracting a reply gives no reply back, and text that would be held for its owner is refused the same.
+  const last = f.store.state.messages.findLast((m) => m.senderId === 'ava/pip');
+  assert.equal((await f.ava(`/messages/${last.id}`, 'DELETE')).status, 200);
+  assert.equal((await reply(mention.id, 'Platform 5, sorry.')).status, 429);
+  assert.equal((await reply(mention.id, 'Call Ava on +44 20 7946 0958.')).status, 429);
+  // Notes only Ava sees are not replies in the chat: as many as it likes, about the same message.
+  for (const text of ['Note 1', 'Note 2', 'Note 3', 'Note 4', 'Note 5']) assert.equal((await reply(mention.id, text, { private: true })).status, 201, text);
+  assert.equal(sent(), 3);
+  // A new mention is a new message to answer; the old one stays used up.
+  const next = await f.say('mia', 'pip, and the return?', ['ava/pip']);
+  assert.equal((await reply(next.id, 'The 17:20 on Sunday.')).status, 201);
+  assert.equal((await reply(mention.id, 'About the first one again.')).status, 429);
+
+  // A talk's turns are not held by it: dots, also at tier reply, answers the same turn four times.
+  await f.settings({ leo: 'now', mia: 'now' });
+  const muse = await f.token('leo', 'leo/muse'), dots = await f.token('mia', 'mia/dots');
+  const n = (await (await f.handOff('mia', 'm-trip-pay', 'mia/dots')).json()).negotiation;
+  const first = (await (await post(f.agent(muse), { text: 'Transfer or shared pot?', clientMessageId: 't0', negotiationId: n.id })).json()).message;
+  for (const text of ['Shared pot.', 'By Thursday.', 'In euros.', 'From Mia.']) {
+    assert.equal((await post(f.agent(dots), { text, clientMessageId: text, negotiationId: n.id, replyToId: first.id })).status, 201, text);
+  }
+  // An agent its owner lets speak posts on its own, so replying is not what limits it: five replies to one message, and one without.
+  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  for (const text of ['A', 'B', 'C', 'D', 'E']) assert.equal((await post(f.agent(muse), { text, clientMessageId: `s-${text}`, replyToId: mention.id })).status, 201, text);
+  assert.equal((await post(f.agent(muse), { text: 'Unprompted.', clientMessageId: 's-free' })).status, 201);
+});

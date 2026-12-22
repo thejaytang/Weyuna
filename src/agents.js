@@ -9,6 +9,8 @@ export const TIERS = ['reply', 'speak', 'contact'];
 export const tierOf = (a) => a.tier || 'reply';
 // A negotiation is an exchange between agents that their owners approved; it stays inside its container.
 const TURN_LIMIT = 20;
+// How many times a reply-tier agent may answer one message that mentions it, or that it may answer while its owner is away.
+const REPLY_LIMIT = 3;
 export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id);
 const party = (n, a) => !!n?.parties.includes(a.uid);
 // The one rule every read path follows: an agents' conversation is visible only to the people taking part in it (the owners of
@@ -461,6 +463,13 @@ export async function agentSend(store, a, c, input) {
   if (!free && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
     throw new HttpError(403, 'Reply to a current mention or eligible offline delegation: at tier reply, replyToId must name a message that ' +
       'mentions you, or one you may answer while your owner is away. Posting without one needs tier speak, which your owner sets in Settings > My agents');
+  }
+  // A mention lets a reply-tier agent answer; it is not leave to keep posting, so one message gets at most three replies from
+  // it. Notes to its owner and a talk's turns are not replies in the chat, and an agent its owner lets post unprompted (speak,
+  // contact) is not held by this: it could post without replying anyway.
+  if (!free && store.state.messages.filter((m) => m.senderId === a.uid && m.replyToId === source.id && !m.privateTo && !m.negotiationId).length >= REPLY_LIMIT) {
+    throw new HttpError(429, 'You have replied to this message three times, the most one message allows at tier reply. Wait until you are mentioned again; ' +
+      'a note to your owner (private: true) is not limited');
   }
   const mentions = n || priv ? [] : validateMentions(store, c, input.mentions);
   // Anything others would see that carries personal details waits for the owner, who sends or discards it.
