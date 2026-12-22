@@ -2150,8 +2150,10 @@ export class Store {
       throw new HttpError(400, 'status needs text (1-80), an optional future until and an optional busy flag');
     }
     return this.commit('profile.updated', () => {
-      if (st !== undefined) user.status = st && { text: st.text.trim(), until: st.until ? new Date(st.until).toISOString() : null, busy: !!st.busy };
-      if (input.name !== undefined) user.name = assertText(input.name, 'Name', 80);
+      // Gathered first: a refusal below changes nothing, not even what came before it.
+      const next = {};
+      if (st !== undefined) next.status = st && { text: st.text.trim(), until: st.until ? new Date(st.until).toISOString() : null, busy: !!st.busy };
+      if (input.name !== undefined) next.name = assertText(input.name, 'Name', 80);
       if (input.username !== undefined) {
         const username = assertText(input.username, 'Username', 32)
           .replace(/^@/, '')
@@ -2163,15 +2165,15 @@ export class Store {
           (item) => item.id !== user.id && item.username.toLowerCase() === username,
         );
         if (inUse) throw new HttpError(409, 'That username is already in use');
-        user.username = username;
+        next.username = username;
       }
       if (input.bio !== undefined) {
         if (typeof input.bio !== 'string' || input.bio.length > 140) {
           throw new HttpError(400, 'Bio must be a string of 140 characters or fewer');
         }
-        user.bio = input.bio.trim();
+        next.bio = input.bio.trim();
       }
-      return user;
+      return Object.assign(user, next);
     });
   }
 

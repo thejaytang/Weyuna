@@ -354,6 +354,15 @@ test('what one person\'s mark on a chat looks like to others is nothing, to the 
   }
 });
 
+test('a profile change that is refused changes nothing: neither the name nor the status sent along with a username someone else has', async (t) => {
+  const f = await fixture(t), mia = async () => (await f.view('leo')).users.find((u) => u.id === 'mia'), before = await mia();
+  for (const wrong of [{ username: 'avachen' }, { username: '!' }, { bio: 5 }]) {
+    assert.ok((await f.mia('/profile', 'PATCH', { status: { text: 'Away', busy: true }, name: 'Someone Else', ...wrong })).status >= 400);
+    assert.deepEqual(await mia(), before);
+  }
+  assert.equal((await f.mia('/profile', 'PATCH', { name: 'Mia L.', username: 'mia_l' })).body.user.name, 'Mia L.');
+});
+
 // What follows held when it was tried; each stays because no other test stands in the same place.
 
 test('a refresh token used by two holders at the same moment ends the connection for both, along with the request one of them is waiting on', async (t) => {
