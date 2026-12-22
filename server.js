@@ -24,6 +24,12 @@ const contentTypes = {
   '.webmanifest': 'application/manifest+json',
 };
 
+// A page loads scripts, images, media and frames from this server only and connects only to it, whatever ends up in its
+// HTML: text an agent or anyone else wrote can make the browser ask no other server for anything. Photos and voice notes
+// being sent are blob: URLs and styles are set on elements, so those stay allowed; neither reaches another server. And no
+// request a page makes to another site says which page it came from.
+const PAGE_POLICY = "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
+
 function sendJson(response, status, data) {
   response.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
@@ -141,7 +147,7 @@ async function serveStatic(response, pathname) {
     'cache-control': ['.html', '.js', '.css'].includes(extname(filePath)) ? 'no-cache' : 'public, max-age=3600',
     'x-content-type-options': 'nosniff',
     // Pages may be framed only by Weyuna itself (the devices page), never by other sites.
-    ...(extname(filePath) === '.html' ? { 'x-frame-options': 'SAMEORIGIN', 'content-security-policy': "frame-ancestors 'self'" } : {}),
+    ...(extname(filePath) === '.html' ? { 'x-frame-options': 'SAMEORIGIN', 'content-security-policy': PAGE_POLICY, 'referrer-policy': 'same-origin' } : {}),
   });
   response.end(body);
 }

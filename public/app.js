@@ -1,4 +1,4 @@
-import { mentionAt, mentionChoices, speakerView } from './chat-view.js';
+import { escapeHtml, mentionAt, mentionChoices, richText, speakerView } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, installSteps, platformOf, shortcut } from './platform.js';
 import { Voice } from './voice.js';
@@ -138,19 +138,6 @@ const app = {
   recording: null,
   recordingTimer: null,
 };
-
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, (character) => {
-    const entities = {
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#039;',
-    };
-    return entities[character];
-  });
-}
 
 function safeColor(value) {
   return /^#[0-9a-f]{6}$/i.test(value || '') ? value : '#6877df';
@@ -392,33 +379,6 @@ function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-function richText(text, mentions = []) {
-  const value = String(text || '');
-  const token = /(https?:\/\/[^\s]+|(?<![a-z0-9._%+@-])@[a-z0-9_]+(?:\/[a-z0-9_-]+)?)/gi;
-  let output = '';
-  let cursor = 0;
-  for (const match of value.matchAll(token)) {
-    output += escapeHtml(value.slice(cursor, match.index));
-    const candidate = match[0];
-    if (candidate.startsWith('@')) {
-      output += mentions.includes(candidate.slice(1)) ? `<span class="mention">${escapeHtml(candidate)}</span>` : escapeHtml(candidate);
-    } else {
-      try {
-        const url = new URL(candidate);
-        if (['http:', 'https:'].includes(url.protocol)) {
-          output += `<a href="${escapeHtml(url.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(candidate)}</a>`;
-        } else {
-          output += escapeHtml(candidate);
-        }
-      } catch {
-        output += escapeHtml(candidate);
-      }
-    }
-    cursor = match.index + candidate.length;
-  }
-  return output + escapeHtml(value.slice(cursor));
 }
 
 async function api(path, options = {}) {
@@ -1113,7 +1073,7 @@ function renderMessage(message, previousMessage) {
   const textMarkup = message.deleted
     ? `<p class="message-text">${message.retractedBy ? escapeHtml(t('Retracted by {name}', { name: userById(message.retractedBy)?.name || message.retractedBy })) : t("This message was deleted")}</p>`
     : message.text
-      ? `<p class="message-text">${held && message.held.proposes ? `<span class="outcome-kind">${t(OUTCOME_LABELS[message.held.proposes.kind])}</span> ` : ''}${richText(message.text, message.mentions)}</p>`
+      ? `<p class="message-text">${held && message.held.proposes ? `<span class="outcome-kind">${t(OUTCOME_LABELS[message.held.proposes.kind])}</span> ` : ''}${richText(message.text, message.mentions, sender?.type === 'agent')}</p>`
       : '';
   const attachments = message.deleted
     ? ''

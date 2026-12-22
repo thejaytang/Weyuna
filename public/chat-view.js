@@ -53,3 +53,34 @@ export function speakerView(sender, viewer, owner, delivery) {
   const role = agent ? t(mine ? 'Your agent' : 'Agent') : '';
   return { name, role, mine, delegated: agent && delivery === 'delegation_candidate', canEdit: !agent && mine, canDelete: mine };
 }
+
+export function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[character]);
+}
+
+// A message's text as HTML: the text itself, mentions, and web addresses as links. Nothing else is ever made from it (no
+// image, preview or embed), so drawing a message asks no other server for anything. A link shows the address as it was
+// written, opens in a new tab and tells the site neither where it was clicked nor which window opened it.
+// What an agent wrote may repeat an address someone else gave it, so there an address is a link only when the host it shows
+// is the host it opens: not with a name and password before the host, nor a host written in look-alike letters or as a number.
+export function richText(text, mentions = [], byAgent = false) {
+  const value = String(text || '');
+  const token = /(https?:\/\/[^\s]+|(?<![a-z0-9._%+@-])@[a-z0-9_]+(?:\/[a-z0-9_-]+)?)/gi;
+  let output = '';
+  let cursor = 0;
+  for (const match of value.matchAll(token)) {
+    output += escapeHtml(value.slice(cursor, match.index));
+    const candidate = match[0];
+    if (candidate.startsWith('@')) {
+      output += mentions.includes(candidate.slice(1)) ? `<span class="mention">${escapeHtml(candidate)}</span>` : escapeHtml(candidate);
+    } else {
+      let url = null;
+      try { url = new URL(candidate); } catch { /* not an address: shown as the text it is */ }
+      const plain = url && !url.username && !url.password && candidate.slice(candidate.indexOf('//') + 2).toLowerCase().startsWith(url.host);
+      output += url && ['http:', 'https:'].includes(url.protocol) && (plain || !byAgent)
+        ? `<a href="${escapeHtml(url.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(candidate)}</a>` : escapeHtml(candidate);
+    }
+    cursor = match.index + candidate.length;
+  }
+  return output + escapeHtml(value.slice(cursor));
+}
