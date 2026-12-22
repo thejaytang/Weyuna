@@ -171,6 +171,9 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
   await step('a request to join a group', () => as('sora', () => store.setAccess('chat-trip', { openAgents: ['sora/kit'] })), { exactly: TRIP });
   await step('the group\'s owner lets it in', () => as('ava', () => store.answerRequest('chat-trip', { uid: 'sora/kit', decision: 'accept' })), { exactly: TRIP });
   await step('who may be answered for', () => as('ava', () => store.setAccess('chat-studio', { allowDelegatedReplies: true })), { exactly: STUDIO });
+  // An owner takes an agent out: the chat gets the change and the line it leaves in one event, and nothing rings for it.
+  const { types: gone } = await step('an agent taken out of a chat leaves a line there', () => as('mia', () => store.setAccess('chat-studio', { openAgents: ['mia/dots'] })), { exactly: STUDIO });
+  assert.deepEqual([store.state.messages.at(-1).system, gone.ava, gone.mia], [{ kind: 'left', uid: 'mia/duvet' }, ['refresh'], ['refresh']]);
   await step('an agent opens a direct chat', () => openDirect(store, agent('sora/kit'), { peerUid: 'mia', note: 'About the trip' }), { exactly: ['mia', 'sora'] });
   const direct = store.state.conversations.find((c) => c.type === 'direct' && c.memberIds.includes('sora') && c.memberIds.includes('mia'));
   await step('and is turned away', () => as('mia', () => store.answerRequest(direct.id, { uid: 'sora/kit', decision: 'block' })), { exactly: ['mia', 'sora'] });
@@ -234,6 +237,30 @@ test('what only its owner sees reaches only its owner: a request to my agent, it
   await step('done', () => as('noah', () => store.respondOutcome('chat-studio', task.id, { action: 'done' })), { exactly: STUDIO });
   const { result: plan } = await step('a plan', () => as('ava', () => store.proposeOutcome('chat-trip', { kind: 'plan', text: 'Leave at 8', sourceId: 'm-trip-1' })), { exactly: TRIP });
   await step('declined', () => as('leo', () => store.respondOutcome('chat-trip', plan.id, { action: 'decline' })), { exactly: TRIP });
+});
+
+test('asking for an agent\'s owner reaches the two of them and nobody else in the group, until the owner writes there', async (t) => {
+  const { store, step, as } = await world(t);
+  const PAIR = ['ava', 'mia'], ask = (who, chatId, uid, undo) => as(who, () => store.askForOwner(chatId, { uid, undo }));
+  // The asker's own list changes, and the owner gets a note only she reads: she is told of a new message, the asker only refreshed.
+  const { types } = await step('someone asks for the person', () => ask('ava', 'chat-studio', 'mia/dots'), { exactly: PAIR });
+  assert.deepEqual([types.mia, types.ava], [['message.created'], ['refresh']]);
+  await step('asking again changes nothing', () => ask('ava', 'chat-studio', 'mia/dots'), { exactly: [], nothing: true });
+  await step('taking it back takes the note back too', () => ask('ava', 'chat-studio', 'mia/dots', true), { exactly: PAIR });
+  await step('asked once more', () => ask('ava', 'chat-studio', 'mia/dots'), { exactly: PAIR });
+  // The owner's message reaches the chat as any message does, and the asker's list is empty again with it.
+  await step('the owner writes in the chat, which ends it', () => as('mia', () => store.sendMessage('chat-studio', { text: 'I am here.' })), { exactly: STUDIO });
+  assert.deepEqual(store.snapshot('ava').agentBlocks, []);
+  // A block and taking it back: the chat it is made in sees the request change, and nobody else hears of it.
+  await as('mia', () => store.setAccess('chat-mia', { openAgents: [] }));
+  await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/dots'] }));
+  await step('an agent is blocked', () => as('ava', () => store.answerRequest('chat-mia', { uid: 'mia/dots', decision: 'block' })), { exactly: PAIR });
+  await step('a block is taken back', () => as('ava', () => store.unblock('mia/dots')), { exactly: PAIR });
+  await step('there is nothing left to take back', () => as('ava', () => store.unblock('mia/dots')), { exactly: [], nothing: true });
+  // Asking while a talk with that agent goes on is also leaving the talk: its people are the same two, and Ava and Sora hear nothing.
+  await as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' }));
+  await step('asking for the person during a talk with their agent', () => ask('mia', 'chat-trip', 'leo/muse'), { exactly: ['leo', 'mia'] });
+  assert.equal(store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.at(-1).status, 'stopped');
 });
 
 test('a talk between agents reaches exactly the people taking part: its request, turns, held turns, result and end', async (t) => {

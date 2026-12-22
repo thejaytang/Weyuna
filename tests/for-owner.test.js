@@ -173,6 +173,7 @@ test('only the person confirms: no tool, no agent route and no request with an a
   await f.own('ava', 'pip');
   await f.open('ava', 'chat-mia', ['ava/pip']);
   const direct = store.state.conversations.find((c) => c.id === 'chat-mia');
+  store.state.agentBlocks = { mia: [{ uid: 'sora/kit' }] }; // an agent Mia blocked, as answering its request to join leaves it
 
   // What of all this Mia has said yes to: the one talk she joined. Things made along the way (a message, a proposal, a talk dots asks for) are
   // fine; her name among those who confirmed or joined them is not.
@@ -181,7 +182,7 @@ test('only the person confirms: no tool, no agent route and no request with an a
     joined: store.state.conversations.flatMap((c) => (c.negotiations || []).filter((n) => n.approvedBy?.includes('mia') || n.confirmedBy.includes('mia')).map((n) => n.id)),
     waiting: [f.trip().outcomes.filter((o) => ['o-trip', plan.id, food.id].includes(o.id)).map((o) => [o.id, o.status, o.confirmedBy]), f.trip().negotiations.filter((n) => ['n-trip', running.id, asked.id].includes(n.id)).map((n) => [n.id, n.status, n.approvedBy, n.confirmedBy])],
     held: store.state.messages.filter((m) => [held.id, proposal.id].includes(m.id)).map((m) => [!!m.held, m.held?.decision, m.privateTo, !!m.deleted]),
-    asking: direct.agentRequests.map((r) => [r.uid, r.status]), open: [...direct.openAgents], mine: [store.preferences('mia').agentTalks, store.state.delegates.mia],
+    asking: direct.agentRequests.map((r) => [r.uid, r.status]), open: [...direct.openAgents], kept: store.state.agentBlocks.mia.map((h) => [h.uid, h.chatId]), mine: [store.preferences('mia').agentTalks, store.state.delegates.mia],
   });
   const start = yes();
   assert.deepEqual([start.confirmed, start.joined, start.held], [[], [running.id], Array(2).fill([true, undefined, 'mia', false])]);
@@ -224,7 +225,7 @@ test('only the person confirms: no tool, no agent route and no request with an a
   const c = `/conversations/${TRIP}`, own = ['/sync', '/direct', `${c}/negotiations/${asked.id}`, `${c}/negotiations/n-trip`, `${c}/negotiations/${asked.id}/conclude`, `${c}/negotiations/${running.id}/conclude`,
     `${c}/negotiations/n-trip/conclude`, `${c}/outcomes`, `${c}/messages`, `${c}/participants`];
   const theirs = [`${c}/outcomes/${plan.id}`, `${c}/outcomes/o-trip`, `${c}/negotiations/${asked.id}`, `${c}/negotiations/n-trip`, `${c}/negotiations`,
-    `/messages/${held.id}/held`, `/messages/${proposal.id}/held`, '/conversations/chat-mia/request', `${c}/agents`, '/agents', '/settings', '/oauth/decision'];
+    `/messages/${held.id}/held`, `/messages/${proposal.id}/held`, '/conversations/chat-mia/request', `${c}/agents`, `${c}/ask`, '/blocks/sora%2Fkit', '/agents', '/settings', '/oauth/decision'];
   const bodies = actions.map((action) => ({ ...words, action, decision: 'accept', text, summary: text, kind: 'plan', sourceId: 'm-trip-pay', people: ['leo'], peerUid: 'ava',
     messageId: 'm-trip-pay', agentUid: 'mia/dots', agentTalks: 'now', clientMessageId: `yes-${action}`, openAgents: ['mia/dots'] }));
   const bearer = { authorization: `Bearer ${dots.token}` };
@@ -233,8 +234,8 @@ test('only the person confirms: no tool, no agent route and no request with an a
     unchanged(`${method} ${path} ${body?.action}`);
   }
   // The people's own routes refuse a request that carries an agent's token, even one that also carries Mia's session.
-  for (const path of theirs) for (const method of ['POST', 'PATCH']) for (const headers of [bearer, { ...bearer, cookie: f.cookies.mia }]) for (const body of bodies) {
-    assert.equal((await f.send(`/api${path}`, method, { ...body, ...(path === '/conversations/chat-mia/request' ? { uid: 'ava/pip' } : {}) }, headers)).status, 403, `${method} ${path}`);
+  for (const path of theirs) for (const method of ['POST', 'PATCH', 'DELETE']) for (const headers of [bearer, { ...bearer, cookie: f.cookies.mia }]) for (const body of bodies) {
+    assert.equal((await f.send(`/api${path}`, method, { ...body, uid: path.endsWith('/ask') ? 'leo/muse' : 'ava/pip' }, headers)).status, 403, `${method} ${path}`);
   }
   unchanged('with the token on a person\'s route');
 
@@ -245,6 +246,7 @@ test('only the person confirms: no tool, no agent route and no request with an a
   await press(`${c}/negotiations/${asked.id}`, 'PATCH', { action: 'approve' });
   for (const m of [held, proposal]) await press(`/messages/${m.id}/held`, 'POST', { action: 'send' });
   await press('/conversations/chat-mia/request', 'PATCH', { uid: 'ava/pip', decision: 'accept' });
+  await press('/blocks/sora%2Fkit', 'DELETE');
   const end = yes();
-  assert.deepEqual([end.confirmed.includes('o-trip') && end.confirmed.includes(plan.id), end.joined.includes(asked.id), direct.openAgents.includes('ava/pip')], [true, true, true]);
+  assert.deepEqual([end.confirmed.includes('o-trip') && end.confirmed.includes(plan.id), end.joined.includes(asked.id), direct.openAgents.includes('ava/pip'), end.kept], [true, true, true, []]);
 });
