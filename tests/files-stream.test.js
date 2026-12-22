@@ -12,8 +12,10 @@ import { buffer } from 'node:stream/consumers';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
 
-// A file is sent from where it is kept, piece by piece: a request that only waits holds one piece, not the file. These are
-// the cases that adds, on a store on disk and on the one in memory. tests/files.test.js holds who may fetch what.
+// A request that only waits must not hold whole files. A file is sent from where it is kept, piece by piece, so a reader who
+// stalls holds one piece: the first tests are the cases that adds, on a store on disk and on the one in memory. An upload
+// counts among its person's ten while its body arrives, so stalled uploads hold ten files at most: the last tests.
+// tests/files.test.js holds who may fetch and send what.
 const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), noah: 'n'.repeat(43) };
 const SANDBOX = "default-src 'none'; sandbox";
 // Several pieces long, and no two pieces alike.
@@ -71,7 +73,21 @@ async function fixture(t, kind) {
         socket.resume();
       }) };
   };
-  return { dir, store, server, base, file, reader, ...people };
+  // One upload written by hand: it says how long its body is and sends only `body`. `answer()` resolves with the status line,
+  // if one comes.
+  const sender = (who, length, body = Buffer.alloc(0)) => {
+    const socket = connect(port, '127.0.0.1');
+    socket.on('error', () => {});
+    socket.on('connect', () => socket.write(Buffer.concat([Buffer.from(`POST /api/conversations/chat-mia/files HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\n`
+      + `Cookie: ${cookies[who]}\r\nContent-Type: image/png\r\nX-File-Name: cabin.png\r\nContent-Length: ${length}\r\n\r\n`), body])));
+    return { socket, answer: () => new Promise((resolve) => {
+      socket.once('data', (chunk) => resolve(chunk.toString('latin1').split('\r\n')[0]));
+      setTimeout(() => resolve('no answer'), 2000).unref();
+    }) };
+  };
+  const upload = (who, bytes, name = 'cabin.png') => fetch(`${base}/api/conversations/chat-mia/files`, { method: 'POST', body: bytes,
+    headers: { cookie: cookies[who], 'content-type': 'image/png', 'x-file-name': name } });
+  return { dir, store, server, base, file, reader, sender, upload, ...people };
 }
 
 // The files of a folder this process holds open. Linux lists them; elsewhere the store's own count of streams has to do.
@@ -223,4 +239,52 @@ test('a file with no bytes is answered without being opened', async (t) => {
     assert.deepEqual([r.status, r.headers.get('content-length'), (await r.arrayBuffer()).byteLength], [200, '0', 0]);
     assert.equal((await f.ava(sent.path, { range: 'bytes=0-' })).status, 416);
   }
+});
+
+test('an upload holds one of its person\'s ten places from the moment its body starts to arrive: the 11th is refused before its body is read, and a body cut off gives its place back', async (t) => {
+  const f = await fixture(t, 'memory');
+  // A reader hanging up mid-upload is logged as a failed request; that is expected here.
+  t.mock.method(console, 'error', () => {});
+  const arriving = (uid = 'mia') => f.store.arriving.get(uid) || 0;
+  const settled = async (count) => {
+    for (let i = 0; i < 200 && arriving() !== count; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(arriving(), count);
+  };
+  // Ten bodies that say 1,000 bytes and stop after 27.
+  const stalled = Array.from({ length: 10 }, () => f.sender('mia', 1000, PHOTO.subarray(0, 27)));
+  await settled(10);
+  assert.equal(f.store.pending.size, 0, 'none is stored yet');
+
+  // The 11th has sent only its headers when it is refused, and is not counted.
+  const eleventh = f.sender('mia', 5_000_000);
+  assert.equal(await eleventh.answer(), 'HTTP/1.1 429 Too Many Requests');
+  eleventh.socket.destroy();
+  assert.equal((await f.upload('mia', PHOTO)).status, 429);
+  assert.equal(arriving(), 10);
+  // The ten are Mia's own: Ava uploads meanwhile, and so does everyone else.
+  assert.equal((await f.upload('ava', PHOTO)).status, 201);
+
+  // Four are cut off: their places come back, and four whole uploads take them. Arriving and waiting count together.
+  for (const one of stalled.splice(0, 4)) one.socket.destroy();
+  await settled(6);
+  for (let i = 0; i < 4; i++) assert.equal((await f.upload('mia', PHOTO)).status, 201);
+  assert.deepEqual([arriving(), [...f.store.pending.values()].filter((p) => p.uid === 'mia').length], [6, 4]);
+  assert.equal((await f.upload('mia', PHOTO)).status, 429);
+  assert.equal(await f.sender('mia', 1000).answer(), 'HTTP/1.1 429 Too Many Requests');
+
+  // An upload refused for its size, its name or its emptiness holds no place afterwards either.
+  for (const one of stalled.splice(0, 3)) one.socket.destroy();
+  await settled(3);
+  assert.equal(await f.sender('mia', 10 * 1024 * 1024 + 1).answer(), 'HTTP/1.1 413 Payload Too Large');
+  assert.equal((await f.upload('mia', PHOTO, '%00')).status, 400);
+  assert.equal((await f.upload('mia', Buffer.alloc(0))).status, 400);
+  await settled(3);
+  // One of the stalled bodies arrives after all: it is stored, and moves from arriving to waiting.
+  const last = stalled.pop(), answer = last.answer();
+  last.socket.write(PHOTO.subarray(27, 1000));
+  assert.equal(await answer, 'HTTP/1.1 201 Created');
+  assert.deepEqual([arriving(), [...f.store.pending.values()].filter((p) => p.uid === 'mia').length], [2, 5]);
+  for (const one of stalled) one.socket.destroy();
+  await settled(0);
+  assert.equal(f.store.pending.size, 6);
 });

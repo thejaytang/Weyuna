@@ -432,6 +432,8 @@ export class Store {
     // Uploaded files not yet in a message, by ID. shortcut: kept in memory, so a restart drops them and the start-up sweep
     // removes their files; keep them in the state if uploads must survive a restart.
     this.pending = new Map();
+    // How many uploads of each person are arriving: their bodies are being read and not yet stored.
+    this.arriving = new Map();
     this.demoReplies = demoReplies;
     this.replyDelay = replyDelay;
     this.state = makeSeed();
@@ -589,7 +591,8 @@ export class Store {
       attachments: (m.attachments || []).map((a) => a.stored ? { ...a, url: `/api/messages/${m.id}/files/${a.id}` } : a) };
   }
 
-  // An upload waits an hour for the message that sends it; a person has at most 10 waiting, so nobody fills the disk unseen.
+  // An upload waits an hour for the message that sends it; a person has at most 10 waiting or arriving, so nobody fills the
+  // disk unseen, nor memory with bodies that never end.
   prunePending(now = Date.now()) {
     for (const [id, p] of this.pending) {
       if (now - p.at < HOUR) continue;
@@ -601,9 +604,19 @@ export class Store {
   mayUpload(conversationId) {
     this.getConversation(conversationId);
     this.prunePending();
-    if ([...this.pending.values()].filter((p) => p.uid === this.viewer).length >= 10) {
+    if ([...this.pending.values()].filter((p) => p.uid === this.viewer).length + (this.arriving.get(this.viewer) || 0) >= 10) {
       throw new HttpError(429, 'Too many files are waiting to be sent. Send them first, or try again in an hour.');
     }
+  }
+
+  // Takes one of the person's ten places before an upload's body is read. What it returns gives the place back, however
+  // the reading ended: a body that arrived takes its place again in `upload`, in the same turn, so no other request
+  // slips in between.
+  startUpload(conversationId) {
+    this.mayUpload(conversationId);
+    const uid = this.viewer;
+    this.arriving.set(uid, (this.arriving.get(uid) || 0) + 1);
+    return () => this.arriving.set(uid, this.arriving.get(uid) - 1);
   }
 
   async upload(conversationId, { bytes, type, name }) {

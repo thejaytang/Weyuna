@@ -357,12 +357,18 @@ async function handleApi(request, response, url, store, session, origin) {
   const uploadRoute = pathname.match(/^\/api\/conversations\/([^/]+)\/files$/);
   if (uploadRoute && method === 'POST') {
     const id = decoded(uploadRoute[1]);
-    store.mayUpload(id);
-    const bytes = await readBytes(request, MAX_FILE).catch((error) => {
+    // Counted among the person's ten from here on, so the 11th is refused before any of its body is read.
+    const arrived = store.startUpload(id);
+    let bytes;
+    try {
+      bytes = await readBytes(request, MAX_FILE);
+    } catch (error) {
       // The rest of a body too large to keep is not read either: the connection closes after the answer.
       response.setHeader('connection', 'close');
       throw error;
-    });
+    } finally {
+      arrived();
+    }
     const file = await store.upload(id, { bytes, type: request.headers['content-type'], name: decoded(request.headers['x-file-name'] || '') });
     return sendJson(response, 201, file);
   }
