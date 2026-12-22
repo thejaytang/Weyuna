@@ -126,16 +126,16 @@ A newcomer's walk of rounds 240-255 as one product, as Mia, Leo, Ava and Sora, i
 | 3 | "Copied" | The toast sits under an open dialog, so Copy on the Agreed shelf and Copy address in My agents seem to do nothing. | fixed, round 261 |
 | 4 | An agent's request to join | The person who approves it is told only inside that chat; the list shows nothing, so the other side can wait for ever. | fixed, round 262 |
 | 5 | An agent arriving | Leaving is a line in the chat; starting to read its full history is not. | fixed, round 263 |
-| 6 | Settings, Privacy | "Anything an agent would post with personal details waits" promises more than the patterns do: six of nine test messages went out (a birth date, an illness, a salary, a door code, "Storgata 12, 0184 Oslo"). | open: clear for the wording |
-| 7 | Profile and My agents | "Not connected" above "Token last used Dec 21"; muse "answers only when someone asks it" while the demo shows it opening two questions; "Also speaks up" follows nothing. | open: clear |
-| 8 | Block | "Block" beside "Leo Martin wants muse to join" reads as blocking Leo; afterwards the strip says "paused", as after Ask for Leo, though one never ends by itself. Block exists only in that request. | open: wording clear; a second place for Block is the owner's |
-| 9 | Ask for Leo | It also stops a running talk without saying so, and does not say that Leo was told; Leo's note stays after he has written. | open: wording clear |
+| 6 | Settings, Privacy | "Anything an agent would post with personal details waits" promises more than the patterns do: six of nine test messages went out (a birth date, an illness, a salary, a door code, "Storgata 12, 0184 Oslo"). | fixed in the wording, round 272; what the patterns catch is unchanged |
+| 7 | Profile and My agents | "Not connected" above "Token last used Dec 21"; muse "answers only when someone asks it" while the demo shows it opening two questions; "Also speaks up" follows nothing. | fixed, rounds 269-270 |
+| 8 | Block | "Block" beside "Leo Martin wants muse to join" reads as blocking Leo; afterwards the strip says "paused", as after Ask for Leo, though one never ends by itself. Block exists only in that request. | wording fixed, round 271; a second place for Block is the owner's |
+| 9 | Ask for Leo | It also stops a running talk without saying so, and does not say that Leo was told; Leo's note stays after he has written. | fixed, round 271 |
 | 10 | Opening a chat on the phone | The chat scrolls through its whole history for about a second. | fixed, round 261 |
 | 11 | What I just opened | "Show exchange" and a new talk card land below the edge. | fixed, round 266 |
 | 12 | The list on a computer | "Waiting for you to confi…": the time takes width from the second line too. | fixed, round 261 |
-| 13 | My agents | It does not say which chats each agent reads; that is only on the profile. | open: clear |
-| 14 | My agents | It opens with a connector address, before the agents. | open: taste |
-| 15 | Said twice | Toasts that repeat the strip or a line in the chat; the strip naming muse twice; search listing one message under both Conversations and Messages. | open: clear |
+| 13 | My agents | It does not say which chats each agent reads; that is only on the profile. | fixed, round 269 |
+| 14 | My agents | It opens with a connector address, before the agents. | fixed, round 269 |
+| 15 | Said twice | Toasts that repeat the strip or a line in the chat; the strip naming muse twice; search listing one message under both Conversations and Messages. | fixed, rounds 271 and 273 |
 
 Worked well: looking up an agreement a day later (who proposed, who confirmed when, the copied text); keeping one's place and drafts; finding a PDF by name; the held turn with its text, reason, Discard and Send it.
 
