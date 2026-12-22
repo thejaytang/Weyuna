@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import { agentSend, concludeNegotiation, inviteWithRequest, manageAgent, openDirect } from '../src/agents.js';
 import { decide, register, token } from '../src/mcp.js';
 import { Store } from '../src/store.js';
@@ -14,11 +15,14 @@ import { createApp } from '../server.js';
 // that nobody else learns anything happened: a talk, its turns and its result, and what only its owner sees.
 const PEOPLE = ['ava', 'mia', 'noah', 'sora', 'leo', 'nina'];
 const TRIP = ['ava', 'leo', 'mia', 'sora'], STUDIO = ['ava', 'leo', 'mia', 'nina', 'noah'];
+// Every kind of change these tests made, for the last test to hold against the kinds the server can make.
+const made = new Set();
 
 async function world(t, options = {}) {
   const store = new Store({ demoReplies: false, ...options });
   const loginKeys = Object.fromEntries(PEOPLE.map((uid) => [uid, uid.padEnd(43, '-')]));
   const server = await createApp({ store, loginKeys });
+  store.subscribe((event) => { for (const change of event.type === 'batch' ? event.payload.changes : [event]) made.add(change.type); });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const controller = new AbortController();
@@ -280,6 +284,16 @@ test('whoever leaves a talk, or never joined it, is sent the change that takes i
     { exactly: ['ava', 'leo', 'sora'] });
   const result = chat('chat-trip').outcomes.find((o) => o.negotiationId === four.id);
   await step('its result is for the two who stayed', () => as('leo', () => store.respondOutcome('chat-trip', result.id, { action: 'decline' })), { exactly: ['leo', 'sora'] });
+
+  // Two changes that end a talk with something else, in one event. A request taken back ends the talk about it: the chat
+  // loses the message, the talk's people the talk. A revoked agent leaves its talks: everyone around its owner is sent the
+  // agent's change, and the talk's people are among them.
+  const { result: handed } = await step('a hand-off of a request', () => as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })), { exactly: ['leo', 'mia'] });
+  await step('the request is taken back, which ends the talk', () => as('leo', () => store.deleteMessage('m-trip-pay')), { exactly: TRIP });
+  assert.equal(chat('chat-trip').negotiations.find((n) => n.id === handed.id).status, 'stopped');
+  const { result: last } = await step('one more talk', () => ask(['leo'], 'Who books'), { exactly: ['leo', 'sora'] });
+  await step('its agent is revoked, which ends it', () => manageAgent(store, 'sora', { uid: 'sora/kit', action: 'revoke' }), { exactly: ['ava', 'leo', 'mia', 'nina', 'sora'] });
+  assert.equal(chat('chat-trip').negotiations.find((n) => n.id === last.id).status, 'declined');
 });
 
 test('calls reach the chat they ring in; a brief before one reaches only its owner', async (t) => {
@@ -319,4 +333,18 @@ test('scripted replies, talks and confirmations reach the same people as real on
     { exactly: ['leo', 'mia', 'sora'], settle: () => chat('chat-trip').negotiations.at(-1).turns === 2 });
   await step('the third declines and the two conclude', () => as('sora', () => store.updateNegotiation('chat-trip', talk.id, { action: 'decline' })),
     { exactly: ['leo', 'mia', 'sora'], settle: () => settled('m-trip-chores') });
+  // Stepping out also marks the request in her own view, and in nobody else's.
+  const left = (uid) => store.snapshot(uid).conversations.find((c) => c.id === 'chat-trip').leftRequests;
+  assert.deepEqual([left('sora'), left('mia'), left('ava')], [['m-trip-chores'], undefined, undefined]);
+});
+
+// A new kind of change is sent to everyone until it has a rule; this fails until a step above makes it and so holds it to the rule.
+test('every kind of change the server can make was made above', async () => {
+  const kinds = new Set();
+  for (const file of ['store.js', 'agents.js', 'mcp.js']) {
+    const source = await readFile(new URL(`../src/${file}`, import.meta.url), 'utf8');
+    for (const [, kind] of source.matchAll(/\b(?:commit|change)\('([a-z.]+)'/g)) kinds.add(kind);
+  }
+  assert.ok(kinds.size >= 19, `found ${kinds.size} kinds`);
+  assert.deepEqual([...kinds].filter((kind) => !made.has(kind)), []);
 });
