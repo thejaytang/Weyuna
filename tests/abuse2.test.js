@@ -99,3 +99,20 @@ test('a turn in a talk lets no agent speak outside it: at tier reply, the other 
   assert.deepEqual([f.posted('mia/dots', 'chat-trip'), (await f.view('sora')).messages.filter((m) => m.replyToId === turn.id)], [[], []]);
   assert.equal((await f.post(dots, 'chat-trip', { negotiationId: talk.id, text: 'Mia agrees.' })).status, 201);
 });
+
+test('what is held goes out once, however often its owner clicks and on however many devices: a message, a proposal, and a discard at the same moment', async (t) => {
+  const f = await fixture(t, { disk: true }), dots = await f.token('mia', 'dots', 'speak');
+  const other = f.as((await f.send('/api/login', 'POST', { key: keys.mia })).cookie);
+  const answer = (id, ...actions) => Promise.all(actions.map((action, i) => [f.mia, other][i % 2](`/messages/${id}/held`, 'POST', { action }).then((r) => r.status)));
+  const unread = f.unread('leo', 'chat-studio').unread;
+  const message = (await f.post(dots, 'chat-studio', { text: 'Leo, call Mia on 555 123 4567.', mentions: ['leo'] })).body.message;
+  assert.deepEqual((await answer(message.id, 'send', 'send', 'send')).sort(), [200, 404, 404]);
+  assert.deepEqual([f.posted('mia/dots', 'chat-studio').length, f.unread('leo', 'chat-studio').unread - unread], [1, 1]);
+  const proposal = (await f.agent(dots)('/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: 'Call 555 123 4567 at nine', sourceId: 'm-studio-4' })).body.message;
+  assert.deepEqual((await answer(proposal.id, 'send', 'send')).sort(), [200, 404]);
+  assert.equal(f.chat('chat-studio').outcomes.length, 1);
+  // Discarded on one device as the other sends: one of them is the answer, and what the agent is told is what happened.
+  const both = (await f.post(dots, 'chat-studio', { text: 'My code is 4711, a password.' })).body.message;
+  assert.deepEqual((await answer(both.id, 'discard', 'send')).sort(), [200, 404]);
+  assert.equal(f.posted('mia/dots', 'chat-studio').length - 1, f.store.state.messages.find((m) => m.id === both.id).held.decision === 'sent' ? 1 : 0);
+});

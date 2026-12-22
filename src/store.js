@@ -456,6 +456,8 @@ export class Store {
     this.pending = new Map();
     // How many uploads of each person are arriving: their bodies are being read and not yet stored.
     this.arriving = new Map();
+    // Held messages whose owner's answer is being carried out.
+    this.deciding = new Set();
     this.demoReplies = demoReplies;
     this.replyDelay = replyDelay;
     this.state = makeSeed();
@@ -1611,7 +1613,8 @@ export class Store {
   async releaseHeld(messageId, action) {
     const held = this.getMessage(messageId), s = this.state;
     const a = s.agents.find((v) => v.uid === held.senderId && v.ownerUid === this.viewer);
-    if (!a || !held.held || held.deleted) throw new HttpError(404, 'Nothing is held here');
+    // Answered once: a second click, or the owner's other device, that arrives while the first is being saved finds nothing held.
+    if (!a || !held.held || held.deleted || this.deciding.has(held.id)) throw new HttpError(404, 'Nothing is held here');
     if (!['send', 'discard'].includes(action)) throw new HttpError(400, 'action must be send or discard');
     const c = this.getConversation(held.conversationId), n = held.negotiationId && negotiationOf(c, held.negotiationId);
     // A held turn goes out only while its talk is open and its agent still takes part, as any turn would.
@@ -1622,18 +1625,23 @@ export class Store {
     if (action === 'send' && !held.negotiationId && sentBack(s, held, a)) {
       throw new HttpError(409, 'Whoever asked would rather hear from you, so this can only be discarded: answer them yourself');
     }
-    // A held result or proposal goes out as what it is: the talk concludes with it, or it becomes a card for the people asked.
-    if (action === 'send' && held.held.concludes) await concludeNegotiation(this, a, c.id, n.id, { summary: held.text, kind: held.held.concludes }, true);
-    else if (action === 'send' && held.held.proposes) await this.proposeOutcome(c.id, { ...held.held.proposes, text: held.text }, a, true);
-    else if (action === 'send') await this.commit('message.created', () => {
-      if (!n) for (const member of c.memberIds) if (member !== a.ownerUid) this.bump(c, member, held.mentions.includes(member));
-      return this.post({ conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId, mentions: held.mentions,
-        ...(n ? { negotiationId: n.id } : {}), ...(held.scripted ? { scripted: true } : {}), releasedBy: this.viewer });
-    });
-    return this.commit('message.deleted', () => {
-      Object.assign(held, { text: '', deleted: true, deletedAt: new Date().toISOString(), held: { ...held.held, decision: action === 'send' ? 'sent' : 'discarded' } });
-      return { id: held.id };
-    });
+    this.deciding.add(held.id);
+    try {
+      // A held result or proposal goes out as what it is: the talk concludes with it, or it becomes a card for the people asked.
+      if (action === 'send' && held.held.concludes) await concludeNegotiation(this, a, c.id, n.id, { summary: held.text, kind: held.held.concludes }, true);
+      else if (action === 'send' && held.held.proposes) await this.proposeOutcome(c.id, { ...held.held.proposes, text: held.text }, a, true);
+      else if (action === 'send') await this.commit('message.created', () => {
+        if (!n) for (const member of c.memberIds) if (member !== a.ownerUid) this.bump(c, member, held.mentions.includes(member));
+        return this.post({ conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId, mentions: held.mentions,
+          ...(n ? { negotiationId: n.id } : {}), ...(held.scripted ? { scripted: true } : {}), releasedBy: this.viewer });
+      });
+      await this.commit('message.deleted', () => {
+        Object.assign(held, { text: '', deleted: true, deletedAt: new Date().toISOString(), held: { ...held.held, decision: action === 'send' ? 'sent' : 'discarded' } });
+        return { id: held.id };
+      });
+    } finally {
+      this.deciding.delete(held.id);
+    }
   }
 
   // Private assist: the owner asks one of their agents; the request and the answer are visible only to the owner.
