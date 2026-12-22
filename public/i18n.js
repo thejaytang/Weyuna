@@ -10,7 +10,7 @@ export const zh = {
   'Search conversation': '搜索聊天记录', 'Start voice call': '发起语音通话', 'Voice call': '语音通话', 'Start video call': '发起视频通话',
   'Video call': '视频通话', 'Conversation options': '聊天选项', 'Find in this conversation': '搜索聊天记录', 'Find in conversation': '搜索聊天记录',
   'Close search': '关闭搜索', View: '查看', 'Message history': '聊天记录', 'Jump to latest message': '跳到最新消息',
-  Latest: '最新消息', 'Mia is typing': 'Mia 正在输入', 'Mention suggestions': '可提及的成员和 Agent', Replying: '正在回复', 'Cancel reply': '取消回复',
+  Latest: '最新消息', '{count} new': '{count} 条新消息', 'Mia is typing': 'Mia 正在输入', 'Mention suggestions': '可提及的成员和 Agent', Replying: '正在回复', 'Cancel reply': '取消回复',
   'Mention a participant': '提及成员或 Agent', 'Attach a file': '添加附件', 'Attach file': '添加附件', 'Write a message...': '输入消息…',
   Message: '消息', 'Add emoji': '添加表情', Emoji: '表情', 'Record voice message': '录制语音消息', 'Voice message': '语音消息',
   'Send message': '发送消息', Send: '发送', Cancel: '取消',

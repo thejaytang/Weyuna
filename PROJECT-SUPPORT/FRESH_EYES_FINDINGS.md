@@ -104,7 +104,7 @@ A newcomer sent photos, files and voice notes after they became files (rounds 19
 | 7 | A video | It came through as a document chip that downloads. | fixed, round 219 |
 | 8 | A chosen file and another chat | "I chose a photo, looked at another chat, came back, and it was gone, with my typed words." There are no drafts per chat. | fixed, round 237: each chat keeps its draft, on this device |
 | 9 | Removing a chosen file | The upload keeps going and the bytes stay on the server unused for an hour; no route drops them. | fixed, round 245: a file taken out of the box or replaced is dropped on the server at once |
-| 10 | Staging a file | The preview grows and pushes the last message out of view, so Latest appears; the reply bar does the same. | open: clear and small |
+| 10 | Staging a file | The preview grows and pushes the last message out of view, so Latest appears; the reply bar does the same. | fixed, round 255: whoever is at the latest message stays at it |
 | 11 | A voice note | Recording stops and sends itself at 5:00, and nothing shows the limit. | open: taste |
 | 12 | A voice note's name for a screen reader | An English reader's player is named in the sender's language, with the file extension ("语音消息 00:03.webm"). | fixed, round 229 |
 | 13 | Replying to a photo | The quote says only "Photo", with no thumbnail. | open: taste |
