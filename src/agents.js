@@ -118,8 +118,8 @@ export function actor(state, uid) {
   return { uid, type: 'human', displayName: state.users.find((u) => u.id === uid)?.name || uid };
 }
 
-// What an agent is told about itself.
-export const selfOf = (s, a) => ({ ...actor(s, a.uid), tier: tierOf(a) });
+// What an agent is told about itself, with what its owner lets it tell others about them, in the owner's words.
+export const selfOf = (s, a) => ({ ...actor(s, a.uid), tier: tierOf(a), ...(a.mayShare ? { mayShare: a.mayShare } : {}) });
 
 export function accessible(c, a) {
   return c && c.type !== 'channel' && !a.revoked && c.memberIds.includes(a.ownerUid) && c.openAgents?.includes(a.uid);
@@ -167,8 +167,9 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
   }
   const a = store.state.agents.find((v) => v.uid === body.uid && v.ownerUid === owner);
   if (!a || a.revoked) throw new HttpError(404, 'Active owned agent not found');
-  if (!['rotate', 'revoke', 'delegate', 'undelegate', 'tier', 'disconnect'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
+  if (!['rotate', 'revoke', 'delegate', 'undelegate', 'tier', 'share', 'disconnect'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
   if (body.action === 'tier' && !TIERS.includes(body.tier)) throw new HttpError(400, 'Tier must be reply, speak or contact');
+  if (body.action === 'share' && !(typeof body.mayShare === 'string' && body.mayShare.length <= 300)) throw new HttpError(400, 'mayShare must be text of at most 300 characters');
   const token = body.action === 'rotate' ? secret() : null;
   // The chats a revoked agent could read until now: each keeps a line saying it no longer does.
   const open = body.action === 'revoke' ? store.state.conversations.filter((c) => c.openAgents?.includes(a.uid)) : [];
@@ -177,6 +178,7 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
       if (token) { Object.assign(a, { hash: digest(token), tokenMadeAt: new Date().toISOString(), demo: false }); delete a.tokenUsedAt; }
       if (body.action === 'delegate') s.delegates[owner] = a.uid;
       if (body.action === 'tier') a.tier = body.tier;
+      if (body.action === 'share') a.mayShare = body.mayShare.trim();
       if (body.action === 'revoke') {
         a.revoked = true;
         delete a.hash;
@@ -476,7 +478,7 @@ function openTalk(s, c, nid, a) {
 
 export function readNegotiation(store, a, id, nid) {
   const s = store.state, c = s.conversations.find((v) => v.id === id), n = talkOf(c, nid, a);
-  return { negotiation: standing(s, negotiationView(s, n), a),
+  return { self: selfOf(s, a), negotiation: standing(s, negotiationView(s, n), a),
     messages: s.messages.filter((m) => m.negotiationId === n.id && agentSees(s, c, m, a)).map((m) => seen(s, m, a)),
     // Its result, once concluded: a delegated agent is often not in the chat, so it cannot read the chat's outcomes.
     outcome: c.outcomes?.find((o) => o.id === n.outcomeId) ?? null };
@@ -583,6 +585,8 @@ export async function agentSend(store, a, c, input) {
       typeof clientMessageId !== 'string' || !clientMessageId.trim() || clientMessageId.length > 128) {
     throw new HttpError(400, 'Text (1-4000) and clientMessageId (1-128) are required');
   }
+  // What an agent means for its owner alone is never sent to others because of how it was asked: it is refused instead.
+  if (input.private != null && typeof input.private !== 'boolean') throw new HttpError(400, 'private must be true or false. Nothing was sent');
   const cites = input.cites ?? [];
   if (!Array.isArray(cites) || cites.length > 20 || !cites.every((id) => store.sharedMessage(c, id))) throw new HttpError(400, 'cites must list up to 20 messages from this chat');
   const signature = digest(JSON.stringify([text.trim(), replyToId, input.mentions ?? [], n?.id ?? null, input.private === true, cites]));
@@ -597,7 +601,8 @@ export async function agentSend(store, a, c, input) {
     : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(store.state, c, m, a) &&
       (!m.negotiationId || m.negotiationId === n?.id)); // a turn is answered inside its talk, never quoted to the whole chat
   // A note only the owner sees (answering their assist request, or a reminder) is not speaking in the chat.
-  const priv = !n && (input.private === true || !!target?.privateTo);
+  const priv = input.private === true || !!target?.privateTo;
+  if (n && priv) throw new HttpError(400, 'The others in a talk read its turns, so a private note, or an answer to your owner\'s private request, cannot go with negotiationId. Nothing was sent: send it without negotiationId');
   // A person delegated the negotiation, so it is not limited by the agent's tier.
   const free = !!n || priv || tierOf(a) !== 'reply';
   const source = replyToId == null

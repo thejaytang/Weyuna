@@ -149,7 +149,7 @@ test('the link names the server as people reach it, and the assistant is told wh
   const { forOwner } = (await ask('tools/call', { name: 'check_inbox' })).structuredContent;
   assert.deepEqual(forOwner.map((r) => r.link), [`${origin}/?open=${TRIP}`]);
   const { description } = (await ask('tools/list')).tools.find((tool) => tool.name === 'check_inbox');
-  for (const text of [description, (await ask('initialize')).instructions]) assert.match(text, /forOwner[^]+link[^]+(cannot confirm, join or send for them|cannot do it for them)/);
+  for (const text of [description, (await ask('initialize')).instructions]) assert.match(text, /forOwner[^]+link[^]+(Only they can answer, in Weyuna|cannot do it for them)/);
 });
 
 // Whatever an agent sends, its owner's yes is only ever the owner's: a result confirmed, a talk joined, a held message sent, an

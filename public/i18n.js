@@ -227,6 +227,7 @@ export const zh = {
   'Only people here': '这里只有人',
   '{count} message from your agent needs your approval': '你的 Agent 有 {count} 条消息等你批准', '{count} messages from your agents need your approval': '你的 Agent 有 {count} 条消息等你批准',
   'What it may do without asking you': '不问你也能做的事',
+  'Saved': '已保存', 'What it may tell others about you': '关于你，它可以告诉别人什么', 'For example: when I am free, but not why or where I am': '例如：可以说我何时有空，不说原因和我在哪',
   'Invite people': '邀请别人', 'Invite a friend': '邀请朋友', 'Invite people to this group': '邀请别人加入这个群',
   'Invite someone to chat with you': '邀请别人和你聊天', 'Anyone with the link can join with just a name, no sign-up. It works for 7 days.': '拿到链接的人只需填个名字就能加入，无需注册。链接 7 天内有效。',
   'Invite link': '邀请链接', 'Copy link': '复制链接', 'Share': '分享', 'Not now': '以后再说',

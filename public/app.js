@@ -3004,6 +3004,7 @@ function openMyAgents() {
       <button class="text-button danger" data-cancel-link="${escapeHtml(l.id)}">${t('Cancel link')}</button></div>`).join('')}
     <label class="form-field"><span>${t("What it may do without asking you")}</span><select class="form-input" data-agent-tier="${escapeHtml(a.uid)}">${['reply', 'speak', 'contact'].map((v) =>
       `<option value="${v}" ${a.tier === v ? 'selected' : ''}>${t(TIER_ABILITIES[v])}</option>`).join('')}</select></label>
+    <label class="form-field"><span>${t('What it may tell others about you')}</span><textarea class="form-input" data-agent-share="${escapeHtml(a.uid)}" maxlength="300" rows="2" placeholder="${t('For example: when I am free, but not why or where I am')}">${escapeHtml(a.mayShare)}</textarea></label>
     <label class="agent-choice"><input type="checkbox" data-agent-action="${app.data.delegate === a.uid ? 'undelegate' : 'delegate'}" data-agent-uid="${escapeHtml(a.uid)}" ${app.data.delegate === a.uid ? 'checked' : ''}> ${t('Use when away')}</label>
     <div class="agent-controls">${['rotate', ...(a.connections.length ? ['disconnect'] : []), 'revoke'].map((action) =>
     `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ rotate: a.hasToken ? 'Rotate token' : 'Make a token', disconnect:'Disconnect', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
@@ -4063,6 +4064,13 @@ function bindStaticEvents() {
     if (event.target.name === 'kind') event.target.form.querySelector('[data-task-only]').hidden = event.target.value !== 'task';
     const tierUid = event.target.dataset?.agentTier;
     if (tierUid) return void safely(() => applyAgentAction({ uid: tierUid, action: 'tier', tier: event.target.value }));
+    // Saved on leaving the field. The dialog is not drawn again: that would take the button just clicked from under the pointer.
+    const shareUid = event.target.dataset?.agentShare;
+    if (shareUid) return void safely(async () => {
+      await api('/api/agents', { method: 'POST', body: { uid: shareUid, action: 'share', mayShare: event.target.value } });
+      await refresh();
+      showToast('Saved');
+    });
     if (event.target.id === 'interface-language') {
       const select = event.target;
       select.disabled = true;

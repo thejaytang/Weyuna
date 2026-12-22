@@ -376,3 +376,17 @@ test('a token of its own is the fallback an owner can watch: an app connects wit
   assert.deepEqual([(await mine('mia/pal')).hasToken, (await use('mia/pal')).tokenUsedAt, (await sync(own.token)).status, (await mine('mia/duvet')).hasToken], [true, null, 200, undefined]);
   assert.ok((await use('mia/pal')).tokenUsedAt);
 });
+
+test('what an agent means for its owner alone is refused, never sent to others, however it asks: in a talk, with a wrong value or a wrong name', async (t) => {
+  const f = await fixture(t), { muse, leo } = f, n = await f.talk(), chatId = 'chat-trip', secret = 'Leo has a job interview then';
+  const { message: asked } = await leo('/conversations/chat-trip/assist', 'POST', { agentUid: 'leo/muse', kind: 'ask', text: 'What did they say?' });
+  const note = (more) => muse.tool('send_message', { chatId, text: secret, ...more }), rest = (more) => muse.api('/conversations/chat-trip/messages', 'POST', { text: secret, clientMessageId: 'k', ...more });
+  for (const r of [await note({ negotiationId: n.id, private: true }), await note({ negotiationId: n.id, replyToId: asked.id })]) assert.match(r.refused, /^The others in a talk read its turns, .+ Nothing was sent: send it without negotiationId$/);
+  for (const wrong of ['true', 'yes', 1]) assert.match((await note({ private: wrong })).refused, /^private must be true or false\. Nothing was sent$/);
+  for (const name of ['isPrivate', 'Private', 'visibility']) assert.match((await note({ [name]: true })).refused, new RegExp(`^send_message has no argument ${name}\\. It takes: chatId, text, .+private.+ Nothing was done$`));
+  for (const more of [{ negotiationId: n.id, private: true }, { negotiationId: n.id, replyToId: asked.id }, { private: 'true' }]) assert.equal((await rest(more)).status, 400);
+  assert.ok(!f.store.state.messages.some((m) => m.text === secret));
+  // Asked for as the refusal says, it is a note, and Leo alone reads it.
+  assert.equal((await note({ private: true })).message.private, true);
+  assert.deepEqual(await Promise.all(['leo', 'mia'].map(async (uid) => (await f.sees(uid)).includes(secret))), [true, false]);
+});

@@ -162,10 +162,10 @@ test('uploads come from a signed-in person in this site\'s own page: another sit
   assert.equal(said.status, 201);
   const tool = await f.send('/mcp', 'POST', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'send_message',
     arguments: { chatId: 'chat-trip', text: 'And again', attachments: [{ id: waiting }] } } }, { ...bearer, accept: 'application/json, text/event-stream' });
-  assert.equal(tool.status, 200);
-  // Both messages went out, as words alone.
+  // The first went out as words alone; the tool says it has no such argument, and sends nothing.
+  assert.match((await tool.json()).result.content[0].text, /^send_message has no argument attachments\. .+ Nothing was done$/);
   const sent = f.store.state.messages.filter((m) => m.senderId === 'leo/muse' && ['Here it is', 'And again'].includes(m.text));
-  assert.deepEqual(sent.map((m) => m.attachments?.length ?? 0), [0, 0]);
+  assert.deepEqual(sent.map((m) => m.attachments?.length ?? 0), [0]);
   assert.ok(f.store.pending.has(waiting));
   assert.equal((await f.sendFiles('leo', 'chat-trip', [{ id: waiting }])).status, 201);
   accounted(f.store);

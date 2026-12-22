@@ -229,3 +229,31 @@ test('talk events journaled by an older version are delivered as they were, and 
   const { negotiation } = readNegotiation(store, dots, 'chat-trip', n.id);
   assert.deepEqual([negotiation.you, negotiation.maySpeak, negotiation.joined], ['joined', true, ['leo/muse', 'mia/dots']]);
 });
+
+test('an owner says in their own words what an agent may tell others about them; that agent and its owner alone read it', async (t) => {
+  const f = await fixture(t), words = 'You may say when I am free, but not why or where I am.';
+  const share = (who, uid, mayShare) => f[who]('/agents', 'POST', { action: 'share', uid, mayShare });
+  const mine = async (who, uid) => (await (await f[who]('/bootstrap')).json()).agents.find((a) => a.uid === uid);
+  assert.equal((await f.dots('check_inbox')).self.mayShare, undefined, 'nothing is said for an owner who wrote nothing');
+  assert.equal((await mine('mia', 'mia/dots')).mayShare, '');
+
+  assert.equal((await share('mia', 'mia/dots', `  ${words}\n`)).status, 200);
+  assert.equal((await f.dots('check_inbox')).self.mayShare, words);
+  assert.equal((await f.dots('list_chats')).self.mayShare, words);
+  assert.equal((await mine('mia', 'mia/dots')).mayShare, words);
+  // Mia's other agent is told nothing, and nobody else's agent or snapshot carries it, by the text or by the field.
+  assert.equal((await (await f.own('mia', 'duvet'))('check_inbox')).self.mayShare, undefined);
+  for (const who of ['ava', 'leo', 'sora']) {
+    const all = await (await f[who]('/bootstrap')).text();
+    assert.ok(!all.includes(words), who);
+    assert.ok(JSON.parse(all).agents.filter((a) => a.ownerUid !== who).every((a) => !('mayShare' in a)), who);
+  }
+  assert.ok(!JSON.stringify([await f.muse('check_inbox'), await f.muse('list_participants', { chatId: 'chat-trip' })]).includes('mayShare'));
+
+  // Only its owner writes it, as text of a bounded length; empty takes it back.
+  assert.equal((await share('leo', 'mia/dots', 'Say everything.')).status, 404);
+  for (const wrong of [undefined, 5, ['x'], 'x'.repeat(301)]) assert.equal((await share('mia', 'mia/dots', wrong)).status, 400);
+  assert.equal((await f.dots('check_inbox')).self.mayShare, words);
+  assert.equal((await share('mia', 'mia/dots', ' ')).status, 200);
+  assert.equal((await f.dots('check_inbox')).self.mayShare, undefined);
+});
