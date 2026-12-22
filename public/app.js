@@ -1133,14 +1133,17 @@ function renderMessage(message, previousMessage) {
   // Where the box already answers the request ("Answer Mia's dots..."), "is asking you" and Answer myself would only repeat it,
   // so the row keeps just the other way out. Connecting an assistant is offered, never pushed.
   const boxAnswers = awaitsMe(message) && composerAnswers(conversationById(message.conversationId)) === message;
-  // A person's own request gets only the way to my agent: answering it myself is just replying.
-  const fromAgent = sender?.type === 'agent', left = leftTalks().has(message.id);
-  const handoff = awaitsMe(message) && (fromAgent || (ownedAgents().length && !left))
-    ? `<div class="handoff">${boxAnswers || !fromAgent ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
-        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`}
-        ${left ? '' : ownedAgents().length ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>`
-          : `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>`}</div>`
-    : '';
+  // A person's own request gets only the way to my agent: answering it myself is just replying. Past my three hand-offs in
+  // this chat the server would refuse one more, so the offer steps aside and answering myself stays. The same for a request
+  // whose talk I declined or left: that talk may still go on unseen by me, and the server names such requests in my view of the chat.
+  const fromAgent = sender?.type === 'agent', waits = awaitsMe(message), left = conversationById(message.conversationId)?.leftRequests?.includes(message.id);
+  const asks = waits && fromAgent && !boxAnswers ? `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
+        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>` : '';
+  const offer = !waits || left ? ''
+    : ownedAgents().length ? (handoffsUsed(conversationById(message.conversationId)) < 3 ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent()) }))}</button>` : '')
+    : fromAgent ? `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>` : '';
+  const handoff = asks || offer ? `<div class="handoff">${asks}
+        ${offer}</div>` : '';
   // The lock label says it waits for your approval and Send it says what happens, so the line gives only the reason.
   const heldMarkup = held ? `<div class="held-actions"><span>${escapeHtml(t('It contains {reason}.', { reason: t(message.held.reason) }))}</span>
       <button class="text-button" data-held="discard" data-message-id="${id}">${t('Discard')}</button>
@@ -1193,12 +1196,11 @@ function canNegotiate(message) {
   return !message.deleted && c.type !== 'channel' && asker && asker !== me && c.memberIds.includes(asker) && !message.replyToId &&
     (agent ? !message.mentions?.length || message.mentions.includes(me)
       : message.mentions?.includes(me) && app.data.agents.some((a) => a.ownerUid === asker && !a.revoked)) &&
-    !c.negotiations?.some((n) => n.topicId === message.id && ['pending', 'open'].includes(n.status));
+    !liveTalkOn(message);
 }
 
-// Whoever leaves a talk that goes on without them sees no more of it, so Hand off would start a second talk on the same request.
-// This device remembers which requests they left (the server tells them nothing more of that talk); Answer myself stays.
-const leftTalks = (me = app.data.currentUserId) => ((app.leftTalks ??= {})[me] ??= new Set(JSON.parse(localStorage.getItem(`weyuna.left.${me}`) || '[]')));
+// A talk I take part in that is still going on about this message (talks I take no part in never reach me).
+const liveTalkOn = (message) => !!conversationById(message?.conversationId)?.negotiations?.some((n) => n.topicId === message.id && ['pending', 'open'].includes(n.status));
 
 // A request still waiting on me: not settled by a hand-off and not yet answered by me. A result someone declined settles
 // nothing, so the request comes back as it does after a stop or expiry. People answer a person without tapping Reply, so a
@@ -1294,6 +1296,10 @@ function renderNegotiation(c, n) {
 // One tap hands a request to my agent. The card that appears says whose turn it is and when it comes back, and offers Stop.
 // shortcut: always the away delegate (or first agent) and 24 hours; bring back a choice if people ask for other agents or deadlines.
 const handoffAgent = () => (ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid;
+// My hand-offs in a chat that count against the server's three: still going on, or handed off within the hour. A talk names who
+// asked for it; one saved before it did tells by its first party (see talksAskedBy in src/store.js).
+const handoffsUsed = (c) => (c.negotiations || []).filter((n) => (n.askedBy ?? (n.parties[0].split('/')[0] === n.startedBy ? n.parties[0] : n.startedBy)) === app.data.currentUserId &&
+  (['pending', 'open'].includes(n.status) || Date.parse(n.at) > Date.now() - 36e5)).length;
 function startHandoff(message) {
   return void safely(async () => {
     const { negotiation } = await api(`/api/conversations/${encodeURIComponent(message.conversationId)}/negotiations`, { method: 'POST', body: { messageId: message.id, agentUid: handoffAgent() } });
@@ -2474,8 +2480,10 @@ async function toggleReaction(messageId, emoji) {
 }
 
 function askToDeleteMessage(messageId) {
+  // Deleting a request ends the talk about it for everyone in it, so the question says so before it is answered.
   openDialog(`
     <h2>${t("Delete this message?")}</h2>
+    ${liveTalkOn(messageById(messageId)) ? `<p class="dialog-subtitle">${t('Agents are talking about it. Deleting it stops their talk.')}</p>` : ''}
     <div class="dialog-actions">
       <button class="secondary-button" data-dialog-action="close">${t("Cancel")}</button>
       <button class="danger-button" data-delete-message="${escapeHtml(messageId)}">${t("Delete message")}</button>
@@ -3464,11 +3472,8 @@ function bindStaticEvents() {
     const deal = event.target.closest('[data-negotiation-action]');
     if (deal) return void safely(async () => {
       const c = activeConversation();
-      const { negotiation: n } = await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations/${encodeURIComponent(deal.dataset.negotiationId)}`,
-        { method: 'PATCH', body: { action: deal.dataset.negotiationAction } }), me = app.data.currentUserId;
-      if (n.topicId && !n.parties.some((uid) => uid.split('/')[0] === me)) {
-        localStorage.setItem(`weyuna.left.${me}`, JSON.stringify([...leftTalks().add(n.topicId)]));
-      }
+      await api(`/api/conversations/${encodeURIComponent(c.id)}/negotiations/${encodeURIComponent(deal.dataset.negotiationId)}`,
+        { method: 'PATCH', body: { action: deal.dataset.negotiationAction } });
       app.data = await api('/api/bootstrap');
       renderAll();
     });
@@ -3506,7 +3511,8 @@ function bindStaticEvents() {
       openPopover(actionButton, [
         elsewhere ? `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>` : '',
         `<button class="menu-item" data-menu-action="save" data-message-id="${id}">${icon('bookmark')}${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}</button>`,
-        who.canEdit ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('edit')}${t('Edit')}</button>` : '',
+        // While agents talk about a message its words stay as asked (the server refuses an edit), so Edit steps aside until the talk ends.
+        who.canEdit && !liveTalkOn(message) ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('edit')}${t('Edit')}</button>` : '',
         who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('trash')}${t(who.role ? 'Retract' : 'Delete')}</button>` : '',
       ].join(''));
     }
@@ -3615,7 +3621,7 @@ function bindStaticEvents() {
     if (control) {
       const { agentUid: uid, agentAction: action } = control.dataset;
       if (action === 'rotate' && !window.confirm(t('Invalidate the current token for {uid}?', { uid }))) return;
-      if (action === 'revoke' && !window.confirm(t('Revoke {name}? It leaves every chat and can no longer act for you.', { name: agentLabel(uid) }))) return;
+      if (action === 'revoke' && !window.confirm(t('Revoke {name}? It leaves every chat and talk, and can no longer act for you.', { name: agentLabel(uid) }))) return;
       if (action === 'disconnect' && !window.confirm(t('Disconnect everything connected as {name}?', { name: agentLabel(uid) }))) return;
       return void safely(() => applyAgentAction({ uid, action }));
     }

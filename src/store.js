@@ -12,6 +12,10 @@ const HOUR = 60 * MINUTE;
 const TALK_POLICIES = ['now', '10m', 'ask'];
 // A talk is requested (pending) until two owners approve; it is live until it ends.
 const LIVE = ['pending', 'open'];
+// The line a call leaves is stored as the caller's message, but it is the chat's record of the call, and a recap is proposed
+// on it: nobody edits or deletes it, the caller included.
+const CALL_RECORD = "A call's line is its record in the chat. It cannot be edited or deleted.";
+const LEFT_TALK = 'You declined or left the talk about this request, so you cannot hand it off again. You can still answer it yourself.';
 
 function at(hoursAgo, minutesAgo = 0) {
   return new Date(Date.now() - hoursAgo * HOUR - minutesAgo * MINUTE).toISOString();
@@ -661,8 +665,11 @@ export class Store {
     // Read receipts are mutual: people who turn them off neither share nor see others' read positions.
     const shares = (id) => this.setting(id, 'readReceipts') !== false;
     const reads = Object.fromEntries(Object.entries(c.reads || {}).filter(([id]) => id === uid || (shares(id) && shares(uid))));
+    // Whoever stepped out of a talk sees no more of it, so their own view names the requests concerned: the app then offers
+    // them no second hand-off, on any device. Nobody else's view carries it.
+    const left = this.leftRequests(c, uid);
     return { ...shared, ...(negotiations && { negotiations: negotiations.filter((n) => takesPart(this.state, n, uid)) }),
-      ...(outcomes && { outcomes: outcomesFor(this.state, c, uid) }), reads, pinned, muted, archived, unread, mentions };
+      ...(outcomes && { outcomes: outcomesFor(this.state, c, uid) }), ...(left.length && { leftRequests: left }), reads, pinned, muted, archived, unread, mentions };
   }
 
   snapshot(uid = this.viewer) {
@@ -894,10 +901,16 @@ export class Store {
   async editMessage(messageId, textInput, mentions) {
     const text = assertText(textInput, 'Message', 4000);
     const message = this.getMessage(messageId);
+    if (message.call) throw new HttpError(400, CALL_RECORD);
     if (message.senderId !== this.viewer) {
       throw new HttpError(403, 'You can only edit your own messages');
     }
     if (message.deleted) throw new HttpError(409, 'Deleted messages cannot be edited');
+    // Agents in a talk about this message work from its words, and the people confirm what they settle about it, so it stays as
+    // asked until the talk ends. Only for someone taking part: to anyone else the talk does not exist, and a refusal would tell them of it.
+    if (this.liveTalkOn(this.getConversation(message.conversationId), message, this.viewer)) {
+      throw new HttpError(409, 'Agents are talking about this message. You can edit it once their talk ends.');
+    }
     if (mentions !== undefined && (!Array.isArray(mentions) || mentions.some((id) => !message.mentions?.includes(id)))) {
       throw new HttpError(400, 'Send a new message to mention another participant');
     }
@@ -911,6 +924,7 @@ export class Store {
 
   async deleteMessage(messageId) {
     const message = this.getMessage(messageId);
+    if (message.call) throw new HttpError(400, CALL_RECORD);
     const ownAgent = this.state.agents.some((a) => a.uid === message.senderId && a.ownerUid === this.viewer);
     if (message.senderId !== this.viewer && !ownAgent) {
       throw new HttpError(403, 'You can only delete your own or your agents\' messages');
@@ -918,18 +932,30 @@ export class Store {
     // Dismissing an owner-only note also dismisses the assist request it answered.
     const request = message.privateTo && this.state.messages.find((m) => m.id === message.replyToId && m.assist && m.senderId === this.viewer);
     const files = [message, request].filter(Boolean).flatMap((m) => (m.attachments || []).filter((a) => a.stored).map((a) => a.id));
-    const result = await this.commit('message.deleted', () => {
-      for (const m of [message, request].filter(Boolean)) {
-        if (ownAgent && m === message) m.retractedBy = this.viewer;
-        m.text = '';
-        m.attachments = [];
-        m.deleted = true;
-        m.deletedAt = new Date().toISOString();
+    const c = this.getConversation(message.conversationId);
+    await this.commitAll((change) => {
+      change('message.deleted', () => {
+        for (const m of [message, request].filter(Boolean)) {
+          if (ownAgent && m === message) m.retractedBy = this.viewer;
+          m.text = '';
+          m.attachments = [];
+          m.deleted = true;
+          m.deletedAt = new Date().toISOString();
+        }
+        return { id: message.id };
+      });
+      // A request that is gone leaves the agents nothing to settle, so every talk still live on it ends for everyone, as when
+      // whoever started it stops it. It names whoever deleted the request, and whoever started it hears of it as unread.
+      for (const n of (c.negotiations || []).filter((v) => v.topicId === message.id && LIVE.includes(v.status))) {
+        change('negotiation.changed', () => {
+          Object.assign(n, { status: 'stopped', stoppedBy: this.viewer, endedAt: message.deletedAt });
+          if (this.viewer !== n.startedBy) this.bump(c, n.startedBy);
+          return { ...n, conversationId: c.id };
+        });
       }
-      return { id: message.id };
     });
     for (const id of files) await this.files.remove(id);
-    return result;
+    return { id: message.id };
   }
 
   async toggleReaction(messageId, emojiInput) {
@@ -1061,6 +1087,16 @@ export class Store {
     const mine = s.agents.find((a) => a.uid === input.agentUid && a.ownerUid === this.viewer && !a.revoked);
     if (!mine) throw new HttpError(403, 'Choose one of your own active agents');
     if (this.liveTalkOn(c, topic, this.viewer)) throw new HttpError(409, 'A negotiation is already open for this message');
+    // Whoever stepped out of a talk about this request while it went on starts no other on it: the first may still be going on,
+    // unseen by them, and its people would be asked twice. It holds for good, so neither this answer nor the offer coming back
+    // ever tells them how that talk went. They can still answer the request, and join a talk someone else starts on it.
+    if (this.leftRequests(c, this.viewer).includes(topic.id)) throw new HttpError(409, LEFT_TALK);
+    // Each hand-off asks the other owners again, and pulls back in an agent set to join right away, so a person has at most
+    // three in a chat that are still going on or were handed off within the hour: the limit an agent has on the talks it asks
+    // for. The two are counted apart, so neither uses up the other's.
+    if (this.talksAskedBy(c, this.viewer) >= 3) {
+      throw new HttpError(429, 'Three requests you handed off in this chat are still with the agents, or were handed off within the last hour. Answer this one yourself, or hand it off later.');
+    }
     // Assistants answer when they next check in, so a negotiation takes hours; past its deadline it comes back to the people.
     const within = input.within ?? 24;
     if (!Number.isInteger(within) || within < 1 || within > 72) throw new HttpError(400, 'within must be 1-72 hours');
@@ -1068,12 +1104,23 @@ export class Store {
     const asked = (topic.mentions || []).filter((uid) => c.memberIds.includes(uid) && ![this.viewer, theirs.ownerUid].includes(uid))
       .map((uid) => this.talkAgentOf(uid)?.uid).filter(Boolean);
     // Handing off is this person's approval; the other owners answer by their own setting.
-    return this.requestTalk(c, { parties: [theirs.uid, mine.uid, ...asked], startedBy: this.viewer, topicId: topic.id, approvedBy: [this.viewer], within });
+    return this.requestTalk(c, { parties: [theirs.uid, mine.uid, ...asked], startedBy: this.viewer, askedBy: this.viewer, topicId: topic.id, approvedBy: [this.viewer], within });
   }
 
   // A live talk on this message that this person takes part in. Talks they are not part of stay unseen, even here.
   liveTalkOn(c, topic, uid) {
     return c.negotiations?.some((n) => n.topicId === topic.id && LIVE.includes(n.status) && takesPart(this.state, n, uid));
+  }
+
+  // The owners who stepped out of a talk that went on without them. A talk saved before the list was kept names only the
+  // latest to decline and the latest to stop, so those are read from it.
+  leftTalk(n) {
+    return n.leftBy ?? [...new Set([n.declinedBy, n.stoppedBy])].filter((uid) => uid && !this.talkOwners(n).includes(uid));
+  }
+
+  // The requests in a chat whose talk this person stepped out of: known from their own actions alone, whatever became of the talk.
+  leftRequests(c, uid) {
+    return [...new Set((c.negotiations || []).filter((n) => n.topicId && this.leftTalk(n).includes(uid)).map((n) => n.topicId))];
   }
 
   // An agent asks, in a chat it is in, to talk with other people's agents about a message there or a short topic.
@@ -1094,13 +1141,24 @@ export class Store {
     const subject = !topic && typeof input.topic === 'string' ? input.topic.trim() : '';
     if (!topic && (!subject || subject.length > 200)) throw new HttpError(400, 'Give messageId or a topic (1-200)');
     if (topic && this.liveTalkOn(c, topic, a.uid)) throw new HttpError(409, 'A negotiation is already open for this message');
+    // The same door for an agent: its owner stepped out of a talk about this message, so it asks for no other about it.
+    if (topic && this.leftRequests(c, a.ownerUid).includes(topic.id)) {
+      throw new HttpError(409, 'Your owner declined or left a talk about this message, so you cannot ask for another about it. Leave it to your owner, who can still answer it');
+    }
     // Each request asks people, and those who answer by hand see the chat turn unread, so one agent has at most three talks it
     // asked for in a chat that are still going on or were asked for within the hour.
-    const recent = (n) => LIVE.includes(n.status) || Date.parse(n.at) > Date.now() - HOUR;
-    if ((c.negotiations || []).filter((n) => n.startedBy === a.ownerUid && n.parties[0] === a.uid && recent(n)).length >= 3) {
+    if (this.talksAskedBy(c, a.uid) >= 3) {
       throw new HttpError(429, 'You asked for three talks in this chat in the last hour, or they are still going on; ask again later');
     }
-    return this.requestTalk(c, { parties: [a.uid, ...parties], startedBy: a.ownerUid, topicId: topic?.id, subject, approvedBy: [] });
+    return this.requestTalk(c, { parties: [a.uid, ...parties], startedBy: a.ownerUid, askedBy: a.uid, topicId: topic?.id, subject, approvedBy: [] });
+  }
+
+  // How many talks in this chat one asker has that are still going on or were asked for within the hour. The asker is the agent
+  // that requested the talk, or the person who handed a request off. A talk saved before that was recorded tells by its first
+  // party: the asking agent in a request, the request's own agent in a hand-off.
+  talksAskedBy(c, uid) {
+    const asker = (n) => n.askedBy ?? (this.talkOwners({ parties: [n.parties[0]] })[0] === n.startedBy ? n.parties[0] : n.startedBy);
+    return (c.negotiations || []).filter((n) => asker(n) === uid && (LIVE.includes(n.status) || Date.parse(n.at) > Date.now() - HOUR)).length;
   }
 
   // The agent that speaks for a person in a talk: their away delegate, else their first active agent.
@@ -1112,8 +1170,8 @@ export class Store {
   talkOwners(n) { return [...new Set(n.parties.map((uid) => this.state.agents.find((a) => a.uid === uid)?.ownerUid))]; }
 
   // A talk starts as a request; each owner approves by their setting, and it opens once two have.
-  async requestTalk(c, { parties, startedBy, topicId, subject, approvedBy, within = 24 }) {
-    const now = Date.now(), n = { id: randomUUID(), ...(topicId ? { topicId } : { subject }), parties, startedBy, status: 'pending',
+  async requestTalk(c, { parties, startedBy, askedBy, topicId, subject, approvedBy, within = 24 }) {
+    const now = Date.now(), n = { id: randomUUID(), ...(topicId ? { topicId } : { subject }), parties, startedBy, askedBy, status: 'pending',
       approvedBy, approveAt: {}, turns: 0, summary: '', confirmedBy: [], at: new Date(now).toISOString(), deadline: new Date(now + within * HOUR).toISOString() };
     // Demo only: simulated people approve at once. shortcut: real people go by their setting.
     const simulated = (uid) => !this.humanAccounts.has(uid) && this.demoReplies && this.setting(startedBy, 'demoReplies') !== false;
@@ -1290,25 +1348,28 @@ export class Store {
       return { ...n, conversationId: c.id };
     }
     return this.commit('negotiation.changed', () => {
-      if (['stop', 'decline'].includes(input.action)) {
-        // Declining keeps my agent out and stopping takes my side back; either way the others go on without me while at least
-        // two people could still take part, and I see nothing more of it. It waits again until the one who asked and one other
-        // have joined. Whoever asked ends it for everyone, so it never runs without them; they hear of anyone else as unread,
-        // and the card names who declined or stopped.
-        const by = input.action === 'stop' ? 'stoppedBy' : 'declinedBy';
-        const rest = n.parties.filter((uid) => this.talkOwners({ parties: [uid] })[0] !== this.viewer);
-        if (this.viewer !== n.startedBy && this.talkOwners({ parties: rest }).length >= 2) {
-          // Whoever leaves is no longer among those who approved, so `approvedBy` keeps meaning "joined". A talk from before
-          // requests has no such list (everyone in it joined) and gets none here.
-          Object.assign(n, { parties: rest, [by]: this.viewer, ...(n.approvedBy && { approvedBy: n.approvedBy.filter((uid) => uid !== this.viewer) }) });
-          delete n.approveAt[this.viewer];
-          if (this.talkOwners({ parties: joined(this.state, n) }).length < 2) n.status = 'pending';
-        } else Object.assign(n, { status: input.action === 'stop' ? 'stopped' : 'declined', [by]: this.viewer, endedAt: new Date().toISOString() });
-        if (this.viewer !== n.startedBy) this.bump(c, n.startedBy);
-      }
+      if (['stop', 'decline'].includes(input.action)) this.stepOut(c, n, this.viewer, input.action);
       else n.confirmedBy.push(this.viewer);
       return { ...n, conversationId: c.id };
     });
+  }
+
+  // One owner steps out of a live talk; called inside a change. Declining keeps their agent out and stopping takes their side
+  // back; either way the others go on without them while at least two people could still take part, and they see nothing more
+  // of it. It waits again until the one who asked and one other have joined. Whoever asked ends it for everyone, so it never
+  // runs without them; they hear of anyone else as unread, and the card names who declined or stopped.
+  stepOut(c, n, uid, action) {
+    const by = action === 'stop' ? 'stoppedBy' : 'declinedBy';
+    const rest = n.parties.filter((party) => this.talkOwners({ parties: [party] })[0] !== uid);
+    if (uid !== n.startedBy && this.talkOwners({ parties: rest }).length >= 2) {
+      // Whoever leaves is no longer among those who approved, so `approvedBy` keeps meaning "joined". A talk from before
+      // requests has no such list (everyone in it joined) and gets none here.
+      // `leftBy` keeps everyone who stepped out this way: `declinedBy` and `stoppedBy` name only the latest.
+      Object.assign(n, { leftBy: [...this.leftTalk(n), uid], parties: rest, [by]: uid, ...(n.approvedBy && { approvedBy: n.approvedBy.filter((v) => v !== uid) }) });
+      delete n.approveAt?.[uid];
+      if (this.talkOwners({ parties: joined(this.state, n) }).length < 2) n.status = 'pending';
+    } else Object.assign(n, { status: action === 'stop' ? 'stopped' : 'declined', [by]: uid, endedAt: new Date().toISOString() });
+    if (uid !== n.startedBy) this.bump(c, n.startedBy);
   }
 
   // A held agent message (it carried personal details): the owner sends it as written, or discards it.
