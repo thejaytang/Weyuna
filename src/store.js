@@ -5,14 +5,14 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
 import { concerned } from './changes.js';
-import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, blockedBy, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoSettled, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, requestJoin, sentBack, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoSettled, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, requestJoin, sentBack, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 // When another agent asks to talk with yours: start right away, 10 minutes after the request unless you decline, or ask you.
 const TALK_POLICIES = ['now', '10m', 'ask'];
 // A talk is requested (pending) until two owners approve; it is live until it ends.
-const LIVE = ['pending', 'open'];
+export const LIVE = ['pending', 'open'];
 // The line a call leaves is stored as the caller's message, but it is the chat's record of the call, and a recap is proposed
 // on it: nobody edits or deletes it, the caller included.
 const CALL_RECORD = "A call's line is its record in the chat. It cannot be edited or deleted.";
@@ -1212,16 +1212,15 @@ export class Store {
     });
   }
 
-  // Whoever starts keeping an agent away also leaves the talks still going on with it in the chats that covers, as stepping
-  // out by hand would: a stop if they had joined, a decline if they were only invited. Their entry for the agent then says
-  // that one was stopped, for its profile to tell them. A request of theirs that the agent was to settle with them goes back
-  // to its owner, as when they ask for that person on it. Called inside commitAll.
+  // Whoever starts keeping an agent away also leaves the talks still going on with it in the chats that covers. Their entry for
+  // the agent then says that one was stopped, for its profile to tell them. A request of theirs that the agent was to settle
+  // with them goes back to its owner, as when they ask for that person on it. Called inside commitAll.
   leaveTalksWith(change, uid, a, chats) {
     for (const c of chats) {
       for (const m of this.handOffsOf(a, c).filter((v) => v.assist.with === uid)) this.sendBack(change, m);
       for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && v.parties.includes(a.uid) && takesPart(this.state, v, uid))) {
         change('negotiation.changed', () => {
-          this.stepOut(c, n, uid, ownersOf(this.state, joined(this.state, n)).includes(uid) ? 'stop' : 'decline');
+          this.stepOut(c, n, uid);
           keptAway(this.state, uid, a, c).stopped = true;
           return { ...n, conversationId: c.id };
         });
@@ -1510,13 +1509,6 @@ export class Store {
     return { ...n, conversationId: c.id };
   }
 
-  async approveTalk(c, n, uids) {
-    if (!LIVE.includes(n.status)) return;
-    const was = n.status;
-    await this.commit('negotiation.changed', () => this.approve(c, n, uids));
-    if (was === 'pending') this.demoTalk(c, n);
-  }
-
   // Demo only: once a talk opens, the scripted agents take turns, including those whose owners have not joined yet.
   demoTalk(c, n) {
     if (!this.demoReplies || this.setting(n.startedBy, 'demoReplies') === false) return;
@@ -1624,7 +1616,7 @@ export class Store {
   }
 
   async updateNegotiation(id, nid, input) {
-    const c = this.getConversation(id), n = c.negotiations?.find((v) => v.id === nid);
+    const c = this.getConversation(id), n = negotiationOf(c, nid);
     if (!takesPart(this.state, n, this.viewer)) throw new HttpError(404, 'Negotiation not found');
     if (!['stop', 'confirm', 'approve', 'decline'].includes(input.action)) throw new HttpError(400, 'Action must be approve, decline, stop or confirm');
     // Those who joined can stop the talk; anyone only invited approves to join it or declines to stay out, even once it is open.
@@ -1638,8 +1630,9 @@ export class Store {
       throw new HttpError(409, 'Nothing to approve');
     }
     if (input.action === 'approve') {
-      await this.approveTalk(c, n, [this.viewer]);
-      return { ...n, conversationId: c.id };
+      const was = n.status, result = await this.commit('negotiation.changed', () => this.approve(c, n, [this.viewer]));
+      if (was === 'pending') this.demoTalk(c, n);
+      return result;
     }
     if (input.action === 'confirm' && n.outcomeId) {
       await this.respondOutcome(id, n.outcomeId, { action: 'confirm' });
@@ -1656,7 +1649,7 @@ export class Store {
   // back; either way the others go on without them while at least two people could still take part, and they see nothing more
   // of it. It waits again until the one who asked and one other have joined. Whoever asked ends it for everyone, so it never
   // runs without them; they hear of anyone else as unread, and the card names who declined or stopped.
-  stepOut(c, n, uid, action) {
+  stepOut(c, n, uid, action = ownersOf(this.state, joined(this.state, n)).includes(uid) ? 'stop' : 'decline') {
     const by = action === 'stop' ? 'stoppedBy' : 'declinedBy';
     const rest = n.parties.filter((party) => ownerOf(this.state, party) !== uid);
     if (uid !== n.startedBy && ownersOf(this.state, rest).length >= 2) {
@@ -1926,7 +1919,7 @@ export class Store {
       after = [...new Set([...before.filter((id) => !own.some((a) => a.uid === id)), ...input.openAgents])];
     }
     const added = after.filter((uid) => !before.includes(uid)).map((uid) => this.state.agents.find((a) => a.uid === uid));
-    if (c.type === 'direct' && added.some((a) => blockedBy(this.state, approverOf(c, a.ownerUid), a))) {
+    if (c.type === 'direct' && added.some((a) => keptAway(this.state, approverOf(c, a.ownerUid), a))) {
       throw new HttpError(403, 'This person has blocked this agent');
     }
     const gone = before.filter((uid) => !after.includes(uid)).map((uid) => this.state.agents.find((a) => a.uid === uid)).filter(Boolean);
@@ -2113,7 +2106,7 @@ export class Store {
     // Opening a link that showed the agent's request is the approval: the agent joins this chat and asks. The link is then used up.
     const asker = v.ask && s.agents.find((a) => a.uid === v.ask.agentUid && !a.revoked);
     if (v.ask) s.invites = s.invites.filter((i) => i !== v);
-    if (asker && !blockedBy(s, uid, asker)) {
+    if (asker && !keptAway(s, uid, asker)) {
       await this.commit('access.changed', () => {
         chat.openAgents = [...new Set([...(chat.openAgents || []), asker.uid])];
         chat.agentRequests = (chat.agentRequests || []).filter((r) => r.uid !== asker.uid);
@@ -2141,8 +2134,7 @@ export class Store {
     const outcomes = chats.flatMap((c) => (c.outcomes || []).map((o) => ({ ...o, c })));
     const agreed = outcomes.filter((o) => o.agreedAt && recent(o.agreedAt));
     // The loop starts at the message an outcome is about, or at the talk request when a talk had only a subject.
-    const talkOf = (o) => o.c.negotiations?.find((n) => n.id === o.negotiationId);
-    const minutes = agreed.map((o) => (Date.parse(o.agreedAt) - Date.parse(s.messages.find((m) => m.id === o.sourceId)?.createdAt ?? talkOf(o)?.at ?? o.at)) / 60_000)
+    const minutes = agreed.map((o) => (Date.parse(o.agreedAt) - Date.parse(s.messages.find((m) => m.id === o.sourceId)?.createdAt ?? negotiationOf(o.c, o.negotiationId)?.at ?? o.at)) / 60_000)
       .sort((x, y) => x - y);
     const byAgent = outcomes.filter((o) => agentIds.has(o.proposedBy) && recent(o.at) && ['agreed', 'done', 'declined'].includes(o.status));
     // Talks requested in the window. One opened if two owners joined it; talks from before requests (no approvedBy) opened at once.

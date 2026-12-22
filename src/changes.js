@@ -2,7 +2,7 @@
 // and again right after it, because a few changes take something away (a talk from whoever leaves it) and only the state
 // before says from whom. Every answer comes from the functions that decide who may see what; a type not listed here, or an
 // answer that cannot be worked out, concerns everyone, as every change did before.
-import { mayRead, negotiationOf, takesPart } from './agents.js';
+import { keptBy, mayRead, negotiationOf, takesPart } from './agents.js';
 import { connectionsOf } from './mcp.js';
 
 const only = (uids) => ({ people: new Set(uids), rows: [] });
@@ -25,7 +25,7 @@ function meets(s, a) {
     for (const n of c.negotiations || []) if (n.parties.includes(a.uid) || turns.has(n.id)) for (const uid of talkPeople(s, c, n)) people.add(uid);
   }
   // Whoever keeps the agent away lists it too, to be able to undo that.
-  for (const [uid, kept] of Object.entries(s.agentBlocks || {})) if (kept.some((h) => (h.uid ?? h) === a.uid)) people.add(uid);
+  for (const uid of Object.keys(s.agentBlocks || {})) if (keptBy(s, uid).some((h) => h.uid === a.uid)) people.add(uid);
   return people;
 }
 
@@ -56,20 +56,19 @@ const message = (store, type) => (result) => {
 
 // What the whole chat sees: who its agents are, and its calls.
 const members = (store) => (result) => only(chatOf(store.state, result.conversationId).memberIds);
-
-// A link shows only in its maker's list of their agents' request links.
-const invite = () => (result) => (result.by ? only([result.by]) : null);
+const mine = () => (result) => only([result.by]);
 
 const RULES = {
   'message.created': message, 'message.forwarded': message, 'message.updated': message, 'message.deleted': message, 'reaction.updated': message,
   'access.changed': members, 'call.started': members, 'call.updated': members, 'call.ended': members,
-  'invite.created': invite, 'invite.cancelled': invite,
+  // A link shows only in its maker's list of their agents' request links.
+  'invite.created': mine, 'invite.cancelled': mine,
   'conversation.created': () => (result) => only(result.memberIds),
   // Saved is each person's own mark.
   'message.saved': (store) => () => only([store.viewer]),
   // The agents a person keeps away (they asked for its owner, or blocked it) are theirs alone to see. The owner hears of
   // being asked for by a private note, which is a change of its own.
-  'block.changed': () => (result) => only([result.by]),
+  'block.changed': mine,
   // My pin, mute, archive and unread are mine alone; my read position also shows to the members who share theirs with me.
   'conversation.updated'(store) {
     const s = store.state, me = store.viewer, was = new Map(s.conversations.map((c) => [c.id, c.reads?.[me]]));

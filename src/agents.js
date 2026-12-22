@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { HttpError } from './store.js';
+import { HttpError, LIVE } from './store.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -162,13 +162,12 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
       return { uid: a.uid };
     });
     for (const c of open) change('message.created', () => store.accessLine(c, a, 'left'));
-    // A revoked agent can no longer speak, so it leaves every talk that has not ended, as its owner stepping out would: a stop
-    // if they had joined, a decline if they were only invited. Otherwise the talk would wait until its deadline for a turn that
-    // never comes. Saved with the revocation, so a talk never keeps an agent that is gone.
+    // A revoked agent leaves every talk that has not ended, as its owner stepping out would: otherwise the talk would wait
+    // until its deadline for a turn that never comes.
     if (body.action === 'revoke') for (const c of store.state.conversations) {
-      for (const n of (c.negotiations || []).filter((v) => ['pending', 'open'].includes(v.status) && party(v, a))) {
-        change('negotiation.changed', (s) => {
-          store.stepOut(c, n, owner, speaks(s, n, a) ? 'stop' : 'decline');
+      for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && party(v, a))) {
+        change('negotiation.changed', () => {
+          store.stepOut(c, n, owner);
           return { ...n, conversationId: c.id };
         });
       }
@@ -198,7 +197,7 @@ function delivery(store, c, m, a) {
   if (m.negotiationId) return m.senderId !== a.uid && speaks(store.state, negotiationOf(c, m.negotiationId), a) ? 'negotiation' : 'context';
   if (m.deleted || m.call || m.system || !c.memberIds.includes(m.senderId)) return 'context';
   // Whoever keeps this agent away asks nothing of it: not by mentioning or answering it, nor through their absent owner's delegate.
-  if (blockedBy(store.state, m.senderId, a, c)) return 'context';
+  if (keptAway(store.state, m.senderId, a, c)) return 'context';
   // Replying to an agent's message speaks to it, like a mention.
   if (m.mentions?.includes(a.uid) || (m.replyToId && store.state.messages.find((x) => x.id === m.replyToId)?.senderId === a.uid)) return 'mentioned';
   // A message nobody was mentioned in, or one that mentions the absent owner, may go to their delegate.
@@ -399,7 +398,7 @@ const standing = (view, a) => {
 
 // The talks an agent is in now and where it stands in each, named as the talk tools take them. An assistant keeps nothing
 // between sessions, so this is where it finds its talks again.
-export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiations || []).filter((n) => ['pending', 'open'].includes(n.status) && party(n, a))
+export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(n, a))
   .map((n) => {
     const { id, status, you, maySpeak, waitingFor } = standing(negotiationView(s, n), a);
     return { chatId: c.id, negotiationId: id, status, you, maySpeak, waitingFor };
@@ -412,7 +411,7 @@ export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
   const chat = { chatId: c.id, link: `${origin}/?open=${encodeURIComponent(c.id)}` }, me = a.ownerUid;
   const results = outcomesFor(s, c, a.uid).filter((o) => o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me) &&
     (accessible(c, a) || party(negotiationOf(c, o.negotiationId), a)));
-  const talks = (c.negotiations || []).filter((n) => ['pending', 'open'].includes(n.status) && party(n, a) && !speaks(s, n, a));
+  const talks = (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(n, a) && !speaks(s, n, a));
   return [
     ...results.map((o) => ({ kind: 'confirm', ...chat, id: o.id, ...(o.negotiationId ? { negotiationId: o.negotiationId } : {}), text: o.text, since: o.at })),
     // `joinsAt`: their setting joins them then, unless they decline first.
@@ -633,7 +632,6 @@ export const approverOf = (c, ownerUid) => c.type === 'direct' ? c.memberIds.fin
 // A list saved before chats were named holds bare UIDs: those are blocks.
 export const keptBy = (s, uid) => (s.agentBlocks?.[uid] || []).map((h) => (typeof h === 'string' ? { uid: h } : h));
 export const keptAway = (s, uid, a, c) => keptBy(s, uid).find((h) => h.uid === a.uid && (!h.chatId || h.chatId === c?.id));
-export const blockedBy = (s, uid, a, c) => !!keptAway(s, uid, a, c);
 
 // What an agent is told when it acts toward someone who keeps it away, in words its client can show its owner. It names only
 // that person: the note to its owner, which the agent reads, already says who asked for them, and a block was told to it
@@ -647,7 +645,7 @@ export function turnedAway(s, c, uid, a) {
     : `${name} has blocked you. Until they undo it you cannot answer ${name} or their agents in any chat, mention them, propose anything they must confirm, or ask them to a talk. Tell your owner`);
 }
 
-// Called inside a commit, after blockedBy was checked. Returns 'open' or 'pending'.
+// Called inside a commit, after keptAway was checked. Returns 'open' or 'pending'.
 export function requestJoin(c, a, note = '') {
   const approver = approverOf(c, a.ownerUid);
   c.agentRequests = (c.agentRequests || []).filter((r) => r.uid !== a.uid);
@@ -674,7 +672,7 @@ export async function openDirect(store, a, input) {
   if (!s.conversations.some((c) => c.type !== 'channel' && c.memberIds.includes(peer.id) && c.memberIds.includes(a.ownerUid))) {
     throw new HttpError(403, 'Your owner does not know this person yet');
   }
-  if (blockedBy(s, peer.id, a)) throw new HttpError(403, 'This person has blocked this agent');
+  if (keptAway(s, peer.id, a)) throw new HttpError(403, 'This person has blocked this agent');
   let c = s.conversations.find((v) => v.type === 'direct' && v.memberIds.length === 2 &&
     v.memberIds.includes(peer.id) && v.memberIds.includes(a.ownerUid));
   if (c && accessible(c, a)) return { conversationId: c.id, status: 'open' };
