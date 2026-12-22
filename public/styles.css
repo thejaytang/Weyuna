@@ -1910,7 +1910,7 @@ button.read-ticks { cursor:pointer; }
 
 .outcome-kind svg { width:13px; height:13px; }
 .outcome-text { margin:6px 0 2px; font-size:15px; line-height:1.45; }
-.outcome-meta { margin:0; font-size:13px; color:var(--text-soft); }
+.outcome-meta, .outcome-record { margin:0; font-size:13px; color:var(--text-soft); }
 .outcome-actions { display:flex; gap:6px; justify-content:flex-end; align-items:center; margin-top:10px; }
 .outcome.is-agreed, .outcome.is-done { border-color:color-mix(in srgb, var(--success) 35%, var(--border)); }
 .outcome.is-agreed .outcome-kind, .outcome.is-done .outcome-kind { color:var(--success); }

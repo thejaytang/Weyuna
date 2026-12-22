@@ -366,10 +366,10 @@ function formatFullDate(iso) {
   }).format(new Date(iso));
 }
 
-// "at 18:00" today, otherwise the date and time.
-function formatWhen(iso) {
-  return new Date(iso).toDateString() === new Date().toDateString() ? t('at {time}', { time: formatTime(iso) }) : formatFullDate(iso);
-}
+// The time today, otherwise the date and time; "at 18:00" within a sentence.
+const isToday = (iso) => new Date(iso).toDateString() === new Date().toDateString();
+const formatMoment = (iso) => (isToday(iso) ? formatTime(iso) : formatFullDate(iso));
+const formatWhen = (iso) => (isToday(iso) ? t('at {time}', { time: formatTime(iso) }) : formatFullDate(iso));
 
 function formatDay(iso) {
   const date = new Date(iso);
@@ -915,6 +915,17 @@ function bindVoice() {
 
 const OUTCOME_LABELS = { decision: 'Decision', plan: 'Plan', task: 'Task' };
 const personName = (uid) => userById(uid)?.name || uid;
+// Who proposed a result, and for a talk's result away from the talk's card, whom that agent talked with.
+function proposedBy(o, talk) {
+  const others = talk?.parties.filter((uid) => uid !== o.proposedBy);
+  if (others?.length) return t('Proposed by {name} after talking with {names}', { name: actorName(o.proposedBy), names: andNames(others.map(actorName)) });
+  return o.proposedBy === app.data.currentUserId ? t('Proposed by you') : t('Proposed by {name}', { name: actorName(o.proposedBy) });
+}
+// Who confirmed and when, in the order they did. A result stored before each time was kept knows only the last one: when it was agreed.
+const confirmedLines = (o) => o.confirmedBy.map((uid, i, all) => {
+  const at = o.confirmedAt?.[uid] ?? (i === all.length - 1 && o.agreedAt);
+  return [uid === app.data.currentUserId ? t('You confirmed') : t('{name} confirmed', { name: personName(uid) }), at && formatMoment(at)].filter(Boolean).join(' ');
+});
 // When an entry reached the state it shows: agreed, or done for a finished task.
 const settledAt = (o) => o.doneAt ?? o.agreedAt ?? o.at;
 // An agent goes by "Mia's dots" on the card too, the way the rest of the app names it.
@@ -957,6 +968,7 @@ const spokenOutcome = (o) => t('{kind}: {state}', { kind: t(OUTCOME_LABELS[o.kin
 // A proposed decision, plan or task; people answer it on the card.
 function renderOutcome(o) {
   const me = app.data.currentUserId, proposer = userById(o.proposedBy)?.ownerUid ?? o.proposedBy;
+  const settled = ['agreed', 'done'].includes(o.status);
   const overdue = o.kind === 'task' && o.status === 'agreed' && o.due && Date.parse(o.due) < Date.now();
   const button = (action, label, primary) => `<button class="${primary ? 'primary-button small' : 'text-button'}" data-outcome-action="${action}" data-outcome-id="${escapeHtml(o.id)}">${t(label)}</button>`;
   const asked = o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me);
@@ -970,7 +982,8 @@ function renderOutcome(o) {
   return `<section class="outcome is-${o.status}${overdue ? ' is-overdue' : ''}" aria-label="${t(OUTCOME_LABELS[o.kind])}">
     <header><span class="outcome-kind">${icon('check-circle')}${t(OUTCOME_LABELS[o.kind])}</span><small>${escapeHtml(outcomeState(o))}</small></header>
     <p class="outcome-text">${escapeHtml(o.text)}</p>
-    <p class="outcome-meta">${escapeHtml([outcomeMeta(o), !o.negotiationId && (o.proposedBy === app.data.currentUserId ? t('Proposed by you') : t('Proposed by {name}', { name: actorName(o.proposedBy) }))].filter(Boolean).join(' · '))}</p>
+    <p class="outcome-meta">${escapeHtml([outcomeMeta(o), (settled || !o.negotiationId) && proposedBy(o)].filter(Boolean).join(' · '))}</p>
+    ${settled ? `<p class="outcome-record">${escapeHtml(confirmedLines(o).join(' · '))}</p>` : ''}
     ${actions ? `<div class="outcome-actions">${actions}</div>` : ''}
   </section>`;
 }
@@ -1030,7 +1043,9 @@ function openProposeOutcome(message, draft = message.text) {
 function openShelf(c) {
   const all = c.outcomes || [];
   const item = (o, kind) => `<li><button class="shelf-item" data-open-message="${escapeHtml(o.sourceId)}">${kind ? `<span class="outcome-kind">${t(OUTCOME_LABELS[o.kind])}</span>` : ''}
-    <span>${escapeHtml(o.text)}</span><small>${escapeHtml([formatListTime(settledAt(o)), outcomeMeta(o), o.status !== 'agreed' && outcomeState(o)].filter(Boolean).join(' · '))}</small></button></li>`;
+    <span>${escapeHtml(o.text)}</span>${[[outcomeMeta(o), o.status === 'done' && `${outcomeState(o)} ${formatMoment(o.doneAt)}`,
+      proposedBy(o, c.negotiations?.find((n) => n.id === o.negotiationId))], confirmedLines(o)]
+      .map((line) => line.filter(Boolean).join(' · ')).filter(Boolean).map((line) => `<small>${escapeHtml(line)}</small>`).join('')}</button></li>`;
   // A card's state adds nothing under its heading when it is just "Agreed"; one group needs no heading.
   // The shelf lists what its chip counts. A proposal still waiting is said where it is asked: its card in the chat, pinned for whoever must confirm.
   const groups = [['Open tasks', all.filter((o) => o.kind === 'task' && o.status === 'agreed')],
