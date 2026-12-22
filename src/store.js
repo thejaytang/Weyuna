@@ -1091,6 +1091,11 @@ export class Store {
       if (attachment.stored && !(await this.files.copy(attachment.id, copy.id))) continue;
       attachments.push(copy);
     }
+    // Copying takes a moment, in which its author may have deleted it: what is gone is not passed on, nor a message with nothing in it.
+    if (original.deleted) {
+      for (const a of attachments) await this.files.remove(a.id);
+      throw new HttpError(409, 'Deleted messages cannot be forwarded');
+    }
 
     return this.commitWritten('message.forwarded', conversation, () => {
       this.chatPrefs(conversation).unread = 0;

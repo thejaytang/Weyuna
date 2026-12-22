@@ -324,3 +324,15 @@ test('no brief outlives its call, not even in a group whose caller hangs up whil
   assert.equal((await hungUp).body.call.status, 'missed');
   assert.deepEqual(f.store.state.messages.filter((m) => m.assist?.kind === 'brief' && !m.deleted), []);
 });
+
+test('a message deleted while someone forwards it is not passed on: no copy of its file, and no empty message, is left behind', async (t) => {
+  const f = await fixture(t, { disk: true });
+  const response = await fetch(`${f.base}/api/conversations/chat-mia/files`, { method: 'POST', headers: { cookie: f.cookies.mia, 'content-type': 'text/plain', 'x-file-name': 'Budget.txt' }, body: 'Rent: 900' });
+  const sent = await f.say('mia', 'chat-mia', 'The budget', { attachments: [{ id: (await response.json()).id }] });
+  // Mia deletes it at the moment Ava's forward has copied its file.
+  const copies = [], copy = f.store.files.copy.bind(f.store.files);
+  f.store.files.copy = async (from, to) => { copies.push(to); const done = await copy(from, to); await f.mia(`/messages/${sent.id}`, 'DELETE'); return done; };
+  const unread = f.unread('noah', 'chat-noah'), count = f.store.state.messages.length;
+  assert.equal((await f.ava(`/messages/${sent.id}/forward`, 'POST', { conversationId: 'chat-noah' })).status, 409);
+  assert.deepEqual([f.store.state.messages.length, f.unread('noah', 'chat-noah'), copies.length, await f.store.files.get(copies[0])], [count, unread, 1, null]);
+});
