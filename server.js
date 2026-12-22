@@ -146,11 +146,24 @@ async function serveStatic(response, pathname) {
   response.end(body);
 }
 
-// What one event sends each person, built once however many devices they have open: a snapshot depends only on who it is for.
-const statePerPerson = new WeakMap();
+// What one event works out once: each person's snapshot, however many devices they have open (it depends only on who it is
+// for), each agent's typical reply time, however many of those people can see the agent, and the rows it sends everyone.
+const perEvent = new WeakMap();
 
-function createEventStream(request, response, store) {
-  const uid = store.viewer;
+// One person's snapshot as the stream sends it. It is labelled as a new message when the event holds one this person can
+// read, so the app sounds and notifies; when the timer made several at once, the newest of them. Anything else is a refresh.
+function stateEvent(store, uid, event, replyTimes) {
+  const state = store.snapshot(uid, replyTimes);
+  const created = (event?.type === 'batch' ? event.payload.changes : [event]).filter((v) => v?.type === 'message.created').map((v) => v.payload?.id);
+  const m = created.length ? state.messages.findLast((v) => created.includes(v.id)) : null;
+  return `event: state\ndata: ${JSON.stringify({ type: m ? 'message.created' : 'refresh', state,
+    payload: m ? { id: m.id, conversationId: m.conversationId, senderId: m.senderId } : null })}\n\n`;
+}
+
+// `after` is the count the device loaded with (`sync.n` of /api/bootstrap). An app from before events were narrowed sends
+// none, and cannot apply one person's row: it gets a snapshot wherever a row would do, so also when it connects, as before.
+function createEventStream(request, response, store, after) {
+  const uid = store.viewer, appliesRows = after !== null;
   store.connections.set(uid, (store.connections.get(uid) || 0) + 1);
   response.writeHead(200, {
     'content-type': 'text/event-stream',
@@ -165,16 +178,21 @@ function createEventStream(request, response, store) {
       if (event.payload.to.includes(uid)) response.write(`event: ${event.type}\ndata: ${JSON.stringify({ ...event.payload, to: undefined })}\n\n`);
       return;
     }
-    const sent = statePerPerson.get(event) ?? statePerPerson.set(event, new Map()).get(event);
-    if (!sent.has(uid)) {
-      const state = store.snapshot(uid);
-      const m = event.type === 'message.created' && state.messages.find((v) => v.id === event.payload?.id);
-      sent.set(uid, `event: state\ndata: ${JSON.stringify({ type: m ? event.type : 'refresh', state,
-        payload: m ? { id: m.id, conversationId: m.conversationId, senderId: m.senderId } : null })}\n\n`);
+    const once = perEvent.get(event) ?? perEvent.set(event, { states: new Map(), replyTimes: new Map(), rows: null }).get(event);
+    // Only the people an event concerns get their snapshot; nobody else learns that anything happened.
+    if (!event.people || event.people.has(uid) || (!appliesRows && event.rows.length)) {
+      if (!once.states.has(uid)) once.states.set(uid, stateEvent(store, uid, event, once.replyTimes));
+      response.write(once.states.get(uid));
+    } else if (event.rows.length) {
+      once.rows ??= event.rows.map((id) => store.state.users.find((u) => u.id === id)).filter(Boolean)
+        .map((u) => `event: user\ndata: ${JSON.stringify(store.humanUser(u))}\n\n`).join('');
+      response.write(once.rows);
     }
-    response.write(sent.get(uid));
   });
-  store.emit('presence');
+  // A page that has just loaded holds everything already. A snapshot goes to this device alone when something reached the
+  // person since it loaded, which is always so for a stream that reconnects: its own first arrival was an event.
+  if (appliesRows && Number(after) !== store.eventCount(uid)) response.write(stateEvent(store, uid));
+  store.announce(uid);
   const heartbeat = setInterval(() => response.write(': heartbeat\n\n'), 20_000);
   heartbeat.unref?.();
   request.on('close', () => {
@@ -182,7 +200,7 @@ function createEventStream(request, response, store) {
     unsubscribe();
     store.connections.set(uid, store.connections.get(uid) - 1);
     if (!store.connections.get(uid)) store.leaveCalls(uid).catch((error) => console.error('Could not leave calls:', error));
-    store.emit('presence');
+    store.announce(uid);
   });
 }
 
@@ -343,12 +361,17 @@ async function handleApi(request, response, url, store, session, origin) {
   }
 
   if (pathname === '/api/bootstrap' && method === 'GET') {
-    return sendJson(response, 200, store.snapshot());
+    return sendJson(response, 200, { ...store.snapshot(), sync: { n: store.eventCount(store.viewer) } });
+  }
+  // Carries nothing: a device that lost its stream asks here whether it is still signed in (401 when it is not).
+  if (pathname === '/api/session' && method === 'GET') {
+    response.writeHead(204, { 'cache-control': 'no-store' });
+    return response.end();
   }
   if (pathname === '/api/events' && method === 'GET') {
     session.streams.add(response);
     response.once('close', () => session.streams.delete(response));
-    return createEventStream(request, response, store);
+    return createEventStream(request, response, store, url.searchParams.get('after'));
   }
   if (pathname === '/api/search' && method === 'GET') {
     return sendJson(response, 200, store.search(url.searchParams.get('q')));
