@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
 import { concerned } from './changes.js';
-import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoSettled, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, requestJoin, sentBack, shelfText, takesPart, tierOf, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoSettled, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, replyDelays, requestJoin, sentBack, shelfText, takesPart, tierOf, tokenEnded, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -747,19 +747,22 @@ export class Store {
     // Whoever stepped out of a talk sees no more of it, so their own view names the requests concerned: the app then offers
     // them no second hand-off, on any device. Nobody else's view carries it.
     const left = this.leftRequests(c, uid);
+    // Someone asked into a talk that went on without them is told that it is over and, once everyone confirmed, settled: never what.
+    const missed = (negotiations || []).filter((n) => n.topicId && ownersOf(this.state, n.absent ?? []).includes(uid)).map((n) => ({ topicId: n.topicId,
+      uid: n.absent.find((v) => ownerOf(this.state, v) === uid), settled: ['agreed', 'done'].includes(outcomes?.find((o) => o.id === n.outcomeId)?.status) }));
     // The two lists are always there, empty or not: a list that appeared with a chat's first talk, or with its result, would
     // tell someone outside the talk that it began.
     // heldFor: the owners an open talk waits for, while something their agent wrote is held for their approval.
     const waits = (n) => { const heldFor = awaited(this.state, n); return heldFor.length ? { ...n, heldFor } : n; };
     return { ...shared, negotiations: (negotiations || []).filter((n) => takesPart(this.state, n, uid)).map(waits), outcomes: outcomesFor(this.state, c, uid),
-      ...(left.length && { leftRequests: left }), reads, pinned, muted, archived, unread, mentions };
+      ...(left.length && { leftRequests: left }), ...(missed.length && { missed }), reads, pinned, muted, archived, unread, mentions };
   }
 
   // Built to be serialised at once: it shares objects with the state, so a caller that keeps or changes what it gets copies
-  // it first. `replyTimes` lets one event work out an agent's typical reply once, however many people can see the agent.
+  // it first. `replyTimes` lets one event go through an agent's answers once, however many people can see the agent.
   snapshot(uid = this.viewer, replyTimes = new Map()) {
     const s = this.state;
-    const typical = (id) => (replyTimes.has(id) ? replyTimes : replyTimes.set(id, typicalReply(s, id))).get(id);
+    const typical = (id) => typicalReply((replyTimes.has(id) ? replyTimes : replyTimes.set(id, replyDelays(s, id))).get(id), chats);
     const conversations = s.conversations.filter((c) => c.memberIds.includes(uid));
     const chats = new Map(conversations.map((c) => [c.id, c]));
     const messages = s.messages.filter((m) => chats.has(m.conversationId) && (!m.privateTo || (m.privateTo === uid && !m.deleted)) &&
@@ -776,7 +779,7 @@ export class Store {
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typical(a.uid),
         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
-        ...(a.ownerUid === uid && a.hash ? { hasToken: true } : {}),
+        ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),
         ...(a.ownerUid === uid ? { connections: connectionsOf(s, a.uid), links: (s.invites || []).filter((v) => v.ask?.agentUid === a.uid && Date.parse(v.expiresAt) > Date.now())
           .map((v) => ({ id: v.hash, text: v.ask.text, expiresAt: v.expiresAt })) } : {}),
       })),
@@ -1467,8 +1470,11 @@ export class Store {
       approvedBy, approveAt: {}, turns: 0, summary: '', confirmedBy: [], at: new Date(now).toISOString(), deadline: new Date(now + within * HOUR).toISOString() };
     // Demo only: simulated people approve at once. shortcut: real people go by their setting.
     const simulated = (uid) => !this.humanAccounts.has(uid) && this.demoReplies && this.setting(startedBy, 'demoReplies') !== false;
-    for (const uid of ownersOf(this.state, parties)) {
-      const policy = simulated(uid) ? 'now' : byHand.has(uid) ? 'ask' : this.setting(uid, 'agentTalks') ?? '10m';
+    const owners = ownersOf(this.state, parties);
+    for (const uid of owners) {
+      const set = this.setting(uid, 'agentTalks') ?? '10m';
+      // A timer is no consent from someone who never gave any: it runs only once their agent has talked with each of the others'.
+      const policy = simulated(uid) ? 'now' : byHand.has(uid) || (set === '10m' && !owners.every((v) => v === uid || this.haveTalked(uid, v))) ? 'ask' : set;
       if (approvedBy.includes(uid) || policy === 'ask') continue;
       if (policy === 'now') approvedBy.push(uid);
       else n.approveAt[uid] = new Date(now + 10 * MINUTE).toISOString();
@@ -1477,11 +1483,16 @@ export class Store {
       (c.negotiations ||= []).push(n);
       this.openIfApproved(n);
       // An owner who answers each request by hand has a decision waiting, so the chat turns unread for them, as for a result to confirm.
-      for (const uid of ownersOf(this.state, parties)) if (!approvedBy.includes(uid) && !n.approveAt[uid]) this.bump(c, uid);
+      for (const uid of owners) if (!approvedBy.includes(uid) && !n.approveAt[uid]) this.bump(c, uid);
       return { ...n, conversationId: c.id };
     });
     this.demoTalk(c, n);
     return result;
+  }
+
+  // Whether the agents of two people have been in a talk together that ran, in any chat, with both of them having joined it.
+  haveTalked(uid, other) {
+    return this.state.conversations.some((c) => c.negotiations?.some((n) => (n.openedAt || !n.approvedBy) && [uid, other].every((v) => ownersOf(this.state, joined(this.state, n)).includes(v))));
   }
 
   // Only those who approve take part, so the agents of the first two start; the others join when their owner approves.

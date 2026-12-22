@@ -186,10 +186,10 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
   const { result: link } = await step('another one', () => inviteWithRequest(store, agent('sora/kit'), { text: 'Can you bring skis?' }), { exactly: ['sora'] });
   await step('opened by someone here: a chat, the agent in it, its request', () => store.acceptInvite(link.token, 'nina'), { exactly: ['nina', 'sora'] });
 
-  // An agent's reply moves its typical reply time, which everyone who can see the agent has in its row: dots is also open
-  // in Product Studio, so the people there are sent it too. Sora, who never meets dots, is not.
+  // An agent's reply moves its typical reply time only for whoever is in that chat: dots is also open in Product Studio, and
+  // the people there are told nothing of what it does here.
   const { result: asked } = await step('a mention of an agent', () => as('ava', () => store.sendMessage('chat-mia', { text: 'dots, is Mia free at 3?', mentions: ['mia/dots'] })), { exactly: ['ava', 'mia'] });
-  await step('the agent\'s reply', () => say('mia/dots', 'chat-mia', { text: 'She is.', replyToId: asked.id }), { exactly: STUDIO });
+  await step('the agent\'s reply', () => say('mia/dots', 'chat-mia', { text: 'She is.', replyToId: asked.id }), { exactly: ['ava', 'mia'] });
 
   // An app connects to an agent: only the owner lists connected apps. Registering and renewing show to nobody.
   const origin = 'http://127.0.0.1', verifier = 'v'.repeat(43);
@@ -219,14 +219,13 @@ test('what only its owner sees reaches only its owner: a request to my agent, it
   const { result: asked } = await step('a private question in my own words', () => as('mia', () => store.assist('chat-mia', { agentUid: 'mia/dots', kind: 'ask', text: 'What is open?' })), { exactly: ['mia'] });
   await step('edited', () => as('mia', () => store.editMessage(asked.id, 'What is still open?')), { exactly: ['mia'] });
 
-  // A message with personal details waits for its owner. Sent, it reaches the chat (and whoever else can see the agent,
-  // for its reply time); discarded, nobody else ever learns of it.
+  // A message with personal details waits for its owner. Sent, it reaches the chat; discarded, nobody else ever learns of it.
   const { result: mention } = await step('a mention', () => as('ava', () => store.sendMessage('chat-mia', { text: 'dots, what is Mia\'s email?', mentions: ['mia/dots'] })), { exactly: ['ava', 'mia'] });
   const held = async (label) => (await step(label, () => say('mia/dots', 'chat-mia', { text: 'It is mia@example.com.', replyToId: mention.id }), { exactly: ['mia'] })).result.message.id;
   const first = await held('a held message');
   await step('discarded', () => as('mia', () => store.releaseHeld(first, 'discard')), { exactly: ['mia'] });
   const second = await held('another held message');
-  await step('sent as written', () => as('mia', () => store.releaseHeld(second, 'send')), { exactly: STUDIO });
+  await step('sent as written', () => as('mia', () => store.releaseHeld(second, 'send')), { exactly: ['ava', 'mia'] });
 
   // A reminder is private, but it stamps the task, and everyone in the chat holds the task.
   const due = new Date(Date.now() + 60_000).toISOString();
@@ -402,11 +401,10 @@ test('a request handed to my agent with a person reaches everyone who reads that
   await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/duvet', 'mia/dots'] }));
   await as('ava', () => store.answerRequest('chat-mia', { uid: 'mia/dots', decision: 'accept' }));
 
-  // In their direct chat nobody else learns that anything happened, until the agent speaks: its reply moves its reply time,
-  // which everyone who can see the agent holds.
+  // In their direct chat nobody else learns that anything happened.
   const fourth = await ask('chat-mia', 'Mia, can we move the review to Friday?', PAIR);
   await hand('chat-mia', fourth, PAIR);
-  const { result: asked } = await step('the agent asks there', () => say('mia/dots', 'chat-mia', { text: 'Which time on Friday?', replyToId: fourth.id, mentions: ['ava'] }), { exactly: STUDIO });
+  const { result: asked } = await step('the agent asks there', () => say('mia/dots', 'chat-mia', { text: 'Which time on Friday?', replyToId: fourth.id, mentions: ['ava'] }), { exactly: PAIR });
   await step('the answer', () => as('ava', () => store.sendMessage('chat-mia', { text: 'At 10.', replyToId: asked.message.id })), { exactly: PAIR });
   // The proposal and the end of the hand-off are one event: both hold the card, and the message is with nobody.
   await step('the agent proposes, which ends the hand-off', () => store.proposeOutcome('chat-mia', { kind: 'plan', text: 'Review on Friday at 10.', sourceId: fourth.id }, agent('mia/dots')), { exactly: PAIR });
@@ -459,7 +457,7 @@ test('scripted replies, talks and confirmations reach the same people as real on
   const last = () => store.state.messages.at(-1);
   await step('a simulated person replies', () => as('ava', () => store.sendMessage('chat-noah', { text: 'Lunch?' })), { exactly: ['ava', 'noah'], settle: () => last().senderId === 'noah' });
   await step('a scripted agent answers a mention', () => as('ava', () => store.sendMessage('chat-mia', { text: 'dots, noted?', mentions: ['mia/dots'] })),
-    { exactly: STUDIO, settle: () => last().senderId === 'mia/dots' });
+    { exactly: ['ava', 'mia'], settle: () => last().senderId === 'mia/dots' });
   await step('a scripted agent answers its owner', () => as('mia', () => store.assist('chat-mia', { agentUid: 'mia/dots', kind: 'catchup' })),
     { exactly: ['mia'], settle: () => last().senderId === 'mia/dots' && last().privateTo === 'mia' });
   const settled = (topicId) => chat('chat-trip').outcomes.some((o) => o.sourceId === topicId && o.negotiationId !== 'n-trip' && o.confirmedBy.length);

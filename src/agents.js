@@ -55,6 +55,8 @@ function integer(value, min, max, field) {
 export function upgrade(state, seedDemo = false) {
   // Cursors used to be numbers of the journal itself; an agent's own count goes on from there, so none it still holds skips anything.
   for (const a of state.agents || []) a.heard ??= state.agentCursor;
+  // A token from before tokens could end has 30 days from now.
+  for (const a of state.agents || []) if (a.hash) a.tokenMadeAt ??= new Date().toISOString();
   if (state.agentJournal) return;
   state.agents = (seedDemo ? ['dots', 'duvet'] : []).map((name) => ({
     uid: `mia/${name}`, ownerUid: 'mia', name, demo: true, revoked: false,
@@ -111,6 +113,10 @@ export function accessible(c, a) {
   return c && c.type !== 'channel' && !a.revoked && c.memberIds.includes(a.ownerUid) && c.openAgents?.includes(a.uid);
 }
 
+const DAY = 86_400_000;
+// A pasted token ends when it is not used for 30 days: a client that runs never notices, and a forgotten key stops being one.
+export const tokenEnded = (a) => !!a.hash && Date.now() - Math.max(...[a.tokenMadeAt, a.tokenUsedAt].map((v) => Date.parse(v) || 0)) > 30 * DAY;
+
 export function authenticate(store, authorization) {
   const match = /^Bearer ([\w-]{43})$/.exec(authorization || '');
   const hash = match && digest(match[1]);
@@ -118,10 +124,16 @@ export function authenticate(store, authorization) {
   const grant = hash && store.state.oauth?.tokens.find((t) => t.hash === hash && t.kind === 'access' && Date.parse(t.expiresAt) > Date.now());
   const a = hash && store.state.agents.find((v) => !v.revoked && (grant ? v.uid === grant.agentUid : v.hash === hash));
   if (!a) throw new HttpError(401, 'Valid agent token required');
+  if (!grant && tokenEnded(a)) throw new HttpError(401, 'This token was not used for 30 days, so it has ended. Your owner makes a new one in Settings > My agents');
   // When each credential was last used, so its owner can tell a key still in use from one long forgotten (My agents). Noted
-  // in memory and saved with the next change: a save here would be one for every poll.
-  const at = new Date().toISOString();
+  // in memory and saved with the next change: a save here would be one for every poll. A pasted token's use is saved once a
+  // day all the same, or a client that only reads would seem unused after a restart, and its token would end.
+  const at = new Date().toISOString(), saved = (store.tokenUseSaved ||= new Map());
   if (grant) grant.usedAt = at; else a.tokenUsedAt = at;
+  if (!grant && Date.now() - (saved.get(a.uid) ?? 0) > DAY) {
+    saved.set(a.uid, Date.now());
+    store.persist().catch((error) => console.error('Could not save when a token was used:', error));
+  }
   return a;
 }
 
@@ -136,7 +148,7 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
     if (store.state.agents.some((a) => a.uid === uid)) throw new HttpError(409, 'Agent UID already exists');
     const token = withToken ? secret() : null;
     await store.commit('agent.changed', (s) => {
-      s.agents.push({ uid, name: body.name, ownerUid: owner, ...(token ? { hash: digest(token) } : {}), revoked: false });
+      s.agents.push({ uid, name: body.name, ownerUid: owner, ...(token ? { hash: digest(token), tokenMadeAt: new Date().toISOString() } : {}), revoked: false });
       return { uid };
     });
     return token ? { uid, token } : { uid };
@@ -150,7 +162,7 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
   const open = body.action === 'revoke' ? store.state.conversations.filter((c) => c.openAgents?.includes(a.uid)) : [];
   await store.commitAll((change) => {
     change('agent.changed', (s) => {
-      if (token) { a.hash = digest(token); a.demo = false; delete a.tokenUsedAt; }
+      if (token) { Object.assign(a, { hash: digest(token), tokenMadeAt: new Date().toISOString(), demo: false }); delete a.tokenUsedAt; }
       if (body.action === 'delegate') s.delegates[owner] = a.uid;
       if (body.action === 'tier') a.tier = body.tier;
       if (body.action === 'revoke') {
@@ -886,11 +898,15 @@ export function shelfText(s, c, now = Date.now()) {
     waiting.length ? `Waiting for confirmation: ${waiting.length}.` : ''].filter(Boolean).join('\n');
 }
 
-// Median time between a message that asked this agent (a mention or an away delegation) and its reply, over its last 20 replies.
-export function typicalReply(s, uid) {
-  const delays = s.messages.filter((m) => m.senderId === uid && m.replyToId && !m.privateTo && !m.negotiationId).slice(-20).map((m) => {
-    const asked = s.messages.find((v) => v.id === m.replyToId);
-    return ['mentioned', 'delegation_candidate'].includes(asked?.delivery?.[uid]) ? Date.parse(m.createdAt) - Date.parse(asked.createdAt) : null;
-  }).filter((d) => d !== null && d >= 0).sort((x, y) => x - y);
-  return delays.length ? delays[delays.length >> 1] : null;
+// How long each of an agent's latest answers took, and in which chat: whoever is shown its typical reply time counts only their own.
+export function replyDelays(s, uid) {
+  const replies = s.messages.filter((m) => m.senderId === uid && m.replyToId && !m.privateTo && !m.negotiationId).slice(-200), ids = new Set(replies.map((m) => m.replyToId));
+  const asked = new Map(s.messages.filter((m) => ids.has(m.id)).map((m) => [m.id, m]));
+  return replies.filter((m) => ['mentioned', 'delegation_candidate'].includes(asked.get(m.replyToId)?.delivery?.[uid]))
+    .map((m) => ({ chat: m.conversationId, ms: Date.parse(m.createdAt) - Date.parse(asked.get(m.replyToId).createdAt) })).filter((d) => d.ms >= 0);
+}
+// The median of the last 20 in the chats given, so that nobody learns from it that an agent is busy where they are not.
+export function typicalReply(delays, chats) {
+  const last = delays.filter((d) => chats.has(d.chat)).slice(-20).map((d) => d.ms).sort((x, y) => x - y);
+  return last.length ? last[last.length >> 1] : null;
 }

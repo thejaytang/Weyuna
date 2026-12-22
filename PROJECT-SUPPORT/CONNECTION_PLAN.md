@@ -269,6 +269,9 @@ specification could not be read).
 
 ## 8. Decisions for the owner
 
+**Decided on 2026-12-22:** 1: A, while the server is private. 2, 4, 5, 6 and 7: as recommended (built in rounds 256-259). 3: neither
+of the three; a pasted token ends when it is not used for 30 days, so a client that runs is never stopped (round 292).
+
 | # | Decision | Options | Recommendation |
 |---|---|---|---|
 | 1 | Metadata documents | A registration only; B from named hosts; C from any host | A while private. Build B before the public window and switch it on inside it, naming hosts as refusals show them. C only with opening the server |

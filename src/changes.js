@@ -2,7 +2,7 @@
 // and again right after it, because a few changes take something away (a talk from whoever leaves it) and only the state
 // before says from whom. Every answer comes from the functions that decide who may see what; a type not listed here, or an
 // answer that cannot be worked out, concerns everyone.
-import { keptBy, mayRead, negotiationOf, takesPart } from './agents.js';
+import { mayRead, negotiationOf, ownersOf, takesPart } from './agents.js';
 import { connectionsOf } from './mcp.js';
 
 const only = (uids) => ({ people: new Set(uids), rows: [] });
@@ -14,20 +14,6 @@ const talkPeople = (s, c, n) => c.memberIds.filter((uid) => takesPart(s, n, uid)
 // The people who see a message, by the rule a snapshot applies. A private note that was just deleted still concerns its
 // owner: it leaves their view.
 const readers = (s, c, m) => c.memberIds.filter((uid) => (!m.privateTo || m.privateTo === uid) && mayRead(s, c, m, uid));
-
-// Everyone whose snapshot lists an agent: its owner, the members of a chat where it is open or has spoken to all, and the
-// people of a talk it is a party to or took a turn in.
-function meets(s, a) {
-  const people = new Set([a.ownerUid]), spoke = new Set(), turns = new Set();
-  for (const m of s.messages) if (m.senderId === a.uid && !m.privateTo) (m.negotiationId ? turns : spoke).add(m.negotiationId ?? m.conversationId);
-  for (const c of s.conversations) {
-    if (c.openAgents?.includes(a.uid) || spoke.has(c.id)) for (const uid of c.memberIds) people.add(uid);
-    for (const n of c.negotiations || []) if (n.parties.includes(a.uid) || turns.has(n.id)) for (const uid of talkPeople(s, c, n)) people.add(uid);
-  }
-  // Whoever keeps the agent away lists it too, to be able to undo that.
-  for (const uid of Object.keys(s.agentBlocks || {})) if (keptBy(s, uid).some((h) => h.uid === a.uid)) people.add(uid);
-  return people;
-}
 
 // Everyone in a chat with this person. An agent is only ever open, heard or a party to a talk in chats its owner is in, so
 // this holds everyone who can see any of the owner's agents, whatever the change took out of which chat.
@@ -48,9 +34,6 @@ const message = (store, type) => (result) => {
   // A reminder is stamped on its task, which everyone who sees the task receives.
   const task = m.reminder && c.outcomes?.find((o) => o.id === m.reminder);
   if (task) for (const uid of c.memberIds) if (mayRead(s, c, task, uid)) people.add(uid);
-  // An agent's reply moves its typical reply time, which is in its row for everyone who can see the agent.
-  const a = !m.privateTo && !m.negotiationId && m.replyToId && s.agents.find((v) => v.uid === m.senderId);
-  if (a) for (const uid of meets(s, a)) people.add(uid);
   return { people, rows: [] };
 };
 
@@ -89,7 +72,9 @@ const RULES = {
   // A talk's result is for the talk's people; any other is for the chat.
   'outcome.changed': (store) => (result) => {
     const s = store.state, c = chatOf(s, result.conversationId);
-    return only(c.memberIds.filter((uid) => mayRead(s, c, result, uid)));
+    // Whoever was asked into that talk and never joined sees that it is settled, not what; nor hears of a confirm or a decline.
+    const n = result.status === 'agreed' && negotiationOf(c, result.negotiationId), missed = n?.topicId ? ownersOf(s, n.absent ?? []) : [];
+    return only(c.memberIds.filter((uid) => mayRead(s, c, result, uid) || missed.includes(uid)));
   },
   // Only the person's own row changes, and everyone lists everyone: each device gets that row, none a snapshot.
   'profile.updated': () => (result) => ({ people: new Set(), rows: [result.id] }),

@@ -108,6 +108,7 @@ test('people and agents outside a talk are not told that its result waits, and o
 
 test('a talk its owner is asked to join is listed with a link until they join, decline or it ends', async (t) => {
   const f = await fixture(t), { store } = f;
+  store.haveTalked = () => true; // the first talk with someone is by hand (tests/told.test.js); this is about the ones after it
   await f.settings({ leo: 'now', sora: 'ask' });
   await f.answer('mia', 'o-trip');
   const muse = await f.own('leo', 'muse', 'speak'), dots = await f.own('mia', 'dots'), kit = await f.own('sora', 'kit');

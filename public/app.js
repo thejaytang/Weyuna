@@ -1193,6 +1193,8 @@ function renderMessage(message, previousMessage) {
   // this chat the server would refuse one more, so the offer steps aside and answering myself stays. The same for a request
   // whose talk I declined or left: that talk may still go on unseen by me, and the server names such requests in my view of the chat.
   const waits = awaitsMe(message);
+  // I was asked into the talk about it and never joined: it is over, and once everyone who took part confirmed, settled.
+  const missed = c.missed?.find((v) => v.topicId === message.id), without = missed && { name: agentLabel(missed.uid) };
   const offer = !waits || c.leftRequests?.includes(message.id) ? ''
     : ownedAgents().length ? (handoffsUsed(c) < 3 && !keepsMineAway(ownerOf(message.senderId), c.id, handoffAgent(message)) ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent(message)) }))}</button>` : '')
     : who.role ? `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>` : '';
@@ -1205,6 +1207,8 @@ function renderMessage(message, previousMessage) {
         <button class="text-button" data-message-action="take-back" data-message-id="${id}">${t('Stop and take over')}</button>`
     : asked?.ask === message ? `${answer()}
         <button class="text-button" data-message-action="take-back" data-message-id="${escapeHtml(asked.request.id)}">${escapeHtml(t('Ask {name} instead', { name: personName(sender.ownerUid).split(' ')[0] }))}</button>`
+    : missed ? `${icon('users')}<span>${escapeHtml(missed.settled ? t('Settled without {name}', without) : t('The agents finished without {name}', without))}</span>
+        ${!missed.settled && waits && who.role ? `<button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>` : ''}`
     : (waits && who.role ? answer() : '') + offer;
   const heldMarkup = held ? heldActions(message) : '';
   const matchesSearch = matchesQuery(message, app.messageSearch.toLocaleLowerCase());
@@ -2299,7 +2303,7 @@ function openSettings() {
       <h3>${t("Privacy")}</h3>
       ${toggle('data-setting="readReceipts"', 'Read receipts', settings.readReceipts !== false)}
       ${ownedAgents().length ? `${toggle('data-setting="callBriefs"', 'Call briefs and recaps from your agent', settings.callBriefs !== false)}
-      ${choose('agent-talks', 'When another agent asks mine to talk', settings.agentTalks, [['now', t('Join right away')], ['10m', t('Join after 10 minutes')], ['ask', t('Ask me each time')]])}` : ''}
+      ${choose('agent-talks', 'When another agent asks mine to talk', settings.agentTalks, [['now', t('Join right away')], ['10m', t('First time by hand, then after 10 minutes')], ['ask', t('Ask me each time')]])}` : ''}
       <p class="settings-note">${t('Agents read only chats that let them in. They ask their owner before sending anything like an email or street address, phone, card or account number, or words like password. Messages are not end-to-end encrypted yet.')}</p>
     </section>
     ${app.demo?.some((p) => p.uid === user.id) ? `<section class="settings-section">
@@ -2911,7 +2915,7 @@ const connectedLine = (a, used = {}) => t('Connected: {list}', { list: listNames
 // How my agent is reached and when that was last used, in one line. `use` is what /api/agents says of it, once read.
 const reachedLine = (a, use) => [
   a.connections.length && connectedLine(a, use && Object.fromEntries(use.connections.map((c) => [c.clientId, c.usedAt]))),
-  use && a.hasToken && (use.tokenUsedAt ? t('Token last used {time}', { time: formatFullDate(use.tokenUsedAt) }) : t('Token not used yet')),
+  use?.tokenEnded ? t('Token ended: not used for 30 days') : use && a.hasToken && (use.tokenUsedAt ? t('Token last used {time}', { time: formatFullDate(use.tokenUsedAt) }) : t('Token not used yet')),
 ].filter(Boolean).join(' · ') || (a.hasToken ? '' : t(a.demo ? 'Scripted demo' : 'Not connected'));
 
 function openMyAgents() {
@@ -2962,7 +2966,7 @@ async function applyAgentAction(body) {
   if (!result.token) return openMyAgents();
   // The token is shown once: Copy puts it on the clipboard only, and closing the dialog clears it (the API docs say where it goes).
   openDialog(`<span class="dialog-kicker">${t("Shown once")}</span><h2>${escapeHtml(t('Connect {uid}', { uid: agentLabel(result.uid) }))}</h2>
-    <p class="dialog-subtitle">${t("Copy this private token into your own client. It works until you rotate or revoke it. Then, in a chat, tap Change to let it in.")}</p>
+    <p class="dialog-subtitle">${t("Copy this private token into your own client. It works until you rotate or revoke it, or do not use it for 30 days. Then, in a chat, tap Change to let it in.")}</p>
     <label class="form-field"><span>${t("Bearer token")}</span><input class="form-input" readonly id="new-agent-token"></label>
     <div class="dialog-actions"><button class="primary-button" type="button" data-copy="new-agent-token">${t('Copy token')}</button></div>`);
   element('new-agent-token').value = result.token;

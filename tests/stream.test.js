@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { typicalReply } from '../src/agents.js';
+import { replyDelays, typicalReply } from '../src/agents.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
 
@@ -83,7 +83,6 @@ test('an event carries, byte for byte, a deep copy of the snapshot with each rep
   const { message: asked } = await (await post('/api/conversations/chat-mia/messages', { text: 'dots, is Mia free at 3?', mentions: ['mia/dots'] }, { cookie: ava })).json();
   assert.equal((await post('/api/agent/v1/conversations/chat-mia/messages', { text: 'She is.', clientMessageId: 'r1', replyToId: asked.id },
     { authorization: `Bearer ${token}` })).status, 201);
-  assert.equal(typeof typicalReply(store.state, 'mia/dots'), 'number');
 
   const [toMia, toAva] = [listen(mia), listen(ava)];
   await wait(300);
@@ -92,7 +91,7 @@ test('an event carries, byte for byte, a deep copy of the snapshot with each rep
   await wait(300);
   for (const [uid, events] of [['mia', toMia], ['ava', toAva]]) {
     const state = structuredClone(store.snapshot(uid));
-    for (const a of state.agents) a.typicalReplyMs = typicalReply(store.state, a.uid);
+    for (const a of state.agents) a.typicalReplyMs = typicalReply(replyDelays(store.state, a.uid), new Set(state.conversations.map((c) => c.id)));
     assert.equal(typeof state.agents.find((a) => a.uid === 'mia/dots').typicalReplyMs, 'number');
     assert.equal(events.length, 1);
     assert.equal(events[0], JSON.stringify({ type: 'message.created', state, payload: { id: message.id, conversationId: 'chat-mia', senderId: 'ava' } }), uid);

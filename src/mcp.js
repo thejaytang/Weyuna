@@ -3,7 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { HttpError } from './store.js';
 import { accessible, actor, agentConversation, agentSend, concludeNegotiation, delta, digest, forOwner, history, liveTalks, manageAgent, openDirect,
-  outcomesFor, participants, readNegotiation, secret, summary, tierOf, inviteWithRequest } from './agents.js';
+  outcomesFor, participants, readNegotiation, secret, summary, tierOf, inviteWithRequest, tokenEnded } from './agents.js';
 
 const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
 // 2026-07-28 has no handshake: each request names its version, in a header and in its _meta. The revisions before it open
@@ -268,7 +268,7 @@ export function connectionLine(store, a, headers, m, answer) {
 // When each of a person's agents last used its own token, and each connected app its connection (a call, or renewing it).
 // It moves with every request an agent makes, so it is asked for (My agents) and is no part of anyone's snapshot.
 export const lastUse = (s, owner) => s.agents.filter((a) => a.ownerUid === owner && !a.revoked).map((a) => ({ uid: a.uid,
-  ...(a.hash ? { tokenUsedAt: a.tokenUsedAt ?? null } : {}),
+  ...(a.hash ? { tokenUsedAt: a.tokenUsedAt ?? null, ...(tokenEnded(a) && { tokenEnded: true }) } : {}),
   connections: connectionsOf(s, a.uid).map(({ clientId }) => ({ clientId,
     usedAt: s.oauth.tokens.filter((t) => t.agentUid === a.uid && t.clientId === clientId && t.usedAt).map((t) => t.usedAt).sort().at(-1) ?? null })) }));
 

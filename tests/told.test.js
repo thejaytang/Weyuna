@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../src/store.js';
-import { agentSend, concludeNegotiation, manageAgent } from '../src/agents.js';
+import { agentSend, authenticate, concludeNegotiation, manageAgent, upgrade } from '../src/agents.js';
+import { lastUse } from '../src/mcp.js';
 
 // Who has to be told, and is: whoever confirmed something that did not hold, whoever a message was forwarded to, whoever was
 // asked into a talk that was settled without them; and what is no longer true goes. Each test fails without its rule.
@@ -50,12 +51,68 @@ test('someone asked into a talk that is settled without them is named to those w
   await concludeNegotiation(store, agent('leo/muse'), 'chat-trip', id, { summary: 'Mia brings the food, Leo the firewood.' });
   assert.deepEqual([talk('mia').absent, talk('leo').absent, talk('sora')], [['sora/kit'], ['sora/kit'], undefined]);
   assert.deepEqual(left(), [message.id]);
+  // She is told that it is over, and once those who took part have confirmed, that it is settled: never what they settled.
+  const missed = () => store.snapshot('sora').conversations.find((c) => c.id === 'chat-trip').missed;
+  assert.deepEqual(missed(), [{ topicId: message.id, uid: 'sora/kit', settled: false }]);
   const again = () => as('sora', () => store.startNegotiation('chat-trip', { messageId: message.id, agentUid: 'sora/kit' }));
   await assert.rejects(again, { status: 409, message: /did not join the talk about this request/ });
   // For good: an offer that came back with a decline would tell her that the others' result fell through.
   await as('mia', () => store.respondOutcome('chat-trip', chat().outcomes.at(-1).id, { action: 'decline' }));
   assert.deepEqual(left(), [message.id]);
   await assert.rejects(again, { status: 409 });
+  assert.deepEqual(missed(), [{ topicId: message.id, uid: 'sora/kit', settled: false }], 'nor that it was declined');
+  assert.equal(JSON.stringify(store.snapshot('sora')).includes('firewood'), false);
+  Object.assign(chat().outcomes.at(-1), { status: 'proposed', confirmedBy: ['mia'] });
+  await as('leo', () => store.respondOutcome('chat-trip', chat().outcomes.at(-1).id, { action: 'confirm' }));
+  assert.deepEqual(missed(), [{ topicId: message.id, uid: 'sora/kit', settled: true }]);
+  // Someone in the group who was never asked is told nothing at all.
+  assert.equal(store.snapshot('ava').conversations.find((c) => c.id === 'chat-trip').missed, undefined);
+});
+
+test('the first talk with someone is joined by hand, whatever the timer; once their agents have talked, the timer runs', async () => {
+  const { store, as, chat, agent, unread } = setup();
+  await manageAgent(store, 'sora', { action: 'create', name: 'kit' });
+  await as('sora', () => store.updateSettings({ agentTalks: 'now' }));
+  Object.assign(agent('sora/kit'), { tier: 'speak' });
+  chat().openAgents.push('sora/kit');
+  const talk = (topic) => store.agentRequestTalk(agent('sora/kit'), chat(), { people: ['mia'], topic });
+  assert.equal(store.snapshot('mia').settings.agentTalks, '10m', 'the default');
+  const before = unread('chat-trip', 'mia'), first = await talk('Who drives?');
+  assert.deepEqual([first.status, first.approveAt, since(before, unread('chat-trip', 'mia'))], ['pending', {}, [1]], 'it waits for Mia, and she finds the chat unread');
+  await store.expireNegotiations(Date.now() + 60 * 60_000);
+  assert.equal(chat().negotiations.at(-1).status, 'pending', 'an hour of silence is no yes');
+  await as('mia', () => store.updateNegotiation('chat-trip', first.id, { action: 'approve' }));
+  const second = await talk('Who cooks?');
+  assert.deepEqual([second.status, Object.keys(second.approveAt)], ['pending', ['mia']]);
+  // Leo has talked with Mia but not with Sora: a talk of all three waits for him by hand, not for her.
+  const three = await store.agentRequestTalk(agent('sora/kit'), chat(), { people: ['mia', 'leo'], topic: 'Who pays?' });
+  assert.deepEqual(Object.keys(three.approveAt), ['mia']);
+});
+
+test('a pasted token not used for 30 days ends, one in use never does, and one from before this has 30 days', async () => {
+  const { store, agent } = setup(), day = 86_400_000, ago = (days) => new Date(Date.now() - days * day).toISOString();
+  const { token } = await manageAgent(store, 'mia', { action: 'rotate', uid: 'mia/dots' }), a = agent('mia/dots'), use = () => authenticate(store, `Bearer ${token}`).uid;
+  const mine = () => [store.snapshot('mia').agents.find((v) => v.uid === 'mia/dots').hasToken, lastUse(store.state, 'mia').find((v) => v.uid === 'mia/dots').tokenEnded];
+  Object.assign(a, { tokenMadeAt: ago(90), tokenUsedAt: ago(29) });
+  assert.equal(use(), 'mia/dots');
+  assert.deepEqual(mine(), [true, undefined]);
+  Object.assign(a, { tokenUsedAt: ago(31) });
+  assert.throws(use, { status: 401, message: /not used for 30 days/ });
+  assert.deepEqual(mine(), [undefined, true]);
+  // Made and never used is the same; a new one starts afresh.
+  delete a.tokenUsedAt;
+  assert.throws(use, { status: 401 });
+  const { token: next } = await manageAgent(store, 'mia', { action: 'rotate', uid: 'mia/dots' });
+  assert.equal(authenticate(store, `Bearer ${next}`).uid, 'mia/dots');
+  // A state saved before tokens could end: the count starts when it is first loaded.
+  delete a.tokenMadeAt; delete a.tokenUsedAt;
+  upgrade(store.state);
+  assert.equal(authenticate(store, `Bearer ${next}`).uid, 'mia/dots');
+  // What a client that only reads leaves behind is saved once a day, or a restart would forget that it is in use.
+  let saves = 0; store.persist = async () => { saves++; };
+  store.tokenUseSaved = new Map();
+  for (let i = 0; i < 5; i++) authenticate(store, `Bearer ${next}`);
+  assert.equal(saves, 1);
 });
 
 test('a brief goes when its call is over, answered or not, and one still being written does not come after it', async () => {

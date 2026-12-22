@@ -38,6 +38,7 @@ test('check_inbox saves the state only when it returned events; after a restart 
   const { human, inbox } = await serve(t, store);
   const ava = await human('ava'), mia = await human('mia');
   const { token } = await (await mia('/agents', 'POST', { action: 'rotate', uid: 'mia/dots' })).json();
+  await inbox(token); // a token's first use of the day is saved, so that it does not end while it is in use
   let writes = 0;
   const persist = store.persist.bind(store);
   store.persist = () => { writes++; return persist(); };

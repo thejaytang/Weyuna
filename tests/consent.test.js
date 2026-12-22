@@ -177,6 +177,7 @@ test('an agent that may speak requests a talk over MCP with people in its chat; 
 
 test('a hand-off includes the agent of everyone the request asks; it opens once two have joined, and the others join when they approve', async (t) => {
   const { store, ava, mia, leo, sora, token, agent, ask, talk, decide } = await fixture(t);
+  store.haveTalked = () => true; // the first talk with someone is by hand (tests/told.test.js); this is about the ones after it
   await sora('/agents', 'POST', { action: 'create', name: 'kit' });
   await leo('/settings', 'PATCH', { agentTalks: 'now' });
   // Ava is asked too, but has no agent: she is left out and answers herself.
@@ -304,6 +305,7 @@ test('whoever asked for a talk hears of a decline as unread, whether the others 
 
 test('four people: two open it, a third joins by timer, the fourth declines, and the result needs exactly the three who joined', async (t) => {
   const { store, ava, mia, leo, sora, token, agent, ask, talk, decide } = await fixture(t);
+  store.haveTalked = () => true; // the first talk with someone is by hand (tests/told.test.js); this is about the ones after it
   for (const [client, name] of [[sora, 'kit'], [ava, 'pip']]) await client('/agents', 'POST', { action: 'create', name });
   await leo('/settings', 'PATCH', { agentTalks: 'now' });
   await ava('/settings', 'PATCH', { agentTalks: 'ask' });

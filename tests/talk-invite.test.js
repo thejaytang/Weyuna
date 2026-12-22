@@ -8,6 +8,7 @@ const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), leo: 'l'.repeat(43), so
 
 test('a talk invitation turns the chat unread only for owners who answer by hand', async (t) => {
   const store = new Store({ demoReplies: false });
+  store.haveTalked = () => true; // the first talk with someone is by hand (tests/told.test.js); this is about the ones after it
   const server = await createApp({ store, loginKeys: keys });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

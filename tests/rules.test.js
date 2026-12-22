@@ -173,6 +173,7 @@ test('a revoked agent leaves a talk that goes on without it: its owner is out as
 
 test('revoking an agent ends a talk nobody else could carry on, and one its owner asked for; a talk that already ended is left as it is', async (t) => {
   const f = await fixture(t), kit = await f.create('sora', 'kit');
+  f.store.haveTalked = () => true; // the first talk with someone is by hand (tests/told.test.js); this is about the ones after it
   await f.settings({ leo: 'now', mia: 'now', sora: 'now' });
   const dots = await f.token('mia', 'mia/dots');
   // Two people: Mia hands off Sora's request. Without kit nobody is left for dots to talk to, so it ends at once and Mia hears of it.
