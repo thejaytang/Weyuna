@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -350,5 +351,61 @@ test('what one person\'s mark on a chat looks like to others is nothing, to the 
     const before = await seen();
     assert.equal((await act()).status, 200);
     assert.deepEqual(await seen(), before);
+  }
+});
+
+// What follows held when it was tried; each stays because no other test stands in the same place.
+
+test('a refresh token used by two holders at the same moment ends the connection for both, along with the request one of them is waiting on', async (t) => {
+  const f = await fixture(t, { disk: true }), verifier = randomBytes(32).toString('base64url'), uri = 'https://app.example/cb';
+  const { body: client } = await f.send('/oauth/register', 'POST', { redirect_uris: [uri], client_name: 'Kit' });
+  const query = new URLSearchParams({ response_type: 'code', client_id: client.client_id, redirect_uri: uri, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' }).toString();
+  const code = new URL((await f.mia('/oauth/decision', 'POST', { query, approve: true, agentUid: 'mia/dots' })).body.redirect).searchParams.get('code');
+  const token = async (fields) => { const r = await fetch(`${f.base}/oauth/token`, { method: 'POST', body: new URLSearchParams({ client_id: client.client_id, ...fields }) }); return { status: r.status, body: await r.json() }; };
+  const { body: tokens } = await token({ grant_type: 'authorization_code', code, code_verifier: verifier }), waiting = f.agent(tokens.access_token);
+  const poll = waiting(`/sync?wait=20&cursor=${(await waiting('/sync')).body.nextCursor}`), renew = (refresh_token) => token({ grant_type: 'refresh_token', refresh_token });
+  const both = await Promise.all([renew(tokens.refresh_token), renew(tokens.refresh_token)]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 400]);
+  const lucky = both.find((r) => r.status === 200).body;
+  assert.deepEqual([(await f.agent(lucky.access_token)('/sync')).status, (await renew(lucky.refresh_token)).status, (await waiting('/sync')).status, (await poll).status], [401, 400, 401, 401]);
+});
+
+test('nobody writes a line of the chat\'s own, a note, or a marked message by saying so in the body: a message is the words, files, mentions and reply it was sent with', async (t) => {
+  const f = await fixture(t), muse = await f.token('leo', 'muse', 'speak');
+  const said = { system: { kind: 'left', uid: 'mia/dots' }, call: { id: 'x', type: 'voice', status: 'ended', seconds: 60, participants: ['ava', 'mia'] }, senderId: 'mia', privateTo: 'mia', asked: 'leo', reminder: 'o-trip',
+    handedTo: 'leo/muse', releasedBy: 'mia', held: { reason: 'x' }, forwardedFrom: { senderId: 'leo' }, expired: 'n-trip', assist: { kind: 'settle', agentUid: 'mia/dots' }, id: 'm-trip-1', seq: 1, createdAt: '2020-01-01T00:00:00Z', savedBy: ['leo'], reactions: [{ emoji: '👍', userIds: ['leo'] }] };
+  const kept = ['id', 'replyToId', 'mentions', 'attachments', 'reactions', 'createdAt', 'status', 'conversationId', 'senderId', 'text', 'seq', 'delivery', 'clientMessageId', 'signature'];
+  const since = Date.now() - 60_000;
+  for (const [who, send] of [['ava', () => f.ava('/conversations/chat-trip/messages', 'POST', { text: 'Hi', negotiationId: 'n-trip', ...said })], ['leo/muse', () => f.post(muse, 'chat-trip', { text: 'Hi', ...said })]]) {
+    assert.equal((await send()).status, 201);
+    const m = f.store.state.messages.at(-1);
+    assert.deepEqual([Object.keys(m).filter((k) => !kept.includes(k)), m.senderId, m.reactions, m.id === 'm-trip-1', Date.parse(m.createdAt) > since], [[], who, [], false, true]);
+  }
+});
+
+test('one agent has a request, whoever hands it over at the same moment, and it ends once when owner and asker both take it back', async (t) => {
+  const f = await fixture(t, { disk: true });
+  await f.token('leo', 'muse');
+  await f.leo('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['leo/muse'] });
+  await f.ava('/conversations/chat-studio/request', 'PATCH', { uid: 'leo/muse', decision: 'accept' });
+  const asked = await f.say('nina', 'chat-studio', 'Mia, Leo: when do we ship?', { mentions: ['mia', 'leo'] });
+  const hand = (who, agentUid) => f[who]('/conversations/chat-studio/negotiations', 'POST', { messageId: asked.id, agentUid });
+  const settling = () => f.store.state.messages.filter((m) => m.assist?.kind === 'settle').map((m) => m.assist.ended);
+  assert.deepEqual((await Promise.all([hand('mia', 'mia/dots'), hand('leo', 'leo/muse'), hand('mia', 'mia/duvet')])).map((r) => r.status).sort(), [201, 409, 409]);
+  assert.deepEqual(settling(), [undefined]);
+  const owner = f.store.state.messages.find((m) => m.assist?.kind === 'settle').privateTo;
+  const back = await Promise.all([owner, 'nina', 'noah'].map((who) => f[who](`/messages/${asked.id}/handoff`, 'DELETE')));
+  assert.deepEqual([back.filter((r) => r.status === 200).length, back[2].status >= 400, settling().length], [1, true, 1]);
+});
+
+test('a retry of something held stays what became of it: the same clientMessageId posts nothing after its owner sent or dropped it, nor carries other words', async (t) => {
+  const f = await fixture(t), dots = await f.token('mia', 'dots', 'speak');
+  for (const [action, count] of [['send', 1], ['discard', 1]]) {
+    const body = { text: `Call me on 555 123 4567 (${action})`, clientMessageId: action };
+    const { message } = (await f.post(dots, 'chat-studio', body)).body;
+    await f.mia(`/messages/${message.id}/held`, 'POST', { action });
+    const again = await f.post(dots, 'chat-studio', body);
+    assert.deepEqual([again.status, again.body.replay, again.body.message.content, (await f.post(dots, 'chat-studio', { ...body, text: 'Call me' })).status], [200, true, null, 409]);
+    assert.equal(f.posted('mia/dots', 'chat-studio').length, count, action);
   }
 });
