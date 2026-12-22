@@ -1996,8 +1996,14 @@ export class Store {
     let key = null;
     if (!uid) {
       const name = assertText(nameInput, 'Name', 40);
-      const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16);
-      uid = base.length >= 3 && !s.users.some((u) => u.id === base) ? base : `${base.length >= 3 ? base : 'guest'}${Math.floor(1000 + Math.random() * 9000)}`;
+      const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16), stem = base.length >= 3 ? base : 'guest';
+      // A session acts as this ID, so it is nobody else's: every name in Chinese gives "guest" and a number, which was once drawn
+      // without looking whether someone had it. Nor is it a word every object already knows ("constructor"), since lists are kept
+      // by ID. It is their username too, and nobody joins under another person's. There are always ten times more numbers than
+      // people, so a free one is soon found.
+      const taken = (id) => id in {} || s.users.some((u) => u.id === id || u.username === id), numbered = () => `${stem}${Math.floor(1000 + Math.random() * (9000 + 10 * s.users.length))}`;
+      uid = stem === base ? base : numbered();
+      while (taken(uid)) uid = numbered();
       key = secret();
       const words = name.split(/\s+/).filter(Boolean);
       s.users.push({ id: uid, name, username: uid, bio: '', avatar: (words.length > 1 ? words[0][0] + words[1][0] : [...name].slice(0, 2).join('')).toUpperCase(),

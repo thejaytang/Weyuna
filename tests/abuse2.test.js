@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Store } from '../src/store.js';
+import { createApp } from '../server.js';
+
+// The second round of attempts, on what was promised since tests/abuse.test.js: someone hostile, careless or just quick, with
+// only the HTTP API and the MCP tools. Each test states a promise and is an attempt to break it.
+// Seeded: Mia's dots and duvet read her chat with Ava (chat-mia) and Product Studio (chat-studio: Ava, Mia, Noah, Nina, Leo);
+// Leo's muse reads Alpine Weekend (chat-trip: Ava, Leo, Sora, Mia), where a talk between muse and dots is hidden from Ava and Sora.
+const keys = Object.fromEntries(['ava', 'mia', 'leo', 'sora', 'noah', 'nina'].map((uid) => [uid, uid.padEnd(43, '-')]));
+
+// `disk` keeps the state in a file, so a save takes a moment and two requests can meet in it.
+async function fixture(t, { disk = false } = {}) {
+  const folder = disk && await mkdtemp(join(tmpdir(), 'weyuna-abuse2-'));
+  const store = new Store({ demoReplies: false, ...(disk && { dataFile: join(folder, 'state.json') }) });
+  const server = await createApp({ store, loginKeys: keys });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(async () => {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    await store.writeQueue;
+    if (folder) await rm(folder, { recursive: true, force: true });
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const send = async (path, method = 'GET', body, headers = {}) => {
+    const response = await fetch(base + path, { method, headers: { 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body) });
+    const text = await response.text();
+    return { status: response.status, text, body: /^[[{]/.test(text) ? JSON.parse(text) : null, cookie: response.headers.get('set-cookie')?.split(';')[0] };
+  };
+  const as = (cookie) => (path, method, body) => send(`/api${path}`, method, body, { cookie });
+  const f = { store, base, send, as, cookies: {} };
+  for (const uid of Object.keys(keys)) f[uid] = as(f.cookies[uid] = (await send('/api/login', 'POST', { key: keys[uid] })).cookie);
+  f.agent = (secret) => (path, method, body) => send(`/api/agent/v1${path}`, method, body, { authorization: `Bearer ${secret}` });
+  let id = 0;
+  f.tool = async (secret, name, args = {}) => (await send('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } },
+    { authorization: `Bearer ${secret}` })).body.result;
+  f.token = async (owner, name, tier) => {
+    const uid = `${owner}/${name}`;
+    if (!store.state.agents.some((a) => a.uid === uid)) await f[owner]('/agents', 'POST', { action: 'create', name });
+    if (tier) await f[owner]('/agents', 'POST', { action: 'tier', uid, tier });
+    return (await f[owner]('/agents', 'POST', { action: 'rotate', uid })).body.token;
+  };
+  f.now = (...people) => Promise.all(people.map((uid) => f[uid]('/settings', 'PATCH', { agentTalks: 'now' })));
+  f.chat = (cid) => store.state.conversations.find((c) => c.id === cid);
+  f.unread = (uid, cid) => { const { unread, mentions = 0 } = store.chatPrefs(f.chat(cid), uid); return { unread, mentions }; };
+  f.view = async (who) => (await f[who]('/bootstrap')).body;
+  f.say = async (who, cid, text, extra = {}) => (await f[who](`/conversations/${cid}/messages`, 'POST', { text, ...extra })).body.message;
+  f.post = (secret, cid, body) => f.agent(secret)(`/conversations/${cid}/messages`, 'POST', { clientMessageId: `post-${++id}`, ...body });
+  f.ask = (who, cid, uid, undo) => f[who](`/conversations/${cid}/ask`, 'POST', { uid, ...(undo && { undo }) });
+  f.posted = (uid, cid) => store.state.messages.filter((m) => m.senderId === uid && m.conversationId === cid && !m.privateTo && !m.negotiationId && !m.system);
+  return f;
+}
+
+test('whoever joins by a link is a new person: they never become someone who joined before, take their username, or an ID that breaks the chat', async (t) => {
+  const f = await fixture(t), random = Math.random;
+  t.after(() => { Math.random = random; });
+  const link = async (who, conversationId) => (await f[who]('/invites', 'POST', { conversationId })).body.token;
+  const [toTrip, toStudio, toLeo] = [await link('ava', 'chat-trip'), await link('ava', 'chat-studio'), await link('leo')];
+  const accept = (token, name) => f.send(`/api/invites/${token}/accept`, 'POST', { name });
+  // Two people whose names hold no Latin letters, and the same number drawn for both.
+  const drawn = [0.5, 0.5, 0.5, 0.7];
+  Math.random = () => drawn.shift() ?? random();
+  const first = await accept(toStudio, '李雷'), second = await accept(toLeo, '韩梅梅');
+  Math.random = random;
+  const [li, han] = await Promise.all([first, second].map(async (r) => (await f.as(r.cookie)('/bootstrap')).body));
+  assert.notEqual(li.currentUserId, han.currentUserId);
+  assert.deepEqual([li, han].map((v) => v.conversations.map((c) => c.id === 'chat-studio')), [[true], [false]], 'each has the chat they joined and no other');
+
+  // Named as Mia, a newcomer is not found under her username.
+  await accept(toTrip, 'Mia Laurent');
+  assert.equal(new Set(f.store.state.users.map((u) => u.username)).size, f.store.state.users.length);
+
+  // "constructor" is a key every object has; lists kept by ID must not find it. Everyone else is sent what is written as before.
+  await f.ask('mia', 'chat-trip', 'leo/muse');
+  const odd = await accept(toTrip, 'Constructor'), theirs = f.as(odd.cookie);
+  assert.equal((await theirs('/bootstrap')).status, 200);
+  const stream = await fetch(`${f.base}/api/events?after=0`, { headers: { cookie: odd.cookie } });
+  assert.equal((await f.ava('/conversations/chat-trip/messages', 'POST', { text: 'Welcome' })).status, 201);
+  const mine = (await theirs('/bootstrap')).body;
+  assert.deepEqual([mine.conversations[0].unread, mine.settings.language], [1, 'en']);
+  await stream.body.cancel();
+});
