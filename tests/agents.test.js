@@ -117,6 +117,9 @@ test('binding, per-chat grants, access changes, rotation and revocation also cov
   // The five seeded messages, the two lines that say dots and duvet no longer read the chat (Mia's new list left them out), and
   // the one that says this client now does.
   assert.equal((await (await client('/conversations/chat-mia/messages')).json()).messages.length, 8);
+  // Another agent coming in is no news about its own access: the line in the chat says it.
+  assert.equal((await mia(path, 'PATCH', { openAgents: [account.uid, 'mia/dots'] })).status, 200);
+  assert.deepEqual((await (await client(`/sync?cursor=${change.nextCursor}`)).json()).events.map((e) => e.type), []);
   const roster = await (await client('/conversations/chat-mia/participants?q=my-client')).json();
   assert.equal(roster.participants[0].uid, account.uid);
   const humans = await (await client('/conversations/chat-mia/participants?q=Ava')).json();

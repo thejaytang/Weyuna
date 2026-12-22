@@ -1932,7 +1932,8 @@ export class Store {
           if (requestJoin(c, a) === 'pending' && !waits) this.bumpOnce(c, approverOf(c, a.ownerUid), a.uid);
         }
         if (Object.hasOwn(input, 'allowDelegatedReplies')) c.allowDelegatedReplies = input.allowDelegatedReplies;
-        return { conversationId: id, audience: [...new Set([...before, ...after])] };
+        // News for the agents let in, asked for or taken out; who may answer while away concerns every agent here.
+        return { conversationId: id, audience: Object.hasOwn(input, 'allowDelegatedReplies') ? [...new Set([...before, ...after])] : [...added, ...gone].map((a) => a.uid) };
       });
       for (const a of gone) {
         change('message.created', () => this.accessLine(c, a, 'left'));
