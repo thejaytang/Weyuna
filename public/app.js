@@ -163,13 +163,14 @@ function userById(id) {
   return a && { id, name: a.displayName, ownerUid: a.ownerUid, avatar: a.displayName.slice(0, 2).toUpperCase(), color: '#247b78', type: 'agent' };
 }
 
-// An agent goes by its owner's name: "Mia's dots", or just "dots" when it is mine. Its UID shows on its profile.
+// Whose an account is: an agent's ID names its owner, and a person is their own.
+const ownerOf = (uid) => uid.split('/')[0];
+
+// An agent goes by its owner's name: "Mia's dots", or just "dots" when it is mine. Its ID says both, so an agent I never met
+// (one whose message someone forwarded here, or that left my chats) is named too.
 function agentLabel(uid) {
-  // An agent I never met (one whose message someone forwarded here) is not in my list, but its ID says whose it is and its name.
-  const at = uid.indexOf('/'), a = app.data.agents.find((v) => v.uid === uid) ?? (at > 0 && { ownerUid: uid.slice(0, at), displayName: uid.slice(at + 1) });
-  if (!a) return uid;
-  return a.ownerUid === app.data.currentUserId ? a.displayName
-    : t("{owner}'s {name}", { owner: (userById(a.ownerUid)?.name || a.ownerUid).split(' ')[0], name: a.displayName });
+  const [owner, name] = uid.split('/');
+  return !name ? uid : owner === app.data.currentUserId ? name : t("{owner}'s {name}", { owner: personName(owner).split(' ')[0], name });
 }
 
 function speaker(message) {
@@ -181,8 +182,7 @@ function speaker(message) {
 
 // People (never agents) whose read position has reached this message.
 function readState(message) {
-  const c = conversationById(message.conversationId), owner = userById(message.senderId)?.ownerUid;
-  const others = c.memberIds.filter((uid) => uid !== message.senderId && uid !== owner);
+  const c = conversationById(message.conversationId), others = c.memberIds.filter((uid) => uid !== ownerOf(message.senderId));
   const read = others.filter((uid) => (c.reads?.[uid] ?? 0) >= message.seq);
   return { others, read, all: others.length > 0 && read.length === others.length };
 }
@@ -225,7 +225,7 @@ const TIER_ABILITIES = { reply: 'Answers only when someone asks it', speak: 'Ans
 // The agents I keep away, which only I am sent: `{ uid, chatId }` where I asked for the owner in person in that chat.
 // Nothing an agent of that person asks there is then handed to an agent of mine, as the server would refuse.
 const askedFor = (uid, c) => (app.data.agentBlocks || []).find((h) => h.uid === uid && h.chatId === c?.id);
-const keepsAway = (owner, chatId) => (app.data.agentBlocks || []).some((h) => h.uid.split('/')[0] === owner && (!h.chatId || h.chatId === chatId));
+const keepsAway = (owner, chatId) => (app.data.agentBlocks || []).some((h) => ownerOf(h.uid) === owner && (!h.chatId || h.chatId === chatId));
 
 const chatsRead = (uid) => app.data.conversations.filter((c) => c.openAgents?.includes(uid)).map((c) => conversationView(c).title);
 
@@ -467,18 +467,14 @@ async function safely(action, fallbackMessage = 'The action could not be complet
 
 // A line the chat itself keeps, in the reader's language: who joined by a link, or an agent that now reads the chat or no longer does.
 function systemLine(message) {
-  if (message.system.kind !== 'joined') {
-    // Named from the line itself: an agent that left may be in none of my chats any more, and then I hold no row for it.
-    const [owner, name] = message.system.uid.split('/');
-    return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} no longer reads this chat', { name: owner === app.data.currentUserId ? name : t("{owner}'s {name}", { owner: personName(owner).split(' ')[0], name }) });
-  }
+  if (message.system.kind !== 'joined') return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} no longer reads this chat', { name: agentLabel(message.system.uid) });
   return message.system.by === app.data.currentUserId ? t('{name} joined with your invite link', { name: personName(message.senderId) })
     : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) });
 }
 
 function previewForMessage(message) {
   if (message.system) return systemLine(message);
-  if (message.deleted) return message.retractedBy ? t('Retracted by {name}', { name: userById(message.retractedBy)?.name || message.retractedBy }) : t('Message deleted');
+  if (message.deleted) return message.retractedBy ? t('Retracted by {name}', { name: personName(message.retractedBy) }) : t('Message deleted');
   if (message.call) return callLabel(message.call);
   if (message.text) return message.text;
   const attachment = message.attachments?.[0];
@@ -501,7 +497,7 @@ const waitingOnMe = (conversation) => (conversation.outcomes || []).filter((o) =
 const waitingTitle = (count) => t(count > 1 ? '{count} waiting for you to confirm' : 'Waiting for you to confirm', { count });
 // Cards that need me to act: a result to confirm, or a talk I am invited to and have not joined.
 const asksMe = (conversation) => [...waitingOnMe(conversation).map((o) => o.id), ...(conversation?.negotiations || [])
-  .filter((n) => ['pending', 'open'].includes(n.status) && n.approvedBy && n.parties.some((uid) => uid.split('/')[0] === app.data.currentUserId)
+  .filter((n) => ['pending', 'open'].includes(n.status) && n.approvedBy && n.parties.some((uid) => ownerOf(uid) === app.data.currentUserId)
     && !n.approvedBy.includes(app.data.currentUserId)).map((n) => n.id)];
 // A talk that waits on my Approve or Decline. One that starts by itself in 10 minutes waits on nobody, so the list stays quiet about it.
 const talkWaitingOnMe = (conversation) => {
@@ -523,7 +519,7 @@ function renderConversationRow(conversation, hit) {
   const talk = !hit && !active && !waiting && !joins && talkWaitingOnMe(conversation);
   // A talk that started without me still waits on me to join late; the row says so, as its card does, not that it is only asked for.
   const decision = waiting ? waitingTitle(waiting) : joins ? t('{name} wants to join', { name: agentLabel(joins.uid) }) : !talk ? '' : talk.status === 'open'
-    ? t('{names} not joined yet', { names: andNames(talk.parties.filter((uid) => uid.split('/')[0] === app.data.currentUserId).map(agentLabel)) })
+    ? t('{names} not joined yet', { names: andNames(talk.parties.filter((uid) => ownerOf(uid) === app.data.currentUserId).map(agentLabel)) })
     : talkRequest(talk);
   // Next, what I left unsent there, marked so it cannot be read as a message someone sent.
   const draft = !hit && !active && !decision && draftsFor().get(conversation.id);
@@ -663,7 +659,7 @@ function renderConversationList() {
   // Interrupt only for a decision: a message one of my agents is holding for my approval. Everything else waits in My agents.
   // On a computer the chat open beside the list already shows its held messages, so only other chats count.
   // What is held in a talk waits only while the talk is open: once it ended there is nothing left to send.
-  const held = app.data.messages.filter((m) => m.held && !m.deleted && userById(m.senderId)?.ownerUid === app.data.currentUserId &&
+  const held = app.data.messages.filter((m) => m.held && !m.deleted && ownerOf(m.senderId) === app.data.currentUserId &&
     (!m.negotiationId || conversationById(m.conversationId)?.negotiations?.find((n) => n.id === m.negotiationId)?.status === 'open') &&
     (phoneLayout() || m.conversationId !== app.activeConversationId));
   elements.conversationList.innerHTML = (held.length ? `<button class="agent-review" data-review-held="${escapeHtml(held[0].id)}">
@@ -775,7 +771,7 @@ const ASSIST_ACTIONS = { explain: 'Explain', translate: 'Translate', draft: 'Dra
 
 // shortcut: uses my delegate if open here, else my first open agent; add a chooser when people keep several assistants in one chat.
 function assistAgent(c) {
-  const me = app.data.currentUserId, mine = (c?.openAgents || []).filter((uid) => userById(uid)?.ownerUid === me);
+  const mine = (c?.openAgents || []).filter((uid) => ownerOf(uid) === app.data.currentUserId);
   return mine.includes(app.data.delegate) ? app.data.delegate : mine[0];
 }
 
@@ -960,7 +956,7 @@ const confirmedLines = (o, { me, time } = toMe) => o.confirmedBy.map((uid, i, al
 // When an entry reached the state it shows: agreed, or done for a finished task.
 const settledAt = (o) => o.doneAt ?? o.agreedAt ?? o.at;
 // An agent goes by "Mia's dots" on the card too, the way the rest of the app names it.
-const actorName = (uid) => (app.data.agents.some((a) => a.uid === uid) ? agentLabel(uid) : personName(uid));
+const actorName = (uid) => (uid.includes('/') ? agentLabel(uid) : personName(uid));
 // Names in a sentence: "you, Leo Martin, and Mia Laurent", "Leo Martin or Sora Kim". Chinese joins a list with 、 (listNames) and
 // puts spaces around 或: 和 and 或 would run into Latin names ("muse和kit").
 const andNames = (names, type = 'conjunction') => (language !== 'zh-CN' ? new Intl.ListFormat(language, { type }).format(names)
@@ -997,7 +993,7 @@ const spokenOutcome = (o) => t('{kind}: {state}', { kind: t(OUTCOME_LABELS[o.kin
 
 // A proposed decision, plan or task; people answer it on the card.
 function renderOutcome(o) {
-  const me = app.data.currentUserId, proposer = userById(o.proposedBy)?.ownerUid ?? o.proposedBy;
+  const me = app.data.currentUserId, proposer = ownerOf(o.proposedBy);
   const settled = ['agreed', 'done'].includes(o.status);
   const overdue = o.kind === 'task' && o.status === 'agreed' && o.due && Date.parse(o.due) < Date.now();
   const button = (action, label, primary) => `<button class="${primary ? 'primary-button small' : 'text-button'}" data-outcome-action="${action}" data-outcome-id="${escapeHtml(o.id)}">${t(label)}</button>`;
@@ -1057,8 +1053,7 @@ function openRecap(lineId) {
 }
 
 function openProposeOutcome(message, draft = message.text) {
-  const c = conversationById(message.conversationId), me = app.data.currentUserId;
-  const author = userById(message.senderId)?.ownerUid ?? message.senderId, people = message.call?.participants ?? [author];
+  const c = conversationById(message.conversationId), me = app.data.currentUserId, people = message.call?.participants ?? [ownerOf(message.senderId)];
   openDialog(`<h2>${t(message.call ? 'Propose a recap' : 'Propose an outcome')}</h2>
     <p class="dialog-subtitle">${t(message.call ? 'Agents were not on the call; check the draft. It counts once everyone on the call confirms.' : 'It becomes agreed when everyone asked confirms.')}</p>
     <form id="outcome-form" class="outcome-form" data-message-id="${escapeHtml(message.id)}">
@@ -1101,7 +1096,7 @@ function openShelf(c) {
 // and who would read it: the other people of its talk, or the other person of a direct chat, by name, else the whole chat.
 function heldActions(m) {
   const c = conversationById(m.conversationId), talk = m.negotiationId && c.negotiations.find((n) => n.id === m.negotiationId);
-  const people = talk ? talk.parties.map((uid) => uid.split('/')[0]) : c.type === 'direct' ? c.memberIds : [];
+  const people = talk ? talk.parties.map(ownerOf) : c.type === 'direct' ? c.memberIds : [];
   const names = andNames([...new Set(people)].filter((uid) => uid !== app.data.currentUserId).map(personName)), reason = t(m.held.reason);
   const line = wantsMe(m) ? t('It contains {reason}.', { reason }) : names ? t('It contains {reason}. {names} would read it.', { reason, names }) : t('It contains {reason}. Everyone in this chat would read it.', { reason });
   return `<div class="held-actions"><span>${escapeHtml(line)}</span>
@@ -1178,7 +1173,7 @@ function renderMessage(message, previousMessage) {
         : sourceUser || sourceConversation?.title ? `${t('Forwarded from')} ${sourceUser ? (from.includes('/') ? agentLabel(from) : personName(from)) : sourceConversation.title}` : t('Forwarded from another chat'))}</span>`
     : '';
   const textMarkup = message.deleted
-    ? `<p class="message-text">${message.retractedBy ? escapeHtml(t('Retracted by {name}', { name: userById(message.retractedBy)?.name || message.retractedBy })) : t("This message was deleted")}</p>`
+    ? `<p class="message-text">${message.retractedBy ? escapeHtml(t('Retracted by {name}', { name: personName(message.retractedBy) })) : t("This message was deleted")}</p>`
     : message.text
       ? `<p class="message-text">${held && message.held.proposes ? `<span class="outcome-kind">${t(OUTCOME_LABELS[message.held.proposes.kind])}</span> ` : ''}${richText(message.text, message.mentions, sender?.type === 'agent')}</p>`
       : '';
@@ -1214,7 +1209,7 @@ function renderMessage(message, previousMessage) {
   // What the agent then asks reaches that person as any agent's request does (the box in a direct chat, Answer myself in a
   // group); their other way out is the person who handed it off, since nobody has to connect an agent to be asked.
   const asked = !message.deleted && handedQuestion(conversationById(message.conversationId)), handedAsk = asked?.ask === message;
-  const handoff = !message.deleted && message.handedTo && userById(message.handedTo)?.ownerUid === app.data.currentUserId
+  const handoff = !message.deleted && message.handedTo && ownerOf(message.handedTo) === app.data.currentUserId
     ? `<div class="handoff">${icon('users')}<span>${escapeHtml(t('Handed to {name}', { name: agentLabel(message.handedTo) }))}</span>
         <button class="text-button" data-message-action="take-back" data-message-id="${id}">${t('Stop and take over')}</button></div>`
     : handedAsk ? `<div class="handoff">${composerAnswers(conversationById(message.conversationId)) === message ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
@@ -1263,7 +1258,7 @@ function renderMessage(message, previousMessage) {
 // Whether whoever made this request keeps my agent away here, as far as I was told: by its note that they asked for me, which
 // holds until I write in this chat, or by their block of its request to join. The server would refuse it the request.
 function keepsMineAway(message) {
-  const me = app.data.currentUserId, uid = handoffAgent(message), asker = userById(message.senderId)?.ownerUid ?? message.senderId;
+  const me = app.data.currentUserId, uid = handoffAgent(message), asker = ownerOf(message.senderId);
   const list = conversationMessages(message.conversationId), told = list.findLastIndex((m) => m.asked === asker && m.senderId === uid);
   return (told >= 0 && !list.slice(told + 1).some((m) => m.senderId === me && !m.privateTo && !m.negotiationId && !m.system && !m.call)) ||
     app.data.conversations.some((c) => c.agentRequests?.some((r) => r.uid === uid && r.approver === asker && r.status === 'blocked'));
@@ -1277,12 +1272,11 @@ const hasAgent = (uid) => app.data.agents.some((a) => a.ownerUid === uid && !a.r
 // an agent that was revoked, nor anything from the side of one I keep away: nobody there would act on what I answer. When they have an agent I have met, it speaks for them;
 // when they have none, my agent asks them itself, so it must already be in this chat.
 function canNegotiate(message) {
-  const sender = userById(message.senderId), c = conversationById(message.conversationId), me = app.data.currentUserId;
-  const agent = sender?.type === 'agent', asker = agent ? sender.ownerUid : sender?.id;
+  const c = conversationById(message.conversationId), me = app.data.currentUserId, asker = ownerOf(message.senderId), agent = asker !== message.senderId;
   // Not in a channel: no agent is opened there and nothing is agreed, and the server refuses a talk in one.
-  return !message.deleted && c.type !== 'channel' && asker && asker !== me && c.memberIds.includes(asker) && !message.replyToId && !message.handedTo &&
+  return !message.deleted && c.type !== 'channel' && asker !== me && c.memberIds.includes(asker) && !message.replyToId && !message.handedTo &&
     !keepsAway(asker, c.id) &&
-    (agent ? app.data.agents.some((a) => a.uid === sender.id && !a.revoked) && (message.mentions?.includes(me) || (c.type === 'direct' && !message.mentions?.length))
+    (agent ? app.data.agents.some((a) => a.uid === message.senderId && !a.revoked) && (message.mentions?.includes(me) || (c.type === 'direct' && !message.mentions?.length))
       : message.mentions?.includes(me) && (hasAgent(asker) || !!assistAgent(c))) &&
     !liveTalkOn(message);
 }
@@ -1331,27 +1325,27 @@ function syncComposerHint() {
 // The request a talk starts as, on its card and in its notification: "Mia's dots wants to talk with kit and Leo's muse". My own
 // agent, named without an owner, goes first: after "Leo's muse and" it read as Leo's.
 function talkRequest(n) {
-  const requester = n.parties.find((uid) => uid.split('/')[0] === n.startedBy) ?? n.parties[0];
-  const mine = (uid) => uid.split('/')[0] === app.data.currentUserId;
+  const requester = n.parties.find((uid) => ownerOf(uid) === n.startedBy) ?? n.parties[0];
+  const mine = (uid) => ownerOf(uid) === app.data.currentUserId;
   return t('{name} wants to talk with {names}', { name: agentLabel(requester),
     names: andNames(n.parties.filter((uid) => uid !== requester).sort((x, y) => mine(y) - mine(x)).map(agentLabel)) });
 }
 
 function renderNegotiation(c, n) {
-  const me = app.data.currentUserId, owners = n.parties.map((uid) => uid.split('/')[0]);
+  const me = app.data.currentUserId, owners = n.parties.map(ownerOf);
   const mine = conversationMessages(c.id).filter((m) => m.negotiationId === n.id), exchange = mine.filter((m) => !m.privateTo);
   // A turn or a result my agent wrote with personal details: it stays on the card, outside the fold, until I send or discard
   // it, and nobody else in the talk has seen it. Once the talk has ended there is nothing left to send, so it is not shown.
   const held = n.status === 'open' ? mine.filter((m) => m.held && !m.deleted) : [];
   const outcome = c.outcomes?.find((o) => o.id === n.outcomeId);
   const open = app.expandedNegotiations.has(n.id);
-  const pending = owners.filter((o) => !n.confirmedBy.includes(o)).map((o) => userById(o)?.name || o);
+  const pending = owners.filter((o) => !n.confirmedBy.includes(o)).map(personName);
   // Assistants answer when they next check in, so an open negotiation says whose turn it is, and when it comes back to the person who
   // handed it off: only they get it back (a private note, Answer myself and Hand off again); the asking side just keeps Stop.
   // Once expired, the request's own Answer myself / Hand off and the starter's private note already say it is back.
   // Only those whose owner approved have joined (talks from before requests carry no approvals); the rest are invited.
-  const joined = n.approvedBy ? n.parties.filter((uid) => n.approvedBy.includes(uid.split('/')[0])) : n.parties;
-  const invited = n.parties.filter((uid) => !joined.includes(uid)), missing = invited.map((uid) => uid.split('/')[0]);
+  const joined = n.approvedBy ? n.parties.filter((uid) => n.approvedBy.includes(ownerOf(uid))) : n.parties;
+  const invited = n.parties.filter((uid) => !joined.includes(uid)), missing = invited.map(ownerOf);
   // Turns go round the agents that joined, in order, starting after the first.
   const last = exchange.filter((m) => !m.deleted).at(-1)?.senderId, turn = joined[(joined.indexOf(last ?? joined[0]) + 1) % joined.length];
   // A requested talk starts once two owners approve, one of them whoever asked for it: when enough automatic times come, or
@@ -1361,7 +1355,7 @@ function renderNegotiation(c, n) {
   const startsAt = (!asker || n.approveAt?.[asker]) && (need <= 0 || times[need - 1]) && [n.approveAt?.[asker], times[need - 1]].filter(Boolean).sort().at(-1);
   const waitFor = (asker && !n.approveAt?.[asker] ? [asker] : others).filter((o) => o !== me);
   // The time is named after the agents whose owners' timers start it, so someone asked by hand does not read it as when theirs joins.
-  const comers = n.parties.filter((uid) => n.approveAt?.[uid.split('/')[0]] <= startsAt).map(agentLabel);
+  const comers = n.parties.filter((uid) => n.approveAt?.[ownerOf(uid)] <= startsAt).map(agentLabel);
   const when = () => ({ names: andNames(comers), time: formatWhen(startsAt) });
   // While it goes on, the line keeps what its reader needs: whose turn it is and who has not joined yet. Whoever asked for it is
   // also told who stepped out (declined before joining, or stopped their side; they hear of it as unread) and, in its last hour,
@@ -1378,7 +1372,7 @@ function renderNegotiation(c, n) {
         : !toJoin && t('Waiting for {name}', { name: agentLabel(turn) }),
       invited.length && t('{names} not joined yet', { names: and(invited.map(agentLabel)) }), declined, soon && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
     : n.status === 'expired' ? t('Not settled in time')
-    : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: userById(n.stoppedBy)?.name || n.stoppedBy }))
+    : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: personName(n.stoppedBy) }))
     : outcome ? ''
     : pending.length ? t('Waiting for {names} to confirm', { names: andNames(pending) }) : t('Agreed');
   announceCard(n.id, outcome ? spokenOutcome(outcome) : state);
@@ -1395,7 +1389,7 @@ function renderNegotiation(c, n) {
     <div class="negotiation-actions">
       ${['pending', 'open'].includes(n.status) && missing.includes(me) ? `<button class="text-button" data-negotiation-action="decline" data-negotiation-id="${escapeHtml(n.id)}">${t("Decline")}</button>
         <button class="primary-button" data-negotiation-action="approve" data-negotiation-id="${escapeHtml(n.id)}">${t("Join")}</button>` : ''}
-      ${(n.status === 'open' && joined.some((uid) => uid.split('/')[0] === me)) || (n.status === 'pending' && n.startedBy === me && !missing.includes(me))
+      ${(n.status === 'open' && joined.some((uid) => ownerOf(uid) === me)) || (n.status === 'pending' && n.startedBy === me && !missing.includes(me))
         ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${leaves ? t('Leave') : t('Stop and take over')}</button>` : ''}
       ${n.status === 'concluded' && !outcome && owners.includes(me) && !n.confirmedBy.includes(me) ? `<button class="primary-button" data-negotiation-action="confirm" data-negotiation-id="${escapeHtml(n.id)}">${t("Confirm")}</button>` : ''}
       ${exchange.length ? `<button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>` : ''}
@@ -1408,15 +1402,12 @@ function renderNegotiation(c, n) {
 // One tap hands a request to my agent. The card that appears says whose turn it is and when it comes back, and offers Stop.
 // shortcut: always the away delegate (or first agent) and 24 hours; bring back a choice if people ask for other agents or deadlines.
 // A person with no agent is asked in the chat itself, so their request goes to the agent that helps me here.
-const handoffAgent = (message) => {
-  const sender = userById(message.senderId);
-  return sender?.type === 'agent' || hasAgent(sender?.id) ? (ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid
-    : assistAgent(conversationById(message.conversationId));
-};
+const handoffAgent = (message) => (hasAgent(ownerOf(message.senderId)) ? (ownedAgents().find((a) => a.uid === app.data.delegate) ?? ownedAgents()[0]).uid
+  : assistAgent(conversationById(message.conversationId)));
 // My hand-offs in a chat that count against the server's three: still going on, or handed off within the hour and not settled. A talk names who
 // asked for it; one saved before it did tells by its first party (see talksAskedBy in src/store.js). A request my agent is
 // settling with a person counts the same way.
-const handoffsUsed = (c) => (c.negotiations || []).filter((n) => (n.askedBy ?? (n.parties[0].split('/')[0] === n.startedBy ? n.parties[0] : n.startedBy)) === app.data.currentUserId &&
+const handoffsUsed = (c) => (c.negotiations || []).filter((n) => (n.askedBy ?? (ownerOf(n.parties[0]) === n.startedBy ? n.parties[0] : n.startedBy)) === app.data.currentUserId &&
   (['pending', 'open'].includes(n.status) || (n.status !== 'concluded' && Date.parse(n.at) > Date.now() - 36e5))).length +
   (indexed().settles.get(c.id) || []).filter((m) => !m.assist.ended || (m.assist.ended !== 'proposed' && Date.parse(m.createdAt) > Date.now() - 36e5)).length;
 // A card I just opened or made comes into view whole; one taller than the chat, from its top.
@@ -1740,7 +1731,7 @@ async function selectConversation(conversationId, { messageId = null, scroll = t
   // Catch up offers what others wrote since you last read. A card that asks you or is settled marks the chat unread too, but it is already in view.
   const me = app.data.currentUserId, since = conversation.reads?.[me] ?? 0;
   const fresh = conversationMessages(conversationId).filter((m) => m.seq > since && !m.deleted && !m.privateTo && !m.negotiationId && !m.call && !m.system
-    && ![m.senderId, userById(m.senderId)?.ownerUid].includes(me)).length;
+    && ownerOf(m.senderId) !== me).length;
   app.catchup = conversation.unread > 0 && fresh && conversation.type !== 'channel' ? { conversationId, since, count: fresh } : null;
   conversation.unread = 0;
   conversation.archived = false;
@@ -1813,7 +1804,7 @@ function connectEvents() {
   app.eventSource.addEventListener('typing', (event) => {
     const { conversationId, uid } = JSON.parse(event.data);
     if (conversationId !== app.activeConversationId) return;
-    elements.typingName.textContent = t('{name} is typing', { name: userById(uid)?.name || uid });
+    elements.typingName.textContent = t('{name} is typing', { name: personName(uid) });
     elements.typing.hidden = false;
     clearTimeout(app.typingTimer);
     app.typingTimer = setTimeout(() => { elements.typing.hidden = true; }, 4500);
@@ -2786,7 +2777,7 @@ function renderAgentStrip(c) {
   const me = app.data.currentUserId, requests = c.agentRequests || [];
   const incoming = requests.find((r) => r.status === 'pending' && r.approver === me);
   if (incoming) {
-    const [uid, name] = incoming.uid.split('/'), owner = userById(uid)?.name || uid;
+    const [uid, name] = incoming.uid.split('/'), owner = personName(uid);
     strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
       <span class="agent-strip-copy"><strong>${escapeHtml(t('{owner} wants their agent {name} to join', { owner, name }))}</strong>
       <small>${escapeHtml(incoming.note || t('It could read this chat\'s full history and reply here.'))}</small></span>
@@ -2796,7 +2787,7 @@ function renderAgentStrip(c) {
     return;
   }
   const outgoing = requests.filter((r) => r.uid.startsWith(`${me}/`)).map((r) => escapeHtml(t(r.status === 'pending' ? 'Waiting for {name} to approve {uid}' : '{name} declined {uid}',
-    { name: userById(r.approver)?.name || r.approver, uid: agentLabel(r.uid) })));
+    { name: personName(r.approver), uid: agentLabel(r.uid) })));
   // An agent whose owner I asked for here, or that I blocked, stays quiet toward me: that stands beside its name where it reads
   // this chat (such agents first), else on a line of its own. Its name opens its profile, where I can take that back.
   const profileLink = (uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`;
@@ -2847,7 +2838,7 @@ function renderMentionPicker() {
   if (app.editingMessageId || !c || c.type === 'channel' || !token || input.selectionStart !== input.selectionEnd) return hideMentionPicker();
   const picker = element('mention-picker');
   const { rows, total, scope } = mentionChoices(c, app.data.users, app.data.currentUserId, token.query);
-  element('mention-heading').textContent = scope ? t('Accounts · {name}', { name: userById(scope)?.name || scope }) : t('Mention someone');
+  element('mention-heading').textContent = scope ? t('Accounts · {name}', { name: personName(scope) }) : t('Mention someone');
   const list = element('mention-list');
   const last = !picker.hidden && picker.dataset.query === token.query && list.querySelector('[aria-selected="true"]')?.dataset.uid;
   list.innerHTML = rows.map((r, i) => `<button type="button" role="option" tabindex="-1" aria-selected="false"
@@ -2909,7 +2900,7 @@ function openRoomAgents() {
     ${others.length ? `<p class="dialog-subtitle">${escapeHtml(own.length ? t('Also here: {names}', { names }) : names)}</p>` : ''}
     <form id="room-agents-form">${own.map((a) => `<label class="agent-choice">
       <input type="checkbox" name="open" value="${escapeHtml(a.uid)}" ${active.includes(a.uid) || requests.some((r) => r.uid === a.uid && r.status === 'pending') ? 'checked' : ''}> ${escapeHtml(agentLabel(a.uid))}${status(a.uid)}</label>`).join('')}
-    ${approver !== app.data.currentUserId ? `<p class="dialog-subtitle">${escapeHtml(t('{name} approves agents joining this chat.', { name: userById(approver)?.name || approver }))}</p>` : ''}
+    ${approver !== app.data.currentUserId ? `<p class="dialog-subtitle">${escapeHtml(t('{name} approves agents joining this chat.', { name: personName(approver) }))}</p>` : ''}
     ${c.type === 'group' && c.ownerUid === app.data.currentUserId ? `<label class="agent-choice"><input type="checkbox" name="delegation" ${c.allowDelegatedReplies ? 'checked' : ''}>${t("Allow away delegates to reply without a mention")}</label>` : ''}
     <div class="dialog-actions"><button type="button" class="secondary-button" data-my-agents>${t("My agents")}</button>
     <button class="primary-button" type="submit">${t("Save access")}</button></div></form>`);
@@ -3202,7 +3193,7 @@ function renderCallBrief() {
   box.hidden = !note;
   if (!note || box.dataset.noteId === note.id) return;
   box.dataset.noteId = note.id;
-  box.innerHTML = `<summary>${icon('lock')}${escapeHtml(t('Brief from {name} · only you see this', { name: userById(note.senderId)?.name || note.senderId }))}</summary><p>${escapeHtml(note.text)}</p>`;
+  box.innerHTML = `<summary>${icon('lock')}${escapeHtml(t('Brief from {name} · only you see this', { name: personName(note.senderId) }))}</summary><p>${escapeHtml(note.text)}</p>`;
 }
 
 async function enterCall(call) {
@@ -3262,7 +3253,7 @@ function peerFor(uid) {
       media = document.createElement(app.call.type === 'video' ? 'video' : 'audio');
       Object.assign(media, { autoplay: true, playsInline: true });
       media.dataset.peer = uid;
-      media.setAttribute('aria-label', userById(uid)?.name || uid);
+      media.setAttribute('aria-label', personName(uid));
       box.append(media);
     }
     media.srcObject = stream;
@@ -3271,7 +3262,7 @@ function peerFor(uid) {
   pc.onconnectionstatechange = () => {
     if (!app.call) return;
     if (pc.connectionState === 'connected') markConnected();
-    if (pc.connectionState === 'failed') showToast(t('Could not connect media with {name}', { name: userById(uid)?.name || uid }), 'error');
+    if (pc.connectionState === 'failed') showToast(t('Could not connect media with {name}', { name: personName(uid) }), 'error');
   };
   app.call.peers.set(uid, pc);
   return pc;
@@ -3290,7 +3281,7 @@ function showCamera(uid) {
   box.querySelector(`[data-camera-off="${CSS.escape(uid)}"]`)?.remove();
   if (!video) return;
   video.hidden = Boolean(off);
-  if (off) video.insertAdjacentHTML('afterend', `<div class="call-camera-off" data-camera-off="${escapeHtml(uid)}" role="img" aria-label="${escapeHtml(`${userById(uid)?.name || uid} · ${t('Camera off')}`)}">${avatarMarkup({ ...userById(uid), round: true, online: false })}<span>${t('Camera off')}</span></div>`);
+  if (off) video.insertAdjacentHTML('afterend', `<div class="call-camera-off" data-camera-off="${escapeHtml(uid)}" role="img" aria-label="${escapeHtml(`${personName(uid)} · ${t('Camera off')}`)}">${avatarMarkup({ ...userById(uid), round: true, online: false })}<span>${t('Camera off')}</span></div>`);
 }
 
 async function onCallSignal({ callId, from, data }) {
@@ -3388,7 +3379,7 @@ function renderIncomingCall() {
   if (!call || sheet.dataset.key === key) return;
   const ringing = sheet.dataset.callId !== call.id;
   Object.assign(sheet.dataset, { callId: call.id, key });
-  const conversation = conversationById(call.conversationId), view = conversationView(conversation), caller = userById(call.startedBy)?.name || call.startedBy;
+  const conversation = conversationById(call.conversationId), view = conversationView(conversation), caller = personName(call.startedBy);
   // A direct call is titled with the caller already; only a group says who is calling.
   sheet.innerHTML = `${avatarMarkup(view)}<span class="incoming-copy"><strong>${escapeHtml(view.title)}</strong>
     <small>${escapeHtml(conversation.type === 'direct' ? t(call.type === 'video' ? 'Video call' : 'Voice call')
@@ -3771,7 +3762,7 @@ function bindStaticEvents() {
         `<button class="menu-item" data-menu-action="assist" data-kind="${kind}" data-message-id="${escapeHtml(message.id)}">${icon('sparkles')}${t(label)}</button>`).join(''));
     }
     if (action === 'readers') {
-      const { others, read } = readState(message), name = (uid) => escapeHtml(userById(uid)?.name || uid);
+      const { others, read } = readState(message), name = (uid) => escapeHtml(personName(uid));
       const unread = others.filter((uid) => !read.includes(uid));
       // "Not yet" only when it is some of them: with nobody or everyone it would repeat the line above.
       openDialog(`<h2>${t("Read by")}</h2>
