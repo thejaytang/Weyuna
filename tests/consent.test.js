@@ -144,7 +144,7 @@ test('the settled-talks guardrail counts talks that ran, not requests still wait
 
 test('an agent that may speak requests a talk over MCP with people in its chat; it opens once two owners approve, and the others join later', async (t) => {
   const { store, ava, mia, leo, token, mcp, talk, decide } = await fixture(t);
-  const muse = await token(leo, 'leo/muse');
+  const muse = await token(leo, 'leo/muse', 'reply');
   const request = (args) => mcp(muse, 'request_talk', { chatId: 'chat-trip', ...args });
   assert.equal((await request({ people: ['mia'], topic: 'Train times' })).error.code, -32602);
   await leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });

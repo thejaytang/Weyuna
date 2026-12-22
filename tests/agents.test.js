@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { request } from 'node:http';
-import { demoNote, shelfText, typicalReply, upgrade } from '../src/agents.js';
+import { demoNote, shelfText, tierOf, typicalReply, upgrade } from '../src/agents.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
 
@@ -236,6 +236,13 @@ test('demo mode lists the people, signs in as any of them, resets the data, and 
 
 const people = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), noah: 'n'.repeat(43), nina: 'i'.repeat(43) };
 const pendingFor = async (client, id) => (await (await client('/bootstrap')).json()).conversations.find((c) => c.id === id)?.agentRequests;
+
+test('no seeded agent wrote what its tier refuses: whoever asks something unprompted in the demo may speak', () => {
+  const { state } = new Store({ demoReplies: false });
+  const unprompted = state.messages.filter((m) => m.senderId.includes('/') && !m.replyToId && !m.negotiationId && !m.privateTo).map((m) => m.senderId);
+  assert.deepEqual([...new Set(unprompted)], ['leo/muse']);
+  assert.deepEqual(state.agents.map((a) => [a.uid, tierOf(a)]), [['mia/dots', 'reply'], ['mia/duvet', 'reply'], ['leo/muse', 'speak']]);
+});
 
 test('tiers: reply-only by default, speak posts unprompted, contact only reaches people the owner knows', async (t) => {
   const { ava, mia, agent, credential, human } = await fixture(t, people);

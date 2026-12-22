@@ -222,4 +222,9 @@ test('a new message brings an archived chat back unless it is muted; search stil
   assert.equal((await prefs('chat-studio')).archived, true);
   const found = await (await mia('/search?q=product%20studio')).json();
   assert.deepEqual(found.conversations.map((c) => c.id), ['chat-studio'], 'search is the way back to an archived chat');
+  // Chats are found by name only: the group whose description says "cabins" is found by the message that says "Cabin", once.
+  // A direct chat is found by its person, among people; its stored title is the name one of the two sees.
+  const search = async (client, q) => { const r = await (await client(`/search?q=${q}`)).json(); return [r.conversations.map((c) => c.id), r.users.map((u) => u.id), r.messages.length > 0]; };
+  assert.deepEqual([await search(mia, 'cabin'), await search(mia, 'alpine'), await search(mia, 'ava%20chen')], [[[], [], true], [['chat-trip'], [], false], [[], ['ava'], false]]);
+  assert.deepEqual([await search(ava, 'mia%20laurent'), await search(mia, 'mia%20laurent')], [[[], ['mia'], false], [[], ['mia'], false]]);
 });
