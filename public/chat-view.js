@@ -34,7 +34,7 @@ export function mentionChoices(chat, users, viewer, query) {
       rows.push({ uid, label: uid, note: self ? t('Your agent') : t("{owner}'s agent", { owner: u.name }), rank: short === q || uid === q ? 0 : 2 });
     }
   }
-  rows.sort((a, b) => Number(!!a.disabled) - Number(!!b.disabled) || a.rank - b.rank || a.label.localeCompare(b.label, language));
+  rows.sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, language));
   return { rows: rows.slice(0, 6), total: rows.length, scope };
 }
 

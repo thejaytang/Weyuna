@@ -34,8 +34,7 @@
   text-align: left; font-size: 15px; overflow-wrap: anywhere; cursor: pointer;
 }
 #mention-list button small { color: var(--text-soft); }
-#mention-list button[aria-selected="true"], #mention-list button:enabled:hover { background: var(--accent-soft); }
-#mention-list button:disabled { cursor: not-allowed; }
+#mention-list button[aria-selected="true"], #mention-list button:hover { background: var(--accent-soft); }
 .login-key { position:relative; cursor:pointer; }
 .login-key input { position:absolute; inset:0; opacity:0; width:100%; cursor:pointer; }
 .login-key:focus-within { outline:3px solid var(--accent); }
