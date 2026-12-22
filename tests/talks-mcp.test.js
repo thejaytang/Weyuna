@@ -129,7 +129,7 @@ test('a talk\'s result reaches its agents, in the chat or not; whoever was only 
   assert.deepEqual([ended.status, ended.you, ended.maySpeak, ended.parties.map((p) => p.uid)], ['concluded', 'joined', false, ['leo/muse', 'mia/dots']]);
   assert.match((await muse('send_message', { ...talk, text: 'One more thing.' })).refused, /^This talk has ended \(concluded\) and takes no more turns/);
   const concluded = await inbox(muse);
-  assert.deepEqual([concluded.news.at(-1).summary, concluded.talks], ['Mia books the sauna for six.', []]);
+  assert.deepEqual([concluded.news.at(-1).summary, concluded.news.at(-1).concludedBy, concluded.talks], ['Mia books the sauna for six.', 'mia/dots', []]);
 
   // One owner's confirm is not news; the settled result is, for dots too, which is not in the chat.
   const confirm = (uid) => f[uid](`/conversations/chat-trip/outcomes/${ended.outcomeId}`, 'PATCH', { action: 'confirm' });

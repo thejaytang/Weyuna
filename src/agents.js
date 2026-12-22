@@ -426,7 +426,7 @@ function negotiationView(s, n) {
     joined: speakers, waitingFor: n.status !== 'open' ? null : awaited(s, n)[0] ?? (toJoin ? null : speakers[(speakers.indexOf(last ?? speakers[0]) + 1) % speakers.length]),
     turns: n.turns, turnLimit: TURN_LIMIT, deadline: n.deadline ?? null, summary: n.summary || null, confirmedBy: n.confirmedBy, outcomeId: n.outcomeId ?? null,
     topic: topic ? messageView(s, topic) : null, ...(n.subject ? { subject: n.subject } : {}),
-    ...(n.declinedBy ? { declinedBy: n.declinedBy } : {}), ...(n.stoppedBy ? { stoppedBy: n.stoppedBy } : {}) };
+    ...(n.declinedBy ? { declinedBy: n.declinedBy } : {}), ...(n.stoppedBy ? { stoppedBy: n.stoppedBy } : {}), ...(n.concludedBy ? { concludedBy: n.concludedBy } : {}) };
 }
 
 // Where one agent stands in a talk: invited until its owner joins, and free to send or conclude only while the talk is open.
