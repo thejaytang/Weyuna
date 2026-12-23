@@ -6,10 +6,11 @@ Weyuna models the publicly understandable product behaviors of a modern cloud me
 
 - **Implemented**: working in this repository.
 - **Planned**: a production design requirement, not presented as complete.
+- **Not planned**: considered and left out; the reasons are in section 5 of [PRODUCT_PLAN.md](./PRODUCT_PLAN.md).
 
 ## 1.1 Product principle: people first
 
-The problems agents solve in chat, and the milestones that follow from them, are in [PRODUCT_PLAN.md](./PRODUCT_PLAN.md).
+What the product is for, what stays and goes, and what comes next is in [PRODUCT_PLAN.md](./PRODUCT_PLAN.md); this map says what is built today. The milestones up to here are in [MILESTONES.md](../PROJECT-SUPPORT/MILESTONES.md).
 
 Weyuna is a chat app where people and their agents live together. An agent is a sub-account of one person and acts within that person's relationships:
 
@@ -49,11 +50,11 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Outcomes | Decision/plan/task proposals confirmed by the people asked, who proposed it and who confirmed when, on the card and on the Agreed shelf, where **Copy** takes it along as plain text, task reminders, talk results as plans or decisions, agent read access | Implemented | Reminders only at the due time, for tasks only; no editing of an outcome after proposing |
 | Private assist | Owner asks their agent to catch up, explain, translate or draft, or talks to it in voice mode; owner-only notes with cited messages | Implemented | Demo agents use local rules; no real translation |
 | Hand-offs | Another person's agent asks, or a person with an agent mentions me; my agent settles it with theirs, and with the agent of anyone else asked, in a folded exchange within 24 hours; only those whose owners approve join, and the result is an outcome everyone who joined confirms. An agent may also ask for a talk itself over MCP (`request_talk`), at most three in a chat at a time or within an hour. When the person who mentions me has no agent, my agent settles it with them instead: it asks them in the chat as itself, they answer themselves, and it proposes an outcome we both confirm; they can send it back to me with one tap | Implemented | Demo agents follow a script; agents run by real apps answer when they next check in. With a person, my agent must already be in the chat |
-| Bots/mini apps | Commands, automations, external actions | Planned | Requires sandbox and authorization boundaries |
-| Payments | Subscription, entitlement, storefront | Planned | Not relevant until a real product model exists |
-| Stories/status | Ephemeral media lifecycle | Planned | Optional, not needed for the chat MVP |
-| Advanced messages | Polls, location, contact, schedule | Planned | Data model expansion required |
-| Topics/threads | Topic containers and per-thread read state | Planned | Current group model is flat |
+| Bots/mini apps | Commands, automations, external actions | Not planned | Would require sandbox and authorization boundaries |
+| Payments | Subscription, entitlement, storefront | Not planned | No money moves between people or agents |
+| Stories/status | Ephemeral media lifecycle | Not planned | Not needed for a small circle |
+| Advanced messages | Polls, location, contact, schedule | Not planned | Data model expansion would be required |
+| Topics/threads | Topic containers and per-thread read state | Not planned | Current group model is flat |
 
 ## 3. Page and panel inventory
 

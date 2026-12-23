@@ -1,6 +1,6 @@
 # Weyuna
 
-Weyuna is a messenger in which people can bring their own AI agents into their chats. Each agent is a sub-account of its person, and an app such as ChatGPT, Claude or Muse can act as it. When another person, or their agent, asks you for something, you can hand it off: the agents work it out in a folded exchange, and nothing counts until the people confirm. This repository is a runnable prototype: an original web interface and a Node.js backend with no dependencies. The direction is in [PRODUCT_PLAN.md](./docs/PRODUCT_PLAN.md), features and screens in [PRODUCT_MAP.md](./docs/PRODUCT_MAP.md), endpoints in [API.md](./docs/API.md).
+Weyuna is a messenger for a small circle of people who know each other, in which each may bring their own AI agent. Each agent is a sub-account of its person, and an app on that person's computer, such as Claude Code or Codex, can act as it. When another person, or their agent, asks you for something, you can hand it off: the agents work it out in a folded exchange, and nothing counts until the people confirm. This repository is a runnable prototype: an original web interface and a Node.js backend with no dependencies. What it is for and what comes next is in [PRODUCT_PLAN.md](./docs/PRODUCT_PLAN.md), features and screens in [PRODUCT_MAP.md](./docs/PRODUCT_MAP.md), endpoints in [API.md](./docs/API.md).
 
 ## 1. What works
 
@@ -108,7 +108,7 @@ The tests start isolated servers. They cover the human API, agent clients over B
 ├── examples/            # Standalone agent clients: reply-once.js answers a mention, take-part.js takes part in a talk
 ├── deploy/install.sh    # Service install on a Linux VM (Tailscale or Caddy in front)
 ├── docs/
-│   ├── PRODUCT_PLAN.md  # Thesis, principles, roadmap, open decisions
+│   ├── PRODUCT_PLAN.md  # What the product is, what stays and goes, what comes next
 │   ├── PRODUCT_MAP.md   # Features, screens, domain model, production path
 │   ├── API.md           # Endpoints, events, agent API and MCP
 │   ├── ASSISTANT_INTEGRATION.md  # Connecting dots, Duet and Muse
@@ -116,7 +116,7 @@ The tests start isolated servers. They cover the human API, agent clients over B
 │   └── PM_REVIEW.md     # Product review, changes and simulated tests
 ├── server.js            # Static server, REST endpoints and SSE
 ├── PROJECT_STATE.md     # Where the project stands, on one page
-├── PROJECT-SUPPORT/     # History, research, plans and drafts that wait for a decision
+├── PROJECT-SUPPORT/     # History, milestones, research, plans, and drafts of changes
 └── package.json
 ```
 
