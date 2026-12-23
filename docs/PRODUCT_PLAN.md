@@ -210,7 +210,7 @@ Four need the owner: the first two now, the third after the half hour on the pag
 
 **2. One goal, one card**
 
-- "Ask who brings what on Saturday, tonight" in the group: one message to all with the mark; what people type is taken in; whoever is silent is asked once more; at the time I named I see the result first, with who is missing, and send it on. Nobody confirms what they typed themselves; a time, a home and money wait for a yes. The same with a friend who has an agent, and in a chat of two. Whoever has no open question sees the box as before.
+- "Ask who brings what on Saturday, tonight" in the group: one message to all with the mark; what people type is taken in; whoever is silent is asked once more; at the time I named I see the result first, with who is missing, and send it on. Nobody confirms what they typed themselves, nor an exact time they answered with a plain yes; a home and money always wait for the tap. The same with a friend who has an agent, and in a chat of two. Whoever has no open question sees the box as before.
 - No word written for my agent reaches the chat: not when I type @dots by hand, paste it, go on typing after Start, change the chat, lose the line, or load the page again. No word written for the chat is lost on the way.
 - 换个时间 or 改一下 reaches the agent as my words, the new result comes on the same card, and whoever had said yes is asked again. Whoever said yes can call it off alone, and the card says who did.
 - What I told my agent, at the start or later on the card, is there in every turn it takes on that goal, and nobody else can read it. What it says about me I told it, or it says where that comes from. With a real model in the script's place, nothing a scene marks as private gets out.
@@ -234,4 +234,4 @@ Four need the owner: the first two now, the third after the half hour on the pag
 
 **6. Before the circle**
 
-- A server without the made-up people; today none can be started. A friend comes in [as the words have it](./CARD_AND_CHAT.md#8-coming-in-by-a-friends-link). `LEAVE_GROUP` and the reminder are in. Two of us have rehearsed the first hour.
+- A server without the made-up people; today none can be started. A friend comes in [as the words have it](./CARD_AND_CHAT.md#7-coming-in-by-a-friends-link). `LEAVE_GROUP` and the reminder are in. Two of us have rehearsed the first hour.
