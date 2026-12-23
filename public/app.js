@@ -272,7 +272,7 @@ function openAgentProfile(uid) {
     <p class="dialog-subtitle">${escapeHtml([uid, replySpeed(a), a.demo && t('Scripted demo')].filter(Boolean).join(' · '))}</p>
     <h3>${t('What it can do')}</h3><ul class="agent-abilities">${abilities.map((v) => `<li>${escapeHtml(t(v))}</li>`).join('')}</ul>
     <h3>${t('Chats it is in with you')}</h3><p>${chatsRead(uid).map(escapeHtml).join(' · ') || t('None')}</p>
-    ${own ? '' : person}`);
+    ${own ? '' : person}`, () => openAgentProfile(uid));
 }
 
 function shortByline(message) {
@@ -1232,7 +1232,7 @@ function openShelf(c) {
   const body = groups.map(([title, list]) => `${headed ? `<h3>${t(title)}</h3>` : ''}<ul class="shelf">${list.map((o) => item(o, !headed || !['Open tasks', 'Done'].includes(title))).join('')}</ul>`).join('');
   // Opened only from the Agreed chip, which appears once something is agreed, so the shelf is never empty; it opens over the chat,
   // so "in this chat" needs no chat name above it.
-  openDialog(`<h2>${t('Agreed in this chat')}</h2>${body}`);
+  openDialog(`<h2>${t('Agreed in this chat')}</h2>${body}`, () => openShelf(conversationById(c.id)));
 }
 
 // The lock label (or a talk's card) says it waits for your approval and Send it says what happens, so the line gives the reason
@@ -1893,13 +1893,9 @@ function applyPreferences() {
     document.documentElement.lang = language;
     refreshShell();
     newBelow(app.newBelow);
-    if (elements.dialog.open && element('interface-language')) {
-      const focused = document.activeElement?.id === 'interface-language';
-      openSettings();
-      if (focused) element('interface-language').focus();
-    }
     renderComposerBanner();
   }
+  followDialog();
   localStorage.setItem('weyuna.theme', app.data.settings.theme || 'system');
   window.applyTheme();
 }
@@ -2329,7 +2325,10 @@ function closeChat() {
   closedLayer('chat');
 }
 
-function openDialog(markup) {
+// `again` opens a dialog that only shows something once more: it is asked at each update, so the dialog says what one opened now would.
+function openDialog(markup, again = null) {
+  if (app.following && markup === app.dialogMarkup) return;
+  Object.assign(app, { dialogMarkup: markup, dialogAgain: again });
   // A dialog opened from a menu goes back to the menu's button on close; the menu item is gone by then.
   if (!elements.dialog.open) app.dialogOpener = elements.menu.contains(document.activeElement) ? app.menuAnchor : document.activeElement;
   const was = elements.dialogContent.querySelector('h2')?.textContent;
@@ -2337,19 +2336,26 @@ function openDialog(markup) {
   elements.dialogContent.innerHTML = `<div class="dialog-content">${markup}</div>`;
   const title = elements.dialogContent.querySelector('h2');
   title?.setAttribute('id', 'dialog-title'); // the dialog's name
+  const same = app.following || title?.textContent === was;
   // Words left in a region that comes back from under a dialog could be read a second time.
   if (!elements.dialog.open) { elements.liveRegion.textContent = ''; elements.dialog.showModal(); renderIncomingCall(); openLayer('dialog'); }
-  else if (phoneLayout() && was === t('Settings') && title?.textContent !== was) openLayer('dialog'); // Back returns to Settings
+  else if (phoneLayout() && was === t('Settings') && !same) openLayer('dialog'); // Back returns to Settings
   if (!elements.dialog.contains(document.activeElement)) {
     // New content replaced the focused control. The same dialog has another in its place (Undo after Ask for Mia, the choice just made).
-    if (title?.textContent === was) controls()[at]?.focus({ preventScroll: true });
+    if (same) controls()[at]?.focus({ preventScroll: true });
     if (!elements.dialog.contains(document.activeElement)) element('dialog-close').focus();
   }
   // A dialog starts at its top, also when it opens from a scrolled one (the guide from the end of Settings) or was closed while
   // scrolled; the same one redrawn keeps its place.
-  if (title?.textContent !== was) elements.dialog.scrollTop = 0;
+  if (!same) elements.dialog.scrollTop = 0;
   syncDialogBand();
   hydrateIcons(elements.dialogContent);
+}
+
+function followDialog() {
+  if (!elements.dialog.open || !app.dialogAgain) return;
+  app.following = true;
+  try { app.dialogAgain(); } finally { app.following = false; }
 }
 
 function syncDialogBand() { elements.dialog.classList.toggle('is-scrolled', elements.dialog.scrollTop > 0); }
@@ -2524,7 +2530,7 @@ function openCalls() {
               .join('')
           : `<div class="conversation-empty"><strong>${t("No call history")}</strong><span>${t("Start a call from any direct message or group.")}</span></div>`
       }
-    </div>`);
+    </div>`, openCalls);
 }
 
 function openSaved() {
@@ -2550,7 +2556,7 @@ function openSaved() {
               .join('')
           : `<div class="conversation-empty"><strong>${t("No saved messages yet")}</strong><span>${t("Save a message from its More menu.")}</span></div>`
       }
-    </div>`);
+    </div>`, openSaved);
 }
 
 function openSettings() {
@@ -2609,7 +2615,7 @@ function openSettings() {
         <button class="text-button" type="button" data-metrics>${t('Product metrics')}</button>
         <button class="text-button danger" type="button" data-demo-reset>${t('Reset demo data')}</button></div>
     </section>` : ''}
-    <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="logout">${t("Sign out")}</button></div>`);
+    <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="logout">${t("Sign out")}</button></div>`, openSettings);
 }
 
 // The north star (agreed outcomes per active chat) and guardrails that rise when agents overstep.
@@ -4355,7 +4361,6 @@ function bindStaticEvents() {
     if (unblock) return void safely(async () => {
       await api(`/api/blocks/${encodeURIComponent(unblock)}`, { method: 'DELETE' });
       await refresh();
-      openAgentProfile(unblock);
       say(t('{name} is not blocked any more', { name: agentLabel(unblock) }));
     });
     const askOwner = event.target.closest('[data-ask-owner]');
@@ -4363,15 +4368,12 @@ function bindStaticEvents() {
       const { askOwner: uid, chat } = askOwner.dataset, undo = askOwner.hasAttribute('data-undo');
       await api(`/api/conversations/${encodeURIComponent(chat)}/ask`, { method: 'POST', body: { uid, undo } });
       await refresh();
-      openAgentProfile(uid);
       if (!undo) say(t('{name} is paused for you', { name: agentLabel(uid) }));
     });
     const done = event.target.closest('[data-outcome-action]')?.dataset; // on the shelf
     if (done) return void safely(async () => {
-      const { id } = activeConversation();
-      await api(`/api/conversations/${encodeURIComponent(id)}/outcomes/${encodeURIComponent(done.outcomeId)}`, { method: 'PATCH', body: { action: done.outcomeAction } });
+      await api(`/api/conversations/${encodeURIComponent(activeConversation().id)}/outcomes/${encodeURIComponent(done.outcomeId)}`, { method: 'PATCH', body: { action: done.outcomeAction } });
       await refresh();
-      if (elements.dialog.open && elements.dialogContent.querySelector('.shelf')) openShelf(conversationById(id)); // unless it was closed meanwhile
     }, 'Could not update the outcome');
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
