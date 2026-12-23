@@ -207,7 +207,7 @@ button:disabled {
     transform: translateX(100%);
   }
 }
-.app-shell { display: grid; overflow: clip; grid-template-rows: minmax(0, 1fr); grid-template-columns: var(--rail-width) var(--sidebar-width) minmax(420px, 1fr); height: 100dvh; min-width: 760px; background: var(--bg); }
+.app-shell { display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: var(--rail-width) var(--sidebar-width) minmax(420px, 1fr); height: 100dvh; min-width: 760px; background: var(--bg); }
 
 
 .nav-rail,
@@ -2184,6 +2184,7 @@ a.setting-row { color: inherit; text-decoration: none; }
 /* A phone on its side, or a computer zoomed in: the call fits, and while someone writes with next to no height left (a keyboard
    on a phone on its side, or 400%), the messages have the room of the strips above them. */
 @media (max-height: 430px) {
+  .nav-rail { overflow-y: auto; scrollbar-width: none; } /* not the page: a clipped page loads photos only once they are in view */
   .call-avatar { width: 72px; height: 72px; margin-bottom: 8px; font-size: 24px; }
   .call-controls { margin-top: 20px; }
   .simulation-note { margin-top: 10px; }

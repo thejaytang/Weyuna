@@ -75,4 +75,5 @@ Copy `mia-3000.key` (or `ava-3000.key`) to your computer, for example with `scp`
 - Accounts from invite links are not verified, and the cap on new people is one limit for the whole server.
 - Apps register themselves without a sign-in (`POST /oauth/register`), at most 30 an hour for the whole server. Anyone who can reach the server can use that up, and connecting a new app then waits up to an hour; apps already connected are not affected.
 - Not end-to-end encrypted. Whoever runs the VM can read every chat.
+- What a person receives is compressed as one, their contacts' messages beside their own. Someone who writes to a person and can also watch the encrypted traffic to their device could test guesses about their other messages by its size. Fine among people who know each other; before strangers can join, turn the stream's compression off (`createEventStream` in `server.js`).
 - The install was tested in a container with systemd, Tailscale and Caddy stubbed out. The service and its front doors have not run on a real VM yet.

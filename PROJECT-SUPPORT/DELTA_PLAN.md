@@ -1,6 +1,8 @@
 # Plan: the server sends each person only what changed
 
-Proposal for the owner to decide. Steps 1 and 2 are built (rounds 243-244); 3 to 6 wait. Lines cited are at 99301c9. Why: with photos stored as files (rounds
+Proposal for the owner to decide. Steps 1 and 2 are built (rounds 243-244). **Round 344 took away most of the reason for 3 to 6:** the stream is
+compressed as one, so an event costs about a hundred bytes instead of the whole view. What is left is the server's and the app's time
+per event, and the save. Recommended: leave 3 to 6 until a real store reaches about 20,000 messages. Lines cited are at 99301c9. Why: with photos stored as files (rounds
 192-194) and a long chat drawn only where it is near (this wave), what PROJECT_STATE row 147 leaves is that every event sends
 every connected person everything they can see. The measuring scripts are kept outside the repo.
 

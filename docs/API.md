@@ -296,6 +296,8 @@ When a call ends as `ended`, `missed` or `declined`, the chat gets a message fro
 
 ### `GET /api/events?after=<n>`
 
+Answers are gzipped for a client that accepts it, and this stream is sent as `content-encoding: br` for one that accepts Brotli: one compressor for the whole stream, flushed after each event.
+
 Opens an SSE stream with:
 
 - `ready`: connection confirmation, `{ connectedAt }` in the server's time (the app measures a call's ring window by it, not by the device clock).

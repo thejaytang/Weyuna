@@ -3,6 +3,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { Readable, pipeline } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
 import { Store, HttpError } from './src/store.js';
 import { INLINE, MAX_FILE } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
@@ -30,12 +31,16 @@ const contentTypes = {
 // request a page makes to another site says which page it came from.
 const PAGE_POLICY = "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
 
+// Everything a person can see is one answer, and text shrinks to an eighth: on a phone's connection, a second instead of ten.
+const takesGzip = (response) => /\bgzip\b/.test(response.req.headers['accept-encoding'] || '');
 function sendJson(response, status, data) {
+  const text = JSON.stringify(data), zip = text?.length > 1400 && takesGzip(response);
   response.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
+    ...(zip ? { 'content-encoding': 'gzip' } : {}),
   });
-  response.end(JSON.stringify(data));
+  response.end(zip ? gzipSync(text) : text);
 }
 
 // Stops keeping a body once it passes the limit, or before reading at all when its declared length does; Node discards
@@ -120,6 +125,8 @@ const decoded = (value) => {
   }
 };
 
+const zipped = new Map(); // the app's own files, each compressed once per version of it
+
 async function serveStatic(response, pathname) {
   let requestedPath;
   try {
@@ -141,11 +148,18 @@ async function serveStatic(response, pathname) {
     throw error;
   }
   if (!fileStat.isFile()) throw new HttpError(404, 'Not found');
-  const body = await readFile(filePath);
+  const type = contentTypes[extname(filePath).toLowerCase()] || 'application/octet-stream';
+  // Asked for at every start, and sent again only when it has changed.
+  const etag = `W/"${fileStat.mtimeMs}-${fileStat.size}"`, cache = { etag, vary: 'accept-encoding', 'cache-control': ['.html', '.js', '.css'].includes(extname(filePath)) ? 'no-cache' : 'public, max-age=3600' };
+  if (response.req.headers['if-none-match'] === etag) return void response.writeHead(304, cache).end();
+  const zip = /^text|json|svg/.test(type) && takesGzip(response);
+  if (zip && zipped.get(filePath)?.etag !== etag) zipped.set(filePath, { etag, body: gzipSync(await readFile(filePath)) });
+  const body = zip ? zipped.get(filePath).body : await readFile(filePath);
   response.writeHead(200, {
-    'content-type': contentTypes[extname(filePath).toLowerCase()] || 'application/octet-stream',
+    'content-type': type,
     'content-length': body.length,
-    'cache-control': ['.html', '.js', '.css'].includes(extname(filePath)) ? 'no-cache' : 'public, max-age=3600',
+    ...cache,
+    ...(zip ? { 'content-encoding': 'gzip' } : {}),
     'x-content-type-options': 'nosniff',
     // Pages may be framed only by Weyuna itself (the devices page), never by other sites.
     ...(extname(filePath) === '.html' ? { 'x-frame-options': 'SAMEORIGIN', 'content-security-policy': PAGE_POLICY, 'referrer-policy': 'same-origin' } : {}),
@@ -175,39 +189,52 @@ function createEventStream(request, response, store, after) {
   const uid = store.viewer;
   store.connections.set(uid, (store.connections.get(uid) || 0) + 1);
   clearTimeout(store.leaving.get(uid));
+  // One snapshot differs from the last by a line or two. Compressed as one stream that remembers 4 MB, each after the first
+  // costs about a hundred bytes. shortcut: a few MB of memory for each open page, and no gain once a snapshot is larger than what
+  // is remembered; send changes instead of snapshots (PROJECT-SUPPORT/DELTA_PLAN.md) when either is felt.
+  const zip = /\bbr\b/.test(request.headers['accept-encoding'] || '')
+    ? createBrotliCompress({ params: { [zlib.BROTLI_PARAM_QUALITY]: 4, [zlib.BROTLI_PARAM_LGWIN]: 22, [zlib.BROTLI_PARAM_MODE]: zlib.BROTLI_MODE_TEXT } }) : null;
   response.writeHead(200, {
     'content-type': 'text/event-stream',
     'cache-control': 'no-cache, no-transform',
     connection: 'keep-alive',
     'x-accel-buffering': 'no',
+    ...(zip ? { 'content-encoding': 'br' } : {}),
   });
-  response.write(`event: ready\ndata: ${JSON.stringify({ connectedAt: new Date().toISOString() })}\n\n`);
+  const send = (text) => {
+    if (!zip) return response.write(text);
+    zip.write(text);
+    zip.flush();
+  };
+  zip?.on('data', (part) => response.writableEnded || response.write(part));
+  send(`event: ready\ndata: ${JSON.stringify({ connectedAt: new Date().toISOString() })}\n\n`);
   const unsubscribe = store.subscribe((event) => {
     // Targeted, unstored events (typing, call signalling) go only to the named people.
     if (Array.isArray(event.payload?.to)) {
-      if (event.payload.to.includes(uid)) response.write(`event: ${event.type}\ndata: ${JSON.stringify({ ...event.payload, to: undefined })}\n\n`);
+      if (event.payload.to.includes(uid)) send(`event: ${event.type}\ndata: ${JSON.stringify({ ...event.payload, to: undefined })}\n\n`);
       return;
     }
     const once = perEvent.get(event) ?? perEvent.set(event, { states: new Map(), replyTimes: new Map(), rows: null }).get(event);
     // Only the people an event concerns get their snapshot; nobody else learns that anything happened.
     if (!event.people || event.people.has(uid)) {
       if (!once.states.has(uid)) once.states.set(uid, stateEvent(store, uid, event, once.replyTimes));
-      response.write(once.states.get(uid));
+      send(once.states.get(uid));
     } else if (event.rows.length) {
       once.rows ??= event.rows.map((id) => store.state.users.find((u) => u.id === id)).filter(Boolean)
         .map((u) => `event: user\ndata: ${JSON.stringify(store.humanUser(u))}\n\n`).join('');
-      response.write(once.rows);
+      send(once.rows);
     }
   });
   // A page that has just loaded holds everything already. A snapshot goes to this device alone when something reached the
   // person since it loaded, which is always so for a stream that reconnects: its own first arrival was an event.
-  if (Number(after) !== store.eventCount(uid)) response.write(stateEvent(store, uid));
+  if (Number(after) !== store.eventCount(uid)) send(stateEvent(store, uid));
   store.announce(uid);
-  const heartbeat = setInterval(() => response.write(': heartbeat\n\n'), 20_000);
+  const heartbeat = setInterval(() => send(': heartbeat\n\n'), 20_000);
   heartbeat.unref?.();
   request.on('close', () => {
     clearInterval(heartbeat);
     unsubscribe();
+    zip?.destroy();
     store.connections.set(uid, store.connections.get(uid) - 1);
     if (!store.connections.get(uid)) store.leaveSoon(uid, response.writableEnded ? 0 : store.graceMs); // ended here: the sign-in is over
     store.announce(uid);

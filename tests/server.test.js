@@ -3,6 +3,7 @@ import { get } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createBrotliDecompress } from 'node:zlib';
 import { after, before, test } from 'node:test';
 import { createApp } from '../server.js';
 import { Store } from '../src/store.js';
@@ -86,6 +87,33 @@ test('an address no file can have is not found, or refused, rather than an error
   const { hostname, port } = new URL(baseUrl);
   const status = await new Promise((done, failed) => get({ hostname, port, path: '//' }, (r) => { r.resume(); done(r.statusCode); }).on('error', failed));
   assert.equal(status, 400);
+});
+
+test('what is sent is compressed for those who take it, and the app is not sent again until it changes', async () => {
+  const { hostname, port } = new URL(baseUrl);
+  const raw = (path, headers = {}) => new Promise((done, failed) => get({ hostname, port, path, headers, agent: false }, done).on('error', failed));
+  const plain = await raw('/app.js'), small = await raw('/app.js', { 'accept-encoding': 'gzip' });
+  plain.resume(); small.resume();
+  assert.equal(plain.headers['content-encoding'], undefined);
+  assert.equal(small.headers['content-encoding'], 'gzip');
+  assert.ok(small.headers['content-length'] < plain.headers['content-length'] / 3);
+  const again = await raw('/app.js', { 'if-none-match': small.headers.etag });
+  again.resume();
+  assert.equal(again.statusCode, 304);
+
+  const stream = await raw('/api/events', { cookie, 'accept-encoding': 'gzip, deflate, br' });
+  assert.equal(stream.headers['content-encoding'], 'br');
+  let bytes = 0, text = '';
+  stream.on('data', (part) => { bytes += part.length; });
+  stream.pipe(createBrotliDecompress()).on('data', (part) => { text += part; }).on('error', () => {});
+  const says = async (word) => { for (let i = 0; i < 100 && !text.includes(word); i++) await new Promise((r) => setTimeout(r, 20)); assert.ok(text.includes(word), word); };
+  const conversationId = (await (await request('/api/bootstrap')).json()).conversations[0].id;
+  const say = (word) => request(`/api/conversations/${conversationId}/messages`, { method: 'POST', body: { text: word } });
+  await say('first-over-br'); await says('first-over-br');
+  const before = bytes;
+  await say('second-over-br'); await says('second-over-br');
+  assert.ok(bytes - before < 1000, `${bytes - before} bytes for one more message`);
+  stream.destroy();
 });
 
 test('the service worker never caches anything under /api/', async () => {

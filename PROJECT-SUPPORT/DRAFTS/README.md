@@ -1,6 +1,6 @@
 # Drafts waiting for a decision
 
-Each patch is a working draft of an open row in section 8 of [the product plan](../../docs/PRODUCT_PLAN.md), made on `7edc2a8`. None of them is in the product. The three apply together, and the unit tests pass with all of them (355 of 355).
+Each patch is a working draft of an open row in section 8 of [the product plan](../../docs/PRODUCT_PLAN.md), made to fit round 343. None of them is in the product. The three apply together, and the unit tests pass with all of them (356 of 356).
 
 | Patch | What it does | Still to do once approved |
 |---|---|---|
