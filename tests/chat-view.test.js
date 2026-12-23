@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agoText, calledAgent, firstName, madeFrom, mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames } from '../public/chat-view.js';
+import { agoText, calledAgent, firstName, gistOf, madeFrom, mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -59,6 +59,23 @@ test('a message is always a person\'s, and says which of their agents wrote it, 
   assert.deepEqual(say({ id: 'ann/kit', name: 'kit', ownerUid: 'ann', type: 'agent' }, null, 'delegation_candidate'), ['ann', 'kit', false, true, false, false]);
   assert.deepEqual(say({ id: 'ann/kit', name: 'kit', ownerUid: 'ann', type: 'agent' }, { name: 'Ann' }, 'mentioned'), ['Ann', 'kit', false, false, false, false]);
   assert.equal(speakerView(undefined, 'me').name, 'Unknown');
+});
+
+test('the title of a matter says what it is about, not for whom an agent asks nor whom it calls', () => {
+  const names = { mia: '米粒', sora: '苏苏', leo: '阿乐' }, gist = (text) => gistOf(text, Object.keys(names), (uid) => names[uid]);
+  for (const [text, title] of [
+    ['帮阿乐问一下：周六出摊前先试摆一次？一小时就够，@mia @sora 哪天有空', '周六出摊前先试摆一次？'],
+    ['Asking for Leo: a practice run before Saturday? One hour is enough. @mia @sora, which day suits you?', 'A practice run before Saturday?'],
+    ['帮米粒问一下：周六谁带什么？@leo 桌子你有吧 @sora 蜡烛够不够', '周六谁带什么？桌子你有吧 苏苏 蜡烛够不够'], // what is too short to say it takes the next sentence along
+    ['帮阿乐问一下：@mia 和 @sora 什么时候方便？', '什么时候方便？'],
+    ['@leo can you bring the table?', 'Can you bring the table?'],
+    ['把钥匙给 @sora 行吗', '把钥匙给 苏苏 行吗'], // here the name is part of it
+    ['写到 leo@example.org，18.30 见。明天说', '写到 leo@example.org，18.30 见'],
+    ['看看 https://example.org/@leo/x?a=1 好吗', '看看 https://example.org/@leo/x?a=1 好吗'],
+    ['帮阿乐问一下：', '帮阿乐问一下：'], ['@mia', '@米粒'], ['OK', 'OK'],
+  ]) assert.equal(gist(text), title);
+  assert.equal(withoutForWhom('帮阿乐问一下：周六来吗？'), '周六来吗？');
+  assert.equal(withoutForWhom('帮我问一下苏苏：周六来吗？'), '帮我问一下苏苏：周六来吗？');
 });
 
 test('in a chat of 100 people the @ list stays short, has my own agent, and finds one by exact UID', () => {

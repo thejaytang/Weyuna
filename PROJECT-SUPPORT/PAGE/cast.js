@@ -3,6 +3,7 @@
 // Every call to Claude follows from something the viewer just did, and one such thing leads to at most LIMIT calls.
 import { manageAgent } from 'weyuna/src/agents.js';
 import { handleMcp } from 'weyuna/src/mcp.js';
+import { mentionsIn, withNames } from 'weyuna/public/chat-view.js';
 
 const LIMIT = 14, TURNS = 6;
 const sorry = (error) => (error.code === 'enough' ? '来回太多次了，先停在这里。' : error.code ? '这会儿连不上 Claude。' : '这件事没办成。');
@@ -28,7 +29,9 @@ const WAYS = {
   settle: () => '{"do":"settle","text":"..."} ends the talk with its result, once every other agent in it has said yes to it. Their people are then asked to confirm that text, so it says in one sentence who does what and when.',
   back: (me) => `{"do":"back","text":"..."} ends the talk without a result and hands it back to ${me}; the text tells ${me} alone what stood in the way.`,
   talk: (me, them) => `{"do":"talk","people":["..."],"text":"...","note":"..."} asks for a talk with the agents of these people: ${them}. The text says in a few words what it is about, and note tells ${me} that you are on it.`,
-  ask: (me) => `{"do":"ask","text":"...","note":"..."} writes in the chat for everyone to read, when ${me} wants you to ask or tell the others something; note tells ${me} that you did.`,
+  ask: (me) => `{"do":"ask","text":"...","note":"..."} asks the others in the chat what ${me} wants from them, for everyone to read: first what is for all of them, then each by name, written @name, with what is theirs alone. It begins with whom you ask for: 帮${me}问一下：…, in English Asking for ${me}: … You get their answers and bring them to ${me}; note tells ${me} that you asked.`,
+  tell: (me) => `{"do":"tell","text":"...","note":"..."} writes in the chat for everyone to read, when ${me} only wants the others to know something; note tells ${me} that you did.`,
+  list: (me) => `{"do":"list","text":"..."} puts up what came of it, for ${me} and those you asked to say yes to. A time: one sentence that says who does what and when. What each of them brings or does: a first line that names the matter, then one line for each person, such as 阿乐：桌子、灯, with 还没说 for whoever has not said, and one for ${me} where the chat or ${me} says what. Only what they said, nothing you add.`,
   propose: () => '{"do":"propose","text":"..."} puts what they said to both people to confirm, in one sentence that says who does what and when.',
   pass: () => '{"do":"pass"} says nothing, when there is nothing for you to add.',
 };
@@ -36,12 +39,13 @@ const WAYS = {
 export async function enter(store, sample, { known, tell }) {
   const end = new AbortController(), s = store.state;
   const agents = s.agents.filter((a) => a.demo && !a.revoked).map((a) => ({ a, tier: a.tier }));
-  const busy = new Map();
+  const busy = new Map(), asking = new Map(); // by chat: the question to everyone there that is being answered
   let calls = 0, thinking = 0;
 
   const name = (uid) => s.users.find((u) => u.id === uid)?.name ?? `${name(uid.split('/')[0])}'s agent ${uid.split('/')[1]}`;
   const chatOf = (id) => s.conversations.find((c) => c.id === id);
-  const lines = (messages) => messages.map((m) => `${name(m.senderId ?? m.sender.uid)}: ${m.text ?? m.content?.text ?? '(deleted)'}`).join('\n');
+  const words = (m) => withNames(m.text ?? m.content?.text ?? '(deleted)', m.mentions?.map((v) => v.uid ?? v), name); // the names, where the text has IDs
+  const lines = (messages) => messages.map((m) => `${name(m.senderId ?? m.sender.uid)}: ${words(m)}`).join('\n');
   const now = () => new Date().toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'short' });
 
   async function use(a, tool, args = {}) {
@@ -76,7 +80,7 @@ ${task}
 
 Answer with one JSON object and nothing else, one of these:
 ${Object.values(given).join('\n')}
-Write every text in the language of the chat: one or two short plain sentences with full stops, no greeting, no list. Call people by name, ${me} too, never he or she, and never write I or 我. In Chinese an agent is called Agent, never 助理 or 助手.`);
+Write every text in the language of the chat: one or two short plain sentences with full stops, no greeting, ${given.list ? 'a list only as said above' : 'no list'}. Call people by name, ${me} too, never he or she, and never write I or 我. In Chinese an agent is called Agent, never 助理 or 助手.`);
     if (!Object.hasOwn(given, answer?.do) || (answer.do !== 'pass' && !(typeof answer.text === 'string' && answer.text.trim()))) throw { code: 'invalid_json' };
     return { ...answer, text: String(answer.text ?? '').trim().slice(0, 500) };
   }
@@ -107,11 +111,46 @@ ${lines(said) || '(nothing said yet)'}
     }
   }
 
+  // For its owner it asks the chat: those it names, or everyone if it names nobody. When they have answered it brings what they said.
+  async function askAll(a, c, goal, text, first) {
+    const others = c.memberIds.filter((uid) => uid !== a.ownerUid), said = mentionsIn(text, others.map((uid) => [uid, name(uid)]));
+    const { message, held } = await use(a, 'send_message', { chatId: c.id, text: said.text, mentions: said.mentions.length ? said.mentions : others });
+    if (held) return; // its owner has it, and nobody was asked yet
+    const asked = s.messages.find((v) => v.id === message.id);
+    asking.set(c.id, asked);
+    Promise.all(asked.mentions.map((uid) => busy.get(uid))).then(() => {
+      asking.delete(c.id);
+      soon(a.uid, () => bring(a, c, goal, first ?? asked, !!first));
+    });
+  }
+
+  // `goal`: what its owner wants, the first time or, once they wanted what it had put up otherwise, now. `asked`: its first question on it.
+  async function bring(a, c, goal, asked, again) {
+    const me = name(a.ownerUid), was = c.outcomes?.find((o) => o.id === goal.assist.replaces);
+    const said = s.messages.filter((v) => v.conversationId === c.id && v.seq > asked.seq && asked.mentions.includes(v.senderId) && !v.deleted && !v.privateTo && !v.negotiationId && !v.system);
+    const note = (text) => use(a, 'send_message', { chatId: c.id, text, replyToId: goal.id });
+    if (!said.length) return note('还没有人回。');
+    try {
+      const r = await choose(a, await chatFor(a, c.id, goal.id), `For ${me} you asked in the chat: "${words(asked)}"
+What ${me} wants, for you alone: "${goal.content.text}"${was ? `\nThat is about what you had put up, which ${me} wants otherwise: "${was.text}"` : ''}
+What they answered:
+${lines(said)}`, ['list', was && !again && 'ask', 'note']);
+      if (r.do === 'note') return await note(r.text);
+      if (r.do === 'list') return await use(a, 'propose_outcome', { chatId: c.id, kind: 'plan', text: r.text, sourceId: asked.id, people: asked.mentions });
+      await askAll(a, c, goal, r.text, asked);
+      await note(r.note || '好，这就去问。');
+    } catch (error) {
+      if (!end.signal.aborted) await note(sorry(error)).catch(() => {});
+      throw error;
+    }
+  }
+
   async function answer(a, { conversationId: chatId, message: m, delivery }) {
     const own = delivery === 'assist' && !m.assist.with, about = await chatFor(a, chatId, m.id, m.assist?.since), c = chatOf(chatId), me = name(a.ownerUid);
     const wants = (goal) => (goal.assist.kind === 'goal' && goal.text ? `\nWhat ${me} wants, for you alone: "${goal.text}"` : '');
     if (delivery === 'assist' && m.assist.with) {
       const { kind, targetId, with: person } = m.assist, asked = s.messages.find((v) => v.id === targetId);
+      if (asked.senderId === a.uid) return bring(a, c, m, asked);
       try {
         const { do: way, text } = await choose(a, about, `${me} gave you this message from ${name(person)}: "${asked.text}"${wants({ assist: m.assist, text: m.content.text })}
 ${kind === 'goal' ? `If ${me} only wants something explained, translated, drafted or found, answer ${me}. Otherwise ask` : 'Ask'} ${name(person)} what you still need to know, or offer what suits ${me}. A question begins with whom you ask for: 帮${me}问一下：…, in English Asking for ${me}: …`, ['say', kind === 'goal' && 'note']);
@@ -127,13 +166,14 @@ ${kind === 'goal' ? `If ${me} only wants something explained, translated, drafte
       const { kind, alone } = m.assist, draft = kind === 'draft' || (alone && /reply|怎么回/i.test(m.content.text)); // a ready-made goal is for its owner alone
       const note = (text, more) => use(a, 'send_message', { chatId, text, replyToId: m.id, ...more });
       try {
-        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}`, draft ? ['draft'] : ['ask', 'goal'].includes(kind) && !alone ? ['note', 'ask', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
+        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}`, draft ? ['draft'] : ['ask', 'goal'].includes(kind) && !alone ? ['note', 'ask', 'tell', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
         if (r.do === 'talk') {
           const { negotiation: n } = await use(a, 'request_talk', { chatId, people: r.people, topic: r.text.slice(0, 200) });
           // shortcut: in the app the owner still presses Join on the talk they just asked for; until the plan's step 3 takes that away, it is pressed here.
           if (!n.approvedBy.includes(a.ownerUid)) await store.requestUser.run(a.ownerUid, () => store.updateNegotiation(chatId, n.id, { action: 'approve' }));
         }
-        if (r.do === 'ask') await use(a, 'send_message', { chatId, text: r.text });
+        if (r.do === 'ask') await askAll(a, c, m, r.text);
+        if (r.do === 'tell') await use(a, 'send_message', { chatId, text: r.text });
         if (r.do === 'draft') return await note(r.text, { draft: true, ...(typeof r.from === 'string' && r.from.trim() && { knownFrom: r.from.trim().slice(0, 100) }) });
         return await note(r.do === 'note' ? r.text : r.note || '好，这就去问。');
       } catch (error) {
@@ -159,7 +199,8 @@ ${kind === 'goal' ? `If ${me} only wants something explained, translated, drafte
 
   // A friend answers what is said to them, as the person they are.
   async function friend(uid, m) {
-    const as = (fn) => store.requestUser.run(uid, fn), c = chatOf(m.conversationId);
+    const as = (fn) => store.requestUser.run(uid, fn), c = chatOf(m.conversationId), agent = m.senderId.includes('/');
+    if (agent && s.messages.some((v) => v.conversationId === c.id && v.seq > m.seq && v.senderId === uid && typed(v) && !v.privateTo)) return; // the viewer has answered, on that phone
     const shared = s.messages.filter((v) => v.conversationId === c.id && !v.deleted && !v.privateTo && !v.negotiationId && !v.call && !v.system).slice(-20);
     const writes = () => as(() => store.typing(c.id)), timer = setInterval(writes, 3000);
     writes();
@@ -172,35 +213,43 @@ It is ${now()}.
 <chat title="${c.title}">
 ${lines(shared)}
 </chat>
-${name(m.senderId)} wrote last to ${name(uid)}: "${m.text}"
+${name(m.senderId)} wrote last to ${name(uid)}: "${words(m)}"
 Answer as ${name(uid)} would in a chat among friends: one short line in the language of the chat, without a full stop at the end, natural and to the point.
 Answer with one JSON object and nothing else: {"text":"..."}`);
       if (typeof text !== 'string' || !text.trim()) throw { code: 'invalid_json' };
-      await as(() => store.sendMessage(c.id, { text: text.trim().slice(0, 1000), clientMessageId: `demo:${m.id}`, ...(m.senderId.includes('/') && { replyToId: m.id }) }));
+      await as(() => store.sendMessage(c.id, { text: text.trim().slice(0, 1000), clientMessageId: `demo:${m.id}`, ...(agent && m.replyToId && { replyToId: m.id }) }));
     } finally { clearInterval(timer); }
   }
 
   // What the viewer writes, as Mia or on Ava's phone; what is played here says so.
   const typed = (m) => !m.senderId.includes('/') && !m.clientMessageId?.startsWith('demo:');
-  // Who is meant by a message: whom it mentions or answers; the other one in a chat of two; else whoever of them wrote last.
+  // Who is meant by a message: whom it mentions or answers; the agent alone, where it asked; the other one in a chat of two; else whoever of them wrote last.
   function meant(m) {
     const c = chatOf(m.conversationId), played = c.memberIds.filter((uid) => store.madeUp(uid) && uid !== m.senderId);
     if (!played.length) return [];
     const called = [...(m.mentions ?? []), s.messages.find((v) => v.id === m.replyToId)?.senderId].filter((uid) => played.includes(uid));
-    if (called.length || m.mentions?.length || m.replyToId || m.senderId.includes('/')) return [...new Set(called)];
+    if (called.length || m.mentions?.length || m.replyToId || m.senderId.includes('/') || asking.get(c.id)?.mentions.includes(m.senderId)) return [...new Set(called)];
     return c.type === 'direct' ? played : [s.messages.findLast((v) => v.conversationId === c.id && played.includes(v.senderId))?.senderId ?? played[0]];
   }
 
   // One thing at a time for each of them; what comes meanwhile is next.
-  const soon = (who, job) => busy.set(who, (busy.get(who) ?? Promise.resolve()).then(() => end.signal.aborted || job()).catch((error) => {
-    if (!end.signal.aborted) tell({ error: error.code ?? 'other', detail: error.message });
-  }));
+  const soon = (who, job) => {
+    const done = (busy.get(who) ?? Promise.resolve()).then(() => end.signal.aborted || job()).catch((error) => {
+      if (!end.signal.aborted) tell({ error: error.code ?? 'other', detail: error.message });
+    });
+    busy.set(who, done);
+    return done;
+  };
   const hear = ({ type, payload }) => {
     if (type === 'typing' || type === 'presence') return;
     for (const v of type === 'batch' ? payload.changes : [{ type, payload }]) {
       const m = v.type === 'message.created' && v.payload;
       if ((m && typed(m) && !m.system) || (v.type === 'negotiation.changed' && !v.payload.turns)) calls = 0;
-      if (m && m.text && !m.privateTo && !m.negotiationId && !m.call && !m.system && (typed(m) || m.senderId.includes('/'))) for (const uid of meant(m)) soon(uid, () => friend(uid, m));
+      let before; // asked together they answer one after the other, each having read the last
+      if (m && m.text && !m.privateTo && !m.negotiationId && !m.call && !m.system && (typed(m) || m.senderId.includes('/'))) for (const uid of meant(m)) {
+        const wait = before;
+        before = soon(uid, () => Promise.resolve(wait).then(() => friend(uid, m)));
+      }
     }
     for (const { a } of agents) if (!a.demo) soon(a.uid, () => look(a)); // one that came back as a stand-in has its script again
   };

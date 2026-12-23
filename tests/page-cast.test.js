@@ -79,6 +79,46 @@ test('among the demo\'s friends: three agents find a time, a sentence for Mia st
   assert.deepEqual([last('chat-ava').text, prompts.length], ['我带过去', calls]);
 });
 
+test('what dots asks the chat each friend answers once, having read the one before, and dots brings what they said', async (t) => {
+  for (const [question, typedByAva] of [['帮米粒问一下：周六谁带什么？@阿乐 桌子你有吧 @苏苏 蜡烛够不够 @小雅 贴纸来得及吗'], ['帮米粒问一下：周六大家带什么？', '贴纸来得及']]) {
+    const store = new Friends({ replyDelay: 2 }), prompts = [], s = store.state, as = (uid, work) => store.requestUser.run(uid, work);
+    const until = async (what, done) => { for (let i = 0; i < 500; i++) { const v = done(); if (v) return v; await new Promise((r) => setTimeout(r, 5)); } assert.fail(`Waited in vain: ${what}`); };
+    await createApp({ demo: true, store });
+    await speakChinese(store);
+    store.connections.set('mia', 1);
+    const LINES = { 阿乐: '桌子有 灯也拿上', 苏苏: '30 个够了', 小雅: '来得及' };
+    t.after(await enter(store, { json: async (prompt) => {
+      prompts.push(prompt);
+      await new Promise((r) => setTimeout(r, 10));
+      const who = prompt.match(/^You play (\S+),/)?.[1];
+      if (who) return { text: LINES[who] };
+      if (!prompt.includes('What they answered:')) return { do: 'ask', text: question, note: '问了，等他们回。' };
+      return { do: 'list', text: `周六带什么\n${prompt.includes('桌子我来带吧') ? '阿乐：灯\n米粒：桌子' : '阿乐：桌子、灯'}\n苏苏：蜡烛\n小雅：贴纸` };
+    } }, { known: (uid) => KNOWN[uid], tell() {} }));
+    const c = s.conversations.find((v) => v.id === 'chat-stall'), start = c.lastSeq, result = (but) => until('a result for Mia first', () => c.outcomes?.find((o) => o.heldFor === 'mia' && o.status === 'proposed' && o.id !== but));
+    const said = () => s.messages.filter((m) => m.conversationId === c.id && m.seq > start && !m.privateTo && !m.negotiationId);
+    const goal = await as('mia', () => store.giveGoal(c.id, { agentUid: 'mia/dots', text: '周六谁带什么，帮我问齐' }));
+    if (typedByAva) {
+      await until('the question', () => said().length);
+      await as('ava', () => store.sendMessage(c.id, { text: typedByAva }));
+    }
+    const first = await result(), [asked, ...answers] = said();
+    assert.deepEqual([asked.senderId, asked.mentions, asked.text.includes('@leo')], ['mia/dots', ['leo', 'sora', 'ava'], !typedByAva]);
+    assert.deepEqual(Object.fromEntries(answers.map((m) => [m.senderId, m.text])), { leo: LINES['阿乐'], sora: LINES['苏苏'], ava: typedByAva ?? LINES['小雅'] });
+    assert.deepEqual([answers.length, answers.some((m) => m.replyToId), prompts.length], [3, false, typedByAva ? 4 : 5]); // one for the goal, one for each friend, one for the list
+    assert.ok(prompts.find((p) => p.startsWith('You play 苏苏')).includes('阿乐: 桌子有 灯也拿上') && !prompts.some((p) => /@(leo|sora|ava|mia)\b/.test(p)));
+    assert.ok(prompts.at(-1).includes(goal.text) && prompts.at(-1).includes('小雅: '));
+    assert.equal(s.messages.find((m) => m.replyToId === goal.id).text, '问了，等他们回。');
+    assert.deepEqual([first.text, first.sourceId, first.required.toSorted()], ['周六带什么\n阿乐：桌子、灯\n苏苏：蜡烛\n小雅：贴纸', asked.id, ['ava', 'leo', 'mia', 'sora']]);
+    // Mia wants it otherwise, and it comes back so.
+    await as('mia', () => store.respondOutcome(c.id, first.id, { action: 'decline', text: '桌子我来带吧' }));
+    const second = await result(first.id);
+    assert.deepEqual([second.text, second.sourceId, said().length], ['周六带什么\n阿乐：灯\n米粒：桌子\n苏苏：蜡烛\n小雅：贴纸', asked.id, 4]);
+    await as('mia', () => store.respondOutcome(c.id, second.id, { action: 'confirm' }));
+    await until('everyone\'s yes', () => second.status === 'agreed');
+  }
+});
+
 test('an agent that was removed and comes back as a stand-in has its script again, while Claude plays the others', async (t) => {
   const store = new Friends({ replyDelay: 2 }), prompts = [], as = (work) => store.requestUser.run('mia', work);
   await createApp({ demo: true, store });

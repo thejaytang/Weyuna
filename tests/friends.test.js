@@ -175,6 +175,26 @@ test('once a day, at an hour of the day that nobody announces, one of them start
   assert.equal(said('chat-nina').length, 4);
 });
 
+test('what an agent of the owner asks the whole chat each of them answers once, for that agent to hear, and nothing it only says', async () => {
+  for (const [language, ask, each, day, no] of [
+    ['zh-CN', '帮米粒问一下：大家哪天有空？', ['周三晚上或者周五', '周三六点以后 周五也行', '我只有周五上午'], '帮米粒问一下：周二晚上七点大家行吗？', ['周二我不行 周三晚上呢', '周二不行 周三六点以后呢', '那天不行 周五上午可以吗']],
+    ['en', 'Asking for Mia: when are you all free?', ['Wednesday evening or Friday', 'Wednesday after six, or Friday', 'only Friday morning for me'], 'Asking for Mia: would Friday at ten suit you?', ['sure!', 'sure!', 'sure!']],
+  ]) {
+    const { store, said, speak, letIn, duet } = await friends(language);
+    await letIn('chat-stall');
+    duet.tier = 'speak';
+    for (const [text, answers, mentions] of [[ask, each], [day, no], [`${ask} @sora`, [each[1]], ['sora']], [language === 'en' ? 'Mia will be late on Saturday.' : '米粒周六晚点到。', []]]) {
+      const had = said('chat-stall').length, { message } = await speak('chat-stall', { text, mentions });
+      await until('their answers', () => said('chat-stall').length === had + 1 + answers.length);
+      await wait(60);
+      const got = said('chat-stall').slice(had + 1);
+      assert.deepEqual(got.map((m) => [m.senderId, m.text]), answers.map((v, i) => [mentions?.[0] ?? ['leo', 'sora', 'ava'][i], v]));
+      assert.ok(got.every((m) => m.replyToId === message.id && m.delivery['mia/duet'] === 'mentioned'));
+    }
+    assert.ok(!store.played);
+  }
+});
+
 test('from when somebody real is at the door, the made-up friends carry it in their names, and nobody else does', async () => {
   for (const [language, leo, him] of [['zh-CN', '阿乐', '阿乐（编的）'], ['en', 'Leo', 'Leo\u00a0(made\u00a0up)']]) {
     const { store, s, as } = await friends(language), names = () => s.users.map((u) => u.name);
