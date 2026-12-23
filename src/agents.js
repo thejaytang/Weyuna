@@ -810,7 +810,8 @@ export function sensitive(text) {
   for (const run of text.match(/\+?\(?\d[\d\s().-]{5,}\d/g) || []) {
     const digits = run.replace(/\D/g, '').length;
     if (/^\d{4}-\d{2}-\d{2}/.test(run.trim()) || digits < 7) continue;
-    return digits > 12 ? 'a card or account number' : 'a phone number';
+    // With its country in front (+86 138 1234 5678) a phone number is as long as a card's.
+    return digits > 12 && !/^(\+|00|86\D?1)/.test(run) ? 'a card or account number' : 'a phone number';
   }
   return null;
 }
