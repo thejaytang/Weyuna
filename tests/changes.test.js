@@ -164,6 +164,7 @@ test('a profile, a status and coming or going send whoever knows them one row an
   // Their first device: the group, Casey included, gets the row that says they are online. Nobody gets a snapshot, the new
   // device neither: its page has just loaded.
   const controller = new AbortController();
+  await step('someone comes in on another device', () => store.addDevice('ava', 'a secret', 'iPhone'), { exactly: ['ava'] });
   const { key } = await store.newKey('caseylin');
   await step('someone comes online', async () => { streams.set('caseylin', await connect('caseylin', key, controller.signal)); }, { exactly: [], rows: ['caseylin'] });
   const device = streams.get('caseylin');

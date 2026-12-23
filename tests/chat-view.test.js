@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agoText, asksSomething, calledAgent, firstName, gistOf, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, richText, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
-import { browserOf, installSteps, platformOf, shortcut } from '../public/platform.js';
+import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
 test('names and UIDs that match a label of the interface are not translated', () => {
   setLanguage('zh-CN');
@@ -161,6 +161,9 @@ test('platforms: iPadOS counts as iOS, shortcuts use the system modifier, and ev
   assert.deepEqual([`${kit} Chrome/140.0.0.0 Safari/537.36 Edg/140.0`, 'Gecko/20100101 Firefox/143.0', `${kit} CriOS/140 Mobile/15E148 Safari/604.1`, `${kit} FxiOS/143 Safari/605`, `${kit} Version/18.0 Safari/605.1.15`, 'curl/8'].map(browserOf),
     ['edge', 'firefox', 'chrome', 'firefox', 'safari', 'other']);
   assert.equal(platformOf('Mozilla/5.0 (X11; Linux x86_64)'), 'other');
+  const wechat = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.50(0x18003233) NetType/WIFI Language/zh_CN';
+  assert.deepEqual([deviceName(ua.iphone, 5), deviceName(ua.ipad, 5), deviceName(ua.ipad, 0), deviceName(ua.windows), deviceName(wechat, 5), deviceName('curl/8')],
+    ['iPhone', 'iPad', 'Mac', 'Windows computer', 'iPhone · WeChat', '']);
 });
 
 test('a mention stands out by name, whether its text holds the ID or, from an agent, the name; an address stays as it is', () => {
