@@ -43,8 +43,8 @@ const boot = await transform(await readFile(join(here, 'shims/boot.js'), 'utf8')
 const theme = await transform(await readFile(join(root, 'public/theme.js'), 'utf8'), { define: { localStorage: 'WY.localStorage', matchMedia: 'WY.matchMedia' }, charset: 'utf8' });
 await writeFile(join(out, 'boot.js'), boot.code + theme.code);
 await writeFile(join(out, 'styles.css'), `${await readFile(join(root, 'public/styles.css'), 'utf8')}
-/* Not on this page: an invitation nobody could open, and what the page itself has (its phones, its steps, starting over). */
-[data-invite-friend], [data-details-action="invite"], .cells:has(> [href="#me/demo"]) { display: none; }
+/* Not on this page: a link nobody could open, a file for a server that ends with the page, and what the page itself has (its phones, its steps, starting over). */
+[data-invite-friend], [data-details-action="invite"], .cells:has(> :is([data-other-device], [data-save-key], [href="#me/demo"])), .cells:has(> [data-save-key]) + .cells-note { display: none; }
 `);
 await writeFile(join(out, 'app.html'), swap(await readFile(join(root, 'public/index.html'), 'utf8'), [
   ['    <link rel="manifest" href="/manifest.webmanifest" />\n', '', 1], ['    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />\n', '', 1],

@@ -40,6 +40,12 @@ Returns the signed-in human's browser state:
 
 `sync.n` counts the events that have reached this person since the server started; the app passes it when it opens the stream (below). Each row in `conversations` always carries `negotiations` and `outcomes`, with only the talks and results this person takes part in, so an empty list says nothing about what others in the chat are doing. `agentBlocks` lists the agents this person keeps away, and nobody else is sent it: `{ uid, chatId }` where they [asked for its owner in person](#asking-for-the-person) in that chat. `agents` holds a row for each of them, so its profile can always be opened. `users` lists the people this person shares a chat with, and whoever is named in one of those chats: somebody who left it, or whose message was forwarded there.
 
+### Another phone or computer
+
+- `POST /api/devices/link` (signed in) returns `201` with `{ "url" }`, a link that brings me in somewhere else. It works once and for 10 minutes, and is kept in memory only, so a restart of the server ends it.
+- `GET /api/devices/link/:token` (no sign-in) returns what its page shows: `{ name, avatar, color, picture, mine }`, or `404` once it was used or has run out. It uses nothing up and signs nobody in, since a messenger opens a link before a person does. `mine` says that this browser is in as that person already. When somebody else is in there, `here` is their name, and `last` is true if it is the only browser they are in on. A photo is served by `GET /api/devices/link/:token/photo/:file` for as long as the link works.
+- `POST /api/login` with `{ "link": "<token>" }` uses it up and signs this browser in; whoever was in there before is signed out.
+
 ### `GET /api/session`
 
 Answers `204` with no body to a signed-in browser and `401` to any other. The app asks it each time its event stream drops, to tell a lost connection from a sign-in that ended (the server restarted, or it was not used for 12 hours: any request within them but an upload gives it 12 more, at most once an hour, with the same cookie sent again), without loading anything.

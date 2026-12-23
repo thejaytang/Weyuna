@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { Store } from './world.js';
 import { createApp } from '../server.js';
 
-const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43) };
+const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43) }, jpeg = Buffer.concat([Buffer.from('ffd8ffe0', 'hex'), Buffer.from('on the hill')]);
 
 // A server to start again on the same file, and browsers: each keeps its cookies, as any browser does, and what it was sent last.
 async function fixture(t, options) {
@@ -67,4 +67,33 @@ test('whoever comes in stays in on that browser over a restart, by a cookie that
   assert.deepEqual([await laptop.me(), f.server.store.state.devices.map((d) => d.uid)], ['ava', ['ava']]);
   await laptop('/login', 'POST', { key: keys.ava });
   assert.equal(f.server.store.state.devices.length, 1, 'once for each browser');
+});
+
+test('a link brings its owner in on another device: by the tap there and not by being opened, once, and for ten minutes', async (t) => {
+  const f = await fixture(t, { publicUrl: 'https://weyuna.example' }), laptop = f.browser(), phone = f.browser(), tablet = f.browser();
+  assert.equal((await phone('/devices/link', 'POST')).status, 401);
+  await laptop('/login', 'POST', { key: keys.mia });
+  await tablet('/login', 'POST', { key: keys.ava });
+  const link = async () => { const { status, body } = await laptop('/devices/link', 'POST'); assert.equal(status, 201); return /^https:\/\/weyuna\.example\/\?device=([\w-]{22})$/.exec(body.url)[1]; };
+  const open = (browser, token) => browser(`/devices/link/${token}`), tap = (browser, token) => browser('/login', 'POST', { link: token });
+
+  // A messenger that looks at it first, and the person after it, use nothing up and are not in.
+  await f.server.store.requestUser.run('mia', () => f.server.store.setPhoto(jpeg));
+  const first = await link(), picture = `/api/devices/link/${first}/photo/${f.server.store.state.users.find((u) => u.id === 'mia').photo}`, face = async () => (await phone(picture.slice(4))).status;
+  for (let i = 0; i < 2; i++) assert.deepEqual([(await open(phone, first)).body, phone.set, await face()], [{ name: 'Mia Laurent', avatar: 'ML', color: '#e36a8d', picture, mine: false }, [], 200]);
+  assert.equal(await phone.me(), undefined);
+  assert.deepEqual([(await tap(phone, first)).body, await phone.me(), await laptop.me()], [{ uid: 'mia' }, 'mia', 'mia']);
+  assert.equal(await face(), 404);
+  for (const again of [await open(phone, first), await tap(tablet, first), await tap(phone, 'nothing')]) assert.deepEqual([again.status, again.body.error], [404, 'This link no longer works']);
+
+  // In a browser somebody else is in on it changes nothing either, and says who will be out.
+  const second = await link(), seen = (await open(tablet, second)).body;
+  assert.deepEqual([seen.here, seen.last, seen.mine, await tablet.me()], ['Ava Chen', true, false, 'ava']);
+  assert.equal((await open(laptop, second)).body.mine, true);
+  await tap(tablet, second);
+  assert.deepEqual([await tablet.me(), f.server.store.state.devices.map((d) => d.uid)], ['mia', ['mia', 'mia', 'mia']]);
+
+  const third = await link(), now = Date.now();
+  t.mock.method(Date, 'now', () => now + 600_001);
+  assert.deepEqual([(await open(phone, third)).status, (await tap(phone, third)).status], [404, 404]);
 });

@@ -2753,10 +2753,20 @@ function myLook() {
 
 function myAccount() {
   return `<div class="cells">${toggle('data-setting="readReceipts"', 'Read receipts', app.data.settings.readReceipts !== false)}</div><p class="cells-note">${t('For me and my agents')}</p>
+    <div class="cells"><button class="cell" type="button" data-other-device>${cell(t('Use on another phone or computer'))}</button></div>
     <div class="cells"><button class="cell" type="button" data-save-key>${cell(t('Sign-in file'))}</button></div>
     <p class="cells-note">${t('It brings you back if all your phones and computers are lost. When you save it again, the old one stops working.')}</p>
     <div class="cells"><button class="cell is-act is-plain" type="button" data-dialog-action="logout">${t('Sign out')}</button></div>
     <p class="cells-note">${t('Chats are kept on the computer that runs Weyuna, without end-to-end encryption.')}</p>`;
+}
+
+// The link works for ten minutes: a sheet still open after nine gets the next one.
+async function openOtherDevice() {
+  const at = whereIAm(), r = await safely(() => api('/api/devices/link', { method: 'POST' }));
+  if (!r || at !== whereIAm()) return;
+  const link = linkSheet('device-link', t('Use on another phone or computer'),
+    t('Send yourself this link and open it there; you stay in here too. Whoever opens it is you, so give it to nobody else. It works once, for 10 minutes.'), r.url);
+  setTimeout(() => { if (link.isConnected) openOtherDevice(); }, 540_000);
 }
 
 // Asked for once more on this page it is the same file: the first of two that a double tap saved would be dead.
@@ -2777,13 +2787,19 @@ function myDemo() {
 async function openInvite(c = null) {
   const at = whereIAm(), r = await safely(() => api('/api/invites', { method: 'POST', body: { conversationId: c?.id ?? null } }), 'Could not create an invite link');
   if (!r || at !== whereIAm()) return;
-  openDialog(`<h2>${t(c ? 'Invite people to this group' : 'Invite someone to chat with you')}</h2>
-    <p class="dialog-subtitle">${t('Anyone with the link can join with just a name, no sign-up. It works for 7 days.')}${c ? `<br>${t('Whoever joins can read what was written before.')}` : ''}</p>
-    <input class="form-input" id="invite-link" readonly aria-label="${t('Invite link')}">
-    <div class="dialog-actions">${navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Share')}</button>` : ''}
-    <button class="primary-button" type="button" data-copy="invite-link">${t('Copy link')}</button></div>`);
-  element('invite-link').value = `${location.origin}/?invite=${r.token}`;
-  element('invite-link').select();
+  linkSheet('invite-link', t(c ? 'Invite people to this group' : 'Invite someone to chat with you'),
+    `${t('Anyone with the link can join with just a name, no sign-up. It works for 7 days.')}${c ? `<br>${t('Whoever joins can read what was written before.')}` : ''}`,
+    `${location.origin}/?invite=${r.token}`, navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Share')}</button>` : '');
+}
+
+function linkSheet(id, title, words, url, more = '') {
+  openDialog(`<h2>${title}</h2><p class="dialog-subtitle">${words}</p>
+    <input class="form-input" id="${id}" readonly aria-label="${t('Link')}">
+    <div class="dialog-actions">${more}<button class="primary-button" type="button" data-copy="${id}">${t('Copy link')}</button></div>`);
+  const link = element(id);
+  link.value = url;
+  link.select();
+  return link;
 }
 
 // --- My agent comes in from the app it lives in: one sheet with the three that can, and nothing to choose or to type here
@@ -4597,9 +4613,7 @@ function bindStaticEvents() {
       app.eventSource.close(); // its end would be taken for a sign-in that ran out
       await api('/api/logout', { method: 'POST' }).catch((error) => { connectEvents(); throw error; });
       sessionStorage.setItem('weyuna.asked', '1'); // the demo asks who one is now, instead of opening as Mia again
-      localStorage.removeItem('weyuna.theme');
-      localStorage.removeItem('weyuna.drafts');
-      localStorage.removeItem('weyuna.told');
+      forget();
       location.href = location.pathname; // not back to this page of mine
     });
     if (event.target.closest('[data-connect]')) return openConnect();
@@ -4644,6 +4658,7 @@ function bindStaticEvents() {
       t('Call it off'), `data-outcome-action="cancel" data-outcome-id="${escapeHtml(off)}"`, 'Keep it');
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
+    if (event.target.closest('[data-other-device]')) return void openOtherDevice();
     if (event.target.closest('[data-save-key]')) return void safely(saveKey, 'That did not work. Try again');
     const copy = event.target.closest('[data-copy]');
     if (copy) return void copyText(element(copy.dataset.copy).value).then(() => showToast('Copied'), () => element(copy.dataset.copy).select());
@@ -4916,6 +4931,50 @@ async function showJoin(token) {
   });
 }
 
+// What this browser keeps for whoever is in, once they are not.
+const forget = () => ['theme', 'drafts', 'told'].forEach((name) => localStorage.removeItem(`weyuna.${name}`));
+
+function speakAsBrowser() {
+  if (!navigator.language?.startsWith('zh')) return;
+  setLanguage('zh-CN');
+  document.documentElement.lang = 'zh-CN';
+}
+
+const deadLink = () => { elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>${t('This link no longer works')}</h1>
+  <span>${t('Get another where you are in: Me > Privacy and account > Use on another phone or computer.')}</span>`; };
+
+// A link somebody made to come in on another phone or computer. Only a tap here signs in: a friend it was sent to by mistake reads
+// that it is not for them, and whoever is in on this browser reads that they will be out.
+function showComeIn(token, { name, here, last, ...face }) {
+  speakAsBrowser();
+  const say = (...lines) => lines.filter(Boolean).map((line) => escapeHtml(t(line, { name, here }))).join('<br>');
+  elements.boot.innerHTML = `<div class="invitation">${avatarMarkup(face)}<h1>${escapeHtml(name)}</h1><p>${say('{name} made this link for their own use.', 'If you are not {name}, leave it.')}</p></div>
+    ${here ? `<span>${say('{here} is in here now.', 'When you come in, {here} is signed out.', last && 'Without a sign-in file there is no way back for {here}.')}</span>` : ''}
+    <div class="join-form"><button class="primary-button" type="button" id="come-in">${t('Come in')}</button>
+    ${here ? `<button class="secondary-button" type="button" id="stay-out">${t('Not now')}</button>` : ''}</div>
+    <small id="login-error" role="alert"></small>`;
+  focusAt(elements.boot.querySelector('h1'));
+  const go = () => {
+    history.replaceState(history.state, '', location.pathname);
+    setLanguage('en'); // as in a page just loaded
+    return begin();
+  };
+  element('stay-out')?.addEventListener('click', go);
+  element('come-in').addEventListener('click', async ({ target }) => {
+    target.disabled = true;
+    try {
+      await signInWith({ link: token });
+      if (here) forget();
+      localStorage.setItem('weyuna.madeUpSeen', '1'); // they know it from where they come from
+      await go();
+    } catch (error) {
+      if (error.status === 404) return deadLink();
+      target.disabled = false;
+      element('login-error').textContent = t(reasonOf(error, 'Could not sign in'));
+    }
+  });
+}
+
 // Their sign-in file brings someone back on a device that does not know them.
 const keyChoice = (look) => `<label class="${look} login-key">${t('Choose sign-in file')}<input type="file" id="login-key" accept=".key"></label>`;
 function bindKeyChoice() {
@@ -4925,7 +4984,7 @@ function bindKeyChoice() {
     try {
       if (file.size > 256) throw new Error('Choose a Weyuna .key file');
       const key = (await file.text()).trim();
-      await signInWith(key);
+      await signInWith({ key });
       location.reload();
     } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not sign in')); e.target.value = ''; }
   });
@@ -4965,21 +5024,23 @@ async function initialize() {
 }
 
 // With the language and the clock of this device: the made-up friends on a server of one's own begin by those of its owner's first sign-in.
-const signInWith = (key) => api('/api/login', { method: 'POST', body: { key, language: navigator.language?.startsWith('zh') ? 'zh-CN' : 'en', offset: new Date().getTimezoneOffset() } });
+const signInWith = (by) => api('/api/login', { method: 'POST', body: { ...by, language: navigator.language?.startsWith('zh') ? 'zh-CN' : 'en', offset: new Date().getTimezoneOffset() } });
 
 // Shows the app to whoever is signed in, or asks who this is. `opened`: the chat they came for.
 async function begin(opened) {
   // It stays in the address until it is used, so Try again still has it.
-  const invite = new URLSearchParams(location.search).get('invite'), taken = () => history.replaceState(history.state, '', location.pathname);
+  const query = new URLSearchParams(location.search), invite = query.get('invite'), own = query.get('device'), taken = () => history.replaceState(history.state, '', location.pathname);
   const ended = sessionStorage.getItem('weyuna.ended');
   // Present only when the server runs with --demo and this browser is on the same computer.
   const demo = api('/api/demo').then((v) => v.people, () => null);
   try {
+    const link = own && await api(`/api/devices/link/${encodeURIComponent(own)}`).catch((error) => { if (error.status !== 404) throw error; });
+    if (link && !link.mine) return showComeIn(own, link);
     await loadState().catch(async (error) => {
       const key = error.status === 401 && localStorage.getItem('weyuna.key');
       if (!key) throw error;
       // Older versions kept the key itself here. It is handed in once, for a cookie. shortcut: goes when no browser has one left.
-      await signInWith(key).catch((e) => { if (e.status === 401) localStorage.removeItem('weyuna.key'); throw e; });
+      await signInWith({ key }).catch((e) => { if (e.status === 401) localStorage.removeItem('weyuna.key'); throw e; });
       localStorage.removeItem('weyuna.key');
       await loadState();
     });
@@ -4998,6 +5059,7 @@ async function begin(opened) {
     setInterval(followClock, 30_000);
     sessionStorage.removeItem('weyuna.ended'); // not before: signing in by hand comes first, and loads the page again
     if (ended === 'file') showToast('That file expired. Choose it again.', 'error');
+    if (own) taken(); // whoever is in here already needs no link
     if (invite) { taken(); acceptInvite(invite); }
     // The guide is for the demo's own people; someone who joined by link sees just their chats.
     else if (app.demo?.some((p) => p.uid === app.data.currentUserId) && !opened) {
@@ -5010,7 +5072,8 @@ async function begin(opened) {
     } else tellMadeUp();
   } catch (error) {
     if (error.status === 401) {
-      if (navigator.language?.startsWith('zh')) { setLanguage('zh-CN'); document.documentElement.lang = 'zh-CN'; }
+      speakAsBrowser();
+      if (own) return deadLink();
       if (invite) return showJoin(invite);
       const people = await demo;
       // The demo opens as Mia without asking. Once only: where the browser keeps no sign-in it would do so for ever.

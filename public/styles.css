@@ -794,7 +794,7 @@ summary.face-row { cursor: pointer; }
 .join-form .form-input { min-height: 48px; }
 .join-form .avatar { --size: 48px; cursor: pointer; }
 .join-form input:focus-visible + .avatar { outline: 2px solid var(--accent); outline-offset: 2px; }
-.join-form > .primary-button { grid-column: 1 / -1; min-height: 48px; }
+.join-form > :is(.primary-button, .secondary-button) { grid-column: 1 / -1; min-height: 48px; }
 
 .consent-page { display: grid; place-items: center; height: auto; min-height: 100%; padding: 24px; overflow: auto; background: var(--surface); }
 .consent-card { width: min(480px, 100%); min-width: 0; padding: 28px; border-radius: var(--radius-xl); background: var(--surface-raised); box-shadow: var(--shadow-float); } /* min-width: this and the fieldset are else as wide as their content, which pushed Allow off a phone */
