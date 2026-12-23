@@ -195,8 +195,6 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
       if (body.action === 'share') a.mayShare = body.mayShare.trim();
       if (body.action === 'revoke') {
         a.revoked = true;
-        // An address made before, for a tap on this agent, does not bring it back.
-        for (const [key, way] of store.ways ?? []) if (way.uid === a.uid) store.ways.delete(key);
         delete a.hash;
         delete a.tokenUsedAt;
         for (const c of s.conversations) {
@@ -205,8 +203,12 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
         }
       }
       if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
-      // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
-      if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
+      // Disconnecting ends every assistant connected to this agent over OAuth, and what was made before that would still let one in:
+      // an address for a tap on it, a yes that no app has taken up yet. The agent and its own token stay.
+      if (['disconnect', 'revoke'].includes(body.action)) {
+        if (s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
+        for (const made of [store.ways, store.oauthCodes]) for (const [key, v] of made ?? []) if ([v.uid, v.agentUid].includes(a.uid)) made.delete(key);
+      }
       if (body.action === 'disconnect' && !a.hash) giveBack(a);
       return { uid: a.uid };
     });

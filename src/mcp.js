@@ -255,7 +255,7 @@ export async function token(store, body, authorization, origin) {
     agentUid = c.agentUid;
     // An address made for one tap lets one app in: of all the codes that stand for it, the first that is exchanged.
     way = c.way && store.ways?.get(c.way);
-    if (c.way && !way) throw oauthError(400, 'invalid_grant', 'This address was already used, or its agent was revoked; tap the agent in Weyuna again');
+    if (c.way && !way) throw oauthError(400, 'invalid_grant', 'This address was already used, or its agent was disconnected; tap the agent in Weyuna again');
     store.ways?.delete(c.way);
     host = new URL(c.redirectUri).host; // kept with the grant: an app may have registered several
     asked = `${c.resource}/${resourceForm(p, origin)}`;
