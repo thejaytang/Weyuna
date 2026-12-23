@@ -1,0 +1,61 @@
+// A server that holds nobody made up: who comes first, and how they come back.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createApp } from '../server.js';
+
+async function fixture(t) {
+  const dir = await mkdtemp(join(tmpdir(), 'weyuna-first-')), f = { file: join(dir, 'weyuna-state.json') };
+  f.stop = async () => { f.server.closeAllConnections(); await new Promise((done) => f.server.close(done)); };
+  t.after(async () => { await f.stop(); await rm(dir, { recursive: true, force: true, maxRetries: 9 }); });
+  f.start = async () => {
+    f.server = await createApp({ nobody: true, loginKeys: {}, dataFile: f.file });
+    f.server.listen(0, '127.0.0.1');
+    await once(f.server, 'listening');
+  };
+  f.browser = () => {
+    const jar = new Map();
+    return async (path, method = 'GET', body) => {
+      const r = await fetch(`http://127.0.0.1:${f.server.address().port}/api${path}`, { method, body: body && JSON.stringify(body), headers: { 'content-type': 'application/json', cookie: [...jar].map((v) => v.join('=')).join('; ') } });
+      for (const line of r.headers.getSetCookie()) { const [, name, value] = /^([^=]+)=([^;]*)/.exec(line); jar.set(name, value); }
+      return { status: r.status, body: await r.json() };
+    };
+  };
+  await f.start();
+  return f;
+}
+
+test('nobody is on a new server; the printed link brings in the first one, once, who makes a group alone and brings a friend by its link', async (t) => {
+  const f = await fixture(t), { token, name } = f.server.printed(), zhou = f.browser(), dawei = f.browser(), late = f.browser();
+  assert.deepEqual([name, f.server.store.state.users, f.server.store.state.conversations], [undefined, [], []]);
+  assert.deepEqual((await zhou(`/devices/link/${token}`)).body, { first: true }); // looking at it uses nothing up
+  assert.equal((await zhou('/login', 'POST', { link: token, name: '  ' })).status, 400);
+  const { uid } = (await zhou('/login', 'POST', { link: token, name: '小周', device: 'iPhone' })).body, me = (await zhou('/bootstrap')).body;
+  assert.match(uid, /^guest\d{7}$/);
+  assert.deepEqual([me.currentUserId, me.users.map((u) => u.name), me.conversations], [uid, ['小周'], []]);
+  for (const path of [`/devices/link/${token}`, '/login']) assert.equal((await late(path, ...(path === '/login' ? ['POST', { link: token, name: '小吴' }] : []))).status, 404);
+  const made = await zhou('/conversations', 'POST', { type: 'group', title: '周六摆摊', memberIds: [] }), { id } = made.body.conversation ?? {};
+  assert.deepEqual([made.status, made.body.error, made.body.conversation?.memberIds], [201, undefined, [uid]]);
+  const invite = (await zhou('/invites', 'POST', { conversationId: id })).body, friend = await dawei(`/invites/${new URL(invite.url).searchParams.get('invite')}/accept`, 'POST', { name: '大伟', device: 'Android' });
+  assert.deepEqual([friend.status, friend.body.conversationId, (await dawei('/bootstrap')).body.conversations[0].memberIds.length], [200, id, 2]);
+  assert.equal((await zhou('/conversations', 'POST', { type: 'direct', title: 'x', memberIds: [] })).status, 400);
+});
+
+test('at each later start the server prints a link by which the first one comes in again, after every phone is lost', async (t) => {
+  const f = await fixture(t), zhou = f.browser(), { uid } = (await zhou('/login', 'POST', { link: f.server.printed().token, name: 'Zhou Wen', device: 'iPhone' })).body;
+  assert.equal(uid, 'zhouwen');
+  await f.stop();
+  assert.equal(JSON.parse(await readFile(f.file, 'utf8')).currentUserId, uid);
+  await f.start();
+  const { token, name } = f.server.printed(), phone = f.browser(), other = f.browser();
+  assert.equal(name, 'Zhou Wen');
+  const door = (await phone(`/devices/link/${token}`)).body;
+  assert.deepEqual([door.name, door.mine, door.first], ['Zhou Wen', false, undefined]);
+  assert.equal((await phone('/login', 'POST', { link: token, name: 'Somebody else', device: 'Android' })).body.uid, uid);
+  assert.equal((await phone('/bootstrap')).body.currentUserId, uid);
+  assert.equal((await other('/login', 'POST', { link: token, device: 'iPad' })).status, 404); // once
+  assert.equal((await zhou('/bootstrap')).body.currentUserId, uid); // whoever was in stays in
+});

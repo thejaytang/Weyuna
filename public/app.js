@@ -5157,15 +5157,17 @@ function invitation({ by, chat }, h) {
 
 // Someone opened an invite link without being signed in: they join with a name, and a photo if they like, and this device keeps them
 // signed in. The link stays in the address until then: a phone may load the page again when they come back from its camera.
-async function showJoin(token) {
-  const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; });
+// `first`: a link of the server that nobody is on yet.
+async function showJoin(token, first) {
+  if (first) speakAsBrowser();
+  const info = first ?? await api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; });
   if (!info) return deadLink('Ask the friend who sent it for another.');
-  elements.boot.innerHTML = `${notHere()}${invitation(info, 'h1')}
+  elements.boot.innerHTML = `${notHere()}${first ? `<div class="invitation"><h1>${t('Nobody is here yet. You are the first')}</h1></div>` : invitation(info, 'h1')}
     <form class="join-form" id="join-form">
       <label class="form-field"><span>${t('Profile photo')}</span><input class="sr-only" type="file" accept="image/*"><span class="avatar" id="join-face">${icon('image')}</span></label>
       <label class="form-field"><span>${t('What do friends call you')}</span><input class="form-input" name="name" required maxlength="40" autocomplete="nickname" aria-describedby="login-error"></label>
       <p id="login-error" role="alert"></p>
-      <button class="primary-button" type="submit">${t(info.chat ? 'Join the group' : 'Start chatting')}</button></form>
+      <button class="primary-button" type="submit">${t(first ? 'Come in' : info.chat ? 'Join the group' : 'Start chatting')}</button></form>
     <small>${t('No sign-up')}</small>`;
   focusAt(elements.boot.querySelector('h1')); // a screen reader begins there
   const form = element('join-form'), told = element('login-error');
@@ -5179,7 +5181,7 @@ async function showJoin(token) {
     e.preventDefault();
     const name = new FormData(form).get('name').trim();
     try {
-      const small = await photo, r = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name, device: thisDevice } });
+      const small = await photo, r = first ? await signInWith({ link: token, name }) : await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name, device: thisDevice } });
       // A new account keeps the language its join page was in, so the chat does not switch to English once they have joined.
       if (language !== 'en') await api('/api/settings', { method: 'PATCH', body: { language } }).catch(() => {});
       const lost = small && await api('/api/profile/photo', { method: 'PUT', body: small }).then(() => false, () => true);
@@ -5320,6 +5322,7 @@ async function begin(opened) {
   const demo = api('/api/demo').then((v) => v.people, () => null);
   try {
     const link = own && await api(`/api/devices/link/${encodeURIComponent(own)}`).catch((error) => { if (error.status !== 404) throw error; });
+    if (link?.first) return showJoin(own, link);
     if (link && !link.mine) return showComeIn(own, link);
     await loadState().catch(async (error) => {
       const key = error.status === 401 && localStorage.getItem('weyuna.key');
