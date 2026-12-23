@@ -480,10 +480,10 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .slip-title { display: -webkit-box; margin-bottom: 4px; overflow: hidden; font-size: var(--type-body); line-height: 1.38; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .slip-open small { overflow: hidden; color: var(--text-soft); font-size: calc(13 * var(--px)); line-height: 1.46; text-overflow: ellipsis; white-space: nowrap; }
 .slip-state { margin-top: 6px; padding: 6px 0 8px; color: var(--text-soft); font-size: var(--type-small); line-height: 1.4; border-top: .5px solid var(--line); overflow-wrap: anywhere; }
-.slip-words { display: flex; margin: -4px 12px 0; }
-.slip-words button { position: relative; flex: 1; min-height: 44px; padding: 0 4px; color: inherit; font-size: calc(16 * var(--px)); border: 0; background: none; }
+.slip-words { display: flex; flex-wrap: wrap; margin: -4px 12px 0; overflow: hidden; } /* one below the other where the words are too large for one line, and the hairline between them is then outside */
+.slip-words button { position: relative; flex: 1; max-width: 100%; min-height: 44px; padding: 0 4px; color: inherit; font-size: calc(16 * var(--px)); word-break: keep-all; overflow-wrap: break-word; border: 0; background: none; }
 .slip-words button:last-child { color: var(--accent); }
-.slip-words button + button::before { position: absolute; top: 12px; bottom: 12px; left: 0; width: .5px; content: ''; background: var(--line-strong); }
+.slip-words button + button::before { position: absolute; top: 12px; bottom: 12px; left: -.5px; width: .5px; content: ''; background: var(--line-strong); }
 :is(.slip-open, .slip-words button):focus-visible { outline-offset: -3px; }
 
 /* Mine alone, what my agent has in hand, holds back or tells me: a dashed edge, and no ground. */
@@ -491,7 +491,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .is-own .slip-title { -webkit-line-clamp: 2; }
 .is-own .slip-title.is-brief { -webkit-line-clamp: 1; word-break: break-all; }
 .slip-body { display: block; margin-bottom: 4px; color: var(--text); font-size: var(--type-body); line-height: 1.38; overflow-wrap: anywhere; }
-.slip.is-note { width: fit-content; min-width: calc(200 * var(--px)); }
+.slip.is-note { width: fit-content; min-width: min(100%, calc(200 * var(--px))); }
 .is-note .slip-open { gap: 4px; }
 .is-note .message-text { display: block; white-space: pre-line; }
 .is-note .reply-quote { justify-self: start; }
@@ -893,7 +893,7 @@ summary.face-row { cursor: pointer; }
   .app-dialog { width: 100%; max-width: 100%; max-height: calc(100dvh - env(safe-area-inset-top) - 24px); margin: auto 0 0; padding-bottom: env(safe-area-inset-bottom); border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
   .app-dialog[open] { animation-name: sheet-up; }
   .dialog-content { padding: 0 16px 24px; }
-  .dialog-actions > :is(.primary-button, .secondary-button, .danger-button) { flex: 1; min-height: 46px; }
+  .dialog-actions > :is(.primary-button, .secondary-button, .danger-button) { flex: 1; max-width: 100%; min-height: 46px; word-break: keep-all; overflow-wrap: break-word; }
 }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 @media (max-width: 430px) { .call-avatar { --size: 104px; } }
