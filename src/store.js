@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
 import { concerned } from './changes.js';
-import { ASSIST_KINDS, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoSettled, dueOf, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, replyDelays, requestJoin, sentBack, shelfText, takesPart, tierOf, tokenEnded, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoSettled, dueOf, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, replyDelays, requestJoin, sentBack, shelfText, takesPart, tierOf, tokenEnded, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -1880,8 +1880,9 @@ export class Store {
         if (input.action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
         if (input.action === 'cancel') Object.assign(o, { status: 'cancelled', endedAt: now });
         if (input.action === 'done') Object.assign(o, { status: 'done', doneBy: me, doneAt: now });
-        // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed.
-        if (['decline', 'cancel'].includes(input.action)) for (const uid of o.confirmedBy) if (uid !== me) this.bumpResult(c, uid, o);
+        // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed. A task
+        // done is told the same way to everyone who agreed on it: whoever asked for it waits for that.
+        if (input.action !== 'confirm') for (const uid of o.confirmedBy) if (uid !== me) this.bumpResult(c, uid, o);
         return { ...o, conversationId: c.id };
       });
       if (input.action === 'decline') this.resumeHandOff(change, c, o);
@@ -1902,14 +1903,21 @@ export class Store {
     for (const uid of o.required) if (!people.includes(uid)) this.bumpResult(c, uid, o);
   }
 
-  // An agreed task past its due time gets one owner-only reminder for the person it is assigned to.
+  // An agreed task past its due time gets one owner-only reminder for the person it is assigned to. What nobody settled asks
+  // for no more answers a day after its time: it ends as expired, and whoever had confirmed is told.
   async remindDue(now = Date.now()) {
     await this.commitAll((change) => {
       for (const c of this.state.conversations) {
         for (const o of c.outcomes || []) {
+          if (o.status === 'proposed' && Date.parse(o.due) + DAY <= now) change('outcome.changed', () => {
+            Object.assign(o, { status: 'expired', endedAt: new Date(now).toISOString() });
+            for (const uid of o.confirmedBy) this.bumpResult(c, uid, o);
+            return { ...o, conversationId: c.id };
+          });
           if (o.kind !== 'task' || o.status !== 'agreed' || !o.due || o.remindedAt || Date.parse(o.due) > now) continue;
           change('message.created', () => {
             o.remindedAt = new Date().toISOString();
+            this.chatPrefs(c, o.assignee).news = o.id;
             return this.note(c, o.assignee, { senderId: o.assignee, reminder: o.id, text: `Reminder: "${o.text}" was due ${o.due}.`, createdAt: o.remindedAt });
           });
         }
@@ -2046,7 +2054,8 @@ export class Store {
     );
     // A message is found by its words or by the name of a file it carries. Not a voice note's: the app names those
     // ("Voice message 00:03.webm", in the sender's language), so "message" would find every one.
-    const messages = snapshot.messages.filter((message) => !message.deleted && (message.text.toLowerCase().includes(query)
+    // Nor a reminder: its task is found by itself.
+    const messages = snapshot.messages.filter((message) => !message.deleted && !message.reminder && (message.text.toLowerCase().includes(query)
       || (message.attachments || []).some((a) => !(a.type?.startsWith('audio/') && /\d+:\d{2}/.test(a.name)) && a.name?.toLowerCase().includes(query))));
     return { conversations: clone(conversations), users: clone(users), messages: clone(messages) };
   }

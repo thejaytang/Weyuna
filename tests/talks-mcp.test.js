@@ -193,13 +193,13 @@ test('when a result happens is one moment for everyone: its time zone is asked f
   const as = (uid) => s.agents.find((v) => v.uid === uid);
   const tool = async (uid, name, args = {}) => (await handleMcp(store, as(uid), { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, 'http://localhost')).result;
   const studio = s.conversations.find((c) => c.id === 'chat-studio'), plan = { chatId: 'chat-studio', kind: 'plan', text: 'Keyboard test', sourceId: 'm-studio-nina', people: ['nina'] };
-  for (const due of ['2027-01-08T19:00:00', '2027-01-08', 'Friday', 5, '2027-13-08T19:00:00Z']) {
+  for (const due of ['2099-01-09T19:00:00', '2027-01-08', 'Friday', 5, '2027-13-08T19:00:00Z']) {
     const refused = await tool('mia/dots', 'propose_outcome', { ...plan, due });
     assert.match(refused.content[0].text, /due must be a date and time with its time zone, such as/, String(due));
   }
   assert.equal(studio.outcomes?.length ?? 0, 0);
-  const made = await tool('mia/dots', 'propose_outcome', { ...plan, due: '2027-01-08T19:00:00+08:00' });
-  assert.equal(made.structuredContent.outcome.due, '2027-01-08T11:00:00.000Z');
+  const made = await tool('mia/dots', 'propose_outcome', { ...plan, due: '2099-01-09T19:00:00+08:00' });
+  assert.equal(made.structuredContent.outcome.due, '2099-01-09T11:00:00.000Z');
 
   // A talk settles when, too. The request says whose word it is: Leo's own to Leo's agent, information to Mia's.
   const talk = { id: 'n-when', status: 'open', topicId: 'm-studio-ask', parties: ['mia/dots', 'leo/muse'], startedBy: 'mia', approvedBy: ['mia', 'leo'], approveAt: {}, confirmedBy: [], turns: 0, at: new Date().toISOString() };
@@ -208,15 +208,15 @@ test('when a result happens is one moment for everyone: its time zone is asked f
   for (const [uid, fromOwner] of [['leo/muse', true], ['mia/dots', false]]) {
     assert.equal((await tool(uid, 'read_negotiation', ids)).structuredContent.negotiation.topic.fromOwner, fromOwner, uid);
   }
-  assert.match((await tool('leo/muse', 'conclude_negotiation', { ...ids, summary: 'Friday', due: '2027-01-08T10:00' })).content[0].text, /with its time zone/);
+  assert.match((await tool('leo/muse', 'conclude_negotiation', { ...ids, summary: 'Friday', due: '2099-01-09T10:00' })).content[0].text, /with its time zone/);
   assert.equal(talk.status, 'open');
   // Held for Leo first, it keeps its time until they send it.
-  const held = (await tool('leo/muse', 'conclude_negotiation', { ...ids, summary: 'Friday, call +44 7700 900123', due: '2027-01-08T10:00:00Z' })).structuredContent;
-  assert.deepEqual([held.held, held.message.held.due], [true, '2027-01-08T10:00:00.000Z']);
+  const held = (await tool('leo/muse', 'conclude_negotiation', { ...ids, summary: 'Friday, call +44 7700 900123', due: '2099-01-09T10:00:00Z' })).structuredContent;
+  assert.deepEqual([held.held, held.message.held.due], [true, '2099-01-09T10:00:00.000Z']);
   await store.requestUser.run('leo', () => store.releaseHeld(held.message.id, 'send'));
-  assert.equal(studio.outcomes.at(-1).due, '2027-01-08T10:00:00.000Z');
+  assert.equal(studio.outcomes.at(-1).due, '2099-01-09T10:00:00.000Z');
   const mine = (await tool('mia/dots', 'check_inbox')).structuredContent.forOwner.find((r) => r.negotiationId === 'n-when');
-  assert.deepEqual([mine.due, mine.confirmedBy], ['2027-01-08T10:00:00.000Z', []]);
+  assert.deepEqual([mine.due, mine.confirmedBy], ['2099-01-09T10:00:00.000Z', []]);
 });
 
 test('talk events journaled by an older version are delivered as they were, and the talk itself reads with the new fields', async () => {

@@ -359,6 +359,9 @@ function formatTime(iso) {
   return timeFormats.get(language).format(date);
 }
 
+// A date half a year away or more says its year: a plan for last year's date is caught by whoever confirms it.
+const yearOf = (iso) => (Math.abs(Date.parse(iso) - Date.now()) > 182 * 864e5 ? { year: 'numeric' } : {});
+
 function formatListTime(iso) {
   if (!iso) return '';
   const date = new Date(iso);
@@ -368,7 +371,7 @@ function formatListTime(iso) {
   const yesterday = new Date(startToday);
   yesterday.setDate(yesterday.getDate() - 1);
   if (date >= yesterday) return t('Yesterday');
-  return new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric' }).format(date);
+  return new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', ...yearOf(iso) }).format(date);
 }
 
 function formatFullDate(iso, more) {
@@ -377,6 +380,7 @@ function formatFullDate(iso, more) {
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    ...yearOf(iso),
     ...more,
   }).format(new Date(iso));
 }
@@ -393,7 +397,7 @@ function formatDay(iso) {
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
   if (date.toDateString() === yesterday.toDateString()) return t('Yesterday');
-  return new Intl.DateTimeFormat(language, { month: 'long', day: 'numeric' }).format(date);
+  return new Intl.DateTimeFormat(language, { month: 'long', day: 'numeric', ...yearOf(iso) }).format(date);
 }
 
 function formatDuration(seconds) {
@@ -566,9 +570,11 @@ const matchesQuery = (message, q) => Boolean(q) && !message.deleted && (message.
 const waitingOnMe = (conversation) => conversation.outcomes.filter((o) =>
   o.status === 'proposed' && o.required.includes(app.data.currentUserId) && !o.confirmedBy.includes(app.data.currentUserId));
 const waitingTitle = (count) => t(count > 1 ? '{count} waiting for you to confirm' : 'Waiting for you to confirm', { count });
-// A result I had confirmed that was settled or fell while I was away (`news`, until I read the chat), as its row and notification say it.
+// A result I had confirmed that was settled, fell or was done while I was away, or my task whose time has come (`news`, until I
+// read the chat), as its row and notification say it.
 const newsIn = (conversation) => conversation.outcomes.find((o) => o.id === conversation.news);
-const newsLine = (o) => (o.status === 'agreed' ? t('Agreed: {text}', o) : o.status === 'declined' ? t('Declined by {name}: {text}', { name: personName(o.declinedBy), text: o.text })
+const reminded = (o) => o.status === 'agreed' && o.assignee === app.data.currentUserId && o.remindedAt;
+const newsLine = (o) => (reminded(o) ? t('Reminder: {text}', o) : o.status === 'agreed' ? t('Agreed: {text}', o) : o.status === 'declined' ? t('Declined by {name}: {text}', { name: personName(o.declinedBy), text: o.text })
   : `${outcomeState(o)}: ${o.text}`);
 const isLive = (n) => ['pending', 'open'].includes(n.status);
 // Cards that need me to act: a result to confirm, or a talk I am invited to and have not joined.
@@ -577,13 +583,24 @@ const asksMe = (conversation) => [...waitingOnMe(conversation).map((o) => o.id),
 // A talk that waits on my Approve or Decline. One that starts by itself in 10 minutes waits on nobody, so the list stays quiet about it.
 const talkWaitingOnMe = (conversation) => conversation.negotiations.find((n) => asksMe(conversation).includes(n.id) && !n.approveAt?.[app.data.currentUserId]);
 
+// What a chat's row says last, and when that was, which is where the chat stands in the list: its last message; what my agent
+// wrote for me alone since, which made the chat unread; or a result proposed or settled since. What waits on me counts too.
+const movedAt = (o) => [o.at, o.agreedAt, o.endedAt, o.doneAt, reminded(o)].filter(Boolean).sort().at(-1);
+const later = (a, b) => (b && (!a || b > a) ? b : a);
+function latestIn(c) {
+  const last = lastMessage(c.id), note = c.unread && (indexed().byChat.get(c.id) || [])
+    .findLast((m) => m.privateTo && !m.held && !m.deleted && !m.negotiationId && m.senderId !== app.data.currentUserId);
+  const message = note && !(last?.createdAt > note.createdAt) ? note : last;
+  const result = c.outcomes.reduce((a, o) => (a && movedAt(a) >= movedAt(o) ? a : o), null);
+  const joins = c.agentRequests?.find((r) => r.status === 'pending' && r.approver === app.data.currentUserId), talk = talkWaitingOnMe(c);
+  return { message, result: result && movedAt(result) > (message?.createdAt ?? '') ? result : null, joins, talk,
+    at: [result && movedAt(result), joins?.at ?? (message ? null : c.agentRequests?.at(-1)?.at), talk?.at].reduce(later, message?.createdAt) };
+}
+
 // A search hit shows that message with its sender and time; the chat's own state (unread, pin, mute) stays on its list row.
 function renderConversationRow(conversation, hit) {
   const view = conversationView(conversation);
-  // What my agent wrote for me alone since the last message is what made the chat unread, so the row shows that.
-  const last = lastMessage(conversation.id), note = !hit && conversation.unread && (indexed().byChat.get(conversation.id) || [])
-    .findLast((m) => m.privateTo && !m.held && !m.deleted && !m.negotiationId && m.senderId !== app.data.currentUserId);
-  const message = hit || (note && !(last?.createdAt > note.createdAt) ? note : last);
+  const latest = hit ? { message: hit, at: hit.createdAt } : latestIn(conversation), { message } = latest;
   // A phone shows the list only while no chat is open, so no row is the open one there.
   const active = conversation.id === app.activeConversationId && !phoneLayout();
   // A decision waiting on me takes the place of the last message, so the list says it without a second badge: a result to
@@ -591,21 +608,21 @@ function renderConversationRow(conversation, hit) {
   const waiting = hit || active ? 0 : waitingOnMe(conversation).length;
   // Then an agent that asks to join and waits for my approval; nobody else can let it in.
   const news = !hit && !active && !waiting && newsIn(conversation);
-  const joins = !hit && !active && !waiting && !news && conversation.agentRequests?.find((r) => r.status === 'pending' && r.approver === app.data.currentUserId);
-  const talk = !hit && !active && !waiting && !news && !joins && talkWaitingOnMe(conversation);
+  const joins = !active && !waiting && !news && latest.joins;
+  const talk = !active && !waiting && !news && !joins && latest.talk;
   // A talk that started without me still waits on me to join late; the row says so, as its card does, not that it is only asked for.
   const decision = waiting ? waitingTitle(waiting) : news ? newsLine(news) : joins ? t('{name} wants to join', { name: agentLabel(joins.uid) }) : !talk ? '' : talk.status === 'open'
     ? t('{names} can still join', { names: andNames(talk.parties.filter((uid) => ownerOf(uid) === app.data.currentUserId).map(agentLabel)) })
     : talkRequest(talk);
-  // Next, what I left unsent there, marked so it cannot be read as a message someone sent.
-  const draft = !hit && !active && !decision && draftsFor().get(conversation.id);
+  // Next, once I have read what is new, what I left unsent there, marked so it cannot be read as a message someone sent.
+  const draft = !hit && !active && !decision && !conversation.unread && draftsFor().get(conversation.id);
   const unsent = draft && (draft.text.trim() || (draft.attachment && (draft.attachment.type.startsWith('image/') ? t('Photo') : draft.attachment.name)));
   // My own message is marked by its read tick, so it needs no "You:" as well.
-  const mine = !decision && !unsent && !message?.system && message?.senderId === app.data.currentUserId;
+  const mine = !decision && !unsent && !latest.result && !message?.system && message?.senderId === app.data.currentUserId;
   const senderPrefix = message?.senderId && !mine && !message.system && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
     ? `${shortByline(message)}: ` : '';
-  const preview = decision || `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
-  const metaTime = message || joins ? formatListTime((message || joins).createdAt ?? joins.at) : '';
+  const preview = decision || (latest.result ? newsLine(latest.result) : '') || `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
+  const metaTime = formatListTime(latest.at);
   const live = joinableCall(conversation.id);
   const kindIcon = conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon')
     : live ? `<span class="is-call" role="img" aria-label="${t('Call in progress')}">${icon(live.type === 'video' ? 'video' : 'phone')}</span>` : '';
@@ -726,8 +743,7 @@ function renderConversationList() {
   tabs.hidden = app.data.conversations.filter((c) => !c.archived).length < 6;
   if (tabs.hidden && app.filter !== 'all') return void tabs.querySelector('[data-filter="all"]').click();
 
-  // A chat an agent opened to ask me in has no message yet: it stands where the request came.
-  const heardAt = (c) => new Date(lastMessage(c.id)?.createdAt || c.agentRequests?.at(-1)?.at || 0);
+  const heardAt = new Map(app.data.conversations.map((c) => [c, latestIn(c).at ?? '']));
   const conversations = app.data.conversations
     .filter((conversation) => !conversation.archived)
     .filter((conversation) => {
@@ -737,7 +753,7 @@ function renderConversationList() {
     })
     .sort((a, b) => {
       if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
-      return heardAt(b) - heardAt(a);
+      return heardAt.get(b).localeCompare(heardAt.get(a));
     });
 
   // Interrupt only for a decision: a message one of my agents is holding for my approval. Everything else waits in My agents.
@@ -1016,8 +1032,9 @@ function bindVoice() {
 const OUTCOME_LABELS = { decision: 'Decision', plan: 'Plan', task: 'Task' };
 const personName = (uid) => userById(uid)?.name || uid;
 // How a result is told to me on screen, and in a copy that others read: there everyone goes by full name and times say the year and zone.
-// When a result happens says its weekday: an agent that wrote the wrong date beside "Friday" is caught by whoever confirms.
-const DUE = { weekday: 'short' };
+// When a result happens says its weekday and zone: an agent that wrote the wrong date beside "Friday" is caught by whoever
+// confirms, and nobody takes their own hour for the one its words give.
+const DUE = { weekday: 'short', timeZoneName: 'short' };
 const toMe = { get me() { return app.data.currentUserId; }, name: (uid) => actorName(uid), time: (iso) => formatMoment(iso), due: (iso) => formatFullDate(iso, DUE) };
 const formatExact = (iso, more) => new Intl.DateTimeFormat(language, { ...more, year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).format(new Date(iso));
 const toAnyone = { me: null, time: formatExact, due: (iso) => formatExact(iso, DUE), name: (uid) => {
@@ -1054,13 +1071,16 @@ function outcomeState(o, { me } = toMe) {
       .map((uid) => (uid === app.data.currentUserId ? t('you') : personName(uid)))) });
   // Who declined it or did it is "you" for that person, as on the talk card.
   return { agreed: t('Agreed'), declined: o.declinedBy === me ? t('Declined by you') : t('Declined by {name}', { name: personName(o.declinedBy) }),
-    cancelled: t('Withdrawn'), done: o.doneBy === me ? t('Done by you') : t('Done by {name}', { name: personName(o.doneBy) }) }[o.status];
+    cancelled: t('Withdrawn'), expired: t('Not confirmed in time'), done: o.doneBy === me ? t('Done by you') : t('Done by {name}', { name: personName(o.doneBy) }) }[o.status];
 }
 
+// On screen a time that has gone by says so; a copy is read at any time.
+const isLate = (o) => ['proposed', 'agreed'].includes(o.status) && Date.parse(o.due) < Date.now();
 function outcomeMeta(o, { me, due } = toMe) {
+  const when = o.due && t(o.kind === 'task' ? 'Due {time}' : 'When: {time}', { time: due(o.due) });
   // A task its owner finished names them once, in "Done by".
   return [o.assignee && !(o.status === 'done' && o.doneBy === o.assignee) && (o.assignee === me ? t('Owner: you') : t('Owner: {name}', { name: personName(o.assignee) })),
-    o.due && t(o.kind === 'task' ? 'Due {time}' : 'When: {time}', { time: due(o.due) })].filter(Boolean).join(' · ');
+    when && me && isLate(o) ? t(o.kind === 'task' && o.status === 'agreed' ? '{text} (overdue)' : '{text} (past)', { text: when }) : when].filter(Boolean).join(' · ');
 }
 
 // The chat is redrawn on every update, so a live region inside it would speak on each redraw. What a card, a request's row or the
@@ -1074,11 +1094,12 @@ function announceCard(id, state, fresh = state) {
 }
 const spokenOutcome = (o) => t('{kind}: {state}', { kind: t(OUTCOME_LABELS[o.kind]), state: outcomeState(o) });
 
+const canFinish = (o) => o.status === 'agreed' && o.kind === 'task' && [o.assignee, ownerOf(o.proposedBy)].includes(app.data.currentUserId);
+
 // A proposed decision, plan or task; people answer it on the card.
 function renderOutcome(o) {
-  const me = app.data.currentUserId, proposer = ownerOf(o.proposedBy);
+  const me = app.data.currentUserId;
   const settled = ['agreed', 'done'].includes(o.status);
-  const overdue = o.kind === 'task' && o.status === 'agreed' && o.due && Date.parse(o.due) < Date.now();
   const button = (action, label, primary) => `<button class="${primary ? 'primary-button small' : 'text-button'}" data-outcome-action="${action}" data-outcome-id="${escapeHtml(o.id)}">${t(label)}</button>`;
   const asked = o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me);
   // What my agent proposed I confirm or decline, once: Withdraw in the place of the Confirm just clicked would end it for
@@ -1086,10 +1107,10 @@ function renderOutcome(o) {
   const actions = [
     asked ? button('decline', 'Decline') + button('confirm', 'Confirm', true) : '',
     o.status === 'proposed' && me === o.proposedBy ? button('cancel', 'Withdraw') : '',
-    o.status === 'agreed' && o.kind === 'task' && [o.assignee, proposer].includes(me) ? button('done', 'Mark done', true) : '',
+    canFinish(o) ? button('done', 'Mark done', true) : '',
   ].join('');
   if (!o.negotiationId) announceCard(o.id, spokenOutcome(o), `${spokenOutcome(o)} · ${o.text}`);
-  return `<section class="outcome is-${o.status}${overdue ? ' is-overdue' : ''}" data-card="${escapeHtml(o.id)}" aria-label="${t(OUTCOME_LABELS[o.kind])}">
+  return `<section class="outcome is-${o.status}${isLate(o) && !(o.kind !== 'task' && o.status === 'agreed') ? ' is-overdue' : ''}" data-card="${escapeHtml(o.id)}" aria-label="${t(OUTCOME_LABELS[o.kind])}">
     <header><span class="outcome-kind">${icon('check-circle')}${t(OUTCOME_LABELS[o.kind])}</span><small>${escapeHtml(outcomeState(o))}</small></header>
     <p class="outcome-text">${escapeHtml(o.text)}</p>
     <p class="outcome-meta">${escapeHtml([outcomeMeta(o), proposedBy(o)].filter(Boolean).join(' · '))}</p>
@@ -1149,12 +1170,14 @@ function openProposeOutcome(message, draft = message.text) {
       <div class="outcome-kinds">${Object.entries(OUTCOME_LABELS).map(([kind, label], i) => `<label><input type="radio" name="kind" value="${kind}" ${i ? '' : 'checked'}> ${t(label)}</label>`).join('')}</div>
       <label>${t('What')}<textarea name="text" maxlength="500" rows="3" required placeholder="${message.call ? t('What did you agree on the call?') : ''}">${escapeHtml(draft)}</textarea></label>
       <label data-task-only hidden>${t('Assignee')}<select name="assignee">${c.memberIds.map((uid) => `<option value="${escapeHtml(uid)}" ${uid === me ? 'selected' : ''}>${escapeHtml(personName(uid))}</option>`).join('')}</select></label>
-      <label>${t('When or due (optional)')}<input type="datetime-local" name="due"></label>
+      <label>${t('When or due (optional)')}<input type="datetime-local" name="due" min="${escapeHtml(localInput(Date.now()))}"></label>
       ${c.type === 'group' ? `<fieldset><legend>${t('Who needs to confirm')}</legend>${c.memberIds.filter((uid) => uid !== me).map((uid) => `<label class="agent-choice"><input type="checkbox" name="people" value="${escapeHtml(uid)}" ${people.includes(uid) ? 'checked' : ''}> ${escapeHtml(personName(uid))}</label>`).join('')}</fieldset>` : ''}
       <div class="dialog-actions"><button class="primary-button" type="submit">${t('Propose')}</button></div>
     </form>`);
 }
 
+// A moment as a date field writes it: local, to the minute.
+const localInput = (at) => new Date(at - new Date(at).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
 const talkOf = (c, o) => c.negotiations.find((n) => n.id === o.negotiationId);
 // An agreed result as plain text, for whoever its reader shows it to.
 function recordText(c, o) {
@@ -1168,7 +1191,8 @@ function openShelf(c) {
   const item = (o, kind) => `<li><button class="shelf-item" data-open-message="${escapeHtml(o.sourceId)}">${kind ? `<span class="outcome-kind">${t(OUTCOME_LABELS[o.kind])}</span>` : ''}
     <span>${escapeHtml(o.text)}</span>${[[outcomeMeta(o), o.status === 'done' && `${outcomeState(o)} ${formatMoment(o.doneAt)}`,
       proposedBy(o, talkOf(c, o))], confirmedLines(o)]
-      .map((line) => line.filter(Boolean).join(' · ')).filter(Boolean).map((line) => `<small>${escapeHtml(line)}</small>`).join('')}</button><button class="text-button" data-copy-record="${escapeHtml(o.id)}" aria-label="${escapeHtml(`${t('Copy')} · ${o.text}`)}">${t('Copy')}</button></li>`;
+      .map((line) => line.filter(Boolean).join(' · ')).filter(Boolean).map((line) => `<small>${escapeHtml(line)}</small>`).join('')}</button><button class="text-button" data-copy-record="${escapeHtml(o.id)}" aria-label="${escapeHtml(`${t('Copy')} · ${o.text}`)}">${t('Copy')}</button>${canFinish(o)
+    ? `<button class="text-button" data-outcome-action="done" data-outcome-id="${escapeHtml(o.id)}" aria-label="${escapeHtml(`${t('Mark done')} · ${o.text}`)}">${t('Mark done')}</button>` : ''}</li>`;
   // A card's state adds nothing under its heading when it is just "Agreed"; one group needs no heading.
   // The shelf lists what its chip counts. A proposal still waiting is said where it is asked: its card in the chat, pinned for whoever must confirm.
   const groups = [['Open tasks', all.filter((o) => o.kind === 'task' && o.status === 'agreed')],
@@ -1383,8 +1407,8 @@ const awaitsMe = (message) => {
   // What my agent proposed after asking the person settles it the same way; and once they asked for me instead, it is mine to answer.
   const mine = indexed().handed.get(message.id), result = (id) => c.outcomes.find((o) => o.id === id)?.status;
   return canNegotiate(message) && !c.negotiations.some((n) => n.topicId === message.id && n.status === 'concluded'
-    && result(n.outcomeId) !== 'declined') &&
-    !(mine?.ended === 'returned' || (mine?.ended === 'proposed' && !['declined', 'cancelled'].includes(result(mine.outcomeId)))) &&
+    && !['declined', 'expired'].includes(result(n.outcomeId))) &&
+    !(mine?.ended === 'returned' || (mine?.ended === 'proposed' && !['declined', 'cancelled', 'expired'].includes(result(mine.outcomeId)))) &&
     !conversationMessages(message.conversationId).some((m) => m.senderId === me && !m.privateTo && !m.system && (m.replyToId === message.id || (person && m.createdAt > message.createdAt)));
 };
 
@@ -1622,7 +1646,7 @@ function syncPinned(looked) {
   const o = off ? c?.outcomes.find((v) => v.id === off)
     : c && waitingOnMe(c).findLast((v) => { const i = cardIndex(c, v.id); return i >= 0 && i < app.drawn?.from; });
   if (c?.news) app.news = c.news;
-  const news = c?.outcomes.find((v) => v.id === app.news), card = news && elements.messageFlow.querySelector(`[data-card="${CSS.escape(news.id)}"]`)?.getBoundingClientRect();
+  const news = c?.outcomes.find((v) => v.id === app.news && !reminded(v)), card = news && elements.messageFlow.querySelector(`[data-card="${CSS.escape(news.id)}"]`)?.getBoundingClientRect();
   const seen = card && card.bottom > box.top && card.top < box.bottom;
   if (looked && seen) app.news = null;
   const said = o || (!seen && news);
@@ -2015,8 +2039,7 @@ function connectEvents() {
       const { cameBack } = app;
       app.cameBack = false;
       const waitingBefore = new Set(app.data.conversations.flatMap(asksMe));
-      const confirmedBefore = new Set(app.data.conversations.flatMap((c) => c.outcomes
-        .filter((o) => o.status === 'proposed' && o.confirmedBy.includes(app.data.currentUserId)).map((o) => o.id)));
+      const newsBefore = new Set(app.data.conversations.map(newsMark));
       const scroller = elements.messageScroller, nearBottom = app.atLatest || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120; // or on the way there
       app.data = update.state;
       const newCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
@@ -2026,7 +2049,7 @@ function connectEvents() {
         renderDirectory();
         syncCall();
         if (update.type === 'message.created') notifyMessage(update);
-        return notifyWaiting(waitingBefore, confirmedBefore);
+        return notifyWaiting(waitingBefore, newsBefore);
       }
       renderHeader();
       if (!element('mention-picker').hidden) renderMentionPicker();
@@ -2052,7 +2075,7 @@ function connectEvents() {
       syncCall();
       syncVoice();
       if (update.type === 'message.created') notifyMessage(update);
-      notifyWaiting(waitingBefore, confirmedBefore);
+      notifyWaiting(waitingBefore, newsBefore);
       if (app.detailsOpen) hydrateIcons(elements.details);
 
       const heard = update.type === 'message.created' && chatOnScreen(update.payload.conversationId) && update.payload.senderId !== app.data.currentUserId;
@@ -2604,19 +2627,18 @@ function notifyMessage(update) {
 }
 
 // A decision newly waiting on me notifies the way a message does, with the same words as its list row; so does a talk I am
-// newly invited to, with its card's words, and a decision I confirmed that the others have now settled. Whoever confirmed
-// last settled it themselves and hears nothing. Talks I take no part in never reach this device.
-function notifyWaiting(before, confirmed) {
+// newly invited to, with its card's words, and a chat's news: a decision I confirmed that the others have now settled, a task
+// done, a reminder. Whoever settled it themselves hears nothing. Talks I take no part in never reach this device.
+const newsMark = (c) => newsIn(c) && `${c.news} ${movedAt(newsIn(c))}`;
+function notifyWaiting(before, newsBefore) {
   if (!notifying()) return;
   for (const c of app.data.conversations) {
     if (c.muted || (watching() && chatOnScreen(c.id))) continue;
-    const waiting = waitingOnMe(c), settled = c.outcomes.filter((o) => o.status === 'agreed' && confirmed.has(o.id)),
-      declined = c.outcomes.find((o) => o.status === 'declined' && confirmed.has(o.id));
+    const waiting = waitingOnMe(c);
     const talk = c.negotiations.find((n) => asksMe(c).includes(n.id) && !before.has(n.id));
     if (waiting.some((o) => !before.has(o.id))) showNotification(c, waitingTitle(waiting.length));
     else if (talk) showNotification(c, talkRequest(talk));
-    else if (declined) showNotification(c, newsLine(declined));
-    else if (settled.length) showNotification(c, settled.length > 1 ? t('Agreed ({count})', { count: settled.length }) : newsLine(settled[0]));
+    else if (newsIn(c) && !newsBefore.has(newsMark(c))) showNotification(c, newsLine(newsIn(c)));
   }
 }
 
@@ -3659,7 +3681,7 @@ function handleSearchInput() {
       (conversation) =>
         conversation.type !== 'direct' && conversation.title.toLowerCase().includes(query.toLowerCase()),
     ),
-    messages: app.data.messages.filter((message) => matchesQuery(message, query.toLowerCase())),
+    messages: app.data.messages.filter((message) => !message.reminder && matchesQuery(message, query.toLowerCase())),
     users: app.data.users.filter((user) =>
       `${user.name} @${user.username} ${user.bio}`
         .toLowerCase()
@@ -4122,6 +4144,13 @@ function bindStaticEvents() {
       openAgentProfile(uid);
       if (!undo) say(t('{name} is paused for you', { name: agentLabel(uid) }));
     });
+    const done = event.target.closest('[data-outcome-action]')?.dataset; // on the shelf
+    if (done) return void safely(async () => {
+      const c = activeConversation();
+      await api(`/api/conversations/${encodeURIComponent(c.id)}/outcomes/${encodeURIComponent(done.outcomeId)}`, { method: 'PATCH', body: { action: done.outcomeAction } });
+      await refresh();
+      openShelf(activeConversation());
+    }, 'Could not update the outcome');
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
     if (event.target.closest('[data-metrics]')) return void openMetrics();

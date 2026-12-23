@@ -698,7 +698,7 @@ test('outcomes are agreed only when every required person confirms; tasks have w
   const respond = (client, oid, action) => client(`${path}/${oid}`, 'PATCH', { action });
   for (const body of [{ kind: 'vote', text: 'x' }, { kind: 'plan', text: 'x', assignee: 'leo' }, { kind: 'task', text: 'x' }, { kind: 'task', text: 'x', assignee: 'sora' },
     { kind: 'decision', text: 'x', sourceId: 'missing' }, { kind: 'decision', text: '' }, { kind: 'decision', text: 'x', people: ['ava'] },
-    { kind: 'plan', text: 'x', due: 'soon' }]) {
+    { kind: 'plan', text: 'x', due: 'soon' }, { kind: 'plan', text: 'x', due: new Date(Date.now() - 365 * 864e5).toISOString() }]) {
     assert.equal((await propose(ava, body)).status, 400, JSON.stringify(body));
   }
 
@@ -709,7 +709,7 @@ test('outcomes are agreed only when every required person confirms; tasks have w
   assert.equal((await respond(noah, decision.id, 'confirm')).status, 409);
   assert.equal((await (await respond(mia, decision.id, 'confirm')).json()).outcome.status, 'agreed');
 
-  const plan = (await (await propose(ava, { kind: 'plan', text: 'Review on Friday', due: '2026-12-11T14:00:00Z' })).json()).outcome;
+  const plan = (await (await propose(ava, { kind: 'plan', text: 'Review on Friday', due: new Date(Date.now() + 864e5).toISOString() })).json()).outcome;
   assert.deepEqual(plan.required, ['ava', 'noah']);
   assert.equal((await respond(noah, plan.id, 'decline')).status, 200);
   assert.equal((await respond(ava, plan.id, 'cancel')).status, 409);
@@ -756,14 +756,42 @@ test('each event on sync keeps the state it reported, so a later confirm does no
     [['proposed', ['ava']], ['proposed', ['ava', 'noah']], ['agreed', ['ava', 'noah', 'mia']]]);
 });
 
+test('time passes over results: a reminder, a task done and a plan nobody settled reach whom they concern', async () => {
+  const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-studio'), DAY = 864e5;
+  const as = (uid, run) => store.requestUser.run(uid, run), news = () => Object.fromEntries(['ava', 'mia', 'noah'].map((uid) => [uid, store.chatPrefs(c, uid).news]));
+  const read = async () => { for (const uid of ['ava', 'mia', 'noah']) await as(uid, () => store.updateConversation(c.id, { read: true })); };
+  const propose = (body) => as('ava', () => store.proposeOutcome(c.id, { sourceId: 'm-studio-1', people: ['mia', 'noah'], ...body }));
+  const task = await propose({ kind: 'task', text: 'Send the deck', assignee: 'mia', due: new Date(Date.now() + DAY).toISOString() });
+  for (const uid of ['mia', 'noah']) await as(uid, () => store.respondOutcome(c.id, task.id, { action: 'confirm' }));
+  await read();
+  await store.remindDue(Date.now() + DAY + 1000);
+  assert.deepEqual(news(), { ava: undefined, mia: task.id, noah: undefined });
+  assert.equal(as('mia', () => store.search('Send the deck')).messages.length, 0); // the task is found, not the note about it
+  await read();
+  await as('mia', () => store.respondOutcome(c.id, task.id, { action: 'done' }));
+  assert.deepEqual(news(), { ava: task.id, mia: undefined, noah: task.id });
+  await read();
+  // Nobody is asked for a plan that is over: a day after its time it ends, and whoever had confirmed is told.
+  const plan = await propose({ kind: 'plan', text: 'Dinner', due: new Date(Date.now() + 60_000).toISOString() });
+  await as('noah', () => store.respondOutcome(c.id, plan.id, { action: 'confirm' }));
+  await read();
+  const now = (o) => c.outcomes.find((v) => v.id === o.id).status;
+  await store.remindDue(Date.now() + DAY);
+  assert.equal(now(plan), 'proposed');
+  await store.remindDue(Date.now() + DAY + 120_000);
+  assert.equal(now(plan), 'expired');
+  assert.deepEqual(news(), { ava: plan.id, mia: undefined, noah: plan.id });
+  await assert.rejects(as('mia', () => store.respondOutcome(c.id, plan.id, { action: 'confirm' })), { status: 409 });
+});
+
 test('the shelf answers "is this done?" from agreed outcomes and open tasks', async () => {
   const store = new Store({ demoReplies: false }), c = store.state.conversations.find((v) => v.id === 'chat-mia');
   assert.match(shelfText(store.state, c), /Nothing has been proposed/);
   const source = store.state.messages.find((m) => m.conversationId === c.id).id;
-  const task = await store.proposeOutcome(c.id, { kind: 'task', text: 'Send the deck', sourceId: source, assignee: 'mia', due: '2026-01-01T09:00:00Z' });
+  const due = new Date(Date.now() - 3_600_000).toISOString(), task = await store.proposeOutcome(c.id, { kind: 'task', text: 'Send the deck', sourceId: source, assignee: 'mia', due });
   assert.match(shelfText(store.state, c), /Waiting for confirmation: 1/);
   await store.requestUser.run('mia', () => store.respondOutcome(c.id, task.id, { action: 'confirm' }));
-  assert.match(shelfText(store.state, c), /Open tasks: Mia Laurent: "Send the deck", due 2026-01-01 09:00 UTC \(overdue\)/);
+  assert.match(shelfText(store.state, c), new RegExp(`Open tasks: Mia Laurent: "Send the deck", due ${due.slice(0, 16).replace('T', ' ')} UTC \\(overdue\\)`));
 });
 
 test('a busy availability note lets the delegate answer while the owner is online, and lapses at its end', async (t) => {

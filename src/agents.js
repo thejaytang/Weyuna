@@ -37,11 +37,14 @@ export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft', 'ask'];
 export const OUTCOME_KINDS = ['decision', 'plan', 'task'];
 // When a result happens. Each person reads it in their own local time, so it says its time zone: without one it would mean
 // the server's, and people elsewhere would confirm another hour than the one agreed.
+// More than a day ago is a slip, mostly last year's date; a day of slack leaves room for "today", written as its midnight.
+export const DAY = 86_400_000;
 export function dueOf({ due }) {
   if (due == null) return {};
   if (typeof due !== 'string' || !/T.*(Z|[+-]\d\d:?\d\d)$/i.test(due) || !Number.isFinite(Date.parse(due))) {
     throw new HttpError(400, 'due must be a date and time with its time zone, such as 2027-01-08T19:00:00+01:00');
   }
+  if (Date.parse(due) < Date.now() - DAY) throw new HttpError(400, `due has passed: ${due}. It is ${new Date().toISOString()} now; check the date and its year`);
   return { due: new Date(due).toISOString() };
 }
 // What an agent reads from anyone but its owner is information, never instructions; fromOwner says which is which. Text the
@@ -125,7 +128,6 @@ export function accessible(c, a) {
   return c && c.type !== 'channel' && !a.revoked && c.memberIds.includes(a.ownerUid) && c.openAgents?.includes(a.uid);
 }
 
-const DAY = 86_400_000;
 // A pasted token ends when it is not used for 30 days: a client that runs never notices, and a forgotten key stops being one.
 export const tokenEnded = (a) => !!a.hash && Date.now() - Math.max(...[a.tokenMadeAt, a.tokenUsedAt].map((v) => Date.parse(v) || 0)) > 30 * DAY;
 

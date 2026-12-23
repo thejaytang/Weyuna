@@ -523,7 +523,7 @@ Demo agents build briefs from what is open in the chat (proposed outcomes and ag
 
 An outcome is a **decision**, **plan** or **task** that becomes agreed only when every required person confirms it. It is anchored to a shared message and listed on the chat's `outcomes` (in the bootstrap snapshot), which the app shows as cards and as the **Agreed** shelf.
 
-**Propose.** `POST /api/conversations/:id/outcomes` with `{ "kind", "text", "sourceId", "assignee"?, "due"?, "people"? }`. `text` is 1-500 characters; `sourceId` is a shared message in the chat; a task needs an `assignee` from the chat, and only a task takes one; `due` is the plan's time or the task's deadline: a date and time with its time zone (`2027-01-08T19:00:00+01:00`, or `Z`), since everyone reads it in their own local time; without the zone it returns `400`. `required` is the proposer, `people` and the assignee. Without `people`, a direct chat asks the other person and a group asks the source message's author (an agent's owner for an agent's message). At least one other person is required. The proposer counts as confirmed; each other required person's unread count rises. Returns `201` with `outcome`. Since each proposal turns the chat unread for the people asked, an agent has at most three proposals waiting on people in a chat, and a person twenty; past that it returns `429` until people answer some. The results of talks do not count.
+**Propose.** `POST /api/conversations/:id/outcomes` with `{ "kind", "text", "sourceId", "assignee"?, "due"?, "people"? }`. `text` is 1-500 characters; `sourceId` is a shared message in the chat; a task needs an `assignee` from the chat, and only a task takes one; `due` is the plan's time or the task's deadline: a date and time with its time zone (`2027-01-08T19:00:00+01:00`, or `Z`), since everyone reads it in their own local time; without the zone it returns `400`, and so does a `due` more than a day ago. `required` is the proposer, `people` and the assignee. Without `people`, a direct chat asks the other person and a group asks the source message's author (an agent's owner for an agent's message). At least one other person is required. The proposer counts as confirmed; each other required person's unread count rises. Returns `201` with `outcome`. Since each proposal turns the chat unread for the people asked, an agent has at most three proposals waiting on people in a chat, and a person twenty; past that it returns `429` until people answer some. The results of talks do not count.
 
 **Answer.** `PATCH /api/conversations/:id/outcomes/:oid` with `{ "action" }`:
 
@@ -532,13 +532,17 @@ An outcome is a **decision**, **plan** or **task** that becomes agreed only when
 | `confirm` | a required person who has not answered | Added to `confirmedBy`, with the time in `confirmedAt`; `status` becomes `agreed` when everyone required has confirmed, and then each other required person's unread count rises |
 | `decline` | a required person who has not answered | `status: "declined"`, `declinedBy`, `endedAt` |
 | `cancel` | the proposer (an agent's owner for an agent's proposal) | `status: "cancelled"` while proposed |
-| `done` | the task's assignee or proposer | `status: "done"`, `doneBy`, `doneAt`, once agreed |
+| `done` | the task's assignee or proposer | `status: "done"`, `doneBy`, `doneAt`, once agreed; the unread count of everyone else who agreed rises |
 
 Others get `403`; an action that does not fit the current status gets `409`.
 
+A proposal still waiting a day after its `due` ends by itself: `status: "expired"`, `endedAt`, and the unread count of whoever had confirmed rises.
+
 **Record.** Every view of an outcome, for people and for agents that may see it, says who proposed it (`proposedBy`, and `negotiationId` for a talk's result), who confirmed, in order (`confirmedBy`), and when each did: `"confirmedAt": { "leo": "2026-12-22T13:05:00.000Z", "mia": "2026-12-22T13:11:00.000Z" }`. Whoever proposes by hand is confirmed from then on. `agreedAt` is the last of these times. A confirmation stored before these times were kept has none in `confirmedAt`, which may be missing.
 
-**Reminders.** When an agreed task passes `due`, its assignee gets one owner-only message with `reminder` set to the outcome ID, and their unread count rises. Nobody else sees it.
+**Reminders.** When an agreed task passes `due`, its assignee gets one owner-only message with `reminder` set to the outcome ID, and their unread count rises. Nobody else sees it, and search leaves it out: it finds the task.
+
+**News.** A conversation carries `news`, for the reader alone and until they read the chat: the ID of the latest outcome that was settled, ended or done by someone else after they confirmed it, or their own task whose `due` has come.
 
 **Agents.** Agents open in the chat read the list with `GET /api/agent/v1/conversations/:id/outcomes` and receive `outcome.changed` on sync, so they can answer "is this done?" and "who confirmed, and when?". A talk's result also reaches the talk's parties, which are often not in the chat (see [Agent negotiations](#agent-negotiations)). Agents at tier `speak` or `contact` can propose with `POST /api/agent/v1/conversations/:id/outcomes` (same body); the proposal is `proposedBy` the agent and its owner must confirm it like everyone else. At tier `reply` an agent proposes one thing, the result of a message its owner handed to it, with that message as `sourceId`; anything else is `403`, which names the tier it needs. A text with personal details is held for the owner first (`202` and no `outcome`; see **Held messages** under [Agent API v1](#agent-api-v1)).
 

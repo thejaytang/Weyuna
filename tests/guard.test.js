@@ -155,7 +155,7 @@ test('what is held when its talk ends can no longer be sent, and a result withou
 
 test('an outcome an agent proposes passes through the hold: no card exists until its owner sends it, one such proposal at a time', async (t) => {
   const f = await fixture(t), { muse } = f;
-  const body = { kind: 'plan', text: `Dinner at ${ADDRESS} on Friday at 19:00.`, sourceId: 'm-trip-ask', people: ['mia'], due: '2027-01-08T19:00:00.000Z' };
+  const body = { kind: 'plan', text: `Dinner at ${ADDRESS} on Friday at 19:00.`, sourceId: 'm-trip-ask', people: ['mia'], due: '2099-01-09T19:00:00.000Z' };
   const proposed = await muse.api('/conversations/chat-trip/outcomes', 'POST', body);
   assert.deepEqual([proposed.status, proposed.held, proposed.outcome, proposed.message.held.reason, proposed.message.held.proposes.kind], [202, true, undefined, 'a street address', 'plan']);
   assert.match(proposed.notice, /do not send it again/);
@@ -169,7 +169,7 @@ test('an outcome an agent proposes passes through the hold: no card exists until
   assert.deepEqual([mine.privateTo, mine.replyToId, mine.senderId], ['leo', 'm-trip-ask', 'leo/muse']);
   assert.equal((await f.leo(`/messages/${proposed.message.id}/held`, 'POST', { action: 'send' })).status, 200);
   const o = (await f.mia('/bootstrap')).conversations.find((c) => c.id === 'chat-trip').outcomes.find((v) => v.text.includes('Baker'));
-  assert.deepEqual([o.kind, o.proposedBy, o.required, o.confirmedBy, o.due, o.status], ['plan', 'leo/muse', ['leo', 'mia'], [], '2027-01-08T19:00:00.000Z', 'proposed']);
+  assert.deepEqual([o.kind, o.proposedBy, o.required, o.confirmedBy, o.due, o.status], ['plan', 'leo/muse', ['leo', 'mia'], [], '2099-01-09T19:00:00.000Z', 'proposed']);
   // The MCP tool answers a held proposal in the same shape.
   const viaTool = await muse.tool('propose_outcome', { chatId: 'chat-trip', kind: 'decision', text: `Call ${PHONE} to book.`, sourceId: 'm-trip-ask', people: ['mia'] });
   assert.deepEqual([viaTool.held, viaTool.outcome, viaTool.message.held.proposes.kind], [true, undefined, 'decision']);
