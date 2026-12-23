@@ -278,7 +278,7 @@ export const zh = {
   // The chat: its head, whose words they are, and what stands behind the three dots.
   'Chat info': '聊天信息', Mute: '消息免打扰', Pin: '置顶聊天', 'Hide this chat': '不显示该聊天', 'Our plans': '说好的事', 'Say hi': '打个招呼吧', 'typing…': '对方正在输入…', 'New messages from here': '以下是新消息',
   'Take back this message?': '撤回这条消息？', 'Nobody will see it any more.': '大家都看不到了。', 'You took back a message': '你撤回了一条消息', '{name} took back a message': '{name} 撤回了一条消息', 'Your AI': '你的 AI',
-  "{name}'s AI": '{name} 的 AI', "{name}'s AI ({agent}): {text}": '{name} 的 AI（{agent}）：{text}', "{agent} is {name}'s agent, an AI assistant.": '{agent} 是 {name} 的 Agent，一个 AI 助手。', '{agent} wrote this. The others see the AI mark too.': '这条是 {agent} 写的。别人也看得到“AI”。',
+  "{name}'s AI": '{name} 的 AI', "{name}'s AI ({agent}): {text}": '{name} 的 AI（{agent}）：{text}', "{agent} is {name}'s agent, an AI assistant.": '{agent} 是 {name} 的 Agent，一个 AI 助手。', '{agent} wrote this. The others see the AI mark too.': '这条是 {agent} 写的。别人也看得到“AI”。', 'You were away, so it answered first. The others see the AI mark too.': '你不在，它先替你回的。别人也看得到“AI”。', 'Do not answer for me again': '以后别替我回', 'It no longer answers while you are away.': '以后你不在，它不再替你回。',
   'It wrote this, and {name} read it before it was sent.': '这条是它写的，{name} 看过才发。', '{name} lets it answer while away, and did not see this first.': '{name} 不在时让它先回，没有先看过这条。',
   'It wrote this, and {name} did not see it first.': '这条是它写的，{name} 没有先看过。',
   "{name} knows that you want to talk in person. Until {name} writes here, no agent of {name}'s speaks to you.": '已经告诉 {name}，你想找本人。{name} 自己回你之前，{name} 的 Agent 不在这里跟你说话。',

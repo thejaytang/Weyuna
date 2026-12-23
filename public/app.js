@@ -3485,9 +3485,12 @@ function openMark(id) {
   if (!who?.via) return;
   const agent = who.via, title = `<h2>AI · ${escapeHtml(agent)}</h2>`;
   if (who.mine && (v?.own || m.privateTo)) return openDialog(`${title}<p>${escapeHtml(t('This is from {agent}, your agent. Only you see it.', { agent }))}</p>`);
-  if (who.mine) return openDialog(`${title}<p>${escapeHtml(t('{agent} wrote this. The others see the AI mark too.', { agent }))}</p>
+  const stands = who.delegated && app.data.delegate === uid; // it still answers while I am away
+  if (who.mine) return openDialog(`${title}<p>${escapeHtml(who.delegated ? t('You were away, so it answered first. The others see the AI mark too.') : t('{agent} wrote this. The others see the AI mark too.', { agent }))}</p>
+    ${who.delegated && !stands ? `<p class="dialog-subtitle">${t('It no longer answers while you are away.')}</p>` : ''}
     ${!o ? `<button class="cell is-act" type="button" data-take-back="${escapeHtml(id)}">${t('Take back')}</button>`
-      : o.status === 'proposed' ? `<button class="cell is-act" type="button" data-call-off="${escapeHtml(id)}">${t('Call it off')}</button>` : ''}`);
+      : o.status === 'proposed' ? `<button class="cell is-act" type="button" data-call-off="${escapeHtml(id)}">${t('Call it off')}</button>` : ''}
+    ${stands ? `<button class="cell is-act" type="button" data-stand-down="${escapeHtml(uid)}">${t('Do not answer for me again')}</button>` : ''}`, () => openMark(id));
   const name = firstName(personName(ownerOf(uid))), chat = escapeHtml(m.conversationId);
   const asked = app.data.agentBlocks.find((h) => h.chatId === m.conversationId && ownerOf(h.uid) === ownerOf(uid));
   const seen = m.releasedBy ? 'It wrote this, and {name} read it before it was sent.' : who.delegated ? '{name} lets it answer while away, and did not see this first.' : 'It wrote this, and {name} did not see it first.';
@@ -4593,6 +4596,12 @@ function bindStaticEvents() {
     if (unblock) return void letReachMe(unblock);
     const back = event.target.closest('[data-take-back]');
     if (back) return askToDeleteMessage(back.dataset.takeBack);
+    const standIn = event.target.closest('[data-stand-down]')?.dataset.standDown;
+    if (standIn) return void safely(async () => {
+      await api('/api/agents', { method: 'POST', body: { uid: standIn, action: 'undelegate' } });
+      await refresh();
+      say(t('It no longer answers while you are away.'));
+    });
     const askOwner = event.target.closest('[data-ask-owner]');
     if (askOwner) return void safely(async () => {
       const { askOwner: uid, chat } = askOwner.dataset, undo = askOwner.hasAttribute('data-undo');
