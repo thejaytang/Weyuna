@@ -988,12 +988,16 @@ function openVoice() {
     state: renderVoiceState,
     heard: (text, final) => { if (final) voiceAsk(text); else { v.you = text; renderVoiceCaptions(); } },
     level: (x) => screen.style.setProperty('--level', x.toFixed(3)),
-    error: (code) => voiceNotice({ 'mic-blocked': 'The microphone is blocked. Allow it in your browser, or type instead.',
+    error: (code) => voiceNotice({ 'mic-blocked': micBlocked(),
       network: 'Speech recognition is unavailable right now. Type instead.' }[code]),
   } });
   if (!v.session.canListen) voiceNotice('Voice input is not available in this browser. Type instead.');
   v.session.start();
 }
+
+// Over plain http, as on a phone that opened the demo over Wi-Fi, no browser gives a microphone and there is nothing to allow.
+const micBlocked = (text = 'The microphone is blocked. Allow it in your browser, or type instead.') => (isSecureContext ? text
+  : 'The microphone needs a secure address: HTTPS, or localhost on this computer.');
 
 function voiceNotice(text) {
   const v = app.voice;
@@ -3587,7 +3591,7 @@ async function startRecording() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch {
-    return showToast('The microphone is blocked. Allow it in your browser, or type instead.', 'error');
+    return showToast(micBlocked(), 'error');
   } finally {
     app.openingMicrophone = false;
   }
@@ -3707,7 +3711,7 @@ async function enterCall(call) {
   try {
     local = await navigator.mediaDevices.getUserMedia({ audio: true, video: call.type === 'video' });
   } catch {
-    showToast('The microphone or camera is blocked. Allow them in your browser, then call again.', 'error');
+    showToast(micBlocked('The microphone or camera is blocked. Allow them in your browser, then call again.'), 'error');
     return false;
   } finally {
     app.enteringCall = false;

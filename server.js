@@ -1,5 +1,7 @@
+import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { networkInterfaces } from 'node:os';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { Readable, pipeline } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -653,11 +655,13 @@ export async function createApp(options = {}) {
           if (!local(request)) return sendJson(response, 200, { people: null });
           return sendJson(response, 200, { people: demoPeople().map((uid) => ({ uid, name: store.state.users.find((u) => u.id === uid)?.name ?? uid })) });
         }
-        if (url.pathname === '/api/demo-login' && request.method === 'GET') {
-          const uid = url.searchParams.get('as') ?? demoAutoLogin;
-          if (!local(request) || !demoPeople().includes(uid)) throw new HttpError(404, 'Not found');
+        // A phone on the same Wi-Fi is not this computer: it signs in with the address `npm run demo:phone` prints, and nothing else of the demo is open to it.
+        const phone = demo && options.phoneCode && url.pathname === `/api/phone/${options.phoneCode}`;
+        if ((phone || url.pathname === '/api/demo-login') && request.method === 'GET') {
+          const uid = phone ? 'mia' : url.searchParams.get('as') ?? demoAutoLogin;
+          if (!(phone || local(request)) || !demoPeople().includes(uid)) throw new HttpError(404, 'Not found');
           // The demo keeps the language of the window it is tried in, whoever you switch to.
-          const lang = url.searchParams.get('lang');
+          const lang = phone ? /^zh/i.test(request.headers['accept-language'] ?? '') && 'zh-CN' : url.searchParams.get('lang');
           if (['en', 'zh-CN'].includes(lang) && (store.setting(uid, 'language') ?? 'en') !== lang) {
             await store.requestUser.run(uid, () => store.updateSettings({ language: lang }));
           }
@@ -747,16 +751,23 @@ export async function createApp(options = {}) {
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 if (isMain) {
   const port = Number(process.env.PORT || 3000);
-  const host = process.env.HOST || '127.0.0.1';
+  const phoneCode = process.argv.includes('--phone') && randomBytes(5).toString('hex'); // short enough to type
+  const host = process.env.HOST || (phoneCode ? '0.0.0.0' : '127.0.0.1');
   const directory = resolve(process.env.WEYUNA_DATA_DIR || join(root, 'data'));
   const server = await createApp({ dataFile: join(directory, 'weyuna-state.json'),
-    demo: process.argv.includes('--demo'), demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL, log: console.log });
+    demo: process.argv.includes('--demo'), phoneCode, demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL, log: console.log });
   server.listen(port, host, async () => {
     await mkdir(directory, { recursive: true, mode: 0o700 });
     for (const [uid, key] of Object.entries(server.loginKeys)) {
       await writeFile(join(directory, `${uid}-${server.address().port}.key`), key, { mode: 0o600 });
     }
-    console.log(`Weyuna is available at ${process.env.WEYUNA_PUBLIC_URL || `http://${host}:${port}`}`);
+    console.log(`Weyuna is available at ${process.env.WEYUNA_PUBLIC_URL || `http://${phoneCode ? '127.0.0.1' : host}:${port}`}`);
+    if (phoneCode) {
+      for (const v of Object.values(networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal)) {
+        console.log(`On a phone on the same Wi-Fi, as Mia: http://${v.address}:${port}/api/phone/${phoneCode}`);
+      }
+      console.log('Whoever has that address is Mia in this demo until you stop it. Use it only on a network you trust.');
+    }
     if (process.argv.includes('--demo')) console.log('Demo mode: choose a person on the sign-in screen. Settings can switch people, open the other person in a second window, or reset the demo.');
     else console.log(`Choose your local sign-in file in ${directory} (ava-${server.address().port}.key or mia-${server.address().port}.key).`);
   });

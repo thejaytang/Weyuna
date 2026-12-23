@@ -187,6 +187,7 @@ export const zh = {
   'Listening…': '正在听…', 'Thinking…': '正在思考…', 'Speaking · tap to interrupt': '正在说 · 轻点打断', 'Type your question': '输入你的问题',
   'Microphone off': '麦克风已关闭', '{uid} has not answered yet. The answer will appear in the chat.': '{uid} 还没有回答，回答稍后会出现在聊天里。',
   'Install Weyuna': '安装 Weyuna', 'Install': '安装', 'Weyuna is installed': 'Weyuna 已安装',
+  'The microphone needs a secure address: HTTPS, or localhost on this computer.': '麦克风需要安全地址：HTTPS，或本机的 localhost。',
   'Installing needs a secure address: HTTPS, or localhost on this computer.': '安装需要安全地址：HTTPS，或本机的 localhost。',
   'Its own window and icon, with unread counts on the icon.': '独立的窗口和图标，未读数显示在图标上。',
   'Tap Share, then Add to Home Screen.': '点“分享”，再选“添加到主屏幕”。',

@@ -39,10 +39,13 @@ Open `http://127.0.0.1:3000` and choose **Continue as Ava Chen** or **Continue a
 
 **Settings > Demo** reopens the guide, switches person, opens the other person in a **Second window** (on `localhost` instead of `127.0.0.1`, so both stay signed in in one browser), shows the product metrics and **Every device**, and resets the demo data. Demo mode serves only a browser on the same computer; do not use it on a server other people can reach.
 
+**On a real phone.** `npm run demo:phone` does the same and also prints an address for a phone on the same Wi-Fi, which opens the app there as Mia, beside the computer. Whoever has the address is Mia until you stop the server, so use it on a network you trust. This is plain HTTP: chats and agents work; calls, voice, notifications and installing need HTTPS ([DEPLOY.md](./docs/DEPLOY.md)).
+
 Without demo mode, `npm start` writes `ava-3000.key` and `mia-3000.key` to the directory it prints; choose one on the sign-in screen. The keys change when the server restarts. `WEYUNA_DEMO_AUTO_LOGIN=ava` also turns on demo mode, and `/api/demo-login` then signs in as that person.
 
 ```bash
 npm run dev                                   # restart on file changes
+npm run demo:phone                            # the demo, and a phone on the same Wi-Fi
 PORT=3091 WEYUNA_DATA_DIR=data/preview npm start
 sudo deploy/install.sh https://<vm-name>.<tailnet>.ts.net   # a Linux VM, see docs/DEPLOY.md
 ```

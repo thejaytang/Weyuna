@@ -50,6 +50,7 @@ These endpoints are available when the server runs with `--demo` (`npm run demo`
 
 - `GET /api/demo` returns `{ "people": [{ "uid": "ava", "name": "Ava Chen" }, ...] }`, or `{ "people": null }` outside demo mode. No sign-in is needed.
 - `GET /api/demo-login?as=mia` signs this browser in as that person, ends its previous session, and redirects to `/`. Without `as`, it uses `WEYUNA_DEMO_AUTO_LOGIN`. Other values answer 404. `&lang=en` or `&lang=zh-CN` also sets that person's language, so the demo stays in the language of the window it is tried in. The first `&lang=zh-CN` also puts the demo's own chats and scripted agents in Chinese, until a reset from an English window.
+- `GET /api/phone/<code>` exists only under `npm run demo:phone`, which prints it: a phone on the same network signs in as Mia, in Chinese if that is its language. Nothing else of the demo is open to it.
 - `POST /api/demo/three-way` (signed in) starts the demo guide's three-way talk: `leo/muse` asks Mia and Sora in **Alpine Weekend** who brings what, and Sora gets the agent `sora/kit`. From then on Sora is a person in the demo: she appears in `GET /api/demo`, can be signed in as, and approves, declines and confirms herself. Running it again does not ask again.
 - `POST /api/demo/reset` (signed in) restores the seed data for everyone. Created agents, their tokens and connected assistants are removed, and Sora is simulated again, which signs her windows out. Every open window receives a fresh state event.
 
