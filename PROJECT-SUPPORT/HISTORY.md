@@ -407,6 +407,7 @@ Each round finds the largest redundancy or fault, makes the smallest change, che
 | 396 | A new product plan: what Weyuna is and for whom first, what stays, what goes, five next steps with checks, the first trial. Milestones and the reasons for earlier decisions moved to `PROJECT-SUPPORT/MILESTONES.md`. | | |
 | 397 | The page for one person alone: a switch lets the viewer's own Claude play the agents and the friends, through the tools any agent has, with what each agent knows about its owner open to change. What cannot work on the page (invitations, connecting an agent, installing, the demo's own controls) is no longer offered there. The owner's decision to try Weyuna alone first is recorded. | `tests/page-cast.test.js` | |
 | 398 | The page can start over on a phone too, and from the switch's own dialog, so that what an agent knows can be changed and the same request handed over again. | | |
+| 399 | The card, your agent's chat and the demo's three scenes word for word (`docs/CARD_AND_CHAT.md`). The plan begins with the owner alone, and an agent that answers comes before what it brings back. | | |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
