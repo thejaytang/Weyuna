@@ -1265,9 +1265,10 @@ function renderMessage(message, previousMessage) {
         <button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>
       </div>`;
   // Where the box already answers the request ("Answer Mia's dots..."), "is asking you" and Answer myself would only repeat it,
-  // so the row keeps just the other way out. Connecting an assistant is offered, never pushed.
+  // so the row keeps just the other way out. Only beside the offer to hand it off is an answer "myself"; to anyone else it is a
+  // reply. Connecting an assistant is offered, never pushed.
   const answer = () => (composerAnswers(c) === message ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
-        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>`);
+        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t(handing ? 'Answer myself' : 'Reply')}</button>`);
   // A person's own request gets only the way to my agent: answering it myself is just replying. Past my three hand-offs in
   // this chat the server would refuse one more, so the offer steps aside and answering myself stays. The same for a request
   // whose talk I declined or left: that talk may still go on unseen by me, and the server names such requests in my view of the chat.
@@ -1276,13 +1277,13 @@ function renderMessage(message, previousMessage) {
   const missed = c.missed?.find((v) => v.topicId === message.id);
   const without = missed && t(missed.settled ? 'Settled without {name}' : 'The agents finished without {name}', { name: agentLabel(missed.uid) });
   if (missed) announceCard(`missed ${message.id}`, without);
-  const offer = !waits || c.leftRequests?.includes(message.id) ? ''
-    : ownedAgents().length ? (handoffsUsed(c) < 3 && !keepsMineAway(ownerOf(message.senderId), c.id, handoffAgent(message)) ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent(message)) }))}</button>` : '')
-    : who.role ? `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>` : '';
+  const asked = handedQuestion(c), open = waits && !c.leftRequests?.includes(message.id), own = ownedAgents().length;
+  const handing = open && own && asked?.ask !== message && handoffsUsed(c) < 3 && !keepsMineAway(ownerOf(message.senderId), c.id, handoffAgent(message));
+  const offer = handing ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent(message)) }))}</button>`
+    : open && !own && who.role ? `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>` : '';
   // Handed to my agent with a person who has none: the request says who has it and offers the way back, as a talk's card does.
-  // What the agent then asks reaches that person as any agent's request does (the box in a direct chat, Answer myself in a
+  // What the agent then asks reaches that person as any agent's request does (the box in a direct chat, Reply in a
   // group); their other way out is the person who handed it off, since nobody has to connect an agent to be asked.
-  const asked = handedQuestion(c);
   const handoff = message.handedTo && ownerOf(message.handedTo) === app.data.currentUserId
     ? `${icon('users')}<span>${escapeHtml(t('Handed to {name}', { name: agentLabel(message.handedTo) }))}</span>
         <button class="text-button" data-message-action="take-back" data-message-id="${id}">${t('Stop and take over')}</button>`
