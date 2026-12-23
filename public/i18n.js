@@ -50,7 +50,7 @@ export const zh = {
   None: '无',
   Files: '文件',
   Pinned: '已置顶', Muted: '已静音', '{count} unread': '{count} 条未读',
-  'Chat hidden': '已隐藏',
+  'This chat could not be opened': '这个聊天打不开', 'Chat hidden': '已隐藏',
   Direct: '私聊', Group: '群聊', 'Create group': '创建群聊', 'Group created': '群聊已创建',
   Name: '名字', 'Group name': '群聊名称', Description: '简介', 'What is this chat for?': '简单介绍一下',
   'Choose people': '选择联系人',

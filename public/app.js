@@ -2058,7 +2058,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   localStorage.setItem('weyuna.activeConversation', conversationId);
   if (!here) noticeNew(conversation);
   conversation.archived = false;
-  renderAll({ scroll: !(here && element('new-line')) });
+  if (!drawOpened({ scroll: !(here && element('new-line')) })) return showToast('This chat could not be opened', 'error');
   if (!here) requestAnimationFrame(showNew);
   resizeComposer(); // now that the box is on screen, it can be measured
   // On a phone the list goes away, with the row that had focus.
@@ -2109,7 +2109,7 @@ async function loadState() {
   app.activeConversationId = (chats.find((c) => c.id === saved) ?? chats.find((c) => c.pinned) ?? chats[0])?.id ?? null;
   if (app.activeConversationId !== before) restoreBox(draftsFor().get(app.activeConversationId));
   takeDraft();
-  renderAll({ scroll: true });
+  drawOpened({ scroll: true });
   dropArrived();
 }
 
@@ -2299,14 +2299,30 @@ async function updateActiveConversation(patch) {
 async function archiveActiveConversation() {
   const id = app.activeConversationId;
   if (!await updateActiveConversation({ archived: true })) return;
-  if (id === app.activeConversationId) {
-    stopRecording();
-    app.activeConversationId = null;
-    localStorage.removeItem('weyuna.activeConversation');
-    renderAll();
-    closeChat();
-  }
+  if (id === app.activeConversationId) leaveChat();
   showToast('Chat hidden');
+}
+
+// No chat is open then: the list stands there, now and at the next start.
+function leaveChat() {
+  stopRecording();
+  app.activeConversationId = null;
+  localStorage.removeItem('weyuna.activeConversation');
+  renderAll();
+  closeChat();
+}
+
+// A chat with something in it that cannot be drawn is left again, so that it keeps nobody from the others: the app opens in the chat
+// it was left in, and would never open again.
+function drawOpened(options) {
+  try {
+    renderAll(options);
+    return true;
+  } catch (error) {
+    console.error('This chat could not be opened', error);
+    leaveChat();
+    return false;
+  }
 }
 
 // The system back button or gesture (Android, iOS swipe, the browser's back) closes what is on top:
