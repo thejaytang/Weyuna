@@ -7,7 +7,7 @@ import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { Readable, pipeline } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
-import { Store, HttpError } from './src/store.js';
+import { Store, HttpError, JUST_IN } from './src/store.js';
 import { meetFriends, seed, speakChinese } from './src/demo.js';
 import { INLINE, MAX_FILE, MAX_PHOTO } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
@@ -581,7 +581,7 @@ export async function createApp(options = {}) {
       if (!uid) throw new HttpError(401, 'Invalid local sign-in key');
       links.delete(body.link);
       if (store.state.friends && !store.state.friends.told) await meetFriends(store, body);
-      await comeIn(uid, body.device, saved && { file: true });
+      await comeIn(uid, body.device, { link: !!body.link, ...(saved && { file: true }) });
       return { uid };
     }],
     // Whose link it is, and who is in on this browser until they tap there: `last` says that it is the only one that person is in on.
@@ -629,8 +629,9 @@ export async function createApp(options = {}) {
     // From afar, since it may be in wrong hands. So it comes back with nothing that was made there: not with a link, nor with an address
     // for an app or a yes to one that is still open, nor with the sign-in file. Signing out on the spot (logout) leaves them all: one may
     // just have made the link for the other phone.
-    ['DELETE', '/api/devices/:id', 200, 0, async ({ id, session: { uid } }) => {
+    ['DELETE', '/api/devices/:id', 200, 0, async ({ id, session: { uid, device } }) => {
       if (!store.state.devices.some((d) => d.id === id && d.uid === uid)) throw new HttpError(404, 'Not found');
+      if (store.elders(device).some((d) => d.id === id)) throw new HttpError(403, JUST_IN);
       endDevice(id);
       for (const made of [links, store.ways, store.oauthCodes]) for (const [key, v] of made ?? []) if ((v.uid ?? v.agentUid).split('/')[0] === uid) made.delete(key);
       await store.dropDevice(id, true);

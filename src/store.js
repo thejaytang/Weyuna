@@ -25,6 +25,7 @@ const LEFT_TALK = 'You declined, left or did not join the talk about this reques
 // A hand-off that would put an agent across from someone who keeps it away (see keptAway in src/agents.js): to that agent's
 // owner, and to the person who keeps it away.
 const ASKED_FOR_YOU = 'They asked for you in person, or blocked your agent, so it cannot take this. Answer it yourself.';
+export const JUST_IN = 'Whoever came in by a link can sign others out and save a sign-in file after a day.';
 const KEPT_AWAY = 'You asked for the owner of this agent in person, or blocked it, so it takes no talk with yours. Undo that on its profile first.';
 
 function clone(value) {
@@ -528,7 +529,7 @@ export class Store {
         ...(a.ownerUid === uid ? { mayShare: a.mayShare || '', connections: connectionsOf(s, a.uid), onDuty: this.homes.get(a.uid)?.about } : {}),
       })),
       delegate: s.delegates[uid] || null,
-      devices: s.devices.filter((d) => d.uid === uid).map(({ id, name, at, seen = at, file }) => ({ id, name, at, seen, ...(file && { file }) })),
+      devices: s.devices.filter((d) => d.uid === uid).map(({ id, name, at, seen = at, link, file }) => ({ id, name, at, seen, ...(link && { link }), ...(file && { file }) })),
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
       messages: messages.map((m) => this.humanMessage(m, uid, answers.get(m.id))),
       calls: s.calls.filter((v) => chats.has(v.conversationId)), settings: this.preferences(uid) };
@@ -1859,6 +1860,7 @@ export class Store {
   }
   // It ends together with the device that has it (dropDevice): the one it was saved on, or that came in with it.
   async newKey(uid = this.viewer, device) {
+    if (this.elders(device).length) throw new HttpError(403, JUST_IN);
     const key = secret();
     await this.commit('device.changed', (s) => {
       s.users.find((u) => u.id === uid).keyHash = digest(key);
@@ -1881,6 +1883,13 @@ export class Store {
   deviceSeen(id) {
     const device = this.state.devices.find((d) => d.id === id);
     if (device) device.seen = new Date().toISOString();
+  }
+  // Whoever opened a link that was not meant for them must not put its owner out for good before they read that somebody came in. So for
+  // a day what came in by a link cannot sign out these: all that did not come in by one after it. While there are any it saves no
+  // sign-in file either, which would end the one they have.
+  elders(id) {
+    const { devices } = this.state, mine = devices.find((d) => d.id === id);
+    return mine?.link && Date.parse(mine.at) > Date.now() - DAY ? devices.filter((d) => d.uid === mine.uid && d !== mine && !(d.link && d.at > mine.at)) : [];
   }
   async dropDevice(id, withFile) {
     const device = this.state.devices.find((d) => d.id === id);

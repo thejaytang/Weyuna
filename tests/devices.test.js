@@ -169,3 +169,34 @@ test('a device signed out from afar comes back with nothing that was made or sav
   await laptop('/logout', 'POST');
   assert.deepEqual([await comes({ key: kept }), await comes({ link: next })], [200, 200]);
 });
+
+test('whoever came in by a link puts nobody out for a day but those who did so after them, and saves no file; and can be put out at once', async (t) => {
+  const f = await fixture(t), laptop = f.browser(), wrong = f.browser(), phone = f.browser(), tablet = f.browser();
+  await f.browser()('/login', 'POST', { key: keys.ava });
+  await laptop('/login', 'POST', { key: keys.mia, device: 'laptop' });
+  const enter = async (browser, device) => { // each a moment after the one before
+    await new Promise((done) => setTimeout(done, 2));
+    return browser('/login', 'POST', { link: (await laptop('/devices/link', 'POST')).body.url.split('=')[1], device });
+  };
+  await enter(wrong, 'wrong');
+  await enter(phone, 'phone');
+  const end = async (by, name) => (await by(`/devices/${f.server.store.state.devices.find((d) => d.name === name).id}`, 'DELETE')).status;
+  assert.deepEqual([await end(wrong, 'laptop'), (await wrong('/key', 'POST')).status, await end(phone, 'wrong')], [403, 403, 403]);
+  assert.deepEqual([await end(wrong, 'phone'), await end(laptop, 'wrong'), await laptop.me()], [200, 200, 'mia']);
+
+  // A file brings in without such a limit, and what came in with it is not theirs to end.
+  const { key } = (await laptop('/key', 'POST')).body;
+  await enter(wrong, 'wrong');
+  await phone('/login', 'POST', { key, device: 'phone' });
+  assert.deepEqual([await end(wrong, 'phone'), await end(phone, 'wrong')], [403, 200]);
+  // It ends after a day, and at once when nobody is left who could be put out.
+  await enter(wrong, 'wrong');
+  await enter(tablet, 'tablet');
+  await phone('/logout', 'POST');
+  assert.equal((await wrong('/key', 'POST')).status, 403);
+  await laptop('/logout', 'POST');
+  assert.equal((await wrong('/key', 'POST')).status, 200);
+  const later = Date.now() + 86_400_001;
+  t.mock.method(Date, 'now', () => later);
+  assert.deepEqual([await end(tablet, 'wrong'), (await tablet('/key', 'POST')).status], [200, 200]);
+});
