@@ -24,13 +24,13 @@ export async function browsers() {
 const freePort = () => new Promise((done) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 
 /** The state of the evening before it begins: who is there, which agents, what was said. */
-function evening(lang, { agents = { mia: ['dots'] }, said = [], open = {} } = {}) {
+function evening(lang, { agents = { mia: ['dots'] }, said = [], open = {} } = {}, begins = Date.now()) {
   const settings = { theme: 'light', sound: true, demoReplies: false, language: lang === 'zh' ? 'zh-CN' : 'en' };
-  const now = new Date().toISOString(), people = ['mia', 'leo', 'sora', 'ava'], name = (uid) => say(lang, uid);
+  const now = new Date(begins).toISOString(), people = ['mia', 'leo', 'sora', 'ava'], name = (uid) => say(lang, uid);
   const own = Object.entries(agents).flatMap(([uid, list]) => list.map((a) => `${uid}/${a}`));
   const chat = (id, type, title, memberIds, more = {}) => ({ id, type, title, memberIds, pinned: false, muted: false, archived: false, unread: 0, lastSeq: 0, openAgents: open[id] ?? own.filter((uid) => memberIds.includes(uid.split('/')[0])), reads: Object.fromEntries(memberIds.map((u) => [u, 0])), preferences: Object.fromEntries(memberIds.map((u) => [u, { pinned: false, muted: false, archived: false, unread: 0, mentions: 0 }])), ...more });
   const chats = [chat('stall', 'group', name('stall'), people, { ownerUid: 'mia', allowDelegatedReplies: false, avatar: name('stall').slice(0, 2), color: '#5f76e8' }), ...['leo', 'sora', 'ava'].map((u) => chat(u, 'direct', 'x', ['mia', u]))];
-  const messages = said.map(([chatId, senderId, text, minutesAgo, more]) => { const c = chats.find((v) => v.id === chatId); c.lastSeq += 1; for (const u of c.memberIds) c.reads[u] = c.lastSeq; return { id: randomUUID(), conversationId: chatId, senderId, text, replyToId: null, mentions: [], attachments: [], reactions: [], delivery: {}, createdAt: new Date(Date.now() - minutesAgo * 60_000).toISOString(), seq: c.lastSeq, ...more }; });
+  const messages = said.map(([chatId, senderId, text, minutesAgo, more]) => { const c = chats.find((v) => v.id === chatId); c.lastSeq += 1; for (const u of c.memberIds) c.reads[u] = c.lastSeq; return { id: randomUUID(), conversationId: chatId, senderId, text, replyToId: null, mentions: [], attachments: [], reactions: [], delivery: {}, createdAt: new Date(begins - minutesAgo * 60_000).toISOString(), seq: c.lastSeq, ...more }; });
   return {
     version: 1, currentUserId: 'mia', conversations: chats, messages, calls: [], invites: [], agentJournal: [], agentCursor: 0, updatedAt: now,
     users: people.map((id, i) => ({ id, name: name(id), username: `${id}-stall`, bio: '', avatar: [...name(id)][0], color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1'][i], keyHash: digest(`key-${id}`), joinedAt: '2026-11-01T09:00:00.000Z' })),
@@ -48,12 +48,13 @@ globalThis.Date = class extends Real { constructor(...given) { if (given.length)
 globalThis.setInterval = (act, ms, ...more) => every(act, Math.min(ms, 300), ...more);`;
 
 /** A server of its own on a folder of its own. */
-async function startServer(state) {
+async function startServer(state, ahead) {
   const dir = mkdtempSync(join(tmpdir(), 'weyuna-walk-')), port = await freePort(), base = `http://127.0.0.1:${port}`;
   mkdirSync(join(dir, 'files')); writeFileSync(join(dir, 'weyuna-state.json'), JSON.stringify(state));
   const server = { base, dir, log: '', agents: state.agents };
   server.start = async () => {
     server.child = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(CLOCK)}`, join(ROOT, 'server.js')], { cwd: ROOT, env: { ...process.env, PORT: String(port), WEYUNA_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    if (ahead) server.child.send(ahead);
     for (const stream of [server.child.stdout, server.child.stderr]) stream.on('data', (d) => { server.log += d; });
     for (let i = 0; i < 200; i += 1) { try { if ((await fetch(`${base}/api/health`)).ok) return; } catch { /* not yet */ } await sleep(30); }
     throw new Error(`The server did not start: ${server.log}`);
@@ -135,11 +136,13 @@ export function must(condition, otherwise) { if (!condition) throw new Error(oth
 
 /** Plays one walk in one setting: `lang` zh or en, on a phone or a computer. Answers what went wrong, or null. */
 export async function play(walk, { browser, devices, lang, phone, pictures }) {
-  const server = await startServer(evening(lang, walk.evening?.(lang) ?? {})), notes = [], pageErrors = [];
+  // A walk with a clock begins today at that hour, whatever the hour is here.
+  const begins = walk.clock ? new Date().setHours(walk.clock, 0, 0, 0) : Date.now();
+  const server = await startServer(evening(lang, walk.evening?.(lang) ?? {}, begins), begins - Date.now()), notes = [], pageErrors = [];
   // Somebody's own phone or computer, signed in as that person.
   const contexts = [], at = async (uid, own = {}) => {
     const context = await browser.newContext({ ...(phone ? devices['Pixel 7'] : { viewport: { width: 1280, height: 800 } }), locale: lang === 'zh' ? 'zh-CN' : 'en-US', permissions: ['clipboard-read', 'clipboard-write'], ...own });
-    contexts.push(context); if (walk.clock) await context.clock.install(); await context.addInitScript((key) => { if (!localStorage.getItem('weyuna.key')) localStorage.setItem('weyuna.key', key); }, `key-${uid}`);
+    contexts.push(context); if (walk.clock) await context.clock.install({ time: begins }); await context.addInitScript((key) => { if (!localStorage.getItem('weyuna.key')) localStorage.setItem('weyuna.key', key); }, `key-${uid}`);
     const page = await context.newPage(); page.setDefaultTimeout(6000); page.on('pageerror', (e) => pageErrors.push(e.message));
     return new Me(page, lang, phone);
   };
