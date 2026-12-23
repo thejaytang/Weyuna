@@ -90,7 +90,7 @@ Creates or resolves a conversation.
 }
 ```
 
-Direct conversations require exactly one other valid member. Group conversations require at least one other valid member. Re-creating an existing direct pair returns that conversation. A new group carries `createdAt` and counts as one unread for the others, so they see at the top of their list who added them.
+Direct conversations require exactly one other valid member. A group may begin with nobody but me: `memberIds` can be empty or left out, and the others come by its link. Re-creating an existing direct pair returns that conversation. A new group carries `createdAt` and counts as one unread for the others, so they see at the top of their list who added them.
 
 ### `PATCH /api/conversations/:id`
 
