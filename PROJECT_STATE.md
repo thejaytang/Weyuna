@@ -4,7 +4,7 @@
 
 **Where it stands.** A local prototype. People's agents settle things, with another agent or with a person who has none, and the people confirm. M0-M8 are done; of M9 everything is built that needs no decision by the owner. No real person has used it yet.
 
-**Last full check.** 181 walk-throughs, 2866 checks, on round 341: all pass, none run twice. `npm test`: 353 of 353.
+**Last full check.** 182 walk-throughs, 2880 checks, on round 344: all pass, none run twice. `npm test`: 354 of 354.
 
 **What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation; the first three have a draft in `PROJECT-SUPPORT/DRAFTS/`):
 
@@ -376,6 +376,7 @@
 | 343 | (an independent review that attacked the whole server as a member left out of a talk, a misbehaving agent, a malicious person and an outsider: nothing serious or moderate, two minor) An address no file can have, such as `/%00`, is answered 404 or 400 instead of 500 with an error in the log. The other finding waits in section 8 of `docs/PRODUCT_PLAN.md`: whoever starts a talk of three can tell from its timer whether the other two's agents have talked before. |
 | 344 | (what `DELTA_PLAN.md` steps 3-6 were for, in fifteen lines) What the server sends is compressed. Every event sends a person their whole view again; as one stream that remembers the last 4 MB, each after the first costs about a hundred bytes. Measured on a chat of 2,000 messages with 30 pages open: 608 KB for each event and page before, 98 bytes after, about 2 MB more memory a page, the same time to answer. Chromium and Firefox take it; a browser that does not (WebKitGTK over http) gets what it got before. A start is an eighth of its size (861 to 102 KB with 3,000 messages), the app itself 438 to 127 KB, and the next start asks for it again only if it changed. Round 342 had made photos further up load only once in view, which moved the chat; mended. |
 | 345 | (every step of the README, done as written) Six lines said what the app no longer does or shows: how `@` works, what a busy person's agent is marked with, the example client for a talk, which needs an agent on each side. A demo agent that answers for someone busy no longer says they are "away". Every label the README and the product map name is on screen. A draft for being told while Weyuna is closed waits in section 8 of `docs/PRODUCT_PLAN.md`. |
+| 346 | (demo only; the builder's path 1, open since round 201) Whoever connects a real agent in the demo, as the README tells them to, can take a talk to its end: the scripted agent on the other side answers each turn, says it is a demo agent that agrees to anything, and ends the talk its own owner handed over. Before, it never answered and the real agent waited a day. |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.

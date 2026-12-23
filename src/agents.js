@@ -415,17 +415,22 @@ export function participants(store, c, params) {
     mentionable: true, ...(v.type === 'human' ? { status: store.statusOf(v.uid) } : {}) })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
 }
 
+// Whose turn it is, as the people's card says it: turns go round the agents that joined, in order, starting after the first.
+// Once everyone who joined has spoken and someone is still invited, the talk waits for them to join, not for a turn. An owner's
+// UID while something their agent wrote waits for their approval; otherwise the agent whose turn it is.
+export function turnIn(s, n) {
+  if (n.status !== 'open') return null;
+  const speakers = joined(s, n), turns = s.messages.filter((m) => m.negotiationId === n.id && !m.privateTo), last = turns.findLast((m) => !m.deleted)?.senderId;
+  const toJoin = speakers.length < n.parties.length && speakers.every((uid) => turns.some((m) => m.senderId === uid));
+  return awaited(s, n)[0] ?? (toJoin ? null : speakers[(speakers.indexOf(last ?? speakers[0]) + 1) % speakers.length]);
+}
+
 function negotiationView(s, n) {
-  const topic = s.messages.find((m) => m.id === n.topicId), speakers = joined(s, n);
+  const topic = s.messages.find((m) => m.id === n.topicId);
   // A talk stored before requests has no approvals, and everyone in it joined (see joined): say so, not that nobody did.
   const approvedBy = n.approvedBy ?? ownersOf(s, n.parties);
-  // Whose turn it is, as the people's card says it: turns go round the agents that joined, in order, starting after the first.
-  // Once everyone who joined has spoken and someone is still invited, the talk waits for them to join, not for a turn.
-  const turns = s.messages.filter((m) => m.negotiationId === n.id && !m.privateTo), last = turns.findLast((m) => !m.deleted)?.senderId;
-  const toJoin = speakers.length < n.parties.length && speakers.every((uid) => turns.some((m) => m.senderId === uid));
   return { id: n.id, status: n.status, parties: n.parties.map((uid) => actor(s, uid)), startedBy: n.startedBy, approvedBy, ...(Object.keys(n.approveAt ?? {}).length ? { approveAt: n.approveAt } : {}),
-    // An owner's UID while something their agent wrote waits for their approval; otherwise the agent whose turn it is.
-    joined: speakers, waitingFor: n.status !== 'open' ? null : awaited(s, n)[0] ?? (toJoin ? null : speakers[(speakers.indexOf(last ?? speakers[0]) + 1) % speakers.length]),
+    joined: joined(s, n), waitingFor: turnIn(s, n),
     turns: n.turns, turnLimit: TURN_LIMIT, deadline: n.deadline ?? null, summary: n.summary || null, confirmedBy: n.confirmedBy, outcomeId: n.outcomeId ?? null,
     topic: topic ? messageView(s, topic) : null, ...(n.subject ? { subject: n.subject } : {}),
     ...(n.declinedBy ? { declinedBy: n.declinedBy } : {}), ...(n.stoppedBy ? { stoppedBy: n.stoppedBy } : {}), ...(n.concludedBy ? { concludedBy: n.concludedBy } : {}) };
@@ -795,6 +800,15 @@ export function demoNegotiation(s, c, n, mine, others) {
     summary: (owners) => `${and(all.filter((a) => owners.has(a.ownerUid)).map(first))} go with the first option in: "${clip(topic?.text || n.subject || '', 140)}"` };
 }
 
+// What a scripted agent says or settles when its turn comes in a talk with an agent a real app acts as.
+export function demoPartnerTurn(s, c, n, a) {
+  const last = s.messages.findLast((m) => m.negotiationId === n.id && !m.privateTo && !m.deleted && m.senderId !== a.uid), agentsIn = n.parties.map((uid) => s.agents.find((v) => v.uid === uid));
+  if (!last) return { text: demoNegotiation(s, c, n, a, agentsIn.filter((v) => v !== a)).turns[0][1] };
+  const L = wordsFor(s, a.ownerUid), me = first(s, a.ownerUid);
+  if (n.startedBy !== a.ownerUid) return { text: L.works(me) };
+  return { conclude: { kind: 'plan', summary: L.settled(me, first(s, ownerOf(s, last.senderId)), clip(last.text, 140), clip(s.messages.find((m) => m.id === n.topicId)?.text ?? n.subject ?? '', 80)) } };
+}
+
 const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
 
 // Local rules so the assist flow can be tried without a real assistant. Notes cite only messages that exist.
@@ -862,7 +876,8 @@ const ASK = {
     all: (v) => (v.length > 1 ? `${v.slice(0, -1).join(', ')} and ${v.at(-1)}` : v[0]),
     recap: (v, k, o) => `Call with ${v}, ${k} min.${o ? ` Open going in: ${o}.` : ''}`,
     settle: (me, them) => `${me} asked me to settle this with you, ${them}. What would work for you? Tell me in a sentence and I will propose it to you both.`,
-    settled: (me, them, said, asked) => `On "${asked}", ${me} and ${them} go with what ${them} said: "${said}"` },
+    settled: (me, them, said, asked) => `On "${asked}", ${me} and ${them} go with what ${them} said: "${said}"`,
+    works: (me) => `That works for ${me}. I am a demo agent and agree to anything, so end the talk with what you settled.` },
   zh: { draft: (n, d) => `可以这样回复 ${n}：“${d}”`, quiet: '这里还没有别人发言。', latest: (n, t) => `${n} 最近说：“${t}”`,
     needs: (v) => `需要你回应：${v}。`, asked: (n, t) => `${n} 问“${t}”`, open: (v) => `待处理：${v}。`, none: '这里没有待处理的事项。',
     agreed: (k) => `已约定 ${k} 项。`, waiting: '等待确认', due: (n, d) => (d ? `${n}，截止 ${d}` : n), q: (t, x) => `“${t}”（${x}）`, list: '；',
@@ -877,7 +892,8 @@ const ASK = {
     all: (v) => v.join('、'),
     recap: (v, k, o) => `与 ${v} 通话 ${k} 分钟。${o ? `通话前待处理：${o}。` : ''}`,
     settle: (me, them) => `${me} 让我来和你把这件事谈妥，${them}。你觉得怎样合适？用一句话告诉我，我会提出来请你们两位确认。`,
-    settled: (me, them, said, asked) => `关于“${asked}”，${me} 和 ${them} 按 ${them} 说的办：“${said}”` },
+    settled: (me, them, said, asked) => `关于“${asked}”，${me} 和 ${them} 按 ${them} 说的办：“${said}”`,
+    works: (me) => `${me} 可以。我是演示 Agent，什么都会同意，请把谈妥的内容写成结果来结束对话。` },
 };
 
 // A question the owner asked in their own words (voice mode). The demo agent matches a few intents and answers in the question's language.

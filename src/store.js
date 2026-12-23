@@ -6,7 +6,7 @@ import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
 import { withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
-import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoSettled, dueOf, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, replyDelays, requestJoin, sentBack, shelfText, takesPart, tierOf, tokenEnded, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoPartnerTurn, demoSettled, dueOf, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, replyDelays, requestJoin, sentBack, shelfText, takesPart, tierOf, tokenEnded, turnIn, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -453,6 +453,8 @@ export class Store {
     this.ringMs = 30_000; // how long a call nobody answers rings
     this.lastAgentSeen = new Map();
     this.listeners = new Set();
+    this.answering = new Set(); // demo only: talks in which a scripted agent is about to take its turn
+    if (demoReplies) this.subscribe(() => this.demoPartner());
     // How many events have reached everyone, and each person alone, since this server started (see emit).
     this.reached = { all: 0, own: new Map() };
     this.writeQueue = Promise.resolve();
@@ -1559,6 +1561,24 @@ export class Store {
       } catch (e) { if (e.status !== 409) console.error('Demo negotiation:', e); }
     }, this.replyDelay * 2).unref();
     step();
+  }
+
+  // Demo only: a talk with an agent that a real app acts as, tried from either side. The scripted agent answers each turn that
+  // comes to it, and ends the talk its own owner asked for. It looks after every change, so a turn that was held first counts too.
+  demoPartner() {
+    const s = this.state, scripted = (uid) => s.agents.find((a) => a.uid === uid && a.demo && !a.revoked);
+    for (const c of s.conversations) for (const n of c.negotiations || []) {
+      const a = scripted(turnIn(s, n));
+      if (!a || this.answering.has(n.id) || n.parties.every(scripted) || ownersOf(s, n.parties).some((uid) => this.setting(uid, 'demoReplies') === false)) continue;
+      this.answering.add(n.id);
+      setTimeout(async () => {
+        this.answering.delete(n.id);
+        if (turnIn(s, n) !== a.uid || !scripted(a.uid)) return;
+        const { text, conclude } = demoPartnerTurn(s, c, n, a);
+        await (conclude ? concludeNegotiation(this, a, c.id, n.id, conclude) : agentSend(this, a, c, { negotiationId: n.id, text, clientMessageId: `demo:${n.id}:${n.turns}` }))
+          .catch((e) => { if (e.status !== 409) console.error('Demo negotiation:', e); });
+      }, this.replyDelay * 2).unref();
+    }
   }
 
   // Demo only: the guide's three-way step. Leo's agent asks Mia and Sora who brings what, and Sora gets an agent if she has none.

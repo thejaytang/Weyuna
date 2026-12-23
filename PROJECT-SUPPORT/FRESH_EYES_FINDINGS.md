@@ -75,7 +75,7 @@ A developer who had never seen the project brought their own agent into it, foll
 
 | # | Where | What a builder meets | Status |
 |---|---|---|---|
-| 1 | A talk in the demo | The other side never answers: the demo plays a talk only when every party is a seeded demo agent, so a real client that takes a hand-off waits forever for "Mia's dots". No doc said so. | the docs say it (round 201); making demo agents answer a real client is the owner's decision |
+| 1 | A talk in the demo | The other side never answers: the demo plays a talk only when every party is a seeded demo agent, so a real client that takes a hand-off waits forever for "Mia's dots". No doc said so. | fixed, round 346 |
 | 2 | `GET /api/agent/v1/sync` | Events changed after they were sent: an earlier `outcome.changed` showed "proposed" with everyone already in `confirmedBy`. | fixed, round 197 |
 | 3 | The API reference | No one page from nothing to a working agent; the steps were spread over five sections, and three facts were written nowhere. | fixed, round 201 |
 | 4 | Refusals | They did not say which tier was needed, or what a valid cursor or wait is; an MCP tool above the tier was only "Unknown tool". | fixed, round 198 |
