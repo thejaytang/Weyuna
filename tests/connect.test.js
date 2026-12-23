@@ -228,6 +228,20 @@ test('an agent its owner removed stays out, whatever was made before, until they
   assert.equal((await f.post('/mcp', first.access_token)).status, 401);
 });
 
+test('disconnecting an agent ends what could still let one in as it: addresses not used yet, and a yes no app has taken up yet', async (t) => {
+  const f = await fixture(t), tapped = async (name) => f.app(await f.tap('mia', name), COMPANIES[name]);
+  const [used, waiting, unopened, dots] = [await tapped('duet'), await tapped('duet'), await tapped('duet'), await tapped('dots')];
+  await used.exchange((await used.open()).code);
+  const { code } = await waiting.open(), notes = await f.app('/mcp', { name: 'Notes', back: 'https://notes.example/cb' });
+  const { redirect } = await (await f.mia('/api/oauth/decision', 'POST', { query: `${notes.query}`, approve: true, agentUid: 'mia/duet' })).json();
+  assert.equal((await f.mia('/api/agents', 'POST', { action: 'disconnect', uid: 'mia/duet' })).status, 200);
+  assert.deepEqual([(await waiting.exchange(code)).error, (await unopened.open()).status, (await notes.exchange(new URL(redirect).searchParams.get('code'))).error], ['invalid_grant', 410, 'invalid_grant']);
+  assert.deepEqual((await (await f.mia('/api/bootstrap')).json()).agents.find((a) => a.uid === 'mia/duet').connections, []);
+  // The others' stay, and the next tap on this one lets it in again.
+  const again = await tapped('duet');
+  assert.deepEqual([(await dots.exchange((await dots.open()).code)).status, (await again.exchange((await again.open()).code)).status], [200, 200]);
+});
+
 test('addresses are made for a person signed in here, not for another site, and only so many', async (t) => {
   const f = await fixture(t);
   assert.equal((await f.http('/api/connect', { method: 'POST' })).status, 401);

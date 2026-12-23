@@ -207,8 +207,6 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
       if (body.action === 'share') a.mayShare = body.mayShare.trim();
       if (body.action === 'revoke') {
         a.revoked = true;
-        // An address made before, for a tap on this agent, does not bring it back.
-        for (const [key, way] of store.ways ?? []) if (way.uid === a.uid) store.ways.delete(key);
         delete a.hash;
         delete a.tokenUsedAt;
         delete a.lookedAt;
@@ -218,8 +216,12 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
         }
       }
       if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
-      // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
-      if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
+      // Disconnecting ends every assistant connected to this agent over OAuth, and what was made before that would still let one in:
+      // an address for a tap on it, a yes that no app has taken up yet. The agent and its own token stay.
+      if (['disconnect', 'revoke'].includes(body.action)) {
+        if (s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
+        for (const made of [store.ways, store.oauthCodes]) for (const [key, v] of made ?? []) if ([v.uid, v.agentUid].includes(a.uid)) made.delete(key);
+      }
       if (body.action === 'disconnect' && !a.hash) giveBack(a);
       return { uid: a.uid };
     });
@@ -732,7 +734,7 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
 const SENSITIVE = [
   ['an email address', /[\w.+-]+@[\w-]+\.[a-z]{2,}/i],
   ['a password or code', /\b(password|passcode|one-time code|verification code|security code|PIN)\b|密码|验证码/i],
-  ['a street address', /\b\d{1,5}\s+(\w+\s){0,3}(street|st|road|rd|avenue|ave|lane|ln|boulevard|blvd|drive|dr)\b|[路街道]\d+号/i],
+  ['a street address', /\b\d{1,5}\s+(\w+\s){0,3}(street|st|road|rd|avenue|ave|lane|ln|boulevard|blvd|drive|dr)\b|[路街道]\s?\d+\s?号/i],
   ['an account number', /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}\b/],
 ];
 export function sensitive(text) {

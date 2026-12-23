@@ -122,7 +122,7 @@ export class Store {
     simulate(this);
     // How many events have reached everyone, and each person alone, since this server started (see emit).
     this.reached = { all: 0, own: new Map() };
-    this.writeQueue = Promise.resolve();
+    this.writeQueue = this.telling = Promise.resolve();
     this.unsaved = false;
     this.initialized = false;
     // An agent that a program was on duty for when the server stopped has a minute to come back; then its script goes on.
@@ -531,11 +531,14 @@ export class Store {
   // whole save and never part of one. As for attachments (src/files.js), whatever has the temporary name is removed first
   // and the write only makes a new file, so a link left there is never followed. It is flushed to the disk before the
   // rename: after a power cut the name must not point at a file whose bytes never arrived.
+  // What changes while a save is being written goes out with the next one, all of it together: a save is the whole state as text,
+  // and a hundred of those waiting for their turn can take all the memory there is.
   async persist() {
-    if (!this.dataFile) return;
+    if (!this.dataFile || this.nextSave) return this.nextSave;
     const file = this.dataFile, tmp = `${file}.tmp`;
-    const payload = `${JSON.stringify(this.state, null, 2)}\n`;
-    const save = this.writeQueue.then(async () => {
+    const save = this.nextSave = this.writeQueue.then(async () => {
+      this.nextSave = null;
+      const payload = `${JSON.stringify(this.state, null, 2)}\n`;
       await mkdir(dirname(file), { recursive: true, mode: 0o700 });
       await rm(tmp, { force: true, recursive: true });
       await writeFile(tmp, payload, { encoding: 'utf8', mode: 0o600, flag: 'wx', flush: true });
@@ -578,6 +581,9 @@ export class Store {
     try {
       await this.persist();
     } finally {
+      // Telling makes a snapshot for each person concerned. Changes that shared a save are told one by one, with a look in between
+      // at what else came in, so that nobody else waits for all of them.
+      await (this.telling = this.telling.then(() => new Promise((next) => setImmediate(next))));
       if (changes.length === 1) this.emit(changes[0].type, changes[0].payload, to);
       else this.emit('batch', { changes }, to);
     }
@@ -1332,7 +1338,8 @@ export class Store {
 
   // A goal: I wake one of my agents and say what it should get done, about a message here or none. Only that agent and I read it.
   // What it can do alone it answers in private. On what a person wrote it may also ask them in the chat (`with`), whether or not
-  // they have an agent; with an agent that wrote the message it talks, at once if that one's owner put it to work on this.
+  // they have an agent; with an agent that wrote the message it talks, at once if that one's owner put it to work on this and it
+  // was not taken out of the chat since.
   async giveGoal(id, input) {
     const c = this.getConversation(id), s = this.state, me = this.viewer, a = s.agents.find((v) => v.uid === input.agentUid && v.ownerUid === me);
     if (!a || !accessible(c, a)) throw new HttpError(400, 'Choose one of your agents that is open in this chat');
@@ -1352,12 +1359,13 @@ export class Store {
       if (first?.assist.kind === 'goal' && !first.assist.ended && !first.assist.negotiationId) this.endHandOff(first, 'continued');
       return this.request(c, a, assist, text, before?.id);
     };
-    // Nobody to ask when the answer is for me alone, about my own words or the chat's record, nor someone who left, or who wants me and not my agent.
-    if (alone || !by || by === me || !c.memberIds.includes(by) || theirs?.revoked || keptAway(s, by, a, c) || sentBack(s, topic, a) ||
-        (theirs && (keptAway(s, me, theirs, c) || this.liveTalkOn(c, topic, me)))) return this.commit('message.created', () => ask(goal));
+    // Nobody to ask when the answer is for me alone, about my own words or the chat's record, nor someone who left, or who wants me and not my agent;
+    // nor a second talk where I am in one about this message or left it (see startNegotiation).
+    if (alone || !by || by === me || !c.memberIds.includes(by) || theirs?.revoked || keptAway(s, by, a, c) || s.agents.some((v) => v.ownerUid === me && sentBack(s, topic, v)) ||
+        (theirs && (keptAway(s, me, theirs, c) || this.liveTalkOn(c, topic, me) || this.leftRequests(c, me).includes(topic.id)))) return this.commit('message.created', () => ask(goal));
     if (!theirs) return this.commit('message.created', () => ask({ ...goal, with: by, deadline: new Date(Date.now() + 24 * HOUR).toISOString() }));
     let made;
-    await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: onOwnersWord(s, topic, theirs) ? [me, by] : [me] },
+    await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: accessible(c, theirs) && onOwnersWord(s, topic, theirs) ? [me, by] : [me] },
       (change, n) => { made = change('message.created', () => ask({ ...goal, negotiationId: n.id })); });
     return clone(made);
   }
