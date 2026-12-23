@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksSomething, calledAgent, firstName, gistOf, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, richText, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksSomething, calledAgent, firstName, gistOf, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -176,10 +176,12 @@ test('a mention stands out by name, whether its text holds the ID or, from an ag
 
 // Three made-up chats of four days, with what is to come along at 64 moments; the lines were judged by product, not by these patterns.
 test('my open question is the last one I asked the group, with who has yet to write', () => {
-  const { me, people, asks, asksNot, chats, looks } = JSON.parse(readFileSync(new URL('./fixtures/open-question.json', import.meta.url), 'utf8'));
+  const { me, people, asks, asksNot, answers, answersNot, chats, looks } = JSON.parse(readFileSync(new URL('./fixtures/open-question.json', import.meta.url), 'utf8'));
   assert.deepEqual([asks.filter((text) => !asksSomething(text)), asksNot.filter(asksSomething)], [[], []]);
+  const missingAfter = (text) => silentSince([{ id: 'q', senderId: 'mia', text: '谁带什么？' }, { id: 'r', senderId: 'ava', text }], 'q', ['ava']).length;
+  assert.deepEqual([answers.filter(missingAfter), answersNot.filter((text) => !missingAfter(text))], [[], []]);
   for (const { chat, now, clock, brings, missing } of looks) {
-    const said = chats[chat].filter((m) => m.at <= now).map((m, i) => ({ id: String(i), senderId: m.who, createdAt: new Date(m.at * 6e4).toISOString(), text: m.kind === 'text' ? m.text : '', mentions: people.filter((uid) => m.text.includes(`@${uid}`)) }));
+    const said = chats[chat].filter((m) => m.at <= now).map((m, i) => ({ id: String(i), senderId: m.who, createdAt: new Date(m.at * 6e4).toISOString(), text: m.kind === 'text' ? m.text : '', attachment: !['text', 'sticker'].includes(m.kind), mentions: people.filter((uid) => m.text.includes(`@${uid}`)) }));
     const q = openQuestion(said, me, people, { now: now * 6e4 });
     assert.deepEqual(q?.missing.length ? [q.lines.map((m) => m.text), q.missing] : [null, []], [brings, missing], `${chat} ${clock}`);
   }
