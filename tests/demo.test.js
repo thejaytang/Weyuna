@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { seed, speakChinese } from '../src/demo.js';
 import { Store } from '../src/store.js';
 import { agentsWhoRead } from '../public/chat-view.js';
+import { zh } from '../public/i18n.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -113,6 +114,40 @@ test('scene 2 the other way: dots asks Ava itself, with what Mia wrote or withou
     const plan = await waiting('chat-ava');
     assert.deepEqual([said('chat-ava').slice(before), plan.text, plan.confirmedBy], [[['mia/dots', asks], ['ava', says]], result, ['ava']]);
   }
+});
+
+// What stands in the field as an example, in both languages: whoever types it word for word gets it done.
+const SUGGESTED = Object.keys(zh).filter((k) => k.startsWith('What should it do? Such as: ')).map((k) => [k, zh[k]].map((v) => v.split(/Such as: |比如：/)[1]));
+
+test('a goal as the message box suggests it: everybody is asked and answers once, and what suits them all goes up', async () => {
+  const [all, two] = [0, 1].map((n) => SUGGESTED.find(([en]) => en.includes('{name}') === !!n));
+  assert.ok(SUGGESTED.length === 2 && all && two);
+  for (const [i, L] of [
+    { all: 'Asking for Mia: which day suits you all? @leo @sora @ava', each: ['Wednesday evening or Friday', 'Wednesday after six, or Friday', 'only Friday morning for me'], plan: 'Friday 10:00, meeting up',
+      ava: 'Ava', leo: 'Leo', one: (name) => `Asking for Mia: when would suit you, ${name}?`, can: 'Friday morning works' },
+    { all: '帮米粒问一下：大家哪天有空？@leo @sora @ava', each: ['周三晚上或者周五', '周三六点以后 周五也行', '我只有周五上午'], plan: '周五 10:00 碰个面',
+      ava: '小雅', leo: '阿乐', one: (name) => `帮米粒问一下：${name}什么时候方便？`, can: '周五上午可以' },
+  ].entries()) {
+    const { store, as, chat, said, goal, answer, waiting, s } = await demo({ chinese: i === 1 }), before = said('chat-stall').length;
+    const note = await answer(await goal('chat-stall', undefined, all[i])), plan = await waiting('chat-stall');
+    assert.match(note.text, /^(Asked\. Now it is up to them\.|问了，等他们回。)$/);
+    assert.deepEqual(said('chat-stall').slice(before), [['mia/dots', L.all], ...['leo', 'sora', 'ava'].map((uid, n) => [uid, L.each[n]])]);
+    assert.deepEqual([plan.text, plan.required.toSorted(), plan.proposedBy], [L.plan, ['ava', 'leo', 'mia', 'sora'], 'mia/dots']);
+    assert.equal((await as('mia', () => store.respondOutcome('chat-stall', plan.id, { action: 'confirm' }))).status, 'agreed');
+    // In a chat of two, with the friend's last message along, as the box has it, or without one.
+    for (const [id, uid, messageId] of [['chat-ava', 'ava', 'a5'], ['chat-leo', 'leo', 'l6'], ['chat-ava', 'ava'], ['chat-leo', 'leo']]) {
+      const had = said(id).length, results = chat(id).outcomes?.length ?? 0;
+      await goal(id, messageId, two[i].replace('{name}', L[uid]));
+      assert.equal((await waiting(id, results)).text, L.plan);
+      assert.deepEqual(said(id).slice(had), [['mia/dots', L.one(L[uid])], [uid, L.can]]);
+    }
+    assert.ok(!s.messages.some((m) => /follows a script|照着稿子/.test(m.text)));
+  }
+  // With the question of Leo's agent along, the words for it are Mia's own free evenings, as in the first scene.
+  const { chat, goal, waiting, s } = await demo({ chinese: true });
+  await goal('chat-stall', 's8', all[1]);
+  assert.equal((await waiting('chat-stall')).text, '周三 18:00 在阿乐家试摆一次');
+  assert.equal(s.messages.find((m) => m.negotiationId === chat('chat-stall').negotiations[0].id).text, '米粒周二晚上，或者周三五点以后有空。');
 });
 
 test('scene 3: what dots answered in the night can be taken back, and caught up on', async () => {
