@@ -70,7 +70,7 @@ test('begun with --friends a server has them after every start, in the language 
   assert.deepEqual([title(later), later.messages.some((m) => m.text === '明天见'), server.store.state.friends.offset], ['摆摊小分队', true, SHANGHAI]);
   // Whoever opens a link and is not signed in reads at the door who is made up; so does everybody from then on.
   const { token } = await api('/invites', { conversationId: 'chat-stall' }), door = async (link) => (await fetch(`${at}/api/invites/${link}`)).json();
-  assert.deepEqual([(await door('no-such-link')).error, server.store.state.friends.marked], ['This invite link has expired or does not exist', undefined]);
+  assert.deepEqual([(await door('no-such-link')).error, server.store.state.friends.marked], ['This link no longer works', undefined]);
   assert.deepEqual((await door(token)).chat.readers, ['阿乐（编的）', '苏苏（编的）']);
   assert.deepEqual((await api('/bootstrap')).users.map((u) => u.name), ['米粒', '阿乐（编的）', '苏苏（编的）', '小雅（编的）', '娜娜（编的）', '方舟（编的）']);
   await new Promise((done) => server.close(done));

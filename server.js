@@ -431,7 +431,10 @@ const PERSON_ROUTES = routes([
   ['POST', '/api/conversations', 201, MAX_BODY, async ({ store, body }) => ({ conversation: await store.createConversation(body) })],
   ['PATCH', '/api/conversations/:id', 200, MAX_BODY, async ({ store, id, body }) => ({ conversation: await store.updateConversation(id, body) })],
   ['POST', '/api/conversations/:id/typing', 202, 0, ({ store, id }) => store.typing(id)],
-  ['POST', '/api/invites', 201, 256, ({ store, body }) => store.createInvite(body.conversationId)],
+  ['POST', '/api/invites', 201, 256, async ({ store, body, origin }) => {
+    const made = await store.createInvite(body.conversationId);
+    return { ...made, url: `${origin}/?invite=${made.token}` };
+  }],
 
   ['POST', '/api/conversations/:id/messages', 201, MAX_BODY, ({ store, id, body }) => said(store, store.sendMessage(id, body))],
   ['PATCH', '/api/messages/:id', 200, MAX_BODY, ({ store, id, body }) => said(store, store.editMessage(id, body.text, body.mentions))],
@@ -472,6 +475,7 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/conversations/:id/negotiations/:nid', 200, 1024, async ({ store, id, nid, body }) => ({ negotiation: await store.updateNegotiation(id, nid, body) })],
   ['DELETE', '/api/messages/:id/handoff', 200, 0, ({ store, id }) => store.takeBack(id)],
   ['POST', '/api/messages/:id/held', 200, 256, ({ store, id, body }) => store.releaseHeld(id, body.action)],
+  ['POST', '/api/messages/:id/self', 200, 0, ({ store, id }) => store.doMyself(id)],
   ['POST', '/api/conversations/:id/goals', 201, 4096, ({ store, id, body }) => said(store, store.giveGoal(id, body))],
   ['POST', '/api/conversations/:id/assist', 201, 4096, ({ store, id, body }) => said(store, store.assist(id, body))],
   ['POST', '/api/conversations/:id/outcomes', 201, 4096, async ({ store, id, body }) => ({ outcome: await store.proposeOutcome(id, body) })],
@@ -551,6 +555,7 @@ export async function createApp(options = {}) {
     clearTimeout(session.timer);
     sessions.set(id, Object.assign(session, { usedAt: Date.now(), timer: setTimeout(() => endSession(id), 43_200_000).unref() }));
     response.appendHeader('Set-Cookie', `${cookieName}=${id}; ${cookieFlags}; Max-Age=43200`);
+    store.deviceSeen(session.device);
   };
   const demoSignIn = async ({ response, signIn }, uid, lang) => {
     if (!demoPeople.includes(uid)) throw new HttpError(404, 'Not found');
@@ -597,15 +602,18 @@ export async function createApp(options = {}) {
       return store.inviteInfo(token, uid);
     }],
     ['GET', '/api/invites/:token/photo/:file', null, 0, async ({ token, file, request, response }) => serveFile(request, response, await store.doorPhoto(token, file))],
-    ['POST', '/api/invites/:token/accept', 200, 512, async ({ token, body, who, comeIn }) => {
-      const current = who() ?? null;
+    ['POST', '/api/invites/:token/accept', 200, 512, async ({ token, body, who, known, comeIn }) => {
+      // A page that was at the door since before somebody came in here, and whose sign-in has ended: a new person would take their place
+      // on this browser, and whoever joined by a link has no other way back.
+      const inside = who(), current = inside ?? known()?.uid ?? null;
       if (!current) {
         while (joins.length && joins[0] < Date.now() - 3_600_000) joins.shift();
         if (joins.length >= JOINS_PER_HOUR) throw new HttpError(429, 'Too many people joined in the last hour; try again later');
       }
       const joined = await store.acceptInvite(token, current, body.name);
       // Counted once the account exists, so dead links cannot use up the hour.
-      if (!current) { joins.push(Date.now()); await comeIn(joined.uid, body.device); }
+      if (!current) joins.push(Date.now());
+      if (!inside) await comeIn(joined.uid, body.device);
       return { conversationId: joined.conversationId };
     }],
   ]);
@@ -655,6 +663,9 @@ export async function createApp(options = {}) {
       const now = sessions.get(cookie);
       if (now?.uid === uid) return void (now.device = device ?? now.device);
       endSession(cookie);
+      // What keeps no cookies, such as a program, gets one more each time: a hundred of one person's, then the first goes.
+      const mine = [...sessions].filter(([, v]) => v.uid === uid);
+      if (mine.length > 99) endSession(mine[0][0]);
       keep(response, cookie = secret(), { uid, device, streams: new Set() });
     };
     const known = () => store.deviceOf(cookieOf(deviceCookie()));

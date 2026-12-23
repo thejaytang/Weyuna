@@ -100,19 +100,42 @@ test('a link brings its owner in on another device: by the tap there and not by 
 
 test('everybody sees where they are in and nobody else does, and can sign one place out from another', async (t) => {
   const f = await fixture(t), laptop = f.browser(), phone = f.browser(), hers = f.browser();
-  await laptop('/login', 'POST', { key: keys.mia, device: 'Mac · Safari' });
+  await laptop('/login', 'POST', { key: keys.mia, device: 'Mac' });
   await hers('/login', 'POST', { key: keys.ava, device: `a\u202eb\n${'c'.repeat(60)}` });
   const { token } = await f.server.store.requestUser.run('mia', () => f.server.store.createInvite(null));
   await phone(`/invites/${token}/accept`, 'POST', { name: 'Kai Lee', device: 7 });
   const link = async () => (await laptop('/devices/link', 'POST')).body.url.split('=')[1], mine = async (browser) => { const { devices, device } = (await browser('/bootstrap')).body; return [devices.map((d) => d.name), devices.findIndex((d) => d.id === device)]; };
-  assert.deepEqual([await mine(laptop), await mine(hers), await mine(phone)], [[['Mac · Safari'], 0], [[`a b ${'c'.repeat(36)}`], 0], [[''], 0]]);
+  assert.deepEqual([await mine(laptop), await mine(hers), await mine(phone)], [[['Mac'], 0], [[`a b ${'c'.repeat(36)}`], 0], [[''], 0]]);
 
-  await phone('/login', 'POST', { link: await link(), device: 'iPhone · Safari' });
-  assert.deepEqual([await mine(laptop), await mine(phone)], [[['Mac · Safari', 'iPhone · Safari'], 0], [['Mac · Safari', 'iPhone · Safari'], 1]]);
-  const { devices } = (await laptop('/bootstrap')).body, gone = devices[1].id;
+  await phone('/login', 'POST', { link: await link(), device: 'iPhone' });
+  assert.deepEqual([await mine(laptop), await mine(phone)], [[['Mac', 'iPhone'], 0], [['Mac', 'iPhone'], 1]]);
+  // When each was last used is known to the hour, however little it is asked for.
+  const { devices } = (await laptop('/bootstrap')).body, gone = devices[1].id, now = Date.now(), later = t.mock.method(Date, 'now', () => now + 3_600_001);
+  await phone('/session');
+  later.mock.restore();
+  assert.ok(devices.every((d) => d.seen >= d.at) && (await laptop('/bootstrap')).body.devices[1].seen > devices[1].seen);
   assert.equal((await hers(`/devices/${gone}`, 'DELETE')).status, 404);
   const stream = (await phone('/events')).body;
   assert.equal((await laptop(`/devices/${gone}`, 'DELETE')).status, 200);
   for await (const _ of stream.body); // it ends
-  assert.deepEqual([await phone.me(), await laptop.me(), await mine(laptop), (await laptop(`/devices/${gone}`, 'DELETE')).status], [undefined, 'mia', [['Mac · Safari'], 0], 404]);
+  assert.deepEqual([await phone.me(), await laptop.me(), await mine(laptop), (await laptop(`/devices/${gone}`, 'DELETE')).status], [undefined, 'mia', [['Mac'], 0], 404]);
+});
+
+test('a page left at the door makes no second person of whoever came in on that browser since', async (t) => {
+  const f = await fixture(t), phone = f.browser(), { state } = f.server.store;
+  const link = (chat) => f.server.store.requestUser.run('ava', () => f.server.store.createInvite(chat)), { token } = await link('chat-studio');
+  await phone(`/invites/${token}/accept`, 'POST', { name: 'Kai Lee' });
+  const people = state.users.length;
+  for (const name of phone.jar.keys()) if (!name.startsWith('weyuna_in_')) phone.jar.delete(name); // the sign-in ended
+  assert.deepEqual((await phone(`/invites/${token}/accept`, 'POST', { name: 'Kai' })).body, { conversationId: 'chat-studio' });
+  assert.deepEqual([(await phone('/session')).status, await phone.me(), state.users.length, state.devices.map((d) => d.uid)], [204, 'kailee', people, ['kailee']]);
+});
+
+test('a program that keeps no cookies does not pile up sign-ins without end, and puts nobody else out', async (t) => {
+  const f = await fixture(t), all = [], hers = f.browser(), came = async () => { const b = f.browser(); await b('/login', 'POST', { key: keys.mia }); all.push(b); };
+  await hers('/login', 'POST', { key: keys.ava });
+  for (let i = 0; i < 101; i++) await came();
+  const inside = async (b) => (await b('/session')).status;
+  assert.deepEqual([await inside(all[0]), await inside(all[1]), await inside(all[100]), await inside(hers)], [401, 204, 204, 204]);
+  assert.equal(await all[0].me(), 'mia', 'a browser that keeps its cookies comes back');
 });

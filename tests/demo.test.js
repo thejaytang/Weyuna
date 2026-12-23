@@ -159,8 +159,8 @@ test('a goal as the message box suggests it: everybody is asked and answers once
     assert.deepEqual(said('chat-stall').slice(before), [['mia/dots', L.all], ...['leo', 'sora', 'ava'].map((uid, n) => [uid, L.each[n]])]);
     assert.deepEqual([plan.text, plan.required.toSorted(), plan.proposedBy], [L.plan, ['ava', 'leo', 'mia', 'sora'], 'mia/dots']);
     await settle('chat-stall', plan);
-    // In a chat of two, with the friend's last message along, as the box has it, or without one.
-    for (const [id, uid, messageId] of [['chat-ava', 'ava', 'a5'], ['chat-leo', 'leo', 'l6'], ['chat-ava', 'ava'], ['chat-leo', 'leo']]) {
+    // In a chat of two, with the friend's last message along, as the box has it, or without one. On Ava's dots asks Mia something first (below).
+    for (const [id, uid, messageId] of [['chat-leo', 'leo', 'l6'], ['chat-ava', 'ava'], ['chat-leo', 'leo']]) {
       const had = said(id).length;
       await goal(id, messageId, two[i].replace('{name}', L[uid]));
       await settle(id, await first(id, L.plan));
@@ -230,6 +230,28 @@ test('and to a question of another kind each of them says something of their own
   await goal('chat-ava', 'a5', '问问小雅想吃什么');
   await until('her answer', () => said('chat-ava').at(-1)[1] === '想吃面');
   await until('the result', () => store.state.conversations.find((c) => c.id === 'chat-ava').outcomes?.some((o) => o.text.includes('想吃面')));
+});
+
+test('told to find a time and given none, dots asks Mia first what it may say, and goes on with whatever she answers; if she does it herself, it does not', async () => {
+  const question = '你周三下午要去医院，这个可以告诉小雅吗？', times = '周四下午三点或者周五上午十点，小雅哪个方便？', result = '周五 10:00 小雅带贴纸过来';
+  for (const [says, asks, reply, comes = result] of [
+    ['别说，接着约', `帮米粒问一下：${times}`, '周五十点吧 我带过去'],
+    ['可以说', `帮米粒问一下：周三下午米粒要去医院，${times}`, '没事吧？周五十点 我带过去'],
+    ['就说那天有事', `帮米粒问一下：${times}`, '周五十点吧 我带过去'],
+    ['周四五点以后', '帮米粒问一下：周四五点以后，行吗？', '行呀', '周四五点以后，看贴纸'],
+  ]) {
+    const { said, goal, answer, first } = await demo({ chinese: true }), before = said('chat-ava').length, note = await answer(await goal('chat-ava', 'a5', '和小雅约个时间'));
+    assert.deepEqual([note.text, note.answers, said('chat-ava').length], [question, ['别说，接着约', '可以说'], before]);
+    await goal('chat-ava', note.id, says);
+    const plan = await first('chat-ava');
+    assert.deepEqual([said('chat-ava').slice(before), plan.text], [[['mia/dots', asks], ['ava', reply]], comes]);
+  }
+  const { store, as, said, goal, answer } = await demo({ replyDelay: 5 }), before = said('chat-ava'), note = await answer(await goal('chat-ava', 'a5', 'find a time with Ava'));
+  assert.deepEqual([note.text, note.answers], ['You are at the hospital on Wednesday afternoon. May I tell Ava that?', ["Don't say why, go on", 'You may say it']]);
+  await goal('chat-ava', note.id, note.answers[0]);
+  await as('mia', () => store.doMyself(note.id));
+  await wait(60);
+  assert.deepEqual([said('chat-ava'), store.state.conversations.find((c) => c.id === 'chat-ava').outcomes], [before, undefined]);
 });
 
 test('scene 3: what dots answered in the night can be taken back, and caught up on', async () => {

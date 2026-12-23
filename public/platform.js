@@ -19,11 +19,13 @@ export function browserOf(ua) {
   return 'other';
 }
 
-// What somebody knows the thing they hold by, with the browser on it: each browser on it is in, or out, by itself.
+// WeChat has a browser of its own, which knows nothing of the phone's: who came in there is out in the other.
+export const inWeChat = (ua) => /MicroMessenger/.test(ua);
+
+// What somebody calls the thing they hold.
 export function deviceName(ua, touchPoints) {
-  const system = { ios: /iPhone|iPod/.test(ua) ? 'iPhone' : 'iPad', android: 'Android', mac: 'Mac', windows: 'Windows', other: /Linux/.test(ua) && 'Linux' }[platformOf(ua, touchPoints)];
-  const browser = /MicroMessenger/.test(ua) ? 'WeChat' : { edge: 'Edge', firefox: 'Firefox', chrome: 'Chrome', safari: 'Safari' }[browserOf(ua)];
-  return [system, browser].filter(Boolean).join(' · ');
+  const name = { ios: /iPhone|iPod/.test(ua) ? 'iPhone' : 'iPad', android: 'Android phone', mac: 'Mac', windows: 'Windows computer', other: /Linux/.test(ua) && 'Linux computer' }[platformOf(ua, touchPoints)];
+  return [name, inWeChat(ua) && 'WeChat'].filter(Boolean).join(' · ');
 }
 
 export const shortcut = (platform, key) => (['mac', 'ios'].includes(platform) ? `⌘ ${key}` : `Ctrl ${key}`);
