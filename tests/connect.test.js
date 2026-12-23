@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createHash, randomBytes } from 'node:crypto';
 import { request } from 'node:http';
+import { connect } from 'node:net';
 import { Store } from './world.js';
 import { createApp } from '../server.js';
 
@@ -340,6 +341,18 @@ test('at the address for agents alone nobody is asked: without a tap, or with an
   // At people's address the page asks, as before.
   const home = await f.app(`${HOME}/mcp`, COMPANIES.duet);
   assert.deepEqual([(await home.open()).asks, (await home.open()).status], [true, 200]);
+});
+
+test('what strangers hold open at the address for agents alone has an end, and people come in all the same', async (t) => {
+  const f = await fixture(t, { publicUrl: HOME, agentUrl: DOOR }), open = new Set();
+  const held = Array.from({ length: 520 }, () => new Promise((resolve) => {
+    const socket = connect(f.ports.agents, '127.0.0.1', () => { open.add(socket); socket.write('POST /oauth/token HTTP/1.1\r\nHost: x\r\nContent-Length: 9\r\n\r\n'); setTimeout(resolve, 300); });
+    socket.on('error', () => {}).on('close', () => { open.delete(socket); resolve(); });
+  }));
+  await Promise.all(held);
+  assert.deepEqual([open.size, (await f.http(`${HOME}/api/health`)).status], [500, 200]);
+  await Promise.all([...open].map((socket) => { socket.destroy(); return once(socket, 'close'); }));
+  assert.equal((await f.http(`${DOOR}/.well-known/oauth-authorization-server`)).status, 200);
 });
 
 test('an address for agents alone is https and not people\'s own, goes with no demo, and without one there is no second port', async () => {
