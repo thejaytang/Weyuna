@@ -126,6 +126,15 @@ export function openQuestion(said, me, people, { id, now = Date.now(), since } =
 // Who was in a chat already when this was written, and so can read it. `since`: the number of the line that says somebody came.
 export const thereAt = (chat, m) => chat.memberIds.filter((uid) => !(chat.since?.[uid] > m?.seq));
 
+// When my agent reminds whoever has not answered by then: halfway to the time I named, or three hours after I asked if that is sooner, by the
+// full hour and never at night by my clock (22 to 9). Now where those three hours are over, null where my time comes first.
+export function remindAt(asked, until, now = new Date()) {
+  const late = Date.parse(asked) + 3 * 36e5, at = new Date(late <= now ? now : Math.min((+now + Date.parse(until)) / 2, late));
+  if (at > now && at % 36e5) at.setHours(at.getHours() + 1, 0, 0, 0);
+  if (at.getHours() >= 22 || at.getHours() < 9) at.setHours(at.getHours() >= 22 ? 33 : 9, 0, 0, 0);
+  return at < new Date(until) ? at.toISOString() : null;
+}
+
 // The agents that have read a message, in a chat as the snapshot gives it: what each was given there is kept as runs of message numbers.
 export const agentsWhoRead = (chat, m) => Object.entries(chat.agentReads ?? {})
   .filter(([uid, runs]) => uid !== m.senderId && runs.some(([from, to]) => from <= m.seq && m.seq <= to)).map(([uid]) => uid);

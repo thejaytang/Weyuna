@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, bareName, bareQuestion, calledAgent, escapeHtml, firstName, gistOf, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, bareName, bareQuestion, calledAgent, escapeHtml, firstName, gistOf, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -384,6 +384,14 @@ function formatSoon(iso) {
   const at = new Date(iso), now = new Date(), days = [0, 1].find((n) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n).toDateString() === at.toDateString());
   const said = !at.getMinutes() && { 12: ['at noon', 'tomorrow at noon'], 22: ['at 10 tonight', 'at 10 tomorrow night'] }[at.getHours()]?.[days];
   return said ? t(said) : formatWhen(iso);
+}
+
+// The hour alone, as people say it. `after`: one named before it in the same sentence.
+function hourOf(iso, after) {
+  const at = new Date(iso), h = at.getHours(), same = (other) => new Date(other).toDateString() === at.toDateString(), today = same(Date.now()), short = after && same(after);
+  if (h >= 19) return t(short && new Date(after).getHours() >= 19 ? "{hour} o'clock" : today ? '{hour} tonight' : '{hour} tomorrow night', { hour: h - 12 });
+  const hour = h === 12 ? t('noon') : t(h < 12 ? '{hour} am' : '{hour} pm', { hour: h % 12 || 12 });
+  return today || short ? hour : t('{hour} tomorrow', { hour });
 }
 
 function formatDuration(seconds) {
@@ -1070,7 +1078,7 @@ const calledBy = (uid) => firstName(personName(ownerOf(uid)));
 const goalBehind = (c, { id, negotiationId = id }) => (indexed().byChat.get(c.id) || []).findLast((m) => m.assist && !m.deleted && [m.assist.negotiationId, m.assist.outcomeId].some((v) => v && [id, negotiationId].includes(v)));
 // All I told it about the matter, first to last: what I add later answers what I said before.
 const toldIn = (goal) => { const before = messageById(goal.replyToId); return [...(before?.assist ? toldIn(before) : []), goal.text].filter((text, i, all) => text && text !== all[i - 1]); };
-const goOn = (goal, agentUid, source) => ({ agentUid, messageId: goal?.text ? goal.id : source?.id, text: goal?.text, ...(goal?.assist.asked && { until: readyEnds()[0] }) });
+const goOn = (goal, agentUid, source) => ({ agentUid, messageId: goal?.text ? goal.id : source?.id, text: goal?.text, ...(goal?.assist.asked && untilThen(readyEnds()[0])) });
 const aboutOf = (topic, words) => (!topic || topic.deleted ? words || t(topic ? 'This message was taken back' : 'A message from before you came') : topic.text ? gistOf(topic.text, topic.mentions, nameInWords) : previewForMessage(topic));
 const youSaid = (words, title) => words && words !== title && t('You said: {text}', { text: words });
 // Asked once more what nobody answered: the same goal again.
@@ -1146,8 +1154,11 @@ function questionCard(m, card, come, connected) {
   const ask = conversationMessages(c.id).find((v) => v.replyToId === id && asksHere(v, m));
   if (ask) Object.assign(card, { body: ask.text, ready: readyRows(ask), words: iDoIt(ask) + tellIt(ask) });
   if (!connected || !missing.length) return card;
-  const key = nobodyHas(c, missing, m.assist.targetId) ? 'Nobody has answered yet, you hear {when}' : missing.length > 1 ? '{names} are missing, you hear {when}' : '{names} is missing, you hear {when}';
-  const state = t(key, { names: peopleIn(missing), when: formatSoon(deadline) });
+  const { asksAt, calledAt = m.createdAt, targetId } = m.assist, waits = asksAt && !m.assist.calledAt;
+  // Called on them and not here to do it: the card waits for it, as any other.
+  if (come && !ask && !waits && asksAt !== null && !saidIn(c).some((v) => v.senderId === agentUid && v.replyToId === targetId && v.createdAt >= calledAt)) return card;
+  const key = nobodyHas(c, missing, targetId) ? 'Nobody has answered yet, you hear {when}' : missing.length > 1 ? '{names} are missing, you hear {when}' : '{names} is missing, you hear {when}';
+  const state = waits ? t('Reminds at {time}, tells you at {until}', { time: hourOf(asksAt), until: hourOf(deadline, asksAt) }) : t(key, { names: peopleIn(missing), when: formatSoon(deadline) });
   return { ...card, come: null, words: ask ? card.words : '', state, brief: state };
 }
 
@@ -1820,6 +1831,9 @@ function readyEnds(now = new Date()) {
   return hour < 5 ? [at(0, 12), at(0, 22)] : hour < 19 ? [at(0, 22), at(1, 12)] : [at(1, 12), at(1, 22)];
 }
 
+// With a time goes the hour at which my agent reminds whoever has not answered: from when I asked, or now where I have it ask again.
+const untilThen = (until, asked = 0) => ({ until, asksAt: remindAt(new Date(asked), until, new Date(serverNow())) });
+
 // The ready-made goals that fit what came along. An agent gets a file's name, not what is in it, so without words there is nothing to
 // explain or translate; what is in my language needs no translation.
 const foreign = (text) => (language === 'zh-CN' ? /\p{L}/u.test(text) && !/\p{sc=Han}/u.test(text) : /(?!\p{sc=Latin})\p{L}/u.test(text));
@@ -1887,10 +1901,23 @@ function askToLetIn(c, uid) {
 // What a friend asks me in a chat of two I answer myself: without a word my agent only thinks of a sentence for me.
 const onlyHelps = (about) => Boolean(about) && activeConversation().type === 'direct' && about.senderId === decides(activeConversation());
 
+// What goes out in my name, when and to whom, before I tap a time; as I write, what becomes of that. Null where nobody is reminded.
+// shortcut: for the first of the two times; the card says it for the one I took.
+function remindNote({ lines, missing }, text, agent) {
+  const me = userById(app.data.currentUserId), at = untilThen(readyEnds()[0], lines.at(-1).createdAt).asksAt, quick = ownedAgents().find((a) => a.uid === app.goal.agentUid)?.demo, now = quick || Date.parse(at) <= serverNow();
+  if (text) return at && !now ? t('Only {agent} sees what you write here. What you add it asks now, and at {time} it reminds once.', { agent, time: hourOf(at) }) : t('Only {agent} sees what you write here. What you add it asks now.', { agent });
+  if (!at && !quick) return null;
+  const question = lines.map((m) => bareQuestion(m.text, m.mentions, nameInWords)).join(' ').replace(/^(?:who|what|when|where|which|how|can|could|is|are|do|does|will|would|shall|should|any)/i, (v) => v.toLowerCase());
+  const words = t('Asking for {name}, {question}', { name: firstName(me.name), question }), names = peopleIn(missing), many = missing.length > 1;
+  return quick ? t('In a few seconds it asks once in the group: {words}', { words }) : now ? t(many ? '{names} have not answered, so it reminds them in the group now: {words}' : '{name} has not answered, so it reminds them in the group now: {words}', { name: names, names, words })
+    : missing.length > 3 ? t('Whoever has not answered by {time} is reminded once in the group: {words}', { time: hourOf(at), words })
+    : t(many ? 'If {names} have not answered by {time}, it reminds them once in the group: {words}' : 'If {name} has not answered by {time}, it reminds them once in the group: {words}', { name: names, names, time: hourOf(at), words });
+}
+
 function goalNote(text) {
   const about = messageById(app.goal.messageId), by = about && ownerOf(about.senderId), agent = agentLabel(app.goal.agentUid);
   const asks = boxAsks();
-  if (asks) return `${notHeard(activeConversation(), asks.missing, asks.lines.at(-1).id)}${language === 'zh-CN' ? '。' : '. '}${t('Only {agent} sees what you write here.', { agent })}`;
+  if (asks) return remindNote(asks, text, agent) ?? `${notHeard(activeConversation(), asks.missing, asks.lines.at(-1).id)}${language === 'zh-CN' ? '。' : '. '}${t('Only {agent} sees what you write here.', { agent })}`;
   if (!text && onlyHelps(about)) return t('Only {agent} sees what you write here. It puts its answer into your message box, and you send it.', { agent });
   return by && by !== app.data.currentUserId && !readyMade(text)
     ? t('Only {agent} sees what you write here. It asks {name} for you, and asks you before anything is settled.', { agent, name: firstName(personName(by)) })
@@ -1920,11 +1947,12 @@ async function catchUp(agentUid = assistAgent(activeConversation())) {
 
 // The field is empty and locked until the answer is there; without one the words come back. Then the box is the chat's, with what I
 // had begun for it: words, their message and a file. What of it I told my agent is gone with the goal.
-async function startGoal(ready, until = boxAsks() && readyEnds()[0]) {
+async function startGoal(ready, until = boxAsks() && elements.messageInput.value.trim() && readyEnds()[0]) {
   const c = activeConversation(), { goal } = app, { agentUid, messageId } = goal;
   if (!ready && !elements.messageInput.value.trim() && onlyHelps(messageById(messageId))) ready = 'Help me reply';
   const text = ready ? t(ready) : elements.messageInput.value.trim();
-  if (goal.leaving || (!text && !wordless(goal))) return;
+  const asks = boxAsks();
+  if (goal.leaving || (!text && (asks ? !until : !wordless(goal)))) return; // my own question starts with a time
   if (text.length > 500) return showToast('Say it in 500 characters');
   if (!ownedAgents().some((a) => a.uid === agentUid && c.openAgents?.includes(a.uid))) { // I removed it, or somebody took it out
     closeGoal();
@@ -1936,7 +1964,7 @@ async function startGoal(ready, until = boxAsks() && readyEnds()[0]) {
   restoreBox(draft);
   boxChanged();
   // `alone` unsaid, it stays as it was between the two.
-  const given = await (ready === 'Catch me up' ? catchUp(agentUid) : giveGoal(c, { agentUid, text, messageId, alone: readyMade(text) || undefined, ...(until && { until }) }));
+  const given = await (ready === 'Catch me up' ? catchUp(agentUid) : giveGoal(c, { agentUid, text, messageId, alone: readyMade(text) || undefined, ...(until && untilThen(until, asks?.lines.at(-1).createdAt)) }));
   delete goal.leaving;
   const now = draftsFor().get(c.id); // I may have turned the box back meanwhile, or be in another chat
   if (given && now?.goal === goal) delete now.goal;
@@ -2017,7 +2045,7 @@ function renderComposerBanner() {
 function syncSendSlot() {
   syncDraft(); // every change to the box passes here
   const { goal } = app, typed = Boolean(elements.messageInput.value.trim()), sends = Boolean(goal || app.editingMessageId || typed || app.attachment);
-  elements.sendButton.hidden = !sends;
+  elements.sendButton.hidden = !sends || (!typed && Boolean(boxAsks())); // there the two times are the start
   elements.sendButton.disabled = !typed && !app.attachment && !wordless(goal) && !goal?.leaving; // disabled under my finger, it would drop the focus
   elements.sendButton.textContent = t(!goal ? 'Send' : messageById(goal.messageId)?.privateTo ? 'Tell it' : 'Start');
   element('plus-button').hidden = sends;
