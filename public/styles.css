@@ -481,10 +481,11 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .slip-open small { overflow: hidden; color: var(--text-soft); font-size: calc(13 * var(--px)); line-height: 1.46; text-overflow: ellipsis; white-space: nowrap; }
 .slip-state { margin-top: 6px; padding: 6px 0 8px; color: var(--text-soft); font-size: var(--type-small); line-height: 1.4; border-top: .5px solid var(--line); overflow-wrap: anywhere; }
 .slip-words { display: flex; margin: -4px 12px 0; }
-.slip-words button { position: relative; flex: 1; min-height: 44px; padding: 0 4px; color: inherit; font-size: calc(16 * var(--px)); border: 0; background: none; }
-.slip-words button:last-child { color: var(--accent); }
+.slip-words :is(button, a) { position: relative; flex: 1; min-height: 44px; padding: 0 4px; color: inherit; font-size: calc(16 * var(--px)); border: 0; background: none; }
+.slip-words > :last-child { color: var(--accent); }
+.slip-words a { display: grid; place-items: center; text-decoration: none; }
 .slip-words button + button::before { position: absolute; top: 12px; bottom: 12px; left: 0; width: .5px; content: ''; background: var(--line-strong); }
-:is(.slip-open, .slip-words button):focus-visible { outline-offset: -3px; }
+:is(.slip-open, .slip-words :is(button, a)):focus-visible { outline-offset: -3px; }
 
 /* Mine alone, what my agent has in hand, holds back or tells me: a dashed edge, and no ground. */
 .slip.is-own { border: 1px dashed var(--field-edge); background: none; }
