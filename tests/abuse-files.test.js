@@ -7,7 +7,7 @@ import { lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 import { FILE_ID, INLINE } from '../src/files.js';
 import { createApp } from '../server.js';
 

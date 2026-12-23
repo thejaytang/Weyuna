@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 
 test('people see whom they share a chat with; anyone else is found by their whole username only', async () => {
   const store = new Store({ demoReplies: false });
