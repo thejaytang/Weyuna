@@ -556,7 +556,13 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .attachment-preview-copy { display: grid; flex: 1; min-width: 0; font-size: var(--type-note); }
 .attachment-preview-copy > * { overflow: hidden; font-size: inherit; text-overflow: ellipsis; white-space: nowrap; }
 .attachment-preview-copy span { color: var(--text-soft); }
-.attachment-preview > :is(img, .file-icon) { display: grid; flex: none; place-items: center; width: 40px; height: 40px; object-fit: cover; border-radius: 10px; background: var(--fill); }
+.attachment-preview > .file-icon { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--fill); }
+.attachment-preview small { color: var(--text-soft); font-size: var(--type-note); }
+.attachment-photo { position: relative; display: block; }
+.attachment-photo img { display: block; height: 72px; max-width: 160px; object-fit: cover; border-radius: var(--radius-m); }
+.attachment-photo .icon-button { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; color: #ffffff; border-radius: 50%; background: rgb(0 0 0 / 60%); }
+.attachment-photo .icon-button::after { position: absolute; inset: -11px; content: ''; }
+.attachment-photo .icon-button svg { width: 14px; height: 14px; stroke-width: 2.4; }
 .attachment-preview .file-icon svg { width: 20px; height: 20px; }
 /* On its way. Seen only when that takes a moment: most messages are in the chat before it would show. */
 .outbox { max-height: 30vh; margin: 0 0 6px; overflow-y: auto; animation: appear 0s .4s both; }

@@ -1833,16 +1833,12 @@ function renderComposerBanner() {
   syncComposerHint();
   elements.attachmentPreview.hidden = !app.attachment;
   if (app.attachment) {
-    const preview = app.attachment.type.startsWith('image/')
-      ? `<img src="${escapeHtml(app.attachment.url)}" alt="" />`
-      : `<span class="file-icon">${icon('file')}</span>`;
-    draw(elements.attachmentPreview, `
-      ${preview}
-      <span class="attachment-preview-copy">
-        <strong>${escapeHtml(app.attachment.name)}</strong>
-        <span>${escapeHtml(formatSize(app.attachment.size))}${app.attachment.up || app.attachment.failed ? '' : ` · ${t('Uploading…')}`}</span>
-      </span>
-      <button class="icon-button small" id="remove-attachment" type="button" aria-label="${t("Remove attachment")}">${icon('x')}</button>`);
+    // A photo is what it shows, with its × in the corner; a file has a name and a size.
+    const { type, url, name, size, up, failed } = app.attachment, going = up || failed ? '' : t('Uploading…'), photo = type.startsWith('image/');
+    const remove = `<button class="icon-button small" id="remove-attachment" type="button" aria-label="${t("Remove attachment")}">${icon('x')}</button>`;
+    draw(elements.attachmentPreview, photo ? `<span class="attachment-photo"><img src="${escapeHtml(url)}" alt="${escapeHtml(name)}" />${remove}</span>${going && `<small>${going}</small>`}`
+      : `<span class="file-icon">${icon('file')}</span>
+        <span class="attachment-preview-copy"><strong>${escapeHtml(name)}</strong><span>${escapeHtml([formatSize(size), going].filter(Boolean).join(' · '))}</span></span>${remove}`);
   }
   const waiting = outboxOf(app.activeConversationId), focused = elements.outbox.contains(document.activeElement), stuck = waiting.find((m) => m.stuck);
   elements.outbox.hidden = !waiting.length;
@@ -4356,6 +4352,7 @@ function bindStaticEvents() {
   });
   element('cancel-reply').addEventListener('click', () => {
     if (!app.goal) return cancelComposerContext();
+    if (elements.messageInput.value === messageById(app.goal.messageId)?.demoGoal) elements.messageInput.value = ''; // the demo's words about it
     app.goal.messageId = null;
     boxChanged();
     elements.messageInput.focus();
