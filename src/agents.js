@@ -859,7 +859,7 @@ const SENSITIVE = [
 ];
 export function sensitive(text) {
   for (const [reason, pattern] of SENSITIVE) if (pattern.test(text)) return reason;
-  if (HOMES.some((pattern) => pattern.test(text)) || homeInEnglish(text)) return 'a street address';
+  if (HOMES.some((pattern) => pattern.test(text)) || homeInEnglish(text)) return 'an address';
   for (const run of text.match(/\+?\(?\d[\d\s().-]{5,}\d/g) || []) {
     const digits = run.replace(/\D/g, '').length;
     if (/^\d{4}-\d{2}-\d{2}/.test(run.trim()) || digits < 7) continue;

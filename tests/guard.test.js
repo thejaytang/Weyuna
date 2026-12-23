@@ -75,7 +75,7 @@ Saturday 9 at Baker Street station|See you at 9 Baker Street station|table 12|It
 2 stops from Oxford Street|the 24 to Garden Street|5th Avenue at noon|We have court 5 at seven|2 tennis court slots left|the café on Garden Street|8 Google Drive links|a 4 lane road|3 day road trip|500 GB drive
 flat 20% off|10 minutes flat|the flat 5 minutes away|24 December Garden Street|Blue Bottle at 10|9 St Mary's bells|the 3 of us, Friday 19:00|7 Eleven on Garden Street`.split(/[|\n]/);
 test('a home address waits for its owner in the forms people write, and nothing friends say about where to meet does', () => {
-  assert.deepEqual(HOMES.filter((text) => sensitive(text) !== 'a street address'), []);
+  assert.deepEqual(HOMES.filter((text) => sensitive(text) !== 'an address'), []);
   assert.deepEqual(PLACES.filter((text) => sensitive(text)), []);
 });
 
@@ -151,7 +151,7 @@ test('the result an agent concludes a talk with passes through the hold: the tal
   await dots.turn(n.id, 'Where shall they meet?');
   const result = await muse.conclude(n.id, { summary: `They meet at ${ADDRESS} at 19:00.`, kind: 'decision' });
   assert.deepEqual([result.status, result.held, result.negotiation.status, result.negotiation.waitingFor, result.message.held],
-    [202, true, 'open', 'leo', { reason: 'a street address', concludes: 'decision' }]);
+    [202, true, 'open', 'leo', { reason: 'an address', concludes: 'decision' }]);
   assert.match(result.notice, /do not send it again/);
   // No card exists and Mia's side reads nothing of it; her card says the talk waits for Leo.
   assert.ok(!(await f.sees('mia')).includes('Baker'));
@@ -220,7 +220,7 @@ test('what an agent proposes its owner has first, and nobody else: sent, which i
   for (const a of [pip, echo]) assert.match(await reads(a), /Friday at 20:00/);
   // With personal details Leo is told so. Not sent, it is gone; and once Mia wants Leo in person, there is no sending it.
   const kept = (await muse.api(path, 'POST', { ...body, sourceId: 'm-trip-pay', text: `Dinner at ${ADDRESS}.` })).outcome;
-  assert.equal((await mine(kept.id)).reason, 'a street address');
+  assert.equal((await mine(kept.id)).reason, 'an address');
   assert.equal((await answer('leo', kept.id, { action: 'cancel' })).status, 200);
   assert.deepEqual([await mine(kept.id), (await muse.api(path)).outcomes.find((o) => o.id === kept.id).status], [undefined, 'cancelled']);
   const late = (await muse.api(path, 'POST', { ...body, due: '2098-01-09T12:00:00.000Z', sourceId: 'm-trip-pay', text: `Lunch at ${ADDRESS}.` })).outcome;
