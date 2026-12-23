@@ -466,6 +466,10 @@ function showToast(message, type = 'success') {
 }
 
 const shown = (el) => el?.isConnected && el.getClientRects().length && !el.closest('[inert]');
+function inSight(messageId) {
+  const el = element(`message-${messageId}`), at = shown(el) && el.getBoundingClientRect(), view = elements.messageScroller.getBoundingClientRect();
+  return at && at.bottom > view.top && at.top < view.bottom;
+}
 // The control that stands where this one stood before its part of the page was redrawn: the one with the same data, or link.
 const named = (el) => [...(el?.attributes || [])].filter((a) => a.name.startsWith('data-') || a.name === 'href');
 function redrawn(el, root = document) {
@@ -1178,10 +1182,12 @@ const chatOf = (o) => outcomeById(o.id)[0];
 const outcomeById = (id) => { const c = app.data.conversations.find((v) => v.outcomes.some((o) => o.id === id)); return [c, c?.outcomes.find((o) => o.id === id)]; };
 
 // The rest of a card: who said yes and when, what I told my agent, what the agents said, and what I can still do about it.
-function openCard(id) {
+// `far`: the message it began with is not on the screen, so the sheet leads there. It keeps to that while it is open.
+function openCard(id, far = null) {
   const v = matterOf(id);
   if (!v) return closeDialog();
   const { yes, turns, source } = v, at = (uid, i, all) => yes.confirmedAt?.[uid] ?? (i === all.length - 1 && yes.agreedAt), face = (uid) => avatarMarkup(userById(ownerOf(uid)));
+  far ??= !inSight(source?.id);
   openDialog(`<h2>${titleMarkup(v.title)}</h2>
     ${v.rows?.length ? `<p class="slip-body" dir="auto">${v.rows.map(escapeHtml).join('<br>')}</p>` : ''}
     ${v.when ? `<p class="dialog-subtitle">${escapeHtml(v.when)}</p>` : ''}
@@ -1192,7 +1198,7 @@ function openCard(id) {
     ${turns.length ? `<p class="list-caption">${t('What they said')}</p><ol class="turns">${turns.map((m) => `<li>${face(m.senderId)}<p><small>${escapeHtml(calledBy(m.senderId))} <span>AI · ${escapeHtml(agentName(m.senderId))}</span></small>${escapeHtml(wordsOf(m))}</p></li>`).join('')}</ol>` : ''}
     ${v.body ? `<p class="slip-body" dir="auto">${escapeHtml(v.body)}</p>` : ''}
     ${v.ready ?? ''}${v.words && `<div class="slip-words">${v.words}</div>`}
-    <div class="cells">${source && !source.deleted ? cellTo('data-open-message', source.id, t('Show in chat')) : ''}${v.cells.filter(Boolean).join('')}</div>`, () => openCard(id));
+    <div class="cells">${far && source && !source.deleted ? cellTo('data-open-message', source.id, t('Show in chat')) : ''}${v.cells.filter(Boolean).join('')}</div>`, () => openCard(id, far));
 }
 
 // A tap on what a card offers, in the chat or in its sheet, which then closes: the card says the rest. False where it was on none of it.
