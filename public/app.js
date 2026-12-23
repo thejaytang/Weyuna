@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, bareName, bareQuestion, calledAgent, escapeHtml, firstName, gistOf, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, bareName, bareQuestion, calledAgent, escapeHtml, firstName, gistOf, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -999,6 +999,12 @@ function overWords(c, id, agentUid, missing, last) {
   const again = missing.length > 1 && canAsk(c, agentUid) && `<button type="button" data-again="${escapeHtml(id)}">${t('Ask again')}</button>`;
   return [missing.length === 1 ? `<button type="button" data-ask-alone="${escapeHtml(missing[0])}" data-about="${escapeHtml(id)}">${escapeHtml(t('Ask {name} alone', { name: calledBy(missing[0]) }))}</button>` : again, last].filter(Boolean).join('');
 }
+// The one friend whom the list waits for, once I have written to them in our own chat since it came: what they say there only I can bring in.
+function askedAlone(c, o) {
+  const goal = goalBehind(c, o)?.assist, missing = o.heldFor && goal?.asked ? missingFor(c, goal) : [], me = app.data.currentUserId;
+  const ours = missing.length === 1 && app.data.conversations.find((v) => v.type === 'direct' && decides(v) === missing[0]);
+  return ours && conversationMessages(ours.id).some((m) => m.senderId === me && !m.privateTo && m.createdAt > o.at) ? missing[0] : null;
+}
 // What was last asked of somebody, my agent's words or my own, in my box in our chat of two: I send it, as mine.
 async function askAlone(uid, { c, goal: { assist: { agentUid, asked, targetId } } }) {
   const said = saidIn(c), last = said.findLast((m) => m.senderId === agentUid && (m.mentions?.includes(uid) || (m.replyToId === targetId && !m.mentions?.length)) && m.seq > messageById(targetId).seq);
@@ -1066,9 +1072,9 @@ function resultCard(c, o) {
   // One whose time has come says so, and what I took on is mine to tick off.
   const now = reminded(o), done = `<button type="button" data-outcome-action="done" data-outcome-id="${escapeHtml(o.id)}">${t('Mark done')}</button>`;
   return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, lines, after, state: now ? t('Reminder: {text}', { text: formatMoment(o.due ?? now) }) : outcomeState(o),
-    words: missing.length ? overWords(c, o.id, o.proposedBy, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : now && o.may.includes('done') ? done : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && formatFullDate(o.due, DUE), yes: o, turns, goal, source, again: goal && goOn(goal, o.proposedBy, source),
+    words: missing.length && !askedAlone(c, o) ? overWords(c, o.id, o.proposedBy, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : now && o.may.includes('done') ? done : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && formatFullDate(o.due, DUE), yes: o, turns, goal, source, again: goal && goOn(goal, o.proposedBy, source),
     cells: [['agreed', 'done'].includes(o.status) && cellTo('data-copy-record', o.id, t('Copy')), !now && o.may.includes('done') && cellTo('data-outcome-action="done" data-outcome-id', o.id, t('Mark done')),
-      o.may.includes('decline') && (!o.may.includes('confirm') || missing.length > 0) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
+      o.may.includes('decline') && (!o.may.includes('confirm') || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
 }
 // Wanted otherwise, it goes on in the card of my own agent, which says so: the talk it came of, or what I told my agent then. A list for
 // which I had it ask once more waits behind that card, until all have answered or my time has come.
@@ -1254,12 +1260,13 @@ function tapCard({ target }) {
 // Whoever wants it otherwise says how; until it is sent nobody sees a thing. An agent in the matter (`goesTo`) comes back with a new
 // result for all; without one the words are a message in the chat, and it is for the people to go on. What only I have goes back to my agent.
 function openChange(id) {
-  const [, o] = outcomeById(id), others = o && peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId));
+  const [c, o] = outcomeById(id), others = o && peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId));
   if (!o?.may.includes('decline')) return;
-  openDialog(`<h2>${t(wishFor(o).asks)}</h2>
+  const friend = askedAlone(c, o), asks = escapeHtml(friend ? t('What did {name} say?', { name: calledBy(friend) }) : t(wishFor(o).asks));
+  openDialog(`<h2>${asks}</h2>
     <form id="change-form" data-outcome="${escapeHtml(id)}">
       <p class="change-of">${escapeHtml(o.text).replaceAll('\n', '<br>')}</p>
-      <textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${t(wishFor(o).asks)}" aria-describedby="change-note">${escapeHtml(messageById(o.sourceId)?.demoGoal ?? '')}</textarea>
+      <textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${asks}" aria-describedby="change-note">${escapeHtml(messageById(o.sourceId)?.demoGoal ?? '')}</textarea>
       <p class="dialog-subtitle" id="change-note">${escapeHtml(o.heldFor ? t('Only {agent} sees what you write here.', { agent: agentLabel(o.goesTo) }) : o.goesTo ? t('Nobody has seen this yet. Once you send it, {names} are asked again.', { names: others })
         : t('Nobody has seen this yet. Once you send it, the old one no longer counts, and you settle it in the chat.'))}</p>
       <div class="change-end">${o.heldFor ? '' : `<button class="secondary-button" type="button" data-outcome-action="leave" data-outcome-id="${escapeHtml(id)}">${t('Leave me out this time')}</button>`}<button class="primary-button" type="submit">${t(o.heldFor ? 'Tell it' : 'Send')}</button></div>
@@ -1917,8 +1924,7 @@ function remindNote({ lines, missing }, text, agent) {
   const me = userById(app.data.currentUserId), at = untilThen(readyEnds()[0], lines.at(-1).createdAt).asksAt, quick = ownedAgents().find((a) => a.uid === app.goal.agentUid)?.quick, now = quick || Date.parse(at) <= serverNow();
   if (text) return at && !now ? t('Only {agent} sees what you write here. What you add it asks now, and at {time} it reminds once.', { agent, time: hourOf(at) }) : t('Only {agent} sees what you write here. What you add it asks now.', { agent });
   if (!at && !quick) return null;
-  const question = lines.map((m) => bareQuestion(m.text, m.mentions, nameInWords)).join(' ').replace(/^(?:who|what|when|where|which|how|can|could|is|are|do|does|will|would|shall|should|any)/i, (v) => v.toLowerCase());
-  const words = t('Asking for {name}, {question}', { name: firstName(me.name), question }), names = peopleIn(missing), many = missing.length > 1;
+  const question = inOneLine(lines, nameInWords), words = t('Asking for {name}, {question}', { name: firstName(me.name), question: question.length > 80 ? `${question.slice(0, 79)}…` : question }), names = peopleIn(missing), many = missing.length > 1;
   return quick ? t('In a few seconds it asks once in the group: {words}', { words }) : now ? t(many ? '{names} have not answered, so it reminds them in the group now: {words}' : '{name} has not answered, so it reminds them in the group now: {words}', { name: names, names, words })
     : missing.length > 3 ? t('Whoever has not answered by {time} is reminded once in the group: {words}', { time: hourOf(at), words })
     : t(many ? 'If {names} have not answered by {time}, it reminds them once in the group: {words}' : 'If {name} has not answered by {time}, it reminds them once in the group: {words}', { name: names, names, time: hourOf(at), words });

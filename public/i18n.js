@@ -128,7 +128,7 @@ export const zh = {
   'Nobody has answered yet, you hear {when}': '还没人回，{when}告诉你', '{names} is missing, you hear {when}': '还差{names}，{when}告诉你', '{names} are missing, you hear {when}': '还差{names}，{when}告诉你',
   'Time is up, and nobody has answered': '到点了，还没人回', 'Time is up, and {what}': '到点了，{what}', 'everyone has answered': '大家都回了', '{name} has answered': '{name}回了',
   '{name} has answered, and you see it first': '{name}回了，先给你看', 'You see it first': '先给你看',
-  'Ask again': '再问一次', 'Ask {name} alone': '单独问{name}', "I'll do it myself": '我自己来', '{agent} has not looked in yet': '{agent} 还没来看过',
+  'Ask again': '再问一次', 'Ask {name} alone': '单独问{name}', 'What did {name} say?': '{name}怎么说？', "I'll do it myself": '我自己来', '{agent} has not looked in yet': '{agent} 还没来看过',
   'You: {text}': '你：{text}', 'Nobody has answered yet': '还没人回', '{names} has not answered': '{names}还没回', '{names} have not answered': '{names}还没回', '{count} people have not answered': '还有 {count} 个人没回',
   'If {name} has not answered by {time}, it reminds them once in the group: {words}': '{name}到{time}还没回的话，它在群里提醒一次：{words}',
   'If {names} have not answered by {time}, it reminds them once in the group: {words}': '{names}到{time}还没回的话，它在群里提醒一次：{words}',
