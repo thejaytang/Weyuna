@@ -1,4 +1,4 @@
-import { agoText, calledAgent, escapeHtml, firstName, madeFrom, mentionAt, mentionChoices, mentionsIn, richText, speakerView, titleMarkup, withNames } from './chat-view.js';
+import { agentsWhoRead, agoText, calledAgent, escapeHtml, firstName, madeFrom, mentionAt, mentionChoices, mentionsIn, richText, speakerView, titleMarkup, withNames } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -39,7 +39,7 @@ const iconPaths = {
   undo: '<path d="M8.5 5 4 9.5 8.5 14M4 9.5h10.2a5.3 5.3 0 0 1 0 10.5H9"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   agent: '<rect x="2.6" y="3.6" width="18.8" height="16.8" rx="5"/><path stroke-width="1.9" d="m6.4 15.9 3.3-7.8 3.3 7.8M7.6 13.3h4.2M17 8.1v7.8"/>', // the letters AI
-  'check-double': '<path d="m3 12 4 4L17 6M9 12l4 4 8-10"/>',
+  'check-double': '<path d="m2.5 12.5 4 4 8.5-9.5M11 15.5l1 1 9-9.5"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
   folder: '<path d="M3 18V6.5A1.5 1.5 0 0 1 4.5 5h4.6l2.2 2.5h8.2A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18Z"/>',
   keyboard: '<rect x="3" y="6" width="18" height="12.5" rx="2.5"/><path d="M7 10h.01M10.3 10h.01M13.7 10h.01M17 10h.01M8.5 14.5h7"/>',
@@ -196,12 +196,11 @@ function speaker(message) {
   return speakerView(sender, app.data.currentUserId, sender?.ownerUid && userById(sender.ownerUid), reason);
 }
 
-// People (never agents) whose read position has reached this message.
+// Who has read a message: people, whose read position has reached it, and never agents. Of whoever shares no read receipts nothing is known.
 function readState(message) {
-  // Whoever shares no read receipts has no entry in `reads`, so nothing is said of them.
-  const c = conversationById(message.conversationId), others = c.memberIds.filter((uid) => uid !== ownerOf(message.senderId) && uid in (c.reads ?? {}));
-  const read = others.filter((uid) => c.reads[uid] >= message.seq);
-  return { others, read, all: others.length > 0 && read.length === others.length };
+  const c = conversationById(message.conversationId), others = c.memberIds.filter((uid) => uid !== ownerOf(message.senderId)), hidden = others.filter((uid) => !(uid in (c.reads ?? {})));
+  const read = others.filter((uid) => c.reads?.[uid] >= message.seq);
+  return { c, others, hidden, read, all: others.length > 0 && read.length === others.length };
 }
 
 // The agents I keep away in a chat, which only I am sent: `chatId` where I asked for the owner in person, none for a block.
@@ -851,23 +850,28 @@ function fileChip(attributes, symbol, name, line) {
     </${tag}>`;
 }
 
+// A small tick beside what is mine: one, it has arrived; two, everyone has read it. A tap says who.
 function readTicks(message) {
-  const state = readState(message), c = conversationById(message.conversationId);
-  const label = t(state.all ? 'Read' : 'Sent');
-  const ticks = icon(state.all ? 'check-double' : 'check');
-  return c.type === 'group'
-    ? `<button class="read-ticks" data-message-action="readers" data-message-id="${escapeHtml(message.id)}" aria-label="${escapeHtml(t('Read by {count} of {total}', { count: state.read.length, total: state.others.length }))}">${ticks}</button>`
-    : `<span class="read-ticks" role="img" aria-label="${label}">${ticks}</span>`;
+  const { c, others, read, all } = readState(message);
+  const label = !read.length ? t('Sent') : c.type === 'direct' ? t('{name} has read it', { name: calledBy(read[0]) }) : all ? t('Everyone has read it') : t('Read by {count}', { count: read.length });
+  return others.length ? `<button class="ticks" type="button" data-message-action="readers" data-message-id="${escapeHtml(message.id)}" aria-haspopup="dialog" aria-label="${escapeHtml(label)}">${icon(all ? 'check-double' : 'check')}</button>` : '';
 }
 
+// Who has read it: people first, their agents apart. Never who has not. What an agent is, and by whose leave it reads here, a tap on it says.
 function openReaders(id) {
-  const { others, read } = readState(messageById(id)), name = (uid) => escapeHtml(personName(uid));
-  const unread = others.filter((uid) => !read.includes(uid));
-  // "Not yet" only when it is some of them: with nobody or everyone it would repeat the line above.
-  openDialog(`<h2>${t("Read by")}</h2>
-    <p>${listNames(read.map(name)) || t(app.data.settings.readReceipts === false ? 'You turned off read receipts, so you do not see who has read.' : 'Nobody yet')}</p>
-    ${read.length && unread.length ? `<h3>${t("Not yet")}</h3><p>${listNames(unread.map(name))}</p>` : ''}
-    <p class="dialog-subtitle">${t("Agents reading a chat never count as read.")} ${t("People who turned off read receipts are not shown.")}</p>`, () => openReaders(id));
+  const m = messageById(id), { c, hidden, read } = readState(m), open = app.following && elements.dialogContent.querySelector('details[open] > summary')?.dataset.uid;
+  const agents = agentsWhoRead(c, m).filter((uid) => ownerOf(uid) !== app.data.currentUserId), row = (uid, name) => `${avatarMarkup(userById(uid))}<span><strong>${escapeHtml(name)}</strong></span>`;
+  const about = (uid) => {
+    const owner = ownerOf(uid), name = calledBy(owner), by = decides(c, uid);
+    return [t("{agent} is {name}'s agent, an AI assistant that {other} let into this chat.", { agent: agentName(uid), name, other: by === app.data.currentUserId ? t('you') : calledBy(by) }),
+      !read.includes(owner) && t('It has read this; that does not mean {name} has.', { name })].filter(Boolean).join(language === 'zh-CN' ? '' : ' ');
+  };
+  const unknown = app.data.settings.readReceipts === false ? t("You turned off read receipts, so you don't see other people's either")
+    : hidden.length && (c.type === 'direct' ? t("You can't see whether {name} has read it", { name: calledBy(hidden[0]) }) : t('Someone not listed may have read it too'));
+  openDialog(`<h2>${t('Read by')}</h2>
+    ${read.length ? `<div class="face-rows">${read.map((uid) => `<div class="face-row">${row(uid, personName(uid))}</div>`).join('')}</div>` : unknown && (c.type === 'direct' || hidden.length === c.memberIds.length - 1) ? '' : `<p class="dialog-subtitle">${t('Nobody yet')}</p>`}
+    ${agents.length ? `<p class="list-caption">${t('Their agents')}</p><div class="face-rows">${agents.map((uid) => `<details${uid === open ? ' open' : ''}><summary class="face-row" data-uid="${escapeHtml(uid)}">${row(uid, agentOf(uid))}</summary><p>${escapeHtml(about(uid))}</p></details>`).join('')}</div>` : ''}
+    ${unknown ? `<p class="dialog-subtitle">${escapeHtml(unknown)}</p>` : ''}`, () => openReaders(id));
 }
 
 // Ready-made goals, in the words of whoever gives one.
@@ -1288,10 +1292,11 @@ function renderMessage(message, previous) {
         <button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>
         ${moreOf(message) && `<button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>`}
       </div>`;
+  const parts = [...pictures.map(attachmentMarkup), inside && `<div class="message-bubble">${inside}${message.editedAt ? ` <small class="message-edited">${t("edited")}</small>` : ''}</div>`].filter(Boolean);
+  if (ownerOf(message.senderId) === app.data.currentUserId && parts.length) parts.push(`<div class="sent">${parts.pop()}${readTicks(message)}</div>`);
   return messageRow(message, `
         ${from ? `<small class="message-from">${escapeHtml(from === app.data.currentUserId ? t('Forwarded from you') : `${t('Forwarded from')} ${shortByline({ senderId: from })}`)}</small>` : ''}
-        ${pictures.map(attachmentMarkup).join('')}
-        ${inside ? `<div class="message-bubble">${inside}${message.editedAt ? ` <small class="message-edited">${t("edited")}</small>` : ''}</div>` : ''}
+        ${parts.join('')}
         ${reply && !reply.deleted ? quoteMarkup(reply) : ''}
         ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
         ${tools}`, first, matchesQuery(message, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
@@ -2319,7 +2324,7 @@ function openDialog(markup, again = null) {
   // A dialog opened from a menu goes back to the menu's button on close; the menu item is gone by then.
   if (!elements.dialog.open) app.dialogOpener = elements.menu.contains(document.activeElement) ? app.menuAnchor : document.activeElement;
   const was = elements.dialogContent.querySelector('h2')?.textContent, picked = elements.dialogContent.querySelector('.member-picker')?.scrollTop;
-  const controls = () => [...elements.dialog.querySelectorAll('button, input, select, textarea, a[href]')], focused = document.activeElement, at = controls().indexOf(focused);
+  const controls = () => [...elements.dialog.querySelectorAll('button, input, select, textarea, a[href], summary')], focused = document.activeElement, at = controls().indexOf(focused);
   const thing = (el) => Object.entries(el?.dataset ?? {}).filter(([name]) => name !== 'undo' && !name.endsWith('Action')).join(); // what a control acts on, not what it does
   elements.dialogContent.innerHTML = `<div class="dialog-content">${markup}</div>`;
   const title = elements.dialogContent.querySelector('h2');
