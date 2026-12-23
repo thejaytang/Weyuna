@@ -156,7 +156,7 @@ const CHAT = [both('haha', '哈哈哈'), both('ok!', '好呀'), both('really?', 
 const SURE = both('sure!', '行呀'), FRIDAY = both('Friday morning works', '周五上午可以');
 
 // The made-up people and scripted agents, for as long as the store has `demoReplies` on; each person can turn them off for what they
-// do themselves (Settings > Demo). shortcut: instant consent and stock answers; real people decide in their own time.
+// do themselves (Me > Demo). shortcut: instant consent and stock answers; real people decide in their own time.
 export function simulate(store) {
   const off = (uid) => store.setting(uid, 'demoReplies') === false, as = (uid, work) => store.requestUser.run(uid, work);
   const scripted = (uid) => store.state.agents.find((a) => a.uid === uid && a.demo && !a.revoked);

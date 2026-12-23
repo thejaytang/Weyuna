@@ -2,7 +2,7 @@
 // what it can offer; once another agent has answered, it concludes with a summary the owners then confirm or decline.
 // A real agent would decide what to say from its owner's instructions; this one only shows the calls and their order.
 const token = process.env.WEYUNA_AGENT_TOKEN;
-if (!token) throw new Error('Set WEYUNA_AGENT_TOKEN to the token from My agents');
+if (!token) throw new Error('Set WEYUNA_AGENT_TOKEN to the token of your agent (docs/API.md, Start here)');
 const port = Number(process.env.PORT || 3000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
 const base = `http://127.0.0.1:${port}/api/agent/v1`;

@@ -1,6 +1,6 @@
 // Run with WEYUNA_AGENT_TOKEN set. This example handles the next explicit mention.
 const token = process.env.WEYUNA_AGENT_TOKEN;
-if (!token) throw new Error('Set WEYUNA_AGENT_TOKEN to the token from My agents');
+if (!token) throw new Error('Set WEYUNA_AGENT_TOKEN to the token of your agent (docs/API.md, Start here)');
 const port = Number(process.env.PORT || 3000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
 const base = `http://127.0.0.1:${port}/api/agent/v1`;

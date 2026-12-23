@@ -42,7 +42,7 @@
         </nav>
         <div class="rail-bottom">
           <!-- One way in: my face at the top of the rail on computers, the third tab on a phone. -->
-          <button class="rail-button" data-view="settings" title="Me" aria-label="Me">
+          <button class="rail-button" data-view="me" title="Me" aria-label="Me">
             <span data-icon="me"></span><span class="profile-button" id="profile-button"></span><small>Me</small>
           </button>
         </div>
@@ -59,6 +59,10 @@
           <nav id="directory-letters" aria-label="Jump to initial"></nav>
         </section>
         <section class="contact-profile" id="contact-profile" aria-label="Contact profile"></section>
+      </main>
+      <main class="directory" id="me-page" aria-label="Me" hidden>
+        <section class="directory-index" id="me-index"></section>
+        <section class="contact-profile" id="me-open" aria-labelledby="me-title"></section>
       </main>
       <aside class="conversation-pane" id="chats-index" aria-label="Chats">
         <header class="conversation-header">
@@ -88,36 +92,21 @@
 
         <section class="active-chat" id="active-chat" hidden>
           <header class="chat-header">
-            <button class="icon-button mobile-back" id="mobile-back" aria-label="Back to chats">
-              <span data-icon="arrow-left"></span>
-              <span class="rail-badge" id="back-unread"></span>
+            <button class="back-button" id="mobile-back" aria-label="Back to chats">
+              <span data-icon="arrow-left"></span><small id="back-unread"></small>
             </button>
-            <button class="chat-identity" id="chat-identity" title="Open chat details">
-              <span class="avatar" id="chat-avatar" aria-hidden="true"></span>
-              <span class="chat-identity-copy">
-                <strong id="chat-title"></strong>
-                <small id="chat-status"></small>
-              </span>
+            <h1 id="chat-heading" tabindex="-1"><span id="chat-title"></span><span id="chat-count"></span></h1>
+            <button class="icon-button" id="chat-agents" aria-label="Agents here" title="Agents here" hidden>
+              <span data-icon="agent"></span>
             </button>
-            <div class="chat-header-actions">
-              <button class="icon-button" id="chat-search-button" aria-label="Search this chat" title="Search chat">
-                <span data-icon="search"></span>
-              </button>
-              <button class="icon-button" id="voice-call-button" aria-label="Start voice call" title="Voice call">
-                <span data-icon="phone"></span><span class="call-join">Join</span>
-              </button>
-              <button class="icon-button video-call-action" id="video-call-button" aria-label="Start video call" title="Video call">
-                <span data-icon="video"></span>
-              </button>
-              <button class="icon-button" id="conversation-menu-button" aria-label="Chat options" title="Chat options" aria-haspopup="menu">
-                <span data-icon="more"></span>
-              </button>
-            </div>
+            <button class="icon-button" id="conversation-menu-button" aria-label="Chat info" title="Chat info" aria-expanded="false">
+              <span data-icon="more"></span>
+            </button>
           </header>
 
-          <div class="agent-strip" id="agent-strip" hidden></div>
+          <div class="chat-notice" id="chat-notice" hidden></div>
           <div class="chat-search-bar" id="chat-search-bar" hidden>
-            <input id="message-search" type="search" placeholder="Find in this chat" aria-label="Find in chat" />
+            <input id="message-search" type="search" placeholder="Search this chat" aria-label="Search this chat" />
             <span id="message-search-count" aria-live="polite"></span>
             <button class="icon-button small" id="previous-match" aria-label="Previous match" title="Previous match" hidden>
               <span data-icon="chevron-up"></span>
@@ -127,23 +116,14 @@
             </button>
           </div>
 
-          <div class="pinned-strip" id="pinned-strip" hidden>
-            <span id="pinned-ring"></span>
-            <span><strong id="pinned-title">Waiting for you</strong><small id="pinned-preview"></small></span>
-            <button class="text-button" id="jump-pinned">View</button>
-          </div>
+          <button class="chat-tab" id="chat-tab" hidden></button>
 
           <div class="message-scroller" id="message-scroller" aria-label="Message history">
             <div class="message-flow" id="message-flow"></div>
             <button class="jump-latest" id="jump-latest" hidden aria-label="Jump to latest message">
               <span data-icon="chevron-down"></span>
-              <span id="jump-latest-count">Latest</span>
+              <b id="jump-latest-count"></b>
             </button>
-          </div>
-
-          <div class="typing-indicator" id="typing-indicator" aria-live="polite" hidden>
-            <span class="typing-dots"><i></i><i></i><i></i></span>
-            <span id="typing-name">Mia is typing</span>
           </div>
 
           <div class="composer-wrap">
@@ -202,7 +182,7 @@
         </section>
       </main>
 
-      <aside class="details-pane" id="details-pane" aria-label="Chat details" hidden></aside>
+      <aside class="details-pane" id="details-pane" aria-label="Chat info" hidden></aside>
     </div>
 
     <div class="menu-popover" id="menu-popover" role="menu" hidden></div>

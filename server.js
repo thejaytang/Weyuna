@@ -677,7 +677,7 @@ if (isMain) {
       }
       console.log('Whoever has that address is Mia in this demo until you stop it. Use it only on a network you trust.');
     }
-    if (process.argv.includes('--demo')) console.log('Demo mode: it opens as Mia. Settings > Demo can switch people, open the other person in a second window, or reset it.');
+    if (process.argv.includes('--demo')) console.log('Demo mode: it opens as Mia. Me > Demo can switch people, open the other person in a second window, or reset it.');
     else console.log(`Choose your local sign-in file in ${directory} (ava-${server.address().port}.key or mia-${server.address().port}.key).`);
   });
 }
