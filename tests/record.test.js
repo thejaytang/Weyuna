@@ -43,7 +43,7 @@ test("a talk's result keeps when each owner confirmed; one who declines is named
 
 test('a result stored before these times loads without any, and gets one only for whoever confirms from now on', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-record-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const dataFile = join(dir, 'state.json');
   await copyFile(new URL('./fixtures/state-before-join.json', import.meta.url), dataFile);
   const before = JSON.parse(await readFile(dataFile, 'utf8')).conversations.find((v) => v.id === 'chat-trip').outcomes;

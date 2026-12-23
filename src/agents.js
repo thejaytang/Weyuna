@@ -287,7 +287,7 @@ function messageView(state, m) {
     content: m.deleted ? null : { type: attachments.length ? 'media' : 'text', text: m.text, ...(attachments.length ? { attachments } : {}) },
     mentions: (m.mentions || []).map((uid) => actor(state, uid)), replyToId: m.replyToId ?? null,
     ...(m.negotiationId ? { negotiationId: m.negotiationId } : {}),
-    ...(m.privateTo ? { private: true } : {}), ...(m.assist ? { assist: m.assist } : {}), ...(m.cites ? { cites: m.cites } : {}),
+    ...(m.privateTo ? { private: true } : {}), ...(m.assist ? { assist: m.assist } : {}), ...(m.cites ? { cites: m.cites } : {}), ...(m.draft ? { draft: true } : {}), ...(m.knownFrom ? { knownFrom: m.knownFrom } : {}),
     ...(m.call ? { call: m.call } : {}), ...(m.held ? { held: m.held } : {}), ...(m.system ? { system: m.system } : {}),
     ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deletedAt: m.deletedAt } : {}),
     // What wrote it, beyond its sender: an agent's text its owner approved before it went out, text first written by someone
@@ -826,9 +826,11 @@ export async function agentSend(store, a, c, input) {
   if (typeof clientMessageId !== 'string' || !clientMessageId.trim() || clientMessageId.length > 128) throw new HttpError(400, 'clientMessageId is required, up to 128 characters');
   // What an agent means for its owner alone is never sent to others because of how it was asked: it is refused instead.
   if (input.private != null && typeof input.private !== 'boolean') throw new HttpError(400, 'private must be true or false. Nothing was sent');
-  const cites = input.cites ?? [];
+  const cites = input.cites ?? [], { draft, knownFrom } = input;
   if (!Array.isArray(cites) || cites.length > 20 || !cites.every((id) => store.sharedMessage(c, id))) throw new HttpError(400, 'cites must list up to 20 messages from this chat');
-  const signature = digest(JSON.stringify([text.trim(), replyToId, input.mentions ?? [], n?.id ?? null, input.private === true, cites]));
+  if (draft != null && typeof draft !== 'boolean') throw new HttpError(400, 'draft must be true or false. Nothing was sent');
+  if (knownFrom != null && (!draft || typeof knownFrom !== 'string' || !knownFrom.trim() || knownFrom.length > 100)) throw new HttpError(400, 'knownFrom goes with a draft and is one sentence, up to 100 characters. Nothing was sent');
+  const signature = digest(JSON.stringify([text.trim(), replyToId, input.mentions ?? [], n?.id ?? null, input.private === true, cites, ...(draft ? [true, knownFrom] : [])]));
   const existing = store.state.messages.find((m) => m.senderId === a.uid && m.conversationId === c.id && m.clientMessageId === clientMessageId);
   if (existing) {
     if (existing.signature !== signature) throw new HttpError(409, 'clientMessageId already used for a different message');
@@ -843,6 +845,8 @@ export async function agentSend(store, a, c, input) {
   // A note only the owner sees (answering their assist request, or a reminder) is not speaking in the chat.
   const priv = input.private === true || !!target?.privateTo;
   if (n && target?.privateTo) throw new HttpError(400, 'An answer to your owner\'s private request goes without negotiationId: the others in a talk read its turns. Nothing was sent');
+  // Its text lands in the owner's message box, so only where they asked for it.
+  if (draft && !target?.assist) throw new HttpError(400, 'A draft answers what your owner asked of you: pass replyToId of their request. Nothing was sent');
   // A person delegated the negotiation, so it is not limited by the agent's tier.
   const free = !!n || priv || tierOf(a) !== 'reply';
   const source = replyToId == null
@@ -885,7 +889,7 @@ export async function agentSend(store, a, c, input) {
     const m = store.post({ conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source?.id ?? null,
       ...(n ? { negotiationId: n.id } : {}),
       ...(priv || heldFor ? { privateTo: a.ownerUid } : {}), ...(heldFor ? { held: { reason: heldFor } } : {}), ...(cites.length ? { cites } : {}),
-      mentions, clientMessageId, signature });
+      ...(draft ? { draft } : {}), ...(knownFrom ? { knownFrom: knownFrom.trim() } : {}), mentions, clientMessageId, signature });
     if (n && !aside) n.turns++;
     // An answer to its owner's goal is what they wanted: the goal is done, also when it could have asked someone.
     if (priv && target?.assist?.kind === 'goal' && !target.assist.ended) store.endHandOff(target, 'answered');

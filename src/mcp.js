@@ -408,7 +408,9 @@ const TOOLS = [
     inputSchema: object({ chatId, text: { type: 'string', minLength: 1, maxLength: 4000, description: 'What you say, as plain text' },
       replyToId: { type: 'string', description: 'ID of the message you answer: needed at tier reply, and for a note answering your owner\'s request' },
       mentions: { type: 'array', items: { type: 'string' }, description: 'UIDs to mention, from list_participants. This is what tells them; a name in the text alone does not. Not used in a talk or a private note' }, private: { type: 'boolean', description: 'true for a note only your owner sees' },
-      cites: { type: 'array', items: { type: 'string' }, description: 'IDs of shared messages your note relies on' }, negotiationId: talkId,
+      cites: { type: 'array', items: { type: 'string' }, description: 'IDs of shared messages your note relies on' },
+      draft: { type: 'boolean', description: 'true where your owner asked you to help them reply or to write something for them to send: the text lands in their own message box, where they change and send it. So it is only those words, as they type themselves ("I", no quotes, nothing before or after), with a gap in brackets, such as (which day?), for what you do not know. Only with replyToId of your owner\'s request' },
+      knownFrom: { type: 'string', maxLength: 100, description: 'With draft: one short sentence to your owner, in their language, on where a time, a price or a place in it comes from, such as "The times are from your calendar."' }, negotiationId: talkId,
       clientMessageId: { type: 'string', description: 'Reuse to make a retry safe' } }, ['chatId', 'text']),
     run(store, a, args) {
       const { chatId, ...input } = args, c = store.state.conversations.find((v) => v.id === chatId); // agentSend says who may write there
