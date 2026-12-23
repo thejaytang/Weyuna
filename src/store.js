@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, tokenEnded, turnIn, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, hearing, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, tokenEnded, turnIn, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -922,7 +922,7 @@ export class Store {
         });
       }
       // What I asked it for myself alone as well: its card would wait for ever for one that sees nothing here.
-      const alone = this.state.messages.filter((m) => m.conversationId === c.id && m.assist?.agentUid === a.uid && m.assist.kind === 'goal' && !m.assist.with && !m.assist.negotiationId && !m.assist.ended && !m.deleted);
+      const alone = this.state.messages.filter((m) => m.conversationId === c.id && m.assist?.agentUid === a.uid && m.assist.kind === 'goal' && !askedOf(m.assist) && !m.assist.negotiationId && !m.assist.ended && !m.deleted);
       for (const m of [...this.handOffsOf(a, c), ...alone]) change('message.updated', () => this.endHandOff(m, 'stopped'));
     }
   }
@@ -1285,9 +1285,15 @@ export class Store {
       }
       // A request handed to an agent with a person comes back the same way.
       for (const m of this.handOffsOf().filter((v) => Date.parse(v.assist.deadline) <= now)) {
-        const c = this.state.conversations.find((v) => v.id === m.conversationId);
-        change('message.updated', () => this.endHandOff(m, 'expired'));
-        change('message.created', () => this.note(c, m.privateTo, { senderId: m.assist.agentUid, replyToId: m.assist.targetId, expired: m.id,
+        const c = this.state.conversations.find((v) => v.id === m.conversationId), list = c.outcomes?.find((o) => o.id === m.assist.outcomeId);
+        change('message.updated', () => this.endHandOff(m, list ? 'proposed' : 'expired'));
+        // The list it had already brought when its owner had it ask once more is told now, as it stands.
+        if (list) change('outcome.changed', () => {
+          list.toldAt = new Date(now).toISOString();
+          this.bumpResult(c, m.privateTo, list);
+          return { ...list, conversationId: c.id };
+        });
+        else change('message.created', () => this.note(c, m.privateTo, { senderId: m.assist.agentUid, replyToId: m.assist.targetId, expired: m.id,
           text: unsettled(m.privateTo), createdAt: new Date(now).toISOString() }));
       }
     });
@@ -1408,7 +1414,13 @@ export class Store {
     const deadline = new Date(until ?? Date.now() + DAY).toISOString();
     // My own question to the group: it asks those I asked. What I add to it later leaves the time I named as it is.
     const q = !alone && c.type !== 'direct' && topic?.senderId === me && !topic.call && !topic.system && questionOf(s, c, topic.id, me);
-    if (q) return this.commit('message.created', () => ask({ ...goal, asked: q.asked, deadline: !until && first?.assist.asked && !first.assist.ended ? first.assist.deadline : deadline }));
+    if (q) return this.commit('message.created', () => {
+      // Whatever this agent had on it before goes on as this one, with the list it has brought so far.
+      const was = hearing(s, c, a).filter((m) => m.assist.targetId === topic.id), list = was.findLast((m) => m.assist.outcomeId)?.assist.outcomeId;
+      const goesOn = !until && first?.assist.asked && !first.assist.ended ? first.assist.deadline : deadline;
+      for (const m of was) this.endHandOff(m, 'continued');
+      return ask({ ...goal, asked: q.asked, deadline: goesOn, ...(list && { outcomeId: list }) });
+    });
     // Nobody to ask when the answer is for me alone, about my own words or the chat's record, nor someone who left, or who wants me and not my agent;
     // nor a second talk where I am in one about this message or left it (see startNegotiation).
     if (alone || !by || by === me || !c.memberIds.includes(by) || theirs?.revoked || keptAway(s, by, a, c) || s.agents.some((v) => v.ownerUid === me && sentBack(s, topic, v)) ||
@@ -1472,7 +1484,7 @@ export class Store {
     const was = (last?.endedAt || last?.heldFor) && last;
     // An agent proposes unprompted from tier speak. At tier reply it proposes one thing: the result of a request its owner
     // handed to it, which ends the hand-off whatever the tier; and that again, for as long as its owner has not answered it.
-    const handed = agent && (handedOn(s, source, agent) ?? s.messages.findLast((m) => was?.heldFor && !was.endedAt && m.assist?.outcomeId === was.id));
+    const handed = agent && hearing(s, c, agent).findLast((m) => m.assist.targetId === source.id);
     if (agent && sentBack(s, source, agent)) throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: propose nothing on it');
     if (agent && tierOf(agent) === 'reply' && !handed) {
       throw new HttpError(403, 'You propose only the result of a request your owner handed to you, with that request as sourceId. ' +
@@ -1525,6 +1537,8 @@ export class Store {
     const words = action === 'decline' && text != null && { text: assertText(text, 'text', 500), mentions: validateMentions(this, c, named) };
     let result;
     await this.commitAll((change) => {
+      // My answer to a list ends what still runs for it.
+      for (const m of this.state.messages.filter((v) => v.assist?.outcomeId === o.id && !v.assist.ended)) change('message.updated', () => this.endHandOff(m, 'proposed'));
       result = change('outcome.changed', () => {
         const now = new Date().toISOString();
         // My agent showed it to me first: with my yes it goes out, and the others are asked from now on.
