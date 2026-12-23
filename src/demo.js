@@ -37,14 +37,15 @@ const CHATS = [
 
 // Chat, ID, who wrote it, how many minutes ago (`night`: since the last 23:41 at which Mia slept), the text, and what else the
 // message has. People leave out full stops; an agent writes whole sentences, names its person and never says "I".
+// What belongs together lies less than five minutes apart: from there on the chat puts the time between two lines.
 const MESSAGES = [
   ['chat-stall', 's1', 'leo', 1560, both('we got the stall!! number 12, right by the entrance', '摊位批下来了！！12 号 靠门口'), { reactions: [{ emoji: '🎉', userIds: ['sora', 'mia', 'ava'] }] }],
   ['chat-stall', 's2', 'sora', 1558, both('aaaah yes', '啊啊啊太好了')],
-  ['chat-stall', 's3', 'ava', 1551, both("oh no, my stickers aren't done", '完了 我贴纸还没画完')],
-  ['chat-stall', 's4', 'mia', 1549, both('I have a tablecloth, the white one', '桌布我有 白的那块')],
+  ['chat-stall', 's3', 'ava', 1555, both("oh no, my stickers aren't done", '完了 我贴纸还没画完')],
+  ['chat-stall', 's4', 'mia', 1553, both('I have a tablecloth, the white one', '桌布我有 白的那块')],
   ['chat-stall', 's5', 'sora', 310, both('30 of them. burnt a finger', '30 个 手都烫了'), photo('candles', 55682)],
-  ['chat-stall', 's6', 'leo', 304, both('can we even sell that many haha', '卖得完吗哈哈哈')],
-  ['chat-stall', 's7', 'sora', 303, both("if not, they're all yours", '卖不完你包圆')],
+  ['chat-stall', 's6', 'leo', 307, both('can we even sell that many haha', '卖得完吗哈哈哈')],
+  ['chat-stall', 's7', 'sora', 306, both("if not, they're all yours", '卖不完你包圆')],
   ['chat-stall', 's8', 'leo/muse', 20, both('Leo would like to try the stall out once before Saturday, with @mia and @sora. An hour will do. Which day suits you?', '阿乐想在周六出摊前，和 @mia @sora 先试摆一次，一小时就够。哪天方便？'), { mentions: ['mia', 'sora'] }],
 
   ['chat-ava', 'a1', 'ava', 2950, both("where's that bakery you told me about", '你说的那家面包店在哪')],
@@ -59,27 +60,27 @@ const MESSAGES = [
   ['chat-nina', 'n4', 'mia', 183, both('who, us? 😂', '哪有😂')],
 
   ['chat-leo', 'l1', 'leo', 4400, both('can I borrow your big suitcase on Saturday? for all the stuff', '周六能借下你那个大箱子吗 装货用')],
-  ['chat-leo', 'l2', 'mia', 4391, both('sure, one wheel is crooked', '行 有个轮子是歪的')],
-  ['chat-leo', 'l3', 'leo', 4390, both('as long as it rolls', '能滚就行')],
+  ['chat-leo', 'l2', 'mia', 4397, both('sure, one wheel is crooked', '行 有个轮子是歪的')],
+  ['chat-leo', 'l3', 'leo', 4396, both('as long as it rolls', '能滚就行')],
   ['chat-leo', 'l4', 'leo', (night) => night, both("is the price list done? I'd start on the layout", '价目表写好了吗 我想先排版'), { delivery: { 'mia/dots': 'delegation_candidate' } }],
   ['chat-leo', 'l5', 'mia/dots', (night) => night - 0.4, both('Mia has written it. Only the candles are missing, Sora still has to name a price.', '米粒写好了，只差蜡烛的价钱，要等苏苏定。'), { replyToId: 'l4' }],
   ['chat-leo', 'l6', 'leo', (night) => night - 2, both("ok I'll do the rest first. night", '好 那我先排别的 晚安')],
 
   ['chat-birthday', 'b1', 'noah', 3010, both("Nina's birthday is on Friday, you all remember right", '娜娜周五生日 都记得吧')],
-  ['chat-birthday', 'b2', 'mia', 3004, both("hot pot then. she's been going on about it for weeks", '那吃火锅吧 她念叨半个月了')],
-  ['chat-birthday', 'b3', 'sora', 3003, '+1'],
-  ['chat-birthday', 'b4', 'leo', 2998, both("usual place, I'll book", '老地方 我来订')],
-  ['chat-birthday', 'b5', 'ava', 2990, both("I'll get the cake. chestnut", '蛋糕我来 栗子的')],
+  ['chat-birthday', 'b2', 'mia', 3007, both("hot pot then. she's been going on about it for weeks", '那吃火锅吧 她念叨半个月了')],
+  ['chat-birthday', 'b3', 'sora', 3006, '+1'],
+  ['chat-birthday', 'b4', 'leo', 3003, both("usual place, I'll book", '老地方 我来订')],
+  ['chat-birthday', 'b5', 'ava', 3000, both("I'll get the cake. chestnut", '蛋糕我来 栗子的')],
   ['chat-birthday', 'b6', 'noah', 2955, both('nobody let it slip', '谁都别说漏嘴啊')],
   ['chat-birthday', 'b7', 'leo', 2954, '@mia 👀', { mentions: ['mia'] }],
   ['chat-birthday', 'b8', 'mia', 2953, both('my lips are sealed!!', '我嘴很严的！！')],
 
   ['chat-ski', 'k1', 'leo', 8700, both('this time last year', '去年这时候'), photo('snow', 79646)],
-  ['chat-ski', 'k2', 'sora', 8690, both("who's teaching me to brake this year", '今年谁教我刹车')],
-  ['chat-ski', 'k3', 'ava', 8685, both('you fall until you can', '摔着摔着就会了')],
+  ['chat-ski', 'k2', 'sora', 8697, both("who's teaching me to brake this year", '今年谁教我刹车')],
+  ['chat-ski', 'k3', 'ava', 8694, both('you fall until you can', '摔着摔着就会了')],
   ['chat-ski', 'k4', 'leo', 4600, both("cabin's booked! there's a fireplace 🔥", '木屋订好了！有壁炉🔥')],
-  ['chat-ski', 'k5', 'mia', 4590, both("I'll bring the thermos", '保温杯我带')],
-  ['chat-ski', 'k6', 'sora', 4588, both("I'll bring my appetite", '我带嘴'), { reactions: [{ emoji: '😂', userIds: ['leo', 'mia'] }] }],
+  ['chat-ski', 'k5', 'mia', 4597, both("I'll bring the thermos", '保温杯我带')],
+  ['chat-ski', 'k6', 'sora', 4596, both("I'll bring my appetite", '我带嘴'), { reactions: [{ emoji: '😂', userIds: ['leo', 'mia'] }] }],
 ];
 const HOT_POT = both('Friday 19:00, hot pot at the usual place. Leo books, Ava brings the cake', '周五 19:00 老地方火锅，阿乐订位，小雅带蛋糕');
 
