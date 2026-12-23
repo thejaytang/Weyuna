@@ -397,7 +397,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .mark { position: relative; flex: none; max-width: 180px; padding: 0; overflow: visible; color: var(--accent); font-size: inherit; line-height: inherit; white-space: nowrap; border: 0; background: none; }
 .mark::after { position: absolute; inset: -14px -10px -11px; content: ''; }
 
-.message-bubble { position: relative; max-width: 100%; padding: 8px 12px; color: var(--text); text-align: left; line-height: 1.42; border: 0; border-radius: var(--radius-m); background: var(--surface-raised); }
+.message-bubble { position: relative; max-width: 100%; text-wrap: pretty; padding: 8px 12px; color: var(--text); text-align: left; line-height: 1.42; border: 0; border-radius: var(--radius-m); background: var(--surface-raised); }
 .message-bubble::before { position: absolute; top: 15px; left: -4px; width: 9px; height: 9px; content: ''; background: inherit; border-radius: 1px; transform: rotate(45deg); }
 .message-attachment ~ .message-bubble::before, .message-attachment ~ .sent > .message-bubble::before { content: none; } /* the picture stands beside the face */
 .is-outgoing .message-bubble { color: var(--message-out-text); background: var(--message-out); }

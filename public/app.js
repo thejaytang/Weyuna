@@ -1153,7 +1153,13 @@ function sendChange(form) {
     closeDialog();
     await refresh();
     if (c.id === app.activeConversationId) scrollToLatest();
-  }, 'Could not send the message').finally(() => { send.disabled = false; });
+    return true;
+  }, 'Could not send the message').then((sent) => {
+    send.disabled = false;
+    if (sent || navigator.onLine) return;
+    form.querySelector('#change-note').textContent = notSent();
+    say(notSent());
+  });
 }
 
 function callLabel(call, caller) {
@@ -1791,8 +1797,16 @@ async function startGoal(ready) {
   if (given && now?.goal === goal) delete now.goal;
   if (app.goal !== goal) return saveDrafts();
   if (given) app.sentAt = Date.now();
+  else stays(goal);
   restoreBox(now);
   boxChanged();
+}
+
+// Offline, what I wrote stays in its field, and the line under the field says so until I am online again.
+const notSent = () => t('Not sent. Send it once you are online again.');
+function stays(goalOrEdit) {
+  app.unsent = goalOrEdit;
+  if (!navigator.onLine) say(notSent());
 }
 
 // What else the box can do, under it: with a finger where the keyboard was.
@@ -1861,8 +1875,9 @@ function syncSendSlot() {
   element('plus-button').hidden = sends;
   element('voice-button').hidden = Boolean(goal || app.editingMessageId); // a voice note is for the chat, and cannot take the place of the message being edited
   element('goal-ready').hidden = !goal || typed;
-  element('goal-note').hidden = !goal;
-  element('goal-note').textContent = goal ? goalNote(elements.messageInput.value.trim()) : '';
+  const unsent = !navigator.onLine && app.unsent && app.unsent === (goal ?? app.editingMessageId);
+  element('goal-note').hidden = !goal && !unsent;
+  element('goal-note').textContent = unsent ? notSent() : goal ? goalNote(elements.messageInput.value.trim()) : '';
   if (sends) togglePlus(false);
 }
 
@@ -2975,7 +2990,7 @@ function bindApp() {
   keepFocusAcrossRenders();
   addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); app.installPrompt = event; });
   addEventListener('appinstalled', () => { app.installPrompt = null; showToast('Weyuna is installed'); });
-  addEventListener('online', () => { showConnection(); sendWaiting(); }); // the stream can outlive a short cut
+  addEventListener('online', () => { showConnection(); sendWaiting(); if (app.unsent) syncSendSlot(); }); // the stream can outlive a short cut
   addEventListener('offline', showConnection);
   showConnection();
   navigator.serviceWorker?.addEventListener('message', (event) => {
@@ -3195,6 +3210,10 @@ async function submitEdit(conversation) {
   if (!typed) return;
   const body = mentionsIn(typed, mentionable(conversation, messageById(id)));
   const result = await safely(() => api(`/api/messages/${encodeURIComponent(id)}`, { method: 'PATCH', body }), 'Could not edit the message');
+  if (!result) {
+    stays(id);
+    syncSendSlot();
+  }
   // What was typed meanwhile stays, as the edit it now is.
   if (!result || app.editingMessageId !== id || elements.messageInput.value.trim() !== typed) return;
   cancelComposerContext();
