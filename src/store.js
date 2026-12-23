@@ -64,6 +64,8 @@ export const initials = (name) => {
   return (two ? letters(one)[0] + letters(two)[0] : letters(one).slice(0, 2).join('')).toUpperCase();
 };
 
+// A name as it looks: two that differ in a space, a capital or a character nobody sees are one to whoever reads them.
+const lookOf = (name) => name.normalize('NFKC').replace(/[\s\p{C}\p{DI}\u2800]/gu, '').toLowerCase();
 function assertText(value, field, maxLength) {
   if (typeof value !== 'string') {
     throw new HttpError(400, `${field} must be a string`);
@@ -1919,9 +1921,10 @@ export class Store {
     const { v, c } = this.invite(token), s = this.state;
     if (!uid) {
       await this.script.mark(); // made-up friends give way to someone of their name
-      const name = assertText(inLine(nameInput), 'Name', 40);
+      const name = assertText(inLine(nameInput), 'Name', 40), look = lookOf(name);
+      if (!look) throw new HttpError(400, 'Name is required');
       // On a second device they would stand in the chat beside themselves, and anyone else beside someone of the same name.
-      if ((c?.memberIds ?? [v.by]).some((id) => s.users.find((u) => u.id === id).name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, 'Someone in this chat has this name already');
+      if ((c?.memberIds ?? [v.by]).some((id) => lookOf(s.users.find((u) => u.id === id).name) === look)) throw new HttpError(409, 'Someone in this chat has this name already');
       const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16), stem = base.length >= 3 ? base : 'guest';
       // A session acts as this ID, so it is nobody else's: every name in Chinese gives "guest" and a number, which was once drawn
       // without looking whether someone had it. Nor is it a word every object already knows ("constructor"), since lists are kept
