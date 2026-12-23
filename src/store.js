@@ -2093,7 +2093,13 @@ export class Store {
       // Gathered first: a refusal below changes nothing, not even what came before it.
       const next = {};
       if (st !== undefined) next.status = st && { text: st.text.trim(), until: st.until ? new Date(st.until).toISOString() : null, busy: !!st.busy };
-      if (input.name !== undefined) next.avatar = initials(next.name = assertText(inLine(input.name), 'Name', 80));
+      if (input.name !== undefined) {
+        next.avatar = initials(next.name = assertText(inLine(input.name), 'Name', 80));
+        // As at the door (acceptInvite). Who has a name keeps it, also where somebody else has it too.
+        const look = lookOf(next.name);
+        if (!look) throw new HttpError(400, 'Name is required');
+        if (look !== lookOf(user.name) && this.state.users.some((u) => lookOf(u.name) === look && this.together(user.id, u.id))) throw new HttpError(409, 'Somebody in your chats has this name already');
+      }
       if (input.username !== undefined) {
         const username = assertText(input.username, 'Username', 32)
           .replace(/^@/, '')

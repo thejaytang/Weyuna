@@ -106,7 +106,7 @@ export const zh = {
   'People are asked to confirm something about this message. You can edit it once they have answered.': '有人正在确认与这条消息有关的结果，等他们答复后才能编辑。',
   'This message is already with an agent; it can be handed off again once that ends': '这条消息已经交给 Agent，结束后才能再次交出',
   'Could not reach Weyuna. Check the connection and try again.': '无法连接 Weyuna，请检查网络后再试。', 'Invalid local sign-in key': '登录文件无效', 'Human sign-in required': '请先登录',
-  'That username is already in use': '这个用户名已被使用',
+  'That username is already in use': '这个用户名已被使用', 'Somebody in your chats has this name already': '你的聊天里已经有人叫这个名字了',
   'Username must use 3-32 letters, numbers, or underscores': '用户名须为 3 至 32 个字母、数字或下划线',
   'Bio must be a string of 140 characters or fewer': '个人简介最多 140 个字符', 'Chat not found': '找不到这个聊天',
   'Message not found': '找不到这条消息', 'Message must be 4000 characters or fewer': '消息最多 4000 个字符',

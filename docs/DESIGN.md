@@ -23,7 +23,7 @@ This page settles arguments about the interface. If a change goes against it, ch
 
 A face beside every message; the name once in a run, and only in groups. The time stands alone in the middle, after a pause of five minutes. ✓ has arrived, ✓✓ everyone has read; a tap says who has, and which agents. Who has not, and who is online, is said nowhere.
 
-A mark beside a person's name says something about that person. Above an agent's line **AI · muse** is right there; that an agent reads in a chat is said at its edge.
+A mark beside a person's name says something about that person: with **AI** beside it, readers took a friend for a bot. So above an agent's line **AI · muse** is right, beside a group's name **AI** says that agents read there, and in a chat of two the same sign stands at the right edge.
 
 ## The card
 
@@ -49,7 +49,7 @@ Colours, sizes and corners are variables at the top of `public/styles.css`, for 
 | | |
 |---|---|
 | **Row** | anything in a list: a face or sign, a word, what it is set to, an arrow if it opens. New is a red dot with a number on the picture |
-| **Head** | the name in the middle, back on the left, ··· on the right, and by it the letters AI in a rounded square: an agent reads here |
+| **Head** | the name in the middle, back on the left, ··· on the right. The letters AI in a rounded square: an agent reads here |
 | **Tab** at the right edge | leads to what is out of view and waits for me or is new. Takes no height |
 | **Strip** above the messages | only what has to be answered before one reads on: a call without me, an agent that wants to read here |
 | **Box** | one field; AI makes it a dashed one for a goal. The rest is behind +, on a computer open above the field |
