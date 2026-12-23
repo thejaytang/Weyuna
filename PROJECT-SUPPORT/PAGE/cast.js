@@ -197,7 +197,7 @@ Answer with one JSON object and nothing else: {"text":"..."}`);
   for (const { a } of agents) {
     await manageAgent(store, a.ownerUid, { action: 'rotate', uid: a.uid }); // from here on it is a connected agent, not a scripted one
     a.tier = 'speak';
-    store.lastAgentSeen.set(a.uid, Infinity);
+    store.homes.set(a.uid, { open: 1 });
     soon(a.uid, () => look(a, true));
   }
   store.played = true;
@@ -209,7 +209,7 @@ Answer with one JSON object and nothing else: {"text":"..."}`);
     deaf();
     store.played = false;
     for (const { a, tier } of agents) {
-      store.lastAgentSeen.delete(a.uid);
+      store.homes.delete(a.uid);
       await store.commit('agent.changed', () => { Object.assign(a, { demo: !a.revoked, tier }); delete a.hash; return { uid: a.uid }; });
     }
   };

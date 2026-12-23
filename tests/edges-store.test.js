@@ -43,19 +43,6 @@ test('a call the server stopped in counts until the last save, and data URLs of 
   assert.deepEqual(next.state.messages.find((m) => m.id === letter).attachments.map((a) => [a.size, a.stored, 'url' in a]), [[11, true, false], [2, true, false], [0, true, false]]);
 });
 
-test('an agent shows as here for a minute after it was heard', async (t) => {
-  const { store, agent } = await world(t);
-  agent('mia/dots').demo = false;
-  assert.equal(store.isOnline('mia/dots'), false);
-  store.lastAgentSeen.set('mia/dots', Date.now() - 59_000);
-  assert.equal(store.isOnline('mia/dots'), true);
-  store.lastAgentSeen.set('mia/dots', Date.now() - 61_000);
-  assert.equal(store.isOnline('mia/dots'), false);
-  store.lastAgentSeen.set('mia/dots', Date.now());
-  agent('mia/dots').revoked = true;
-  assert.equal(store.isOnline('mia/dots'), false);
-});
-
 test('a message quotes only what its chat shares, and carries at most five files that are files', async (t) => {
   const { store, s, as } = await world(t), send = (body, uid = 'ava') => as(uid, () => store.sendMessage('chat-mia', { text: 'Hi', ...body }));
   const elsewhere = s.messages.find((m) => m.conversationId === 'chat-trip' && !m.privateTo && !m.negotiationId).id;

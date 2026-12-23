@@ -9,7 +9,7 @@ import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
 import { Store, HttpError } from './src/store.js';
 import { speakChinese, threeWay } from './src/demo.js';
 import { INLINE, MAX_FILE } from './src/files.js';
-import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
+import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, history, manageAgent, moveInbox, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
 import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -285,6 +285,7 @@ const AGENT_ROUTES = routes([
     const batch = await sync(store, request.headers.authorization, url.searchParams, controller.signal);
     if (!response.destroyed) sendJson(response, 200, batch);
   }],
+  ['POST', '/inbox', 200, 256, ({ store, a, body }) => moveInbox(store, a, body)],
   ['POST', '/direct', 200, 4096, ({ store, a, body }) => openDirect(store, a, body)],
   ['GET', '/conversations/:id/messages', 200, 0, ({ store, a, id, url }) => history(store, a, agentConversation(store, a, id), url.searchParams)],
   ['POST', '/conversations/:id/messages', (sent) => (sent.replay ? 200 : 201), 32_000, ({ store, a, id, body }) =>
@@ -302,7 +303,6 @@ const AGENT_ROUTES = routes([
 
 async function handleAgent(request, response, url, store) {
   const auth = request.headers.authorization, a = authenticate(store, auth);
-  store.lastAgentSeen.set(a.uid, Date.now());
   // Asked again once the body is here: its token may have ended meanwhile.
   if (!await answer(AGENT_ROUTES, url.pathname.slice('/api/agent/v1'.length), { store, request, response, url, a }, () => authenticate(store, auth))) throw new HttpError(404, 'Unknown agent endpoint');
 }
@@ -346,7 +346,6 @@ async function handleRemote(request, response, url, store, origin, hostAllowed, 
     response.setHeader('www-authenticate', `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp", scope="agent"${request.headers.authorization ? ', error="invalid_token"' : ''}`);
     throw error;
   }
-  store.lastAgentSeen.set(a.uid, Date.now());
   let message;
   try {
     message = JSON.parse(await readBody(request, 64_000));

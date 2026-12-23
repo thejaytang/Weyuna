@@ -222,7 +222,7 @@ test('only the person confirms: no tool, no agent route and no request with an a
   // addresses under the agents' prefix, with every method.
   const source = /const AGENT_ROUTES = [^]+?\n\]\);\n/.exec(await readFile(new URL('../server.js', import.meta.url), 'utf8'))[0];
   assert.deepEqual([...source.matchAll(/^  \['(\w+)', '([^']+)'/gm)].map(([, method, path]) => `${method} ${path}`),
-    ['GET /sync', 'POST /direct', 'GET /conversations/:id/messages', 'POST /conversations/:id/messages', 'GET /conversations/:id/participants', 'GET /conversations/:id/negotiations/:nid',
+    ['GET /sync', 'POST /inbox', 'POST /direct', 'GET /conversations/:id/messages', 'POST /conversations/:id/messages', 'GET /conversations/:id/participants', 'GET /conversations/:id/negotiations/:nid',
       'POST /conversations/:id/negotiations/:nid/conclude', 'GET /conversations/:id/outcomes', 'POST /conversations/:id/outcomes']);
   const c = `/conversations/${TRIP}`, own = ['/sync', '/direct', `${c}/negotiations/${asked.id}`, `${c}/negotiations/n-trip`, `${c}/negotiations/${asked.id}/conclude`, `${c}/negotiations/${running.id}/conclude`,
     `${c}/negotiations/n-trip/conclude`, `${c}/outcomes`, `${c}/messages`, `${c}/participants`];
