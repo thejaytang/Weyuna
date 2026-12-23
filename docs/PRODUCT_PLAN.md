@@ -179,7 +179,7 @@ One needs the owner. The tabs, in section 5, wait for the owner's word.
 - Whoever took part can post the result in the chat with one tap, as their own message. Otherwise it stays among them, as decided.
 - Anyone who said yes can call it off, alone. It leaves everyone's list, and the card says by whom. In: `CALL_OFF`.
 - What Mia told her agent when she handed it over is there in every turn it takes on that matter, also after **Not like this**, and nobody else can read it.
-- The three scenes run as written in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md#4-the-demos-scenes), in both languages, in the demo and on the page. In each, handing over takes fewer taps and words than answering, and by script the result is there within 20 seconds. Whoever nobody is signed in as answers; today Ava never does.
+- The three scenes run as written in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md), in both languages, in the demo and on the page. In each, handing over takes fewer taps and words than answering, and by script the result is there within 20 seconds. Whoever nobody is signed in as answers; today Ava never does.
 - With a real model in the script's place, nothing the table there marks as private appears in a message or a result.
 
 **Step 3**, with any command in the agent's place. How is for development to choose. A small program that waits for news and starts the person's own agent with a command would fit every agent; Claude Code's [channels](https://code.claude.com/docs/en/channels) work only in open sessions and are a preview.
