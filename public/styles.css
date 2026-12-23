@@ -171,7 +171,8 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .ring-tick { stroke: var(--on-accent); stroke-width: 2.4; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset .2s ease .3s, opacity 0s .3s; }
 .ring.is-closed .ring-disc { transform: none; }
 .ring.is-closed .ring-tick { stroke-dashoffset: 0; opacity: 1; }
-.ring.is-broken .ring-arc { stroke-dasharray: 5 7.5; }
+.ring.is-broken .ring-arc { stroke-dasharray: 3 9.5; }
+.ring.is-broken .ring-arc ~ .ring-arc { display: none; } /* dots all round, however many people */
 .ring.is-turning { animation: turn 1.8s linear infinite; }
 .ring.is-turning .ring-arc { stroke: var(--field-edge); }
 @keyframes turn { to { transform: rotate(360deg); } }
@@ -291,12 +292,11 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 #voice-call-button.is-join { display: inline-flex; gap: 6px; width: auto; padding: 0 14px; color: var(--on-accent); font-size: 14px; font-weight: 600; border-radius: 999px; background: var(--success); } /* a call goes on here that I am not in */
 .is-join .call-join { display: inline; }
 
-.agent-strip { z-index: 4; display: flex; flex: none; align-items: center; gap: 4px 14px; min-height: 34px; margin-top: -4px; padding: 0 20px 8px 70px; color: var(--text-soft); font-size: var(--type-note); border-bottom: 1px solid var(--line); }
-.agent-strip-copy { flex: 1; min-width: 0; margin: -4px; padding: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* the padding is room for the ring around a name in focus */
+.agent-strip { position: relative; z-index: 6; display: flex; flex: none; align-items: center; gap: 4px 14px; min-height: 34px; margin-top: -4px; padding: 0 20px 8px 70px; color: var(--text-soft); font-size: var(--type-note); border-bottom: 1px solid var(--line); }
+.agent-strip-copy { flex: 1; min-width: 0; margin: -8px; padding: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* the padding is room for the ring around a name in focus */
 .agent-strip-copy strong { font-weight: 400; }
 .agent-strip-copy strong .author-link { color: var(--text); font-weight: 500; }
-.agent-strip-copy small { font-size: inherit; }
-.agent-strip-copy strong + small::before { content: ' · '; }
+.agent-strip-copy small { display: block; font-size: inherit; white-space: normal; }
 .agent-strip button { flex: none; font-size: var(--type-note); white-space: nowrap; }
 .agent-strip .text-button { padding: 4px 0; }
 .agent-strip .soft-button { min-height: 28px; padding: 0 12px; }
@@ -305,10 +305,8 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 /* Someone's agent asks to join. It is decided here, so its note stands in full, with the answers under it. */
 .agent-strip:has([data-request]) { flex-wrap: wrap; margin-top: 0; padding: 4px 20px 16px; }
 .agent-strip:has([data-request]) .agent-strip-copy { flex-basis: 100%; white-space: normal; }
-.agent-strip:has([data-request]) :is(strong, small) { display: block; }
-.agent-strip:has([data-request]) strong { color: var(--text); font-size: var(--type-name); font-weight: 600; }
+.agent-strip:has([data-request]) strong { display: block; color: var(--text); font-size: var(--type-name); font-weight: 600; }
 .agent-strip:has([data-request]) small { margin: 2px 0 8px; font-size: 14px; }
-.agent-strip:has([data-request]) small::before { content: none; }
 .agent-strip [data-request] { min-height: 40px; padding: 0 20px; font-size: 15px; }
 .agent-strip [data-request="decline"] { color: var(--text); font-weight: 600; background: var(--fill); }
 .agent-strip [data-request="block"] { margin-right: auto; padding: 0; color: var(--text-soft); }
@@ -356,7 +354,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .author-link { margin: -3px 0; padding: 3px 0; border: 0; background: none; color: inherit; font: inherit; }
 .author-link:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 2px; }
 
-.message-bubble { position: relative; display: flow-root; max-width: 100%; padding: 8px 12px; color: var(--text); border-radius: var(--radius-l); background: var(--fill); }
+.message-bubble { position: relative; display: flow-root; max-width: 100%; padding: 8px 12px; color: var(--text); text-wrap: pretty; border-radius: var(--radius-l); background: var(--fill); }
 .is-outgoing .message-bubble { color: var(--message-out-text); background: var(--message-out); }
 .message-text { display: inline; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .message-text a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
@@ -397,12 +395,9 @@ button.read-ticks { cursor: pointer; }
 .reply-quote span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .message-attachment { display: block; overflow: hidden; border-radius: 10px; }
-.message-attachment:has(> :is(img, video)) { width: min(300px, 64vw); border-radius: 14px; }
+.message-attachment:has(> :is(img, video)) { width: min(300px, 64vw); margin: -4px -8px 6px; border-radius: 14px; } /* nearly to the bubble's edge; words and time stand under it as in any message */
 .message-attachment :is(img, video) { display: block; width: 100%; max-height: 320px; object-fit: cover; }
-.message-bubble:has(> .message-attachment > :is(img, video)) { padding: 4px; }
-.message-bubble:has(> .message-attachment > :is(img, video)) > :not(.message-attachment) { margin-inline: 8px; }
-.message-bubble:has(> .message-attachment > :is(img, video)) > .message-text { display: block; margin-top: 6px; }
-.message-bubble:has(> .message-attachment > :is(img, video)) > .message-meta { margin-block: 6px 4px; }
+.message-bubble:has(> .message-attachment > :is(img, video)) { width: min-content; }
 .file-attachment { display: flex; align-items: center; gap: 10px; min-width: 200px; margin: 2px 0; padding: 0; color: inherit; text-align: left; text-decoration: none; border: 0; background: none; }
 .file-attachment-icon { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: color-mix(in srgb, var(--text) 8%, transparent); }
 .file-attachment-icon svg { width: 20px; height: 20px; }
@@ -714,7 +709,7 @@ button.read-ticks { cursor: pointer; }
 .call-controls, .voice-controls { z-index: 3; display: flex; gap: 20px; margin-top: 20px; }
 .call-control { position: relative; display: grid; flex: none; place-items: center; width: 60px; height: 60px; padding: 0; color: #ffffff; border: 0; border-radius: 50%; background: rgb(255 255 255 / 14%); }
 .call-control.is-active, .call-control.is-active:hover { color: #16171b; background: #ffffff; }
-.call-control svg { width: 24px; height: 24px; }
+.call-control svg { width: 22px; height: 22px; }
 .call-control:disabled { opacity: .4; }
 :is(.end-call, .voice-end), :is(.end-call, .voice-end):hover { background: #d13f37; }
 .end-call { transform: rotate(135deg); }
@@ -855,6 +850,7 @@ button.read-ticks { cursor: pointer; }
   .conversation-list, .directory-scroll { padding-inline: 0; }
   .conversation-row, .contact-card { --size: 52px; min-height: 76px; padding: 8px 16px; border-radius: 0; }
   .contact-card { --size: 44px; min-height: 64px; }
+  :is(.conversation-row, .contact-card):focus-visible { outline-offset: -3px; } /* they reach the edge of the screen */
   :is(.conversation-topline, .contact-card-copy) strong { font-size: var(--type-name); }
   .conversation-previewline small, .contact-card-copy small { font-size: 15px; }
   .list-section-label, .directory-scroll h2 { padding-inline: 16px; }
@@ -922,6 +918,10 @@ button.read-ticks { cursor: pointer; }
   :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .cite-chip, .reaction-chip, .search-box, .send-button, .jump-latest)::after { position: absolute; inset: -4px 0; content: ''; }
   :is(.text-button, .soft-button, .filter-tab, .cite-chip, .reaction-chip)::after { inset: -8px -2px; } /* a label of two Chinese characters is 40px wide */
   .send-button::after { inset: -4px; }
+  .small::after { inset: -5px 0; }
+  .agent-strip :is(.text-button, .soft-button):not([data-request])::after { inset: -3px -6px -14px; } /* down, away from the header's buttons */
+  .agent-strip [data-room-agents]::after { right: -12px; }
+  .negotiation-actions > .text-button::after { inset: -9px; }
   .icon-button.small::after, .new-chat-button::after, .dialog-close::after { position: absolute; inset: -7px; content: ''; }
   .pair > button::after { content: none; }
   .pinned-strip .text-button { position: static; }
