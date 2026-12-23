@@ -44,7 +44,7 @@ const theme = await transform(await readFile(join(root, 'public/theme.js'), 'utf
 await writeFile(join(out, 'boot.js'), boot.code + theme.code);
 await writeFile(join(out, 'styles.css'), `${await readFile(join(root, 'public/styles.css'), 'utf8')}
 /* Not on this page: an invitation nobody could open, an address no agent could reach, and what the page itself has (its phones, its steps, starting over). */
-[data-invite-friend], [data-menu-action="invite"], .settings-section:has([data-demo-guide]),
+[data-invite-friend], [data-details-action="invite"], .cells:has(> [href="#me/demo"]),
 .connect-way, .connect-way ~ .dialog-subtitle, #bind-agent-form, [data-agent-action="rotate"] { display: none; }
 `);
 await writeFile(join(out, 'app.html'), swap(await readFile(join(root, 'public/index.html'), 'utf8'), [

@@ -46,9 +46,11 @@ const history = {
   go(by) {
     setTimeout(() => {
       if (!by || !entries[entry + by]) return;
+      const from = at;
       entry += by;
       at = new URL(entries[entry].href);
       window.dispatchEvent(new PopStateEvent('popstate', { state: entries[entry].state }));
+      if (from.hash !== at.hash) window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL: from.href, newURL: at.href }));
     });
   },
   back() { this.go(-1); },
