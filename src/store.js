@@ -119,7 +119,7 @@ export class Store {
     this.ringMs = 30_000; // how long a call nobody answers rings
     this.homes = new Map(); // the agents that wait for news now (arrive in src/agents.js)
     this.listeners = new Set();
-    this.daily = simulate(this); // whether one of the made-up friends on a server of one's own starts something now
+    this.script = simulate(this);
     // How many events have reached everyone, and each person alone, since this server started (see emit).
     this.reached = { all: 0, own: new Map() };
     this.writeQueue = Promise.resolve();
@@ -129,7 +129,7 @@ export class Store {
     setTimeout(() => { for (const a of this.state.agents) if (a.script === 'duty' && !isHome(this, a.uid)) noOneBack(this, a); }, MINUTE).unref();
     setInterval(() => this.prunePending(), 60_000).unref();
     setInterval(() => this.saveUnsaved().catch((e) => console.error('Save:', e)), 30_000).unref();
-    setInterval(() => this.daily().catch((e) => console.error('Demo:', e)), MINUTE).unref();
+    setInterval(() => this.script.daily().catch((e) => console.error('Demo:', e)), MINUTE).unref();
     setInterval(() => this.remindDue().then(() => this.expireNegotiations()).catch((e) => console.error('Reminders:', e)), 30_000).unref();
   }
 
@@ -1748,10 +1748,10 @@ export class Store {
     const { v, c } = this.invite(token), s = this.state;
     let key = null;
     if (!uid) {
+      await this.script.mark(); // made-up friends give way to someone of their name
       const name = assertText(inLine(nameInput), 'Name', 40);
       // On a second device they would stand in the chat beside themselves, and anyone else beside someone of the same name.
-      // Made-up friends give way: once somebody real is there, their names say what they are (src/demo.js).
-      if (s.users.some((u) => (c?.memberIds ?? [v.by]).includes(u.id) && !(u.demo && s.friends) && u.name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, 'Someone in this chat has this name already');
+      if ((c?.memberIds ?? [v.by]).some((id) => s.users.find((u) => u.id === id).name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, 'Someone in this chat has this name already');
       const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16), stem = base.length >= 3 ? base : 'guest';
       // A session acts as this ID, so it is nobody else's: every name in Chinese gives "guest" and a number, which was once drawn
       // without looking whether someone had it. Nor is it a word every object already knows ("constructor"), since lists are kept

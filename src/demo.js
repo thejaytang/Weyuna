@@ -359,12 +359,13 @@ export function simulate(store) {
     }
   };
 
-  // Someone has joined who is not made up. From here on the friends' names say that they are: to everybody, wherever they stand, and to
-  // agents too. No plain space in it, or it would be left off where only a first name stands (firstName).
-  const mark = () => {
+  // Someone is at the door who is not made up. From here on the friends' names say that they are: to everybody, wherever they stand, and
+  // to agents too. No plain space in it, or it would be left off where only a first name stands (firstName).
+  const mark = async () => {
     const { state: s } = store, says = s.settings.language === 'zh-CN' ? '（编的）' : '\u00a0(made\u00a0up)';
+    if (!s.friends || s.friends.marked) return;
     s.friends.marked = true;
-    return store.commitAll((change) => { for (const u of s.users) if (u.demo) change('profile.updated', () => { u.name += says; return { id: u.id }; }); });
+    await store.commitAll((change) => { for (const u of s.users) if (u.demo) change('profile.updated', () => { u.name += says; return { id: u.id }; }); });
   };
 
   // Once a minute (store.js): whether one of them starts something now. Not while Mia has yet to read what was started last.
@@ -385,9 +386,9 @@ export function simulate(store) {
 
   store.subscribe(({ type, payload }) => {
     if (type === 'demo.reset') planned = new Set();
-    const { friends, currentUserId } = store.state, joined = !friends?.marked && payload?.system?.kind === 'joined';
-    const chinese = type === 'settings.updated' && payload.language === 'zh-CN' && store.viewer === currentUserId; // its owner has turned the app to it
-    if (friends && (joined || chinese)) (joined ? mark() : speakChinese(store)).catch((error) => console.error('Demo:', error));
+    const { friends, currentUserId } = store.state;
+    // Its owner has turned the app to Chinese.
+    if (friends && type === 'settings.updated' && payload.language === 'zh-CN' && store.viewer === currentUserId) speakChinese(store).catch((error) => console.error('Demo:', error));
     if (type === 'typing' && !typing) byHand.set(`${payload.uid} ${payload.conversationId}`, Date.now());
     if (!store.demoReplies || type === 'typing') return;
     for (const { type: what, payload: v } of type === 'batch' ? payload.changes : [{ type, payload }]) {
@@ -401,7 +402,7 @@ export function simulate(store) {
     talks();
     letIn();
   });
-  return daily;
+  return { daily, mark };
 }
 
 const STARTS = 'demo:day:'; // the first line of what one of them starts, by the ID its sender gave it
