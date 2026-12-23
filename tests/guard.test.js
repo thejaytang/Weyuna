@@ -153,28 +153,49 @@ test('what is held when its talk ends can no longer be sent, and a result withou
   assert.ok(!(await f.sees('mia')).includes('Baker'));
 });
 
-test('an outcome an agent proposes passes through the hold: no card exists until its owner sends it, one such proposal at a time', async (t) => {
-  const f = await fixture(t), { muse } = f;
-  const body = { kind: 'plan', text: `Dinner at ${ADDRESS} on Friday at 19:00.`, sourceId: 'm-trip-ask', people: ['mia'], due: '2099-01-09T19:00:00.000Z' };
-  const proposed = await muse.api('/conversations/chat-trip/outcomes', 'POST', body);
-  assert.deepEqual([proposed.status, proposed.held, proposed.outcome, proposed.message.held.reason, proposed.message.held.proposes.kind], [202, true, undefined, 'a street address', 'plan']);
-  assert.match(proposed.notice, /do not send it again/);
-  for (const uid of ['mia', 'ava', 'sora']) assert.ok(!(await f.sees(uid)).includes('Baker'), uid);
-  assert.equal(f.store.state.conversations.find((c) => c.id === 'chat-trip').outcomes.length, 1);
-  // The same through the MCP tool: a second one is refused while the first waits; a proposal without details is a card at once.
-  assert.match((await muse.tool('propose_outcome', { chatId: 'chat-trip', ...body })).refused, /held for your owner/);
-  assert.equal((await muse.tool('propose_outcome', { chatId: 'chat-trip', ...body, text: 'Dinner on Friday at 19:00.' })).outcome.status, 'proposed');
-  // Leo reads it as a note of his own, quoting the message it is about; sending it proposes it as the agent's, for both to confirm.
-  const mine = (await f.leo('/bootstrap')).messages.find((m) => m.id === proposed.message.id);
-  assert.deepEqual([mine.privateTo, mine.replyToId, mine.senderId], ['leo', 'm-trip-ask', 'leo/muse']);
-  assert.equal((await f.leo(`/messages/${proposed.message.id}/held`, 'POST', { action: 'send' })).status, 200);
-  const o = (await f.mia('/bootstrap')).conversations.find((c) => c.id === 'chat-trip').outcomes.find((v) => v.text.includes('Baker'));
-  assert.deepEqual([o.kind, o.proposedBy, o.required, o.confirmedBy, o.due, o.status], ['plan', 'leo/muse', ['leo', 'mia'], [], '2099-01-09T19:00:00.000Z', 'proposed']);
-  // The MCP tool answers a held proposal in the same shape.
-  const viaTool = await muse.tool('propose_outcome', { chatId: 'chat-trip', kind: 'decision', text: `Call ${PHONE} to book.`, sourceId: 'm-trip-ask', people: ['mia'] });
-  assert.deepEqual([viaTool.held, viaTool.outcome, viaTool.message.held.proposes.kind], [true, undefined, 'decision']);
-  assert.equal((await f.leo(`/messages/${viaTool.message.id}/held`, 'POST', { action: 'discard' })).status, 200);
-  assert.ok(!(await f.sees('mia')).includes('7946'));
+test('what an agent proposes its owner has first, and nobody else: sent, which is their yes, it is a card for the people asked', async (t) => {
+  const f = await fixture(t), { muse } = f, { pip } = await withPip(f), path = '/conversations/chat-trip/outcomes';
+  // Another agent of Leo's own reads the chat as well.
+  await f.leo('/agents', 'POST', { action: 'create', name: 'echo' });
+  await f.leo('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['leo/muse', 'leo/echo'] });
+  await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'leo/echo', decision: 'accept' });
+  const echo = await f.agent('leo', 'leo/echo');
+  const others = async () => JSON.stringify([await f.sees('mia'), await f.sees('ava'), await f.sees('sora')]);
+  const reads = async (a) => JSON.stringify(await Promise.all([a.api('/sync?cursor=u0'), a.api(path), a.tool('check_inbox'), a.api('/conversations/chat-trip/messages')]));
+  const mine = async (id) => (await f.leo('/bootstrap')).conversations.find((c) => c.id === 'chat-trip').outcomes.find((o) => o.id === id);
+  const answer = (who, id, body) => f[who](`${path}/${id}`, 'PATCH', body), before = await others();
+  const body = { kind: 'plan', text: 'Dinner at the hut on Friday at 19:00.', sourceId: 'm-trip-ask', people: ['mia'], due: '2099-01-09T19:00:00.000Z' };
+  const first = await muse.api(path, 'POST', body);
+  assert.deepEqual([first.status, first.held, first.outcome.heldFor, first.outcome.required, first.outcome.confirmedBy], [202, true, 'leo', ['leo', 'mia'], []]);
+  assert.match(first.notice, /tell nobody that you proposed it/);
+  assert.deepEqual([(await mine(first.outcome.id)).may, (await mine(first.outcome.id)).goesTo], [['confirm', 'decline', 'cancel'], 'leo/muse']);
+  // Wanted otherwise it goes back to the agent alone, and what it brings next takes the place of the first: Mia never hears that there was one.
+  assert.equal((await answer('mia', first.outcome.id, { action: 'confirm' })).status, 404);
+  assert.equal((await answer('leo', first.outcome.id, { action: 'decline', text: 'At eight, the cable car is late' })).status, 200);
+  assert.equal(await mine(first.outcome.id), undefined);
+  const { goal } = (await muse.tool('check_inbox')).waiting.map((w) => ({ goal: w.message })).at(-1);
+  assert.deepEqual([goal.content.text, goal.refused.text], ['At eight, the cable car is late', body.text]);
+  const second = await muse.tool('propose_outcome', { chatId: 'chat-trip', ...body, text: 'Dinner at the hut on Friday at 20:00.' });
+  assert.deepEqual([second.outcome.heldFor, second.outcome.replaces, f.store.state.conversations.find((c) => c.id === 'chat-trip').outcomes.some((o) => o.id === first.outcome.id)], ['leo', undefined, false]);
+  assert.equal(await others(), before);
+  for (const a of [pip, echo]) assert.doesNotMatch(await reads(a), /Dinner at the hut|cable car/);
+  // Sent, it is the agent's, with Leo's yes on it, and asks Mia as any other.
+  assert.equal((await answer('leo', second.outcome.id, { action: 'confirm' })).status, 200);
+  const asked = (await f.mia('/bootstrap')).conversations.find((c) => c.id === 'chat-trip').outcomes.find((o) => o.id === second.outcome.id);
+  assert.deepEqual([asked.proposedBy, asked.releasedBy, asked.confirmedBy, asked.status, asked.due, asked.heldFor, asked.replaces, asked.may],
+    ['leo/muse', 'leo', ['leo'], 'proposed', body.due, undefined, undefined, ['confirm', 'decline', 'leave']]);
+  for (const a of [pip, echo]) assert.match(await reads(a), /Friday at 20:00/);
+  // With personal details Leo is told so. Not sent, it is gone; and once Mia wants Leo in person, there is no sending it.
+  const kept = (await muse.api(path, 'POST', { ...body, sourceId: 'm-trip-pay', text: `Dinner at ${ADDRESS}.` })).outcome;
+  assert.equal((await mine(kept.id)).reason, 'a street address');
+  assert.equal((await answer('leo', kept.id, { action: 'cancel' })).status, 200);
+  assert.deepEqual([await mine(kept.id), (await muse.api(path)).outcomes.find((o) => o.id === kept.id).status], [undefined, 'cancelled']);
+  const late = (await muse.api(path, 'POST', { ...body, due: '2098-01-09T12:00:00.000Z', sourceId: 'm-trip-pay', text: `Lunch at ${ADDRESS}.` })).outcome;
+  await f.mia('/conversations/chat-trip/ask', 'POST', { uid: 'leo/muse' });
+  assert.deepEqual([(await mine(late.id)).may, (await answer('leo', late.id, { action: 'confirm' })).status], [['cancel'], 409]);
+  const quiet = await others();
+  await f.store.remindDue(Date.parse('2098-01-11'));
+  assert.deepEqual([(await mine(late.id)).status, (await mine(late.id)).may, await others() === quiet, quiet.includes('Baker')], ['expired', ['cancel'], true, false]);
 });
 
 test('text an agent shows people before anyone approved anything carries no personal details: a talk topic and a join note are refused', async (t) => {
@@ -287,16 +308,16 @@ test('what wrote a message is on the message, for a person and for another agent
   const synced = (await pip.api('/sync?cursor=u0')).events.find((e) => e.message?.id === approved.id);
   assert.deepEqual([synced.message.sender.uid, synced.message.releasedBy], ['leo/muse', 'leo']);
 
-  // The same on a card: an outcome is proposedBy the agent, and releasedBy its owner when they approved its text first.
-  const plain = await muse.api('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'Mia takes the 10:05.', sourceId: person.id, people: ['mia'] });
+  // The same on a card: an outcome is proposedBy the agent, and releasedBy its owner, who had it first.
+  const plain = await muse.api('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'Mia takes the 10:05.', sourceId: 'm-trip-pay', people: ['mia'] });
   const kept = await muse.api('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: `Meet at ${ADDRESS}.`, sourceId: person.id, people: ['mia'] });
-  await f.leo(`/messages/${kept.message.id}/held`, 'POST', { action: 'send' });
+  for (const { outcome } of [plain, kept]) await f.leo(`/conversations/chat-trip/outcomes/${outcome.id}`, 'PATCH', { action: 'confirm' });
   const n = await f.talk();
   const result = await muse.conclude(n.id, { summary: `The taxi leaves from ${ADDRESS}.` });
   await f.leo(`/messages/${result.message.id}/held`, 'POST', { action: 'send' });
   const cards = (await f.mia('/bootstrap')).conversations.find((c) => c.id === 'chat-trip').outcomes;
   assert.deepEqual([plain.outcome.id, cards.find((o) => o.text.startsWith('Meet at')).id, cards.find((o) => o.negotiationId === n.id).id]
-    .map((id) => cards.find((o) => o.id === id)).map((o) => [o.proposedBy, o.releasedBy]), [['leo/muse', undefined], ['leo/muse', 'leo'], ['leo/muse', 'leo']]);
+    .map((id) => cards.find((o) => o.id === id)).map((o) => [o.proposedBy, o.releasedBy]), Array(3).fill(['leo/muse', 'leo']));
   assert.equal((await pip.api('/conversations/chat-trip/outcomes')).outcomes.find((o) => o.text.startsWith('Meet at')).releasedBy, 'leo');
 });
 

@@ -305,17 +305,18 @@ export function simulate(store) {
     later(2, () => {
       const s = store.state, { agentUid, targetId, with: person, ended } = m.assist, a = scripted(agentUid);
       if (!a || ended || m.deleted) return;
-      return agentSend(store, a, c, kindOf(m) === 'settle' ? { text: matter(s, c, m).asks, replyToId: targetId, mentions: [person], clientMessageId: `demo:${m.id}:${results(c, targetId).length}` }
+      return agentSend(store, a, c, kindOf(m) === 'settle' ? { text: matter(s, c, m).asks, replyToId: targetId, mentions: [person], clientMessageId: `demo:${m.id}:${m.assist.replaces ?? ''}` }
         : { ...demoNote(s, c, m), replyToId: m.id, clientMessageId: `demo:${m.id}` });
     });
   };
 
-  // Made-up people say yes to what they are asked, one after the other, or no where the day does not suit them.
+  // Made-up people say yes to what they are asked, one after the other, or no where the day does not suit them. What an agent proposes
+  // only its owner has yet.
   const confirm = (c, id) => {
     const s = store.state, o = c.outcomes?.find((v) => v.id === id);
     if (o?.status !== 'proposed' || o.required.some(off)) return;
     if (o.sourceId === 's8' && !s.friends) s.messages.find((m) => m.id === 's8').demoGoal = voice(s, s.currentUserId).say(HOUR_LATER); // for when it does not suit; saved with the first yes
-    o.required.filter((uid) => store.madeUp(uid)).forEach((uid, i) => {
+    (o.heldFor ? [o.heldFor] : o.required).filter((uid) => store.madeUp(uid)).forEach((uid, i) => {
       const waits = () => o.status === 'proposed' && !o.confirmedBy.includes(uid);
       const says = () => (suits(uid, o.text, o.due) ? { action: 'confirm' } : { action: 'decline', text: voice(s, uid, o.text).say(BUSY[uid][1]) });
       if (waits()) later(2 + 3 * i, () => waits() && as(uid, () => store.respondOutcome(c.id, o.id, says())), `${o.id} ${uid}`);

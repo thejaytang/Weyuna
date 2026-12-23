@@ -490,7 +490,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 
 /* Mine alone, what my agent has in hand, holds back or tells me: a dashed edge, and no ground. */
 .slip.is-own { border: 1px dashed var(--field-edge); background: none; }
-.is-own .slip-title { -webkit-line-clamp: 2; }
+.is-own .slip-title:not(.is-result) { -webkit-line-clamp: 2; }
 .is-own .slip-title.is-brief { -webkit-line-clamp: 1; word-break: break-all; }
 .slip-body { display: block; margin-bottom: 4px; color: var(--text); font-size: var(--type-body); line-height: 1.38; overflow-wrap: anywhere; }
 .slip.is-note { width: fit-content; min-width: calc(200 * var(--px)); }
@@ -694,6 +694,7 @@ summary.face-row { cursor: pointer; }
 .dialog-content > .cells { margin: 8px 0 0; background: none; }
 .change-of { margin: 0 0 12px; color: var(--text-soft); font-size: var(--type-note); text-align: center; overflow-wrap: anywhere; }
 .change-end { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.change-end > :only-child { margin-inline-start: auto; }
 .plans .cell { padding: 10px 0; }
 .plans .cell > span { display: grid; gap: 2px; }
 .plans .cell::before { left: 0; }

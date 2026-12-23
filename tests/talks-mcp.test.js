@@ -157,9 +157,9 @@ test('the results of talks an agent concluded do not use up its three waiting pr
     assert.equal((await muse('conclude_negotiation', { chatId: 'chat-trip', negotiationId: negotiation.id, summary: `${topic}: settled.` })).negotiation.status, 'concluded');
   }
   // Three results wait for Leo and Mia. muse still has three proposals of its own, and only the fourth of those is refused.
-  const propose = (text) => muse('propose_outcome', { chatId: 'chat-trip', kind: 'plan', text, sourceId: 'm-trip-pay', people: ['mia'] });
-  for (const text of ['Plan 1', 'Plan 2', 'Plan 3']) assert.equal((await propose(text)).outcome?.status, 'proposed', text);
-  assert.match((await propose('Plan 4')).refused, /^Three proposals from you still wait for answers/);
+  const propose = (sourceId) => muse('propose_outcome', { chatId: 'chat-trip', kind: 'plan', text: `About ${sourceId}`, sourceId, people: ['mia'] });
+  for (const id of ['m-trip-1', 'm-trip-2', 'm-trip-ask']) assert.equal((await propose(id)).outcome?.status, 'proposed', id);
+  assert.match((await propose('m-trip-pay')).refused, /^Three proposals from you still wait for answers/);
 });
 
 test('the tools and instructions describe talks of any size, in the words the results use', async () => {

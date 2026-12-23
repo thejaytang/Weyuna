@@ -102,7 +102,7 @@ test('a turn in a talk lets no agent speak outside it: at tier reply, the other 
   assert.equal((await f.post(dots, 'chat-trip', { negotiationId: talk.id, text: 'Mia agrees.' })).status, 201);
 });
 
-test('what is held goes out once, however often its owner clicks and on however many devices: a message, a proposal, and a discard at the same moment', async (t) => {
+test('what is held goes out once, however often its owner clicks and on however many devices: a message, a result, and a discard at the same moment', async (t) => {
   const f = await fixture(t, { disk: true }), dots = await f.token('mia', 'dots', 'speak');
   const other = f.as((await f.send('/api/login', 'POST', { key: keys.mia })).cookie);
   const answer = (id, ...actions) => Promise.all(actions.map((action, i) => [f.mia, other][i % 2](`/messages/${id}/held`, 'POST', { action }).then((r) => r.status)));
@@ -110,9 +110,9 @@ test('what is held goes out once, however often its owner clicks and on however 
   const message = (await f.post(dots, 'chat-studio', { text: 'Leo, call Mia on 555 123 4567.', mentions: ['leo'] })).body.message;
   assert.deepEqual((await answer(message.id, 'send', 'send', 'send')).sort(), [200, 404, 404]);
   assert.deepEqual([f.posted('mia/dots', 'chat-studio').length, f.unread('leo', 'chat-studio').unread - unread], [1, 1]);
-  const proposal = (await f.agent(dots)('/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: 'Call 555 123 4567 at nine', sourceId: 'm-studio-4' })).body.message;
-  assert.deepEqual((await answer(proposal.id, 'send', 'send')).sort(), [200, 404]);
-  assert.equal(f.chat('chat-studio').outcomes.length, 1);
+  const path = '/conversations/chat-studio/outcomes', { outcome } = (await f.agent(dots)(path, 'POST', { kind: 'plan', text: 'Call 555 123 4567 at nine', sourceId: 'm-studio-4' })).body;
+  assert.deepEqual((await Promise.all([f.mia, other].map((as) => as(`${path}/${outcome.id}`, 'PATCH', { action: 'confirm' }).then((r) => r.status)))).sort(), [200, 409]);
+  assert.deepEqual([f.chat('chat-studio').outcomes.map((o) => o.confirmedBy), f.unread('leo', 'chat-studio').unread - unread], [[['mia']], 2]);
   // Discarded on one device as the other sends: one of them is the answer, and what the agent is told is what happened.
   const both = (await f.post(dots, 'chat-studio', { text: 'My code is 4711, a password.' })).body.message;
   assert.deepEqual((await answer(both.id, 'discard', 'send')).sort(), [200, 404]);
@@ -124,8 +124,7 @@ test('someone who asked for the person is not reached by what the agent wrote be
   const phone = 'on 555 123 4567.';
   const held = async (cid, body) => { const r = (await f.post(dots, cid, body)).body; assert.equal(r.held, true); return r.message.id; };
   const toAva = [await held('chat-studio', { text: `Ava, call Mia ${phone}`, mentions: ['ava'] }), await held('chat-studio', { text: `Call her ${phone}`, replyToId: 'm-studio-3' }),
-    await held('chat-mia', { text: `Mia is ${phone}` }),
-    (await f.agent(dots)('/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: `Ava calls Mia ${phone}`, sourceId: 'm-studio-3' })).body.message.id];
+    await held('chat-mia', { text: `Mia is ${phone}` })];
   const toLeo = await held('chat-studio', { text: `Leo, call Mia ${phone}`, mentions: ['leo'] });
   for (const cid of ['chat-studio', 'chat-mia']) await f.ask('ava', cid, 'mia/dots');
   const unread = f.unread('ava', 'chat-studio'), send = (id, action = 'send') => f.mia(`/messages/${id}/held`, 'POST', { action });
