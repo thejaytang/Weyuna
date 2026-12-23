@@ -152,7 +152,7 @@ export const zh = {
   'Nobody has seen this yet. Once you send it, the old one no longer counts, and you settle it in the chat.': '还没人看到。发出去以后，原来那个就不算了，大家在聊天里接着商量。',
   'Call it off': '不约了', 'Call it off?': '不约了？', '{names} will see it, and it no longer counts.': '{names}都会看到，这件事就不算了。', '{name} will see it, and it no longer counts.': '{name}会看到，这件事就不算了。', 'Keep it': '再想想',
   // What my agent has in hand, holds back or tells me: the same card, for me alone.
-  'You said: {text}': '你说：{text}', '{agent} is on it…': '{agent} 在办…', '{agent} asked {names} and waits for an answer': '{agent} 问了{names}，等{names}回',
+  'You said: {text}': '你说：{text}', 'You answered: {text}': '你答：{text}', 'about to write': '马上去说', "I'll do it": '我自己来', 'Say more': '再说一句', '{agent} is on it…': '{agent} 在办…', '{agent} asked {names} and waits for an answer': '{agent} 问了{names}，等{names}回',
   "{agent} is working it out with {name}'s agent, and asks you before it is settled": '{agent} 在和{name}的 Agent 商量，定之前先问你',
   '{agent} is working it out with the agents of {names}, and asks you before it is settled': '{agent} 在和{names}的 Agent 商量，定之前先问你',
   'Only {name} has not answered yet': '就差{name}还没回', '{names} still missing': '还差{names}', 'Waiting for {agent} to look in': '等 {agent} 来看', 'Waiting for {agent}, which looked in {ago}': '等 {agent} 来看，它 {ago}来过',
