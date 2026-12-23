@@ -696,7 +696,6 @@ summary.face-row { cursor: pointer; }
 .dialog-content > .slip-ready { margin: 0; }
 .dialog-content > .slip-ready + .slip-words { margin-top: 0; border-top: 0; }
 .dialog-content > .cells { margin: 8px 0 0; background: none; }
-.change-of { margin: 0 0 12px; color: var(--text-soft); font-size: var(--type-note); text-align: center; overflow-wrap: anywhere; }
 .change-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .change-end > :only-child { margin-inline-start: auto; }
 .plans .cell { padding: 10px 0; }
