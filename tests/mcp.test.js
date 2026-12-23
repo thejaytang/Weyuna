@@ -113,7 +113,9 @@ test('the owner chooses the agent; codes are single-use and need the PKCE verifi
   const proposed = await call(token, 'propose_outcome', { chatId: 'chat-mia', kind: 'plan', text: 'x', sourceId: 'm-mia-1' });
   assert.ok(names.includes('propose_outcome') && proposed.isError);
   assert.match(proposed.content[0].text, /needs tier speak.*only the result of a request your owner handed to you/);
-  assert.equal((await call(token, 'list_chats')).structuredContent.self.uid, 'mia/dots');
+  const { self: me, now } = (await call(token, 'list_chats')).structuredContent;
+  assert.equal(me.uid, 'mia/dots');
+  assert.match(now, /^\w{3}, \d\d \w{3} \d{4} .* GMT$/); // the weekday and the year, from which an agent works out "Friday"
 
   // Ava mentions the agent; the inbox shows it once; the agent replies and cannot speak unprompted.
   const asked = (await (await ava('/api/conversations/chat-mia/messages', 'POST', { text: '@mia/dots when is the review?', mentions: ['mia/dots'] })).json()).message;
