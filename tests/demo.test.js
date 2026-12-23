@@ -107,8 +107,8 @@ test('scene 2: dots thinks of a sentence for Mia alone, she sends it as hers, an
 
 test('scene 2 the other way: dots asks Ava itself, with what Mia wrote or without, and what she says is a result for Mia first; sent, it is agreed', async () => {
   for (const [text, asks, says, result] of [
-    ['周四下午三点', '米粒说：“周四下午三点”。小雅看行吗？', '行呀', '周四下午三点'],
-    ['', '米粒想把这个定下来，小雅什么时候方便？', '周五上午可以', '小雅说“周五上午可以”（关于“想当面给你看 半小时就行 这周哪天有空？”）'],
+    ['周四下午三点', '帮米粒问一下：“周四下午三点”，小雅看行吗？', '行呀', '周四下午三点'],
+    ['', '帮米粒问一下：小雅什么时候方便？', '周五上午可以', '小雅说“周五上午可以”（关于“想当面给你看 半小时就行 这周哪天有空？”）'],
   ]) {
     const { store, as, said, until, goal, first } = await demo({ chinese: true }), before = said('chat-ava').length;
     await goal('chat-ava', 'a5', text);
@@ -124,7 +124,7 @@ test('wanted otherwise by Mia, dots asks Ava once more in her words; and by Ava,
   await goal('chat-ava', 'a5', '周四下午三点');
   await respond('mia', await first('chat-ava'), { action: 'decline', text: '周四下午四点' });
   const about = '（关于“想当面给你看 半小时就行 这周哪天有空？”）', second = await first('chat-ava', '周四下午四点');
-  assert.deepEqual([said('chat-ava').at(-2), chat('chat-ava').outcomes.length], [['mia/dots', '米粒说：“周四下午四点”。小雅看行吗？'], 1]);
+  assert.deepEqual([said('chat-ava').at(-2), chat('chat-ava').outcomes.length], [['mia/dots', '帮米粒问一下：“周四下午四点”，小雅看行吗？'], 1]);
   // Someone who plays Ava says no before the script says yes for her.
   await respond('mia', second, { action: 'confirm' });
   await respond('ava', second, { action: 'decline', text: '周六行吗' });
@@ -149,7 +149,7 @@ test('dots explains and translates the demo\'s own lines for Mia alone, and says
   const { store, as, goal, answer } = await demo(), tell = async (chat, id, text) => (await answer(await goal(chat, id, text, { alone: true }))).text;
   assert.equal(await tell('chat-stall', 's7', 'What does this mean?'), 'Sora is joking: whatever is left over, Leo has to buy.');
   assert.equal(await tell('chat-stall', 's8', 'Help me reply'), 'Wednesday evening works. where?');
-  assert.equal(await tell('chat-stall', 's8', 'Translate'), '阿乐想在周六出摊前，和 @Mia @Sora 先试摆一次，一小时就够。哪天方便？');
+  assert.equal(await tell('chat-stall', 's8', 'Translate'), '帮阿乐问一下：周六出摊前先试摆一次？一小时就够，@Mia @Sora 哪天有空');
   const own = await as('ava', () => store.sendMessage('chat-stall', { text: 'Vi ses på lørdag' }));
   assert.match(await tell('chat-stall', own.id, 'Translate'), /follows a script/);
   assert.match(await tell('chat-stall', undefined, 'Order the pizza'), /follows a script/);

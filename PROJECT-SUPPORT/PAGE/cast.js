@@ -114,7 +114,7 @@ ${lines(said) || '(nothing said yet)'}
       const { kind, targetId, with: person } = m.assist, asked = s.messages.find((v) => v.id === targetId);
       try {
         const { do: way, text } = await choose(a, about, `${me} gave you this message from ${name(person)}: "${asked.text}"${wants({ assist: m.assist, text: m.content.text })}
-${kind === 'goal' ? `If ${me} only wants something explained, translated, drafted or found, answer ${me}. Otherwise ask` : 'Ask'} ${name(person)} what you still need to know, or offer what suits ${me}.`, ['say', kind === 'goal' && 'note']);
+${kind === 'goal' ? `If ${me} only wants something explained, translated, drafted or found, answer ${me}. Otherwise ask` : 'Ask'} ${name(person)} what you still need to know, or offer what suits ${me}. A question begins with whom you ask for: 帮${me}问一下：…, in English Asking for ${me}: …`, ['say', kind === 'goal' && 'note']);
         return await use(a, 'send_message', way === 'note' ? { chatId, text, replyToId: m.id } : { chatId, text, replyToId: targetId, mentions: [person] });
       } catch (error) {
         if (!end.signal.aborted) await use(a, 'conclude_negotiation', { chatId, negotiationId: targetId, summary: sorry(error), settled: false }).catch(() => {});

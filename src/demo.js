@@ -50,7 +50,7 @@ const MESSAGES = [
   ['chat-stall', 's5', 'sora', 310, both('30 of them. burnt a finger', '30 个 手都烫了'), photo('candles', 55682)],
   ['chat-stall', 's6', 'leo', 307, both('can we even sell that many haha', '卖得完吗哈哈哈')],
   ['chat-stall', 's7', 'sora', 306, both("if not, they're all yours", '卖不完你包圆')],
-  ['chat-stall', 's8', 'leo/muse', 20, both('Leo would like to try the stall out once before Saturday, with @mia and @sora. An hour will do. Which day suits you?', '阿乐想在周六出摊前，和 @mia @sora 先试摆一次，一小时就够。哪天方便？'), { mentions: ['mia', 'sora'] }],
+  ['chat-stall', 's8', 'leo/muse', 20, both('Asking for Leo: a practice run before Saturday? One hour is enough. @mia @sora, which day suits you?', '帮阿乐问一下：周六出摊前先试摆一次？一小时就够，@mia @sora 哪天有空'), { mentions: ['mia', 'sora'] }],
 
   ['chat-ava', 'a1', 'ava', 2950, both("where's that bakery you told me about", '你说的那家面包店在哪')],
   ['chat-ava', 'a2', 'mia', 2946, both('right by the metro exit, big tree in front', '地铁口出来右转 门口有棵大树')],
@@ -360,12 +360,13 @@ export function simulate(store) {
     }
   };
 
-  // Someone has joined who is not made up. From here on the friends' names say that they are: to everybody, wherever they stand, and to
-  // agents too. No plain space in it, or it would be left off where only a first name stands (firstName).
-  const mark = () => {
+  // Someone is at the door who is not made up. From here on the friends' names say that they are: to everybody, wherever they stand, and
+  // to agents too. No plain space in it, or it would be left off where only a first name stands (firstName).
+  const mark = async () => {
     const { state: s } = store, says = s.settings.language === 'zh-CN' ? '（编的）' : '\u00a0(made\u00a0up)';
+    if (!s.friends || s.friends.marked) return;
     s.friends.marked = true;
-    return store.commitAll((change) => { for (const u of s.users) if (u.demo) change('profile.updated', () => { u.name += says; return { id: u.id }; }); });
+    await store.commitAll((change) => { for (const u of s.users) if (u.demo) change('profile.updated', () => { u.name += says; return { id: u.id }; }); });
   };
 
   // Once a minute (store.js): whether one of them starts something now. Not while Mia has yet to read what was started last.
@@ -386,9 +387,9 @@ export function simulate(store) {
 
   store.subscribe(({ type, payload }) => {
     if (type === 'demo.reset') planned = new Set();
-    const { friends, currentUserId } = store.state, joined = !friends?.marked && payload?.system?.kind === 'joined';
-    const chinese = type === 'settings.updated' && payload.language === 'zh-CN' && store.viewer === currentUserId; // its owner has turned the app to it
-    if (friends && (joined || chinese)) (joined ? mark() : speakChinese(store)).catch((error) => console.error('Demo:', error));
+    const { friends, currentUserId } = store.state;
+    // Its owner has turned the app to Chinese.
+    if (friends && type === 'settings.updated' && payload.language === 'zh-CN' && store.viewer === currentUserId) speakChinese(store).catch((error) => console.error('Demo:', error));
     if (type === 'typing' && !typing) byHand.set(`${payload.uid} ${payload.conversationId}`, Date.now());
     if (!store.demoReplies || type === 'typing') return;
     for (const { type: what, payload: v } of type === 'batch' ? payload.changes : [{ type, payload }]) {
@@ -402,7 +403,7 @@ export function simulate(store) {
     talks();
     letIn();
   });
-  return daily;
+  return { daily, mark };
 }
 
 const STARTS = 'demo:day:'; // the first line of what one of them starts, by the ID its sender gave it
@@ -462,7 +463,7 @@ function scriptOf(s, c, n, turns) {
 
 // What scripted agents say with a name in it, and what they tell their owner.
 const WORDS = {
-  en: { when: (me, them) => `${me} would like to settle this. When would suit you, ${them}?`, passOn: (me, words, them) => `${me} says: "${words}". Would that suit you, ${them}?`,
+  en: { when: (me, them) => `Asking for ${me}: when would suit you, ${them}?`, passOn: (me, words, them) => `Asking for ${me}: "${words}". Would that suit you, ${them}?`,
     says: (me, words) => `${me} says: "${words}".`, hourLater: (me) => `${me} would like it an hour later. Would that work?`,
     settled: (them, said, about) => `${them}: "${said}" (about "${about}")`, away: (me) => `${me} is not here right now, and will answer later.`,
     fine: (me, others) => `That works for ${me}. Does it for ${others.join(' and ')}?`, fineToo: (me) => `It works for ${me} too.`, asItIs: (about) => `As suggested: "${about}"`,
@@ -472,7 +473,7 @@ const WORDS = {
     wait: 'let me check, back in a bit', ok: 'haha ok', question: (who) => `${who} is asking something and waits for an answer.`, remark: (who) => `Just something ${who} said. Nothing to answer.`,
     script: (name) => `${name} follows a script in this demo and only knows the scenes of the guide. Your own agent would get to work on this now.`,
     noWords: (name) => `${name} follows a script in this demo and can only translate the demo's own lines. Your own agent can translate anything.` },
-  zh: { when: (me, them) => `${me}想把这个定下来，${them}什么时候方便？`, passOn: (me, words, them) => `${me}说：“${words}”。${them}看行吗？`,
+  zh: { when: (me, them) => `帮${me}问一下：${them}什么时候方便？`, passOn: (me, words, them) => `帮${me}问一下：“${words}”，${them}看行吗？`,
     says: (me, words) => `${me}说：“${words}”。`, hourLater: (me) => `${me}想晚一小时，行吗？`,
     settled: (them, said, about) => `${them}说“${said}”（关于“${about}”）`, away: (me) => `${me}现在不在，看到了会回。`,
     fine: (me, others) => `${me}可以。${others.join('、')}也行吗？`, fineToo: (me) => `${me}也行。`, asItIs: (about) => `就按这个来：“${about}”`,

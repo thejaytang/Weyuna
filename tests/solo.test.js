@@ -586,7 +586,7 @@ test('the scripted agent plays it: one question to the person, their answer, the
   await wait(80);
   const question = shared().at(-1);
   assert.deepEqual([question.senderId, question.replyToId, question.mentions], ['mia/dots', ask.id, ['ava']]);
-  assert.equal(question.text, 'Mia would like to settle this. When would suit you, Ava?');
+  assert.equal(question.text, 'Asking for Mia: when would suit you, Ava?');
   await wait(80);
   assert.equal(shared().at(-1).id, question.id);
   await f.say('ava', 'Friday at 10 works for me.', [], 'chat-mia', { replyToId: question.id });

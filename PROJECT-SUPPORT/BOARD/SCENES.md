@@ -32,7 +32,7 @@ Agents: `mia/dots`, `leo/muse`, `sora/duet`, one for each of the three that can 
 ['stall', 's5', 'sora', 310, both('30 of them. burnt a finger', '30 个 手都烫了')], // photo: candles in jars on a kitchen table
 ['stall', 's6', 'leo', 304, both('can we even sell that many haha', '卖得完吗哈哈哈')],
 ['stall', 's7', 'sora', 303, both('if not, they\'re all yours', '卖不完你包圆')],
-['stall', 's8', 'leo/muse', 20, both('Leo would like to try the stall out once before Saturday, with @Mia and @Sora. An hour will do. Which day suits you?', '阿乐想在周六出摊前，和 @米粒 @苏苏 先试摆一次，一小时就够。哪天方便？'), { mentions: ['mia', 'sora'] }],
+['stall', 's8', 'leo/muse', 20, both('Asking for Leo: a practice run before Saturday? One hour is enough. @Mia @Sora, which day suits you?', '帮阿乐问一下：周六出摊前先试摆一次？一小时就够，@米粒 @苏苏 哪天有空'), { mentions: ['mia', 'sora'] }],
 
 // 小雅 / Ava: mia, ava. Let in: dots. Unread for Mia: 2. SCENE 2
 ['ava', 'a1', 'ava', 2950, both('where\'s that bakery you told me about', '你说的那家面包店在哪')],
@@ -107,7 +107,7 @@ both('yes! thursday at three or friday at ten, which is better for you', '好呀
 ```
 
 - That is all: two friends, no card. If you changed the sentence so that neither time is in it, Ava answers 行呀 / sure.
-- If you write something into the goal's field and tap 开始 instead, dots asks Ava in the chat, with the mark: 米粒说：“…”。小雅看行吗？ / Mia says: "…". Would that suit you, Ava? Ava answers 行呀 / sure, and the result is what you wrote.
+- If you write something into the goal's field and tap 开始 instead, dots asks Ava in the chat, with the mark: 帮米粒问一下：“…”，小雅看行吗？ / Asking for Mia: "…". Would that suit you, Ava? Ava answers 行呀 / sure, and the result is what you wrote.
 
 **3 While you slept (阿乐).** Nothing to do. l4 to l6 are there because Mia had switched on 我不在时，可以替我回 / May answer while I am away. Press and hold l5: 撤回 / Take back.
 
@@ -151,7 +151,7 @@ The surprise is everybody's secret from Nina, and nobody's from the other five.
 
 **A friend, when you just write,** in turn: 哈哈哈 / haha · 好呀 / ok! · 真的吗 / really? · 行 / sure · 在外面 晚点说 / out right now, talk later. These replace 收到，我仔细看一下 and the other three of today.
 
-**dots, on a message that has no scene,** asks: 米粒想把这个定下来，{name}什么时候方便？ / Mia would like to settle this. When would suit you, {name}? They answer 周五上午可以 / Friday morning works.
+**dots, on a message that has no scene,** asks: 帮米粒问一下：{name}什么时候方便？ / Asking for Mia: when would suit you, {name}? They answer 周五上午可以 / Friday morning works.
 
 **dots, only for you:**
 
