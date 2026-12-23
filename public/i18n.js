@@ -250,6 +250,8 @@ export const zh = {
   'Copy token': '复制令牌',
   'In ChatGPT, Claude or Muse, add a connector with this address.': '在 ChatGPT、Claude 或 Muse 里用这个地址添加一个连接器。',
   'Run one of these in a terminal on your computer, then allow it in the browser.': '在电脑的终端里运行其中一条，再到浏览器里点“允许”。', 
+  "{name}'s Weyuna": '{name}的 Weyuna', 'This way in has expired. Go back to Weyuna and tap again.': '这个入口过期了。回到 Weyuna，再点一次。',
+  'Too many tries in a short time. Try again in a few minutes.': '试得太频繁了，过几分钟再试。',
   'This invite link has expired': '这个邀请链接已失效', 'Your sign-in ended. Sign in again to go on.': '登录已失效，请重新登录后继续。', 'This is your own link': '这是你自己的链接', 'Too many people joined in the last hour; try again later': '最近一小时加入的人太多，请稍后再试', 'Ask the person who sent it for a new one.': '请向发链接的人要一个新的。',
   '{name} invited you to {chat}': '{name} 邀请你加入 {chat}', '{name} invited you to chat on Weyuna': '{name} 邀请你在 Weyuna 上聊天',
   'Save your sign-in file': '保存你的登录文件', 'Without your sign-in file you cannot come back to this account.': '没有登录文件的话，就再也回不到这个账号。',

@@ -3,7 +3,7 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { HttpError } from './store.js';
 import { accessible, agentConversation, agentSend, concludeNegotiation, dealtWith, delta, digest, forOwner, gave, history, liveTalks, manageAgent, openDirect,
-  outcomesFor, participants, readNegotiation, secret, selfOf, summary, takeOver, tierOf, tokenEnded } from './agents.js';
+  outcomesFor, participants, readNegotiation, seat, secret, selfOf, summary, takeOver, tierOf, tokenEnded } from './agents.js';
 
 const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
 // 2026-07-28 has no handshake: each request names its version, in a header and in its _meta. The revisions before it open
@@ -49,7 +49,7 @@ Nothing calls you when an answer comes: check_inbox later.`;
 
 // --- OAuth 2.1 -------------------------------------------------------------------------------------------------
 
-export const resourceMetadata = (origin) => ({ resource: `${origin}/mcp`, authorization_servers: [origin], scopes_supported: [SCOPE],
+export const resourceMetadata = (origin, path = '/mcp') => ({ resource: `${origin}${path}`, authorization_servers: [origin], scopes_supported: [SCOPE],
   bearer_methods_supported: ['header'], resource_name: 'Weyuna' });
 
 export const serverMetadata = (origin) => ({ issuer: origin, authorization_endpoint: `${origin}/oauth/authorize`,
@@ -61,11 +61,14 @@ export const serverMetadata = (origin) => ({ issuer: origin, authorization_endpo
 const oauthError = (status, error, description) => Object.assign(new HttpError(status, description), { body: { error, error_description: description } });
 const grants = (store) => (store.state.oauth ||= { clients: [], tokens: [] });
 // A token is asked for one resource, this server's MCP endpoint. The canonical form has its scheme and host in lower case;
-// upper case is accepted as well. The path is compared as written.
+// upper case is accepted as well. The path is compared as written. An address made for one tap (waysIn) is another name of the
+// same endpoint: `wayKey` is what it is known by here, whether or not there ever was one.
 const lowerHost = (uri) => uri.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, (m) => m.toLowerCase());
-const otherResource = (p, origin) => p.has('resource') && lowerHost(p.get('resource')) !== lowerHost(`${origin}/mcp`);
+const named = (p, origin) => { const uri = lowerHost(p.get('resource') ?? ''), mcp = lowerHost(`${origin}/mcp`); return uri.startsWith(mcp) ? uri.slice(mcp.length) : null; };
+const wayKey = (p, origin) => { const [, way] = /^\/([\w-]{22})$/.exec(named(p, origin)) ?? []; return way && digest(way); };
+const otherResource = (p, origin) => p.has('resource') && named(p, origin) !== '' && !wayKey(p, origin);
 // How an accepted request named the resource, for the line a new connection is logged with.
-const resourceForm = (p, origin) => (!p.has('resource') ? 'none' : p.get('resource') === `${origin}/mcp` ? 'exact' : 'upper-case');
+const resourceForm = (p, origin) => (!p.has('resource') ? 'none' : wayKey(p, origin) ? 'way' : p.get('resource') === `${origin}/mcp` ? 'exact' : 'upper-case');
 // A refresh token is two parts: the first stays the same for as long as its grant is renewed, the second is new each time.
 // So a token that was already replaced can be told from a stranger's guess without keeping every token ever issued.
 const grantPart = (token) => /^([\w-]{22})\.[\w-]{43}$/.exec(token)?.[1];
@@ -142,6 +145,7 @@ const goesTo = (host) => ({ host, local: /^(127\.[\d.]+|\[::1\]|([^:]+\.)?localh
 export function consentInfo(store, owner, query, origin) {
   const r = authorizeRequest(store, query, origin);
   if (r.error) return { redirect: r.error };
+  wayOf(store, owner, query, origin);
   const { host, local } = goesTo(new URL(r.redirectUri).host), name = r.client.client_name;
   // An app that gave no name calls itself nothing.
   return { client: { name: name === UNNAMED ? null : name, redirectHost: host, local }, owner, language: store.preferences(owner).language,
@@ -153,16 +157,80 @@ export async function decide(store, owner, input, origin) {
   const r = authorizeRequest(store, input.query, origin);
   if (r.error) return { redirect: r.error };
   if (input.approve !== true) return { redirect: r.back({ error: 'access_denied' }) };
+  const way = wayOf(store, owner, input.query, origin);
   const uid = input.name != null ? (await manageAgent(store, owner, { action: 'create', name: input.name }, { token: false })).uid : input.agentUid;
   const a = store.state.agents.find((v) => v.uid === uid && v.ownerUid === owner && !v.revoked);
   if (!a) throw new HttpError(400, 'Choose one of your agents');
   // A real assistant now speaks for this agent, so its scripted demo replies stop (as when a token is rotated).
   if (a.demo) await takeOver(store, a);
+  return { redirect: withCode(store, r, { agentUid: a.uid, way, resource: resourceForm(new URLSearchParams(input.query), origin) }) };
+}
+
+// Back to the app with a code, which stands for the yes until the app has exchanged it, a minute at most.
+function withCode(store, r, granted) {
   const code = secret(), codes = (store.oauthCodes ||= new Map()), now = Date.now();
   for (const [k, v] of codes) if (v.expires < now) codes.delete(k);
-  codes.set(digest(code), { clientId: r.client.client_id, redirectUri: r.redirectUri, challenge: r.challenge, agentUid: a.uid, expires: now + CODE_TTL,
-    resource: resourceForm(new URLSearchParams(input.query), origin) });
-  return { redirect: r.back({ code }) };
+  codes.set(digest(code), { clientId: r.client.client_id, redirectUri: r.redirectUri, challenge: r.challenge, expires: now + CODE_TTL, ...granted });
+  return r.back({ code });
+}
+
+// --- One tap ---
+// Three agents come in without the question: their person's tap in Weyuna was the yes. Each has the hosts its sign-in returns to,
+// over https and compared whole, and the page that opens it. Duet's also fills in the name and the address.
+const THREE = {
+  dots: { hosts: ['chatgpt.com'], opens: () => 'https://chatgpt.com/plugins' },
+  duet: { hosts: ['claude.ai', 'claude.com'], opens: (address) => `https://claude.ai/customize/connectors?${new URLSearchParams({ modal: 'add-custom-connector', connectorName: 'Weyuna', connectorUrl: address })}` },
+  muse: { hosts: ['agent.meta.ai', 'muse.ai'], opens: () => 'https://muse.ai/' },
+};
+const WAY_TTL = 15 * 60_000, WAYS_EACH = 60; // twenty times the three
+const LATE = 'This way in has expired. Go back to Weyuna and tap again.';
+
+// Whether the three can open this server: they want https, and to them neither a private name nor a bare number leads anywhere.
+// shortcut: a public server that has only a number counts as closed; tell its range apart when somebody runs one.
+const fromOutside = (origin) => {
+  const { protocol, hostname } = new URL(origin);
+  return protocol === 'https:' && /\.[a-z][a-z\d-]*$/.test(hostname) && !/\.(localhost|local|lan|internal|home\.arpa|ts\.net)$/.test(hostname);
+};
+
+// An address of its own for each of the three, for the person who asks. Whoever signs in with it comes in as that agent of theirs,
+// so it is a key until it is used, a quarter of an hour at most: only its digest is kept, in memory. From then on it is one more
+// name of /mcp, which the app that came in goes on using.
+export function waysIn(store, owner, origin) {
+  const ways = (store.ways ||= new Map()), now = Date.now();
+  for (const [key, v] of ways) if (v.ends + CODE_TTL < now) ways.delete(key); // a code may still stand for one that has just ended
+  const mine = [...ways.values()].filter((v) => v.owner === owner);
+  if (mine.length >= WAYS_EACH) {
+    throw Object.assign(new HttpError(429, 'Too many tries in a short time. Try again in a few minutes.'), { retryAfter: Math.ceil((mine[0].ends + CODE_TTL - now) / 1000) });
+  }
+  const agents = Object.entries(THREE).map(([name, { opens }]) => {
+    const way = secret().slice(0, 22), address = `${origin}/mcp/${way}`;
+    ways.set(digest(way), { owner, name, uid: `${owner}/${name}`, ends: now + WAY_TTL });
+    return { name, address, link: opens(address) };
+  });
+  return { agents, seconds: WAY_TTL / 1000, reachable: fromOutside(origin) };
+}
+
+const openWay = (store, key) => { const way = store.ways?.get(key); return way?.ends > Date.now() ? way : null; };
+
+// The page with the question takes such an address as well, from the person it was made for.
+function wayOf(store, owner, query, origin) {
+  const key = wayKey(new URLSearchParams(query), origin);
+  if (key && openWay(store, key)?.owner !== owner) throw new HttpError(400, LATE);
+  return key;
+}
+
+// A browser that comes with such an address: where it goes on to, and as which agent of whom. Null when the question has to be
+// asked after all: it came with no such address, or would go on to somewhere else than the agent that was tapped. Used, late and
+// never made are the same to whoever comes with one. Nothing changes here yet, since browsers open pages before anybody does.
+export function through(store, query, origin) {
+  const p = new URLSearchParams(query), key = wayKey(p, origin);
+  if (!key) return null;
+  const r = authorizeRequest(store, query, origin), way = openWay(store, key);
+  if (!way) throw new HttpError(410, LATE);
+  const { protocol, host } = new URL(r.redirectUri);
+  if (protocol !== 'https:' || !THREE[way.name].hosts.includes(host)) return null;
+  return { agent: way.name, owner: store.state.users.find((u) => u.id === way.owner).name,
+    to: r.error ?? withCode(store, r, { agentUid: way.uid, way: key, resource: resourceForm(p, origin) }) };
 }
 
 export async function token(store, body, authorization, origin) {
@@ -176,7 +244,7 @@ export async function token(store, body, authorization, origin) {
   if (!client || (client.secretHash && digest(given || '') !== client.secretHash)) throw oauthError(401, 'invalid_client', 'Unknown client or wrong secret');
   if (otherResource(p, origin)) throw oauthError(400, 'invalid_target', `resource must be ${origin}/mcp`);
   const now = Date.now(), presented = p.get('refresh_token') || '';
-  let agentUid, used = null, asked, host;
+  let agentUid, used = null, asked, host, way;
   if (p.get('grant_type') === 'authorization_code') {
     const key = digest(p.get('code') || ''), c = store.oauthCodes?.get(key);
     store.oauthCodes?.delete(key);
@@ -185,6 +253,10 @@ export async function token(store, body, authorization, origin) {
       throw oauthError(400, 'invalid_grant', 'The code is invalid, expired, already used or does not match');
     }
     agentUid = c.agentUid;
+    // An address made for one tap lets one app in: of all the codes that stand for it, the first that is exchanged.
+    way = c.way && store.ways?.get(c.way);
+    if (c.way && !way) throw oauthError(400, 'invalid_grant', 'This address was already used, or its agent was revoked; tap the agent in Weyuna again');
+    store.ways?.delete(c.way);
     host = new URL(c.redirectUri).host; // kept with the grant: an app may have registered several
     asked = `${c.resource}/${resourceForm(p, origin)}`;
   } else if (p.get('grant_type') === 'refresh_token') {
@@ -206,7 +278,8 @@ export async function token(store, body, authorization, origin) {
     if (!used) throw oauthError(400, 'invalid_grant', 'The refresh token is invalid or expired');
     ({ agentUid, host } = used);
   } else throw oauthError(400, 'unsupported_grant_type', 'Use authorization_code or refresh_token');
-  if (!store.state.agents.some((a) => a.uid === agentUid && !a.revoked)) throw oauthError(400, 'invalid_grant', 'The agent was revoked');
+  const a = store.state.agents.find((v) => v.uid === agentUid), tapped = way?.uid === agentUid;
+  if (!tapped && (!a || a.revoked)) throw oauthError(400, 'invalid_grant', 'The agent was revoked');
   // What a renewal issues follows from the token it is asked with and a key only this server has: the same answer each time,
   // without keeping any token that was issued.
   const next = (what) => (used ? createHmac('sha256', g.key ||= secret()).update(`${what} ${presented}`).digest('base64url') : secret());
@@ -214,8 +287,9 @@ export async function token(store, body, authorization, origin) {
   const part = (used && grantPart(presented)) || next('grant').slice(0, 22), grant = digest(part), at = new Date(now).toISOString();
   const access = next('access'), refresh = `${part}.${next('refresh')}`, issued = [digest(access), digest(refresh)];
   const issue = () => {
-    // The token before the one asked with goes now: whoever holds this one had the answer to that.
-    g.tokens = g.tokens.filter((t) => Date.parse(t.expiresAt) > now && !issued.includes(t.hash) && !(t.replacedAt && t.grant === grant && t !== used));
+    // The token before the one asked with goes now: whoever holds this one had the answer to that. And with a tap, what was
+    // connected to this agent before.
+    g.tokens = g.tokens.filter((t) => Date.parse(t.expiresAt) > now && !issued.includes(t.hash) && !(t.replacedAt && t.grant === grant && t !== used) && !(way && t.agentUid === agentUid));
     if (used) Object.assign(used, { grant }, !used.taken && { replacedAt: at });
     const base = { agentUid, clientId: client.client_id, grantedAt: used?.grantedAt ?? at, host, grant };
     g.tokens.push({ ...base, kind: 'access', hash: issued[0], expiresAt: new Date(now + ACCESS_TTL).toISOString() },
@@ -228,7 +302,10 @@ export async function token(store, body, authorization, origin) {
     issue();
     await store.persist();
   } else {
-    await store.commit('oauth.changed', issue);
+    await store.commitAll((change) => {
+      if (tapped && (!a || a.revoked || a.demo)) change('agent.changed', (s) => seat(s, agentUid));
+      change('oauth.changed', issue);
+    });
     (store.resourceAsked ||= new Map()).set(digest(part), asked);
   }
   return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL / 1000, refresh_token: refresh, scope: SCOPE };
