@@ -331,7 +331,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .empty-chat { align-items: center; justify-content: center; gap: 24px; }
 .empty-chat img { width: 64px; height: 64px; }
 .chat-header { position: relative; z-index: 5; display: flex; flex: none; align-items: center; justify-content: center; height: 44px; padding: 0 56px; }
-.chat-header h1 { display: flex; min-width: 0; font-size: var(--type-title); outline: 0; }
+.chat-header h1 { display: flex; min-width: 0; font-size: var(--type-title); }
 #chat-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-header .icon-button { width: 44px; height: 44px; color: var(--text); }
 .chat-header .icon-button svg { width: 24px; height: 24px; }
@@ -791,7 +791,7 @@ summary.face-row { cursor: pointer; }
 .invitation > * { margin: 0; }
 .invitation > .avatar { --size: 72px; margin-bottom: 6px; }
 .invitation > :is(h1, h2) { min-height: 0; padding: 0; font-size: calc(20 * var(--px)); letter-spacing: 0; }
-.invitation > h1:focus-visible { outline: 0; } /* it is where a screen reader begins, nothing to tap */
+:is(.chat-header, .invitation) h1:focus-visible { outline: 0; } /* it is where a screen reader begins, nothing to tap */
 .invitation > p { max-width: 340px; color: var(--text-soft); }
 .dialog-content > .invitation { padding-top: 28px; }
 .invitation > p + p { margin-top: 8px; font-size: var(--type-note); }
