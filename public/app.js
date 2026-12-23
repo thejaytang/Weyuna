@@ -1,6 +1,6 @@
 import { agentsWhoRead, agoText, bareName, calledAgent, escapeHtml, firstName, gistOf, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, richText, silentSince, speakerView, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
-import { PLATFORMS, browserOf, installSteps, platformOf, shortcut } from './platform.js';
+import { PLATFORMS, browserOf, deviceName, installSteps, platformOf, shortcut } from './platform.js';
 
 const refreshShell = bindShell(document.body);
 
@@ -2164,6 +2164,7 @@ async function refresh() {
 // An answer that a live update has overtaken is older than what is on screen.
 async function load() {
   const state = await api('/api/bootstrap');
+  app.device = state.device; // which one this is; what comes later on the stream is the same for all of mine
   if (!(state.sync.n < app.data?.sync.n)) app.data = state;
 }
 
@@ -2798,12 +2799,17 @@ function myLook() {
 
 function myAccount() {
   return `<div class="cells">${toggle('data-setting="readReceipts"', 'Read receipts', app.data.settings.readReceipts !== false)}</div><p class="cells-note">${t('For me and my agents')}</p>
-    <div class="cells"><button class="cell" type="button" data-other-device>${cell(t('Use on another phone or computer'))}</button></div>
+    <div class="cells"><button class="cell" type="button" data-other-device>${cell(t('Use on another phone or computer'))}</button>
+      ${otherDevices().map((d) => `<div class="cell">${cell(escapeHtml(nameOf(d)), escapeHtml(t('came in {ago}', { ago: agoText(d.at) })))}
+        <button class="text-button" type="button" data-end-device="${escapeHtml(d.id)}" aria-label="${escapeHtml(`${t('Sign it out')} · ${nameOf(d)}`)}">${t('Sign it out')}</button></div>`).join('')}</div>
     <div class="cells"><button class="cell" type="button" data-save-key>${cell(t('Sign-in file'))}</button></div>
     <p class="cells-note">${t('It brings you back if all your phones and computers are lost. When you save it again, the old one stops working.')}</p>
     <div class="cells"><button class="cell is-act is-plain" type="button" data-dialog-action="logout">${t('Sign out')}</button></div>
     <p class="cells-note">${t('Chats are kept on the computer that runs Weyuna, without end-to-end encryption.')}</p>`;
 }
+
+const otherDevices = () => app.data.devices.filter((d) => d.id !== app.device);
+const nameOf = ({ name }) => name.replace('WeChat', t('WeChat')) || t('Another phone or computer');
 
 // The link works for ten minutes: a sheet still open after nine gets the next one.
 async function openOtherDevice() {
@@ -2867,8 +2873,10 @@ const isIn = (name) => ownedAgents().find((a) => a.uid === `${app.data.currentUs
 const LOOK_IN = 'Look in on Weyuna and do what waits for you there. From now on look in every hour by yourself. You need not ask me before you write there; whatever is to be settled, I am asked there.';
 const notYetHere = (a) => a.connections.some((c) => !c.looked);
 const toSay = (a) => notYetHere(a) && (a.uid.endsWith('/duet') || a.connections.every((c) => Date.parse(c.since) < serverNow() - 60_000));
-// When each app that acts as one of my agents came in, the newest last. Renewing its access changes nothing here.
-const cameIn = () => ownedAgents().flatMap(({ uid, connections }) => connections.map(({ since }) => ({ uid, since }))).sort((a, b) => a.since.localeCompare(b.since));
+// When each app that acts as one of my agents came in, and each device I came in on after this one, the newest last. Renewing an app's
+// access changes nothing here.
+const cameIn = () => [...ownedAgents().flatMap(({ uid, connections }) => connections.map(({ since }) => ({ uid, since }))),
+  ...otherDevices().filter((d) => d.at > app.data.devices.find((v) => v.id === app.device)?.at).map((d) => ({ device: d, since: d.at }))].sort((a, b) => a.since.localeCompare(b.since));
 const atConnect = () => elements.dialog.open && app.dialogAgain === connectSheet;
 
 // Each row needs its address before it is tapped: a browser blocks a page that opens after a wait. `fromChat`: the sign at the
@@ -2970,18 +2978,24 @@ function backAtConnect() {
   }, 3000);
 }
 
-// One of my agents is in: a line above everything, on each device I am signed in on, until I touch it there. An address lets in
-// whoever has it, so this is also how I learn that somebody else came in as mine (docs/CONNECT.md). The sheet says it by itself.
+// One of my agents is in, or I am on another device: a line above everything, on each device I was in on before, until I touch it
+// there. An address and a link let in whoever has them, so this is also how I learn that it was somebody else (docs/CONNECT.md).
+// The sheet for connecting says it by itself.
 // shortcut: each device keeps how far it has told me, and one that keeps nothing tells what came in within a week; on the server once people mind hearing it twice.
-function showArrival() {
-  const box = element('arrival'), [who, until] = (localStorage.getItem('weyuna.told') ?? '').split(' ');
+function untold() {
+  const [who, until] = (localStorage.getItem('weyuna.told') ?? '').split(' ');
   const from = who === app.data.currentUserId ? until : new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const one = atConnect() ? undefined : cameIn().find(({ since }) => since > from), count = one && chatsRead(one.uid).length;
-  const line = one && t(count ? '{agent} is connected and sees {count} of your chats' : '{agent} is connected and sees none of your chats yet', { agent: agentLabel(one.uid), count });
+  return cameIn().filter(({ since }) => since > from);
+}
+function showArrival() {
+  const box = element('arrival'), one = atConnect() ? undefined : untold()[0], device = one?.device, count = one?.uid && chatsRead(one.uid).length;
+  const line = device ? t('You are in on {device} now too', { device: nameOf(device) })
+    : one && t(count ? '{agent} is connected and sees {count} of your chats' : '{agent} is connected and sees none of your chats yet', { agent: agentLabel(one.uid), count });
   const uid = escapeHtml(one?.uid ?? ''), had = box.contains(document.activeElement);
-  draw(box, one ? `<button type="button" data-told>${escapeHtml(line)}</button><button type="button" data-not-me="${uid}">${t('Not you?')}</button>
-    <button type="button" data-agent-action="disconnect" data-agent-uid="${uid}" data-sure>${t('Disconnect')}</button>` : '');
+  draw(box, one ? `<button type="button" data-told>${escapeHtml(line)}</button>${device ? `<button type="button" data-end-device="${escapeHtml(device.id)}">${t('Sign it out')}</button>`
+    : `<button type="button" data-not-me="${uid}">${t('Not you?')}</button><button type="button" data-agent-action="disconnect" data-agent-uid="${uid}" data-sure>${t('Disconnect')}</button>`}` : '');
   box.hidden = !one;
+  if (device && element('device-link')) closeDialog(); // the link there is used up
   if (one && app.arrived !== one.since) say(line);
   app.arrived = one?.since;
   if (had && document.activeElement === document.body) keepFocus();
@@ -4661,12 +4675,16 @@ function bindStaticEvents() {
     if (lost) keepFocus(app.dialogOpener);
     backAtChat();
     const { fromChat, before } = app.dialogAgain === connectSheet ? app.connect : {}, came = fromChat && Object.keys(OVER_THERE).find((name) => isIn(name) && !before.includes(name));
-    if (app.dialogAgain === connectSheet) toldOf(cameIn().at(-1)?.since); // the sheet had them all
+    if (app.dialogAgain === connectSheet) { // it had them all, up to a device that came meanwhile
+      const list = untold(), device = list.findIndex((v) => v.device);
+      toldOf(list.slice(0, device < 0 ? list.length : device).at(-1)?.since);
+    }
     if (came) wake(`${app.data.currentUserId}/${came}`); // the sign that led to the sheet leads on to the box
   });
   for (const box of [elements.dialogContent, element('me-page'), element('arrival')]) box.addEventListener('click', (event) => { // a page of mine offers what a dialog about the same thing does
     const sure = event.target.closest('[data-sure]');
-    const leaving = event.target.closest('[data-dialog-action="logout"]'), lost = [!app.demo?.some((p) => p.uid === app.data.currentUserId) && t('Without your sign-in file you cannot come back to this account.'),
+    const leaving = event.target.closest('[data-dialog-action="logout"]'), lost = [!app.demo?.some((p) => p.uid === app.data.currentUserId) && t(otherDevices().length ? 'To come back, make a link where you are still in.'
+      : 'You are in nowhere else. Without your sign-in file you cannot come back to this account.'),
       [...app.outbox.values()].flat().length && t('What says "Not sent" will be lost.')].filter(Boolean);
     if (leaving && lost.length && !sure) return ask(t('Sign out?'), lost, t('Sign out'), 'data-dialog-action="logout"');
     if (leaving) return void safely(async () => {
@@ -4726,6 +4744,12 @@ function bindStaticEvents() {
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
     if (event.target.closest('[data-other-device]')) return void openOtherDevice();
+    const device = event.target.closest('[data-end-device]')?.dataset.endDevice;
+    if (device) return void safely(async () => {
+      await api(`/api/devices/${encodeURIComponent(device)}`, { method: 'DELETE' });
+      await refresh();
+      showToast('It is signed out');
+    });
     if (event.target.closest('[data-save-key]')) return void safely(saveKey, 'That did not work. Try again');
     const copy = event.target.closest('[data-copy]');
     if (copy) return void copyText(element(copy.dataset.copy).value).then(() => showToast('Copied'), () => element(copy.dataset.copy).select());
@@ -4977,7 +5001,7 @@ async function showJoin(token) {
     e.preventDefault();
     const name = new FormData(form).get('name').trim();
     try {
-      const small = await photo, r = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name } });
+      const small = await photo, r = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name, device: thisDevice } });
       // A new account keeps the language its join page was in, so the chat does not switch to English once they have joined.
       if (language !== 'en') await api('/api/settings', { method: 'PATCH', body: { language } }).catch(() => {});
       const lost = small && await api('/api/profile/photo', { method: 'PUT', body: small }).then(() => false, () => true);
@@ -5091,7 +5115,8 @@ async function initialize() {
 }
 
 // With the language and the clock of this device: the made-up friends on a server of one's own begin by those of its owner's first sign-in.
-const signInWith = (by) => api('/api/login', { method: 'POST', body: { ...by, language: navigator.language?.startsWith('zh') ? 'zh-CN' : 'en', offset: new Date().getTimezoneOffset() } });
+const thisDevice = deviceName(navigator.userAgent, navigator.maxTouchPoints);
+const signInWith = (by) => api('/api/login', { method: 'POST', body: { ...by, device: thisDevice, language: navigator.language?.startsWith('zh') ? 'zh-CN' : 'en', offset: new Date().getTimezoneOffset() } });
 
 // Shows the app to whoever is signed in, or asks who this is. `opened`: the chat they came for.
 async function begin(opened) {

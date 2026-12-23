@@ -412,7 +412,7 @@ const said = async (store, message) => ({ message: store.humanMessage(await mess
 
 // What a signed-in person asks for.
 const PERSON_ROUTES = routes([
-  ['GET', '/api/bootstrap', 200, 0, ({ store }) => ({ ...store.snapshot(), sync: { n: store.eventCount(store.viewer) } })],
+  ['GET', '/api/bootstrap', 200, 0, ({ store, session }) => ({ ...store.snapshot(), device: session.device, sync: { n: store.eventCount(store.viewer) } })],
   ['POST', '/api/key', 200, 0, ({ store }) => store.newKey()],
   // Carries nothing: a device that lost its stream asks here whether it is still signed in (401 when it is not).
   ['GET', '/api/session', 204, 0, () => {}],
@@ -580,7 +580,7 @@ export async function createApp(options = {}) {
       if (!uid) throw new HttpError(401, 'Invalid local sign-in key');
       links.delete(body.link);
       if (store.state.friends && !store.state.friends.told) await meetFriends(store, body);
-      await comeIn(uid);
+      await comeIn(uid, body.device);
       return { uid };
     }],
     // Whose link it is, and who is in on this browser until they tap there: `last` says that it is the only one that person is in on.
@@ -605,7 +605,7 @@ export async function createApp(options = {}) {
       }
       const joined = await store.acceptInvite(token, current, body.name);
       // Counted once the account exists, so dead links cannot use up the hour.
-      if (!current) { joins.push(Date.now()); await comeIn(joined.uid); }
+      if (!current) { joins.push(Date.now()); await comeIn(joined.uid, body.device); }
       return { conversationId: joined.conversationId };
     }],
   ]);
@@ -621,6 +621,11 @@ export async function createApp(options = {}) {
       const token = randomBytes(16).toString('base64url'); // 128 bits: nobody guesses one, and a code to scan stays coarse
       links.set(token, { uid: session.uid, until: Date.now() + 600_000 });
       return { url: `${origin}/?device=${token}` };
+    }],
+    ['DELETE', '/api/devices/:id', 200, 0, async ({ id, session }) => {
+      if (!store.state.devices.some((d) => d.id === id && d.uid === session.uid)) throw new HttpError(404, 'Not found');
+      endDevice(id);
+      await store.dropDevice(id);
     }],
     ['GET', '/api/metrics', 200, 0, here(() => store.metrics())],
     // Also from the phone: it changes nothing but what the person who is signed in there has.
@@ -658,10 +663,10 @@ export async function createApp(options = {}) {
       response.appendHeader('Set-Cookie', `${deviceCookie()}=${key}; ${cookieFlags}; Max-Age=${DEVICE_AGE}`);
     };
     // By a key, a link or a name of their own. Whoever was in on this browser before is not any more.
-    const comeIn = async (uid) => {
+    const comeIn = async (uid, name) => {
       const before = known(), key = before?.uid === uid ? cookieOf(deviceCookie()) : secret();
       if (before && before.uid !== uid) { endDevice(before.id); await store.dropDevice(before.id); }
-      stay(before?.uid === uid ? before : await store.addDevice(uid, key), key);
+      stay(before?.uid === uid ? before : await store.addDevice(uid, key, name), key);
     };
     // A page says whom it was loaded for: someone else may have signed in in another tab since.
     const who = () => {

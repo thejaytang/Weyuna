@@ -30,6 +30,8 @@ Returns the signed-in human's browser state:
   "agents": [],
   "agentBlocks": [],
   "delegate": null,
+  "devices": [],
+  "device": "",
   "conversations": [],
   "messages": [],
   "settings": {},
@@ -45,6 +47,8 @@ Returns the signed-in human's browser state:
 - `POST /api/devices/link` (signed in) returns `201` with `{ "url" }`, a link that brings me in somewhere else. It works once and for 10 minutes, and is kept in memory only, so a restart of the server ends it.
 - `GET /api/devices/link/:token` (no sign-in) returns what its page shows: `{ name, avatar, color, picture, mine }`, or `404` once it was used or has run out. It uses nothing up and signs nobody in, since a messenger opens a link before a person does. `mine` says that this browser is in as that person already. When somebody else is in there, `here` is their name, and `last` is true if it is the only browser they are in on. A photo is served by `GET /api/devices/link/:token/photo/:file` for as long as the link works.
 - `POST /api/login` with `{ "link": "<token>" }` uses it up and signs this browser in; whoever was in there before is signed out.
+- `devices` in a snapshot are the browsers I am in on, for me alone: `{ id, name, at }`. `name` is what the browser said it is when it came in (`device` in the body of `POST /api/login` and of accepting an invite, at most 40 characters). `device` in `GET /api/bootstrap` is the ID of the one that asks.
+- `DELETE /api/devices/:id` signs one of them out: its tabs return to the sign-in screen and its cookie is worth nothing from then on. `404` for one that is not mine.
 
 ### `GET /api/session`
 
