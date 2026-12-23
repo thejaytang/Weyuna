@@ -313,8 +313,10 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .cell.is-plain { color: var(--text); }
 .cell.is-danger { color: var(--danger); }
 /* What one writes stands in the row itself, without an edge of its own; the words before it say what it is. */
-.cell > span:first-child:not(.cell-copy):has(+ :is(input, textarea)) { flex: none; min-width: 4.8em; }
+.cell > :is(span, label):first-child:not(.cell-copy):has(+ :is(input, textarea)) { flex: none; min-width: 4.8em; }
 .cell > :is(input:not([type="radio"]), textarea), textarea.cell { flex: 1; min-width: 0; min-height: 44px; padding: 10px 0; line-height: 1.4; border: 0; border-radius: var(--radius-s); background: none; resize: none; field-sizing: content; }
+.cell:has(> input + .text-button) { flex-wrap: wrap; row-gap: 0; } /* large text on a small phone: the field stands under its name */
+.cell > input:has(+ .text-button) { flex-basis: 5em; }
 textarea.cell { display: block; padding: 14px 16px; }
 textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .person:focus-visible, .cell:has(input:is([type="radio"], [type="file"]):focus-visible), .said > button:first-child:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 /* One of several: the whole row is the choice, a tick stands on the one it is. */

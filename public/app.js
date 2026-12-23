@@ -2534,10 +2534,12 @@ const savePhoto = (file) => safely(async () => {
 
 function myProfile() {
   const me = currentUser();
-  return `<form class="cells" id="profile-form">
+  return `<div class="cells">
     <label class="cell">${cell(`${t('Profile photo')}<input class="sr-only" type="file" accept="image/*" data-photo>`)}${avatarMarkup(me)}</label>
     <label class="cell"><span>${t('Name')}</span><input name="name" value="${escapeHtml(me.name)}" maxlength="80" autocomplete="off"></label>
-    <label class="cell"><span>${t('About me')}</span><textarea name="bio" rows="1" maxlength="140">${escapeHtml(me.bio)}</textarea></label></form>
+    <div class="cell"><label for="my-username">${t('Username')}</label><input id="my-username" name="username" value="${escapeHtml(me.username)}" maxlength="33" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <button class="text-button" type="button" data-copy="my-username">${t('Copy')}</button></div>
+    <label class="cell"><span>${t('About me')}</span><textarea name="bio" rows="1" maxlength="140">${escapeHtml(me.bio)}</textarea></label></div>
     ${me.photo ? `<div class="cells"><button class="cell is-act" type="button" data-photo-away>${t('Remove photo')}</button></div>` : ''}`;
 }
 
@@ -4487,7 +4489,7 @@ function bindStaticEvents() {
     if (setting) return void saveSettings({ [setting]: target.type === 'checkbox' ? target.checked : target.value }).then((saved) => { if (!saved) renderPage(); }); // not saved: as it is
     if (delegate) return void safely(() => applyAgentAction({ uid: delegate, action: target.checked ? 'delegate' : 'undelegate' })).then((r) => { if (r === null) renderPage(); });
     if (target.matches('[data-notify]')) return void setNotifications(target.checked);
-    if (target.name === 'name' && !target.value.trim()) return void (target.value = target.defaultValue);
+    if (['name', 'username'].includes(target.name) && !target.value.trim()) return void (target.value = target.defaultValue);
     // A text is saved on leaving its field.
     safely(async () => {
       await (agentShare ? api('/api/agents', { method: 'POST', body: { uid: agentShare, action: 'share', mayShare: target.value } }) : api('/api/profile', { method: 'PATCH', body: { [target.name]: target.value } }));
@@ -4496,7 +4498,7 @@ function bindStaticEvents() {
       showToast('Saved');
     }, 'Not saved. Try again');
   });
-  element('me-page').addEventListener('submit', (event) => { event.preventDefault(); document.activeElement.blur(); }); // Enter leaves the field
+  element('me-page').addEventListener('keydown', (event) => { if (event.key === 'Enter' && event.target.matches('input') && !event.isComposing && event.keyCode !== 229) event.target.blur(); }); // Enter leaves the field
   elements.dialogContent.addEventListener('submit', (event) => {
     event.preventDefault();
     if (event.target.id === 'outcome-form') {
