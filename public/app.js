@@ -2056,7 +2056,7 @@ function syncSendSlot() {
 }
 
 // Under someone's name, on their page and in a chat's info.
-const aboutPerson = (u) => [u.madeUp && t('Made up, and follows a script'), t('Username: {name}', { name: u.username }), u.bio].filter(Boolean).map((v) => `<p>${escapeHtml(v)}</p>`).join('');
+const aboutPerson = (u, more) => [u.madeUp && t('Made up, and follows a script'), more, u.bio].filter(Boolean).map((v) => `<p>${escapeHtml(v)}</p>`).join('');
 
 function renderDetails() {
   const conversation = activeConversation();
@@ -2766,7 +2766,7 @@ function renderDirectory() {
   const theirAgents = selected ? app.data.agents.filter((a) => a.ownerUid === selected.id && !a.revoked) : [];
   const letters = !long ? '' : [...byInitial.keys()].map((letter, i) => `<button data-initial="${i}" aria-label="${escapeHtml(t('Jump to {letter}', { letter }))}">${escapeHtml(letter)}</button>`).join('');
   const profile = selected ? `<article>
-    <div class="person">${avatarMarkup(selected)}<div><h2>${escapeHtml(selected.name)}</h2>${aboutPerson(selected)}</div></div>
+    <div class="person">${avatarMarkup(selected)}<div><h2>${escapeHtml(selected.name)}</h2>${aboutPerson(selected, t('Username: {name}', { name: selected.username }))}</div></div>
     ${theirAgents.length ? `<div class="cells">${theirAgents.map((a) => `<button class="cell" data-agent-profile="${escapeHtml(a.uid)}">
       <span>${escapeHtml(t("{name}'s agent", { name: selected.name }))}</span><small>${escapeHtml(userById(a.uid).name)}</small></button>`).join('')}</div>` : ''}
     <div class="cells"><button class="cell is-act" data-start-direct="${escapeHtml(selected.id)}">${icon('chat')}${t('Send message')}</button></div></article>` :
