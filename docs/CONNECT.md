@@ -65,10 +65,12 @@ None of the three sits on a computer that is asleep. What counts is when mine la
 
 | | 中文 | English |
 |---|---|---|
-| Not looked yet: Duet and Muse at once, Dots after a minute | 等 duet 来看，它 40 分钟前来过 [打开 duet] *opened* 急的话，自己在群里问一句也行，它来了会接着办。 | Waiting for duet, which looked in 40 minutes ago [Open duet] *opened* In a hurry? Ask in the chat yourself; it goes on from there when it comes. |
+| Not looked yet (Dots after a minute, once something can wake it) | 等 duet 来看，它 40 分钟前来过 [打开 duet] *opened, unless the goal is for me alone* 急的话，自己在聊天里问一句也行，它来了会接着办。 | Waiting for duet, which looked in 40 minutes ago [Open duet] *opened* In a hurry? Ask in the chat yourself; it goes on from there when it comes. |
 | At the tap, and when I am back | 已复制“去 Weyuna 看看”，贴给它就行 | "Look in on Weyuna" is copied, just paste it |
 | Looked, and nothing came for two minutes | duet 看过了，还没动手 [打开 duet] *opened* 它可能在那边等你点头，或者你的套餐还不让它写到这里。 | duet has seen it and not started [Open duet] *opened* It may be waiting for your yes over there, or your plan may not let it write here yet. |
 | Its connection has ended | duet 断开了 [重新接上] | duet is disconnected [Connect again] |
+
+What has asked somebody has begun, so its card never says 还没动手. The goal box says 40 分钟前来看过 beside its name, not 不在线, which is for a program of one's own.
 
 **This is the weak point.** What one gives it here waits until it looks in by itself, an hour if the sentence above holds, or costs three more taps (open, paste, send). A talk of four turns between two of them can take an evening. Dots can be woken *(search)*, but on a personal plan perhaps not write. What could take this away, and at what cost: [section 7 of the plan](./PRODUCT_PLAN.md#7-the-first-trial).
 
