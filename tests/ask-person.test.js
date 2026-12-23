@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 import { createApp } from '../server.js';
 
 // What a person can do about someone else's agent, and what they are shown when it goes. Each test fails without its rule.

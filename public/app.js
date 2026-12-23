@@ -37,7 +37,7 @@ const iconPaths = {
   forward: '<path d="m14 5 7 7-7 7v-4C8 15 5 17 3 20c0-8 5-12 11-11Z"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
-  agent: '<rect x="4" y="4" width="16" height="16" rx="5"/><path d="M9.5 10.8v2.4M14.5 10.8v2.4"/>',
+  agent: '<rect x="2.6" y="3.6" width="18.8" height="16.8" rx="5"/><path stroke-width="1.9" d="m6.4 15.9 3.3-7.8 3.3 7.8M7.6 13.3h4.2M17 8.1v7.8"/>', // the letters AI
   'check-double': '<path d="m3 12 4 4L17 6M9 12l4 4 8-10"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
   folder: '<path d="M3 18V6.5A1.5 1.5 0 0 1 4.5 5h4.6l2.2 2.5h8.2A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18Z"/>',
@@ -342,8 +342,10 @@ function conversationView(conversation) {
   };
 }
 
-// A face is a photo, or the first letters of the name; a group's is the faces of its first nine people, as they are.
+// A face is a photo, or the first letters of the name; a group's is the faces of its first nine people, as they are. An agent has none:
+// its place holds the sign for all of them.
 function faceOf(view) {
+  if (view.type === 'agent') return icon('agent');
   if (view.faces?.length > 1) return `<span class="faces">${view.faces.map((v) => `<i style="--avatar-color:${safeColor(v.color)}">${faceOf(v)}</i>`).join('')}</span>`;
   return view.picture ? `<img src="${escapeHtml(view.picture)}" alt="" />` : escapeHtml(view.avatar || view.initials || view.name?.slice(0, 2) || '?');
 }

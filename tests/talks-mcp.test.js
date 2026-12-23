@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 import { createApp } from '../server.js';
 import { delta, readNegotiation, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';

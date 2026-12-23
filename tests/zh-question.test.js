@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { demoNote } from '../src/demo.js';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 
 // The scripted notes read a full-width ？ as a question, as the delegate reply does: Chinese chats ask with it.
 test('demo notes treat a Chinese ？ as a question', () => {

@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { request } from 'node:http';
 import { manageAgent } from '../src/agents.js';
 import { createApp } from '../server.js';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 
 // As tests/edges.test.js, for server.js: each rule here could be taken out of the code and no other test noticed.
 // `ask` sends the path as it is written: fetch would tidy it first.

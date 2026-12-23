@@ -4,7 +4,7 @@ import { copyFile, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 import { createApp } from '../server.js';
 import { agentSend, concludeNegotiation, joined, readNegotiation, upgrade } from '../src/agents.js';
 

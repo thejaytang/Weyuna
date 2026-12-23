@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createBrotliDecompress } from 'node:zlib';
 import { after, before, test } from 'node:test';
 import { createApp } from '../server.js';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 
 let directory;
 let server;

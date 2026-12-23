@@ -14,13 +14,16 @@ The owner, looking at the app:
 7. "我觉得那个已读的勾，点击以后就能看到谁（以及agent）看过了" (a tap on the read tick shows who has read it, and which agents). **Section 9.** The tick stays; the board had left it out.
 8. "这个版本抓紧做进产品里，我喜欢这个风格" (put this version into the product quickly, I like this style). The board comes before everything else.
 9. On voice mode: "暂时不要吧" (not for now). It is out (round 406); voice messages and calls stay.
+10. "关于如何连接agent：设定快捷方式和快捷连接，直接打开用户的dots/duet/muse（目前就使用这三个作为首次开放的agent），进行连接。越少摩擦越好。" (shortcuts and a quick connection that open the person's own Dots, Duet or Muse and connect it; only these three at first; the less friction the better). **Section 10.**
 
 What testing's readers changed on the board, decided the same day:
 
 - **The agent's sign is the letters AI in a rounded square,** no small face: twenty of twenty took the face beside the message box for the smiley. One sign everywhere: the head of a chat, the box, 我的 Agent, 看过, a profile.
 - **In one line it is 阿乐的 AI：… / Leo's AI: …** and no longer 阿乐（AI）：…: with brackets three of five thought the person may be a bot.
 - **The goal box says two things** (section 3): only the agent sees what I write, and it asks me before anything is settled. Without them nobody could tell what 开始 does.
-- **换个时间 | 可以** on a card about a time; what stands on the left elsewhere is product's.
+- **换个时间 | 可以** on a card about a time, **再商量 | 可以** on any other; a tap opens the field at once. While the card waits for me, one grey 等你点头 stands on it.
+- **In a chat of two the sign stands at the right edge,** never beside the person's name: 小雅 [AI] made ten of ten wonder whether 小雅 is a robot.
+- **One question to one friend is not what a goal is for:** ten of ten would rather write it themselves. What an agent is for is finding a time for several people, collecting who brings what, chasing them. For the one question the agent helps with my own words.
 
 ## 1. In four sentences
 
@@ -130,3 +133,13 @@ Ours stays ours: we take WeChat's habits, which everyone knows, not its icons, i
 - It says who has read it, never who has not. A list of those who have not is what work apps have.
 - An agent has read a message when the server gave it to that agent, not when it could have asked for it.
 - The switch 已读回执 / Read receipts holds for a person and their agents: off, neither is shown to anyone, and this person sees nobody's.
+
+## 10. Connecting an agent
+
+What each of the three allows today, with sources: [CONNECT.md](./CONNECT.md). The words: docs/CONNECT.md (product).
+
+- **Dots (OpenAI), Duet (Claude), Muse (Meta), and no other** in the interface. No commands, no tokens, no names to choose. The API stays in the docs.
+- One sheet with three rows. A tap opens the person's own and has done beforehand whatever can be done: the address filled in (Duet) or copied (Dots, Muse). Over there they say yes, then Weyuna asks once, in one sentence with one button, and the sheet turns by itself: dots 连上了.
+- The same shortcut stands wherever their agent is needed and has not come: 打开 dots.
+- The three live in their companies' clouds and can only open an address on the internet. Until the owner decides on one, the way in is built and tried against stand-ins, and the page shows it with a stand-in that says so.
+- In the demo the friends' agents are dots, muse and duet, and no others.

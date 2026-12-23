@@ -1,0 +1,88 @@
+// The people and chats the tests are written about. The demo has others (src/demo.js) and can change without them.
+import { Store as Weyuna, initials } from '../src/store.js';
+
+const PEOPLE = [
+  ['ava', 'Ava Chen', 'avachen', '#5f76e8', 'Designing useful things. Oslo, CET.'],
+  ['mia', 'Mia Laurent', 'mialaurent', '#e36a8d', 'Product, coffee, and cities.'],
+  ['noah', 'Noah Williams', 'noahw', '#52a77e', 'Building quiet software.'],
+  ['sora', 'Sora Kim', 'sorakim', '#9b6cc1', 'Research, music, tiny notebooks.'],
+  ['leo', 'Leo Martin', 'leomartin', '#d88b48', 'Always taking the scenic route.'],
+  ['nina', 'Nina Petrov', 'ninap', '#4e93b8', 'Frontend engineer.'],
+];
+
+// The marks on a chat itself are Ava's; Mia's stand under `preferences`.
+const UNMARKED = { pinned: false, muted: false, archived: false, unread: 0 };
+const CHATS = [
+  { id: 'chat-mia', type: 'direct', title: 'Mia Laurent', memberIds: ['ava', 'mia'], pinned: true, unread: 2, openAgents: ['mia/dots', 'mia/duvet'] },
+  { id: 'chat-studio', type: 'group', title: 'Product Studio', description: 'Weekly product critique, notes, and release coordination.',
+    memberIds: ['ava', 'mia', 'noah', 'nina', 'leo'], color: '#7665d8', pinned: true, unread: 4, openAgents: ['mia/dots', 'mia/duvet'],
+    preferences: { mia: { ...UNMARKED, unread: 1, mentions: 1 } } }, // Leo's question mentions her
+  { id: 'chat-design', type: 'group', title: 'Design Dispatch', description: 'Curated notes on product craft and interface design.',
+    memberIds: ['ava', 'mia', 'sora', 'nina'], color: '#e1a74b', unread: 1 },
+  { id: 'chat-noah', type: 'direct', title: 'Noah Williams', memberIds: ['ava', 'noah'] },
+  { id: 'chat-trip', type: 'group', title: 'Alpine Weekend', description: 'Train times, cabins, and the all-important packing list.',
+    memberIds: ['ava', 'leo', 'sora', 'mia'], color: '#439b8b', unread: 2, openAgents: ['leo/muse'], preferences: { mia: { ...UNMARKED, unread: 2, mentions: 0 } } },
+  { id: 'chat-sora', type: 'direct', title: 'Sora Kim', memberIds: ['ava', 'sora'] },
+];
+
+// Chat, ID, who wrote it, how many minutes ago, the text, and what else the message has.
+const MESSAGES = [
+  ['chat-mia', 'm-mia-1', 'mia', 88, 'Morning! I finished the new onboarding flow.'],
+  ['chat-mia', 'm-mia-2', 'mia', 87, 'It now has a much calmer first screen. Sending you a preview.',
+    { attachments: [{ id: 'a-preview', name: 'onboarding-preview.png', type: 'image/png', size: 67107, url: '/assets/onboarding-preview.png' }] }],
+  ['chat-mia', 'm-mia-3', 'ava', 76, 'Love this direction. The hierarchy feels clearer already.', { reactions: [{ emoji: '👏', userIds: ['mia'] }] }],
+  ['chat-mia', 'm-mia-4', 'mia', 19, 'Want to review the final interaction at 14:30?'],
+  ['chat-mia', 'm-mia-5', 'mia', 17, 'I added notes directly to the prototype as well.'],
+  ['chat-studio', 'm-studio-1', 'noah', 222, 'Ship room is open. Drop your release blockers here.'],
+  ['chat-studio', 'm-studio-2', 'nina', 194, 'The responsive shell is merged. Keyboard navigation needs one more pass.', { reactions: [{ emoji: '🚀', userIds: ['ava', 'leo'] }] }],
+  ['chat-studio', 'm-studio-3', 'ava', 175, 'I can take the navigation pass after lunch.'],
+  ['chat-studio', 'm-studio-4', 'leo', 38, 'Preview build is live. The compact mode is especially nice.', { replyToId: 'm-studio-2' }],
+  // Nina has no agent.
+  ['chat-studio', 'm-studio-nina', 'nina', 34, 'Mia, the keyboard test needs a second pair of eyes. When could you look at it with me?', { mentions: ['mia'] }],
+  // Leo asks himself, and he has an agent to speak for him.
+  ['chat-studio', 'm-studio-ask', 'leo', 30, 'Mia, can we go over the release notes together before we ship? When suits you?', { mentions: ['mia'] }],
+  ['chat-design', 'm-design-1', 'sora', 300, 'THE QUIET INTERFACE'],
+  ['chat-design', 'm-design-2', 'sora', 300, 'Good interfaces do not compete with the work. They keep the next step obvious, preserve context, and get out of the way.',
+    { reactions: [{ emoji: '❤', userIds: ['ava', 'mia', 'nina'] }, { emoji: '🔥', userIds: ['leo'] }] }],
+  ['chat-noah', 'm-noah-1', 'noah', 1440, 'I pushed a small performance fix. The timeline loads much faster now.'],
+  ['chat-noah', 'm-noah-2', 'ava', 1380, 'Excellent. I will test it against the large account fixture.'],
+  ['chat-trip', 'm-trip-1', 'leo', 1680, 'Cabin is booked! Train leaves Central at 08:42.', { reactions: [{ emoji: '🎉', userIds: ['ava', 'sora', 'mia'] }] }],
+  ['chat-trip', 'm-trip-2', 'sora', 1620, 'I can bring a thermos and the folding map.'],
+  ['chat-sora', 'm-sora-1', 'sora', 2940, 'Sending you the interview synthesis when I get back.'],
+  ['chat-sora', 'm-sora-2', 'ava', 2880, 'Perfect, no rush. Thank you!'],
+  // Leo's agent asks, naming Mia alone; Mia handed it to dots, and the two agents settled it (the talk in `seed`).
+  ['chat-trip', 'm-trip-ask', 'leo/muse', 95, 'Mia cannot make the 08:42. Leo asked me to find Mia a later train: the 10:05 arrives 14:30, the 12:10 arrives 16:35. Which one suits Mia?', { mentions: ['mia'] }],
+  ['chat-trip', 'm-trip-n1', 'mia/dots', 92, 'Mia has a call until 09:30, so the 10:05 works. Can Leo move her seat on his booking?', { negotiationId: 'n-trip' }],
+  ['chat-trip', 'm-trip-n2', 'leo/muse', 90, 'Yes, one seat moves at no cost. Cabin check-in opens at 15:00, so arriving at 14:30 is fine.', { negotiationId: 'n-trip' }],
+  ['chat-trip', 'm-trip-n3', 'mia/dots', 89, 'Then Mia takes the 10:05 and meets everyone at the cabin.', { negotiationId: 'n-trip' }],
+  // A newer request nobody has taken up yet.
+  ['chat-trip', 'm-trip-pay', 'leo/muse', 24, 'Leo asked me to settle the cabin split: €480 for the weekend, €120 each. Can Mia pay that share this week, or should Leo cover it until after the trip?', { mentions: ['mia'] }],
+];
+const SETTLED = "Mia takes the 10:05 train on Saturday (arrives 14:30). Leo moves Mia's seat on the group booking; Mia meets everyone at the cabin.";
+
+const agent = (ownerUid, name, more) => ({ uid: `${ownerUid}/${name}`, ownerUid, name, demo: true, revoked: false, ...more });
+
+export function seed() {
+  const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  return {
+    version: 1, currentUserId: 'ava', updatedAt: ago(0),
+    users: PEOPLE.map(([id, name, username, color, bio]) => ({ id, name, username, bio, avatar: initials(name), picture: `/assets/people/${id}.jpg`, color })),
+    // Muse asks unasked, so it has the tier that allows that.
+    agents: [agent('mia', 'dots'), agent('mia', 'duvet'), agent('leo', 'muse', { tier: 'speak' })],
+    delegates: { mia: 'mia/dots' },
+    conversations: CHATS.map((c) => ({ ...UNMARKED, ...structuredClone(c), ...(c.color && { avatar: initials(c.title) }),
+      // A finished talk. Leo already confirmed what it settled; the plan waits for Mia.
+      ...(c.id === 'chat-trip' && {
+        negotiations: [{ id: 'n-trip', topicId: 'm-trip-ask', parties: ['leo/muse', 'mia/dots'], startedBy: 'mia', status: 'concluded', turns: 3,
+          summary: SETTLED, confirmedBy: ['leo'], at: ago(93), concludedBy: 'mia/dots', endedAt: ago(88), outcomeId: 'o-trip' }],
+        outcomes: [{ id: 'o-trip', kind: 'plan', text: SETTLED, sourceId: 'm-trip-ask', negotiationId: 'n-trip', proposedBy: 'mia/dots',
+          required: ['leo', 'mia'], confirmedBy: ['leo'], confirmedAt: { leo: ago(86) }, status: 'proposed', at: ago(88) }] }) })),
+    messages: MESSAGES.map(([conversationId, id, senderId, minutes, text, more]) => ({ id, conversationId, senderId, text, createdAt: ago(minutes), ...structuredClone(more) })),
+    settings: { theme: 'system', sound: true, demoReplies: true },
+    calls: [],
+  };
+}
+
+export class Store extends Weyuna {
+  constructor(options) { super({ seed, ...options }); }
+}

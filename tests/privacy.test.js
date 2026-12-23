@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { demoNote, shelfText } from '../src/demo.js';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 import { createApp } from '../server.js';
 
 // Alpine Weekend has four members. Mia handed Leo's request to her agent dots, and Leo's agent muse settled it with dots:
