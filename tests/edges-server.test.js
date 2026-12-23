@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { request } from 'node:http';
 import { manageAgent } from '../src/agents.js';
 import { createApp } from '../server.js';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 
 // As tests/edges.test.js, for server.js: each rule here could be taken out of the code and no other test noticed.
 // `ask` sends the path as it is written: fetch would tidy it first.
@@ -74,7 +74,7 @@ test('an address answers only to its own methods, so no link that is opened chan
   const { store, mia } = await world(t), c = '/api/conversations/chat-mia', id = store.state.messages.find((m) => m.conversationId === 'chat-mia' && m.senderId === 'mia').id, m = `/api/messages/${id}`;
   const { token } = await store.requestUser.run('mia', () => store.createInvite('chat-studio'));
   const { id: call } = await store.requestUser.run('mia', () => store.startCall('chat-mia', 'voice', 'p1'));
-  const routes = { '/api/agents': 'GET POST', '/api/oauth/decision': 'POST', [`${c}/negotiations`]: 'POST', [`${c}/negotiations/x`]: 'PATCH', [`${c}/outcomes`]: 'POST', [`${c}/outcomes/x`]: 'PATCH', [`${c}/assist`]: 'POST',
+  const routes = { '/api/agents': 'GET POST', '/api/connect': 'POST', '/api/oauth/decision': 'POST', [`${c}/negotiations`]: 'POST', [`${c}/negotiations/x`]: 'PATCH', [`${c}/outcomes`]: 'POST', [`${c}/outcomes/x`]: 'PATCH', [`${c}/assist`]: 'POST',
     [`${c}/typing`]: 'POST', '/api/blocks/ava%2Fpip': 'DELETE', [`${c}/ask`]: 'POST', [`${c}/request`]: 'PATCH', [`${c}/agents`]: 'PATCH', '/api/bootstrap': 'GET', '/api/session': 'GET', '/api/events': 'GET', '/api/search?q=a': 'GET',
     [`${c}/files`]: 'POST', [`${c}/files/x`]: 'DELETE', [`${c}/messages`]: 'POST', [c]: 'PATCH', '/api/conversations': 'POST', [m]: 'PATCH DELETE', [`${m}/files/x`]: 'GET', [`${m}/forward`]: 'POST', [`${m}/reactions`]: 'POST',
     '/api/invites': 'POST', [`${m}/handoff`]: 'DELETE', [`${m}/held`]: 'POST', '/api/profile': 'PATCH', '/api/settings': 'PATCH', '/api/calls': 'POST',

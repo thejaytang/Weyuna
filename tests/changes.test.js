@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { agentSend, authenticate, concludeNegotiation, gave, manageAgent, openDirect } from '../src/agents.js';
 import { threeWay } from '../src/demo.js';
 import { decide, register, token } from '../src/mcp.js';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 import { createApp } from '../server.js';
 
 // An event goes only to the people it concerns (src/changes.js). The rule these tests hold every kind of change to:

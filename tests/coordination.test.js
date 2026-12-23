@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { sensitive } from '../src/agents.js';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 import { createApp } from '../server.js';
 
 async function fixture(t, { demoReplies = false, demo = false, publicUrl } = {}) {

@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { request } from 'node:http';
 import { tierOf, upgrade } from '../src/agents.js';
 import { demoNote, shelfText } from '../src/demo.js';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 import { createApp } from '../server.js';
 
 async function fixture(t, loginKeys) {

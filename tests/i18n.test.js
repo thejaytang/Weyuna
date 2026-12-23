@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { zh } from '../public/i18n.js';
+import { setLanguage, t, zh } from '../public/i18n.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const read = (dir, pattern) => readdirSync(root + dir).filter((f) => pattern.test(f) && f !== 'i18n.js').map((f) => readFileSync(`${root}${dir}/${f}`, 'utf8'));
@@ -38,6 +38,18 @@ test('what is said when something fails has a Chinese string', () => {
   const keys = client.flatMap((src) => [...src.matchAll(/(?:\n\s*|[)}], )'((?:\\.|[^'\\])*)',?\s*\)|(?:showToast|reasonOf)\([^'\n]*'((?:\\.|[^'\\])*)'/g)].map((m) => m[1] ?? m[2]).filter((k) => /^[A-Z].* /.test(k)));
   assert.ok(keys.length > 40, String(keys.length));
   assert.deepEqual([...new Set(keys)].filter((k) => !Object.hasOwn(zh, k)), []);
+});
+
+test('a name or a number in a Chinese text gets a space beside it only where Han letters meet Latin ones or digits', () => {
+  const said = (key, values) => { setLanguage('zh-CN'); try { return t(key, values); } finally { setLanguage('en'); } };
+  const of = "{owner}'s {name}", asks = 'What should it do? Such as: find a time with {name}'; // written with spaces, and without
+  assert.deepEqual([said(of, { owner: 'Ava', name: 'dots' }), said(of, { owner: '小雅', name: 'dots' }), said(of, { owner: '小雅', name: '小助' })],
+    ['Ava 的 dots', '小雅的 dots', '小雅的小助']);
+  assert.deepEqual([said(asks, { name: 'Ava' }), said(asks, { name: '小雅' })], ['想让它办什么？比如：和 Ava 约个时间', '想让它办什么？比如：和小雅约个时间']);
+  assert.equal(said(of, { owner: '<b class="x">小雅</b>', name: '<i>dots</i>' }), '<b class="x">小雅</b>的 <i>dots</i>');
+  assert.equal(said('{name}: {text}', { name: '小雅', text: '周五 去吗 ok吗' }), '小雅：周五 去吗 ok吗'); // what a person wrote is theirs
+  assert.equal(said('Catch up on {count} new', { count: 3 }), '跟上 3 条新消息');
+  assert.equal(t(of, { owner: 'Ava', name: 'dots' }), "Ava's dots");
 });
 
 // Owner's decision: the interface says Agent, in both languages. What connects from outside is named (ChatGPT, Claude) or called an app.

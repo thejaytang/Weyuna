@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { accessible, agentSend, authenticate, concludeNegotiation, digest, history, manageAgent, openDirect, participants, recordChange, sync, turnIn, validateMentions } from '../src/agents.js';
 import { connectionsOf, decide, handleMcp, lastUse, register, token } from '../src/mcp.js';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 
 // Rules found by breaking the server one condition at a time: with any of these gone, no other test noticed.
 async function world() {

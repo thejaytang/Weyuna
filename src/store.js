@@ -95,7 +95,9 @@ export class HttpError extends Error {
 }
 
 export class Store {
-  constructor({ dataFile, demoReplies = true, replyDelay = 900 } = {}) {
+  // `seed` makes the state a new store starts with: the demo's, or the one the tests are written about (tests/world.js).
+  constructor({ dataFile, demoReplies = true, replyDelay = 900, seed: start = seed } = {}) {
+    this.seed = start;
     this.dataFile = dataFile;
     this.files = new Files(dataFile ? join(dirname(dataFile), 'files') : null);
     // Uploaded files not yet in a message, by ID. shortcut: kept in memory, so a restart drops them and the start-up sweep
@@ -202,7 +204,7 @@ export class Store {
   }
 
   fresh() {
-    const state = seed();
+    const state = this.seed();
     upgrade(state);
     seedReads(state);
     return state;
@@ -212,6 +214,7 @@ export class Store {
   async reset() {
     this.state = this.fresh();
     this.oauthCodes?.clear();
+    this.ways?.clear();
     this.homes.clear();
     for (const uid of this.demoGuests) this.humanAccounts.delete(uid);
     this.demoGuests.clear();

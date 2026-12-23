@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { joined } from '../src/agents.js';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 import { createApp } from '../server.js';
 
 // Someone hostile or careless, with only the HTTP API and the MCP tools, tries to read agent talks they take no part in and to

@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-23, round 405. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
+Updated 2026-12-23, round 411. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
 
 ## 1. Where it stands
 
@@ -11,7 +11,7 @@ Updated 2026-12-23, round 405. What was done before is in [PROJECT-SUPPORT/HISTO
 | Between people: direct chats, groups, search, files, voice notes, calls; English and Chinese; computer and phone layouts | Built |
 | Agents: each belongs to a person, reads only the chats that let it, answers while its owner is away, and settles things with other agents or with people. Nothing counts until the people confirm | Built |
 | A real agent joins over MCP with its owner's consent | Built, tried with one model family |
-| Simulated use: 446 automated tests and about 215 browser walk-throughs | Passing, see section 5 |
+| Simulated use: 448 automated tests and about 215 browser walk-throughs | Passing, see section 5 |
 | A real phone, notifications, a screen reader, a server of its own | Not tried |
 | Real people | Not tried |
 
@@ -21,19 +21,21 @@ To see it, see [README](./README.md#2-run): `npm run demo`, or `npm run demo:pho
 
 The owner looked at the app on 2026-12-23 and gave these directions, which come before the rest of the [product plan](./docs/PRODUCT_PLAN.md). The brief that everyone works from is [GOALS.md](./PROJECT-SUPPORT/GOALS.md).
 
-| The owner's idea | What is being made of it | Who | Done when |
-|---|---|---|---|
-| It tastes of Feishu, as if at work; more like WeChat, light is enough | A new look and other words: friends instead of a work group, faces, white and green bubbles on a light page, one light card in place of an approval form, no presence. **The owner saw the picture of it and likes it; it is being built** | All: design the look, product the words, the second developer the demo's friends | Shown a screen for two seconds, people say "a chat with friends" |
-| The faces look strange: simulate real ones | Photographs instead of letters, a group's picture made of its members' faces, an agent with its person's face. **Done** (round 405) | | |
-| A tap on the read tick shows who has read it, and which agents | A small tick beside my own messages; a sheet with people, and agents apart from them; never who has not read it ([GOALS.md](./PROJECT-SUPPORT/GOALS.md), section 9) | Development (which agents really have), design (the sheet) | An agent that has read it is never taken for its person |
-| Group chats are scattered: an agent belongs to its person and speaks from their account, marked; people keep their own faces; learn from the best | One writer is one face and one name, with **AI · muse** beside it when an agent wrote (the owner's wording); one bar on top, one pill, one left edge; a photo of one's own | Design, with development for the photo | A first reader says of every message who wrote it, person or agent, and finds nothing twice |
-| **Hand off to dots** is everywhere: wake one of my agents at the message box, with a goal, and only then does it work | The offers under messages go. A quiet button at the box opens a goal, and a message can be brought along | Development | No agent is offered in the stream, and none starts without its person |
-| Settings are a jumble: order them from the person's view, by direction | Me; how my agent acts toward others; how I and my agent respond when another's comes to me; this device; privacy and account | Design | Someone finds each setting at the first try |
-| The four roles work, the coordinator sorts and assigns | This table | All | |
+The owner chose a picture of the new Weyuna ("put this version into the product quickly, I like this style"), so that picture comes first. Each part goes to the owner's page as soon as it is ready.
 
-Behind these, as planned: one card for each goal (development), an agent that is home while its computer is awake (a second developer; the server's part is in, round 402), the words and the rules on trust (product), and people who have never seen it (testing). Then the owner's first half hour, and their week with an agent of their own ([section 7 of the plan](./docs/PRODUCT_PLAN.md#7-the-first-trial)).
+| Part of the picture | State | Who |
+|---|---|---|
+| Colours, faces as photographs, the chat list, Contacts | On the owner's page (rounds 404 to 409) | |
+| The message box: **+** for photo, file and calls; **AI**, where a person wakes one of their agents with a goal. Nothing under the messages offers an agent any more | On the owner's page (411); taking the old offers out of the server follows | Development |
+| The chat: one writer is one face and one name, with **AI · muse** beside it when an agent wrote (the owner's wording); one light card; one small tab for what is new | Being built | Design |
+| A tap on the read tick shows who has read it and, apart from them, which agents; never who has not | The server knows it (408), the sheet is being built | Design |
+| 我 / Me: a page of one's own, and settings by direction: how my agent acts toward others, how I and my agent respond when another's comes | Being built | A helper |
+| The demo's people are friends (a stall at the market, a birthday, a ski weekend) and no work group | Being built | The second developer |
+| Connecting one's own agent with a tap: OpenAI's Dots, Claude's Duet, Meta's Muse and at first no other (the owner's word) | Being built against stand-ins ([CONNECT.md](./PROJECT-SUPPORT/CONNECT.md)) | A helper |
 
-Done today: what the plan takes out (round 400), the tester's first twelve faults but two (401), one look for everything ([DESIGN.md](./docs/DESIGN.md), 403).
+Testing asks readers who have never seen it. On a scale from 0, "just like friends on WeChat", to 10, "just like Feishu", this morning's group chat got 6.3, the picture's 3.5, and a group with only people in it 1.1.
+
+Behind these, as planned: one card for each goal (development), the words and the rules on trust (product), and people who have never seen it (testing). A program that starts Claude Code or Codex on the person's computer when something waits was built and is parked (`f553bdb`), since only the three connect at first. Voice mode is gone, on the owner's word (406); voice messages and calls stay. Then the owner's first half hour, and their week with an agent of their own ([section 7 of the plan](./docs/PRODUCT_PLAN.md#7-the-first-trial)).
 
 Known to stand in the way of that week: on a server started with `npm start` the made-up friends let no agent in and write English.
 
@@ -48,7 +50,8 @@ Decided on 2026-12-23:
 
 Open:
 
-1. **May the server wake a closed phone** with an empty call through Google, Apple, Mozilla or Microsoft? Recommended: yes.
+1. **A door for agents.** Dots, Duet and Muse live in their companies' clouds and can only open an https address on the internet. The chats can stay in the private network: agents need `/mcp`, `/oauth/` and `/.well-known/`, nothing else. Until the owner decides, connecting is built and tried against stand-ins.
+2. **May the server wake a closed phone** with an empty call through Google, Apple, Mozilla or Microsoft? Recommended: yes.
 
 The plan settles the other open points: calling off what was agreed, a reminder and **Add to calendar**, leaving a group. Their [drafts](./PROJECT-SUPPORT/DRAFTS/README.md) go in with the step they belong to.
 
@@ -62,4 +65,4 @@ The plan settles the other open points: calling off what was agreed, a reminder 
 
 ## 5. Last full check
 
-213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. Of these, 169 ran again on round 390 (2799 checks): one fault, mended in round 392, and one that passes only when run alone. `npm test`: 440 of 440 on round 403.
+213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. Of these, 169 ran again on round 390 (2799 checks): one fault, mended in round 392, and one that passes only when run alone. None since the new look began (404): each part is looked at and tried by itself, and the full check follows when the picture is built. `npm test`: 449 of 449 on round 411.

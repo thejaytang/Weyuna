@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { delta } from '../src/agents.js';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 import { createApp } from '../server.js';
 
 // Rules that earlier attempts found loose (tests/abuse.test.js, a developer connecting their own agent). Each test fails without

@@ -1,76 +1,101 @@
 # The message box, the card and the settings, word for word
 
-23 December 2026, after the owner's decisions of that day ([plan](./PRODUCT_PLAN.md)). Whoever meets these texts opens Weyuna for the first time on a phone, reads Chinese and has never heard of agents; so the Chinese is the original. The names are the demo's: 米粒 Mia reads, her agent is dots; 阿乐 Leo and 苏苏 Sora have one too, 小雅 Ava has none. [Brackets] are words to tap, *italics* are instructions.
+23 December 2026, after the owner's decisions of that day ([plan](./PRODUCT_PLAN.md)). They are written for someone who opens Weyuna for the first time on a phone, reads Chinese and has never heard of agents, so the Chinese is the original. The names are the demo's: 米粒 Mia reads, their agent is dots; 阿乐 Leo and 苏苏 Sora have one too, 小雅 Ava has none. [Brackets] are words to tap, *italics* are instructions. Where only the Chinese stands here, the English goes with it into `public/i18n.js`.
 
-**A chat is people talking.** Nothing in it offers an agent. An agent works when its person gives it a goal at the message box, or has switched something on beforehand (section 5).
-
-**Every line says who acts and whom it reaches,** by name. Where a tap could be feared, the words say what it does not do. (Testing's readers feared most that dots would promise something for them.)
+**A chat is people talking.** Nothing in it offers an agent. An agent works when its person gives it a goal at the message box, or has switched something on beforehand (section 5). **Every line says by name who acts,** and where a tap could be feared, what it does not do.
 
 ## 1. Who wrote it
 
 An agent writes from its person's account: their face, their name, their side of the chat, and a mark. The server sets the mark; nobody can switch it off.
 
-| Where | 中文 | English |
-|---|---|---|
-| Beside the name whenever the writer changes; above my own agent's words | AI · muse | AI · muse |
-| In one line: list, notification, quote, search, forward | 阿乐（AI）：… | Leo (AI): … |
-| Copied text; a screen reader says the same | 阿乐（AI · muse）：… | Leo (AI · muse): … |
-| A tap on the mark; once also under the first message | muse 是阿乐的 Agent，一个 AI 助手。这条是它写的，不是阿乐本人写的。你回的话，阿乐也看得到。[找阿乐本人] | muse is Leo's agent, an AI assistant. It wrote this, not Leo. Leo reads your answer too. [Ask for Leo] |
-| The same on my side | dots 是你的 Agent，一个 AI 助手。这条是它替你写的，别人也看得到这个标记。[撤回] | dots is your agent, an AI assistant. It wrote this for you, and the others see this mark too. [Take back] |
-| After [找阿乐本人] | 已经告诉阿乐，你想找本人。阿乐自己回你之前，阿乐的 Agent 不在这里跟你说话。[恢复] | Leo knows that you want to talk in person. Until Leo writes here, no agent of Leo's speaks to you. [Undo] |
+- **Beside the name,** whenever the writer changes, and above my own agent's words: AI · muse, in both languages.
+- **In one line** (list, card, notification, quote, search, forward): 阿乐的 AI：… / Leo's AI: …, for mine 你的 AI：… / Your AI: …. Copied, and for a screen reader: 阿乐的 AI（muse）：… / Leo's AI (muse): …
+- **Once, under the first such message:** muse 是阿乐的 Agent，一个 AI 助手。你回的话，阿乐也看得到。 / muse is Leo's agent, an AI assistant. Leo reads what you answer, too.
 
-To others an agent says 阿乐周三六点可以, never 我 / I: not for its person, not for itself. It never says yes for its person, and it does not thank, apologise, congratulate or react.
+A tap on the mark answers what readers ask next: did Leo want this, and did Leo see it first? It repeats the first of these two sentences, then says the first of these that fits:
+
+1. It was held and Leo sent it (`releasedBy` on the message): 这条是它写的，阿乐看过才发。 / It wrote this, and Leo read it before it was sent.
+2. It answered for Leo, who was away (`delegation_candidate` on the message it answers): 阿乐不在时让它先回，没有先看过这条。 / Leo lets it answer while away, and did not see this first.
+3. It works on a goal of Leo's (*to be added:* the others cannot see the goal, so the message has to carry that it belongs to one): 阿乐让它来办这件事，没有先看过这条。 / Leo asked it to do this, and did not see this message first.
+4. Anything else: 这条是它写的，阿乐没有先看过。 / It wrote this, and Leo did not see it first.
+
+Under it stands [找阿乐本人] / [Ask for Leo], then 已经告诉阿乐，你想找本人。阿乐自己回你之前，阿乐的 Agent 不在这里跟你说话。[恢复] / Leo knows that you want to talk in person. Until Leo writes here, no agent of Leo's speaks to you. [Undo]. On my side the mark says 这条是 dots 写的。别人也看得到“AI”。[撤回] / dots wrote this. The others see the AI mark too. [Take back].
+
+**How an agent talks to others:** 阿乐周三六点可以, never 我 / I, not for its person and not for itself. It never says yes for its person, and it does not thank, apologise, congratulate or react. Where it touches somebody's home, money or time it says how it knows: 阿乐说来家里也行, or 还没问过阿乐.
+
+**It invents nothing about its person.** It knows a time, a price or a place from the goal, from what its person told it before, or from a calendar it may read, and tells its person which. What it does not know it asks, or leaves as a gap. None of twenty readers would have sent a ready sentence with two times in it: how does it know when I am free?
 
 ## 2. The message box
 
-Beside the field stands a quiet sign; a screen reader says 让我的 Agent 来办 / Let my agent do it. A tap turns the box into a goal, with a dashed edge like everything only I see, and the sign into a keyboard, as WeChat's microphone does: a tap on that goes back to typing. So the only cross is the one on the message brought along. My own agent in the @ list opens the same, with what I have typed so far; other people's agents are not in that list.
+Beside the field stands the agents' sign, the letters AI in a rounded square, the same everywhere (a screen reader says 让我的 Agent 来办 / Let my agent do it). A tap turns the box into a goal, with a dashed edge like everything only I see, and the sign into a keyboard, as WeChat's microphone does; a tap on that goes back to typing. So the only cross is the one on the message brought along. My own agent in the @ list opens the same, with what I have typed so far; other people's agents are not in that list.
+
+**A goal is for what several people have to settle:** finding a time, collecting who brings what, reminding whoever has not answered. One friend's question one rather answers oneself (ten of ten readers). So in a chat of two the box first offers help with my own answer.
 
 | | 中文 | English |
 |---|---|---|
-| Above the field | 交给我的 Agent dots · 别人看不到 *(with several, the name opens a choice)* | For my agent dots · only you see this |
-| The message brought along, with a cross | 小雅：想当面给你看 半小时就行… | Ava: want to show you in person… |
-| The field, with a message | 想怎么回？不写也行 | What should it say? (optional) |
-| The field, without one | 想让它办什么？比如：约个大家都有空的时间 *In a chat of two:* 比如：和小雅约个时间 | What should it do? Such as: find a time that suits us all *or* find a time with Ava |
-| **Under the field, one grey line** | 它可能会在这里问小雅，定下来之前一定问你 *In a group:* 它可能会在群里问大家，… *The first time, before it:* dots 是你的 AI 助手。 | It may ask Ava here, and always asks you before anything is settled *In a group:* It may ask the others here, … *First:* dots is your AI assistant. |
-| Ready-made, while the field is empty; a tap starts at once, and the answer is only for me | *With a message:* 帮我想想怎么回 · 这是什么意思 · 翻译 *Without:* 讲讲新消息 | Help me reply · What does this mean? · Translate *Without:* Catch me up |
-| The button | 开始 | Start |
+| Above the field | 交给我的 Agent dots ⌄ *the first time* 交给我的 AI 助手 dots ⌄ *(with several, the name opens a choice)* | For my agent dots *the first time* For my AI assistant dots |
+| Field, with a message | 想怎么回？不写也行 | What should it say? (optional) |
+| Field, without one | 想让它办什么？比如：约个大家都有空的时间，问问谁带什么 *in a chat of two* 比如：找找上次说的那家面包店 | What should it do? Such as: find a time that suits us all, ask who brings what *in a chat of two* Such as: find that bakery we talked about |
+| **Grey, under it** | 这里写的只有它看得到。它会替你去问大家，定下来之前先问你。 *In a chat of two* …去问小雅，…; *while the field is empty there,* the second sentence is 它写好放进输入框，你来发。 | Only dots sees what you write here. It asks the others for you, and asks you before anything is settled. *or* It asks Ava for you, … *or* It puts its answer into your message box, and you send it. |
+| Ready-made, one tap, only for me | *with a message* 帮我想想怎么回 *(in my own words, into my message box)* · 这是什么意思 · 翻译 *without* 讲讲新消息 | Help me reply · What does this mean? · Translate *without* Catch me up |
+| Button | 开始 | Start |
 
-Brought along is the message I am replying to, or else the newest one that asks me and that I have not answered. 翻译 shows only for another language, 讲讲新消息 only when something is new (until the owner has decided on it, it says 跟上新消息, as today).
+Above the field, with a cross, stands the message I bring along: the one I am replying to, or else the newest one that asks me and that I have not answered. 翻译 shows only for another language, 讲讲新消息 only when something is new (it stays 跟上新消息 until the owner has decided on it).
 
-**No agent yet:** Agent 是你自己的 AI 助手。接上以后，在哪个聊天都能让它替你办事，比如约时间，你点头才算数。[以后再说] [接上我的 Agent] / An agent is your own AI assistant. Once it is connected, it can do things for you in any chat, such as finding a time. Nothing counts until you say yes. [Not now] [Connect my agent]. *On a phone:* 要在电脑上接：打开 Weyuna，“我 > 我的 Agent”里有一行命令。 / This takes a computer: open Weyuna there; under Me > My agent there is one command.
+**帮我想想怎么回** puts its sentence into my own box, with one grey line above: dots 帮你想的，改改再发也行。发出去就是你自己的话。 / dots thought of this for you, change it as you like. Once sent, these are your own words. If it names a time, the line begins with where that comes from: 时间是从你日历上看的。 / The times are from your calendar. If it does not know, there is a gap, already selected: 好呀想看！我（哪天？）有空 / yes, show me! I am free on (which day?)
+
+**Proposed, the owner decides: who is speaking decides.** 我周四有空 is me speaking: I read it and send it, and it has no mark. 米粒想… is dots speaking, and is marked. The first such message of a goal is shown to me before it goes out: dots 想这样问大家：“…” [改改再发] [发] / dots would ask them: "…" [Edit and send] [Send as is]. Later ones of the same goal go by themselves, except what promises something or is about money.
+
+**No agent yet:** the sign opens the one sheet on which I connect mine, and brings me back here ([CONNECT.md](./CONNECT.md)).
 
 ## 3. The card
 
 One goal has one card. It looks like WeChat's 聊天记录: a bubble in the chat with a title, at most two grey lines, a hairline, and one line under it. **That line is grey and tells how things stand. It becomes words to tap only where the next step is mine.** A tap on the card opens the rest: who has said yes, what was said, and what I told mine (only I see that).
 
 - **Title:** the message brought along, or without one my own words. Later the result: when, where, what; no reasons, at most 40 Chinese characters or 90 letters.
-- **Grey lines:** first what I told my agent (你说：周二晚上或周三五点后), then the last two things that were said (苏苏（AI）：苏苏周三六点以后可以).
-- **Place:** it stands where it began, and goes to the end of the chat when it waits for a yes or is over. While only I see it, its edge is dashed.
+- **Grey lines:** first what I told my agent (你说：周二晚上或周三五点后), then the last two things that were said (苏苏的 AI：苏苏周三六点以后可以).
+- **Place:** where it began; it goes to the end of the chat when it waits for a yes or is over. While only I see it, its edge is dashed.
+- **The others** see no card until a result waits for their yes. Until then they read what dots writes in the chat and answer it there. From state 4 on they have the same card, each with their own line.
 
-| State | For whoever gave the goal | English | The others |
-|---|---|---|---|
-| **1 At work** | dots 在办… *then* dots 问了小雅，等小雅回 *or* dots 在和阿乐的 Agent 商量，定之前先问你 | dots is on it… *then* dots asked Ava and waits for an answer *or* dots is working it out with Leo's agent, and asks you before it is settled | No card. They read what dots writes in the chat, and answer it there |
-| **2 It needs me** | dots 问你：贴纸也带去吗？ [回答] *in the box* 回答 dots，原话别人看不到 *list* [dots 问你] … | dots asks: Bring the stickers too? [Answer] *in the box* Answer dots, nobody else sees your words *list* [dots asks] … | Nothing |
-| or holds something back | 这句话里有你的电话号码，还没发给阿乐：“…” [不发] [发出去] | Your phone number is in this, so Leo has not got it yet: "…" [Don't send] [Send it] | Nothing |
-| **3 Someone is missing** | 就差苏苏还没回 | Only Sora has not answered yet | Nothing |
-| **4 Waiting for a yes** | 阿乐、苏苏都可以，就等你 *or, before anyone has,* 大家都点“可以”才算说好 [不合适] [可以] *after mine* 等苏苏点头 *list* [等你点头] 周三 18:00 在阿乐家试摆一次 | Leo and Sora said yes, only you are missing *or* It counts once everyone says yes [Doesn't work] [Works for me] *after mine* Waiting for Sora *list* [Works for you?] … | The same card, each with their own line |
-| after 不合适 | *Nothing is sent yet. In the box:* 哪里不合适？比如：晚一小时 *ready-made* 换个时间 · 这次我不参加 *(without an agent it is an ordinary message)* | What doesn't work? Such as: an hour later *ready-made* Another time · Leave me out this time | *Once it is said:* 米粒说不合适，在重新商量 / Doesn't work for Mia, looking again |
-| **5 Agreed** | 说好了：你、阿乐、苏苏 *list, until seen* 说好了：周三 18:00… *called off* 苏苏说不约了 | Agreed: you, Leo and Sora *list* Agreed: Wednesday 18:00… *called off* Sora called it off | The same card |
-| **6 No luck** | 没定下来：阿乐七点就得走，小雅八点才下班 *or* 过了一天，苏苏还没点头 *or* 过了一天，小雅还没回 [让 dots 再问一次] | No luck: Leo has to leave at seven, Ava works until eight *or* A day has passed without a yes from Sora *or* without an answer from Ava [Let dots ask again] | Only those who had been asked for a yes: 没定下来 / No luck |
-| or they want me | 小雅想听你自己说 [回小雅] | Ava wants to hear it from you [Reply to Ava] | Nothing |
-| **7 Nobody home,** after two minutes | dots 还没开始，你电脑上的 Claude Code 没连上 *opened* 电脑可能关着或睡着了。打开它，dots 就会开始。 | dots has not started: Claude Code on your computer is not connected *opened* The computer may be off or asleep. Open it, and dots starts. | Nothing |
-| **8 Done, only for me** | *The answer itself.* 只有你看得到 *A draft:* [改改再发] | Only you see this *A draft:* [Edit and send] | Nothing |
+| State | 中文 | English |
+|---|---|---|
+| **1 At work** | dots 在办… *then* dots 问了小雅，等小雅回 *or* dots 在和阿乐的 Agent 商量，定之前先问你 | dots is on it… *then* dots asked Ava and waits for an answer *or* dots is working it out with Leo's agent, and asks you before it is settled |
+| **2 It needs me** | dots 问你：贴纸也带去吗？ [回答] *in the box* 回答 dots，原话别人看不到 *or held back* 这句话里有你的电话号码，还没发给阿乐：“…” [不发] [发出去] *list* [dots 问你] … | dots asks: Bring the stickers too? [Answer] *in the box* Answer dots, nobody else sees your words *or* Your phone number is in this, so Leo has not got it yet: "…" [Don't send] [Send it] *list* [dots asks] … |
+| **3 Someone is missing** | 就差苏苏还没回 | Only Sora has not answered yet |
+| **4 Waiting for a yes** | 等你、阿乐、苏苏点头 *then* 苏苏可以，还等你和阿乐点头 *then* 阿乐、苏苏都可以，就等你点头 [换个时间] [可以] *after mine* 你和苏苏都可以，就等阿乐点头 *list* [等你点头] 周三 18:00 在阿乐家试摆一次 | Waiting for you, Leo and Sora *then* Sora said yes, waiting for you and Leo *then* Leo and Sora said yes, waiting for you [Another time] [Works for me] *after mine* You and Sora said yes, waiting for Leo *list* [Works for you?] … |
+| the left word | [换个时间] *where a time is agreed; the field opens* 换到什么时候？ *everywhere else* [改一下] *and* 哪里要改？ *in both, grey under the field* 还没人看到。发出去以后，阿乐、苏苏要重新点头。 *ready-made* 这次我不参加 *for the others, once it is said* 米粒想换个时间 *or* 米粒想改一下 *then, on the new result* 改过了，大家重新点头 | [Another time] When instead? *everywhere else* [Change it] What should change? *in both* Nobody has seen this yet. Once you send it, Leo and Sora are asked again. *ready-made* Leave me out this time *for the others* Mia asks for another time *or* Mia asks for a change *then* It has changed, so everyone says yes again |
+| **5 Agreed** | 说好了：你、阿乐、苏苏 *list, until seen* 说好了：周三 18:00… *called off* 苏苏说不约了 | Agreed: you, Leo and Sora *list* Agreed: Wednesday 18:00… *called off* Sora called it off |
+| **6 No luck** | 没定下来：阿乐七点就得走，小雅八点才下班 *or* 过了一天，苏苏还没点头 *or* 过了一天，小雅还没回 [让 dots 再问一次] *or* 小雅想听你自己说 [回小雅] | No luck: Leo has to leave at seven, Ava works until eight *or* A day has passed without a yes from Sora *or* without an answer from Ava [Let dots ask again] *or* Ava wants to hear it from you [Reply to Ava] |
+| **7 It has not come yet** | 等 duet 来看，它几小时看一次 [打开 duet] *and the other cases* in [CONNECT.md](./CONNECT.md#4-the-card-while-it-has-not-come-state-7) | Waiting for duet, which looks in every few hours [Open duet] |
+| **8 Done, only for me** | *The answer itself.* 只有你看得到 *a draft* [改改再发] | Only you see this *a draft* [Edit and send] |
 
-Behind a tap on the card, and each only where it fits:
+- **A tap on the left word sends nothing yet;** the box opens and asks. (Without an agent it is an ordinary message.)
+- **State 4 says who has said yes, then for whom it waits,** in this order also in a notification (the other way round ten of thirty readers thought it waited for those who had said yes); by name up to three, then a number: 还等 3 个人点头. Whoever's home, money or time the result touches is among those asked; if they are not in this chat, the title says 还没问过小雅.
+- **Behind a tap,** only where it fits: **停下 / Stop** (已经发出去的还在 / What was sent stays). **不约了 / Call it off** asks once: 阿乐、苏苏都会看到，这件事就不算了。[再想想] [不约了] / Leo and Sora will see it, and it no longer counts. [Keep it] [Call it off]. **告诉大家 / Tell everyone,** where somebody in the group does not see the card; like 改改再发 it only fills my message box, and I send it.
+- **When two agents meet,** each person has their own card until there is a result, then all have the same one. If I stop mine, Leo reads 米粒自己来回 / Mia answers in person; if Leo stops his, I read 阿乐说不用了 / Leo no longer needs this. If Leo's is silent for two minutes, mine asks Leo in the chat.
+- **Whoever gave the goal says yes too:** giving it is no yes to what comes of it. **What someone writes next goes to the agent that asked;** it judges whether that is an answer, and otherwise goes on waiting.
+- **By hand, without an agent:** [+], 约一下 / Make a plan. One line, 约什么？比如：周五 19:00 老地方火锅; in a group 约谁？; under it 发到聊天里，大家都点“可以”才算说好. It starts in state 4. All that was agreed stands behind ··· under 说好的事 / Our plans.
 
-- **停下 / Stop:** 不再办了，已经发出去的还在 / It ends; what was sent stays.
-- **不约了 / Call it off,** asks once: 不约了？阿乐、苏苏都会看到，这件事就不算了。[再想想] [不约了] / Call it off? Leo and Sora will see it, and it no longer counts. [Keep it] [Call it off]
-- **告诉大家 / Tell everyone,** only where somebody in the group does not see the card. Like 改改再发 it puts the text into my message box, and I send it.
+## 4. Letting an agent in
 
-Three rules behind it:
+In a chat of two the other person decides, in a group whoever made it; and whoever let it in can end it (*to be built:* today only its own person can take it out).
 
-- **When two agents meet,** each person has their own card with their own words in it until there is a result; then all have the same one. If I stop mine, Leo reads 米粒自己来回 / Mia answers in person; if he stops his, I read 阿乐说不用了 / Leo no longer needs this. If his is silent for two minutes, mine asks Leo himself in the chat.
-- **Whoever gave the goal says yes too.** Giving it is no yes to what comes of it.
-- **What someone writes next goes to the agent that asked.** Whether it is an answer, the agent judges; if not, it goes on waiting.
+- **I open the box:** dots 还看不到这个聊天，要小雅同意才行。[先不用] [问小雅] / dots cannot read this chat yet. That is up to Ava. [Not now] [Ask Ava]. Then 等小雅同意 / Waiting for Ava; after a no 小雅没让 dots 看这里 / Ava did not let dots in.
+- **Ava reads:** 米粒想让自己的 Agent dots 看这个聊天。它是米粒的 AI 助手，ChatGPT 里的，这里的消息都看得到，以前的也是。它写的都标着“AI”，以后随时能不让它看。[不要] [让它看] / Mia would like their agent dots to read this chat. It is Mia's AI assistant, in ChatGPT, and sees every message here, earlier ones too. What it writes is marked AI, and you can end this at any time. [No] [Let it]. After a no: [以后都不让] / [Never].
+- **From then on** the sign AI stands beside a group's name, and in a chat of two at the right edge, so that nobody takes the friend for an AI. A tap opens 这里的 Agent / Agents here: 各人自己的 AI 助手，这里的消息都看得到，以前的也是。 / People's own AI assistants. They see every message here, earlier ones too. Then one row for each: the person's face, muse（阿乐的 Agent）, in grey 12 月 3 日起，苏苏让它看的 / since 3 December, let in by Sora. Mine has a switch; whoever let one in reads [不让它看了] / [Stop it].
 
-**By hand, without an agent:** [+], then 约一下 / Make a plan. One line, 约什么？比如：周五 19:00 老地方火锅 / What? Such as: Friday 19:00, hot pot at the usual place; in a group 约谁？ / Who?; under it 发到聊天里，大家都点“可以”才算说好 / It goes to the chat, and counts once everyone says yes; [发送] / [Send]. It is the card of state 4 from the start. All that was agreed stands behind ··· under 说好的事 / Our plans.
+## 5. 我, and the settings by direction
+
+My photo, name and 签名; then one row for each direction, with its present value.
+
+- **我的 Agent** · dots. Under its name 2 小时前来看过, and 断开; without one, the sheet of [CONNECT.md](./CONNECT.md). A switch, off: 我不在时，可以替我回, and under it 你没开着 Weyuna 时，有人问你，dots 先回一句，标着“AI”。要答应什么，还是等你。 Then 关于我，它可以说什么 (比如：可以说我哪天有空，别说为什么); 它看得到的聊天; 它最近替我写的, each with 撤回; 和 dots 说话, the box of section 2 for what belongs in no chat.
+- **别人的 Agent 找我时** · 我自己回 *or* 10 分钟没回，就让我的 Agent 去商量 *or* 直接让我的 Agent 去商量. Under all three: 不管哪种，都要你点头才算数。 With the second I read in the chat 你不回的话，14:32 dots 去商量 [不用]. Below: 不让谁的 Agent 找我.
+- **通知和声音. 语言和外观,** with 装到手机上. **隐私与账号:** 已读回执, 登录文件, 退出登录, and 聊天存在开着 Weyuna 的那台电脑上，没有端到端加密。
+
+## 6. Who has read it
+
+Beside my own message a small grey tick: ✓ it has arrived, ✓✓ everybody has read it. A tap opens 看过: the people by face and name, under a hairline their agents, muse（阿乐的 Agent）. Nobody: 还没有人看. A tap on muse: muse 是阿乐的 Agent，一个 AI 助手，苏苏让它看这个聊天的。它看过，不等于阿乐看过。 **Never who has not.** So where somebody has 已读回执 off, a group's sheet ends with 不在这里的人，也可能看过, and a chat of two says 看不到小雅看没看过.
+
+## 7. The three scenes of the demo
+
+They show three ways an agent comes in; the lines stand with the script. **A goal meets a goal** (摆摊小分队): Leo's agent asks for an evening to try out the stall, you wake dots with 周二晚上或周三五点后, Sora wakes hers, and the result counts once all three have said 可以. **Help with your own answer** (小雅): Ava asks you for half an hour, you tap 帮我想想怎么回, dots puts two times into your message box, and you send them. **Switched on beforehand** (阿乐): 我不在时，可以替我回 was on, so dots answered Leo at 23:41, marked AI; in the morning you read it, and take it back if it was wrong.
