@@ -76,7 +76,7 @@ export function seed() {
   const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
   return {
     version: 1, currentUserId: 'ava', updatedAt: ago(0),
-    users: PEOPLE.map(([id, name, username, color, bio]) => ({ id, name, username, bio, avatar: initials(name), color })),
+    users: PEOPLE.map(([id, name, username, color, bio]) => ({ id, name, username, bio, avatar: initials(name), picture: `/assets/people/${id}.jpg`, color })),
     // Muse asks unasked, so it has the tier that allows that.
     agents: [agent('mia', 'dots'), agent('mia', 'duvet'), agent('leo', 'muse', { tier: 'speak' })],
     delegates: { mia: 'mia/dots' },
@@ -175,17 +175,17 @@ export function simulate(store) {
     return agentSend(store, a, c, { text, clientMessageId: `demo:${m.id}`, replyToId: m.id });
   };
 
-  // An owner asked their agent something in private, or handed it a request to settle with whoever sent it.
+  // An owner gave their agent a goal, asked it something in private, or handed it a request to settle with whoever sent it.
   const asked = (c, m) => {
-    const { agentUid, kind, with: person } = m.assist, over = () => m.deleted || m.assist.ended;
-    if (off(m.senderId) || !scripted(agentUid)) return;
+    const { agentUid, negotiationId, with: person } = m.assist, over = () => m.deleted || m.assist.ended;
+    if (off(m.senderId) || negotiationId || !scripted(agentUid)) return; // in a talk it speaks when its turn comes
     later(1, async () => {
       const note = !over() && scripted(agentUid) && demoNote(store.state, c, m);
       if (!note) return;
       // A note answers the request; what it asks about a request handed to it goes under that request.
       const { message } = await agentSend(store, scripted(agentUid), c, { replyToId: m.id, ...note, clientMessageId: `demo:${m.id}` });
       // Whoever sent it is simulated too: they answer, and the agent proposes what they said (`heard`).
-      if (kind === 'settle') later(2, () => !over() && simulated(person) && store.commit('message.created', () => {
+      if (note.mentions) later(2, () => !over() && simulated(person) && store.commit('message.created', () => {
         store.bump(c, m.senderId);
         return store.post({ conversationId: c.id, senderId: person, text: spoken(store, person, SUITS), replyToId: message.id });
       }));
@@ -356,10 +356,15 @@ const WORDS = {
     works: (me) => `${me} 可以。我是演示 Agent，什么都会同意，请把谈妥的内容写成结果来结束对话。` },
 };
 
+// What a goal about a message asks for, by the words the message box offers; anything else on what someone wrote is settled with them.
+const GOALS = [['translate', /translat|翻译/i], ['explain', /\bmean|explain|意思|解释/i], ['draft', /draft|reply|起草|草拟|回复/i]];
+const kindOf = ({ text, assist: { kind, since, targetId, with: person } }) => (kind !== 'goal' ? kind : since != null ? 'catchup'
+  : (targetId && GOALS.find(([, words]) => words.test(text))?.[0]) || (person ? 'settle' : 'ask'));
+
 // A scripted agent's answer to its owner: local rules, so the flow can be tried without a real assistant. It cites only messages that
 // exist; they show as chips under the note, so it names who wrote them instead of quoting them again. No note: nothing to say.
 export function demoNote(s, c, request) {
-  const { kind, targetId, since = 0 } = request.assist, owner = request.privateTo, L = wordsFor(s, owner);
+  const { targetId, since = 0 } = request.assist, kind = kindOf(request), owner = request.privateTo, L = wordsFor(s, owner);
   const visible = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call).sort((x, y) => x.seq - y.seq);
   const others = visible.filter((m) => ownerOf(s, m.senderId) !== owner), names = (list) => [...new Set(list.map((m) => nameOf(s, m.senderId)))].join(L.names);
   // A request handed to it with a person: not a note but one question to them, under their message, in the chat.
@@ -373,7 +378,7 @@ export function demoNote(s, c, request) {
   const m = visible.find((v) => v.id === targetId), name = m && nameOf(s, m.senderId);
   if (!m) return { text: L.gone };
   if (kind === 'draft') return { text: draftFor(m, name, L), cites: [m.id] };
-  if (kind === 'translate') return { text: L.translate(L.language[request.assist.language] ?? request.assist.language), cites: [m.id] };
+  if (kind === 'translate') return { text: L.translate(L.language[request.assist.language ?? (L === WORDS.zh ? 'zh-CN' : 'en')]), cites: [m.id] };
   const before = m.replyToId ? visible.find((v) => v.id === m.replyToId) : visible.findLast((v) => v.seq < m.seq);
   return { text: [before ? L[m.replyToId ? 'replyTo' : 'after'](name, nameOf(s, before.senderId)) : L.opener(name), asks(m.text) ? L.question : L.noQuestion].join(L.sep),
     cites: [m.id, ...(before ? [before.id] : [])] };

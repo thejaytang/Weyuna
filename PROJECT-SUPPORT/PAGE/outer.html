@@ -19,7 +19,7 @@ p{margin:0}
 ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:16px}
 li{counter-increment:n;padding-inline-start:30px;position:relative}
 li::before{content:counter(n);position:absolute;inset-inline-start:0;top:2px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;line-height:20px;text-align:center;font-weight:600}
-.soft{color:var(--soft);font-size:14px}
+.soft{color:var(--soft);font-size:14px}.soft a{color:inherit}
 iframe{display:block;width:100%;height:100%;border:0;background:var(--raised)}
 
 .page{display:grid;grid-template-columns:minmax(200px,300px) max-content;gap:clamp(24px,5vw,72px);justify-content:center;align-items:center;min-height:100%;padding:16px clamp(16px,3vw,40px)}
@@ -88,7 +88,7 @@ textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius
     </div>
     <h2>先试这三步</h2>
     <!--STEPS-->
-    <p class="soft">人和消息都是假的，只在这个页面里。这里不能通话、录音、邀请朋友和收通知。</p>
+    <p class="soft">人和消息都是假的，只在这个页面里。这里不能通话、录音、邀请朋友和收通知。头像是 Flickr 上的真照片（CC BY 2.0，裁成了方形），作者：<!--AUTHORS-->。</p>
     <button type="button" class="who" id="who" hidden aria-haspopup="dialog">让 Claude 来答</button>
     <button type="button" class="again" id="again" data-again>从头再来</button>
     <button type="button" class="more" id="more">试什么</button>
@@ -102,7 +102,7 @@ textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius
 <dialog id="sheet"><form method="dialog">
   <h2>先试这三步</h2>
   <!--STEPS-->
-  <p class="soft">人和消息都是假的，只在这个页面里。这里不能通话、录音、邀请朋友和收通知。</p>
+  <p class="soft">人和消息都是假的，只在这个页面里。这里不能通话、录音、邀请朋友和收通知。头像是 Flickr 上的真照片（CC BY 2.0，裁成了方形），作者：<!--AUTHORS-->。</p>
   <div class="row"><button class="quiet" data-again>从头再来</button><button class="go">知道了</button></div>
 </form></dialog>
 <dialog id="cast"><form method="dialog">

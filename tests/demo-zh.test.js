@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { readFile, stat } from 'node:fs/promises';
 import { request } from 'node:http';
 import { createApp } from '../server.js';
 import { Store } from '../src/store.js';
@@ -37,6 +38,15 @@ test('a demo opened in Chinese speaks Chinese, its scripted agents too, keeps wh
 
   await fetch(`${base}/demo/reset`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{}' });
   assert.deepEqual([english(), store.setting('mia', 'language')], [[], 'zh-CN']);
+});
+
+test('everyone in the demo has a photograph for a face, and each says whose it is', async () => {
+  const people = new URL('../public/assets/people/', import.meta.url), credits = await readFile(new URL('CREDITS.md', people), 'utf8');
+  for (const { id, picture } of new Store().state.users) {
+    assert.equal(picture, `/assets/people/${id}.jpg`);
+    assert.ok((await stat(new URL(`${id}.jpg`, people))).size < 40_000, `${id}: small enough for a list`);
+    assert.match(credits, new RegExp(`^\\| \`${id}\\.jpg\` \\| \\[.+\\]\\(https://.+\\) \\| .+ \\|$`, 'm'));
+  }
 });
 
 test('a phone on the same Wi-Fi signs in as Mia with the printed address, in its own language, and gets nothing else of the demo', async (t) => {
