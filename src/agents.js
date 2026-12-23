@@ -145,7 +145,8 @@ export function authenticate(store, authorization) {
 // see arrive) or only asks now and then ('app'), which ends when its owner disconnects it.
 const played = (a) => ({ demo: false, script: a.script ?? 'app' });
 export const takeOver = (store, a) => store.commit('agent.changed', () => { Object.assign(a, played(a)); return { uid: a.uid }; });
-const giveBack = (a) => { if (a.script) { a.demo = true; delete a.script; } };
+export const toScript = (a) => { a.demo = true; delete a.script; };
+const giveBack = (a) => { if (a.script) toScript(a); };
 
 // The agent that comes in by a tap (waysIn in src/mcp.js): the one its owner has by that name, or a new one. One they had removed
 // comes back as a new one would be: in no chat, with nothing of before waiting for it, and with neither the tier nor the words
@@ -206,9 +207,10 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
         }
       }
       if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
-      // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
+      // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay. Where the demo's
+      // script speaks as it, that ends; where an app had taken the script's place, it goes on.
       if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
-      if (body.action === 'disconnect' && !a.hash) giveBack(a);
+      if (body.action === 'disconnect' && !a.hash) { if (a.demo) a.demo = false; else giveBack(a); }
       return { uid: a.uid };
     });
     for (const c of open) change('message.created', () => store.accessLine(c, a, 'left'));

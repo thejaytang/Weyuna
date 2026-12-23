@@ -236,6 +236,9 @@ export const zh = {
   '{agent} is connected and sees {count} of your chats': '{agent} 接上了，看得到你的 {count} 个聊天',
   'Not you?': '不是你接的？',
   'This is an AI assistant that came in with an address from your Weyuna. If it was not you, somebody had that address, or used your phone or computer. Disconnect it, and that is all: the address no longer works.': '这是一个 AI 助手，用你这边给的地址接进来的。不是你接的，就是有人拿到了那个地址，或者用过你的手机、电脑。断开就行，那个地址已经作废了。',
+  '{agent} is connected (a stand-in)': '{agent} 接上了（替身）',
+  'I am a stand-in and follow a script. Once yours is connected, it speaks here itself.': '我是替身，照着稿子说话。真接上以后，在这里说话的是你自己的 {agent}。',
+  'Demo: this would open {app}': '演示：这里本来会打开 {app}', '{n} taps over there:': '那边要点 {n} 下：', Paste: '粘贴', 'Name: Weyuna': '名字写 Weyuna', 'Accept the warning': '勾上提醒',
   'Disconnected. It sees nothing now and cannot write': '断开了，它什么都看不到，也写不了了',
   "{name}'s Weyuna": '{name}的 Weyuna', 'This way in has expired. Go back to Weyuna and tap again.': '这个入口过期了。回到 Weyuna，再点一次。', 'This way in has expired. Go back to Weyuna and tap {agent} again.': '这个入口过期了。回到 Weyuna，再点一次 {agent}。',
   'Too many tries in a short time. Try again in a few minutes.': '试得太频繁了，过几分钟再试。',
@@ -246,6 +249,7 @@ export const zh = {
   'A time for three': '三个人约时间', 'Open {chat}, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap {yes}.': '打开“{chat}”，点输入框旁边的 AI，再点“开始”。等一会儿，合适就点“{yes}”。',
   'A friend asks you': '朋友来问你', '{ava} wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it.': '{ava}想给你看贴纸，问你哪天有空。点输入框旁边的 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。',
   'While you slept': '你睡着的时候', 'Last night {leo} asked about the price list and dots answered for you. If it was wrong, tap it, then {more}, and take it back.': '昨晚{leo}问价目表，dots 替你答了。说得不对，点一下那句话，再点“{more}”，就能撤回。',
+  'An agent of your own': '接上自己的 Agent', '{ava} has none yet. Open {chat}, tap AI beside the message box, then Duet. In real use that opens Claude; here a stand-in comes in.': '{ava}还没有。打开“{chat}”，点输入框旁边的 AI，再点 Duet。真用时会打开 Claude，这里来的是替身。',
   // The chat: its head, whose words they are, and what stands behind the three dots.
   'Chat info': '聊天信息', Mute: '消息免打扰', Pin: '置顶聊天', 'Hide this chat': '不显示该聊天', 'Our plans': '说好的事', 'Say hi': '打个招呼吧', 'typing…': '对方正在输入…', 'New messages from here': '以下是新消息',
   'Take back this message?': '撤回这条消息？', 'Nobody will see it any more.': '大家都看不到了。', 'You took back a message': '你撤回了一条消息', '{name} took back a message': '{name} 撤回了一条消息', 'Your AI': '你的 AI',

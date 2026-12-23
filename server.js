@@ -11,7 +11,7 @@ import { Store, HttpError } from './src/store.js';
 import { speakChinese } from './src/demo.js';
 import { INLINE, MAX_FILE } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
-import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, through, token, waysIn } from './src/mcp.js';
+import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, standIn, through, token, waysIn } from './src/mcp.js';
 import { setLanguage, t } from './public/i18n.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -453,7 +453,7 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/conversations/:id/request', 200, 1024, async ({ store, id, body }) => { await store.answerRequest(id, body); }],
   ['POST', '/api/conversations/:id/ask', 200, 1024, ({ store, id, body }) => store.askForOwner(id, body)],
   ['DELETE', '/api/blocks/:uid', 200, 0, ({ store, uid }) => store.unblock(uid)],
-  ['POST', '/api/connect', 201, 0, ({ store, origin }) => waysIn(store, store.viewer, origin)],
+  ['POST', '/api/connect', 201, 0, ({ store, origin, demo }) => (demo ? { agents: [], seconds: 900, standIn: true } : waysIn(store, store.viewer, origin))],
   ['GET', '/api/oauth/request', 200, 0, ({ store, url, origin }) => consentInfo(store, store.viewer, url.search.slice(1), origin)],
   ['POST', '/api/oauth/decision', 200, 8192, ({ store, body, origin }) => decide(store, store.viewer, body, origin)],
 
@@ -575,6 +575,8 @@ export async function createApp(options = {}) {
       response.setHeader('Set-Cookie', `${cookieName}=; ${cookieFlags}; Max-Age=0`);
     }],
     ['GET', '/api/metrics', 200, 0, here(() => store.metrics())],
+    // Also from the phone: it changes nothing but what the person who is signed in there has.
+    ...(demo ? [['POST', '/api/demo/agent', 200, 64, ({ session, body }) => standIn(store, session.uid, body.name)]] : []),
     ['POST', '/api/demo/reset', 200, 0, here(async ({ session }) => {
       const zh = store.setting(session.uid, 'language') === 'zh-CN';
       await store.reset();
@@ -609,7 +611,7 @@ export async function createApp(options = {}) {
       }
       return uid;
     };
-    const given = { store, request, response, url, origin, cookie, signIn, who, page: url.searchParams.get('page') };
+    const given = { store, request, response, url, origin, demo, cookie, signIn, who, page: url.searchParams.get('page') };
     if (await answer(OPEN_ROUTES, path, given)) return;
     const session = who() && sessions.get(cookie), signedIn = { ...given, session };
     if (!session) throw new HttpError(401, 'Human sign-in required');

@@ -3,7 +3,7 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { HttpError } from './store.js';
 import { accessible, agentConversation, agentSend, concludeNegotiation, dealtWith, delta, digest, forOwner, gave, history, liveTalks, manageAgent, openDirect,
-  outcomesFor, participants, readNegotiation, seat, secret, selfOf, summary, takeOver, tierOf, tokenEnded } from './agents.js';
+  outcomesFor, participants, readNegotiation, seat, secret, selfOf, summary, takeOver, tierOf, tokenEnded, toScript } from './agents.js';
 
 const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
 // 2026-07-28 has no handshake: each request names its version, in a header and in its _meta. The revisions before it open
@@ -208,6 +208,16 @@ export function waysIn(store, owner, origin) {
     return { name, address, link: opens(address) };
   });
   return { agents, seconds: WAY_TTL / 1000, reachable: fromOutside(origin) };
+}
+
+// In the demo nobody's own agent can come in. One that follows its script does instead, by the same tap and with the same seat.
+export function standIn(store, owner, name) {
+  if (!Object.hasOwn(THREE, name)) throw new HttpError(400, `Choose one of ${Object.keys(THREE).join(', ')}`);
+  return store.commit('agent.changed', (s) => {
+    const seated = seat(s, `${owner}/${name}`);
+    toScript(s.agents.find((a) => a.uid === seated.uid));
+    return seated;
+  });
 }
 
 const openWay = (store, key) => { const way = store.ways?.get(key); return way?.ends > Date.now() && !way.used ? way : null; };

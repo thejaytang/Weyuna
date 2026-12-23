@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import test from 'node:test';
 import { createApp } from '../server.js';
+import { manageAgent } from '../src/agents.js';
+import { standIn } from '../src/mcp.js';
 import { speakChinese } from '../src/demo.js';
 import { Store as Friends } from '../src/store.js';
 import { Store } from './world.js';
@@ -75,4 +77,18 @@ test('among the demo\'s friends: three agents find a time, a sentence for Mia st
   await as('ava', () => store.sendMessage('chat-ava', { text: '我带过去' }));
   await new Promise((r) => setTimeout(r, 40));
   assert.deepEqual([last('chat-ava').text, prompts.length], ['我带过去', calls]);
+});
+
+test('an agent that was removed and comes back as a stand-in has its script again, while Claude plays the others', async (t) => {
+  const store = new Friends({ replyDelay: 2 }), prompts = [], as = (work) => store.requestUser.run('mia', work);
+  await createApp({ demo: true, store });
+  t.after(await enter(store, { json: async (prompt) => { prompts.push(prompt); return { do: 'note', text: 'From Claude.' }; } }, { known: (uid) => KNOWN[uid], tell() {} }));
+  await manageAgent(store, 'mia', { action: 'revoke', uid: 'mia/dots' });
+  await standIn(store, 'mia', 'dots');
+  await as(() => store.setAccess('chat-stall', { openAgents: ['mia/dots'] }));
+  const goal = await as(() => store.giveGoal('chat-stall', { agentUid: 'mia/dots', text: 'Which band plays tonight', alone: true }));
+  const answers = () => store.state.messages.filter((m) => m.replyToId === goal.id);
+  for (let i = 0; i < 200 && !answers().length; i++) await new Promise((r) => setTimeout(r, 5));
+  await new Promise((r) => setTimeout(r, 40));
+  assert.deepEqual([answers().length, /follows a script/.test(answers()[0].text), prompts.length], [1, true, 0]);
 });

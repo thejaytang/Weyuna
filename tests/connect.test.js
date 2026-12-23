@@ -248,3 +248,22 @@ test('it says when none of the three can open the address', async (t) => {
   for (const url of [undefined, 'http://chat.example.com', 'https://weyuna.tail1234.ts.net', 'https://10.0.0.7', 'https://box.local', 'https://localhost', 'https://[fd7a::1]']) assert.equal(await reachable(url), false, url);
   for (const url of ['https://chat.example.com', 'https://chat.example.com:8443']) assert.equal(await reachable(url), true, url);
 });
+
+test('in the demo a stand-in comes in by the same tap, follows the script until it is disconnected, and comes back as the same agent', async (t) => {
+  const f = await fixture(t, { demo: true, publicUrl: undefined }), sheet = await (await f.mia('/api/connect', 'POST')).json();
+  assert.deepEqual([sheet.standIn, sheet.agents, f.store.ways], [true, [], undefined]);
+  const tap = async (name) => (await f.mia('/api/demo/agent', 'POST', { name })).status;
+  const act = async (action, uid) => (await f.mia('/api/agents', 'POST', { action, uid })).status;
+  // Whether the script plays it, and how many chats it reads.
+  const mia = (name) => { const a = f.agent(`mia/${name}`); return a && !a.revoked && [a.demo, f.store.state.conversations.filter((c) => c.openAgents.includes(a.uid)).length]; };
+  assert.deepEqual([await tap('duet'), await tap('duet'), await tap('claude'), await tap('toString'), await tap()], [200, 200, 400, 400, 400]);
+  assert.deepEqual([mia('dots'), mia('duet')], [[true, 2], [true, 0]]);
+  // One that was there from the start is disconnected in the same way, and finds its chats when it is back. A removed one is new again.
+  assert.deepEqual([await act('disconnect', 'mia/dots'), mia('dots')], [200, [false, 2]]);
+  assert.deepEqual([await tap('dots'), mia('dots')], [200, [true, 2]]);
+  assert.deepEqual([await act('revoke', 'mia/dots'), mia('dots'), await tap('dots'), mia('dots')], [200, false, 200, [true, 0]]);
+  assert.equal((await f.http('/api/demo/agent', { method: 'POST', body: '{"name":"muse"}', headers: { 'content-type': 'application/json' } })).status, 401);
+  // Where a real one can come in, there is no such thing.
+  const real = await fixture(t);
+  assert.deepEqual([(await real.mia('/api/demo/agent', 'POST', { name: 'duet' })).status, real.agent('mia/duet')], [404, undefined]);
+});
