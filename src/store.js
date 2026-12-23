@@ -1586,13 +1586,15 @@ export class Store {
       'Do not send it again, and tell nobody that you proposed it' } : clone(made);
   }
 
-  async respondOutcome(id, oid, { action, text, mentions: named }) {
+  async respondOutcome(id, oid, { action, text, mentions: named, goesTo }) {
     const c = this.getConversation(id), me = this.viewer, o = outcomesFor(this.state, c, me).find((v) => v.id === oid);
     if (!o) throw new HttpError(404, 'Outcome not found');
     if (!['confirm', 'decline', 'leave', 'cancel', 'done'].includes(action)) throw new HttpError(400, 'action must be confirm, decline, leave, cancel or done');
     if (!o.required.includes(me)) throw new HttpError(403, 'This outcome is not yours to change');
     if (!mayDo(this.state, c, o, me).includes(action)) throw new HttpError(409, 'This result does not wait for that any more');
     const words = action === 'decline' && text != null && { text: assertText(text, 'text', 500), mentions: validateMentions(this, c, named) };
+    // Written for whoever had it then (`goesTo`, null for the chat): with my agent gone since, the same words would be a message to all.
+    if (words && goesTo !== undefined && goesTo !== (takesOn(this.state, c, o, me)?.uid ?? null)) throw new HttpError(409, 'This has changed since. Open it again: nothing was sent');
     let result;
     await this.commitAll((change) => {
       // My answer to a list ends what still runs for it.
