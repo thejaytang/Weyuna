@@ -38,7 +38,6 @@ await writeFile(join(out, 'app.js'), swap(await readFile(join(out, 'app.js'), 'u
   ['"/assets/', '"assets/'],
   ['/^\\/(assets|api\\/messages)\\//', '/^(assets|\\/(assets|api\\/messages))\\//', 1], // servedUrl: the photographs in the chats, as below
   ['麦克风需要安全地址：HTTPS，或本机的 localhost。', '这个演示页里用不了麦克风，所以不能通话和录音。', 1],
-  ['这个 Weyuna 开在一台自己的电脑上，它们从外面打不开。先聊天，Agent 以后再接。', '演示页里接不了你自己的 Agent，要先在你的电脑上运行 Weyuna。', 1],
 ]));
 const boot = await transform(await readFile(join(here, 'shims/boot.js'), 'utf8'), { format: 'iife', charset: 'utf8' });
 const theme = await transform(await readFile(join(root, 'public/theme.js'), 'utf8'), { define: { localStorage: 'WY.localStorage', matchMedia: 'WY.matchMedia' }, charset: 'utf8' });

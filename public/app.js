@@ -1,4 +1,4 @@
-import { agoText, calledAgent, escapeHtml, firstName, madeFrom, mentionAt, mentionChoices, mentionsIn, richText, speakerView, titleMarkup, withNames } from './chat-view.js';
+import { agentsWhoRead, agoText, calledAgent, escapeHtml, firstName, madeFrom, mentionAt, mentionChoices, mentionsIn, richText, speakerView, titleMarkup, withNames } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -39,7 +39,7 @@ const iconPaths = {
   undo: '<path d="M8.5 5 4 9.5 8.5 14M4 9.5h10.2a5.3 5.3 0 0 1 0 10.5H9"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   agent: '<rect x="2.6" y="3.6" width="18.8" height="16.8" rx="5"/><path stroke-width="1.9" d="m6.4 15.9 3.3-7.8 3.3 7.8M7.6 13.3h4.2M17 8.1v7.8"/>', // the letters AI
-  'check-double': '<path d="m3 12 4 4L17 6M9 12l4 4 8-10"/>',
+  'check-double': '<path d="m2.5 12.5 4 4 8.5-9.5M11 15.5l1 1 9-9.5"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
   folder: '<path d="M3 18V6.5A1.5 1.5 0 0 1 4.5 5h4.6l2.2 2.5h8.2A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18Z"/>',
   keyboard: '<rect x="3" y="6" width="18" height="12.5" rx="2.5"/><path d="M7 10h.01M10.3 10h.01M13.7 10h.01M17 10h.01M8.5 14.5h7"/>',
@@ -196,12 +196,11 @@ function speaker(message) {
   return speakerView(sender, app.data.currentUserId, sender?.ownerUid && userById(sender.ownerUid), reason);
 }
 
-// People (never agents) whose read position has reached this message.
+// Who has read a message: people, whose read position has reached it, and never agents. Of whoever shares no read receipts nothing is known.
 function readState(message) {
-  // Whoever shares no read receipts has no entry in `reads`, so nothing is said of them.
-  const c = conversationById(message.conversationId), others = c.memberIds.filter((uid) => uid !== ownerOf(message.senderId) && uid in (c.reads ?? {}));
-  const read = others.filter((uid) => c.reads[uid] >= message.seq);
-  return { others, read, all: others.length > 0 && read.length === others.length };
+  const c = conversationById(message.conversationId), others = c.memberIds.filter((uid) => uid !== ownerOf(message.senderId)), hidden = others.filter((uid) => !(uid in (c.reads ?? {})));
+  const read = others.filter((uid) => c.reads?.[uid] >= message.seq);
+  return { c, others, hidden, read, all: others.length > 0 && read.length === others.length };
 }
 
 // The agents I keep away in a chat, which only I am sent: `chatId` where I asked for the owner in person, none for a block.
@@ -580,15 +579,14 @@ const namedFile = (message, q) => (message.attachments || []).find((a) => !voice
 const matchesQuery = (message, q) => Boolean(q) && !message.deleted && !message.reminder && (wordsOf(message).toLowerCase().includes(q) || Boolean(namedFile(message, q)));
 
 // What a chat is waiting on me to confirm, and how the list row and the open chat say it.
-const waitingOnMe = (conversation) => conversation.outcomes.filter((o) =>
-  o.status === 'proposed' && o.required.includes(app.data.currentUserId) && !o.confirmedBy.includes(app.data.currentUserId));
+const waitingOnMe = (conversation) => conversation.outcomes.filter((o) => o.may.includes('confirm'));
 const waitingTitle = (count) => t(count > 1 ? '{count} waiting for your yes' : 'Waiting for your yes', { count });
 // A result I had confirmed that was settled, fell or was done while I was away, or my task whose time has come (`news`, until I
 // read the chat), as its row and notification say it.
 // So is a talk that someone else declined, stopped or left, or that nobody settled. One that was handed off again since speaks for itself.
 const leaverOf = (n) => (n.status === 'stopped' ? n.stoppedBy : n.status === 'declined' ? n.declinedBy : isLive(n) && n.leftBy?.at(-1));
 const unsettled = (n) => ['expired', 'unsettled'].includes(n.status);
-const tidings = (c) => [...c.outcomes.filter((o) => !replaced(c, o)), ...c.negotiations.filter((n) => (unsettled(n) || ![undefined, null, false, app.data.currentUserId].includes(leaverOf(n))) &&
+const tidings = (c) => [...c.outcomes, ...c.negotiations.filter((n) => (unsettled(n) || ![undefined, null, false, app.data.currentUserId].includes(leaverOf(n))) &&
   (!n.topicId || n === c.negotiations.findLast((v) => v.topicId === n.topicId)))];
 const newsIn = (conversation) => tidings(conversation).find((o) => o.id === conversation.news);
 const newsState = (o) => (!o.parties ? outcomeState(o) : isLive(o) ? t('{name} answers in person', { name: calledBy(leaverOf(o)) }) : talkCard(o).state);
@@ -851,23 +849,28 @@ function fileChip(attributes, symbol, name, line) {
     </${tag}>`;
 }
 
+// A small tick beside what is mine: one, it has arrived; two, everyone has read it. A tap says who.
 function readTicks(message) {
-  const state = readState(message), c = conversationById(message.conversationId);
-  const label = t(state.all ? 'Read' : 'Sent');
-  const ticks = icon(state.all ? 'check-double' : 'check');
-  return c.type === 'group'
-    ? `<button class="read-ticks" data-message-action="readers" data-message-id="${escapeHtml(message.id)}" aria-label="${escapeHtml(t('Read by {count} of {total}', { count: state.read.length, total: state.others.length }))}">${ticks}</button>`
-    : `<span class="read-ticks" role="img" aria-label="${label}">${ticks}</span>`;
+  const { c, others, read, all } = readState(message);
+  const label = !read.length ? t('Sent') : c.type === 'direct' ? t('{name} has read it', { name: calledBy(read[0]) }) : all ? t('Everyone has read it') : t('Read by {count}', { count: read.length });
+  return others.length ? `<button class="ticks" type="button" data-message-action="readers" data-message-id="${escapeHtml(message.id)}" aria-haspopup="dialog" aria-label="${escapeHtml(label)}">${icon(all ? 'check-double' : 'check')}</button>` : '';
 }
 
+// Who has read it: people first, their agents apart. Never who has not. What an agent is, and by whose leave it reads here, a tap on it says.
 function openReaders(id) {
-  const { others, read } = readState(messageById(id)), name = (uid) => escapeHtml(personName(uid));
-  const unread = others.filter((uid) => !read.includes(uid));
-  // "Not yet" only when it is some of them: with nobody or everyone it would repeat the line above.
-  openDialog(`<h2>${t("Read by")}</h2>
-    <p>${listNames(read.map(name)) || t(app.data.settings.readReceipts === false ? 'You turned off read receipts, so you do not see who has read.' : 'Nobody yet')}</p>
-    ${read.length && unread.length ? `<h3>${t("Not yet")}</h3><p>${listNames(unread.map(name))}</p>` : ''}
-    <p class="dialog-subtitle">${t("Agents reading a chat never count as read.")} ${t("People who turned off read receipts are not shown.")}</p>`, () => openReaders(id));
+  const m = messageById(id), { c, hidden, read } = readState(m), open = app.following && elements.dialogContent.querySelector('details[open] > summary')?.dataset.uid;
+  const agents = agentsWhoRead(c, m).filter((uid) => ownerOf(uid) !== app.data.currentUserId), row = (uid, name) => `${avatarMarkup(userById(uid))}<span><strong>${escapeHtml(name)}</strong></span>`;
+  const about = (uid) => {
+    const owner = ownerOf(uid), name = calledBy(owner), by = decides(c, uid);
+    return [t("{agent} is {name}'s agent, an AI assistant that {other} let into this chat.", { agent: agentName(uid), name, other: by === app.data.currentUserId ? t('you') : calledBy(by) }),
+      !read.includes(owner) && t('It has read this; that does not mean {name} has.', { name })].filter(Boolean).join(language === 'zh-CN' ? '' : ' ');
+  };
+  const unknown = app.data.settings.readReceipts === false ? t("You turned off read receipts, so you don't see other people's either")
+    : hidden.length && (c.type === 'direct' ? t("You can't see whether {name} has read it", { name: calledBy(hidden[0]) }) : t('Someone not listed may have read it too'));
+  openDialog(`<h2>${t('Read by')}</h2>
+    ${read.length ? `<div class="face-rows">${read.map((uid) => `<div class="face-row">${row(uid, personName(uid))}</div>`).join('')}</div>` : unknown && (c.type === 'direct' || hidden.length === c.memberIds.length - 1) ? '' : `<p class="dialog-subtitle">${t('Nobody yet')}</p>`}
+    ${agents.length ? `<p class="list-caption">${t('Their agents')}</p><div class="face-rows">${agents.map((uid) => `<details${uid === open ? ' open' : ''}><summary class="face-row" data-uid="${escapeHtml(uid)}">${row(uid, agentOf(uid))}</summary><p>${escapeHtml(about(uid))}</p></details>`).join('')}</div>` : ''}
+    ${unknown ? `<p class="dialog-subtitle">${escapeHtml(unknown)}</p>` : ''}`, () => openReaders(id));
 }
 
 // Ready-made goals, in the words of whoever gives one.
@@ -924,7 +927,7 @@ function outcomeState(o) {
     return t(yes.length > 1 ? '{names} said yes, waiting for you' : '{name} said yes, waiting for you', { name: names, names });
   }
   if (o.status === 'declined') return who(o.declinedBy, wishFor(o).mine, wishFor(o).theirs);
-  if (o.status === 'cancelled') return who(ownerOf(o.proposedBy), 'You called it off', '{name} called it off');
+  if (o.status === 'cancelled') return who(o.cancelledBy ?? ownerOf(o.proposedBy), 'You called it off', '{name} called it off');
   if (o.status === 'expired') return t('A day has passed without a yes from {names}', { names: others });
   if (o.status === 'done') return who(o.doneBy, 'Done by you', 'Done by {name}');
   return t('Agreed: {names}', { names: peopleIn(o.confirmedBy, { most: 6 }) });
@@ -942,8 +945,6 @@ function whenOf(o) {
 
 // What the agents said in the talk behind it.
 const turnsOf = (c, talk) => (talk ? (indexed().byChat.get(c.id) || []).filter((m) => m.negotiationId === talk && !m.privateTo && !m.deleted) : []);
-// One that came to nothing goes once the same thing is put up anew.
-const replaced = (c, o) => ['declined', 'cancelled', 'expired'].includes(o.status) && c.outcomes.some((v) => v.sourceId === o.sourceId && v.at > o.endedAt);
 
 // The chat is redrawn on every update, so a live region inside it would speak on each redraw. What a card, a request's row or the
 // agent strip says is spoken once instead, when it changes or appears (`fresh` when that needs more words) while its chat is on
@@ -954,8 +955,6 @@ function announceCard(id, state, fresh = state) {
   if (state && !quiet && seen.get(id) !== state && chatOnScreen(app.activeConversationId)) say(seen.has(id) ? state : fresh);
   seen.set(id, state);
 }
-
-const canFinish = (o) => o.status === 'agreed' && o.kind === 'task' && [o.assignee, ownerOf(o.proposedBy)].includes(app.data.currentUserId);
 
 // `own`: mine alone, which its dashed edge says. `body` is what my agent asks me, or would send, about it.
 const slipMarkup = ({ id, title, lines, body, state, words = '', own = false, source, invited }) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
@@ -974,16 +973,19 @@ function drawCard(v, first) {
 }
 
 function resultCard(c, o) {
-  const turns = turnsOf(c, o.negotiationId), again = o.status === 'proposed' && c.outcomes.some((v) => v.sourceId === o.sourceId && replaced(c, v));
-  const lines = [again && t('It has changed, so everyone says yes again'), whenOf(o)].filter(Boolean);
+  const turns = turnsOf(c, o.negotiationId);
+  const lines = [o.status === 'proposed' && o.replaces && t('It has changed, so everyone says yes again'), whenOf(o), o.without && t('Not taking part: {names}', { names: peopleIn(o.without) })].filter(Boolean);
   if (o.status === 'proposed') lines.push(...turns.slice(Math.max(0, turns.length + lines.length - 2)).map(lineOf));
   // One whose time has come says so, and what I took on is mine to tick off.
   const now = reminded(o), done = `<button type="button" data-outcome-action="done" data-outcome-id="${escapeHtml(o.id)}">${t('Mark done')}</button>`;
   return { c, id: o.id, by: o.proposedBy, releasedBy: o.releasedBy, title: o.text, lines, state: now ? t('Reminder: {text}', { text: formatMoment(o.due ?? now) }) : outcomeState(o),
-    words: waitingOnMe(c).includes(o) ? answerWords(o) : now && canFinish(o) ? done : '', when: o.due && formatFullDate(o.due, DUE), yes: o, turns, goal: goalBehind(c, o), source: messageById(o.sourceId),
-    cells: [['agreed', 'done'].includes(o.status) && cellTo('data-copy-record', o.id, t('Copy')), !now && canFinish(o) && cellTo('data-outcome-action="done" data-outcome-id', o.id, t('Mark done')),
-      o.status === 'proposed' && ownerOf(o.proposedBy) === app.data.currentUserId && cellTo('data-call-off', o.id, t('Call it off'))] };
+    words: o.may.includes('confirm') ? answerWords(o) : now && o.may.includes('done') ? done : '', when: o.due && formatFullDate(o.due, DUE), yes: o, turns, goal: goalBehind(c, o), source: messageById(o.sourceId),
+    cells: [['agreed', 'done'].includes(o.status) && cellTo('data-copy-record', o.id, t('Copy')), !now && o.may.includes('done') && cellTo('data-outcome-action="done" data-outcome-id', o.id, t('Mark done')),
+      o.may.includes('decline') && !o.may.includes('confirm') && cellTo('data-change', o.id, t(wishFor(o).word)), o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
 }
+// Wanted otherwise, it goes on in the card of my own agent, which says so: the talk it came of, or what I told my agent then.
+const goesOnIn = (c, o) => c.negotiations.find((n) => n.id === o.negotiationId && n.status !== 'concluded') ??
+  conversationMessages(c.id).find((m) => m.assist?.replaces === o.id && m.createdAt >= o.endedAt && goalCard(m));
 const cellTo = (data, id, label, note = '') => `<button class="cell is-act" type="button" ${data}="${escapeHtml(id)}">${note ? `<span>${escapeHtml(label)}<small>${escapeHtml(note)}</small></span>` : escapeHtml(label)}</button>`;
 
 // --- What my agent has in hand for me, a goal I gave it or a talk of agents it was let into, is the same card and mine alone, until
@@ -1010,7 +1012,7 @@ const asideOn = (c, about) => conversationMessages(c.id).findLast((m) => m.priva
 function talkCard(n) {
   const c = app.data.conversations.find((v) => v.negotiations.includes(n)), me = app.data.currentUserId, mine = n.parties.find((uid) => ownerOf(uid) === me), agent = agentLabel(mine);
   const people = [...new Set(n.parties.map(ownerOf))], others = people.filter((uid) => uid !== me), inIt = (uid) => !n.approvedBy || n.approvedBy.includes(ownerOf(uid)), missing = people.filter((uid) => !inIt(uid));
-  const turns = turnsOf(c, n.id), round = n.parties.filter(inIt), next = round[(round.indexOf(turns.at(-1)?.senderId ?? round[0]) + 1) % round.length];
+  const turns = turnsOf(c, n.id), was = c.outcomes.findLast((o) => o.negotiationId === n.id);
   const invited = isLive(n) && missing.includes(me), at = invited && n.approveAt?.[me], goal = goalBehind(c, n), said = goal?.text, source = messageById(n.topicId), title = aboutOf(source, n.subject || said);
   const who = { agent, name: calledBy(others[0]), names: peopleIn(others) }, left = (uid) => t(uid === n.startedBy ? '{name} no longer needs this' : '{name} answers in person', { name: calledBy(uid) });
   const wants = n.startedBy !== me ? t('{name} would like your agents to work it out', { name: calledBy(n.startedBy) })
@@ -1022,12 +1024,12 @@ function talkCard(n) {
     : over ? (why ? t('No luck: {text}', { text: why }) : missing.length ? nobodyCame(n, missing) : t('No luck'))
     : !isLive(n) ? t('Agreed: {text}', { text: n.summary ?? '' }) // from before results had a card of their own
     : n.heldFor || n.status === 'pending' ? t('Waiting for {name}', { name: peopleIn(n.heldFor ?? missing, { pair: true }) })
-    : missing.length && round.every((uid) => turns.some((m) => m.senderId === uid)) ? t(missing.length > 1 ? '{names} still missing' : 'Only {name} has not answered yet', { name: calledBy(missing[0]), names: peopleIn(missing, { pair: true }) })
-    : gone(next) ? t('Waiting for {agent} to look in', { agent: agentLabel(next) })
+    : !n.turn ? t(missing.length > 1 ? '{names} still missing' : 'Only {name} has not answered yet', { name: calledBy(missing[0]), names: peopleIn(missing, { pair: true }) })
+    : gone(n.turn) ? t('Waiting for {agent} to look in', { agent: agentLabel(n.turn) })
     : t(others.length > 1 ? '{agent} is working it out with the agents of {names}, and asks you before it is settled' : "{agent} is working it out with {name}'s agent, and asks you before it is settled", who);
   const act = (action, label) => `<button type="button" data-negotiation-action="${action}" data-negotiation-id="${escapeHtml(n.id)}">${escapeHtml(label)}</button>`;
   return { c, id: n.id, own: true, invited, body: aside?.text, by: invited && n.startedBy !== me ? n.parties.find((uid) => ownerOf(uid) === n.startedBy) : mine, title, state, turns, goal, source,
-    lines: [at && wants, isLive(n) && n.leftBy?.length && left(n.leftBy.at(-1)), youSaid(said, title), turns.length && lineOf(turns.at(-1))].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
+    lines: [at && wants, isLive(n) && n.leftBy?.length && left(n.leftBy.at(-1)), was && outcomeState(was), youSaid(said, title), turns.length && lineOf(turns.at(-1))].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
     words: held ? held.words : invited ? act('decline', t('No need')) + act('approve', t('Let {agent} do it', { agent })) : again ? askAgain(n.id, agent) : '', again: goOn(goal, mine, source),
     cells: [(n.status === 'open' ? !missing.includes(me) : n.status === 'pending' && n.startedBy === me) && cellTo('data-stop', n.id, t('Stop'), turns.length ? t('What was sent stays') : '')] };
 }
@@ -1042,7 +1044,8 @@ function goalCard(m) {
   const since = conversationMessages(c.id).filter((v) => v.createdAt > m.createdAt && !v.privateTo && !v.negotiationId && !v.deleted), question = person && since.findLast((v) => v.senderId === agentUid);
   const waits = question && !since.some((v) => ownerOf(v.senderId) === person && v.createdAt > question.createdAt), source = messageById(targetId), title = aboutOf(source, m.text || t('Catch me up')), names = person && calledBy(person);
   const aside = !ended && asideOn(c, (v) => v.held && !v.negotiationId && v.senderId === agentUid && v.createdAt > m.createdAt && v.replyToId === (targetId ?? v.replyToId)), held = aside && heldBack(aside);
-  return { c, id: m.id, own: true, by: agentUid, title, lines: [youSaid(m.text, title), ...(held?.lines ?? [])].filter(Boolean), body: aside?.text, turns: [], goal: m, source,
+  const was = c.outcomes.find((o) => o.id === m.assist.replaces);
+  return { c, id: m.id, own: true, by: agentUid, title, lines: [was && outcomeState(was), youSaid(m.text, title), ...(held?.lines ?? [])].filter(Boolean), body: aside?.text, turns: [], goal: m, source,
     state: held ? held.state : ended ? nobodyCame({ ...m.assist, at: m.createdAt }, [person]) : !reachable(mine) ? t('{agent} is disconnected', { agent }) : waits ? t('{agent} asked {names} and waits for an answer', { agent, names })
       : gone(agentUid) ? t('Waiting for {agent} to look in', { agent }) : t('{agent} is on it…', { agent }),
     words: held ? held.words : ended ? (canAsk(c, agentUid) ? askAgain(m.id, agent) : '') : reachable(mine) ? '' : `<button type="button" data-connect>${t('Connect again')}</button>`, again: goOn(m, agentUid, source),
@@ -1094,30 +1097,31 @@ function tapCard({ target }) {
   return Boolean(open || change || act);
 }
 
-// Whoever wants it otherwise says how; until it is sent nobody sees a thing. The words go to the chat, and the result waits for no one any more.
+// Whoever wants it otherwise says how; until it is sent nobody sees a thing. An agent in the matter (`goesTo`) comes back with a new
+// result for all; without one the words are a message in the chat, and it is for the people to go on.
 function openChange(id) {
-  const [c, o] = outcomeById(id);
-  if (!o || !waitingOnMe(c).includes(o)) return;
+  const [, o] = outcomeById(id), others = o && peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId));
+  if (!o?.may.includes('decline')) return;
   openDialog(`<h2>${t(wishFor(o).asks)}</h2>
-    <form id="change-form" data-outcome="${escapeHtml(id)}" data-key="${PAGE}${app.sentCount++}">
+    <form id="change-form" data-outcome="${escapeHtml(id)}">
       <p class="change-of">${escapeHtml(o.text)}</p>
-      <textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${t(wishFor(o).asks)}" aria-describedby="change-note"></textarea>
-      <p class="dialog-subtitle" id="change-note">${escapeHtml(t('Nobody has seen this yet. Once you send it, {names} are asked again.', { names: peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId)) }))}</p>
-      <div class="change-end"><button class="secondary-button" type="button" data-fill>${t('Leave me out this time')}</button><button class="primary-button" type="submit">${t('Send')}</button></div>
+      <textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${t(wishFor(o).asks)}" aria-describedby="change-note">${escapeHtml(messageById(o.sourceId)?.demoGoal ?? '')}</textarea>
+      <p class="dialog-subtitle" id="change-note">${escapeHtml(o.goesTo ? t('Nobody has seen this yet. Once you send it, {names} are asked again.', { names: others })
+        : t('Nobody has seen this yet. Once you send it, this no longer stands, and you settle it in the chat.'))}</p>
+      <div class="change-end"><button class="secondary-button" type="button" data-outcome-action="leave" data-outcome-id="${escapeHtml(id)}">${t('Leave me out this time')}</button><button class="primary-button" type="submit">${t('Send')}</button></div>
     </form>`);
   elements.dialogContent.querySelector('textarea').focus();
 }
 
-// The words first: if the result was settled in the meantime they are still an answer in the chat.
 function sendChange(form) {
-  const [c, o] = outcomeById(form.dataset.outcome), text = form.elements.text.value.trim(), send = form.querySelector('[type="submit"]'), source = messageById(o?.sourceId);
+  const [c, o] = outcomeById(form.dataset.outcome), text = form.elements.text.value.trim(), send = form.querySelector('[type="submit"]');
   if (!text || !o || send.disabled) return;
   send.disabled = true;
-  const chat = `/api/conversations/${encodeURIComponent(c.id)}`;
   void safely(async () => {
-    await api(`${chat}/messages`, { method: 'POST', body: { ...mentionsIn(text, mentionable(c)), replyToId: source && !source.deleted ? source.id : null, attachments: [], clientMessageId: form.dataset.key } });
+    // What only my own agent reads stays as I wrote it; in the chat a name in it tells whoever is meant.
+    const words = o.goesTo && ownerOf(o.goesTo) === app.data.currentUserId ? { text } : mentionsIn(text, mentionable(c));
+    await api(`/api/conversations/${encodeURIComponent(c.id)}/outcomes/${encodeURIComponent(o.id)}`, { method: 'PATCH', body: { action: 'decline', ...words } });
     closeDialog();
-    await api(`${chat}/outcomes/${encodeURIComponent(o.id)}`, { method: 'PATCH', body: { action: 'decline' } });
     await refresh();
     if (c.id === app.activeConversationId) scrollToLatest();
   }, 'Could not send the message').finally(() => { send.disabled = false; });
@@ -1249,7 +1253,7 @@ function renderNote(m) {
   const back = !request && reply && (indexed().byChat.get(m.conversationId) || []).some((v) => v.assist?.ended === 'returned' && v.assist.targetId === reply.id && v.assist.agentUid === m.senderId);
   const act = (data, label) => `<button type="button" ${data}="${id}">${escapeHtml(label)}</button>`;
   const words = held ? held.words : back && !reply.deleted ? `<button type="button" data-message-action="reply" data-message-id="${escapeHtml(reply.id)}">${escapeHtml(t('Reply to {name}', { name: calledBy(reply.senderId) }))}</button>`
-    : [waitsForMe(m, request) && act('data-message-action="tell" data-message-id', t('Answer')), (m.draft || (request && wantsDraft(request))) && act('data-use-draft', t('Edit and send'))].filter(Boolean).join('');
+    : [waitsForMe(m, request) && act('data-message-action="tell" data-message-id', t('Answer {agent}', { agent: agentLabel(m.senderId) })), (m.draft || (request && wantsDraft(request))) && act('data-use-draft', t('Edit and send'))].filter(Boolean).join('');
   return messageRow(m, `<div class="slip is-own is-note">
       <div class="slip-open">${(m.attachments || []).map(attachmentMarkup).join('')}
         ${m.text ? `<p class="message-text" dir="auto">${richText(m.text, m.mentions, true, mentionName)}</p>` : ''}
@@ -1288,10 +1292,11 @@ function renderMessage(message, previous) {
         <button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>
         ${moreOf(message) && `<button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>`}
       </div>`;
+  const parts = [...pictures.map(attachmentMarkup), inside && `<div class="message-bubble">${inside}${message.editedAt ? ` <small class="message-edited">${t("edited")}</small>` : ''}</div>`].filter(Boolean);
+  if (ownerOf(message.senderId) === app.data.currentUserId && parts.length) parts.push(`<div class="sent">${parts.pop()}${readTicks(message)}</div>`);
   return messageRow(message, `
         ${from ? `<small class="message-from">${escapeHtml(from === app.data.currentUserId ? t('Forwarded from you') : `${t('Forwarded from')} ${shortByline({ senderId: from })}`)}</small>` : ''}
-        ${pictures.map(attachmentMarkup).join('')}
-        ${inside ? `<div class="message-bubble">${inside}${message.editedAt ? ` <small class="message-edited">${t("edited")}</small>` : ''}</div>` : ''}
+        ${parts.join('')}
         ${reply && !reply.deleted ? quoteMarkup(reply) : ''}
         ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
         ${tools}`, first, matchesQuery(message, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
@@ -1401,10 +1406,10 @@ const PAUSE = 5 * 6e4;
 
 // The cards of a chat by their time: each where its matter began, and at the end once it waits for a yes or is over.
 function cardsIn(c) {
-  const me = app.data.currentUserId, results = c.outcomes.filter((o) => !replaced(c, o)).map((o) => ({ at: movedAt(o), ...resultCard(c, o) }));
+  const me = app.data.currentUserId, results = c.outcomes.filter((o) => !goesOnIn(c, o)).map((o) => ({ at: movedAt(o), ...resultCard(c, o) }));
   // Started again after it came to nothing, a talk has one card, the last. One I wanted no part of has none.
   const talks = c.negotiations.filter((n) => !c.outcomes.some((o) => o.id === n.outcomeId) && !(n.status === 'declined' && n.declinedBy === me) && (!n.topicId || n === c.negotiations.findLast((v) => v.topicId === n.topicId)))
-    .map((n) => ({ at: (!isLive(n) && n.endedAt) || n.at, ...talkCard(n) }));
+    .map((n) => ({ at: (!isLive(n) && n.endedAt) || (c.outcomes.findLast((o) => o.negotiationId === n.id)?.endedAt ?? n.at), ...talkCard(n) }));
   // A talk that went on without me: I have no card for it, only that it was settled.
   const missed = (c.missed ?? []).filter((v) => v.settled).map((v) => ({ id: `missed ${v.at}`, at: v.at, draw: () => renderMissed(v) }));
   return [...results.concat(talks).map((v) => ({ ...v, draw: (first) => drawCard(v, first) })), ...missed].sort((a, b) => a.at.localeCompare(b.at));
@@ -1430,7 +1435,7 @@ function flowMarkup(conversation, all, from, to = all.length) {
   const card = (v) => put(v.at, (previous) => v.draw(previous?.senderId !== v.by), v.by && { senderId: v.by });
   for (const message of all.slice(from, to)) {
     if (message.negotiationId && !isAside(conversation, message)) continue;
-    while (cards[0]?.at < message.createdAt) card(cards.shift());
+    while (cards[0]?.at <= message.createdAt) card(cards.shift()); // of the same moment, the card first: my words say what I want instead of it
     // Where the new ones begin is said only when they fill more than the screen, so that I stand at it (see showNew).
     if (message.id === app.newFrom) {
       output.push(`<p class="moment${app.newShown ? '' : ' sr-only'}" id="new-line">${t('New messages from here')}</p>`);
@@ -1531,7 +1536,8 @@ function syncTab(looked) {
   // A card further up than what is drawn is out of view as well.
   const o = off ? c?.outcomes.find((v) => v.id === off) : c && waitingOnMe(c).findLast((v) => cardIndex(c, v.id) < app.drawn?.from);
   if (c?.news) app.news = c.news;
-  const news = c && tidings(c).find((v) => v.id === app.news && !reminded(v) && v.doneBy !== app.data.currentUserId), card = news && elements.messageFlow.querySelector(`[data-card="${CSS.escape(news.id)}"]`)?.getBoundingClientRect();
+  const news = c && tidings(c).find((v) => v.id === app.news && !reminded(v) && v.doneBy !== app.data.currentUserId), cardOf = (v) => (goesOnIn(c, v) ?? v).id;
+  const card = news && elements.messageFlow.querySelector(`[data-card="${CSS.escape(cardOf(news))}"]`)?.getBoundingClientRect();
   const seen = card && card.bottom > box.top && card.top < box.bottom;
   if (looked && seen) app.news = null;
   // At the end, with the line drawn where the new ones begin: all of them have been on the screen.
@@ -1539,7 +1545,7 @@ function syncTab(looked) {
   const said = o || (!seen && news), behind = !said && c && app.catchup?.conversationId === c.id && !app.catchup.seen && assistAgent(c);
   tab.hidden = !said && !behind;
   if (tab.hidden) return;
-  tab.dataset.outcomeId = said?.id ?? '';
+  tab.dataset.outcomeId = said ? cardOf(said) : '';
   tab.textContent = o ? waitingTitle(waitingOnMe(c).length) : said ? newsLine(said) : t('Catch up on {count} new', { count: app.catchup.count });
 }
 
@@ -1921,7 +1927,8 @@ const endsSoon = (n) => Boolean(n.deadline) && Date.parse(n.deadline) - Date.now
 
 function followClock() {
   const now = [new Date().toDateString(), new Date().getTimezoneOffset(), ...app.data.conversations.flatMap((c) => [...c.outcomes.filter(whenOf), ...c.negotiations.filter(endsSoon)].map((v) => v.id)),
-    ...app.data.messages.filter((m) => m.held).flatMap((m) => [0, 864e5].filter((ms) => Date.parse((m.held.proposes ?? m.held).due) < Date.now() - ms).map((ms) => m.id + ms))].join(); // see heldBack
+    ...app.data.messages.filter((m) => m.held).flatMap((m) => [0, 864e5].filter((ms) => Date.parse((m.held.proposes ?? m.held).due) < Date.now() - ms).map((ms) => m.id + ms)), // see heldBack
+    ...ownedAgents().filter(toSay).map((a) => a.uid)].join();
   if (app.clock && app.clock !== now) renderAll();
   app.clock = now;
 }
@@ -2117,7 +2124,7 @@ function connectEvents() {
       if (!element('mention-picker').hidden) renderMentionPicker();
       takeDraft(draftBefore);
       followMessages();
-      // A new message brings the chat to its end for whoever is at it, or wrote it. Whoever reads further up stays there, and
+      // Whoever is at the end stays there, also when a card grows or comes; a new message brings whoever is near it, or wrote it. Whoever reads further up stays there, and
       // the button that leads to the latest message says how many arrived (agents' turns fold into a card, and
       // what I hand to my agent or a call asks of it is drawn nowhere, so they do not count).
       const fresh = newCount > oldCount ? conversationMessages(app.activeConversationId).slice(oldCount)
@@ -2321,7 +2328,7 @@ function openDialog(markup, again = null) {
   // A dialog opened from a menu goes back to the menu's button on close; the menu item is gone by then.
   if (!elements.dialog.open) app.dialogOpener = elements.menu.contains(document.activeElement) ? app.menuAnchor : document.activeElement;
   const was = elements.dialogContent.querySelector('h2')?.textContent, picked = elements.dialogContent.querySelector('.member-picker')?.scrollTop;
-  const controls = () => [...elements.dialog.querySelectorAll('button, input, select, textarea, a[href]')], focused = document.activeElement, at = controls().indexOf(focused);
+  const controls = () => [...elements.dialog.querySelectorAll('button, input, select, textarea, a[href], summary')], focused = document.activeElement, at = controls().indexOf(focused);
   const thing = (el) => Object.entries(el?.dataset ?? {}).filter(([name]) => name !== 'undo' && !name.endsWith('Action')).join(); // what a control acts on, not what it does
   elements.dialogContent.innerHTML = `<div class="dialog-content">${markup}</div>`;
   const title = elements.dialogContent.querySelector('h2');
@@ -2560,7 +2567,6 @@ function renderMe() {
     <article>${page(agent)}</article>` : '');
   for (const v of box.querySelectorAll('input, textarea')) Object.assign(v, { checked: v.defaultChecked, value: v.defaultValue }); // what I chose or wrote is what was saved
   agentsSeen();
-  if (opening) agentsLookedIn();
 }
 
 // The square in the middle of a photo, 256 pixels wide and drawn anew, so neither the rest of it nor where it was taken leaves this device.
@@ -2593,15 +2599,33 @@ function myProfile() {
     ${me.photo ? `<div class="cells"><button class="cell is-act" type="button" data-photo-away>${t('Remove photo')}</button></div>` : ''}`;
 }
 
-// When my agents last looked in moves with every request one makes, so the server does not send it along: it is asked for while it is on screen.
-const agentsLookedIn = () => !document.hidden && location.hash.startsWith('#me/agents') && api('/api/agents').then(({ agents }) => { app.agentUse = agents; renderPage(); }).catch(() => {});
+// When one of my agents was last here (`at`: null for never, undefined until the server has said so) and where it lives, for whatever
+// shows that it waits for one. That time moves with every request an agent makes, so the server does not send it along: it is asked for
+// at once and then every minute, as long as what is drawn again with the answer asks here once more.
+function lastHere(uid) {
+  app.hereTimer ??= setTimeout(askHere, (app.hereAsked ?? 0) + 60_000 - Date.now());
+  return { at: app.agentUse?.find((v) => v.uid === uid)?.lookedAt, home: OVER_THERE[uid.split('/')[1]]?.home };
+}
+async function askHere() {
+  if (document.hidden) return; // it is asked once I am back
+  app.hereAsked = Date.now();
+  app.agentUse = await api('/api/agents').then((r) => r.agents, () => app.agentUse);
+  app.hereTimer = null;
+  renderAll();
+}
+// Not waiting for the minute: I am back, or the sheet has just seen one look in.
+function askHereNow() {
+  if (document.hidden || !app.hereTimer) return;
+  clearTimeout(app.hereTimer);
+  askHere();
+}
 
 // None of them sits here waiting, so none is ever "online": what counts is what acts as it, and when that last looked in.
 function agentState(a) {
   if (a.demo) return t('A stand-in that follows a script');
   if (!reachable(a)) return t('Disconnected');
-  const use = app.agentUse?.find((v) => v.uid === a.uid);
-  return [...a.connections.map((c) => c.name), use && (use.lookedAt ? t('looked in {ago}', { ago: agoText(use.lookedAt) }) : t('has not looked in yet'))].filter(Boolean).join(' · ');
+  const { at } = lastHere(a.uid);
+  return [...a.connections.map((c) => c.name), at !== undefined && (at ? t('looked in {ago}', { ago: agoText(at) }) : t('has not looked in yet'))].filter(Boolean).join(' · ');
 }
 
 function myAgents(a) {
@@ -2609,10 +2633,9 @@ function myAgents(a) {
   if (!mine.length) return connect('Connect my agent');
   if (!a) return `<div class="cells">${mine.map((v) => `<a class="cell" href="#me/agents/${encodeURIComponent(v.uid)}">${icon('agent')}${cell(escapeHtml(agentLabel(v.uid)), escapeHtml(agentState(v)))}</a>`).join('')}</div>${connect('Connect another agent')}`;
   const uid = escapeHtml(a.uid), name = agentLabel(a.uid), said = agentActivity().filter((m) => m.senderId === a.uid).slice(0, 20);
-  // An app can be disconnected and come back as the same agent; where a token or the demo's script acts as it, the agent itself has to go.
   const act = (action, label, look) => `<button class="${look}" type="button" data-agent-action="${action}" data-agent-uid="${uid}">${t(label)}</button>`;
   return `<div class="cells"><div class="cell">${icon('agent')}${cell(escapeHtml(name), escapeHtml(agentState(a)))}
-      ${reachable(a) ? act(a.connections.length ? 'disconnect' : 'revoke', 'Disconnect', 'text-button') : `<button class="text-button" type="button" data-connect>${t('Connect again')}</button>`}</div></div>
+      ${reachable(a) ? act(ends(a), 'Disconnect', 'text-button') : `<button class="text-button" type="button" data-connect>${t('Connect again')}</button>`}</div></div>
     <div class="cells">${toggle(`data-delegate="${uid}"`, 'May answer while I am away', app.data.delegate === a.uid)}</div>
     <p class="cells-note">${escapeHtml(t('When Weyuna is not open and someone asks you, {name} answers first, marked AI. Anything to agree to waits for you.', { name }))}</p>
     ${a.connections.length ? `<p class="cells-note">${t('It looks in every now and then, so its answers take a while.')}</p>` : ''}
@@ -2680,19 +2703,24 @@ async function openInvite(c = null) {
 
 // --- My agent comes in from the app it lives in: one sheet with the three that can, and nothing to choose or to type here
 // (docs/CONNECT.md). The tap on a row is the yes, so what that means stands above them. The shortest way comes first. `missed`: what
-// the row says to someone who is back without it; `paste`: what they need to have copied over there; `then`: the sentence that is left to
-// say once it is in, to the one that nothing starts by itself. `home` opens it.
+// the row says to someone who is back without it; `paste`: what they need to have copied over there. `home` opens it. `app` and `taps`:
+// what the demo's stand-in stands for.
 const OVER_THERE = {
   duet: { where: 'in Claude, on a paid plan; two more taps over there', steps: 'In Claude tap Add, then Connect. This changes by itself once it is in.',
-    missed: 'Not connected yet. It takes the tap on Connect in Claude.', home: 'https://claude.ai/duet',
-    then: 'Look in on Weyuna and do what waits for you there. From now on look in every hour by yourself. You need not ask me before you write there; whatever is to be settled, I am asked there.' },
-  muse: { where: 'by Meta, free; paste one sentence over there', steps: 'Copied, just paste it to {agent}', home: 'https://muse.ai/',
+    missed: 'Not connected yet. It takes the tap on Connect in Claude.', home: 'https://claude.ai/duet', app: 'Claude', taps: ['Add', 'Connect'] },
+  muse: { where: 'by Meta, free; paste one sentence over there', steps: 'Copied, just paste it to {agent}', home: 'https://muse.ai/', app: 'Muse', taps: ['Paste', 'Send', 'Connect'],
     missed: 'Send Muse the sentence that is copied, then tap Connect on its card. This changes by itself once it is in.',
     paste: 'Please connect Weyuna, the app I chat with my friends in. Make a custom connector for this address (MCP, sign-in with OAuth): {address} Once it is in, look at what is waiting for you there and tell me there. After that, look in by yourself every hour.' },
   dots: { where: 'in ChatGPT, on a paid plan; a small form over there, and a personal plan may let it read, but not write yet', home: 'https://chatgpt.com/',
+    app: 'ChatGPT', taps: ['+', 'Add custom MCP server', 'Name: Weyuna', 'Paste', 'OAuth', 'Accept the warning', 'Create'],
     steps: "On ChatGPT's Plugins page: tap +, choose Add custom MCP server, name it Weyuna, paste the address, sign in with OAuth, accept the warning, Create. This changes by itself once it is in.", paste: '{address}' },
 };
-const isIn = (name) => ownedAgents().some((a) => a.uid === `${app.data.currentUserId}/${name}` && a.connections.length);
+const isIn = (name) => ownedAgents().find((a) => a.uid === `${app.data.currentUserId}/${name}` && reachable(a));
+// In does not mean yet that it works: that is known once it has looked in here. Connecting Duet starts nothing, so it has to be told to,
+// over there, with this sentence. The other two were asked to come, or may be woken: they have a minute before it is offered for them too.
+const LOOK_IN = 'Look in on Weyuna and do what waits for you there. From now on look in every hour by yourself. You need not ask me before you write there; whatever is to be settled, I am asked there.';
+const notYetHere = (a) => a.connections.some((c) => !c.looked);
+const toSay = (a) => notYetHere(a) && (a.uid.endsWith('/duet') || a.connections.every((c) => Date.parse(c.since) < serverNow() - 60_000));
 // When each app that acts as one of my agents came in, the newest last. Renewing its access changes nothing here.
 const cameIn = () => ownedAgents().flatMap(({ uid, connections }) => connections.map(({ since }) => ({ uid, since }))).sort((a, b) => a.since.localeCompare(b.since));
 const atConnect = () => elements.dialog.open && app.dialogAgain === connectSheet;
@@ -2703,7 +2731,7 @@ async function openConnect(fromChat = false) {
   const at = whereIAm(), made = await safely(() => api('/api/connect', { method: 'POST' }));
   if (!made || at !== whereIAm()) return;
   clearTimeout(app.connect?.renewal);
-  app.connect = { fromChat, before: Object.keys(OVER_THERE).filter(isIn) };
+  app.connect = { fromChat, before: Object.keys(OVER_THERE).filter((name) => isIn(name) && !notYetHere(isIn(name))) };
   keepWays(made);
   connectSheet();
 }
@@ -2721,43 +2749,67 @@ async function renewWays() {
 }
 
 function connectSheet() {
-  const sheet = app.connect, { agents, reachable } = sheet, names = Object.keys(OVER_THERE), now = names.filter(isIn), was = sheet.now ?? now;
-  const turned = names.filter((name) => now.includes(name) !== was.includes(name));
+  const sheet = app.connect, { agents, standIn } = sheet, opens = standIn || sheet.reachable, names = Object.keys(OVER_THERE);
+  const stands = (a) => (toSay(a) ? '{agent} is in, one sentence to go' : notYetHere(a) ? '{agent} is in, it still has to look in once' : a.demo ? '{agent} is ready (a stand-in)' : '{agent} is ready');
+  const now = Object.fromEntries(names.map((name) => [name, isIn(name) && t(stands(isIn(name)), { agent: name })]));
+  const was = sheet.now ?? now, turned = names.filter((name) => now[name] !== was[name]);
   sheet.now = now;
-  if (turned.length) renewWays(); // what came in has used its address up
+  if (turned.length) { renewWays(); askHereNow(); } // what came in has used its address up; the page behind says when one was last here
   if (turned.includes(sheet.tapped)) sheet.tapped = null;
-  for (const name of turned) if (now.includes(name)) say(t('{agent} is connected', { agent: name }));
+  for (const name of turned) if (now[name]) say(now[name]);
   openDialog(`<h2>${t('Connect my agent')}</h2>
-    <p class="dialog-subtitle">${t(reachable ? 'An agent is your own AI assistant. It can find times and ask around for you. It sees only the chats you let it see, what it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in.'
+    <p class="dialog-subtitle">${t(opens ? 'An agent is your own AI assistant. It can find times and ask around for you. It sees only the chats you let it see, what it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in.'
       : "This Weyuna runs on somebody's own computer, and they cannot open it from outside. Just chat for now; an agent can come later.")}</p>
     ${names.map((name) => {
-      const { where, steps, missed = steps, home, paste, then } = OVER_THERE[name], uid = `${app.data.currentUserId}/${name}`;
-      const tapped = sheet.tapped === name, { link } = agents.find((v) => v.name === name);
+      const { where, steps, missed = steps, home, paste } = OVER_THERE[name], a = isIn(name);
+      const tapped = sheet.tapped === name, link = agents.find((v) => v.name === name)?.link;
       const copy = (head, line, more = '') => `<span class="setting-copy"><strong>${head}</strong>${line && `<small>${line}</small>`}${more}</span>`;
-      const opens = (href, label) => `<a class="soft-button small" href="${escapeHtml(href)}" target="_blank" rel="noopener" data-way="${name}">${label}</a>`;
-      // What is left to say is offered for an hour: whether it was said, only its own app knows.
-      const left = then && cameIn().some((v) => v.uid === uid && Date.parse(v.since) > serverNow() - 3_600_000);
-      if (now.includes(name)) return `<div class="setting-row">${copy(t('{agent} is connected', { agent: name }), left ? t(tapped ? 'Copied, just paste it to {agent}'
-        : 'One sentence to go: open {agent}, paste, send. It comes at once, and the sentence asks it to look in every hour from then on.', { agent: name }) : '', left ? opens(home, t('Open {agent}', { agent: name })) : '')}
-        <button class="text-button" type="button" data-agent-action="disconnect" data-agent-uid="${escapeHtml(uid)}" data-sure>${t('Disconnect')}</button></div>`;
+      const leaves = (look, href, inner) => (standIn ? `<button class="${look}" type="button" data-way="${name}" data-way-action="leave">${inner}</button>`
+        : `<a class="${look}" href="${escapeHtml(href)}" target="_blank" rel="noopener" data-way="${name}" data-way-action="leave">${inner}</a>`);
+      const left = a && toSay(a), ready = a && !notYetHere(a) && !sheet.before.includes(name); // since this sheet is open
+      if (a) return `<div class="setting-row">${copy(now[name], left ? t(tapped ? 'Copied, just paste it to {agent}'
+        : 'Open {agent}, paste, send. It comes at once, and the sentence asks it to look in every hour from then on.', { agent: name })
+          : ready ? t('Off to bed, or asked three times already? Tap AI beside the message box and let it carry on') : '',
+        left ? leaves('soft-button small', home, t('Open {agent}', { agent: name }))
+          : ready && a.demo ? `<small>${t('I am a stand-in and follow a script. Once yours is connected, it speaks here itself.', { agent: name })}</small>` : '')}
+        <button class="text-button" type="button" data-agent-action="${ends(a)}" data-agent-uid="${escapeHtml(a.uid)}" ${ends(a) === 'revoke' ? '' : 'data-sure'}>${t('Disconnect')}</button></div>`;
       const title = name[0].toUpperCase() + name.slice(1);
-      if (!reachable) return `<div class="setting-row is-off">${copy(title, t(where))}</div>`;
+      if (!opens) return `<div class="setting-row is-off">${copy(title, t(where))}</div>`;
       if (name === 'dots' && ['ios', 'android'].includes(platform)) return `<div class="setting-row">${copy(title, t('ChatGPT can only be connected on a computer. Open Weyuna there and tap Dots.'))}</div>`;
-      if (tapped) return `<div class="setting-row">${copy(title, t(sheet.back ? missed : steps, { agent: name }), opens(link, t(name === 'dots' ? 'Copy the address, open ChatGPT' : 'Open it again'))
+      if (tapped) return `<div class="setting-row">${copy(title, t(sheet.back ? missed : steps, { agent: name }), leaves('soft-button small', link, t(name === 'dots' ? 'Copy the address, open ChatGPT' : 'Open it again'))
         + (paste ? `<small>${t('Like a login code: it works once, and is for nobody else')}</small>` : '')
         + (sheet.back && name !== 'muse' ? `<small>${t('Your plan or country does not allow it? Try another one; Muse is free.')}</small>` : ''))}</div>`;
       // Nobody could guess the form in ChatGPT, so this one shows the steps before it leaves.
       if (name === 'dots') return `<button class="setting-row" type="button" data-way="dots">${copy(title, t(where))}</button>`;
-      return `<a class="setting-row" href="${escapeHtml(link)}" target="_blank" rel="noopener" data-way="${name}">${copy(title, t(where))}</a>`;
+      return leaves('setting-row', link, copy(title, t(where)));
     }).join('')}`, connectSheet);
 }
 
 // The link goes on by itself to the app it names, and what has to be pasted there is copied in the same moment, before that page takes the focus.
 function takeWay(name, leaves) {
-  const { address } = app.connect.agents.find((v) => v.name === name), paste = OVER_THERE[name][isIn(name) ? 'then' : 'paste'];
+  if (leaves && app.connect.standIn) return openStandIn(name);
+  const address = app.connect.agents.find((v) => v.name === name)?.address, paste = isIn(name) ? LOOK_IN : OVER_THERE[name].paste;
   if (leaves && paste) copyText(t(paste, { address }), true).catch(() => showToast('Could not copy', 'error'));
   Object.assign(app.connect, { tapped: name, leaves, back: false });
   setTimeout(followDialog); // the link has to stand until this tap has opened it
+}
+
+// The demo can let nobody's own agent in. There a tap opens this in place of the app it names: a page of ours that looks like none of
+// theirs, with as many taps as it takes over there. After the last one an agent is in that follows the demo's script.
+function openStandIn(name, done = 0) {
+  const { app: there, taps } = OVER_THERE[name];
+  if (done === taps.length) return void safely(async () => {
+    const at = whereIAm();
+    await api('/api/demo/agent', { method: 'POST', body: { name } });
+    await refresh();
+    if (at === whereIAm()) connectSheet();
+  });
+  openDialog(`<h2>${t('Demo: this would open {app}', { app: there })}</h2>
+    <p class="dialog-subtitle">${t('{n} taps over there:', { n: taps.length })}</p>
+    <div class="stand-in">${taps.map((tap, i) => `<button class="primary-button" type="button" data-stand-in="${name}" data-done="${i + 1}" ${i === done ? '' : 'disabled'}>${i < done ? icon('check') : i + 1}<span>${t(tap)}</span></button>`).join('')}</div>
+    <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="close">${t('Back')}</button></div>`);
+  app.askedOn = connectSheet;
+  elements.dialogContent.querySelector('.stand-in :enabled').focus();
 }
 
 // Back from over there. An address may have ended meanwhile, with its time or with the server, and would lead to the same closed
@@ -2908,6 +2960,7 @@ const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-stall', title: 'A time for three', body: 'Open {chat}, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap {yes}.' },
   { as: 'mia', chat: 'chat-ava', title: 'A friend asks you', body: '{ava} wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it.' },
   { as: 'mia', chat: 'chat-leo', title: 'While you slept', body: 'Last night {leo} asked about the price list and dots answered for you. If it was wrong, tap it, then {more}, and take it back.' },
+  { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. Open {chat}, tap AI beside the message box, then Duet. In real use that opens Claude; here a stand-in comes in.' },
 ];
 
 // The other loopback name has its own cookies, so a second window can be signed in as someone else.
@@ -3337,6 +3390,8 @@ function calledWhileWriting({ isComposing }) {
 // My agent answers only while something is connected as it: a client, its token, or the demo's script.
 const gone = (uid) => { const a = app.data.agents.find((v) => v.uid === uid); return a && !a.online && !a.demo; };
 const reachable = (a) => a.demo || a.hasToken || a.connections.length > 0;
+// An app, or the script in the demo, can be disconnected and come back as the same agent. Where a token acts as it, the agent itself has to go.
+const ends = (a) => (a.connections.length || a.demo ? 'disconnect' : 'revoke');
 function ownedAgents() { return app.data.agents.filter((a) => a.ownerUid === app.data.currentUserId && !a.revoked); }
 
 // Every agent that reads this chat, since when and by whose leave, and mine that could: what the sign in the head stands for. A
@@ -3398,7 +3453,7 @@ async function applyAgentAction(body) {
   const at = whereIAm();
   await api('/api/agents', { method: 'POST', body });
   await refresh();
-  if (body.action === 'disconnect' && !reachable(app.data.agents.find((a) => a.uid === body.uid))) showToast('Disconnected. It sees nothing now and cannot write');
+  if (body.action === 'disconnect' && !reachable(app.data.agents.find((a) => a.uid === body.uid))) showToast('Disconnected. It sees nothing now and cannot write. Your chats are all still here; connect it again whenever you like');
   if (at === whereIAm() && !atConnect()) closeDialog(); // the sheet follows by itself
 }
 
@@ -4070,7 +4125,7 @@ function bindStaticEvents() {
   });
   window.addEventListener('pagehide', () => app.call?.id && navigator.sendBeacon(`/api/calls/${encodeURIComponent(app.call.id)}/end?page=${PAGE}`)); // closed or loaded again: the others need not wait
   matchMedia('(max-width: 820px)').addEventListener('change', () => { layersFollow(); backAtChat(); }); // a phone turned on its side shows the chat beside its details
-  document.addEventListener('visibilitychange', () => { backAtChat(); agentsSeen(); backAtConnect(); });
+  document.addEventListener('visibilitychange', () => { backAtChat(); agentsSeen(); backAtConnect(); askHereNow(); });
   window.addEventListener('popstate', onPopState);
   element('contact-search').addEventListener('input', renderDirectory);
   element('contacts-page').addEventListener('click', (event) => {
@@ -4457,7 +4512,9 @@ function bindStaticEvents() {
     if (other) openNotMe(other.dataset.notMe);
     if (told || other) return toldOf(app.arrived);
     const way = event.target.closest('[data-way]');
-    if (way) return takeWay(way.dataset.way, way.matches('a'));
+    if (way) return takeWay(way.dataset.way, 'wayAction' in way.dataset);
+    const next = event.target.closest('[data-stand-in]');
+    if (next) return openStandIn(next.dataset.standIn, Number(next.dataset.done));
     const ends = event.target.closest('[data-end-reading]');
     if (ends) return void setAccess(ends.closest('[data-chat]').dataset.chat, { remove: [ends.dataset.endReading] });
     const letIn = event.target.closest('[data-let-in]')?.dataset.letIn;
@@ -4494,12 +4551,6 @@ function bindStaticEvents() {
     const others = off && outcomeById(off)[1].required.filter((uid) => uid !== app.data.currentUserId);
     if (off) return ask(t('Call it off?'), [escapeHtml(t(others.length > 1 ? '{names} will see it, and it no longer counts.' : '{name} will see it, and it no longer counts.', { name: peopleIn(others), names: peopleIn(others) }))],
       t('Call it off'), `data-outcome-action="cancel" data-outcome-id="${escapeHtml(off)}"`, 'Keep it');
-    const fill = event.target.closest('[data-fill]');
-    if (fill) {
-      const box = fill.form.elements.text;
-      box.value = fill.textContent;
-      return box.focus();
-    }
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
     const copy = event.target.closest('[data-copy]');
@@ -4810,7 +4861,6 @@ async function begin(opened) {
     else backAtChat();
     followClock();
     setInterval(followClock, 30_000);
-    setInterval(agentsLookedIn, 60_000);
     sessionStorage.removeItem('weyuna.ended'); // not before: signing in by hand comes first, and loads the page again
     if (ended === 'file') showToast('That file expired. Choose it again.', 'error');
     if (invite) { taken(); acceptInvite(invite); }

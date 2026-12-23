@@ -6,7 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server.js';
-import { actor, agentSend, concludeNegotiation } from '../src/agents.js';
+import { actor, agentSend, concludeNegotiation, turnIn } from '../src/agents.js';
 import { meetFriends, seed } from '../src/demo.js';
 import { Store } from '../src/store.js';
 import { mentionsIn } from '../public/chat-view.js';
@@ -109,13 +109,28 @@ test('about the stall the scene goes on as it was written where a real agent nam
 });
 
 test('a friend says no to a day that does not suit them, and what would', async () => {
-  const { store, as, chat, lastOf } = await friends(), propose = (text, more) => as('mia', () => store.proposeOutcome('chat-ava', { kind: 'plan', text, sourceId: 'a5', required: ['ava', 'mia'], ...more }));
+  const { store, s, as, chat, lastOf, duet, speak, letIn } = await friends(), propose = (text, more) => as('mia', () => store.proposeOutcome('chat-ava', { kind: 'plan', text, sourceId: 'a5', required: ['ava', 'mia'], ...more }));
   const answered = async (text, more) => { const { id } = await propose(text, more), o = chat('chat-ava').outcomes.find((v) => v.id === id); await until(text, () => o.status === 'declined' || o.confirmedBy.includes('ava')); return o.status; };
   assert.equal(await answered('周四 15:00 看贴纸'), 'declined');
   await until('what would suit her', () => lastOf('chat-ava', 'ava') === '那天不行 周五上午可以吗');
   assert.equal(await answered('周五 10:00 看贴纸'), 'agreed'); // Mia proposed it herself, so hers was the other yes
   assert.equal(await answered('周四下午或周五上午看贴纸'), 'agreed');
   assert.equal(await answered('在小雅家看贴纸'), 'agreed');
+  // What Mia's agent settled with two others and does not suit Leo: his agent begins again, and hers writes the new result.
+  await letIn('chat-stall');
+  await as('mia', () => store.giveGoal('chat-stall', { agentUid: 'mia/duet', messageId: 's8', text: '周日晚上可以' }));
+  const talk = chat('chat-stall').negotiations[0], turns = () => s.messages.filter((m) => m.negotiationId === talk.id && !m.privateTo).map((m) => m.text);
+  await until('Sora joins', () => talk.parties.length === 3);
+  await speak('chat-stall', { negotiationId: talk.id, text: '米粒周日晚上可以。' });
+  await until('both have spoken', () => turns().length === 3);
+  await concludeNegotiation(store, duet, 'chat-stall', talk.id, { kind: 'plan', summary: '周二 20:00 在阿乐家试摆一次' });
+  await until('it is the turn of Mia\'s', () => turnIn(s, talk) === 'mia/duet');
+  await speak('chat-stall', { negotiationId: talk.id, text: '米粒周三六点可以。' });
+  await until('all have spoken again', () => turnIn(s, talk) === 'mia/duet' && turns().length > 6);
+  assert.deepEqual(turns().slice(3), ['阿乐说：“周二我不行 周三晚上呢”。', '米粒周三六点可以。', '苏苏也行。', '阿乐可以，就这么定吧。']);
+  await concludeNegotiation(store, duet, 'chat-stall', talk.id, { kind: 'plan', summary: '周三 18:00 在阿乐家试摆一次' });
+  const again = await until('both say yes', () => chat('chat-stall').outcomes.find((o) => o.text.startsWith('周三') && o.confirmedBy.length === 2));
+  assert.deepEqual([again.replaces, again.status], [chat('chat-stall').outcomes[0].id, 'proposed']);
 });
 
 test('once a day, at an hour of the day that nobody announces, one of them starts something, and has something to say about it', async () => {

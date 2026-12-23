@@ -36,6 +36,7 @@ iframe{display:block;width:100%;height:100%;border:0;background:var(--raised)}
 .again{justify-self:start;min-height:44px;padding:0;color:var(--soft);font-size:14px;text-decoration:underline;text-underline-offset:3px}
 @media(max-height:760px){.about{gap:14px}h1{font-size:28px}ol{gap:10px}}
 .stage{display:flex;gap:28px;justify-content:center}
+@media(min-width:701px){:root:not([data-show=desk]) .stage{position:sticky;top:16px;bottom:16px}} /* the phones stay whole on the screen beside a longer list */
 .device{display:grid;gap:10px;justify-items:center}
 .device h2{color:var(--soft);font-weight:400;font-size:14px}
 .phone{height:clamp(440px,100dvh - 66px,812px);padding:9px;border-radius:46px;background:var(--body);width:408px;max-width:100%}
@@ -88,7 +89,7 @@ textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius
       <button type="button" data-choose="ava" aria-pressed="false">小雅</button>
       <button type="button" data-choose="desk" aria-pressed="false">电脑</button>
     </div>
-    <h2>先试这三步</h2>
+    <h2>先试这几步</h2>
     <!--STEPS-->
     <p class="soft">你写的只留在这个页面里。这里不能通话、录音、邀请朋友和收通知。头像和聊天里的照片是 Flickr 上的真照片（CC BY 2.0，裁剪过），作者：<!--AUTHORS-->。</p>
     <button type="button" class="who" id="who" hidden aria-haspopup="dialog">让 Claude 来答</button>
@@ -103,7 +104,7 @@ textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius
 </main>
 <dialog id="sheet"><form method="dialog">
   <p>你是米粒。你有一个 AI 助手，在这里叫 Agent，它名叫 dots。阿乐和苏苏也各有一个，小雅没有。他们都是编出来的，照着稿子说话。</p>
-  <h2>先试这三步</h2>
+  <h2>先试这几步</h2>
   <!--STEPS-->
   <div class="row"><button class="quiet" data-again>从头再来</button><button class="go">知道了</button></div>
   <p class="soft">你写的只留在这个页面里。这里不能通话、录音、邀请朋友和收通知。头像和聊天里的照片是 Flickr 上的真照片（CC BY 2.0，裁剪过），作者：<!--AUTHORS-->。</p>
