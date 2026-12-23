@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, dueOf, isHome, joined, mayRead, negotiationOf, noOneBack, outcomesFor, ownerOf, ownersOf, recordChange, requestJoin, handedOn, sentBack, takesPart, tierOf, tokenEnded, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, dueOf, isHome, joined, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, recordChange, requestJoin, handedOn, sentBack, takesPart, tierOf, tokenEnded, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -1305,7 +1305,7 @@ export class Store {
 
   // A goal: I wake one of my agents and say what it should get done, about a message here or none. Only that agent and I read it.
   // What it can do alone it answers in private. On what a person wrote it may also ask them in the chat (`with`), whether or not
-  // they have an agent; with an agent that wrote the message it talks, since that one's owner put it to work on this.
+  // they have an agent; with an agent that wrote the message it talks, at once if that one's owner put it to work on this.
   async giveGoal(id, input) {
     const c = this.getConversation(id), s = this.state, me = this.viewer, a = s.agents.find((v) => v.uid === input.agentUid && v.ownerUid === me);
     if (!a || !accessible(c, a)) throw new HttpError(400, 'Choose one of your agents that is open in this chat');
@@ -1321,7 +1321,7 @@ export class Store {
         (theirs && (keptAway(s, me, theirs, c) || this.liveTalkOn(c, topic, me)))) return this.askAgent(c, a, goal, text);
     if (!theirs) return this.askAgent(c, a, { ...goal, with: by, deadline: new Date(Date.now() + 24 * HOUR).toISOString() }, text);
     let made;
-    await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: [me, by] },
+    await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: onOwnersWord(s, topic, theirs) ? [me, by] : [me] },
       (change, n) => { made = change('message.created', () => this.request(c, a, { ...goal, negotiationId: n.id }, text)); });
     return clone(made);
   }
@@ -1333,11 +1333,10 @@ export class Store {
     if (!a || !accessible(c, a)) throw new HttpError(400, 'Choose one of your agents that is open in this chat');
     if (!ASSIST_KINDS.includes(input.kind)) throw new HttpError(400, 'kind must be catchup, explain, translate, draft or ask');
     const assist = { kind: input.kind };
-    // ask: a question in the owner's own words; voice means the answer will be read aloud, so it should be short and speakable.
+    // ask: a question in the owner's own words.
     const question = input.kind === 'ask' && typeof input.text === 'string' ? input.text.trim() : '';
     if (input.kind === 'ask') {
       if (!question || question.length > 500) throw new HttpError(400, 'text (1-500) is required');
-      if (input.voice === true) assist.voice = true;
     } else if (input.kind === 'catchup') {
       assist.since = input.since ?? Math.max(0, (c.lastSeq || 0) - 50);
       if (!Number.isSafeInteger(assist.since) || assist.since < 0 || assist.since > (c.lastSeq || 0)) throw new HttpError(400, 'Invalid since');

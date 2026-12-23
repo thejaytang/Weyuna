@@ -286,8 +286,7 @@ test('an agent\'s owner is answered in words they asked in: private requests are
   const target = (await as('ava', () => store.sendMessage('chat-mia', { text: 'Salut' }))).id, last = chat('chat-mia').lastSeq;
   assert.deepEqual((await ask({ kind: 'explain', targetId: target })).assist, { kind: 'explain', targetId: target, agentUid: 'mia/duvet' });
   assert.deepEqual((await ask({ kind: 'translate', targetId: target })).assist, { kind: 'translate', targetId: target, language: 'en', agentUid: 'mia/duvet' });
-  assert.deepEqual((await ask({ kind: 'ask', text: ' When? ', voice: 'yes' })).assist, { kind: 'ask', agentUid: 'mia/duvet' });
-  assert.deepEqual((await ask({ kind: 'ask', text: 'When?', voice: true })).assist, { kind: 'ask', voice: true, agentUid: 'mia/duvet' });
+  assert.deepEqual((await ask({ kind: 'ask', text: ' When? ' })).assist, { kind: 'ask', agentUid: 'mia/duvet' });
   assert.equal((await ask({ kind: 'catchup' })).assist.since, Math.max(0, chat('chat-mia').lastSeq - 1 - 50));
   assert.equal((await ask({ kind: 'catchup', since: last })).assist.since, last);
   for (const since of [-1, 0.5, '3', chat('chat-mia').lastSeq + 1]) await assert.rejects(ask({ kind: 'catchup', since }), refused(400), String(since));

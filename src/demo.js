@@ -394,7 +394,7 @@ function openHere(s, c, owner, visible, L) {
     cites: open.map((o) => o.sourceId).filter((id) => visible.some((m) => m.id === id)) };
 }
 
-// A question the owner asked in their own words (voice mode), answered in the question's language.
+// A question the owner asked in their own words, answered in the question's language.
 // shortcut: keyword intents only; a connected assistant answers anything.
 function askNote(s, c, request, visible, others) {
   const owner = request.privateTo, q = request.text.toLowerCase(), L = WORDS[isZh(q) ? 'zh' : 'en'], last = others.at(-1);
