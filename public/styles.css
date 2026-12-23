@@ -765,10 +765,11 @@ summary.face-row { cursor: pointer; }
 
 /* ---- Before the app: opening, signing in, joining, allowing ---- */
 
-.boot-screen { display: grid; align-content: center; justify-items: center; gap: 12px; height: 100dvh; padding: 24px; overflow-y: auto; text-align: center; }
+.boot-screen { display: grid; align-content: center; align-content: safe center; justify-items: center; gap: 12px; height: 100dvh; padding: 24px; overflow-y: auto; text-align: center; }
 .boot-screen h1 { max-width: 440px; margin-top: 4px; font-size: calc(26 * var(--px)); letter-spacing: -.02em; text-wrap: balance; }
-.boot-screen > span { max-width: 380px; color: var(--text-soft); text-wrap: balance; }
-.boot-screen small { color: var(--text-soft); font-size: var(--type-note); }
+.boot-screen > :is(span, small) { max-width: 380px; color: var(--text-soft); text-wrap: balance; }
+.boot-screen > small { font-size: var(--type-note); }
+.boot-screen > #login-error { color: var(--text); }
 .boot-spinner { width: 26px; height: 26px; margin-top: 12px; border: 3px solid var(--line-strong); border-top-color: var(--text-soft); border-radius: 50%; animation: turn 1.4s linear infinite; }
 .boot-screen > .demo-people { display: grid; width: min(340px, 100%); margin: 12px 0; }
 .demo-person { display: flex; align-items: center; min-height: 54px; padding: 0 4px; color: var(--text); text-align: left; text-decoration: none; }
@@ -776,9 +777,20 @@ summary.face-row { cursor: pointer; }
 .login-key { position: relative; }
 .login-key input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .login-key:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.join-form { display: grid; gap: 12px; width: min(340px, 100%); margin-top: 12px; text-align: left; }
+.invitation { display: grid; justify-items: center; gap: 6px; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.invitation > * { margin: 0; }
+.invitation > .avatar { --size: 72px; margin-bottom: 6px; }
+.invitation > :is(h1, h2) { min-height: 0; padding: 0; font-size: calc(20 * var(--px)); letter-spacing: 0; }
+.invitation > h1:focus-visible { outline: 0; } /* it is where a screen reader begins, nothing to tap */
+.invitation > p { max-width: 340px; color: var(--text-soft); }
+.dialog-content > .invitation { padding-top: 28px; }
+.invitation > p + p { margin-top: 8px; font-size: var(--type-note); }
+.join-form { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 16px 12px; width: min(340px, 100%); margin-top: 16px; text-align: left; }
 .join-form .form-field { margin: 0; }
-.join-form .primary-button { min-height: 48px; }
+.join-form .form-input { min-height: 48px; }
+.join-form .avatar { --size: 48px; cursor: pointer; }
+.join-form input:focus-visible + .avatar { outline: 2px solid var(--accent); outline-offset: 2px; }
+.join-form > .primary-button { grid-column: 1 / -1; min-height: 48px; }
 
 .consent-page { display: grid; place-items: center; height: auto; min-height: 100%; padding: 24px; overflow: auto; background: var(--surface); }
 .consent-card { width: min(480px, 100%); min-width: 0; padding: 28px; border-radius: var(--radius-xl); background: var(--surface-raised); box-shadow: var(--shadow-float); } /* min-width: this and the fieldset are else as wide as their content, which pushed Allow off a phone */
