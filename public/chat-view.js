@@ -72,6 +72,25 @@ export function mentionsIn(text, who) {
   return { text: words, mentions: [...mentions] };
 }
 
+// My own agent called by name at the start of what I send: the rest is for it alone. "@dots …", also without a space, as Chinese is
+// written, or "dots, …"; "dots 说周六可以" is said to friends.
+export function calledAgent(text, uids) {
+  for (const uid of uids) {
+    const name = uid.split('/')[1], call = text.match(new RegExp(`^(?:[@＠](?:${uid}|${name})(?![a-z0-9_-])|${name}\\s*(?=[,，:：]))[\\s,，:：]*`, 'i'));
+    if (call) return { uid, words: text.slice(call[0].length) };
+  }
+  return null;
+}
+
+// Whether I made `now` out of `was`: it holds it, or still begins and ends with most of it. Wiped and written anew, it does neither.
+export function madeFrom(was, now) {
+  was = was.trim();
+  let start = 0, end = 0;
+  while (start < was.length && was[start] === now[start]) start++;
+  while (end < was.length - start && was.at(-1 - end) === now.at(-1 - end)) end++;
+  return now.includes(was) || start + end >= was.length / 2;
+}
+
 // The agents that have read a message, in a chat as the snapshot gives it: what each was given there is kept as runs of message numbers.
 export const agentsWhoRead = (chat, m) => Object.entries(chat.agentReads ?? {})
   .filter(([uid, runs]) => uid !== m.senderId && runs.some(([from, to]) => from <= m.seq && m.seq <= to)).map(([uid]) => uid);
