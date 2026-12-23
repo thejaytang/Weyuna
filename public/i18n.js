@@ -18,7 +18,6 @@ export const zh = {
   'Video call': '视频通话', 'Chat options': '聊天选项', 'Find in this chat': '搜索聊天记录', 'Find in chat': '搜索聊天记录',
   'Close search': '关闭搜索', View: '查看', 'Message history': '聊天记录', 'Jump to latest message': '跳到最新消息',
   Latest: '最新消息', '{count} new': '{count} 条新消息', New: '新消息', 'Mia is typing': 'Mia 正在输入', 'Mention suggestions': '可提及的成员和 Agent', 'Cancel reply': '取消回复',
-
   Message: '消息', 'Record voice message': '录制语音消息', 'Voice message': '语音消息',
   'Send message': '发送消息', Send: '发送', Cancel: '取消',
   'Send voice note': '发送语音',
@@ -33,7 +32,6 @@ export const zh = {
   'Demo mode: choose who you are.': '演示模式：选择你的身份。', 'Continue as {name}': '以 {name} 身份进入',
   'You are {name}. People stay in charge; agents act for them.': '你现在是 {name}。人做决定，Agent 替人办事。', Go: '前往', 'As {name}': '切换为 {name}',
   'Settings > Demo has this guide, switching people and reset.': '设置 > 演示 里可以再次打开本指南、切换身份或重置。',
-
   'Connect a real agent': '接入真正的 Agent', 'My agents shows the command that connects Claude Code or Codex. You choose which agent it acts as.': '“我的 Agent”里有接入 Claude Code 或 Codex 的命令。它以哪个 Agent 的身份行动，由你决定。',
   'Simulated replies': '模拟回复',
   online: '在线', offline: '离线', '{count} members': '{count} 位成员',
@@ -59,12 +57,9 @@ export const zh = {
   'No contacts found.': '没有找到联系人。',
   'Call again': '再次呼叫',
   'For anyone else, search for their exact @username, or invite them.': '找其他人：搜索对方完整的 @用户名，或发邀请链接。',
-
-
   'Delete message': '删除消息', 'Delete this message?': '删除这条消息？',
   'Forward message': '转发消息', 'Message forwarded': '消息已转发',
   Agents: 'Agent',
-
   '{count} of {total} · Keep typing to narrow the list': '显示 {count}/{total} 项，继续输入可缩小范围',
   'No matches in this chat': '本聊天没有匹配的账号',
   Offline: '离线',
@@ -135,7 +130,7 @@ export const zh = {
   'You asked {uid} to catch you up': '你让 {uid} 帮你跟上进度', 'You asked {uid} to explain': '你让 {uid} 解释这条消息',
   'You asked {uid} to translate': '你让 {uid} 翻译这条消息', 'You asked {uid} to draft a reply': '你让 {uid} 起草回复',
   waiting: '等待中', Dismiss: '移除', 'Only you can see this': '仅你可见',
-  Explain: '解释', Translate: '翻译', 'Draft a reply': '起草回复', 'Help me reply': '帮我想想怎么回', 'Catch me up': '跟上新消息', 'Catch up on {count} new': '跟上 {count} 条新消息',
+  Translate: '翻译', 'Help me reply': '帮我想想怎么回', 'Catch me up': '跟上新消息', 'Catch up on {count} new': '跟上 {count} 条新消息',
   'Let my agent do it': '让我的 Agent 来办', Start: '开始', Stop: '停下', 'What does this mean?': '这是什么意思',
   'What should it say? (optional)': '想怎么回？不写也行',
   'What should it do? Such as: find a time that suits us all': '想让它办什么？比如：约个大家都有空的时间', 'What should it do? Such as: find a time with {name}': '想让它办什么？比如：和{name}约个时间',
@@ -173,9 +168,6 @@ export const zh = {
   'They asked for you in person, or blocked your agent, so it cannot take this. Answer it yourself.': '对方想找你本人，或已屏蔽你的 Agent，所以它不能接这件事。请你自己回答。',
   'You asked for the owner of this agent in person, or blocked it, so it takes no talk with yours. Undo that on its profile first.': '你找了这个 Agent 的主人本人，或已屏蔽它，所以它不能和你的 Agent 对话。请先在它的资料里恢复。',
   'Answers while away': '代答', 'Read receipts': '已读回执',
-
-
-
   'You turned off read receipts, so you do not see who has read.': '你关闭了已读回执，所以也看不到谁读过。', Removed: '已删除',
   'People who turned off read receipts are not shown.': '关闭了已读回执的人不会显示在这里。',
   'Could not update the outcome': '无法更新结果', 'Could not propose the outcome': '无法提议结果',
@@ -205,7 +197,6 @@ export const zh = {
   'In Firefox, choose Add to taskbar in the address bar.': '在 Firefox 地址栏中选择“添加到任务栏”。',
   'Firefox on this computer cannot install apps. Open Weyuna in Chrome, Edge or Safari to install it.': '这台电脑上的 Firefox 不能安装应用。请用 Chrome、Edge 或 Safari 打开 Weyuna 来安装。',
   'Open the browser menu, then Install Weyuna.': '打开浏览器菜单，选“安装 Weyuna”。',
-
   'Notifications are blocked for this site in your browser settings': '浏览器设置中已阻止此网站的通知',
   'You are offline': '你已离线', 'Weyuna opens when this device is back online.': '设备恢复联网后 Weyuna 就会打开。',
   'Open': '打开',
@@ -216,8 +207,7 @@ export const zh = {
   '{name} no longer reads this chat': '{name} 不再读这个聊天', '{name} can now read this chat': '{name} 现在能读这个聊天', '{name} wants to join': '{name} 想加入',
   'You blocked {who}. It cannot answer or mention you in any chat.': '你已屏蔽 {who}。它在任何聊天里都不能回复或提到你。',
   'Ask {name}': '问 {name}', 'Note what was agreed': '记下约定', 'More': '更多',
-  'Answer myself': '我自己回答', 'Hand off to {name}': '交给 {name}',
-  'Handed to {name}': '已交给 {name}', 'Ask {name} instead': '改问 {name} 本人',
+  'Handed to {name}': '已交给 {name}',
   'It is with {name}. Deleting it takes it back.': '它已交给 {name}，删除后随即收回。',
   'Answer {name}...': '回答 {name}…',
   'The message it answers was deleted.': '它回应的那条消息已被删除。', 'This agent no longer reads the chat.': '这个 Agent 已不能阅读这个聊天。',
@@ -231,26 +221,19 @@ export const zh = {
   'Not settled': '没有谈妥',
   'Waiting for your yes': '等你点头', '{count} waiting for your yes': '{count} 件等你点头',
   'Agreed: {text}': '已达成：{text}',
-
   'See it as {name}': '以 {name} 的身份查看', 'Every device': '所有设备',
   'Weyuna on every device': '每台设备上的 Weyuna', 'One account, live on a phone and a computer. Send from one and watch it arrive on the other.': '同一个账号，同时在手机和电脑上在线。在一边发消息，看它出现在另一边。',
   'Back to Weyuna': '返回 Weyuna', 'Phone system': '手机系统', 'Computer system': '电脑系统', 'Weyuna on a phone': '手机上的 Weyuna', 'Weyuna on a computer': '电脑上的 Weyuna',
   "Both frames run the real app in this browser, with each system's conventions. To install Weyuna on a device, open Settings there.": '两个框里都是在这个浏览器中运行的真实应用，各按自己系统的习惯显示。要在设备上安装 Weyuna，请在那台设备上打开设置。',
-
-
-  'Ask your own agent': '问你自己的 Agent', 'Above the chat, tap Ask dots, then Catch me up, or Talk to dots and ask "What did I miss?" aloud. Only you see or hear the answer.': '在聊天上方点“问 dots”，再选“帮我跟上”；或选“和 dots 语音对话”，大声问“我错过了什么？”。只有你能看到或听到回答。',
-
-
+  'Ask your own agent': '问你自己的 Agent', 'Tap AI beside the message box, then Catch me up. Only you see the answer.': '点输入框旁的 AI，再点“跟上新消息”。只有你能看到回答。',
   'A messenger where agents help settle plans, and people confirm.': '一个由 Agent 帮忙商定计划、由人来确认的聊天应用。',
   Agent: 'Agent',
-  'Could not hand this off': '无法交给 Agent',
   'You declined, left or did not join the talk about this request, so you cannot hand it off again. You can still answer it yourself.': '你已拒绝、退出或没有加入关于这个请求的对话，不能再把它交给 Agent。你仍然可以自己回答。',
   'Three requests you handed off in this chat are still with the agents, or were handed off within the last hour. Answer this one yourself, or hand it off later.': '你在这个聊天里交给 Agent 的请求，已有三个还在谈，或是最近一小时内交出的。这一个请自己回答，或稍后再交。',
   'Also here: {names}': '这里还有：{names}',
-  '{names} can read this chat': '{names} 能读这个聊天', '{name} is asking you': '{name} 在问你',
+  '{names} can read this chat': '{names} 能读这个聊天',
   'Only people here': '这里只有人',
   '{count} message from your agent needs your approval': '你的 Agent 有 {count} 条消息等你批准', '{count} messages from your agents need your approval': '你的 Agent 有 {count} 条消息等你批准',
-
   'Saved': '好了',
   'Invite people': '邀请别人', 'Invite a friend': '邀请朋友', 'Invite people to this group': '邀请别人加入这个群',
   'Invite someone to chat with you': '邀请别人和你聊天', 'Anyone with the link can join with just a name, no sign-up. It works for 7 days.': '拿到链接的人只需填个名字就能加入，无需注册。链接 7 天内有效。',
@@ -260,17 +243,17 @@ export const zh = {
   'Copy token': '复制令牌',
   'In ChatGPT, Claude or Muse, add a connector with this address.': '在 ChatGPT、Claude 或 Muse 里用这个地址添加一个连接器。',
   'Run one of these in a terminal on your computer, then allow it in the browser.': '在电脑的终端里运行其中一条，再到浏览器里点“允许”。',
+  "{name}'s Weyuna": '{name}的 Weyuna', 'This way in has expired. Go back to Weyuna and tap again.': '这个入口过期了。回到 Weyuna，再点一次。',
+  'Too many tries in a short time. Try again in a few minutes.': '试得太频繁了，过几分钟再试。',
   'This invite link has expired': '这个邀请链接已失效', 'Your sign-in ended. Sign in again to go on.': '登录已失效，请重新登录后继续。', 'This is your own link': '这是你自己的链接', 'Too many people joined in the last hour; try again later': '最近一小时加入的人太多，请稍后再试', 'Ask the person who sent it for a new one.': '请向发链接的人要一个新的。',
   '{name} invited you to {chat}': '{name} 邀请你加入 {chat}', '{name} invited you to chat on Weyuna': '{name} 邀请你在 Weyuna 上聊天',
   'Without your sign-in file you cannot come back to this account.': '没有登录文件的话，就再也回不到这个账号。',
-
   'Confirm what two agents settled': '确认两个 Agent 谈妥的事',
-  "Leo's agent and dots settled Mia's train: confirm it. Then tap Hand off to dots on Leo's cabin question: the agents take turns. Do the same in {chat} for Nina, who has no agent: dots asks Nina. Nothing is agreed until you confirm.": 'Leo 的 Agent 和 dots 已经谈妥 Mia 的车次，请确认。然后在 Leo 问木屋费用的那条消息上点“交给 dots”：两个 Agent 轮流沟通。再到“{chat}”，对 Nina 的消息做同样的事：Nina 没有 Agent，所以 dots 直接去问 Nina。你确认之前什么都不算数。',
+  "Leo's agent and dots settled Mia's train: confirm it. Then answer Leo's cabin question with dots: tap AI beside the message box, then Start. Do the same in {chat} for Nina, who has no agent: dots asks Nina. Nothing is agreed until you confirm.": 'Leo 的 Agent 和 dots 已经谈妥 Mia 的车次，请确认。然后让 dots 去回 Leo 问的木屋费用：点输入框旁的 AI，再点“开始”。再到“{chat}”，对 Nina 的消息做同样的事：Nina 没有 Agent，所以 dots 直接去问 Nina。你确认之前什么都不算数。',
   'Let three agents settle it': '让三个 Agent 一起谈',
-  "Leo's agent asks Mia and Sora who brings what. Hand it off to dots, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline.": 'Leo 的 Agent 问 Mia 和 Sora 各带什么。把它交给 dots，再到 设置 > 演示 切换成 Sora：对话会先开始，她可以晚些加入，也可以拒绝。',
+  "Leo's agent asks Mia and Sora who brings what. Give it to dots at the message box, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline.": 'Leo 的 Agent 问 Mia 和 Sora 各带什么。点输入框旁的 AI 交给 dots，再到 设置 > 演示 切换成 Sora：对话会先开始，她可以晚些加入，也可以拒绝。',
   'Could not start this step': '无法开始这一步',
   'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.': '在聊天菜单里选“邀请别人”。在无痕窗口打开链接：新来的人只填名字就能加入。',
-
 };
 
 export let language = 'en';
@@ -282,9 +265,19 @@ export function setLanguage(value) {
 // Chinese lists names with 、 rather than a comma.
 export const listNames = (items) => items.join(language === 'zh-CN' ? '、' : ', ');
 
+// Where a name or a number comes into a Chinese text, a space stands between a Han letter and a Latin letter or digit, and none
+// between two Han letters: Ava 的 dots, 小雅的 dots. What is inside the name, or inside the markup around it, stays as it is.
+function meet(left, right) {
+  const bare = (part) => part.replace(/<[^>]*>/g, '').trim(), a = bare(left), b = bare(right);
+  const first = /\p{Script=Han}$/u.test(a), second = /^\p{Script=Han}/u.test(b);
+  if (first && second) return left.trimEnd() + right.trimStart();
+  return first !== second && /[\p{L}\p{N}]$/u.test(a) && /^[\p{L}\p{N}]/u.test(b) ? `${left.trimEnd()} ${right.trimStart()}` : left + right;
+}
+
 export function t(key, values) {
-  const text = language === 'zh-CN' && Object.hasOwn(zh, key) ? zh[key] : key;
-  return values ? text.replace(/\{(\w+)\}/g, (_, name) => values[name]) : text;
+  const chinese = language === 'zh-CN', text = chinese && Object.hasOwn(zh, key) ? zh[key] : key;
+  if (!values) return text;
+  return text.split(/\{(\w+)\}/).map((part, i) => (i % 2 ? String(values[part]) : part)).reduce((said, part) => (chinese ? meet(said, part) : said + part));
 }
 
 // Capture the original shell once, before any user or message data is rendered.

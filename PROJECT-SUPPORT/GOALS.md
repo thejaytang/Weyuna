@@ -1,6 +1,6 @@
 # Goals: the owner's decisions of 23 December, afternoon, and what follows
 
-This wins over [CARD_AND_CHAT.md](../docs/CARD_AND_CHAT.md), [PRODUCT_PLAN.md](../docs/PRODUCT_PLAN.md) and [DESIGN.md](../docs/DESIGN.md) wherever they differ, until those are brought in line; then this page goes.
+This wins over [CARD_AND_CHAT.md](../docs/CARD_AND_CHAT.md), [PRODUCT_PLAN.md](../docs/PRODUCT_PLAN.md) and [DESIGN.md](../docs/DESIGN.md) wherever they differ, until those are brought in line; then this page goes. For words, `docs/CARD_AND_CHAT.md` and `docs/CONNECT.md` are the later ones, tried with readers: they win over the examples below.
 
 The owner, looking at the app:
 
@@ -21,7 +21,7 @@ What testing's readers changed on the board, decided the same day:
 - **The agent's sign is the letters AI in a rounded square,** no small face: twenty of twenty took the face beside the message box for the smiley. One sign everywhere: the head of a chat, the box, 我的 Agent, 看过, a profile.
 - **In one line it is 阿乐的 AI：… / Leo's AI: …** and no longer 阿乐（AI）：…: with brackets three of five thought the person may be a bot.
 - **The goal box says two things** (section 3): only the agent sees what I write, and it asks me before anything is settled. Without them nobody could tell what 开始 does.
-- **换个时间 | 可以** on a card about a time, **再商量 | 可以** on any other; a tap opens the field at once. While the card waits for me, one grey 等你点头 stands on it.
+- **换个时间 | 可以** on a card about a time, **改一下 | 可以** on any other, never 再商量; a tap opens the field at once. A tap sends nothing yet. One grey line on the card says who has said yes and for whom it waits: 阿乐、苏苏都可以，就等你点头.
 - **In a chat of two the sign stands at the right edge,** never beside the person's name: 小雅 [AI] made ten of ten wonder whether 小雅 is a robot.
 - **One question to one friend is not what a goal is for:** ten of ten would rather write it themselves. What an agent is for is finding a time for several people, collecting who brings what, chasing them. For the one question the agent helps with my own words.
 
@@ -90,10 +90,10 @@ Title: the goal, later the result. One line. At most two buttons. A fold where a
 | Working | dots 在办。*then* 问了 Ava，等 Ava 回复。*or* 在和 Leo（muse）商量。[停下] | nothing; they see its messages |
 | It needs a word from me | dots 问你：… [回答] | nothing |
 | Someone is missing | 还差 Sora。[停下] | |
-| Waiting for a yes | 等你点头。Leo 同意了。[不合适] [可以] | the same card |
+| Waiting for a yes | 阿乐、苏苏都可以，就等你点头 [换个时间, or 改一下] [可以] | the same card |
 | Agreed | 说好了。[取消约定] [发到群里] | the same card |
 | Not agreed | 没谈成，没找到大家都合适的办法。[再试一次] | only if they had been asked for a yes |
-| Nobody home (two minutes) | dots 不在线，它所在的电脑可能关了或休眠了。[停下] [等它上线] | nothing |
+| It has not come yet | 等 duet 来看，它几小时看一次 [打开 duet] *(all cases: docs/CONNECT.md, section 4)* | nothing |
 | Done, only for me | the answer itself; a draft has [用这段] | nothing |
 
 ## 7. Settings, by direction
@@ -113,7 +113,7 @@ The test: show someone a screen for two seconds. Do they say "a chat with friend
 | Office, today | Light, from now on |
 |---|---|
 | The demo's people talk about releases, keyboard tests, a prototype, a meeting room | Friends: a ski weekend, hot pot on Friday, a birthday, a stall they set up together. In Chinese they have nicknames, not Leo Martin. No channel, no work group |
-| An approval form in the chat: 计划 · 等你确认 · 拒绝 / 确认; 任务 · 负责人 · 截止 | One kind of thing: something we agree on. It looks like WeChat's 聊天记录 card: a bubble in its writer's column with a short title, two grey lines of what was said, a hairline, and under it one caption or two plain words to tap: 不合适 │ 可以. No box around boxes, no filled buttons, no label for a kind, no ring with arcs. A tap opens the rest |
+| An approval form in the chat: 计划 · 等你确认 · 拒绝 / 确认; 任务 · 负责人 · 截止 | One kind of thing: something we agree on. It looks like WeChat's 聊天记录 card: a bubble in its writer's column with a short title, two grey lines of what was said, a hairline, and under it one caption or two plain words to tap: 换个时间 │ 可以. No box around boxes, no filled buttons, no label for a kind, no ring with arcs. A tap opens the rest |
 | Indigo, and letters in circles | A fresh green of our own for what is mine and what I can tap; my bubble light green with dark text, everybody else's white, on a light grey page. Photos in rounded squares; a group's picture is made of its members' faces. Unread is a red dot with a number on the corner of the picture |
 | Semi-bold names, large bold titles, a search field with Ctrl K | Regular weight almost everywhere; a small title in the middle; hairlines; more air |
 | A chat's head with picture, name, members, call, video, search, menu, and a second line about who can read | 周末滑雪(4) in the middle, back on the left, ··· on the right. Beside the name a small sign when an agent can read here; the rest is behind ···: members as faces, search, who can read, what we agreed, mute, pin |
@@ -139,7 +139,8 @@ Ours stays ours: we take WeChat's habits, which everyone knows, not its icons, i
 What each of the three allows today, with sources: [CONNECT.md](./CONNECT.md). The words: docs/CONNECT.md (product).
 
 - **Dots (OpenAI), Duet (Claude), Muse (Meta), and no other** in the interface. No commands, no tokens, no names to choose. The API stays in the docs.
-- One sheet with three rows. A tap opens the person's own and has done beforehand whatever can be done: the address filled in (Duet) or copied (Dots, Muse). Over there they say yes, then Weyuna asks once, in one sentence with one button, and the sheet turns by itself: dots 连上了.
+- One sheet with three rows. A tap opens the person's own and has done beforehand whatever can be done: the address filled in (Duet) or copied (Dots, Muse). **The tap in Weyuna is the yes:** over there they add it, Weyuna asks nothing more, and the sheet turns by itself: duet 接上了.
+- The address made for a tap is a key until it is used: fifteen minutes, once. So the moment an agent is in, its person is told, with 断开 beside it; and where an address is copied, one short line says not to pass it on.
 - The same shortcut stands wherever their agent is needed and has not come: 打开 dots.
 - The three live in their companies' clouds and can only open an address on the internet. Until the owner decides on one, the way in is built and tried against stand-ins, and the page shows it with a stand-in that says so.
 - In the demo the friends' agents are dots, muse and duet, and no others.
