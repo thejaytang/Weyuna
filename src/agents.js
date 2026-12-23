@@ -74,7 +74,12 @@ export function upgrade(state) {
   }
   state.calls = state.calls.filter((v) => !v.endedAt);
   state.invites = (state.invites ?? []).filter((v) => !v.ask);
-  for (const p of [state.settings, ...Object.values(state.preferences ?? {})]) delete p.callBriefs;
+  for (const p of [state.settings, ...Object.values(state.preferences ?? {})]) {
+    delete p.callBriefs;
+    // Older versions wrote "10m" down for whoever had not chosen. A state that is marked says it only of those who have.
+    if (state.agentJournal && !state.talksChosen && p.agentTalks === '10m') delete p.agentTalks;
+  }
+  state.talksChosen = true;
   for (const m of state.messages) {
     delete m.savedBy;
     // The server asked agents for these around calls, which nobody saw. What they answered stays, a note as any other.

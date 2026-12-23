@@ -337,7 +337,7 @@ export class Store {
       (this.state.preferences[uid] ||= { theme: 'system', sound: true, demoReplies: true });
     settings.language ??= 'en';
     settings.readReceipts ??= true;
-    settings.agentTalks ??= '10m';
+    settings.agentTalks ??= 'ask';
     return settings;
   }
 
@@ -1170,7 +1170,7 @@ export class Store {
     const atOnce = (uid) => this.madeUp(uid) && this.demoReplies && this.setting(startedBy, 'demoReplies') !== false;
     const owners = ownersOf(this.state, parties);
     for (const uid of owners) {
-      const set = this.setting(uid, 'agentTalks') ?? '10m';
+      const set = this.setting(uid, 'agentTalks') ?? 'ask';
       // A timer is no consent from someone who never gave any: it runs only once their agent has talked with each of the others'.
       const policy = atOnce(uid) ? 'now' : byHand.has(uid) || (set === '10m' && !owners.every((v) => v === uid || this.haveTalked(uid, v))) ? 'ask' : set;
       if (approvedBy.includes(uid) || policy === 'ask') continue;

@@ -82,7 +82,7 @@ test('the first talk with someone is joined by hand, whatever the timer; once th
   Object.assign(agent('sora/kit'), { tier: 'speak' });
   chat().openAgents.push('sora/kit');
   const talk = (topic) => store.agentRequestTalk(agent('sora/kit'), chat(), { people: ['mia'], topic });
-  assert.equal(store.snapshot('mia').settings.agentTalks, '10m', 'the default');
+  assert.equal(store.snapshot('mia').settings.agentTalks, '10m');
   const before = unread('chat-trip', 'mia'), first = await talk('Who drives?');
   assert.deepEqual([first.status, first.approveAt, since(before, unread('chat-trip', 'mia'))], ['pending', {}, [1]], 'it waits for Mia, and she finds the chat unread');
   await store.expireNegotiations(Date.now() + 60 * 60_000);

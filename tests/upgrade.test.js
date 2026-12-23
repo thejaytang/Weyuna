@@ -128,11 +128,13 @@ for (const name of JOURNAL_FILES) {
   });
 
   test(`${name}: settings get their defaults, loading again changes nothing, and a save reloads as it was`, async (t) => {
-    const { store, dataFile } = await load(t, name);
-    for (const uid of ['ava', 'mia', 'leo']) {
+    const { store, dataFile, as } = await load(t, name);
+    // These versions wrote "10m" down for whoever had not chosen, so it says nothing: they answer themselves. From here on it is a choice, and stays.
+    for (const uid of ['ava', 'mia', 'leo', 'sora']) {
       const p = store.preferences(uid);
-      assert.deepEqual([p.agentTalks, p.readReceipts, p.language], ['10m', true, 'en'], uid);
+      assert.deepEqual([p.agentTalks, p.readReceipts, p.language], ['ask', true, 'en'], uid);
     }
+    await as('leo', () => store.updateSettings({ agentTalks: '10m' }));
     const again = structuredClone(store.state);
     upgrade(again);
     assert.deepEqual(again, store.state);
@@ -208,7 +210,7 @@ test('state-pre-agents.json: a file from before agents is numbered once, in time
       assert.deepEqual(readBy(c, m), c.memberIds.filter((uid) => uid !== m.senderId).sort(), m.id);
     }
   }
-  assert.equal(store.preferences('ava').agentTalks, '10m');
+  assert.equal(store.preferences('ava').agentTalks, 'ask');
   const next = await store.sendMessage('chat-mia', { text: 'Back again.' });
   assert.equal(next.seq, raw.messages.filter((m) => m.conversationId === 'chat-mia').length + 1);
 
