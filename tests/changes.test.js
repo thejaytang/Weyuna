@@ -160,11 +160,12 @@ test('a profile, a status and coming or going send whoever knows them one row an
 
   // Someone new joins the group by its link: the group gets the line, and nobody else hears of the new person.
   const { token: link } = await as('ava', () => store.createInvite('chat-trip'));
-  const { result: casey } = await step('a new person joins by a group link', () => store.acceptInvite(link, null, 'Casey Lin'), { exactly: TRIP, rows: ['caseylin'] });
+  await step('a new person joins by a group link', () => store.acceptInvite(link, null, 'Casey Lin'), { exactly: TRIP, rows: ['caseylin'] });
   // Their first device: the group, Casey included, gets the row that says they are online. Nobody gets a snapshot, the new
   // device neither: its page has just loaded.
   const controller = new AbortController();
-  await step('someone comes online', async () => { streams.set('caseylin', await connect('caseylin', casey.key, controller.signal)); }, { exactly: [], rows: ['caseylin'] });
+  const { key } = await store.newKey('caseylin');
+  await step('someone comes online', async () => { streams.set('caseylin', await connect('caseylin', key, controller.signal)); }, { exactly: [], rows: ['caseylin'] });
   const device = streams.get('caseylin');
   assert.deepEqual([device.states, device.rows.map((row) => [row.id, row.online])], [[], [['caseylin', true]]]);
   streams.delete('caseylin');

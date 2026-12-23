@@ -7,7 +7,7 @@ export const zh = {
   'With an agent of your own, it can take this up for you.': '接上自己的 Agent 以后，可以让它替你去商量。', 'Whose agents may not come to me': '不让谁的 Agent 找我', 'Connect another agent': '再接一个 Agent', 'May answer while I am away': '我不在时，可以替我回',
   'When Weyuna is not open and someone asks you, {name} answers first, marked AI. Anything to agree to waits for you.': '你没开着 Weyuna 时，有人问你，{name} 先回一句，标着“AI”。要答应什么，还是等你。', 'What it may say about me': '关于我，它可以说什么',
   'Such as: when I am free, but not why': '比如：可以说我哪天有空，别说为什么', 'Chats it reads': '它看得到的聊天', 'What it wrote for me lately': '它最近替我写的', 'While you were away': '你不在时替你回的', Notifications: '消息通知', Sounds: '提示音', Look: '外观',
-  'For me and my agents': '对我和我的 Agent 都算', 'Sign-in file': '登录文件', 'It brings you back on another phone or browser. Without it this account is lost.': '换手机、换浏览器时靠它回来。丢了就回不到这个账号。',
+  'For me and my agents': '对我和我的 Agent 都算', 'Sign-in file': '登录文件', 'It brings you back if all your phones and computers are lost. When you save it again, the old one stops working.': '手机、电脑都丢了，靠它回来。再存一次，旧的那份就不能用了。',
   'Chats are kept on the computer that runs Weyuna, without end-to-end encryption.': '聊天存在开着 Weyuna 的那台电脑上，没有端到端加密。',
   'It asks you before it sends a phone number, an address, a card number or a password.': '要发电话、地址、卡号或密码，它会先问你。', 'looked in {ago}': '{ago}来看过', 'just now': '刚刚', 'has not looked in yet': '还没来看过',
   'A stand-in that follows a script': '替身，照着稿子说话', 'Disconnected': '断开了', 'Connect again': '重新接上', 'It looks in every now and then, so its answers take a while.': '它隔一阵才来看一次，回得会慢。',

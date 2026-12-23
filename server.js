@@ -416,6 +416,7 @@ const said = async (store, message) => ({ message: store.humanMessage(await mess
 // What a signed-in person asks for.
 const PERSON_ROUTES = routes([
   ['GET', '/api/bootstrap', 200, 0, ({ store }) => ({ ...store.snapshot(), sync: { n: store.eventCount(store.viewer) } })],
+  ['POST', '/api/key', 200, 0, ({ store }) => store.newKey()],
   // Carries nothing: a device that lost its stream asks here whether it is still signed in (401 when it is not).
   ['GET', '/api/session', 204, 0, () => {}],
   ['GET', '/api/events', null, 0, ({ store, request, response, session, url }) => {
@@ -502,7 +503,7 @@ export async function createApp(options = {}) {
   const loginKeys = options.loginKeys || { ava: secret(), mia: secret() };
   if (friends) delete loginKeys.ava; // nobody signs in as someone made up
   // People who joined by invite link are people too, so simulated replies never speak for them.
-  store.humanAccounts = new Set([...Object.keys(loginKeys), ...store.state.users.filter((u) => u.keyHash).map((u) => u.id)]);
+  store.humanAccounts = new Set([...Object.keys(loginKeys), ...store.state.users.filter((u) => u.keyHash !== undefined).map((u) => u.id)]);
   const cookieName = `weyuna_${secret().slice(0, 10)}`;
   const sessions = new Map();
   const demoAutoLogin = options.demoAutoLogin || null;
@@ -511,6 +512,9 @@ export async function createApp(options = {}) {
   // Behind a proxy every request comes from 127.0.0.1, and some proxies also send Host: 127.0.0.1, so demo sign-in would be open to anyone.
   if (demo && options.publicUrl) throw new Error('Demo mode is for this computer only: do not combine it with WEYUNA_PUBLIC_URL');
   if (demo && friends) throw new Error('Demo mode opens as anybody without asking: do not combine it with --friends or its data folder');
+  // Whoever comes in stays in on that browser: it gets a cookie with a secret of its own, which outlives a restart and which no script
+  // can read. 400 days are the most a browser keeps one. Cookies do not tell ports apart, so its name says which state it belongs to.
+  const deviceCookie = () => `weyuna_in_${store.state.id}`, DEVICE_AGE = 400 * 86_400;
   const cookieFlags = `HttpOnly; SameSite=Strict; Path=/api${options.publicUrl?.startsWith('https:') ? '; Secure' : ''}`;
   // shortcut: one cap for the whole server, since behind a proxy every client has the same address; per-client limits need X-Forwarded-For.
   const joins = [], JOINS_PER_HOUR = 30;
@@ -534,12 +538,14 @@ export async function createApp(options = {}) {
     sessions.delete(id);
     for (const stream of session.streams) stream.end();
   };
+  // Of every tab there, also one whose cookie another tab has replaced since.
+  const endDevice = (device) => { for (const [id, session] of sessions) if (session.device === device) endSession(id); };
 
   // A sign-in ends 12 hours after it was last used, not in the middle of being used.
   const keep = (response, id, session) => {
     clearTimeout(session.timer);
     sessions.set(id, Object.assign(session, { usedAt: Date.now(), timer: setTimeout(() => endSession(id), 43_200_000).unref() }));
-    response.setHeader('Set-Cookie', `${cookieName}=${id}; ${cookieFlags}; Max-Age=43200`);
+    response.appendHeader('Set-Cookie', `${cookieName}=${id}; ${cookieFlags}; Max-Age=43200`);
   };
   const demoSignIn = async ({ response, signIn }, uid, lang) => {
     if (!demoPeople.includes(uid)) throw new HttpError(404, 'Not found');
@@ -564,11 +570,11 @@ export async function createApp(options = {}) {
     ['GET', '/api/demo-login', null, 0, here((given) => demoSignIn(given, given.url.searchParams.get('as') ?? demoAutoLogin, given.url.searchParams.get('lang')))],
     // A phone on the same Wi-Fi is not this computer: it signs in with the address `npm run demo:phone` prints, and nothing else of the demo is open to it.
     ...(demo && options.phoneCode ? [['GET', `/api/phone/${options.phoneCode}`, null, 0, (given) => demoSignIn(given, 'mia', /^zh/i.test(given.request.headers['accept-language'] ?? '') && 'zh-CN')]] : []),
-    ['POST', '/api/login', 200, 512, async ({ body, signIn }) => {
+    ['POST', '/api/login', 200, 512, async ({ body, comeIn }) => {
       const uid = Object.entries(loginKeys).find(([, v]) => v === body.key)?.[0] ?? store.keyOwner(body.key);
       if (!uid) throw new HttpError(401, 'Invalid local sign-in key');
       if (store.state.friends && !store.state.friends.told) await meetFriends(store, body);
-      signIn(uid);
+      await comeIn(uid);
       return { uid };
     }],
     // Invite links work before sign-in: someone new joins with just a name.
@@ -578,7 +584,7 @@ export async function createApp(options = {}) {
       return store.inviteInfo(token, uid);
     }],
     ['GET', '/api/invites/:token/photo/:file', null, 0, async ({ token, file, request, response }) => serveFile(request, response, await store.doorPhoto(token, file))],
-    ['POST', '/api/invites/:token/accept', 200, 512, async ({ token, body, who, signIn }) => {
+    ['POST', '/api/invites/:token/accept', 200, 512, async ({ token, body, who, comeIn }) => {
       const current = who() ?? null;
       if (!current) {
         while (joins.length && joins[0] < Date.now() - 3_600_000) joins.shift();
@@ -586,14 +592,16 @@ export async function createApp(options = {}) {
       }
       const joined = await store.acceptInvite(token, current, body.name);
       // Counted once the account exists, so dead links cannot use up the hour.
-      if (!current) { joins.push(Date.now()); signIn(joined.uid); }
-      return { conversationId: joined.conversationId, ...(joined.key ? { key: joined.key } : {}) };
+      if (!current) { joins.push(Date.now()); await comeIn(joined.uid); }
+      return { conversationId: joined.conversationId };
     }],
   ]);
   const SESSION_ROUTES = routes([
-    ['POST', '/api/logout', 200, 0, ({ cookie, response }) => {
+    ['POST', '/api/logout', 200, 0, async ({ cookie, known, response }) => {
+      for (const name of [cookieName, deviceCookie()]) response.appendHeader('Set-Cookie', `${name}=; ${cookieFlags}; Max-Age=0`);
       endSession(cookie);
-      response.setHeader('Set-Cookie', `${cookieName}=; ${cookieFlags}; Max-Age=0`);
+      const device = known();
+      if (device) { endDevice(device.id); await store.dropDevice(device.id); }
     }],
     ['GET', '/api/metrics', 200, 0, here(() => store.metrics())],
     // Also from the phone: it changes nothing but what the person who is signed in there has.
@@ -616,12 +624,25 @@ export async function createApp(options = {}) {
     if (request.method !== 'GET' && request.headers.origin && ![`http://${request.headers.host}`, publicOrigin].includes(request.headers.origin)) {
       throw new HttpError(403, 'Cross-origin write denied');
     }
-    const cookie = (request.headers.cookie || '').split(';').map((v) => v.trim()).find((v) => v.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
+    const cookieOf = (name) => (request.headers.cookie || '').split(';').map((v) => v.trim()).find((v) => v.startsWith(`${name}=`))?.slice(name.length + 1);
+    let cookie = cookieOf(cookieName);
     // Several tabs sign in at once after a restart: one must not end what another just got.
-    const signIn = (uid) => {
-      if (sessions.get(cookie)?.uid === uid) return;
+    const signIn = (uid, device) => {
+      const now = sessions.get(cookie);
+      if (now?.uid === uid) return void (now.device = device ?? now.device);
       endSession(cookie);
-      keep(response, secret(), { uid, streams: new Set() });
+      keep(response, cookie = secret(), { uid, device, streams: new Set() });
+    };
+    const known = () => store.deviceOf(cookieOf(deviceCookie()));
+    const stay = ({ uid, id }, key) => {
+      signIn(uid, id);
+      response.appendHeader('Set-Cookie', `${deviceCookie()}=${key}; ${cookieFlags}; Max-Age=${DEVICE_AGE}`);
+    };
+    // By a key, a link or a name of their own. Whoever was in on this browser before is not any more.
+    const comeIn = async (uid) => {
+      const before = known(), key = before?.uid === uid ? cookieOf(deviceCookie()) : secret();
+      if (before && before.uid !== uid) { endDevice(before.id); await store.dropDevice(before.id); }
+      stay(before?.uid === uid ? before : await store.addDevice(uid, key), key);
     };
     // A page says whom it was loaded for: someone else may have signed in in another tab since.
     const who = () => {
@@ -632,9 +653,13 @@ export async function createApp(options = {}) {
       }
       return uid;
     };
-    const given = { store, request, response, url, origin, demo, cookie, signIn, who, page: url.searchParams.get('page') };
+    const given = { store, request, response, url, origin, demo, signIn, comeIn, known, who, page: url.searchParams.get('page') };
     if (await answer(OPEN_ROUTES, path, given)) return;
-    const session = who() && sessions.get(cookie), signedIn = { ...given, session };
+    // What a page asks first signs it in again by that cookie, which gets another 400 days. One that was open when its sign-in ended
+    // asks for something else, is refused and loads again: that brings it the app that belongs to the server of now.
+    const back = ['/api/bootstrap', '/api/oauth/request'].includes(path) && known();
+    if (back && (who() ?? back.uid) === back.uid) stay(back, cookieOf(deviceCookie()));
+    const session = who() && sessions.get(cookie), signedIn = { ...given, cookie, session };
     if (!session) throw new HttpError(401, 'Human sign-in required');
     // Not on an upload: its answer can come after someone signed in again here, and would put this cookie back over theirs.
     if (Date.now() - session.usedAt > 3_600_000 && !path.endsWith('/files')) keep(response, cookie, session);
@@ -685,7 +710,7 @@ if (isMain) {
   const directory = resolve(process.env.WEYUNA_DATA_DIR || join(root, 'data', friends ? 'friends' : ''));
   await mkdir(directory, { recursive: true, mode: 0o700 });
   await holdFolder(directory).catch((error) => { console.error(error.message); process.exit(1); });
-  // The sign-in files stay the same from one start to the next: a restart would end every sign-in made with one for good.
+  // The sign-in files stay the same from one start to the next, so the copy somebody keeps goes on working.
   const loginKeys = Object.fromEntries(await Promise.all(['ava', 'mia'].map(async (uid) =>
     [uid, (await readFile(join(directory, `${uid}-${port}.key`), 'utf8').catch(() => '')).trim() || secret()])));
   const server = await createApp({ loginKeys, dataFile: join(directory, 'weyuna-state.json'), friends,

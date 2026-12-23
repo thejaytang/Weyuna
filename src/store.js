@@ -1744,10 +1744,9 @@ export class Store {
     return this.photoFor(this.state.users.find((u) => people.includes(u.id) && u.photo === id)?.id, id, true);
   }
 
-  // uid is the signed-in person accepting, or null for someone new: they get an account and a key that keeps this device signed in.
+  // uid is the signed-in person accepting, or null for someone new, who gets an account.
   async acceptInvite(token, uid, nameInput) {
     const { v, c } = this.invite(token), s = this.state;
-    let key = null;
     if (!uid) {
       await this.script.mark(); // made-up friends give way to someone of their name
       const name = assertText(inLine(nameInput), 'Name', 40);
@@ -1761,9 +1760,8 @@ export class Store {
       const taken = (id) => id in {} || s.users.some((u) => u.id === id || u.username === id), numbered = () => `${stem}${Math.floor(1e6 + Math.random() * 9e6)}`;
       uid = stem === base ? base : numbered();
       while (taken(uid)) uid = numbered();
-      key = secret();
       s.users.push({ id: uid, name, username: uid, bio: '', avatar: initials(name),
-        color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][s.users.length % 6], keyHash: digest(key) });
+        color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][s.users.length % 6], keyHash: null });
       this.humanAccounts.add(uid);
       // Whoever they share a chat with gets their row; so far that is nobody but themselves, and the chat they join gets more.
       this.announce(uid);
@@ -1781,8 +1779,8 @@ export class Store {
         (chat.reads ||= {})[uid] = chat.lastSeq || 0;
         return this.post({ conversationId: chat.id, senderId: uid, system: { kind: 'joined', by: v.by }, text: `${who.name} joined with ${inviter.name}'s invite link.` });
       });
-    } else if (key) await this.persist();
-    return { uid, conversationId: chat.id, key };
+    }
+    return { uid, conversationId: chat.id };
   }
 
   // Product metrics over the last 7 days: one north star (agreed outcomes per active chat) and guardrails that rise when agents
@@ -1829,9 +1827,30 @@ export class Store {
     };
   }
 
-  // The key a person who joined by invite keeps on their device.
+  // The key in the sign-in file somebody saved. Nobody has one until they save it (null: they joined by a link), and saving another
+  // ends the one before, which may be in wrong hands.
   keyOwner(key) {
     return typeof key === 'string' && key ? this.state.users.find((u) => u.keyHash && u.keyHash === digest(key))?.id ?? null : null;
+  }
+  async newKey(uid = this.viewer) {
+    const key = secret();
+    this.state.users.find((u) => u.id === uid).keyHash = digest(key);
+    await this.persist();
+    return { key };
+  }
+
+  // The browsers people are in on (server.js), each by the digest of a secret of its own, so one can be signed out without the others.
+  // shortcut: one whose data was deleted stays until it is signed out by hand; note when each was last here if people have many.
+  deviceOf(key) { return key ? this.state.devices.find((d) => d.hash === digest(key)) : undefined; }
+  async addDevice(uid, key) {
+    const device = { id: randomUUID(), uid, hash: digest(key), at: new Date().toISOString() };
+    this.state.devices.push(device);
+    await this.persist();
+    return device;
+  }
+  async dropDevice(id) {
+    this.state.devices = this.state.devices.filter((d) => d.id !== id);
+    await this.persist();
   }
 
   async updateProfile(input) {

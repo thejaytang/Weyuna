@@ -120,8 +120,7 @@ test('invite links: someone new joins a group with a name; a personal link opens
   assert.deepEqual(await (await mia(`/invites/${token}`)).json(), { conversationId: 'chat-studio' }); // a member is taken there
 
   const joined = await call(`/invites/${token}/accept`, 'POST', { name: 'Kai Lee' });
-  const { conversationId, key } = await joined.json();
-  assert.equal(conversationId, 'chat-studio');
+  assert.deepEqual(await joined.json(), { conversationId: 'chat-studio' });
   const kai = as(joined.headers.get('set-cookie').split(';')[0]);
   const mine = await state(kai);
   assert.equal(mine.currentUserId, 'kailee');
@@ -132,7 +131,9 @@ test('invite links: someone new joins a group with a name; a personal link opens
   assert.deepEqual([line.senderId, line.system.by], ['kailee', 'ava']);
   const { events } = await (await dots(`/sync?cursor=${nextCursor}`)).json();
   assert.equal(events.find((e) => e.message?.id === line.id).delivery, 'context');
-  assert.equal((await state(await login(key))).currentUserId, 'kailee');
+  const file = async () => (await (await kai('/key', 'POST')).json()).key, first = await file(), second = await file();
+  assert.equal((await state(await login(second))).currentUserId, 'kailee');
+  assert.equal((await call('/login', 'POST', { key: first })).status, 401, 'the file saved last is the one that counts');
   assert.equal((await call('/login', 'POST', { key: 'wrong' })).status, 401);
 
   const personal = (await (await mia('/invites', 'POST', {})).json()).token;
