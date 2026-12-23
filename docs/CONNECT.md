@@ -32,7 +32,7 @@ Two doors, one sheet: the sign AI at the message box while I have no agent, and 
 - **Dots, 7 or 8 taps and a name to type:** Dots, +, Add custom MCP server, the name, paste, the warning, Create, perhaps Install *(search)*. Who: from 18, on Plus, Pro, Business or Enterprise, [in Europe too since 2 December](https://9to5google.com/2026/12/02/openai-expands-chatgpt-dots-to-europe-as-new-capabilities-arrive/) *(search)*. Nobody could guess these taps, so the row first shows the steps, with [复制地址，打开 ChatGPT]. On a phone it cannot be added, and the row says so: ChatGPT 只能在电脑上接。在电脑上打开 Weyuna，再点 Dots。
 - A place in their directories would make it 2 or 3 taps, but a directory wants one address for everybody, and every Weyuna has its own.
 
-From a chat it is one tap more, from 我 two. What I had typed in the chat waits, and the goal box opens by itself.
+From a chat it is one tap more to begin with, from 我 two. **Nothing has to be closed afterwards:** once it is in, the sheet goes by itself. From a chat 让 duet 看这个聊天吗？ follows at once, and 让它看 opens the goal box; what I had typed in the chat waits. From 我 I am back on 我的 Agent, with duet in it.
 
 **The sentence for Muse:** 帮我接上 Weyuna，我和朋友聊天用的应用。请用这个地址建一个自定义连接器（Custom Connector，MCP，用 OAuth 登录）：*address* 接好以后，马上去看看有什么在等你，再在那边告诉我一声。以后每小时自己去看一次。 / Please connect Weyuna, the app I chat with my friends in. Make a custom connector for this address (MCP, sign-in with OAuth): *address* Once it is in, look at what is waiting for you there and tell me there. After that, look in by yourself every hour.
 
