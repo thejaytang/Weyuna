@@ -1037,11 +1037,11 @@ function announceCard(id, state, fresh = state) {
 
 // `own`: mine alone, which its dashed edge says. `body` is what my agent asks me, or would send, about it. A result can be a list, a
 // row for each: that is what everyone gets, so it is in ink; grey is what is said about it. `after`: what my yes sets going, which
-// under a list its own word says, "Send to everyone".
-const slipMarkup = ({ id, title, rows = [], lines, body, state, after, ready = '', words = '', own = false, result }) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
-    <button class="slip-open" type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"><span class="slip-title${result ? ' is-result' : ''}" dir="auto">${titleMarkup(title)}</span>
+// under a list its own word says, "Send to everyone". It opens only where its sheet says or offers more than it does itself.
+const slipMarkup = ({ id, title, rows = [], lines, body, state, after, ready = '', words = '', own = false, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
+    <${more ? `button type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"` : 'div'} class="slip-open"><span class="slip-title${result ? ' is-result' : ''}" dir="auto">${titleMarkup(title)}</span>
       ${result ? rows.map((row) => `<span class="slip-row" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}${lines.map((line) => `<small>${escapeHtml(line)}</small>`).join('')}
-      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${escapeHtml(state)}${!rows.length && after ? `<br>${escapeHtml(after)}` : ''}</span></button>
+      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${escapeHtml(state)}${!rows.length && after ? `<br>${escapeHtml(after)}` : ''}</span></${more ? 'button' : 'div'}>
     ${ready}${words && `<div class="slip-words">${words}</div>`}</div>`;
 // The left one opens a field and says nothing yet; the right one is my yes, and sends what my agent showed me first: said in so many
 // words where that is more than a time.
@@ -1054,7 +1054,7 @@ function drawCard(v, first) {
   const { state } = v;
   announceCard(v.id, [v.body, state].filter(Boolean).join(' · '), [v.body, state, v.title].filter(Boolean).join(' · '));
   const found = v.turns.some((m) => matchesQuery(m, app.messageSearch.toLocaleLowerCase()));
-  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(v), first, found ? ' is-search-match' : '');
+  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(v, v.goal?.text || v.turns.length || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
 }
 
 function resultCard(c, o) {
