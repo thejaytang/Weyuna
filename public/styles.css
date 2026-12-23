@@ -125,7 +125,7 @@ svg { stroke-width: 1.6; }
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: var(--radius-l); font-size: calc(15 * var(--px)); font-weight: 500;
   text-decoration: none; transition: background var(--quick), transform var(--quick);
 }
-:is(.primary-button, .soft-button, .secondary-button, .danger-button) { min-height: 40px; padding: 4px 18px; }
+:is(.primary-button, .soft-button, .secondary-button, .danger-button) { max-width: 100%; min-height: 40px; padding: 4px 18px; word-break: keep-all; overflow-wrap: break-word; }
 :is(.primary-button, .soft-button, .secondary-button, .danger-button):active { transform: scale(.97); }
 :is(.primary-button, .soft-button, .secondary-button).small { min-height: 34px; padding: 4px 14px; font-size: calc(14 * var(--px)); border-radius: var(--radius-m); }
 .primary-button { color: var(--on-accent); background: var(--accent); }
@@ -690,7 +690,7 @@ summary.face-row { cursor: pointer; }
 .dialog-content > .slip-words { margin: 8px 0; border-top: .5px solid var(--line); border-bottom: .5px solid var(--line); }
 .dialog-content > .cells { margin: 8px 0 0; background: none; }
 .change-of { margin: 0 0 12px; color: var(--text-soft); font-size: var(--type-note); text-align: center; overflow-wrap: anywhere; }
-.change-end { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.change-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .plans .cell { padding: 10px 0; }
 .plans .cell > span { display: grid; gap: 2px; }
 .plans .cell::before { left: 0; }
@@ -893,7 +893,7 @@ summary.face-row { cursor: pointer; }
   .app-dialog { width: 100%; max-width: 100%; max-height: calc(100dvh - env(safe-area-inset-top) - 24px); margin: auto 0 0; padding-bottom: env(safe-area-inset-bottom); border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
   .app-dialog[open] { animation-name: sheet-up; }
   .dialog-content { padding: 0 16px 24px; }
-  .dialog-actions > :is(.primary-button, .secondary-button, .danger-button) { flex: 1; max-width: 100%; min-height: 46px; word-break: keep-all; overflow-wrap: break-word; }
+  .dialog-actions > :is(.primary-button, .secondary-button, .danger-button) { flex: 1; min-height: 46px; }
 }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 @media (max-width: 430px) { .call-avatar { --size: 104px; } }
