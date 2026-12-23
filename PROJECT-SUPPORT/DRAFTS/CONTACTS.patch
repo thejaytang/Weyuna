@@ -1,22 +1,22 @@
-From f1f78d0639d8a72de06a07f3a01cb1dfa06ba931 Mon Sep 17 00:00:00 2001
+From 510dcf2495178e71476e03c8150b360c8d0a4eac Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:48:26 +0000
 Subject: [PATCH] draft: Contacts lists whom I share a chat with
 
 Anyone else is found by their whole username.
 ---
- public/app.js         |  3 ++-
+ public/app.js         | 16 ++++++++++------
  public/i18n.js        |  1 +
  server.js             |  8 +++-----
  src/changes.js        |  4 ++--
- src/store.js          | 10 ++++++++--
- tests/changes.test.js |  8 ++++----
- tests/known.test.js   | 19 +++++++++++++++++++
- 7 files changed, 39 insertions(+), 14 deletions(-)
+ src/store.js          | 15 +++++++++++++--
+ tests/changes.test.js | 15 ++++++++++-----
+ tests/known.test.js   | 23 +++++++++++++++++++++++
+ 7 files changed, 62 insertions(+), 20 deletions(-)
  create mode 100644 tests/known.test.js
 
 diff --git a/public/app.js b/public/app.js
-index 2c099cb..b320711 100644
+index 2c099cb..520ac4b 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -1986,7 +1986,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
@@ -28,6 +28,15 @@ index 2c099cb..b320711 100644
    if (!user || user.id === app.data.currentUserId) return;
    const existing = app.data.conversations.find(
      (conversation) =>
+@@ -2338,7 +2338,7 @@ function openNewConversation(type = 'direct') {
+ 
+ function renderNewConversationDialog() {
+   const draft = app.dialogDraft;
+-  const users = app.data.users.filter((user) => user.id !== app.data.currentUserId);
++  const users = contacts();
+   const groupLike = draft.type !== 'direct';
+   // Picking people needs a face, a name and the @handle that tells two of the same name apart; presence is in the chat once it opens.
+   openDialog(`
 @@ -2374,6 +2374,7 @@ function renderNewConversationDialog() {
            )
            .join('')}
@@ -36,6 +45,33 @@ index 2c099cb..b320711 100644
        ${groupLike ? `<div class="dialog-actions">
          <button class="primary-button" type="submit" ${draft.type !== 'channel' && !draft.memberIds.size ? 'disabled' : ''}>${t(draft.type === 'channel' ? 'Create channel' : 'Create group')}</button>
        </div>` : ''}
+@@ -2440,11 +2441,14 @@ function renderWorkspace() {
+   } else renderAll();
+ }
+ 
++// Whom I share a chat with. My data also names people who left one, or whose message was forwarded into one.
++const contacts = () => app.data.users.filter((u) => u.id !== app.data.currentUserId && app.data.conversations.some((c) => c.memberIds.includes(u.id)));
++
+ function renderDirectory() {
+-  const contacts = app.data.users.filter((u) => u.id !== app.data.currentUserId);
+-  const selected = contacts.find((u) => location.hash === `#contacts/${encodeURIComponent(u.id)}`);
++  const people = contacts();
++  const selected = app.data.users.find((u) => u.id !== app.data.currentUserId && location.hash === `#contacts/${encodeURIComponent(u.id)}`);
+   const q = element('contact-search').value.trim().toLowerCase().replace(/^@/, '');
+-  const visible = contacts.filter((u) => [u.name, u.username, u.id].some((v) => v.toLowerCase().includes(q)))
++  const visible = people.filter((u) => [u.name, u.username, u.id].some((v) => v.toLowerCase().includes(q)))
+     .sort((a, b) => a.name.localeCompare(b.name, language) || a.id.localeCompare(b.id));
+   const byInitial = new Map();
+   for (const u of visible) {
+@@ -2453,7 +2457,7 @@ function renderDirectory() {
+     byInitial.get(letter).push(u);
+   }
+   // Letters (headings and the jump bar) and search help only in a long address book; a short one fits on screen.
+-  const long = contacts.length >= 20;
++  const long = people.length >= 20;
+   element('contact-search').closest('label').hidden = !long;
+   const list = [...byInitial].map(([letter, rows], i) => `<section id="initial-${i}">${long ? `<h2>${escapeHtml(letter)}</h2>` : ''}${rows.map((u) =>
+     `<button class="contact-card" data-contact-profile="${escapeHtml(u.id)}" aria-pressed="${selected?.id === u.id}">
 diff --git a/public/i18n.js b/public/i18n.js
 index e20443f..a274fb9 100644
 --- a/public/i18n.js
@@ -49,7 +85,7 @@ index e20443f..a274fb9 100644
    'Select a contact': '选择联系人',
    'No contacts found.': '没有找到联系人。',
 diff --git a/server.js b/server.js
-index 9cf7d27..a58fb13 100644
+index 9cf7d27..d2469db 100644
 --- a/server.js
 +++ b/server.js
 @@ -227,15 +227,13 @@ function createEventStream(request, response, store, after) {
@@ -67,12 +103,12 @@ index 9cf7d27..a58fb13 100644
 -        .map((u) => `event: user\ndata: ${JSON.stringify(store.humanUser(u))}\n\n`).join('');
 -      send(once.rows);
 +    } else {
-+      for (const id of event.rows) if (store.meets(uid, id)) send(`event: user\ndata: ${JSON.stringify(store.humanUser(store.state.users.find((u) => u.id === id)))}\n\n`);
++      for (const id of event.rows) if (store.holds(uid, id)) send(`event: user\ndata: ${JSON.stringify(store.humanUser(store.state.users.find((u) => u.id === id)))}\n\n`);
      }
    });
    // A page that has just loaded holds everything already. A snapshot goes to this device alone when something reached the
 diff --git a/src/changes.js b/src/changes.js
-index 12bdc72..3fca539 100644
+index 12bdc72..bd6b9a3 100644
 --- a/src/changes.js
 +++ b/src/changes.js
 @@ -78,7 +78,7 @@ const RULES = {
@@ -80,7 +116,7 @@ index 12bdc72..3fca539 100644
      return only(c.memberIds.filter((uid) => mayRead(s, c, result, uid) || missed.includes(uid)));
    },
 -  // Only the person's own row changes, and everyone lists everyone: each device gets that row, none a snapshot.
-+  // Only the person's own row changes: each device of whoever shares a chat with them gets that row, none a snapshot.
++  // Only the person's own row changes: each device that lists them gets that row, none a snapshot.
    'profile.updated': () => (result) => ({ people: new Set(), rows: [result.id] }),
    // Turning read receipts on or off shows or hides read positions for everyone I share a chat with.
    'settings.updated'(store) {
@@ -89,34 +125,46 @@ index 12bdc72..3fca539 100644
  
  // Call before the change is made; call what it returns with the commit's result right after. The answer is null for
 -// everyone, or { people: who gets a snapshot, rows: whose own row every device gets }.
-+// everyone, or { people: who gets a snapshot, rows: whose own row everyone who shares a chat with them gets }.
++// everyone, or { people: who gets a snapshot, rows: whose own row every device that lists them gets }.
  export function concerned(store, type) {
    const guarded = (work) => { try { return work(); } catch (error) { console.error(`Could not tell who ${type} concerns:`, error); return null; } };
    const after = Object.hasOwn(RULES, type) ? guarded(() => RULES[type](store, type)) : null;
 diff --git a/src/store.js b/src/store.js
-index fa20241..675a29e 100644
+index fa20241..8769c60 100644
 --- a/src/store.js
 +++ b/src/store.js
-@@ -570,6 +570,7 @@ export class Store {
+@@ -448,6 +448,7 @@ export class Store {
+     this.demoGuests = new Set();
+     this.requestUser = new AsyncLocalStorage();
+     this.connections = new Map();
++    this.known = new Map(); // person -> the people their last snapshot listed
+     this.leaving = new Map(); // people whose last connection closed a moment ago: uid -> the timer that takes them out of their calls
+     this.graceMs = 15_000; // how long a dropped line may be gone before that happens
+     this.ringMs = 30_000; // how long a call nobody answers rings
+@@ -570,6 +571,8 @@ export class Store {
    eventCount(uid) { return this.reached.all + (this.reached.own.get(uid) || 0); }
  
    // One person's row changed outside any commit (they came or went, or are new): every device gets that row.
-+  meets(uid, id) { return uid === id || this.state.conversations.some((c) => c.memberIds.includes(uid) && c.memberIds.includes(id)); }
++  // Whether this person's pages list that one, so that they are told when the row changes.
++  holds(uid, id) { return !!this.known.get(uid)?.has(id); }
    announce(uid) { this.emit('presence', null, { people: new Set(), rows: [uid] }); }
  
    get viewer() { return this.requestUser.getStore() ?? this.state.currentUserId; }
-@@ -778,7 +779,9 @@ export class Store {
+@@ -778,7 +781,12 @@ export class Store {
      const kept = keptBy(s, uid).map(({ uid, chatId, stopped }) => ({ uid, ...(chatId && { chatId }), ...(stopped && { stopped }) }));
      const used = new Set([...messages.map((m) => m.senderId), ...kept.map((h) => h.uid), ...conversations.flatMap((c) => [...(c.openAgents || []),
        ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties)])]);
 -    return { currentUserId: uid, users: s.users.map((u) => this.humanUser(u)), agentBlocks: kept,
-+    // The people I share a chat with, and those named in one of mine who are in it no more. Anyone else is found by their exact username.
-+    const known = new Set([uid, ...conversations.flatMap((c) => [...c.memberIds, ...(c.outcomes || []).flatMap((o) => o.required)]), ...ownersOf(s, [...new Set(messages.map((m) => m.senderId))])]);
++    // The people I share a chat with, and whoever is named in one of mine: they have left it, or a message of theirs was
++    // forwarded there. Anyone else is found by their exact username. What I hold is kept, for `holds`.
++    const known = new Set([uid, ...conversations.flatMap((c) => [...c.memberIds, ...(c.outcomes || []).flatMap((o) => o.required)]),
++      ...messages.flatMap((m) => [m.senderId, m.forwardedFrom?.senderId, m.system?.by, ...(m.mentions || []), ...(m.call?.participants || []), ...(m.reactions || []).flatMap((r) => r.userIds)])].map((id) => id?.split('/')[0]));
++    this.known.set(uid, known);
 +    return { currentUserId: uid, users: s.users.filter((u) => known.has(u.id)).map((u) => this.humanUser(u)), agentBlocks: kept,
        agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
          ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
          delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typical(a.uid),
-@@ -2114,6 +2117,9 @@ export class Store {
+@@ -2114,6 +2122,9 @@ export class Store {
      const users = snapshot.users.filter((user) => // snapshot: no key digests, live presence
        `${user.name} @${user.username} ${user.bio || ''}`.toLowerCase().includes(query),
      );
@@ -126,7 +174,7 @@ index fa20241..675a29e 100644
      // A message is found by its words or by the name of a file it carries. Not a voice note's: the app names those
      // ("Voice message 00:03.webm", in the sender's language), so "message" would find every one.
      // Nor a reminder: its task is found by itself.
-@@ -2185,7 +2191,7 @@ export class Store {
+@@ -2185,7 +2196,7 @@ export class Store {
        s.users.push({ id: uid, name, username: uid, bio: '', avatar: (words.length > 1 ? words[0][0] + words[1][0] : [...name].slice(0, 2).join('')).toUpperCase(),
          color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][s.users.length % 6], keyHash: digest(key), joinedAt: new Date().toISOString() });
        this.humanAccounts.add(uid);
@@ -136,19 +184,33 @@ index fa20241..675a29e 100644
      }
      if (uid === v.by && !c) throw new HttpError(400, 'This is your own link');
 diff --git a/tests/changes.test.js b/tests/changes.test.js
-index 33b0acb..c64c2a9 100644
+index 33b0acb..41ba421 100644
 --- a/tests/changes.test.js
 +++ b/tests/changes.test.js
-@@ -96,7 +96,7 @@ async function world(t, options = {}) {
+@@ -63,7 +63,12 @@ async function world(t, options = {}) {
+     store.emit('typing', { mark, to: [...streams.keys()] });
+     await until(() => [...streams.values()].every((device) => device.mark === mark));
+   };
+-  const views = () => new Map([...streams.keys()].map((uid) => [uid, JSON.stringify(store.snapshot(uid))]));
++  const views = () => new Map([...streams.keys()].map((uid) => {
++    const { users, currentUserId, ...rest } = store.snapshot(uid), view = JSON.stringify({ users, currentUserId, ...rest }), said = JSON.stringify(rest);
++    // Whoever is named in what someone gets has a row there, or the page would show an ID.
++    for (const { id } of store.state.users) if (said.includes(`"${id}"`) || said.includes(`"${id}/`)) assert.ok(users.some((u) => u.id === id), `${uid} reads of ${id} and has no name for them`);
++    return [uid, view];
++  }));
+   const withRows = (view, rows) => {
+     if (!rows.length) return view;
+     const state = JSON.parse(view);
+@@ -96,7 +101,7 @@ async function world(t, options = {}) {
        if (device.states.length || !before.has(uid)) continue;
        const held = withRows(before.get(uid), device.rows);
        assert.ok(held === after.get(uid), `${label}: ${uid} was sent no snapshot, so theirs must be as it was, but this changed: ${held === after.get(uid) || differs(held, after.get(uid))}`);
 -      if (rows) assert.deepEqual(device.rows.map((row) => row.id), rows, `${label}: the rows ${uid} was sent`);
-+      if (rows) assert.deepEqual(device.rows.map((row) => row.id), rows.filter((id) => store.meets(uid, id)), `${label}: the rows ${uid} was sent`);
++      if (rows) assert.deepEqual(device.rows.map((row) => row.id), rows.filter((id) => store.holds(uid, id)), `${label}: the rows ${uid} was sent`);
      }
      if (exactly) assert.deepEqual(sent, [...exactly].sort(), `${label}: who is sent a snapshot`);
      // A step that changed nothing for anyone would prove nothing, unless that is what it is here to show.
-@@ -137,15 +137,15 @@ test('messages, reads, saved marks and settings reach the chat, or only me', asy
+@@ -137,15 +142,15 @@ test('messages, reads, saved marks and settings reach the chat, or only me', asy
    await step('a new group', () => as('noah', () => store.createConversation({ type: 'group', title: 'Climbing', memberIds: ['nina', 'leo'] })), { exactly: ['leo', 'nina', 'noah'] });
  });
  
@@ -169,10 +231,10 @@ index 33b0acb..c64c2a9 100644
    await step('someone comes online', async () => { streams.set('caseylin', await connect('caseylin', casey.key, controller.signal)); }, { exactly: [], rows: ['caseylin'] });
 diff --git a/tests/known.test.js b/tests/known.test.js
 new file mode 100644
-index 0000000..8ebca56
+index 0000000..4f6eca5
 --- /dev/null
 +++ b/tests/known.test.js
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,23 @@
 +import assert from 'node:assert/strict';
 +import test from 'node:test';
 +import { Store } from '../src/store.js';
@@ -184,10 +246,14 @@ index 0000000..8ebca56
 +  const { uid } = await store.acceptInvite(token, null, 'Wen Li'), seen = (who) => store.snapshot(who).users.map((u) => u.id).sort();
 +  assert.deepEqual(seen(uid), ['ava', uid].sort());
 +  assert.equal(seen('mia').includes(uid), false);
-+  assert.deepEqual([store.meets(uid, 'ava'), store.meets(uid, 'mia')], [true, false]);
++  assert.deepEqual([store.holds(uid, 'ava'), store.holds(uid, 'mia')], [true, false]);
 +  const find = (q) => as(uid, () => store.search(q)).users.map((u) => u.id);
 +  assert.deepEqual([find('mi'), find('Laurent'), find('@MiaLaurent'), find('ava')], [[], [], ['mia'], ['ava']]);
 +  assert.equal('keyHash' in as('mia', () => store.search(uid)).users[0], false);
++  // A forwarded message names its writer, so the reader gets the name; it does not make them hear of each other's chats.
++  const direct = store.state.conversations.find((c) => c.type === 'direct' && c.memberIds.includes(uid)), { id } = await as('mia', () => store.sendMessage('chat-mia', { text: 'The late train is fine' }));
++  await as('ava', () => store.forwardMessage(id, direct.id));
++  assert.deepEqual([seen(uid), seen('mia').includes(uid)], [['ava', 'mia', uid].sort(), false]);
 +  // A chat with them makes them known to each other.
 +  await as(uid, () => store.createConversation({ type: 'direct', title: 'Mia', memberIds: ['mia'] }));
 +  assert.ok(seen(uid).includes('mia') && seen('mia').includes(uid));

@@ -10,6 +10,6 @@ An independent review on 2026-12-23 found twelve faults in the first four, all m
 | `LEAVE_GROUP.patch` | **Leave group** in a group's menu | API docs; a walk-through; the same for channels, if they stay |
 | `PLAN_REMINDER_AND_CALENDAR.patch` | A private reminder an hour before an agreed plan, and **Add to calendar**. Two decisions, in separate parts of one patch | API docs; a walk-through |
 | `PUSH_WHEN_CLOSED.patch` | A device with notifications on is told that something waits while Weyuna is closed | a real browser's push service, an installed iPhone app; API docs. Known: a line swiped away comes back with the next one while its chat is unread |
-| `CONTACTS.patch` | **Contacts** lists the people I share a chat with; anyone else is found by their whole username | an independent review; API docs; the walk-throughs that expect everyone |
+| `CONTACTS.patch` | **Contacts** lists the people I share a chat with; anyone else is found by their whole username. A chat still names people who left it or whose message was forwarded into it | an independent review; API docs; the walk-throughs that expect everyone |
 
 Apply one with `git am -3 PROJECT-SUPPORT/DRAFTS/<name>`, in the order of the table; **Leave group** needs **Call off** first, the others stand alone. Delete the patch when its decision is made, either way.
