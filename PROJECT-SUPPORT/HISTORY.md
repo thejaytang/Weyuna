@@ -401,6 +401,8 @@ Each round finds the largest redundancy or fault, makes the smallest change, che
 | 390 | `npm run demo:phone`: a phone on the same Wi-Fi opens the demo as Mia, beside the computer. Without a secure address the app says that the microphone needs one, instead of asking people to allow it. | | |
 | 391 | `PROJECT_STATE.md` is one page again; the rounds and the older milestones are in this file. | | |
 | 392 | The demo guide names the group as the list does. With the interface in Chinese and the chats in English it said 产品小组 for a chat that is called Product Studio there. | | |
+| 393 | By touch, an answered card leaves focus on the chat's name instead of in the message box: on a phone, the keyboard could come up over what had just been agreed. | | |
+| 394 | The app as one page (`PROJECT-SUPPORT/PAGE/`): the real server and app bundled into a page that opens on any phone, with Mia's phone, Ava's phone and Mia's computer side by side. | | |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.

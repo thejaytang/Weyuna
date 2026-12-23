@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-show="mia">
+<head>
+<meta charset="utf-8">
+<title>Weyuna 演示</title>
+<meta name="claude:search" content="可以直接点着用的聊天应用演示：两部手机（Mia 和 Ava）和一台电脑，共用同一份演示聊天。两个人的 Agent 先商量，人来确认。像 WhatsApp 或微信，但每个人的 Agent 也在聊天里。界面简洁，浅色和深色都有，中文。">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ebe9e4,#0e0d0c);--ink:light-dark(#1c1b19,#f2f0ec);--soft:light-dark(#5f5b54,#a8a39a);--line:light-dark(#d5d1c9,#2c2a27);--raised:light-dark(#fff,#1e1c1a);--body:light-dark(#1c1b19,#2a2826);--dot:#d8432b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+h1{margin:0;font-size:34px;line-height:1.1;font-weight:650;letter-spacing:-.01em}
+h2{margin:0;font-size:15px;font-weight:600}
+p{margin:0}
+ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:16px}
+li{counter-increment:n;padding-inline-start:30px;position:relative}
+li::before{content:counter(n);position:absolute;inset-inline-start:0;top:2px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;line-height:20px;text-align:center;font-weight:600}
+.soft{color:var(--soft);font-size:14px}
+iframe{display:block;width:100%;height:100%;border:0;background:var(--raised)}
+
+.page{display:grid;grid-template-columns:minmax(200px,300px) max-content;gap:clamp(24px,5vw,72px);justify-content:center;align-items:center;min-height:100%;padding:16px clamp(16px,3vw,40px)}
+.about{display:grid;gap:22px;align-content:center}
+.about>p:not(.soft){font-size:18px;line-height:1.5}
+.pick{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--line);justify-self:start}
+.pick button{position:relative;min-height:38px;padding:0 14px;border-radius:9px;font-size:14px;font-weight:550;white-space:nowrap}
+.pick button[aria-pressed=true]{background:var(--raised)}
+.has-news::after{content:"";position:absolute;top:7px;inset-inline-end:6px;width:7px;height:7px;border-radius:50%;background:var(--dot)}
+.again{justify-self:start;min-height:44px;padding:0;color:var(--soft);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+@media(max-height:760px){.about{gap:14px}h1{font-size:28px}ol{gap:10px}}
+.stage{display:flex;gap:28px;justify-content:center}
+.device{display:grid;gap:10px;justify-items:center}
+.device h2{color:var(--soft);font-weight:550;font-size:14px}
+.phone{height:clamp(440px,100dvh - 66px,812px);padding:9px;border-radius:46px;background:var(--body);width:408px;max-width:100%}
+.phone iframe{border-radius:37px}
+.desk{--scale:1;width:calc(1200px*var(--scale));height:calc(760px*var(--scale))}
+.desk iframe{width:1200px;height:760px;transform:scale(var(--scale));transform-origin:0 0;border-radius:14px;outline:1px solid var(--line)}
+[data-show=desk] .page{grid-template-columns:minmax(0,1200px);align-content:start}
+[data-show=desk] .stage{display:block}
+.device:has(.desk){display:none}
+[data-show=desk] .device{display:none}[data-show=desk] .device:has(.desk){display:block}[data-show=desk] .device:has(.desk) h2{display:none}
+[data-show=desk] .about{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+[data-show=desk] .about :is(ol,h2,p){display:none}
+[data-show=desk] h1{font-size:24px}[data-show=desk] .page{gap:18px}
+.both{display:none}
+@media(min-width:1181px){.pick [data-choose=ava],.one{display:none}.both{display:inline}}
+@media(max-width:1180px){[data-show=mia] .device:has(#at-ava),[data-show=ava] .device:has(#at-mia){display:none}.device h2{display:none}.phone{height:clamp(440px,100dvh - 32px,812px)}}
+@media(max-width:700px){
+  .page,[data-show=desk] .page{display:flex;flex-direction:column;gap:0;padding:0;height:100dvh;min-height:0;align-items:stretch}
+  .about{display:flex;align-items:center;gap:8px;padding:6px 10px;flex:none}
+  .about>:not(.pick):not(.more){display:none}
+  .pick [data-choose=desk]{display:none}
+  .stage,[data-show=desk] .stage{flex:1;min-height:0;display:block}
+  .device{display:block;height:100%}
+  .phone{width:100%;height:100%;min-height:0;padding:0;border-radius:0;background:none}
+  .phone iframe{border-radius:0}
+}
+.more{display:none}
+@media(max-width:700px){.more{display:block;margin-inline-start:auto}}
+dialog{width:min(420px,calc(100vw - 24px));padding:22px;border:0;border-radius:22px;background:var(--raised);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog form{display:grid;gap:18px}
+.more,.go{min-height:44px;padding:0 14px;font-size:14px;font-weight:600}
+.go{border-radius:12px;background:var(--ink);color:var(--bg);font-size:16px}
+</style>
+</head>
+<body>
+<main class="page">
+  <section class="about">
+    <h1>Weyuna</h1>
+    <p>两个人的 Agent 先商量，人来确认。</p>
+    <div class="pick" role="group" aria-label="看哪台设备">
+      <button type="button" data-choose="mia" aria-pressed="true"><span class="one">Mia</span><span class="both">手机</span></button>
+      <button type="button" data-choose="ava" aria-pressed="false">Ava</button>
+      <button type="button" data-choose="desk" aria-pressed="false">电脑</button>
+    </div>
+    <h2>先试这三步</h2>
+    <!--STEPS-->
+    <p class="soft">人和消息都是假的，只在这个页面里。这里不能通话、录音和收通知。</p>
+    <button type="button" class="again" id="again">从头再来</button>
+    <button type="button" class="more" id="more">试什么</button>
+  </section>
+  <section class="stage">
+    <div class="device"><h2>Mia</h2><div class="phone" id="at-mia"></div></div>
+    <div class="device"><h2>Ava</h2><div class="phone" id="at-ava"></div></div>
+    <div class="device"><h2>电脑</h2><div class="desk" id="at-desk"></div></div>
+  </section>
+</main>
+<dialog id="sheet"><form method="dialog">
+  <h2>先试这三步</h2>
+  <!--STEPS-->
+  <p class="soft">人和消息都是假的，只在这个页面里。这里不能通话、录音和收通知。</p>
+  <button class="go">知道了</button>
+</form></dialog>
+<script>document.getElementById('more').addEventListener('click', () => document.getElementById('sheet').showModal());</script>
+<script src="server.js"></script>
+</body>
+</html>
