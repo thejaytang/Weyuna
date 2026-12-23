@@ -17,7 +17,7 @@ For us: what has to be ready, in this order; each point waits for the one above 
 
 ## An evening with one friend
 
-For the owner, phone in hand, hence in Chinese; before point 5 and before anybody else is asked. It answers one question: does it open in another house, and does the friend come back the next day? What is said here about Tailscale and WeChat is known from searches only; this evening is the first try.
+For the owner, phone in hand, hence in Chinese; before point 5 and before anybody else is asked. It answers one question: does it open in another house, and does the friend come back the next day? What is said here about Tailscale and WeChat is known from searches only; this evening is the first try. **It waits for the first door in [FIRST_MINUTES.md](./FIRST_MINUTES.md):** today `npm start` still opens with the made-up friends, and whoever comes first needs a sign-in file, which is no way into a phone.
 
 **前一天，你一个人，在电脑前**
 
@@ -47,7 +47,7 @@ AI 今晚不碰。先看它当个聊天软件站不站得住。
 | 转半天，打不开 | Tailscale 没开，或者别的 VPN 占着，手机上一次只能开一个 | 关掉别的，打开 Tailscale |
 | 你也打不开 | 电脑睡了，或者那个窗口关了 | 叫醒它，第 2 步的两行再来一遍 |
 | Tailscale 里没有你的电脑 | 第一个链接没点接受，或者登录了另一个账号 | 再点一次第一个链接 |
-| 应用商店里找不到 Tailscale | 那个地区没有 | 别折腾，改天坐到一起，用同一个 Wi-Fi |
+| 应用商店里找不到 Tailscale | 那个地区没有 | 别折腾，改天坐到一起，用同一个 Wi-Fi：电脑上改用 `HOST=0.0.0.0 npm start`，两边都打开 http://电脑的 IP 地址:3000（不能通话，也没有语音和通知） |
 | 微信里一片白，或者“已停止访问” | 微信不让开 | 复制链接，贴到浏览器里 |
 | 这个链接不能用了 | 过了 7 天 | 再发一个 |
 | 又要写名字 | 上次是在微信里进来的，浏览器不认得 | 在微信里打开，我 > 隐私与账号 > 在另一台手机或电脑上用 |
