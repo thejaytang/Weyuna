@@ -177,24 +177,28 @@ test('what an agent asked a person comes back to it when one of the two wants it
   const { message: goal } = await f.goal({ text: 'Not on Monday', messageId: ask.id });
   const say = async (text) => (await dots.write('chat-mia', { text, replyToId: ask.id })).status, propose = async (text) => (await dots(results, 'POST', { kind: 'plan', text, sourceId: ask.id })).outcome;
   const change = async (who, o, text) => { await f[who](`${results}/${o.id}`, 'PATCH', { action: 'decline', text }); return f.store.state.messages.at(-1); };
+  const send = (o) => f.mia(`${results}/${o.id}`, 'PATCH', { action: 'confirm' });
   const waiting = async () => (await dots('/sync?duty=test')).waiting.map((w) => [w.messageId, w.fromOwner]).at(-1);
   await say('Does Friday at seven suit you?');
   const first = await propose('Friday 19:00');
   await dots.news();
-  // Mia's words are for dots alone, and it may ask Ava again, who has not even answered yet.
+  // Mia has it first. Her words are for dots alone, and it may ask Ava again, who has not even answered yet.
   const mine = await change('mia', first, 'Eight, I have to feed the cat'), [event] = (await dots.news()).filter((e) => e.delivery === 'assist');
   assert.deepEqual([mine.privateTo, mine.assist.with, mine.replyToId, event.message.id, event.request.id, event.message.refused.text], ['mia', 'ava', goal.id, mine.id, ask.id, 'Friday 19:00']);
   assert.deepEqual([await waiting(), await say('Would eight do?'), await say('Ava?')], [[mine.id, true], 201, 409]);
-  assert.equal(JSON.stringify(await f.view('ava')).includes('cat'), false);
+  assert.doesNotMatch(JSON.stringify(await f.view('ava')), /cat|19:00/);
   await f.say('ava', 'chat-mia', { text: 'It does.' });
   const second = await propose('Friday 20:00');
-  assert.deepEqual([second.replaces, second.required, f.live(mine.id).assist.ended], [first.id, ['mia', 'ava'], 'proposed']);
+  assert.deepEqual([second.replaces, second.required, f.live(mine.id).assist.ended], [undefined, ['mia', 'ava'], 'proposed']);
+  await send(second);
   await dots.news();
   // Ava has no agent: hers are her message, which dots gets with its goal.
   const hers = await change('ava', second, 'Saturday after all, Mia?'), heard = (await dots.news()).find((e) => e.type === 'message.created');
   assert.deepEqual([hers.text, hers.senderId, hers.replyToId, hers.privateTo], ['Saturday after all, Mia?', 'ava', ask.id, undefined]);
   assert.deepEqual([heard.message.id, heard.delivery, heard.message.declines, heard.goal.id, heard.goal.refused.text, await waiting()], [hers.id, 'mentioned', second.id, mine.id, 'Friday 20:00', [hers.id, true]]);
-  assert.equal((await propose('Saturday 20:00')).replaces, second.id);
+  const third = await propose('Saturday 20:00');
+  assert.equal(third.replaces, second.id);
+  await send(third);
   assert.deepEqual((await f.view('ava')).conversations.find((c) => c.id === 'chat-mia').outcomes.map((o) => [o.text, o.status]), [['Saturday 20:00', 'proposed']]);
 });
 

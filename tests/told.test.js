@@ -147,14 +147,6 @@ test('a message people are asked to confirm something about keeps its words unti
   assert.equal((await edit()).text, 'The taxi is 1200 euros each.');
 });
 
-test('at tier reply, what an agent proposes on a request handed to it asks its owner and whoever asked, and nobody else', async () => {
-  const { store, as, agent } = setup(), mia = await as('nina', () => store.sendMessage('chat-studio', { text: 'Mia, when could you look at it?', mentions: ['mia'] }));
-  await as('mia', () => store.startNegotiation('chat-studio', { messageId: mia.id, agentUid: 'mia/dots' }));
-  const propose = (people) => store.proposeOutcome('chat-studio', { kind: 'plan', text: 'Tomorrow at three', sourceId: mia.id, people }, agent('mia/dots'));
-  await assert.rejects(() => propose(['nina', 'ava', 'leo', 'noah']), { status: 403, message: /for your owner and whoever asked/ });
-  assert.deepEqual((await propose(['nina'])).required.sort(), ['mia', 'nina']);
-});
-
 test('what an agent has held is only discarded once it no longer reads the chat: taken out or revoked, it says nothing more there', async () => {
   const { store, as, chat, agent } = setup();
   agent('mia/dots').tier = 'speak';
