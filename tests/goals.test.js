@@ -662,6 +662,9 @@ test('my own question waits for the hour I was told: only then has my agent the 
   await hourComes(goal.id);
   const [call] = await asks();
   assert.deepEqual([call.type, call.delivery, call.message.id, call.message.missing, call.request.id, await duty()], ['message.updated', 'assist', goal.id, ['ava', 'sora'], q.id, [goal.id]]);
+  // Leo has answered, perhaps in the second before it writes.
+  const again = await write(q, 'ava', 'leo');
+  assert.deepEqual([again.status, again.error], [409, 'Somebody you name has answered. Still missing: ava, sora. Nothing was sent']);
   assert.deepEqual([(await write(q, 'ava', 'sora')).status, await duty()], [201, []]);
   await f.say('ava', 'chat-trip', { text: 'Stickers' });
   assert.deepEqual([(await asks()).map((e) => [e.delivery, e.goal.missing]), (await write(q, 'sora')).status], [[['mentioned', ['sora']]], 409]); // no third message

@@ -965,6 +965,9 @@ export async function agentSend(store, a, c, input) {
   }
   const mentions = n || priv ? [] : validateMentions(store, c, input.mentions);
   toward(mentions);
+  // A reminder is for whoever is missing now: somebody may have answered while it was being written.
+  const missing = handed && handed.assist.calledAt && questionBehind(store.state, handed)?.missing;
+  if (missing && mentions.some((uid) => handed.assist.asked.includes(uid) && !missing.includes(uid))) throw new HttpError(409, `Somebody you name has answered. Still missing: ${missing.join(', ') || 'nobody'}. Nothing was sent`);
   // Anything others would see that carries personal details waits for the owner, who sends or discards it.
   const heldFor = !priv && sensitive(text);
   const message = await store.commit('message.created', () => {
