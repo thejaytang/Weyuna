@@ -935,7 +935,10 @@ function outcomeState(o) {
   const names = peopleIn(yes), others = missingFrom(o), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: firstName(personName(uid)) }));
   if (o.heldFor) {
     if (!o.may.includes('confirm')) return [t('This was not sent'), o.status === 'expired' ? t('Its day is over') : barred(chatOf(o), o.proposedBy, o.required, messageById(o.sourceId))].filter(Boolean).join(' · ');
-    return o.reason ? t('It has {reason} in it, so {names} did not get it yet', { reason: t(o.reason), names: peopleIn(o.required.filter((uid) => uid !== me)) }) : t('All in, and you see it first');
+    if (o.reason) return t('It has {reason} in it, so {names} did not get it yet', { reason: t(o.reason), names: peopleIn(o.required.filter((uid) => uid !== me)) });
+    // It asked for me, or I had: who has written nothing since then.
+    const silent = ownerOf(messageById(o.sourceId)?.senderId) === me ? missingFor(chatOf(o), { asked: o.required.filter((uid) => uid !== me), targetId: o.sourceId }) : [];
+    return silent.length ? t(silent.length > 1 ? '{names} have not answered' : '{names} has not answered', { names: peopleIn(silent) }) : t('All in, and you see it first');
   }
   if (o.status === 'proposed') {
     if (!o.confirmedBy.length) return t('Waiting for {names}', { names: others });
