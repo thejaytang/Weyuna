@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#f7f6f3" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Weyuna" />
@@ -34,17 +34,17 @@
         <img class="brand-mark" src="/assets/mark.svg" alt="" />
         <nav class="rail-nav">
           <button class="rail-button is-active" data-view="chats" title="Chats" aria-label="Chats">
-            <span data-icon="chat"></span>
+            <span data-icon="chat"></span><small>Chats</small>
             <span class="rail-badge" id="nav-unread"></span>
           </button>
           <button class="rail-button" data-view="contacts" title="Contacts" aria-label="Contacts">
-            <span data-icon="users"></span>
+            <span data-icon="users"></span><small>Contacts</small>
           </button>
         </nav>
         <div class="rail-bottom">
           <!-- One way in: my avatar on computers, a gear in the phone tab bar. -->
           <button class="rail-button" data-view="settings" title="Settings" aria-label="Settings">
-            <span data-icon="settings"></span><span class="profile-button" id="profile-button"></span>
+            <span data-icon="settings"></span><span class="profile-button" id="profile-button"></span><small>Settings</small>
           </button>
         </div>
       </aside>
@@ -55,7 +55,7 @@
             <div class="pane-title-row"><h1>Contacts</h1></div>
             <label class="search-box"><span data-icon="search"></span>
               <input id="contact-search" type="search" placeholder="Find a name or username" aria-label="Search contacts" autocomplete="off"></label>
-            <span class="directory-actions"><button type="button" class="primary-button small" data-invite-friend>Invite a friend</button>
+            <span class="directory-actions"><button type="button" class="soft-button small" data-invite-friend>Invite a friend</button>
             <button type="button" class="text-button" data-directory-group>New group</button></span>
           </header>
           <div class="directory-scroll" id="directory-list"></div>
@@ -95,15 +95,8 @@
 
       <main class="chat-pane" id="chat-pane">
         <section class="empty-chat" id="empty-chat">
-          <div class="empty-chat-art">
-            <div class="empty-orbit orbit-one"></div>
-            <div class="empty-orbit orbit-two"></div>
-            <img src="/assets/mark.svg" alt="" />
-          </div>
-          <button class="primary-button" data-open-new-chat>
-            <span data-icon="plus"></span>
-            New chat
-          </button>
+          <img src="/assets/mark.svg" alt="" />
+          <button class="secondary-button" data-open-new-chat>New chat</button>
         </section>
 
         <section class="active-chat" id="active-chat" hidden>
@@ -148,6 +141,7 @@
           </div>
 
           <div class="pinned-strip" id="pinned-strip" hidden>
+            <span id="pinned-ring"></span>
             <span><strong id="pinned-title">Waiting for you</strong><small id="pinned-preview"></small></span>
             <button class="text-button" id="jump-pinned">View</button>
           </div>
@@ -161,7 +155,6 @@
           </div>
 
           <div class="typing-indicator" id="typing-indicator" aria-live="polite" hidden>
-            <span class="typing-avatar"></span>
             <span class="typing-dots"><i></i><i></i><i></i></span>
             <span id="typing-name">Mia is typing</span>
           </div>
@@ -250,7 +243,6 @@
 
     <!-- Not a live region: the timer would be read out every second. State changes are announced through #live-region. -->
     <section class="call-screen" id="call-screen" aria-labelledby="call-name" hidden>
-      <div class="call-noise"></div>
       <button class="icon-button call-minimize" id="call-minimize" aria-label="Minimize call">
         <span data-icon="chevron-down"></span>
       </button>

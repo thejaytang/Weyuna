@@ -14,12 +14,12 @@ document.documentElement.dataset.platform = platform;
 if (navigator.language?.startsWith('zh')) document.querySelector('#boot-screen span').firstChild.data = zh['Opening your chats...'];
 
 const iconPaths = {
-  chat: '<path d="M20 13a4 4 0 0 1-4 4H8l-5 3v-7a8 8 0 0 1 8-8h5a4 4 0 0 1 4 4v4Z"/><path d="M8 9h7M8 13h4"/>',
+  chat: '<path d="M12 4a8.5 8 0 0 0-7.3 12.1L3.5 20l4.1-1.15A8.5 8 0 1 0 12 4Z"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.7 19.7 0 0 1-8.59-3.05 19.4 19.4 0 0 1-6-6A19.7 19.7 0 0 1 2.18 4.3 2 2 0 0 1 4.17 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.69 2.8a2 2 0 0 1-.45 2.11L8.14 9.9a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.33 1.84.56 2.8.69A2 2 0 0 1 22 16.92Z"/>',
   bookmark: '<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M10.6 4.9L10.8 2.5L13.2 2.5L13.4 4.9L16 6L17.9 4.4L19.6 6.1L18 8L19.1 10.6L21.5 10.8L21.5 13.2L19.1 13.4L18 16L19.6 17.9L17.9 19.6L16 18L13.4 19.1L13.2 21.5L10.8 21.5L10.6 19.1L8 18L6.1 19.6L4.4 17.9L6 16L4.9 13.4L2.5 13.2L2.5 10.8L4.9 10.6L6 8L4.4 6.1L6.1 4.4L8 6z"/>',
-  compose: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/>',
+  compose: '<path d="M20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5"/><path d="M18.4 3.6a2 2 0 0 1 2.9 2.9L13 14.8l-3.8.9.9-3.8Z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   'arrow-left': '<path d="m15 18-6-6 6-6"/>',
@@ -28,7 +28,7 @@ const iconPaths = {
   paperclip: '<path d="m21.44 11.05-8.49 8.49a6 6 0 0 1-8.49-8.49l8.49-8.49a4 4 0 0 1 5.66 5.66l-8.5 8.49a2 2 0 0 1-2.83-2.83l7.79-7.78"/>',
   smile: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
   mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/>',
-  send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  send: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   pin: '<path d="M12 17v5M5 17h14M7 3h10l-2 6 3 4H6l3-4Z"/>',
   'volume-off': '<path d="M11 5 6 9H2v6h4l5 4Z"/><path d="m23 9-6 6M17 9l6 6"/>',
   archive: '<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>',
@@ -39,7 +39,7 @@ const iconPaths = {
   forward: '<path d="m14 5 7 7-7 7v-4C8 15 5 17 3 20c0-8 5-12 11-11Z"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
-  sparkles: '<path d="m12 3 1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8Z"/><path d="m19 15 .8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8Z"/>',
+  agent: '<rect x="4" y="4" width="16" height="16" rx="5"/><path d="M9.5 10.8v2.4M14.5 10.8v2.4"/>',
   'check-double': '<path d="m3 12 4 4L17 6M9 12l4 4 8-10"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.07.07l3-3A5 5 0 0 0 13 3L11.3 4.7M14 11a5 5 0 0 0-7.07-.07l-3 3A5 5 0 0 0 11 21l1.7-1.7"/>',
@@ -151,12 +151,6 @@ function safeColor(value) {
   return /^#[0-9a-f]{6}$/i.test(value || '') ? value : '#6877df';
 }
 
-// Initials need 4.5:1 on any avatar colour: near-black on light colours, white on dark ones (WCAG luminance).
-function avatarInk(color) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.19 ? '#111110' : '#ffffff';
-}
-
 function currentUser() {
   return app.data?.users.find((user) => user.id === app.data.currentUserId);
 }
@@ -165,7 +159,7 @@ function userById(id) {
   const u = app.data.users.find((user) => user.id === id);
   if (u) return u;
   const a = app.data.agents.find((v) => v.uid === id);
-  return a && { id, name: a.displayName, ownerUid: a.ownerUid, avatar: a.displayName.slice(0, 2).toUpperCase(), color: '#247b78', type: 'agent' };
+  return a && { id, name: a.displayName, ownerUid: a.ownerUid, avatar: a.displayName[0].toUpperCase(), color: userById(a.ownerUid)?.color, type: 'agent' };
 }
 
 // Whose an account is: an agent's ID names its owner, and a person is their own.
@@ -344,7 +338,6 @@ function conversationView(conversation) {
       initials: other?.avatar || conversation.avatar || '?',
       color: other?.color || conversation.color,
       online: Boolean(other?.online),
-      round: true,
       status: t(other?.online ? 'online' : 'offline'),
       user: other,
     };
@@ -354,7 +347,6 @@ function conversationView(conversation) {
     initials: conversation.avatar || conversation.title.slice(0, 2).toUpperCase(),
     color: conversation.color || '#6877df',
     online: false,
-    round: false,
     status:
       conversation.type === 'channel'
         ? t('{count} subscribers', { count: formatNumber(conversation.subscribers || conversation.memberIds.length) })
@@ -366,9 +358,8 @@ function avatarMarkup(view) {
   const initials = escapeHtml(view.avatar || view.initials || view.name?.slice(0, 2) || '?');
   const color = safeColor(view.color);
   const online = view.online ? '<span class="avatar-online"></span>' : '';
-  const round = view.round ? ' round' : '';
   // Initials only repeat the name beside them, so screen readers skip them.
-  return `<span class="avatar${round}" style="--avatar-color:${color};color:${avatarInk(color)}" aria-hidden="true">${initials}${online}</span>`;
+  return `<span class="avatar${view.ownerUid ? ' is-agent' : ''}" style="--avatar-color:${color}" aria-hidden="true">${initials}${online}</span>`;
 }
 
 function formatNumber(value) {
@@ -656,7 +647,7 @@ function renderConversationRow(conversation, hit) {
   const active = conversation.id === app.activeConversationId && !phoneLayout();
   // A decision waiting on me takes the place of the last message, so the list says it without a second badge: a result to
   // confirm, else a talk I am asked to approve (the order notifications use). The chat open beside the list already says it.
-  const waiting = hit || active ? 0 : waitingOnMe(conversation).length;
+  const asked = hit || active ? [] : waitingOnMe(conversation), waiting = asked.length;
   // Then an agent that asks to join and waits for my approval; nobody else can let it in.
   const news = !hit && !active && !waiting && newsIn(conversation);
   const joins = !active && !waiting && !news && latest.joins;
@@ -674,6 +665,7 @@ function renderConversationRow(conversation, hit) {
     ? `${shortByline(message)}: ` : '';
   const preview = decision || (latest.result ? newsLine(latest.result) : '') || `${senderPrefix}${message ? previewForMessage(message)
     : conversation.type !== 'direct' && conversation.createdAt && conversation.ownerUid !== app.data.currentUserId ? t('{name} added you', { name: personName(conversation.ownerUid) }) : t('No messages yet')}`;
+  const about = asked.at(-1) ?? (news || (!decision && !unsent && latest.result));
   const metaTime = formatListTime(latest.at);
   const live = joinableCall(conversation.id);
   const kindIcon = conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon')
@@ -698,7 +690,7 @@ function renderConversationRow(conversation, hit) {
           <time>${escapeHtml(metaTime)}</time>
         </span>
         <span class="conversation-previewline">
-          ${outgoingCheck}${unsent ? `<small><b class="is-draft">${t(stuck ? 'Not sent:' : 'Draft:')}</b> ${escapeHtml(unsent)}</small>`
+          ${outgoingCheck}${about ? ringMarkup(about) : ''}${unsent ? `<small><b class="is-draft">${t(stuck ? 'Not sent:' : 'Draft:')}</b> ${escapeHtml(unsent)}</small>`
             : `<small${decision ? ' class="is-waiting"' : ''}>${escapeHtml(preview)}</small>`}
           <span class="conversation-indicators">
             ${muted}${pin}
@@ -740,7 +732,7 @@ function renderSearchResults() {
         .map(
           (user) => `
             <button class="conversation-row" data-user-id="${escapeHtml(user.id)}">
-              ${avatarMarkup({ ...user, round: true })}
+              ${avatarMarkup(user)}
               <span class="conversation-copy">
                 <span class="conversation-topline"><strong>${escapeHtml(user.name)}</strong></span>
                 <span class="conversation-previewline"><small>${escapeHtml(handleLine(user))}</small></span>
@@ -833,9 +825,9 @@ function renderConversationList() {
   elements.backUnread.textContent = elsewhere ? (elsewhere > 99 ? '99+' : String(elsewhere)) : '';
   elements.mobileBack.setAttribute('aria-label', elsewhere ? t('Back to chats, {count} unread', { count: elements.backUnread.textContent }) : t('Back to chats'));
   syncBadge();
-  const me = currentUser(), mine = safeColor(me?.color);
+  const me = currentUser();
   elements.profile.textContent = me?.avatar || 'ME';
-  Object.assign(elements.profile.style, { background: mine, color: avatarInk(mine) });
+  elements.profile.style.setProperty('--avatar-color', safeColor(me?.color));
 }
 
 function renderHeader() {
@@ -845,9 +837,8 @@ function renderHeader() {
   elements.activeChat.hidden = !conversation;
   if (!conversation) return;
   const view = conversationView(conversation);
-  elements.chatAvatar.className = `avatar${view.round ? ' round' : ''}`;
+  elements.activeChat.dataset.chatType = conversation.type;
   elements.chatAvatar.style.setProperty('--avatar-color', safeColor(view.color));
-  elements.chatAvatar.style.color = avatarInk(safeColor(view.color));
   elements.chatAvatar.textContent = view.initials;
   if (view.online) {
     const online = document.createElement('span');
@@ -1168,26 +1159,36 @@ const spokenOutcome = (o) => t('{kind}: {state}', { kind: t(OUTCOME_LABELS[o.kin
 
 const canFinish = (o) => o.status === 'agreed' && o.kind === 'task' && [o.assignee, ownerOf(o.proposedBy)].includes(app.data.currentUserId);
 
+// The state of an agreement as a ring: an arc for each person it needs, grey until they say yes, mine in the accent while it waits
+// for me; closed with a tick once it counts, broken when it came to nothing. Words beside it say the same.
+function ringMarkup({ required = [], confirmedBy = [], status }) {
+  const me = app.data.currentUserId, of = Math.max(required.length, 1), gap = of > 1 ? Math.min(11, 40 / of) : 0, length = 100 / of - gap;
+  const yes = (uid) => confirmedBy.includes(uid), order = [...required].sort((a, b) => yes(b) - yes(a) || (b === me) - (a === me));
+  const arcs = Array.from({ length: of }, (_, i) => `<circle class="ring-arc${yes(order[i]) ? ' is-on' : order[i] === me && ['proposed', 'pending'].includes(status) ? ' is-mine' : ''}" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="${length} 100" transform="rotate(${i * 360 / of - 90 + gap * 1.8} 12 12)"/>`);
+  const state = ['agreed', 'done', 'concluded'].includes(status) ? ' is-closed' : status === 'open' ? ' is-turning' : ['proposed', 'pending'].includes(status) ? '' : ' is-broken';
+  return `<svg class="ring${state}" viewBox="0 0 24 24" aria-hidden="true">${arcs.join('')}<circle class="ring-disc" cx="12" cy="12" r="11"/><path class="ring-tick" d="m7.5 12.2 3 3 6-6.4" pathLength="1"/></svg>`;
+}
+
 // A proposed decision, plan or task; people answer it on the card.
 function renderOutcome(o) {
   const me = app.data.currentUserId;
   const settled = ['agreed', 'done'].includes(o.status);
-  const button = (action, label, primary) => `<button class="${primary ? 'primary-button small' : 'text-button'}" data-outcome-action="${action}" data-outcome-id="${escapeHtml(o.id)}">${t(label)}</button>`;
+  const button = (action, label, look = 'text-button') => `<button class="${look}" data-outcome-action="${action}" data-outcome-id="${escapeHtml(o.id)}">${t(label)}</button>`;
   const asked = o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me);
   // What my agent proposed I confirm or decline, once: Withdraw in the place of the Confirm just clicked would end it for
   // everyone on a second click. What I proposed by hand never asked me, so that I can withdraw.
   const actions = [
-    asked ? button('decline', 'Decline') + button('confirm', 'Confirm', true) : '',
+    asked ? button('decline', 'Decline') + button('confirm', 'Confirm', 'primary-button') : '',
     o.status === 'proposed' && me === o.proposedBy ? button('cancel', 'Withdraw') : '',
-    canFinish(o) ? button('done', 'Mark done', true) : '',
+    canFinish(o) ? button('done', 'Mark done', 'soft-button') : '',
   ].join('');
   if (!o.negotiationId) announceCard(o.id, spokenOutcome(o), `${spokenOutcome(o)} · ${o.text}`);
-  return `<section class="outcome is-${o.status}${isLate(o) && !(o.kind !== 'task' && o.status === 'agreed') ? ' is-overdue' : ''}" data-card="${escapeHtml(o.id)}" aria-label="${t(OUTCOME_LABELS[o.kind])}">
-    <header><span class="outcome-kind">${icon('check-circle')}${t(OUTCOME_LABELS[o.kind])}</span><small>${escapeHtml(outcomeState(o))}</small></header>
+  return `<section class="outcome${o.negotiationId ? '' : ' card'}${asked ? ' is-asking' : ''} is-${o.status}${isLate(o) && !(o.kind !== 'task' && o.status === 'agreed') ? ' is-overdue' : ''}" data-card="${escapeHtml(o.id)}" aria-label="${t(OUTCOME_LABELS[o.kind])}">
+    <header>${ringMarkup(o)}<span class="outcome-kind">${t(OUTCOME_LABELS[o.kind])}</span><small>${escapeHtml(outcomeState(o))}</small></header>
     <p class="outcome-text">${escapeHtml(o.text)}</p>
     <p class="outcome-meta">${escapeHtml([outcomeMeta(o), proposedBy(o)].filter(Boolean).join(' · '))}</p>
     ${settled ? `<p class="outcome-record">${escapeHtml(confirmedLines(o).join(' · '))}</p>` : ''}
-    ${actions ? `<div class="outcome-actions">${actions}</div>` : ''}
+    ${actions ? `<div class="outcome-actions pair">${actions}</div>` : ''}
   </section>`;
 }
 
@@ -1260,7 +1261,7 @@ function recordText(c, o) {
 
 function openShelf(c) {
   const all = c.outcomes;
-  const item = (o, kind) => `<li><button class="shelf-item" data-open-message="${escapeHtml(o.sourceId)}">${kind ? `<span class="outcome-kind">${t(OUTCOME_LABELS[o.kind])}</span>` : ''}
+  const item = (o, kind) => `<li>${ringMarkup(o)}<button class="shelf-item" data-open-message="${escapeHtml(o.sourceId)}">${kind ? `<span class="outcome-kind">${t(OUTCOME_LABELS[o.kind])}</span>` : ''}
     <span>${escapeHtml(o.text)}</span>${[[outcomeMeta(o), o.status === 'done' && `${outcomeState(o)} ${formatMoment(o.doneAt)}`,
       proposedBy(o, talkOf(c, o))], confirmedLines(o)]
       .map((line) => line.filter(Boolean).join(' · ')).filter(Boolean).map((line) => `<small>${escapeHtml(line)}</small>`).join('')}</button><button class="text-button" data-copy-record="${escapeHtml(o.id)}" aria-label="${escapeHtml(`${t('Copy')} · ${o.text}`)}">${t('Copy')}</button>${canFinish(o)
@@ -1292,9 +1293,9 @@ function heldActions(m) {
   const why = p && messageById(p.sourceId)?.deleted ? t('The message it answers was deleted.') : !talk && !c.openAgents?.includes(m.senderId) ? t('This agent no longer reads the chat.') : '';
   const stays = why || gone || wantsMe(m) || to.some((uid) => uid !== me && keepsMineAway(uid, c.id, m.senderId));
   const line = stays ? t('It contains {reason}.', { reason }) : names ? t('It contains {reason}. {names} would read it.', { reason, names }) : t('It contains {reason}. Everyone in this chat would read it.', { reason });
-  return `<div class="held-actions"><span>${escapeHtml([line, why || ((gone || !stays) && asks)].filter(Boolean).join(' '))}</span>
+  return `<div class="held-actions pair"><span>${escapeHtml([line, why || ((gone || !stays) && asks)].filter(Boolean).join(' '))}</span>
   <button class="text-button" data-held="discard" data-message-id="${escapeHtml(m.id)}">${t('Discard')}</button>
-  ${stays ? '' : `<button class="primary-button small" data-held="send" data-message-id="${escapeHtml(m.id)}">${t('Send it')}</button>`}</div>`;
+  ${stays ? '' : `<button class="primary-button" data-held="send" data-message-id="${escapeHtml(m.id)}">${t('Send it')}</button>`}</div>`;
 }
 
 // Whether my agent wrote this under a request whose asker then asked for me instead: it can only be discarded, as the server holds too.
@@ -1312,7 +1313,7 @@ function renderMessage(message, previousMessage) {
   if (message.reminder) return renderReminder(message);
   if (message.call) return renderCallLine(message);
   // The newcomer knows they joined; the line is for everyone else. An agent that came or left is said to all, its owner too.
-  if (message.system) return message.system.kind === 'joined' && message.senderId === app.data.currentUserId ? '' : `<div class="call-line" id="message-${escapeHtml(message.id)}">${icon('users')}<span>${escapeHtml(systemLine(message))}</span>
+  if (message.system) return message.system.kind === 'joined' && message.senderId === app.data.currentUserId ? '' : `<div class="call-line" id="message-${escapeHtml(message.id)}"><span>${escapeHtml(systemLine(message))}</span>
     <time>${escapeHtml(formatTime(message.createdAt))}</time></div>`;
   const sender = userById(message.senderId);
   const who = speaker(message);
@@ -1327,7 +1328,7 @@ function renderMessage(message, previousMessage) {
   const held = priv && message.held && !message.deleted;
   const noteExtras = priv && !message.deleted ? [
     ...[...new Set([request?.assist.targetId, ...(message.cites || [])])].map(messageById).filter(Boolean).map((m) => `<button class="cite-chip" data-jump-message="${escapeHtml(m.id)}">${escapeHtml(`${shortByline(m)}: ${previewForMessage(m)}`)}</button>`),
-    request?.assist.kind === 'draft' ? `<button class="primary-button small" data-use-draft="${escapeHtml(message.id)}">${t('Use draft')}</button>` : '',
+    request?.assist.kind === 'draft' ? `<button class="soft-button small" data-use-draft="${escapeHtml(message.id)}">${t('Use draft')}</button>` : '',
   ].join('') : '';
   // A deleted message keeps only its placeholder and time: no reactions, quote, forwarded label or edited mark.
   // An emoji on its own already means one person; the count starts at two.
@@ -1351,7 +1352,7 @@ function renderMessage(message, previousMessage) {
       ? `
         <button class="reply-quote" data-jump-message="${escapeHtml(reply.id)}" type="button">
           <div>
-            <strong>${icon('reply')} ${escapeHtml(shortByline(reply))}</strong>
+            <strong>${escapeHtml(shortByline(reply))}</strong>
             <span>${escapeHtml(previewForMessage(reply))}</span>
           </div>
         </button>`
@@ -1376,14 +1377,14 @@ function renderMessage(message, previousMessage) {
       <div class="message-tools" aria-label="${t("Message actions")}">
         <button class="message-tool" data-message-action="reaction-picker" data-message-id="${id}" aria-label="${t("Add reaction")}" title="${t("Add reaction")}">${icon('smile')}</button>
         <button class="message-tool" data-message-action="reply" data-message-id="${id}" aria-label="${t("Reply")}" title="${t("Reply")}">${icon('reply')}</button>
-        ${!who.mine && mineAgent ? `<button class="message-tool" data-message-action="assist" data-message-id="${id}" aria-label="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}" title="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}">${icon('sparkles')}</button>` : ''}
+        ${!who.mine && mineAgent ? `<button class="message-tool" data-message-action="assist" data-message-id="${id}" aria-label="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}" title="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}">${icon('agent')}</button>` : ''}
         ${c.type !== 'channel' ? `<button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>` : ''}
         <button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>
       </div>`;
   // Where the box already answers the request ("Answer Mia's dots..."), "is asking you" and Answer myself would only repeat it,
   // so the row keeps just the other way out. Only beside the offer to hand it off is an answer "myself"; to anyone else it is a
   // reply. Connecting an assistant is offered, never pushed.
-  const answer = () => (composerAnswers(c) === message ? '' : `${icon('users')}<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
+  const answer = () => (composerAnswers(c) === message ? '' : `<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
         <button class="text-button" data-message-action="reply" data-message-id="${id}">${t(handing ? 'Answer myself' : 'Reply')}</button>`);
   // A person's own request gets only the way to my agent: answering it myself is just replying. Past my three hand-offs in
   // this chat the server would refuse one more, so the offer steps aside and answering myself stays. The same for a request
@@ -1395,17 +1396,17 @@ function renderMessage(message, previousMessage) {
   if (missed) announceCard(`missed ${message.id}`, without);
   const asked = handedQuestion(c), open = waits && !c.leftRequests?.includes(message.id), own = ownedAgents().some(reachable);
   const handing = open && own && asked?.ask !== message && handoffsUsed(c) < 3 && !keepsMineAway(ownerOf(message.senderId), c.id, handoffAgent(message));
-  const offer = handing ? `<button class="primary-button small" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent(message)) }))}</button>`
+  const offer = handing ? `<button class="soft-button" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent(message)) }))}</button>`
     : open && !own && who.role ? `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>` : '';
   // Handed to my agent with a person who has none: the request says who has it and offers the way back, as a talk's card does.
   // What the agent then asks reaches that person as any agent's request does (the box in a direct chat, Reply in a
   // group); their other way out is the person who handed it off, since nobody has to connect an agent to be asked.
   const handoff = message.handedTo && ownerOf(message.handedTo) === app.data.currentUserId
-    ? `${icon('users')}<span>${escapeHtml(t('Handed to {name}', { name: agentLabel(message.handedTo) }))}</span>
+    ? `<span>${escapeHtml(t('Handed to {name}', { name: agentLabel(message.handedTo) }))}</span>
         <button class="text-button" data-message-action="take-back" data-message-id="${id}">${t('Stop and take over')}</button>`
     : asked?.ask === message ? `${answer()}
         <button class="text-button" data-message-action="take-back" data-message-id="${escapeHtml(asked.request.id)}">${escapeHtml(t('Ask {name} instead', { name: firstName(personName(sender.ownerUid)) }))}</button>`
-    : missed ? `${icon('users')}<span>${escapeHtml(without)}</span>
+    : missed ? `<span>${escapeHtml(without)}</span>
         ${!missed.settled && waits && who.role ? `<button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>` : ''}`
     : (waits && who.role ? answer() : '') + offer;
   const heldMarkup = held ? heldActions(message) : '';
@@ -1417,9 +1418,9 @@ function renderMessage(message, previousMessage) {
       data-message-id="${escapeHtml(message.id)}"
     >
       ${
-        outgoing
+        !who.role && (outgoing || c.type === 'direct')
           ? ''
-          : `<span class="message-author-avatar" style="background:${safeColor(sender?.color)};color:${avatarInk(safeColor(sender?.color))}" aria-hidden="true">${escapeHtml(sender?.avatar || '?')}</span>`
+          : `<span class="message-author-avatar${who.role ? ' is-agent' : ''}" style="--avatar-color:${safeColor(sender?.color)}" aria-hidden="true">${escapeHtml(sender?.avatar || '?')}</span>`
       }
       <div class="message-body-wrap">
         ${isNewGroup || who.role ? `<div class="message-author${!who.role && (outgoing || c.type === 'direct') ? ' sr-only' : ''}">${sender?.type === 'agent' ? `<button class="author-link" data-agent-profile="${escapeHtml(sender.id)}">${escapeHtml(who.name)}</button>` : `<strong>${escapeHtml(who.name)}</strong>`}
@@ -1428,11 +1429,11 @@ function renderMessage(message, previousMessage) {
         <div class="message-bubble${message.deleted ? ' is-deleted' : ''}">
           ${priv ? `<span class="private-label">${icon('lock')}${t(held ? 'Waiting for your approval' : 'Only you can see this')}</span>` : ''}
           ${forwardedMarkup}
+          ${replyMarkup}
           ${attachments}
           ${textMarkup}
           ${noteExtras ? `<div class="note-extras">${noteExtras}</div>` : ''}
           ${heldMarkup}
-          ${replyMarkup}
           <div class="message-meta">
             ${message.editedAt && !message.deleted ? `<span class="message-edited">${t("edited")}</span>` : ''}
             <time datetime="${escapeHtml(message.createdAt)}">${escapeHtml(formatTime(message.createdAt))}</time>
@@ -1441,7 +1442,7 @@ function renderMessage(message, previousMessage) {
           ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
         </div>
         ${tools}
-        ${handoff ? `<div class="handoff">${handoff}</div>` : ''}
+        ${handoff ? `<div class="handoff pair">${handoff}</div>` : ''}
       </div>
     </article>`;
 }
@@ -1529,7 +1530,7 @@ const withoutMine = (v) => t(v.settled ? 'Settled without {name}' : 'The agents 
 // A talk about a topic of its own that went on without me: my view has no card for it, only that it is over.
 function renderMissed(v) {
   announceCard(`missed ${v.at}`, withoutMine(v));
-  return `<section class="negotiation" role="group" aria-label="${t('Agent negotiation')}"><header><strong>${escapeHtml(withoutMine(v))}</strong></header><p class="negotiation-summary">${escapeHtml(v.subject)}</p></section>`;
+  return `<section class="negotiation" role="group" aria-label="${t('Agent negotiation')}"><header>${ringMarkup({})}<strong>${escapeHtml(withoutMine(v))}</strong></header><p class="negotiation-summary">${escapeHtml(v.subject)}</p></section>`;
 }
 
 function renderNegotiation(c, n) {
@@ -1584,9 +1585,9 @@ function renderNegotiation(c, n) {
   const asked = n.status === 'pending' || (n.approvedBy && !n.openedAt);
   announceCard(n.id, outcome ? spokenOutcome(outcome) : state, asked && !outcome ? [talkRequest(n), state].filter(Boolean).join(' · ') : undefined);
   // Stopping takes out only my side when someone else asked and two others could go on (the server's rule); that is leaving.
-  const leaves = !starter && new Set(owners.filter((o) => o !== me)).size >= 2;
-  return `<section class="negotiation is-${n.status}" data-card="${escapeHtml(n.id)}" role="group" aria-label="${t("Agent negotiation")}">
-    <header><strong>${escapeHtml(asked ? talkRequest(n) : (joined.length > 1 ? joined : n.parties).map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
+  const leaves = !starter && new Set(owners.filter((o) => o !== me)).size >= 2, joining = isLive(n) && missing.includes(me);
+  return `<section class="negotiation is-${n.status}${joining ? ' is-asking' : ''}${joining || outcome ? ' card' : ''}" data-card="${escapeHtml(n.id)}" role="group" aria-label="${t("Agent negotiation")}">
+    <header>${outcome ? '' : ringMarkup({ required: owners, confirmedBy: n.status === 'pending' ? joined.map(ownerOf) : [], status: n.status })}<strong>${escapeHtml(asked ? talkRequest(n) : (joined.length > 1 ? joined : n.parties).map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
     ${n.subject ? `<p class="negotiation-summary">${escapeHtml(n.subject)}</p>` : ''}
     ${n.absent ? `<p class="outcome-meta">${escapeHtml(t('{names} did not join', { names: andNames(n.absent.map(agentLabel)) }))}</p>` : ''}
     ${note ? `<div class="negotiation-held" id="message-${escapeHtml(note.id)}"><span class="private-label">${icon('lock')}${t('Only you can see this')}</span>
@@ -1595,8 +1596,8 @@ function renderNegotiation(c, n) {
     ${held.map((m) => `<div class="negotiation-held" id="message-${escapeHtml(m.id)}">
       <p>${m.held.concludes ? `<span class="outcome-kind">${t(OUTCOME_LABELS[m.held.concludes])}</span>` : `<strong>${escapeHtml(agentLabel(m.senderId))}</strong>`} ${escapeHtml(m.text)}</p>${heldActions(m)}</div>`).join('')}
     <div class="negotiation-actions">
-      ${isLive(n) && missing.includes(me) ? `<button class="text-button" data-negotiation-action="decline" data-negotiation-id="${escapeHtml(n.id)}">${t("Decline")}</button>
-        <button class="primary-button" data-negotiation-action="approve" data-negotiation-id="${escapeHtml(n.id)}">${t("Join")}</button>`
+      ${joining ? `<div class="pair"><button class="text-button" data-negotiation-action="decline" data-negotiation-id="${escapeHtml(n.id)}">${t("Decline")}</button>
+        <button class="primary-button" data-negotiation-action="approve" data-negotiation-id="${escapeHtml(n.id)}">${t("Join")}</button></div>`
         : n.status === 'open' || (n.status === 'pending' && starter) ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${leaves ? t('Leave') : t('Stop and take over')}</button>` : ''}
       ${exchange.length ? `<button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>` : ''}
     </div>
@@ -1762,6 +1763,8 @@ function syncPinned(looked) {
   elements.pinnedStrip.hidden = !said;
   if (!said) return;
   elements.pinnedStrip.dataset.outcomeId = said.id;
+  elements.pinnedStrip.classList.toggle('is-waiting', Boolean(o));
+  draw(element('pinned-ring'), ringMarkup(said));
   element('pinned-title').textContent = o ? waitingTitle(waitingOnMe(c).length) : newsState(said);
   elements.pinnedPreview.textContent = newsAbout(said);
 }
@@ -1948,7 +1951,7 @@ function renderDetails() {
       <div class="details-section-title"><h4>${t("Members")}</h4></div>
       <div class="member-list">${members.map((member) => `
         <div class="member-row">
-          ${avatarMarkup({ ...member, round: true })}
+          ${avatarMarkup(member)}
           <span class="member-copy">
             <strong>${escapeHtml(member.name)}${member.id === app.data.currentUserId ? t(' (you)') : ''}</strong>
             ${about(member) && `<small>${about(member)}</small>`}
@@ -2498,7 +2501,7 @@ function renderNewConversationDialog() {
           .map(
             (user) => `
               <button type="button" class="member-option${draft.memberIds.has(user.id) ? ' is-selected' : ''}" data-member-id="${escapeHtml(user.id)}"${groupLike ? ` aria-pressed="${draft.memberIds.has(user.id)}"` : ''}>
-                ${avatarMarkup({ ...user, round: true })}
+                ${avatarMarkup(user)}
                 <span class="member-option-copy">
                   <strong>${escapeHtml(user.name)}</strong>
                   <small>${escapeHtml(handleLine(user))}</small>
@@ -2577,18 +2580,18 @@ function renderDirectory() {
   element('contact-search').closest('label').hidden = !long;
   const list = [...byInitial].map(([letter, rows], i) => `<section id="initial-${i}">${long ? `<h2>${escapeHtml(letter)}</h2>` : ''}${rows.map((u) =>
     `<button class="contact-card" data-contact-profile="${escapeHtml(u.id)}" aria-pressed="${selected?.id === u.id}">
-      ${avatarMarkup({ ...u, round: true })}<span class="contact-card-copy"><strong>${escapeHtml(u.name)}</strong>
+      ${avatarMarkup(u)}<span class="contact-card-copy"><strong>${escapeHtml(u.name)}</strong>
       <small>${escapeHtml(activeStatus(u)?.text || `@${u.username}`)}</small></span></button>`).join('')}</section>`).join('');
   const theirAgents = selected ? app.data.agents.filter((a) => a.ownerUid === selected.id && !a.revoked) : [];
   const letters = !long ? '' : [...byInitial.keys()].map((letter, i) => `<button data-initial="${i}" aria-label="${escapeHtml(t('Jump to {letter}', { letter }))}">${escapeHtml(letter)}</button>`).join('');
   const profile = selected ? `<article>
-    ${avatarMarkup({ ...selected, round: true })}<h2>${escapeHtml(selected.name)}</h2>
+    ${avatarMarkup(selected)}<h2>${escapeHtml(selected.name)}</h2>
     <p>@${escapeHtml(selected.username)} · ${escapeHtml(t(selected.online ? 'online' : 'offline'))}</p>
     ${activeStatus(selected) ? `<p class="profile-status">${escapeHtml(statusText(activeStatus(selected)))}</p>` : ''}
     <p class="profile-bio">${escapeHtml(selected.bio)}</p>
     ${theirAgents.length ? `<section class="profile-agents"><h3>${t('Agents')}</h3>${theirAgents.map((a) => `<button class="agent-row" data-agent-profile="${escapeHtml(a.uid)}">
-      <strong>${escapeHtml(agentLabel(a.uid))}</strong>${a.delegate || replySpeed(a) ? `<small>${escapeHtml([a.delegate && t('Answers while away'), replySpeed(a)].filter(Boolean).join(' · '))}</small>` : ''}</button>`).join('')}</section>` : ''}
-    <button class="primary-button" data-start-direct="${escapeHtml(selected.id)}">${icon('chat')} ${t("Send message")}</button></article>` :
+      ${avatarMarkup(userById(a.uid))}<strong>${escapeHtml(agentLabel(a.uid))}</strong>${a.delegate || replySpeed(a) ? `<small>${escapeHtml([a.delegate && t('Answers while away'), replySpeed(a)].filter(Boolean).join(' · '))}</small>` : ''}</button>`).join('')}</section>` : ''}
+    <button class="primary-button" data-start-direct="${escapeHtml(selected.id)}">${t("Send message")}</button></article>` :
     `<div class="conversation-empty">${icon('users')}<strong>${t("Select a contact")}</strong></div>`;
   for (const [id, markup] of [
     ['directory-list', list || `<p class="conversation-empty">${t("No contacts found.")}</p>`], ['directory-letters', letters],
@@ -2659,22 +2662,22 @@ function openSettings() {
   const toggle = (key, label, on) => `<label class="setting-row"><strong class="setting-copy">${t(label)}</strong>
     <span class="switch-control"><input type="checkbox" ${key} ${on ? 'checked' : ''} /><span class="switch"></span></span></label>`;
   const choose = (id, label, value, options, key) => `<label class="setting-row" for="${id}"><strong class="setting-copy">${t(label)}</strong>
-    <select class="form-input" id="${id}"${key ? ` data-setting="${key}"` : ''} style="width:auto">${options.map(([v, text, lang]) => `<option value="${v}"${lang ? ` lang="${lang}"` : ''}${v === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
+    <select id="${id}"${key ? ` data-setting="${key}"` : ''}>${options.map(([v, text, lang]) => `<option value="${v}"${lang ? ` lang="${lang}"` : ''}${v === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
   // Call briefs and agent conversations are things my own agent does; without one, those two rows would change nothing.
   openDialog(`
     <h2>${t("Settings")}</h2>
     <div class="settings-profile-card">
-      ${avatarMarkup({ ...user, round: true })}
+      ${avatarMarkup(user)}
       <span class="settings-profile-copy">
         <strong>${escapeHtml(user.name)}</strong>
         <small>@${escapeHtml(user.username)}</small>
       </span>
-      <button class="secondary-button" data-dialog-action="edit-profile">${t("Edit")}</button>
+      <button class="secondary-button small" data-dialog-action="edit-profile">${t("Edit")}</button>
     </div>
     <button class="setting-row status-row" type="button" data-dialog-action="status">${icon('smile')}
       <span class="setting-copy"><strong>${t('Status')}</strong><small>${escapeHtml([statusText(activeStatus(user)) || t('Let people know when you are busy'),
         activeStatus(user)?.busy && app.data.delegate && t(app.data.agents.find((a) => a.uid === app.data.delegate)?.online ? '{name} answers for you' : '{name} (not connected)', { name: agentLabel(app.data.delegate) })].filter(Boolean).join(' · '))}</small></span></button>
-    <button class="setting-row status-row" type="button" data-my-agents>${icon('sparkles')}
+    <button class="setting-row status-row" type="button" data-my-agents>${icon('agent')}
       <span class="setting-copy"><strong>${t('My agents')}</strong></span></button>
     <button class="setting-row status-row" type="button" data-dialog-action="calls">${icon('phone')}<span class="setting-copy"><strong>${t('Recent calls')}</strong></span></button>
     <button class="setting-row status-row" type="button" data-dialog-action="saved">${icon('bookmark')}<span class="setting-copy"><strong>${t('Saved messages')}</strong></span></button>
@@ -2687,7 +2690,7 @@ function openSettings() {
       ${'Notification' in window ? toggle('data-notify', 'Notifications on this device', notifying()) : ''}
       ${toggle('data-setting="sound"', 'Sounds while Weyuna is open', settings.sound)}
       ${standalone() ? '' : `<div class="setting-row"><span class="setting-copy"><strong>${t('Install Weyuna')}</strong><small>${escapeHtml(t(installNote()))}</small></span>
-        ${app.installPrompt ? `<button class="primary-button" type="button" data-install>${t('Install')}</button>` : ''}</div>`}
+        ${app.installPrompt ? `<button class="soft-button small" type="button" data-install>${t('Install')}</button>` : ''}</div>`}
     </section>
     <section class="settings-section">
       <h3>${t("Privacy")}</h3>
@@ -2698,12 +2701,12 @@ function openSettings() {
     </section>
     ${app.demo?.some((p) => p.uid === user.id) ? `<section class="settings-section">
       <h3>${t("Demo")}</h3>
-      <button class="setting-row status-row" type="button" data-demo-guide>${icon('sparkles')}
+      <button class="setting-row status-row" type="button" data-demo-guide>
         <span class="setting-copy"><strong>${t('Demo guide')}</strong><small>${t('What to try, and as whom.')}</small></span></button>
       ${app.demo.filter((p) => p.uid !== user.id).map((p) => `<div class="setting-row">
         <strong class="setting-copy">${escapeHtml(t('See it as {name}', { name: p.name }))}</strong>
-        <button class="secondary-button" type="button" data-demo-as="${escapeHtml(p.uid)}">${t('Switch')}</button>
-        <a class="secondary-button" target="_blank" href="${escapeHtml(secondWindow(p.uid))}">${t('Second window')}</a></div>`).join('')}
+        <button class="secondary-button small" type="button" data-demo-as="${escapeHtml(p.uid)}">${t('Switch')}</button>
+        <a class="secondary-button small" target="_blank" href="${escapeHtml(secondWindow(p.uid))}">${t('Second window')}</a></div>`).join('')}
       ${toggle('data-setting="demoReplies"', 'Simulated replies', settings.demoReplies)}
       <div class="dialog-actions"><a class="text-button" href="/devices.html">${t('Every device')}</a>
         <button class="text-button" type="button" data-metrics>${t('Product metrics')}</button>
@@ -2885,7 +2888,7 @@ function openDemoGuide() {
     <p class="dialog-subtitle">${escapeHtml(t('You are {name}. People stay in charge; agents act for them.', { name: people.get(me) || me }))}</p>
     <ol class="demo-steps">${steps.map(([step, i]) => `<li class="demo-step">
       <span class="setting-copy"><strong>${t(step.title)}</strong><small>${escapeHtml(t(step.body, { chat: conversationById('chat-studio')?.title ?? '' }))}</small></span>
-      <button class="${step.as === me ? 'primary-button' : 'secondary-button'}" type="button" data-demo-step="${i}">${escapeHtml(step.as === me ? t('Go') : t('As {name}', { name: people.get(step.as) }))}</button>
+      <button class="${step.as === me ? 'soft-button' : 'secondary-button'} small" type="button" data-demo-step="${i}">${escapeHtml(step.as === me ? t('Go') : t('As {name}', { name: people.get(step.as) }))}</button>
     </li>`).join('')}</ol>
     <p class="dialog-subtitle">${t('Settings > Demo has this guide, switching people and reset.')}</p>`);
 }
@@ -3245,12 +3248,11 @@ function renderAgentStrip(c) {
   if (incoming) {
     const [uid, name] = incoming.uid.split('/'), owner = personName(uid), wants = t('{owner} wants their agent {name} to join', { owner, name });
     announceCard(`${incoming.uid} ${incoming.at}`, wants);
-    draw(strip, `<span class="agent-strip-icon" aria-hidden="true">@</span>
-      <span class="agent-strip-copy"><strong>${escapeHtml(wants)}</strong>
+    draw(strip, `<span class="agent-strip-copy"><strong>${escapeHtml(wants)}</strong>
       <small>${escapeHtml(incoming.note || t('It could read this chat\'s full history and reply here.'))}</small></span>
       ${c.type === 'direct' ? `<button class="text-button" data-request="block" data-request-uid="${escapeHtml(incoming.uid)}">${escapeHtml(t('Block {name}', { name }))}</button>` : ''}
       <button class="text-button" data-request="decline" data-request-uid="${escapeHtml(incoming.uid)}">${t("Decline")}</button>
-      <button class="primary-button" data-request="accept" data-request-uid="${escapeHtml(incoming.uid)}">${t("Accept")}</button>`);
+      <button class="soft-button" data-request="accept" data-request-uid="${escapeHtml(incoming.uid)}">${t("Accept")}</button>`);
     return;
   }
   const outgoing = requests.filter((r) => r.uid.startsWith(`${me}/`)).map((r) => {
@@ -3274,12 +3276,11 @@ function renderAgentStrip(c) {
   // A chat no agent reads, with nothing agreed or to change, needs no strip; its absence says only people are here.
   strip.hidden = !ids.length && !agreed && !canChange && !paused.length;
   if (strip.hidden) return;
-  draw(strip, `<span class="agent-strip-icon" aria-hidden="true">@</span>
-    <span class="agent-strip-copy"><strong>${ids.length ? t('{names} can read this chat', { names: listNames(readers) + (ids.length > 2 ? ` +${ids.length - 2}` : '') }) : t('Only people here')}</strong>
+  draw(strip, `<span class="agent-strip-copy"><strong>${ids.length ? t('{names} can read this chat', { names: listNames(readers) + (ids.length > 2 ? ` +${ids.length - 2}` : '') }) : t('Only people here')}</strong>
     ${outgoing.length || paused.length ? `<small>${[...outgoing, ...paused].join(' · ')}</small>` : ''}</span>
-    ${mine ? `<button class="${behind ? 'primary-button' : 'text-button'}" data-ask-agent aria-haspopup="menu">${icon('sparkles')}${escapeHtml(behind ? t('Catch up on {count} new', { count: app.catchup.count }) : t('Ask {name}', { name: agentLabel(mine) }))}</button>` : ''}
-    ${agreed ? `<button class="text-button" data-shelf>${icon('check-circle')}${escapeHtml(t('Agreed ({count})', { count: agreed }))}</button>` : ''}
-    ${canChange ? `<button class="secondary-button" data-room-agents aria-label="${t('Change')} · ${t('Agents in this chat')}">${t('Change')}</button>` : ''}`);
+    ${mine ? `<button class="${behind ? 'soft-button' : 'text-button'}" data-ask-agent aria-haspopup="menu">${escapeHtml(behind ? t('Catch up on {count} new', { count: app.catchup.count }) : t('Ask {name}', { name: agentLabel(mine) }))}</button>` : ''}
+    ${agreed ? `<button class="text-button" data-shelf>${ringMarkup({ status: 'agreed' })}${escapeHtml(t('Agreed ({count})', { count: agreed }))}</button>` : ''}
+    ${canChange ? `<button class="text-button" data-room-agents aria-label="${t('Change')} · ${t('Agents in this chat')}">${t('Change')}</button>` : ''}`);
 }
 
 function hideMentionPicker() {
@@ -3671,8 +3672,7 @@ function showCallScreen(call, label) {
   setCallStatus(label);
   say(label);
   elements.callAvatar.textContent = view.initials;
-  elements.callAvatar.style.setProperty('--call-color', safeColor(view.color));
-  elements.callAvatar.style.color = avatarInk(safeColor(view.color));
+  elements.callAvatar.style.setProperty('--avatar-color', safeColor(view.color));
   elements.callScreen.classList.toggle('is-video', call.type === 'video');
   toggleCallScreen(true);
   const mic = element('toggle-microphone'), camera = element('toggle-camera');
@@ -4072,7 +4072,7 @@ function bindStaticEvents() {
   element('agent-strip').addEventListener('click', (e) => {
     if (e.target.closest('[data-room-agents]')) return openRoomAgents();
     const ask = e.target.closest('[data-ask-agent]');
-    if (ask) return openPopover(ask, `<button class="menu-item" data-menu-action="catchup">${icon('sparkles')}${t('Catch me up')}</button>
+    if (ask) return openPopover(ask, `<button class="menu-item" data-menu-action="catchup">${icon('agent')}${t('Catch me up')}</button>
       <button class="menu-item" data-menu-action="talk">${icon('waves')}${escapeHtml(t('Talk to {name}', { name: agentLabel(assistAgent(activeConversation())) }))}</button>`);
     if (e.target.closest('[data-shelf]')) return openShelf(activeConversation());
     const control = e.target.closest('[data-request]');
@@ -4429,7 +4429,7 @@ function bindStaticEvents() {
     if (action === 'assist') {
       // An agent gets a file's name, type and size, not its content: with no words there is nothing to explain or translate.
       openPopover(actionButton, Object.entries(ASSIST_ACTIONS).filter(([kind]) => message.text || kind === 'draft').map(([kind, label]) =>
-        `<button class="menu-item" data-menu-action="assist" data-kind="${kind}" data-message-id="${escapeHtml(message.id)}">${icon('sparkles')}${t(label)}</button>`).join(''));
+        `<button class="menu-item" data-menu-action="assist" data-kind="${kind}" data-message-id="${escapeHtml(message.id)}">${icon('agent')}${t(label)}</button>`).join(''));
     }
     if (action === 'readers') openReaders(message.id);
     if (action === 'react') toggleReaction(message.id, actionButton.dataset.emoji);
@@ -4931,7 +4931,7 @@ async function initialize() {
       if (navigator.language?.startsWith('zh')) { setLanguage('zh-CN'); document.documentElement.lang = 'zh-CN'; }
       elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>Weyuna · ${t('Human + Agent')}</h1>${ended ? `<span>${t('Your sign-in ended. Sign in again to go on.')}</span>` : ''}
         ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
-        <span class="demo-people">${people.map((p) => `<a class="primary-button" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
+        <span class="demo-people">${people.map((p) => `<a class="demo-person" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
         <label class="${people ? 'secondary-button' : 'primary-button'} login-key">${t("Choose sign-in file")}<input type="file" id="login-key" accept=".key"></label>
         <small id="login-error" role="alert"></small>`;
       element('login-key').addEventListener('change', async (e) => {
