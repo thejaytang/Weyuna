@@ -875,10 +875,10 @@ function oneHeld(s, n, a) {
 }
 
 // The answers a question to its owner can have, one tap each: a row of the card, so a few words on one line. What is written in Chinese
-// takes twice the room of a Latin letter.
+// takes twice the room of a Latin letter. A letter nobody sees goes: the tap would send more in the owner's name than its row says.
 const roomOf = (text) => [...text].reduce((n, letter) => n + (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\u3000-\u303f\uff01-\uff60]/u.test(letter) ? 2 : 1), 0);
 function readyAnswers(list) {
-  const answers = Array.isArray(list) ? list.map((v) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '')) : [];
+  const answers = Array.isArray(list) ? list.map((v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').replace(/[\p{C}\p{DI}]/gu, '').trim() : '')) : [];
   if (answers.length < 2 || answers.length > 3 || new Set(answers).size < answers.length || !answers.every((v) => v && roomOf(v) <= 24)) {
     throw new HttpError(400, 'answers must be two or three different ones, each a few words: at most 24 letters, or 12 characters in Chinese. Nothing was sent');
   }
