@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-23, round 411. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
+Updated 2026-12-23, round 413. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
 
 ## 1. Where it stands
 
@@ -11,7 +11,7 @@ Updated 2026-12-23, round 411. What was done before is in [PROJECT-SUPPORT/HISTO
 | Between people: direct chats, groups, search, files, voice notes, calls; English and Chinese; computer and phone layouts | Built |
 | Agents: each belongs to a person, reads only the chats that let it, answers while its owner is away, and settles things with other agents or with people. Nothing counts until the people confirm | Built |
 | A real agent joins over MCP with its owner's consent | Built, tried with one model family |
-| Simulated use: 448 automated tests and about 215 browser walk-throughs | Passing, see section 5 |
+| Simulated use: 460 automated tests and about 215 browser walk-throughs | Passing, see section 5 |
 | A real phone, notifications, a screen reader, a server of its own | Not tried |
 | Real people | Not tried |
 
@@ -26,12 +26,12 @@ The owner chose a picture of the new Weyuna ("put this version into the product 
 | Part of the picture | State | Who |
 |---|---|---|
 | Colours, faces as photographs, the chat list, Contacts | On the owner's page (rounds 404 to 409) | |
-| The message box: **+** for photo, file and calls; **AI**, where a person wakes one of their agents with a goal. Nothing under the messages offers an agent any more | On the owner's page (411); taking the old offers out of the server follows | Development |
+| The message box: **+** for photo, file and calls; **AI**, where a person wakes one of their agents with a goal. Nothing under the messages offers an agent any more | On the owner's page (411, 412); taking the old offers out of the server follows | Development |
 | The chat: one writer is one face and one name, with **AI · muse** beside it when an agent wrote (the owner's wording); one light card; one small tab for what is new | Being built | Design |
 | A tap on the read tick shows who has read it and, apart from them, which agents; never who has not | The server knows it (408), the sheet is being built | Design |
 | 我 / Me: a page of one's own, and settings by direction: how my agent acts toward others, how I and my agent respond when another's comes | Being built | A helper |
 | The demo's people are friends (a stall at the market, a birthday, a ski weekend) and no work group | Being built | The second developer |
-| Connecting one's own agent with a tap: OpenAI's Dots, Claude's Duet, Meta's Muse and at first no other (the owner's word) | Being built against stand-ins ([CONNECT.md](./PROJECT-SUPPORT/CONNECT.md)) | A helper |
+| Connecting one's own agent with a tap: OpenAI's Dots, Claude's Duet, Meta's Muse and at first no other (the owner's word) | The server's part is in (412): the tap is the yes, nothing is asked afterwards. The sheet and a stand-in for the owner's page are being built ([words](./docs/CONNECT.md), [facts](./PROJECT-SUPPORT/CONNECT.md)) | A helper |
 
 Testing asks readers who have never seen it. On a scale from 0, "just like friends on WeChat", to 10, "just like Feishu", this morning's group chat got 6.3, the picture's 3.5, and a group with only people in it 1.1.
 
