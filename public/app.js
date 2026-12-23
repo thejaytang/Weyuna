@@ -1632,15 +1632,15 @@ function readyGoals() {
 }
 
 // One of my agents is wanted: something has to be connected as it, then it has to be let into this chat, then the box is its.
-// `words` I said to it by name, so they are its alone; what I had only typed goes along as a copy. `about` is what stands
-// between the two of us, a question of its or a goal it has.
-function wake(uid, { words, about } = {}) {
+// What I typed goes along as a copy; where I call it by name it is said to it alone. `about` is what stands between the two of us, a
+// question of its or a goal it has.
+function wake(uid, about) {
   const c = activeConversation(), a = ownedAgents().find((v) => v.uid === uid);
   if (!a || !reachable(a)) return openConnect(true);
   if (!c.openAgents?.includes(uid)) return askToLetIn(c, uid);
   if (app.editingMessageId) cancelComposerContext();
   syncDraft();
-  const draft = { text: '', ...draftsFor().get(c.id) }, was = draft.goal;
+  const draft = { text: '', ...draftsFor().get(c.id) }, was = draft.goal, words = calledAgent(draft.text, [uid])?.words;
   if (was?.leaving) delete was.aside;
   else {
     const messageId = about ?? (was ? was.messageId : draft.replyToId ?? unanswered(c)?.id ?? null);
@@ -1797,7 +1797,7 @@ function syncSendSlot() {
   const { goal } = app, typed = Boolean(elements.messageInput.value.trim()), sends = Boolean(goal || app.editingMessageId || typed || app.attachment);
   elements.sendButton.hidden = !sends;
   elements.sendButton.disabled = !typed && !app.attachment && !wordless(goal) && !goal?.leaving; // disabled under my finger, it would drop the focus
-  elements.sendButton.textContent = t(goal ? 'Start' : 'Send');
+  elements.sendButton.textContent = t(!goal ? 'Send' : messageById(goal.messageId)?.privateTo ? 'Tell it' : 'Start');
   element('plus-button').hidden = sends;
   element('voice-button').hidden = Boolean(goal || app.editingMessageId); // a voice note is for the chat, and cannot take the place of the message being edited
   element('goal-ready').hidden = !goal || typed;
@@ -2961,7 +2961,7 @@ async function submitMessage() {
   const typed = elements.messageInput.value.trim(), { attachment, replyToId } = app;
   if (!typed && !attachment) return;
   const called = calledAgent(typed, ownedAgents().map((a) => a.uid));
-  if (called) return wake(called.uid, called);
+  if (called) return wake(called.uid);
   const message = { typed, attachment, replyToId, ...mentionsIn(typed, mentionable(conversation)), answers: replyToId || boxAnswers(conversation), at: Date.now(),
     // Sent again, it carries the same name: if only the answer was lost, the server has it and does not take it twice.
     key: `${PAGE}${app.sentCount++}` };
@@ -3194,7 +3194,7 @@ function renderMentionPicker() {
   const token = mentionAt(input.value, input.selectionStart);
   if (app.editingMessageId || app.goal || !c || !token || input.selectionStart !== input.selectionEnd) return hideMentionPicker();
   const picker = element('mention-picker');
-  const { rows, total } = mentionChoices(c, app.data.users, app.data.currentUserId, token.query, ownedAgents().filter((a) => !reachable(a)).map((a) => a.uid));
+  const { rows, total } = mentionChoices(c, app.data.users, app.data.currentUserId, token.query, ownedAgents().map((a) => a.uid));
   const list = element('mention-list');
   const same = !picker.hidden && picker.dataset.query === token.query, last = same && list.querySelector('[aria-selected="true"]')?.dataset.uid;
   draw(list, rows.map((r, i) => `<button type="button" role="option" tabindex="-1" aria-selected="false"
@@ -3223,16 +3223,22 @@ function pickMention(uid) {
   const token = mentionAt(input.value, input.selectionStart);
   const start = token?.start ?? input.selectionStart;
   const end = token?.end ?? input.selectionEnd;
-  // My own agent is not spoken to in front of everyone: the box turns to it, with what I have typed so far.
-  if (ownerOf(uid) === app.data.currentUserId) {
-    input.setRangeText('', start, end + (input.value[end] === ' ' ? 1 : 0), 'end');
-    return wake(uid, { words: input.value });
-  }
-  const space = !token && start > 0 && !/\s$/.test(input.value.slice(0, start)) ? ' ' : '';
-  input.setRangeText(`${space}@${typedMention(uid, mentionable(activeConversation()))} `, start, end + (input.value[end] === ' ' ? 1 : 0), 'end');
-  input.focus();
+  const space = !token && start > 0 && !/\s$/.test(input.value.slice(0, start)) ? ' ' : '', mine = ownerOf(uid) === app.data.currentUserId;
+  input.setRangeText(`${space}@${mine ? uid.split('/')[1] : typedMention(uid, mentionable(activeConversation()))} `, start, end + (input.value[end] === ' ' ? 1 : 0), 'end');
   hideMentionPicker();
   resizeComposer();
+  if (mine) return wake(uid);
+  input.focus();
+}
+
+// My own agent is not spoken to in front of everyone: called by name while I write, typed or pasted, it has the box as soon as the name
+// is whole. One that does not read this chat yet is asked about when I send: a question in the middle of a word would take the keys.
+function calledWhileWriting({ isComposing }) {
+  const c = activeConversation(), input = elements.messageInput;
+  if (isComposing || !c || app.goal || app.editingMessageId) return;
+  const called = calledAgent(input.value, ownedAgents().filter((a) => reachable(a) && c.openAgents?.includes(a.uid)).map((a) => a.uid));
+  const token = called && mentionAt(input.value, input.selectionStart);
+  if (called && !(token && mentionChoices(c, app.data.users, app.data.currentUserId, token.query, ownedAgents().map((a) => a.uid)).total > 1)) wake(called.uid);
 }
 
 // My agent answers only while something is connected as it: a client, its token, or the demo's script.
@@ -3934,6 +3940,7 @@ function bindStaticEvents() {
     const option = e.target.closest('button');
     if (option) pickMention(option.dataset.uid);
   });
+  for (const typed of ['input', 'compositionend']) elements.messageInput.addEventListener(typed, calledWhileWriting);
   elements.messageInput.addEventListener('input', () => {
     renderMentionPicker();
     const c = activeConversation();
@@ -4273,7 +4280,7 @@ function bindStaticEvents() {
     // Once a tool is used the tools step aside, unless a menu opens from it; on touch nothing else puts them away.
     if (!['reaction-picker', 'more'].includes(action)) actionButton.closest('.is-touched')?.classList.remove('is-touched');
     if (action === 'reply') startReply(message);
-    if (action === 'tell') wake(message.assist?.agentUid ?? message.senderId, { about: message.id });
+    if (action === 'tell') wake(message.assist?.agentUid ?? message.senderId, message.id);
     if (action === 'outcome') openProposeOutcome(message);
     if (action === 'dismiss') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' }), 'Could not dismiss');
     if (action === 'readers') openReaders(message.id);

@@ -118,7 +118,7 @@ export const zh = {
   'You asked {uid} to translate': '你让 {uid} 翻译这条消息', 'You asked {uid} to draft a reply': '你让 {uid} 起草回复',
   waiting: '等待中', Dismiss: '移除', 'Only you can see this': '仅你可见',
   Translate: '翻译', 'Help me reply': '帮我想想怎么回', 'Catch me up': '跟上新消息', 'Catch up on {count} new': '跟上 {count} 条新消息',
-  'Let my agent do it': '让我的 Agent 来办', Start: '开始', Stop: '停下', 'What does this mean?': '这是什么意思',
+  'Let my agent do it': '让我的 Agent 来办', Start: '开始', 'Tell it': '告诉它', Stop: '停下', 'What does this mean?': '这是什么意思',
   'What should it say? (optional)': '想怎么回？不写也行', 'Answer': '回答', 'Answer {agent}, nobody else sees your words': '回答 {agent}，原话别人看不到', 'What else should {agent} know?': '还有什么要告诉 {agent} 的？',
   '{agent} can no longer read this chat, so it did not get this. Your words are kept.': '{agent} 看不到这个聊天了，所以没交给它。你写的还留着。',
   'What should it do? Such as: find a time that suits us all': '想让它办什么？比如：约个大家都有空的时间', 'What should it do? Such as: find a time with {name}': '想让它办什么？比如：和{name}约个时间',
