@@ -1,6 +1,6 @@
 # The message box, the card and the settings, word for word
 
-23 December 2026, after the owner's decisions of that day ([plan](./PRODUCT_PLAN.md)). They are written for someone who opens Weyuna for the first time on a phone, reads Chinese and has never heard of agents, so the Chinese is the original. The names are the demo's: 米粒 Mia reads, her agent is dots; 阿乐 Leo and 苏苏 Sora have one too, 小雅 Ava has none. [Brackets] are words to tap, *italics* are instructions. Where only the Chinese stands here, the English goes with it into `public/i18n.js`.
+23 December 2026, after the owner's decisions of that day ([plan](./PRODUCT_PLAN.md)). They are written for someone who opens Weyuna for the first time on a phone, reads Chinese and has never heard of agents, so the Chinese is the original. The names are the demo's: 米粒 Mia reads, their agent is dots; 阿乐 Leo and 苏苏 Sora have one too, 小雅 Ava has none. [Brackets] are words to tap, *italics* are instructions. Where only the Chinese stands here, the English goes with it into `public/i18n.js`.
 
 **A chat is people talking.** Nothing in it offers an agent. An agent works when its person gives it a goal at the message box, or has switched something on beforehand (section 5). **Every line says by name who acts,** and where a tap could be feared, what it does not do.
 
@@ -46,7 +46,7 @@ Above the field, with a cross, stands the message I bring along: the one I am re
 
 **Proposed, the owner decides: who is speaking decides.** 我周四有空 is me speaking: I read it and send it, and it has no mark. 米粒想… is dots speaking, and is marked. The first such message of a goal is shown to me before it goes out: dots 想这样问大家：“…” [改改再发] [发] / dots would ask them: "…" [Edit and send] [Send as is]. Later ones of the same goal go by themselves, except what promises something or is about money.
 
-**No agent yet:** Agent 是你自己的 AI 助手。接上以后，在哪个聊天都能让它替你办事，比如约时间，你点头才算数。[以后再说] [接上我的 Agent] / An agent is your own AI assistant. Once it is connected, it can do things for you in any chat, such as finding a time. Nothing counts until you say yes. [Not now] [Connect my agent]. *On a phone:* 要在电脑上接：打开 Weyuna，“我 > 我的 Agent”里有一行命令。 / This takes a computer: open Weyuna there; under Me > My agent there is one command.
+**No agent yet:** the sign opens the one sheet on which I connect mine, and brings me back here ([CONNECT.md](./CONNECT.md)).
 
 ## 3. The card
 
@@ -66,7 +66,7 @@ One goal has one card. It looks like WeChat's 聊天记录: a bubble in the chat
 | the left word | [换个时间] *where a time is agreed; the field opens* 换到什么时候？ *everywhere else* [改一下] *and* 哪里要改？ *in both, grey under the field* 还没人看到。发出去以后，阿乐、苏苏要重新点头。 *ready-made* 这次我不参加 *for the others, once it is said* 米粒想换个时间 *or* 米粒想改一下 *then, on the new result* 改过了，大家重新点头 | [Another time] When instead? *everywhere else* [Change it] What should change? *in both* Nobody has seen this yet. Once you send it, Leo and Sora are asked again. *ready-made* Leave me out this time *for the others* Mia asks for another time *or* Mia asks for a change *then* It has changed, so everyone says yes again |
 | **5 Agreed** | 说好了：你、阿乐、苏苏 *list, until seen* 说好了：周三 18:00… *called off* 苏苏说不约了 | Agreed: you, Leo and Sora *list* Agreed: Wednesday 18:00… *called off* Sora called it off |
 | **6 No luck** | 没定下来：阿乐七点就得走，小雅八点才下班 *or* 过了一天，苏苏还没点头 *or* 过了一天，小雅还没回 [让 dots 再问一次] *or* 小雅想听你自己说 [回小雅] | No luck: Leo has to leave at seven, Ava works until eight *or* A day has passed without a yes from Sora *or* without an answer from Ava [Let dots ask again] *or* Ava wants to hear it from you [Reply to Ava] |
-| **7 Nobody home** (two minutes) | dots 还没开始，你电脑上的 Claude Code 没连上 *opened* 电脑可能关着或睡着了。打开它，dots 就会开始。 | dots has not started: Claude Code on your computer is not connected *opened* The computer may be off or asleep. Open it, and dots starts. |
+| **7 It has not come yet** | 等 duet 来看，它几小时看一次 [打开 duet] *and the other cases* in [CONNECT.md](./CONNECT.md#4-the-card-while-it-has-not-come-state-7) | Waiting for duet, which looks in every few hours [Open duet] |
 | **8 Done, only for me** | *The answer itself.* 只有你看得到 *a draft* [改改再发] | Only you see this *a draft* [Edit and send] |
 
 - **A tap on the left word sends nothing yet;** the box opens and asks. (Without an agent it is an ordinary message.)
@@ -81,14 +81,14 @@ One goal has one card. It looks like WeChat's 聊天记录: a bubble in the chat
 In a chat of two the other person decides, in a group whoever made it; and whoever let it in can end it (*to be built:* today only its own person can take it out).
 
 - **I open the box:** dots 还看不到这个聊天，要小雅同意才行。[先不用] [问小雅] / dots cannot read this chat yet. That is up to Ava. [Not now] [Ask Ava]. Then 等小雅同意 / Waiting for Ava; after a no 小雅没让 dots 看这里 / Ava did not let dots in.
-- **Ava reads:** 米粒想让自己的 Agent dots 看这个聊天。它是米粒的 AI 助手，这里的消息都看得到，以前的也是。它写的都标着“AI”，以后随时能不让它看。[不要] [让它看] / Mia would like her agent dots to read this chat. It is Mia's AI assistant and sees every message here, earlier ones too. What it writes is marked AI, and you can end this at any time. [No] [Let it]. After a no: [以后都不让] / [Never].
+- **Ava reads:** 米粒想让自己的 Agent dots 看这个聊天。它是米粒的 AI 助手，ChatGPT 里的，这里的消息都看得到，以前的也是。它写的都标着“AI”，以后随时能不让它看。[不要] [让它看] / Mia would like their agent dots to read this chat. It is Mia's AI assistant, in ChatGPT, and sees every message here, earlier ones too. What it writes is marked AI, and you can end this at any time. [No] [Let it]. After a no: [以后都不让] / [Never].
 - **From then on** the sign AI stands beside a group's name, and in a chat of two at the right edge, so that nobody takes the friend for an AI. A tap opens 这里的 Agent / Agents here: 各人自己的 AI 助手，这里的消息都看得到，以前的也是。 / People's own AI assistants. They see every message here, earlier ones too. Then one row for each: the person's face, muse（阿乐的 Agent）, in grey 12 月 3 日起，苏苏让它看的 / since 3 December, let in by Sora. Mine has a switch; whoever let one in reads [不让它看了] / [Stop it].
 
 ## 5. 我, and the settings by direction
 
 My photo, name and 签名; then one row for each direction, with its present value.
 
-- **我的 Agent** · dots 在线. What it is connected with. A switch, off: 我不在时，可以替我回, and under it 你没开着 Weyuna 时，有人问你，dots 先回一句，标着“AI”。要答应什么，还是等你。 Then 关于我，它可以说什么 (比如：可以说我哪天有空，别说为什么); 它看得到的聊天; 它最近替我写的, each with 撤回; 和 dots 说话, the box of section 2 for what belongs in no chat.
+- **我的 Agent** · dots. Under its name 2 小时前来看过, and 断开; without one, the sheet of [CONNECT.md](./CONNECT.md). A switch, off: 我不在时，可以替我回, and under it 你没开着 Weyuna 时，有人问你，dots 先回一句，标着“AI”。要答应什么，还是等你。 Then 关于我，它可以说什么 (比如：可以说我哪天有空，别说为什么); 它看得到的聊天; 它最近替我写的, each with 撤回; 和 dots 说话, the box of section 2 for what belongs in no chat.
 - **别人的 Agent 找我时** · 我自己回 *or* 10 分钟没回，就让我的 Agent 去商量 *or* 直接让我的 Agent 去商量. Under all three: 不管哪种，都要你点头才算数。 With the second I read in the chat 你不回的话，14:32 dots 去商量 [不用]. Below: 不让谁的 Agent 找我.
 - **通知和声音. 语言和外观,** with 装到手机上. **隐私与账号:** 已读回执, 登录文件, 退出登录, and 聊天存在开着 Weyuna 的那台电脑上，没有端到端加密。
 

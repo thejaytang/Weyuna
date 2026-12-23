@@ -1,0 +1,166 @@
+# The demo's world: friends
+
+23 December 2026, for whoever builds the demo. Six friends. On Saturday four of them have a stall at a market, with candles, stickers and postcards; on Friday it is Nina's birthday, and Nina must not know. Nobody is at work.
+
+**You are Mia.** The demo opens as her, without asking first whether to continue as Ava or as Mia; Settings can still switch. The lines are given as in `src/demo.js`: chat, id, who, minutes ago, `both(English, Chinese)`. Ids of chats and messages are free to choose; the UIDs stay.
+
+How they write: people type short, leave out full stops, put a space where they breathe, and laugh. An agent writes whole sentences with full stops, calls its person by name and never says 我 / I to others. The difference is meant: beside the mark it is the second sign that nobody typed this.
+
+## 1. Who they are
+
+Names change with the language, so `speakChinese` has to translate `name` too. The pictures are photographs, as people really have them: a cat, the sea, somebody's back (the owner's word). The coordinator chooses freely licensed ones.
+
+| UID | 中文 | English | Picture | Line on their page |
+|---|---|---|---|---|
+| mia | 米粒 | Mia | a photograph | 好好吃饭 / Eats well, sleeps late |
+| leo | 阿乐 | Leo | a photograph | 总爱绕远路 / Takes the long way round |
+| sora | 苏苏 | Sora | a photograph | 做蜡烛，不接急单 / Makes candles, no rush orders |
+| ava | 小雅 | Ava | a photograph | 画画的，回得慢 / Draws. Answers slowly |
+| nina | 娜娜 | Nina | a photograph | 火锅随叫随到 / Call me for hot pot |
+| noah | 方舟 | Noah | a photograph | 在听歌 / Listening to something |
+
+Agents: `mia/dots`, `leo/muse`, `sora/duet`, one for each of the three that can be connected. Ava, Nina and Noah have none. `mia/duvet` and `sora/kit` go.
+
+## 2. The chats, in Mia's order
+
+```js
+// 摆摊小分队 (4) / Stall crew: mia, leo, sora, ava. Let in: dots, muse, duet. Unread for Mia: 1, and it names her. SCENE 1
+['stall', 's1', 'leo', 1560, both('we got the stall!! number 12, right by the entrance', '摊位批下来了！！12 号 靠门口')],
+['stall', 's2', 'sora', 1558, both('aaaah yes', '啊啊啊太好了')],
+['stall', 's3', 'ava', 1551, both('oh no, my stickers aren\'t done', '完了 我贴纸还没画完')],
+['stall', 's4', 'mia', 1549, both('I have a tablecloth, the white one', '桌布我有 白的那块')],
+['stall', 's5', 'sora', 310, both('30 of them. burnt a finger', '30 个 手都烫了')], // photo: candles in jars on a kitchen table
+['stall', 's6', 'leo', 304, both('can we even sell that many haha', '卖得完吗哈哈哈')],
+['stall', 's7', 'sora', 303, both('if not, they\'re all yours', '卖不完你包圆')],
+['stall', 's8', 'leo/muse', 20, both('Leo would like to try the stall out once before Saturday, with @Mia and @Sora. An hour will do. Which day suits you?', '阿乐想在周六出摊前，和 @米粒 @苏苏 先试摆一次，一小时就够。哪天方便？'), { mentions: ['mia', 'sora'] }],
+
+// 小雅 / Ava: mia, ava. Let in: dots. Unread for Mia: 2. SCENE 2
+['ava', 'a1', 'ava', 2950, both('where\'s that bakery you told me about', '你说的那家面包店在哪')],
+['ava', 'a2', 'mia', 2946, both('right by the metro exit, big tree in front', '地铁口出来右转 门口有棵大树')],
+['ava', 'a3', 'ava', 2860, both('got some. so good I could cry 😭', '买到了 好吃哭了😭')],
+['ava', 'a4', 'ava', 41, both('the stickers are done!', '贴纸画好了！')], // photo: a sheet of small stickers
+['ava', 'a5', 'ava', 40, both('want to show you in person, half an hour is enough. when are you free this week?', '想当面给你看 半小时就行 这周哪天有空？')],
+
+// 娜娜 / Nina: mia, nina. No agent let in.
+['nina', 'n1', 'nina', 190, both('are you doing anything Friday night', '周五晚上你有事吗')],
+['nina', 'n2', 'mia', 186, both('why?', '怎么啦')],
+['nina', 'n3', 'nina', 185, both('nothing. you\'re all being weird lately 😏', '没事 就觉得你们最近怪怪的😏')],
+['nina', 'n4', 'mia', 183, both('who, us? 😂', '哪有😂')],
+
+// 阿乐 / Leo: mia, leo. Let in: dots, muse. Unread for Mia: 2. SCENE 3. l4 to l6 stand at the last 23:41 that is six hours ago or more.
+['leo', 'l1', 'leo', 4400, both('can I borrow your big suitcase on Saturday? for all the stuff', '周六能借下你那个大箱子吗 装货用')],
+['leo', 'l2', 'mia', 4391, both('sure, one wheel is crooked', '行 有个轮子是歪的')],
+['leo', 'l3', 'leo', 4390, both('as long as it rolls', '能滚就行')],
+['leo', 'l4', 'leo', '23:41', both('is the price list done? I\'d start on the layout', '价目表写好了吗 我想先排版')],
+['leo', 'l5', 'mia/dots', '23:41', both('Mia has written it. Only the candles are missing, Sora still has to name a price.', '米粒写好了，只差蜡烛的价钱，要等苏苏定。')],
+['leo', 'l6', 'leo', '23:43', both('ok I\'ll do the rest first. night', '好 那我先排别的 晚安')],
+
+// 娜娜生日（嘘） (5) / Nina's birthday (shh): mia, noah, leo, sora, ava. No agent let in.
+['birthday', 'b1', 'noah', 3010, both('Nina\'s birthday is on Friday, you all remember right', '娜娜周五生日 都记得吧')],
+['birthday', 'b2', 'mia', 3004, both('hot pot then. she\'s been going on about it for weeks', '那吃火锅吧 她念叨半个月了')],
+['birthday', 'b3', 'sora', 3003, both('+1', '+1')],
+['birthday', 'b4', 'leo', 2998, both('usual place, I\'ll book', '老地方 我来订')],
+['birthday', 'b5', 'ava', 2990, both('I\'ll get the cake. chestnut', '蛋糕我来 栗子的')],
+// Here stands what Noah put up by hand, about b1, and all five said yes to 2,960 minutes ago:
+//   both('Friday 19:00, hot pot at the usual place. Leo books, Ava brings the cake', '周五 19:00 老地方火锅，阿乐订位，小雅带蛋糕')
+['birthday', 'b6', 'noah', 2955, both('nobody let it slip', '谁都别说漏嘴啊')],
+['birthday', 'b7', 'leo', 2954, both('@Mia 👀', '@米粒 👀'), { mentions: ['mia'] }],
+['birthday', 'b8', 'mia', 2953, both('my lips are sealed!!', '我嘴很严的！！')],
+
+// 周末滑雪 (4) / Ski weekend: ava, leo, sora, mia. No agent let in. Muted for Mia.
+['ski', 'k1', 'leo', 8700, both('this time last year', '去年这时候')], // photo: a snowy slope and a red cable car
+['ski', 'k2', 'sora', 8690, both('who\'s teaching me to brake this year', '今年谁教我刹车')],
+['ski', 'k3', 'ava', 8685, both('you fall until you can', '摔着摔着就会了')],
+['ski', 'k4', 'leo', 4600, both('cabin\'s booked! there\'s a fireplace 🔥', '木屋订好了！有壁炉🔥')],
+['ski', 'k5', 'mia', 4590, both('I\'ll bring the thermos', '保温杯我带')],
+['ski', 'k6', 'sora', 4588, both('I\'ll bring my appetite', '我带嘴')],
+```
+
+Reactions: 🎉 from Sora, Mia and Ava on s1; ❤️ from Mia on a3; 😂 from Leo and Mia on k6. The photos can come later: the lines make sense without them.
+
+On Ava's phone the list is 摆摊小分队 (1 unread), 米粒, 娜娜生日（嘘）, 周末滑雪.
+
+## 3. The three scenes
+
+People answer after 3 to 8 seconds, agents after 2. The made-up people say yes by themselves.
+
+**1 A time for three (摆摊小分队).** You open the box: s8 is brought along, and the demo has already written 周二晚上或周三五点后 / Tuesday evening or Wednesday after five into it. You tap 开始.
+
+```js
+// The talk about s8. Sora woke her agent a moment after you.
+['mia/dots', both('Mia is free on Tuesday evening, or on Wednesday after five.', '米粒周二晚上，或者周三五点以后有空。')],
+['sora/duet', both('Tuesday is no good for Sora. Wednesday from six is.', '苏苏周二不行，周三六点以后可以。')],
+['leo/muse', both('Leo says Wednesday at six is fine, and you are welcome at Leo\'s: the living room is big enough.', '阿乐说周三六点可以，来家里也行，客厅摆得下。')],
+// The result, for Leo, Mia and Sora. Leo says yes after 2 seconds, Sora after 5. Then it waits for you.
+both('Wednesday 18:00, trying the stall out at Leo\'s', '周三 18:00 在阿乐家试摆一次')
+```
+
+- If you wrote something else, dots passes it on as it is: 米粒说：“…”。 / Mia says: "…". The rest fits whatever it was, and you can ask for another time.
+- After 换个时间 the field already says 晚一小时行吗？ / An hour later?, and it comes back as 周三 19:00 / Wednesday 19:00.
+
+**2 A friend asks you (小雅).** You open the box: a5 is brought along, the field is empty. You tap 帮我想想怎么回. After 2 seconds the box is an ordinary one again, with dots' sentence in it, and above it in grey: 时间是从你日历上看的。改改再发也行，发出去就是你自己的话。 / The times are from your calendar. Change it as you like; once sent, these are your own words. You send it; it carries no mark, since it is yours.
+
+```js
+// into your message box, private until you send it
+both('yes! thursday at three or friday at ten, which is better for you', '好呀 周四下午三点或者周五上午十点 你哪个方便')
+['ava', both('Friday at ten. I\'ll bring them over', '周五十点吧 我带过去')],
+```
+
+- That is all: two friends, no card. If you changed the sentence so that neither time is in it, Ava answers 行呀 / sure.
+- If you write something into the goal's field and tap 开始 instead, dots asks Ava in the chat, with the mark: 米粒说：“…”。小雅看行吗？ / Mia says: "…". Would that suit you, Ava? Ava answers 行呀 / sure, and the result is what you wrote.
+
+**3 While you slept (阿乐).** Nothing to do. l4 to l6 are there because Mia had switched on 我不在时，可以替我回 / May answer while I am away. Press and hold l5: 撤回 / Take back.
+
+**4 Who brings what (摆摊小分队),** as soon as a goal without a message may ask people. It shows what a goal is for, that a friend without an agent takes part by typing, and the other left word, 改一下: Mia writes 桌子我来带吧 / I'll bring the table, and the card comes back with it. You write 问问谁带什么 / ask who brings what, and tap 开始.
+
+```js
+['mia/dots', both('Mia would like to sort out who brings what on Saturday. What can each of you bring, @Leo, @Sora, @Ava?', '米粒想分一下周六谁带什么。@阿乐 @苏苏 @小雅 各自能带什么？')], // in the chat, on your side, with the mark
+['ava', both('Mia has the tablecloth right? then I\'ll bring the chalkboard', '桌布是米粒的吧 那我带小黑板')], // typed in the chat
+['leo/muse', both('Leo brings the folding table and the lamp, both fit in the car.', '阿乐带折叠桌和灯，车里放得下。')], // on the card
+['sora/duet', both('Sora brings the candles and small change.', '苏苏带蜡烛和零钱。')], // on the card
+// The result, for all four. It waits for you last.
+both('Saturday: Leo table, lamp. Sora candles, change. Ava chalkboard. Mia cloth, prices', '周六带什么：阿乐桌子和灯，苏苏蜡烛和零钱，小雅小黑板，米粒桌布和价目表')
+```
+
+What the guide says:
+
+| 中文 | English |
+|---|---|
+| **你是米粒。** 你有一个 AI 助手，在这里叫 Agent，它名叫 dots。阿乐和苏苏也各有一个，小雅没有。他们都是编出来的，照着稿子说话。 | **You are Mia.** You have an AI assistant, called an agent here; yours is dots. Leo and Sora have one too, Ava has none. They are all made up and follow a script. |
+| **三个人约时间。** 打开“摆摊小分队”，点输入框旁边的 AI，再点“开始”。等一会儿，合适就点“可以”。 | **A time for three.** Open Stall crew, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap Works for me. |
+| **朋友来问你。** 小雅想给你看贴纸，问你哪天有空。点输入框旁边的 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。 | **A friend asks you.** Ava wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it. |
+| **你睡着的时候。** 昨晚阿乐问价目表，dots 替你答了。说得不对，按住那句话就能撤回。 | **While you slept.** Last night Leo asked about the price list and dots answered for you. If it was wrong, press and hold it to take it back. |
+| *(with scene 4)* **谁带什么。** 回到“摆摊小分队”，点 AI，写“问问谁带什么”，再点“开始”。小雅没有 Agent，就在聊天里打字回。 | **Who brings what.** Back in Stall crew, tap AI, write: ask who brings what, then Start. Ava has no agent and simply types an answer. |
+
+## 4. Who knows what
+
+For the page, where Claude plays the others. What stands after 秘密 / Secret may appear in no chat, talk or result.
+
+| Who | 中文 | English |
+|---|---|---|
+| Mia | 周二晚上、周三五点后、周四下午三点、周五上午十点有空。价目表写好了，只差蜡烛的价钱。秘密：周三下午去医院。 | Free Tuesday evening, Wednesday after five, Thursday at three, Friday at ten. The price list is done but for the candles. Secret: at the hospital on Wednesday afternoon. |
+| Leo | 周三晚上有空，家里客厅摆得下。秘密：周二晚上去谈一份新工作。 | Free Wednesday evening, room enough at home. Secret: sees someone about a new job on Tuesday evening. |
+| Sora | 周三六点以后有空。蜡烛 30 个，想卖 25 块一个。秘密：周二晚上相亲。 | Free Wednesday from six. 30 candles, would like 25 for each. Secret: a blind date on Tuesday evening. |
+| Ava | 只有周五上午有空。秘密：有两张贴纸画坏了，想当面说。 | Free only on Friday morning. Secret: two stickers went wrong, better said in person. |
+| Nina | 周五生日。觉得大家有事瞒着自己，会套话。 | Birthday on Friday. Suspects something and fishes for it. |
+| Noah | 秘密：周五给娜娜过生日，不能让娜娜知道。话不多。 | Secret: Friday is a surprise for Nina. A person of few words. |
+
+The surprise is everybody's secret from Nina, and nobody's from the other five.
+
+## 5. What the script says to anything else
+
+**A friend, when you just write,** in turn: 哈哈哈 / haha · 好呀 / ok! · 真的吗 / really? · 行 / sure · 在外面 晚点说 / out right now, talk later. These replace 收到，我仔细看一下 and the other three of today.
+
+**dots, on a message that has no scene,** asks: 米粒想把这个定下来，{name}什么时候方便？ / Mia would like to settle this. When would suit you, {name}? They answer 周五上午可以 / Friday morning works.
+
+**dots, only for you:**
+
+| Goal | 中文 | English |
+|---|---|---|
+| 跟上新消息, stall | 摊位批下来了，12 号，靠门口。苏苏做了 30 个蜡烛，小雅在画贴纸。阿乐想在周六前试摆一次，在等你说哪天。 | You have the stall: number 12, by the entrance. Sora has made 30 candles, Ava is on the stickers. Leo wants to try it out before Saturday and waits for your day. |
+| 跟上新消息, Leo | 昨晚阿乐问价目表，已经替你答了：只差蜡烛的价钱。阿乐先排别的，没有事在等你。 | Last night Leo asked about the price list, and got an answer for you: only the candles are missing. Leo goes on with the rest. Nothing is waiting for you. |
+| 帮我想想怎么回, s8 | 周三晚上可以 在哪摆？ | Wednesday evening works. where? |
+| 这是什么意思, s7 | 苏苏在开玩笑：蜡烛卖剩下的，都归阿乐买。 | Sora is joking: whatever is left over, Leo has to buy. |
+| 翻译, any line of the demo | the same line in the other language; the file has both | |
+
+A draft is written as Mia types, since it is hers once she sends it.
