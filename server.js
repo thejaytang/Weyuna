@@ -555,10 +555,10 @@ export async function createApp(options = {}) {
     return user;
   };
   // The one the server prints as it starts: for whoever comes in first, and later for that person, who may have lost every phone. It
-  // works once, and as somebody for a day only, since a log keeps it. While nobody is there it waits for the first one.
+  // works once, and as somebody for ten minutes only, like every link of that kind. While nobody is there it waits for the first one.
   const printed = () => {
     const token = randomBytes(16).toString('base64url'), { users, currentUserId } = store.state, user = users.find((u) => u.id === currentUserId) ?? users[0];
-    links.set(token, { uid: user?.id ?? null, until: user ? Date.now() + 86_400_000 : Infinity });
+    links.set(token, { uid: user?.id ?? null, until: user ? Date.now() + 600_000 : Infinity });
     return { token, name: user?.name };
   };
   // Of every tab there, also one whose cookie another tab has replaced since.
@@ -789,20 +789,22 @@ if (isMain) {
     for (const [uid, key] of Object.entries(server.loginKeys)) {
       await writeFile(join(directory, `${uid}-${server.address().port}.key`), key, { mode: 0o600 });
     }
-    console.log(`Weyuna is available at ${process.env.WEYUNA_PUBLIC_URL || `http://${phoneCode ? '127.0.0.1' : host}:${port}`}`);
-    const own = server.address().port;
+    const own = server.address().port, everywhere = host === '0.0.0.0'; // that is where it listens, and nowhere to go
+    const network = Object.values(networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal).map((i) => i.address);
+    console.log(`Weyuna is available at ${process.env.WEYUNA_PUBLIC_URL || `http://${everywhere ? '127.0.0.1' : host}:${port}`}`);
     server.agents?.listen(own + 1, host, () => console.log(`Agents come in at ${process.env.WEYUNA_AGENT_URL}. Lead that address to port ${own + 1}, which answers nothing else, and not to port ${own}.`));
-    if (phoneCode) {
-      for (const v of Object.values(networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal)) {
-        console.log(`On a phone on the same Wi-Fi, as Mia: http://${v.address}:${port}/api/phone/${phoneCode}`);
-      }
+    if (demo && phoneCode) {
+      for (const address of network) console.log(`On a phone on the same Wi-Fi, as Mia: http://${address}:${port}/api/phone/${phoneCode}`);
       console.log('Whoever has that address is Mia in this demo until you stop it. Use it only on a network you trust.');
     }
     if (demo) console.log('Demo mode: it opens as Mia. Me > Demo can switch people, open the other person in a second window, or reset it.');
     else if (friends || Object.keys(server.loginKeys).length) console.log(`Choose your local sign-in file in ${directory} (${Object.keys(server.loginKeys).map((uid) => `${uid}-${server.address().port}.key`).join(' or ')}).`);
     if (seeded) return;
     const { token, name } = server.printed(), zh = /^zh/i.test(process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || '');
-    console.log(`${name ? (zh ? `换了手机，一天内用这个进来（${name}）：` : `On a new phone, come in as ${name} by this within a day:`) : zh ? '打开这个链接，第一个进来：' : 'Open this link to come in first:'} ${process.env.WEYUNA_PUBLIC_URL?.replace(/\/$/, '') || `http://${host}:${own}`}/?device=${token}`);
+    // Where it listens to the whole network, by the address a phone can open: the links made in there carry it on.
+    const at = process.env.WEYUNA_PUBLIC_URL ? [process.env.WEYUNA_PUBLIC_URL.replace(/\/$/, '')] : (!everywhere ? [host] : network.length ? network : ['127.0.0.1']).map((address) => `http://${address}:${own}`);
+    console.log(`${name ? (zh ? `换了手机，十分钟内用这个进来（${name}）；过了就重开一次。` : `On a new phone, come in as ${name} by this within ten minutes. Later, start again.`)
+      : zh ? '打开这个链接，第一个进来：' : 'Open this link to come in first:'} ${at.map((address) => `${address}/?device=${token}`).join('  ')}`);
     console.log(zh ? '别让这台电脑睡着，也别合上盖子。' : 'Keep this computer awake and its lid open.');
     if (process.platform === 'darwin') console.log(zh ? '在 Mac 上可以这样开，它就不睡：caffeinate -is npm start' : 'On a Mac, start it like this and it stays awake: caffeinate -is npm start');
   });
