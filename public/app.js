@@ -569,7 +569,7 @@ async function safely(action, fallbackMessage = 'The action could not be complet
 
 // A line the chat itself keeps, in the reader's language.
 function systemLine(message) {
-  if (message.system.kind !== 'joined') return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} no longer reads this chat', { name: agentLabel(message.system.uid) });
+  if (message.system.kind !== 'joined') return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} can no longer read this chat', { name: agentLabel(message.system.uid) });
   if (message.senderId === app.data.currentUserId) return t("You joined with {inviter}'s invite link", { inviter: personName(message.system.by) }); // in the list only
   return message.system.by === app.data.currentUserId ? t('{name} joined with your invite link', { name: personName(message.senderId) })
     : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) });
@@ -647,7 +647,7 @@ function renderConversationRow(conversation, hit) {
   const joins = !active && !waiting && !news && latest.joins;
   const talk = !active && !waiting && !news && !joins && latest.talk;
   // A talk that started without me still waits on me to join late; the row says so, as its card does, not that it is only asked for.
-  const decision = waiting ? asked.at(-1).text : news ? newsLine(news) : joins ? t('{name} wants to join', { name: agentLabel(joins.uid) }) : !talk ? '' : talk.status === 'open'
+  const decision = waiting ? asked.at(-1).text : news ? newsLine(news) : joins ? t('{name} would like to read this chat', { name: agentLabel(joins.uid) }) : !talk ? '' : talk.status === 'open'
     ? t('{names} can still join', { names: andNames(talk.parties.filter((uid) => ownerOf(uid) === app.data.currentUserId).map(agentLabel)) })
     : talkRequest(talk);
   // Next, once I have read what is new, what I left unsent there, marked so it cannot be read as a message someone sent.
@@ -814,7 +814,7 @@ function renderHeader() {
   const { title } = conversationView(conversation);
   elements.activeChat.dataset.chatType = conversation.type;
   elements.chatTitle.textContent = app.typing === conversation.id ? t('typing…') : title;
-  element('chat-count').textContent = conversation.type === 'group' ? `(${conversation.memberIds.length})` : '';
+  element('chat-count').textContent = conversation.type === 'group' ? `${language === 'zh-CN' ? '' : '\u00a0'}(${conversation.memberIds.length})` : '';
   element('chat-agents').hidden = !conversation.openAgents?.length;
   document.title = `${title} · Weyuna`;
   syncBadge();
@@ -3010,11 +3010,12 @@ function renderNotice(c) {
   decisionsMoved(decisionsShown());
   if (live) return void draw(box, `<p>${icon(live.type === 'video' ? 'video' : 'phone')}${escapeHtml(t('In the call: {names}', { names: andNames(live.joined.map(personName)) }))}</p>
     <button class="text-button" data-join-call>${t('Join')}</button>`);
-  const [uid, name] = asks.uid.split('/'), owner = personName(uid), wants = t('{owner} wants their agent {name} to join', { owner, name });
+  const wants = t("{name} would like an agent, {agent}, to read this chat. It is {name}'s AI assistant and sees every message here, earlier ones too. What it writes is marked AI, and you can end this at any time.",
+    { name: firstName(personName(ownerOf(asks.uid))), agent: agentName(asks.uid) });
   announceCard(`${asks.uid} ${asks.at}`, wants);
   const answer = (decision, label) => `<button class="text-button" data-request="${decision}" data-request-uid="${escapeHtml(asks.uid)}">${escapeHtml(label)}</button>`;
-  draw(box, `<p><strong>${escapeHtml(wants)}</strong><small>${escapeHtml(asks.note || t('It could read this chat\'s full history and reply here.'))}</small></p>
-    ${c.type === 'direct' ? answer('block', t('Block {name}', { name })) : ''}${answer('decline', t('Decline'))}${answer('accept', t('Accept'))}`);
+  draw(box, `<p>${escapeHtml(wants)}${asks.note ? `<small>${escapeHtml(asks.note)}</small>` : ''}</p>
+    ${c.type === 'direct' ? answer('block', t('Never')) : ''}${answer('decline', t('No'))}${answer('accept', t('Let it'))}`);
 }
 
 function hideMentionPicker() {
