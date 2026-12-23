@@ -685,16 +685,17 @@ export class Store {
     }
     // Asked twice, it is as gone as after the first time, and nobody is told again.
     if (message.deleted) return { id: message.id };
-    // Dismissing an owner-only note also dismisses the assist request it answered.
-    const request = message.privateTo && this.state.messages.find((m) => m.id === message.replyToId && m.assist && (!m.assist.with || m.assist.ended === 'answered'));
-    const files = [message, request].filter(Boolean).flatMap((m) => (m.attachments || []).filter((a) => a.stored).map((a) => a.id));
+    // Dismissing an owner-only note also dismisses the assist request it answered, and a goal the ones it went on from.
+    const gone = [message], asked = (id) => this.state.messages.find((v) => v.id === id && v.assist && (!v.assist.with || ['answered', 'continued'].includes(v.assist.ended)));
+    for (let m = message; (m = m.privateTo && asked(m.replyToId));) gone.push(m);
+    const files = gone.flatMap((m) => (m.attachments || []).filter((a) => a.stored).map((a) => a.id));
     const c = this.getConversation(message.conversationId);
     // A request an agent is settling with whoever asked is with nobody once it is gone, and deleting the hand-off itself takes it back.
     const handed = message.assist?.with ? [] : this.handOffsOf().filter((m) => m.assist.targetId === message.id);
     await this.commitAll((change) => {
       change('message.deleted', () => {
         if (message.assist?.with && !message.assist.ended) this.endHandOff(message, 'stopped');
-        for (const m of [message, request].filter(Boolean)) {
+        for (const m of gone) {
           if (ownAgent && m === message) m.retractedBy = this.viewer;
           m.text = '';
           m.attachments = [];
@@ -1313,21 +1314,29 @@ export class Store {
   async giveGoal(id, input) {
     const c = this.getConversation(id), s = this.state, me = this.viewer, a = s.agents.find((v) => v.uid === input.agentUid && v.ownerUid === me);
     if (!a || !accessible(c, a)) throw new HttpError(400, 'Choose one of your agents that is open in this chat');
-    const topic = input.messageId == null ? null : this.sharedMessage(c, input.messageId), text = typeof input.text === 'string' ? input.text.trim() : '';
-    if (input.messageId != null && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat');
-    if (text.length > 500 || (!text && !topic)) throw new HttpError(400, 'text (1-500) is required, or messageId of a message to work on');
-    const { since, alone } = input;
+    // It may go on from what stands between the two alone, an earlier goal or what the agent told its owner: then it is about the same message.
+    const before = input.messageId == null ? null : s.messages.find((m) => m.id === input.messageId && m.conversationId === c.id && !m.deleted && m.privateTo === me && [m.senderId, m.assist?.agentUid].includes(a.uid));
+    const first = before && (before.assist ? before : s.messages.find((m) => m.id === before.replyToId && m.assist));
+    const topic = this.sharedMessage(c, before ? first?.assist.targetId ?? before.replyToId : input.messageId), text = typeof input.text === 'string' ? input.text.trim() : '';
+    if (input.messageId != null && !before && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat, or one that stands between you and this agent alone');
+    if (text.length > 500 || (!text && (before || !topic))) throw new HttpError(400, 'text (1-500) is required, or messageId of a message to work on');
+    const { since, alone = first?.assist.alone } = input;
     if (since != null && !(Number.isSafeInteger(since) && since >= 0 && since <= (c.lastSeq || 0))) throw new HttpError(400, 'Invalid since');
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
     const goal = { kind: 'goal', ...(topic && { targetId: topic.id }), ...(since != null && { since }), ...(alone && { alone }) };
     const by = topic && !topic.call && !topic.system && ownerOf(s, topic.senderId), theirs = by && s.agents.find((v) => v.uid === topic.senderId);
+    // The earlier one, if the agent still has it, goes on as this one: it has one goal on the matter, not two.
+    const ask = (assist) => {
+      if (first?.assist.kind === 'goal' && !first.assist.ended && !first.assist.negotiationId) this.endHandOff(first, 'continued');
+      return this.request(c, a, assist, text, before?.id);
+    };
     // Nobody to ask when the answer is for me alone, about my own words or the chat's record, nor someone who left, or who wants me and not my agent.
     if (alone || !by || by === me || !c.memberIds.includes(by) || theirs?.revoked || keptAway(s, by, a, c) || sentBack(s, topic, a) ||
-        (theirs && (keptAway(s, me, theirs, c) || this.liveTalkOn(c, topic, me)))) return this.askAgent(c, a, goal, text);
-    if (!theirs) return this.askAgent(c, a, { ...goal, with: by, deadline: new Date(Date.now() + 24 * HOUR).toISOString() }, text);
+        (theirs && (keptAway(s, me, theirs, c) || this.liveTalkOn(c, topic, me)))) return this.commit('message.created', () => ask(goal));
+    if (!theirs) return this.commit('message.created', () => ask({ ...goal, with: by, deadline: new Date(Date.now() + 24 * HOUR).toISOString() }));
     let made;
     await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: onOwnersWord(s, topic, theirs) ? [me, by] : [me] },
-      (change, n) => { made = change('message.created', () => this.request(c, a, { ...goal, negotiationId: n.id }, text)); });
+      (change, n) => { made = change('message.created', () => ask({ ...goal, negotiationId: n.id })); });
     return clone(made);
   }
 
@@ -1363,8 +1372,8 @@ export class Store {
       return this.request(c, a, assist, text);
     });
   }
-  request(c, a, assist, text) {
-    return this.post({ conversationId: c.id, senderId: this.viewer, privateTo: this.viewer, assist: { ...assist, agentUid: a.uid }, text });
+  request(c, a, assist, text, replyToId = null) {
+    return this.post({ conversationId: c.id, senderId: this.viewer, privateTo: this.viewer, assist: { ...assist, agentUid: a.uid }, text, replyToId });
   }
 
   // Outcomes: decisions, plans and tasks that become agreed when every required person confirms.
@@ -1722,7 +1731,7 @@ export class Store {
     // Talks that ran and ended: not ones still live, nor requests that never opened (declined, or expired while waiting).
     const deals = opened.filter((n) => !LIVE.includes(n.status));
     // Requests handed to an agent with a person who has none. `returned`: they asked for the person instead of the agent.
-    const alone = s.messages.filter((m) => m.assist?.with && recent(m.createdAt)), ended = (how) => alone.filter((m) => m.assist.ended === how).length;
+    const alone = s.messages.filter((m) => m.assist?.with && m.assist.ended !== 'continued' && recent(m.createdAt)), ended = (how) => alone.filter((m) => m.assist.ended === how).length;
     const waits = opened.filter((n) => n.openedAt).map((n) => (Date.parse(n.openedAt) - Date.parse(n.at)) / 60_000).sort((x, y) => x - y);
     // Held messages and the agent messages they are compared with come from the same chats; talk turns count on both sides.
     const turns = s.messages.filter((m) => recent(m.createdAt) && m.negotiationId && !m.privateTo && agentIds.has(m.senderId));
