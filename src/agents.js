@@ -181,18 +181,7 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
       return { uid: a.uid };
     });
     for (const c of open) change('message.created', () => store.accessLine(c, a, 'left'));
-    // A revoked agent leaves every talk that has not ended, as its owner stepping out would: otherwise the talk would wait
-    // until its deadline for a turn that never comes.
-    if (body.action === 'revoke') for (const c of store.state.conversations) {
-      for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && party(v, a))) {
-        change('negotiation.changed', () => {
-          store.stepOut(c, n, owner);
-          return { ...n, conversationId: c.id };
-        });
-      }
-    }
-    // A request it was settling with a person is with nobody then, for the same reason.
-    if (body.action === 'revoke') for (const m of store.handOffsOf(a)) change('message.updated', () => store.endHandOff(m, 'stopped'));
+    if (body.action === 'revoke') store.dropWork(change, a, store.state.conversations);
   });
   return token ? { uid: a.uid, token } : { uid: a.uid };
 }
@@ -610,6 +599,7 @@ export async function agentSend(store, a, c, input) {
   const existing = store.state.messages.find((m) => m.senderId === a.uid && m.conversationId === c.id && m.clientMessageId === clientMessageId);
   if (existing) {
     if (existing.signature !== signature) throw new HttpError(409, 'clientMessageId already used for a different message');
+    await store.saveUnsaved(); // as for a person's (sendMessage in src/store.js)
     return { message: messageView(store.state, existing), replay: true,
       ...(existing.held && !existing.deleted ? { held: true, notice: heldNotice(store, a, existing) } : {}) };
   }

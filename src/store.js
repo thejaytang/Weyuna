@@ -578,7 +578,10 @@ export class Store {
     const { clientMessageId } = input;
     if (clientMessageId !== undefined && (typeof clientMessageId !== 'string' || !clientMessageId || clientMessageId.length > 128)) throw new HttpError(400, 'clientMessageId must be text of up to 128 characters');
     const sent = clientMessageId && this.state.messages.findLast((m) => m.clientMessageId === clientMessageId && m.senderId === this.viewer && m.conversationId === conversationId);
-    if (sent) return sent;
+    if (sent) {
+      await this.saveUnsaved(); // the save it came with may have failed: "sent" is only said of what is on disk
+      return sent;
+    }
 
     if (!text && !attachments.length) {
       throw new HttpError(400, 'Message text or an attachment is required');
@@ -868,6 +871,21 @@ export class Store {
           return { ...n, conversationId: c.id };
         });
       }
+    }
+  }
+
+  // An agent that is revoked, or taken out of a chat, leaves what it was doing there. Its talks, as its owner stepping out would:
+  // they would wait until their deadline for a turn that never comes, or it would go on settling things its owner took it off.
+  // And a request it was settling with a person, which is with nobody then. Called inside commitAll.
+  dropWork(change, a, chats) {
+    for (const c of chats) {
+      for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && v.parties.includes(a.uid))) {
+        change('negotiation.changed', () => {
+          this.stepOut(c, n, a.ownerUid);
+          return { ...n, conversationId: c.id };
+        });
+      }
+      for (const m of this.handOffsOf(a, c)) change('message.updated', () => this.endHandOff(m, 'stopped'));
     }
   }
 
@@ -1479,8 +1497,7 @@ export class Store {
       });
       for (const a of gone) {
         change('message.created', () => this.accessLine(c, a, 'left'));
-        // What it was to settle with a person here is with nobody, as when it is revoked: it can no longer ask them.
-        for (const m of this.handOffsOf(a, c)) change('message.updated', () => this.endHandOff(m, 'stopped'));
+        this.dropWork(change, a, [c]);
       }
       for (const a of added) if (c.openAgents.includes(a.uid)) change('message.created', () => this.accessLine(c, a, 'reads'));
     });

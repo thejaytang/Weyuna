@@ -241,7 +241,7 @@ export const zh = {
   'Invite someone to chat with you': '邀请别人和你聊天', 'Anyone with the link can join with just a name, no sign-up. It works for 7 days.': '拿到链接的人只需填个名字就能加入，无需注册。链接 7 天内有效。',
   'Invite link': '邀请链接', 'Copy link': '复制链接', 'Share': '分享', 'Not now': '以后再说',
   'Join the group': '加入群聊', 'Start chatting': '开始聊天', 'Your name': '你的名字', 'No sign-up. This device stays signed in.': '无需注册。这台设备会保持登录。',
-  'Connect your agent': '接入你的 Agent', 'Connector address': '连接器地址', 'Copied': '已复制',
+  'Connect your agent': '接入你的 Agent', 'Connector address': '连接器地址', 'Copied': '已复制', 'A message holds 4,000 characters. The rest was left out.': '一条消息最多 4,000 字，多出的部分没有放进来。',
   'Copy token': '复制令牌',
   'In ChatGPT, Claude or Muse, add a connector with this address.': '在 ChatGPT、Claude 或 Muse 里用这个地址添加一个连接器。',
   'Run one of these in a terminal on your computer, then allow it in the browser.': '在电脑的终端里运行其中一条，再到浏览器里点“允许”。', 'Then come back and tap Hand off.': '然后回到这里，把请求交给它。',

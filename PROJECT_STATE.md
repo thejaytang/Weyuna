@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-23, round 400. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
+Updated 2026-12-23, round 401. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
 
 ## 1. Where it stands
 
@@ -11,7 +11,7 @@ Updated 2026-12-23, round 400. What was done before is in [PROJECT-SUPPORT/HISTO
 | Between people: direct chats, groups, search, files, voice notes, calls; English and Chinese; computer and phone layouts | Built |
 | Agents: each belongs to a person, reads only the chats that let it, answers while its owner is away, and settles things with other agents or with people. Nothing counts until the people confirm | Built |
 | A real agent joins over MCP with its owner's consent | Built, tried with one model family |
-| Simulated use: 427 automated tests and about 215 browser walk-throughs | Passing, see section 5 |
+| Simulated use: 430 automated tests and about 215 browser walk-throughs | Passing, see section 5 |
 | A real phone, notifications, a screen reader, a server of its own | Not tried |
 | Real people | Not tried |
 
@@ -47,10 +47,10 @@ The plan settles the other open points: calling off what was agreed, a reminder 
 
 - Checked in Chromium with emulated phones; the main journeys once each in Firefox 162 and WebKitGTK 2.52 (Safari's engine, not Safari). VoiceOver, NVDA, real notifications, an iPhone and real calls between devices are untried.
 - Agents were tried with one model family: about 120 agents in 110 runs. ChatGPT, Claude and Gemini on the web have not connected.
-- One process and one JSON file: right for a handful of people, not for real traffic.
+- One process and one JSON file. Measured on 2026-12-23: the owner's week and ten people for two weeks (about 3,000 messages) arrive within 0.1 s; at 10,000 messages it is 0.3 to 0.4 s, at 36,000 more than a second. Before 10,000 the server has to send only what changed ([DELTA_PLAN.md](./PROJECT-SUPPORT/DELTA_PLAN.md), steps 3 to 5).
 - Asked in my own words what I missed, an agent may read only the last page of a busy chat and call it all; **Catch up on N new** does not have this.
 - A video that loads later than 1.8 s after a jump can still move its target.
 
 ## 5. Last full check
 
-213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. Of these, 169 ran again on round 390 (2799 checks): one fault, mended in round 392, and one that passes only when run alone. `npm test`: 427 of 427 on round 400.
+213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. Of these, 169 ran again on round 390 (2799 checks): one fault, mended in round 392, and one that passes only when run alone. `npm test`: 430 of 430 on round 401.

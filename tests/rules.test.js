@@ -171,6 +171,22 @@ test('a revoked agent leaves a talk that goes on without it: its owner is out as
   assert.equal((await f.decide('sora', m.id, 'approve')).status, 404);
 });
 
+test('an agent taken out of a chat leaves its talk there; one it has in another chat goes on', async (t) => {
+  const f = await fixture(t), kit = await f.create('sora', 'kit');
+  f.store.haveTalked = () => true;
+  await f.settings({ mia: 'now', sora: 'now' });
+  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
+  await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' });
+  const ask = await f.say('sora', 'Mia, do you have the map?', ['mia']);
+  const n = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
+  assert.deepEqual([n.status, await turn(f, kit, n.id, 'It is in the car.')], ['open', 201]);
+  const other = f.store.state.conversations.find((c) => c.id !== 'chat-trip' && c.memberIds.includes('sora'));
+  (other.negotiations ||= []).push({ ...structuredClone(f.talk(n.id)), id: 'n-elsewhere', topicId: null });
+  assert.equal((await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: [] })).status, 200);
+  assert.deepEqual([f.talk(n.id).status, f.talk(n.id).stoppedBy, f.talk('n-elsewhere', other.id).status], ['stopped', 'sora', 'open']);
+  assert.equal(await turn(f, kit, n.id, 'Still here?'), 409);
+});
+
 test('revoking an agent ends a talk nobody else could carry on, and one its owner asked for; a talk that already ended is left as it is', async (t) => {
   const f = await fixture(t), kit = await f.create('sora', 'kit');
   f.store.haveTalked = () => true; // the first talk with someone is by hand (tests/told.test.js); this is about the ones after it
