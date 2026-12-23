@@ -58,7 +58,7 @@ const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit
 
 function integer(value, min, max, field) {
   const n = Number(value);
-  if (!/^\d+$/.test(value) || !Number.isSafeInteger(n) || n < min || n > max) {
+  if (!/^\d+$/.test(value) || n < min || n > max) {
     throw new HttpError(400, `Invalid ${field}: a whole number ${max === Number.MAX_SAFE_INTEGER ? `of at least ${min}` : `from ${min} to ${max}`}`);
   }
   return n;
@@ -69,6 +69,8 @@ export function upgrade(state, seedDemo = false) {
   for (const a of state.agents || []) a.heard ??= state.agentCursor;
   // A token from before tokens could end has 30 days from now.
   for (const a of state.agents || []) if (a.hash) a.tokenMadeAt ??= new Date().toISOString();
+  // Events used to keep a copy of the message.
+  for (const e of state.agentJournal || []) delete e.message;
   if (state.agentJournal) return;
   state.agents = (seedDemo ? ['dots', 'duvet'] : []).map((name) => ({
     uid: `mia/${name}`, ownerUid: 'mia', name, demo: true, revoked: false,
@@ -132,7 +134,7 @@ export function accessible(c, a) {
 export const tokenEnded = (a) => !!a.hash && Date.now() - Math.max(...[a.tokenMadeAt, a.tokenUsedAt].map((v) => Date.parse(v) || 0)) > 30 * DAY;
 
 export function authenticate(store, authorization) {
-  const match = /^Bearer ([\w-]{43})$/.exec(authorization || '');
+  const match = /^Bearer ([\w-]{43})$/.exec(authorization);
   const hash = match && digest(match[1]);
   // An OAuth access token (from an assistant the owner connected) acts as the agent it was granted for.
   const grant = hash && store.state.oauth?.tokens.find((t) => t.hash === hash && t.kind === 'access' && Date.parse(t.expiresAt) > Date.now());
@@ -226,7 +228,7 @@ function delivery(store, c, m, a) {
   if (m.privateTo) return m.assist?.agentUid === a.uid && !m.assist.ended ? 'assist' : 'context';
   // A turn asks an answer only of the agents that may give one: those whose owners joined. To the invited it is context.
   if (m.negotiationId) return m.senderId !== a.uid && speaks(store.state, negotiationOf(c, m.negotiationId), a) ? 'negotiation' : 'context';
-  if (m.deleted || m.call || m.system || !c.memberIds.includes(m.senderId)) return 'context';
+  if (m.call || m.system || !c.memberIds.includes(m.senderId)) return 'context';
   // Whoever keeps this agent away asks nothing of it: not by mentioning or answering it, nor through their absent owner's delegate.
   if (keptAway(store.state, m.senderId, a, c)) return 'context';
   // Replying to an agent's message speaks to it, like a mention.
@@ -274,11 +276,8 @@ export function recordChange(store, type, result) {
     if (m.seq == null) m.seq = m.negotiationId || m.privateTo ? c.lastSeq || 0 : (c.lastSeq = (c.lastSeq || 0) + 1);
     const audience = hearing(c, m.negotiationId).filter((a) => agentSees(s, c, m, a));
     if (type === 'message.created' || type === 'message.forwarded') m.delivery = Object.fromEntries(audience.map((a) => [a.uid, delivery(store, c, m, a)]));
-    if (m.deleted) {
-      for (const e of s.agentJournal) if (e.messageId === m.id) delete e.message;
-    }
-    event = { type: type === 'message.forwarded' ? 'message.created' : type, conversationId: c.id,
-      message: messageView(s, m), messageId: m.id, negotiationId: m.negotiationId, audience: audience.map((a) => a.uid) };
+    // By its ID: the text is read when the event is, so none of a message deleted since stays here.
+    event = { type: type === 'message.forwarded' ? 'message.created' : type, conversationId: c.id, messageId: m.id, negotiationId: m.negotiationId, audience: audience.map((a) => a.uid) };
   } else if (type === 'negotiation.changed') {
     const c = s.conversations.find((v) => v.id === result.conversationId), n = negotiationOf(c, result.id);
     // The one thing sent to an agent outside a talk: when it stops being a party (its owner declined or stopped their side, or
@@ -330,7 +329,7 @@ export function delta(store, a, cursor) {
       const m = s.messages.find((v) => v.id === e.messageId);
       if (m.deleted && e.type !== 'message.deleted') continue;
       const current = delivery(store, c, m, a);
-      const event = { type: e.type, conversationId: c.id, message: seen(s, m, a, e.message ?? undefined),
+      const event = { type: e.type, conversationId: c.id, message: seen(s, m, a),
         delivery: e.type === 'message.created' && current === m.delivery?.[a.uid] ? current : 'context' };
       // The message its owner handed it comes with the instruction, as it reads now: nothing of one deleted since.
       const handed = event.delivery === 'assist' && m.assist.kind === 'settle' && s.messages.find((v) => v.id === m.assist.targetId && !v.deleted);
@@ -365,8 +364,8 @@ export async function sync(store, authorization, params, signal) {
   }
   const raw = /^u(\d+)$/.exec(params.get('cursor'));
   // A cursor is only ever one this server returned; anything else means start again without one.
-  const count = raw ? Number(raw[1]) : NaN;
-  if (!raw || !Number.isSafeInteger(count) || count > (a.heard ?? 0)) {
+  const count = Number(raw?.[1]);
+  if (!(count <= (a.heard ?? 0))) {
     throw new HttpError(400, 'Invalid sync cursor: pass the nextCursor of your last sync, or sync without a cursor to start again');
   }
   const deadline = Date.now() + wait * 1000;
@@ -398,7 +397,7 @@ export function history(store, a, c, params) {
   const size = pageSize(params);
   const before = integer(params.get('before') ?? String(Number.MAX_SAFE_INTEGER), 1, Number.MAX_SAFE_INTEGER, 'before');
   const rows = store.state.messages.filter((m) => m.conversationId === c.id && m.seq < before && agentSees(store.state, c, m, a))
-    .sort((x, y) => x.seq - y.seq || Date.parse(x.createdAt) - Date.parse(y.createdAt));
+    .sort((x, y) => x.seq - y.seq);
   // Turns and private notes share the number of the message before them, so a page never splits one number (it can run over the limit).
   let start = Math.max(0, rows.length - size);
   while (start > 0 && rows[start - 1].seq === rows[start].seq) start--;
@@ -514,7 +513,7 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     return { negotiation: standing(store.state, negotiationView(store.state, n), a), notice: 'The talk has ended, and your owner has your summary as a private note: send no other' };
   }
   const kind = input.kind ?? 'plan';
-  if (!OUTCOME_KINDS.includes(kind) || kind === 'task') throw new HttpError(400, 'kind must be decision or plan');
+  if (!['decision', 'plan'].includes(kind)) throw new HttpError(400, 'kind must be decision or plan');
   const due = dueOf(input);
   // The result becomes a card every owner who joined reads, so it passes the same hold as a turn. The talk stays open
   // and waits for the owner: sending it concludes the talk with it, discarding it leaves the talk as it was.
@@ -626,9 +625,8 @@ export async function agentSend(store, a, c, input) {
   }
   if (aside && text.length > 300) throw new HttpError(400, 'A note on a talk stands on its card, above Confirm: at most 300 characters. Nothing was sent');
   if (n && !aside) oneHeld(store.state, n, a);
-  const target = replyToId == null ? null
-    : store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(store.state, c, m, a) &&
-      (!m.negotiationId || m.negotiationId === n?.id)); // a turn is answered inside its talk, never quoted to the whole chat
+  const target = store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(store.state, c, m, a) &&
+    (!m.negotiationId || m.negotiationId === n?.id)); // a turn is answered inside its talk, never quoted to the whole chat
   // A note only the owner sees (answering their assist request, or a reminder) is not speaking in the chat.
   const priv = input.private === true || !!target?.privateTo;
   if (n && target?.privateTo) throw new HttpError(400, 'An answer to your owner\'s private request goes without negotiationId: the others in a talk read its turns. Nothing was sent');
@@ -638,7 +636,7 @@ export async function agentSend(store, a, c, input) {
     ? (free ? null : store.state.messages.findLast((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId))
     : target;
   if (free && replyToId != null && !source) throw new HttpError(400, 'Reply target not found');
-  if (!n && !priv && source && sentBack(store.state, source, a)) {
+  if (!n && !priv && sentBack(store.state, source, a)) {
     throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: say nothing more on it');
   }
   // An agent someone keeps away says nothing toward them in the chat: no answer to them or their agents, no mention of them,

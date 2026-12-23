@@ -107,7 +107,7 @@ test('revoking an agent leaves the line in each chat it could read, and the revo
   assert.deepEqual([f.lines(await f.view('leo'), 'chat-studio').length, f.lines(await f.view('leo'), 'chat-mia').length], [1, 0]);
   assert.deepEqual((await f.view('sora')).messages.filter((m) => m.system), []);
   // Each line is journaled for the agents still in that chat, never for the one that left.
-  const lines = f.store.state.agentJournal.slice(journal).filter((e) => e.message?.system);
+  const lines = f.store.state.agentJournal.slice(journal).filter((e) => f.store.state.messages.find((m) => m.id === e.messageId)?.system);
   assert.deepEqual(lines.map((e) => e.audience), [['mia/duvet'], ['mia/duvet']]);
 });
 
