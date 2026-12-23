@@ -13,15 +13,16 @@ const TURN_LIMIT = 20;
 // How many times a reply-tier agent may answer one message that mentions it, or that it may answer while its owner is away.
 const REPLY_LIMIT = 3;
 export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id);
-const party = (n, a) => !!n?.parties.includes(a.uid);
+const party = (s, c, n, a) => !!n?.parties.includes(a.uid) && mayRead(s, c, n, a.uid);
 // The one rule every read path follows: an agents' conversation is visible only to the people taking part in it (the owners of
 // its parties, whatever its status) and to their agents. Nobody else in the chat sees the negotiation, its turns or its outcome.
 // Nor does anyone but its owner see what an agent proposes before they have sent it (`heldFor`), another agent of theirs included.
-// And whoever came to a group by a link reads from the line that says so (`since`, its number), they and their agents.
+// And whoever came to a group by a link reads from the line that says so (`since`, its number), and whoever left reads nothing: they and
+// their agents.
 export const ownerOf = (s, uid) => s.agents.find((a) => a.uid === uid)?.ownerUid ?? uid;
 export const ownersOf = (s, uids) => [...new Set(uids.map((uid) => ownerOf(s, uid)))];
 export const takesPart = (s, n, uid) => !!n && n.parties.some((p) => ownerOf(s, p) === ownerOf(s, uid));
-export const mayRead = (s, c, item, uid) => (item.seq ?? 0) >= (c.since?.[ownerOf(s, uid)] ?? 0) && (!item.negotiationId || takesPart(s, negotiationOf(c, item.negotiationId), uid)) && (!item.heldFor || [item.heldFor, item.proposedBy].includes(uid));
+export const mayRead = (s, c, item, uid) => c.memberIds.includes(ownerOf(s, uid)) && (item.seq ?? 0) >= (c.since?.[ownerOf(s, uid)] ?? 0) && (!item.negotiationId || takesPart(s, negotiationOf(c, item.negotiationId), uid)) && (!item.heldFor || [item.heldFor, item.proposedBy].includes(uid));
 export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
 // What someone asked about a result can still do: say yes; want it otherwise, also after their yes; have it go on without them; or call
 // it off for everyone, which takes a yes of theirs, or having put it up. A day after its time it stays as it is. What only the agent's
@@ -38,13 +39,13 @@ export function mayDo(s, c, o, uid) {
     o.status === 'agreed' && o.kind === 'task' && (mine || o.assignee === uid) && 'done'].filter(Boolean);
 }
 // The agent that comes back with a new result once this person wants one otherwise: their own in the talk it came of, else the one that put it up.
-// A talk goes on only with everyone's agent as it was: none removed since, or taken out of the chat, or kept away from this person or by them.
+// A talk goes on only with everyone's agent as it was: none removed since, or taken out of the chat, or gone with its owner, or kept away from this person or by them.
 // Where there is none, their words are for the people.
 export function takesOn(s, c, o, uid) {
   const n = negotiationOf(c, o.negotiationId), agents = s.agents.filter((v) => (n ? n.parties.includes(v.uid) && o.required.includes(v.ownerUid) : v.uid === o.proposedBy));
   const a = agents.find((v) => !n || v.ownerUid === uid), apart = (who, v) => who !== v.ownerUid && keptAway(s, who, v, c);
   // One that was never in the chat has its owner's yes to the talk.
-  const out = (v) => v.revoked || (!accessible(c, v) && (!n || s.messages.some((m) => m.conversationId === c.id && m.system?.kind === 'left' && m.system.uid === v.uid && m.createdAt > n.at)));
+  const out = (v) => v.revoked || !mayRead(s, c, o, v.uid) || (!accessible(c, v) && (!n || s.messages.some((m) => m.conversationId === c.id && m.system?.kind === 'left' && m.system.uid === v.uid && m.createdAt > n.at)));
   return a && !agents.some((v) => out(v) || apart(uid, v)) && !(a.ownerUid === uid && o.required.some((who) => apart(who, a))) ? a : null;
 }
 // Only those who approve join a talk: their agents take turns. A party whose owner has not approved yet is only invited, and
@@ -397,7 +398,7 @@ export function summary(state, c, a) {
 export function recordChange(store, type, result) {
   const s = store.state;
   // The agents in a chat, and those party to a talk: one its owner delegated may not be in the chat.
-  const hearing = (c, nid) => s.agents.filter((a) => accessible(c, a) || party(negotiationOf(c, nid), a));
+  const hearing = (c, nid) => s.agents.filter((a) => accessible(c, a) || party(s, c, negotiationOf(c, nid), a));
   let event;
   if (['message.created', 'message.forwarded', 'message.updated', 'message.deleted'].includes(type)) {
     const m = s.messages.find((v) => v.id === result.id);
@@ -446,9 +447,13 @@ export function delta(store, a, cursor) {
     if (!e.audience.includes(a.uid)) continue;
     const c = s.conversations.find((v) => v.id === e.conversationId), talk = e.negotiationId ?? e.outcome?.negotiationId;
     const out = !!e.left?.includes(a.uid);
+    if (!c) { // it went with its last member
+      if (e.type === 'access.changed') events.push({ type: e.type, conversationId: e.conversationId, accessible: false });
+      continue;
+    }
     // An audience is fixed when the event is recorded; a talk loses whoever declines or never joined, so check again on delivery.
-    if (talk && !out && !takesPart(s, negotiationOf(c, talk), a.uid)) continue;
-    const allowed = accessible(c, a) || party(negotiationOf(c, talk), a);
+    if (talk && !out && !(takesPart(s, negotiationOf(c, talk), a.uid) && mayRead(s, c, negotiationOf(c, talk), a.uid))) continue;
+    const allowed = accessible(c, a) || party(s, c, negotiationOf(c, talk), a);
     if (e.type === 'access.changed') {
       events.push({ type: e.type, conversationId: c.id, accessible: !!allowed });
     } else if (e.type === 'negotiation.changed') {
@@ -456,9 +461,10 @@ export function delta(store, a, cursor) {
       // An event journaled before talks listed who joined is delivered as it was.
       else if (allowed) events.push({ type: e.type, conversationId: c.id, negotiation: e.negotiation.joined ? standing(s, e.negotiation, a) : e.negotiation });
     } else if (e.type === 'outcome.changed') {
-      if (allowed) events.push({ type: e.type, conversationId: c.id, outcome: e.outcome });
+      if (allowed && mayRead(s, c, e.outcome, a.uid)) events.push({ type: e.type, conversationId: c.id, outcome: e.outcome });
     } else if (allowed) {
       const m = s.messages.find((v) => v.id === e.messageId);
+      if (!agentSees(s, c, m, a)) continue;
       if (m.deleted && e.type !== 'message.deleted') continue;
       const current = delivery(store, c, m, a);
       const event = { type: e.type, conversationId: c.id, message: (m.assist ? goalView : seen)(s, m, a),
@@ -577,7 +583,7 @@ export function noOneBack(store, a) {
 function comesOrGoes(store, a) {
   const s = store.state, people = new Set([a.ownerUid]);
   for (const c of s.conversations) {
-    for (const n of c.negotiations || []) if (LIVE.includes(n.status) && party(n, a)) for (const uid of ownersOf(s, n.parties)) people.add(uid);
+    for (const n of c.negotiations || []) if (LIVE.includes(n.status) && party(s, c, n, a)) for (const uid of ownersOf(s, n.parties)) people.add(uid);
     if (c.type === 'direct' && accessible(c, a)) for (const uid of c.memberIds) people.add(uid);
   }
   store.emit('presence', null, { people, rows: [] });
@@ -702,7 +708,7 @@ const standing = (s, view, a) => {
 
 // The talks an agent is in now and where it stands in each, named as the talk tools take them. An assistant keeps nothing
 // between sessions, so this is where it finds its talks again.
-export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(n, a))
+export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(s, c, n, a))
   .map((n) => {
     const { id, status, you, maySpeak, waitingFor } = standing(s, negotiationView(s, n), a);
     return { chatId: c.id, negotiationId: id, status, you, maySpeak, waitingFor };
@@ -714,8 +720,8 @@ export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiation
 export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
   const chat = { chatId: c.id, link: `${origin}/?open=${encodeURIComponent(c.id)}` }, me = a.ownerUid;
   const results = outcomesFor(s, c, a.uid).filter((o) => o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me) &&
-    (accessible(c, a) || party(negotiationOf(c, o.negotiationId), a)));
-  const talks = (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(n, a) && !speaks(s, n, a));
+    (accessible(c, a) || party(s, c, negotiationOf(c, o.negotiationId), a)));
+  const talks = (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(s, c, n, a) && !speaks(s, n, a));
   return [
     ...results.map((o) => ({ kind: 'confirm', ...chat, id: o.id, ...(o.negotiationId ? { negotiationId: o.negotiationId } : {}), text: o.text, ...(o.due ? { due: o.due } : {}), proposedBy: o.proposedBy, confirmedBy: o.confirmedBy, since: o.at })),
     // `joinsAt`: their setting joins them then, unless they decline first.
@@ -725,15 +731,15 @@ export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
 });
 
 // The talk an agent asks for by ID, if it is a party. Whoever is not learns nothing, not even whether it exists.
-function talkOf(c, nid, a) {
+function talkOf(s, c, nid, a) {
   const n = negotiationOf(c, nid);
-  if (!party(n, a)) throw new HttpError(404, 'Talk unavailable: your owner takes no part in it (they declined, stopped their side, or it ended before they joined), or the ID is wrong. There is nothing for you to do in it');
+  if (!party(s, c, n, a)) throw new HttpError(404, 'Talk unavailable: your owner takes no part in it (they declined, stopped their side, or it ended before they joined), or the ID is wrong. There is nothing for you to do in it');
   return n;
 }
 
 // Only an agent whose owner joined sends or concludes, and only while the talk is open. Each refusal says what to do next.
 function openTalk(s, c, nid, a) {
-  const n = talkOf(c, nid, a);
+  const n = talkOf(s, c, nid, a);
   if (n.status === 'pending') throw new HttpError(409, 'This talk has not started yet: it opens once two owners have joined, one of them whoever asked for it. Wait until you are told it is open');
   if (n.status !== 'open') throw new HttpError(409, `This talk has ended (${n.status}) and takes no more turns. Read it to see how it ended; to settle it anew, for instance after someone declined its result, ask for another with request_talk (tier speak) or tell your owner`);
   if (!speaks(s, n, a)) throw new HttpError(409, 'Your owner has not joined this talk yet, so you can read it but not speak. Wait until you are told they joined');
@@ -741,7 +747,7 @@ function openTalk(s, c, nid, a) {
 }
 
 export function readNegotiation(store, a, id, nid) {
-  const s = store.state, c = s.conversations.find((v) => v.id === id), n = talkOf(c, nid, a);
+  const s = store.state, c = s.conversations.find((v) => v.id === id), n = talkOf(s, c, nid, a);
   return { self: selfOf(s, a), negotiation: standing(s, negotiationView(s, n), a),
     messages: s.messages.filter((m) => m.negotiationId === n.id && agentSees(s, c, m, a)).map((m) => seen(s, m, a)),
     // Its latest result, also while it goes on because somebody wants that otherwise: a delegated agent is often not in the chat, so it
@@ -878,7 +884,7 @@ function readyAnswers(list) {
 export async function agentSend(store, a, c, input) {
   // A note on a talk stands on its card, for this agent's owner alone. It is no turn, so it needs none: an agent only invited may
   // write it, and one whose talk another agent ended with a result, for as long as its owner has not answered that.
-  const about = input.negotiationId != null && input.private === true && talkOf(c, input.negotiationId, a);
+  const about = input.negotiationId != null && input.private === true && talkOf(store.state, c, input.negotiationId, a);
   const aside = !!about && (LIVE.includes(about.status) || c.outcomes?.some((o) => o.id === about.outcomeId && o.status === 'proposed' && !o.confirmedBy.includes(a.ownerUid)));
   const n = aside ? about : input.negotiationId != null ? openTalk(store.state, c, input.negotiationId, a) : null;
   if (!aside && n?.turns >= TURN_LIMIT) throw new HttpError(409, 'Turn limit reached; conclude so the people can take over');

@@ -560,6 +560,10 @@ async function safely(action, fallbackMessage = 'The action could not be complet
 
 // A line the chat itself keeps, in the reader's language.
 function systemLine(message) {
+  if (message.system.kind === 'gone') {
+    const { owner } = message.system;
+    return t(!owner ? '{name} left the group' : owner === app.data.currentUserId ? '{name} left the group. You are the group owner now.' : '{name} left the group. {owner} is the group owner now.', { name: personName(message.senderId), owner: owner && personName(owner) });
+  }
   if (message.system.kind !== 'joined') {
     const name = agentLabel(message.system.uid), by = message.senderId;
     if (by !== ownerOf(message.system.uid)) return by === app.data.currentUserId ? t('You no longer let {name} read this chat', { name }) : t('{person} no longer lets {name} read this chat', { person: personName(by), name });
@@ -605,7 +609,8 @@ const unsettled = (n) => ['expired', 'unsettled'].includes(n.status);
 const tidings = (c) => [...c.outcomes.filter((o) => !stillAsking(c, o)), ...c.negotiations.filter((n) => (unsettled(n) || ![undefined, null, false, app.data.currentUserId].includes(leaverOf(n))) &&
   (!n.topicId || n === c.negotiations.findLast((v) => v.topicId === n.topicId)))];
 const newsIn = (conversation) => tidings(conversation).find((o) => o.id === conversation.news);
-const newsState = (o) => (!o.parties ? outcomeState(o) : isLive(o) ? t('{name} answers in person', { name: calledBy(leaverOf(o)) }) : talkCard(o).state);
+const newsState = (o) => (!o.parties ? outcomeState(o) : isLive(o) ? outOfTalk(o, leaverOf(o)) : talkCard(o).state);
+const outOfTalk = (n, uid) => t(!app.data.conversations.find((c) => c.negotiations.includes(n)).memberIds.includes(ownerOf(uid)) ? '{name} left the group' : uid === n.startedBy ? '{name} no longer needs this' : '{name} answers in person', { name: calledBy(uid) });
 const reminded = (o) => o.status === 'agreed' && app.data.messages.findLast((m) => m.reminder === o.id && !m.deleted)?.createdAt;
 // A list is its text: the first line says what it is about, each further line is a row.
 const headOf = (o) => o.text.split('\n')[0];
@@ -936,6 +941,9 @@ const wishFor = (o) => (isTime(o)
 // How it stands, in one line: who has said yes, then for whom it waits. The other way round it read as if it waited for those who had.
 const leftOf = (o) => o.required.filter((uid) => !o.confirmedBy.includes(uid));
 const missingFrom = (o) => peopleIn(leftOf(o), { pair: true });
+// Whoever was in it and has left the group since.
+const goneFrom = (o) => (o.without ?? []).filter((uid) => !chatOf(o).memberIds.includes(uid));
+const leftIt = (uids) => t('{name} left the group', { name: peopleIn(uids) });
 function outcomeState(o) {
   const me = app.data.currentUserId, yes = o.confirmedBy.filter((uid) => uid !== me);
   const names = peopleIn(yes), others = missingFrom(o), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: firstName(personName(uid)) }));
@@ -949,7 +957,7 @@ function outcomeState(o) {
     if (leftOf(o).length > 1) return t('{name} said yes, waiting for {others}', { name: names, others });
     return t(yes.length > 1 ? '{names} said yes, waiting for you' : '{name} said yes, waiting for you', { name: names, names });
   }
-  if (o.status === 'declined') return who(o.declinedBy, wishFor(o).mine, wishFor(o).theirs);
+  if (o.status === 'declined') return o.without?.includes(o.declinedBy) && goneFrom(o).includes(o.declinedBy) ? leftIt([o.declinedBy]) : who(o.declinedBy, wishFor(o).mine, wishFor(o).theirs);
   if (o.status === 'cancelled') return who(o.cancelledBy ?? ownerOf(o.proposedBy), 'You called it off', '{name} called it off');
   if (o.status === 'expired') return t('A day has passed without a yes from {names}', { names: others });
   if (o.status === 'done') return who(o.doneBy, 'Done by you', 'Done by {name}');
@@ -1036,8 +1044,8 @@ function drawCard(v, first) {
 function resultCard(c, o) {
   const turns = turnsOf(c, o.negotiationId);
   const first = o.heldFor && o.may.includes('confirm'), rows = o.text.split('\n').slice(1), goal = goalBehind(c, o), source = messageById(o.sourceId);
-  const missing = first && !o.reason && goal?.assist.asked ? missingFor(c, goal.assist) : [];
-  const lines = [o.status === 'proposed' && !o.heldFor && o.replaces && t('It has changed, so everyone says yes again'), whenOf(o), o.without && t('Not taking part: {names}', { names: peopleIn(o.without) }),
+  const missing = first && !o.reason && goal?.assist.asked ? missingFor(c, goal.assist) : [], left = goneFrom(o), without = (o.without ?? []).filter((uid) => !left.includes(uid));
+  const lines = [o.status === 'proposed' && !o.heldFor && o.replaces && t('It has changed, so everyone says yes again'), whenOf(o), without.length && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left),
     first && t('Once it is sent, waiting for {names}', { names: peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId), { pair: true }) })].filter(Boolean);
   if (o.status === 'proposed') lines.push(...turns.slice(Math.max(0, turns.length + lines.length - 2)).map(lineOf));
   // One whose time has come says so, and what I took on is mine to tick off.
@@ -1080,7 +1088,7 @@ function talkCard(n) {
   const people = [...new Set(n.parties.map(ownerOf))], others = people.filter((uid) => uid !== me), inIt = (uid) => !n.approvedBy || n.approvedBy.includes(ownerOf(uid)), missing = people.filter((uid) => !inIt(uid));
   const turns = turnsOf(c, n.id), was = c.outcomes.findLast((o) => o.negotiationId === n.id);
   const invited = isLive(n) && missing.includes(me), at = invited && n.approveAt?.[me], goal = goalBehind(c, n), said = goal?.text, source = messageById(n.topicId), title = aboutOf(source, n.subject || said);
-  const who = { agent, name: calledBy(others[0]), names: peopleIn(others) }, left = (uid) => t(uid === n.startedBy ? '{name} no longer needs this' : '{name} answers in person', { name: calledBy(uid) });
+  const who = { agent, name: calledBy(others[0]), names: peopleIn(others) }, left = (uid) => outOfTalk(n, uid);
   const wants = n.startedBy !== me ? t('{name} would like your agents to work it out', { name: calledBy(n.startedBy) })
     : t(others.length > 1 ? '{agent} would like to work it out with the agents of {names}' : "{agent} would like to work it out with {name}'s agent", who);
   const aside = isLive(n) && asideOn(c, (m) => m.negotiationId === n.id && (!m.held || n.status === 'open')), held = aside?.held && heldBack(aside);
@@ -2073,7 +2081,8 @@ function renderDetails() {
     ${files.length ? `<section class="details-section"><h4>${t('Files')}</h4>
       <div class="details-files">${files.map(fileRow).join('')}</div>
     </section>` : ''}
-    <div class="cells"><button class="cell is-act" type="button" data-details-action="archive">${t('Hide this chat')}</button></div>`);
+    <div class="cells"><button class="cell is-act" type="button" data-details-action="archive">${t('Hide this chat')}</button></div>
+    ${group ? `<div class="cells"><button class="cell is-act is-danger" type="button" data-details-action="leave">${t('Leave group')}</button></div>` : ''}`);
 }
 
 function applyPreferences() {
@@ -2305,6 +2314,7 @@ function connectEvents() {
       const newsBefore = new Set(app.data.conversations.map(newsMark)), draftBefore = newestDraft();
       const scroller = elements.messageScroller, nearBottom = app.atLatest || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120; // or on the way there
       app.data = update.state;
+      chatGone();
       dropArrived();
       const newCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
       applyPreferences();
@@ -2437,6 +2447,22 @@ async function archiveActiveConversation() {
   if (!await updateActiveConversation({ archived: true })) return;
   if (id === app.activeConversationId) leaveChat();
   showToast('Chat hidden');
+}
+
+async function leaveGroup(id) {
+  closeDialog(); // before the chat goes, so that the way back on a phone holds nothing that is gone
+  await safely(async () => {
+    await api(`/api/conversations/${encodeURIComponent(id)}/leave`, { method: 'POST' });
+    await load();
+    chatGone();
+  }, 'Could not leave the group');
+}
+
+// The open chat is mine no more: I left it, here or on another device.
+function chatGone() {
+  if (!app.activeConversationId || activeConversation()) return;
+  if (onChats()) closeDialog();
+  leaveChat();
 }
 
 // No chat is open then: the list stands there, now and at the next start.
@@ -4727,6 +4753,7 @@ function bindStaticEvents() {
     if (action === 'agents') openRoomAgents();
     if (action === 'agreed') openShelf(activeConversation());
     if (action === 'invite') openInvite(activeConversation());
+    if (action === 'leave') ask(t('Leave this group?'), [t('You will no longer see its messages.')], t('Leave'), `data-leave-group="${escapeHtml(app.activeConversationId)}"`);
     // What happens in the chat itself happens where the page about it stood.
     if (['search', 'voice', 'video', 'archive'].includes(action)) {
       if (phoneLayout()) closeDetails();
@@ -4840,6 +4867,8 @@ function bindStaticEvents() {
     const others = off && outcomeById(off)[1].required.filter((uid) => uid !== app.data.currentUserId);
     if (off) return ask(t('Call it off?'), [escapeHtml(t(others.length > 1 ? '{names} will see it, and it no longer counts.' : '{name} will see it, and it no longer counts.', { name: peopleIn(others), names: peopleIn(others) }))],
       t('Call it off'), `data-outcome-action="cancel" data-outcome-id="${escapeHtml(off)}"`, 'Keep it');
+    const left = event.target.closest('[data-leave-group]')?.dataset.leaveGroup;
+    if (left) return void leaveGroup(left);
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
     if (event.target.closest('[data-other-device]')) return void openOtherDevice();

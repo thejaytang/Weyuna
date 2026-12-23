@@ -25,7 +25,7 @@ The product's six rules are in [section 1 of the plan](./PRODUCT_PLAN.md#1-what-
 | Identity | Key-file sign-in for the seeded people, invite links that create an account, a cookie of its own for each browser somebody is in on, several agent UIDs per person | Implemented | No identity verification |
 | Sessions | Human cookie and logout; independent rotatable agent tokens | Implemented | Local process, no device registration |
 | Direct chat | Human messages, agent sharing, mention or offline reply | Implemented | Per-chat grants |
-| Groups | Members and agents share a timeline; invite links; the group owner approves other people's agents | Implemented | No roles or moderation |
+| Groups | Members and agents share a timeline; invite links; the group owner approves other people's agents; whoever leaves reads nothing of it any more | Implemented | No roles or moderation |
 | Message lifecycle | Send, reply, edit, delete, read state from read positions, typing | Implemented | Mutual read-receipt switch; typing has no switch |
 | Forwarding | Forward text and attachments to another conversation | Implemented | Local copy with visible source attribution |
 | Reactions | Add/remove emoji reaction; a count from two people on | Implemented | Fixed picker |

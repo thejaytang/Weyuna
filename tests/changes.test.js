@@ -226,6 +226,8 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
   await step('and is taken out of the chat', () => as('sora', () => store.setAccess('chat-trip', { openAgents: [] })), { exactly: TRIP });
   await step('disconnecting', () => manageAgent(store, 'sora', { uid: 'sora/kit', action: 'disconnect' }), { exactly: aroundSora });
   await step('revoking takes it out of its chats', () => manageAgent(store, 'sora', { uid: 'sora/kit', action: 'revoke' }), { exactly: aroundSora });
+  const { types: went } = await step('whoever leaves a group is told like those who stay, and nothing rings for it', () => as('mia', () => store.leaveConversation('chat-studio')), { exactly: STUDIO });
+  assert.deepEqual([store.state.messages.at(-1).system, went.ava, went.mia], [{ kind: 'gone', uid: 'mia' }, ['refresh'], ['refresh']]);
 });
 
 test('what only its owner sees reaches only its owner: a request to my agent, its note, a held message, a dismissal', async (t) => {

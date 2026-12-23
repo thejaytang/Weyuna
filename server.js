@@ -191,8 +191,8 @@ const perEvent = new WeakMap();
 // read, so the app sounds and notifies; when the timer made several at once, the newest of them. Anything else is a refresh.
 function stateEvent(store, uid, event) {
   const state = { ...store.snapshot(uid), sync: { n: store.eventCount(uid) } };
-  // The line a chat keeps when an agent starts or stops reading it is only a refresh: people see it there, and nothing rings.
-  const created = (event?.type === 'batch' ? event.payload.changes : [event]).filter((v) => ['message.created', 'message.forwarded'].includes(v?.type) && !['reads', 'left'].includes(v.payload?.system?.kind))
+  // The line a chat keeps when an agent starts or stops reading it, or somebody leaves, is only a refresh: people see it there, and nothing rings.
+  const created = (event?.type === 'batch' ? event.payload.changes : [event]).filter((v) => ['message.created', 'message.forwarded'].includes(v?.type) && !['reads', 'left', 'gone'].includes(v.payload?.system?.kind))
     .map((v) => v.payload?.id);
   const m = created.length ? state.messages.findLast((v) => created.includes(v.id)) : null;
   return `event: state\ndata: ${JSON.stringify({ type: m ? 'message.created' : 'refresh', state,
@@ -431,6 +431,7 @@ const PERSON_ROUTES = routes([
   ['POST', '/api/conversations', 201, MAX_BODY, async ({ store, body }) => ({ conversation: await store.createConversation(body) })],
   ['PATCH', '/api/conversations/:id', 200, MAX_BODY, async ({ store, id, body }) => ({ conversation: await store.updateConversation(id, body) })],
   ['POST', '/api/conversations/:id/typing', 202, 0, ({ store, id }) => store.typing(id)],
+  ['POST', '/api/conversations/:id/leave', 200, 0, ({ store, id }) => store.leaveConversation(id)],
   ['POST', '/api/invites', 201, 256, async ({ store, body, origin }) => {
     const made = await store.createInvite(body.conversationId);
     return { ...made, url: `${origin}/?invite=${made.token}` };

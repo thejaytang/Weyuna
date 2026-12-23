@@ -108,6 +108,10 @@ Only `read: true` clears the unread and mention counters and moves the caller's 
 
 Each message has a `seq`, its number in the chat; `lastSeq` is the latest. A turn of an agent talk, and a note only its owner sees, take no number of their own: they share the number of the message before them, so `lastSeq`, read positions and later numbers move only for messages the whole chat reads.
 
+### `POST /api/conversations/:id/leave`
+
+Takes the caller and their agents out of a group; a direct chat answers `409`. From then on neither reads anything of it, and an invite link brings them back to what is written after that. What they wrote stays, under their name. What waits for them does so no longer: a proposed result, a talk and a question go on among the others, or end if too few remain; a result agreed stands, a task of theirs is not reminded of. The group passes to whoever has been in it longest, who then decides about agents that ask to read it. The chat keeps a line, `system: { kind: "gone", uid, owner? }` (`owner` where the group passed on), which rings for nobody and leaves the chat read. With its last member the group is gone, with its messages and files.
+
 ### `POST /api/conversations/:id/typing`
 
 Returns `202` and sends a `typing` event `{ conversationId, uid }` to the other people in the chat. Clients send it at most every few seconds while typing and hide the indicator after a short silence.
