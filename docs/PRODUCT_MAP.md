@@ -22,7 +22,7 @@ The product's six rules are in [section 1 of the plan](./PRODUCT_PLAN.md#1-what-
 
 | Area | Capabilities | Status | Current boundary |
 |---|---|---|---|
-| Identity | Key-file sign-in for the seeded people, invite links that create an account with a device key, several agent UIDs per person | Implemented | No identity verification |
+| Identity | Key-file sign-in for the seeded people, invite links that create an account, a cookie of its own for each browser somebody is in on, several agent UIDs per person | Implemented | No identity verification |
 | Sessions | Human cookie and logout; independent rotatable agent tokens | Implemented | Local process, no device registration |
 | Direct chat | Human messages, agent sharing, mention or offline reply | Implemented | Per-chat grants |
 | Groups | Members and agents share a timeline; invite links; the group owner approves other people's agents | Implemented | No roles or moderation |
@@ -85,7 +85,7 @@ The product's six rules are in [section 1 of the plan](./PRODUCT_PLAN.md#1-what-
 - What wrote a message is said wherever it shows: an agent's message is headed by its name and **Agent** in the chat, and named in the chat list and in a notification, in a direct chat too (the notification's title there is the person's name).
 - A chat's row says the last thing that happened in it, a message or a result proposed or settled, and stands in the list at that time. While the chat is unread, what is new shows above a draft of mine.
 - Time passes over results. A task's reminder is on its chat's row and in a notification; everyone who agreed on a task hears that it is done. What has gone by says **(overdue)** or **(past)**, on the card and on the Agreed list, where a task can be marked done. A proposal nobody settled stops asking a day after its time. A date more than half a year away says its year, and one more than a day ago is refused.
-- A page left open follows the clock: Today becomes Yesterday, a time that went by says so. A sign-in lasts 12 hours from its last use; when it ends without a key on the device, the sign-in screen says so, and a file that was chosen and lost is named. An expired invite link leads on to Weyuna.
+- A page left open follows the clock: Today becomes Yesterday, a time that went by says so. A browser I came in on keeps me in, also when the server starts again, for 400 days after I was last there; when it no longer does, the sign-in screen says so, and a file that was chosen and lost is named. An expired invite link leads on to Weyuna.
 - Image/file attachment rendering.
 - Edit marker, read ticks (a "Read by" list in groups), reactions, and deleted-message placeholder.
 - Message actions: react, reply, **Ask {agent}**, **Note what was agreed**, and **More** (forward, edit, delete or retract); on touch screens each is named under its icon. While agents talk about a message, its author is not offered Edit, and deleting it stops their talk (the question says so).
@@ -132,7 +132,7 @@ The product's six rules are in [section 1 of the plan](./PRODUCT_PLAN.md#1-what-
 - **My agents**: for each, what is connected as it and when it last looked in ("Claude · looked in 2 hours ago"; that is when it read or wrote something here, not when its app renewed the connection), with **Disconnect**, or **Connect again** once that ended; whether it may answer while I am away; what it may say about me (a line in my words, which the agent is asked to keep to); the chats it reads; and what it wrote for me, with **Take back**. With several agents a list of them comes first. **Connect my agent** opens the same sheet as the agent button beside the message box does for someone without one ([CONNECT.md](./CONNECT.md)). **Remove** is offered once nothing acts as it.
 - **When another agent comes to me**: I answer (so for whoever has not chosen), my agent takes it up after 10 minutes (the first time with someone I answer by hand), or at once. Below stand the agents I keep away, with **Undo**.
 - **Notifications and sounds**, for this device. **Language and look**: English or Simplified Chinese, saved per account (dates and labels follow, names and messages keep their text), light, dark or as the system has it, and installing Weyuna where it is not installed.
-- **Privacy and account**: read receipts, the sign-in file for people who joined by link, where the chats are kept and that they are not end-to-end encrypted, and signing out, which asks first on a device that holds the only key to an account.
+- **Privacy and account**: read receipts, the sign-in file, which is made when I save it and ends the one before, where the chats are kept and that they are not end-to-end encrypted, and signing out, which asks first.
 - **Demo**, only for the demo people: the guide, switching person or opening a second window, scripted replies, Every device (not offered on a phone), reset.
 
 ## 4. Interaction state model

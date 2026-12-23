@@ -24,7 +24,7 @@ function request(device, { method, url, headers, body }) {
     ask(server, { method, url, body, headers: { ...headers, ...(device.cookie && { cookie: device.cookie }) } }, {
       head(status, got) {
         answer = { status, headers: { ...got } };
-        const cookie = got['set-cookie'];
+        const [cookie] = got['set-cookie'] ?? []; // the sign-in; what brings a browser back after a restart has no use here
         if (cookie) device.cookie = /Max-Age=0\b/.test(cookie) ? '' : cookie.split(';')[0];
         delete answer.headers['set-cookie'];
       },

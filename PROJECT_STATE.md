@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-23, round 430. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
+Updated 2026-12-23, round 431. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
 
 ## 1. Where it stands
 
@@ -30,7 +30,7 @@ The owner chose a picture of the new Weyuna ("put this version into the product 
 | The chat: one writer is one face and one name, with **AI · muse** beside it when an agent wrote (the owner's wording); one small tab for what is new; everything about the chat on one page behind ··· | On the owner's page (414) | |
 | One light card for each goal, in eight states | On the owner's page: a result that waits for a yes and what was agreed (417); at work, a question back, words held back, no luck and "only for me" (419); **Another time** goes on until everyone has said yes anew (422). What my agent brings I see first and send on (429). Next: a goal that ends at a time ("tell me at ten"), then my own unanswered question as the goal | Development |
 | A tap on the read tick shows who has read it and, apart from them, which agents; never who has not | On the owner's page (421) | |
-| 我 / Me: a page of one's own, and settings by direction: how my agent acts toward others, how I and my agent respond when another's comes | On the owner's page (414, 417), with one's own photograph and username (418). The door for a friend who comes by a link is in (424; the owner's page has no links). Next: the same account on a second device by a link that works once, then leaving a group, and whoever joins reads from then on | A helper |
+| 我 / Me: a page of one's own, and settings by direction: how my agent acts toward others, how I and my agent respond when another's comes | On the owner's page (414, 417), with one's own photograph and username (418). The door for a friend who comes by a link is in (424; the owner's page has no links). Whoever came in stays in, also after the server restarts (431). Next: the same account on a second device by a link that works once, then leaving a group, and whoever joins reads from then on | A helper |
 | The demo's people are friends (a stall at the market, a birthday, a ski weekend) and no work group, with three scenes to try | On the owner's page (416); what the message box suggests, a time that suits everyone, now works there too (430); the fourth scene (who brings what) is next | The second developer |
 | Connecting one's own agent with a tap: OpenAI's Dots, Claude's Duet, Meta's Muse and at first no other (the owner's word) | The tap is the yes, nothing is asked afterwards (412), one sheet leads to all three (415), and a line says so the moment one is in (417). It counts as ready once it has looked in, and on the owner's page a stand-in connects with the same taps (423). None of the three has connected for real, see decision 1 ([words](./docs/CONNECT.md), [facts](./PROJECT-SUPPORT/CONNECT.md)) | A helper |
 

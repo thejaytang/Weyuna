@@ -98,6 +98,8 @@ function integer(value, min, max, field) {
 }
 
 export function upgrade(state) {
+  state.id ??= secret().slice(0, 8);
+  state.devices ??= [];
   // A state from an older version opens with every message; what it holds that nothing reads any more goes.
   for (const c of state.conversations) {
     // Channels were groups where nothing could be handed off. They are groups now, their first member's.
@@ -804,11 +806,12 @@ export function onOwnersWord(s, m, a) {
 
 // A request handed to an agent with a person: the agent asks, then waits. It says nothing more on that message until the
 // person has written in the chat. Counted from the first time the message was handed off, so stopping and handing it off
-// again gets no second question in; but afresh once the agent gave it back, as it told the person why, and once its owner wants
-// the result otherwise. A call they made or a line the chat keeps about them is stored as theirs, but is no answer.
+// again gets no second question in; but afresh once the agent gave it back, as it told the person why, once its owner has it ask
+// again after its time passed without an answer, and once they want the result otherwise. A call the person made or a line the chat
+// keeps about them is stored as theirs, but is no answer.
 function waitsForAnswer(s, c, topic, a) {
   const handed = s.messages.filter((m) => m.assist?.with && m.assist.targetId === topic.id && m.assist.agentUid === a.uid);
-  const since = s.messages.indexOf(handed[Math.max(0, handed.findLastIndex((m, i) => m.assist.replaces || handed[i - 1]?.assist.ended === 'unsettled'))]);
+  const since = s.messages.indexOf(handed[Math.max(0, handed.findLastIndex((m, i) => m.assist.replaces || ['unsettled', 'expired'].includes(handed[i - 1]?.assist.ended)))]);
   const shared = s.messages.slice(since + 1).filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call);
   const asked = shared.findLastIndex((m) => m.senderId === a.uid && m.replyToId === topic.id);
   return asked >= 0 && !shared.slice(asked + 1).some((m) => m.senderId === topic.senderId);
