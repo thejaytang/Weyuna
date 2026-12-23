@@ -125,7 +125,7 @@ svg { stroke-width: 1.6; }
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: var(--radius-l); font-size: calc(15 * var(--px)); font-weight: 500;
   text-decoration: none; transition: background var(--quick), transform var(--quick);
 }
-:is(.primary-button, .soft-button, .secondary-button, .danger-button) { min-height: 40px; padding: 4px 18px; }
+:is(.primary-button, .soft-button, .secondary-button, .danger-button) { max-width: 100%; min-height: 40px; padding: 4px 18px; word-break: keep-all; overflow-wrap: break-word; }
 :is(.primary-button, .soft-button, .secondary-button, .danger-button):active { transform: scale(.97); }
 :is(.primary-button, .soft-button, .secondary-button).small { min-height: 34px; padding: 4px 14px; font-size: calc(14 * var(--px)); border-radius: var(--radius-m); }
 .primary-button { color: var(--on-accent); background: var(--accent); }
@@ -481,11 +481,11 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .slip-title { display: -webkit-box; margin-bottom: 4px; overflow: hidden; font-size: var(--type-body); line-height: 1.38; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .slip-open small { overflow: hidden; color: var(--text-soft); font-size: calc(13 * var(--px)); line-height: 1.46; text-overflow: ellipsis; white-space: nowrap; }
 .slip-state { margin-top: 6px; padding: 6px 0 8px; color: var(--text-soft); font-size: var(--type-small); line-height: 1.4; border-top: .5px solid var(--line); overflow-wrap: anywhere; }
-.slip-words { display: flex; margin: -4px 12px 0; }
-.slip-words :is(button, a) { position: relative; flex: 1; min-height: 44px; padding: 0 4px; color: inherit; font-size: calc(16 * var(--px)); border: 0; background: none; }
+.slip-words { display: flex; flex-wrap: wrap; margin: -4px 12px 0; overflow: hidden; } /* one below the other where the words are too large for one line, and the hairline between them is then outside */
+.slip-words :is(button, a) { position: relative; flex: 1; max-width: 100%; min-height: 44px; padding: 0 4px; color: inherit; font-size: calc(16 * var(--px)); word-break: keep-all; overflow-wrap: break-word; border: 0; background: none; }
 .slip-words > :last-child { color: var(--accent); }
 .slip-words a { display: grid; place-items: center; text-decoration: none; }
-.slip-words button + button::before { position: absolute; top: 12px; bottom: 12px; left: 0; width: .5px; content: ''; background: var(--line-strong); }
+.slip-words button + button::before { position: absolute; top: 12px; bottom: 12px; left: -.5px; width: .5px; content: ''; background: var(--line-strong); }
 :is(.slip-open, .slip-words :is(button, a)):focus-visible { outline-offset: -3px; }
 
 /* Mine alone, what my agent has in hand, holds back or tells me: a dashed edge, and no ground. */
@@ -493,7 +493,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .is-own .slip-title { -webkit-line-clamp: 2; }
 .is-own .slip-title.is-brief { -webkit-line-clamp: 1; word-break: break-all; }
 .slip-body { display: block; margin-bottom: 4px; color: var(--text); font-size: var(--type-body); line-height: 1.38; overflow-wrap: anywhere; }
-.slip.is-note { width: fit-content; min-width: calc(200 * var(--px)); }
+.slip.is-note { width: fit-content; min-width: min(100%, calc(200 * var(--px))); }
 .is-note .slip-open { gap: 4px; }
 .is-note .message-text { display: block; white-space: pre-line; }
 .reply-quote svg { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
@@ -693,7 +693,7 @@ summary.face-row { cursor: pointer; }
 .dialog-content > .slip-words { margin: 8px 0; border-top: .5px solid var(--line); border-bottom: .5px solid var(--line); }
 .dialog-content > .cells { margin: 8px 0 0; background: none; }
 .change-of { margin: 0 0 12px; color: var(--text-soft); font-size: var(--type-note); text-align: center; overflow-wrap: anywhere; }
-.change-end { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.change-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .plans .cell { padding: 10px 0; }
 .plans .cell > span { display: grid; gap: 2px; }
 .plans .cell::before { left: 0; }

@@ -50,7 +50,7 @@ export const zh = {
   None: '无',
   Files: '文件',
   Pinned: '已置顶', Muted: '已静音', '{count} unread': '{count} 条未读',
-  'Chat hidden': '已隐藏',
+  'This chat could not be opened': '这个聊天打不开', 'Chat hidden': '已隐藏',
   Direct: '私聊', Group: '群聊', 'Create group': '创建群聊', 'Group created': '群聊已创建',
   Name: '名字', 'Group name': '群聊名称', Description: '简介', 'What is this chat for?': '简单介绍一下',
   'Choose people': '选择联系人',
@@ -141,7 +141,7 @@ export const zh = {
   'You called it off': '你说不约了', '{name} called it off': '{name}说不约了', 'It has changed, so everyone says yes again': '改过了，大家重新点头',
   'Works for me': '可以', 'Another time': '换个时间', 'When instead?': '换到什么时候？', 'Change it': '改一下', 'What should change?': '哪里要改？',
   'Nobody has seen this yet. Once you send it, {names} are asked again.': '还没人看到。发出去以后，{names}要重新点头。', 'Leave me out this time': '这次我不参加', 'Not taking part: {names}': '这次不参加：{names}',
-  'Nobody has seen this yet. Once you send it, this no longer stands, and you settle it in the chat.': '还没人看到。发出去以后，这个就不算了，大家在聊天里接着商量。',
+  'Nobody has seen this yet. Once you send it, the old one no longer counts, and you settle it in the chat.': '还没人看到。发出去以后，原来那个就不算了，大家在聊天里接着商量。',
   'Call it off': '不约了', 'Call it off?': '不约了？', '{names} will see it, and it no longer counts.': '{names}都会看到，这件事就不算了。', '{name} will see it, and it no longer counts.': '{name}会看到，这件事就不算了。', 'Keep it': '再想想',
   // What my agent has in hand, holds back or tells me: the same card, for me alone.
   'You said: {text}': '你说：{text}', '{agent} is on it…': '{agent} 在办…', '{agent} asked {names} and waits for an answer': '{agent} 问了{names}，等{names}回',
