@@ -919,7 +919,9 @@ export class Store {
           return { ...n, conversationId: c.id };
         });
       }
-      for (const m of this.handOffsOf(a, c)) change('message.updated', () => this.endHandOff(m, 'stopped'));
+      // What I asked it for myself alone as well: its card would wait for ever for one that sees nothing here.
+      const alone = this.state.messages.filter((m) => m.conversationId === c.id && m.assist?.agentUid === a.uid && m.assist.kind === 'goal' && !m.assist.with && !m.assist.negotiationId && !m.assist.ended && !m.deleted);
+      for (const m of [...this.handOffsOf(a, c), ...alone]) change('message.updated', () => this.endHandOff(m, 'stopped'));
     }
   }
 
