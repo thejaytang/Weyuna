@@ -116,3 +116,13 @@ test('everybody sees where they are in and nobody else does, and can sign one pl
   for await (const _ of stream.body); // it ends
   assert.deepEqual([await phone.me(), await laptop.me(), await mine(laptop), (await laptop(`/devices/${gone}`, 'DELETE')).status], [undefined, 'mia', [['Mac · Safari'], 0], 404]);
 });
+
+test('a page left at the door makes no second person of whoever came in on that browser since', async (t) => {
+  const f = await fixture(t), phone = f.browser(), { state } = f.server.store;
+  const link = (chat) => f.server.store.requestUser.run('ava', () => f.server.store.createInvite(chat)), { token } = await link('chat-studio');
+  await phone(`/invites/${token}/accept`, 'POST', { name: 'Kai Lee' });
+  const people = state.users.length;
+  for (const name of phone.jar.keys()) if (!name.startsWith('weyuna_in_')) phone.jar.delete(name); // the sign-in ended
+  assert.deepEqual((await phone(`/invites/${token}/accept`, 'POST', { name: 'Kai' })).body, { conversationId: 'chat-studio' });
+  assert.deepEqual([(await phone('/session')).status, await phone.me(), state.users.length, state.devices.map((d) => d.uid)], [204, 'kailee', people, ['kailee']]);
+});

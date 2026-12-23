@@ -597,15 +597,18 @@ export async function createApp(options = {}) {
       return store.inviteInfo(token, uid);
     }],
     ['GET', '/api/invites/:token/photo/:file', null, 0, async ({ token, file, request, response }) => serveFile(request, response, await store.doorPhoto(token, file))],
-    ['POST', '/api/invites/:token/accept', 200, 512, async ({ token, body, who, comeIn }) => {
-      const current = who() ?? null;
+    ['POST', '/api/invites/:token/accept', 200, 512, async ({ token, body, who, known, comeIn }) => {
+      // A page that was at the door since before somebody came in here, and whose sign-in has ended: a new person would take their place
+      // on this browser, and whoever joined by a link has no other way back.
+      const inside = who(), current = inside ?? known()?.uid ?? null;
       if (!current) {
         while (joins.length && joins[0] < Date.now() - 3_600_000) joins.shift();
         if (joins.length >= JOINS_PER_HOUR) throw new HttpError(429, 'Too many people joined in the last hour; try again later');
       }
       const joined = await store.acceptInvite(token, current, body.name);
       // Counted once the account exists, so dead links cannot use up the hour.
-      if (!current) { joins.push(Date.now()); await comeIn(joined.uid, body.device); }
+      if (!current) joins.push(Date.now());
+      if (!inside) await comeIn(joined.uid, body.device);
       return { conversationId: joined.conversationId };
     }],
   ]);
