@@ -1309,7 +1309,8 @@ export class Store {
 
   // A goal: I wake one of my agents and say what it should get done, about a message here or none. Only that agent and I read it.
   // What it can do alone it answers in private. On what a person wrote it may also ask them in the chat (`with`), whether or not
-  // they have an agent; with an agent that wrote the message it talks, at once if that one's owner put it to work on this.
+  // they have an agent; with an agent that wrote the message it talks, at once if that one's owner put it to work on this and it
+  // was not taken out of the chat since.
   async giveGoal(id, input) {
     const c = this.getConversation(id), s = this.state, me = this.viewer, a = s.agents.find((v) => v.uid === input.agentUid && v.ownerUid === me);
     if (!a || !accessible(c, a)) throw new HttpError(400, 'Choose one of your agents that is open in this chat');
@@ -1326,7 +1327,7 @@ export class Store {
         (theirs && (keptAway(s, me, theirs, c) || this.liveTalkOn(c, topic, me)))) return this.askAgent(c, a, goal, text);
     if (!theirs) return this.askAgent(c, a, { ...goal, with: by, deadline: new Date(Date.now() + 24 * HOUR).toISOString() }, text);
     let made;
-    await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: onOwnersWord(s, topic, theirs) ? [me, by] : [me] },
+    await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: accessible(c, theirs) && onOwnersWord(s, topic, theirs) ? [me, by] : [me] },
       (change, n) => { made = change('message.created', () => this.request(c, a, { ...goal, negotiationId: n.id }, text)); });
     return clone(made);
   }

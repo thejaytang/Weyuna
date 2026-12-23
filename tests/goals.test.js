@@ -166,6 +166,25 @@ test('an agent\'s message is its owner\'s word to talk only on their goal or una
   assert.deepEqual(await starts(await muse.write('chat-studio', { text: 'Leo needs the notes by Friday.' })), ['open', 'mia', 'leo']);
 });
 
+test('what an agent wrote is no word of its owner\'s once it was taken out of the chat: they are asked, and until then it reads and says nothing', async (t) => {
+  for (const [who, body] of [['leo', { openAgents: [] }], ['ava', { remove: ['leo/muse'] }]]) {
+    const f = await fixture(t), dots = await f.agent('mia/dots'), muse = await f.agent('leo/muse'), c = f.store.state.conversations.find((v) => v.id === 'chat-studio');
+    c.ownerUid = 'ava';
+    await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+    const { message: old } = await muse.write('chat-studio', { text: 'Leo needs the notes by Friday.' });
+    assert.equal((await f[who]('/conversations/chat-studio/agents', 'PATCH', body)).status, 200);
+    await muse.news();
+    const { assist } = (await f.goal({ text: 'See to it', messageId: old.id }, 'chat-studio')).message, n = c.negotiations.find((v) => v.id === assist.negotiationId);
+    assert.deepEqual([n.status, n.approvedBy], ['pending', ['mia']], who);
+    assert.equal((await dots.write('chat-studio', { text: 'When, Leo?', negotiationId: n.id })).status, 409);
+    assert.equal((await muse.write('chat-studio', { text: 'By noon', negotiationId: n.id })).status, 409);
+    // His yes lets it into this talk, and no further.
+    assert.equal((await f.leo(`/conversations/chat-studio/negotiations/${n.id}`, 'PATCH', { action: 'approve' })).status, 200);
+    assert.equal((await muse.write('chat-studio', { text: 'By noon', negotiationId: n.id })).status, 201);
+    assert.equal((await muse('/conversations/chat-studio/messages')).status, 404);
+  }
+});
+
 test('whoever asked for me in person is not asked by my agent, which can still help me alone', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots');
   const ask = await f.say('ava', 'chat-mia', { text: 'Can we talk about the move?' });
