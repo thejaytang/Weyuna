@@ -834,7 +834,7 @@ summary.face-row { cursor: pointer; }
   #me-index .cell { min-height: 48px; padding-inline: 12px; font-size: var(--type-body); }
   #me-index .cell::before, #me-index :is(.person, .cell)::after { content: none; }
   #me-index [aria-current="page"] { background: var(--fill-strong); }
-  #me-open article { padding-top: 16px; }
+  #me-open article { width: min(100%, 608px); margin: 0; padding: 16px 24px 24px; } /* one left edge with the title above */
   :is(.person, .cells) { border-radius: var(--radius-l); }
   .conversation-header h1 { position: absolute; clip-path: inset(50%); } /* beside its rail a list needs no title of its own */
   .conversation-topline strong, .contact-card-copy strong { font-size: var(--type-body); }
