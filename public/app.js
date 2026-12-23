@@ -2811,7 +2811,8 @@ function myAccount() {
 }
 
 const otherDevices = () => app.data.devices.filter((d) => d.id !== app.device);
-// For a day after this one came in by a link it cannot sign these out (the same rule in src/store.js, which says why).
+// For a day after this one came in by a link, or until I touched the line about it elsewhere, it cannot sign these out (the same rule
+// in src/store.js, which says why).
 function elders() {
   const mine = app.data.devices.find((d) => d.id === app.device);
   return mine?.link && Date.parse(mine.at) > serverNow() - 86_400_000 ? otherDevices().filter((d) => !(d.link && d.at > mine.at)) : [];
@@ -4737,6 +4738,9 @@ function bindStaticEvents() {
     if (event.target.closest('[data-connect]')) return openConnect();
     const told = event.target.closest('[data-told]'), other = event.target.closest('[data-not-me]');
     if (other) openNotMe(other.dataset.notMe);
+    // On one that was there before it, this ends its day (elders).
+    const named = told && untold()[0]?.device;
+    if (named?.link && !elders().length) return void safely(() => api(`/api/devices/${encodeURIComponent(named.id)}/known`, { method: 'POST' })).then((known) => known && toldOf(named.at));
     if (told || other) return toldOf(app.arrived);
     const way = event.target.closest('[data-way]');
     if (way) return takeWay(way.dataset.way, 'wayAction' in way.dataset);

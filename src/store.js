@@ -1930,6 +1930,14 @@ export class Store {
     const { devices } = this.state, mine = devices.find((d) => d.id === id);
     return mine?.link && Date.parse(mine.at) > Date.now() - DAY ? devices.filter((d) => d.uid === mine.uid && d !== mine && !(d.link && d.at > mine.at)) : [];
   }
+  // Read on one that was there before it, the day has done its work. Not on one that has yet to be read about itself: whoever opened a
+  // wrong link would open a second one and say it there.
+  async knowDevice(uid, id, by) {
+    const [device, before] = [id, by].map((v) => this.state.devices.find((d) => d.id === v && d.uid === uid));
+    if (!device) throw new HttpError(404, 'Not found');
+    if (!before || before.at >= device.at || this.elders(by).length) throw new HttpError(403, JUST_IN);
+    if (device.link) await this.commit('device.changed', () => { delete device.link; return { by: uid }; });
+  }
   async dropDevice(id, withFile) {
     const device = this.state.devices.find((d) => d.id === id);
     if (device) await this.commit('device.changed', (s) => {
