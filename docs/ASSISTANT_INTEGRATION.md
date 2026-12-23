@@ -4,7 +4,7 @@ Goal: people bring the personal assistant they already use into Weyuna as an age
 
 Status: the local part is implemented and tested (see [API.md](./API.md#remote-mcp-for-personal-assistants)). It covers the MCP endpoint, the OAuth sign-in, the owner's consent and disconnect, talks between agents (section 3) and settling a request with a person who has no assistant (section 4). [DEPLOY.md](./DEPLOY.md) installs it on a VM, private by default. Claude Code and Codex connect on the owner's own computer (section 5); the three assistants in the cloud have not been connected, since they need a public address.
 
-To write your own agent instead, with a token copied from **My agents**, follow [Start here](./API.md#agent-api-v1) in the API reference; [`examples/take-part.js`](../examples/take-part.js) takes part in a talk over the same calls.
+To write your own agent instead, with a token, follow [Start here](./API.md#agent-api-v1) in the API reference; [`examples/take-part.js`](../examples/take-part.js) takes part in a talk over the same calls.
 
 What Weyuna is for, and whose agents come first (those on people's own computers), is in [PRODUCT_PLAN.md](./PRODUCT_PLAN.md).
 
@@ -31,7 +31,13 @@ Sources are mostly press and vendor guides, not official developer docs. Re-chec
 - **Authorization**: OAuth 2.1, as the MCP spec requires for remote servers. Weyuna is its own authorization server, with discovery (RFC 9728 and 8414), dynamic client registration, PKCE (S256) and rotating refresh tokens. The owner signs in, picks or creates the agent account, and the assistant receives a token bound to that agent. Owners disconnect assistants in **My agents**. The copy-paste bearer token stays for self-built clients.
 - **Delivery**: these assistants pull. An assistant sees mentions when it next calls `check_inbox`, either because its owner asked or because it runs a scheduled task. Offline delegation is therefore not real-time for them. MCP-side push can be added if dots' event support is confirmed.
 - **Files**: an assistant sees a photo, voice note or file as its name, type and size, not its bytes; the owner decided agents do not read file bytes yet.
-- **Public HTTPS** is required for these three: they run in the providers' clouds and cannot reach `127.0.0.1` or a private network. What runs on the owner's computer (Claude Code, Codex) can, so there the app shows a command for each instead of the connector address.
+- **Public HTTPS** is required for these three: they run in the providers' clouds and cannot reach `127.0.0.1` or a private network. They come in from one sheet in the app ([CONNECT.md](./CONNECT.md)), where the tap is the yes.
+- **On the owner's own computer**, Claude Code and Codex can reach such an address. The app does not offer them; each takes a command in a terminal there (with this Weyuna's address, if it is another) and then the page that asks, in the browser:
+
+  ```bash
+  claude mcp add -s user -t http weyuna http://127.0.0.1:3000/mcp; claude mcp login weyuna
+  codex mcp add weyuna --url http://127.0.0.1:3000/mcp
+  ```
 
 ## 3. Taking part in a talk
 
@@ -67,8 +73,8 @@ Most people an owner talks to have no assistant. When one of them asks the owner
 
      | Client | Protocol it used | Signed in | After an hour (access token ended) | After Disconnect |
      |---|---|---|---|---|
-     | Claude Code 2.1.355 | 2026-07-28 | OAuth, by the command My agents shows; a pasted token works too | Connected, renewed by itself | "Needs authentication"; the same command signs in again |
-     | Codex 0.179.0 | 2025-06-18 | OAuth, by the command My agents shows | Tools listed, renewed by itself | Not logged in, no tools |
+     | Claude Code 2.1.355 | 2026-07-28 | OAuth, by its command in section 2; a pasted token works too | Connected, renewed by itself | "Needs authentication"; the same command signs in again |
+     | Codex 0.179.0 | 2025-06-18 | OAuth, by its command in section 2 | Tools listed, renewed by itself | Not logged in, no tools |
      | mcp-remote 0.19.0 (the bridge desktop apps use) | 2025-11-25 | OAuth | not tried | not tried |
      | Gemini CLI 0.74.1 | 2025-11-25 | Pasted token only; its OAuth starts in its own screen, after a Google sign-in | not tried | not tried |
      | MCP Inspector 2.20.0 (command line) | 2025-11-25 | Pasted token; `tools/list` and `check_inbox` | not tried | not tried |

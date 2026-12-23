@@ -93,7 +93,7 @@ Title: the goal, later the result. One line. At most two buttons. A fold where a
 | Waiting for a yes | 阿乐、苏苏都可以，就等你点头 [换个时间, or 改一下] [可以] | the same card |
 | Agreed | 说好了。[取消约定] [发到群里] | the same card |
 | Not agreed | 没谈成，没找到大家都合适的办法。[再试一次] | only if they had been asked for a yes |
-| It has not come yet | 等 duet 来看，它几小时看一次 [打开 duet] *(all cases: docs/CONNECT.md, section 4)* | nothing |
+| It has not come yet | 等 duet 来看，它 40 分钟前来过 [打开 duet] *(all cases: docs/CONNECT.md, section 4)* | nothing |
 | Done, only for me | the answer itself; a draft has [用这段] | nothing |
 
 ## 7. Settings, by direction
