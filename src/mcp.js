@@ -183,7 +183,7 @@ const THREE = {
   muse: { hosts: ['agent.meta.ai', 'muse.ai'], opens: () => 'https://muse.ai/' },
 };
 const WAY_TTL = 15 * 60_000, WAYS_EACH = 60; // twenty times the three
-const LATE = 'This way in has expired. Go back to Weyuna and tap again.';
+const LATE = 'This way in has expired. Go back to Weyuna and tap again.', LATE_FOR = 'This way in has expired. Go back to Weyuna and tap {agent} again.';
 
 // Whether the three can open this server: they want https, and to them neither a private name nor a bare number leads anywhere.
 // shortcut: a public server that has only a number counts as closed; tell its range apart when somebody runs one.
@@ -210,7 +210,7 @@ export function waysIn(store, owner, origin) {
   return { agents, seconds: WAY_TTL / 1000, reachable: fromOutside(origin) };
 }
 
-const openWay = (store, key) => { const way = store.ways?.get(key); return way?.ends > Date.now() ? way : null; };
+const openWay = (store, key) => { const way = store.ways?.get(key); return way?.ends > Date.now() && !way.used ? way : null; };
 
 // The page with the question takes such an address as well, from the person it was made for.
 function wayOf(store, owner, query, origin) {
@@ -220,13 +220,16 @@ function wayOf(store, owner, query, origin) {
 }
 
 // A browser that comes with such an address: where it goes on to, and as which agent of whom. Null when the question has to be
-// asked after all: it came with no such address, or would go on to somewhere else than the agent that was tapped. Used, late and
-// never made are the same to whoever comes with one. Nothing changes here yet, since browsers open pages before anybody does.
+// asked after all: it came with no such address, or would go on to somewhere else than the agent that was tapped. One that was used
+// or is late names what to tap again, as long as it is remembered. Nothing changes here yet, since browsers open pages before anybody does.
 export function through(store, query, origin) {
   const p = new URLSearchParams(query), key = wayKey(p, origin);
   if (!key) return null;
   const r = authorizeRequest(store, query, origin), way = openWay(store, key);
-  if (!way) throw new HttpError(410, LATE);
+  if (!way) {
+    const name = store.ways?.get(key)?.name;
+    throw Object.assign(new HttpError(410, name ? LATE_FOR : LATE), name && { agent: name[0].toUpperCase() + name.slice(1) });
+  }
   const { protocol, host } = new URL(r.redirectUri);
   if (protocol !== 'https:' || !THREE[way.name].hosts.includes(host)) return null;
   return { agent: way.name, owner: store.state.users.find((u) => u.id === way.owner).name,
@@ -255,8 +258,8 @@ export async function token(store, body, authorization, origin) {
     agentUid = c.agentUid;
     // An address made for one tap lets one app in: of all the codes that stand for it, the first that is exchanged.
     way = c.way && store.ways?.get(c.way);
-    if (c.way && !way) throw oauthError(400, 'invalid_grant', 'This address was already used, or its agent was revoked; tap the agent in Weyuna again');
-    store.ways?.delete(c.way);
+    if (c.way && (!way || way.used)) throw oauthError(400, 'invalid_grant', 'This address was already used, or its agent was revoked; tap the agent in Weyuna again');
+    if (way) way.used = true;
     host = new URL(c.redirectUri).host; // kept with the grant: an app may have registered several
     asked = `${c.resource}/${resourceForm(p, origin)}`;
   } else if (p.get('grant_type') === 'refresh_token') {
