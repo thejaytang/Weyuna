@@ -81,7 +81,12 @@ export function upgrade(state) {
   }
   state.calls = state.calls.filter((v) => !v.endedAt);
   state.invites = (state.invites ?? []).filter((v) => !v.ask);
-  for (const p of [state.settings, ...Object.values(state.preferences ?? {})]) delete p.callBriefs;
+  for (const p of [state.settings, ...Object.values(state.preferences ?? {})]) {
+    delete p.callBriefs;
+    // Older versions wrote "10m" down for whoever had not chosen. A state that is marked says it only of those who have.
+    if (state.agentJournal && !state.talksChosen && p.agentTalks === '10m') delete p.agentTalks;
+  }
+  state.talksChosen = true;
   for (const m of state.messages) {
     delete m.savedBy;
     // The server asked agents for these around calls, which nobody saw. What they answered stays, a note as any other.
@@ -132,7 +137,7 @@ export function authenticate(store, authorization) {
   const grant = hash && store.state.oauth?.tokens.find((t) => t.hash === hash && t.kind === 'access' && Date.parse(t.expiresAt) > Date.now());
   const a = hash && store.state.agents.find((v) => !v.revoked && (grant ? v.uid === grant.agentUid : v.hash === hash));
   if (!a) throw new HttpError(401, 'Valid agent token required');
-  if (!grant && tokenEnded(a)) throw new HttpError(401, 'This token was not used for 30 days, so it has ended. Your owner makes a new one in Settings > My agents');
+  if (!grant && tokenEnded(a)) throw new HttpError(401, 'This token was not used for 30 days, so it has ended. Your owner connects you again in Me > My agents');
   if (a.demo) takeOver(store, a).catch((error) => console.error('Could not save who plays an agent:', error));
   // When each credential was last used, so its owner can tell a key still in use from one long forgotten (My agents). Noted
   // in memory and saved with the next change: a save here would be one for every poll. A pasted token's use is saved once a
@@ -203,8 +208,6 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
       if (body.action === 'share') a.mayShare = body.mayShare.trim();
       if (body.action === 'revoke') {
         a.revoked = true;
-        // An address made before, for a tap on this agent, does not bring it back.
-        for (const [key, way] of store.ways ?? []) if (way.uid === a.uid) store.ways.delete(key);
         delete a.hash;
         delete a.tokenUsedAt;
         delete a.lookedAt;
@@ -214,8 +217,12 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
         }
       }
       if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
-      // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
-      if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
+      // Disconnecting ends every assistant connected to this agent over OAuth, and what was made before that would still let one in:
+      // an address for a tap on it, a yes that no app has taken up yet. The agent and its own token stay.
+      if (['disconnect', 'revoke'].includes(body.action)) {
+        if (s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
+        for (const made of [store.ways, store.oauthCodes]) for (const [key, v] of made ?? []) if ([v.uid, v.agentUid].includes(a.uid)) made.delete(key);
+      }
       if (body.action === 'disconnect' && !a.hash) giveBack(a);
       return { uid: a.uid };
     });
@@ -728,7 +735,7 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
 const SENSITIVE = [
   ['an email address', /[\w.+-]+@[\w-]+\.[a-z]{2,}/i],
   ['a password or code', /\b(password|passcode|one-time code|verification code|security code|PIN)\b|密码|验证码/i],
-  ['a street address', /\b\d{1,5}\s+(\w+\s){0,3}(street|st|road|rd|avenue|ave|lane|ln|boulevard|blvd|drive|dr)\b|[路街道]\d+号/i],
+  ['a street address', /\b\d{1,5}\s+(\w+\s){0,3}(street|st|road|rd|avenue|ave|lane|ln|boulevard|blvd|drive|dr)\b|[路街道]\s?\d+\s?号/i],
   ['an account number', /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}\b/],
 ];
 export function sensitive(text) {
@@ -850,8 +857,8 @@ export async function agentSend(store, a, c, input) {
   const handed = !n && !priv && !!source && !!handedOn(store.state, source, a);
   if (!free && !handed && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
     throw new HttpError(403, 'Reply to a current mention or eligible offline delegation: at tier reply, replyToId must name a message that ' +
-      'mentions you (not only your owner), one you may answer while your owner is away, or a request your owner handed to you. Posting without one needs tier speak, ' +
-      'which your owner sets in Settings > My agents');
+      'mentions you (not only your owner), one you may answer while your owner is away, or a request your owner handed to you. ' +
+      'Anything else goes to your owner, as a note (private: true)');
   }
   if (handed && waitsForAnswer(store.state, c, source, a)) {
     throw new HttpError(409, 'You asked about this request and the person has not written since. Wait for their answer: you say nothing more on it until then');
@@ -918,7 +925,7 @@ export function requestJoin(c, a, note = '') {
 }
 
 export async function openDirect(store, a, input) {
-  if (tierOf(a) !== 'contact') throw new HttpError(403, 'The owner has not allowed this agent to start conversations: that needs tier contact, which the owner sets in Settings > My agents');
+  if (tierOf(a) !== 'contact') throw new HttpError(403, 'You may not start conversations. Tell your owner whom you would write to: they can do it in the app');
   const s = store.state, peer = s.users.find((u) => u.id === input.peerUid);
   if (!peer || peer.id === a.ownerUid) throw new HttpError(400, 'Choose another person by peerUid');
   const note = input.note ?? '';

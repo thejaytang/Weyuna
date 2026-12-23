@@ -51,8 +51,8 @@ function readDataUrl(url, label) {
   return { type: `${kind}/${sub}`, size, bytes: Buffer.from(body, 'base64') };
 }
 
-// Every attachment the state lists as stored, so its file is kept.
-const storedIds = (state) => new Set(state.messages.flatMap((m) => (m.attachments || []).filter((v) => v.stored).map((v) => v.id)));
+// Every attachment the state lists as stored, and every person's own photo, so its file is kept.
+const storedIds = (state) => new Set([...state.users.map((u) => u.photo), ...state.messages.flatMap((m) => (m.attachments || []).filter((v) => v.stored).map((v) => v.id))]);
 
 // Names and titles stand inside sentences of the app and of other people: they break no line and turn no text around.
 const inLine = (v) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Zl}\p{Zp}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, ' ') : v);
@@ -122,7 +122,7 @@ export class Store {
     this.daily = simulate(this); // whether one of the made-up friends on a server of one's own starts something now
     // How many events have reached everyone, and each person alone, since this server started (see emit).
     this.reached = { all: 0, own: new Map() };
-    this.writeQueue = Promise.resolve();
+    this.writeQueue = this.telling = Promise.resolve();
     this.unsaved = false;
     this.initialized = false;
     // An agent that a program was on duty for when the server stopped has a minute to come back; then its script goes on.
@@ -338,7 +338,7 @@ export class Store {
       (this.state.preferences[uid] ||= { theme: 'system', sound: true, demoReplies: true });
     settings.language ??= 'en';
     settings.readReceipts ??= true;
-    settings.agentTalks ??= '10m';
+    settings.agentTalks ??= 'ask';
     return settings;
   }
 
@@ -437,10 +437,32 @@ export class Store {
   // Read receipts are mutual: people who turn them off neither share nor see others' read positions.
   sharesReads(uid) { return this.setting(uid, 'readReceipts') !== false; }
 
-  // A person's row as everyone gets it: never the digest of their key, and presence as it is now. Who is made up is said where the
-  // friends live beside real people; in the demo everybody is.
-  humanUser({ keyHash, demo, ...u }) {
-    return { ...u, ...(demo && this.state.friends && { madeUp: true }), status: this.statusOf(u.id), online: this.isOnline(u.id) };
+  // A person's row as `uid` gets it: never the digest of their key, presence as it is now, and their own photo where the two share a chat.
+  // Who is made up is said where the friends live beside real people; in the demo everybody is.
+  humanUser({ keyHash, demo, photo, ...u }, uid = this.viewer) {
+    return { ...u, ...(demo && this.state.friends && { madeUp: true }), ...(photo && this.together(uid, u.id) && { photo, picture: `/api/people/${u.id}/photo/${photo}` }), status: this.statusOf(u.id), online: this.isOnline(u.id) };
+  }
+  together(uid, id) { return uid === id || this.state.conversations.some((c) => c.memberIds.includes(uid) && c.memberIds.includes(id)); }
+
+  // The same rule on every use; anything else is the same 404 as a photo that has been taken back.
+  async photoFor(uid, id) {
+    const size = this.state.users.some((u) => u.id === uid && u.photo === id) && this.together(this.viewer, uid) ? await this.files.size(id) : null;
+    if (size === null) throw new HttpError(404, 'File not found');
+    return { attachment: { id, name: 'photo.jpg', type: 'image/jpeg' }, size, read: (start, end) => this.files.read(id, size, start, end) };
+  }
+
+  // My own photo, or null to take it back. The app makes a small JPEG of whatever I choose, so nothing else is one; the file it replaces goes.
+  async setPhoto(bytes) {
+    if (bytes && typeOf(bytes) !== 'image/jpeg') throw new HttpError(415, 'A profile photo must be a JPEG');
+    const id = bytes ? randomUUID() : undefined;
+    let before;
+    if (id) await this.files.put(id, bytes);
+    await this.commit('profile.updated', (s) => {
+      const me = s.users.find((u) => u.id === this.viewer);
+      before = me.photo;
+      return Object.assign(me, { photo: id });
+    });
+    await this.files.remove(before);
   }
 
   // Whether the demo's script plays someone (src/demo.js): nobody has an account as them, or they are made up though whoever runs the
@@ -491,7 +513,7 @@ export class Store {
     const known = new Set([uid, ...conversations.flatMap((c) => [...c.memberIds, ...(c.outcomes || []).flatMap((o) => o.required)]),
       ...messages.flatMap((m) => [m.senderId, m.forwardedFrom?.senderId, m.system?.by, ...(m.mentions || []), ...(m.call?.participants || []), ...(m.reactions || []).flatMap((r) => r.userIds)])].map((id) => id?.split('/')[0]));
     this.known.set(uid, known);
-    return { currentUserId: uid, users: s.users.filter((u) => known.has(u.id)).map((u) => this.humanUser(u)), agentBlocks: kept,
+    return { currentUserId: uid, users: s.users.filter((u) => known.has(u.id)).map((u) => this.humanUser(u, uid)), agentBlocks: kept,
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid,
@@ -511,11 +533,14 @@ export class Store {
   // whole save and never part of one. As for attachments (src/files.js), whatever has the temporary name is removed first
   // and the write only makes a new file, so a link left there is never followed. It is flushed to the disk before the
   // rename: after a power cut the name must not point at a file whose bytes never arrived.
+  // What changes while a save is being written goes out with the next one, all of it together: a save is the whole state as text,
+  // and a hundred of those waiting for their turn can take all the memory there is.
   async persist() {
-    if (!this.dataFile) return;
+    if (!this.dataFile || this.nextSave) return this.nextSave;
     const file = this.dataFile, tmp = `${file}.tmp`;
-    const payload = `${JSON.stringify(this.state, null, 2)}\n`;
-    const save = this.writeQueue.then(async () => {
+    const save = this.nextSave = this.writeQueue.then(async () => {
+      this.nextSave = null;
+      const payload = `${JSON.stringify(this.state, null, 2)}\n`;
       await mkdir(dirname(file), { recursive: true, mode: 0o700 });
       await rm(tmp, { force: true, recursive: true });
       await writeFile(tmp, payload, { encoding: 'utf8', mode: 0o600, flag: 'wx', flush: true });
@@ -558,6 +583,9 @@ export class Store {
     try {
       await this.persist();
     } finally {
+      // Telling makes a snapshot for each person concerned. Changes that shared a save are told one by one, with a look in between
+      // at what else came in, so that nobody else waits for all of them.
+      await (this.telling = this.telling.then(() => new Promise((next) => setImmediate(next))));
       if (changes.length === 1) this.emit(changes[0].type, changes[0].payload, to);
       else this.emit('batch', { changes }, to);
     }
@@ -1151,7 +1179,7 @@ export class Store {
     const atOnce = (uid) => this.madeUp(uid) && this.demoReplies && this.setting(startedBy, 'demoReplies') !== false;
     const owners = ownersOf(this.state, parties);
     for (const uid of owners) {
-      const set = this.setting(uid, 'agentTalks') ?? '10m';
+      const set = this.setting(uid, 'agentTalks') ?? 'ask';
       // A timer is no consent from someone who never gave any: it runs only once their agent has talked with each of the others'.
       const policy = atOnce(uid) ? 'now' : byHand.has(uid) || (set === '10m' && !owners.every((v) => v === uid || this.haveTalked(uid, v))) ? 'ask' : set;
       if (approvedBy.includes(uid) || policy === 'ask') continue;
@@ -1312,7 +1340,8 @@ export class Store {
 
   // A goal: I wake one of my agents and say what it should get done, about a message here or none. Only that agent and I read it.
   // What it can do alone it answers in private. On what a person wrote it may also ask them in the chat (`with`), whether or not
-  // they have an agent; with an agent that wrote the message it talks, at once if that one's owner put it to work on this.
+  // they have an agent; with an agent that wrote the message it talks, at once if that one's owner put it to work on this and it
+  // was not taken out of the chat since.
   async giveGoal(id, input) {
     const c = this.getConversation(id), s = this.state, me = this.viewer, a = s.agents.find((v) => v.uid === input.agentUid && v.ownerUid === me);
     if (!a || !accessible(c, a)) throw new HttpError(400, 'Choose one of your agents that is open in this chat');
@@ -1332,12 +1361,13 @@ export class Store {
       if (first?.assist.kind === 'goal' && !first.assist.ended && !first.assist.negotiationId) this.endHandOff(first, 'continued');
       return this.request(c, a, assist, text, before?.id);
     };
-    // Nobody to ask when the answer is for me alone, about my own words or the chat's record, nor someone who left, or who wants me and not my agent.
-    if (alone || !by || by === me || !c.memberIds.includes(by) || theirs?.revoked || keptAway(s, by, a, c) || sentBack(s, topic, a) ||
-        (theirs && (keptAway(s, me, theirs, c) || this.liveTalkOn(c, topic, me)))) return this.commit('message.created', () => ask(goal));
+    // Nobody to ask when the answer is for me alone, about my own words or the chat's record, nor someone who left, or who wants me and not my agent;
+    // nor a second talk where I am in one about this message or left it (see startNegotiation).
+    if (alone || !by || by === me || !c.memberIds.includes(by) || theirs?.revoked || keptAway(s, by, a, c) || s.agents.some((v) => v.ownerUid === me && sentBack(s, topic, v)) ||
+        (theirs && (keptAway(s, me, theirs, c) || this.liveTalkOn(c, topic, me) || this.leftRequests(c, me).includes(topic.id)))) return this.commit('message.created', () => ask(goal));
     if (!theirs) return this.commit('message.created', () => ask({ ...goal, with: by, deadline: new Date(Date.now() + 24 * HOUR).toISOString() }));
     let made;
-    await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: onOwnersWord(s, topic, theirs) ? [me, by] : [me] },
+    await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: accessible(c, theirs) && onOwnersWord(s, topic, theirs) ? [me, by] : [me] },
       (change, n) => { made = change('message.created', () => ask({ ...goal, negotiationId: n.id })); });
     return clone(made);
   }
@@ -1395,8 +1425,8 @@ export class Store {
     const handed = agent && handedOn(s, source, agent);
     if (agent && sentBack(s, source, agent)) throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: propose nothing on it');
     if (agent && !approved && tierOf(agent) === 'reply' && !handed) {
-      throw new HttpError(403, 'The owner has not allowed this agent to speak unprompted: proposing needs tier speak, which the owner sets in Settings > My agents. ' +
-        'At tier reply you propose only the result of a request your owner handed to you, with that request as sourceId');
+      throw new HttpError(403, 'You propose only the result of a request your owner handed to you, with that request as sourceId. ' +
+        'Anything else you would settle goes to your owner, as a note (private: true)');
     }
     const assignee = input.kind === 'task' ? input.assignee : undefined;
     // Left out in silence, whoever proposed it would believe that someone had taken it on.
@@ -1408,7 +1438,7 @@ export class Store {
     // Whoever asked confirms what an agent proposes on the request handed to it, whoever else it names.
     const required = [...new Set([proposer, ...people, assignee, handed?.assist.with].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
-    if (handed && !approved && tierOf(agent) === 'reply' && required.length > 2) throw new HttpError(403, 'The result of a request handed to you is for your owner and whoever asked to confirm; asking anyone else needs tier speak');
+    if (handed && !approved && tierOf(agent) === 'reply' && required.length > 2) throw new HttpError(403, 'The result of a request handed to you is for your owner and whoever asked to confirm, and for nobody else');
     // A proposal asks each of them to answer, so an agent proposes nothing to someone who keeps it away.
     if (agent) for (const uid of required) turnedAway(s, c, uid, agent);
     // Each proposal turns the chat unread for everyone asked to confirm, so an agent has at most three waiting on people in a

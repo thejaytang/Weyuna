@@ -1,1 +1,1 @@
-export { Buffer, process, setTimeout, setInterval, clearTimeout, clearInterval } from './node.js';
+export { Buffer, process, setImmediate, setTimeout, setInterval, clearTimeout, clearInterval } from './node.js';
