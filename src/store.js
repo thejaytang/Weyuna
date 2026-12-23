@@ -2182,7 +2182,7 @@ export class Store {
       timeToAgreementMinutes: median(minutes),
       // The consent step before agents talk: how many requests open, how many someone declined, and how long they wait.
       talks: { requested: talks.length, opened: opened.length, declined: talks.filter((n) => n.declinedBy).length, timeToOpenMinutes: median(waits) },
-      withPeople: { handed: alone.length, proposed: ended('proposed'), returned: ended('returned'), expired: ended('expired') },
+      withPeople: { handed: alone.length, proposed: ended('proposed'), returned: ended('returned'), unsettled: ended('unsettled'), expired: ended('expired') },
       guardrails: {
         agentSharePercent: rate(byAgents.length, shared.length),
         retractedPercent: rate(byAgents.filter((m) => m.retractedBy).length, byAgents.length),

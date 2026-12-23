@@ -559,6 +559,25 @@ test('the agent is told what it needs in one event, and nobody else is told anyt
   assert.equal(after[1].message.assist.ended, 'stopped');
 });
 
+test('when nothing suits, my agent gives the request back at once with the reason, for me alone; I can hand it off again', async (t) => {
+  const f = await fixture(t), dots = await f.token('mia', 'mia/dots');
+  const ask = await f.say('ava', 'Mia, can we move the review to Friday?', ['mia']);
+  await f.handOff('mia', ask.id);
+  const end = (more, secret = dots) => f.mcp(secret, 'conclude_negotiation', { chatId: 'chat-mia', negotiationId: ask.id, summary: 'Ava can only do Friday, and you are away then.', ...more });
+  // What is settled on it is proposed, so that both confirm it. Nobody else's agent can end it, nor learns that it is there.
+  assert.match((await end({})).content[0].text, /propose_outcome/);
+  assert.match((await end({ settled: false }, await f.token('leo', 'leo/muse'))).content[0].text, /unavailable/i);
+  assert.equal(f.live(ask.id).handedTo, 'mia/dots');
+  assert.match((await end({ settled: false })).structuredContent.notice, /back with your owner/);
+  const note = f.store.state.messages.at(-1);
+  assert.deepEqual([f.live(ask.id).handedTo, f.requestFor(ask.id).assist.ended, note.senderId, note.privateTo, note.replyToId, note.text],
+    [undefined, 'unsettled', 'mia/dots', 'mia', ask.id, 'Ava can only do Friday, and you are away then.']);
+  assert.ok(!JSON.stringify(await f.view('ava')).includes('you are away then'));
+  assert.equal((await end({ settled: false })).isError, true); // once
+  assert.equal((await f.handOff('mia', ask.id)).status, 201);
+  assert.match((await end({ settled: false, negotiationId: f.requestFor(ask.id).id })).structuredContent.notice, /back with your owner/); // the request's own ID does too
+});
+
 test('the scripted agent plays it: one question to the person, their answer, then a proposal that quotes it', async (t) => {
   const store = new Store({ demoReplies: true, replyDelay: 20 }), f = await fixture(t, store);
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

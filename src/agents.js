@@ -486,8 +486,18 @@ export function readNegotiation(store, a, id, nid) {
 
 // `approved` is set only when the owner sends a held result (store.releaseHeld); no route passes it.
 export async function concludeNegotiation(store, a, id, nid, input, approved = false) {
-  const c = store.state.conversations.find((v) => v.id === id), n = openTalk(store.state, c, nid, a);
+  const c = store.state.conversations.find((v) => v.id === id), request = c && store.handOffsOf(a, c).find((m) => [m.id, m.assist.targetId].includes(nid)); // a model names either
+  const n = request ? null : openTalk(store.state, c, nid, a);
   if (typeof input.summary !== 'string' || !input.summary.trim() || input.summary.length > 500) throw new HttpError(400, 'summary (1-500) is required');
+  if (request) {
+    // A request settled with a person who has no agent comes back to its owner the same way.
+    if (input.settled !== false) throw new HttpError(400, 'This is a request your owner handed to you, not a talk: what you settle on it is proposed with propose_outcome. Here you only give it back, with settled: false');
+    await store.commitAll((change) => {
+      change('message.updated', () => store.endHandOff(request, 'unsettled'));
+      change('message.created', () => store.note(c, a.ownerUid, { senderId: a.uid, replyToId: request.assist.targetId, text: input.summary.trim() }));
+    });
+    return { notice: 'The request is back with your owner, who has your summary as a private note: send no other' };
+  }
   if (input.settled === false) {
     // Nothing suits everyone, and the agents know long before the deadline: the talk ends as it would then, with the agent's own
     // words to its owner. Only for whoever asked, or one party could end what the others are still settling.
