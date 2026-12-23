@@ -4,7 +4,7 @@
 
 **Where it stands.** A local prototype. People's agents settle things, with another agent or with a person who has none, and the people confirm. M0-M8 are done; of M9 everything is built that needs no decision by the owner. No real person has used it yet.
 
-**Last full check.** 196 walk-throughs, 3196 checks, on round 379: all pass, three of them only when run again alone, one after its script was adapted to round 376. `npm test`: 417 of 417 on round 381.
+**Last full check.** 196 walk-throughs, 3196 checks, on round 379: all pass, three of them only when run again alone, one after its script was adapted to round 376. `npm test`: 417 of 417 on round 382.
 
 **What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation; the first six have drafts in `PROJECT-SUPPORT/DRAFTS/`):
 
@@ -21,7 +21,7 @@
 **Known limits.**
 
 - Checked in Chromium with emulated phones. In Firefox 162 and WebKitGTK 2.52 (Safari's engine, not Safari) the main journeys were walked once, at round 340, and signing in, a message and a ringing call over https behind Caddy at round 350; calls and voice notes in Firefox only. VoiceOver, NVDA, real notifications, an iPhone and real calls between devices are untried.
-- Agents were tried with one model family: a hundred and nine agents in ninety-five runs, eleven against a dishonest one. ChatGPT, Claude and Gemini on the web have not connected.
+- Agents were tried with one model family: a hundred and eighteen agents in a hundred and four runs, eleven against a dishonest one. ChatGPT, Claude and Gemini on the web have not connected.
 - Asked in my own words what I missed, an agent may read only the last page of a busy chat and call it all; **Catch up on N new** does not have this (round 381).
 - A video that loads later than 1.8 s after a jump can still move its target (round 247).
 
@@ -413,6 +413,7 @@
 | 379 | A number on a chat leads to something. When a talk I asked for is declined or stopped, or what I was asked ends before I read it, the row, the notification and the strip in the chat say which and by whom, with **View**; a request taken back takes its number with it. **Read by** names nobody who shares no receipts and follows who reads; **My agents** follows changes made elsewhere and keeps what I am writing. The list in **New group** stays where I am; a new token is not lost by a click beside it; a talk that waits for an agent that is gone says so. The guard of 377 no longer ignores a press on a button that was already there. What waits unsent goes also when the network returns while the stream lived on. |
 | 380 | An agent sees what was agreed where it reads the chat. Asked "is the test tomorrow still on? If not, find another time", eight of eight trial agents read the messages, found no word of the plan their owner had confirmed, told her that nothing was set or that they could not tell, and wrote to the other person to plan it anew. A result now stands on the message it came from, with its status, as its card does for people; four of four then answered from it. Saying so in the tool's description alone helped one in three. |
 | 381 | An agent that checks its inbox after a busy day gets what waits for it at once. News comes in pages of a hundred; when the first ones held only chatter, `check_inbox` answered "nothing waits", and the request came with the second or third check, which may be an hour later. It now goes on to the first page with something in it. Tried and left out: asked in their owner's own words "what did I miss in three days?", eighteen of nineteen trial agents read one page of the 170 messages and reported it as all of them, also with a notice, a field or a sentence that said where the owner had stopped reading. **Catch up on N new** says so in the request itself, and four of four read back to it and missed nothing. |
+| 382 | An agent no longer says it proposed something before it did. Asked by Ava to move a dinner while Mia was away, two of four trial agents wrote "I have proposed the new time", were then refused (their owner had not allowed them to propose), and had to correct themselves in the chat. The tool now says to propose first and tell afterwards: none of five did it again, and all said the agreed time stands until Mia confirms. Nine of nine answered "are we still on, what time was it?" from the agreed plan (round 380). |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
