@@ -187,17 +187,18 @@ const THREE = {
 const WAY_TTL = 15 * 60_000, WAYS_EACH = 60; // twenty times the three
 const LATE = 'This way in has expired. Go back to Weyuna and tap again.', LATE_FOR = 'This way in has expired. Go back to Weyuna and tap {agent} again.';
 
-// Whether the three can open this server: they want https, and to them neither a private name nor a bare number leads anywhere.
+// Whether the three can open this server: they want https, and to them neither a private name nor a bare number leads anywhere. A name in
+// a tailnet does where it is the address for agents alone (WEYUNA_AGENT_URL), which whoever runs the server has opened for them.
 // shortcut: a public server that has only a number counts as closed; tell its range apart when somebody runs one.
-const fromOutside = (origin) => {
+const fromOutside = (origin, forAgents) => {
   const { protocol, hostname } = new URL(origin);
-  return protocol === 'https:' && /\.[a-z][a-z\d-]*$/.test(hostname) && !/\.(localhost|local|lan|internal|home\.arpa|ts\.net)$/.test(hostname);
+  return protocol === 'https:' && /\.[a-z][a-z\d-]*$/.test(hostname) && !/\.(localhost|local|lan|internal|home\.arpa)$/.test(hostname) && (forAgents || !hostname.endsWith('.ts.net'));
 };
 
 // An address of its own for each of the three, for the person who asks. Whoever signs in with it comes in as that agent of theirs,
 // so it is a key until it is used, a quarter of an hour at most: only its digest is kept, in memory. From then on it is one more
 // name of /mcp, which the app that came in goes on using.
-export function waysIn(store, owner, origin) {
+export function waysIn(store, owner, origin, forAgents = false) {
   const ways = (store.ways ||= new Map()), now = Date.now();
   for (const [key, v] of ways) if (v.ends + CODE_TTL < now) ways.delete(key); // a code may still stand for one that has just ended
   const mine = [...ways.values()].filter((v) => v.owner === owner);
@@ -209,7 +210,7 @@ export function waysIn(store, owner, origin) {
     ways.set(digest(way), { owner, name, uid: `${owner}/${name}`, ends: now + WAY_TTL });
     return { name, address, link: opens(address) };
   });
-  return { agents, seconds: WAY_TTL / 1000, reachable: fromOutside(origin) };
+  return { agents, seconds: WAY_TTL / 1000, reachable: fromOutside(origin, forAgents) };
 }
 
 // In the demo nobody's own agent can come in. One that follows its script does instead, by the same tap and with the same seat.
@@ -234,7 +235,7 @@ function wayOf(store, owner, query, origin) {
 // A browser that comes with such an address: where it goes on to, and as which agent of whom. Null when the question has to be
 // asked after all: it came with no such address, or would go on to somewhere else than the agent that was tapped. One that was used
 // or is late names what to tap again, as long as it is remembered. Nothing changes here yet, since browsers open pages before anybody does.
-export function through(store, query, origin) {
+export function through(store, query, origin, log) {
   const p = new URLSearchParams(query), key = wayKey(p, origin);
   if (!key) return null;
   const r = authorizeRequest(store, query, origin), way = openWay(store, key);
@@ -243,7 +244,10 @@ export function through(store, query, origin) {
     throw Object.assign(new HttpError(410, name ? LATE_FOR : LATE), name && { agent: name[0].toUpperCase() + name.slice(1) });
   }
   const { protocol, host } = new URL(r.redirectUri);
-  if (protocol !== 'https:' || !THREE[way.name].hosts.includes(host)) return null;
+  if (protocol !== 'https:' || !THREE[way.name].hosts.includes(host)) {
+    log?.(`${way.uid} was tapped, but the app that came would go on to ${host}, which is not on its list`); // a company may move its sign-in
+    return null;
+  }
   return { agent: way.name, owner: store.state.users.find((u) => u.id === way.owner).name,
     to: r.error ?? withCode(store, r, { agentUid: way.uid, way: key, resource: resourceForm(p, origin) }) };
 }
@@ -418,7 +422,8 @@ const TOOLS = [
     inputSchema: object({ chatId, text: { type: 'string', minLength: 1, maxLength: 4000, description: 'What you say, as plain text. ' +
         'When you ask people in a chat, write one short message, as your owner writes there (no 呀, 嘛～ or 哈～ at the end unless they do). Your first question of a goal begins with whom you ask for, as a friend does: "Asking for Leo: …", in Chinese 帮阿乐问一下：…; a reminder or an answer does not. ' +
         'Then first what is for everybody, then each person by name with only what is theirs, never one heap of questions: three things at most, no numbers, no reasons, under 120 characters. What does not fit waits for the first answers. Read what was said already and ask only for what is missing. ' +
-        'A goal with assist.asked is about what your owner asked the group themselves: question holds all of it, missing who of those asked has written nothing since. They want one list of the answers by assist.deadline. Ask what they add to it together with what is still missing, by name only those in missing, as a reply to request. ' +
+        'A goal with assist.asked is about what your owner asked the group themselves: question holds all of it, missing who of those asked has not answered. They want one list of the answers by assist.deadline. You get it when it is time to ask, so do that now, once, as a reply to request, and say nothing more there until they have written. ' +
+        'If the goal has words of your owner, ask these of everyone in assist.asked; you get the goal again at assist.asksAt for who is missing then. If it has none, or assist.calledAt is set, remind those in missing in the words of question and no others: "Asking for Leo: @Ava @Sora, who brings what?", in Chinese 帮阿乐问一下：@小雅 @苏苏 周六谁带什么？. ' +
         'Its card tells them who has answered, so write them nothing about that; what only they can answer is a reply to the goal, which goes on meanwhile. Once nobody is missing, propose the list. If the goal comes back with assist.ended "expired", their time has come: propose it as it stands. list, if the goal has one, is what you brought so far. ' +
         'If your owner leaves something out (not on Wednesday, do not say why), ask only for what remains, and never say that something was left out. If they asked for a reminder, send it. If they want somebody asked alone and that chat is closed to you, tell your owner at once that this message has to come from them.' },
       replyToId: { type: 'string', description: 'ID of the message you answer: needed at tier reply, and for a note answering your owner\'s request' },

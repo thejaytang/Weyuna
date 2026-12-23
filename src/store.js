@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, hearing, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, tokenEnded, turnIn, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, hearing, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, toRemind, tokenEnded, turnIn, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -523,7 +523,7 @@ export class Store {
     this.known.set(uid, known);
     return { currentUserId: uid, users: s.users.filter((u) => known.has(u.id)).map((u) => this.humanUser(u, uid)), agentBlocks: kept,
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
-        ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
+        ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, quick: this.quick(a), revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid,
         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
         ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),
@@ -767,12 +767,15 @@ export class Store {
     if (note.deleted || !note.privateTo || !s.agents.some((a) => a.uid === note.senderId && a.ownerUid === me)) throw new HttpError(404, 'Message not found');
     // The last I said to its question, else what the question answers, else what it has open on the same message; else the one thing it has open here.
     const given = s.messages.filter((m) => m.assist?.agentUid === note.senderId && m.conversationId === c.id && !m.deleted), open = given.filter((m) => !m.assist.ended), after = (id) => given.findLast((m) => m.replyToId === id);
-    let goal = after(note.id);
+    let goal = after(note.id) ?? given.find((m) => m.id === note.replyToId) ?? open.find((m) => note.replyToId && m.assist.targetId === note.replyToId) ?? (open.length === 1 ? open[0] : null);
     while (goal && after(goal.id)) goal = after(goal.id);
-    goal ??= given.find((m) => m.id === note.replyToId) ?? open.find((m) => note.replyToId && m.assist.targetId === note.replyToId) ?? (open.length === 1 ? open[0] : null);
+    if (goal?.assist.ended === 'returned') goal = null; // whoever asked wants me in person, and that stays (sentBack in agents.js)
     const { targetId, negotiationId } = goal?.assist ?? {}, talk = c.negotiations?.find((n) => LIVE.includes(n.status) && takesPart(s, n, me) && (n.id === negotiationId || (targetId && n.topicId === targetId)));
     await this.commitAll((change) => {
-      if (goal) change('message.updated', () => this.endHandOff(goal, 'self'));
+      if (goal) change('message.updated', () => {
+        delete goal.assist.outcomeId; // what came of it is mine too: if they want it otherwise, it is not the agent's again
+        return this.endHandOff(goal, 'self');
+      });
       if (talk) change('negotiation.changed', () => {
         this.stepOut(c, talk, me);
         return { ...talk, conversationId: c.id };
@@ -857,7 +860,7 @@ export class Store {
           c.agentRequests = c.agentRequests.filter((r) => r !== req);
           c.openAgents = [...new Set([...(c.openAgents || []), req.uid])];
         } else {
-          req.status = block ? 'blocked' : 'declined';
+          Object.assign(req, { status: block ? 'blocked' : 'declined', answeredAt: new Date().toISOString() });
           if (block) (s.agentBlocks ||= {})[me] = [...keptBy(s, me), { uid: req.uid }];
         }
         return { conversationId: id, audience: [req.uid] };
@@ -1078,6 +1081,9 @@ export class Store {
   handOffsOf(a, c) {
     return this.state.messages.filter((m) => askedOf(m.assist) && !m.assist.ended && (!a || m.assist.agentUid === a.uid) && (!c || m.conversationId === c.id));
   }
+
+  // A script plays this agent, or the page's Claude (PAGE/cast.js): nobody waits hours for what it does.
+  quick(a) { return !!a.demo || !!this.played; }
 
   // Inside a commit: the message is with nobody again, and its agent may say nothing more on it.
   endHandOff(request, ended, more) {
@@ -1316,6 +1322,10 @@ export class Store {
           this.endUnsettled(change, c, n, 'expired', { senderId: n.parties.find((uid) => ownerOf(this.state, uid) === n.startedBy), expired: n.id, text: unsettled(n.startedBy) }, now);
         }
       }
+      for (const m of this.handOffsOf().filter((v) => toRemind(this.state, v, now))) change('message.updated', () => {
+        m.assist.calledAt = new Date(now).toISOString();
+        return m;
+      });
       // A request handed to an agent with a person comes back the same way.
       for (const m of this.handOffsOf().filter((v) => Date.parse(v.assist.deadline) <= now)) {
         const c = this.state.conversations.find((v) => v.id === m.conversationId), list = c.outcomes?.find((o) => o.id === m.assist.outcomeId);
@@ -1434,7 +1444,7 @@ export class Store {
       await this.saveUnsaved(); // as for a message (sendMessage)
       return clone(again);
     }
-    const { since, alone = first?.assist.alone, until } = input;
+    const { since, alone = first?.assist.alone, until, asksAt } = input;
     if (since != null && !(Number.isSafeInteger(since) && since >= 0 && since <= (c.lastSeq || 0))) throw new HttpError(400, 'Invalid since');
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
     if (until != null && !(typeof until === 'string' && Date.parse(until) > Date.now() && Date.parse(until) <= Date.now() + 7 * DAY)) throw new HttpError(400, 'until must be a time within the next seven days');
@@ -1446,13 +1456,16 @@ export class Store {
       return this.request(c, a, assist, text, before?.id);
     };
     const deadline = new Date(until ?? Date.now() + DAY).toISOString();
+    if (asksAt != null && !(typeof asksAt === 'string' && Date.parse(asksAt) < Date.parse(deadline))) throw new HttpError(400, 'asksAt must be a time before until, or null for never');
     // My own question to the group: it asks those I asked. What I add to it later, or answer it meanwhile, leaves the time I named as it is.
     const q = !alone && c.type !== 'direct' && topic?.senderId === me && !topic.call && !topic.system && questionOf(s, c, topic.id, me);
     if (q) return this.commit('message.created', () => {
       // Whatever this agent had on it before goes on as this one, with the list it has brought so far and until the time I named.
       const was = hearing(s, c, a).filter((m) => m.assist.targetId === topic.id), list = was.findLast((m) => m.assist.outcomeId)?.assist.outcomeId, runs = !until && was.find((m) => !m.assist.ended);
       for (const m of was) this.endHandOff(m, 'continued');
-      return ask({ ...goal, asked: q.asked, deadline: runs ? runs.assist.deadline : deadline, ...(list && { outcomeId: list }) });
+      // The hour at which it reminds whoever is missing. None that has come: it asks now, as a script does, whose clock is quick.
+      const hour = runs ? (runs.assist.calledAt ? null : runs.assist.asksAt) : asksAt && new Date(asksAt).toISOString(), waits = !this.quick(a) && (hour === null || Date.parse(hour) > Date.now());
+      return ask({ ...goal, asked: q.asked, deadline: runs ? runs.assist.deadline : deadline, ...(waits && { asksAt: hour }), ...(list && { outcomeId: list }) });
     });
     // Nobody to ask when the answer is for me alone, about my own words or the chat's record, nor someone who left, or who wants me and not my agent;
     // nor a second talk where I am in one about this message or left it (see startNegotiation).
@@ -2004,6 +2017,14 @@ export class Store {
   elders(id) {
     const { devices } = this.state, mine = devices.find((d) => d.id === id);
     return mine?.link && Date.parse(mine.at) > Date.now() - DAY ? devices.filter((d) => d.uid === mine.uid && d !== mine && !(d.link && d.at > mine.at)) : [];
+  }
+  // Read on one that was there before it, the day has done its work. Not on one that has yet to be read about itself: whoever opened a
+  // wrong link would open a second one and say it there.
+  async knowDevice(uid, id, by) {
+    const [device, before] = [id, by].map((v) => this.state.devices.find((d) => d.id === v && d.uid === uid));
+    if (!device) throw new HttpError(404, 'Not found');
+    if (!before || before.at >= device.at || this.elders(by).length) throw new HttpError(403, JUST_IN);
+    if (device.link) await this.commit('device.changed', () => { delete device.link; return { by: uid }; });
   }
   async dropDevice(id, withFile) {
     const device = this.state.devices.find((d) => d.id === id);

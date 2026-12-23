@@ -100,9 +100,13 @@ const ASKS_ZH = /吗|[么呢]\s*[！!~～。]*\s*$|(?:谁|哪|几[点号个张�
 const ASKS_EN = /(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:who|whose|which|where|any(?:one|body)|what(?:'s|\s+(?:time|day|do|does|is|are|about|if))|how(?:'s|\s+(?:many|much|about|long|do|does|is|are))|when\s+(?:do|does|is|are|can|shall|should|will)|(?:can|could|shall|should|will|would|are|do|did)\s+(?:you|we|any|every)\w*|let me know)\b/i;
 export const asksSomething = (text) => /[\p{L}\p{N}]/u.test(text) && [/[?？]/, ASKS_ZH, ASKS_EN].some((words) => words.test(text.replaceAll('’', "'")));
 
-// Who of these has written nothing in the chat since this line, neither themselves nor through an agent. `said`: what everyone there reads.
+// Who of these has answered nothing in the chat since this line, neither themselves nor through an agent. `said`: what everyone there reads.
+// A laugh or a face alone is no answer: the one who laughed is asked again. A 👍 or 👌 is one where the question was whether it suits.
+const LAUGHS = /[哈嘿嘻呵]+|\b(?:a?(?:ha+)+h?|(?:he){2,}h?|h{2,}|lo+l|lmf?ao|233+)\b/giu;
+const SUITS = /吗|([行有要来能会是可])不\1|[好行]吧|(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:can|could|shall|should|will|would|are|is|do|does|did)\s|\bok(?:ay)?\s*[?？]/i;
+export const isAnswer = (m, question = '') => Boolean(m.attachment) || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, '')) || (/👍|👌/u.test(m.text) && SUITS.test(question));
 export const silentSince = (said, id, uids) => {
-  const since = new Set(said.slice(said.findIndex((m) => m.id === id) + 1).map((m) => m.senderId.split('/')[0]));
+  const at = said.findIndex((m) => m.id === id), since = new Set(said.slice(at + 1).filter((m) => isAnswer(m, said[at]?.text)).map((m) => m.senderId.split('/')[0]));
   return uids.filter((uid) => !since.has(uid));
 };
 
@@ -121,6 +125,15 @@ export function openQuestion(said, me, people, { id, now = Date.now(), since } =
 
 // Who was in a chat already when this was written, and so can read it. `since`: the number of the line that says somebody came.
 export const thereAt = (chat, m) => chat.memberIds.filter((uid) => !(chat.since?.[uid] > m?.seq));
+
+// When my agent reminds whoever has not answered by then: halfway to the time I named, or three hours after I asked if that is sooner, by the
+// full hour and never at night by my clock (22 to 9). Now where those three hours are over, null where my time comes first.
+export function remindAt(asked, until, now = new Date()) {
+  const late = Date.parse(asked) + 3 * 36e5, at = new Date(late <= now ? now : Math.min((+now + Date.parse(until)) / 2, late));
+  if (at > now && at % 36e5) at.setHours(at.getHours() + 1, 0, 0, 0);
+  if (at.getHours() >= 22 || at.getHours() < 9) at.setHours(at.getHours() >= 22 ? 33 : 9, 0, 0, 0);
+  return at < new Date(until) ? at.toISOString() : null;
+}
 
 // The agents that have read a message, in a chat as the snapshot gives it: what each was given there is kept as runs of message numbers.
 export const agentsWhoRead = (chat, m) => Object.entries(chat.agentReads ?? {})
