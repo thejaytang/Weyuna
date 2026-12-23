@@ -36,6 +36,7 @@ await build({
 });
 await writeFile(join(out, 'app.js'), swap(await readFile(join(out, 'app.js'), 'utf8'), [
   ['"/assets/', '"assets/'],
+  ['/^\\/(assets|api\\/messages)\\//', '/^(assets|\\/(assets|api\\/messages))\\//', 1], // servedUrl: the photographs in the chats, as below
   ['麦克风需要安全地址：HTTPS，或本机的 localhost。', '这个演示页里用不了麦克风，所以不能通话和录音。', 1],
   ...['在 ChatGPT、Claude 或 Muse 里用这个地址添加一个连接器。', '在电脑的终端里运行其中一条，再到浏览器里点“允许”。'].map((v) => [v, '演示页里接不了你自己的 Agent，要先在你的电脑上运行 Weyuna。', 1]),
 ]));
@@ -55,7 +56,7 @@ await writeFile(join(out, 'app.html'), swap(await readFile(join(root, 'public/in
   ['<script type="module" src="/app.js?v=apps1"></script>', '<script src="app.js"></script>', 1],
 ]));
 await mkdir(join(out, 'assets'));
-for (const name of ['mark.svg', 'onboarding-preview.png', 'icon-192.png', 'people']) await cp(join(root, 'public/assets', name), join(out, 'assets', name), { recursive: true });
+for (const name of ['mark.svg', 'icon-192.png', 'people']) await cp(join(root, 'public/assets', name), join(out, 'assets', name), { recursive: true });
 await writeFile(join(out, 'server.js'), swap(await readFile(join(out, 'server.js'), 'utf8'), [['/assets/people/', 'assets/people/', 1]]));
 // Whose the photographs are, as CREDITS.md has it: | `mia.jpg` | [title](address) | author |
 const authors = [...(await readFile(join(root, 'public/assets/people/CREDITS.md'), 'utf8')).matchAll(/^\| `.*?` \| \[(.*?)\]\((.*?)\) \| (.*?) \|$/gm)]

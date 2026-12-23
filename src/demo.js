@@ -256,7 +256,7 @@ export function simulate(store) {
     for (const c of store.state.conversations) for (const n of c.negotiations || []) {
       const joins = () => n.topicId === 's8' && n.status === 'open' && !n.turns && store.state.agents.find((a) => a.uid === STALL.joins && !a.revoked && !n.parties.includes(a.uid));
       // Sora wakes her agent a moment after Mia. shortcut: put into the talk by hand, until a goal about its message joins it (giveGoal in store.js).
-      if (joins()) later(1, () => {
+      if (joins()) later(store.played ? 0 : 1, () => { // where Claude plays, its first turn may come within the second
         const third = joins();
         return third && store.commit('negotiation.changed', () => { n.parties.push(third.uid); return store.approve(c, n, [third.ownerUid]); });
       }, `${n.id} grows`);
