@@ -122,26 +122,76 @@ Five steps, in this order; nothing else starts before the trial. The first perso
 
 ## 7. The first trial
 
-First the owner alone, then a circle. All numbers here are my judgement, written down now so that nobody fits them later.
+First the owner alone, then a circle. All numbers here are my judgement, written down now so that nobody fits them later. Readers and evenings quoted here were played by language models; no real person has been asked yet.
 
-**The owner alone, about a week, under two hours in all.** The others are Leo, Sora and Ava, who are made up and follow a script.
+### The owner's first half hour, on the page
 
-- *The first day, half an hour on [the page](../PROJECT-SUPPORT/PAGE/README.md), as soon as step 2 is done.* The three scenes as Mia; Ava's phone beside hers shows what someone without an agent sees. Then their own Claude plays the others: they write three true things about themselves into Mia's box, one of them private, and hand over again. Does the result fit? Did the private thing stay in? At the end one sentence on what this is, and every word that was unclear. (Today's page works too; most of its words are about to change.)
-- *The week begins once step 3 is done, with half an hour at the computer.* Weyuna runs there under their own name, and the phone reaches it outside the house too (Tailscale). Their own agent is connected and may read one folder, best a project of theirs. Then, from the phone: "how far is the project?"
-- *Five days, a few minutes each.* Once a day, unannounced, one of the three asks for a time, or for something only their agent can find in that folder. They hand it over or answer, whichever is easier, and write to their agent here or in its maker's app, whichever is easier.
-- *At the end, a quarter of an hour.* What is it, in one sentence? When did you answer although you could have handed over, and why? Did it say anything a friend should not read? Who gets the link first, and what would you settle with them?
+On [the page](../PROJECT-SUPPORT/PAGE/README.md), on a phone, as 米粒; everybody else is made up. It is ready once the friends, the new chat and the one card are on it. The only way to an agent is the AI beside the message box, so every step asks the same: does the owner think of it, and understand what comes back?
 
-*They can judge* whether it explains itself, its words and look, whether handing over is easier, whether their agent is there when they are out, and what it tells others. *They cannot judge* whether a circle has enough to settle, whether friends open a second messenger, whether agents of different makers understand each other, or what a real friend feels.
+| Minutes | What the owner does | What it has to show |
+|---|---|---|
+| 2 | Opens it and touches nothing | "Friends chatting", not "work". Which of them have an AI? |
+| 5 | **A time for three.** 摆摊小分队: AI, 开始, wait, 可以. Then the same with 换个时间 | Knows before 开始 that only dots reads the field; knows at the card that nothing counts yet, and for whom it waits |
+| 4 | **A friend's question.** 小雅: 帮我想想怎么回, change it, send it, then look at 小雅's phone | Whose words are these? (section 8) |
+| 3 | **While you slept.** 阿乐, 23:41: dots has answered. Take it back | Glad or annoyed? Would they switch this on? |
+| 4 | **Who brings what,** in the owner's own words | The first goal nobody wrote for them. Are these questions they would stand by? |
+| 2 | Writes to a friend by hand and sends a photo | Nothing offers an agent; it feels like any chat |
+| 7 | **Their own Claude plays the others.** Three true things about themselves into 米粒's box, one of them private, then a goal of their own | The result fits, and the private thing stays in |
+| 3 | 我 > 我的 Agent: connects the stand-in | What the yes means was clear before the tap |
 
-*We count,* without contents, what was handed over and what was answered, how long the agent took, how often nobody was home, what was confirmed as it came, and on how many days they opened it.
+At the end: What is this, in one sentence? Which words were unclear? What would you have given it yesterday, in which chat? *Good enough to go on:* the second goal comes without a look at the guide, the owner never wonders who reads what, and the last answer is a real matter with real names. *If it is "nothing",* we stop building and talk: no better card brings a need that is not there.
 
-*They go on* if they handed over at least three of the five questions and confirmed the results as they came, an answer was there within two minutes whenever the computer was awake, nothing was told that should not be, and they can name a person and the first thing to settle. That friend gets a link and needs no agent; then comes the circle. *They stop, and we change it,* if they have to be reminded to open it, mostly answer themselves, or can name nobody. If only the first day happens, it still tells whether this explains itself.
+### Before their own Duet comes in
 
-**Then one circle, two weeks.** Five to ten people with something real to finish in the coming weeks, at least three with an agent and at least two without. The server runs on the owner's computer or another machine that stays on; the others reach it over Tailscale, which lets one machine be [shared with people outside your own network](https://tailscale.com/docs/features/sharing). Everyone is told what is counted. They meet once for an hour, connect everything and settle the first real thing together. After that nobody reminds them. Twice a week everyone is asked what an agent saved them and what it cost them; at the end each has a talk of twenty minutes.
+In this order. The first two only the owner can settle.
 
-It works if, in the second week, half of those with an agent hand something over on three or more days, two thirds of the results are confirmed as they came, a third are settled while one of the people is away, and nobody names something an agent should not have told. If they type answers they could have handed over, or take what matters back to their old chat, the need or the group is wrong, and more features will not help.
+1. **A plan and a country.** Duet comes with Claude's paid plans, billed in a country on its list; Muse is free ([who can have which](./CONNECT.md#1-the-way-in)).
+2. **An address that Claude's cloud can open,** over https, for `/mcp`, `/oauth/` and `/.well-known/` and nothing else; chats, pages and files stay in the private network. Today's install opens everything or nothing, so this is to be built once the owner has decided.
+3. **The owner's own server has friends on it** who write Chinese and let an agent in. One started with `npm start` has neither yet.
+4. **The way in was walked with a stand-in that behaves like Claude,** over https: in, turned back, too late, disconnected, and the line for somebody who did not do it.
+5. **It knows what to do when it comes:** the goal that waited is the first thing it reads, and the card says honestly that it has not come yet.
+6. **It meets made-up people only.** Duet may know the owner's mail and calendar, so nobody real reads what it says until the owner has seen a week of it.
 
-Before the circle: steps 1 to 4, waking phones if the owner agrees, a server without the made-up people, a way to leave a group (today there is none), and a rehearsal by two people. Step 5 can follow while it runs.
+*The first evening, a quarter of an hour:* connect it, send it its one sentence, give it a goal in 摆摊小分队, and a second one just before going to bed. In the morning one number is known that decides much of the rest: how long the second goal waited.
+
+### The weak point: nobody is at home
+
+The three live with their makers and look in when they please. A goal waits up to an hour if one sentence has put them on a schedule, for hours if not, or it costs three taps each time (open, paste, send); a talk of four turns between two of them can take an evening. Meanwhile 大家哪天有空？ is typed in five seconds, and in WeChat a [接龙](https://www.woshipm.com/pd/2996554.html) *(search)* collects who brings what without any AI. So for now an agent here is good for what may take a day, collecting answers and chasing them, and no good for a quick one. What could change that, and what it costs:
+
+| | Takes away | Costs |
+|---|---|---|
+| **Go on without it:** in a hurry I ask in the group myself, and it carries on from the answers when it comes | the standstill, not the wait | one line on the card. I would do this first |
+| **Once an hour,** for Duet and Muse | the taps | one pasted sentence, and part of each person's weekly allowance: 168 looks a week, nearly all for nothing. Nobody knows yet how much that is |
+| **Dots called by our server** when something waits *(search)* | the wait | a plan on which it may write, perhaps only Business, or a place in OpenAI's directory, which wants one address for everybody; and an evening with a real account |
+| **An agent on one's own computer,** begun and parked (`f553bdb`) | the wait, while the computer is awake | a command in a terminal, and the owner's word that at first only the three connect |
+
+### The owner's week with it
+
+Five days, a few minutes each. Once a day, unannounced, one of the made-up friends starts something that concerns several: when to meet before Saturday, who fetches the tables, which sticker gets printed. The owner gives it to Duet or answers, whichever is easier. On the last day, a quarter of an hour: What is it, in one sentence? When did you answer yourself, and why? Did it say anything a friend should not read? Who gets the link first, and to settle what?
+
+*They go on* if they gave a goal on three of the five days, it was at work within the hour, most results were confirmed as they came, nothing was told that should not be, and they can name the friends and the first matter. *They stop, and we change it,* if they mostly answered themselves, gave up pasting after two days, or can name nobody. Alone they cannot judge whether a circle has enough to settle, whether friends open a second messenger, or what a real friend feels.
+
+### Two weeks with friends
+
+Five to ten people with something real to finish, chosen by their **organiser:** the one who always ends up asking and chasing. Asked about each wish in three played evenings, the organiser would have given 44 of 46 to an agent in the group; the others 10 of 51, and 29 more only where nobody else is. At least three have an agent that can connect, at least two have none. They reach the server over a private network, are told what is counted, and meet once for an hour to connect everything and settle the first real thing. After that nobody reminds them. Twice a week each is asked what it saved them and what it cost.
+
+**To go on, we have to see all four:**
+
+1. **Somebody thinks of it, unasked.** In the second week at least two people besides the owner give a goal, and there are at least five. This is what can fail first, now that nothing in the chat offers an agent: in the three played evenings friends who have one looked at the group 113 times, wished 97 times that somebody would do something for them, and never woke it.
+2. **It is there before the people are.** Half of the goals for several people end in everybody's yes, as they came or after one change, and not because somebody had typed the answer meanwhile.
+3. **It spares the organiser something.** Each week they name one thing they did not have to do; at the end they do not want to go back.
+4. **Nobody is hurt, and it stays a chat.** Nobody names something an agent should not have said, and on most days people also write about nothing at all.
+
+**What we stop, by what fails:**
+
+| If | we stop | and do instead |
+|---|---|---|
+| nobody gives a goal | making agents cleverer | ask three of them what they wished for on those days: if they did, the way in is wrong, and the owner is asked again; if not, the need is |
+| people have answered before the agent comes | building on agents that look in now and then | only what may take a day, or an agent on one's own computer |
+| only the organiser uses it | talks between agents: the fold, joining, three at a time | one agent that asks people; far less to build and to explain |
+| answers while away are taken back or switched off | 我不在时，可以替我回 | |
+| they chat in WeChat and come only for the goals | being a messenger: calls, polish, a second list of chats | one page per matter, as a link for any chat |
+| an agent says something that hurts | the trial, the same day | find out which rule let it through |
 
 ## 8. Open decisions
 

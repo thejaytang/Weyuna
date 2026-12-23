@@ -59,7 +59,7 @@ None of the three sits on a computer that is asleep. What counts is when mine la
 
 | | 中文 | English |
 |---|---|---|
-| Not looked yet: Duet and Muse at once, Dots after a minute | 等 duet 来看，它 40 分钟前来过 [打开 duet] | Waiting for duet, which looked in 40 minutes ago [Open duet] |
+| Not looked yet: Duet and Muse at once, Dots after a minute | 等 duet 来看，它 40 分钟前来过 [打开 duet] *opened* 急的话，自己在群里问一句也行，它来了会接着办。 | Waiting for duet, which looked in 40 minutes ago [Open duet] *opened* In a hurry? Ask in the chat yourself; it goes on from there when it comes. |
 | At the tap, and when I am back | 已复制“去 Weyuna 看看”，贴给它就行 | "Look in on Weyuna" is copied, just paste it |
 | Looked, and nothing came for two minutes | duet 看过了，还没动手 [打开 duet] *opened* 它可能在那边等你点头，或者你的套餐还不让它写到这里。 | duet has seen it and not started [Open duet] *opened* It may be waiting for your yes over there, or your plan may not let it write here yet. |
 | Its connection has ended | duet 断开了 [重新接上] | duet is disconnected [Connect again] |
