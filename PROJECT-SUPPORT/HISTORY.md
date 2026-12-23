@@ -400,6 +400,7 @@ Each round finds the largest redundancy or fault, makes the smallest change, che
 | 389 | The demo speaks Chinese to whoever opens it in Chinese: its chats, its scripted agents and what they settle. A reset keeps the reader's language. | | |
 | 390 | `npm run demo:phone`: a phone on the same Wi-Fi opens the demo as Mia, beside the computer. Without a secure address the app says that the microphone needs one, instead of asking people to allow it. | | |
 | 391 | `PROJECT_STATE.md` is one page again; the rounds and the older milestones are in this file. | | |
+| 392 | The demo guide names the group as the list does. With the interface in Chinese and the chats in English it said 产品小组 for a chat that is called Product Studio there. | | |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.

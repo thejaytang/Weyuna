@@ -2856,7 +2856,7 @@ function bindApp() {
 // Demo mode: each step names who to be and where to go. `open` opens a dialog there instead of a chat.
 // The guide starts with what only Weyuna does: agents settle things between people, and people confirm.
 const DEMO_STEPS = [
-  { as: 'mia', chat: 'chat-trip', title: 'Confirm what two agents settled', body: "Leo's agent and dots settled Mia's train: confirm it. Then tap Hand off to dots on Leo's cabin question: the agents take turns. Do the same in Product Studio for Nina, who has no agent: dots asks Nina. Nothing is agreed until you confirm." },
+  { as: 'mia', chat: 'chat-trip', title: 'Confirm what two agents settled', body: "Leo's agent and dots settled Mia's train: confirm it. Then tap Hand off to dots on Leo's cabin question: the agents take turns. Do the same in {chat} for Nina, who has no agent: dots asks Nina. Nothing is agreed until you confirm." },
   { as: 'mia', chat: 'chat-trip', open: 'three-way', title: 'Let three agents settle it', body: "Leo's agent asks Mia and Sora who brings what. Hand it off to dots, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline." },
   { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent', body: 'Above the chat, tap Ask dots, then Catch me up, or Talk to dots and ask "What did I miss?" aloud. Only you see or hear the answer.' },
   { as: 'mia', chat: 'chat-mia', open: 'status', title: 'Be busy and let your agent answer', body: 'Set a busy status, then switch to Ava in Settings > Demo and ask Mia a question. dots answers for Mia, and Mia reviews it later.' },
@@ -2882,7 +2882,7 @@ function openDemoGuide() {
   openDialog(`<h2>${t('Demo guide')}</h2>
     <p class="dialog-subtitle">${escapeHtml(t('You are {name}. People stay in charge; agents act for them.', { name: people.get(me) || me }))}</p>
     <ol class="demo-steps">${steps.map(([step, i]) => `<li class="demo-step">
-      <span class="setting-copy"><strong>${t(step.title)}</strong><small>${t(step.body)}</small></span>
+      <span class="setting-copy"><strong>${t(step.title)}</strong><small>${escapeHtml(t(step.body, { chat: conversationById('chat-studio')?.title ?? '' }))}</small></span>
       <button class="${step.as === me ? 'primary-button' : 'secondary-button'}" type="button" data-demo-step="${i}">${escapeHtml(step.as === me ? t('Go') : t('As {name}', { name: people.get(step.as) }))}</button>
     </li>`).join('')}</ol>
     <p class="dialog-subtitle">${t('Settings > Demo has this guide, switching people and reset.')}</p>`);
