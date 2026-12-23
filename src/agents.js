@@ -147,6 +147,22 @@ const played = (a) => ({ demo: false, script: a.script ?? 'app' });
 export const takeOver = (store, a) => store.commit('agent.changed', () => { Object.assign(a, played(a)); return { uid: a.uid }; });
 const giveBack = (a) => { if (a.script) { a.demo = true; delete a.script; } };
 
+// The agent that comes in by a tap (waysIn in src/mcp.js): the one its owner has by that name, or a new one. One they had removed
+// comes back as a new one would be: in no chat, with nothing of before waiting for it, and with neither the tier nor the words
+// about its owner that it had. Called inside commitAll.
+export function seat(s, uid) {
+  const [ownerUid, name] = uid.split('/');
+  let a = s.agents.find((v) => v.uid === uid);
+  if (!a) s.agents.push(a = { uid, name, ownerUid, revoked: false });
+  if (a.revoked) {
+    Object.assign(a, { revoked: false, inboxCursor: s.agentCursor });
+    delete a.tier;
+    delete a.mayShare;
+  }
+  if (a.demo) Object.assign(a, played(a));
+  return { uid };
+}
+
 // A token is made for an agent its owner adds by hand, to paste into a client of their own. An agent made while connecting an
 // app (OAuth) gets none: the app holds short-lived tokens of its own, and nobody should hold a key that never expires unasked.
 export async function manageAgent(store, owner, body, { token: withToken = true } = {}) {
@@ -179,6 +195,8 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
       if (body.action === 'share') a.mayShare = body.mayShare.trim();
       if (body.action === 'revoke') {
         a.revoked = true;
+        // An address made before, for a tap on this agent, does not bring it back.
+        for (const [key, way] of store.ways ?? []) if (way.uid === a.uid) store.ways.delete(key);
         delete a.hash;
         delete a.tokenUsedAt;
         for (const c of s.conversations) {
