@@ -1,0 +1,148 @@
+/* The light look. Tokens first; the names of the classes are the app's where it has the part already. */
+:root {
+  color-scheme: light;
+  --font: -apple-system, "SF Pro Text", "Segoe UI", Inter, "PingFang SC", "Noto Sans SC Variable", "Microsoft YaHei", system-ui, sans-serif;
+  --page: #efefef;        /* what everything lies on */
+  --surface: #ffffff;     /* rows, other people's words */
+  --bar: #f7f7f7;         /* the box and the tabs */
+  --mine: #b9ecd0;        /* my words */
+  --press: #e4e4e4;       /* a row or a word under the finger */
+  --line: #e2e2e2;        /* hairlines */
+  --line-strong: #c6c8c7; /* the edge of what an agent wrote */
+  --text: #181a19;
+  --text-soft: #666967;   /* 4.5:1 on the page */
+  --accent: #0a7b52;      /* what I can tap, and what is filled */
+  --on-accent: #ffffff;
+  --alert: #d8372e;       /* the dot that calls me, a message that failed */
+  --title: 17px; --body: 17px; --note: 14px; --small: 12px;
+  --face: 40px; --edge: 12px; --beside: 10px;
+  --corner: 6px;          /* faces, bubbles, fields */
+}
+* { box-sizing: border-box; margin: 0; }
+.screen { position: relative; display: flex; flex-direction: column; width: 390px; height: 844px; overflow: hidden; color: var(--text); background: var(--page); font: 400 var(--body)/1.42 var(--font); -webkit-font-smoothing: antialiased; }
+.screen button { padding: 0; color: inherit; font: inherit; border: 0; background: none; }
+.screen svg { display: block; flex: none; width: 24px; height: 24px; }
+
+/* Faces: photos in rounded squares. A group's is made of its people's. */
+.face { position: relative; flex: none; width: var(--face); height: var(--face); }
+.avatar { display: block; width: 100%; height: 100%; overflow: hidden; border-radius: var(--corner); }
+.avatar > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.avatar.is-group { display: flex; flex-wrap: wrap-reverse; align-content: center; justify-content: center; gap: 2px; padding: 2px; background: #dcdedd; }
+.avatar.is-group > img { width: calc(50% - 1px); height: calc(50% - 1px); border-radius: 2px; }
+.avatar.is-group.of-many > img { width: calc((100% - 4px) / 3); height: calc((100% - 4px) / 3); border-radius: 1px; }
+.dot { position: absolute; top: -7px; right: -8px; min-width: 18px; height: 18px; padding: 0 5px; color: #fff; font-size: 12px; font-weight: 500; line-height: 18px; text-align: center; border-radius: 9px; background: var(--alert); }
+
+/* The bar on top: a small title in the middle. */
+.head { position: relative; display: flex; flex: none; align-items: center; justify-content: center; height: 44px; }
+.head > h1 { display: flex; align-items: center; gap: 5px; font-size: var(--title); font-weight: 500; }
+.head > h1 svg { width: 16px; height: 16px; color: var(--text-soft); }
+.head > button { position: absolute; top: 0; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; }
+.head > .back { right: auto; left: 0; display: flex; align-items: center; width: auto; padding: 0 8px 0 6px; }
+.head > .back small { min-width: 22px; padding: 0 6px; font-size: 13px; line-height: 20px; text-align: center; border-radius: 10px; background: #dadbda; }
+
+/* The list */
+.search { display: flex; flex: none; align-items: center; justify-content: center; gap: 5px; height: 36px; margin: 4px 10px 10px; color: var(--text-soft); font-size: 16px; border-radius: var(--corner); background: var(--surface); }
+.search svg { width: 16px; height: 16px; }
+.rows { flex: 1; min-height: 0; background: var(--surface); }
+.conversation-row { --face: 48px; display: flex; align-items: center; gap: 12px; height: 72px; padding: 0 0 0 16px; }
+.conversation-row .copy { display: grid; flex: 1; align-content: center; gap: 3px; height: 100%; min-width: 0; padding-right: 16px; border-bottom: .5px solid var(--line); }
+.conversation-row p { display: flex; align-items: center; gap: 8px; line-height: 1.35; }
+.conversation-row b { flex: 1; min-width: 0; overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.conversation-row :is(time, p + p) { color: var(--text-soft); }
+.conversation-row time { font-size: var(--small); }
+.conversation-row p + p { font-size: var(--note); }
+.conversation-row p + p svg { width: 15px; height: 15px; opacity: .8; }
+.conversation-row em { color: var(--alert); font-style: normal; }
+
+/* The three places */
+.tabs { display: flex; flex: none; justify-content: space-around; height: 83px; padding-top: 6px; border-top: .5px solid var(--line); background: var(--bar); }
+.tabs > span { position: relative; display: grid; justify-items: center; align-content: start; gap: 1px; width: 90px; font-size: 11px; }
+.tabs > span.is-here { color: var(--accent); }
+.tabs svg { width: 27px; height: 27px; }
+.tabs .is-here path:first-child, .tabs .is-here circle:first-child { fill: currentColor; }
+.tabs .dot { top: -3px; right: 20px; }
+
+/* The talk */
+.message-flow { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; min-height: 0; padding: 0 0 14px; overflow: hidden; }
+.moment { margin: 10px 0 0; color: var(--text-soft); font-size: var(--small); text-align: center; }
+.message-row { display: flex; align-items: flex-start; gap: var(--beside); margin-top: 12px; padding: 0 var(--edge); }
+.message-row.is-outgoing { flex-direction: row-reverse; }
+.message-body { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: calc(100% - 2 * (var(--face) + var(--beside))); }
+.is-outgoing .message-body { align-items: flex-end; }
+.message-author { display: flex; gap: 6px; margin: -2px 0 4px; color: var(--text-soft); font-size: 13px; line-height: 18px; }
+.message-author .mark { color: var(--accent); }
+.message-bubble { position: relative; padding: 8px 12px; border-radius: var(--corner); background: var(--surface); }
+.message-bubble::before { position: absolute; top: 15px; left: -4px; width: 9px; height: 9px; content: ''; background: inherit; border-radius: 1px; transform: rotate(45deg); }
+.is-outgoing .message-bubble { background: var(--mine); }
+.is-outgoing .message-bubble::before { right: -4px; left: auto; }
+/* What an agent wrote for someone is not filled: a thin line holds it. */
+.from-agent .message-bubble { background: var(--page); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.from-agent .message-bubble::before { width: 8px; height: 8px; border: solid var(--line-strong); border-width: 0 0 1px 1px; }
+.mention { color: var(--accent); white-space: nowrap; }
+/* Who has read what I wrote: outside the bubble, at its lower corner. The whole empty space beside it takes the tap. */
+.screen .ticks { align-self: flex-end; margin: 0 -4px 1px 0; color: var(--text-soft); }
+.screen .ticks svg { width: 17px; height: 17px; }
+.photo { display: block; width: 148px; height: 111px; border-radius: var(--corner); object-fit: cover; }
+
+/* What we agree on: a slip in its writer's column, as wide as words can be. */
+.slip { width: 266px; overflow: hidden; border-radius: var(--corner); background: var(--surface); }
+.slip > div { padding: 10px 12px 8px; }
+.slip p { overflow: hidden; color: var(--text-soft); font-size: 13px; line-height: 19px; text-overflow: ellipsis; white-space: nowrap; }
+.slip h2 { margin-bottom: 4px; font-size: var(--body); font-weight: 400; line-height: 1.38; }
+.slip footer { display: flex; margin: 0 12px; border-top: .5px solid var(--line); }
+.slip footer > small { padding: 6px 0 7px; color: var(--text-soft); font-size: var(--small); }
+.slip footer > button { position: relative; flex: 1; height: 44px; font-size: 16px; }
+.slip footer > button + button { color: var(--accent); }
+.slip footer > button + button::before { position: absolute; top: 12px; bottom: 12px; left: 0; width: .5px; content: ''; background: var(--line-strong); }
+
+/* The box */
+.composer-wrap { flex: none; padding-bottom: 34px; border-top: .5px solid var(--line); background: var(--bar); }
+.composer { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+.composer svg { width: 28px; height: 28px; }
+.composer .field { flex: 1; height: 40px; border-radius: var(--corner); background: var(--surface); }
+.panel { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 0; padding: 20px 14px 22px; border-top: .5px solid var(--line); }
+.panel span { display: grid; justify-items: center; gap: 7px; color: var(--text-soft); font-size: var(--small); }
+.panel i { display: grid; place-items: center; width: 60px; height: 60px; color: var(--text); border-radius: 14px; background: var(--surface); }
+.panel svg { width: 28px; height: 28px; }
+
+/* The box asks for a goal. Dashed: only I see it. */
+.goal { padding: 6px 10px 10px; }
+.goal .to { display: flex; align-items: center; gap: 6px; height: 34px; color: var(--text-soft); font-size: 15px; }
+.goal .to b { display: flex; align-items: center; color: var(--text); font-weight: 400; }
+.goal .to svg { width: 20px; height: 20px; }
+.goal .to b svg { width: 14px; height: 14px; margin-left: 2px; color: var(--text-soft); }
+.goal .to button { margin-left: auto; }
+.goal .line { display: flex; align-items: flex-end; gap: 10px; }
+.goal .field { flex: 1; min-height: 44px; padding: 9px 12px; color: var(--text-soft); border: 1px dashed #8f9291; border-radius: var(--corner); background: var(--surface); }
+.goal .go { height: 44px; padding: 0 16px; color: var(--on-accent); font-size: 16px; font-weight: 500; border-radius: var(--corner); background: var(--accent); }
+.goal .about { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 6px 10px; color: var(--text-soft); font-size: 13px; border-radius: 4px; background: #e9e9e9; }
+.goal .about span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal .about svg { width: 14px; height: 14px; }
+.goal .ready { display: flex; gap: 8px; margin-top: 10px; }
+.goal .ready button { height: 34px; padding: 0 12px; font-size: 14px; border-radius: 17px; background: var(--surface); }
+
+/* What opens over a chat */
+.veil { position: absolute; inset: 0; background: rgb(0 0 0 / 42%); }
+.sheet { position: absolute; right: 0; bottom: 0; left: 0; padding-bottom: 34px; border-radius: 12px 12px 0 0; background: var(--surface); --face: 40px; }
+.sheet header { position: relative; display: flex; align-items: center; justify-content: center; height: 54px; }
+.sheet h2 { font-size: var(--title); font-weight: 500; }
+.screen .sheet header button { position: absolute; top: 5px; right: 6px; display: grid; place-items: center; width: 44px; height: 44px; color: var(--text-soft); }
+.sheet > p { margin-top: 8px; padding: 6px 16px; color: var(--text-soft); font-size: 13px; background: var(--bar); }
+.reader { display: flex; align-items: center; gap: 12px; height: 60px; padding-left: 16px; }
+.reader > span:last-child { flex: 1; align-content: center; height: 100%; border-bottom: .5px solid var(--line); }
+.reader:is(:last-child, :has(+ p)) > span:last-child { border: 0; }
+.reader > .face:has(> svg) { display: grid; place-items: center; color: var(--text-soft); border-radius: var(--corner); background: var(--page); }
+
+/* My own page */
+.me-top { display: flex; flex: none; align-items: center; gap: 16px; padding: 26px 12px 30px 24px; background: var(--surface); --face: 64px; --corner: 8px; }
+.me-top h1 { font-size: 22px; font-weight: 500; line-height: 1.3; }
+.me-top p { color: var(--text-soft); font-size: 15px; }
+.me-top .status { display: inline-flex; align-items: center; margin-top: 8px; height: 26px; padding: 0 10px; color: var(--text-soft); font-size: 13px; border: .5px solid var(--line-strong); border-radius: 13px; }
+.me-top > div { flex: 1; }
+.cells { flex: none; margin-top: 8px; background: var(--surface); }
+.cell { display: flex; align-items: center; gap: 14px; height: 56px; padding-left: 18px; }
+.cell > svg { width: 24px; height: 24px; }
+.cell > div { display: flex; flex: 1; align-items: center; gap: 4px; height: 100%; padding-right: 10px; border-bottom: .5px solid var(--line); }
+.cell:last-child > div { border: 0; }
+.cell small { margin-left: auto; color: var(--text-soft); font-size: 15px; }
+:is(.cell, .me-top) .next { width: 18px; height: 18px; color: #a7aaa8; }

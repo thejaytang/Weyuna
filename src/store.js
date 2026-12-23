@@ -214,6 +214,7 @@ export class Store {
   async reset() {
     this.state = this.fresh();
     this.oauthCodes?.clear();
+    this.ways?.clear();
     this.homes.clear();
     for (const uid of this.demoGuests) this.humanAccounts.delete(uid);
     this.demoGuests.clear();

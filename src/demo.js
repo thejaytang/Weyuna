@@ -30,7 +30,7 @@ const CHATS = [
     memberIds: ['ava', 'mia', 'sora', 'nina'], color: '#e1a74b', unread: 1 },
   { id: 'chat-noah', type: 'direct', title: 'Noah Williams', memberIds: ['ava', 'noah'] },
   { id: 'chat-trip', type: 'group', title: both('Alpine Weekend', '周末滑雪'), description: both('Train times, cabins, and the all-important packing list.', '车次、木屋，还有最重要的行李清单。'),
-    memberIds: ['ava', 'leo', 'sora', 'mia'], color: '#439b8b', unread: 2, openAgents: ['leo/muse'], preferences: { mia: { ...UNMARKED, unread: 2, mentions: 0 } } },
+    memberIds: ['ava', 'leo', 'sora', 'mia'], color: '#439b8b', unread: 2, openAgents: ['leo/muse', 'mia/dots'], preferences: { mia: { ...UNMARKED, unread: 2, mentions: 0 } } },
   { id: 'chat-sora', type: 'direct', title: 'Sora Kim', memberIds: ['ava', 'sora'] },
 ];
 
