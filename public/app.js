@@ -2418,7 +2418,7 @@ function closeChat() {
 function openDialog(markup, again = null) {
   if (app.following && markup === app.dialogMarkup) return false;
   if (app.following) decisionsMoved(decisionsShown());
-  Object.assign(app, { dialogMarkup: markup, dialogAgain: again });
+  Object.assign(app, { dialogMarkup: markup, dialogAgain: again, askedOn: null });
   // A dialog opened from a menu goes back to the menu's button on close; the menu item is gone by then.
   if (!elements.dialog.open) app.dialogOpener = elements.menu.contains(document.activeElement) ? app.menuAnchor : document.activeElement;
   const was = elements.dialogContent.querySelector('h2')?.textContent, picked = elements.dialogContent.querySelector('.member-picker')?.scrollTop;
@@ -2455,6 +2455,17 @@ function followDialog() {
 }
 
 function syncDialogBand() { elements.dialog.classList.toggle('is-scrolled', elements.dialog.scrollTop > 0); }
+
+// The one question before what cannot be taken back: what is asked, what is lost, and the verb on the right. `yes` is what that
+// button does, as the place that does it reads it. Cancel leads back to the page it was asked on.
+function ask(question, lost, verb, yes) {
+  const page = elements.dialog.open && app.dialogAgain;
+  openDialog(`<h2>${question}</h2>
+    ${lost.filter(Boolean).map((line) => `<p class="dialog-subtitle">${line}</p>`).join('')}
+    <div class="dialog-actions"><button class="secondary-button" data-dialog-action="close">${t('Cancel')}</button>
+      <button class="danger-button" ${yes} data-sure>${verb}</button></div>`);
+  app.askedOn = page;
+}
 
 function closeDialog() {
   if (elements.dialog.open) elements.dialog.close();
@@ -3165,14 +3176,9 @@ async function toggleReaction(messageId, emoji) {
 function askToDeleteMessage(messageId) {
   // Deleting a request ends the talk about it for everyone in it, or takes it back from the agent settling it, so the question
   // says so before it is answered.
-  openDialog(`
-    <h2>${t("Delete this message?")}</h2>
-    ${liveTalkOn(messageById(messageId)) ? `<p class="dialog-subtitle">${t('Agents are talking about it. Deleting it stops their talk.')}</p>` : ''}
-    ${messageById(messageId)?.handedTo ? `<p class="dialog-subtitle">${escapeHtml(t('It is with {name}. Deleting it takes it back.', { name: agentLabel(messageById(messageId).handedTo) }))}</p>` : ''}
-    <div class="dialog-actions">
-      <button class="secondary-button" data-dialog-action="close">${t("Cancel")}</button>
-      <button class="danger-button" data-delete-message="${escapeHtml(messageId)}">${t("Delete message")}</button>
-    </div>`);
+  const m = messageById(messageId);
+  ask(t('Delete this message?'), [liveTalkOn(m) && t('Agents are talking about it. Deleting it stops their talk.'),
+    m?.handedTo && escapeHtml(t('It is with {name}. Deleting it takes it back.', { name: agentLabel(m.handedTo) }))], t('Delete message'), `data-delete-message="${escapeHtml(messageId)}"`);
 }
 
 async function deleteMessage(messageId) {
@@ -4515,9 +4521,11 @@ function bindStaticEvents() {
     backAtChat();
   });
   elements.dialogContent.addEventListener('click', (event) => {
-    if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
-      if (localStorage.getItem('weyuna.key') && !window.confirm(t('Sign out? This device holds your only key. Without your saved sign-in file you cannot come back to this account.'))) return;
-      if ([...app.outbox.values()].flat().length && !window.confirm(t('Sign out? What says "Not sent" will be lost.'))) return;
+    const sure = event.target.closest('[data-sure]');
+    const leaving = event.target.closest('[data-dialog-action="logout"]'), lost = [localStorage.getItem('weyuna.key') && t('This device holds your only key. Without your saved sign-in file you cannot come back to this account.'),
+      [...app.outbox.values()].flat().length && t('What says "Not sent" will be lost.')].filter(Boolean);
+    if (leaving && lost.length && !sure) return ask(t('Sign out?'), lost, t('Sign out'), 'data-dialog-action="logout"');
+    if (leaving) return void safely(async () => {
       await endCall();
       app.eventSource.close(); // its end would be taken for a sign-in that ran out
       await api('/api/logout', { method: 'POST' }).catch((error) => { connectEvents(); throw error; });
@@ -4567,7 +4575,7 @@ function bindStaticEvents() {
     const demoAs = event.target.closest('[data-demo-as]');
     if (demoAs) return switchPerson(demoAs.dataset.demoAs);
     if (event.target.closest('[data-demo-reset]')) {
-      if (!window.confirm(t('Reset the demo for everyone? Messages, outcomes and agents go back to the start.'))) return;
+      if (!sure) return ask(t('Reset the demo?'), [t('Messages, outcomes and agents go back to the start, for everyone.')], t('Reset demo data'), 'data-demo-reset');
       return void safely(async () => {
         await api('/api/demo/reset', { method: 'POST' });
         localStorage.removeItem('weyuna.activeConversation');
@@ -4596,14 +4604,17 @@ function bindStaticEvents() {
     if (control) {
       const { agentUid: uid, agentAction: action } = control.dataset;
       // Only a token that exists is invalidated; a scripted demo agent is asked too, since a token ends its scripted replies.
-      const owned = app.data.agents.find((a) => a.uid === uid);
-      if (action === 'rotate' && (owned.hasToken || owned.demo) && !window.confirm(t('Invalidate the current token for {uid}?', { uid }))) return;
-      if (action === 'revoke' && !window.confirm(t('Revoke {name}? It leaves every chat and talk, and can no longer act for you.', { name: agentLabel(uid) }))) return;
-      if (action === 'disconnect' && !window.confirm(t('Disconnect everything connected as {name}?', { name: agentLabel(uid) }))) return;
+      const owned = app.data.agents.find((a) => a.uid === uid), name = agentLabel(uid), first = {
+        rotate: owned.hasToken ? ['New token for {name}?', 'The one it has now stops working at once.', 'Rotate token']
+          : owned.demo && ['Make a token for {name}?', 'Its scripted answers stop: from then on only what you connect answers.', 'Make a token'],
+        revoke: ['Revoke {name}?', 'It leaves every chat and talk, and can no longer act for you.', 'Revoke'],
+        disconnect: ['Disconnect {name}?', 'Every app connected as it has to be connected again.', 'Disconnect'],
+      }[action];
+      if (first && !sure) return ask(escapeHtml(t(first[0], { name })), [t(first[1])], t(first[2]), `data-agent-action="${action}" data-agent-uid="${escapeHtml(uid)}"`);
       return void safely(() => applyAgentAction({ uid, action })).then((r) => { if (r === null && control.type === 'checkbox') openMyAgents(); }); // not saved: as it is
     }
     const close = event.target.closest('[data-dialog-action="close"]');
-    if (close) return void closeDialog();
+    if (close) return void (!app.askedOn ? closeDialog() : phoneLayout() && app.askedOn === openSettings ? history.back() : app.askedOn());
     if (event.target.closest('[data-dialog-action="status"]')) return openStatusEditor();
     if (event.target.closest('[data-dialog-action="calls"]')) return openCalls();
     if (event.target.closest('[data-dialog-action="saved"]')) return openSaved();
