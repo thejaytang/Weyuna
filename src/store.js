@@ -124,7 +124,7 @@ export class Store {
     simulate(this);
     // How many events have reached everyone, and each person alone, since this server started (see emit).
     this.reached = { all: 0, own: new Map() };
-    this.writeQueue = Promise.resolve();
+    this.writeQueue = this.telling = Promise.resolve();
     this.unsaved = false;
     this.initialized = false;
     // An agent that a program was on duty for when the server stopped has a minute to come back; then its script goes on.
@@ -509,11 +509,14 @@ export class Store {
   // whole save and never part of one. As for attachments (src/files.js), whatever has the temporary name is removed first
   // and the write only makes a new file, so a link left there is never followed. It is flushed to the disk before the
   // rename: after a power cut the name must not point at a file whose bytes never arrived.
+  // What changes while a save is being written goes out with the next one, all of it together: a save is the whole state as text,
+  // and a hundred of those waiting for their turn can take all the memory there is.
   async persist() {
-    if (!this.dataFile) return;
+    if (!this.dataFile || this.nextSave) return this.nextSave;
     const file = this.dataFile, tmp = `${file}.tmp`;
-    const payload = `${JSON.stringify(this.state, null, 2)}\n`;
-    const save = this.writeQueue.then(async () => {
+    const save = this.nextSave = this.writeQueue.then(async () => {
+      this.nextSave = null;
+      const payload = `${JSON.stringify(this.state, null, 2)}\n`;
       await mkdir(dirname(file), { recursive: true, mode: 0o700 });
       await rm(tmp, { force: true, recursive: true });
       await writeFile(tmp, payload, { encoding: 'utf8', mode: 0o600, flag: 'wx', flush: true });
@@ -556,6 +559,9 @@ export class Store {
     try {
       await this.persist();
     } finally {
+      // Telling makes a snapshot for each person concerned. Changes that shared a save are told one by one, with a look in between
+      // at what else came in, so that nobody else waits for all of them.
+      await (this.telling = this.telling.then(() => new Promise((next) => setImmediate(next))));
       if (changes.length === 1) this.emit(changes[0].type, changes[0].payload, to);
       else this.emit('batch', { changes }, to);
     }
