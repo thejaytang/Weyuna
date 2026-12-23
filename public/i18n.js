@@ -8,7 +8,7 @@ export const zh = {
   'When Weyuna is not open and someone asks you, {name} answers first, marked AI. Anything to agree to waits for you.': '你没开着 Weyuna 时，有人问你，{name} 先回一句，标着“AI”。要答应什么，还是等你。', 'What it may say about me': '关于我，它可以说什么',
   'Such as: when I am free, but not why': '比如：可以说我哪天有空，别说为什么', 'Chats it reads': '它看得到的聊天', 'What it wrote for me lately': '它最近替我写的', 'While you were away': '你不在时替你回的', Notifications: '消息通知', Sounds: '提示音', Look: '外观',
   'Use on another phone or computer': '在另一台手机或电脑上用',
-  'For now this link opens on this computer only; docs/DEPLOY.md says how a phone and friends get in.': '现在只有这台电脑打得开这个链接。手机和朋友怎么进来，docs/DEPLOY.md 里写着。',
+  'This link as a QR code': '这个链接的二维码', 'For now this link opens on this computer only; docs/DEPLOY.md says how a phone and friends get in.': '现在只有这台电脑打得开这个链接。手机和朋友怎么进来，docs/DEPLOY.md 里写着。',
   'Send yourself this link and open it there; you stay in here too. Whoever opens it is you, so give it to nobody else. It works once, for 10 minutes.': '把链接发给自己，在那边打开，这边也还在。谁打开，谁就是你，别发给别人。10 分钟内有效，只能用一次。',
   '{name} made this link for their own use.': '这个链接是{name}给自己用的。', 'If you are not {name}, leave it.': '你不是{name}，就别点。', 'Come in': '进来',
   'You are in on {device} now too': '你在 {device} 上也进来了', 'Sign it out': '退出那台', 'It is signed out': '那台已经退出', 'came in {ago}': '{ago}进来的', 'there today': '今天来过', 'last there {ago}': '{ago}来过', 'Android phone': '安卓手机', 'Windows computer': 'Windows 电脑', 'Linux computer': 'Linux 电脑', 'Another phone or computer': '另一台手机或电脑', WeChat: '微信',
