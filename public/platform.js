@@ -27,6 +27,7 @@ export function installSteps(platform, browser) {
   if (platform === 'ios') return 'Tap Share, then Add to Home Screen.';
   if (platform === 'android') return 'Open the browser menu, then Install app or Add to Home screen.';
   if (platform === 'mac' && browser === 'safari') return 'In Safari, choose File > Add to Dock.';
-  if (browser === 'firefox') return 'Firefox on a computer cannot install apps. Open Weyuna in Chrome, Edge or Safari to install it.';
+  if (platform === 'windows' && browser === 'firefox') return 'In Firefox, choose Add to taskbar in the address bar.';
+  if (browser === 'firefox') return 'Firefox on this computer cannot install apps. Open Weyuna in Chrome, Edge or Safari to install it.';
   return 'Open the browser menu, then Install Weyuna.';
 }

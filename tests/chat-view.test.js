@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { firstName, mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
-import { installSteps, platformOf, shortcut } from '../public/platform.js';
+import { browserOf, installSteps, platformOf, shortcut } from '../public/platform.js';
 
 test('Chinese localizes agent roles without translating names or UIDs matching interface labels', () => {
   setLanguage('zh-CN');
@@ -21,6 +21,28 @@ test('someone whose name starts with an emoji is called by the word after it, in
   assert.deepEqual(['Ava Chen', '🌿 Ava', '🌸 小雨', '🌸小雨', '✨ ✨', '李雷', "O'Neil B."].map(firstName), ['Ava', 'Ava', '小雨', '🌸小雨', '✨ ✨', '李雷', "O'Neil"]);
   assert.equal(speakerView({ id: 'ava/pip', name: 'pip', ownerUid: 'ava', type: 'agent' }, 'me', { name: '🌿 Ava' }).name, "Ava's pip");
   assert.deepEqual(mentionsIn('@ava and @🌿 Ava', [['ava', '🌿 Ava']]).mentions, ['ava']);
+});
+
+test('the list of names puts the one meant first, and says what is worth knowing about each', () => {
+  const person = (id, name, more) => ({ id, name, username: id, online: true, ...more });
+  const users = [person('me', 'Zoe'), person('u1', 'Joanna'), person('u2', 'Anna B.'), person('ann', 'Ann'), person('u4', 'Bob', { online: false }), person('u5', 'Cy', { online: false, status: { text: 'On leave' } })];
+  const chat = { memberIds: users.map((u) => u.id), openAgents: ['me/anne', 'me/pip', 'u4/annex', 'u1/kit', 'u4/cy'] }, rows = (q, offline) => mentionChoices(chat, users, 'me', q, offline).rows;
+  assert.deepEqual(rows('ann').map((r) => r.uid), ['ann', 'u2', 'u1', 'me/anne', 'u4/annex', 'u1/kit']);
+  assert.deepEqual(rows('me/anne').map((r) => [r.uid, r.label, r.note]), [['me/anne', 'anne', '@me/anne · Your agent']]);
+  assert.deepEqual(rows('bob').map((r) => r.note), ['@u4 · Offline', '@u4/annex', '@u4/cy']);
+  assert.deepEqual(rows('cy').map((r) => [r.uid, r.note]), [['u4/cy', '@u4/cy'], ['u5', '@u5 · On leave']]);
+  assert.deepEqual(rows('pip', ['me/pip', 'u1/kit']).map((r) => r.note), ['@me/pip · Your agent · not connected']);
+  assert.deepEqual(rows('kit', ['me/pip', 'u1/kit']).map((r) => r.note), ['@u1/kit']); // whose it is not is not told
+  assert.deepEqual(mentionChoices({ memberIds: ['ann'] }, users, 'me', '').rows.map((r) => r.uid), ['ann']);
+});
+
+test('what a message says of who speaks, and what may be done with it', () => {
+  const say = (sender, owner, delivery) => { const v = speakerView(sender, 'me', owner, delivery); return [v.name, v.role, v.mine, v.delegated, v.canEdit, v.canDelete]; };
+  assert.deepEqual(say({ id: 'me', name: 'Zoe' }), ['You', '', true, false, true, true]);
+  assert.deepEqual(say({ id: 'ann', name: 'Ann' }, null, 'delegation_candidate'), ['Ann', '', false, false, false, false]);
+  assert.deepEqual(say({ id: 'me/pip', name: 'pip', ownerUid: 'me', type: 'agent' }, { name: 'Zoe' }), ['pip', 'Your agent', true, false, false, true]);
+  assert.deepEqual(say({ id: 'ann/kit', name: 'kit', ownerUid: 'ann', type: 'agent' }, null, 'delegation_candidate'), ["ann's kit", 'Agent', false, true, false, false]);
+  assert.equal(speakerView(undefined, 'me').name, 'Unknown');
 });
 
 test('100 people with 300 open accounts: bounded suggestions, people first, a name brings up its agents, and exact UID', () => {
@@ -111,8 +133,14 @@ test('platforms: iPadOS counts as iOS, shortcuts use the system modifier, and ev
   assert.deepEqual([shortcut('mac', 'K'), shortcut('ios', 'K'), shortcut('windows', 'K'), shortcut('other', 'K')], ['⌘ K', '⌘ K', 'Ctrl K', 'Ctrl K']);
   assert.match(installSteps('ios', 'chrome'), /Add to Home Screen/);
   assert.match(installSteps('mac', 'safari'), /Add to Dock/);
-  assert.match(installSteps('windows', 'firefox'), /cannot install/);
-  for (const p of ['android', 'windows', 'mac', 'other']) assert.ok(installSteps(p, 'chrome'));
+  assert.match(installSteps('mac', 'firefox'), /cannot install/);
+  assert.match(installSteps('windows', 'firefox'), /Add to taskbar/); // since Firefox 143, on Windows only
+  assert.match(installSteps('android', 'firefox'), /Add to Home screen/);
+  assert.deepEqual(['windows', 'mac', 'other'].map((p) => installSteps(p, 'chrome')), Array(3).fill('Open the browser menu, then Install Weyuna.'));
+  const kit = '(KHTML, like Gecko)';
+  assert.deepEqual([`${kit} Chrome/140.0.0.0 Safari/537.36 Edg/140.0`, 'Gecko/20100101 Firefox/143.0', `${kit} CriOS/140 Mobile/15E148 Safari/604.1`, `${kit} FxiOS/143 Safari/605`, `${kit} Version/18.0 Safari/605.1.15`, 'curl/8'].map(browserOf),
+    ['edge', 'firefox', 'chrome', 'firefox', 'safari', 'other']);
+  assert.equal(platformOf('Mozilla/5.0 (X11; Linux x86_64)'), 'other');
 });
 
 test('a mention stands out by name, whether its text holds the ID or, from an agent, the name; an address stays as it is', () => {

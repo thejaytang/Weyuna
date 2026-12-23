@@ -4,7 +4,7 @@
 
 **Where it stands.** A local prototype. People's agents settle things, with another agent or with a person who has none, and the people confirm. M0-M8 are done; of M9 everything is built that needs no decision by the owner. No real person has used it yet.
 
-**Last full check.** 183 walk-throughs, 2890 checks, on round 360: all pass, none run again. `npm test`: 410 of 410 on round 367.
+**Last full check.** 183 walk-throughs, 2890 checks, on round 360: all pass, none run again. `npm test`: 412 of 412 on round 368.
 
 **What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation; the first six have drafts in `PROJECT-SUPPORT/DRAFTS/`):
 
@@ -398,6 +398,7 @@
 | 365 | "🌿 Ava"'s agent was called "🌿's pip": what someone is called in a sentence was cut at the first space in eleven places. One function finds the first real word of a name now, for the app, the server and typed mentions. |
 | 366 | (tests) The same for `server.js`: four tests now guard that no address reaches a file outside the app's folder, that a page which stops reading is cut off, what counts as a body, and wrong methods. Nothing was open. Two needless conditions gone. |
 | 367 | (drafts and tests) Three of the eight drafts could be applied on their own only where they had been written. Each is made straight on the product now, and tried in a fresh clone. One more test: every address answers only to its own methods, so no link that is opened changes anything. |
+| 368 | Settings told people with Firefox on Windows that it cannot install apps. Since Firefox 143 it can (**Add to taskbar** in the address bar), on Windows only: it says so now. Tests for the order and the notes in the list of names, who a message says is speaking, and every browser's install step. |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
