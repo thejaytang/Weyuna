@@ -969,7 +969,7 @@ function outcomeState(o) {
     if (leftOf(o).length > 1) return t('{name} said yes, waiting for {others}', { name: names, others });
     return t(yes.length > 1 ? '{names} said yes, waiting for you' : '{name} said yes, waiting for you', { name: names, names });
   }
-  if (o.status === 'declined') return o.without?.includes(o.declinedBy) && goneFrom(o).includes(o.declinedBy) ? leftIt([o.declinedBy]) : who(o.declinedBy, wishFor(o).mine, wishFor(o).theirs);
+  if (o.status === 'declined') return goneFrom(o).includes(o.declinedBy) ? leftIt([o.declinedBy]) : who(o.declinedBy, wishFor(o).mine, wishFor(o).theirs);
   if (o.status === 'cancelled') return who(o.cancelledBy ?? ownerOf(o.proposedBy), 'You called it off', '{name} called it off');
   if (o.status === 'expired') return t('A day has passed without a yes from {names}', { names: others });
   if (o.status === 'done') return who(o.doneBy, 'Done by you', 'Done by {name}');
@@ -2497,14 +2497,16 @@ async function archiveActiveConversation() {
 async function leaveGroup(id) {
   closeDialog(); // before the chat goes, so that the way back on a phone holds nothing that is gone
   await safely(async () => {
+    if (currentCall()?.conversationId === id) leaveCallLocally(); // hung up, not lost
     await api(`/api/conversations/${encodeURIComponent(id)}/leave`, { method: 'POST' });
     await load();
     chatGone();
   }, 'Could not leave the group');
 }
 
-// The open chat is mine no more: I left it, here or on another device.
+// The open chat is mine no more: I left it, here or on another device. Nor does anything go out to one I left.
 function chatGone() {
+  for (const id of app.outbox.keys()) if (!conversationById(id)) app.outbox.delete(id);
   if (!app.activeConversationId || activeConversation()) return;
   if (onChats()) closeDialog();
   leaveChat();
