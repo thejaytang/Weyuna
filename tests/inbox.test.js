@@ -65,6 +65,16 @@ test('check_inbox saves the state only when it returned events; after a restart 
   await again.writeQueue; // the token's first use after the restart is being saved; the folder must not go meanwhile
 });
 
+test('what waits behind a busy group comes with the first check', async (t) => {
+  const store = new Store({ demoReplies: false }), { human, inbox } = await serve(t, store), say = (uid, text, mentions) => store.requestUser.run(uid, () => store.sendMessage('chat-studio', { text, mentions }));
+  const { token } = await (await (await human('mia'))('/agents', 'POST', { action: 'rotate', uid: 'mia/dots' })).json();
+  await inbox(token);
+  for (let i = 0; i < 130; i++) await say('ava', `Chatter ${i}`);
+  await say('ava', 'Dots, when is Mia free?', ['mia/dots']);
+  const news = await inbox(token);
+  assert.deepEqual([news.waiting.map((e) => e.message.content.text), news.otherUpdates, news.hasMore], [['Dots, when is Mia free?'], 130, false]);
+});
+
 test('an agent that was away for longer than the news is kept is told that it missed some', async (t) => {
   const store = new Store({ demoReplies: false }), { human, inbox } = await serve(t, store);
   const { token } = await (await (await human('mia'))('/agents', 'POST', { action: 'rotate', uid: 'mia/dots' })).json();

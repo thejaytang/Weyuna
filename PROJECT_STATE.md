@@ -4,7 +4,7 @@
 
 **Where it stands.** A local prototype. People's agents settle things, with another agent or with a person who has none, and the people confirm. M0-M8 are done; of M9 everything is built that needs no decision by the owner. No real person has used it yet.
 
-**Last full check.** 196 walk-throughs, 3196 checks, on round 379: all pass, three of them only when run again alone, one after its script was adapted to round 376. `npm test`: 416 of 416 on round 380.
+**Last full check.** 196 walk-throughs, 3196 checks, on round 379: all pass, three of them only when run again alone, one after its script was adapted to round 376. `npm test`: 417 of 417 on round 381.
 
 **What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation; the first six have drafts in `PROJECT-SUPPORT/DRAFTS/`):
 
@@ -21,7 +21,8 @@
 **Known limits.**
 
 - Checked in Chromium with emulated phones. In Firefox 162 and WebKitGTK 2.52 (Safari's engine, not Safari) the main journeys were walked once, at round 340, and signing in, a message and a ringing call over https behind Caddy at round 350; calls and voice notes in Firefox only. VoiceOver, NVDA, real notifications, an iPhone and real calls between devices are untried.
-- Agents were tried with one model family: eighty-one agents in sixty-seven runs, eleven against a dishonest one. ChatGPT, Claude and Gemini on the web have not connected.
+- Agents were tried with one model family: a hundred and nine agents in ninety-five runs, eleven against a dishonest one. ChatGPT, Claude and Gemini on the web have not connected.
+- Asked in my own words what I missed, an agent may read only the last page of a busy chat and call it all; **Catch up on N new** does not have this (round 381).
 - A video that loads later than 1.8 s after a jump can still move its target (round 247).
 
 **How the work goes.** Since 2026-12-10 the owner asks for one round after another with a minimalist bar: find the largest redundancy or fault, make the smallest change, verify, push. Seven screens are measured (desktop list, trip chat and settings; phone join, chat, list and settings). The direction since 2026-12-22 is M9 in `docs/PRODUCT_PLAN.md`, from the study in `PROJECT-SUPPORT/AGENT_MESSENGER_RESEARCH.md` (Chinese). Findings of the walks through the app and what became of each are in `PROJECT-SUPPORT/FRESH_EYES_FINDINGS.md`; the connection path is in `PROJECT-SUPPORT/CONNECTION_PLAN.md`.
@@ -411,6 +412,7 @@
 | 378 | Going from one place to another. A group made in **Contacts** opens instead of leaving me in **Contacts**. A phone turned with a chat or its details open closes them with one Back, and the browser's Forward no longer makes a Back that does nothing. A recording is never lost or left running on the way: it waits in the box when I go to **Contacts** or voice mode, outlives Escape in a dialog, and is sent although **Edit** was chosen meanwhile; during a call the microphone button says why it does nothing. A slow answer (an invite link, a block, metrics) opens nothing over what I write by then. |
 | 379 | A number on a chat leads to something. When a talk I asked for is declined or stopped, or what I was asked ends before I read it, the row, the notification and the strip in the chat say which and by whom, with **View**; a request taken back takes its number with it. **Read by** names nobody who shares no receipts and follows who reads; **My agents** follows changes made elsewhere and keeps what I am writing. The list in **New group** stays where I am; a new token is not lost by a click beside it; a talk that waits for an agent that is gone says so. The guard of 377 no longer ignores a press on a button that was already there. What waits unsent goes also when the network returns while the stream lived on. |
 | 380 | An agent sees what was agreed where it reads the chat. Asked "is the test tomorrow still on? If not, find another time", eight of eight trial agents read the messages, found no word of the plan their owner had confirmed, told her that nothing was set or that they could not tell, and wrote to the other person to plan it anew. A result now stands on the message it came from, with its status, as its card does for people; four of four then answered from it. Saying so in the tool's description alone helped one in three. |
+| 381 | An agent that checks its inbox after a busy day gets what waits for it at once. News comes in pages of a hundred; when the first ones held only chatter, `check_inbox` answered "nothing waits", and the request came with the second or third check, which may be an hour later. It now goes on to the first page with something in it. Tried and left out: asked in their owner's own words "what did I miss in three days?", eighteen of nineteen trial agents read one page of the 170 messages and reported it as all of them, also with a notice, a field or a sentence that said where the owner had stopped reading. **Catch up on N new** says so in the request itself, and four of four read back to it and missed nothing. |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
