@@ -377,7 +377,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .message-scroller { position: relative; flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth; scroll-padding-bottom: 16px; }
 .message-flow { min-height: 100%; padding-bottom: 16px; }
 /* What stands in the middle: the time after a pause, what happened, a message taken back. */
-.moment { margin: 12px var(--edge) 0; color: var(--text-soft); font-size: var(--type-small); text-align: center; overflow-wrap: anywhere; }
+.moment { margin: 12px var(--edge) 0; color: var(--text-soft); font-size: var(--type-small); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
 
 .message-row { position: relative; display: flex; align-items: flex-start; gap: var(--beside); margin-top: 12px; padding: 0 var(--edge); }
 .message-row.is-outgoing { flex-direction: row-reverse; }
@@ -468,8 +468,8 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .slip-title { display: -webkit-box; margin-bottom: 4px; overflow: hidden; font-size: var(--type-body); line-height: 1.38; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .slip-open small { overflow: hidden; color: var(--text-soft); font-size: calc(13 * var(--px)); line-height: 1.46; text-overflow: ellipsis; white-space: nowrap; }
 .slip-state { margin-top: 6px; padding: 6px 0 8px; color: var(--text-soft); font-size: var(--type-small); line-height: 1.4; border-top: .5px solid var(--line); overflow-wrap: anywhere; }
-.slip-words { display: flex; flex-wrap: wrap; margin: -4px 12px 0; overflow: hidden; } /* one below the other where the words are too large for one line, and the hairline between them is then outside */
-.slip-words :is(button, a) { position: relative; flex: 1; max-width: 100%; min-height: 44px; padding: 0 4px; color: inherit; font-size: calc(16 * var(--px)); word-break: keep-all; overflow-wrap: break-word; border: 0; background: none; }
+.slip-words { display: flex; flex-wrap: wrap; margin: -4px 12px 0; overflow: hidden; } /* one below the other where the two do not fit on one line, and the hairline between them is then outside */
+.slip-words :is(button, a) { position: relative; flex: 1; min-width: fit-content; min-height: 44px; padding: 0 4px; color: inherit; font-size: var(--type-body); word-break: keep-all; overflow-wrap: break-word; border: 0; background: none; }
 .slip-words > :last-child { color: var(--accent); }
 .slip-words a { display: grid; place-items: center; text-decoration: none; }
 .slip-words * + *::before { position: absolute; top: 12px; bottom: 12px; left: -.5px; width: .5px; content: ''; background: var(--line-strong); }
@@ -490,7 +490,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .is-note .slip-state button::after { position: absolute; inset: -14px -12px; content: ''; }
 /* The answers my agent brought with its question: a row each, as a few words can be wider than half a slip. */
 .slip-ready { display: grid; margin: 0 12px; border-top: .5px solid var(--line); }
-.slip-ready button { min-height: 44px; padding: 8px 0; color: var(--accent); font-size: calc(16 * var(--px)); line-height: 1.35; text-align: left; border: 0; border-bottom: .5px solid var(--line); background: none; }
+.slip-ready button { min-height: 44px; padding: 8px 0; color: var(--accent); font-size: var(--type-body); line-height: 1.35; text-align: left; border: 0; border-bottom: .5px solid var(--line); background: none; }
 .slip-ready button:focus-visible { outline-offset: -3px; }
 .slip-ready + .slip-words { margin-top: 0; }
 .is-note:has(.slip-ready) .slip-open { padding-bottom: 8px; }
@@ -937,6 +937,7 @@ summary.face-row { cursor: pointer; }
 
   .back-button { display: inline-flex; }
   .message-attachment:has(> :is(img, video)) { width: 148px; } /* two of them, and what is said about them, on one screen */
+  .slip-words :is(button, a), .slip-ready button { font-size: calc(16 * var(--px)); }
   .composer-wrap { padding: 6px 2px calc(var(--below) + env(safe-area-inset-bottom)); }
   /* Over a message a finger holds: two rows, short enough to leave the message in view. */
   .menu-message { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
@@ -1021,6 +1022,7 @@ summary.face-row { cursor: pointer; }
 /* Windows high contrast drops backgrounds and shadows, so what only they show gets an edge: a button, a switch and its state, what is chosen. */
 @media (forced-colors: active) {
   .primary-button, .soft-button, .secondary-button, .call-control, .switch, .message-bubble, .slip, .composer textarea, .search-box { border: 1px solid ButtonText; }
+  .menu-popover, .mention-picker, .app-dialog, .details-pane, .chat-tab, .jump-latest, .toast, .incoming-call { border: 1px solid CanvasText; } /* what floats has no shadow here */
   .switch::after { background: ButtonText; }
   .member-option:not(.is-selected) .member-option-check svg { visibility: hidden; }
   .switch-control input:checked + .switch { background: Highlight; }

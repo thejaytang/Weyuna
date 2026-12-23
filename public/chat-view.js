@@ -100,23 +100,30 @@ const ASKS_ZH = /吗|[么呢]\s*[！!~～。]*\s*$|(?:谁|哪|几[点号个张�
 const ASKS_EN = /(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:who|whose|which|where|any(?:one|body)|what(?:'s|\s+(?:time|day|do|does|is|are|about|if))|how(?:'s|\s+(?:many|much|about|long|do|does|is|are))|when\s+(?:do|does|is|are|can|shall|should|will)|(?:can|could|shall|should|will|would|are|do|did)\s+(?:you|we|any|every)\w*|let me know)\b/i;
 export const asksSomething = (text) => /[\p{L}\p{N}]/u.test(text) && [/[?？]/, ASKS_ZH, ASKS_EN].some((words) => words.test(text.replaceAll('’', "'")));
 
-// Who of these has written nothing in the chat since this line, neither themselves nor through an agent. `said`: what everyone there reads.
+// Who of these has answered nothing in the chat since this line, neither themselves nor through an agent. `said`: what everyone there reads.
+// A laugh or a face alone is no answer: the one who laughed is asked again. shortcut: a 👍 to a yes-or-no question is taken for a face too.
+const LAUGHS = /[哈嘿嘻呵]+|\b(?:a?(?:ha+)+h?|(?:he){2,}h?|h{2,}|lo+l|lmf?ao|233+)\b/giu;
+const answers = (m) => m.attachment || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, ''));
 export const silentSince = (said, id, uids) => {
-  const since = new Set(said.slice(said.findIndex((m) => m.id === id) + 1).map((m) => m.senderId.split('/')[0]));
+  const since = new Set(said.slice(said.findIndex((m) => m.id === id) + 1).filter(answers).map((m) => m.senderId.split('/')[0]));
   return uids.filter((uid) => !since.has(uid));
 };
 
 // What I last asked this group within a day, or the line with this `id`, and with it what else I asked in the ten minutes before, as long
-// as nobody else wrote in between: these are one question. It asks whoever I name in it, or else everybody (`people`, without me).
-export function openQuestion(said, me, people, { id, now = Date.now() } = {}) {
+// as nobody else wrote in between: these are one question. It asks whoever I name in it, or else everybody (`people`, without me) who
+// had come by then.
+export function openQuestion(said, me, people, { id, now = Date.now(), since } = {}) {
   const typed = (m) => m.senderId === me && !m.forwardedFrom, at = (m) => Date.parse(m.createdAt);
   let i = said.findLastIndex((m) => (id ? m.id === id && typed(m) : typed(m) && asksSomething(m.text) && now - at(m) <= 864e5));
   if (i < 0) return null;
   const lines = [said[i]];
   while (i-- > 0 && typed(said[i]) && at(lines[0]) - at(said[i]) <= 6e5) if (asksSomething(said[i].text)) lines.unshift(said[i]);
-  const named = people.filter((uid) => lines.some((m) => m.mentions?.includes(uid))), asked = named.length ? named : people;
+  const there = thereAt({ memberIds: people, since }, lines.at(-1)), named = there.filter((uid) => lines.some((m) => m.mentions?.includes(uid))), asked = named.length ? named : there;
   return { lines, asked, missing: silentSince(said, lines.at(-1).id, asked) };
 }
+
+// Who was in a chat already when this was written, and so can read it. `since`: the number of the line that says somebody came.
+export const thereAt = (chat, m) => chat.memberIds.filter((uid) => !(chat.since?.[uid] > m?.seq));
 
 // The agents that have read a message, in a chat as the snapshot gives it: what each was given there is kept as runs of message numbers.
 export const agentsWhoRead = (chat, m) => Object.entries(chat.agentReads ?? {})
