@@ -335,7 +335,8 @@ test('the group owner approves other members\' agents; their own agents join at 
   assert.equal((await nina('/conversations/chat-studio/request', 'PATCH', { uid: scout.uid, decision: 'accept' })).status, 404);
   assert.equal((await ava('/conversations/chat-studio/request', 'PATCH', { uid: scout.uid, decision: 'block' })).status, 400);
   assert.equal((await ava('/conversations/chat-studio/request', 'PATCH', { uid: scout.uid, decision: 'decline' })).status, 200);
-  assert.equal((await pendingFor(mia, 'chat-studio'))[0].status, 'declined');
+  const [no] = await pendingFor(mia, 'chat-studio');
+  assert.deepEqual([no.status, no.answeredAt >= no.at], ['declined', true]);
 
   const relay = await (await ava('/agents', 'POST', { action: 'create', name: 'relay' })).json();
   await ava('/conversations/chat-studio/agents', 'PATCH', { openAgents: [relay.uid] });

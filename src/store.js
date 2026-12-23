@@ -856,7 +856,7 @@ export class Store {
           c.agentRequests = c.agentRequests.filter((r) => r !== req);
           c.openAgents = [...new Set([...(c.openAgents || []), req.uid])];
         } else {
-          req.status = block ? 'blocked' : 'declined';
+          Object.assign(req, { status: block ? 'blocked' : 'declined', answeredAt: new Date().toISOString() });
           if (block) (s.agentBlocks ||= {})[me] = [...keptBy(s, me), { uid: req.uid }];
         }
         return { conversationId: id, audience: [req.uid] };
