@@ -697,7 +697,7 @@ button.read-ticks { cursor: pointer; }
 .setting-copy strong { font-weight: 400; }
 .setting-copy small { color: var(--text-soft); font-size: var(--type-note); }
 .setting-copy > .soft-button { justify-self: start; margin: 8px 0 6px; }
-.setting-copy:has(> .soft-button) small { color: var(--text); font-size: 14px; } /* what to do now, not a note */
+.setting-copy > small:has(+ .soft-button) { color: var(--text); font-size: 14px; } /* what to do now, not a note */
 .setting-row > .text-button { align-self: start; }
 .setting-row.is-off { opacity: .5; }
 /* It opens something: a chevron at its end. */

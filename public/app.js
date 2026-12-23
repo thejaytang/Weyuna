@@ -2605,11 +2605,17 @@ async function openInvite(c = null) {
   element('invite-link').select();
 }
 
-// --- My agent comes in from the app it lives in: one sheet with those that can, and nothing to choose or to type here
-// (docs/CONNECT.md). The tap on a row is the yes, so what that means stands above them.
+// --- My agent comes in from the app it lives in: one sheet with the three that can, and nothing to choose or to type here
+// (docs/CONNECT.md). The tap on a row is the yes, so what that means stands above them. The shortest way comes first. `missed`: what
+// the row says to someone who is back without it; `paste`: what they need to have copied over there.
 const OVER_THERE = {
   duet: { where: 'in Claude, two more taps over there', steps: 'In Claude tap Add, then Connect. This changes by itself once it is in.',
     missed: 'Not connected yet. It takes the tap on Connect in Claude.', home: 'https://claude.ai/duet' },
+  muse: { where: 'by Meta, paste one sentence over there', steps: 'Copied, just paste it to {agent}',
+    missed: 'Send Muse the sentence that is copied, then tap Connect on its card. This changes by itself once it is in.',
+    paste: 'Please connect Weyuna, the app I chat with my friends in. Make a custom connector for this address (MCP, sign-in with OAuth): {address} Once it is in, look at what is waiting for you there and tell me there. After that, look in by yourself every hour.' },
+  dots: { where: 'in ChatGPT, a small form over there; a personal plan may let it read, but not write yet',
+    steps: "On ChatGPT's Plugins page: tap +, choose Add custom MCP server, name it Weyuna, paste the address, sign in with OAuth, accept the warning, Create. This changes by itself once it is in.", paste: '{address}' },
 };
 const isIn = (name) => ownedAgents().some((a) => a.uid === `${app.data.currentUserId}/${name}` && a.connections.length);
 const atConnect = () => elements.dialog.open && app.dialogAgain === connectSheet;
@@ -2648,24 +2654,29 @@ function connectSheet() {
     <p class="dialog-subtitle">${t(reachable ? 'An agent is your own AI assistant. It can find times and ask around for you. It sees only the chats you let it see, what it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in.'
       : "This Weyuna runs on somebody's own computer, and they cannot open it from outside. Just chat for now; an agent can come later.")}</p>
     ${names.map((name) => {
-      const { where, steps, missed, home } = OVER_THERE[name];
+      const { where, steps, missed = steps, home, paste } = OVER_THERE[name];
       const tapped = sheet.tapped === name, { link } = agents.find((v) => v.name === name);
-      const copy = (head, line, more = '') => `<span class="setting-copy"><strong>${head}</strong><small>${line}</small>${more}</span>`;
+      const copy = (head, line, more = '') => `<span class="setting-copy"><strong>${head}</strong>${line && `<small>${line}</small>`}${more}</span>`;
       const opens = (href, label) => `<a class="soft-button small" href="${escapeHtml(href)}" target="_blank" rel="noopener" data-way="${name}">${label}</a>`;
       if (now.includes(name)) return `<div class="setting-row">${copy(t('{agent} is connected', { agent: name }),
-        t(tapped ? '“Look in on Weyuna” is copied, just paste it' : 'It looks in every few hours. To have it now, open it and paste “look in on Weyuna”.'), opens(home, t('Open {agent}', { agent: name })))}
+        home ? t(tapped ? '“Look in on Weyuna” is copied, just paste it' : 'It looks in every few hours. To have it now, open it and paste “look in on Weyuna”.') : '', home && opens(home, t('Open {agent}', { agent: name })))}
         <button class="text-button" type="button" data-agent-action="disconnect" data-agent-uid="${escapeHtml(`${app.data.currentUserId}/${name}`)}" data-sure>${t('Disconnect')}</button></div>`;
       const title = name[0].toUpperCase() + name.slice(1);
       if (!reachable) return `<div class="setting-row is-off">${copy(title, t(where))}</div>`;
-      if (tapped) return `<div class="setting-row">${copy(title, t(sheet.back ? missed : steps), opens(link, t('Open it again')))}</div>`;
+      if (name === 'dots' && ['ios', 'android'].includes(platform)) return `<div class="setting-row">${copy(title, t('ChatGPT can only be connected on a computer. Open Weyuna there and tap Dots.'))}</div>`;
+      if (tapped) return `<div class="setting-row">${copy(title, t(sheet.back ? missed : steps, { agent: name }), opens(link, t(name === 'dots' ? 'Copy the address, open ChatGPT' : 'Open it again'))
+        + (paste ? `<small>${t('Like a login code: it works once, and is for nobody else')}</small>${sheet.back ? `<small>${t("Your plan does not allow it? Try another one; Claude's free plan can.")}</small>` : ''}` : ''))}</div>`;
+      // Nobody could guess the form in ChatGPT, so this one shows the steps before it leaves.
+      if (name === 'dots') return `<button class="setting-row" type="button" data-way="dots">${copy(title, t(where))}</button>`;
       return `<a class="setting-row" href="${escapeHtml(link)}" target="_blank" rel="noopener" data-way="${name}">${copy(title, t(where))}</a>`;
     }).join('')}`, connectSheet);
 }
 
 // The link goes on by itself to the app it names, and what has to be pasted there is copied in the same moment, before that page takes the focus.
-function takeWay(name) {
-  if (isIn(name)) copyText(t('look in on Weyuna'), true).catch(() => showToast('Could not copy', 'error'));
-  Object.assign(app.connect, { tapped: name, back: false });
+function takeWay(name, leaves) {
+  const { address } = app.connect.agents.find((v) => v.name === name), paste = isIn(name) ? 'look in on Weyuna' : OVER_THERE[name].paste;
+  if (leaves && paste) copyText(t(paste, { address }), true).catch(() => showToast('Could not copy', 'error'));
+  Object.assign(app.connect, { tapped: name, leaves, back: false });
   setTimeout(followDialog); // the link has to stand until this tap has opened it
 }
 
@@ -2675,7 +2686,7 @@ function backAtConnect() {
   if (document.hidden || !atConnect()) return;
   const sheet = app.connect;
   if (Date.now() - sheet.at > 60_000) renewWays();
-  if (sheet.tapped && !sheet.back) setTimeout(() => {
+  if (sheet.leaves && !sheet.back) setTimeout(() => {
     sheet.back = true;
     if (atConnect() && app.connect === sheet) followDialog();
   }, 3000);
@@ -4387,8 +4398,8 @@ function bindStaticEvents() {
     });
     if (event.target.closest('[data-my-agents]')) return openMyAgents();
     if (event.target.closest('[data-connect]')) return openConnect();
-    const way = event.target.closest('[data-way]')?.dataset.way;
-    if (way) return takeWay(way);
+    const way = event.target.closest('[data-way]');
+    if (way) return takeWay(way.dataset.way, way.matches('a'));
     const ends = event.target.closest('[data-end-reading]');
     if (ends) return void setAccess(ends.closest('[data-chat]').dataset.chat, { remove: [ends.dataset.endReading] });
     const letIn = event.target.closest('[data-let-in]')?.dataset.letIn;
