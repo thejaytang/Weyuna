@@ -26,6 +26,7 @@ const iconPaths = {
   video: '<path d="M15 10 21 6v12l-6-4"/><rect x="3" y="5" width="12" height="14" rx="2"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5-5 3.5 3 3.5-3.5 5 4.5"/>',
+  copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6A2.5 2.5 0 0 0 13 3.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/>',
   smile: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
   mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/>',
   pin: '<path d="M12 17v5M5 17h14M7 3h10l-2 6 3 4H6l3-4Z"/>',
@@ -1200,12 +1201,24 @@ function moreOf(message) {
   const who = speaker(message), id = escapeHtml(message.id);
   const elsewhere = app.data.conversations.some((c) => !c.archived && c.id !== message.conversationId);
   return [
+    message.text ? `<button class="menu-item" data-menu-action="copy" data-message-id="${id}">${icon('copy')}${t('Copy')}</button>` : '',
     elsewhere ? `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>` : '',
     // While agents talk about a message, one agent is settling it with me, or people are asked to confirm something about it,
     // its words stay as asked (the server refuses an edit), so Edit steps aside until that ends.
     who.canEdit && !liveTalkOn(message) && !message.handedTo && !conversationById(message.conversationId).outcomes.some((o) => o.sourceId === message.id && o.status === 'proposed') ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('compose')}${t('Edit')}</button>` : '',
     who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('undo')}${t('Take back')}</button>` : '',
   ].join('');
+}
+
+// The words alone. An agent's say whose they are wherever they are pasted, there by name also when it is mine.
+async function copyMessage(message) {
+  const agent = speaker(message).via, words = wordsOf(message);
+  try {
+    await copyText(agent ? t("{name}'s AI ({agent}): {text}", { name: firstName(personName(ownerOf(message.senderId))), agent, text: words }) : words);
+    showToast('Copied');
+  } catch {
+    showToast('Could not copy', 'error');
+  }
 }
 
 // A row of the stream: the face of the person it is from, on their side, and what stands beside it. Where a run of theirs begins, a
@@ -4465,8 +4478,8 @@ function bindStaticEvents() {
     const action = item.dataset.menuAction;
     if (item.dataset.messageId) elements.messageFlow.querySelector('.is-touched')?.classList.remove('is-touched'); // a message's menu: its tools are done
     if (action === 'react') toggleReaction(item.dataset.messageId, item.dataset.emoji);
-    const message = ['forward', 'edit', 'delete'].includes(action) && messageById(item.dataset.messageId);
-    if (message) ({ forward: () => openForwardDialog(message.id), edit: () => startEdit(message), delete: () => askToDeleteMessage(message.id) })[action]();
+    const message = ['copy', 'forward', 'edit', 'delete'].includes(action) && messageById(item.dataset.messageId);
+    if (message) ({ copy: () => void copyMessage(message), forward: () => openForwardDialog(message.id), edit: () => startEdit(message), delete: () => askToDeleteMessage(message.id) })[action]();
     if (action === 'wake') wake(item.dataset.uid);
     closePopover();
   });
