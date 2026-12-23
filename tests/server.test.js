@@ -114,6 +114,30 @@ test('what is sent is compressed for those who take it, and the app is not sent 
   await say('second-over-br'); await says('second-over-br');
   assert.ok(bytes - before < 1000, `${bytes - before} bytes for one more message`);
   stream.destroy();
+  // Not for who refuses it, nor for Safari's engine, which keeps what it got until more comes.
+  const safari = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  const chrome = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+  for (const [headers, coding] of [[{ 'accept-encoding': 'gzip, br;q=0' }, undefined], [{ 'accept-encoding': 'br', 'user-agent': safari }, undefined], [{ 'accept-encoding': 'br', 'user-agent': chrome }, 'br']]) {
+    const other = await raw('/api/events', { cookie, ...headers });
+    assert.equal(other.headers['content-encoding'], coding, JSON.stringify(headers));
+    other.destroy();
+  }
+});
+
+test('a stream that is not read outlives its sign-in without stopping the server', async () => {
+  const { hostname, port } = new URL(baseUrl);
+  const signedIn = await fetch(`${baseUrl}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: server.loginKeys.ava }) });
+  const session = { cookie: signedIn.headers.get('set-cookie').split(';')[0] };
+  const stream = await new Promise((done, failed) => get({ hostname, port, path: '/api/events', headers: session, agent: false }, done).on('error', failed));
+  stream.on('error', () => {});
+  stream.pause();
+  const conversationId = (await (await request('/api/bootstrap')).json()).conversations[0].id;
+  const say = () => request(`/api/conversations/${conversationId}/messages`, { method: 'POST', body: { text: 'x'.repeat(3900) } });
+  for (let i = 0; i < 60; i++) assert.equal((await say()).status, 201); // more than the connection holds
+  assert.equal((await fetch(`${baseUrl}/api/logout`, { method: 'POST', headers: session })).status, 200);
+  assert.equal((await say()).status, 201);
+  assert.equal((await request('/api/bootstrap')).status, 200);
+  stream.destroy();
 });
 
 test('the service worker never caches anything under /api/', async () => {

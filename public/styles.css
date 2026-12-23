@@ -207,7 +207,7 @@ button:disabled {
     transform: translateX(100%);
   }
 }
-.app-shell { display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: var(--rail-width) var(--sidebar-width) minmax(420px, 1fr); height: 100dvh; min-width: 760px; background: var(--bg); }
+.app-shell { display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: var(--rail-width) var(--sidebar-width) minmax(420px, 1fr); height: var(--app-height, 100dvh); min-width: 760px; background: var(--bg); }
 
 
 .nav-rail,
@@ -2182,15 +2182,17 @@ a.setting-row { color: inherit; text-decoration: none; }
 }
 
 /* A phone on its side, or a computer zoomed in: the call fits, and while someone writes with next to no height left (a keyboard
-   on a phone on its side, or 400%), the messages have the room of the strips above them. */
+   on a phone on its side, or 400%), the messages have the room of the strips above them: until focus is somewhere else, or
+   pressing Send or Confirm would bring the strips back and move the button away mid-press. iOS keeps the height it had. */
 @media (max-height: 430px) {
+  .keyboard-open .chat-pane:has(:is(.chat-search-bar, .message-scroller, .composer-wrap):focus-within) :is(.agent-strip, .pinned-strip) { display: none; }
   .nav-rail { overflow-y: auto; scrollbar-width: none; } /* not the page: a clipped page loads photos only once they are in view */
   .call-avatar { width: 72px; height: 72px; margin-bottom: 8px; font-size: 24px; }
   .call-controls { margin-top: 20px; }
   .simulation-note { margin-top: 10px; }
 }
 @media (max-height: 300px) {
-  .chat-pane:has(textarea:focus, #message-search:focus) :is(.agent-strip, .pinned-strip) { display: none; }
+  .chat-pane:has(:is(.chat-search-bar, .message-scroller, .composer-wrap):focus-within) :is(.agent-strip, .pinned-strip) { display: none; }
   .composer textarea { max-height: 72px; }
 }
 
@@ -2198,6 +2200,7 @@ a.setting-row { color: inherit; text-decoration: none; }
 @media (forced-colors: active) {
   .primary-button, .secondary-button, .call-control, .switch { border: 1px solid ButtonText; }
   .switch::after { background: ButtonText; }
+  .member-option:not(.is-selected) .member-option-check svg { visibility: hidden; }
   .switch-control input:checked + .switch { background: Highlight; }
   .switch-control input:checked + .switch::after { background: HighlightText; }
   :is(.is-active, .is-selected, [aria-selected="true"], .contact-card[aria-pressed="true"]):not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }

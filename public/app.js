@@ -4484,10 +4484,10 @@ function bindStaticEvents() {
       closeChat();
       elements.conversationSearch.focus();
     }
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !event.isComposing && event.keyCode !== 229) { // an input method's own Escape only drops its suggestion
       if (app.voice) return void closeVoice();
       if (event.target === elements.messageSearch) return closeChatSearch();
-      if (event.target.closest?.('#details-pane')) elements.details.querySelector('[data-details-action="close"]').click();
+      if (event.target.closest?.('#details-pane')) return elements.details.querySelector('[data-details-action="close"]').click();
       // From among the messages to the message box: Tab passes every control of every message on the way, hundreds in a long chat.
       if (elements.menu.hidden && event.target.closest?.('#message-flow')) elements.messageInput.focus();
       hideMentionPicker();

@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
 import { Store, HttpError } from './src/store.js';
 import { INLINE, MAX_FILE } from './src/files.js';
-import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
+import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
 import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -30,11 +30,12 @@ const contentTypes = {
 // being sent are blob: URLs and styles are set on elements, so those stay allowed; neither reaches another server. And no
 // request a page makes to another site says which page it came from.
 const PAGE_POLICY = "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
+const POLICY_MARK = digest(PAGE_POLICY).slice(0, 8);
 
 // Everything a person can see is one answer, and text shrinks to an eighth: on a phone's connection, a second instead of ten.
-const takesGzip = (response) => /\bgzip\b/.test(response.req.headers['accept-encoding'] || '');
+const takes = (request, coding) => new RegExp(`\\b${coding}\\b(?!\\s*;\\s*q=0(\\.0*)?\\s*(,|$))`).test(request.headers['accept-encoding'] || '');
 function sendJson(response, status, data) {
-  const text = JSON.stringify(data), zip = text?.length > 1400 && takesGzip(response);
+  const text = JSON.stringify(data), zip = text?.length > 1400 && takes(response.req, 'gzip');
   response.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
@@ -149,10 +150,10 @@ async function serveStatic(response, pathname) {
   }
   if (!fileStat.isFile()) throw new HttpError(404, 'Not found');
   const type = contentTypes[extname(filePath).toLowerCase()] || 'application/octet-stream';
-  // Asked for at every start, and sent again only when it has changed.
-  const etag = `W/"${fileStat.mtimeMs}-${fileStat.size}"`, cache = { etag, vary: 'accept-encoding', 'cache-control': ['.html', '.js', '.css'].includes(extname(filePath)) ? 'no-cache' : 'public, max-age=3600' };
+  // Asked for at every start, and sent again only when it has changed: the page also when the policy it is sent with has.
+  const etag = `W/"${fileStat.mtimeMs}-${fileStat.size}-${POLICY_MARK}"`, cache = { etag, vary: 'accept-encoding', 'cache-control': ['.html', '.js', '.css'].includes(extname(filePath)) ? 'no-cache' : 'public, max-age=3600' };
   if (response.req.headers['if-none-match'] === etag) return void response.writeHead(304, cache).end();
-  const zip = /^text|json|svg/.test(type) && takesGzip(response);
+  const zip = /^text|json|svg/.test(type) && takes(response.req, 'gzip');
   if (zip && zipped.get(filePath)?.etag !== etag) zipped.set(filePath, { etag, body: gzipSync(await readFile(filePath)) });
   const body = zip ? zipped.get(filePath).body : await readFile(filePath);
   response.writeHead(200, {
@@ -183,17 +184,21 @@ function stateEvent(store, uid, event, replyTimes) {
     payload: m ? { id: m.id, conversationId: m.conversationId, senderId: m.senderId } : null })}\n\n`;
 }
 
+const MAX_WAITING = 32 * 1024 * 1024;
+
 // `after` is the count the device loaded with (`sync.n` of /api/bootstrap). An app from before events were narrowed sends
 // none, and cannot apply one person's row: it gets a snapshot wherever a row would do, so also when it connects, as before.
 function createEventStream(request, response, store, after) {
   const uid = store.viewer;
   store.connections.set(uid, (store.connections.get(uid) || 0) + 1);
   clearTimeout(store.leaving.get(uid));
-  // One snapshot differs from the last by a line or two. Compressed as one stream that remembers 4 MB, each after the first
-  // costs about a hundred bytes. shortcut: a few MB of memory for each open page, and no gain once a snapshot is larger than what
-  // is remembered; send changes instead of snapshots (PROJECT-SUPPORT/DELTA_PLAN.md) when either is felt.
-  const zip = /\bbr\b/.test(request.headers['accept-encoding'] || '')
-    ? createBrotliCompress({ params: { [zlib.BROTLI_PARAM_QUALITY]: 4, [zlib.BROTLI_PARAM_LGWIN]: 22, [zlib.BROTLI_PARAM_MODE]: zlib.BROTLI_MODE_TEXT } }) : null;
+  // One snapshot differs from the last by a line or two. Compressed as one stream that remembers 1 MB (4 MB in a big store), each
+  // after the first costs about a hundred bytes. shortcut: 3 MB of memory for each open page (9 MB), for a person's first 20 at once,
+  // and no gain once a snapshot is larger than what is remembered; send changes instead of snapshots
+  // (PROJECT-SUPPORT/DELTA_PLAN.md) when either is felt. Not for Safari's engine: over https it asks for Brotli and then keeps
+  // what it got until more comes, so a message shows late and a call does not ring.
+  const zip = takes(request, 'br') && !/AppleWebKit(?!.*Chrom)/.test(request.headers['user-agent'] || '') && store.connections.get(uid) <= 20
+    ? createBrotliCompress({ params: { [zlib.BROTLI_PARAM_QUALITY]: 4, [zlib.BROTLI_PARAM_LGWIN]: store.state.messages.length < 3000 ? 20 : 22, [zlib.BROTLI_PARAM_MODE]: zlib.BROTLI_MODE_TEXT } }) : null;
   response.writeHead(200, {
     'content-type': 'text/event-stream',
     'cache-control': 'no-cache, no-transform',
@@ -201,12 +206,19 @@ function createEventStream(request, response, store, after) {
     'x-accel-buffering': 'no',
     ...(zip ? { 'content-encoding': 'br' } : {}),
   });
+  // Nothing more is written once the sign-in has ended, which a stream that reads slowly outlives. One that has stopped reading
+  // is cut off before what waits for it fills the memory: a page that comes back connects again and gets everything.
+  const write = (part) => {
+    if (response.writableEnded) return;
+    response.write(part);
+    if (response.writableLength > MAX_WAITING) response.destroy();
+  };
   const send = (text) => {
-    if (!zip) return response.write(text);
+    if (!zip) return write(text);
     zip.write(text);
     zip.flush();
   };
-  zip?.on('data', (part) => response.writableEnded || response.write(part));
+  zip?.on('data', write);
   send(`event: ready\ndata: ${JSON.stringify({ connectedAt: new Date().toISOString() })}\n\n`);
   const unsubscribe = store.subscribe((event) => {
     // Targeted, unstored events (typing, call signalling) go only to the named people.
