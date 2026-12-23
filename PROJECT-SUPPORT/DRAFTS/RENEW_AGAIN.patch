@@ -1,4 +1,4 @@
-From 27ced8e8fc125d2e4a87deab1fb5cf90be3ee54e Mon Sep 17 00:00:00 2001
+From 6621efb272e960083735301bf7eecc99e17591f2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 07:09:01 +0000
 Subject: [PATCH] draft: A renewal can be asked for again within a minute
@@ -6,15 +6,30 @@ Subject: [PATCH] draft: A renewal can be asked for again within a minute
 The answer may have been lost, or two windows asked at once. The same token gets the same answer, so nothing new is
 issued; a token that comes back later still ends the connection, and My agents then says so.
 ---
+ docs/API.md           |  2 +-
  public/app.js         |  1 +
  public/i18n.js        |  1 +
  src/agents.js         |  5 ++++-
- src/mcp.js            | 22 +++++++++++++++++-----
+ src/mcp.js            | 25 ++++++++++++++++++++-----
  src/store.js          |  2 +-
+ tests/abuse2.test.js  |  9 ++++++---
  tests/changes.test.js |  1 +
  tests/mcp.test.js     | 12 +++++++++++-
- 7 files changed, 36 insertions(+), 8 deletions(-)
+ 9 files changed, 46 insertions(+), 12 deletions(-)
 
+diff --git a/docs/API.md b/docs/API.md
+index 8145b8b..9234eee 100644
+--- a/docs/API.md
++++ b/docs/API.md
+@@ -573,7 +573,7 @@ Personal assistants (ChatGPT, Claude, Muse; the interface calls them apps) act a
+ **Tokens.** `POST /oauth/token` (form-encoded).
+ - `grant_type=authorization_code` needs `code`, `code_verifier` and `client_id`; `redirect_uri` and `resource` are checked when sent.
+ - `grant_type=refresh_token` rotates the refresh token. It is saved at once and sends no event; a first exchange does, because its owner's list of connected apps changes.
+-- A refresh token that comes back after it was replaced ends its connection: every token of that grant stops working, the answer is `invalid_grant`, and the owner's list of connected apps loses it (an event to the owner), so the owner connects the app again. The server cannot tell the app from someone who copied its token, so two copies of an app must not share one refresh token. A token that was never issued, or one sent under another client's ID, ends nothing.
++- For a minute after it was replaced, a refresh token gets the same answer again, for a lost answer or two windows that renew at once; nothing new is issued. Later, or after a restart, a refresh token that comes back after it was replaced ends its connection: every token of that grant stops working, the answer is `invalid_grant`, and the owner's list of connected apps loses it and says since when (an event to the owner), so the owner connects the app again. The server cannot tell the app from someone who copied its token. A token that was never issued, or one sent under another client's ID, ends nothing.
+ - Codes are single-use and live 60 seconds. Access tokens live 1 hour, refresh tokens 30 days. Only their digests are stored.
+ - Errors follow RFC 6749 (`{ "error", "error_description" }`).
+ 
 diff --git a/public/app.js b/public/app.js
 index 061a575..c2de473 100644
 --- a/public/app.js
@@ -40,10 +55,10 @@ index d7ce33e..e3bec2d 100644
    'Not settled': '没有谈妥',
    'Waiting for you to confirm': '等你确认', '{count} waiting for you to confirm': '{count} 项等你确认',
 diff --git a/src/agents.js b/src/agents.js
-index 3813d06..ccac365 100644
+index 0317cdb..b4f9bc6 100644
 --- a/src/agents.js
 +++ b/src/agents.js
-@@ -192,7 +192,10 @@ export async function manageAgent(store, owner, body, { token: withToken = true
+@@ -194,7 +194,10 @@ export async function manageAgent(store, owner, body, { token: withToken = true
        }
        if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
        // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
@@ -56,7 +71,7 @@ index 3813d06..ccac365 100644
      });
      for (const c of open) change('message.created', () => store.accessLine(c, a, 'left'));
 diff --git a/src/mcp.js b/src/mcp.js
-index 43c6010..7656b84 100644
+index 2c909fe..8a41848 100644
 --- a/src/mcp.js
 +++ b/src/mcp.js
 @@ -11,7 +11,7 @@ const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
@@ -88,7 +103,7 @@ index 43c6010..7656b84 100644
      const known = g.tokens.find((t) => t.hash === hash && t.kind === 'refresh');
      used = known && live(known) ? known : null;
      // A refresh token is replaced each time it is used, so one that comes back afterwards was copied: by the app itself or by
-@@ -197,7 +201,12 @@ export async function token(store, body, authorization, origin) {
+@@ -197,7 +201,13 @@ export async function token(store, body, authorization, origin) {
      // app again. Their list of connected apps loses it, so this is an event.
      const grant = !known && grantPart(presented) && digest(grantPart(presented));
      if (grant && g.tokens.some((t) => t.grant === grant && live(t))) {
@@ -96,14 +111,24 @@ index 43c6010..7656b84 100644
 +      const { agentUid: uid } = g.tokens.find((t) => t.grant === grant);
 +      await store.commit('oauth.changed', () => {
 +        g.tokens = g.tokens.filter((t) => t.grant !== grant);
-+        (g.ended ||= {})[uid] = { name: client.client_name, at: new Date(now).toISOString() };
++        // Unless the same app is still connected to this agent by another grant.
++        if (!connectionsOf(store.state, uid).some((v) => v.clientId === client.client_id)) (g.ended ||= {})[uid] = { name: client.client_name, at: new Date(now).toISOString() };
 +        return {};
 +      });
        throw oauthError(400, 'invalid_grant', 'The refresh token was already used, so the connection has ended; connect again');
      }
      if (!used) throw oauthError(400, 'invalid_grant', 'The refresh token is invalid or expired');
-@@ -220,10 +229,13 @@ export async function token(store, body, authorization, origin) {
+@@ -216,14 +226,19 @@ export async function token(store, body, authorization, origin) {
+   };
+   // A new connection shows in its owner's list of connected apps, so it is an event. Renewing one changes nothing anyone
+   // sees: it is saved at once, since the replaced token must stay dead after a restart, and nobody is sent anything.
++  const answer = { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL / 1000, refresh_token: refresh, scope: SCOPE };
+   if (used) {
      issue();
++    // Before the save, which the second of two renewals at once does not wait for. shortcut: in memory, so a restart within
++    // the minute forgets it and the old token then ends the connection; save it with the grant if that is ever felt.
++    for (const [key, v] of renewals) if (v.until <= now) renewals.delete(key);
++    renewals.set(used.hash, { clientId: client.client_id, grant: digest(part), until: now + RENEW_AGAIN, answer });
      await store.persist();
    } else {
 -    await store.commit('oauth.changed', issue);
@@ -111,15 +136,12 @@ index 43c6010..7656b84 100644
      (store.resourceAsked ||= new Map()).set(digest(part), asked);
    }
 -  return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL / 1000, refresh_token: refresh, scope: SCOPE };
-+  const answer = { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL / 1000, refresh_token: refresh, scope: SCOPE };
-+  for (const [key, v] of renewals) if (v.until <= now) renewals.delete(key);
-+  if (used) renewals.set(used.hash, { clientId: client.client_id, grant: digest(part), until: now + RENEW_AGAIN, answer });
 +  return answer;
  }
  
  // The assistants connected to each agent, for its owner: the name each gave itself, and where its access went. A connection made
 diff --git a/src/store.js b/src/store.js
-index df6caf6..12b2240 100644
+index 1a67f95..9525afd 100644
 --- a/src/store.js
 +++ b/src/store.js
 @@ -770,7 +770,7 @@ export class Store {
@@ -131,8 +153,35 @@ index df6caf6..12b2240 100644
            .map((v) => ({ id: v.hash, text: v.ask.text, expiresAt: v.expiresAt })) } : {}),
        })),
        delegate: s.delegates[uid] || null,
+diff --git a/tests/abuse2.test.js b/tests/abuse2.test.js
+index 5301ac4..8623c10 100644
+--- a/tests/abuse2.test.js
++++ b/tests/abuse2.test.js
+@@ -365,7 +365,7 @@ test('a profile change that is refused changes nothing: neither the name nor the
+ 
+ // What follows held when it was tried; each stays because no other test stands in the same place.
+ 
+-test('a refresh token used by two holders at the same moment ends the connection for both, along with the request one of them is waiting on', async (t) => {
++test('a refresh token used twice at the same moment gets one answer; used by a second holder later, it ends the connection for both, along with the request one of them is waiting on', async (t) => {
+   const f = await fixture(t, { disk: true }), verifier = randomBytes(32).toString('base64url'), uri = 'https://app.example/cb';
+   const { body: client } = await f.send('/oauth/register', 'POST', { redirect_uris: [uri], client_name: 'Kit' });
+   const query = new URLSearchParams({ response_type: 'code', client_id: client.client_id, redirect_uri: uri, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' }).toString();
+@@ -374,8 +374,11 @@ test('a refresh token used by two holders at the same moment ends the connection
+   const { body: tokens } = await token({ grant_type: 'authorization_code', code, code_verifier: verifier }), waiting = f.agent(tokens.access_token);
+   const poll = waiting(`/sync?wait=20&cursor=${(await waiting('/sync')).body.nextCursor}`), renew = (refresh_token) => token({ grant_type: 'refresh_token', refresh_token });
+   const both = await Promise.all([renew(tokens.refresh_token), renew(tokens.refresh_token)]);
+-  assert.deepEqual(both.map((r) => r.status).sort(), [200, 400]);
+-  const lucky = both.find((r) => r.status === 200).body;
++  assert.deepEqual([both.map((r) => r.status), both[0].body], [[200, 200], both[1].body]);
++  const lucky = both[0].body;
++  assert.equal((await f.agent(lucky.access_token)('/sync')).status, 200);
++  f.store.renewals.clear(); // a minute later
++  assert.equal((await renew(tokens.refresh_token)).status, 400);
+   assert.deepEqual([(await f.agent(lucky.access_token)('/sync')).status, (await renew(lucky.refresh_token)).status, (await waiting('/sync')).status, (await poll).status], [401, 400, 401, 401]);
+ });
+ 
 diff --git a/tests/changes.test.js b/tests/changes.test.js
-index 41ba421..dbaa79b 100644
+index 5d6398b..f87120b 100644
 --- a/tests/changes.test.js
 +++ b/tests/changes.test.js
 @@ -211,6 +211,7 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i

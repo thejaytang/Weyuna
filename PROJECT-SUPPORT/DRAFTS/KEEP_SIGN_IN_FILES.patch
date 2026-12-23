@@ -1,4 +1,4 @@
-From bfcc677b37ef82f5746ed6f0c6abd3490a0c5e63 Mon Sep 17 00:00:00 2001
+From 51fd1c09b928cc32e65c5c8d2571133cb24de5b9 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 07:09:10 +0000
 Subject: [PATCH] draft: Sign-in files stay the same from one start to the next
@@ -7,9 +7,10 @@ Subject: [PATCH] draft: Sign-in files stay the same from one start to the next
  README.md         | 2 +-
  deploy/install.sh | 2 +-
  docs/DEPLOY.md    | 2 +-
- public/app.js     | 4 +++-
+ public/app.js     | 8 +++++---
+ public/i18n.js    | 5 ++---
  server.js         | 5 ++++-
- 5 files changed, 10 insertions(+), 5 deletions(-)
+ 6 files changed, 14 insertions(+), 10 deletions(-)
 
 diff --git a/README.md b/README.md
 index 14c71f5..067f725 100644
@@ -48,9 +49,27 @@ index 79452f3..bf2cc1e 100644
  ```bash
  sudo ls /var/lib/weyuna/
 diff --git a/public/app.js b/public/app.js
-index c2de473..3239aa2 100644
+index c2de473..4cd6326 100644
 --- a/public/app.js
 +++ b/public/app.js
+@@ -2552,7 +2552,7 @@ function openSettings() {
+     <button class="setting-row status-row" type="button" data-dialog-action="saved">${icon('bookmark')}<span class="setting-copy"><strong>${t('Saved messages')}</strong></span></button>
+     ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
+       href="data:text/plain;charset=utf-8,${encodeURIComponent(localStorage.getItem('weyuna.key'))}">${icon('download')}
+-      <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('This device holds your only key. Keep the file to sign in on another device.')}</small></span></a>` : ''}
++      <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('Keep it to sign in on another device.')}</small></span></a>` : ''}
+     <section class="settings-section">
+       ${choose('interface-language', 'Language', language, [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']])}
+       ${choose('interface-theme', 'Theme', settings.theme, ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]))}
+@@ -4253,7 +4253,7 @@ function bindStaticEvents() {
+   });
+   elements.dialogContent.addEventListener('click', (event) => {
+     if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
+-      if (localStorage.getItem('weyuna.key') && !window.confirm(t('Sign out? This device holds your only key. Without your saved sign-in file you cannot come back to this account.'))) return;
++      if (localStorage.getItem('weyuna.key') && !window.confirm(t('Sign out? Without your sign-in file you cannot come back to this account.'))) return;
+       await endCall();
+       await wakeThisDevice(false);
+       app.eventSource.close(); // its end would be taken for a sign-in that ran out
 @@ -4675,7 +4675,9 @@ async function initialize() {
          if (!file) return;
          try {
@@ -58,15 +77,31 @@ index c2de473..3239aa2 100644
 -          await api('/api/login', { method: 'POST', body: { key: (await file.text()).trim() } });
 +          const key = (await file.text()).trim();
 +          await api('/api/login', { method: 'POST', body: { key } });
-+          localStorage.setItem('weyuna.key', key); // signs this device in again after a restart of the server, as for someone who joined by a link
++          if (!people) localStorage.setItem('weyuna.key', key); // signs this device in again after a restart of the server, as for someone who joined by a link
            location.reload();
          } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not sign in')); e.target.value = ''; }
        });
+diff --git a/public/i18n.js b/public/i18n.js
+index e3bec2d..742f084 100644
+--- a/public/i18n.js
++++ b/public/i18n.js
+@@ -257,9 +257,8 @@ export const zh = {
+   'Run one of these in a terminal on your computer, then allow it in the browser.': '在电脑的终端里运行其中一条，再到浏览器里点“允许”。', 'Then come back and tap Hand off.': '然后回到这里，把请求交给它。',
+   'This invite link has expired': '这个邀请链接已失效', 'Your sign-in ended. Sign in again to go on.': '登录已失效，请重新登录后继续。', 'This is your own link': '这是你自己的链接', 'Too many people joined in the last hour; try again later': '最近一小时加入的人太多，请稍后再试', 'Ask the person who sent it for a new one.': '请向发链接的人要一个新的。',
+   '{name} invited you to {chat}': '{name} 邀请你加入 {chat}', '{name} invited you to chat on Weyuna': '{name} 邀请你在 Weyuna 上聊天',
+-  'Save your sign-in file': '保存你的登录文件', 'Sign out? This device holds your only key. Without your saved sign-in file you cannot come back to this account.':
+-    '要退出登录吗？这台设备上存着你唯一的登录密钥。没有保存登录文件的话，就再也回不到这个账号。',
+-  'This device holds your only key. Keep the file to sign in on another device.': '你唯一的密钥在这台设备上。留好这个文件，才能在其他设备上登录。',
++  'Save your sign-in file': '保存你的登录文件', 'Sign out? Without your sign-in file you cannot come back to this account.': '要退出登录吗？没有登录文件的话，就再也回不到这个账号。',
++  'Keep it to sign in on another device.': '留好它，才能在其他设备上登录。',
+   'Product metrics': '产品指标',
+   'Last 7 days': '最近 7 天', 'North star': '北极星指标', 'Guardrails': '护栏指标', '{n} min': '{n} 分钟',
+   'Agreed outcomes per active chat': '每个活跃聊天达成的约定数', '{agreed} agreed across {chats} chats where people talked': '在 {chats} 个有人说话的聊天里达成 {agreed} 项约定',
 diff --git a/server.js b/server.js
-index d2469db..a79724d 100644
+index f45ff58..6bbeebf 100644
 --- a/server.js
 +++ b/server.js
-@@ -761,7 +761,10 @@ if (isMain) {
+@@ -764,7 +764,10 @@ if (isMain) {
    const port = Number(process.env.PORT || 3000);
    const host = process.env.HOST || '127.0.0.1';
    const directory = resolve(process.env.WEYUNA_DATA_DIR || join(root, 'data'));

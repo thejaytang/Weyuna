@@ -16,7 +16,7 @@
 6. A minute's grace for an app that lost the answer to a token renewal.
 7. A trial with real people. (Steps 3-6 of `PROJECT-SUPPORT/DELTA_PLAN.md` are no longer needed for traffic since round 344; recommended: leave them.)
 
-**Next, without a decision.** The drafts can go in as soon as they are approved; the first four had an independent review.
+**Next, without a decision.** The drafts can go in as soon as they are approved; all eight had an independent review.
 
 **Known limits.**
 
@@ -390,6 +390,7 @@
 | 357 | (drafts only) An app that lost the answer to a renewal asks again and gets the same answer, instead of a minute in which two lines of tokens could live side by side; sign-in files that outlast a restart. Every open row with a recommendation to build now has a draft. |
 | 358 | The agent rules (`src/agents.js`) were broken on purpose, one condition at a time, about 890 ways. Fifteen new tests hold what no test had noticed: a refresh token never signs an agent in, an agent that left a chat gets nothing said there before, a reader far behind gets batches of 100 and a `410`. Eight conditions that made no difference are gone, and the agent journal no longer keeps copies of messages. |
 | 359 | The same for signing in and for who is told of a change (`src/mcp.js`, `src/changes.js`). Seven more tests: a code that is a minute old, was made for another app or comes back with another address is refused; an access token renews nothing; a private note on a talk tells nobody else that there is one. Four conditions that made no difference are gone. |
+| 360 | (drafts only) An independent review of the last four drafts found seven faults: six are mended, one is left and written down. Each draft now also passes the tests on its own; the one for closed devices had used **Call off** in a test. |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.

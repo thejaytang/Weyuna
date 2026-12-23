@@ -1,4 +1,4 @@
-From 990120da8b3f14178732ab603be95ea11098a08f Mon Sep 17 00:00:00 2001
+From 6f6a7082c4e09d9dbd090286a1f58f2bed1b28c0 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: Contacts lists whom I share a chat with
@@ -7,12 +7,12 @@ Anyone else is found by their whole username.
 ---
  public/app.js         | 16 ++++++++++------
  public/i18n.js        |  1 +
- server.js             |  8 +++-----
+ server.js             | 11 ++++++-----
  src/changes.js        |  4 ++--
- src/store.js          | 15 +++++++++++++--
+ src/store.js          | 21 ++++++++++++++++-----
  tests/changes.test.js | 15 ++++++++++-----
  tests/known.test.js   | 23 +++++++++++++++++++++++
- 7 files changed, 62 insertions(+), 20 deletions(-)
+ 7 files changed, 68 insertions(+), 23 deletions(-)
  create mode 100644 tests/known.test.js
 
 diff --git a/public/app.js b/public/app.js
@@ -85,10 +85,10 @@ index d3b7874..be0cad3 100644
    'Edit profile': '编辑资料', 
    'Display name': '显示名称', Bio: '个人简介', 'Profile updated': '资料已更新', 'Message saved': '已收藏消息',
 diff --git a/server.js b/server.js
-index 9cf7d27..d2469db 100644
+index 9cf7d27..f45ff58 100644
 --- a/server.js
 +++ b/server.js
-@@ -227,15 +227,13 @@ function createEventStream(request, response, store, after) {
+@@ -227,15 +227,16 @@ function createEventStream(request, response, store, after) {
        if (event.payload.to.includes(uid)) send(`event: ${event.type}\ndata: ${JSON.stringify({ ...event.payload, to: undefined })}\n\n`);
        return;
      }
@@ -103,12 +103,15 @@ index 9cf7d27..d2469db 100644
 -        .map((u) => `event: user\ndata: ${JSON.stringify(store.humanUser(u))}\n\n`).join('');
 -      send(once.rows);
 +    } else {
-+      for (const id of event.rows) if (store.holds(uid, id)) send(`event: user\ndata: ${JSON.stringify(store.humanUser(store.state.users.find((u) => u.id === id)))}\n\n`);
++      for (const id of event.rows) {
++        const user = store.holds(uid, id) && store.state.users.find((u) => u.id === id); // none after a reset of the demo
++        if (user) send(`event: user\ndata: ${JSON.stringify(store.humanUser(user))}\n\n`);
++      }
      }
    });
    // A page that has just loaded holds everything already. A snapshot goes to this device alone when something reached the
 diff --git a/src/changes.js b/src/changes.js
-index 12bdc72..bd6b9a3 100644
+index 3e710b9..af2f5e3 100644
 --- a/src/changes.js
 +++ b/src/changes.js
 @@ -78,7 +78,7 @@ const RULES = {
@@ -130,7 +133,7 @@ index 12bdc72..bd6b9a3 100644
    const guarded = (work) => { try { return work(); } catch (error) { console.error(`Could not tell who ${type} concerns:`, error); return null; } };
    const after = Object.hasOwn(RULES, type) ? guarded(() => RULES[type](store, type)) : null;
 diff --git a/src/store.js b/src/store.js
-index fa20241..8769c60 100644
+index f8a98b6..8477841 100644
 --- a/src/store.js
 +++ b/src/store.js
 @@ -448,6 +448,7 @@ export class Store {
@@ -164,7 +167,7 @@ index fa20241..8769c60 100644
        agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
          ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
          delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typical(a.uid),
-@@ -2114,6 +2122,9 @@ export class Store {
+@@ -2115,6 +2123,9 @@ export class Store {
      const users = snapshot.users.filter((user) => // snapshot: no key digests, live presence
        `${user.name} @${user.username} ${user.bio || ''}`.toLowerCase().includes(query),
      );
@@ -174,7 +177,20 @@ index fa20241..8769c60 100644
      // A message is found by its words or by the name of a file it carries. Not a voice note's: the app names those
      // ("Voice message 00:03.webm", in the sender's language), so "message" would find every one.
      // Nor a reminder: its task is found by itself.
-@@ -2185,7 +2196,7 @@ export class Store {
+@@ -2176,9 +2187,9 @@ export class Store {
+       const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16), stem = base.length >= 3 ? base : 'guest';
+       // A session acts as this ID, so it is nobody else's: every name in Chinese gives "guest" and a number, which was once drawn
+       // without looking whether someone had it. Nor is it a word every object already knows ("constructor"), since lists are kept
+-      // by ID. It is their username too, and nobody joins under another person's. There are always ten times more numbers than
+-      // people, so a free one is soon found.
+-      const taken = (id) => id in {} || s.users.some((u) => u.id === id || u.username === id), numbered = () => `${stem}${Math.floor(1000 + Math.random() * (9000 + 10 * s.users.length))}`;
++      // by ID. It is their username too, and nobody joins under another person's. Seven digits, so that nobody finds people by
++      // trying one after the other. shortcut: at thousands of searches a second that still takes an hour; count searches that find nobody if strangers are ever let in.
++      const taken = (id) => id in {} || s.users.some((u) => u.id === id || u.username === id), numbered = () => `${stem}${Math.floor(1e6 + Math.random() * 9e6)}`;
+       uid = stem === base ? base : numbered();
+       while (taken(uid)) uid = numbered();
+       key = secret();
+@@ -2186,7 +2197,7 @@ export class Store {
        s.users.push({ id: uid, name, username: uid, bio: '', avatar: (words.length > 1 ? words[0][0] + words[1][0] : [...name].slice(0, 2).join('')).toUpperCase(),
          color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][s.users.length % 6], keyHash: digest(key), joinedAt: new Date().toISOString() });
        this.humanAccounts.add(uid);
@@ -184,7 +200,7 @@ index fa20241..8769c60 100644
      }
      if (uid === v.by && !c) throw new HttpError(400, 'This is your own link');
 diff --git a/tests/changes.test.js b/tests/changes.test.js
-index 33b0acb..41ba421 100644
+index e64cb74..5d6398b 100644
 --- a/tests/changes.test.js
 +++ b/tests/changes.test.js
 @@ -63,7 +63,12 @@ async function world(t, options = {}) {

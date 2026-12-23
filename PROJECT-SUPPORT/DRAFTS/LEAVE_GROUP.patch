@@ -1,4 +1,4 @@
-From e8c982ce0774753f4663e70a4da4d62dcd3df09e Mon Sep 17 00:00:00 2001
+From 28ef48845ed4751dac16d09efafdbf46fdf5e26f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: Leave group
@@ -9,10 +9,10 @@ Subject: [PATCH] draft: Leave group
  server.js             |  6 ++++
  src/agents.js         | 17 ++++++-----
  src/changes.js        |  1 +
- src/store.js          | 63 ++++++++++++++++++++++++++++++---------
+ src/store.js          | 64 +++++++++++++++++++++++++++++++---------
  tests/changes.test.js |  5 ++++
  tests/leave.test.js   | 68 +++++++++++++++++++++++++++++++++++++++++++
- 8 files changed, 177 insertions(+), 23 deletions(-)
+ 8 files changed, 178 insertions(+), 23 deletions(-)
  create mode 100644 tests/leave.test.js
 
 diff --git a/public/app.js b/public/app.js
@@ -137,7 +137,7 @@ index 1bfb623..0f2214e 100644
    if (negotiations && method === 'POST' && !negotiations[2]) {
      // A talk between agents; or, when the person who asked has none, the caller's request to their own agent to settle it with them.
 diff --git a/src/agents.js b/src/agents.js
-index 7e74527..3403c06 100644
+index db9084f..5fbde18 100644
 --- a/src/agents.js
 +++ b/src/agents.js
 @@ -12,7 +12,8 @@ const TURN_LIMIT = 20;
@@ -150,7 +150,7 @@ index 7e74527..3403c06 100644
  // The one rule every read path follows: an agents' conversation is visible only to the people taking part in it (the owners of
  // its parties, whatever its status) and to their agents. Nobody else in the chat sees the negotiation, its turns or its outcome.
  export const ownerOf = (s, uid) => s.agents.find((a) => a.uid === uid)?.ownerUid ?? uid;
-@@ -196,7 +197,7 @@ export async function manageAgent(store, owner, body, { token: withToken = true
+@@ -198,7 +199,7 @@ export async function manageAgent(store, owner, body, { token: withToken = true
      // A revoked agent leaves every talk that has not ended, as its owner stepping out would: otherwise the talk would wait
      // until its deadline for a turn that never comes.
      if (body.action === 'revoke') for (const c of store.state.conversations) {
@@ -159,7 +159,7 @@ index 7e74527..3403c06 100644
          change('negotiation.changed', () => {
            store.stepOut(c, n, owner);
            return { ...n, conversationId: c.id };
-@@ -263,7 +264,7 @@ export function summary(state, c, a) {
+@@ -265,7 +266,7 @@ export function summary(state, c, a) {
  export function recordChange(store, type, result) {
    const s = store.state;
    // The agents in a chat, and those party to a talk: one its owner delegated may not be in the chat.
@@ -168,7 +168,7 @@ index 7e74527..3403c06 100644
    let event;
    if (['message.created', 'message.forwarded', 'message.updated', 'message.deleted'].includes(type)) {
      const m = s.messages.find((v) => v.id === result.id);
-@@ -317,7 +318,7 @@ export function delta(store, a, cursor) {
+@@ -316,7 +317,7 @@ export function delta(store, a, cursor) {
      const out = !!e.left?.includes(a.uid);
      // An audience is fixed when the event is recorded; a talk loses whoever declines or never joined, so check again on delivery.
      if (talk && !out && !takesPart(s, negotiationOf(c, talk), a.uid)) continue;
@@ -177,7 +177,7 @@ index 7e74527..3403c06 100644
      if (e.type === 'access.changed') {
        events.push({ type: e.type, conversationId: c.id, accessible: !!allowed });
      } else if (e.type === 'negotiation.changed') {
-@@ -446,7 +447,7 @@ const standing = (s, view, a) => {
+@@ -445,7 +446,7 @@ const standing = (s, view, a) => {
  
  // The talks an agent is in now and where it stands in each, named as the talk tools take them. An assistant keeps nothing
  // between sessions, so this is where it finds its talks again.
@@ -186,7 +186,7 @@ index 7e74527..3403c06 100644
    .map((n) => {
      const { id, status, you, maySpeak, waitingFor } = standing(s, negotiationView(s, n), a);
      return { chatId: c.id, negotiationId: id, status, you, maySpeak, waitingFor };
-@@ -458,8 +459,8 @@ export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiation
+@@ -457,8 +458,8 @@ export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiation
  export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
    const chat = { chatId: c.id, link: `${origin}/?open=${encodeURIComponent(c.id)}` }, me = a.ownerUid;
    const results = outcomesFor(s, c, a.uid).filter((o) => o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me) &&
@@ -197,7 +197,7 @@ index 7e74527..3403c06 100644
    return [
      ...results.map((o) => ({ kind: 'confirm', ...chat, id: o.id, ...(o.negotiationId ? { negotiationId: o.negotiationId } : {}), text: o.text, ...(o.due ? { due: o.due } : {}), proposedBy: o.proposedBy, confirmedBy: o.confirmedBy, since: o.at })),
      // `joinsAt`: their setting joins them then, unless they decline first.
-@@ -471,7 +472,7 @@ export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
+@@ -470,7 +471,7 @@ export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
  // The talk an agent asks for by ID, if it is a party. Whoever is not learns nothing, not even whether it exists.
  function talkOf(c, nid, a) {
    const n = negotiationOf(c, nid);
@@ -207,7 +207,7 @@ index 7e74527..3403c06 100644
  }
  
 diff --git a/src/changes.js b/src/changes.js
-index 35c5a7e..12bdc72 100644
+index 7e2366d..3e710b9 100644
 --- a/src/changes.js
 +++ b/src/changes.js
 @@ -47,6 +47,7 @@ const RULES = {
@@ -219,7 +219,7 @@ index 35c5a7e..12bdc72 100644
    // Saved is each person's own mark.
    'message.saved': (store) => () => only([store.viewer]),
 diff --git a/src/store.js b/src/store.js
-index f0a3d10..143a84b 100644
+index f0a3d10..e3db3ae 100644
 --- a/src/store.js
 +++ b/src/store.js
 @@ -1886,24 +1886,30 @@ export class Store {
@@ -266,7 +266,7 @@ index f0a3d10..143a84b 100644
    // `confirmedAt` says when each person confirmed; results stored before it have none for whoever confirmed until then.
    // The last confirm settles it. Everyone who confirmed before it has moved on, so the chat is marked unread for them,
    // the same way a proposal reached them: otherwise nobody tells them it is settled.
-@@ -2002,6 +2008,37 @@ export class Store {
+@@ -2002,6 +2008,38 @@ export class Store {
        text: `${actor(this.state, a.ownerUid).displayName}'s ${a.name} ${kind === 'reads' ? 'can now read' : 'no longer reads'} this chat.` });
    }
  
@@ -294,6 +294,7 @@ index f0a3d10..143a84b 100644
 +      change('conversation.left', () => {
 +        c.memberIds = c.memberIds.filter((uid) => uid !== me);
 +        if (c.ownerUid === me) c.ownerUid = c.memberIds[0];
++        if (s.agentBlocks?.[me]) s.agentBlocks[me] = keptBy(s, me).filter((h) => h.chatId !== id); // whom I asked for in person here
 +        c.agentRequests = (c.agentRequests || []).filter((r) => !mine(r.uid)).map((r) => (r.approver === me ? { ...r, approver: c.ownerUid } : r));
 +        return { conversationId: id };
 +      });
@@ -305,10 +306,10 @@ index f0a3d10..143a84b 100644
      const type = ['direct', 'group', 'channel'].includes(input.type) ? input.type : 'group';
      const title = assertText(inLine(input.title), 'Title', 120);
 diff --git a/tests/changes.test.js b/tests/changes.test.js
-index 4f2073e..33b0acb 100644
+index b9bfae2..e64cb74 100644
 --- a/tests/changes.test.js
 +++ b/tests/changes.test.js
-@@ -444,6 +444,11 @@ test('calls reach the chat they ring in; a brief before one reaches only its own
+@@ -456,6 +456,11 @@ test('calls reach the chat they ring in; a brief before one reaches only its own
    assert.equal(store.state.messages.at(-1).privateTo, 'mia');
  });
  

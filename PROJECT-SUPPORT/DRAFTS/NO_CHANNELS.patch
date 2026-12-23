@@ -1,4 +1,4 @@
-From 2feac1f8668a92429bab4d1eae805eb51c202386 Mon Sep 17 00:00:00 2001
+From ae3e6ee4e1d1cbba72c6e36ffc29ced14b87d590 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: No channels
@@ -378,7 +378,7 @@ index be0cad3..d7ce33e 100644
    'Join': '加入', 'Join the call in progress': '加入正在进行的通话', 'Call in progress': '通话进行中',
    'In the call: {names}': '通话中：{names}', '{name} joined the call': '{name} 加入了通话', '{name} left the call': '{name} 离开了通话',
 diff --git a/src/agents.js b/src/agents.js
-index 3403c06..3813d06 100644
+index 5fbde18..0317cdb 100644
 --- a/src/agents.js
 +++ b/src/agents.js
 @@ -68,6 +68,8 @@ function integer(value, min, max, field) {
@@ -389,8 +389,8 @@ index 3403c06..3813d06 100644
 +  for (const c of state.conversations) if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0], allowDelegatedReplies: false }); delete c.subscribers; }
    // A token from before tokens could end has 30 days from now.
    for (const a of state.agents || []) if (a.hash) a.tokenMadeAt ??= new Date().toISOString();
-   if (state.agentJournal) return;
-@@ -126,7 +128,7 @@ export function actor(state, uid) {
+   // Events used to keep a copy of the message.
+@@ -128,7 +130,7 @@ export function actor(state, uid) {
  export const selfOf = (s, a) => ({ ...actor(s, a.uid), tier: tierOf(a), ...(a.mayShare ? { mayShare: a.mayShare } : {}) });
  
  export function accessible(c, a) {
@@ -399,7 +399,7 @@ index 3403c06..3813d06 100644
  }
  
  // A pasted token ends when it is not used for 30 days: a client that runs never notices, and a forgotten key stops being one.
-@@ -731,7 +733,7 @@ export async function openDirect(store, a, input) {
+@@ -729,7 +731,7 @@ export async function openDirect(store, a, input) {
    const found = sensitive(note);
    if (found) throw new HttpError(400, `The note contains ${found}; leave it out, or let your owner share it themselves`);
    // Relationships belong to people: an agent only reaches someone its owner already shares a chat with.
@@ -409,7 +409,7 @@ index 3403c06..3813d06 100644
    }
    if (keptAway(s, peer.id, a)) throw new HttpError(403, 'This person has blocked this agent');
 diff --git a/src/store.js b/src/store.js
-index 8769c60..df6caf6 100644
+index 8477841..1a67f95 100644
 --- a/src/store.js
 +++ b/src/store.js
 @@ -119,7 +119,7 @@ function makeSeed() {
@@ -498,7 +498,7 @@ index 8769c60..df6caf6 100644
      const before = c.openAgents || [];
      let after = before;
      if (Object.hasOwn(input, 'allowDelegatedReplies')) {
-@@ -2060,13 +2034,13 @@ export class Store {
+@@ -2061,13 +2035,13 @@ export class Store {
    }
  
    async createConversation(input) {
@@ -514,7 +514,7 @@ index 8769c60..df6caf6 100644
        throw new HttpError(400, 'Choose at least one member');
      }
      if (type === 'direct' && uniqueMembers.length !== 2) {
-@@ -2098,12 +2072,11 @@ export class Store {
+@@ -2099,12 +2073,11 @@ export class Store {
            .join('')
            .slice(0, 2)
            .toUpperCase(),
@@ -528,7 +528,7 @@ index 8769c60..df6caf6 100644
        };
        state.conversations.unshift(conversation);
        return conversation;
-@@ -2236,7 +2209,7 @@ export class Store {
+@@ -2237,7 +2210,7 @@ export class Store {
    // overstep. shortcut: computed from local data on request; production needs event logging and cohorts.
    metrics(now = Date.now()) {
      const s = this.state, since = now - 7 * 24 * HOUR, recent = (iso) => Date.parse(iso) >= since;
@@ -537,7 +537,7 @@ index 8769c60..df6caf6 100644
      const shared = s.messages.filter((m) => ids.has(m.conversationId) && recent(m.createdAt) && !m.privateTo && !m.negotiationId && !m.system && !m.call);
      const byAgents = shared.filter((m) => agentIds.has(m.senderId));
      const active = new Set(shared.filter((m) => !agentIds.has(m.senderId)).map((m) => m.conversationId));
-@@ -2350,9 +2323,6 @@ export class Store {
+@@ -2351,9 +2324,6 @@ export class Store {
  
    async startCall(conversationId, type, page) {
      const conversation = this.getConversation(conversationId);

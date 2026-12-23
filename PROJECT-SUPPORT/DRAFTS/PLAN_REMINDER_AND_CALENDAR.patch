@@ -1,4 +1,4 @@
-From 1f3da6176cf526f5f7059b8765c702a4f576ff8d Mon Sep 17 00:00:00 2001
+From 291f5ae475e0b34e6e0b8bc7a8746594f6bb329e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: A plan reminds an hour before, and goes into a
@@ -86,7 +86,7 @@ index 0f2214e..401333a 100644
    if (outcomeRoute && method === 'POST' && !outcomeRoute[2]) {
      return sendJson(response, 201, { outcome: await store.proposeOutcome(decodeURIComponent(outcomeRoute[1]), await readJson(request, 4096)) });
 diff --git a/src/store.js b/src/store.js
-index 143a84b..fa20241 100644
+index e3db3ae..f8a98b6 100644
 --- a/src/store.js
 +++ b/src/store.js
 @@ -1922,7 +1922,8 @@ export class Store {

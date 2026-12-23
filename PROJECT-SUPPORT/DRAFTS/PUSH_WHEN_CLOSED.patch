@@ -1,16 +1,16 @@
-From 7ae8df6c9719ea22b8dee1b25f93346b2e83a9da Mon Sep 17 00:00:00 2001
+From aa2c11be97f932fb46b8ed81614c09256a1f8bbe Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: tell a closed device that something waits
 
 ---
  package.json       |   2 +-
- public/app.js      |  32 ++++++++---
+ public/app.js      |  32 +++++++++---
  public/sw.js       |  15 ++++++
  server.js          |   9 ++++
- src/push.js        |  94 ++++++++++++++++++++++++++++++++
- tests/push.test.js | 131 +++++++++++++++++++++++++++++++++++++++++++++
- 6 files changed, 275 insertions(+), 8 deletions(-)
+ src/push.js        |  94 +++++++++++++++++++++++++++++++++
+ tests/push.test.js | 127 +++++++++++++++++++++++++++++++++++++++++++++
+ 6 files changed, 271 insertions(+), 8 deletions(-)
  create mode 100644 src/push.js
  create mode 100644 tests/push.test.js
 
@@ -259,10 +259,10 @@ index 0000000..6c2f465
 +}
 diff --git a/tests/push.test.js b/tests/push.test.js
 new file mode 100644
-index 0000000..1c7ef17
+index 0000000..32a1a8b
 --- /dev/null
 +++ b/tests/push.test.js
-@@ -0,0 +1,131 @@
+@@ -0,0 +1,127 @@
 +import assert from 'node:assert/strict';
 +import { createPublicKey, verify } from 'node:crypto';
 +import { once } from 'node:events';
@@ -271,11 +271,12 @@ index 0000000..1c7ef17
 +import { Store } from '../src/store.js';
 +
 +const PLACE = 'https://fcm.googleapis.com/fcm/send/abc';
-+async function start() {
++async function start(t) {
 +  const store = new Store({ demoReplies: false }), calls = [], answer = { status: 201 };
 +  const post = async (url, options) => { calls.push({ url, ...options }); return { ok: answer.status < 300, status: answer.status }; };
 +  const server = await createApp({ store, demo: true, push: { post, waitMs: 30 } });
 +  server.listen(0, '127.0.0.1');
++  t.after(() => { server.closeAllConnections(); server.close(); });
 +  await once(server, 'listening');
 +  const base = `http://127.0.0.1:${server.address().port}`;
 +  const cookie = (await fetch(`${base}/api/demo-login?as=mia`, { redirect: 'manual' })).headers.get('set-cookie').split(';')[0];
@@ -285,8 +286,8 @@ index 0000000..1c7ef17
 +  return { store, server, calls, answer, api, as, settle };
 +}
 +
-+test('a closed device is woken once for each chat until it is read, by an empty call signed with the server\'s key', async () => {
-+  const { store, server, calls, api, as, settle } = await start();
++test('a closed device is woken once for each chat until it is read, by an empty call signed with the server\'s key', async (t) => {
++  const { store, calls, api, as, settle } = await start(t);
 +  const { key } = await api('GET', '/api/push');
 +  assert.equal((await api('POST', '/api/push', { endpoint: PLACE })).status, 200);
 +  calls.length = 0;
@@ -296,7 +297,7 @@ index 0000000..1c7ef17
 +  assert.equal(calls.length, 1);
 +  assert.equal(calls[0].url, PLACE);
 +  assert.equal(calls[0].body, undefined);
-+  const [, t, k] = /^vapid t=(\S+), k=(\S+)$/.exec(calls[0].headers.authorization), [head, claim, signature] = t.split('.');
++  const [, token, k] = /^vapid t=(\S+), k=(\S+)$/.exec(calls[0].headers.authorization), [head, claim, signature] = token.split('.');
 +  assert.equal(k, key);
 +  const point = Buffer.from(key, 'base64url'), jwk = { kty: 'EC', crv: 'P-256', x: point.subarray(1, 33).toString('base64url'), y: point.subarray(33).toString('base64url') };
 +  assert.ok(verify('sha256', Buffer.from(`${head}.${claim}`), { key: createPublicKey({ key: jwk, format: 'jwk' }), dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url')));
@@ -312,18 +313,16 @@ index 0000000..1c7ef17
 +  await as('ava', () => store.sendMessage('chat-mia', { text: 'Again' }));
 +  await settle();
 +  assert.equal(calls.length, 2);
-+  // Read within the wait: on a computer, say. Nothing buzzes.
 +  await as('mia', () => store.updateConversation('chat-mia', { read: true }));
 +  await settle();
 +  await as('ava', () => store.sendMessage('chat-mia', { text: 'Quick' }));
 +  await as('mia', () => store.updateConversation('chat-mia', { read: true }));
 +  await settle();
 +  assert.equal(calls.length, 2);
-+  server.close();
 +});
 +
-+test('nobody is woken for a muted chat, for what they cannot see, or on a device that was let go', async () => {
-+  const { store, server, calls, answer, api, as, settle } = await start();
++test('nobody is woken for a muted chat, for what they cannot see, or on a device that was let go', async (t) => {
++  const { store, calls, answer, api, as, settle } = await start(t);
 +  await api('POST', '/api/push', { endpoint: PLACE });
 +  await as('mia', () => store.updateConversation('chat-mia', { muted: true }));
 +  await settle();
@@ -339,32 +338,31 @@ index 0000000..1c7ef17
 +  await settle();
 +  assert.equal(calls.length, 1);
 +  assert.deepEqual(store.state.push.devices, []);
-+  server.close();
 +});
 +
-+test('the server calls only the push services browsers use', async () => {
-+  const { server, api } = await start();
++test('the server calls only the push services browsers use', async (t) => {
++  const { api } = await start(t);
 +  for (const endpoint of ['http://fcm.googleapis.com/x', 'https://127.0.0.1/x', 'https://fcm.googleapis.com.evil.test/x', 'https://fcm.googleapis.com:8443/x', 'https://a@fcm.googleapis.com/x', 'https://:a@fcm.googleapis.com/x', 'https://169.254.169.254/', 'nonsense', undefined, ['https://fcm.googleapis.com/x']]) {
 +    assert.equal((await api('POST', '/api/push', { endpoint })).status, 400, String(endpoint));
 +  }
 +  assert.equal((await api('POST', '/api/push', { endpoint: 'https://web.push.apple.com/QOx' })).status, 200);
-+  server.close();
 +});
 +
-+test('each decision, piece of news and ring wakes once, whatever else waits in the chat, and quotes nothing', async () => {
-+  const { store, server, calls, api, as, settle } = await start(), line = async () => (await api('GET', '/api/notices')).notices.find((n) => n.conversationId === 'chat-mia');
++test('each decision, piece of news and ring wakes once, whatever else waits in the chat, and quotes nothing', async (t) => {
++  const { store, calls, api, as, settle } = await start(t), line = async () => (await api('GET', '/api/notices')).notices.find((n) => n.conversationId === 'chat-mia');
 +  const woken = async (run) => { calls.length = 0; const value = await run(); await settle(); return [calls.length, value]; };
 +  await as('ava', () => store.sendMessage('chat-mia', { text: 'From before' }));
 +  await api('POST', '/api/push', { endpoint: PLACE });
 +  assert.equal((await woken(() => as('mia', () => store.updateSettings({ theme: 'dark' }))))[0], 0, 'what waited before is not news');
 +  const { id: sourceId } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Dinner at Lucia?' }));
-+  const propose = (text) => as('ava', () => store.proposeOutcome('chat-mia', { kind: 'plan', text, sourceId, due: new Date(Date.now() + 9e6).toISOString() })), answer = (uid, o, action) => as(uid, () => store.respondOutcome('chat-mia', o.id, { action }));
++  const propose = (text, uid = 'ava') => as(uid, () => store.proposeOutcome('chat-mia', { kind: 'plan', text, sourceId, due: new Date(Date.now() + 9e6).toISOString() })), answer = (uid, o, action) => as(uid, () => store.respondOutcome('chat-mia', o.id, { action }));
 +  const [once, first] = await woken(() => propose('Lucia at 7')), [twice, second] = await woken(() => propose('Then a film'));
 +  assert.deepEqual([once, twice], [1, 1]);
 +  assert.equal((await line()).body, 'Waiting for you to confirm');
 +  assert.equal((await woken(() => answer('mia', first, 'confirm')))[0], 0);
 +  assert.equal((await woken(() => answer('ava', second, 'cancel')))[0], 0, 'one less to answer is not news');
-+  assert.equal((await woken(() => answer('ava', first, 'callOff')))[0], 1, 'though the chat was unread');
++  const third = await propose('Lucia at 7', 'mia');
++  assert.equal((await woken(() => answer('ava', third, 'confirm')))[0], 1, 'though the chat was unread');
 +  assert.equal((await line()).body, 'An update on what you confirmed');
 +  assert.doesNotMatch(JSON.stringify(await api('GET', '/api/notices')), /Lucia|film|before/);
 +  // A ring does not wait its few seconds, and nobody is told of the one they make themselves.
@@ -376,11 +374,10 @@ index 0000000..1c7ef17
 +  assert.match((await line()).body, /^Incoming call/);
 +  await as('mia', () => store.declineCall(call.id));
 +  assert.doesNotMatch((await line()).body, /call/);
-+  server.close();
 +});
 +
-+test('nobody hears of a chat they are not in, or lets go of another person\'s device', async () => {
-+  const { store, server, api, as } = await start();
++test('nobody hears of a chat they are not in, or lets go of another person\'s device', async (t) => {
++  const { store, api, as } = await start(t);
 +  await api('POST', '/api/push', { endpoint: PLACE });
 +  const studio = store.state.conversations.find((c) => c.id === 'chat-studio'), told = async () => (await api('GET', '/api/notices')).notices.some((n) => n.conversationId === 'chat-studio');
 +  await as('leo', () => store.sendMessage('chat-studio', { text: 'Unread when they went' }));
@@ -392,7 +389,6 @@ index 0000000..1c7ef17
 +  assert.equal(store.state.push.devices.length, 1);
 +  await api('DELETE', '/api/push', { endpoint: PLACE });
 +  assert.equal(store.state.push.devices.length, 0);
-+  server.close();
 +});
 -- 
 2.43.0
