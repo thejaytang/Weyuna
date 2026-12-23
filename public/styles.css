@@ -316,12 +316,13 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 /* A word and what it is set to: side by side, or one under the other where there is no room. */
 .cell-copy { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; min-width: 0; padding: 8px 0; line-height: 1.4; }
 .cell-copy small { color: var(--text-soft); font-size: var(--type-note); }
+.cell:has(> .text-button) .cell-copy small { flex-basis: 100%; }
 .cells-note { margin: 8px 16px 0; color: var(--text-soft); font-size: var(--type-note); }
 .cell > small { flex: 1; min-width: 0; overflow: hidden; color: var(--text-soft); font-size: var(--type-note); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .cell + .cell::before { position: absolute; top: 0; right: 0; left: 16px; content: ''; border-top: .5px solid var(--line); }
 .cell:has(> svg:first-child) + .cell:has(> svg:first-child)::before { left: 52px; } /* it starts where the words do */
-.cell:is(button, a):not(.is-act)::after { flex: none; width: 7px; height: 7px; margin: 0 3px 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
-.cell > small + ::after, .cell:has(> small)::after { margin-left: 0; }
+.cell:is(button, a):not(.is-act)::after { flex: none; width: 7px; height: 7px; margin: 0 0 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.cell:has(small)::after { margin-left: -5px; }
 .cell.is-act { justify-content: center; gap: 8px; color: var(--accent); }
 .cell.is-plain { color: var(--text); }
 .cell.is-danger { color: var(--danger); }

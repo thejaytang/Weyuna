@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { firstName, mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames } from '../public/chat-view.js';
+import { agoText, firstName, mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -30,10 +30,17 @@ test('the list of names puts the one meant first, and says what is worth knowing
   assert.deepEqual(rows('ann').map((r) => r.uid), ['ann', 'u2', 'u1', 'me/anne', 'u4/annex', 'u1/kit']);
   assert.deepEqual(rows('me/anne').map((r) => [r.uid, r.label, r.note]), [['me/anne', 'anne', '@me/anne · Your agent']]);
   assert.deepEqual(rows('bob').map((r) => r.note), ['@u4 · Offline', '@u4/annex', '@u4/cy']);
-  assert.deepEqual(rows('cy').map((r) => [r.uid, r.note]), [['u4/cy', '@u4/cy'], ['u5', '@u5 · On leave']]);
+  assert.deepEqual(rows('cy').map((r) => [r.uid, r.note]), [['u4/cy', '@u4/cy'], ['u5', '@u5 · Offline']]);
   assert.deepEqual(rows('pip', ['me/pip', 'u1/kit']).map((r) => r.note), ['@me/pip · Your agent · not connected']);
   assert.deepEqual(rows('kit', ['me/pip', 'u1/kit']).map((r) => r.note), ['@u1/kit']); // whose it is not is not told
   assert.deepEqual(mentionChoices({ memberIds: ['ann'] }, users, 'me', '').rows.map((r) => r.uid), ['ann']);
+});
+
+test('how long ago my agent looked in is said in the largest unit that fits, and in Chinese with a space after the number', () => {
+  const said = () => [0, 59, 60, 59 * 60, 3600, 47 * 3600, 90 * 86400].map((s) => agoText(new Date(1e12 - s * 1000).toISOString(), 1e12));
+  assert.deepEqual(said(), ['just now', 'just now', '1 minute ago', '59 minutes ago', '1 hour ago', '1 day ago', '90 days ago']);
+  setLanguage('zh-CN');
+  try { assert.deepEqual(said(), ['刚刚', '刚刚', '1 分钟前', '59 分钟前', '1 小时前', '1 天前', '90 天前']); } finally { setLanguage('en'); }
 });
 
 test('what a message says of who speaks, and what may be done with it', () => {

@@ -1,4 +1,4 @@
-import { escapeHtml, firstName, mentionAt, mentionChoices, mentionsIn, richText, speakerView, withNames } from './chat-view.js';
+import { agoText, escapeHtml, firstName, mentionAt, mentionChoices, mentionsIn, richText, speakerView, withNames } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -2556,12 +2556,12 @@ const choices = (key, label, options, now) => `<div class="cells" role="radiogro
 
 function renderMe() {
   const me = currentUser(), mine = ownedAgents(), box = element('me-open'), [, name, part] = location.hash.split('/');
-  const agent = mine.length > 1 ? mine.find((a) => encodeURIComponent(a.uid) === part) : mine[0], first = mine.find((a) => a.uid === app.data.delegate) ?? mine[0];
-  const row = (page, symbol, value = '') => `<a class="cell" href="#me/${page}" style="--tone: var(--tone-${symbol})" ${page === name ? 'aria-current="page"' : ''}>${icon(symbol)}${cell(t(ME_PAGES[page][0]), escapeHtml(value))}</a>`;
+  const agent = mine.length > 1 ? mine.find((a) => encodeURIComponent(a.uid) === part) : mine[0];
+  const row = (page, symbol, value = '', way = `a href="#me/${page}"`) => `<${way} class="cell" style="--tone: var(--tone-${symbol})" ${page === name ? 'aria-current="page"' : ''}>${icon(symbol)}${cell(t(ME_PAGES[page][0]), escapeHtml(value))}</${way.split(' ')[0]}>`;
   const talks = AGENT_TALKS.find(([v]) => v === (mine.length ? app.data.settings.agentTalks : 'ask'));
   draw(element('me-index'), `<h1 class="sr-only">${t('Me')}</h1>
     <a class="person" href="#me/profile" ${name === 'profile' ? 'aria-current="page"' : ''}>${avatarMarkup({ ...me, online: false })}<div><h2>${escapeHtml(me.name)}</h2>${me.bio ? `<p>${escapeHtml(me.bio)}</p>` : ''}</div></a>
-    <div class="cells">${row('agents', 'agent', first && reachable(first) ? `${agentLabel(first.uid)} ${agentState(first).toLowerCase()}` : t('Not connected'))}${row('incoming', 'incoming', t(talks[2] ?? talks[1]))}</div>
+    <div class="cells">${mine.length ? row('agents', 'agent', listNames(mine.filter(reachable).map((a) => agentLabel(a.uid))) || t('Disconnected')) : row('agents', 'agent', t('Not connected'), 'button type="button" data-connect')}${row('incoming', 'incoming', t(talks[2] ?? talks[1]))}</div>
     <div class="cells">${row('notices', 'bell', 'Notification' in window ? t(notifying() ? 'On' : 'Off') : '')}${row('look', 'globe')}</div>
     <div class="cells">${row('account', 'lock')}</div>
     ${app.demo?.some((p) => p.uid === me.id) ? `<div class="cells">${row('demo', 'smile')}</div>` : ''}`);
@@ -2579,8 +2579,7 @@ function renderMe() {
     <article>${page(agent)}</article>` : '');
   for (const v of box.querySelectorAll('input, textarea')) Object.assign(v, { checked: v.defaultChecked, value: v.defaultValue }); // what I chose or wrote is what was saved
   agentsSeen();
-  // When a connected app was last used moves with every request an agent makes, so it is not in the state the server sends on a change.
-  if (opening && name === 'agents') api('/api/agents').then(({ agents }) => { app.agentUse = agents; renderPage(); }).catch(() => {});
+  if (opening) agentsLookedIn();
 }
 
 function myProfile() {
@@ -2591,27 +2590,38 @@ function myProfile() {
     <label class="cell"><span>${t('About me')}</span><textarea name="bio" rows="1" maxlength="140">${escapeHtml(me.bio)}</textarea></label></form>`;
 }
 
-const agentState = (a) => t(!reachable(a) ? 'Not connected' : a.online ? 'Online' : 'Not online');
+// When my agents last looked in moves with every request one makes, so the server does not send it along: it is asked for while it is on screen.
+const agentsLookedIn = () => !document.hidden && location.hash.startsWith('#me/agents') && api('/api/agents').then(({ agents }) => { app.agentUse = agents; renderPage(); }).catch(() => {});
+
+// None of them sits here waiting, so none is ever "online": what counts is what acts as it, and when that last looked in.
+function agentState(a) {
+  if (a.demo) return t('A stand-in that follows a script');
+  if (!reachable(a)) return t('Disconnected');
+  const use = app.agentUse?.find((v) => v.uid === a.uid), at = [use?.tokenUsedAt, ...(use?.connections ?? []).map((c) => c.usedAt)].filter(Boolean).sort().at(-1);
+  return [...a.connections.map((c) => c.name), app.agentUse && (at ? t('looked in {ago}', { ago: agoText(at) }) : t('has not looked in yet'))].filter(Boolean).join(' · ');
+}
 
 function myAgents(a) {
   const mine = ownedAgents(), connect = (label) => `<div class="cells"><button class="cell" type="button" data-connect>${cell(t(label))}</button></div>`;
-  if (!mine.length) return `${connect('Connect my agent')}<p class="cells-note">${t('An agent is your own AI assistant. Once it is connected, it can do things for you in any chat, such as finding a time. Nothing counts until you say yes.')}</p>`;
-  if (!a) return `<div class="cells">${mine.map((v) => `<a class="cell" href="#me/agents/${encodeURIComponent(v.uid)}">${icon('agent')}${cell(escapeHtml(agentLabel(v.uid)), agentState(v))}</a>`).join('')}</div>${connect('Connect another agent')}`;
-  const uid = escapeHtml(a.uid), on = app.data.delegate === a.uid, said = agentActivity().filter((m) => m.senderId === a.uid).slice(0, 20);
-  const act = (action, label, tone = '') => `<button class="cell is-act${tone}" type="button" data-agent-action="${action}" data-agent-uid="${uid}">${t(label)}</button>`;
-  return `<div class="cells"><div class="cell">${icon('agent')}${cell(escapeHtml(agentLabel(a.uid)), agentState(a))}</div></div>
-    ${reachable(a) ? `<p class="cells-note">${escapeHtml(reachedLine(a, app.agentUse?.find((v) => v.uid === a.uid)))}</p>` : connect('Connect my agent')}
-    <div class="cells">${toggle(`data-delegate="${uid}"`, 'May answer while I am away', on)}</div>
-    <p class="cells-note">${escapeHtml(t('When Weyuna is not open and someone asks you, {name} answers first, marked AI. Anything to agree to waits for you.', { name: agentLabel(a.uid) }))}</p>
+  if (!mine.length) return connect('Connect my agent');
+  if (!a) return `<div class="cells">${mine.map((v) => `<a class="cell" href="#me/agents/${encodeURIComponent(v.uid)}">${icon('agent')}${cell(escapeHtml(agentLabel(v.uid)), escapeHtml(agentState(v)))}</a>`).join('')}</div>${connect('Connect another agent')}`;
+  const uid = escapeHtml(a.uid), name = agentLabel(a.uid), said = agentActivity().filter((m) => m.senderId === a.uid).slice(0, 20);
+  // An app can be disconnected and come back as the same agent; where a token or the demo's script acts as it, the agent itself has to go.
+  const act = (action, label, look) => `<button class="${look}" type="button" data-agent-action="${action}" data-agent-uid="${uid}">${t(label)}</button>`;
+  return `<div class="cells"><div class="cell">${icon('agent')}${cell(escapeHtml(name), escapeHtml(agentState(a)))}
+      ${reachable(a) ? act(a.connections.length ? 'disconnect' : 'revoke', 'Disconnect', 'text-button') : `<button class="text-button" type="button" data-connect>${t('Connect again')}</button>`}</div></div>
+    <div class="cells">${toggle(`data-delegate="${uid}"`, 'May answer while I am away', app.data.delegate === a.uid)}</div>
+    <p class="cells-note">${escapeHtml(t('When Weyuna is not open and someone asks you, {name} answers first, marked AI. Anything to agree to waits for you.', { name }))}</p>
+    ${a.connections.length && ['duet', 'muse'].includes(name) ? `<p class="cells-note">${t('It looks in only every few hours, so its answers take a while.')}</p>` : ''}
     <h2 class="list-section-label" id="may-share">${t('What it may say about me')}</h2>
     <div class="cells"><textarea class="cell" data-agent-share="${uid}" aria-labelledby="may-share" maxlength="300" rows="2" placeholder="${t('Such as: when I am free, but not why')}">${escapeHtml(a.mayShare)}</textarea></div>
+    <p class="cells-note">${t('It asks you before it sends a phone number, an address, a card number or a password.')}</p>
     <div class="cells"><div class="cell">${cell(t('Chats it reads'), escapeHtml(listNames(chatsRead(a.uid)) || t('None')))}</div></div>
     ${said.length ? `<h2 class="list-section-label" id="said">${t('What it wrote for me lately')}</h2><div class="cells">${said.map((m, i) => `<div class="cell said${m.createdAt > app.seenUntil ? ' is-new' : ''}" role="group" aria-labelledby="said-${i}">
       <button type="button" data-open-message="${escapeHtml(m.id)}"><span>${m.deleted ? escapeHtml(m.retractedBy ? t('Retracted by {name}', { name: t('You') }) : t('This message was deleted')) : escapeHtml(wordsOf(m))}</span>
         <small id="said-${i}">${escapeHtml([conversationView(conversationById(m.conversationId)).title, formatMoment(m.createdAt), messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' && t('While you were away')].filter(Boolean).join(' · '))}</small></button>
       ${m.deleted ? '' : `<button class="text-button" type="button" data-retract="${escapeHtml(m.id)}">${t('Take back')}</button>`}</div>`).join('')}</div>` : ''}
-    ${mine.length > 1 ? '' : connect('Connect another agent')}
-    <div class="cells">${a.connections.length ? act('disconnect', 'Disconnect') : ''}${act('revoke', 'Revoke', ' is-danger')}</div>`;
+    ${reachable(a) ? mine.length > 1 ? '' : connect('Connect another agent') : `<div class="cells">${act('revoke', 'Remove', 'cell is-act is-danger')}</div>`}`;
 }
 
 function whenAsked() {
@@ -2624,14 +2634,14 @@ function whenAsked() {
 }
 
 function myNotices() {
-  const way = app.installPrompt ? 'button type="button" data-install' : 'div';
-  return `<div class="cells">${'Notification' in window ? toggle('data-notify', 'Notifications', notifying()) : ''}${toggle('data-setting="sound"', 'Sounds', app.data.settings.sound)}</div>
-    ${standalone() ? '' : `<div class="cells"><${way} class="cell">${cell(t('Install Weyuna'))}</${way.split(' ')[0]}></div><p class="cells-note">${escapeHtml(t(installNote()))}</p>`}`;
+  return `<div class="cells">${'Notification' in window ? toggle('data-notify', 'Notifications', notifying()) : ''}${toggle('data-setting="sound"', 'Sounds', app.data.settings.sound)}</div>`;
 }
 
 function myLook() {
+  const way = app.installPrompt ? 'button type="button" data-install' : 'div', phone = ['ios', 'android'].includes(platform);
   return `<h2 class="list-section-label">${t('Language')}</h2>${choices('language', 'Language', [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']], language)}
-    <h2 class="list-section-label">${t('Look')}</h2>${choices('theme', 'Look', ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]), app.data.settings.theme)}`;
+    <h2 class="list-section-label">${t('Look')}</h2>${choices('theme', 'Look', ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]), app.data.settings.theme)}
+    ${standalone() ? '' : `<div class="cells"><${way} class="cell">${cell(t(phone ? 'Put it on my phone' : 'Put it on my computer'))}</${way.split(' ')[0]}></div><p class="cells-note">${escapeHtml(t(installNote()))}</p>`}`;
 }
 
 function myAccount() {
@@ -2640,7 +2650,7 @@ function myAccount() {
     ${key ? `<div class="cells"><a class="cell" download="weyuna-${escapeHtml(app.data.currentUserId)}.key" href="data:text/plain;charset=utf-8,${encodeURIComponent(key)}">${cell(t('Sign-in file'))}</a></div>
     <p class="cells-note">${t('It brings you back on another phone or browser. Without it this account is lost.')}</p>` : ''}
     <div class="cells"><button class="cell is-act is-plain" type="button" data-dialog-action="logout">${t('Sign out')}</button></div>
-    <p class="cells-note">${t('Agents see only the chats that let them in. Yours asks you before it sends a phone number, an address, a card number or a password. Chats are kept on the computer that runs Weyuna, without end-to-end encryption.')}</p>`;
+    <p class="cells-note">${t('Chats are kept on the computer that runs Weyuna, without end-to-end encryption.')}</p>`;
 }
 
 function myDemo() {
@@ -3247,19 +3257,6 @@ function agentActivity() {
   return app.data.messages.filter((m) => userById(m.senderId)?.ownerUid === app.data.currentUserId && !m.privateTo)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
-
-// The apps connected as one of my agents: what each calls itself, where its access went, and when it last used its connection
-// once that has been read.
-const connectedLine = (a, used = {}) => t('Connected: {list}', { list: listNames(a.connections.map((c) => {
-  const name = [c.name, c.local ? t('this device') : c.host].filter(Boolean).join(' · '), time = formatFullDate(c.since);
-  return used[c.clientId] ? t('{name} (since {time}, last used {used})', { name, time, used: formatFullDate(used[c.clientId]) }) : t('{name} (since {time})', { name, time });
-})) });
-
-// How my agent is reached and when that was last used, in one line. `use` is what /api/agents says of it, once read.
-const reachedLine = (a, use) => [
-  a.connections.length && connectedLine(a, use && Object.fromEntries(use.connections.map((c) => [c.clientId, c.usedAt]))),
-  use?.tokenEnded ? t('Token ended: not used for 30 days') : use && a.hasToken && (use.tokenUsedAt ? t('Token last used {time}', { time: formatFullDate(use.tokenUsedAt) }) : t('Token not used yet')),
-].filter(Boolean).join(' · ') || (a.hasToken ? '' : t(a.demo ? 'Scripted demo' : 'Not connected'));
 
 // What my agents did is new until their page shows it to someone who is looking.
 // shortcut: one time for all my agents, so that one's page counts for the others too; a time for each when somebody misses something.
@@ -4401,9 +4398,7 @@ function bindStaticEvents() {
       const owned = app.data.agents.find((a) => a.uid === uid), name = agentLabel(uid), first = {
         rotate: owned.hasToken ? ['New token for {name}?', 'The one it has now stops working at once.', 'Rotate token']
           : owned.demo && ['Make a token for {name}?', 'Its scripted answers stop: from then on only what you connect answers.', 'Make a token'],
-        revoke: ['Revoke {name}?', 'It leaves every chat and talk, and can no longer act for you.', 'Revoke'],
-        disconnect: ['Disconnect {name}?', 'Every app connected as it has to be connected again.', 'Disconnect'],
-      }[action];
+      }[action] ?? (reachable(owned) ? ['Disconnect {name}?', 'It can no longer see or write anything. What it wrote stays.', 'Disconnect'] : ['Remove {name}?', 'It leaves every chat. What it wrote stays.', 'Remove']);
       if (first && !sure) return ask(escapeHtml(t(first[0], { name })), [t(first[1])], t(first[2]), `data-agent-action="${action}" data-agent-uid="${escapeHtml(uid)}"`);
       return void safely(() => applyAgentAction({ uid, action }));
     }
@@ -4670,6 +4665,7 @@ async function begin(opened) {
     else backAtChat();
     followClock();
     setInterval(followClock, 30_000);
+    setInterval(agentsLookedIn, 60_000);
     sessionStorage.removeItem('weyuna.ended'); // not before: signing in by hand comes first, and loads the page again
     if (ended === 'file') showToast('That file expired. Choose it again.', 'error');
     if (invite) { taken(); acceptInvite(invite); }
