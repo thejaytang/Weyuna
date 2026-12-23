@@ -75,15 +75,18 @@ test('scene 1: three agents find a time from what Mia wrote, and nothing counts 
   }
 });
 
-test('scene 1 in other words: they are passed on as they are, and become the result once the first one did not suit', async () => {
+test('scene 1 in other words: they are passed on as they are, and once the first result did not suit the next one has them, and still says what it is about', async () => {
   const { store, as, chat, goal, waiting, s } = await demo({ chinese: true });
-  const spoke = (n) => s.messages.find((m) => m.negotiationId === chat('chat-stall').negotiations[n].id).text;
+  const spoke = (n) => s.messages.filter((m) => m.negotiationId === chat('chat-stall').negotiations.at(n).id).map((m) => m.text);
   await goal('chat-stall', 's8', '周四晚上，来我家');
-  const first = await waiting('chat-stall');
-  assert.deepEqual([spoke(0), first.text], ['米粒说：“周四晚上，来我家”。', '周三 18:00 在阿乐家试摆一次']);
-  await as('mia', () => store.respondOutcome('chat-stall', first.id, { action: 'decline' }));
-  await goal('chat-stall', 's8', '周四晚上七点，来我家');
-  assert.equal((await waiting('chat-stall', 1)).text, '周四晚上七点，来我家');
+  let last = await waiting('chat-stall');
+  assert.deepEqual([spoke(0)[0], last.text], ['米粒说：“周四晚上，来我家”。', '周三 18:00 在阿乐家试摆一次']);
+  for (const [i, [words, result, says]] of [['周四晚上七点以后行不行', '周四晚上七点以后，在阿乐家试摆一次', '阿乐也行，还是来阿乐家。'], ['周四晚上七点，来我家', '周四晚上七点，来米粒家，试摆一次', '阿乐也行。'], ['能不能来我家？', '周三 18:00，来米粒家，试摆一次', '阿乐也行。'],
+    ['周二晚上呢', '周三 18:00 在阿乐家试摆一次', '阿乐说周三六点可以，来家里也行，客厅摆得下。']].entries()) {
+    await as('mia', () => store.respondOutcome('chat-stall', last.id, { action: 'decline', text: words }));
+    last = await waiting('chat-stall', i + 1);
+    assert.deepEqual([last.text, spoke(-1).includes(`米粒说：“${words}”。`), spoke(-1).includes(says)], [result, true, true], words);
+  }
 });
 
 test('scene 2: dots thinks of a sentence for Mia alone, she sends it as hers, and Ava takes one of its two times', async () => {
@@ -108,7 +111,8 @@ test('scene 2: dots thinks of a sentence for Mia alone, she sends it as hers, an
 
 test('scene 2 the other way: dots asks Ava itself, with what Mia wrote or without, and what she says is a result for Mia first; sent, it is agreed', async () => {
   for (const [text, asks, says, result] of [
-    ['周四下午三点', '帮米粒问一下：“周四下午三点”，小雅看行吗？', '行呀', '周四下午三点'],
+    ['周四下午三点', '帮米粒问一下：周四下午三点，行吗？', '行呀', '周四下午三点，看贴纸'],
+    ['问问小雅周四下午来我家行不行？', '帮米粒问一下：周四下午来米粒家，行吗？', '行呀', '周四下午来米粒家，看贴纸'],
     ['', '帮米粒问一下：小雅什么时候方便？', '周五上午可以', '小雅说“周五上午可以”（关于“想当面给你看 半小时就行 这周哪天有空？”）'],
   ]) {
     const { store, as, said, until, goal, first } = await demo({ chinese: true }), before = said('chat-ava').length;
@@ -124,8 +128,8 @@ test('wanted otherwise by Mia, dots asks Ava once more in her words; and by Ava,
   const { store, as, chat, said, goal, first } = await demo({ chinese: true }), respond = (who, o, body) => as(who, () => store.respondOutcome('chat-ava', o.id, body));
   await goal('chat-ava', 'a5', '周四下午三点');
   await respond('mia', await first('chat-ava'), { action: 'decline', text: '周四下午四点' });
-  const about = '（关于“想当面给你看 半小时就行 这周哪天有空？”）', second = await first('chat-ava', '周四下午四点');
-  assert.deepEqual([said('chat-ava').at(-2), chat('chat-ava').outcomes.length], [['mia/dots', '帮米粒问一下：“周四下午四点”，小雅看行吗？'], 1]);
+  const about = '（关于“想当面给你看 半小时就行 这周哪天有空？”）', second = await first('chat-ava', '周四下午四点，看贴纸');
+  assert.deepEqual([said('chat-ava').at(-2), chat('chat-ava').outcomes.length], [['mia/dots', '帮米粒问一下：周四下午四点，行吗？'], 1]);
   // Someone who plays Ava says no before the script says yes for her.
   await respond('mia', second, { action: 'confirm' });
   await respond('ava', second, { action: 'decline', text: '周六行吗' });
