@@ -1,4 +1,4 @@
-# Goals: the owner's three decisions of 23 December, afternoon, and what follows
+# Goals: the owner's decisions of 23 December, afternoon, and what follows
 
 This wins over [CARD_AND_CHAT.md](../docs/CARD_AND_CHAT.md), [PRODUCT_PLAN.md](../docs/PRODUCT_PLAN.md) and [DESIGN.md](../docs/DESIGN.md) wherever they differ, until those are brought in line; then this page goes.
 
@@ -7,6 +7,8 @@ The owner, looking at the app:
 1. "我觉得目前群聊有一个很大的问题，就是信息的层级过于分散了。首先，人物的agent应该是与人物绑定的关系。它需要以该人物账号进行发言，然后如果是某个agent操作的，就需要标注出来是哪一个。其次，是不是人物需要保留他们自己的头像会比较合适。最后，目前层级能否学习一下最佳实践，我看得乱七八糟的"
 2. "目前的产品，'交给dots'出现的频率太多了。能否改成功能区输入框那里，唤醒自己的某个agent来执行一个'goal'，然后他们才开始工作"
 3. "设置功能区页很乱，我觉得应该站在用户——人的视角，把相同方向的功能放在一起，比如自己的agent如何对外交互，别人的agent找我时我/以及我的agent如何回应"
+
+4. "你为什么做得一股飞书的味道，好像在工作一样，我希望更像微信一点，轻量就可以" (why does it taste of Feishu, as if at work; I want it more like WeChat, light is enough). **Section 8. It decides wherever something could be done in two ways.**
 
 ## 1. In four sentences
 
@@ -19,14 +21,14 @@ An agent starts for nothing else, except for what its person switched on beforeh
 
 ## 2. Who wrote it
 
-- Data as today: `senderId: "leo/muse"`. Shown: Leo's face, "Leo", and the mark **由 muse 代发 / via muse** beside the name. My own agent's words stand on the right, like mine, with the mark above them.
+- Data as today: `senderId: "leo/muse"`. Shown: Leo's face, "Leo", and the mark **AI 代发 · muse / Sent by AI · muse** beside the name. My own agent's words stand on the right, like mine, with the mark above them.
 - The mark is never left out: chat, chat list, quote, search, forward, notification, copied text, screen reader.
 - A group's header line changes when the writer changes, also between a person and their agent.
 - What an agent does is told as its person's doing: "Leo 在问你", "Leo 同意了". Only a person says yes.
 
 ## 3. The message box
 
-Normal: [attach] [message…] [agent] [mic or send]. The agent button is quiet: no badge, no hint, no colour.
+Normal, as in WeChat: [mic] [message…] [agent] [+], and [+] becomes 发送 / Send once there is text. The agent button is quiet: no badge, no hint, no colour. [+] opens a panel of large plain icons: 照片 · 文件 · 语音通话 · 视频通话 · 约一下 (what one agrees on by hand, without an agent).
 
 After a tap on it the box asks for a goal. Its edge is dashed, as for everything only I see.
 
@@ -70,8 +72,8 @@ Title: the goal, later the result. One line. At most two buttons. A fold where a
 | Working | dots 在办。*then* 问了 Ava，等 Ava 回复。*or* 在和 Leo（muse）商量。[停下] | nothing; they see its messages |
 | It needs a word from me | dots 问你：… [回答] | nothing |
 | Someone is missing | 还差 Sora。[停下] | |
-| Waiting for a yes | 等你点头。Leo 同意了。[不合适] [同意] | the same card |
-| Agreed | 说好了，三个人都同意了。[取消约定] [发到群里] | the same card |
+| Waiting for a yes | 等你点头。Leo 同意了。[不合适] [可以] | the same card |
+| Agreed | 说好了。[取消约定] [发到群里] | the same card |
 | Not agreed | 没谈成，没找到大家都合适的办法。[再试一次] | only if they had been asked for a yes |
 | Nobody home (two minutes) | dots 不在线，它所在的电脑可能关了或休眠了。[停下] [等它上线] | nothing |
 | Done, only for me | the answer itself; a draft has [用这段] | nothing |
@@ -85,3 +87,23 @@ Title: the goal, later the result. One line. At most two buttons. A fold where a
 5. **隐私与账号 / Privacy and account:** read receipts, sign-in file, sign out.
 
 One page, plain words, a line of explanation only where a choice cannot be understood without it.
+
+## 8. Light, like WeChat
+
+The test: show someone a screen for two seconds. Do they say "a chat with friends" or "something for work"? Today it is the second, and here is why.
+
+| Office, today | Light, from now on |
+|---|---|
+| The demo's people talk about releases, keyboard tests, a prototype, a meeting room | Friends: a ski weekend, hot pot on Friday, a birthday, a stall they set up together. In Chinese they have nicknames, not Leo Martin. No channel, no work group |
+| An approval form in the chat: 计划 · 等你确认 · 拒绝 / 确认; 任务 · 负责人 · 截止 | One kind of thing: something we agree on. It looks like WeChat's 聊天记录 card: a bubble in its writer's column with a short title, two grey lines of what was said, a hairline, and under it one caption or two plain words to tap: 不合适 │ 可以. No box around boxes, no filled buttons, no label for a kind, no ring with arcs. A tap opens the rest |
+| Indigo, and letters in circles | A fresh green of our own for what is mine and what I can tap; my bubble light green with dark text, everybody else's white, on a light grey page. Photos in rounded squares; a group's picture is made of its members' faces. Unread is a red dot with a number on the corner of the picture |
+| Semi-bold names, large bold titles, a search field with Ctrl K | Regular weight almost everywhere; a small title in the middle; hairlines; more air |
+| A chat's head with picture, name, members, call, video, search, menu, and a second line about who can read | 周末滑雪(4) in the middle, back on the left, ··· on the right. Beside the name a small sign when an agent can read here; the rest is behind ···: members as faces, search, who can read, what we agreed, mute, pin |
+| Time and ticks in every bubble, 新消息 across the page, 离线, 正在输入, 已读 | The time stands alone in the middle, after a pause. No ticks and no "read" at all: a sending mark while it is on its way, a red sign when it failed. Nobody is shown as offline |
+| Tools appear over a message under the pointer | Press and hold, or right-click. (One small ··· for the keyboard and for whoever does not know.) |
+| @handles in Contacts, an explanation under every setting | A face and a name. Rows with a word and an arrow |
+| 确认, 拒绝, 已达成, 提议, 任务, 交给, 成员 | Words friends use: 可以, 不合适, 说好了, 等你点头. "Agent" stays, it is the owner's word |
+
+Below, three tabs as the owner chose them: 聊天, 通讯录, and the third is 我 in place of 设置, my own page with my face, my agent, then the settings. (Agreed as the second tab is off the table: WeChat has Contacts there, and what we agreed lives behind ···.)
+
+Ours stays ours: we take WeChat's habits, which everyone knows, not its icons, its green or its sounds. What is private stays dashed. Contrast, 44 px for a finger, keyboard and screen reader hold as before.
