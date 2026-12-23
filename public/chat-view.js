@@ -40,6 +40,9 @@ export function mentionAt(value, caret) {
 const MENTIONED = new RegExp(`${ADDRESS}|${AT}(${UID})`, 'gi');
 export const withNames = (text, mentions = [], nameOf) => text.replace(MENTIONED, (all, uid) => (mentions.includes(uid) ? `@${nameOf(uid)}` : all));
 
+// A name without the remark in brackets at its end, as a made-up friend's has one.
+export const bareName = (name) => name.replace(/\s*[(（][^()（）]*[)）]$/, '');
+
 // Where a name ends: words of these scripts follow it without a space. After any other name a letter or a digit means a longer one.
 const UNSPACED = '[\\p{sc=Han}\\p{sc=Hira}\\p{sc=Kana}\\p{sc=Hang}\\p{sc=Thai}\\p{sc=Laoo}\\p{sc=Khmr}\\p{sc=Mymr}]';
 const NAME_ENDS = `(?!(?!${UNSPACED})[\\p{L}\\p{M}\\p{N}_@]|[/-](?!${UNSPACED})[\\p{L}\\p{N}]|\\.[a-z0-9])`;
@@ -53,8 +56,8 @@ export function mentionsIn(text, who) {
     const names = uid?.includes('/') ? [name] : [name, firstName(name)];
     for (const k of new Set(names.map(key))) keys.set(k, keys.has(k) && keys.get(k) !== uid ? null : uid);
   }
-  for (const [uid, name] of who) { // what stands before a remark in brackets, where nobody is called that
-    const k = key(name.replace(/\s*[(（][^()（）]*[)）]$/, ''));
+  for (const [uid, name] of who) { // where nobody else is called that
+    const k = key(bareName(name));
     if (k && !keys.has(k)) keys.set(k, uid);
   }
   for (const [uid] of who) if (uid) keys.set(uid, uid);

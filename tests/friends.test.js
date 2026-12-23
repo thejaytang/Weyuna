@@ -35,7 +35,7 @@ test('begun with --friends a server has them after every start, in the language 
   t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const open = async (options) => {
     const server = await createApp({ dataFile, demoReplies: false, publicUrl: 'https://weyuna.example', ...options });
-    t.after(() => server.closeAllConnections());
+    t.after(() => { server.close(); server.closeAllConnections(); });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const at = `http://127.0.0.1:${server.address().port}`;
@@ -45,9 +45,9 @@ test('begun with --friends a server has them after every start, in the language 
       cookie = r.headers.get('set-cookie')?.split(';')[0] ?? cookie;
       return r.json();
     };
-    return { server, api };
+    return { server, api, at };
   };
-  let { server, api } = await open({ friends: true });
+  let { server, api, at } = await open({ friends: true });
   assert.deepEqual(Object.keys(server.loginKeys), ['mia']);
   assert.equal((await api('/demo')).people, null); // nobody is signed in without a key
   assert.equal((await api('/bootstrap')).error, 'Human sign-in required');
@@ -63,11 +63,16 @@ test('begun with --friends a server has them after every start, in the language 
   await new Promise((done) => server.close(done));
 
   // Started again, also without the option, and signed in on an English device: they go on where they were.
-  ({ server, api } = await open({ loginKeys: { ava: 'a'.repeat(43), mia: 'm'.repeat(43) } }));
+  ({ server, api, at } = await open({ loginKeys: { ava: 'a'.repeat(43), mia: 'm'.repeat(43) } }));
   assert.deepEqual(Object.keys(server.loginKeys), ['mia']);
   await api('/login', { key: 'm'.repeat(43), language: 'en', offset: 0 });
   const later = await api('/bootstrap');
   assert.deepEqual([title(later), later.messages.some((m) => m.text === '明天见'), server.store.state.friends.offset], ['摆摊小分队', true, SHANGHAI]);
+  // Whoever opens a link and is not signed in reads at the door who is made up; so does everybody from then on.
+  const { token } = await api('/invites', { conversationId: 'chat-stall' }), door = async (link) => (await fetch(`${at}/api/invites/${link}`)).json();
+  assert.deepEqual([(await door('no-such-link')).error, server.store.state.friends.marked], ['This invite link has expired or does not exist', undefined]);
+  assert.deepEqual((await door(token)).chat.readers, ['阿乐（编的）', '苏苏（编的）']);
+  assert.deepEqual((await api('/bootstrap')).users.map((u) => u.name), ['米粒', '阿乐（编的）', '苏苏（编的）', '小雅（编的）', '娜娜（编的）', '方舟（编的）']);
   await new Promise((done) => server.close(done));
 
   await assert.rejects(createApp({ dataFile, demo: true }), /do not combine it with --friends/);
@@ -138,20 +143,20 @@ test('once a day, at an hour of the day that nobody announces, one of them start
   const clock = (iso) => new Date(Date.parse(iso) - SHANGHAI * MINUTE), today = Math.floor(clock(new Date().toISOString()) / DAY), started = () => s.messages.filter((m) => m.clientMessageId?.startsWith('demo:day:'));
   const first = clock(s.friends.next);
   assert.ok(Math.floor(first / DAY) === today + 1 && first.getUTCHours() >= 10 && first.getUTCHours() < 21);
-  await store.daily();
+  await store.script.daily();
   assert.equal(started().length, 0);
   // A Monday at noon in Shanghai. What is due at night waits for ten in the morning.
   const monday = Date.parse('2027-01-04T12:00+08:00');
   s.friends.next = new Date(monday - DAY / 2).toISOString();
-  await store.daily(monday - 4 * 60 * MINUTE);
+  await store.script.daily(monday - 4 * 60 * MINUTE);
   assert.equal(started().length, 0);
-  await store.daily(monday);
+  await store.script.daily(monday);
   assert.deepEqual(started().map((m) => [m.conversationId, m.senderId, m.text]), [['chat-stall', 'sora', '桌子和灯谁去借？']]);
   await until('another adds a line', () => lastOf('chat-stall', 'ava') === '得有车吧 我骑车的');
-  await store.daily(monday + 60 * MINUTE);
+  await store.script.daily(monday + 60 * MINUTE);
   assert.equal(started().length, 1);
   // Nothing new before Mia has read it.
-  await store.daily(monday + DAY + 9.5 * 60 * MINUTE);
+  await store.script.daily(monday + DAY + 9.5 * 60 * MINUTE);
   assert.deepEqual([started().length, clock(s.friends.next).getUTCDate()], [1, 6]);
   // Whoever wrote last answers her with what they have to say about it, once, and then as to anything.
   await as('mia', () => store.sendMessage('chat-stall', { text: '小雅你能去吗？', clientMessageId: 'y1' }));
@@ -163,18 +168,19 @@ test('once a day, at an hour of the day that nobody announces, one of them start
   // Every day another, until all have been told: on a Saturday nothing about the stall, which is that day.
   for (let i = 2; i < 12; i++) {
     for (const id of ['chat-stall', 'chat-ski']) await as('mia', () => store.updateConversation(id, { read: true }));
-    await store.daily(monday + i * DAY + 9 * 60 * MINUTE);
+    await store.script.daily(monday + i * DAY + 9 * 60 * MINUTE);
   }
   assert.deepEqual(s.friends.told, ['tables', 'sticker', 'meet', 'price', 'drive', 'start', 'food']);
   assert.deepEqual(started().map((m) => m.text).slice(1, 3), ['贴纸印哪一版？', '周六前要不要先碰一次？']);
   assert.equal(said('chat-nina').length, 4);
 });
 
-test('once somebody real is there, the made-up friends carry it in their names, and nobody else does', async () => {
+test('from when somebody real is at the door, the made-up friends carry it in their names, and nobody else does', async () => {
   for (const [language, leo, him] of [['zh-CN', '阿乐', '阿乐（编的）'], ['en', 'Leo', 'Leo\u00a0(made\u00a0up)']]) {
     const { store, s, as } = await friends(language), names = () => s.users.map((u) => u.name);
     const link = await as('mia', () => store.createInvite('chat-stall'));
     assert.ok(names().every((v) => !v.includes('（') && !v.includes('(')));
+    assert.deepEqual(store.inviteInfo(link.token).chat.readers, language === 'en' ? ['Leo', 'Sora'] : ['阿乐', '苏苏']);
     const { uid } = await store.acceptInvite(link.token, null, leo);
     assert.deepEqual([s.users.find((u) => u.id === 'leo').name, s.users.find((u) => u.id === uid).name, s.users.find((u) => u.id === 'mia').name], [him, leo, language === 'en' ? 'Mia' : '米粒']);
     assert.equal(names().filter((v) => /编的|made/.test(v)).length, 5);
