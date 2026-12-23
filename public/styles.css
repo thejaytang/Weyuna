@@ -163,7 +163,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .switch-control input:checked + .switch::after { transform: translateX(18px); }
 .switch-control input:focus-visible + .switch { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* ---- Faces and the ring ---- */
+/* ---- Faces ---- */
 
 :is(.avatar, .message-author-avatar, .profile-button, .call-avatar) {
   --face: var(--avatar-color, #6877df);
@@ -467,7 +467,8 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .slip-open { display: grid; width: 100%; padding: 10px 12px 0; color: inherit; text-align: left; border: 0; background: none; }
 .slip-title { display: -webkit-box; margin-bottom: 4px; overflow: hidden; font-size: var(--type-body); line-height: 1.38; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .slip-open small { overflow: hidden; color: var(--text-soft); font-size: calc(13 * var(--px)); line-height: 1.46; text-overflow: ellipsis; white-space: nowrap; }
-.slip-row { overflow: hidden; font-size: var(--type-note); line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+/* A list is what one says yes to: a long row goes on in a second line, set in from the rows around it. */
+.slip-row { display: -webkit-box; padding-left: 1em; overflow: hidden; font-size: var(--type-note); line-height: 1.5; text-indent: -1em; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .slip-state { margin-top: 6px; padding: 6px 0 8px; color: var(--text-soft); font-size: var(--type-small); line-height: 1.4; border-top: .5px solid var(--line); overflow-wrap: anywhere; text-wrap: pretty; }
 .slip-words { display: flex; flex-wrap: wrap; margin: -4px 12px 0; overflow: hidden; } /* one below the other where the two do not fit on one line, and the hairline between them is then outside */
 .slip-words :is(button, a) { position: relative; flex: 1; min-width: fit-content; min-height: 44px; padding: 0 4px; color: inherit; font-size: var(--type-body); word-break: keep-all; overflow-wrap: break-word; border: 0; background: none; }
