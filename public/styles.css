@@ -647,9 +647,9 @@ button.read-ticks { cursor: pointer; }
 /* A choice reads as its value; the small arrow says there are others. A long one goes under its name. */
 .setting-row:has(select) { position: relative; flex-wrap: wrap; justify-content: flex-end; row-gap: 0; }
 .setting-row:has(select) .setting-copy { flex-basis: 150px; }
-.setting-row select { appearance: none; max-width: 100%; height: 38px; padding: 0 20px 0 8px; overflow: hidden; color: var(--text-soft); text-align: right; text-align-last: right; text-overflow: ellipsis; border: 0; border-radius: var(--radius-s); background: none; field-sizing: content; cursor: pointer; }
-.setting-row:has(select)::after { position: absolute; right: 4px; bottom: 23px; width: 6px; height: 6px; content: ''; border: solid var(--text-faint); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); pointer-events: none; }
-.settings-section { margin-top: 20px; }
+.setting-row select { appearance: none; max-width: 100%; height: 36px; padding: 0 20px 0 8px; overflow: hidden; color: var(--text-soft); text-align: right; text-align-last: right; text-overflow: ellipsis; border: 0; border-radius: var(--radius-s); background: none; field-sizing: content; cursor: pointer; }
+.setting-row:has(select)::after { position: absolute; right: 4px; bottom: 22px; width: 6px; height: 6px; content: ''; border: solid var(--text-faint); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); pointer-events: none; }
+.settings-section, .settings-section + .dialog-actions { margin-top: 16px; } /* with this all of it stands on a phone's screen without scrolling */
 .settings-section h3 { margin: 0 0 4px; }
 .settings-note { margin: 12px 0 0; color: var(--text-soft); font-size: var(--type-note); }
 .settings-profile-card { display: flex; align-items: center; gap: 14px; margin: 16px 0 12px; }
