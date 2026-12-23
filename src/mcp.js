@@ -128,7 +128,7 @@ function authorizeRequest(store, query, origin) {
     for (const [k, v] of Object.entries({ ...params, state: p.get('state'), iss: origin })) if (v != null) u.searchParams.set(k, v);
     return u.href;
   };
-  const challenge = p.get('code_challenge') || '';
+  const challenge = p.get('code_challenge');
   const error = p.get('response_type') !== 'code' ? back({ error: 'unsupported_response_type' })
     : p.get('code_challenge_method') !== 'S256' || !/^[\w.~-]{43,128}$/.test(challenge) ? back({ error: 'invalid_request', error_description: 'PKCE with S256 is required' })
     : otherResource(p, origin) ? back({ error: 'invalid_target', error_description: `resource must be ${origin}/mcp` })
@@ -313,8 +313,7 @@ const TOOLS = [
       cites: { type: 'array', items: { type: 'string' }, description: 'IDs of shared messages your note relies on' }, negotiationId: talkId,
       clientMessageId: { type: 'string', description: 'Reuse to make a retry safe' } }, ['chatId', 'text']),
     run(store, a, args) {
-      const c = args.negotiationId != null ? store.state.conversations.find((v) => v.id === args.chatId) : chat(store, a, args);
-      const { chatId: _, ...input } = args;
+      const { chatId, ...input } = args, c = store.state.conversations.find((v) => v.id === chatId); // agentSend says who may write there
       return agentSend(store, a, c, { clientMessageId: `mcp:${randomUUID()}`, ...input });
     } },
   { name: 'read_outcomes', tier: 'reply', annotations: read, description: 'Decisions, plans and tasks proposed or agreed in a chat that is open to you. Use it to answer "is this done?" and "who confirmed, and when?" (confirmedAt). The result of a talk is also on read_negotiation, which works without the chat.',
@@ -430,7 +429,7 @@ export async function handleMcp(store, a, m, origin, headers = {}) {
         return fail(m.id, -32602, above ? `Unknown tool at tier ${tierOf(a)}: ${above.name} needs tier ${above.tier}, which only your owner can set, in Settings > My agents`
           : `Unknown tool: ${plain(m.params?.name)}`);
       }
-      if (!args || typeof args !== 'object' || Array.isArray(args)) return fail(m.id, -32602, 'arguments must be an object');
+      if (typeof args !== 'object' || Array.isArray(args)) return fail(m.id, -32602, 'arguments must be an object');
       // A name the tool does not know is refused, not skipped: "isPrivate: true" meant a note for the owner, and the chat read it.
       const known = Object.keys(tool.inputSchema.properties), unknown = Object.keys(args).find((k) => !known.includes(k));
       if (unknown) return ok({ content: [{ type: 'text', text: `${tool.name} has no argument ${plain(unknown)}. It takes: ${known.join(', ') || 'none'}. Nothing was done` }], isError: true });

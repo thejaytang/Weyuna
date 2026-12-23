@@ -389,6 +389,7 @@
 | 356 | The unit tests refuse a Chinese string written twice: the second hides the first without a word. The **Leave group** draft had one, so its line in the chat read wrong. |
 | 357 | (drafts only) An app that lost the answer to a renewal asks again and gets the same answer, instead of a minute in which two lines of tokens could live side by side; sign-in files that outlast a restart. Every open row with a recommendation to build now has a draft. |
 | 358 | The agent rules (`src/agents.js`) were broken on purpose, one condition at a time, about 890 ways. Fifteen new tests hold what no test had noticed: a refresh token never signs an agent in, an agent that left a chat gets nothing said there before, a reader far behind gets batches of 100 and a `410`. Eight conditions that made no difference are gone, and the agent journal no longer keeps copies of messages. |
+| 359 | The same for signing in and for who is told of a change (`src/mcp.js`, `src/changes.js`). Seven more tests: a code that is a minute old, was made for another app or comes back with another address is refused; an access token renews nothing; a private note on a talk tells nobody else that there is one. Four conditions that made no difference are gone. |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.

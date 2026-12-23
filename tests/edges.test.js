@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { accessible, agentSend, authenticate, concludeNegotiation, digest, history, inviteWithRequest, manageAgent, openDirect, participants, recordChange, sync, turnIn, validateMentions } from '../src/agents.js';
-import { connectionsOf } from '../src/mcp.js';
+import { connectionsOf, decide, handleMcp, lastUse, register, token } from '../src/mcp.js';
 import { Store } from '../src/store.js';
 
 // Rules found by breaking the server one condition at a time: with any of these gone, no other test noticed.
@@ -24,16 +25,16 @@ const DAY = 86_400_000, ago = (ms) => new Date(Date.now() - ms).toISOString();
 
 test('only a live access token of a connected app signs an agent in: not its refresh token, nor one that has run out', async () => {
   const { store, s, agent, key } = await world();
-  const token = (c) => c.repeat(43), grant = (c, kind, ms) => ({ kind, hash: digest(token(c)), agentUid: 'mia/dots', clientId: 'app', grantedAt: ago(0), expiresAt: new Date(Date.now() + ms).toISOString() });
+  const secret = (c) => c.repeat(43), grant = (c, kind, ms) => ({ kind, hash: digest(secret(c)), agentUid: 'mia/dots', clientId: 'app', grantedAt: ago(0), expiresAt: new Date(Date.now() + ms).toISOString() });
   s.oauth = { clients: [{ client_id: 'app', client_name: 'App', redirect_uris: ['http://127.0.0.1/cb'] }], tokens: [grant('a', 'access', DAY), grant('r', 'refresh', DAY), grant('o', 'access', -1)] };
-  assert.equal(authenticate(store, `Bearer ${token('a')}`).uid, 'mia/dots');
-  for (const c of ['r', 'o']) assert.throws(() => authenticate(store, `Bearer ${token(c)}`), refused(401), c);
+  assert.equal(authenticate(store, `Bearer ${secret('a')}`).uid, 'mia/dots');
+  for (const c of ['r', 'o']) assert.throws(() => authenticate(store, `Bearer ${secret(c)}`), refused(401), c);
   // The app's use is noted on its connection, not on the token the owner once pasted elsewhere; and that one's end does not
   // end the connection.
   await key('mia/dots');
   Object.assign(agent('mia/dots'), { tokenMadeAt: ago(40 * DAY), tokenUsedAt: ago(35 * DAY) });
   const used = agent('mia/dots').tokenUsedAt;
-  assert.equal(authenticate(store, `Bearer ${token('a')}`).uid, 'mia/dots');
+  assert.equal(authenticate(store, `Bearer ${secret('a')}`).uid, 'mia/dots');
   assert.deepEqual([agent('mia/dots').tokenUsedAt, !!s.oauth.tokens[0].usedAt, connectionsOf(s, 'mia/dots').length], [used, true, 1]);
 });
 
@@ -266,4 +267,111 @@ test('an agent asks into a direct chat once, with a short note, and never someon
   // A link's request is some words, at most 500 characters.
   for (const text of ['', '  ', 'x'.repeat(501), 7, undefined]) await assert.rejects(inviteWithRequest(store, duvet, { text }), refused(400), String(text).slice(0, 9));
   assert.ok(await inviteWithRequest(store, duvet, { text: 'x'.repeat(500) }));
+});
+
+const ORIGIN = 'http://127.0.0.1:4173', VERIFIER = 'v'.repeat(43), CALLBACK = 'https://app.example/cb';
+// Mia connects an app to dots. `code` is a fresh one each time; `exchange` and `renew` answer as /oauth/token does.
+async function connector() {
+  const w = await world(), { store, as } = w;
+  const app = (extra = {}) => register(store, { redirect_uris: [CALLBACK], client_name: 'App', ...extra });
+  const query = (client, extra = {}) => new URLSearchParams(Object.entries({ response_type: 'code', client_id: client.client_id, redirect_uri: CALLBACK, state: 's1', code_challenge_method: 'S256',
+    code_challenge: createHash('sha256').update(VERIFIER).digest('base64url'), ...extra }).filter(([, v]) => v != null)).toString();
+  const approve = async (client, extra) => new URL((await as('mia', () => decide(store, 'mia', { query: query(client, extra), approve: true, agentUid: 'mia/dots' }, ORIGIN))).redirect).searchParams;
+  const ask = (client, fields, basic) => token(store, new URLSearchParams({ client_id: client.client_id, ...fields }), basic, ORIGIN);
+  const exchange = async (client, extra = {}) => ask(client, { grant_type: 'authorization_code', code: (await approve(client)).get('code'), code_verifier: VERIFIER, ...extra });
+  return { ...w, app, approve, ask, exchange, renew: (client, refresh_token) => ask(client, { grant_type: 'refresh_token', refresh_token }) };
+}
+
+test('a code is good for a minute, for the app and the address it was made for, and only with the secret the app started with', async (t) => {
+  const { store, app, approve, ask, exchange } = await connector(), client = await app(), other = await app();
+  await assert.rejects(exchange(client, { code_verifier: 'w'.repeat(43) }), refused(400));
+  await assert.rejects(exchange(client, { redirect_uri: 'https://app.example/other' }), refused(400));
+  assert.ok((await exchange(client, { redirect_uri: CALLBACK })).access_token);
+  await assert.rejects(ask(other, { grant_type: 'authorization_code', code: (await approve(client)).get('code'), code_verifier: VERIFIER }), refused(400));
+  const late = (await approve(client)).get('code');
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 61_000 });
+  await assert.rejects(ask(client, { grant_type: 'authorization_code', code: late, code_verifier: VERIFIER }), refused(400));
+  // One nobody came for is not kept.
+  await approve(client);
+  t.mock.timers.setTime(Date.now() + 61_000);
+  await approve(client);
+  assert.equal(store.oauthCodes.size, 1);
+});
+
+test('an app must prove itself with S256, gets its state back as it sent it, and its secret is asked for if it has one', async () => {
+  const { app, approve, ask, exchange } = await connector(), client = await app();
+  assert.equal((await approve(client, { code_challenge_method: 'plain' })).get('error'), 'invalid_request');
+  assert.equal((await approve(client, { code_challenge: 'short' })).get('error'), 'invalid_request');
+  assert.deepEqual([(await approve(client)).get('state'), (await approve(client, { state: null })).has('state')], ['s1', false]);
+  const secretive = await app({ token_endpoint_auth_method: 'client_secret_post' });
+  assert.deepEqual([!!secretive.client_secret, 'client_secret' in client], [true, false]);
+  for (const client_secret of ['', 'wrong']) await assert.rejects(exchange(secretive, { client_secret }), refused(401));
+  await assert.rejects(ask(secretive, { grant_type: 'authorization_code' }), refused(401));
+  assert.ok((await exchange(secretive, { client_secret: secretive.client_secret })).access_token);
+});
+
+test('only its live refresh token renews a connection, never of a revoked agent, and what has run out is not kept', async (t) => {
+  const { store, s, app, agent, exchange, renew } = await connector(), client = await app(), first = await exchange(client);
+  await assert.rejects(renew(client, first.access_token), refused(400));
+  const second = await renew(client, first.refresh_token);
+  agent('mia/dots').revoked = true;
+  await assert.rejects(renew(client, second.refresh_token), refused(400));
+  agent('mia/dots').revoked = false;
+  assert.equal(connectionsOf(s, 'mia/dots').length, 1);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 31 * DAY });
+  assert.equal(connectionsOf(s, 'mia/dots').length, 0);
+  await assert.rejects(renew(client, second.refresh_token), refused(400));
+  await exchange(client);
+  assert.equal(s.oauth.tokens.length, 2);
+});
+
+test('an app names one to five addresses on https or this device; past 200 apps the oldest nobody connected goes', async () => {
+  const { store, s, app, exchange } = await connector(), at = (n) => Array.from({ length: n }, (_, i) => `https://app.example/${i}`);
+  for (const redirect_uris of [[], at(6), CALLBACK, [[CALLBACK]], ['ftp://localhost/cb'], ['http://app.example/cb'], [`${CALLBACK}#x`], [CALLBACK, 'x']]) await assert.rejects(app({ redirect_uris }), refused(400), JSON.stringify(redirect_uris));
+  await app({ redirect_uris: at(5) });
+  const kept = await app({ client_name: 'Connected' });
+  await exchange(kept);
+  s.oauth.clients.unshift(s.oauth.clients.pop()); // the oldest of all
+  while (s.oauth.clients.length < 200) s.oauth.clients.push({ client_id: `c${s.oauth.clients.length}`, client_name: 'Idle', redirect_uris: [CALLBACK] });
+  const [, idle] = s.oauth.clients;
+  await app();
+  assert.deepEqual([s.oauth.clients.length, s.oauth.clients.includes(idle), s.oauth.clients[0].client_name], [200, false, 'Connected']);
+  assert.equal(store.registrations.length, 3);
+});
+
+test('My agents says when each app was last used, not when another was', async (t) => {
+  const { store, s, app, exchange } = await connector(), [one, two] = [await app({ client_name: 'One' }), await app({ client_name: 'Two' })];
+  await exchange(one);
+  const { access_token: access } = await exchange(two);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 60_000 });
+  authenticate(store, `Bearer ${access}`);
+  const used = Object.fromEntries(lastUse(s, 'mia').find((v) => v.uid === 'mia/dots').connections.map((v) => [v.clientId, Date.parse(v.usedAt)]));
+  assert.equal(used[two.client_id], Date.now());
+  assert.ok(used[one.client_id] <= Date.now() - 59_000);
+  assert.ok(lastUse(s, 'mia').find((v) => v.uid === 'mia/duvet').connections.length === 0);
+});
+
+test('a message that is no request gets no answer, a broken one says so, and a tool takes an object of what it knows', async () => {
+  const { store, agent } = await world(), dots = agent('mia/dots'), send = (m) => handleMcp(store, dots, m, ORIGIN);
+  for (const m of [{ jsonrpc: '2.0', id: 1, result: {} }, { jsonrpc: '2.0', id: 1, error: { code: 1 } }, { jsonrpc: '2.0', method: 'notifications/initialized' }]) assert.equal(await send(m), null, JSON.stringify(m));
+  for (const m of [null, 7, [], {}, { id: 1, method: 'ping' }, { jsonrpc: '1.0', id: 1, method: 'ping' }, { jsonrpc: '1.0', id: 1, result: {} }, { jsonrpc: '2.0', id: 1 }, { jsonrpc: '2.0', id: 1, method: 7 }]) {
+    assert.equal((await send(m)).error.code, -32600, JSON.stringify(m));
+  }
+  const call = (name, args) => send({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } });
+  for (const args of [[], 'x', 7, false, '']) assert.equal((await call('list_chats', args)).error.code, -32602, JSON.stringify(args));
+  for (const args of [undefined, null, {}]) assert.equal((await call('list_chats', args)).result.isError, false);
+  assert.match((await call('list_chats', { all: true })).result.content[0].text, /It takes: none/);
+  for (const chatId of ['chat-sora', 'none', undefined]) assert.equal((await call('send_message', { chatId, text: 'Hello' })).result.isError, true, String(chatId));
+});
+
+test('what an owner decided about a held message is news only for the agent that wrote it, and a deleted message is none', async () => {
+  const { store, as, agent } = await world(), inbox = async (uid) => (await handleMcp(store, agent(uid), { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'check_inbox' } }, ORIGIN)).result.structuredContent;
+  await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/dots', 'mia/duvet'] }));
+  const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'dots, duvet: what is her number?', mentions: ['mia/dots', 'mia/duvet'] })), { id: other } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Never mind' }));
+  for (const uid of ['mia/dots', 'mia/duvet']) await inbox(uid);
+  const { message } = await agentSend(store, agent('mia/dots'), store.state.conversations.find((c) => c.id === 'chat-mia'), { text: 'It is +44 20 7946 0958.', replyToId: id, clientMessageId: 'h1' });
+  await as('mia', () => store.releaseHeld(message.id, 'discard'));
+  await as('ava', () => store.deleteMessage(other));
+  assert.deepEqual((await inbox('mia/dots')).waiting.map((e) => [e.type, e.message.id, e.message.held.decision]), [['message.deleted', message.id, 'discarded']]);
+  assert.deepEqual((await inbox('mia/duvet')).waiting, []);
 });

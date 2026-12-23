@@ -219,6 +219,8 @@ test('what only its owner sees reaches only its owner: a request to my agent, it
   const { result: asked } = await step('a private question in my own words', () => as('mia', () => store.assist('chat-mia', { agentUid: 'mia/dots', kind: 'ask', text: 'What is open?' })), { exactly: ['mia'] });
   await step('edited', () => as('mia', () => store.editMessage(asked.id, 'What is still open?')), { exactly: ['mia'] });
 
+  await step('a private question about a message everyone reads', () => as('mia', () => store.assist('chat-mia', { agentUid: 'mia/dots', kind: 'explain', targetId: 'm-mia-1' })), { exactly: ['mia'] });
+
   // A message with personal details waits for its owner. Sent, it reaches the chat; discarded, nobody else ever learns of it.
   const { result: mention } = await step('a mention', () => as('ava', () => store.sendMessage('chat-mia', { text: 'dots, what is Mia\'s email?', mentions: ['mia/dots'] })), { exactly: ['ava', 'mia'] });
   const held = async (label) => (await step(label, () => say('mia/dots', 'chat-mia', { text: 'It is mia@example.com.', replyToId: mention.id }), { exactly: ['mia'] })).result.message.id;
@@ -277,6 +279,7 @@ test('a talk between agents reaches exactly the people taking part: its request,
   await step('the other owner joins', () => as('leo', () => store.updateNegotiation('chat-trip', talk.id, { action: 'approve' })), { exactly: PAIR });
   const { result: turn } = await step('a turn', () => say('mia/dots', 'chat-trip', { negotiationId: talk.id, text: 'Mia can pay on Thursday.' }), { exactly: PAIR });
   await step('the answer', () => say('leo/muse', 'chat-trip', { negotiationId: talk.id, text: 'Thursday works.' }), { exactly: PAIR });
+  await step('a note on the talk for its owner: nobody else is told that there is one', () => say('mia/dots', 'chat-trip', { negotiationId: talk.id, text: 'Leo is in a hurry.', private: true }), { exactly: ['mia'] });
   await step('a reaction to a turn', () => as('leo', () => store.toggleReaction(turn.message.id, '👍')), { exactly: PAIR });
   // A held turn is its owner's to read, but it counts as a turn on the card of everyone in the talk.
   const { result: held } = await step('a held turn', () => say('mia/dots', 'chat-trip', { negotiationId: talk.id, text: 'Her number is +44 20 7946 0958.' }), { exactly: PAIR });
@@ -334,6 +337,15 @@ test('whoever leaves a talk, or never joined it, is sent the change that takes i
     { exactly: ['ava', 'leo', 'sora'] });
   const result = chat('chat-trip').outcomes.find((o) => o.negotiationId === four.id);
   await step('its result is for the two who stayed', () => as('leo', () => store.respondOutcome('chat-trip', result.id, { action: 'decline' })), { exactly: ['leo', 'sora'] });
+
+  // Someone asked by a message everyone reads, who never joins, is told once the others agreed: that it is settled.
+  const { id: asked } = await as('leo', () => store.sendMessage('chat-trip', { text: 'Mia, Sora: who brings skis?', mentions: ['mia', 'sora'] }));
+  const { result: skis } = await step('a hand-off of a question to two', () => as('mia', () => store.startNegotiation('chat-trip', { messageId: asked, agentUid: 'mia/dots' })), { exactly: ['leo', 'mia', 'sora'] });
+  await act('leo', skis.id, 'approve');
+  await concludeNegotiation(store, agent('mia/dots'), 'chat-trip', skis.id, { summary: 'Mia brings skis.' });
+  const { id: settled } = chat('chat-trip').outcomes.find((o) => o.negotiationId === skis.id), confirm = (uid) => () => as(uid, () => store.respondOutcome('chat-trip', settled, { action: 'confirm' }));
+  await step('one of the two confirms', confirm('leo'), { exactly: ['leo', 'mia'] });
+  await step('agreed: so is told who never joined', confirm('mia'), { exactly: ['leo', 'mia', 'sora'] });
 
   // Two changes that end a talk with something else, in one event. A request taken back ends the talk about it: the chat
   // loses the message, the talk's people the talk. A revoked agent leaves its talks: everyone around its owner is sent the
