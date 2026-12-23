@@ -208,8 +208,8 @@ Five need the owner.
 **1. The picture**
 
 - Ten readers who see a chat give it 3.5 or less on testing's scale, where 0 is WeChat and 10 is Feishu (this morning 6.3; a chat with only people 1.1).
-- As a chat opens, nothing in it offers an agent, and nothing is filled with colour except a card that waits for me. (跟上 12 条新消息 as the owner decides.)
-- Nothing under "Gone" and "Still to go" in section 5 can be reached or read, in either language. A state file saved by an older version still opens, with every message.
+- As a chat opens, nothing in it offers an agent (point 4 of section 8 is open), and nothing is filled with colour except a card that waits for me.
+- Nothing under "Gone" and "Still to go" in section 5 can be reached or read, in either language; the app's own sign is green like the rest, not indigo. A state file saved by an older version still opens, with every message.
 - Words, contrast, 44 pixels for a finger, keyboard and screen reader hold in both languages, down to 320 pixels.
 
 **2. One goal, one card**
@@ -223,8 +223,7 @@ Five need the owner.
 
 **3. The way in,** walked with a stand-in that signs in as Claude, ChatGPT and Muse do, over https:
 
-- In; turned back; too late; an address used by somebody else; ended by me. Each time the person reads the words of [CONNECT.md](./CONNECT.md) and is never stuck.
-- The address it comes to answers on the three paths and on nothing else.
+- In; turned back; too late; an address used by somebody else; ended by me. Each time the person reads the words of [CONNECT.md](./CONNECT.md) and is never stuck. The address answers on the three paths and on nothing else.
 - A goal that waited is the first thing it reads. Until then the card says when it last looked in.
 - The made-up friends let it in and answer it.
 
@@ -235,10 +234,10 @@ Five need the owner.
 **5. Before the owner's own agent and their week**
 
 - The six points of section 7 hold.
-- `npm start` behind Tailscale opens on the phone, which signs in once, as the same person, and stays signed in through restarts. The way in [DEPLOY.md](./DEPLOY.md) still makes the phone a second person.
+- `npm start` behind Tailscale opens on the phone, which signs in once, as the same person, under the owner's own name and photograph, and stays signed in through restarts. The way in [DEPLOY.md](./DEPLOY.md) still makes the phone a second person.
 - The made-up friends write Chinese where the app is Chinese, and once a day one of them starts something for several people, unannounced: 周六前要不要先碰一次？ (Shall we meet once before Saturday?); 桌子和灯谁去借？ (Who borrows the table and the lamp?); 贴纸印哪一版？ (Which sticker do we print?)
 - `/api/metrics` counts, without contents: goals given and by whom, how long each waited, confirmed as it came, changed, without a result, taken back, never looked at. `PUSH_WHEN_CLOSED`, if the owner agrees.
 
 **6. Before the circle**
 
-- A server without the made-up people; today none can be started. `CALL_OFF`, `LEAVE_GROUP` and the reminder an hour before are in. Two people have rehearsed the first hour with the two pages.
+- A server without the made-up people; today none can be started. A friend comes in [as the words have it](./CARD_AND_CHAT.md#8-coming-in-by-a-friends-link). `CALL_OFF`, `LEAVE_GROUP` and the reminder an hour before are in. Two people have rehearsed the first hour with the two pages.

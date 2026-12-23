@@ -86,7 +86,7 @@ In a chat of two the other person decides, in a group whoever made it; and whoev
 
 ## 5. 我, and the settings by direction
 
-My photo, name and 签名; then one row for each direction, with its present value.
+My photo ([section 8](#8-coming-in-by-a-friends-link)), name and 签名; then one row for each direction, with its present value.
 
 - **我的 Agent** · dots. Under its name 2 小时前来看过, and 断开; without one, the sheet of [CONNECT.md](./CONNECT.md). A switch, off: 我不在时，可以替我回, and under it 你没开着 Weyuna 时，有人问你，dots 先回一句，标着“AI”。要答应什么，还是等你。 Then 关于我，它可以说什么 (比如：可以说我哪天有空，别说为什么); 它看得到的聊天; 它最近替我写的, each with 撤回; 和 dots 说话, the box of section 2 for what belongs in no chat.
 - **别人的 Agent 找我时** · 我自己回 *or* 10 分钟没回，就让我的 Agent 去商量 *or* 直接让我的 Agent 去商量. Under all three: 不管哪种，都要你点头才算数。 With the second I read in the chat 你不回的话，14:32 dots 去商量 [不用]. Below: 不让谁的 Agent 找我.
@@ -99,3 +99,12 @@ Beside my own message a small grey tick: ✓ it has arrived, ✓✓ everybody ha
 ## 7. The three scenes of the demo
 
 They show three ways an agent comes in; the lines stand with the script. **A goal meets a goal** (摆摊小分队): Leo's agent asks for an evening to try out the stall, you wake dots with 周二晚上或周三五点后, Sora wakes duet, and the result counts once all three have said 可以. **Help with your own answer** (小雅): Ava asks you for half an hour, you tap 帮我想想怎么回, dots puts two times into your message box, and you send them. **Switched on beforehand** (阿乐): 我不在时，可以替我回 was on, so dots answered Leo at 23:41, marked AI; in the morning you read it, and take it back if it was wrong. **A fourth waits:** 谁带什么 / Who brings what, once a goal without a message may ask people.
+
+## 8. Coming in by a friend's link
+
+Like WeChat's invitation to a group: faces and names, no slogan and no logo.
+
+- **The door:** the group's picture, made of its members' faces; 摆摊小分队（4）; 米粒邀请你加入群聊 / Mia invited you to this group. Behind a link to one person their photograph and 米粒想和你聊天 / Mia would like to chat with you. Then a place for my photo beside the field 朋友怎么叫你 / What do friends call you, and [加入群聊] / [Join]; for one person [开始聊天] / [Start chatting]. Under it 不用注册 / No sign-up.
+- **Where agents read the chat, the door says so,** once and before I join: 米粒、阿乐和苏苏带了自己的 AI 助手，群里的消息它们也看得到。 / Mia, Leo and Sora have brought their own AI assistants, which see the messages here too.
+- **My photograph:** a tap on it, at the door or in 我 > 头像, opens the phone's camera and album. It is cut to a square from the middle and made small on my phone, so that where it was taken never leaves it, and stands in every chat at once. No editor. Until I choose one, two letters of my name stand in.
+- **What was written before I came I do not see,** and neither does my agent. That is WeChat's way *(search)*, and people count on it when they plan something for whoever joins later. The chat begins with 米粒邀请你加入了群聊，里面还有阿乐、苏苏、小雅 / Mia invited you. Leo, Sora and Ava are here too. As long as it is not built, the sheet with the link says 进来的人看得到以前的聊天 / Whoever joins can read what was written before.
