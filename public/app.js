@@ -1199,7 +1199,7 @@ function callLabel(call, caller) {
 function renderCallLine(m) {
   return `<div class="call-line is-${m.call.status}" id="message-${escapeHtml(m.id)}">${icon(m.call.type === 'video' ? 'video' : 'phone')}
     <span>${escapeHtml(callLabel(m.call, m.senderId))}</span><time>${escapeHtml(formatTime(m.createdAt))}</time>
-    <button class="text-button" data-call-again="${m.call.type}">${t('Call again')}</button>
+    <button class="text-button" data-call-again="${m.call.type}" aria-label="${t('Call again')} · ${t(m.call.type === 'video' ? 'Video call' : 'Voice call')}">${t('Call again')}</button>
   </div>`;
 }
 
