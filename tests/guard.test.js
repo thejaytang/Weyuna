@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { createHash, randomBytes } from 'node:crypto';
 import { Store } from './world.js';
 import { createApp } from '../server.js';
+import { sensitive } from '../src/agents.js';
 import { richText } from '../public/chat-view.js';
 
 // The defences that hold whatever an agent does: untrusted text never meets private context with something sent or shown
@@ -54,6 +55,12 @@ async function fixture(t) {
 }
 
 const held = (f, nid) => f.store.state.messages.filter((m) => m.negotiationId === nid && m.held && !m.deleted);
+
+test('what an agent may not give away is called what it is: a phone number with its country in front is not a card\'s', () => {
+  for (const number of ['138 1234 5678', '+86 138 1234 5678', '0086 138 1234 5678', '86-13812345678', '+49 1512 3456 7890']) assert.equal(sensitive(`打 ${number} 找她`), 'a phone number', number);
+  for (const number of ['4111 1111 1111 1111', '6222021234567890123', '1234 5678 90123']) assert.equal(sensitive(`打到 ${number}`), 'a card or account number', number);
+  assert.equal(sensitive('2026-12-24 19:00 老地方见'), null);
+});
 
 test('a turn with personal details waits for its owner inside the talk: the other side sees none of it, the talk waits for that owner, and the agent adds nothing until they decide', async (t) => {
   const f = await fixture(t), { muse, dots } = f, n = await f.talk();

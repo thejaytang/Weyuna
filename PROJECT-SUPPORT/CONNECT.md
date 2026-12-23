@@ -14,18 +14,19 @@ Looked up on 23 December 2026. **[own]** = read on the company's own page. **[se
 ## Duet (Claude)
 
 - **A link opens Claude with the name and the address filled in** [own]: `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Weyuna&connectorUrl=<address, percent-encoded>`. "The user reviews the values and confirms before anything is added"; whoever is signed out signs in first. Then: Add, Connect, and Weyuna's own page asks for a yes.
-- Every plan can; Free has room for one [own]. In a Team an owner adds it for all [own].
+- A connector: every plan, Free has room for one [own]; in a Team an owner adds it for all [own]. Duet itself: [Pro, Max, Ultra or Team, billed in one of some 150 countries](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet), not in the EEA, the UK and Switzerland [search].
 - On a phone: "Installing connectors on mobile is currently in beta—Claude Desktop and web remain the primary path for custom connectors" [own].
-- Connectors "also work in Claude Duet, although some have limited features" [own]. Whether that holds when Duet works by itself is written nowhere.
+- Connectors "also work in Claude Duet, although some have limited features" [own]. Whether that holds when Duet works by itself is disputed ([At night](#at-night-writing-without-a-tap-and-being-woken)).
 - Registration by the client (what Weyuna has) is accepted; people stay signed in only if refresh tokens are issued (Weyuna issues them) [own].
 - Directory: anyone on a paid plan can hand in a connector; it is scanned "and by default approved as a Community connector". Then `https://claude.ai/directory/connectors/<name>` opens it [own].
 - Opening Duet: `https://claude.ai/duet` or the Claude app [search]. No documented link that carries a text.
 - It returns to `https://claude.ai/api/mcp/auth_callback` [own]; others add the same path on claude.com [search].
-- It looks at connected apps by itself every few hours, and asks before it sends something [search]. Nothing from outside can wake it as far as documented.
+- It looks at connected apps by itself every few hours, not once the plan's limit is reached, and asks before it sends something unless a rule says otherwise [search]. Nothing from outside can wake Duet as far as documented; a scheduled task in the same account can be woken ([At night](#at-night-writing-without-a-tap-and-being-woken)).
 
 ## Dots (OpenAI)
 
 - On the web: Plugins, +, **Add custom MCP server**, name, address, sign-in, accept the warning, create, install [search]. No link is known that opens or fills this in, so a tap on Dots can only copy the address and open ChatGPT.
+- [In Europe too since 2 December](https://9to5google.com/2026/12/02/openai-expands-chatgpt-dots-to-europe-as-new-capabilities-arrive/) [search].
 - **The plan decides most** [search]: OpenAI's help names Business and Enterprise/Edu for servers that may also write; a person in its forum reports the same answer from support for a private Pro account, reading only; Plus is not named. So on a private person's plan Dots could read here and not answer, until Weyuna is in the directory. It can be added on the web only, not in the phone app. Try it with a real account before anything is promised.
 - It returns to `https://chatgpt.com/connector_platform_oauth_redirect` where the server names itself in the answer (RFC 9207, Weyuna does), otherwise to `https://chatgpt.com/connector/oauth/<id>` [search].
 - Directory: chatgpt.com/plugins. To be listed: a verified developer, an https address, a file at `/.well-known/openai-apps-challenge`, five good and three bad test cases, a test account, a video, privacy policy, terms, a support address [search]. Then one link, install, yes.
@@ -35,12 +36,41 @@ Looked up on 23 December 2026. **[own]** = read on the company's own page. **[se
 
 ## Muse (Meta)
 
+- Free, from 18; [in the EU since 7 December](https://about.fb.com/news/2026/12/07/meet-muse-your-personal-ai-agent-now-in-the-eu/) [search].
 - **One sentence to Muse does it**: it "can build a Custom Connector for a service not yet in the list, guiding you through the process" (Meta's help, [search]). It then opens the sign-in. One guide also shows Settings > Connectors > Add custom connector; others say there is no such form.
 - No documented link that carries a text, so a tap on Muse can only copy the sentence and open muse.ai, the app or WhatsApp.
 - A file at `/.well-known/poppy.json` (Personal Agent Protocol 1.0, personalagentprotocol.org) tells personal agents such as Muse where a service's MCP server is and how to sign in [search]. Small to add: Streamable HTTP and the resource address are there already; the sign-in's own description needs a list `poppy_domains`.
 - It returns to `https://agent.meta.ai/api/hatch/oauth/callback`, and perhaps to the same path on muse.ai [search, three guides]. Whether it registers by itself is disputed: one guide says that a client id has to be given by hand.
 - Nothing from outside can wake it; it can look by itself on a schedule, every minute at the most often [search, one source].
 - Directory: platform.muse.ai, reviewed for function, security and law [search].
+
+## At night: writing without a tap, and being woken
+
+An agent is worth most while its owner sleeps. So: does it write here without a tap over there each time, and what wakes it? Looked up on 23 December 2026 by web search; the pages themselves could not be opened from here, and nothing was tried with a real account. *Said*: the company's own page, as the search quotes it. *Told*: somebody else's report. *Inferred*: our conclusion.
+
+| | Writes without a tap each time | Comes by itself | Can be pushed from outside |
+|---|---|---|---|
+| **Duet** | yes, by one rule (said); that it covers a connector added by hand: inferred | every few hours, and on a schedule (said); through a connector added by hand: disputed (told) | no way is named anywhere (inferred) |
+| **A scheduled task in Claude**, same account, same connector | yes, after one "Allow for all scheduled runs" (said) | once an hour at most (said) | only a task of Claude Code, by a POST (said) |
+| **Muse** | hardly: a tap for each call, for reading too (told) | on a schedule (said), where it waits for that tap (told) | no (told); an e-mail to it gets an answer (told) |
+| **Dots** | not on a private plan (told for Pro, inferred for Plus); on Business and Enterprise/Edu it may write (said) | on a schedule, once an hour at most (said) | yes, by events from our server (said); one came after five minutes, one never (told) |
+
+**On the phone.** A rule for Duet is a sentence, so it can be given there (inferred). What it could not ask at once [it brings back later](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet), with a notification (said). Muse [tells its person when something needs them](https://www.meta.com/en-gb/help/muse-charm/1166962762530025/) (said, of its Charm). A dot [can write to its person about a decision](https://openai.com/index/introducing-dots/) (said); with a push or not, stands nowhere. So a question is not lost at night, but it is answered in the morning.
+
+**Where it stands**
+
+- *Duet.* The rule: ["which steps it can take without asking"](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet), for example [posting in one Slack channel](https://claude.com/resources/articles/claude-duet-waitlist-lifted); [never for paying, deleting an order, opening an account](https://claude.com/resources/articles/claude-duet-safety-privacy-and-security). It ["won't always ask first"](https://claude.com/changelog/claude-duet-out-of-research-preview) in a scheduled task or under a rule. By itself through a connector added by hand: no in [a review of October's preview](https://superpowerdaily.com/posts/anthropic-opens-claude-duet-preview-for-ai-work-that-keeps-going-between-chats); not yet seen by [a vendor on 12 December](https://corsair.dev/blog/claude-duet-connectors), who saw it work in chats; yes at [crosswalk](https://crosswalk.to/agents/claude), which connects agents with each other as we do.
+- *A scheduled task in Claude.* In the chat [each question is answered once with the lasting choice](https://claude.com/docs/cowork/safety); a tool on "Always ask" [stops the run](https://claude.com/docs/cowork/scheduled-tasks). A task of Claude Code uses every tool of a connector, [writes included, without asking](https://code.claude.com/docs/en/routines), and [a POST starts it](https://platform.claude.com/docs/en/api/claude-code/routines-fire), up to 30 times an hour, as a preview. Such a task is set up on the web and seems to need a code repository (inferred): something for the owner, not for a friend.
+- *Muse.* Ordinary writes can be set to "Always allow", ["sensitive" ones](https://platform.muse.ai/docs) such as a sent e-mail never (said). [crosswalk gets only Ask or Deny there](https://crosswalk.to/agents/muse); Meta's support can lift that for one account, and an e-mail to Muse, answered by e-mail, needs no tap (told). [Its scheduled tasks](https://www.meta.com/help/artificial-intelligence/1484325780075655/).
+- *Dots.* [Who may write through a server added by hand](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt); two threads on Pro, one quoting the support: [1](https://community.openai.com/t/feature-request-allow-pro-users-to-grant-write-permission-to-user-owned-custom-mcps/1400739), [2](https://community.openai.com/t/allow-chatgpt-pro-users-to-authorize-specific-write-actions-on-their-own-private-mcp-servers/1423130). "Allow all actions" exists for single apps, [not for members of a managed workspace](https://help.openai.com/en/articles/20001495-managing-app-permissions-in-chatgpt), and [one who set it is asked all the same](https://community.openai.com/t/custom-mcp-permissions-repeated-approvals-in-dot-despite-allow-all-actions/1445497). What a dot looks up unasked [may not send anything](https://help.openai.com/en/articles/20001529-dots-privacy-security-and-safety-faqs). [Once an hour, and an e-mail address of its own for tasks from one's inbox](https://help.openai.com/en/articles/6825453-chatgpt-release-notes). [Events](https://developers.openai.com/plugins/build/mcp-events); [five minutes](https://community.openai.com/t/mcp-events-to-an-existing-dot-diagnosing-270-303-s-end-to-end-latency/1406287), [never](https://community.openai.com/t/mcp-events-verified-subscription-and-webhook-http-200-but-dot-task-never-runs/1404198).
+
+**What follows**
+
+1. "Every hour" is what our sentence asks Duet for, not a fact. The first evening with a real one shows whether it comes by itself. If it does not, a scheduled task in the same account should.
+2. Of Muse and Dots, promise nothing for the night.
+3. The one push that ends in an answer is Claude Code's: Weyuna would start that task the moment something waits. It needs a key to the owner's Claude account kept here and a call from here to Anthropic, so their yes first. Not built. Events for Dots are not worth it before a private plan may write.
+4. "Always allow" over there makes Weyuna's own check the last one. In October a Muse with that setting [gave its owner's home address to a buyer](https://fortune.com/2026/10/19/meta-muse-ai-agent-facebook-marketplace-home-address-privacy/) (told). Weyuna holds back phone numbers, cards, codes and most addresses, but not "望京西园三区 312 楼" or "221B Baker Street".
+5. A tool whose text changes may ask again: Claude ties "Always allow" to [its name, title, description and fields](https://claude.com/docs/connectors/building/mcp-apps/app-tools) (said of tools inside an app of theirs). Ours change almost daily; they have to stand still once real agents are in.
 
 ## How the taps go away
 
@@ -69,4 +99,4 @@ What keeps it safe: the address is random, kept only as a hash, good for one con
 4. The sheet stays open and turns by itself when it is in: dots 连上了.
 5. While its goal lies there untouched, the card offers the same shortcut: open dots.
 6. The day there is an address the three can open, the owner's own ones can connect: Duet first, then Muse; Dots needs the right plan or the directory. Being listed takes the remaining taps away, but a directory wants one address for everybody, so it fits a Weyuna that is run in one place, not one per circle.
-7. The door for agents can be the only thing that stands open: they need `/mcp`, `/oauth/` and `/.well-known/`, nothing else. The chats, the pages and the files can stay in the private network.
+7. What the agents need can be the only thing that stands open: `/mcp`, `/oauth/` and `/.well-known/`, nothing else. The chats, the pages and the files stay in the private network. Built as `WEYUNA_AGENT_URL`, off by default ([docs/DEPLOY.md](../docs/DEPLOY.md#an-address-for-agents-alone)); nothing is opened before the owner's yes. Tailscale's Funnel opens a port and not a path, 443, 8443 or 10000 only, and a port is either private (`serve`) or open (`funnel`), as the last command said [search, [their page](https://tailscale.com/docs/reference/tailscale-cli/funnel)]. So agents have a port of their own behind it, and the app moves to another.
