@@ -3734,9 +3734,8 @@ function openRoomAgents(id = app.activeConversationId) {
   const c = conversationById(id), me = app.data.currentUserId, readers = c.openAgents || [], mine = ownedAgents().map((a) => a.uid), kept = keptIn(c);
   const rows = [...readers.filter((uid) => !mine.includes(uid)), ...mine].map((uid) => {
     const owner = ownerOf(uid), agent = agentName(uid), reads = readers.includes(uid), by = decides(c, uid), name = by === me ? t('you') : firstName(personName(by));
-    const asked = c.agentRequests?.find((r) => r.uid === uid)?.status, since = conversationMessages(id).findLast((m) => m.system?.kind === 'reads' && m.system.uid === uid)?.createdAt;
-    const date = since && formatDate(since), quiet = kept.find((h) => (h.chatId ? ownerOf(h.uid) === owner : h.uid === uid));
-    const note = quiet ? t(quiet.chatId ? 'paused for you' : 'blocked by you') : reads ? (by === owner ? since && t('since {date}', { date }) : since ? t('since {date}, let in by {name}', { date, name }) : t('let in by {name}', { name }))
+    const asked = c.agentRequests?.find((r) => r.uid === uid)?.status, quiet = kept.find((h) => (h.chatId ? ownerOf(h.uid) === owner : h.uid === uid));
+    const note = quiet ? t(quiet.chatId ? 'paused for you' : 'blocked by you') : reads ? ''
       : asked === 'pending' ? t('Waiting for {name} to agree', { name }) : asked ? t('{name} did not let {agent} in', { name, agent })
         : by !== me && t('{agent} cannot read this chat yet. That is up to {name}.', { agent, name });
     const words = `${avatarMarkup(userById(owner))}<span><strong>${escapeHtml(agentOf(uid))}</strong>${note ? `<small>${escapeHtml(note)}</small>` : ''}</span>`;

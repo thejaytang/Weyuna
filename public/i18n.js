@@ -72,7 +72,7 @@ export const zh = {
   'Agents here': '这里的 Agent', '{agent} (my agent)': '{agent}（我的 Agent）', "{agent} ({name}'s agent)": '{agent}（{name} 的 Agent）',
   "People's own AI assistants. They see every message here, earlier ones too.": '各人自己的 AI 助手，这里的消息都看得到，以前的也是。',
   "People's own AI assistants. Each sees every message here that its person sees, earlier ones too.": '各人自己的 AI 助手。带它来的人看得到的消息，它都看得到，以前的也是。',
-  'since {date}, let in by {name}': '{date} 起，{name} 让它看的', 'since {date}': '{date} 起', 'let in by {name}': '{name} 让它看的', 'Stop it': '不让它看了',
+  'Stop it': '不让它看了',
   'Not connected': '还没接上', 'Lowercase letters a to z, digits, - and _': '小写字母 a 到 z、数字、- 和 _',
   Accept: '接受', Decline: '拒绝',
   '{owner} would like an agent, {name}, to read this chat.': '{owner} 想让自己的 Agent {name} 看这个聊天。', Never: '以后都不让', No: '不要', 'Let it': '让它看',
