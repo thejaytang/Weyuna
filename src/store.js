@@ -766,12 +766,15 @@ export class Store {
     if (note.deleted || !note.privateTo || !s.agents.some((a) => a.uid === note.senderId && a.ownerUid === me)) throw new HttpError(404, 'Message not found');
     // The last I said to its question, else what the question answers, else what it has open on the same message; else the one thing it has open here.
     const given = s.messages.filter((m) => m.assist?.agentUid === note.senderId && m.conversationId === c.id && !m.deleted), open = given.filter((m) => !m.assist.ended), after = (id) => given.findLast((m) => m.replyToId === id);
-    let goal = after(note.id);
+    let goal = after(note.id) ?? given.find((m) => m.id === note.replyToId) ?? open.find((m) => note.replyToId && m.assist.targetId === note.replyToId) ?? (open.length === 1 ? open[0] : null);
     while (goal && after(goal.id)) goal = after(goal.id);
-    goal ??= given.find((m) => m.id === note.replyToId) ?? open.find((m) => note.replyToId && m.assist.targetId === note.replyToId) ?? (open.length === 1 ? open[0] : null);
+    if (goal?.assist.ended === 'returned') goal = null; // whoever asked wants me in person, and that stays (sentBack in agents.js)
     const { targetId, negotiationId } = goal?.assist ?? {}, talk = c.negotiations?.find((n) => LIVE.includes(n.status) && takesPart(s, n, me) && (n.id === negotiationId || (targetId && n.topicId === targetId)));
     await this.commitAll((change) => {
-      if (goal) change('message.updated', () => this.endHandOff(goal, 'self'));
+      if (goal) change('message.updated', () => {
+        delete goal.assist.outcomeId; // what came of it is mine too: if they want it otherwise, it is not the agent's again
+        return this.endHandOff(goal, 'self');
+      });
       if (talk) change('negotiation.changed', () => {
         this.stepOut(c, talk, me);
         return { ...talk, conversationId: c.id };

@@ -174,6 +174,30 @@ test('what my agent asked me about I do myself: the matter is over, a talk about
   assert.deepEqual([talk.status, talk.stoppedBy, f.live(talked.id).assist.ended], ['stopped', 'mia', 'self']);
 });
 
+test('what I do myself is over whatever became of it: with what I added beside its question, and if they want its result otherwise; but who wants me in person still does', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), ask = await f.say('ava', 'chat-mia', { text: 'Lunch on Wednesday?' }), ended = ({ id }) => f.live(id).assist.ended;
+  const begin = async (on) => (await f.goal({ text: 'Find a time with her', messageId: on.id })).message, mine = ({ id }) => f.mia(`/messages/${id}/self`, 'POST');
+  const question = async (goal) => (await dots.write('chat-mia', { text: 'May I say why?', replyToId: goal.id, answers: ['Go on', 'You may say it'] })).message;
+  // I had begun to write to the goal itself when it asked.
+  const goal = await begin(ask), note = await question(goal), added = await begin(goal);
+  await mine(note);
+  assert.deepEqual([ended(goal), ended(added)], ['answered', 'self']);
+  // It asks me something more while her answer to its plan is still out.
+  const planned = await begin(ask), { outcome } = await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Lunch at one', sourceId: ask.id }), answer = (who, body) => f[who](`/conversations/chat-mia/outcomes/${outcome.id}`, 'PATCH', body);
+  await answer('mia', { action: 'confirm' });
+  await mine(await question(planned));
+  await answer('ava', { action: 'decline' });
+  assert.equal(ended(planned), 'self');
+  // She would rather have me: it still says nothing under her message, and hears by its question that I do it.
+  const hers = await f.say('ava', 'chat-mia', { text: 'Are you coming on Sunday, Mia?', mentions: ['mia'] }), hand = () => f.mia('/conversations/chat-mia/negotiations', 'POST', { messageId: hers.id, agentUid: 'mia/dots' });
+  await hand();
+  const handed = f.store.state.messages.findLast((m) => m.assist?.kind === 'settle');
+  await f.ava(`/messages/${hers.id}/handoff`, 'DELETE');
+  const last = await question(handed);
+  await mine(last);
+  assert.deepEqual([ended(handed), f.live(last.id).ended, (await hand()).status], ['returned', 'self', 409]);
+});
+
 test('on what a person wrote my agent may ask them, with or without @ and also on a reply; its owner\'s words come along each time', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots');
   const first = await f.say('mia', 'chat-mia', { text: 'We have not eaten together for ages.' });
