@@ -354,7 +354,7 @@ test('a demo reset is for this computer only: without demo mode, from another si
 const ID = '11111111-1111-4111-8111-111111111111', ID2 = '22222222-2222-4222-8222-222222222222', ID3 = '33333333-3333-4333-8333-333333333333';
 async function crafted(t, build) {
   const root = await mkdtemp(join(tmpdir(), 'weyuna-abuse-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 9 }));
   const data = join(root, 'data'), files = join(data, 'files'), outside = join(root, 'outside');
   await mkdir(files, { recursive: true });
   await mkdir(outside);
