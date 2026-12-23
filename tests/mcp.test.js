@@ -111,10 +111,10 @@ test('the owner chooses the agent; codes are single-use and need the PKCE verifi
   const names = (await rpc(token, 'tools/list')).result.tools.map((v) => v.name);
   assert.ok(names.includes('check_inbox') && !names.includes('request_talk') && !names.includes('request_direct_chat'));
   assert.equal((await rpc(token, 'tools/call', { name: 'request_talk', arguments: {} })).error.code, -32602);
-  // Proposing is listed at every tier, for a request the owner hands to the agent; anything else is refused with the tier it needs.
+  // Proposing is listed at every tier, for a request the owner hands to the agent; anything else is refused.
   const proposed = await call(token, 'propose_outcome', { chatId: 'chat-mia', kind: 'plan', text: 'x', sourceId: 'm-mia-1' });
   assert.ok(names.includes('propose_outcome') && proposed.isError);
-  assert.match(proposed.content[0].text, /needs tier speak.*only the result of a request your owner handed to you/);
+  assert.match(proposed.content[0].text, /only the result of a request your owner handed to you.*a note \(private: true\)/);
   const { self: me, now } = (await call(token, 'list_chats')).structuredContent;
   assert.equal(me.uid, 'mia/dots');
   assert.match(now, /^\w{3}, \d\d \w{3} \d{4} .* GMT$/); // the weekday and the year, from which an agent works out "Friday"
@@ -454,14 +454,14 @@ test('the server writes one line for each new connection, with no token and noth
   assert.ok(lines.every((line) => !/[\p{C}\u2028\u2029]/u.test(line)), 'one line each, whatever an app calls itself');
 });
 
-test('a refusal for lack of tier names the tier needed and where the owner sets it', async (t) => {
+test('a refusal says what is left to the agent: to tell its owner', async (t) => {
   const f = await fixture(t), { tokens } = await connect(f), token = tokens.access_token;
   const above = await f.rpc(token, 'tools/call', { name: 'request_direct_chat', arguments: { peerUid: 'ava' } });
-  assert.match(above.error.message, /^Unknown tool at tier reply: request_direct_chat needs tier contact, .*Settings > My agents/);
+  assert.match(above.error.message, /^request_direct_chat is not open to you\. Tell your owner/);
   assert.equal((await f.rpc(token, 'tools/call', { name: 'no_such_tool', arguments: {} })).error.message, 'Unknown tool: no_such_tool');
   const unprompted = await f.call(token, 'send_message', { chatId: 'chat-mia', text: 'Hello' });
   assert.equal(unprompted.isError, true);
-  assert.match(unprompted.content[0].text, /replyToId must name a message that mentions you.*needs tier speak.*Settings > My agents/);
+  assert.match(unprompted.content[0].text, /replyToId must name a message that mentions you.*a note \(private: true\)/);
 });
 
 test('every tool input is described, so a model can fill it without the docs', async (t) => {

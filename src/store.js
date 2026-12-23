@@ -1406,8 +1406,8 @@ export class Store {
     const handed = agent && handedOn(s, source, agent);
     if (agent && sentBack(s, source, agent)) throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: propose nothing on it');
     if (agent && !approved && tierOf(agent) === 'reply' && !handed) {
-      throw new HttpError(403, 'The owner has not allowed this agent to speak unprompted: proposing needs tier speak, which the owner sets in Settings > My agents. ' +
-        'At tier reply you propose only the result of a request your owner handed to you, with that request as sourceId');
+      throw new HttpError(403, 'You propose only the result of a request your owner handed to you, with that request as sourceId. ' +
+        'Anything else you would settle goes to your owner, as a note (private: true)');
     }
     const assignee = input.kind === 'task' ? input.assignee : undefined;
     // Left out in silence, whoever proposed it would believe that someone had taken it on.
@@ -1419,7 +1419,7 @@ export class Store {
     // Whoever asked confirms what an agent proposes on the request handed to it, whoever else it names.
     const required = [...new Set([proposer, ...people, assignee, handed?.assist.with].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
-    if (handed && !approved && tierOf(agent) === 'reply' && required.length > 2) throw new HttpError(403, 'The result of a request handed to you is for your owner and whoever asked to confirm; asking anyone else needs tier speak');
+    if (handed && !approved && tierOf(agent) === 'reply' && required.length > 2) throw new HttpError(403, 'The result of a request handed to you is for your owner and whoever asked to confirm, and for nobody else');
     // A proposal asks each of them to answer, so an agent proposes nothing to someone who keeps it away.
     if (agent) for (const uid of required) turnedAway(s, c, uid, agent);
     // Each proposal turns the chat unread for everyone asked to confirm, so an agent has at most three waiting on people in a
