@@ -5269,6 +5269,8 @@ async function begin(opened) {
       else if (!localStorage.getItem('weyuna.demoGuideSeen')) openDemoGuide();
       localStorage.setItem('weyuna.demoGuideSeen', '1');
     } else tellMadeUp();
+    // On a computer the field has no frame: the cursor in it says where to write.
+    if (matchMedia('(pointer: fine)').matches && !phoneLayout() && !elements.dialog.open && document.activeElement === document.body) elements.messageInput.focus({ preventScroll: true });
   } catch (error) {
     if (error.status === 401) {
       speakAsBrowser();
