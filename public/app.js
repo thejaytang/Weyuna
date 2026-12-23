@@ -2491,8 +2491,8 @@ const agentsLookedIn = () => !document.hidden && location.hash.startsWith('#me/a
 function agentState(a) {
   if (a.demo) return t('A stand-in that follows a script');
   if (!reachable(a)) return t('Disconnected');
-  const use = app.agentUse?.find((v) => v.uid === a.uid), at = [use?.tokenUsedAt, ...(use?.connections ?? []).map((c) => c.usedAt)].filter(Boolean).sort().at(-1);
-  return [...a.connections.map((c) => c.name), app.agentUse && (at ? t('looked in {ago}', { ago: agoText(at) }) : t('has not looked in yet'))].filter(Boolean).join(' · ');
+  const use = app.agentUse?.find((v) => v.uid === a.uid);
+  return [...a.connections.map((c) => c.name), use && (use.lookedAt ? t('looked in {ago}', { ago: agoText(use.lookedAt) }) : t('has not looked in yet'))].filter(Boolean).join(' · ');
 }
 
 function myAgents(a) {

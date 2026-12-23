@@ -273,7 +273,7 @@ async function answer(rows, path, given, afterBody) {
     const body = limit ? await readJson(request, limit) : null;
     if (limit) afterBody?.();
     const result = await work({ ...given, ...parts, body });
-    if (given.a) gave(given.store, given.a, result);
+    if (given.a && status) gave(given.store, given.a, result); // a row that answers by itself says so itself
     if (status === 204) response.writeHead(204, { 'cache-control': 'no-store' }).end();
     else if (status) sendJson(response, typeof status === 'function' ? status(result) : status, result ?? { ok: true });
     return true;

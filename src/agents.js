@@ -199,6 +199,7 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
         for (const [key, way] of store.ways ?? []) if (way.uid === a.uid) store.ways.delete(key);
         delete a.hash;
         delete a.tokenUsedAt;
+        delete a.lookedAt;
         for (const c of s.conversations) {
           c.openAgents = c.openAgents?.filter((v) => v !== a.uid) || [];
           store.dropRequests(c, (r) => r.uid === a.uid);
@@ -278,7 +279,10 @@ function messageView(state, m) {
 // keeps the numbers of the messages in it, as runs in each chat open to the agent, [[12, 12], [30, 41]]. One highest number, as
 // people have, would claim what its inbox passed over and all that was written before the page it asked for.
 // shortcut: the last 100 runs of a chat, and what is older no longer counts; keep more once an agent lives by its inbox alone.
+// This is also the moment it looked in (`lookedAt`): its app renews a connection and asks what tools there are without it. Kept
+// as a token's last use is (authenticate): in memory, and saved with the next change.
 export function gave(store, a, answer) {
+  a.lookedAt = new Date().toISOString();
   const s = store.state, ids = new Set(), news = new Map();
   (function look(v) {
     if (!v || typeof v !== 'object') return;
