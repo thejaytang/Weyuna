@@ -1133,19 +1133,20 @@ const lineMarkup = (m, words) => `<p class="moment" id="message-${escapeHtml(m.i
 const isPicture = (a) => servedUrl(a.url) && /^(image\/(?!svg)|video\/)/.test(a.type || '');
 const quoteMarkup = (m) => `<button class="reply-quote" data-jump-message="${escapeHtml(m.id)}" type="button">${escapeHtml(lineOf(m))}</button>`;
 
-// The last word between my agent and me, and it was the agent's: what I say to it belongs there and not into the chat. Not under what
-// I asked for ready-made, which asks nothing, nor under a line the app keeps.
-const waitsForMe = (m, request) => !m.held && !m.expired && !m.negotiationId && ownedAgents().some((a) => a.uid === m.senderId) &&
-  !(request && (request.assist.alone || request.assist.kind !== 'goal' || readyMade(request.text))) &&
+// The last word between my agent and me, and it was the agent's: what I say to it belongs there and not into the chat. Not under a
+// sentence for my box or what else I asked for ready-made, which asks nothing, nor under a line the app keeps.
+const waitsForMe = (m, request) => !m.draft && !m.held && !m.expired && !m.negotiationId && ownedAgents().some((a) => a.uid === m.senderId) &&
+  !(request && !wantsDraft(request) && (request.assist.alone || request.assist.kind !== 'goal' || readyMade(request.text))) &&
   conversationMessages(m.conversationId).findLast((v) => v.privateTo && !v.deleted && [v.senderId, v.assist?.agentUid].includes(m.senderId)) === m;
 
 // What only I see: what my agent answers me, or holds back until I have read it. Nobody said it in the chat, so it has no face.
 function renderNote(m) {
-  if (m.deleted) return '';
+  if (m.deleted || m.id === fromAgent()?.id) return '';
   const who = speaker(m), id = escapeHtml(m.id), reply = m.replyToId && messageById(m.replyToId), request = reply?.assist ? reply : null;
   const cites = [...new Set([request?.assist.targetId, ...(m.cites || [])])].map(messageById).filter(Boolean);
-  const use = request && wantsDraft(request) ? `<button class="soft-button small" data-use-draft="${id}">${t('Edit and send')}</button>`
-    : waitsForMe(m, request) ? `<button class="soft-button small" data-message-action="tell" data-message-id="${id}">${t('Answer')}</button>` : '';
+  // Asked for a sentence, it may have written one without saying so, or a question back: then both are offered.
+  const use = [(m.draft || (request && wantsDraft(request))) && `<button class="soft-button small" data-use-draft="${id}">${t('Edit and send')}</button>`,
+    waitsForMe(m, request) && `<button class="soft-button small" data-message-action="tell" data-message-id="${id}">${t('Answer')}</button>`].filter(Boolean).join('');
   return `
     <article class="message-row is-private${matchesQuery(m, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : ''}" id="message-${id}" data-message-id="${id}">
       <div class="message-bubble">
@@ -1275,7 +1276,7 @@ function syncComposerHint() {
   if (goal) {
     const c = activeConversation(), other = c.type === 'direct' && firstName(personName(decides(c))), about = messageById(goal.messageId), agent = agentLabel(goal.agentUid);
     return void (box.placeholder = goal.leaving ? t('Sending…')
-      : about?.privateTo ? t(about.assist ? 'What else should {agent} know?' : 'Answer {agent}, nobody else sees your words', { agent })
+      : about?.draft ? t('What should change?') : about?.privateTo ? t(about.assist ? 'What else should {agent} know?' : 'Answer {agent}, nobody else sees your words', { agent })
       : goal.messageId ? t('What should it say? (optional)')
       : other ? t('What should it do? Such as: find a time with {name}', { name: other }) : t('What should it do? Such as: find a time that suits us all'));
   }
@@ -1618,8 +1619,8 @@ function wake(uid, { words, about } = {}) {
   const draft = { text: '', ...draftsFor().get(c.id) }, was = draft.goal;
   if (was?.leaving) delete was.aside;
   else {
-    const messageId = about ?? (was ? was.messageId : draft.replyToId ?? unanswered(c)?.id ?? null);
-    draft.goal = { agentUid: uid, messageId, text: [was?.text, words ?? (was ? '' : draft.text)].filter(Boolean).join(' ') || messageById(messageId)?.demoGoal || '' };
+    const messageId = about ?? (was ? was.messageId : draft.from?.id ?? draft.replyToId ?? unanswered(c)?.id ?? null);
+    draft.goal = { agentUid: uid, messageId, text: [was?.text, words ?? (was || draft.from ? '' : draft.text)].filter(Boolean).join(' ') || messageById(messageId)?.demoGoal || '' };
     if (words !== undefined) draft.text = '';
   }
   draftsFor().set(c.id, draft);
@@ -1662,8 +1663,12 @@ function askToLetIn(c, uid) {
 }
 
 // What becomes of what I write, before I press Start: who reads it, and whom it goes to ask.
+// What a friend asks me in a chat of two I answer myself: without a word my agent only thinks of a sentence for me.
+const onlyHelps = (about) => Boolean(about) && activeConversation().type === 'direct' && about.senderId === decides(activeConversation());
+
 function goalNote(text) {
   const about = messageById(app.goal.messageId), by = about && ownerOf(about.senderId), agent = agentLabel(app.goal.agentUid);
+  if (!text && onlyHelps(about)) return t('Only {agent} sees what you write here. It puts its answer into your message box, and you send it.', { agent });
   return by && by !== app.data.currentUserId && !readyMade(text)
     ? t('Only {agent} sees what you write here. It asks {name} for you, and asks you before anything is settled.', { agent, name: firstName(personName(by)) })
     : t('Only {agent} sees what you write here.', { agent });
@@ -1691,7 +1696,9 @@ async function catchUp(agentUid = assistAgent(activeConversation())) {
 // The field is empty and locked until the answer is there; without one the words come back. Then the box is the chat's, with what I
 // had begun for it: words, their message and a file. What of it I told my agent is gone with the goal.
 async function startGoal(ready) {
-  const c = activeConversation(), { goal } = app, { agentUid, messageId } = goal, text = ready ? t(ready) : elements.messageInput.value.trim();
+  const c = activeConversation(), { goal } = app, { agentUid, messageId } = goal;
+  if (!ready && !elements.messageInput.value.trim() && onlyHelps(messageById(messageId))) ready = 'Help me reply';
+  const text = ready ? t(ready) : elements.messageInput.value.trim();
   if (goal.leaving || (!text && !wordless(goal))) return;
   if (text.length > 500) return showToast('Say it in 500 characters');
   if (!ownedAgents().some((a) => a.uid === agentUid && c.openAgents?.includes(a.uid))) { // I removed it, or somebody took it out
@@ -1740,6 +1747,11 @@ function renderComposerBanner() {
     draw(to, `${t(known ? 'For my agent {name}' : 'For my AI assistant {name}', { name: ownedAgents().length > 1
       ? `<button class="text-button" type="button" data-goal-agent aria-haspopup="menu">${name}${icon('chevron-down')}</button>` : `<b>${name}</b>` })}${gone(goal.agentUid) ? ` <small>${t('offline, starts when it is back')}</small>` : ''}`);
   }
+  const from = !goal && !app.editingMessageId && fromAgent(), line = element('draft-from');
+  line.hidden = !from;
+  draw(line, !from ? '' : from.knownFrom
+    ? `<span>${escapeHtml(from.knownFrom.replace(/[\p{L}\p{N}]$/u, (end) => end + (/\p{sc=Han}/u.test(end) ? '。' : '.')))}</span> <span>${t('Change it as you like; once sent, these are your own words.')}</span>`
+    : escapeHtml(t('{agent} thought of this for you, change it as you like. Once sent, these are your own words.', { agent: agentLabel(from.agentUid) })));
   draw(element('goal-ready'), goal ? readyGoals().map((key) => `<button class="secondary-button" type="button" data-ready="${key}">${t(key)}</button>`).join('') : '');
   syncComposerHint();
   elements.attachmentPreview.hidden = !app.attachment;
@@ -1950,6 +1962,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   const draft = draftsFor().get(conversationId);
   if (draft?.goal && !draft.goal.text.trim() && !draft.goal.leaving) delete draft.goal; // I had written nothing for my agent: the next words may be for the chat
   restoreBox(draft);
+  takeDraft();
   app.messageSearch = '';
   elements.messageSearch.value = '';
   elements.chatSearchBar.hidden = true;
@@ -2012,6 +2025,7 @@ async function loadState() {
   const chats = app.data.conversations.filter((c) => !c.archived), saved = localStorage.getItem('weyuna.activeConversation');
   app.activeConversationId = (chats.find((c) => c.id === saved) ?? chats.find((c) => c.pinned) ?? chats[0])?.id ?? null;
   if (app.activeConversationId !== before) restoreBox(draftsFor().get(app.activeConversationId));
+  takeDraft();
   renderAll({ scroll: true });
   dropArrived();
 }
@@ -2054,7 +2068,7 @@ function connectEvents() {
       const { cameBack } = app;
       app.cameBack = false;
       const waitingBefore = new Set(app.data.conversations.flatMap(asksMe));
-      const newsBefore = new Set(app.data.conversations.map(newsMark));
+      const newsBefore = new Set(app.data.conversations.map(newsMark)), draftBefore = newestDraft();
       const scroller = elements.messageScroller, nearBottom = app.atLatest || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120; // or on the way there
       app.data = update.state;
       dropArrived();
@@ -2070,12 +2084,13 @@ function connectEvents() {
       }
       renderHeader();
       if (!element('mention-picker').hidden) renderMentionPicker();
+      takeDraft(draftBefore);
       followMessages();
       // A new message brings the chat to its end for whoever is at it, or wrote it. Whoever reads further up stays there, and
       // the button that leads to the latest message says how many arrived (agents' turns fold into a card, and
       // what I hand to my agent or a call asks of it is drawn nowhere, so they do not count).
       const fresh = newCount > oldCount ? conversationMessages(app.activeConversationId).slice(oldCount)
-        .filter((m) => !m.negotiationId && !(m.assist && !ASSIST_ASKED[m.assist.kind])) : [];
+        .filter((m) => !m.negotiationId && !(m.assist && !ASSIST_ASKED[m.assist.kind]) && m.id !== fromAgent()?.id) : [];
       const follow = newCount > oldCount && (nearBottom || fresh.some((m) => m.senderId === app.data.currentUserId));
       // What was written while the connection was gone comes at once: a line stands where it begins, as when I come back to a chat.
       const missed = cameBack && newCount > oldCount && watching() && chatOnScreen(app.activeConversationId) && activeConversation().unread;
@@ -2899,6 +2914,45 @@ function followMessages() {
   } else if (forwarded && previewForMessage(forwarded) !== elements.dialogContent.querySelector('.dialog-subtitle').textContent) openForwardDialog(forwarded.id);
 }
 
+// What my agent wrote for me to send goes into my box, and there it is mine: no note is drawn any more, and it goes from the server
+// once I have sent it or emptied the box. `from` in the chat's draft says what it was: { id, text, agentUid, knownFrom }.
+const fromAgent = () => draftsFor().get(app.activeConversationId)?.from;
+const dropDraft = ({ id }) => safely(() => api(`/api/messages/${encodeURIComponent(id)}`, { method: 'DELETE' }), 'Could not dismiss');
+
+function useDraft(note) {
+  const c = activeConversation(), draft = draftsFor().get(c.id), was = draft?.from, typed = was?.text === draft?.text ? '' : draft?.text ?? '';
+  const about = messageById(messageById(note.replyToId)?.assist?.targetId), last = conversationMessages(c.id).findLast((m) => !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted);
+  draftsFor().set(c.id, { ...draft, text: [typed, note.text].filter((v) => v.trim()).join('\n'), from: { id: note.id, text: note.text, agentUid: note.senderId, knownFrom: note.knownFrom },
+    replyToId: about && !about.deleted && !(c.type === 'direct' && about === last) ? about.id : null }); // the last word of the other needs no quote
+  restoreBox(draftsFor().get(c.id));
+  boxChanged();
+  say(element('draft-from').textContent);
+  if (was && was.id !== note.id) dropDraft(was);
+}
+
+// By itself, as it comes or as I come to the chat, only where nothing of mine is in the way: the box is empty or still holds what the
+// agent wrote before, and I have said nothing here since. Otherwise it waits as a note, with its button. `known` was there before.
+const newestDraft = () => conversationMessages(app.activeConversationId).findLast((m) => m.draft)?.id;
+function takeDraft(known) {
+  const c = activeConversation(), draft = c && draftsFor().get(c.id), was = draft?.from, said = c ? conversationMessages(c.id) : [];
+  if (!c || app.editingMessageId) return;
+  if (was && !messageById(was.id)) { // sent or dropped on another device of mine: what I changed of it stays, as my own words
+    delete draft.from;
+    if (draft.text === was.text) draft.text = '';
+    if (!app.goal) restoreBox(draft);
+    return;
+  }
+  const at = said.findLastIndex((m) => m.draft), free = !app.goal && !app.recording && !app.attachment && (was ? draft.text === was.text : !elements.messageInput.value.trim() && !app.replyToId);
+  if (at >= 0 && ![known, was?.id].includes(said[at].id) && free && !said.slice(at).some((m) => m.senderId === app.data.currentUserId && !m.privateTo)) useDraft(said[at]);
+}
+
+// What it did not know is a gap in its sentence: "(which day?)". It is chosen as I come to the field, and nothing goes out with it.
+function chooseGap() {
+  const gap = fromAgent() && !app.goal && elements.messageInput.value.match(/[（(][^（()）]{1,30}[?？][)）]/);
+  if (gap) elements.messageInput.setSelectionRange(gap.index, gap.index + gap[0].length);
+  return Boolean(gap);
+}
+
 // Below what I have written.
 function addToBox(text) {
   elements.messageInput.value = [elements.messageInput.value, text].filter((v) => v.trim()).join('\n');
@@ -2935,6 +2989,7 @@ async function submitMessage() {
   if (app.editingMessageId) return submitEdit(conversation);
   const typed = elements.messageInput.value.trim(), { attachment, replyToId } = app;
   if (!typed && !attachment) return;
+  if (chooseGap()) return elements.messageInput.focus();
   const called = calledAgent(typed, ownedAgents().map((a) => a.uid));
   if (called) return wake(called.uid, called);
   const message = { typed, attachment, replyToId, ...mentionsIn(typed, mentionable(conversation)), answers: replyToId || boxAnswers(conversation), at: Date.now(),
@@ -3053,7 +3108,7 @@ function takeBack(id, message) {
   message.take?.();
   app.taken = { ...message, to: id };
   const draft = { text: [message.typed, now?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: now?.replyToId ?? message.replyToId,
-    answering: now?.answering ?? message.answers, attachment: now?.attachment ?? message.attachment, goal: now?.goal };
+    answering: now?.answering ?? message.answers, attachment: now?.attachment ?? message.attachment, goal: now?.goal, from: now?.from };
   draftsFor().set(id, draft);
   saveDrafts();
   if (!app.editingMessageId) restoreBox(draft);
@@ -3349,7 +3404,7 @@ function saveDrafts() {
   const chats = draftsFor(), words = [...new Set([...chats.keys(), ...app.outbox.keys()])].map((id) => {
     const draft = chats.get(id);
     return [id, { text: [...outboxOf(id).filter((m) => m.attachment).map((m) => m.typed), draft?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: draft?.replyToId, answering: draft?.answering,
-      goal: draft?.goal && { ...draft.goal, leaving: undefined } }];
+      from: draft?.from, goal: draft?.goal && { ...draft.goal, leaving: undefined } }];
   }).filter(([, d]) => d.text || d.goal);
   const waiting = Object.fromEntries([...app.outbox].map(([id, messages]) => [id, messages.filter((m) => !m.attachment).map(({ typed, text, mentions, replyToId, answers, at, key }) => ({ typed, text, mentions, replyToId, answers, at, key }))])
     .filter(([, messages]) => messages.length));
@@ -3371,7 +3426,12 @@ function saveDrafts() {
 function syncDraft() {
   const id = app.activeConversationId, { goal } = app;
   if (!app.data || !id || app.editingMessageId) return;
-  const text = elements.messageInput.value, draft = { text, replyToId: app.replyToId, answering: app.answering, attachment: app.attachment, goal: draftsFor().get(id)?.goal };
+  const text = elements.messageInput.value, draft = { text, replyToId: app.replyToId, answering: app.answering, attachment: app.attachment, goal: draftsFor().get(id)?.goal, from: draftsFor().get(id)?.from };
+  if (!goal && draft.from && !text.trim()) {
+    dropDraft(draft.from);
+    delete draft.from;
+    element('draft-from').hidden = true;
+  }
   if (goal) {
     if (!goal.leaving) goal.text = text; // the rest of the draft is the chat's, as I left it
   } else if (text.trim() || draft.attachment || draft.replyToId || draft.goal) draftsFor().set(id, draft);
@@ -3917,6 +3977,7 @@ function bindStaticEvents() {
     }
   });
   elements.messageInput.addEventListener('click', renderMentionPicker);
+  elements.messageInput.addEventListener('focus', () => setTimeout(chooseGap)); // after the finger has set the caret
   elements.messageInput.addEventListener('selectionchange', () => {
     if (!element('mention-picker').hidden) renderMentionPicker();
   });
@@ -4200,15 +4261,14 @@ function bindStaticEvents() {
     const again = event.target.closest('[data-call-again]');
     if (again) return void startCall(again.dataset.callAgain);
     if (bubble && getSelection().isCollapsed) bubble.querySelector('[data-message-action="tell"]')?.click();
-    const useDraft = event.target.closest('[data-use-draft]');
-    if (useDraft) {
-      const note = messageById(useDraft.dataset.useDraft), target = messageById(messageById(note?.replyToId)?.assist.targetId);
+    const wanted = event.target.closest('[data-use-draft]');
+    if (wanted) {
+      const note = messageById(wanted.dataset.useDraft);
       if (!note) return;
       if (app.editingMessageId) cancelComposerContext();
       if (app.goal) closeGoal(); // it is for the chat
-      app.replyToId = target && !target.deleted ? target.id : null;
-      if (!elements.messageInput.value.includes(note.text)) addToBox(note.text);
-      renderComposerBanner();
+      useDraft(note);
+      renderMessages();
       return elements.messageInput.focus();
     }
     const heldButton = event.target.closest('[data-held]');
