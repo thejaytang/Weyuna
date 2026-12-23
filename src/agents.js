@@ -826,7 +826,8 @@ const wordsFor = (s, owner) => ASK[(owner === s.currentUserId ? s.settings : s.p
 // Demo only: the person answered what the scripted agent asked about their request, so it proposes what they said, for both to confirm.
 export function demoSettled(s, request, answer) {
   const owner = request.privateTo, L = wordsFor(s, owner);
-  return { kind: 'plan', text: L.settled(first(s, owner), first(s, request.assist.with), clip(answer.text, 140)), sourceId: request.assist.targetId };
+  const { targetId, with: them } = request.assist, asked = s.messages.find((m) => m.id === targetId)?.text ?? ''; // the plan still says what it is about a week later
+  return { kind: 'plan', text: L.settled(first(s, owner), first(s, them), clip(answer.text, 140), clip(asked, 80)), sourceId: targetId };
 }
 
 // A question in English or Chinese, as the delegate reply reads one.
@@ -848,7 +849,7 @@ const ASK = {
     all: (v) => (v.length > 1 ? `${v.slice(0, -1).join(', ')} and ${v.at(-1)}` : v[0]),
     recap: (v, k, o) => `Call with ${v}, ${k} min.${o ? ` Open going in: ${o}.` : ''}`,
     settle: (me, them) => `${me} asked me to settle this with you, ${them}. What would work for you? Tell me in a sentence and I will propose it to you both.`,
-    settled: (me, them, said) => `${me} and ${them} go with what ${them} said: "${said}"` },
+    settled: (me, them, said, asked) => `On "${asked}", ${me} and ${them} go with what ${them} said: "${said}"` },
   zh: { draft: (n, d) => `可以这样回复 ${n}：“${d}”`, quiet: '这里还没有别人发言。', latest: (n, t) => `${n} 最近说：“${t}”`,
     needs: (v) => `需要你回应：${v}。`, asked: (n, t) => `${n} 问“${t}”`, open: (v) => `待处理：${v}。`, none: '这里没有待处理的事项。',
     agreed: (k) => `已约定 ${k} 项。`, waiting: '等待确认', due: (n, d) => (d ? `${n}，截止 ${d}` : n), q: (t, x) => `“${t}”（${x}）`, list: '；',
@@ -863,7 +864,7 @@ const ASK = {
     all: (v) => v.join('、'),
     recap: (v, k, o) => `与 ${v} 通话 ${k} 分钟。${o ? `通话前待处理：${o}。` : ''}`,
     settle: (me, them) => `${me} 让我来和你把这件事谈妥，${them}。你觉得怎样合适？用一句话告诉我，我会提出来请你们两位确认。`,
-    settled: (me, them, said) => `${me} 和 ${them} 按 ${them} 说的办：“${said}”` },
+    settled: (me, them, said, asked) => `关于“${asked}”，${me} 和 ${them} 按 ${them} 说的办：“${said}”` },
 };
 
 // A question the owner asked in their own words (voice mode). The demo agent matches a few intents and answers in the question's language.

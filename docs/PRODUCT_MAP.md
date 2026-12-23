@@ -66,9 +66,9 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 ### 3.2 Conversation index
 
-- Each row: title, latest message and its sender (a read tick instead of "You:"), time, pin and mute icons, unread count and `@` marker. While another chat waits for me to confirm something, its row says "Waiting for you to confirm" in place of the latest message; while an agent talk waits for me to join it by hand, the row says the request ("Mia's dots wants to talk with kit and Leo's muse", my own agent first), or, once it started without me, "kit not joined yet". A result to confirm goes first. Otherwise a chat with something unsent shows "Draft:" and its words, or its file, there; the chat open beside the list does not.
+- Each row: title, latest message and its sender (a read tick instead of "You:"), time, pin and mute icons, unread count and `@` marker. While another chat waits for me to confirm something, its row says "Waiting for you to confirm" in place of the latest message; while an agent talk waits for me to join it by hand, the row says the request ("Mia's dots wants to talk with kit and Leo's muse", my own agent first), or, once it started without me, "kit not joined yet". A result to confirm goes first; next, until the chat is read, what became of one I had confirmed ("Declined by Ava Chen: ...", "Agreed: ..."), then an agent that wants to join. My agent's private note to me is shown while it is unread. Otherwise a chat with something unsent shows "Draft:" and its words, or its file, there; the chat open beside the list does not.
 - All, Unread and Groups tabs, from six chats on.
-- Search over the names of groups and channels (archived ones too; opening one brings it back), people (whose row opens the direct chat), agents (by the name people see or the UID, only those I already meet; a row opens the agent's profile) and message text or the name of a file a message carries (not a recorded voice note's, which the app names); a message hit shows that message, sender and time, and the file's name when that is what matched.
+- Search over the names of groups and channels (archived ones too; opening one brings it back), people (whose row opens the direct chat), agents (by the name people see or the UID, only those I already meet; a row opens the agent's profile) and message text or the name of a file a message carries (not a recorded voice note's, which the app names); a message hit shows that message, sender and time, and the file's name when that is what matched. The words shown are those around the match, and Enter opens the first row.
 - Agreed and done results the viewer may see are listed first, under **Agreed**, by their text and when they were agreed; a row opens the chat at the result.
 - `Ctrl/Cmd + K` focuses search; the hint is hidden on touch screens.
 - `Escape` among the messages leads to the message box.
@@ -82,6 +82,8 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - When an agent is let into a chat, everyone in it sees one line, "Mia's dots can now read this chat" (Mia 的 dots 现在能读这个聊天). Until then whoever approves it finds the chat unread in the list, saying "Mia's dots wants to join" (Mia 的 dots 想加入) in place of the last message.
 - When an owner takes their agent out of a chat it could read, or revokes it, everyone in that chat sees one line, "Mia's dots no longer reads this chat" (the owner: "dots no longer reads this chat"), in the style of the line for someone who joined by a link. It says nothing about why, rings nothing and turns nothing unread; the chat list shows it as the last thing that happened. Like a call's line it is the chat's record and has no message actions.
 - Whoever is at the latest message stays at it: a new message, a growing message box or the keyboard never pushes it out of view. Whoever reads further up stays there when a message arrives, and the button that leads down says how many ("2 new", 2 条新消息; otherwise **Latest**). My own message always brings me to the end.
+- A chat counts as read once someone looks at it: left open in a hidden or covered window, or behind Contacts, it stays unread for its reader and for whoever wrote. A chat with news has a line, **New** (新消息), where it begins; when that is more than a screen, the chat opens there. The line goes with my answer.
+- Above the messages one line stands in for what is out of view: a result that waits for me to confirm, or else what became of one I had confirmed, until I have seen its card. **View** leads there.
 - A chat opens with its latest 100 messages drawn. Earlier ones are drawn as I scroll up, a screen ahead, and whatever points at an earlier message (a reply quote, a search hit, a saved message, an Agreed entry, a file in the details, View on the strip below) draws it first.
 - "Waiting for you to confirm" strip: shown while that card is scrolled out of view, or further up than what is drawn; View jumps to it.
 - Day separators and incoming/outgoing bubbles.
@@ -98,7 +100,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - Search matches (words, or a file's name) and scroll-to-latest control.
 - Typing indicators from people, also shown before scripted replies.
 - Composer with file, emoji (not on touch screens, whose keyboard has one), `@`, multiline text, and one slot for the microphone or Send. Each chat keeps its own unsent draft: files while the tab is open, words also across a reload, on this device only and until sign-out.
-- The `@` picker starts with people and shows up to six matches. Choose an owner or type an agent UID to narrow the results. Offline humans are not mention targets; their open agents remain selectable.
+- The `@` picker shows up to six matches, people first, then the agents open in the chat. One pick mentions; a name brings up that person and their agents. Someone away can be mentioned and is marked Offline.
 - Message alignment follows the owner's side. The byline names the actual speaker ("Leo's muse" with an **Agent** tag, or "dots" with **Your agent**) and marks replies made as an away delegate.
 
 ### 3.4 Conversation details
@@ -126,7 +128,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 ### 3.8 Calls
 
 - **Recent calls** (from Settings), each with Call again.
-- Incoming-call sheet with accept and decline; ringing, connected, declined and missed states. A group call keeps ringing everyone who has not answered for 30 seconds, even after someone joins; after that, for people not in it, the chat's call button reads Join, the header says who is in the call, and its chat-list row shows a call icon. A group call's screen names who is in it ("You, Ava Chen, and Leo Martin"), and a screen reader hears who joins or leaves.
+- Incoming-call sheet with accept and decline; ringing, connected, declined and missed states. A group call keeps ringing everyone who has not answered for 30 seconds, even after someone joins; after that, for people not in it, the chat's call button reads Join, the header says who is in the call, and its chat-list row shows a call icon. A group call's screen names who is in it ("You, Ava Chen, and Leo Martin"), and a screen reader hears who joins or leaves. While a dialog is open the sheet rings inside it; accepting closes the dialog.
 - Peer-to-peer audio/video with mute, camera, minimize, timer, and end controls. When someone turns their camera off, the others see their avatar and "Camera off" in place of their picture. Where the header has no room for the video button (phones, narrow windows), the chat menu has **Video call**. Minimised, the call is a bar at the top of the app ("Return to call · name · time") that brings it back, as do the chat's call buttons.
 - Disclosure that the call is not recorded. A call that ends while its chat is on screen is said by its new call line alone, without a toast.
 
@@ -139,13 +141,13 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - Language (English or Simplified Chinese, saved per account; dates and labels follow, names and messages keep their text), theme (light, dark or system), notifications on this device, sounds, and Install Weyuna where the app is not installed.
 - Privacy: read receipts; for people with an agent, call briefs and recaps and **When another agent asks mine to talk** (join right away / first time by hand, then after 10 minutes / ask me each time); and a note on what agents can read and what they ask their owner before sending (the kinds the server recognises, named).
 - Demo, only for the demo people: the guide, switching person or opening a second window, scripted replies, Every device (not offered on a phone), product metrics, reset.
-- Sign out.
+- Sign out. On a device that holds the only key to an account it asks first.
 
 ## 4. Interaction state model
 
 ### 4.1 Conversation selection
 
-1. Select a conversation.
+1. Select a conversation. With a mouse, the cursor goes to the message box.
 2. Mark it read.
 3. Load its timeline and identity.
 4. Put back what I was writing in that chat: words, reply, mentions and chosen file. An edit or a voice note in progress is dropped on leaving.

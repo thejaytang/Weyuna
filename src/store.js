@@ -786,7 +786,7 @@ export class Store {
         delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typical(a.uid),
         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
         ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),
-        ...(a.ownerUid === uid ? { mayShare: a.mayShare || '', connections: connectionsOf(s, a.uid), links: (s.invites || []).filter((v) => v.ask?.agentUid === a.uid && Date.parse(v.expiresAt) > Date.now())
+        ...(a.ownerUid === uid ? { mayShare: a.mayShare || '', connections: connectionsOf(s, a.uid), links: (s.invites || []).filter((v) => v.ask?.agentUid === a.uid && !v.usedBy && Date.parse(v.expiresAt) > Date.now())
           .map((v) => ({ id: v.hash, text: v.ask.text, expiresAt: v.expiresAt })) } : {}),
       })),
       delegate: s.delegates[uid] || null,
@@ -2070,20 +2070,27 @@ export class Store {
 
   // The owner withdraws a request link their agent made, before anyone uses it. id is the stored hash, never the token.
   async cancelInvite(id) {
-    const v = this.state.invites?.find((i) => i.hash === id && i.by === this.viewer);
+    const v = this.state.invites?.find((i) => i.hash === id && i.by === this.viewer && !i.usedBy);
     if (!v) throw new HttpError(404, 'This link was already used, cancelled or never existed');
     await this.commit('invite.cancelled', (s) => { s.invites = s.invites.filter((i) => i !== v); return { by: v.by }; });
   }
 
-  invite(token) {
+  // A request link works once: afterwards only whoever used it finds it, to be taken back to the chat it opened.
+  invite(token, uid) {
     const v = typeof token === 'string' && this.state.invites?.find((i) => i.hash === digest(token) && Date.parse(i.expiresAt) > Date.now());
     const c = v && v.conversationId && this.state.conversations.find((x) => x.id === v.conversationId);
-    if (!v || (v.conversationId && !c?.memberIds.includes(v.by))) throw new HttpError(404, 'This invite link has expired or does not exist');
+    if (!v || (v.usedBy && v.usedBy !== uid) || (v.conversationId && !c?.memberIds.includes(v.by))) throw new HttpError(404, 'This invite link has expired or does not exist');
     return { v, c };
   }
 
-  inviteInfo(token) {
-    const { v, c } = this.invite(token), by = this.state.users.find((u) => u.id === v.by);
+  // The chat a link leads this person to, when they have it already.
+  inviteChat(v, c, uid) {
+    return c ?? this.state.conversations.find((x) => x.type === 'direct' && uid !== v.by && x.memberIds.length === 2 && x.memberIds.includes(uid) && x.memberIds.includes(v.by));
+  }
+
+  inviteInfo(token, uid) {
+    const { v, c } = this.invite(token, uid), by = this.state.users.find((u) => u.id === v.by), chat = this.inviteChat(v, c, uid);
+    if (chat?.memberIds.includes(uid) && (!v.ask || v.usedBy)) return { conversationId: chat.id };
     return { by: { name: by.name, avatar: by.avatar, color: by.color }, chat: c ? { title: c.title, people: c.memberIds.length } : null,
       ...(v.ask ? { ask: { agent: this.state.agents.find((a) => a.uid === v.ask.agentUid)?.name ?? v.ask.agentUid, text: v.ask.text } } : {}) };
   }
@@ -2113,9 +2120,9 @@ export class Store {
     if (uid === v.by && !c) throw new HttpError(400, 'This is your own link');
     // A link that shows an agent's request works once: used up here, before anything is saved, so of two people who open it at
     // the same moment one is told it is gone.
-    if (v.ask) s.invites = s.invites.filter((i) => i !== v);
+    if (v.ask) v.usedBy = uid;
     const inviter = s.users.find((u) => u.id === v.by), who = s.users.find((u) => u.id === uid);
-    let chat = c ?? s.conversations.find((x) => x.type === 'direct' && x.memberIds.length === 2 && x.memberIds.includes(uid) && x.memberIds.includes(v.by));
+    let chat = this.inviteChat(v, c, uid);
     if (!chat || !chat.memberIds.includes(uid)) {
       await this.commit('message.created', (st) => {
         if (!chat) {

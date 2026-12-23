@@ -12,26 +12,25 @@ test('Chinese localizes agent roles without translating names or UIDs matching i
     const view = speakerView(agent, 'me', owner);
     assert.equal(view.name, 'Settings 的 you/dots');
     assert.equal(view.role, 'Agent');
-    const rows = mentionChoices({ memberIds: ['you'], openAgents: ['you/dots'] }, [owner], 'me', 'you/').rows;
+    const rows = mentionChoices({ memberIds: ['you'], openAgents: ['you/dots'] }, [owner], 'me', '').rows;
     assert.deepEqual(rows.map(({ label, note }) => [label, note]), [['Settings', '@you'], ['you/dots', 'Settings 的 Agent']]);
   } finally { setLanguage('en'); }
 });
 
-test('100 people with 300 open accounts: bounded suggestions, owner drill-down and exact UID', () => {
+test('100 people with 300 open accounts: bounded suggestions, people first, a name brings up its agents, and exact UID', () => {
   const users = Array.from({ length: 101 }, (_, i) => ({ id: `u${i}`, name: `Member ${i}`, username: `member${i}`, online: i % 2 === 0 }));
   const memberIds = users.slice(0, 100).map((u) => u.id);
   const chat = { memberIds, openAgents: memberIds.flatMap((id) => ['dots', 'duvet', 'relay'].map((a) => `${id}/${a}`)) };
   const search = (q) => mentionChoices(chat, users, 'u0', q);
-  assert.equal(search('').total, 100);
+  assert.equal(search('').total, 99 + 300); // everyone but me, and every agent
   assert.equal(search('').rows.length, 6);
-  assert.ok(search('').rows.every((r) => r.branch));
+  assert.ok(search('').rows.every((r) => !r.uid.includes('/')));
   assert.equal(search('dots').total, 100);
   assert.equal(search('dots').rows.length, 6);
-  assert.equal(search('u99').rows[0].uid, 'u99');
-  const inside = search('u99/').rows;
+  const inside = search('u99').rows;
   // Offline people can be mentioned: they see it when they return, and their delegate may answer now.
   assert.deepEqual(inside.map((r) => r.uid), ['u99', 'u99/dots', 'u99/duvet', 'u99/relay']);
-  assert.ok(inside.every((r) => !r.disabled));
+  assert.deepEqual(search('u99/').rows.map((r) => r.uid), ['u99/dots', 'u99/duvet', 'u99/relay']);
   assert.equal(inside[0].note, '@u99 · Offline');
   assert.equal(search('u99/duv').rows[0].uid, 'u99/duvet');
   assert.equal(search('u0/').rows.some((r) => r.uid === 'u0'), false);

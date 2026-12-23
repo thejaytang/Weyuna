@@ -629,7 +629,7 @@ export async function createApp(options = {}) {
         }
         // Invite links work before sign-in: someone new joins with just a name.
         const inviteRoute = url.pathname.match(/^\/api\/invites\/([\w-]{43})(\/accept)?$/);
-        if (inviteRoute && request.method === 'GET' && !inviteRoute[2]) return sendJson(response, 200, store.inviteInfo(inviteRoute[1]));
+        if (inviteRoute && request.method === 'GET' && !inviteRoute[2]) return sendJson(response, 200, store.inviteInfo(inviteRoute[1], sessions.get(id)?.uid));
         if (inviteRoute && request.method === 'POST' && inviteRoute[2]) {
           const { name } = await readJson(request, 512), current = sessions.get(id)?.uid ?? null;
           if (!current) {

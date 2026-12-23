@@ -115,6 +115,7 @@ test('invite links: someone new joins a group with a name; a personal link opens
   const { token } = await (await ava('/invites', 'POST', { conversationId: 'chat-studio' })).json();
   assert.deepEqual(await (await call(`/invites/${token}`)).json(), { by: { name: 'Ava Chen', avatar: 'AC', color: '#5f76e8' }, chat: { title: 'Product Studio', people: 5 } });
   assert.equal((await call(`/invites/${token}/accept`, 'POST', { name: '' })).status, 400);
+  assert.deepEqual(await (await mia(`/invites/${token}`)).json(), { conversationId: 'chat-studio' }); // a member is taken there
 
   const joined = await call(`/invites/${token}/accept`, 'POST', { name: 'Kai Lee' });
   const { conversationId, key } = await joined.json();
@@ -189,6 +190,9 @@ test('an assistant makes a request link; someone new sees the request, joins, an
   const ask = seen.messages.find((m) => m.conversationId === conversationId && m.senderId === 'mia/dots');
   assert.deepEqual([chat.type, chat.memberIds.sort(), chat.openAgents, ask.text], ['direct', ['mia', 'samrivera'], ['mia/dots'], text]);
   assert.equal((await call(`/invites/${token}`)).status, 404, 'a request link works once');
+  // Whoever used it is taken back to that chat, and nothing is asked a second time; to anyone else it is gone.
+  assert.deepEqual(await (await sam(`/invites/${token}`)).json(), { conversationId });
+  assert.deepEqual([(await ava(`/invites/${token}`)).status, (await sam(`/invites/${token}/accept`, 'POST', {})).status], [404, 404]);
 
   await tool('check_inbox');
   await sam(`/conversations/${conversationId}/messages`, 'POST', { text: 'Yes, that works', replyToId: ask.id });

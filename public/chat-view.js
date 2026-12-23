@@ -1,41 +1,24 @@
 import { t, language } from './i18n.js';
 
-// Only open accounts in this room are candidates, even when searching for an exact UID.
+// Only open accounts in this room are candidates, even when searching for an exact UID. People first, then agents: whoever
+// picks a person mentions them, and a name brings up that person's agents with them.
 export function mentionChoices(chat, users, viewer, query) {
-  const members = new Set(chat.memberIds);
-  const accounts = new Map();
-  for (const uid of chat.openAgents || []) {
-    const owner = uid.split('/')[0];
-    if (!accounts.has(owner)) accounts.set(owner, []);
-    accounts.get(owner).push(uid);
-  }
-  const q = query.toLowerCase();
-  const scope = q.includes('/') ? q.slice(0, q.indexOf('/')) : null;
-  const rows = [];
+  const q = query.toLowerCase(), members = new Set(chat.memberIds), rows = [];
   for (const u of users) {
-    if (!members.has(u.id) || (scope !== null && scope !== u.id)) continue;
-    const agents = accounts.get(u.id) || [];
-    const self = u.id === viewer;
-    const keys = [u.name, u.username, u.id].map((s) => s.toLowerCase());
-    const match = keys.some((s) => s.includes(q));
-    if (scope === null && match && (!self || agents.length)) {
-      rows.push({ uid: u.id, branch: !!agents.length, label: self ? u.name + t(' (you)') : u.name,
-        note: [`@${u.id}`, u.status?.text, agents.length ? t(agents.length === 1 ? '{count} agent ›' : '{count} agents ›', { count: agents.length }) : !u.status && !u.online && t('Offline')].filter(Boolean).join(' · '),
+    if (!members.has(u.id)) continue;
+    const self = u.id === viewer, keys = [u.name, u.username, u.id].map((s) => s.toLowerCase()), match = keys.some((s) => s.includes(q));
+    if (match && !self) {
+      rows.push({ uid: u.id, label: u.name, note: [`@${u.id}`, u.status?.text || (!u.online && t('Offline'))].filter(Boolean).join(' · '),
         rank: keys.includes(q) ? 0 : keys.some((s) => s.startsWith(q)) ? 1 : 2 });
     }
-    if (scope !== null && q === `${u.id}/` && !self) {
-      // Agents' rows say whose agent they are, so a person's row needs no label of its own.
-      rows.push({ uid: u.id, label: u.name, note: [`@${u.id}`, u.status?.text || (!u.online && t('Offline'))].filter(Boolean).join(' · '), rank: 0 });
-    }
-    if (!q) continue;
-    for (const uid of agents) {
-      const short = uid.slice(u.id.length + 1);
-      if (scope === null ? !short.includes(q) : !short.includes(q.slice(scope.length + 1))) continue;
-      rows.push({ uid, label: uid, note: self ? t('Your agent') : t("{owner}'s agent", { owner: u.name }), rank: short === q || uid === q ? 0 : 2 });
+    for (const uid of chat.openAgents || []) {
+      const [owner, short] = uid.split('/');
+      if (owner !== u.id || !(match || (q.includes('/') ? uid.startsWith(q) : short.includes(q)))) continue;
+      rows.push({ uid, label: uid, note: self ? t('Your agent') : t("{owner}'s agent", { owner: u.name }), rank: short === q || uid === q ? 0 : 3 });
     }
   }
   rows.sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, language));
-  return { rows: rows.slice(0, 6), total: rows.length, scope };
+  return { rows: rows.slice(0, 6), total: rows.length };
 }
 
 export function mentionAt(value, caret) {

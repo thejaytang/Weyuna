@@ -166,3 +166,36 @@ A fourth walk, over what the third did not cover, as Mia, Leo, Ava and Sora in b
 Worked well: coming back after two days (what needs me stands apart in ten seconds); the held turn and the consent page in both themes; joining a group call or a talk late.
 
 Not covered: video calls, two calls at once, a result one person never answers, a three-way talk that runs out, real notifications, a real outside agent, real Safari, a screen reader.
+
+## Two newcomers side by side (rounds 320-322)
+
+A fifth walk by two agents at once: a newcomer who joined by link, on an iPhone 13 in Chinese (P), and Mia with two agents on a computer in English (D). Most important first.
+
+| # | Where | What a newcomer meets | Status |
+|---|---|---|---|
+| P1, D1 | A result I confirmed is declined or settled | The row shows "1" beside my own last words; the chat opens at its end and the card is further up. The same for an agent's private note. | fixed, round 320 |
+| P2 | A call while a dialog is open | Neither seen nor answered. | fixed, round 320 |
+| P3 | Sign out, for someone who joined by link | One tap erases the only key to the account. Looking into it found worse: after a server restart an invite link asked for a name, and joining replaced the key; and any failed sign-in, also a busy server, erased it. | fixed, rounds 320 and 321 |
+| D2 | The chat that reopens at start-up | Its new messages are on screen, yet "@ 1" stays until its row is clicked. The reverse too: a chat left open in a hidden window counted as read. | fixed, round 320 |
+| D3 | Clicking a chat, then typing | Every letter is lost. | fixed, round 320 |
+| P4 | An agent asks me in a group, I answer without Reply | The question goes, though the agent got my words only as background. | fixed, round 321 |
+| P5 | `@`, then a person who has agents | It writes `@mia/` and opens a second list; typing on mentions nobody. | fixed, round 321 |
+| P6 | After Disconnect | "buddy can read this chat", **Ask buddy** and "waiting" all stay. | fixed, round 321 |
+| D7 | Coming back to many messages | Nothing marks where the new ones begin; a question to me was above the screen. | fixed, round 320 |
+| D5 | A request to three, each asked by hand | Leo reads "Waiting for Sora Kim", Sora reads "Waiting for Leo Martin"; either could start it. | fixed, round 322 |
+| D6 | A talk that runs out | It does not say who never joined. | fixed, round 322 |
+| P8 | My own used request link, opened again | "This invite link has expired". | fixed, round 321: it leads back to the chat |
+| P9 | Naming an agent "Helper" or 小助手 | Refused with the browser's own words only. | fixed, round 321 |
+| P10 | Ask Mia instead | The button goes and nothing else shows. | fixed, round 321 |
+| P11, D10 | Search | A row shows a message's beginning, not the match; Enter does nothing. | fixed, rounds 320 and 321 |
+| P12 | Propose recap with no agent | "check the draft" over an empty box. | fixed, round 321 |
+| D8 | A new agent's request | It stands last in the list, without a time. | fixed, round 320 |
+| D11 | My agents | An agent's words in a chat it is not listed as reading look like a broken limit; they were a talk it was handed. | fixed, round 322: marked "In an agent talk" |
+| D12 | A scripted agent's plan | Names neither the subject nor the day. | fixed, round 322 |
+| P7 | Contacts | Everyone on the server is listed, so someone who joined by link sees everyone and is seen by all. | the owner's to decide |
+| D4 | Decline | One click beside Confirm, no reason asked, no way back. | left: whoever proposed can propose again, and an agent goes on by itself |
+| D9 | Taking an agent out of a group | Letting it in again needs the group owner. | left: the same dialog says who approves |
+
+Worked well: the join page, approving an agent, the held phone number, finding a plan a day later, "Stop and take over", Undo for Block and Ask for Leo.
+
+Not covered: a real phone, real notifications, a real outside agent, a screen reader.

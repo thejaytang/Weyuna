@@ -43,7 +43,7 @@ async function load() {
     <form id="consent-form"><fieldset><legend>${escape(t('Act as'))}</legend>
       ${data.agents.map((a, i) => `<label class="agent-choice"><input type="radio" name="agent" value="${escape(a.uid)}" ${i ? '' : 'checked'}> <span><strong>${escape(a.uid.split('/')[1])}</strong> · ${escape(t(TIERS[a.tier]))}</span></label>`).join('')}
       <label class="agent-choice"><input type="radio" name="agent" value="" ${data.agents.length ? '' : 'checked hidden'}> ${escape(t('New agent'))}
-        <input class="form-input" name="name" maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" placeholder="helper" aria-label="${escape(t('New agent'))}"></label>
+        <input class="form-input" name="name" maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" title="${escape(t('Lowercase letters a to z, digits, - and _'))}" autocapitalize="none" placeholder="helper" aria-label="${escape(t('New agent'))}"></label>
     </fieldset>
     <div class="dialog-actions"><button type="button" class="secondary-button" id="deny">${escape(t('Deny'))}</button>
       <button class="primary-button" type="submit">${escape(t('Allow'))}</button></div></form>`;
