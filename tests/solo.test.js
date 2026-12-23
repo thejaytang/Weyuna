@@ -637,6 +637,14 @@ test('the demo plays both sides: Nina, simulated and without an agent, answers w
   assert.equal(said('nina').length - before, 1);
 });
 
+test('what the demo had planned before a reset does not happen after it', async () => {
+  const store = new Store({ replyDelay: 10 }), texts = () => store.state.messages.map((m) => m.text), seed = texts();
+  await store.requestUser.run('ava', () => store.sendMessage('chat-noah', { text: 'Can you look at it?' })); // Noah, simulated, is about to answer
+  await store.reset();
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.deepEqual(texts(), seed);
+});
+
 test('a state file saved by an older version loads, and a request in it is handed off the same way', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-solo-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
