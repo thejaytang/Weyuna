@@ -3570,7 +3570,8 @@ function renderNotice(c) {
   // After a no, one word more stands there until I write or leave: never again. That holds for every chat, so a group has none.
   const no = !asks && c?.type === 'direct' && app.refused?.chat === c.id && app.refused.last === lastOfMine(c)?.id && c.agentRequests.find((r) => r.uid === app.refused.uid && r.status !== 'pending');
   // One of mine is to read here: that it was asked for, and a no, for a day at most and until I write.
-  const mine = !asks && !no && c?.agentRequests?.findLast((r) => ownerOf(r.uid) === app.data.currentUserId && (r.status === 'pending' || (Date.now() - Date.parse(r.at) < 864e5 && !(lastOfMine(c)?.createdAt > r.at))));
+  const fresh = (at) => Date.now() - Date.parse(at) < 864e5 && !(lastOfMine(c)?.createdAt > at);
+  const mine = !asks && !no && c?.agentRequests?.findLast((r) => ownerOf(r.uid) === app.data.currentUserId && (r.status === 'pending' || fresh(r.answeredAt ?? r.at)));
   box.hidden = !live && !asks && !no && !mine;
   if (box.hidden) return;
   decisionsMoved(decisionsShown());
