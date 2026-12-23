@@ -190,6 +190,21 @@ test('a new connection takes the place of the older one, and the page that is op
   assert.equal((await (await f.mia('/api/bootstrap')).json()).agents.find((a) => a.uid === 'mia/duet').connections.length, 1);
 });
 
+test('an agent has looked in once it read or wrote something here, not when its app connects, renews, asks what there is or watches for it', async (t) => {
+  const f = await fixture(t), app = await f.app(await f.tap('mia', 'duet'), COMPANIES.duet), first = await app.exchange((await app.open()).code);
+  const looked = async () => (await (await f.mia('/api/agents')).json()).agents.find((a) => a.uid === 'mia/duet').lookedAt;
+  const { access_token: token } = await app.token({ grant_type: 'refresh_token', refresh_token: first.refresh_token });
+  assert.equal((await f.post('/mcp', token, 'tools/list', {})).status, 200);
+  assert.equal((await f.http('/api/agent/v1/sync?duty=Kit', { headers: { authorization: `Bearer ${token}` } })).status, 200);
+  assert.equal(await looked(), null);
+  const before = Date.now();
+  assert.equal((await f.post('/mcp', token)).status, 200);
+  assert.ok(Date.parse(await looked()) >= before);
+  assert.ok(!/lookedAt/.test(await (await f.mia('/api/bootstrap')).text()));
+  await f.mia('/api/agents', 'POST', { action: 'revoke', uid: 'mia/duet' });
+  assert.equal(f.agent('mia/duet').lookedAt, undefined); // should it come back, it comes as a new one
+});
+
 test('an agent its owner removed stays out, whatever was made before, until they tap it again: then it comes back as a new one', async (t) => {
   const f = await fixture(t), connect = async (app) => app.exchange((await app.open()).code);
   const letIn = async () => {

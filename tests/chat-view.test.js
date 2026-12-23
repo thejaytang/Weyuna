@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { firstName, mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames } from '../public/chat-view.js';
+import { agoText, firstName, mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -28,11 +28,18 @@ test('the list of names puts the one meant first, and says what is worth knowing
   const chat = { memberIds: users.map((u) => u.id), openAgents: ['me/anne', 'me/pip', 'u4/annex', 'u1/kit', 'u4/cy'] }, rows = (q, offline) => mentionChoices(chat, users, 'me', q, offline).rows;
   assert.deepEqual(rows('ann').map((r) => r.uid), ['ann', 'u2', 'u1', 'me/anne', 'u4/annex', 'u1/kit']);
   assert.deepEqual(rows('me/anne').map((r) => [r.uid, r.label, r.note]), [['me/anne', 'anne', '@me/anne · Your agent']]);
-  assert.deepEqual(rows('bob').map((r) => r.note), ['@u4 · Offline', '@u4/annex', '@u4/cy']);
-  assert.deepEqual(rows('cy').map((r) => [r.uid, r.note]), [['u4/cy', '@u4/cy'], ['u5', '@u5 · On leave']]);
+  assert.deepEqual(rows('bob').map((r) => r.note), ['@u4', '@u4/annex', '@u4/cy']);
+  assert.deepEqual(rows('cy').map((r) => [r.uid, r.note]), [['u4/cy', '@u4/cy'], ['u5', '@u5']]);
   assert.deepEqual(rows('pip', ['me/pip', 'u1/kit']).map((r) => r.note), ['@me/pip · Your agent · not connected']);
   assert.deepEqual(rows('kit', ['me/pip', 'u1/kit']).map((r) => r.note), ['@u1/kit']); // whose it is not is not told
   assert.deepEqual(mentionChoices({ memberIds: ['ann'] }, users, 'me', '').rows.map((r) => r.uid), ['ann']);
+});
+
+test('how long ago my agent looked in is said in the largest unit that fits, and in Chinese with a space after the number', () => {
+  const said = () => [0, 59, 60, 59 * 60, 3600, 47 * 3600, 90 * 86400].map((s) => agoText(new Date(1e12 - s * 1000).toISOString(), 1e12));
+  assert.deepEqual(said(), ['just now', 'just now', '1 minute ago', '59 minutes ago', '1 hour ago', '1 day ago', '90 days ago']);
+  setLanguage('zh-CN');
+  try { assert.deepEqual(said(), ['刚刚', '刚刚', '1 分钟前', '59 分钟前', '1 小时前', '1 天前', '90 天前']); } finally { setLanguage('en'); }
 });
 
 test('a message is always a person\'s, and says which of their agents wrote it, and what may be done with it', () => {
@@ -59,7 +66,7 @@ test('100 people with 300 open accounts: bounded suggestions, people first, a na
   // Offline people can be mentioned: they see it when they return, and their delegate may answer now.
   assert.deepEqual(inside.map((r) => r.uid), ['u99', 'u99/dots', 'u99/duvet', 'u99/relay']);
   assert.deepEqual(search('u99/').rows.map((r) => r.uid), ['u99/dots', 'u99/duvet', 'u99/relay']);
-  assert.equal(inside[0].note, '@u99 · Offline');
+  assert.equal(inside[0].note, '@u99');
   assert.equal(search('u99/duv').rows[0].uid, 'u99/duvet');
   assert.equal(search('u0/').rows.some((r) => r.uid === 'u0'), false);
   assert.equal(search('u100').total, 0);

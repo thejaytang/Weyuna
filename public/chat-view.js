@@ -3,6 +3,12 @@ import { t, language } from './i18n.js';
 // What someone is called in a sentence: the first word of their name that is one, so "🌿 Ava" is Ava.
 export const firstName = (name) => name.split(' ').find((word) => /[\p{L}\p{N}]/u.test(word)) ?? name;
 
+// How long ago, in the largest unit that fits: 刚刚, 5 分钟前, 2 小时前, 3 天前. Intl writes the Chinese without the space the interface has.
+export function agoText(iso, now = Date.now()) {
+  const minutes = Math.floor((now - Date.parse(iso)) / 60_000), [n, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 1440 ? [Math.floor(minutes / 60), 'hour'] : [Math.floor(minutes / 1440), 'day'];
+  return n < 1 ? t('just now') : new Intl.RelativeTimeFormat(language).format(-n, unit).replace(/^\d+(?=\p{Script=Han})/u, '$& ');
+}
+
 // Only open accounts in this room are candidates, even when searching for an exact UID. People first, then agents: whoever
 // picks a person mentions them, and a name brings up that person's agents with them.
 // `offline`: my agents nothing is connected to.
@@ -12,7 +18,7 @@ export function mentionChoices(chat, users, viewer, query, offline = []) {
     if (!members.has(u.id)) continue;
     const self = u.id === viewer, keys = [u.name, u.username, u.id].map((s) => s.toLowerCase()), match = keys.some((s) => s.includes(q));
     if (match && !self) {
-      rows.push({ uid: u.id, label: u.name, note: [`@${u.id}`, u.status?.text || (!u.online && t('Offline'))].filter(Boolean).join(' · '),
+      rows.push({ uid: u.id, label: u.name, note: `@${u.id}`,
         rank: keys.includes(q) ? 0 : keys.some((s) => s.startsWith(q)) ? 1 : 2 });
     }
     for (const uid of chat.openAgents || []) {

@@ -346,9 +346,10 @@ export function connectionLine(store, a, headers, m, answer) {
   `headers=${['mcp-method', 'mcp-name'].filter((h) => headers[h] !== undefined).join(',') || 'none'}`, `answer=${answer}`].join(' ');
 }
 
-// When each of a person's agents last used its own token, and each connected app its connection (a call, or renewing it).
-// It moves with every request an agent makes, so it is asked for (My agents) and is no part of anyone's snapshot.
-export const lastUse = (s, owner) => s.agents.filter((a) => a.ownerUid === owner && !a.revoked).map((a) => ({ uid: a.uid,
+// When each of a person's agents last looked in (read or wrote something here), when it last used its own token, and each
+// connected app its connection (any request, or renewing it). It moves with every request an agent makes, so it is asked for
+// (My agents) and is no part of anyone's snapshot.
+export const lastUse = (s, owner) => s.agents.filter((a) => a.ownerUid === owner && !a.revoked).map((a) => ({ uid: a.uid, lookedAt: a.lookedAt ?? null,
   ...(a.hash ? { tokenUsedAt: a.tokenUsedAt ?? null, ...(tokenEnded(a) && { tokenEnded: true }) } : {}),
   connections: connectionsOf(s, a.uid).map(({ clientId }) => ({ clientId,
     usedAt: s.oauth.tokens.filter((t) => t.agentUid === a.uid && t.clientId === clientId && t.usedAt).map((t) => t.usedAt).sort().at(-1) ?? null })) }));
