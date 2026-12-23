@@ -72,7 +72,7 @@ None of the three sits on a computer that is asleep. What counts is when mine la
 
 ## 5. The demo and the owner's page, where nothing can be connected
 
-The same sheet and the same number of taps, with a plain stand-in in our own look; no sign, colour or page of the three. **演示：这里本来会打开 Claude** 那边要点 2 下： [1 Add] [2 Connect] [返回] / **Demo: this would open Claude** 2 taps over there: [1 Add] [2 Connect] [Back]. Then duet 可以用了（替身）, what to do now, and its word: 我是替身，照着稿子说话。真接上以后，在这里说话的是你自己的 duet。 / I am a stand-in and follow a script. Once yours is connected, it speaks here itself.
+The same sheet and the same number of taps, with a plain stand-in in our own look; no sign, colour or page of the three. **演示：这里本来会打开 Claude** 那边要点 2 下： [1 Add] [2 Connect] [返回] / **Demo: this would open Claude** 2 taps over there: [1 Add] [2 Connect] [Back]. Then duet 可以用了（替身）, what to do now, and its word: 我是替身，照着稿子说话。真接上以后，在这里说话的是你自己的 duet。 / I am a stand-in and follow a script. Once yours is connected, it speaks here itself. Ava has none and three new messages in 周末滑雪, so there the box offers 跟上新消息 at once, and the first thing the stand-in does is a real one.
 
 ## 6. What leaves the interface
 
