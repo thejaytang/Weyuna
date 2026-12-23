@@ -81,18 +81,27 @@ const seen = (s, m, a, view = messageView(s, m)) => ({ ...view,
 // Whom an agent may ask about a goal: whoever wrote the message it is about, or those its owner asked in it. Null: nobody, it answers
 // its owner alone.
 export const askedOf = (assist) => assist?.asked ?? (assist?.with ? [assist.with] : null);
+// Whether what these people write still goes to its agent: while it runs, for a day after its time came without a result, and until
+// its owner has answered the result they have before everyone else.
+const hears = (s, { assist, deleted, conversationId }) => !deleted && (!assist.ended ||
+  (assist.kind === 'goal' && assist.ended === 'expired' && Date.parse(assist.deadline) + DAY > Date.now()) ||
+  (assist.ended === 'proposed' && s.conversations.find((c) => c.id === conversationId).outcomes?.some((o) => o.id === assist.outcomeId && o.heldFor && o.status === 'proposed')));
+export const hearing = (s, c, a) => s.messages.filter((m) => askedOf(m.assist) && m.assist.agentUid === a.uid && m.conversationId === c.id && hears(s, m));
 // What was said in a chat, as everyone there reads it.
 const saidIn = (c) => (m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted;
 // The question an owner put to a group themselves, by its last line: who was asked, and who has yet to write. `people`: a goal keeps its own.
 export const questionOf = (s, c, id, owner, people = c.memberIds) => openQuestion(s.messages.filter(saidIn(c)), owner, people.filter((uid) => uid !== owner && c.memberIds.includes(uid)), { id });
+const questionBehind = (s, { assist, conversationId, privateTo }) => (assist.asked ? questionOf(s, s.conversations.find((c) => c.id === conversationId), assist.targetId, privateTo, assist.asked) : null);
+// Its time came without a result, though somebody had answered: its agent is asked once more, for what there is.
+const wantsWhatIsThere = (s, m) => m.assist.ended === 'expired' && hears(s, m) && questionBehind(s, m)?.missing.length < m.assist.asked?.length;
 
 // A goal may go on from what was said between the two before, which an agent that keeps nothing no longer knows: it comes along,
 // oldest first. shortcut: the last 20 of it; tell more once a goal goes back and forth that often.
 function goalView(s, goal, a) {
   const earlier = [], was = goal.assist.replaces && s.conversations.find((c) => c.id === goal.conversationId).outcomes.find((o) => o.id === goal.assist.replaces);
   for (let m = goal; earlier.length < 20 && (m = s.messages.find((v) => v.id === m.replyToId && v.privateTo));) if (!m.deleted) earlier.unshift(seen(s, m, a));
-  const q = goal.assist.asked && questionOf(s, s.conversations.find((c) => c.id === goal.conversationId), goal.assist.targetId, goal.privateTo, goal.assist.asked);
-  return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), missing: q.missing }), ...(was && { refused: { text: was.text, ...(was.due && { due: was.due }), by: was.declinedBy } }), ...(earlier.length && { earlier }) };
+  const q = questionBehind(s, goal), list = goal.assist.outcomeId && s.conversations.find((c) => c.id === goal.conversationId).outcomes.find((o) => o.id === goal.assist.outcomeId);
+  return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), missing: q.missing }), ...(list && { list: list.text }), ...(was && { refused: { text: was.text, ...(was.due && { due: was.due }), by: was.declinedBy } }), ...(earlier.length && { earlier }) };
 }
 const agentSees = (s, c, m, a) => (!m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid))) &&
   mayRead(s, c, m, a.uid);
@@ -295,7 +304,7 @@ export function validateMentions(store, c, input) {
 // answer, though most people do not press Reply: without this nobody would tell the agent.
 function answersIt(store, c, m, a) {
   if (m.declines) return store.handOffsOf(a, c).some((r) => r.assist.replaces === m.declines);
-  const goals = store.handOffsOf(a, c).filter((r) => askedOf(r.assist).includes(m.senderId)), all = store.state.messages;
+  const goals = hearing(store.state, c, a).filter((r) => askedOf(r.assist).includes(m.senderId)), all = store.state.messages;
   if (!goals.length) return false;
   const theirs = (id) => all.some((x) => x.id === id && x.senderId === m.senderId), question = (id) => goals.some((g) => g.assist.asked && g.assist.targetId === id);
   const asks = (x) => question(x.id) || (x.senderId === a.uid && (c.type === 'direct' || x.mentions?.includes(m.senderId) || theirs(x.replyToId) || (question(x.replyToId) && !x.mentions.length)));
@@ -306,7 +315,7 @@ function answersIt(store, c, m, a) {
 function delivery(store, c, m, a) {
   // A request the owner took back, or that ended some other way (a hand-off: see Store.handToAgent), asks nothing more; one that
   // is settled in a talk asks for its turns there.
-  if (m.privateTo) return m.assist?.agentUid === a.uid && !m.assist.ended && !m.assist.negotiationId ? 'assist' : 'context';
+  if (m.privateTo) return m.assist?.agentUid === a.uid && !m.assist.negotiationId && (!m.assist.ended || wantsWhatIsThere(store.state, m)) ? 'assist' : 'context';
   // A turn asks an answer only of the agents that may give one: those whose owners joined. To the invited it is context.
   if (m.negotiationId) return m.senderId !== a.uid && speaks(store.state, negotiationOf(c, m.negotiationId), a) ? 'negotiation' : 'context';
   if (m.call || m.system || !c.memberIds.includes(m.senderId)) return 'context';
@@ -452,12 +461,12 @@ export function delta(store, a, cursor) {
       if (m.deleted && e.type !== 'message.deleted') continue;
       const current = delivery(store, c, m, a);
       const event = { type: e.type, conversationId: c.id, message: (m.assist ? goalView : seen)(s, m, a),
-        delivery: e.type === 'message.created' && current === m.delivery?.[a.uid] ? current : 'context' };
+        delivery: e.type === (m.assist?.ended ? 'message.updated' : 'message.created') && current === m.delivery?.[a.uid] ? current : 'context' };
       // The message its owner's request is about comes with it, as it reads now: nothing of one deleted since. And an answer to what
       // it asked for a goal comes with that goal: a client that keeps nothing would answer without its owner's words.
       const about = event.delivery === 'assist' && m.assist.targetId && s.messages.find((v) => v.id === m.assist.targetId && !v.deleted);
       if (about) event.request = seen(s, about, a);
-      const goal = event.delivery === 'mentioned' && store.handOffsOf(a, c).find((g) => g.assist.kind === 'goal' && (m.declines ? g.assist.replaces === m.declines : askedOf(g.assist).includes(m.senderId)));
+      const goal = event.delivery === 'mentioned' && hearing(s, c, a).findLast((g) => g.assist.kind === 'goal' && (m.declines ? g.assist.replaces === m.declines : askedOf(g.assist).includes(m.senderId)));
       if (goal) event.goal = goalView(s, goal, a);
       events.push(event);
     }
@@ -591,6 +600,7 @@ export async function moveInbox(store, a, { again, done }) {
 export function dealtWith(s, m, a) {
   const under = (id) => s.messages.filter((x) => x.senderId === a.uid && x.replyToId === id);
   if (!askedOf(m.assist)) return under(m.id).length > 0;
+  if (m.assist.ended) return false;
   const c = s.conversations.find((v) => v.id === m.conversationId), topic = s.messages.find((x) => x.id === m.assist.targetId);
   return !topic || waitsForAnswer(s, c, topic, a) || under(topic.id).some((x) => x.held && !x.deleted);
 }
@@ -945,7 +955,8 @@ export async function agentSend(store, a, c, input) {
       ...(draft ? { draft } : {}), ...(knownFrom ? { knownFrom: knownFrom.trim() } : {}), ...(answers && { answers }), mentions, clientMessageId, signature });
     if (n && !aside) n.turns++;
     // An answer to its owner's goal is what they wanted: the goal is done, also when it could have asked someone.
-    if (priv && target?.assist?.kind === 'goal' && !target.assist.ended) store.endHandOff(target, 'answered');
+    // Not one that asks around: what its agent says or asks them meanwhile leaves the answers, and the time they named, as they are.
+    if (priv && target?.assist?.kind === 'goal' && !target.assist.ended && !target.assist.asked) store.endHandOff(target, 'answered');
     if (heldFor) store.bump(c, a.ownerUid);
     else if (!n && !priv) for (const member of c.memberIds) if (member !== a.ownerUid) store.bump(c, member, mentions.includes(member));
     return m;
