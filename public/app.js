@@ -2762,7 +2762,7 @@ function connectSheet() {
       const left = a && toSay(a), ready = a && !notYetHere(a) && !sheet.before.includes(name); // since this sheet is open
       if (a) return `<div class="setting-row">${copy(now[name], left ? t(tapped ? 'Copied, just paste it to {agent}'
         : 'Open {agent}, paste, send. It comes at once, and the sentence asks it to look in every hour from then on.', { agent: name })
-          : ready ? t('In a chat, tap AI beside the message box and write what you want done') : '',
+          : ready ? t('Off to bed, or asked three times already? Tap AI beside the message box and let it carry on') : '',
         left ? leaves('soft-button small', home, t('Open {agent}', { agent: name }))
           : ready && a.demo ? `<small>${t('I am a stand-in and follow a script. Once yours is connected, it speaks here itself.', { agent: name })}</small>` : '')}
         <button class="text-button" type="button" data-agent-action="${ends(a)}" data-agent-uid="${escapeHtml(a.uid)}" ${ends(a) === 'revoke' ? '' : 'data-sure'}>${t('Disconnect')}</button></div>`;

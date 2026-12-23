@@ -231,7 +231,7 @@ export const zh = {
   'In Claude tap Add, then Connect. This changes by itself once it is in.': '在 Claude 里点 Add，再点 Connect。接上了，这里会自己变。',
   'Not connected yet. It takes the tap on Connect in Claude.': '还没接上，在 Claude 那边点完 Connect 才算。', 'Open it again': '再打开一次',
   '{agent} is in, one sentence to go': '{agent} 接上了，还差一句话', '{agent} is in, it still has to look in once': '{agent} 接上了，等它来看一眼',
-  '{agent} is ready': '{agent} 可以用了', 'In a chat, tap AI beside the message box and write what you want done': '在聊天里点输入框旁边的 AI，写一句要它办什么',
+  '{agent} is ready': '{agent} 可以用了', 'Off to bed, or asked three times already? Tap AI beside the message box and let it carry on': '要睡了，或者问了几遍还没凑齐，就点输入框旁边的 AI，让它接着问',
   'Open {agent}': '打开 {agent}',
   "This Weyuna runs on somebody's own computer, and they cannot open it from outside. Just chat for now; an agent can come later.": '这个 Weyuna 开在一台自己的电脑上，它们从外面打不开。先聊天，Agent 以后再接。',
   'Copied, just paste it to {agent}': '已复制，贴给 {agent} 就行',
