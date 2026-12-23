@@ -132,7 +132,7 @@ At the end: What is this, in one sentence? Which words were unclear? What would 
 In this order; the first only the owner can settle.
 
 1. **Plan, country and door are decided** (points 1 and 4 of section 8). Today's install opens everything or nothing, so a door for three paths is still to be built; that can be done closed, inside the private network.
-2. **The owner's own server has friends on it** who write Chinese and let an agent in. One started with `npm start` has neither yet.
+2. **The owner's own server has friends on it** who write Chinese and let an agent in: `npm run friends`, built.
 3. **The way in was walked with a stand-in that behaves like Claude,** over https: in, turned back, too late, disconnected, and the line for somebody who did not do it.
 4. **It knows what to do when it comes:** the goal that waited is the first thing it reads, and the card says honestly that it has not come yet.
 5. **It meets made-up people only.** Duet may know the owner's mail and calendar, so nobody real reads what it says until the owner has seen a week of it.
@@ -228,8 +228,8 @@ Four need the owner: the first two now, the third after the half hour on the pag
 
 **5. Before the owner's own agent and their week**
 
-- The five points of section 7 hold, and `npm start` behind Tailscale opens on the phone, which signs in once, as the same person, under the owner's own name and photograph, and stays signed in through restarts. The way in [DEPLOY.md](./DEPLOY.md) still makes the phone a second person.
-- The made-up friends write Chinese where the app is Chinese, and once a day one of them starts something for several people, unannounced, as section 7 has it.
+- The five points of section 7 hold, and `npm run friends` behind Tailscale opens on the phone, which signs in once, as the same person, under the owner's own name and photograph, and stays signed in through restarts. Today that takes a key file ([DEPLOY.md](./DEPLOY.md)), tried on no real phone; a link that works once is being built.
+- Once a day one of the made-up friends starts something for several people, unannounced, as section 7 has it.
 - `/api/metrics` counts, without contents: goals given and by whom, how long each waited, confirmed as it came, changed, without a result, taken back, never looked at. `PUSH_WHEN_CLOSED`, if the owner agrees.
 
 **6. Before the circle**
