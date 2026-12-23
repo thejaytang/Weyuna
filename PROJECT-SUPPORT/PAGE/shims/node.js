@@ -51,10 +51,9 @@ export const randomUUID = () => {
   b[8] = (b[8] & 63) | 128;
   return b.toString('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 };
-export const createHash = () => {
-  const hash = sha256.create();
-  return { update(v) { hash.update(v); return this; }, digest: (as) => { const b = Buffer.from(hash.arrayBuffer()); return as ? b.toString(as) : b; } };
-};
+const hashed = (hash) => ({ update(v) { hash.update(v); return this; }, digest: (as) => { const b = Buffer.from(hash.arrayBuffer()); return as ? b.toString(as) : b; } });
+export const createHash = () => hashed(sha256.create());
+export const createHmac = (_, key) => hashed(sha256.hmac.create(key));
 
 // node:path, node:url, node:os, node:fs, node:zlib: nothing is read from or written to a disk, and nothing is compressed.
 export const join = (...parts) => parts.filter(Boolean).join('/').replace(/\/+/g, '/');
@@ -69,7 +68,7 @@ export const networkInterfaces = () => ({});
 export const constants = {};
 const noDisk = async () => { throw Object.assign(new Error('There is no disk here'), { code: 'ENOENT' }); };
 export { noDisk as mkdir, noDisk as readFile, noDisk as stat, noDisk as writeFile, noDisk as copyFile, noDisk as lstat, noDisk as open, noDisk as readdir, noDisk as rename, noDisk as rm, noDisk as unlink };
-export const createBrotliCompress = noDisk;
+export const createBrotliCompress = noDisk, connect = noDisk;
 export const gzipSync = (v) => v;
 
 // node:http: a server is its handler; `ask` is the network.

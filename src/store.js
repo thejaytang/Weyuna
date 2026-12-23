@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, dueOf, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, requestJoin, sentBack, takesPart, tierOf, tokenEnded, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, dueOf, isHome, joined, mayRead, negotiationOf, noOneBack, outcomesFor, ownerOf, ownersOf, recordChange, requestJoin, sentBack, takesPart, tierOf, tokenEnded, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -115,9 +115,9 @@ export class Store {
     this.connections = new Map();
     this.known = new Map(); // person -> the people their last snapshot listed
     this.leaving = new Map(); // people whose last connection closed a moment ago: uid -> the timer that takes them out of their calls
-    this.graceMs = 15_000; // how long a dropped line may be gone before that happens
+    this.graceMs = 15_000; // how long a dropped line may be gone before that happens, and before an agent that waited for news is gone
     this.ringMs = 30_000; // how long a call nobody answers rings
-    this.lastAgentSeen = new Map();
+    this.homes = new Map(); // the agents that wait for news now (arrive in src/agents.js)
     this.listeners = new Set();
     simulate(this);
     // How many events have reached everyone, and each person alone, since this server started (see emit).
@@ -125,6 +125,8 @@ export class Store {
     this.writeQueue = Promise.resolve();
     this.unsaved = false;
     this.initialized = false;
+    // An agent that a program was on duty for when the server stopped has a minute to come back; then its script goes on.
+    setTimeout(() => { for (const a of this.state.agents) if (a.script === 'duty' && !isHome(this, a.uid)) noOneBack(this, a); }, MINUTE).unref();
     setInterval(() => this.prunePending(), 60_000).unref();
     setInterval(() => this.saveUnsaved().catch((e) => console.error('Save:', e)), 30_000).unref();
     setInterval(() => this.remindDue().then(() => this.expireNegotiations()).catch((e) => console.error('Reminders:', e)), 30_000).unref();
@@ -210,7 +212,7 @@ export class Store {
   async reset() {
     this.state = this.fresh();
     this.oauthCodes?.clear();
-    this.lastAgentSeen.clear();
+    this.homes.clear();
     for (const uid of this.demoGuests) this.humanAccounts.delete(uid);
     this.demoGuests.clear();
     this.pending.clear();
@@ -248,7 +250,7 @@ export class Store {
 
   isOnline(uid) {
     const a = this.state.agents.find((v) => v.uid === uid);
-    return a ? !a.revoked && (a.demo || Date.now() - (this.lastAgentSeen.get(uid) || 0) < 60_000)
+    return a ? !a.revoked && (a.demo || isHome(this, uid))
       : (this.connections.get(uid) || 0) > 0;
   }
 
@@ -487,7 +489,7 @@ export class Store {
         delegate: s.delegates[a.ownerUid] === a.uid,
         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
         ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),
-        ...(a.ownerUid === uid ? { mayShare: a.mayShare || '', connections: connectionsOf(s, a.uid) } : {}),
+        ...(a.ownerUid === uid ? { mayShare: a.mayShare || '', connections: connectionsOf(s, a.uid), onDuty: this.homes.get(a.uid)?.about } : {}),
       })),
       delegate: s.delegates[uid] || null,
       conversations: conversations.map((c) => this.humanConversation(c, uid)),

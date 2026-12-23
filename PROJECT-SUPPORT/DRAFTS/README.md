@@ -4,7 +4,7 @@ Each patch is a working draft for one row of [the decisions as they stood](../MI
 
 An independent review on 2026-12-23 found twelve faults in the first four, all mended here: the worst were an agent that still read ended talks after its owner had left the group, a chat that an older version could not open after someone had left, and a ring that a closed device did not show. The tests now fail for each of 22 ways to break the four on purpose; the review's own checks in a browser were run again.
 
-A second review the same day found seven faults in the last four. Mended: two renewals at the same moment still ended a connection, the server stopped when a tab closed after a reset of the demo, a false "lost its connection" while the same app was still connected, an agent's ID in place of its name after leaving a group, numbers after a Chinese name that could be tried one after the other, and words about "your only key" for people whose server keeps the file. Left as it is: a restart within the minute forgets a renewal's answer.
+A second review the same day found seven faults in the last four. Mended: two renewals at the same moment still ended a connection, the server stopped when a tab closed after a reset of the demo, a false "lost its connection" while the same app was still connected, an agent's ID in place of its name after leaving a group, numbers after a Chinese name that could be tried one after the other, and words about "your only key" for people whose server keeps the file.
 
 | Patch | What it does | Still to do once approved |
 |---|---|---|
@@ -12,7 +12,5 @@ A second review the same day found seven faults in the last four. Mended: two re
 | `LEAVE_GROUP.patch` | **Leave group** in a group's menu | a walk-through |
 | `PLAN_REMINDER_AND_CALENDAR.patch` | A private reminder an hour before an agreed plan, and **Add to calendar**. Two decisions, in separate parts of one patch | a walk-through |
 | `PUSH_WHEN_CLOSED.patch` | A device with notifications on is told that something waits while Weyuna is closed | a real browser's push service, an installed iPhone app. Known: a line swiped away comes back with the next one while its chat is unread |
-| `RENEW_AGAIN.patch` | An app that lost the answer to a token renewal asks again within a minute and gets the same answer; a connection that ends says so in **My agents** | a walk-through. Known: the answer is kept in memory only, so a restart within that minute still ends the connection |
-| `KEEP_SIGN_IN_FILES.patch` | An installed server keeps its sign-in files from one start to the next, and a browser signed in with one stays signed in | nothing |
 
 Apply one with `git am -3 PROJECT-SUPPORT/DRAFTS/<name>`, in the order of the table; **Leave group** needs **Call off** first, the others stand alone. Delete the patch when its decision is made, either way.

@@ -124,10 +124,13 @@ export function authenticate(store, authorization) {
   const a = hash && store.state.agents.find((v) => !v.revoked && (grant ? v.uid === grant.agentUid : v.hash === hash));
   if (!a) throw new HttpError(401, 'Valid agent token required');
   if (!grant && tokenEnded(a)) throw new HttpError(401, 'This token was not used for 30 days, so it has ended. Your owner makes a new one in Settings > My agents');
+  if (a.demo) takeOver(store, a).catch((error) => console.error('Could not save who plays an agent:', error));
   // When each credential was last used, so its owner can tell a key still in use from one long forgotten (My agents). Noted
   // in memory and saved with the next change: a save here would be one for every poll. A pasted token's use is saved once a
   // day all the same, or a client that only reads would seem unused after a restart, and its token would end.
   const at = new Date().toISOString(), saved = (store.tokenUseSaved ||= new Map());
+  // The app has what its last renewal gave it, so the token that was replaced then no longer stands in for a lost answer.
+  if (grant && !grant.usedAt) for (const t of store.state.oauth.tokens) if (t.replacedAt && t.grant === grant.grant) t.taken = true;
   if (grant) grant.usedAt = at; else a.tokenUsedAt = at;
   if (!grant && Date.now() - (saved.get(a.uid) ?? 0) > DAY) {
     saved.set(a.uid, Date.now());
@@ -135,6 +138,13 @@ export function authenticate(store, authorization) {
   }
   return a;
 }
+
+// A script plays the seeded agents. It stops as soon as a real client is connected to one of them or acts as it, and comes back
+// (`giveBack`) when that client is gone: `script` keeps that it can, and whether what took over waits for news here ('duty',
+// see arrive) or only asks now and then ('app'), which ends when its owner disconnects it.
+const played = (a) => ({ demo: false, script: a.script ?? 'app' });
+export const takeOver = (store, a) => store.commit('agent.changed', () => { Object.assign(a, played(a)); return { uid: a.uid }; });
+const giveBack = (a) => { if (a.script) { a.demo = true; delete a.script; } };
 
 // A token is made for an agent its owner adds by hand, to paste into a client of their own. An agent made while connecting an
 // app (OAuth) gets none: the app holds short-lived tokens of its own, and nobody should hold a key that never expires unasked.
@@ -162,7 +172,7 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
   const open = body.action === 'revoke' ? store.state.conversations.filter((c) => c.openAgents?.includes(a.uid)) : [];
   await store.commitAll((change) => {
     change('agent.changed', (s) => {
-      if (token) { Object.assign(a, { hash: digest(token), tokenMadeAt: new Date().toISOString(), demo: false }); delete a.tokenUsedAt; }
+      if (token) { Object.assign(a, { hash: digest(token), tokenMadeAt: new Date().toISOString() }, a.demo && played(a)); delete a.tokenUsedAt; }
       if (body.action === 'delegate') s.delegates[owner] = a.uid;
       if (body.action === 'tier') a.tier = body.tier;
       if (body.action === 'share') a.mayShare = body.mayShare.trim();
@@ -178,6 +188,7 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
       if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
       // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
       if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
+      if (body.action === 'disconnect' && !a.hash) giveBack(a);
       return { uid: a.uid };
     });
     for (const c of open) change('message.created', () => store.accessLine(c, a, 'left'));
@@ -198,6 +209,15 @@ export function validateMentions(store, c, input) {
   return [...new Set(input)];
 }
 
+// What a person writes next after an agent asked them about their request (a hand-off: see Store.handToAgent) is the answer,
+// though most people do not press Reply: without this nobody would tell the agent.
+function answersIt(store, c, m, a) {
+  if (!store.handOffsOf(a, c).some((r) => r.assist.with === m.senderId)) return false;
+  const all = store.state.messages, theirs = (id) => all.some((x) => x.id === id && x.senderId === m.senderId);
+  return all.slice(0, all.indexOf(m)).findLast((x) => x.conversationId === c.id && !x.privateTo && !x.negotiationId && !x.system && !x.call && !x.deleted &&
+    (x.senderId === m.senderId || (x.senderId === a.uid && (c.type === 'direct' || x.mentions?.includes(m.senderId) || theirs(x.replyToId)))))?.senderId === a.uid;
+}
+
 function delivery(store, c, m, a) {
   // A request the owner took back, or that ended some other way (a hand-off: see Store.handToAgent), asks nothing more.
   if (m.privateTo) return m.assist?.agentUid === a.uid && !m.assist.ended ? 'assist' : 'context';
@@ -208,6 +228,7 @@ function delivery(store, c, m, a) {
   if (keptAway(store.state, m.senderId, a, c)) return 'context';
   // Replying to an agent's message speaks to it, like a mention.
   if (m.mentions?.includes(a.uid) || (m.replyToId && store.state.messages.find((x) => x.id === m.replyToId)?.senderId === a.uid)) return 'mentioned';
+  if (answersIt(store, c, m, a)) return 'mentioned';
   // What is for the absent owner (it mentions them, or nobody in a chat of two) may go to their delegate, until the owner has written
   // in the chat themselves: a second answer after theirs could only repeat or contradict it.
   if ((m.mentions?.includes(a.ownerUid) || (c.type === 'direct' && !m.mentions?.length)) && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
@@ -331,34 +352,148 @@ function numberAt(s, a, count) {
   return !rest ? s.agentCursor : events[events.length - rest] ? events[events.length - rest].n - 1 : -1;
 }
 
-export async function sync(store, authorization, params, signal) {
-  const a = authenticate(store, authorization);
-  const wait = integer(params.get('wait') ?? '0', 0, 30, 'wait');
-  const s = store.state;
-  if (!params.has('cursor')) {
-    return { self: selfOf(s, a), conversations: s.conversations.filter((c) => accessible(c, a)).map((c) => summary(s, c, a)),
-      events: [], nextCursor: countAt(s, a, s.agentCursor), hasMore: false };
-  }
-  const raw = /^u(\d+)$/.exec(params.get('cursor'));
-  // A cursor is only ever one this server returned; anything else means start again without one.
-  const count = Number(raw?.[1]);
+// A cursor is only ever one this server returned; anything else means start again without one.
+function placeOf(s, a, cursor) {
+  const count = Number(/^u(\d+)$/.exec(cursor)?.[1]);
   if (!(count <= (a.heard ?? 0))) {
     throw new HttpError(400, 'Invalid sync cursor: pass the nextCursor of your last sync, or sync without a cursor to start again');
   }
-  const deadline = Date.now() + wait * 1000;
-  let cursor = numberAt(s, a, count);
-  for (;;) {
-    authenticate(store, authorization);
-    const batch = delta(store, a, cursor);
-    if (batch.events.length || Date.now() >= deadline || signal.aborted) return { ...batch, nextCursor: countAt(s, a, Number(batch.nextCursor.slice(1))) };
-    cursor = Number(batch.nextCursor.slice(1));
-    await new Promise((resolve) => {
-      const finish = () => { unsubscribe(); clearTimeout(timer); signal.removeEventListener('abort', finish); resolve(); };
-      const unsubscribe = store.subscribe(finish);
-      const timer = setTimeout(finish, deadline - Date.now());
-      signal.addEventListener('abort', finish, { once: true });
-    });
+  return numberAt(s, a, count);
+}
+
+export async function sync(store, authorization, params, signal) {
+  const a = authenticate(store, authorization);
+  const wait = integer(params.get('wait') ?? '0', 0, 30, 'wait');
+  const s = store.state, home = wait || params.has('duty') ? arrive(store, a, params) : null, duty = home?.duty;
+  // A program on duty starts the agent when something needs it: it is told what does, and how far the agent has read its inbox.
+  const answer = (batch) => ({ ...batch, ...(duty && { waiting: needs(store, a), inbox: inboxAt(s, a), language: store.setting(a.ownerUid, 'language') ?? 'en' }) });
+  try {
+    if (!params.has('cursor')) {
+      return answer({ self: selfOf(s, a), conversations: s.conversations.filter((c) => accessible(c, a)).map((c) => summary(s, c, a)),
+        events: [], nextCursor: countAt(s, a, s.agentCursor), hasMore: false });
+    }
+    const deadline = Date.now() + wait * 1000;
+    let cursor = placeOf(s, a, params.get('cursor'));
+    for (;;) {
+      authenticate(store, authorization);
+      if (duty?.over) throw new HttpError(409, 'Another program is on duty for this agent now');
+      const batch = delta(store, a, cursor);
+      if (batch.events.length || Date.now() >= deadline || signal.aborted) return answer({ ...batch, nextCursor: countAt(s, a, Number(batch.nextCursor.slice(1))) });
+      cursor = Number(batch.nextCursor.slice(1));
+      await new Promise((resolve) => {
+        const finish = () => { unsubscribe(); clearTimeout(timer); signal.removeEventListener('abort', finish); resolve(); };
+        const unsubscribe = store.subscribe(finish);
+        const timer = setTimeout(finish, deadline - Date.now());
+        signal.addEventListener('abort', finish, { once: true });
+        if (duty) duty.wake = finish;
+      });
+    }
+  } finally { home?.leave(); }
+}
+
+// --- Somebody is home --------------------------------------------------------------------------------------------
+// An agent is home while it waits for news (a /sync held open) and for a moment after (Store.graceMs): between two of them, or
+// when a line drops. In memory only, so after a restart nobody is until they ask again. Checking the inbox now and then is not
+// being home.
+export const isHome = (store, uid) => store.homes.has(uid);
+
+function arrive(store, a, params) {
+  const known = store.homes.get(a.uid), home = known ?? { open: 0 };
+  clearTimeout(home.timer);
+  home.open++;
+  store.homes.set(a.uid, home);
+  let duty, news = !known;
+  if (params.has('duty')) {
+    // One program at a time, or each piece of news would start the agent twice: the newer one stays.
+    if (home.duty) { home.duty.over = true; home.duty.wake?.(); }
+    home.duty = duty = {};
+    // What it starts and what that may read, in its own words, for the owner alone.
+    const about = { app: params.get('duty').slice(0, 60), ...(params.get('folder') && { folder: params.get('folder').slice(0, 120) }) };
+    news ||= JSON.stringify(about) !== JSON.stringify(home.about);
+    home.about = about;
   }
+  if (a.script && a.script !== 'duty') {
+    a.script = 'duty';
+    store.persist().catch((error) => console.error('Could not save who plays an agent:', error));
+  }
+  if (news) comesOrGoes(store, a);
+  return { duty, leave() {
+    if (home.duty === duty) delete home.duty;
+    if (--home.open) return;
+    home.timer = setTimeout(() => {
+      if (store.homes.get(a.uid) !== home) return; // the demo was reset
+      store.homes.delete(a.uid);
+      noOneBack(store, a);
+    }, store.graceMs);
+    home.timer.unref();
+  } };
+}
+
+// Nobody waits for news as this agent any more: its script goes on, if it has one.
+export function noOneBack(store, a) {
+  if (a.script !== 'duty' || a.revoked || !store.demoReplies) return comesOrGoes(store, a);
+  store.commit('agent.changed', () => { giveBack(a); return { uid: a.uid }; }).catch((error) => console.error('Could not save who plays an agent:', error));
+}
+
+// Told to those whose app says it: its owner, everyone in a talk with it, and whoever has a chat of two with its owner that it is
+// in, where it says who answers for them.
+function comesOrGoes(store, a) {
+  const s = store.state, people = new Set([a.ownerUid]);
+  for (const c of s.conversations) {
+    for (const n of c.negotiations || []) if (LIVE.includes(n.status) && party(n, a)) for (const uid of ownersOf(s, n.parties)) people.add(uid);
+    if (c.type === 'direct' && accessible(c, a)) for (const uid of c.memberIds) people.add(uid);
+  }
+  store.emit('presence', null, { people, rows: [] });
+}
+
+const firstKept = (s) => (s.agentJournal[0]?.n ?? 1) - 1;
+// How far check_inbox has got, as a cursor of the agent's own. u0: it was behind what is still kept.
+const inboxAt = (s, a) => ((a.inboxCursor ?? firstKept(s)) < firstKept(s) ? 'u0' : countAt(s, a, a.inboxCursor ?? firstKept(s)));
+
+// Where check_inbox goes on from. After a run that failed, what it had read is shown `again`; what a command dealt with
+// without check_inbox is `done`. A cursor each: the first only moves it back, the second only on.
+export async function moveInbox(store, a, { again, done }) {
+  const s = store.state, was = a.inboxCursor ?? firstKept(s), to = placeOf(s, a, again ?? done);
+  a.inboxCursor = again != null ? Math.min(was, to) : Math.max(was, to);
+  if (a.inboxCursor !== was) await store.persist();
+  return { inbox: inboxAt(s, a) };
+}
+
+// Whether a message needs nothing more from this agent: it has answered it (also when that answer is held for its owner, or was
+// taken away since), or, for a request handed to it, it waits for the person or for its owner.
+export function dealtWith(s, m, a) {
+  const under = (id) => s.messages.filter((x) => x.senderId === a.uid && x.replyToId === id);
+  if (m.assist?.kind !== 'settle') return under(m.id).length > 0;
+  const c = s.conversations.find((v) => v.id === m.conversationId), topic = s.messages.find((x) => x.id === m.assist.targetId);
+  return !topic || waitsForAnswer(s, c, topic, a) || under(topic.id).some((x) => x.held && !x.deleted);
+}
+
+// What needs an answer from an agent now and is new to its inbox. Worked out from how things stand, not from a list of news, so
+// it is right after any gap; nothing older than a week, which nobody waits for any more. fromOwner: its owner asked, or it is
+// part of what they asked for (an answer to a request they handed over, a talk they started).
+function needs(store, a) {
+  const s = store.state, at = a.inboxCursor ?? firstKept(s), news = new Set();
+  for (const e of sent(s, a)) {
+    if (e.n <= at) continue;
+    const m = e.messageId && s.messages.findLast((v) => v.id === e.messageId);
+    // What it wrote itself is no news to it, but what its owner decided about it is: then what it answered is open again.
+    if (m?.senderId !== a.uid) news.add(e.negotiationId ?? e.messageId);
+    else if (m.deleted) news.add(m.negotiationId ?? m.replyToId);
+  }
+  const isNew = (...ids) => at < firstKept(s) || ids.some((id) => id && news.has(id)), chatOf = (id) => s.conversations.find((c) => c.id === id);
+  const messages = s.messages.filter((m) => {
+    const asks = m.delivery?.[a.uid];
+    if (!['mentioned', 'assist', 'delegation_candidate'].includes(asks) || m.deleted || Date.parse(m.createdAt) < Date.now() - 7 * DAY) return false;
+    const c = chatOf(m.conversationId);
+    return isNew(m.id, m.assist?.kind === 'settle' && m.assist.targetId) && accessible(c, a) && delivery(store, c, m, a) === asks && !dealtWith(s, m, a);
+  });
+  const talks = liveTalks(s, a).filter((v) => v.maySpeak && v.waitingFor === a.uid && isNew(v.negotiationId));
+  return [
+    ...messages.map((m) => ({ conversationId: m.conversationId, messageId: m.id, delivery: m.delivery[a.uid],
+      fromOwner: m.senderId === a.ownerUid || answersIt(store, chatOf(m.conversationId), m, a) })),
+    ...talks.map(({ chatId, negotiationId }) => ({ conversationId: chatId, negotiationId, delivery: 'negotiation',
+      fromOwner: negotiationOf(chatOf(chatId), negotiationId).startedBy === a.ownerUid })),
+  ];
 }
 
 // An agent delegated to a talk is usually not in the chat the talk is in, so the refusal points it back to the talk.
