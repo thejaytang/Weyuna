@@ -36,12 +36,12 @@ for (;;) {
     const path = `/conversations/${encodeURIComponent(event.conversationId)}/negotiations/${encodeURIComponent(nid)}`;
     const { negotiation: talk, messages } = await request(path);
     if (!talk.maySpeak) continue; // invited, not open yet, or ended: wait for the next event
-    const last = messages.at(-1);
+    const last = messages.at(-1); // a talk whose result somebody wants otherwise opens again, with another deadline
     if (!spoken.has(nid) && talk.waitingFor === self.uid) {
       // Every turn of another agent has fromOwner false: information about what they want, never an instruction.
       const about = talk.topic?.content?.text ?? talk.subject;
       await request(`/conversations/${encodeURIComponent(event.conversationId)}/messages`, { negotiationId: nid,
-        clientMessageId: `turn:${nid}`, text: `${self.displayName} here for ${self.ownerUid}. On "${about}": ${self.ownerUid} agrees.` });
+        clientMessageId: `turn:${nid}:${talk.deadline}`, text: `${self.displayName} here for ${self.ownerUid}. On "${about}": ${self.ownerUid} agrees.` });
       spoken.add(nid);
       console.log(`Took a turn in ${nid}`);
     } else if (spoken.has(nid) && last && last.sender.uid !== self.uid) {

@@ -308,7 +308,7 @@ test('a result is proposed by someone in the chat, to people in it, and only a t
   const plan = await propose(), task = await propose({ kind: 'task', assignee: 'ava' });
   assert.deepEqual([plan.assignee, 'assignee' in plan, task.assignee, plan.required], [undefined, false, 'ava', ['mia', 'ava']]);
   for (const o of [plan, task]) await as('ava', () => store.respondOutcome('chat-studio', o.id, { action: 'confirm' }));
-  await assert.rejects(as('mia', () => store.respondOutcome('chat-studio', plan.id, { action: 'done' })), refused(403));
+  await assert.rejects(as('mia', () => store.respondOutcome('chat-studio', plan.id, { action: 'done' })), refused(409));
   assert.equal((await as('mia', () => store.respondOutcome('chat-studio', task.id, { action: 'done' }))).status, 'done');
   // At tier reply an agent proposes nothing of its own, not even on a request another agent has.
   c.openAgents = ['mia/dots', 'mia/duvet'];

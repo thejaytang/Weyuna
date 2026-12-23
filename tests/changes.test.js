@@ -59,6 +59,10 @@ async function world(t, options = {}) {
   // An event only these streams get, sent after everything else: once it has arrived, so has all that came before it.
   let marks = 0;
   const flush = async () => {
+    // A change is told once it is saved, and in a turn of its own (see commitAll): a mark sent before that would overtake it.
+    await store.writeQueue;
+    await new Promise(setImmediate);
+    await store.telling;
     const mark = ++marks;
     store.emit('typing', { mark, to: [...streams.keys()] });
     await until(() => [...streams.values()].every((device) => device.mark === mark));

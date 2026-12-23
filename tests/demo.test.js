@@ -52,16 +52,15 @@ test('scene 1: three agents find a time from what Mia wrote, and nothing counts 
       '周三 18:00 在阿乐家试摆一次', '晚一小时行吗？', ['米粒想晚一小时，行吗？', '苏苏可以。', '阿乐也行，还是来阿乐家。'], '周三 19:00 在阿乐家试摆一次'],
   ]) {
     const { store, as, chat, goal, waiting, s } = await demo({ chinese }), topic = s.messages.find((m) => m.id === 's8');
-    const turns = (n) => s.messages.filter((m) => m.negotiationId === chat('chat-stall').negotiations[n].id).map((m) => [m.senderId, m.text]);
+    const turns = () => s.messages.filter((m) => m.negotiationId === chat('chat-stall').negotiations[0].id && !m.privateTo).map((m) => [m.senderId, m.text]);
     await goal('chat-stall', 's8', topic.demoGoal); // it stands in the box already
     const first = await waiting('chat-stall');
-    assert.deepEqual(turns(0), ['mia/dots', 'sora/duet', 'leo/muse'].map((uid, i) => [uid, talk[i]]));
+    assert.deepEqual(turns(), ['mia/dots', 'sora/duet', 'leo/muse'].map((uid, i) => [uid, talk[i]]));
     assert.deepEqual([first.text, first.sourceId, first.required, first.confirmedBy, first.status, topic.demoGoal], [result, 's8', ['leo', 'mia', 'sora'], ['leo', 'sora'], 'proposed', later]);
-    // Not then: what stands in the box now asks for an hour later, and each of them says yes again.
-    await as('mia', () => store.respondOutcome('chat-stall', first.id, { action: 'decline' }));
-    await goal('chat-stall', 's8', topic.demoGoal);
+    // Another time: what stands in the field asks for an hour later. The same three go on, and each person says yes again.
+    await as('mia', () => store.respondOutcome('chat-stall', first.id, { action: 'decline', text: topic.demoGoal }));
     const second = await waiting('chat-stall', 1);
-    assert.deepEqual([turns(1), second.text], [['mia/dots', 'sora/duet', 'leo/muse'].map((uid, i) => [uid, again[i]]), resultLater]);
+    assert.deepEqual([turns().slice(3), second.text, second.replaces], [['mia/dots', 'sora/duet', 'leo/muse'].map((uid, i) => [uid, again[i]]), resultLater, first.id]);
     assert.equal((await as('mia', () => store.respondOutcome('chat-stall', second.id, { action: 'confirm' }))).status, 'agreed');
   }
 });

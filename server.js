@@ -477,7 +477,7 @@ const PERSON_ROUTES = routes([
   ['POST', '/api/conversations/:id/goals', 201, 4096, ({ store, id, body }) => said(store, store.giveGoal(id, body))],
   ['POST', '/api/conversations/:id/assist', 201, 4096, ({ store, id, body }) => said(store, store.assist(id, body))],
   ['POST', '/api/conversations/:id/outcomes', 201, 4096, async ({ store, id, body }) => ({ outcome: await store.proposeOutcome(id, body) })],
-  ['PATCH', '/api/conversations/:id/outcomes/:oid', 200, 1024, async ({ store, id, oid, body }) => ({ outcome: await store.respondOutcome(id, oid, body) })],
+  ['PATCH', '/api/conversations/:id/outcomes/:oid', 200, 4096, async ({ store, id, oid, body }) => ({ outcome: await store.respondOutcome(id, oid, body) })],
 
   ['POST', '/api/calls', 201, MAX_BODY, async ({ store, body, page }) => ({ call: await store.startCall(body.conversationId, body.type, page) })],
   ['POST', '/api/calls/:id/join', 200, 0, async ({ store, id, page }) => ({ call: await store.joinCall(id, page) })],
