@@ -76,7 +76,7 @@ export function seed() {
   const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
   return {
     version: 1, currentUserId: 'ava', updatedAt: ago(0),
-    users: PEOPLE.map(([id, name, username, color, bio]) => ({ id, name, username, bio, avatar: initials(name), color })),
+    users: PEOPLE.map(([id, name, username, color, bio]) => ({ id, name, username, bio, avatar: initials(name), picture: `/assets/people/${id}.jpg`, color })),
     // Muse asks unasked, so it has the tier that allows that.
     agents: [agent('mia', 'dots'), agent('mia', 'duvet'), agent('leo', 'muse', { tier: 'speak' })],
     delegates: { mia: 'mia/dots' },

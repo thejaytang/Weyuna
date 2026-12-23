@@ -17,7 +17,7 @@ All application endpoints are under `/api`.
 
 ### `GET /api/health`
 
-Returns `{ "ok": true, "mode": "standard", "agentApi": "v1" }`; `mode` is `"demo"` when the server was started with the demo routes (`--demo`).
+Returns `{ "ok": true, "mode": "standard", "agentApi": "v1" }`; `mode` is `"demo"` when the server was started with the demo routes (`--demo`). While the last save failed and what changed since is only in memory, it answers `503` with `"ok": false`.
 
 ### `GET /api/bootstrap`
 
