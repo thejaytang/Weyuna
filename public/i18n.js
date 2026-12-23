@@ -202,7 +202,7 @@ export const zh = {
   'Waiting for {name}': '等待 {name}', 'back to you {time} if not settled': '若未谈妥，{time} 交还给你',
   '{names} not joined yet': '{names} 尚未加入', '{names} can still join': '{names} 还可以加入', '{names} did not join': '{names} 没有参与', '{names} would confirm it.': '由 {names} 确认。', 'Settled without {name}': '已谈妥，{name} 没有参与', 'The agents finished without {name}': '几位 Agent 已经谈完，{name} 没有参与',
   'Token ended: not used for 30 days': '令牌已失效：30 天没有使用',
-  'Not settled in time': '未按时谈妥',
+  'Not settled': '没有谈妥',
   'Waiting for you to confirm': '等你确认', '{count} waiting for you to confirm': '{count} 项等你确认',
   'Agreed: {text}': '已达成：{text}',
   Theme: '主题', 'Sounds while Weyuna is open': 'Weyuna 打开时的提示音',

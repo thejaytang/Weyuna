@@ -1449,7 +1449,7 @@ function renderNegotiation(c, n) {
     : n.status === 'open' ? [n.heldFor?.includes(me) ? t('Waiting for your approval') : n.heldFor ? t('Waiting for {name}', { name: andNames(n.heldFor.map(personName)) })
         : !toJoin && t('Waiting for {name}', { name: agentLabel(turn) }),
       invited.length && t('{names} not joined yet', { names: andNames(invited.map(agentLabel)) }), declined, soon && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
-    : n.status === 'expired' ? t('Not settled in time') // the request's own buttons and the starter's private note say it is back
+    : ['expired', 'unsettled'].includes(n.status) ? t('Not settled') // the request's own buttons and the starter's private note say it is back
     : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: personName(n.stoppedBy) }))
     : outcome ? ''
     : pending.length ? t('Waiting for {names} to confirm', { names: andNames(pending) }) : t('Agreed');

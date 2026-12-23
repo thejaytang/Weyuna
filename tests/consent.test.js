@@ -132,6 +132,27 @@ test('a request nobody approved before its deadline comes back to the person who
   assert.ok(store.state.messages.some((m) => m.expired === n.id && m.privateTo === 'mia'));
 });
 
+test('the agent of whoever asked gives a talk back when nothing suits everyone; no other agent can', async (t) => {
+  const { store, mia, leo, handOff, talk, token, mcp } = await fixture(t);
+  await leo('/settings', 'PATCH', { agentTalks: 'now' });
+  const { negotiation: n } = await (await handOff()).json();
+  const dots = await token(mia, 'mia/dots'), muse = await token(leo, 'leo/muse');
+  const end = (key, summary) => mcp(key, 'conclude_negotiation', { chatId: 'chat-trip', negotiationId: n.id, summary, settled: false });
+  assert.match((await end(muse, 'Leo cannot.')).result.content[0].text, /Only the agent of whoever asked/);
+  assert.equal(talk(n.id).status, 'open');
+  const { negotiation, notice } = (await end(dots, 'Leo is free on Wednesday only, you on Thursday only.')).result.structuredContent;
+  assert.equal(negotiation.status, 'unsettled');
+  assert.match(notice, /your owner has your summary/);
+  const c = store.state.conversations.find((v) => v.id === 'chat-trip');
+  assert.ok(!c.outcomes?.some((o) => o.negotiationId === n.id), 'nothing is proposed');
+  const note = store.state.messages.findLast((m) => m.privateTo);
+  assert.deepEqual([note.senderId, note.privateTo, note.replyToId, note.text], ['mia/dots', 'mia', 'm-trip-pay', 'Leo is free on Wednesday only, you on Thursday only.']);
+  const seen = async (client) => JSON.stringify(await (await client('/bootstrap')).json());
+  assert.ok((await seen(mia)).includes('you on Thursday only') && !(await seen(leo)).includes('you on Thursday only'), 'only Mia reads why');
+  assert.match((await end(dots, 'Again.')).result.content[0].text, /has ended/);
+  assert.equal((await handOff()).status, 201, 'and she may hand it off again');
+});
+
 test('the settled-talks guardrail counts talks that ran, not requests still waiting or declined', async (t) => {
   const { ava, leo, handOff, decide } = await fixture(t, new Store({ demoReplies: false }), true);
   const settled = async () => (await (await ava('/metrics')).json()).guardrails.negotiationsSettledPercent;

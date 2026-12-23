@@ -488,6 +488,13 @@ export function readNegotiation(store, a, id, nid) {
 export async function concludeNegotiation(store, a, id, nid, input, approved = false) {
   const c = store.state.conversations.find((v) => v.id === id), n = openTalk(store.state, c, nid, a);
   if (typeof input.summary !== 'string' || !input.summary.trim() || input.summary.length > 500) throw new HttpError(400, 'summary (1-500) is required');
+  if (input.settled === false) {
+    // Nothing suits everyone, and the agents know long before the deadline: the talk ends as it would then, with the agent's own
+    // words to its owner. Only for whoever asked, or one party could end what the others are still settling.
+    if (a.ownerUid !== n.startedBy) throw new HttpError(403, 'Only the agent of whoever asked for this talk (startedBy) can end it unsettled. Say in the talk that nothing suits your owner, and tell your owner in a private note');
+    await store.commitAll((change) => store.endUnsettled(change, c, n, 'unsettled', { senderId: a.uid, text: input.summary.trim() }));
+    return { negotiation: standing(store.state, negotiationView(store.state, n), a), notice: 'The talk has ended, and your owner has your summary as a private note: send no other' };
+  }
   const kind = input.kind ?? 'plan';
   if (!OUTCOME_KINDS.includes(kind) || kind === 'task') throw new HttpError(400, 'kind must be decision or plan');
   const due = dueOf(input);

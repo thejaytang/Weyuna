@@ -1594,14 +1594,21 @@ export class Store {
     }, this.replyDelay * 2).unref();
   }
 
+  // A talk that ends with nothing settled, at its deadline or when the agent whose owner asked for it gives up (see
+  // concludeNegotiation): it is back with that owner, told by their agent. Whoever declined their own agent's request is out of it.
+  endUnsettled(change, c, n, status, note, now = Date.now()) {
+    const at = new Date(now).toISOString();
+    change('negotiation.changed', () => ({ ...Object.assign(n, { status, endedAt: at }), conversationId: c.id }));
+    if (note.senderId) change('message.created', () => this.note(c, n.startedBy, { replyToId: n.topicId ?? null, createdAt: at, ...note }));
+  }
+
   // Owners who let a talk start 10 minutes after the request approve here, so the timer survives a restart.
   // A negotiation not settled by its deadline goes back to the people, with a note to whoever handed it off.
   // All that is due is one save and one event: after a pause or a restart that can be every talk there is.
   async expireNegotiations(now = Date.now()) {
     const started = [];
     // The request it quotes offers Answer myself and Hand off again, so the note only says what happened, in the owner's language.
-    const unsettled = (c, owner, fields) => this.note(c, owner, { ...fields, createdAt: new Date(now).toISOString(),
-      text: this.setting(owner, 'language') === 'zh-CN' ? '这件事没有按时谈妥，现在交还给你。' : 'This was not settled in time, so it is back with you.' });
+    const unsettled = (owner) => (this.setting(owner, 'language') === 'zh-CN' ? '这件事没有按时谈妥，现在交还给你。' : 'This was not settled in time, so it is back with you.');
     await this.commitAll((change) => {
       for (const c of this.state.conversations) {
         for (const n of c.negotiations || []) {
@@ -1611,20 +1618,15 @@ export class Store {
             change('negotiation.changed', () => this.approve(c, n, due));
           }
           if (!LIVE.includes(n.status) || !n.deadline || Date.parse(n.deadline) > now) continue;
-          const mine = n.parties.find((uid) => ownerOf(this.state, uid) === n.startedBy);
-          change('negotiation.changed', () => {
-            Object.assign(n, { status: 'expired', endedAt: new Date(now).toISOString() });
-            return { ...n, conversationId: c.id };
-          });
-          // Someone who declined their own agent's request is out of it, so nothing comes back to them.
-          if (mine) change('message.created', () => unsettled(c, n.startedBy, { senderId: mine, replyToId: n.topicId ?? null, expired: n.id }));
+          this.endUnsettled(change, c, n, 'expired', { senderId: n.parties.find((uid) => ownerOf(this.state, uid) === n.startedBy), expired: n.id, text: unsettled(n.startedBy) }, now);
         }
       }
       // A request handed to an agent with a person comes back the same way.
       for (const m of this.handOffsOf().filter((v) => Date.parse(v.assist.deadline) <= now)) {
         const c = this.state.conversations.find((v) => v.id === m.conversationId);
         change('message.updated', () => this.endHandOff(m, 'expired'));
-        change('message.created', () => unsettled(c, m.privateTo, { senderId: m.assist.agentUid, replyToId: m.assist.targetId, expired: m.id }));
+        change('message.created', () => this.note(c, m.privateTo, { senderId: m.assist.agentUid, replyToId: m.assist.targetId, expired: m.id,
+          text: unsettled(m.privateTo), createdAt: new Date(now).toISOString() }));
       }
     });
     for (const [c, n] of started) this.demoTalk(c, n);
