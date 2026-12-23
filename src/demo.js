@@ -467,14 +467,16 @@ export function simulate(store) {
     await store.commitAll((change) => { for (const u of s.users) if (u.demo) change('profile.updated', () => { u.name += says; return { id: u.id }; }); });
   };
 
-  // Once a minute (store.js): whether one of them starts something now. Not while Mia has yet to read what was started last.
+  // Once a minute (store.js): whether one of them starts something now, in a group Mia is still in. Not while what was started last is
+  // unread there.
   const daily = async (now = Date.now()) => {
     const { state: s } = store, f = s.friends;
     if (!store.demoReplies || !f?.next || now < Date.parse(f.next) || off(s.currentUserId)) return;
     const hour = new Date(now - f.offset * MINUTE).getUTCHours(), last = s.messages.findLast((m) => m.clientMessageId?.startsWith(STARTS));
+    const here = (id) => s.conversations.find((c) => c.id === id && c.memberIds.includes(s.currentUserId));
     if (hour < 10) return; // the server was off at the hour it had drawn
-    const unread = last && s.conversations.find((c) => c.id === last.conversationId)?.reads[s.currentUserId] < last.seq;
-    const one = hour < 22 && !unread && DAILY.find((d) => !f.told.includes(d.id) && !d.not.includes(weekday(f.offset, now)));
+    const unread = last && here(last.conversationId)?.reads[s.currentUserId] < last.seq;
+    const one = hour < 22 && !unread && DAILY.find((d) => here(d.chat) && !f.told.includes(d.id) && !d.not.includes(weekday(f.offset, now)));
     f.next = tomorrow(f.offset, now);
     if (!one) return store.persist();
     f.told.push(one.id);
