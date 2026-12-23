@@ -20,12 +20,12 @@
     <script src="/theme.js"></script>
   </head>
   <body>
-    <div class="boot-screen" id="boot-screen">
+    <main class="boot-screen" id="boot-screen">
       <img src="/assets/mark.svg" alt="" width="64" height="64" />
-      <strong>Weyuna</strong>
+      <h1>Weyuna</h1>
       <span>Opening your chats...</span>
       <div class="boot-spinner" aria-hidden="true"></div>
-    </div>
+    </main>
 
     <!-- A minimised call shrinks to this bar; the time is left out of its name, and nothing here is live. -->
     <button class="call-return" id="call-return" type="button" hidden><span>Return to call</span> · <span id="call-return-name"></span><span aria-hidden="true"> · <span id="call-return-time"></span></span></button>
@@ -247,7 +247,7 @@
     </dialog>
 
     <!-- Not a live region: the timer would be read out every second. State changes are announced through #live-region. -->
-    <section class="call-screen" id="call-screen" hidden>
+    <section class="call-screen" id="call-screen" aria-labelledby="call-name" hidden>
       <div class="call-noise"></div>
       <button class="icon-button call-minimize" id="call-minimize" aria-label="Minimize call">
         <span data-icon="chevron-down"></span>

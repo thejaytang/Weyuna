@@ -788,7 +788,8 @@ function renderConversationList() {
       </div>`));
   // The badge counts only chats the list shows; an archived chat stays out of sight until I open it again.
   const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.archived ? 0 : conversation.unread || 0), 0);
-  elements.navUnread.textContent = unread ? (unread > 99 ? '99+' : String(unread)) : '';
+  const badge = elements.navUnread.textContent = unread ? (unread > 99 ? '99+' : String(unread)) : '';
+  elements.navUnread.parentElement.setAttribute('aria-label', badge ? `${t('Chats')}, ${t('{count} unread', { count: badge })}` : t('Chats'));
   app.unreadTotal = unread;
   // On a phone the list hides behind Back, so Back carries the count of the other chats (a chat that asks me is unread too).
   const elsewhere = unread - (app.data.conversations.find((c) => c.id === app.activeConversationId && !c.archived)?.unread || 0);
@@ -1517,7 +1518,7 @@ function renderNegotiation(c, n) {
   announceCard(n.id, outcome ? spokenOutcome(outcome) : state, asked && !outcome ? [talkRequest(n), state].filter(Boolean).join(' · ') : undefined);
   // Stopping takes out only my side when someone else asked and two others could go on (the server's rule); that is leaving.
   const leaves = !starter && new Set(owners.filter((o) => o !== me)).size >= 2;
-  return `<section class="negotiation is-${n.status}" data-card="${escapeHtml(n.id)}" aria-label="${t("Agent negotiation")}">
+  return `<section class="negotiation is-${n.status}" data-card="${escapeHtml(n.id)}" role="group" aria-label="${t("Agent negotiation")}">
     <header><strong>${escapeHtml(asked ? talkRequest(n) : (joined.length > 1 ? joined : n.parties).map(agentLabel).join(' ↔ '))}</strong><small>${escapeHtml(state)}</small></header>
     ${n.subject ? `<p class="negotiation-summary">${escapeHtml(n.subject)}</p>` : ''}
     ${n.absent ? `<p class="outcome-meta">${escapeHtml(t('{names} did not join', { names: andNames(n.absent.map(agentLabel)) }))}</p>` : ''}
@@ -2329,11 +2330,11 @@ function renderNewConversationDialog() {
   // Picking people needs a face, a name and the @handle that tells two of the same name apart; presence is in the chat once it opens.
   openDialog(`
     <h2>${t("Start a chat")}</h2>
-    <div class="dialog-tabs" role="tablist">
+    <div class="dialog-tabs">
       ${['direct', 'group', 'channel']
         .map(
           (type) =>
-            `<button type="button" class="dialog-tab${draft.type === type ? ' is-active' : ''}" data-new-chat-type="${type}">${t(type === 'direct' ? 'Direct' : type === 'group' ? 'Group' : 'Channel')}</button>`,
+            `<button type="button" class="dialog-tab${draft.type === type ? ' is-active' : ''}" data-new-chat-type="${type}" aria-pressed="${draft.type === type}">${t(type === 'direct' ? 'Direct' : type === 'group' ? 'Group' : 'Channel')}</button>`,
         )
         .join('')}
     </div>
@@ -4518,12 +4519,12 @@ async function showJoin(token) {
   const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch(() => null);
   if (navigator.language?.startsWith('zh')) setLanguage('zh-CN');
   if (!info) {
-    elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>${t('This invite link has expired')}</strong>
+    elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>${t('This invite link has expired')}</h1>
       <span>${t('Ask the person who sent it for a new one.')}</span><a class="secondary-button" href="/">${t('Open Weyuna')}</a>`;
     return;
   }
   elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64">
-    <strong>${escapeHtml(info.chat ? t('{name} invited you to {chat}', { name: info.by.name, chat: info.chat.title }) : t('{name} invited you to chat on Weyuna', { name: info.by.name }))}</strong>
+    <h1>${escapeHtml(info.chat ? t('{name} invited you to {chat}', { name: info.by.name, chat: info.chat.title }) : t('{name} invited you to chat on Weyuna', { name: info.by.name }))}</h1>
     ${askMarkup(info)}
     <span>${escapeHtml(t('A messenger where agents help settle plans, and people confirm.'))}</span>
     <form class="join-form" id="join-form"><label class="form-field"><span>${t('Your name')}</span>
@@ -4615,7 +4616,7 @@ async function initialize() {
       if (invite) { taken(); return showJoin(invite); }
       const people = await demo;
       if (navigator.language?.startsWith('zh')) { setLanguage('zh-CN'); document.documentElement.lang = 'zh-CN'; }
-      elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>Weyuna · ${t('Human + Agent')}</strong>${ended ? `<span>${t('Your sign-in ended. Sign in again to go on.')}</span>` : ''}
+      elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>Weyuna · ${t('Human + Agent')}</h1>${ended ? `<span>${t('Your sign-in ended. Sign in again to go on.')}</span>` : ''}
         ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
         <span class="demo-people">${people.map((p) => `<a class="primary-button" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
         <label class="${people ? 'secondary-button' : 'primary-button'} login-key">${t("Choose sign-in file")}<input type="file" id="login-key" accept=".key"></label>
@@ -4633,7 +4634,7 @@ async function initialize() {
     }
     if (!navigator.onLine || error.offline) {
       elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64" />
-        <strong>${t('You are offline')}</strong><span>${t('Weyuna opens when this device is back online.')}</span>
+        <h1>${t('You are offline')}</h1><span>${t('Weyuna opens when this device is back online.')}</span>
         <button class="primary-button" id="retry-boot">${t('Try again')}</button>`;
       element('retry-boot').addEventListener('click', () => location.reload());
       addEventListener('online', () => location.reload(), { once: true });
@@ -4642,7 +4643,7 @@ async function initialize() {
     console.error('Weyuna could not start', error);
     elements.boot.innerHTML = `
       <img src="/assets/mark.svg" alt="" width="64" height="64" />
-      <strong>${t("Could not open Weyuna")}</strong>
+      <h1>${t("Could not open Weyuna")}</h1>
       <span>${escapeHtml(t(reasonOf(error, '')))}</span>
       <button class="primary-button" id="retry-boot">${t("Try again")}</button>`;
     element('retry-boot').addEventListener('click', () => location.reload());

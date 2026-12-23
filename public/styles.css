@@ -179,7 +179,7 @@ button:disabled {
   border: 0;
 }
 .boot-screen { display: grid; place-content: center; justify-items: center; gap: 12px; height: 100dvh; padding: 24px; text-align: center; background: var(--bg); }
-.boot-screen strong { margin-top: 6px; font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
+.boot-screen h1 { margin: 6px 0 0; font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
 .boot-screen span { color: var(--text-soft); font-size: 15px; }
 
 
