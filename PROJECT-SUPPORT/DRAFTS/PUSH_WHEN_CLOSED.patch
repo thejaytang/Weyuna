@@ -1,4 +1,4 @@
-From 33520f5af1f3e7c800a7c7457b6d855dd4a3c2ff Mon Sep 17 00:00:00 2001
+From 2aae70739db697b5517dd5fe1a54d39ac97a6cd7 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 05:42:13 +0000
 Subject: [PATCH] draft: tell a closed device that something waits
@@ -28,7 +28,7 @@ index c1259a4..5c91b2a 100644
    },
    "engines": {
 diff --git a/public/app.js b/public/app.js
-index 758c70b..78abf2c 100644
+index c1b2230..9da7599 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -2653,9 +2653,25 @@ async function setNotifications(on) {
@@ -100,18 +100,18 @@ index 69d57fa..ebd7d72 100644
  self.addEventListener('notificationclick', (event) => {
    event.notification.close();
 diff --git a/server.js b/server.js
-index 68924e3..f33cebf 100644
+index 1bfb623..60e0aba 100644
 --- a/server.js
 +++ b/server.js
 @@ -7,6 +7,7 @@ import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
  import { Store, HttpError } from './src/store.js';
  import { INLINE, MAX_FILE } from './src/files.js';
- import { agentConversation, agentSend, authenticate, concludeNegotiation, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
+ import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
 +import { addDevice, dropDevice, notices, publicKey, startPush } from './src/push.js';
  import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
  
  const root = fileURLToPath(new URL('.', import.meta.url));
-@@ -426,6 +427,13 @@ async function handleApi(request, response, url, store, session, origin) {
+@@ -438,6 +439,13 @@ async function handleApi(request, response, url, store, session, origin) {
      response.writeHead(204, { 'cache-control': 'no-store' });
      return response.end();
    }
@@ -125,7 +125,7 @@ index 68924e3..f33cebf 100644
    if (pathname === '/api/events' && method === 'GET') {
      session.streams.add(response);
      response.once('close', () => session.streams.delete(response));
-@@ -594,6 +602,7 @@ export async function createApp(options = {}) {
+@@ -606,6 +614,7 @@ export async function createApp(options = {}) {
      ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
    // Behind a tunnel or proxy, the public URL names this server in OAuth metadata and is an allowed Host.
    const publicOrigin = options.publicUrl ? new URL(options.publicUrl).origin : null;
