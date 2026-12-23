@@ -206,7 +206,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .pane-title-row h1 { font-size: var(--type-title); letter-spacing: -.02em; }
 .new-chat-button { margin-right: -6px; color: var(--text); }
 .search-box { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; color: var(--text-faint); border-radius: 999px; background: var(--fill); }
-:is(.search-box, .composer):focus-within { box-shadow: inset 0 0 0 1px var(--field-edge); }
+:is(.search-box:focus-within, .composer textarea:focus) { box-shadow: inset 0 0 0 1px var(--field-edge); }
 :is(.search-box input, .composer textarea):focus-visible { outline: 0; } /* its capsule shows it */
 .search-box svg { width: 17px; height: 17px; }
 .search-box input { width: 100%; min-width: 0; padding: 0; color: var(--text); font-size: 14px; text-overflow: ellipsis; border: 0; outline: 0; background: none; }
@@ -519,17 +519,24 @@ button.read-ticks { cursor: pointer; }
 /* ---- The box ---- */
 
 .composer-wrap { position: relative; z-index: 5; flex: none; width: min(100%, var(--column)); margin: 0 auto; padding: 4px 24px 16px; }
-.composer { display: flex; align-items: flex-end; gap: 2px; min-height: 46px; padding: 4px; border-radius: 23px; background: var(--fill); }
-.composer textarea { flex: 1; min-width: 0; min-height: 38px; max-height: 160px; padding: 8px 6px; line-height: 1.45; resize: none; border: 0; outline: 0; background: none; }
-.composer-button, .send-button { display: grid; flex: none; place-items: center; width: 38px; height: 38px; padding: 0; color: var(--text-soft); font-size: 18px; border: 0; border-radius: 50%; background: none; transition: background var(--quick); }
-:is(.composer-button, .send-button) svg { width: 21px; height: 21px; }
-.send-button { color: var(--on-accent); background: var(--accent); }
-.send-button svg { stroke-width: 2.2; }
-.emoji-anchor { position: relative; }
-.emoji-tray { position: absolute; right: -44px; bottom: 48px; display: grid; grid-template-columns: repeat(5, auto); }
+.composer { display: flex; align-items: flex-end; gap: 4px; }
+.composer textarea { flex: 1; min-width: 0; min-height: 40px; max-height: 160px; padding: 8px 12px; line-height: 1.5; resize: none; border: 1px solid transparent; border-radius: var(--radius-m); outline: 0; background: var(--fill); }
+.composer-button { display: grid; flex: none; place-items: center; width: 40px; height: 40px; padding: 0; color: var(--text); border: 0; border-radius: 50%; background: none; transition: background var(--quick); }
+.composer-button svg { width: 24px; height: 24px; }
+.composer .primary-button, .recording-bar .primary-button { flex: none; min-height: 36px; margin: 2px 0; padding: 0 16px; border-radius: var(--radius-m); }
+.primary-button:disabled { color: var(--text-faint); background: var(--fill); }
+/* To my agent alone: dashed, as everything is that only I see. */
+.composer.is-private textarea { field-sizing: content; border: 1px dashed var(--field-edge); box-shadow: none; background: var(--bg); }
+.composer-button[aria-pressed="true"] { color: var(--accent); }
+.goal-ready { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding-left: 44px; }
+.goal-ready .secondary-button { font-weight: 400; }
+.plus-panel { display: grid; grid-template-columns: repeat(auto-fill, 76px); justify-content: center; gap: 16px 20px; padding: 16px 0 4px; }
+.plus-panel button { display: grid; justify-items: center; gap: 6px; padding: 0; color: var(--text-soft); font-size: var(--type-small); border: 0; background: none; }
+.plus-panel button > span { display: grid; place-items: center; width: 56px; height: 56px; color: var(--text); border-radius: var(--radius-m); background: var(--fill); }
+.plus-panel svg { width: 26px; height: 26px; }
 .reaction-picker-menu { display: grid; grid-template-columns: repeat(6, auto); }
-:is(.emoji-tray, .reaction-picker-menu) button { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; font-size: 20px; border: 0; border-radius: 50%; background: none; }
-:is(.emoji-tray, .mention-picker, .menu-popover) { padding: 6px; border-radius: 16px; background: var(--surface-raised); box-shadow: var(--shadow-float); }
+.reaction-picker-menu button { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; font-size: 20px; border: 0; border-radius: 50%; background: none; }
+:is(.mention-picker, .menu-popover) { padding: 6px; border-radius: 16px; background: var(--surface-raised); box-shadow: var(--shadow-float); }
 .mention-picker { position: absolute; bottom: calc(100% + 4px); left: 12px; display: flex; flex-direction: column; width: min(340px, calc(100% - 24px)); max-height: 45dvh; }
 #mention-hint { padding: 6px 10px; color: var(--text-soft); font-size: var(--type-note); }
 #mention-list { min-height: 0; overflow-y: auto; }
@@ -538,6 +545,12 @@ button.read-ticks { cursor: pointer; }
 #mention-list small { color: var(--text-soft); font-size: var(--type-note); }
 #mention-list button[aria-selected="true"] { background: var(--fill); }
 .reply-banner, .attachment-preview { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 4px; padding: 0 4px 0 12px; }
+.reply-banner.is-private { margin-left: 32px; }
+.reply-banner.is-private .reply-accent { display: none; }
+.reply-banner.is-private strong { display: flex; align-items: center; gap: 5px; font-weight: 500; }
+.reply-banner.is-private strong > svg { flex: none; width: 13px; height: 13px; }
+.reply-banner.is-private strong small { color: var(--text-soft); font-weight: 400; }
+.reply-banner.is-private strong .text-button { min-width: 0; padding: 0; gap: 2px; color: inherit; font-size: inherit; }
 .reply-accent { flex: none; align-self: stretch; width: 2px; margin: 4px 0; border-radius: 2px; background: var(--field-edge); }
 :is(.reply-banner-copy, .attachment-preview-copy) { display: grid; flex: 1; min-width: 0; font-size: var(--type-note); }
 :is(.reply-banner-copy, .attachment-preview-copy) > * { overflow: hidden; font-size: inherit; text-overflow: ellipsis; white-space: nowrap; }
@@ -552,7 +565,7 @@ button.read-ticks { cursor: pointer; }
 .outbox .is-stuck small { color: var(--danger); }
 .outbox .text-button { flex: none; font-size: 14px; }
 @keyframes appear { from { visibility: hidden; } }
-.recording-bar { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 4px 0 18px; border-radius: 23px; background: var(--fill); }
+.recording-bar { display: flex; align-items: center; gap: 12px; min-height: 40px; padding-left: 12px; border-radius: var(--radius-m); background: var(--fill); }
 .recording-pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: typing 1.2s ease infinite; }
 #recording-time { font-weight: 500; font-variant-numeric: tabular-nums; }
 .recording-line { flex: 1; height: 2px; border-radius: 2px; background: var(--fill-strong); }
@@ -883,7 +896,7 @@ button.read-ticks { cursor: pointer; }
 }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 @media (max-width: 430px) {
-  .chat-header-actions :is(#chat-search-button, #video-call-button), #mention-button { display: none; } /* both are in the menu; typing @ opens the list */
+  .chat-header-actions :is(#chat-search-button, #video-call-button) { display: none; } /* both are in the menu */
   /* Who reads the chat is said in full: beside my agent there is no room for the ring, and none for what was agreed until I have caught up. */
   .agent-strip:has([data-ask-agent]) .ring, .agent-strip:has(.soft-button[data-ask-agent]) [data-shelf] { display: none; }
   .call-avatar { --size: 104px; }
@@ -895,10 +908,10 @@ button.read-ticks { cursor: pointer; }
 
 @media (hover: hover) {
   :is(.icon-button, .message-tool, .composer-button, .rail-button):hover { color: var(--text); }
-  #mention-list button:hover, :is(.icon-button, .message-tool, .menu-item, .emoji-tray button, .reaction-picker-menu button):hover { background: var(--fill); }
+  #mention-list button:hover, :is(.icon-button, .message-tool, .menu-item, .reaction-picker-menu button):hover { background: var(--fill); }
   :is(.conversation-row, .contact-card, .member-option, .shelf-item):where(:hover) { background: var(--fill); }
   :is(.secondary-button, .composer-button):hover { background: var(--fill-strong); }
-  :is(.primary-button, .send-button):hover { background: var(--accent-strong); }
+  .primary-button:not(:disabled):hover { background: var(--accent-strong); }
   :is(.call-minimize, .call-control:not(.is-active, .end-call, .voice-end, .accept-call)):hover { color: #ffffff; background: rgb(255 255 255 / 20%); }
   .author-link:hover { text-decoration: underline; }
   .message-row:hover .message-tools { opacity: 1; transform: none; pointer-events: auto; }
@@ -907,17 +920,16 @@ button.read-ticks { cursor: pointer; }
 /* ---- Touch: 44px to aim at (WCAG 2.5.5). What looks smaller has an invisible band around it, where nothing else is that close ---- */
 
 @media (pointer: coarse) {
-  .emoji-anchor, .search-box kbd { display: none; } /* the on-screen keyboard has its own emoji key */
+  .search-box kbd { display: none; }
   .chat-header .icon-button, .composer-button, .message-tool { width: 44px; min-height: 44px; }
+  .composer { gap: 0; }
+  .composer .primary-button, .recording-bar .primary-button { margin: 4px 0 4px 4px; }
   .reaction-picker-menu button { width: 44px; height: 44px; }
-  .send-button { width: 36px; height: 36px; margin: 4px; }
-  .composer, .recording-bar { border-radius: 26px; }
-  .composer textarea { min-height: 44px; padding-block: 11px; }
+  .composer textarea { min-height: 44px; padding-block: 9px; }
   .pair > button, .handoff > button, .agent-strip [data-request], .menu-item, .agent-choice, #mention-list button { min-height: 44px; }
-  :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .cite-chip, .reaction-chip, .search-box, .send-button) { position: relative; }
-  :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .cite-chip, .reaction-chip, .search-box, .send-button, .jump-latest)::after { position: absolute; inset: -4px 0; content: ''; }
+  :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .cite-chip, .reaction-chip, .search-box) { position: relative; }
+  :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .cite-chip, .reaction-chip, .search-box, .jump-latest)::after { position: absolute; inset: -4px 0; content: ''; }
   :is(.text-button, .soft-button, .cite-chip, .reaction-chip)::after { inset: -8px -2px; } /* a label of two Chinese characters is 40px wide */
-  .send-button::after { inset: -4px; }
   .small::after { inset: -5px 0; }
   /* Above the chat the room to aim at goes down, away from the header's buttons. */
   .agent-strip .soft-button:not([data-request])::after { inset: -3px -6px -14px; }
@@ -963,7 +975,7 @@ button.read-ticks { cursor: pointer; }
 }
 /* Windows high contrast drops backgrounds and shadows, so what only they show gets an edge: a button, a switch and its state, what is chosen. */
 @media (forced-colors: active) {
-  .primary-button, .soft-button, .secondary-button, .pair > button, .call-control, .switch, .message-bubble, .composer, .search-box { border: 1px solid ButtonText; }
+  .primary-button, .soft-button, .secondary-button, .pair > button, .call-control, .switch, .message-bubble, .composer textarea, .search-box { border: 1px solid ButtonText; }
   .switch::after { background: ButtonText; }
   .member-option:not(.is-selected) .member-option-check svg { visibility: hidden; }
   .switch-control input:checked + .switch { background: Highlight; }

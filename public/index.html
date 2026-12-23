@@ -171,11 +171,11 @@
               </button>
             </div>
             <div class="attachment-preview" id="attachment-preview" hidden></div>
+            <div class="goal-ready" id="goal-ready" hidden></div>
             <form class="composer" id="message-form">
-              <button class="composer-button" type="button" id="mention-button" aria-label="Mention a participant" aria-haspopup="listbox" aria-controls="mention-list" aria-expanded="false" title="Mention a participant">@</button>
               <input id="file-input" type="file" hidden />
-              <button class="composer-button" type="button" id="attach-button" aria-label="Attach a file" title="Attach file">
-                <span data-icon="paperclip"></span>
+              <button class="composer-button" type="button" id="voice-button" aria-label="Record voice message" title="Voice message">
+                <span data-icon="mic"></span>
               </button>
               <textarea
                 id="message-input"
@@ -187,38 +187,26 @@
                 aria-controls="mention-list"
                 aria-autocomplete="list"
               ></textarea>
-              <div class="emoji-anchor">
-                <button class="composer-button" type="button" id="emoji-button" aria-label="Add emoji" title="Emoji">
-                  <span data-icon="smile"></span>
-                </button>
-                <div class="emoji-tray" id="emoji-tray" hidden>
-                  <button type="button">😀</button>
-                  <button type="button">😂</button>
-                  <button type="button">🥹</button>
-                  <button type="button">❤️</button>
-                  <button type="button">👍</button>
-                  <button type="button">👏</button>
-                  <button type="button">🎉</button>
-                  <button type="button">✨</button>
-                  <button type="button">🚀</button>
-                  <button type="button">👀</button>
-                </div>
-              </div>
-              <button class="composer-button voice-button" type="button" id="voice-button" aria-label="Record voice message" title="Voice message">
-                <span data-icon="mic"></span>
+              <button class="composer-button" type="button" id="agent-button" aria-pressed="false" aria-label="Give my agent a goal" title="Give my agent a goal">
+                <span data-icon="agent"></span>
               </button>
-              <button class="send-button" type="submit" id="send-button" aria-label="Send message" title="Send">
-                <span data-icon="send"></span>
+              <button class="composer-button" type="button" id="plus-button" aria-label="More" aria-controls="plus-panel" aria-expanded="false" title="More">
+                <span data-icon="plus"></span>
               </button>
+              <button class="primary-button" type="submit" id="send-button" hidden>Send</button>
             </form>
             <div class="recording-bar" id="recording-bar" hidden>
               <span class="recording-pulse"></span>
               <span id="recording-time">00:00</span>
               <span class="recording-line"><i></i></span>
               <button class="text-button danger" id="cancel-recording">Cancel</button>
-              <button class="send-button small" id="send-recording" aria-label="Send voice note">
-                <span data-icon="send"></span>
-              </button>
+              <button class="primary-button" id="send-recording" aria-label="Send voice note">Send</button>
+            </div>
+            <div class="plus-panel" id="plus-panel" hidden>
+              <button type="button" data-plus="photo"><span data-icon="image"></span>Photos</button>
+              <button type="button" data-plus="file"><span data-icon="file"></span>File</button>
+              <button type="button" data-plus="voice"><span data-icon="phone"></span>Voice call</button>
+              <button type="button" data-plus="video"><span data-icon="video"></span>Video call</button>
             </div>
           </div>
         </section>
