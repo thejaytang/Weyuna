@@ -2321,7 +2321,7 @@ function connectEvents() {
       // what I hand to my agent or a call asks of it is drawn nowhere, so they do not count).
       const fresh = newCount > oldCount ? conversationMessages(app.activeConversationId).slice(oldCount)
         .filter((m) => !m.negotiationId && !onCard(m) && m.assist?.kind !== 'settle' && m.id !== fromAgent()?.id) : [];
-      const follow = newCount > oldCount && (nearBottom || fresh.some((m) => m.senderId === app.data.currentUserId));
+      const follow = app.atEnd || (newCount > oldCount && (nearBottom || fresh.some((m) => m.senderId === app.data.currentUserId)));
       // What was written while the connection was gone comes at once: a line stands where it begins, as when I come back to a chat.
       const missed = cameBack && newCount > oldCount && watching() && chatOnScreen(app.activeConversationId) && activeConversation().unread;
       if (missed) noticeNew(activeConversation());
