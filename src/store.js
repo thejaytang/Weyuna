@@ -394,6 +394,12 @@ const storedIds = (state) => new Set(state.messages.flatMap((m) => (m.attachment
 // Names and titles stand inside sentences of the app and of other people: they break no line and turn no text around.
 const inLine = (v) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Zl}\p{Zp}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, ' ') : v);
 
+// What stands in an avatar: the first letter of the first two words, or the first two of a single one. Whole characters: half an emoji is none.
+const initials = (name) => {
+  const letters = (word) => Array.from(new Intl.Segmenter().segment(word), (v) => v.segment), [one, two] = name.trim().split(/\s+/);
+  return (two ? letters(one)[0] + letters(two)[0] : letters(one).slice(0, 2).join('')).toUpperCase();
+};
+
 function assertText(value, field, maxLength) {
   if (typeof value !== 'string') {
     throw new HttpError(400, `${field} must be a string`);
@@ -502,6 +508,7 @@ export class Store {
     }
     this.state = parsed;
     upgrade(this.state);
+    for (const v of [...this.state.users, ...this.state.conversations]) if (v.avatar) v.avatar = initials(v.name ?? v.title); // older versions cut emoji in half and kept those of a former name
     seedReads(this.state);
     await this.storeDataUrls();
     await this.files.sweep(storedIds(this.state));
@@ -1353,7 +1360,7 @@ export class Store {
 
   // The requests agents still have to settle with a person: all, or one agent's, or that agent's in one chat.
   handOffsOf(a, c) {
-    return this.state.messages.filter((m) => m.assist?.kind === 'settle' && !m.assist.ended && !m.deleted && (!a || m.assist.agentUid === a.uid) && (!c || m.conversationId === c.id));
+    return this.state.messages.filter((m) => m.assist?.kind === 'settle' && !m.assist.ended && (!a || m.assist.agentUid === a.uid) && (!c || m.conversationId === c.id));
   }
 
   // Inside a commit: the message is with nobody again, and its agent may say nothing more on it.
@@ -1367,10 +1374,10 @@ export class Store {
   // Inside a commit: whoever asked declined what the agent proposed on their request, so it is not settled yet, and the agent has it
   // again for the time it was given. Not when its owner declined: they may have meant to end it, and can hand it off again.
   resumeHandOff(change, c, outcome) {
-    const request = this.state.messages.find((m) => m.assist?.kind === 'settle' && m.assist.outcomeId === outcome.id && !m.deleted);
+    const request = this.state.messages.find((m) => m.assist?.outcomeId === outcome.id && !m.deleted);
     if (request?.assist.with !== outcome.declinedBy || Date.parse(request.assist.deadline) <= Date.now()) return;
-    const topic = this.state.messages.find((m) => m.id === request.assist.targetId && !m.deleted), a = this.state.agents.find((v) => v.uid === request.assist.agentUid && !v.revoked);
-    if (!topic || topic.handedTo || !a || !accessible(c, a) || keptAway(this.state, outcome.declinedBy, a, c)) return;
+    const topic = this.state.messages.find((m) => m.id === request.assist.targetId && !m.deleted), a = this.state.agents.find((v) => v.uid === request.assist.agentUid);
+    if (!topic || topic.handedTo || !accessible(c, a) || keptAway(this.state, outcome.declinedBy, a, c)) return;
     change('message.updated', () => {
       topic.handedTo = a.uid;
       const { ended, outcomeId, ...open } = request.assist;
@@ -2032,12 +2039,7 @@ export class Store {
         ...(type === 'group' ? { ownerUid: this.viewer, allowDelegatedReplies: false } : {}),
         description:
           typeof input.description === 'string' ? input.description.trim().slice(0, 280) : '',
-        avatar: title
-          .split(/\s+/)
-          .map((word) => word[0])
-          .join('')
-          .slice(0, 2)
-          .toUpperCase(),
+        avatar: initials(title),
         color: type === 'channel' ? '#dca24a' : '#6b79d8',
         pinned: false,
         muted: false,
@@ -2129,8 +2131,7 @@ export class Store {
       uid = stem === base ? base : numbered();
       while (taken(uid)) uid = numbered();
       key = secret();
-      const words = name.split(/\s+/).filter(Boolean);
-      s.users.push({ id: uid, name, username: uid, bio: '', avatar: (words.length > 1 ? words[0][0] + words[1][0] : [...name].slice(0, 2).join('')).toUpperCase(),
+      s.users.push({ id: uid, name, username: uid, bio: '', avatar: initials(name),
         color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][s.users.length % 6], keyHash: digest(key), joinedAt: new Date().toISOString() });
       this.humanAccounts.add(uid);
       // Everyone lists everyone, so every device gets the new person's row; only the chat they join gets more.
@@ -2229,7 +2230,7 @@ export class Store {
       // Gathered first: a refusal below changes nothing, not even what came before it.
       const next = {};
       if (st !== undefined) next.status = st && { text: st.text.trim(), until: st.until ? new Date(st.until).toISOString() : null, busy: !!st.busy };
-      if (input.name !== undefined) next.name = assertText(inLine(input.name), 'Name', 80);
+      if (input.name !== undefined) next.avatar = initials(next.name = assertText(inLine(input.name), 'Name', 80));
       if (input.username !== undefined) {
         const username = assertText(input.username, 'Username', 32)
           .replace(/^@/, '')

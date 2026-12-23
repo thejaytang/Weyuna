@@ -1,4 +1,4 @@
-From e30bf9112da5be514f28b06ae133bcaf9cfa97e9 Mon Sep 17 00:00:00 2001
+From 633cf53672baf7f87a6771c8602ce5977cf06c1e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: Contacts lists whom I share a chat with
@@ -16,10 +16,10 @@ Anyone else is found by their whole username.
  create mode 100644 tests/known.test.js
 
 diff --git a/public/app.js b/public/app.js
-index 3a44a33..3baafad 100644
+index b7b289f..fd1fb6f 100644
 --- a/public/app.js
 +++ b/public/app.js
-@@ -1985,7 +1985,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
+@@ -1995,7 +1995,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
  }
  
  async function openDirectConversation(userId) {
@@ -28,7 +28,7 @@ index 3a44a33..3baafad 100644
    if (!user || user.id === app.data.currentUserId) return;
    const existing = app.data.conversations.find(
      (conversation) =>
-@@ -2334,7 +2334,7 @@ function openNewConversation(type = 'direct') {
+@@ -2344,7 +2344,7 @@ function openNewConversation(type = 'direct') {
  
  function renderNewConversationDialog() {
    const draft = app.dialogDraft;
@@ -37,7 +37,7 @@ index 3a44a33..3baafad 100644
    const groupLike = draft.type !== 'direct';
    // Picking people needs a face, a name and the @handle that tells two of the same name apart; presence is in the chat once it opens.
    openDialog(`
-@@ -2370,6 +2370,7 @@ function renderNewConversationDialog() {
+@@ -2380,6 +2380,7 @@ function renderNewConversationDialog() {
            )
            .join('')}
        </div>
@@ -45,7 +45,7 @@ index 3a44a33..3baafad 100644
        ${groupLike ? `<div class="dialog-actions">
          <button class="primary-button" type="submit" ${draft.type !== 'channel' && !draft.memberIds.size ? 'disabled' : ''}>${t(draft.type === 'channel' ? 'Create channel' : 'Create group')}</button>
        </div>` : ''}
-@@ -2436,11 +2437,14 @@ function renderWorkspace() {
+@@ -2446,11 +2447,14 @@ function renderWorkspace() {
    } else renderAll();
  }
  
@@ -63,7 +63,7 @@ index 3a44a33..3baafad 100644
      .sort((a, b) => a.name.localeCompare(b.name, language) || a.id.localeCompare(b.id));
    const byInitial = new Map();
    for (const u of visible) {
-@@ -2449,7 +2453,7 @@ function renderDirectory() {
+@@ -2459,7 +2463,7 @@ function renderDirectory() {
      byInitial.get(letter).push(u);
    }
    // Letters (headings and the jump bar) and search help only in a long address book; a short one fits on screen.
@@ -111,11 +111,11 @@ index 9cf7d27..f45ff58 100644
    });
    // A page that has just loaded holds everything already. A snapshot goes to this device alone when something reached the
 diff --git a/src/changes.js b/src/changes.js
-index 3e710b9..af2f5e3 100644
+index 3d4076f..65bfc93 100644
 --- a/src/changes.js
 +++ b/src/changes.js
 @@ -78,7 +78,7 @@ const RULES = {
-     const n = result.status === 'agreed' && negotiationOf(c, result.negotiationId), missed = n?.topicId ? ownersOf(s, n.absent ?? []) : [];
+     const n = result.status === 'agreed' && negotiationOf(c, result.negotiationId), missed = n ? ownersOf(s, n.absent ?? []) : [];
      return only(c.memberIds.filter((uid) => mayRead(s, c, result, uid) || missed.includes(uid)));
    },
 -  // Only the person's own row changes, and everyone lists everyone: each device gets that row, none a snapshot.
@@ -133,7 +133,7 @@ index 3e710b9..af2f5e3 100644
    const guarded = (work) => { try { return work(); } catch (error) { console.error(`Could not tell who ${type} concerns:`, error); return null; } };
    const after = Object.hasOwn(RULES, type) ? guarded(() => RULES[type](store, type)) : null;
 diff --git a/src/store.js b/src/store.js
-index f8a98b6..8477841 100644
+index d3aee6c..c6cc7bd 100644
 --- a/src/store.js
 +++ b/src/store.js
 @@ -448,6 +448,7 @@ export class Store {
@@ -167,7 +167,7 @@ index f8a98b6..8477841 100644
        agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
          ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
          delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typical(a.uid),
-@@ -2115,6 +2123,9 @@ export class Store {
+@@ -2114,6 +2122,9 @@ export class Store {
      const users = snapshot.users.filter((user) => // snapshot: no key digests, live presence
        `${user.name} @${user.username} ${user.bio || ''}`.toLowerCase().includes(query),
      );
@@ -177,7 +177,7 @@ index f8a98b6..8477841 100644
      // A message is found by its words or by the name of a file it carries. Not a voice note's: the app names those
      // ("Voice message 00:03.webm", in the sender's language), so "message" would find every one.
      // Nor a reminder: its task is found by itself.
-@@ -2176,9 +2187,9 @@ export class Store {
+@@ -2175,9 +2186,9 @@ export class Store {
        const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16), stem = base.length >= 3 ? base : 'guest';
        // A session acts as this ID, so it is nobody else's: every name in Chinese gives "guest" and a number, which was once drawn
        // without looking whether someone had it. Nor is it a word every object already knows ("constructor"), since lists are kept
@@ -190,7 +190,7 @@ index f8a98b6..8477841 100644
        uid = stem === base ? base : numbered();
        while (taken(uid)) uid = numbered();
        key = secret();
-@@ -2186,7 +2197,7 @@ export class Store {
+@@ -2185,7 +2196,7 @@ export class Store {
        s.users.push({ id: uid, name, username: uid, bio: '', avatar: (words.length > 1 ? words[0][0] + words[1][0] : [...name].slice(0, 2).join('')).toUpperCase(),
          color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][s.users.length % 6], keyHash: digest(key), joinedAt: new Date().toISOString() });
        this.humanAccounts.add(uid);

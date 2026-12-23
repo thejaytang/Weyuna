@@ -1,4 +1,4 @@
-From ee4f38025f5505e9e0ba72e5760ce16be3e827a9 Mon Sep 17 00:00:00 2001
+From 75d2eb285b1e09ffd29218aaa1f022b9554a2761 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 07:09:01 +0000
 Subject: [PATCH] draft: A renewal can be asked for again within a minute
@@ -18,7 +18,7 @@ issued; a token that comes back later still ends the connection, and My agents t
  9 files changed, 46 insertions(+), 12 deletions(-)
 
 diff --git a/docs/API.md b/docs/API.md
-index 8145b8b..9234eee 100644
+index 4b67d56..3344b15 100644
 --- a/docs/API.md
 +++ b/docs/API.md
 @@ -573,7 +573,7 @@ Personal assistants (ChatGPT, Claude, Muse; the interface calls them apps) act a
@@ -31,10 +31,10 @@ index 8145b8b..9234eee 100644
  - Errors follow RFC 6749 (`{ "error", "error_description" }`).
  
 diff --git a/public/app.js b/public/app.js
-index 1fa4735..f54b1cf 100644
+index 7213b97..1bbbc26 100644
 --- a/public/app.js
 +++ b/public/app.js
-@@ -3216,6 +3216,7 @@ const connectedLine = (a, used = {}) => t('Connected: {list}', { list: listNames
+@@ -3226,6 +3226,7 @@ const connectedLine = (a, used = {}) => t('Connected: {list}', { list: listNames
  // How my agent is reached and when that was last used, in one line. `use` is what /api/agents says of it, once read.
  const reachedLine = (a, use) => [
    a.connections.length && connectedLine(a, use && Object.fromEntries(use.connections.map((c) => [c.clientId, c.usedAt]))),
@@ -141,7 +141,7 @@ index 2c909fe..8a41848 100644
  
  // The assistants connected to each agent, for its owner: the name each gave itself, and where its access went. A connection made
 diff --git a/src/store.js b/src/store.js
-index 1a67f95..9525afd 100644
+index 8924fff..815af65 100644
 --- a/src/store.js
 +++ b/src/store.js
 @@ -770,7 +770,7 @@ export class Store {

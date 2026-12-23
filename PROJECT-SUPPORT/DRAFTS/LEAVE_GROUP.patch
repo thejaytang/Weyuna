@@ -1,4 +1,4 @@
-From 4291e2fcf7543b3399a4cbe832eaf386b976fb54 Mon Sep 17 00:00:00 2001
+From da5d4055df1ef3517f372e36cdc18d02ccb1e5fe Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: Leave group
@@ -16,7 +16,7 @@ Subject: [PATCH] draft: Leave group
  create mode 100644 tests/leave.test.js
 
 diff --git a/public/app.js b/public/app.js
-index 9743565..7fe3e27 100644
+index d941808..066c5c4 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -555,6 +555,7 @@ async function safely(action, fallbackMessage = 'The action could not be complet
@@ -27,7 +27,7 @@ index 9743565..7fe3e27 100644
    if (message.system.kind !== 'joined') return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} no longer reads this chat', { name: agentLabel(message.system.uid) });
    return message.system.by === app.data.currentUserId ? t('{name} joined with your invite link', { name: personName(message.senderId) })
      : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) });
-@@ -2078,6 +2079,13 @@ function connectEvents() {
+@@ -2088,6 +2089,13 @@ function connectEvents() {
        const newsBefore = new Set(app.data.conversations.map(newsMark));
        const scroller = elements.messageScroller, nearBottom = app.atLatest || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120; // or on the way there
        app.data = update.state;
@@ -41,7 +41,7 @@ index 9743565..7fe3e27 100644
        const newCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
        applyPreferences();
        renderConversationList();
-@@ -2215,6 +2223,7 @@ function openConversationMenu(anchor) {
+@@ -2225,6 +2233,7 @@ function openConversationMenu(anchor) {
        <button class="menu-item" data-menu-action="mute">${icon('volume-off')}${t(conversation.muted ? 'Unmute notifications' : 'Mute notifications')}</button>
        <div class="menu-divider"></div>
        <button class="menu-item" data-menu-action="archive">${icon('archive')}${t("Archive chat")}</button>
@@ -49,7 +49,7 @@ index 9743565..7fe3e27 100644
      `,
    );
  }
-@@ -2951,6 +2960,27 @@ async function toggleReaction(messageId, emoji) {
+@@ -2961,6 +2970,27 @@ async function toggleReaction(messageId, emoji) {
    );
  }
  
@@ -77,7 +77,7 @@ index 9743565..7fe3e27 100644
  function askToDeleteMessage(messageId) {
    // Deleting a request ends the talk about it for everyone in it, or takes it back from the agent settling it, so the question
    // says so before it is answered.
-@@ -4078,8 +4108,8 @@ function bindStaticEvents() {
+@@ -4088,8 +4118,8 @@ function bindStaticEvents() {
      }
      const answer = event.target.closest('[data-outcome-action]');
      if (answer?.dataset.outcomeAction === 'callOff') {
@@ -88,7 +88,7 @@ index 9743565..7fe3e27 100644
      }
      if (answer) return void safely(() => api(`/api/conversations/${encodeURIComponent(activeConversation().id)}/outcomes/${encodeURIComponent(answer.dataset.outcomeId)}`,
        { method: 'PATCH', body: { action: answer.dataset.outcomeAction } }), 'Could not update the outcome');
-@@ -4180,6 +4210,7 @@ function bindStaticEvents() {
+@@ -4190,6 +4220,7 @@ function bindStaticEvents() {
      if (action === 'pin') updateActiveConversation({ pinned: !activeConversation().pinned });
      if (action === 'mute') updateActiveConversation({ muted: !activeConversation().muted });
      if (action === 'archive') archiveActiveConversation();
@@ -96,7 +96,7 @@ index 9743565..7fe3e27 100644
      if (action === 'react') toggleReaction(item.dataset.messageId, item.dataset.emoji);
      if (action === 'assist') requestAssist(item.dataset.kind, item.dataset.messageId);
      const message = ['forward', 'save', 'edit', 'delete'].includes(action) && messageById(item.dataset.messageId);
-@@ -4342,6 +4373,8 @@ function bindStaticEvents() {
+@@ -4352,6 +4383,8 @@ function bindStaticEvents() {
      }
      const deleteButton = event.target.closest('[data-delete-message]');
      if (deleteButton) deleteMessage(deleteButton.dataset.deleteMessage);
@@ -207,7 +207,7 @@ index db9084f..5fbde18 100644
  }
  
 diff --git a/src/changes.js b/src/changes.js
-index 7e2366d..3e710b9 100644
+index 98e5490..3d4076f 100644
 --- a/src/changes.js
 +++ b/src/changes.js
 @@ -47,6 +47,7 @@ const RULES = {
@@ -219,10 +219,10 @@ index 7e2366d..3e710b9 100644
    // Saved is each person's own mark.
    'message.saved': (store) => () => only([store.viewer]),
 diff --git a/src/store.js b/src/store.js
-index f0a3d10..e3db3ae 100644
+index 5f3d798..3cfc961 100644
 --- a/src/store.js
 +++ b/src/store.js
-@@ -1886,24 +1886,30 @@ export class Store {
+@@ -1885,24 +1885,30 @@ export class Store {
      }
      let result;
      await this.commitAll((change) => {
@@ -266,7 +266,7 @@ index f0a3d10..e3db3ae 100644
    // `confirmedAt` says when each person confirmed; results stored before it have none for whoever confirmed until then.
    // The last confirm settles it. Everyone who confirmed before it has moved on, so the chat is marked unread for them,
    // the same way a proposal reached them: otherwise nobody tells them it is settled.
-@@ -2002,6 +2008,38 @@ export class Store {
+@@ -2001,6 +2007,38 @@ export class Store {
        text: `${actor(this.state, a.ownerUid).displayName}'s ${a.name} ${kind === 'reads' ? 'can now read' : 'no longer reads'} this chat.` });
    }
  

@@ -1,4 +1,4 @@
-From fc1d0a2786f1349030b45d7c96e99a045d6af279 Mon Sep 17 00:00:00 2001
+From 3ea97844af5c7db75a5c1a6399d3bb97880b9d6b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: Call off an agreed result
@@ -14,7 +14,7 @@ Subject: [PATCH] draft: Call off an agreed result
  create mode 100644 tests/calloff.test.js
 
 diff --git a/docs/API.md b/docs/API.md
-index aa66f8e..50f81e1 100644
+index 287f6cd..3176ac5 100644
 --- a/docs/API.md
 +++ b/docs/API.md
 @@ -535,6 +535,7 @@ An outcome is a **decision**, **plan** or **task** that becomes agreed only when
@@ -26,7 +26,7 @@ index aa66f8e..50f81e1 100644
  
  Others get `403`; an action that does not fit the current status gets `409`.
 diff --git a/public/app.js b/public/app.js
-index 7fc9991..9743565 100644
+index a736667..d941808 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -1086,7 +1086,7 @@ function outcomeState(o, { me } = toMe) {
@@ -47,7 +47,7 @@ index 7fc9991..9743565 100644
      canFinish(o) ? button('done', 'Mark done', true) : '',
    ].join('');
    if (!o.negotiationId) announceCard(o.id, spokenOutcome(o), `${spokenOutcome(o)} · ${o.text}`);
-@@ -4075,6 +4077,10 @@ function bindStaticEvents() {
+@@ -4085,6 +4087,10 @@ function bindStaticEvents() {
        return opens ? showCard(id) : undefined;
      }
      const answer = event.target.closest('[data-outcome-action]');
@@ -71,19 +71,19 @@ index a3cecdd..a15ecc9 100644
    '{kind}: {state}': '{kind}：{state}',
    'Done by {name}': '{name} 已完成', 'Mark done': '标记完成', 'Owner: {name}': '负责人：{name}', 'Due {time}': '{time} 截止', 'When: {time}': '时间：{time}', '{text} (overdue)': '{text}（已逾期）', '{text} (past)': '{text}（已过）',
 diff --git a/src/store.js b/src/store.js
-index fd525cd..f0a3d10 100644
+index 040fadf..5f3d798 100644
 --- a/src/store.js
 +++ b/src/store.js
 @@ -753,7 +753,7 @@ export class Store {
      const left = this.leftRequests(c, uid);
      // Someone asked into a talk that went on without them is told that it is over and, once everyone confirmed, settled: never what.
-     const missed = (negotiations || []).filter((n) => n.topicId && ownersOf(this.state, n.absent ?? []).includes(uid)).map((n) => ({ topicId: n.topicId,
+     const missed = (negotiations || []).filter((n) => ownersOf(this.state, n.absent ?? []).includes(uid)).map((n) => ({ ...(n.topicId ? { topicId: n.topicId } : { subject: n.subject, at: n.at }),
 -      uid: n.absent.find((v) => ownerOf(this.state, v) === uid), settled: ['agreed', 'done'].includes(outcomes?.find((o) => o.id === n.outcomeId)?.status) }));
 +      uid: n.absent.find((v) => ownerOf(this.state, v) === uid), settled: !!outcomes?.find((o) => o.id === n.outcomeId)?.agreedAt })); // and stays so: that it was called off later is not theirs to know
      // The two lists are always there, empty or not: a list that appeared with a chat's first talk, or with its result, would
      // tell someone outside the talk that it began.
      // heldFor: the owners an open talk waits for, while something their agent wrote is held for their approval.
-@@ -1876,11 +1876,12 @@ export class Store {
+@@ -1875,11 +1875,12 @@ export class Store {
      if (!o) throw new HttpError(404, 'Outcome not found');
      const proposer = ownerOf(this.state, o.proposedBy);
      // Looked up by name below, where a word every object knows ("constructor") would pass for an action.
@@ -99,7 +99,7 @@ index fd525cd..f0a3d10 100644
        throw new HttpError(409, 'This result does not wait for that any more');
      }
      let result;
-@@ -1890,6 +1891,7 @@ export class Store {
+@@ -1889,6 +1890,7 @@ export class Store {
          if (input.action === 'confirm') this.confirm(c, o, [me], now);
          if (input.action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
          if (input.action === 'cancel') Object.assign(o, { status: 'cancelled', endedAt: now });
@@ -134,7 +134,7 @@ index 0000000..4123f7d
 +  await assert.rejects(act('leo', id, 'callOff'), { status: 409 });
 +});
 diff --git a/tests/told.test.js b/tests/told.test.js
-index a803305..60f9a6d 100644
+index 38721ae..6b89354 100644
 --- a/tests/told.test.js
 +++ b/tests/told.test.js
 @@ -65,6 +65,8 @@ test('someone asked into a talk that is settled without them is named to those w
@@ -145,7 +145,7 @@ index a803305..60f9a6d 100644
 +  assert.equal(missed()[0].settled, true, 'nor that it was called off later');
    // Someone in the group who was never asked is told nothing at all.
    assert.equal(store.snapshot('ava').conversations.find((c) => c.id === 'chat-trip').missed, undefined);
- });
+   // The same for a talk about a topic, which hangs under no message: she sees the topic she was asked about, and that it is over.
 -- 
 2.43.0
 

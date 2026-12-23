@@ -1,4 +1,4 @@
-From c2ed4a96c7025c8461ddebc2436177616c9ea39e Mon Sep 17 00:00:00 2001
+From 44186bdb652267080df66f45b2d21f4746636daa Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: A plan reminds an hour before, and goes into a
@@ -14,7 +14,7 @@ Subject: [PATCH] draft: A plan reminds an hour before, and goes into a
  create mode 100644 tests/calendar.test.js
 
 diff --git a/public/app.js b/public/app.js
-index 7fe3e27..5c8aa23 100644
+index 066c5c4..fbb44a8 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -588,7 +588,7 @@ const waitingTitle = (count) => t(count > 1 ? '{count} waiting for you to confir
@@ -86,10 +86,10 @@ index 0f2214e..401333a 100644
    if (outcomeRoute && method === 'POST' && !outcomeRoute[2]) {
      return sendJson(response, 201, { outcome: await store.proposeOutcome(decodeURIComponent(outcomeRoute[1]), await readJson(request, 4096)) });
 diff --git a/src/store.js b/src/store.js
-index e3db3ae..f8a98b6 100644
+index 3cfc961..d3aee6c 100644
 --- a/src/store.js
 +++ b/src/store.js
-@@ -1922,7 +1922,8 @@ export class Store {
+@@ -1921,7 +1921,8 @@ export class Store {
      for (const uid of o.required) if (!people.includes(uid)) this.bumpResult(c, uid, o);
    }
  
@@ -99,7 +99,7 @@ index e3db3ae..f8a98b6 100644
    // for no more answers a day after its time: it ends as expired, and whoever had confirmed is told.
    async remindDue(now = Date.now()) {
      await this.commitAll((change) => {
-@@ -1933,17 +1934,28 @@ export class Store {
+@@ -1932,17 +1933,28 @@ export class Store {
              for (const uid of o.confirmedBy) this.bumpResult(c, uid, o);
              return { ...o, conversationId: c.id };
            });

@@ -245,3 +245,147 @@ test('words are passed on by name in the reader\'s language, unless that made th
   s.invites = [link(false), link(true), { ...link(false), hash: 'old', expiresAt: new Date(Date.now() - 1).toISOString() }];
   assert.deepEqual(store.snapshot('mia').agents.find((a) => a.uid === 'mia/dots').links.map((l) => l.id), ['open']);
 });
+
+test('a request is handed to a living agent of one\'s own, for whole hours, and sent back it stays closed only to whom it was sent back', async (t) => {
+  const { store, s, as, chat, agent } = await world(t), c = chat('chat-studio');
+  await as('leo', () => store.setAccess('chat-studio', { openAgents: ['leo/muse'] }));
+  c.openAgents = ['mia/dots', 'mia/duvet', 'leo/muse'];
+  const { id } = await as('nina', () => store.sendMessage('chat-studio', { text: 'Can one of you take the slides?', mentions: ['mia', 'leo'] })), hand = (uid, agentUid, extra) => as(uid, () => store.startNegotiation('chat-studio', { messageId: id, agentUid, ...extra }));
+  for (const within of [0, -1, 1.5, 73, '4']) await assert.rejects(hand('mia', 'mia/dots', { within }), refused(400), String(within));
+  agent('mia/duvet').revoked = true;
+  await assert.rejects(hand('mia', 'mia/duvet'), refused(403));
+  await hand('mia', 'mia/dots');
+  await as('nina', () => store.takeBack(id));
+  await assert.rejects(hand('mia', 'mia/dots'), refused(409));
+  assert.equal((await hand('leo', 'leo/muse')).assist.kind, 'settle');
+});
+
+test('a result declined by whoever asked goes back to the agent only while it could still settle it', async (t) => {
+  const { store, s, as, chat, agent } = await world(t), c = chat('chat-mia');
+  const round = async (meanwhile) => {
+    Object.assign(c, { openAgents: ['mia/dots', 'mia/duvet'], outcomes: [] });
+    s.agentBlocks = {};
+    s.messages = s.messages.filter((m) => m.assist?.kind !== 'settle'); // each round starts with its three hand-offs left
+    agent('mia/dots').revoked = false;
+    const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Dinner on Friday?', mentions: ['mia'] })), topic = s.messages.find((m) => m.id === id);
+    const request = await as('mia', () => store.startNegotiation('chat-mia', { messageId: id, agentUid: 'mia/dots' }));
+    const plan = await store.proposeOutcome('chat-mia', { kind: 'plan', text: 'Dinner at seven', sourceId: id }, agent('mia/dots'));
+    assert.equal(topic.handedTo, undefined);
+    await meanwhile({ topic, request: s.messages.find((m) => m.id === request.id) });
+    await as('ava', () => store.respondOutcome('chat-mia', plan.id, { action: 'decline' }));
+    return topic.handedTo;
+  };
+  assert.equal(await round(() => {}), 'mia/dots');
+  assert.equal(await round(() => { agent('mia/dots').revoked = true; }), undefined);
+  assert.equal(await round(() => { c.openAgents = ['mia/duvet']; }), undefined);
+  assert.equal(await round(({ topic }) => { topic.handedTo = 'mia/duvet'; }), 'mia/duvet');
+  assert.equal(await round(({ topic }) => { topic.deleted = true; }), undefined);
+  assert.equal(await round(({ request }) => { request.deleted = true; }), undefined);
+  assert.equal(await round(() => as('ava', () => store.askForOwner('chat-mia', { uid: 'mia/dots' }))), undefined);
+});
+
+test('an agent asks for a talk with people, about a message of this chat or a topic, three times an hour however they ended', async (t) => {
+  const { store, s, chat, agent } = await world(t), c = chat('chat-trip'), ask = (input) => store.agentRequestTalk(agent('leo/muse'), c, { people: ['mia'], topic: 'The sauna', ...input });
+  for (const people of ['mia', undefined, { length: 1 }, [], Array(9).fill('mia'), ['mia', 'mia']]) await assert.rejects(ask({ people }), refused(400), JSON.stringify(people));
+  await assert.rejects(ask({ messageId: 'nothing' }), refused(400));
+  await assert.rejects(ask({ messageId: s.messages.find((m) => m.conversationId === 'chat-mia').id }), refused(400));
+  await assert.rejects(ask({ topic: ' ' }), refused(400));
+  c.negotiations = [];
+  for (let i = 0; i < 3; i++) await ask();
+  await assert.rejects(ask(), refused(429));
+  for (const n of c.negotiations) n.status = 'concluded';
+  await assert.rejects(ask(), refused(429));
+  // What the owner handed off, and what others were handed in this chat, counts for them and not for the agent, nor for each other.
+  const settle = (privateTo, ended, ms = 0) => ({ id: `r${Math.random()}`, conversationId: 'chat-trip', senderId: privateTo, privateTo, text: 'x', mentions: [], createdAt: new Date(Date.now() - ms).toISOString(), assist: { kind: 'settle', agentUid: 'leo/muse', targetId: 'm-trip-ask', ended } });
+  s.messages.push(settle('leo', undefined), settle('leo', 'stopped'), settle('leo', undefined, 3_700_000), settle('leo', 'stopped', 3_700_000), settle('leo', 'proposed'), settle('mia', undefined));
+  assert.deepEqual([store.talksAskedBy(c, 'leo'), store.talksAskedBy(c, 'mia'), store.talksAskedBy(c, 'leo/muse')], [3, 1, 3]);
+});
+
+test('an agent\'s owner is answered in words they asked in: private requests are checked and carry only what they need', async (t) => {
+  const { store, as, chat } = await world(t), ask = (body, uid = 'mia') => as(uid, () => store.assist('chat-mia', { agentUid: 'mia/duvet', ...body }));
+  const target = (await as('ava', () => store.sendMessage('chat-mia', { text: 'Salut' }))).id, last = chat('chat-mia').lastSeq;
+  assert.deepEqual((await ask({ kind: 'explain', targetId: target })).assist, { kind: 'explain', targetId: target, agentUid: 'mia/duvet' });
+  assert.deepEqual((await ask({ kind: 'translate', targetId: target })).assist, { kind: 'translate', targetId: target, language: 'en', agentUid: 'mia/duvet' });
+  assert.deepEqual((await ask({ kind: 'ask', text: ' When? ', voice: 'yes' })).assist, { kind: 'ask', agentUid: 'mia/duvet' });
+  assert.deepEqual((await ask({ kind: 'ask', text: 'When?', voice: true })).assist, { kind: 'ask', voice: true, agentUid: 'mia/duvet' });
+  assert.equal((await ask({ kind: 'catchup' })).assist.since, Math.max(0, chat('chat-mia').lastSeq - 1 - 50));
+  assert.equal((await ask({ kind: 'catchup', since: last })).assist.since, last);
+  for (const since of [-1, 0.5, '3', chat('chat-mia').lastSeq + 1]) await assert.rejects(ask({ kind: 'catchup', since }), refused(400), String(since));
+  for (const body of [{ kind: 'settle', targetId: target }, { kind: 'nothing', targetId: target }, { targetId: target }, { kind: 'ask', text: 7 }, { kind: 'ask' }, { kind: 'ask', text: 'x'.repeat(501) }, { kind: 'explain', targetId: 'none' }]) await assert.rejects(ask(body), refused(400), JSON.stringify(body));
+  await assert.rejects(ask({ kind: 'explain', targetId: target }, 'ava'), refused(400)); // someone else's agent
+});
+
+test('a result is proposed by someone in the chat, to people in it, and only a task is done', async (t) => {
+  const { store, s, as, chat, agent } = await world(t), c = chat('chat-studio'), source = s.messages.find((m) => m.conversationId === 'chat-studio' && !m.privateTo).id;
+  const propose = (input, uid = 'mia') => as(uid, () => store.proposeOutcome('chat-studio', { kind: 'plan', text: 'Ship on Friday', sourceId: source, people: ['ava'], ...input }));
+  await assert.rejects(propose({}, 'sora'), refused(404)); // not in this chat
+  for (const input of [{ text: 7 }, { text: ' ' }, { text: 'x'.repeat(501) }, { people: 'ava' }, { people: ['sora'] }, { people: ['ava', 'sora'] }, { sourceId: 'none' }, { assignee: 'ava' }, { kind: 'task' }, { kind: 'task', assignee: 'sora' }]) {
+    await assert.rejects(propose(input), refused(400), JSON.stringify(input));
+  }
+  assert.deepEqual(c.outcomes ?? [], []);
+  const plan = await propose(), task = await propose({ kind: 'task', assignee: 'ava' });
+  assert.deepEqual([plan.assignee, 'assignee' in plan, task.assignee, plan.required], [undefined, false, 'ava', ['mia', 'ava']]);
+  for (const o of [plan, task]) await as('ava', () => store.respondOutcome('chat-studio', o.id, { action: 'confirm' }));
+  await assert.rejects(as('mia', () => store.respondOutcome('chat-studio', plan.id, { action: 'done' })), refused(403));
+  assert.equal((await as('mia', () => store.respondOutcome('chat-studio', task.id, { action: 'done' }))).status, 'done');
+  // In a channel nothing is agreed.
+  const news = s.messages.find((m) => m.conversationId === 'channel-design').id;
+  await assert.rejects(as('mia', () => store.proposeOutcome('channel-design', { kind: 'plan', text: 'x', sourceId: news, people: ['ava'] })), refused(400));
+  // At tier reply an agent proposes nothing of its own, not even on a request another agent has.
+  c.openAgents = ['mia/dots', 'mia/duvet'];
+  agent('mia/dots').tier = 'reply';
+  s.messages.find((m) => m.id === source).handedTo = 'mia/duvet';
+  await assert.rejects(store.proposeOutcome('chat-studio', { kind: 'plan', text: 'x', sourceId: source, people: ['ava'] }, agent('mia/dots')), refused(403));
+});
+
+test('what is held is sent or discarded, once, by its owner; what the others see says nothing of who else was asked', async (t) => {
+  const { store, s, as, chat, agent } = await world(t), c = chat('chat-mia');
+  c.openAgents = ['mia/dots'];
+  const held = async (extra) => store.commit('message.created', () => store.note(c, 'mia', { senderId: 'mia/dots', text: 'It is +41 79 123 45 67', mentions: ['ava'], held: { reason: 'a phone number' }, ...extra }));
+  const one = await held(), plain = await store.commit('message.created', () => store.note(c, 'mia', { senderId: 'mia/dots', text: 'For you' }));
+  for (const action of ['keep', undefined, 'constructor']) await assert.rejects(as('mia', () => store.releaseHeld(one.id, action)), refused(400), String(action));
+  await assert.rejects(as('ava', () => store.releaseHeld(one.id, 'send')), refused(404));
+  await assert.rejects(as('mia', () => store.releaseHeld(plain.id, 'send')), refused(404));
+  const unread = (uid) => store.chatPrefs(c, uid).unread, before = [unread('ava'), unread('mia')];
+  await as('mia', () => store.releaseHeld(one.id, 'send'));
+  assert.deepEqual([unread('ava') - before[0], unread('mia') - before[1]], [1, 0]);
+  const sent = s.messages.findLast((m) => m.senderId === 'mia/dots' && !m.privateTo);
+  assert.deepEqual([sent.releasedBy, sent.mentions, 'scripted' in sent, 'negotiationId' in sent], ['mia', ['ava'], false, false]);
+  await assert.rejects(as('mia', () => store.releaseHeld(one.id, 'send')), refused(404));
+});
+
+test('a direct chat is made once, with one person there is; a link is cancelled by whoever made it, and that one only', async (t) => {
+  const { store, s, as } = await world(t), create = (body) => as('leo', () => store.createConversation({ title: 'Us', ...body })), count = () => s.conversations.length;
+  const { id } = await create({ type: 'direct', memberIds: ['mia'] }), had = count();
+  assert.equal((await create({ type: 'direct', memberIds: ['mia', 'nobody', 'leo'] })).id, id);
+  assert.equal(count(), had);
+  for (const body of [{ type: 'direct', memberIds: 'mia' }, { type: 'direct', memberIds: ['mia', 'ava'] }, { type: 'group', memberIds: ['nobody'] }, { type: 'group' }]) await assert.rejects(create(body), refused(400), JSON.stringify(body));
+  // A group of the same two is another chat.
+  const group = await create({ type: 'group', memberIds: ['mia'], description: 7 });
+  assert.deepEqual([group.id === id, group.description, 'subscribers' in JSON.parse(JSON.stringify(group))], [false, '', false]);
+  const links = [];
+  for (let i = 0; i < 2; i++) links.push(await as('leo', () => store.createInvite(null)));
+  const [first, second] = s.invites.slice(-2).map((v) => v.hash);
+  await assert.rejects(as('ava', () => store.cancelInvite(second)), refused(404));
+  await as('leo', () => store.cancelInvite(second));
+  assert.deepEqual(s.invites.filter((v) => [first, second].includes(v.hash) && Date.parse(v.expiresAt) > Date.now()).map((v) => v.hash), [first]);
+});
+
+test('an avatar shows whole letters of the name someone has now', async (t) => {
+  const { store, s, as, dataFile } = await world(t, { disk: true }), group = async (title) => (await as('ava', () => store.createConversation({ type: 'group', title, memberIds: ['mia'] }))).avatar;
+  assert.deepEqual([await group('🏔️ Alpine trip'), await group('👨‍👩‍👧 family'), await group('家庭群'), await group('book Club nights'), await group('X')], ['🏔️A', '👨‍👩‍👧F', '家庭', 'BC', 'X']);
+  const { token } = await as('ava', () => store.createInvite('chat-studio')), { uid } = await store.acceptInvite(token, null, '😀 Bob'), who = s.users.find((u) => u.id === uid);
+  assert.equal(who.avatar, '😀B');
+  await as(uid, () => store.updateProfile({ name: '王小明' }));
+  assert.deepEqual([who.name, who.avatar], ['王小明', '王小']);
+  await as(uid, () => store.updateProfile({ bio: 'Hi' }));
+  assert.equal(who.avatar, '王小');
+  // A file saved before this has them as they were cut.
+  const old = JSON.parse(await readFile(dataFile, 'utf8'));
+  old.users.find((u) => u.id === uid).avatar = '\ud83d\ude00B';
+  old.conversations.find((c) => c.title === '🏔️ Alpine trip').avatar = '\ud83cA';
+  await writeFile(dataFile, JSON.stringify(old));
+  const next = new Store({ demoReplies: false, dataFile });
+  await next.init();
+  assert.deepEqual([next.state.users.find((u) => u.id === uid).avatar, next.state.conversations.find((c) => c.title === '🏔️ Alpine trip').avatar], ['王小', '🏔️A']);
+});

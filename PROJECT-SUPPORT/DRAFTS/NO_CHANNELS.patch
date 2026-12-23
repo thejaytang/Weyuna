@@ -1,4 +1,4 @@
-From 79ba7cdd2cb2da986bc268387ba883cba906ffa6 Mon Sep 17 00:00:00 2001
+From 190480471720ea34d72fd68677e51f95c706e8f4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: No channels
@@ -33,7 +33,7 @@ index e377f40..14c71f5 100644
  - Voice and video calls over WebRTC: the others ring, can accept or decline, and an unanswered call ends as missed after 30 seconds. Up to four people, peer to peer on the same network; nothing is recorded. In a group, whoever missed the ring of a call still going sees **Join**. A finished call leaves a line in the chat.
  - Invite links for a group or for yourself: someone new opens one, types a name and is in the chat, with no sign-up form. The browser keeps them signed in, and **Settings** offers their sign-in file for another device.
 diff --git a/docs/API.md b/docs/API.md
-index 50f81e1..8145b8b 100644
+index 3176ac5..4b67d56 100644
 --- a/docs/API.md
 +++ b/docs/API.md
 @@ -62,7 +62,7 @@ Creates or resolves a conversation.
@@ -126,7 +126,7 @@ index e89a613..2ac48a7 100644
  ### 6.3 Message
  
 diff --git a/public/app.js b/public/app.js
-index 3baafad..1fa4735 100644
+index fd1fb6f..7213b97 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -48,7 +48,6 @@ const iconPaths = {
@@ -224,7 +224,7 @@ index 3baafad..1fa4735 100644
      !keptIn(c).some((h) => ownerOf(h.uid) === asker) &&
      (agent ? app.data.agents.some((a) => a.uid === message.senderId && !a.revoked) && (message.mentions?.includes(me) || (c.type === 'direct' && !message.mentions?.length))
        : message.mentions?.includes(me) && (hasAgent(asker) || !!assistAgent(c))) &&
-@@ -1821,7 +1810,6 @@ function renderDetails() {
+@@ -1831,7 +1820,6 @@ function renderDetails() {
    };
    // Only what the header, the agent strip and the chat menu do not already show: who this is, shared images, and a group's members.
    // No count beside Members (the header says how many) or beside images that are all on screen.
@@ -232,7 +232,7 @@ index 3baafad..1fa4735 100644
    const members = conversation.type === 'group' ? conversation.memberIds.map(userById).filter(Boolean) : [];
    // Which agents read a chat is said above it only as far as there is room; here each stands with its owner.
    const readersOf = (owner) => { const own = (conversation.openAgents || []).filter((uid) => ownerOf(uid) === owner); return own.length && t('Agents: {names}', { names: listNames(own.map((uid) => profileLink(uid, uid.split('/')[1]))) }); };
-@@ -1918,7 +1906,7 @@ function followClock() {
+@@ -1928,7 +1916,7 @@ function followClock() {
  function noticeNew(conversation) {
    const me = app.data.currentUserId, since = conversation.reads?.[me] ?? 0, all = conversationMessages(conversation.id).filter((m) => !m.negotiationId);
    const fresh = conversation.unread > 0 ? all.filter((m) => m.seq > since && !m.deleted && !m.privateTo && !m.call && !m.system && ownerOf(m.senderId) !== me) : [];
@@ -241,7 +241,7 @@ index 3baafad..1fa4735 100644
    app.newFrom = fresh[0] === all[0] ? null : fresh[0]?.id;
    conversation.unread = 0;
  }
-@@ -2217,7 +2205,7 @@ function openConversationMenu(anchor) {
+@@ -2227,7 +2215,7 @@ function openConversationMenu(anchor) {
    openPopover(
      anchor,
      `
@@ -250,7 +250,7 @@ index 3baafad..1fa4735 100644
        <button class="menu-item" data-menu-action="search">${icon('search')}${t("Search chat")}</button>
        ${conversation.type === 'group' ? `<button class="menu-item" data-menu-action="invite">${icon('link')}${t("Invite people")}</button>` : ''}
        <button class="menu-item" data-menu-action="pin">${icon('pin')}${t(conversation.pinned ? 'Unpin chat' : 'Pin chat')}</button>
-@@ -2340,21 +2328,21 @@ function renderNewConversationDialog() {
+@@ -2350,21 +2338,21 @@ function renderNewConversationDialog() {
    openDialog(`
      <h2>${t("Start a chat")}</h2>
      <div class="dialog-tabs">
@@ -276,7 +276,7 @@ index 3baafad..1fa4735 100644
        <div class="member-picker">
          ${users
            .map(
-@@ -2372,7 +2360,7 @@ function renderNewConversationDialog() {
+@@ -2382,7 +2370,7 @@ function renderNewConversationDialog() {
        </div>
        <p class="dialog-subtitle">${t('For anyone else, search for their exact @username, or invite them.')}</p>
        ${groupLike ? `<div class="dialog-actions">
@@ -285,7 +285,7 @@ index 3baafad..1fa4735 100644
        </div>` : ''}
      </form>`);
  }
-@@ -2405,7 +2393,7 @@ async function createConversationFromDialog() {
+@@ -2415,7 +2403,7 @@ async function createConversationFromDialog() {
    closeDialog();
    await loadState();
    await selectConversation(result.conversation.id);
@@ -294,7 +294,7 @@ index 3baafad..1fa4735 100644
  }
  
  function onContactsPage() {
-@@ -2939,7 +2927,7 @@ async function sendBox(conversation) {
+@@ -2949,7 +2937,7 @@ async function sendBox(conversation) {
      if (draft?.replyToId === replyToId) draft.replyToId = null;
      saveDrafts();
      if (!open()) return renderConversationList();
@@ -303,7 +303,7 @@ index 3baafad..1fa4735 100644
          conversation.memberIds.some((id) => userById(id)?.simulated) && !mentions.length) {
        const view = conversationView(conversation);
        elements.typingName.textContent = t('{name} is typing', { name: view.user?.name || t('Someone') });
-@@ -3077,7 +3065,7 @@ function resizeComposer() {
+@@ -3087,7 +3075,7 @@ function resizeComposer() {
  
  function renderAgentStrip(c) {
    const strip = element('agent-strip');
@@ -312,7 +312,7 @@ index 3baafad..1fa4735 100644
    element('mention-button').hidden = strip.hidden;
    if (strip.hidden) return;
    const ids = c.openAgents || [];
-@@ -3145,7 +3133,7 @@ function renderMentionPicker() {
+@@ -3155,7 +3143,7 @@ function renderMentionPicker() {
    const c = activeConversation();
    const input = elements.messageInput;
    const token = mentionAt(input.value, input.selectionStart);
@@ -321,7 +321,7 @@ index 3baafad..1fa4735 100644
    const picker = element('mention-picker');
    const { rows, total } = mentionChoices(c, app.data.users, app.data.currentUserId, token.query, ownedAgents().filter((a) => !reachable(a)).map((a) => a.uid));
    const list = element('mention-list');
-@@ -3646,10 +3634,7 @@ const serverNow = () => Date.now() + (app.clockSkew || 0);
+@@ -3656,10 +3644,7 @@ const serverNow = () => Date.now() + (app.clockSkew || 0);
  
  async function startCall(type = 'voice') {
    const conversation = activeConversation();
@@ -333,7 +333,7 @@ index 3baafad..1fa4735 100644
    if (app.call) return void toggleCallScreen(true);
    closeDialog();
    // A call already going on here is joined as it is: voice or video.
-@@ -3856,7 +3841,7 @@ function bindStaticEvents() {
+@@ -3866,7 +3851,7 @@ function bindStaticEvents() {
    elements.messageInput.addEventListener('input', () => {
      renderMentionPicker();
      const c = activeConversation();
@@ -409,7 +409,7 @@ index 5fbde18..0317cdb 100644
    }
    if (keptAway(s, peer.id, a)) throw new HttpError(403, 'This person has blocked this agent');
 diff --git a/src/store.js b/src/store.js
-index 8477841..1a67f95 100644
+index c6cc7bd..8924fff 100644
 --- a/src/store.js
 +++ b/src/store.js
 @@ -119,7 +119,7 @@ function makeSeed() {
@@ -464,7 +464,7 @@ index 8477841..1a67f95 100644
      ],
      settings: {
        theme: 'light',
-@@ -1200,7 +1178,7 @@ export class Store {
+@@ -1199,7 +1177,7 @@ export class Store {
      const c = this.getConversation(id), s = this.state, me = this.viewer;
      // Only an agent this person meets in this chat (it reads the chat, wrote something they can read here, or is in a talk
      // of theirs here), so the answer never tells them whether an agent they cannot see exists.
@@ -473,7 +473,7 @@ index 8477841..1a67f95 100644
      const met = a && (c.openAgents?.includes(a.uid) || c.negotiations?.some((n) => n.parties.includes(a.uid) && takesPart(s, n, me))
        || s.messages.some((m) => m.conversationId === c.id && m.senderId === a.uid && !m.privateTo && mayRead(s, c, m, me)));
      const asked = met && keptBy(s, me).find((h) => h.chatId === c.id && ownerOf(s, h.uid) === a.ownerUid);
-@@ -1277,8 +1255,6 @@ export class Store {
+@@ -1276,8 +1254,6 @@ export class Store {
  
    async startNegotiation(id, input) {
      const c = this.getConversation(id), s = this.state;
@@ -482,7 +482,7 @@ index 8477841..1a67f95 100644
      const topic = this.sharedMessage(c, input.messageId);
      // Someone a person's request does not ask is refused before the asker's agent is looked for, so the answer does not tell
      // them whether the asker has one.
-@@ -1814,7 +1790,6 @@ export class Store {
+@@ -1813,7 +1789,6 @@ export class Store {
    async proposeOutcome(id, input, agent = null, approved = false) {
      const s = this.state, c = agent ? s.conversations.find((v) => v.id === id) : this.getConversation(id);
      const proposer = agent ? agent.ownerUid : this.viewer, humans = c.memberIds;
@@ -490,7 +490,7 @@ index 8477841..1a67f95 100644
      if (!OUTCOME_KINDS.includes(input.kind)) throw new HttpError(400, 'kind must be decision, plan or task');
      const text = typeof input.text === 'string' ? input.text.trim() : '';
      if (!text || text.length > 500) throw new HttpError(400, 'text (1-500) is required');
-@@ -1972,7 +1947,6 @@ export class Store {
+@@ -1971,7 +1946,6 @@ export class Store {
  
    async setAccess(id, input) {
      const c = this.getConversation(id);
@@ -498,7 +498,7 @@ index 8477841..1a67f95 100644
      const before = c.openAgents || [];
      let after = before;
      if (Object.hasOwn(input, 'allowDelegatedReplies')) {
-@@ -2061,13 +2035,13 @@ export class Store {
+@@ -2060,13 +2034,13 @@ export class Store {
    }
  
    async createConversation(input) {
@@ -514,7 +514,7 @@ index 8477841..1a67f95 100644
        throw new HttpError(400, 'Choose at least one member');
      }
      if (type === 'direct' && uniqueMembers.length !== 2) {
-@@ -2099,12 +2073,11 @@ export class Store {
+@@ -2098,12 +2072,11 @@ export class Store {
            .join('')
            .slice(0, 2)
            .toUpperCase(),
@@ -528,7 +528,7 @@ index 8477841..1a67f95 100644
        };
        state.conversations.unshift(conversation);
        return conversation;
-@@ -2237,7 +2210,7 @@ export class Store {
+@@ -2236,7 +2209,7 @@ export class Store {
    // overstep. shortcut: computed from local data on request; production needs event logging and cohorts.
    metrics(now = Date.now()) {
      const s = this.state, since = now - 7 * 24 * HOUR, recent = (iso) => Date.parse(iso) >= since;
@@ -537,7 +537,7 @@ index 8477841..1a67f95 100644
      const shared = s.messages.filter((m) => ids.has(m.conversationId) && recent(m.createdAt) && !m.privateTo && !m.negotiationId && !m.system && !m.call);
      const byAgents = shared.filter((m) => agentIds.has(m.senderId));
      const active = new Set(shared.filter((m) => !agentIds.has(m.senderId)).map((m) => m.conversationId));
-@@ -2351,9 +2324,6 @@ export class Store {
+@@ -2350,9 +2323,6 @@ export class Store {
  
    async startCall(conversationId, type, page) {
      const conversation = this.getConversation(conversationId);

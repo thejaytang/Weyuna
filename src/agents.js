@@ -741,9 +741,7 @@ export async function openDirect(store, a, input) {
   let status;
   await store.commit('access.changed', (st) => {
     if (!c) {
-      c = { id: randomUUID(), type: 'direct', title: peer.name, memberIds: [a.ownerUid, peer.id], openAgents: [],
-        avatar: peer.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(), color: '#6b79d8',
-        pinned: false, muted: false, archived: false, unread: 0 };
+      c = { id: randomUUID(), type: 'direct', title: peer.name, memberIds: [a.ownerUid, peer.id], openAgents: [], pinned: false, muted: false, archived: false, unread: 0 };
       st.conversations.unshift(c);
     }
     status = requestJoin(c, a, note.trim());
