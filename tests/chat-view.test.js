@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agoText, calledAgent, firstName, gistOf, madeFrom, mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
+import { readFileSync } from 'node:fs';
+import { agoText, asksSomething, calledAgent, firstName, gistOf, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, richText, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
-import { browserOf, installSteps, platformOf, shortcut } from '../public/platform.js';
+import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
 test('names and UIDs that match a label of the interface are not translated', () => {
   setLanguage('zh-CN');
@@ -160,6 +161,9 @@ test('platforms: iPadOS counts as iOS, shortcuts use the system modifier, and ev
   assert.deepEqual([`${kit} Chrome/140.0.0.0 Safari/537.36 Edg/140.0`, 'Gecko/20100101 Firefox/143.0', `${kit} CriOS/140 Mobile/15E148 Safari/604.1`, `${kit} FxiOS/143 Safari/605`, `${kit} Version/18.0 Safari/605.1.15`, 'curl/8'].map(browserOf),
     ['edge', 'firefox', 'chrome', 'firefox', 'safari', 'other']);
   assert.equal(platformOf('Mozilla/5.0 (X11; Linux x86_64)'), 'other');
+  const wechat = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.50(0x18003233) NetType/WIFI Language/zh_CN';
+  assert.deepEqual([deviceName(ua.iphone, 5), deviceName(ua.ipad, 5), deviceName(ua.ipad, 0), deviceName(ua.windows), deviceName(wechat, 5), deviceName('curl/8')],
+    ['iPhone', 'iPad', 'Mac', 'Windows computer', 'iPhone · WeChat', '']);
 });
 
 test('a mention stands out by name, whether its text holds the ID or, from an agent, the name; an address stays as it is', () => {
@@ -168,4 +172,20 @@ test('a mention stands out by name, whether its text holds the ID or, from an ag
   assert.equal(richText('@李雷 好', [], true, nameOf), '@李雷 好');
   assert.equal(richText('@Leo, ask @leo', ['leo'], false, nameOf), '@Leo, ask <bdi class="mention">@Leo Martin</bdi>'); // a person meant another Leo, or nobody
   assert.match(richText('https://x.org/@leo', ['leo'], false, nameOf), />https:\/\/x\.org\/@leo</);
+});
+
+// Three made-up chats of four days, with what is to come along at 64 moments; the lines were judged by product, not by these patterns.
+test('my open question is the last one I asked the group, with who has yet to write', () => {
+  const { me, people, asks, asksNot, chats, looks } = JSON.parse(readFileSync(new URL('./fixtures/open-question.json', import.meta.url), 'utf8'));
+  assert.deepEqual([asks.filter((text) => !asksSomething(text)), asksNot.filter(asksSomething)], [[], []]);
+  for (const { chat, now, clock, brings, missing } of looks) {
+    const said = chats[chat].filter((m) => m.at <= now).map((m, i) => ({ id: String(i), senderId: m.who, createdAt: new Date(m.at * 6e4).toISOString(), text: m.kind === 'text' ? m.text : '', mentions: people.filter((uid) => m.text.includes(`@${uid}`)) }));
+    const q = openQuestion(said, me, people, { now: now * 6e4 });
+    assert.deepEqual(q?.missing.length ? [q.lines.map((m) => m.text), q.missing] : [null, []], [brings, missing], `${chat} ${clock}`);
+  }
+  // A line of somebody's agent is theirs, one by mine is not my question, and an older one of mine counts once I point at it.
+  const line = (id, senderId, text, more) => ({ id, senderId, text, createdAt: `2027-01-04T10:0${id}:00.000Z`, ...more }), now = Date.parse('2027-01-04T10:09:00.000Z');
+  const said = [line('1', 'mia', 'Bring what you like'), line('2', 'mia', 'Who drives?', { mentions: ['leo', 'ava'] }), line('3', 'leo/muse', 'Leo drives.'), line('4', 'mia/dots', 'Which day?'), line('5', 'mia', 'who said this?', { forwardedFrom: { senderId: 'ava' } })];
+  const at = (id, all = said) => { const q = openQuestion(all, 'mia', ['ava', 'leo', 'sora'], { id, now }); return q && [q.lines.map((m) => m.id), q.asked, q.missing]; };
+  assert.deepEqual([at(), at('1'), at('3'), at(undefined, said.slice(2))], [[['2'], ['ava', 'leo'], ['ava']], [['1'], ['ava', 'leo', 'sora'], ['ava', 'sora']], null, null]);
 });

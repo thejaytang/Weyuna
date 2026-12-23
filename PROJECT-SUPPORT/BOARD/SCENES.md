@@ -96,7 +96,7 @@ both('Wednesday 18:00, trying the stall out at Leo\'s', '周三 18:00 在阿乐�
 ```
 
 - If you wrote something else, dots passes it on as it is: 米粒说：“…”。 / Mia says: "…". The rest fits whatever it was, and you can ask for another time.
-- After 换个时间 the field already says 晚一小时行吗？ / An hour later?, and it comes back as 周三 19:00 / Wednesday 19:00.
+- After 换个时间 the field already says 晚一小时行吗？ / An hour later?, and it comes back as 周三 19:00 / Wednesday 19:00. Any other time comes back in your words, without 行不行, and still says what it is about: 周四晚上七点以后，在阿乐家试摆一次 / Thursday after seven, trying the stall out at Leo's.
 
 **2 A friend asks you (小雅).** You open the box: a5 is brought along, the field is empty. You tap 帮我想想怎么回. After 2 seconds the box is an ordinary one again, with dots' sentence in it, and above it in grey: 时间是从你日历上看的。改改再发也行，发出去就是你自己的话。 / The times are from your calendar. Change it as you like; once sent, these are your own words. You send it; it carries no mark, since it is yours.
 
@@ -107,9 +107,9 @@ both('yes! thursday at three or friday at ten, which is better for you', '好呀
 ```
 
 - That is all: two friends, no card. If you changed the sentence so that neither time is in it, Ava answers 行呀 / sure.
-- If you write something into the goal's field and tap 开始 instead, dots asks Ava in the chat, with the mark: 帮米粒问一下：“…”，小雅看行吗？ / Asking for Mia: "…". Would that suit you, Ava? Ava answers 行呀 / sure, and the result is what you wrote.
+- If you write something into the goal's field and tap 开始 instead, dots asks Ava in the chat, with the mark: 帮米粒问一下：周四下午三点，行吗？ / Asking for Mia: Thursday at three, would that work? Ava answers 行呀 / sure, and the result is what you wrote and what it is about: 周四下午三点，看贴纸 / Thursday at three, seeing the stickers.
 
-**3 While you slept (阿乐).** Nothing to do. l4 to l6 are there because Mia had switched on 我不在时，可以替我回 / May answer while I am away. Press and hold l5: 撤回 / Take back.
+**3 While you slept (阿乐).** Nothing to do. l4 to l6 are there because Mia had switched on 我不在时，可以替我回 / May answer while I am away. Tap the mark AI · dots on l5: 撤回 / Take back.
 
 **4 Who brings what (摆摊小分队),** as soon as a goal without a message may ask people. It shows what a goal is for, that a friend without an agent takes part by typing, and the other left word, 改一下: Mia writes 桌子我来带吧 / I'll bring the table, and the card comes back with it. You write 问问谁带什么 / ask who brings what, and tap 开始.
 
@@ -129,7 +129,7 @@ What the guide says:
 | **你是米粒。** 你有一个 AI 助手，在这里叫 Agent，它名叫 dots。阿乐和苏苏也各有一个，小雅没有。他们都是编出来的，照着稿子说话。 | **You are Mia.** You have an AI assistant, called an agent here; yours is dots. Leo and Sora have one too, Ava has none. They are all made up and follow a script. |
 | **三个人约时间。** 打开“摆摊小分队”，点输入框旁边的 AI，再点“开始”。等一会儿，合适就点“可以”。 | **A time for three.** Open Stall crew, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap Works for me. |
 | **朋友来问你。** 小雅想给你看贴纸，问你哪天有空。点输入框旁边的 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。 | **A friend asks you.** Ava wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it. |
-| **你睡着的时候。** 昨晚阿乐问价目表，dots 替你答了。说得不对，按住那句话就能撤回。 | **While you slept.** Last night Leo asked about the price list and dots answered for you. If it was wrong, press and hold it to take it back. |
+| **你睡着的时候。** 昨晚阿乐问价目表，dots 替你答了。说得不对，点一下“AI · dots”，就能撤回。 | **While you slept.** Last night Leo asked about the price list and dots answered for you. If it was wrong, tap “AI · dots” and take it back. |
 | *(with scene 4)* **谁带什么。** 回到“摆摊小分队”，点 AI，写“问问谁带什么”，再点“开始”。小雅没有 Agent，就在聊天里打字回。 | **Who brings what.** Back in Stall crew, tap AI, write: ask who brings what, then Start. Ava has no agent and simply types an answer. |
 
 ## 4. Who knows what
