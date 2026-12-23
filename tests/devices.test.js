@@ -68,3 +68,13 @@ test('whoever comes in stays in on that browser over a restart, by a cookie that
   await laptop('/login', 'POST', { key: keys.ava });
   assert.equal(f.server.store.state.devices.length, 1, 'once for each browser');
 });
+
+test('a page left at the door makes no second person of whoever came in on that browser since', async (t) => {
+  const f = await fixture(t), phone = f.browser(), { state } = f.server.store;
+  const link = (chat) => f.server.store.requestUser.run('ava', () => f.server.store.createInvite(chat)), { token } = await link('chat-studio');
+  await phone(`/invites/${token}/accept`, 'POST', { name: 'Kai Lee' });
+  const people = state.users.length;
+  for (const name of phone.jar.keys()) if (!name.startsWith('weyuna_in_')) phone.jar.delete(name); // the sign-in ended
+  assert.deepEqual((await phone(`/invites/${token}/accept`, 'POST', { name: 'Kai' })).body, { conversationId: 'chat-studio' });
+  assert.deepEqual([(await phone('/session')).status, await phone.me(), state.users.length, state.devices.map((d) => d.uid)], [204, 'kailee', people, ['kailee']]);
+});
