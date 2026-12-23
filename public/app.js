@@ -1443,6 +1443,13 @@ function pressedInPassing(button, x, y) {
   return there ? there !== decisionOf(button) : !seen.has(decisionOf(button));
 }
 
+// What can be done with a message stands above it, or below where the chat's head would lie over it.
+function showTools(row) {
+  row.classList.remove('tools-below');
+  row.classList.add('is-touched');
+  row.classList.toggle('tools-below', row.querySelector('.message-tools')?.getBoundingClientRect().top < elements.messageScroller.getBoundingClientRect().top);
+}
+
 function renderMessages({ scroll = false } = {}) {
   const conversation = activeConversation();
   if (!conversation) {
@@ -1460,7 +1467,7 @@ function renderMessages({ scroll = false } = {}) {
     </div>`));
   // What a tap or a jump put on a message stays: its tools must not go from under a finger because someone wrote.
   if (app.highlighted) element(app.highlighted)?.classList.add('is-highlighted');
-  if (touched) element(touched)?.classList.add('is-touched');
+  if (touched && element(touched)) showTools(element(touched));
   if (opened) app.drawn = { chat: conversation.id, from }; // set once it is drawn: until then its cards say nothing
   else sayMessages(all.slice(app.drawn.count));
   app.drawn.count = all.length;
@@ -1477,7 +1484,7 @@ function renderMessages({ scroll = false } = {}) {
   if (!scroll) return;
   app.atLatest = true;
   // Unless I scroll up before the next frame: while messages come one on another, each would pull me down again.
-  requestAnimationFrame(() => { if (opened || app.atLatest) scrollToLatest(opened); if (opened) showNew(); syncTab(opened); });
+  requestAnimationFrame(() => { if (opened || app.atLatest) scrollToLatest(opened); if (opened) showNew(); else syncTab(); });
 }
 
 // One small tab at the edge says what else is here: the card that waits for me when it is out of view; else what became of a
@@ -1493,7 +1500,9 @@ function syncTab(looked) {
   const news = c && tidings(c).find((v) => v.id === app.news && !reminded(v) && v.doneBy !== app.data.currentUserId), card = news && elements.messageFlow.querySelector(`[data-card="${CSS.escape(news.id)}"]`)?.getBoundingClientRect();
   const seen = card && card.bottom > box.top && card.top < box.bottom;
   if (looked && seen) app.news = null;
-  const said = o || (!seen && news), behind = !said && c && app.catchup?.conversationId === c.id && assistAgent(c);
+  // At the end, with the line drawn where the new ones begin: all of them have been on the screen.
+  if (looked && app.catchup && app.atEnd && (!app.newFrom || element('new-line'))) app.catchup.seen = true;
+  const said = o || (!seen && news), behind = !said && c && app.catchup?.conversationId === c.id && !app.catchup.seen && assistAgent(c);
   tab.hidden = !said && !behind;
   if (tab.hidden) return;
   tab.dataset.outcomeId = said?.id ?? '';
@@ -1878,11 +1887,13 @@ function backAtChat() {
 function showNew() {
   const line = element('new-line'), scroller = elements.messageScroller;
   // Measured from the end, which a glide to the latest message may not have reached yet.
-  if (!line || scroller.scrollHeight - scroller.scrollTop - (line.getBoundingClientRect().top - scroller.getBoundingClientRect().top) <= scroller.clientHeight) return;
-  app.atLatest = app.atEnd = false;
-  app.newShown = true;
-  line.classList.remove('sr-only');
-  line.scrollIntoView({ block: 'start', behavior: 'instant' });
+  if (line && scroller.scrollHeight - scroller.scrollTop - (line.getBoundingClientRect().top - scroller.getBoundingClientRect().top) > scroller.clientHeight) {
+    app.atLatest = app.atEnd = false;
+    app.newShown = true;
+    line.classList.remove('sr-only');
+    line.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
+  syncTab(true);
 }
 
 // What waited for the server moves me on only if I am still where I asked for it.
@@ -4139,7 +4150,7 @@ function bindStaticEvents() {
     if (bubble) {
       const open = bubble.classList.contains('is-touched');
       elements.messageFlow.querySelectorAll('.is-touched').forEach((row) => row.classList.remove('is-touched'));
-      if (!open && byTouch) bubble.classList.add('is-touched');
+      if (!open && byTouch) showTools(bubble);
     }
     const again = event.target.closest('[data-call-again]');
     if (again) return void startCall(again.dataset.callAgain);
