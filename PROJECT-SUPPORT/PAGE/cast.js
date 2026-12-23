@@ -103,12 +103,14 @@ ${lines(said) || '(nothing said yet)'}
   }
 
   async function answer(a, { conversationId: chatId, message: m, delivery }) {
-    const own = delivery === 'assist' && m.assist.kind !== 'settle', about = await chatFor(a, chatId, m.id, m.assist?.since), c = chatOf(chatId), me = name(a.ownerUid);
-    if (delivery === 'assist' && m.assist.kind === 'settle') {
-      const { targetId, with: person } = m.assist, asked = s.messages.find((v) => v.id === targetId);
+    const own = delivery === 'assist' && !m.assist.with, about = await chatFor(a, chatId, m.id, m.assist?.since), c = chatOf(chatId), me = name(a.ownerUid);
+    const wants = (goal) => (goal.assist.kind === 'goal' && goal.text ? `\nWhat ${me} wants, for you alone: "${goal.text}"` : '');
+    if (delivery === 'assist' && m.assist.with) {
+      const { kind, targetId, with: person } = m.assist, asked = s.messages.find((v) => v.id === targetId);
       try {
-        const { text } = await choose(a, about, `${me} handed you this message from ${name(person)}, who has no agent: "${asked.text}"\nAsk ${name(person)} what you still need to know, or offer what suits ${me}.`, ['say']);
-        return await use(a, 'send_message', { chatId, text, replyToId: targetId, mentions: [person] });
+        const { do: way, text } = await choose(a, about, `${me} gave you this message from ${name(person)}: "${asked.text}"${wants({ assist: m.assist, text: m.content.text })}
+${kind === 'goal' ? `If ${me} only wants something explained, translated, drafted or found, answer ${me}. Otherwise ask` : 'Ask'} ${name(person)} what you still need to know, or offer what suits ${me}.`, ['say', kind === 'goal' && 'note']);
+        return await use(a, 'send_message', way === 'note' ? { chatId, text, replyToId: m.id } : { chatId, text, replyToId: targetId, mentions: [person] });
       } catch (error) {
         if (!end.signal.aborted) await use(a, 'conclude_negotiation', { chatId, negotiationId: targetId, summary: sorry(error), settled: false }).catch(() => {});
         throw error;
@@ -119,7 +121,7 @@ ${lines(said) || '(nothing said yet)'}
       const others = c.memberIds.filter((uid) => uid !== a.ownerUid && store.talkAgentOf(uid)).map((uid) => `${uid} (${name(uid)})`);
       const note = (text) => use(a, 'send_message', { chatId, text, replyToId: m.id });
       try {
-        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}${m.assist.kind === 'draft' ? `\nThe text of your note is the draft itself, in ${me}'s own voice, and nothing else.` : ''}`, m.assist.kind === 'ask' ? ['note', 'ask', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
+        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}${m.assist.kind === 'draft' ? `\nThe text of your note is the draft itself, in ${me}'s own voice, and nothing else.` : ''}`, ['ask', 'goal'].includes(m.assist.kind) ? ['note', 'ask', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
         if (r.do === 'talk') {
           const { negotiation: n } = await use(a, 'request_talk', { chatId, people: r.people, topic: r.text.slice(0, 200) });
           // shortcut: in the app the owner still presses Join on the talk they just asked for; until the plan's step 3 takes that away, it is pressed here.
@@ -135,7 +137,7 @@ ${lines(said) || '(nothing said yet)'}
     // What someone answered to the question it asked for its owner, or anything else said to it.
     const handed = store.handOffsOf(a, c).findLast((v) => v.assist.with === m.sender.uid);
     const r = await choose(a, about, handed
-      ? `${name(m.sender.uid)} answered you about "${s.messages.find((v) => v.id === handed.assist.targetId)?.text ?? ''}", which ${me} handed to you: "${m.content.text}"`
+      ? `${name(m.sender.uid)} answered you about "${s.messages.find((v) => v.id === handed.assist.targetId)?.text ?? ''}", which ${me} handed to you: "${m.content.text}"${wants(handed)}`
       : `${m.sender.uid === a.ownerUid ? `${me}, your owner,` : name(m.sender.uid)} wrote to you in the chat: "${m.content.text}"${delivery === 'delegation_candidate' ? `\n${me} is away; say only what you know for sure and that ${me} will see it.` : ''}`,
     [handed && 'propose', 'say', !handed && 'pass']);
     if (r.do === 'propose') await use(a, 'propose_outcome', { chatId, kind: 'plan', text: r.text, sourceId: handed.assist.targetId });
