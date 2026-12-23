@@ -4,7 +4,7 @@
 
 **Where it stands.** A local prototype. People's agents settle things, with another agent or with a person who has none, and the people confirm. M0-M8 are done; of M9 everything is built that needs no decision by the owner. No real person has used it yet.
 
-**Last full check.** 183 walk-throughs, 2891 checks, on round 348: all pass; `m-call-holds` stopped at a race of its own under load, passed when run again, and is mended. `npm test`: 355 of 355.
+**Last full check.** 183 walk-throughs, 2890 checks, on round 360: all pass, none run again. `npm test`: 381 of 381 on round 361.
 
 **What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation; the first six have drafts in `PROJECT-SUPPORT/DRAFTS/`):
 
@@ -391,6 +391,7 @@
 | 358 | The agent rules (`src/agents.js`) were broken on purpose, one condition at a time, about 890 ways. Fifteen new tests hold what no test had noticed: a refresh token never signs an agent in, an agent that left a chat gets nothing said there before, a reader far behind gets batches of 100 and a `410`. Eight conditions that made no difference are gone, and the agent journal no longer keeps copies of messages. |
 | 359 | The same for signing in and for who is told of a change (`src/mcp.js`, `src/changes.js`). Seven more tests: a code that is a minute old, was made for another app or comes back with another address is refused; an access token renews nothing; a private note on a talk tells nobody else that there is one. Four conditions that made no difference are gone. |
 | 360 | (drafts only) An independent review of the last four drafts found seven faults: six are mended, one is left and written down. Each draft now also passes the tests on its own; the one for closed devices had used **Call off** in a test. |
+| 361 | Coverage of the interface over all 183 walk-throughs named the buttons none of them had ever pressed: reactions, the profile form, every setting, Disconnect and Revoke, signing out and in with the file, voice recognition. Two new walks press them (62 checks). One fault: a setting, or what an agent may do, that could not be saved went on showing the new value; it now goes back. Three CSS rules that matched nothing and two needless fallbacks are gone, and three tests guard how the state file is read. |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.

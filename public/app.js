@@ -418,7 +418,6 @@ function formatDuration(seconds) {
 }
 
 function formatSize(bytes) {
-  if (!bytes) return '0 B';
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -2141,10 +2140,8 @@ function connectEvents() {
 }
 
 function playTone() {
-  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContextClass) return;
   try {
-    const context = new AudioContextClass();
+    const context = new AudioContext();
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.frequency.value = 660;
@@ -2192,7 +2189,7 @@ function closePopover() {
 }
 
 function openReactionPicker(anchor, messageId) {
-  elements.menu.innerHTML = `
+  openPopover(anchor, `
     <div class="reaction-picker-menu">
       ${['❤', '👍', '😂', '👏', '🔥', '🎉']
         .map(
@@ -2200,8 +2197,7 @@ function openReactionPicker(anchor, messageId) {
             `<button data-menu-action="react" data-message-id="${escapeHtml(messageId)}" data-emoji="${emoji}" aria-label="${t('React {emoji}', { emoji })}">${emoji}</button>`,
         )
         .join('')}
-    </div>`;
-  openPopover(anchor, elements.menu.innerHTML, 232);
+    </div>`, 232);
 }
 
 function openConversationMenu(anchor) {
@@ -2526,8 +2522,8 @@ function openSettings() {
   const user = currentUser();
   const toggle = (key, label, on) => `<label class="setting-row"><strong class="setting-copy">${t(label)}</strong>
     <span class="switch-control"><input type="checkbox" ${key} ${on ? 'checked' : ''} /><span class="switch"></span></span></label>`;
-  const choose = (id, label, value, options) => `<label class="setting-row" for="${id}"><strong class="setting-copy">${t(label)}</strong>
-    <select class="form-input" id="${id}" style="width:auto">${options.map(([v, text, lang]) => `<option value="${v}"${lang ? ` lang="${lang}"` : ''}${v === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
+  const choose = (id, label, value, options, key) => `<label class="setting-row" for="${id}"><strong class="setting-copy">${t(label)}</strong>
+    <select class="form-input" id="${id}"${key ? ` data-setting="${key}"` : ''} style="width:auto">${options.map(([v, text, lang]) => `<option value="${v}"${lang ? ` lang="${lang}"` : ''}${v === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
   // Call briefs and agent conversations are things my own agent does; without one, those two rows would change nothing.
   openDialog(`
     <h2>${t("Settings")}</h2>
@@ -2551,7 +2547,7 @@ function openSettings() {
       <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('This device holds your only key. Keep the file to sign in on another device.')}</small></span></a>` : ''}
     <section class="settings-section">
       ${choose('interface-language', 'Language', language, [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']])}
-      ${choose('interface-theme', 'Theme', settings.theme, ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]))}
+      ${choose('interface-theme', 'Theme', settings.theme, ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]), 'theme')}
       ${'Notification' in window ? toggle('data-notify', 'Notifications on this device', notifying()) : ''}
       ${toggle('data-setting="sound"', 'Sounds while Weyuna is open', settings.sound)}
       ${standalone() ? '' : `<div class="setting-row"><span class="setting-copy"><strong>${t('Install Weyuna')}</strong><small>${escapeHtml(t(installNote()))}</small></span>
@@ -2561,7 +2557,7 @@ function openSettings() {
       <h3>${t("Privacy")}</h3>
       ${toggle('data-setting="readReceipts"', 'Read receipts', settings.readReceipts !== false)}
       ${ownedAgents().length ? `${toggle('data-setting="callBriefs"', 'Call briefs and recaps from your agent', settings.callBriefs !== false)}
-      ${choose('agent-talks', 'When another agent asks mine to talk', settings.agentTalks, [['now', t('Join right away')], ['10m', t('First time by hand, then after 10 minutes')], ['ask', t('Ask me each time')]])}` : ''}
+      ${choose('agent-talks', 'When another agent asks mine to talk', settings.agentTalks, [['now', t('Join right away')], ['10m', t('First time by hand, then after 10 minutes')], ['ask', t('Ask me each time')]], 'agentTalks')}` : ''}
       <p class="settings-note">${t('Agents read only chats that let them in. They ask their owner before sending anything like an email or street address, phone, card or account number, or words like password. Messages are not end-to-end encrypted yet.')}</p>
     </section>
     ${app.demo?.some((p) => p.uid === user.id) ? `<section class="settings-section">
@@ -4344,7 +4340,7 @@ function bindStaticEvents() {
   elements.dialogContent.addEventListener('change', (event) => {
     if (event.target.name === 'kind') event.target.form.querySelector('[data-task-only]').hidden = event.target.value !== 'task';
     const tierUid = event.target.dataset?.agentTier;
-    if (tierUid) return void safely(() => applyAgentAction({ uid: tierUid, action: 'tier', tier: event.target.value }));
+    if (tierUid) return void safely(() => applyAgentAction({ uid: tierUid, action: 'tier', tier: event.target.value })).then((r) => { if (r === null) openMyAgents(); }); // not saved: as it is
     // Saved on leaving the field. The dialog is not drawn again: that would take the button just clicked from under the pointer.
     const shareUid = event.target.dataset?.agentShare;
     if (shareUid) return void safely(async () => {
@@ -4361,10 +4357,9 @@ function bindStaticEvents() {
         element('interface-language')?.focus();
       });
     }
-    if (event.target.id === 'interface-theme') return void saveSettings({ theme: event.target.value });
-    if (event.target.id === 'agent-talks') return void saveSettings({ agentTalks: event.target.value });
-    const setting = event.target.closest('[data-setting]');
-    if (setting) saveSettings({ [setting.dataset.setting]: setting.checked });
+    const control = event.target, key = control.dataset.setting, box = control.type === 'checkbox';
+    // What could not be saved goes back to what it is.
+    if (key) return void saveSettings({ [key]: box ? control.checked : control.value }).then((saved) => { if (!saved) box ? (control.checked = !control.checked) : (control.value = app.data.settings[key]); });
     const notify = event.target.closest('[data-notify]');
     if (notify) setNotifications(notify.checked);
   });

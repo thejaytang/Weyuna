@@ -623,12 +623,6 @@ button:disabled {
   border-bottom: 1px solid var(--border);
 }
 
-.chat-search-bar > svg {
-  width: 16px;
-  height: 16px;
-  color: var(--text-faint);
-}
-
 /* Close already clears the search, so the browser's own clear button would be a second ✕ beside it. */
 .chat-search-bar input::-webkit-search-cancel-button { display: none; }
 .chat-search-bar input {
@@ -649,12 +643,6 @@ button:disabled {
 }
 .pinned-strip { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; min-height: 44px; padding: 6px 20px; background: var(--bg); border-bottom: 1px solid var(--border); }
 
-
-.pinned-strip > svg {
-  width: 16px;
-  height: 16px;
-  color: var(--accent);
-}
 
 .pinned-strip > span:nth-child(2) {
   display: flex;
@@ -869,10 +857,6 @@ button:disabled {
   background: var(--surface-hover);
 }
 
-.message-tool.danger:hover {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
-}
 .message-tool svg { width: 15px; height: 15px; }
 
 
