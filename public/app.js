@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, bareName, calledAgent, escapeHtml, firstName, madeFrom, mentionAt, mentionChoices, mentionsIn, richText, speakerView, titleMarkup, withNames } from './chat-view.js';
+import { agentsWhoRead, agoText, bareName, calledAgent, escapeHtml, firstName, gistOf, madeFrom, mentionAt, mentionChoices, mentionsIn, richText, speakerView, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -566,7 +566,7 @@ function previewForMessage(message) {
   if (message.system) return systemLine(message);
   if (message.deleted) return takenBack(message);
   if (message.call) return callLabel(message.call, message.senderId);
-  if (message.text) return wordsOf(message);
+  if (message.text) return message.senderId.includes('/') ? withoutForWhom(wordsOf(message)) : wordsOf(message);
   const attachment = message.attachments?.[0];
   if (attachment?.type?.startsWith('image/')) return t('Photo');
   if (attachment?.type?.startsWith('audio/')) return t('Voice message');
@@ -595,8 +595,10 @@ const tidings = (c) => [...c.outcomes, ...c.negotiations.filter((n) => (unsettle
 const newsIn = (conversation) => tidings(conversation).find((o) => o.id === conversation.news);
 const newsState = (o) => (!o.parties ? outcomeState(o) : isLive(o) ? t('{name} answers in person', { name: calledBy(leaverOf(o)) }) : talkCard(o).state);
 const reminded = (o) => o.status === 'agreed' && app.data.messages.findLast((m) => m.reminder === o.id && !m.deleted)?.createdAt;
-const newsLine = (o) => (reminded(o) ? t('Reminder: {text}', o) : o.status === 'agreed' ? t('Agreed: {text}', o)
-  : t('{name}: {text}', { name: o.status === 'proposed' ? t('Waiting for {names}', { names: missingFrom(o) }) : newsState(o), text: o.parties ? talkCard(o).title : o.text }));
+// A list is its text: the first line says what it is about, each further line is a row.
+const headOf = (o) => o.text.split('\n')[0];
+const newsLine = (o) => (reminded(o) ? t('Reminder: {text}', { text: headOf(o) }) : o.status === 'agreed' ? t('Agreed: {text}', { text: headOf(o) })
+  : t('{name}: {text}', { name: o.status === 'proposed' && !o.heldFor ? t('Waiting for {names}', { names: missingFrom(o) }) : newsState(o), text: o.parties ? talkCard(o).title : headOf(o) }));
 // A talk I am asked into: who asks, and what about.
 const askLine = (n) => { const { state, lines, title } = talkCard(n); return t('{name}: {text}', { name: n.approveAt?.[app.data.currentUserId] ? lines[0] : state, text: title }); };
 const isLive = (n) => ['pending', 'open'].includes(n.status);
@@ -643,7 +645,7 @@ function renderConversationRow(conversation, hit) {
   const asks = !hit && !active && !waiting && agentAsks(conversation), news = !hit && !active && !waiting && !asks && newsIn(conversation);
   const joins = !active && !waiting && !asks && !news && latest.joins;
   const talk = !active && !waiting && !asks && !news && !joins && latest.talk;
-  const decision = waiting ? asked.at(-1).text : asks ? previewForMessage(asks) : news ? newsLine(news) : joins ? t('{name} would like to read this chat', { name: agentLabel(joins.uid) }) : talk ? askLine(talk) : '';
+  const decision = waiting ? headOf(asked.at(-1)) : asks ? previewForMessage(asks) : news ? newsLine(news) : joins ? t('{name} would like to read this chat', { name: agentLabel(joins.uid) }) : talk ? askLine(talk) : '';
   // Next, once I have read what is new, what I left unsent there, marked so it cannot be read as a message someone sent.
   const stuck = outboxOf(conversation.id).find((m) => m.stuck), draft = !hit && !active && !decision && !conversation.unread && (stuck ?? draftsFor().get(conversation.id));
   const unsent = draft && ((stuck?.typed ?? draft.text).trim() || (draft.attachment && (draft.attachment.type.startsWith('image/') ? t('Photo') : draft.attachment.name)));
@@ -912,9 +914,10 @@ function peopleIn(uids, { most = 3, pair = false } = {}) {
   return names.length === 2 && (pair || many) ? t('{a} and {b}', { a: names[0], b: names[1] }) : andNames(names);
 }
 
-// The words for whoever wants it otherwise: about the time where a time is what it settles.
+// The words for whoever wants it otherwise: about the time where a time is what it settles, and not a list with one.
 // shortcut: without a time of its own the hour is looked for in its words; ask the server once a result says what it settles.
-const wishFor = (o) => (o.due || /\d\s*[:：]\s*\d\d|[\d一二三四五六七八九十两]\s*点|\b\d{1,2}\s?[ap]\.?m\b/i.test(o.text)
+const isTime = (o) => Boolean(o.due) || (!o.text.includes('\n') && /\d\s*[:：]\s*\d\d|[\d一二三四五六七八九十两]\s*点|\b\d{1,2}\s?[ap]\.?m\b/i.test(o.text));
+const wishFor = (o) => (isTime(o)
   ? { word: 'Another time', asks: 'When instead?', mine: 'You asked for another time', theirs: '{name} asks for another time' }
   : { word: 'Change it', asks: 'What should change?', mine: 'You asked for a change', theirs: '{name} asks for a change' });
 
@@ -924,6 +927,10 @@ const missingFrom = (o) => peopleIn(leftOf(o), { pair: true });
 function outcomeState(o) {
   const me = app.data.currentUserId, yes = o.confirmedBy.filter((uid) => uid !== me);
   const names = peopleIn(yes), others = missingFrom(o), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: firstName(personName(uid)) }));
+  if (o.heldFor) {
+    if (!o.may.includes('confirm')) return [t('This was not sent'), o.status === 'expired' ? t('Its day is over') : barred(chatOf(o), o.proposedBy, o.required, messageById(o.sourceId))].filter(Boolean).join(' · ');
+    return o.reason ? t('It has {reason} in it, so {names} did not get it yet', { reason: t(o.reason), names: peopleIn(o.required.filter((uid) => uid !== me)) }) : t('All in, and you see it first');
+  }
   if (o.status === 'proposed') {
     if (!o.confirmedBy.length) return t('Waiting for {names}', { names: others });
     if (o.confirmedBy.includes(me)) return t(yes.length ? 'You and {names} said yes, waiting for {others}' : 'You said yes, waiting for {others}', { names, others });
@@ -961,13 +968,15 @@ function announceCard(id, state, fresh = state) {
 }
 
 // `own`: mine alone, which its dashed edge says. `body` is what my agent asks me, or would send, about it.
-const slipMarkup = ({ id, title, lines, body, state, words = '', own = false, source, invited }) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
-    <button class="slip-open" type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"><span class="slip-title${own && source && !invited ? ' is-brief' : ''}" dir="auto">${titleMarkup(title)}</span>
+const slipMarkup = ({ id, title, lines, body, state, words = '', own = false, yes }) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
+    <button class="slip-open" type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"><span class="slip-title${yes ? ' is-result' : ''}" dir="auto">${titleMarkup(title)}</span>
       ${lines.map((line) => `<small>${escapeHtml(line)}</small>`).join('')}<span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${escapeHtml(state)}</span></button>
     ${words && `<div class="slip-words">${words}</div>`}</div>`;
-// The left one opens a field and says nothing yet; the right one is my yes.
+// The left one opens a field and says nothing yet; the right one is my yes, and sends what my agent showed me first: said in so many
+// words where that is more than a time.
 const answerWords = (o) => `<button type="button" data-change="${escapeHtml(o.id)}">${t(wishFor(o).word)}</button>
-  <button type="button" data-outcome-action="confirm" data-outcome-id="${escapeHtml(o.id)}">${t('Works for me')}</button>`;
+  <button type="button" data-outcome-action="confirm" data-outcome-id="${escapeHtml(o.id)}">${escapeHtml(!o.heldFor || (isTime(o) && !o.reason) ? t('Works for me')
+    : chatOf(o).type === 'direct' ? t('Send to {name}', { name: peopleIn(leftOf(o).filter((uid) => uid !== app.data.currentUserId)) }) : t('Send to everyone'))}</button>`;
 
 // A card as it stands in the chat: `by` is whose words it takes the place of, whose face, name and mark stand by it.
 function drawCard(v, first) {
@@ -979,14 +988,16 @@ function drawCard(v, first) {
 
 function resultCard(c, o) {
   const turns = turnsOf(c, o.negotiationId);
-  const lines = [o.status === 'proposed' && o.replaces && t('It has changed, so everyone says yes again'), whenOf(o), o.without && t('Not taking part: {names}', { names: peopleIn(o.without) })].filter(Boolean);
+  const first = o.heldFor && o.may.includes('confirm'), rows = o.text.split('\n').slice(1);
+  const lines = [o.status === 'proposed' && !o.heldFor && o.replaces && t('It has changed, so everyone says yes again'), whenOf(o), o.without && t('Not taking part: {names}', { names: peopleIn(o.without) }),
+    first && t('Once it is sent, waiting for {names}', { names: peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId), { pair: true }) })].filter(Boolean);
   if (o.status === 'proposed') lines.push(...turns.slice(Math.max(0, turns.length + lines.length - 2)).map(lineOf));
   // One whose time has come says so, and what I took on is mine to tick off.
   const now = reminded(o), done = `<button type="button" data-outcome-action="done" data-outcome-id="${escapeHtml(o.id)}">${t('Mark done')}</button>`;
-  return { c, id: o.id, by: o.proposedBy, releasedBy: o.releasedBy, title: o.text, lines, state: now ? t('Reminder: {text}', { text: formatMoment(o.due ?? now) }) : outcomeState(o),
-    words: o.may.includes('confirm') ? answerWords(o) : now && o.may.includes('done') ? done : '', when: o.due && formatFullDate(o.due, DUE), yes: o, turns, goal: goalBehind(c, o), source: messageById(o.sourceId),
+  return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, lines: [...rows, ...lines], state: now ? t('Reminder: {text}', { text: formatMoment(o.due ?? now) }) : outcomeState(o),
+    words: o.may.includes('confirm') ? answerWords(o) : now && o.may.includes('done') ? done : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && formatFullDate(o.due, DUE), yes: o, turns, goal: goalBehind(c, o), source: messageById(o.sourceId),
     cells: [['agreed', 'done'].includes(o.status) && cellTo('data-copy-record', o.id, t('Copy')), !now && o.may.includes('done') && cellTo('data-outcome-action="done" data-outcome-id', o.id, t('Mark done')),
-      o.may.includes('decline') && !o.may.includes('confirm') && cellTo('data-change', o.id, t(wishFor(o).word)), o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
+      o.may.includes('decline') && !o.may.includes('confirm') && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
 }
 // Wanted otherwise, it goes on in the card of my own agent, which says so: the talk it came of, or what I told my agent then.
 const goesOnIn = (c, o) => c.negotiations.find((n) => n.id === o.negotiationId && n.status !== 'concluded') ??
@@ -1003,7 +1014,7 @@ const goalBehind = (c, { id, negotiationId = id }) => (indexed().byChat.get(c.id
 // All I told it about the matter, first to last: what I add later answers what I said before.
 const toldIn = (goal) => { const before = messageById(goal.replyToId); return [...(before?.assist ? toldIn(before) : []), goal.text].filter((text, i, all) => text && text !== all[i - 1]); };
 const goOn = (goal, agentUid, source) => ({ agentUid, messageId: goal?.text ? goal.id : source?.id, text: goal?.text });
-const aboutOf = (topic, words) => (topic && !topic.deleted ? previewForMessage(topic) : words || t('This message was taken back'));
+const aboutOf = (topic, words) => (!topic || topic.deleted ? words || t('This message was taken back') : topic.text ? gistOf(topic.text, topic.mentions, nameInWords) : previewForMessage(topic));
 const youSaid = (words, title) => words && words !== title && t('You said: {text}', { text: words });
 // Asked once more what nobody answered: the same goal again.
 const askAgain = (id, agent) => `<button type="button" data-again="${escapeHtml(id)}">${escapeHtml(t('Let {agent} ask again', { agent }))}</button>`;
@@ -1090,6 +1101,7 @@ function matterOf(id) {
   return !m?.assist || m.deleted ? null : m.assist.outcomeId || m.assist.negotiationId ? matterOf(m.assist.outcomeId ?? m.assist.negotiationId) : goalCard(m);
 }
 
+const chatOf = (o) => outcomeById(o.id)[0];
 const outcomeById = (id) => { const c = app.data.conversations.find((v) => v.outcomes.some((o) => o.id === id)); return [c, c?.outcomes.find((o) => o.id === id)]; };
 
 // The rest of a card: who said yes and when, what I told my agent, what the agents said, and what I can still do about it.
@@ -1098,6 +1110,7 @@ function openCard(id) {
   if (!v) return closeDialog();
   const { yes, turns, source } = v, at = (uid, i, all) => yes.confirmedAt?.[uid] ?? (i === all.length - 1 && yes.agreedAt), face = (uid) => avatarMarkup(userById(ownerOf(uid)));
   openDialog(`<h2>${titleMarkup(v.title)}</h2>
+    ${v.rows?.length ? `<p class="slip-body" dir="auto">${v.rows.map(escapeHtml).join('<br>')}</p>` : ''}
     ${v.when ? `<p class="dialog-subtitle">${escapeHtml(v.when)}</p>` : ''}
     <p class="list-caption">${escapeHtml(v.state)}</p>
     ${v.come?.hint ? `<p class="dialog-subtitle">${v.come.hint}</p>` : ''}
@@ -1129,17 +1142,17 @@ function tapCard({ target }) {
 }
 
 // Whoever wants it otherwise says how; until it is sent nobody sees a thing. An agent in the matter (`goesTo`) comes back with a new
-// result for all; without one the words are a message in the chat, and it is for the people to go on.
+// result for all; without one the words are a message in the chat, and it is for the people to go on. What only I have goes back to my agent.
 function openChange(id) {
   const [, o] = outcomeById(id), others = o && peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId));
   if (!o?.may.includes('decline')) return;
   openDialog(`<h2>${t(wishFor(o).asks)}</h2>
     <form id="change-form" data-outcome="${escapeHtml(id)}">
-      <p class="change-of">${escapeHtml(o.text)}</p>
+      <p class="change-of">${escapeHtml(o.text).replaceAll('\n', '<br>')}</p>
       <textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${t(wishFor(o).asks)}" aria-describedby="change-note">${escapeHtml(messageById(o.sourceId)?.demoGoal ?? '')}</textarea>
-      <p class="dialog-subtitle" id="change-note">${escapeHtml(o.goesTo ? t('Nobody has seen this yet. Once you send it, {names} are asked again.', { names: others })
+      <p class="dialog-subtitle" id="change-note">${escapeHtml(o.heldFor ? t('Only {agent} sees what you write here.', { agent: agentLabel(o.goesTo) }) : o.goesTo ? t('Nobody has seen this yet. Once you send it, {names} are asked again.', { names: others })
         : t('Nobody has seen this yet. Once you send it, the old one no longer counts, and you settle it in the chat.'))}</p>
-      <div class="change-end"><button class="secondary-button" type="button" data-outcome-action="leave" data-outcome-id="${escapeHtml(id)}">${t('Leave me out this time')}</button><button class="primary-button" type="submit">${t('Send')}</button></div>
+      <div class="change-end">${o.heldFor ? '' : `<button class="secondary-button" type="button" data-outcome-action="leave" data-outcome-id="${escapeHtml(id)}">${t('Leave me out this time')}</button>`}<button class="primary-button" type="submit">${t(o.heldFor ? 'Tell it' : 'Send')}</button></div>
     </form>`);
   elements.dialogContent.querySelector('textarea').focus();
 }
@@ -1155,7 +1168,13 @@ function sendChange(form) {
     closeDialog();
     await refresh();
     if (c.id === app.activeConversationId) scrollToLatest();
-  }, 'Could not send the message').finally(() => { send.disabled = false; });
+    return true;
+  }, 'Could not send the message').then((sent) => {
+    send.disabled = false;
+    if (sent || navigator.onLine) return;
+    form.querySelector('#change-note').textContent = notSent();
+    say(notSent());
+  });
 }
 
 function callLabel(call, caller) {
@@ -1199,31 +1218,36 @@ function recordText(c, o) {
 function openShelf(c) {
   const all = c.outcomes.filter((o) => ['agreed', 'done'].includes(o.status)).sort((a, b) => movedAt(b).localeCompare(movedAt(a)));
   openDialog(`<h2>${t('Our plans')}</h2>
-    <div class="plans">${all.map((o) => `<button class="cell" type="button" data-open-card="${escapeHtml(o.id)}"><span>${escapeHtml(o.text)}<small>${escapeHtml([whenOf(o), outcomeState(o)].filter(Boolean).join(' · '))}</small></span></button>`).join('')}</div>`, () => openShelf(conversationById(c.id)));
+    <div class="plans">${all.map((o) => `<button class="cell" type="button" data-open-card="${escapeHtml(o.id)}"><span>${escapeHtml(headOf(o))}<small>${escapeHtml([whenOf(o), outcomeState(o)].filter(Boolean).join(' · '))}</small></span></button>`).join('')}</div>`, () => openShelf(conversationById(c.id)));
+}
+
+// Why what my agent wrote can no longer go to these people, if so (the server holds to the same, see mayDo in src/agents.js): it was
+// taken out of the chat, or one of them has since asked for me in person, here or about what it answers. It is still my agent speaking.
+function barred(c, agentUid, uids, about) {
+  if (!c.openAgents?.includes(agentUid)) return t('This agent no longer reads the chat.');
+  const wanted = uids.find((uid) => uid !== app.data.currentUserId && keepsMineAway(uid, c.id, agentUid)) ?? wantsMe(about, agentUid);
+  return wanted ? t('{name} wants to hear it from you', { name: calledBy(wanted) }) : '';
 }
 
 // Held back until I have read it, as something of mine is in it: whom it would reach, what they would be asked, and why it cannot go
 // any more. The server takes no date more than a day old.
 function heldBack(m) {
-  const c = conversationById(m.conversationId), me = app.data.currentUserId, talk = m.negotiationId && c.negotiations.find((n) => n.id === m.negotiationId), p = m.held.proposes, { due } = p ?? m.held;
-  const people = [...new Set((talk ? talk.parties.map(ownerOf) : c.type === 'direct' ? c.memberIds : []).filter((uid) => uid !== me))];
-  // Someone it would reach has since asked for me in person: it is still my agent speaking.
-  const to = talk ? [] : [messageById(m.replyToId)?.senderId, ...m.mentions, ...(p?.people || []), ...people].filter(Boolean).map(ownerOf), wanted = to.find((uid) => uid !== me && keepsMineAway(uid, c.id, m.senderId)) ?? (wantsMe(m) && to[0]);
-  const why = p && messageById(p.sourceId)?.deleted ? t('The message it answers was taken back') : !talk && !c.openAgents?.includes(m.senderId) ? t('This agent no longer reads the chat.')
-    : Date.parse(due) < Date.now() - 864e5 ? t('Its day is over') : wanted ? t('{name} wants to hear it from you', { name: calledBy(wanted) }) : '';
+  const c = conversationById(m.conversationId), me = app.data.currentUserId, talk = m.negotiationId && c.negotiations.find((n) => n.id === m.negotiationId), { due, concludes } = m.held;
+  const people = [...new Set((talk ? talk.parties.map(ownerOf) : c.type === 'direct' ? c.memberIds : []).filter((uid) => uid !== me))], about = messageById(m.replyToId);
+  const why = Date.parse(due) < Date.now() - 864e5 ? t('Its day is over') : talk ? '' : barred(c, m.senderId, [about?.senderId, ...m.mentions, ...people].filter(Boolean).map(ownerOf), about);
   const act = (action, label) => `<button type="button" data-held="${action}" data-message-id="${escapeHtml(m.id)}">${t(label)}</button>`;
-  return { lines: [!why && (p || m.held.concludes) && t('Once it is sent, waiting for {names}', { names: peopleIn([me, ...(p ? p.people.filter((uid) => uid !== me) : people)], { pair: true }) }), due && formatFullDate(due, { weekday: 'short' })].filter(Boolean),
+  return { lines: [!why && concludes && t('Once it is sent, waiting for {names}', { names: peopleIn([me, ...people], { pair: true }) }), due && formatFullDate(due, { weekday: 'short' })].filter(Boolean),
     state: why ? [t('This was not sent'), why].join(' · ') : t('It has {reason} in it, so {names} did not get it yet', { reason: t(m.held.reason), names: people.length ? peopleIn(people) : t('everyone') }),
     words: why ? act('discard', 'Close') : act('discard', "Don't send") + act('send', 'Send it') };
 }
 
-// Whether my agent wrote this under a request whose asker then asked for me instead: it can only be discarded, as the server holds too.
-function wantsMe(m) {
-  for (let v = messageById(m.replyToId); v; v = messageById(v.replyToId)) {
+// Whoever asked for me instead of this agent on a request, if that is what this message is or answers.
+function wantsMe(m, agentUid) {
+  for (let v = m; v; v = messageById(v.replyToId)) {
     const handed = indexed().handed.get(v.id);
-    if (handed?.ended === 'returned' && handed.agentUid === m.senderId) return true;
+    if (handed?.ended === 'returned' && handed.agentUid === agentUid) return v.senderId;
   }
-  return false;
+  return null;
 }
 
 // What More on a message holds; with nothing in it the button is not drawn.
@@ -1731,7 +1755,7 @@ const mineIn = (c) => ownedAgents().map((a) => a.uid).filter((uid) => c.openAgen
 
 function askToLetIn(c, uid) {
   const who = decides(c), mine = who === app.data.currentUserId, name = firstName(personName(who));
-  if (mineIn(c).includes(uid)) return showToast(t('Waiting for {name} to agree', { name }));
+  if (mineIn(c).includes(uid)) return openRoomAgents(c.id); // it was asked for: how that stands, and a switch to take it back
   const agent = agentLabel(uid);
   openDialog(`<h2>${escapeHtml(mine ? t('Let {agent} read this chat?', { agent }) : t('{agent} cannot read this chat yet. That is up to {name}.', { agent, name }))}</h2>
     ${mine ? `<p class="dialog-subtitle">${t('It then sees every message here, earlier ones too.')}</p>` : ''}
@@ -1793,8 +1817,16 @@ async function startGoal(ready) {
   if (given && now?.goal === goal) delete now.goal;
   if (app.goal !== goal) return saveDrafts();
   if (given) app.sentAt = Date.now();
+  else stays(goal);
   restoreBox(now);
   boxChanged();
+}
+
+// Offline, what I wrote stays in its field, and the line under the field says so until I am online again.
+const notSent = () => t('Not sent. Send it once you are online again.');
+function stays(goalOrEdit) {
+  app.unsent = goalOrEdit;
+  if (!navigator.onLine) say(notSent());
 }
 
 // What else the box can do, under it: with a finger where the keyboard was.
@@ -1835,16 +1867,12 @@ function renderComposerBanner() {
   syncComposerHint();
   elements.attachmentPreview.hidden = !app.attachment;
   if (app.attachment) {
-    const preview = app.attachment.type.startsWith('image/')
-      ? `<img src="${escapeHtml(app.attachment.url)}" alt="" />`
-      : `<span class="file-icon">${icon('file')}</span>`;
-    draw(elements.attachmentPreview, `
-      ${preview}
-      <span class="attachment-preview-copy">
-        <strong>${escapeHtml(app.attachment.name)}</strong>
-        <span>${escapeHtml(formatSize(app.attachment.size))}${app.attachment.up || app.attachment.failed ? '' : ` · ${t('Uploading…')}`}</span>
-      </span>
-      <button class="icon-button small" id="remove-attachment" type="button" aria-label="${t("Remove attachment")}">${icon('x')}</button>`);
+    // A photo is what it shows, with its × in the corner; a file has a name and a size.
+    const { type, url, name, size, up, failed } = app.attachment, going = up || failed ? '' : t('Uploading…'), photo = type.startsWith('image/');
+    const remove = `<button class="icon-button small" id="remove-attachment" type="button" aria-label="${t("Remove attachment")}">${icon('x')}</button>`;
+    draw(elements.attachmentPreview, photo ? `<span class="attachment-photo"><img src="${escapeHtml(url)}" alt="${escapeHtml(name)}" />${remove}</span>${going && `<small>${going}</small>`}`
+      : `<span class="file-icon">${icon('file')}</span>
+        <span class="attachment-preview-copy"><strong>${escapeHtml(name)}</strong><span>${escapeHtml([formatSize(size), going].filter(Boolean).join(' · '))}</span></span>${remove}`);
   }
   const waiting = outboxOf(app.activeConversationId), focused = elements.outbox.contains(document.activeElement), stuck = waiting.find((m) => m.stuck);
   elements.outbox.hidden = !waiting.length;
@@ -1867,8 +1895,9 @@ function syncSendSlot() {
   element('plus-button').hidden = sends;
   element('voice-button').hidden = Boolean(goal || app.editingMessageId); // a voice note is for the chat, and cannot take the place of the message being edited
   element('goal-ready').hidden = !goal || typed;
-  element('goal-note').hidden = !goal;
-  element('goal-note').textContent = goal ? goalNote(elements.messageInput.value.trim()) : '';
+  const unsent = !navigator.onLine && app.unsent && app.unsent === (goal ?? app.editingMessageId);
+  element('goal-note').hidden = !goal && !unsent;
+  element('goal-note').textContent = unsent ? notSent() : goal ? goalNote(elements.messageInput.value.trim()) : '';
   if (sends) togglePlus(false);
 }
 
@@ -1974,7 +2003,7 @@ const endsSoon = (n) => Boolean(n.deadline) && Date.parse(n.deadline) - Date.now
 
 function followClock() {
   const now = [new Date().toDateString(), new Date().getTimezoneOffset(), ...app.data.conversations.flatMap((c) => [...c.outcomes.filter(whenOf), ...c.negotiations.filter(endsSoon)].map((v) => v.id)),
-    ...app.data.messages.filter((m) => m.held).flatMap((m) => [0, 864e5].filter((ms) => Date.parse((m.held.proposes ?? m.held).due) < Date.now() - ms).map((ms) => m.id + ms)), // see heldBack
+    ...app.data.messages.filter((m) => m.held).flatMap((m) => [0, 864e5].filter((ms) => Date.parse(m.held.due) < Date.now() - ms).map((ms) => m.id + ms)), // see heldBack
     ...ownedAgents().filter(toSay).map((a) => a.uid)].join();
   if (app.clock && app.clock !== now) renderAll();
   app.clock = now;
@@ -2960,7 +2989,7 @@ function notifyWaiting(before, newsBefore) {
     if (c.muted || (watching() && chatOnScreen(c.id))) continue;
     const waiting = waitingOnMe(c);
     const talk = c.negotiations.find((n) => asksMe(c).includes(n.id) && !before.has(n.id));
-    if (waiting.some((o) => !before.has(o.id))) showNotification(c, waiting.length > 1 ? waitingTitle(waiting.length) : `${waiting[0].text} · ${outcomeState(waiting[0])}`);
+    if (waiting.some((o) => !before.has(o.id))) showNotification(c, waiting.length > 1 ? waitingTitle(waiting.length) : `${headOf(waiting[0])} · ${outcomeState(waiting[0])}`);
     else if (talk) showNotification(c, askLine(talk));
     else if (newsIn(c) && !newsBefore.has(newsMark(c))) showNotification(c, newsLine(newsIn(c)));
   }
@@ -2997,7 +3026,7 @@ function bindApp() {
   keepFocusAcrossRenders();
   addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); app.installPrompt = event; });
   addEventListener('appinstalled', () => { app.installPrompt = null; showToast('Weyuna is installed'); });
-  addEventListener('online', () => { showConnection(); sendWaiting(); }); // the stream can outlive a short cut
+  addEventListener('online', () => { showConnection(); sendWaiting(); if (app.unsent) syncSendSlot(); }); // the stream can outlive a short cut
   addEventListener('offline', showConnection);
   showConnection();
   navigator.serviceWorker?.addEventListener('message', (event) => {
@@ -3217,6 +3246,10 @@ async function submitEdit(conversation) {
   if (!typed) return;
   const body = mentionsIn(typed, mentionable(conversation, messageById(id)));
   const result = await safely(() => api(`/api/messages/${encodeURIComponent(id)}`, { method: 'PATCH', body }), 'Could not edit the message');
+  if (!result) {
+    stays(id);
+    syncSendSlot();
+  }
   // What was typed meanwhile stays, as the edit it now is.
   if (!result || app.editingMessageId !== id || elements.messageInput.value.trim() !== typed) return;
   cancelComposerContext();
@@ -3374,8 +3407,9 @@ function resizeComposer() {
   syncSendSlot();
 }
 
-const lastOfMine = (c) => conversationMessages(c.id).findLast((m) => m.senderId === app.data.currentUserId)?.id;
+const lastOfMine = (c) => conversationMessages(c.id).findLast((m) => m.senderId === app.data.currentUserId);
 const notLetIn = (uid) => t('You did not let {agent} in', { agent: agentName(uid) });
+const askedFor = (r) => t(r.status === 'pending' ? 'Waiting for {name} to let {agent} read this chat' : '{name} did not let {agent} in', { name: firstName(personName(r.approver)), agent: agentName(r.uid) });
 const keptOut = (uid) => t('{who} will not contact you again.', { who: agentLabel(uid) });
 const letReachMe = (uid) => safely(async () => {
   await api(`/api/blocks/${encodeURIComponent(uid)}`, { method: 'DELETE' });
@@ -3387,12 +3421,19 @@ function renderNotice(c) {
   const box = element('chat-notice'), live = c && joinableCall(c.id);
   const asks = c?.agentRequests?.find((r) => r.status === 'pending' && r.approver === app.data.currentUserId);
   // After a no, one word more stands there until I write or leave: never again. That holds for every chat, so a group has none.
-  const no = !asks && c?.type === 'direct' && app.refused?.chat === c.id && app.refused.last === lastOfMine(c) && c.agentRequests.find((r) => r.uid === app.refused.uid && r.status !== 'pending');
-  box.hidden = !live && !asks && !no;
+  const no = !asks && c?.type === 'direct' && app.refused?.chat === c.id && app.refused.last === lastOfMine(c)?.id && c.agentRequests.find((r) => r.uid === app.refused.uid && r.status !== 'pending');
+  // One of mine is to read here: that it was asked for, and a no, for a day at most and until I write.
+  const mine = !asks && !no && c?.agentRequests?.findLast((r) => ownerOf(r.uid) === app.data.currentUserId && (r.status === 'pending' || (Date.now() - Date.parse(r.at) < 864e5 && !(lastOfMine(c)?.createdAt > r.at))));
+  box.hidden = !live && !asks && !no && !mine;
   if (box.hidden) return;
   decisionsMoved(decisionsShown());
   if (live) return void draw(box, `<p>${icon(live.type === 'video' ? 'video' : 'phone')}${escapeHtml(t('In the call: {names}', { names: andNames(live.joined.map(personName)) }))}</p>
     <button class="text-button" data-join-call>${t('Join')}</button>`);
+  if (mine) {
+    const line = askedFor(mine);
+    announceCard(`${mine.uid} ${mine.at}`, line);
+    return void draw(box, `<p>${escapeHtml(line)}</p>`);
+  }
   const answer = (decision, label) => `<button class="text-button" data-request="${decision}" data-request-uid="${escapeHtml((asks ?? no).uid)}">${escapeHtml(label)}</button>`;
   if (no) return void draw(box, no.status === 'blocked' ? `<p>${escapeHtml(keptOut(no.uid))}</p><button class="text-button" data-unblock="${escapeHtml(no.uid)}">${t('Undo')}</button>`
     : `<p>${escapeHtml(notLetIn(no.uid))}</p>${answer('block', t('Never'))}`);
@@ -3495,9 +3536,12 @@ function openMark(id) {
   if (!who?.via) return;
   const agent = who.via, title = `<h2>AI · ${escapeHtml(agent)}</h2>`;
   if (who.mine && (v?.own || m.privateTo)) return openDialog(`${title}<p>${escapeHtml(t('This is from {agent}, your agent. Only you see it.', { agent }))}</p>`);
-  if (who.mine) return openDialog(`${title}<p>${escapeHtml(t('{agent} wrote this. The others see the AI mark too.', { agent }))}</p>
+  const stands = who.delegated && app.data.delegate === uid; // it still answers while I am away
+  if (who.mine) return openDialog(`${title}<p>${escapeHtml(who.delegated ? t('You were away, so it answered first. The others see the AI mark too.') : t('{agent} wrote this. The others see the AI mark too.', { agent }))}</p>
+    ${who.delegated && !stands ? `<p class="dialog-subtitle">${t('It no longer answers while you are away.')}</p>` : ''}
     ${!o ? `<button class="cell is-act" type="button" data-take-back="${escapeHtml(id)}">${t('Take back')}</button>`
-      : o.status === 'proposed' ? `<button class="cell is-act" type="button" data-call-off="${escapeHtml(id)}">${t('Call it off')}</button>` : ''}`);
+      : o.status === 'proposed' ? `<button class="cell is-act" type="button" data-call-off="${escapeHtml(id)}">${t('Call it off')}</button>` : ''}
+    ${stands ? `<button class="cell is-act" type="button" data-stand-down="${escapeHtml(uid)}">${t('Do not answer for me again')}</button>` : ''}`, () => openMark(id));
   const name = firstName(personName(ownerOf(uid))), chat = escapeHtml(m.conversationId);
   const asked = app.data.agentBlocks.find((h) => h.chatId === m.conversationId && ownerOf(h.uid) === ownerOf(uid));
   const seen = m.releasedBy ? 'It wrote this, and {name} read it before it was sent.' : who.delegated ? '{name} lets it answer while away, and did not see this first.' : 'It wrote this, and {name} did not see it first.';
@@ -4154,7 +4198,7 @@ function bindStaticEvents() {
     if (control) return void safely(async () => {
       const { request: decision, requestUid: uid } = control.dataset, at = whereIAm(), c = activeConversation();
       await api(`/api/conversations/${encodeURIComponent(c.id)}/request`, { method: 'PATCH', body: { uid, decision } });
-      app.refused = decision !== 'accept' && { chat: c.id, uid, last: lastOfMine(c) };
+      app.refused = decision !== 'accept' && { chat: c.id, uid, last: lastOfMine(c)?.id };
       await refresh();
       if (decision !== 'accept') (at === whereIAm() ? say : showToast)((decision === 'block' ? keptOut : notLetIn)(uid));
     });
@@ -4363,6 +4407,7 @@ function bindStaticEvents() {
   });
   element('cancel-reply').addEventListener('click', () => {
     if (!app.goal) return cancelComposerContext();
+    if (elements.messageInput.value === messageById(app.goal.messageId)?.demoGoal) elements.messageInput.value = ''; // the demo's words about it
     app.goal.messageId = null;
     boxChanged();
     elements.messageInput.focus();
@@ -4603,6 +4648,12 @@ function bindStaticEvents() {
     if (unblock) return void letReachMe(unblock);
     const back = event.target.closest('[data-take-back]');
     if (back) return askToDeleteMessage(back.dataset.takeBack);
+    const standIn = event.target.closest('[data-stand-down]')?.dataset.standDown;
+    if (standIn) return void safely(async () => {
+      await api('/api/agents', { method: 'POST', body: { uid: standIn, action: 'undelegate' } });
+      await refresh();
+      say(t('It no longer answers while you are away.'));
+    });
     const askOwner = event.target.closest('[data-ask-owner]');
     if (askOwner) return void safely(async () => {
       const { askOwner: uid, chat } = askOwner.dataset, undo = askOwner.hasAttribute('data-undo');

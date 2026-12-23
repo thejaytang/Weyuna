@@ -149,7 +149,7 @@ test('a request handed over waits for the agent again when the person answers, a
   const { body: { outcome } } = await dots.api('/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: 'We ship on Friday', sourceId: ask.id });
   await read();
   assert.deepEqual(await dots.waiting(), []);
-  await f.ava(`/conversations/chat-studio/outcomes/${outcome.id}`, 'PATCH', { action: 'decline' });
+  for (const [who, action] of [['mia', 'confirm'], ['ava', 'decline']]) await f[who](`/conversations/chat-studio/outcomes/${outcome.id}`, 'PATCH', { action });
   assert.ok((await dots.waiting()).some(([id]) => id === request.id), 'it is with the agent again');
 });
 
