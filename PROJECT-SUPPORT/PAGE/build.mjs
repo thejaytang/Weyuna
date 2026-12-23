@@ -56,5 +56,9 @@ await writeFile(join(out, 'app.html'), swap(await readFile(join(root, 'public/in
   ['<script type="module" src="/app.js?v=apps1"></script>', '<script src="app.js"></script>', 1],
 ]));
 await mkdir(join(out, 'assets'));
-for (const name of ['mark.svg', 'onboarding-preview.png', 'icon-192.png']) await cp(join(root, 'public/assets', name), join(out, 'assets', name));
-await writeFile(join(out, 'index.html'), (await readFile(join(here, 'outer.html'), 'utf8')).replaceAll('<!--STEPS-->', (await readFile(join(here, 'steps.html'), 'utf8')).trim()));
+for (const name of ['mark.svg', 'onboarding-preview.png', 'icon-192.png', 'people']) await cp(join(root, 'public/assets', name), join(out, 'assets', name), { recursive: true });
+await writeFile(join(out, 'server.js'), swap(await readFile(join(out, 'server.js'), 'utf8'), [['/assets/people/', 'assets/people/', 1]]));
+// Whose the photographs are, as CREDITS.md has it: | `mia.jpg` | [title](address) | author |
+const authors = [...(await readFile(join(root, 'public/assets/people/CREDITS.md'), 'utf8')).matchAll(/^\| `.*?` \| \[(.*?)\]\((.*?)\) \| (.*?) \|$/gm)]
+  .map(([, title, link, author]) => `<a href="${link}" title="${title.replaceAll('"', '&quot;')}" target="_blank" rel="noopener">${author}</a>`).join('、');
+await writeFile(join(out, 'index.html'), swap(await readFile(join(here, 'outer.html'), 'utf8'), [['<!--STEPS-->', (await readFile(join(here, 'steps.html'), 'utf8')).trim()], ['<!--AUTHORS-->', authors, 2]]));
