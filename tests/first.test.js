@@ -32,7 +32,7 @@ test('nobody is on a new server; the printed link brings in the first one, once,
   const f = await fixture(t), { token, name } = f.server.printed(), zhou = f.browser(), dawei = f.browser(), late = f.browser();
   assert.deepEqual([name, f.server.store.state.users, f.server.store.state.conversations], [undefined, [], []]);
   assert.deepEqual((await zhou(`/devices/link/${token}`)).body, { first: true }); // looking at it uses nothing up
-  assert.equal((await zhou('/login', 'POST', { link: token, name: '  ' })).status, 400);
+  for (const name of ['  ', '\u200b']) assert.equal((await zhou('/login', 'POST', { link: token, name })).status, 400); // nor does a name nobody can see
   const { uid } = (await zhou('/login', 'POST', { link: token, name: '小周', device: 'iPhone' })).body, me = (await zhou('/bootstrap')).body;
   assert.match(uid, /^guest\d{7}$/);
   assert.deepEqual([me.currentUserId, me.users.map((u) => u.name), me.conversations], [uid, ['小周'], []]);

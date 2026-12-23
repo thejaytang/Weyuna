@@ -37,6 +37,8 @@ test('the door: a link says whose chat it is and whose agents read there, shows 
   const before = store.state.users.length, comes = (name) => stranger(`/invites/${group}/accept`, 'POST', { name });
   assert.equal((await comes('Kim')).status, 200);
   assert.deepEqual([(await comes(' kim ')).status, (await comes('MIA laurent')).status, store.state.users.length], [409, 409, before + 1]);
+  // Nor beside a name that looks the same, or with one that nobody sees.
+  for (const [name, status] of [['Mia  Laurent', 409], ['Mia\u00a0Laurent', 409], ['Mia\u200b Laurent', 409], ['\u200b', 400], ['\u2800', 400]]) assert.equal((await comes(name)).status, status, JSON.stringify(name));
 
   store.state.invites.find((v) => v.conversationId).expiresAt = new Date(0).toISOString();
   assert.deepEqual([(await stranger(`/invites/${group}`)).status, (await stranger(face.picture.slice(4))).status], [404, 404]);
