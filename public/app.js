@@ -511,7 +511,8 @@ function previewForMessage(message) {
 }
 
 // The length in a recorded voice note's name ("Voice message 00:03.webm"); an audio file someone chose has its own name and none.
-const voiceLength = (a) => (a.type?.startsWith('audio/') && a.name?.match(/\d+:\d{2}/)?.[0]) || '';
+const voiceLengths = new Map(); // by address, once a file has said its own (see the loadedmetadata listener)
+const voiceLength = (a) => voiceLengths.get(a.url) || (a.type?.startsWith('audio/') && a.name?.match(/\d+:\d{2}/)?.[0]) || '';
 // A message is found by its words or by the name of a file it carries, as the server's search does. Not a voice note's:
 // the app wrote that, in the sender's language, so "message" would find every one.
 const namedFile = (message, q) => (message.attachments || []).find((a) => !voiceLength(a) && a.name?.toLowerCase().includes(q));
@@ -1507,6 +1508,41 @@ function sayMessages(fresh) {
     : [m.privateTo && t(m.held ? 'Waiting for your approval' : 'Only you can see this'), `${shortByline(m)}: ${previewForMessage(m)}`]).filter(Boolean).join(' · '), true);
 }
 
+// Makes what is on screen read as `fresh`, touching only what differs: a voice note plays on, chosen words stay chosen, and
+// focus stays where it is, while others write. A message is known by its id and a card by its talk; what has neither, by its place.
+function redrawIn(old, fresh) {
+  const key = (el) => el.id || el.dataset?.card || '';
+  let at = old.firstChild;
+  for (const next of [...fresh.childNodes]) {
+    const alike = (el) => el.nodeName === next.nodeName && key(el) === key(next);
+    let found = at;
+    if (next.nodeType === 1) while (found && !alike(found)) found = found.nextSibling;
+    if (!found || !alike(found)) {
+      old.insertBefore(next, at);
+      continue;
+    }
+    while (at !== found) {
+      at = at.nextSibling;
+      at.previousSibling.remove();
+    }
+    at = at.nextSibling;
+    if (found.isEqualNode(next)) continue;
+    if (next.nodeType !== 1) {
+      found.data = next.data;
+      continue;
+    }
+    // A message or a card that was led to can hold focus (see focusAt); without its tabindex it would lose it.
+    for (const { name } of [...found.attributes]) if (!next.hasAttribute(name) && name !== 'tabindex') found.removeAttribute(name);
+    for (const { name, value } of next.attributes) if (found.getAttribute(name) !== value) found.setAttribute(name, value);
+    redrawIn(found, next);
+  }
+  while (at) {
+    const gone = at;
+    at = at.nextSibling;
+    gone.remove();
+  }
+}
+
 function renderMessages({ scroll = false } = {}) {
   const conversation = activeConversation();
   if (!conversation) {
@@ -1515,12 +1551,15 @@ function renderMessages({ scroll = false } = {}) {
   }
   const all = conversationMessages(conversation.id), scroller = elements.messageScroller, opened = app.drawn?.chat !== conversation.id;
   const from = opened ? Math.max(0, all.length - DRAWN) : app.drawn.from;
-  elements.messageFlow.innerHTML = flowMarkup(conversation, all, from) || (from ? '' : `
+  const fresh = document.createElement('template');
+  fresh.innerHTML = flowMarkup(conversation, all, from) || (from ? '' : `
     <div class="conversation-empty">
       ${icon('chat')}
       <strong>${t("Start the chat")}</strong>
       <span>${t("Messages you send will appear here.")}</span>
     </div>`);
+  if (opened) elements.messageFlow.replaceChildren(fresh.content);
+  else redrawIn(elements.messageFlow, fresh.content);
   if (app.highlighted) element(app.highlighted)?.classList.add('is-highlighted');
   if (opened) app.drawn = { chat: conversation.id, from }; // set once it is drawn: until then its cards say nothing
   else sayMessages(all.slice(app.drawn.count));
@@ -3785,7 +3824,9 @@ function bindStaticEvents() {
   // A voice note's own length, once its file says it (a recording often does not, and keeps the length from its name).
   elements.messageFlow.addEventListener('loadedmetadata', (event) => {
     const audio = event.target;
-    if (audio.matches?.('audio[data-voice-note]') && Number.isFinite(audio.duration)) audio.setAttribute('aria-label', `${t('Voice message')} · ${formatDuration(audio.duration)}`);
+    if (!audio.matches?.('audio[data-voice-note]') || !Number.isFinite(audio.duration)) return;
+    voiceLengths.set(audio.getAttribute('src'), formatDuration(audio.duration));
+    audio.setAttribute('aria-label', `${t('Voice message')} · ${formatDuration(audio.duration)}`);
   }, true);
   elements.messageFlow.addEventListener('click', (event) => {
     const jumpButton = event.target.closest('[data-jump-message]');
