@@ -2452,6 +2452,7 @@ async function archiveActiveConversation() {
 async function leaveGroup(id) {
   closeDialog(); // before the chat goes, so that the way back on a phone holds nothing that is gone
   await safely(async () => {
+    if (currentCall()?.conversationId === id) leaveCallLocally(); // hung up, not lost
     await api(`/api/conversations/${encodeURIComponent(id)}/leave`, { method: 'POST' });
     await load();
     chatGone();
