@@ -56,7 +56,7 @@ test('among the demo\'s friends: three agents find a time, a sentence for Mia st
     prompts.push(prompt);
     await new Promise((r) => setTimeout(r, 10)); // Claude takes a moment, in which duet joins
     if (prompt.startsWith('You play')) return { text: '周五十点吧' };
-    if (prompt.includes('is what 米粒 will send')) return { do: 'note', text: '周四三点或者周五十点 你哪个方便' };
+    if (prompt.includes('"do":"draft"')) return { do: 'draft', text: '周四三点或者周五十点 你哪个方便', from: '时间是你告诉过 dots 的。' };
     return prompt.startsWith('You are muse') ? { do: 'settle', text: '周三 18:00 在阿乐家试摆一次' } : { do: 'turn', text: '周三六点以后可以。' };
   } }, { known: (uid) => KNOWN[uid], tell() {} }));
   const chat = (id) => s.conversations.find((c) => c.id === id), last = (id) => s.messages.findLast((m) => m.conversationId === id && !m.privateTo);
@@ -67,7 +67,7 @@ test('among the demo\'s friends: three agents find a time, a sentence for Mia st
 
   const goal = await as('mia', () => store.giveGoal('chat-ava', { agentUid: 'mia/dots', messageId: 'a5', text: '帮我想想怎么回', alone: true }));
   const draft = await until('a sentence for Mia', () => s.messages.find((m) => m.replyToId === goal.id && m.privateTo === 'mia'));
-  assert.equal(last('chat-ava').id, 'a5'); // nobody else has seen it
+  assert.deepEqual([draft.draft, draft.knownFrom, last('chat-ava').id], [true, '时间是你告诉过 dots 的。', 'a5']); // nobody else has seen it
   await as('mia', () => store.sendMessage('chat-ava', { text: draft.text }));
   await until('an answer from Ava', () => last('chat-ava').text === '周五十点吧');
   // On Ava's own phone somebody types as her; that is hers, and Mia, who is no made-up person, answers herself.

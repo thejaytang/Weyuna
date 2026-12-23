@@ -141,7 +141,8 @@ const STALL = { goal: both('Tuesday evening or Wednesday after five', '周二晚
 // The second: Mia answers a5 herself, with the sentence dots thought of. Ava takes one of its two times, and anything else as it comes.
 const STICKERS = { times: /周[四五]|[三十]点|1[05][:：]00|thursday|friday|\bthree\b|\bten\b/i, says: both("Friday at ten. I'll bring them over", '周五十点吧 我带过去') };
 
-// What dots tells Mia alone about these messages; to catch up, for as long as they are the last.
+// What dots tells Mia alone about these messages; to catch up, for as long as they are the last. The times in a draft it knows from here:
+const CALENDAR = both('The times are from your calendar.', '时间是从你日历上看的。');
 const TOLD = {
   catchup: {
     s8: both('You have the stall: number 12, by the entrance. Sora has made 30 candles, Ava is on the stickers. Leo wants to try it out before Saturday and waits for your day.',
@@ -391,8 +392,8 @@ export function demoNote(s, c, goal) {
   if (kind === 'ask' && /agree|decid|plan|open|confirm|说好|约定|定了|决定|计划|确认/i.test(goal.text)) return { text: settled.join('\n') || L.none, cites: [...new Set(all.map((o) => o.sourceId))].filter((id) => shared.some((v) => v.id === id)) };
   if (kind === 'ask') return { text: L.script(name) };
   if (!m) return { text: L.gone };
-  if (told(m)) return { text: L.say(told(m)), cites: [m.id] };
-  if (kind === 'draft') return { text: asks(m.text) ? L.wait : L.ok, cites: [m.id] };
+  if (told(m)) return { text: L.say(told(m)), cites: [m.id], ...(kind === 'draft' && { draft: true, knownFrom: L.say(CALENDAR) }) };
+  if (kind === 'draft') return { text: asks(m.text) ? L.wait : L.ok, cites: [m.id], draft: true };
   if (kind === 'explain') return { text: (asks(m.text) ? L.question : L.remark)(first(s, m.senderId)), cites: [m.id] };
   const other = ZH[m.text] ?? Object.keys(ZH).find((en) => ZH[en] === m.text);
   return { text: other ? wordsOf(s, { ...m, text: other }) : L.noWords(name), cites: [m.id] };

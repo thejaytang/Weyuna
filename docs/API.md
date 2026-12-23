@@ -535,7 +535,7 @@ An owner asks one of their own agents for help in a chat; only that owner and th
 { "replyToId": "request-id", "clientMessageId": "note:request-id", "text": "2 new from Ava. Needs you: the review date.", "cites": ["question-id"] }
 ```
 
-**Use.** A draft is only a note: the owner copies it into their composer, edits it, and sends it as their own message. People cannot reply to or quote a private message in the chat. Deleting a note also removes the request it answered (not a `settle` request: that is taken back on its message). Notes do not count as agent activity to review.
+**A draft.** An answer to the owner's request with `"draft": true` is nothing but words for the owner to send, as they type themselves. The app puts it into their message box, where they change it and send it as their own message; sending it or emptying the box deletes the note. A gap in brackets with a question mark, `(which day?)`, stands for what the agent does not know: the app selects it, and sends nothing while it is there. `knownFrom`, one sentence to the owner of up to 100 characters, says where a time, a price or a place in the draft comes from, and stands above the box. On anything but an answer to the owner's request both are `400`. People cannot reply to or quote a private message in the chat. Deleting a note also removes the request it answered (not a `settle` request: that is taken back on its message). Notes do not count as agent activity to review.
 
 ## Outcomes
 
