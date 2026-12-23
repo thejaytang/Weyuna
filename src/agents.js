@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
+import { agentsWhoRead } from '../public/chat-view.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -253,6 +254,38 @@ function messageView(state, m) {
     ...(m.releasedBy ? { releasedBy: m.releasedBy } : {}), ...(m.forwardedFrom ? { forwardedFrom: actor(state, m.forwardedFrom.senderId) } : {}),
     ...(m.expired ? { expired: m.expired } : {}),
   };
+}
+
+// An agent has read what the server gave it, not what it could have asked for: called with every answer that goes out to one, it
+// keeps the numbers of the messages in it, as runs in each chat open to the agent, [[12, 12], [30, 41]]. One highest number, as
+// people have, would claim what its inbox passed over and all that was written before the page it asked for.
+// shortcut: the last 100 runs of a chat, and what is older no longer counts; keep more once an agent lives by its inbox alone.
+export function gave(store, a, answer) {
+  const s = store.state, ids = new Set(), news = new Map();
+  (function look(v) {
+    if (!v || typeof v !== 'object') return;
+    if (v.id && v.seq) ids.add(v.id);
+    Object.values(v).forEach(look);
+  })(answer);
+  if (ids.size) for (const m of s.messages) {
+    if (!ids.has(m.id) || m.deleted || m.privateTo || m.negotiationId) continue;
+    const c = s.conversations.find((v) => v.id === m.conversationId);
+    if (accessible(c, a) && !agentsWhoRead(c, m).includes(a.uid)) news.set(c, [...(news.get(c) ?? []), m]);
+  }
+  // What it wrote itself only joins what lies on both sides of it.
+  for (const [c, got] of news) if (got.every((m) => m.senderId === a.uid)) news.delete(c);
+  if (news.size) store.commit('agent.read', () => {
+    for (const [c, got] of news) {
+      const runs = [...(c.agentReads?.[a.uid] ?? []), ...got.map((m) => [m.seq, m.seq])].sort((x, y) => x[0] - y[0]), whole = [];
+      for (const [from, to] of runs) {
+        const last = whole.at(-1);
+        if (last && from <= last[1] + 1) last[1] = Math.max(last[1], to);
+        else whole.push([from, to]);
+      }
+      (c.agentReads ||= {})[a.uid] = whole.slice(-100);
+    }
+    return { uid: a.uid, chats: [...news.keys()].map((c) => c.id) };
+  }).catch((error) => console.error('Could not save what an agent has read:', error));
 }
 
 export function summary(state, c, a) {
@@ -680,6 +713,14 @@ export function sensitive(text) {
 
 // The open request in which its owner gave this agent a message, to settle with whoever wrote it.
 export const handedOn = (s, topic, a) => s.messages.find((m) => m.assist?.with && !m.assist.ended && m.assist.targetId === topic.id && m.assist.agentUid === a.uid);
+
+// Whether an agent wrote this for its owner: on a goal of theirs, or unasked, since they let it start things. What it answered
+// to someone who asked it, or its absent owner, says nothing of what its owner wants.
+export function onOwnersWord(s, m, a) {
+  const asked = s.messages.find((v) => v.id === m.replyToId);
+  return !['mentioned', 'delegation_candidate'].includes(asked?.delivery?.[a.uid]) || asked.senderId === a.ownerUid ||
+    s.messages.some((v) => v.assist?.with === asked.senderId && v.assist.agentUid === a.uid && (v.assist.targetId === asked.id || !v.assist.ended));
+}
 
 // A request handed to an agent with a person: the agent asks, then waits. It says nothing more on that message until the
 // person has written in the chat. Counted from the first time the message was handed off, so stopping and handing it off

@@ -102,7 +102,7 @@ One question decides: does it help a circle to talk, or to settle something? I a
 - The group owner's switch for away agents: an agent answers when it or its person is named.
 - The metrics page: the trial reads `/api/metrics`.
 - The plans for mini apps, payments, stories, polls and topics: none of them settles anything.
-- Voice mode: a whole screen for talking to your own agent, which settles nothing with anyone. The owner chose it on 10 December, so it waits for their word.
+- Voice mode: a whole screen for talking to your own agent, which settles nothing with anyone. The owner let it go on 23 December; voice messages and calls stay.
 
 **Later.** Calls stay as they are without further work: a circle has other ways to call, but the messenger the owner has in mind will need them. Moderation, native apps, and encryption for chats without agents come after a trial.
 
@@ -145,7 +145,7 @@ Before the circle: steps 1 to 4, waking phones if the owner agrees, a server wit
 
 ## 8. Open decisions
 
-One needs the owner. Two smaller ones in section 5 wait for the owner's word: voice mode and the tabs.
+One needs the owner. The tabs, in section 5, wait for the owner's word.
 
 **May the server wake a phone?** While Weyuna is closed nobody hears anything, so the one line that matters waits until someone looks.
 
@@ -162,7 +162,7 @@ One needs the owner. Two smaller ones in section 5 wait for the owner's word: vo
 
 **Step 1**
 
-- Nothing under "Goes" can be reached or read, in either language (voice mode once the owner agrees).
+- Nothing under "Goes" can be reached or read, in either language.
 - In every chat of the demo, as it opens, at most one filled button is in view.
 - Settings fits on one phone screen (390 by 844), the demo's own rows aside.
 - A state file saved by today's version opens with every message, its channels as groups.

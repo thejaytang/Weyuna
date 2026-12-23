@@ -10,7 +10,7 @@ import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
 import { Store, HttpError } from './src/store.js';
 import { speakChinese, threeWay } from './src/demo.js';
 import { INLINE, MAX_FILE } from './src/files.js';
-import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, history, manageAgent, moveInbox, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
+import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
 import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -272,6 +272,7 @@ async function answer(rows, path, given, afterBody) {
     const body = limit ? await readJson(request, limit) : null;
     if (limit) afterBody?.();
     const result = await work({ ...given, ...parts, body });
+    if (given.a) gave(given.store, given.a, result);
     if (status === 204) response.writeHead(204, { 'cache-control': 'no-store' }).end();
     else if (status) sendJson(response, typeof status === 'function' ? status(result) : status, result ?? { ok: true });
     return true;
@@ -280,11 +281,14 @@ async function answer(rows, path, given, afterBody) {
 }
 
 const AGENT_ROUTES = routes([
-  ['GET', '/sync', null, 0, async ({ store, request, response, url }) => {
+  ['GET', '/sync', null, 0, async ({ store, a, request, response, url }) => {
     const controller = new AbortController();
     response.once('close', () => controller.abort());
     const batch = await sync(store, request.headers.authorization, url.searchParams, controller.signal);
-    if (!response.destroyed) sendJson(response, 200, batch);
+    if (response.destroyed) return;
+    sendJson(response, 200, batch);
+    // A program on duty only watches for what should start the agent, which then reads for itself.
+    if (!url.searchParams.has('duty')) gave(store, a, batch);
   }],
   ['POST', '/inbox', 200, 256, ({ store, a, body }) => moveInbox(store, a, body)],
   ['POST', '/direct', 200, 4096, ({ store, a, body }) => openDirect(store, a, body)],

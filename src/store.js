@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, dueOf, isHome, joined, mayRead, negotiationOf, noOneBack, outcomesFor, ownerOf, ownersOf, recordChange, requestJoin, handedOn, sentBack, takesPart, tierOf, tokenEnded, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, dueOf, isHome, joined, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, recordChange, requestJoin, handedOn, sentBack, takesPart, tierOf, tokenEnded, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -77,7 +77,7 @@ function assertText(value, field, maxLength) {
   return text;
 }
 
-// Each person's read position is the highest message seq they have seen. Agents never have one.
+// Each person's read position is the highest message seq they have seen. Agents have runs instead (gave in agents.js).
 function seedReads(state) {
   for (const c of state.conversations) {
     if (c.reads) continue;
@@ -445,10 +445,13 @@ export class Store {
   humanConversation(c, uid = this.viewer) {
     // The marks of one person, whom an old state calls the current user, are kept on the chat itself (chatPrefs). They come off
     // before the rest is shared: their value is replaced below, but where they stand in it would still tell when they appeared.
-    const { preferences, negotiations, outcomes, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, asked: _asked, reads: _reads, ...shared } = c;
+    const { preferences, negotiations, outcomes, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, asked: _asked, reads: _reads, agentReads: _agentReads, ...shared } = c;
     const { pinned, muted, archived, unread, mentions = 0, news } = this.chatPrefs(c, uid);
     // Who shares no receipts, or everyone when this person shares none, has no entry: 0 is someone who has read nothing.
-    const reads = Object.fromEntries(c.memberIds.filter((id) => id === uid || (this.sharesReads(id) && this.sharesReads(uid))).map((id) => [id, c.reads?.[id] ?? 0]));
+    // An agent goes by its owner's choice.
+    const shares = (id) => id === uid || (this.sharesReads(id) && this.sharesReads(uid));
+    const reads = Object.fromEntries(c.memberIds.filter(shares).map((id) => [id, c.reads?.[id] ?? 0]));
+    const agentReads = Object.fromEntries(this.state.agents.filter((a) => c.agentReads?.[a.uid] && accessible(c, a) && shares(a.ownerUid)).map((a) => [a.uid, c.agentReads[a.uid]]));
     // Whoever stepped out of a talk sees no more of it, so their own view names the requests concerned: the app then offers
     // them no second hand-off, on any device. Nobody else's view carries it.
     const left = this.leftRequests(c, uid);
@@ -460,7 +463,7 @@ export class Store {
     // heldFor: the owners an open talk waits for, while something their agent wrote is held for their approval.
     const waits = (n) => { const heldFor = awaited(this.state, n); return heldFor.length ? { ...n, heldFor } : n; };
     return { ...shared, negotiations: (negotiations || []).filter((n) => takesPart(this.state, n, uid)).map(waits), outcomes: outcomesFor(this.state, c, uid),
-      ...(left.length && { leftRequests: left }), ...(missed.length && { missed }), reads, pinned, muted, archived, unread, mentions, ...(news && { news }) };
+      ...(left.length && { leftRequests: left }), ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(news && { news }) };
   }
 
   // Built to be serialised at once: it shares objects with the state, so a caller that keeps or changes what it gets copies
@@ -1303,7 +1306,7 @@ export class Store {
 
   // A goal: I wake one of my agents and say what it should get done, about a message here or none. Only that agent and I read it.
   // What it can do alone it answers in private. On what a person wrote it may also ask them in the chat (`with`), whether or not
-  // they have an agent; with an agent that wrote the message it talks, since that one's owner put it to work on this.
+  // they have an agent; with an agent that wrote the message it talks, at once if that one's owner put it to work on this.
   async giveGoal(id, input) {
     const c = this.getConversation(id), s = this.state, me = this.viewer, a = s.agents.find((v) => v.uid === input.agentUid && v.ownerUid === me);
     if (!a || !accessible(c, a)) throw new HttpError(400, 'Choose one of your agents that is open in this chat');
@@ -1319,7 +1322,7 @@ export class Store {
         (theirs && (keptAway(s, me, theirs, c) || this.liveTalkOn(c, topic, me)))) return this.askAgent(c, a, goal, text);
     if (!theirs) return this.askAgent(c, a, { ...goal, with: by, deadline: new Date(Date.now() + 24 * HOUR).toISOString() }, text);
     let made;
-    await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: [me, by] },
+    await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: onOwnersWord(s, topic, theirs) ? [me, by] : [me] },
       (change, n) => { made = change('message.created', () => this.request(c, a, { ...goal, negotiationId: n.id }, text)); });
     return clone(made);
   }
@@ -1331,11 +1334,10 @@ export class Store {
     if (!a || !accessible(c, a)) throw new HttpError(400, 'Choose one of your agents that is open in this chat');
     if (!ASSIST_KINDS.includes(input.kind)) throw new HttpError(400, 'kind must be catchup, explain, translate, draft or ask');
     const assist = { kind: input.kind };
-    // ask: a question in the owner's own words; voice means the answer will be read aloud, so it should be short and speakable.
+    // ask: a question in the owner's own words.
     const question = input.kind === 'ask' && typeof input.text === 'string' ? input.text.trim() : '';
     if (input.kind === 'ask') {
       if (!question || question.length > 500) throw new HttpError(400, 'text (1-500) is required');
-      if (input.voice === true) assist.voice = true;
     } else if (input.kind === 'catchup') {
       assist.since = input.since ?? Math.max(0, (c.lastSeq || 0) - 50);
       if (!Number.isSafeInteger(assist.since) || assist.since < 0 || assist.since > (c.lastSeq || 0)) throw new HttpError(400, 'Invalid since');

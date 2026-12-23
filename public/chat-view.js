@@ -72,6 +72,10 @@ export function mentionsIn(text, who) {
   return { text: words, mentions: [...mentions] };
 }
 
+// The agents that have read a message, in a chat as the snapshot gives it: what each was given there is kept as runs of message numbers.
+export const agentsWhoRead = (chat, m) => Object.entries(chat.agentReads ?? {})
+  .filter(([uid, runs]) => uid !== m.senderId && runs.some(([from, to]) => from <= m.seq && m.seq <= to)).map(([uid]) => uid);
+
 export function speakerView(sender, viewer, owner, delivery) {
   const agent = sender?.type === 'agent';
   const mine = agent ? sender.ownerUid === viewer : sender?.id === viewer;

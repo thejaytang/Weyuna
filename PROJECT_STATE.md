@@ -49,7 +49,6 @@ Decided on 2026-12-23:
 Open:
 
 1. **May the server wake a closed phone** with an empty call through Google, Apple, Mozilla or Microsoft? Recommended: yes.
-2. **Voice mode** goes? Recommended: yes. The owner chose it on 10 December.
 
 The plan settles the other open points: calling off what was agreed, a reminder and **Add to calendar**, leaving a group. Their [drafts](./PROJECT-SUPPORT/DRAFTS/README.md) go in with the step they belong to.
 
