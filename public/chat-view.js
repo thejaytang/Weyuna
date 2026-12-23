@@ -100,9 +100,12 @@ const ASKS_ZH = /吗|[么呢]\s*[！!~～。]*\s*$|(?:谁|哪|几[点号个张�
 const ASKS_EN = /(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:who|whose|which|where|any(?:one|body)|what(?:'s|\s+(?:time|day|do|does|is|are|about|if))|how(?:'s|\s+(?:many|much|about|long|do|does|is|are))|when\s+(?:do|does|is|are|can|shall|should|will)|(?:can|could|shall|should|will|would|are|do|did)\s+(?:you|we|any|every)\w*|let me know)\b/i;
 export const asksSomething = (text) => /[\p{L}\p{N}]/u.test(text) && [/[?？]/, ASKS_ZH, ASKS_EN].some((words) => words.test(text.replaceAll('’', "'")));
 
-// Who of these has written nothing in the chat since this line, neither themselves nor through an agent. `said`: what everyone there reads.
+// Who of these has answered nothing in the chat since this line, neither themselves nor through an agent. `said`: what everyone there reads.
+// A laugh or a face alone is no answer: the one who laughed is asked again. shortcut: a 👍 to a yes-or-no question is taken for a face too.
+const LAUGHS = /[哈嘿嘻呵]+|\b(?:a?(?:ha+)+h?|(?:he){2,}h?|h{2,}|lo+l|lmf?ao|233+)\b/giu;
+const answers = (m) => m.attachment || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, ''));
 export const silentSince = (said, id, uids) => {
-  const since = new Set(said.slice(said.findIndex((m) => m.id === id) + 1).map((m) => m.senderId.split('/')[0]));
+  const since = new Set(said.slice(said.findIndex((m) => m.id === id) + 1).filter(answers).map((m) => m.senderId.split('/')[0]));
   return uids.filter((uid) => !since.has(uid));
 };
 

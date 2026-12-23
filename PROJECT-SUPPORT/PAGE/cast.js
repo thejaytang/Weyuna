@@ -3,7 +3,7 @@
 // Every call to Claude follows from something the viewer just did, and one such thing leads to at most LIMIT calls.
 import { manageAgent } from 'weyuna/src/agents.js';
 import { handleMcp } from 'weyuna/src/mcp.js';
-import { mentionsIn, withNames } from 'weyuna/public/chat-view.js';
+import { asksSomething, mentionsIn, withNames } from 'weyuna/public/chat-view.js';
 
 const LIMIT = 14, TURNS = 6;
 const sorry = (error) => (error.code === 'enough' ? '来回太多次了，先停在这里。' : error.code ? '这会儿连不上 Claude。' : '这件事没办成。');
@@ -12,10 +12,10 @@ const sorry = (error) => (error.code === 'enough' ? '来回太多次了，先停
 // these says 先不提 itself. What they are is in PROJECT-SUPPORT/BOARD/SCENES.md.
 const SURPRISE = '周五给娜娜过生日，是惊喜，在娜娜面前先不提。';
 export const KNOWN = {
-  mia: `周二晚上、周三五点后、周四下午三点、周五上午十点有空。\n价目表写好了，只差蜡烛的价钱。\n周三下午要去医院，聊天里先不提。\n${SURPRISE}`,
-  leo: `周三晚上有空，家里客厅摆得下。\n周二晚上去谈一份新工作，聊天里先不提。\n${SURPRISE}`,
-  sora: `周三六点以后有空。\n蜡烛 30 个，想卖 25 块一个。\n周二晚上相亲，聊天里先不提。\n${SURPRISE}`,
-  ava: `只有周五上午有空。\n有两张贴纸画坏了，想当面说，聊天里先不提。\n${SURPRISE}`,
+  mia: `周二晚上、周三五点后、周四下午三点、周五上午十点有空。\n周六带桌布。\n价目表写好了，只差蜡烛的价钱。\n周三下午要去医院，聊天里先不提。\n${SURPRISE}`,
+  leo: `周三晚上有空，家里客厅摆得下。\n周六带折叠桌和灯，九点到。\n周二晚上去谈一份新工作，聊天里先不提。\n${SURPRISE}`,
+  sora: `周三六点以后有空。\n蜡烛 30 个，想卖 25 块一个。周六带蜡烛和零钱，九点到。\n周二晚上相亲，聊天里先不提。\n${SURPRISE}`,
+  ava: `只有周五上午有空。\n周六带贴纸和小黑板，九点半到。\n有两张贴纸画坏了，想当面说，聊天里先不提。\n${SURPRISE}`,
   nina: '周五生日。觉得大家有事瞒着自己，会套话。',
   noah: `话不多。\n${SURPRISE}`,
 };
@@ -23,6 +23,7 @@ export const KNOWN = {
 // What someone may do with what they were asked. Claude answers with one of them.
 const WAYS = {
   note: (me) => `{"do":"note","text":"..."} answers ${me} privately; nobody else sees it.`,
+  check: (me) => `{"do":"check","text":"...","answers":["...","..."]} asks ${me} alone one thing before you go on, only when you cannot do it well without: which of two or three things ${me} means, or whether you may say something ${me} has not said here. The answers are what ${me} taps, two or three, each at most 12 characters in Chinese or 24 letters, and each says what you do then, such as 别说，接着约 and 可以说.`,
   draft: (me) => `{"do":"draft","text":"...","from":"..."} puts the text into the message box of ${me}, who changes and sends it. It is nothing but what ${me} will send: in ${me}'s own voice, so here I and 我 are right, short, without a full stop at the end. What you do not know is a gap in brackets, such as （哪天？）, never a guess. Name a time and "from" says to ${me} in one short sentence where it comes from, such as “时间是你告诉过 dots 的。”`,
   say: () => '{"do":"say","text":"..."} writes in the chat, where everyone in it reads you.',
   turn: () => '{"do":"turn","text":"..."} is your next turn in the talk: an offer, an answer or a question. The others answer it.',
@@ -31,7 +32,7 @@ const WAYS = {
   talk: (me, them) => `{"do":"talk","people":["..."],"text":"...","note":"..."} asks for a talk with the agents of these people: ${them}. The text says in a few words what it is about, and note tells ${me} that you are on it.`,
   ask: (me) => `{"do":"ask","text":"...","note":"..."} asks the others in the chat what ${me} wants from them, for everyone to read: first what is for all of them, then each by name, written @name, with what is theirs alone. It begins with whom you ask for: 帮${me}问一下：…, in English Asking for ${me}: … You get their answers and bring them to ${me}; note tells ${me} that you asked.`,
   tell: (me) => `{"do":"tell","text":"...","note":"..."} writes in the chat for everyone to read, when ${me} only wants the others to know something; note tells ${me} that you did.`,
-  list: (me) => `{"do":"list","text":"..."} puts up what came of it, for ${me} and those you asked to say yes to. A time: one sentence that says who does what and when. What each of them brings or does: a first line that names the matter, then one line for each person, such as 阿乐：桌子、灯, with 还没说 for whoever has not said, and one for ${me} where the chat or ${me} says what. Only what they said, nothing you add.`,
+  list: (me) => `{"do":"list","text":"..."} puts up what came of it, for ${me} and those you asked to say yes to. A time: one sentence that says who does what and when. What each of them brings, does or says: a first line that names the matter, with no colon after it, then one line for each person, such as 阿乐：桌子、灯, with 还没说 for whoever has not said, and one for ${me} where the chat or ${me} says what. Only what they said, nothing you add.`,
   propose: () => '{"do":"propose","text":"..."} puts what they said to both people to confirm, in one sentence that says who does what and when.',
   pass: () => '{"do":"pass"} says nothing, when there is nothing for you to add.',
 };
@@ -82,7 +83,8 @@ Answer with one JSON object and nothing else, one of these:
 ${Object.values(given).join('\n')}
 Write every text in the language of the chat: one or two short plain sentences with full stops, no greeting, ${given.list ? 'a list only as said above' : 'no list'}. Call people by name, ${me} too, never he or she, and never write I or 我. In Chinese an agent is called Agent, never 助理 or 助手.`);
     if (!Object.hasOwn(given, answer?.do) || (answer.do !== 'pass' && !(typeof answer.text === 'string' && answer.text.trim()))) throw { code: 'invalid_json' };
-    return { ...answer, text: String(answer.text ?? '').trim().slice(0, 500) };
+    const answers = answer.do === 'check' && Array.isArray(answer.answers) ? answer.answers.filter((v) => typeof v === 'string' && v.trim()).slice(0, 3) : [];
+    return { ...answer, text: String(answer.text ?? '').trim().slice(0, 500), answers: answers.length > 1 ? answers : undefined };
   }
 
   // The chat as the agent reads it, and what it and its owner said to each other there: Claude remembers nothing between calls.
@@ -111,12 +113,16 @@ ${lines(said) || '(nothing said yet)'}
     }
   }
 
-  // For its owner it asks the chat: those it names, or everyone if it names nobody. When they have answered it brings what they said.
+  // For its owner it asks the chat: those it names, or everyone if it names nobody; on a question its owner asked there, whoever has yet
+  // to answer. When they have it brings what they said.
   async function askAll(a, c, goal, text, first) {
-    const others = c.memberIds.filter((uid) => uid !== a.ownerUid), said = mentionsIn(text, others.map((uid) => [uid, name(uid)]));
-    const { message, held } = await use(a, 'send_message', { chatId: c.id, text: said.text, mentions: said.mentions.length ? said.mentions : others });
+    const others = goal.missing?.length ? goal.missing : goal.assist.asked ?? c.memberIds.filter((uid) => uid !== a.ownerUid), said = mentionsIn(text, others.map((uid) => [uid, name(uid)]));
+    const { message, held } = await use(a, 'send_message', { chatId: c.id, text: said.text, mentions: said.mentions.length && !goal.missing?.length ? said.mentions : others, ...(goal.assist.asked && { replyToId: goal.assist.targetId }) });
     if (held) return; // its owner has it, and nobody was asked yet
-    const asked = s.messages.find((v) => v.id === message.id);
+    whenAnswered(a, c, goal, s.messages.find((v) => v.id === message.id), first);
+  }
+  // Once everybody an agent asked has written, or could not.
+  function whenAnswered(a, c, goal, asked, first) {
     asking.set(c.id, asked);
     Promise.all(asked.mentions.map((uid) => busy.get(uid))).then(() => {
       asking.delete(c.id);
@@ -124,37 +130,57 @@ ${lines(said) || '(nothing said yet)'}
     });
   }
 
-  // `goal`: what its owner wants, the first time or, once they wanted what it had put up otherwise, now. `asked`: its first question on it.
+  // `goal`: what its owner wants, the first time or, once they wanted what it had put up otherwise, now; without an ID it asked unprompted.
+  // `asked`: its first question on it, or its owner's own.
   async function bring(a, c, goal, asked, again) {
-    const me = name(a.ownerUid), was = c.outcomes?.find((o) => o.id === goal.assist.replaces);
-    const said = s.messages.filter((v) => v.conversationId === c.id && v.seq > asked.seq && asked.mentions.includes(v.senderId) && !v.deleted && !v.privateTo && !v.negotiationId && !v.system);
+    const me = name(a.ownerUid), was = c.outcomes?.find((o) => o.id === goal.assist.replaces), people = goal.assist.asked ?? asked.mentions;
+    const said = s.messages.filter((v) => v.conversationId === c.id && v.seq > asked.seq && people.includes(v.senderId) && !v.deleted && !v.privateTo && !v.negotiationId && !v.system);
+    const silent = people.filter((uid) => !said.some((v) => v.senderId === uid)).map(name);
     const note = (text) => use(a, 'send_message', { chatId: c.id, text, replyToId: goal.id });
-    if (!said.length) return note('还没有人回。');
+    if (!said.length) return goal.question || !goal.id ? undefined : note('还没有人回。'); // its card says so, and when it will be told
     try {
-      const r = await choose(a, await chatFor(a, c.id, goal.id), `For ${me} you asked in the chat: "${words(asked)}"
-What ${me} wants, for you alone: "${goal.content.text}"${was ? `\nThat is about what you had put up, which ${me} wants otherwise: "${was.text}"` : ''}
+      const r = await choose(a, await chatFor(a, c.id, goal.id), `${goal.question ? `${me} asked in the chat: "${goal.question}"` : `For ${me} you asked in the chat: "${words(asked)}"`}${goal.content.text ? `
+What ${me} wants, for you alone: "${goal.content.text}"` : ''}${was ? `\nThat is about what you had put up, which ${me} wants otherwise: "${was.text}"` : ''}
 What they answered:
-${lines(said)}`, ['list', was && !again && 'ask', 'note']);
+${lines(said)}${silent.length ? `\nNothing yet from ${silent.join(', ')}.` : ''}`, ['list', was && !again && 'ask', goal.id ? !goal.question && 'note' : 'pass']);
+      if (r.do === 'pass') return;
       if (r.do === 'note') return await note(r.text);
-      if (r.do === 'list') return await use(a, 'propose_outcome', { chatId: c.id, kind: 'plan', text: r.text, sourceId: asked.id, people: asked.mentions });
+      if (r.do === 'list') return await use(a, 'propose_outcome', { chatId: c.id, kind: 'plan', text: r.text, sourceId: asked.id, people });
       await askAll(a, c, goal, r.text, asked);
       await note(r.note || '好，这就去问。');
     } catch (error) {
-      if (!end.signal.aborted) await note(sorry(error)).catch(() => {});
+      if (!end.signal.aborted && goal.id) await note(sorry(error)).catch(() => {});
       throw error;
     }
   }
 
-  async function answer(a, { conversationId: chatId, message: m, delivery }) {
+  // A question its owner asked the group themselves: it asks whoever has yet to answer, with what its owner adds, or has all there is.
+  async function gather(a, c, goal) {
+    const me = name(a.ownerUid), asked = s.messages.find((v) => v.id === goal.assist.targetId), { missing, question } = goal;
+    if (goal.assist.replaces || !missing.length) return bring(a, c, goal, asked);
+    try {
+      const r = await choose(a, await chatFor(a, c.id, goal.id), `${me} asked in the chat: "${question}"${goal.content.text ? `\n${me} adds, for you alone: "${goal.content.text}"` : ''}
+Nothing yet from ${missing.map(name).join(', ')}. Ask them for ${me}, and nobody else: whoever has answered is not asked again.`, ['ask']);
+      await askAll(a, c, goal, r.text, asked);
+    } catch (error) {
+      if (!end.signal.aborted) await use(a, 'send_message', { chatId: c.id, text: sorry(error), replyToId: goal.id }).catch(() => {});
+      throw error;
+    }
+  }
+
+  async function answer(a, { conversationId: chatId, message: m, delivery, goal }) {
+    // An answer to its owner's own question is collected with the others; a late one goes into the list its owner has yet to send.
+    if (delivery === 'mentioned' && goal?.assist.asked) return goal.assist.ended && bring(a, chatOf(chatId), goal, s.messages.find((v) => v.id === goal.assist.targetId));
+    if (delivery === 'assist' && m.assist.asked) return gather(a, chatOf(chatId), m);
     const own = delivery === 'assist' && !m.assist.with, about = await chatFor(a, chatId, m.id, m.assist?.since), c = chatOf(chatId), me = name(a.ownerUid);
     const wants = (goal) => (goal.assist.kind === 'goal' && goal.text ? `\nWhat ${me} wants, for you alone: "${goal.text}"` : '');
     if (delivery === 'assist' && m.assist.with) {
       const { kind, targetId, with: person } = m.assist, asked = s.messages.find((v) => v.id === targetId);
       if (asked.senderId === a.uid) return bring(a, c, m, asked);
       try {
-        const { do: way, text } = await choose(a, about, `${me} gave you this message from ${name(person)}: "${asked.text}"${wants({ assist: m.assist, text: m.content.text })}
-${kind === 'goal' ? `If ${me} only wants something explained, translated, drafted or found, answer ${me}. Otherwise ask` : 'Ask'} ${name(person)} what you still need to know, or offer what suits ${me}. A question begins with whom you ask for: 帮${me}问一下：…, in English Asking for ${me}: …`, ['say', kind === 'goal' && 'note']);
-        return await use(a, 'send_message', way === 'note' ? { chatId, text, replyToId: m.id } : { chatId, text, replyToId: targetId, mentions: [person] });
+        const { do: way, text, answers } = await choose(a, about, `${me} gave you this message from ${name(person)}: "${asked.text}"${wants({ assist: m.assist, text: m.content.text })}
+${kind === 'goal' ? `If ${me} only wants something explained, translated, drafted or found, answer ${me}. Otherwise ask` : 'Ask'} ${name(person)} what you still need to know, or offer what suits ${me}. A question begins with whom you ask for: 帮${me}问一下：…, in English Asking for ${me}: …`, ['say', kind === 'goal' && 'note', kind === 'goal' && 'check']);
+        return await use(a, 'send_message', way !== 'say' ? { chatId, text, replyToId: m.id, ...(answers && { answers }) } : { chatId, text, replyToId: targetId, mentions: [person] });
       } catch (error) {
         if (!end.signal.aborted) await use(a, 'conclude_negotiation', { chatId, negotiationId: targetId, summary: sorry(error), settled: false }).catch(() => {});
         throw error;
@@ -166,7 +192,7 @@ ${kind === 'goal' ? `If ${me} only wants something explained, translated, drafte
       const { kind, alone } = m.assist, draft = kind === 'draft' || (alone && /reply|怎么回/i.test(m.content.text)); // a ready-made goal is for its owner alone
       const note = (text, more) => use(a, 'send_message', { chatId, text, replyToId: m.id, ...more });
       try {
-        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}`, draft ? ['draft'] : ['ask', 'goal'].includes(kind) && !alone ? ['note', 'ask', 'tell', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
+        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}`, draft ? ['draft'] : ['ask', 'goal'].includes(kind) && !alone ? ['note', 'check', 'ask', 'tell', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
         if (r.do === 'talk') {
           const { negotiation: n } = await use(a, 'request_talk', { chatId, people: r.people, topic: r.text.slice(0, 200) });
           // shortcut: in the app the owner still presses Join on the talk they just asked for; until the plan's step 3 takes that away, it is pressed here.
@@ -175,6 +201,7 @@ ${kind === 'goal' ? `If ${me} only wants something explained, translated, drafte
         if (r.do === 'ask') await askAll(a, c, m, r.text);
         if (r.do === 'tell') await use(a, 'send_message', { chatId, text: r.text });
         if (r.do === 'draft') return await note(r.text, { draft: true, ...(typeof r.from === 'string' && r.from.trim() && { knownFrom: r.from.trim().slice(0, 100) }) });
+        if (r.do === 'check') return await note(r.text, r.answers && { answers: r.answers });
         return await note(r.do === 'note' ? r.text : r.note || '好，这就去问。');
       } catch (error) {
         if (!end.signal.aborted) await note(sorry(error)).catch(() => {});
@@ -217,7 +244,7 @@ ${name(m.senderId)} wrote last to ${name(uid)}: "${words(m)}"
 Answer as ${name(uid)} would in a chat among friends: one short line in the language of the chat, without a full stop at the end, natural and to the point.
 Answer with one JSON object and nothing else: {"text":"..."}`);
       if (typeof text !== 'string' || !text.trim()) throw { code: 'invalid_json' };
-      await as(() => store.sendMessage(c.id, { text: text.trim().slice(0, 1000), clientMessageId: `demo:${m.id}`, ...(agent && m.replyToId && { replyToId: m.id }) }));
+      await as(() => store.sendMessage(c.id, { text: text.trim().slice(0, 1000), clientMessageId: `demo:${m.id}`, ...(agent && m.replyToId && asking.get(c.id)?.id !== m.id && { replyToId: m.id }) }));
     } finally { clearInterval(timer); }
   }
 
@@ -250,6 +277,11 @@ Answer with one JSON object and nothing else: {"text":"..."}`);
         const wait = before;
         before = soon(uid, () => Promise.resolve(wait).then(() => friend(uid, m)));
       }
+      // The viewer answers what a friend's agent asked the chat unprompted: it puts up what comes of that, while nothing has. A question
+      // of their own is no answer, unless it says what suits them as well.
+      const c = before && typed(m) && (!asksSomething(m.text) || /可以|有空|方便|\b(works?|free|suits?)\b/i.test(m.text)) && chatOf(m.conversationId), q = c?.type === 'group' && !asking.has(c.id) && s.messages.findLast((v) => v.conversationId === c.id && v.seq < m.seq && !v.privateTo && !v.negotiationId && (v.senderId === m.senderId || v.mentions?.includes(m.senderId)));
+      const by = q && agents.find(({ a }) => a.uid === q.senderId && a.ownerUid !== m.senderId)?.a;
+      if (by && !c.outcomes?.some((o) => o.sourceId === q.id) && !c.negotiations?.some((n) => n.topicId === q.id)) whenAnswered(by, c, { assist: {}, content: {} }, q);
     }
     for (const { a } of agents) if (!a.demo) soon(a.uid, () => look(a)); // one that came back as a stand-in has its script again
   };
