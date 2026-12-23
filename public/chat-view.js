@@ -9,27 +9,16 @@ export function agoText(iso, now = Date.now()) {
   return n < 1 ? t('just now') : new Intl.RelativeTimeFormat(language).format(-n, unit).replace(/^\d+(?=\p{Script=Han})/u, '$& ');
 }
 
-// Only open accounts in this room are candidates, even when searching for an exact UID. People first, then agents: whoever
-// picks a person mentions them, and a name brings up that person's agents with them.
-// `offline`: my agents nothing is connected to.
-export function mentionChoices(chat, users, viewer, query, offline = []) {
-  const q = query.toLowerCase(), members = new Set(chat.memberIds), rows = [];
-  for (const u of users) {
-    if (!members.has(u.id)) continue;
-    const self = u.id === viewer, keys = [u.name, u.username, u.id].map((s) => s.toLowerCase()), match = keys.some((s) => s.includes(q));
-    if (match && !self) {
-      rows.push({ uid: u.id, label: u.name, note: `@${u.id}`,
-        rank: keys.includes(q) ? 0 : keys.some((s) => s.startsWith(q)) ? 1 : 2 });
-    }
-    for (const uid of chat.openAgents || []) {
-      const [owner, short] = uid.split('/');
-      if (owner !== u.id || !(match || (q.includes('/') ? uid.startsWith(q) : short.includes(q)))) continue;
-      rows.push({ uid, label: self ? short : t("{owner}'s {name}", { owner: firstName(u.name), name: short }),
-        note: [`@${uid}`, self && t('Your agent'), self && offline.includes(uid) && t('not connected')].filter(Boolean).join(' · '), rank: short === q || uid === q ? 0 : 3 });
-    }
-  }
-  rows.sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, language));
-  return { rows: rows.slice(0, 6), total: rows.length };
+// Whom the @ list offers: the people of this chat, by name (the username only tells two of the same name apart), and my own agents, which
+// it never leaves out. Nobody calls another one's agent.
+export function mentionChoices(chat, users, viewer, query, mine = []) {
+  const q = query.toLowerCase(), people = users.filter((u) => u.id !== viewer && chat.memberIds.includes(u.id));
+  const row = (uid, label, note, keys, other) => ({ uid, label, note, rank: keys.includes(q) ? 0 : keys.some((s) => s.startsWith(q)) ? 1 + other : keys.some((s) => s.includes(q)) ? 2 + other : null });
+  const own = mine.map((uid) => row(uid, uid.split('/')[1], t('Your agent'), [uid.split('/')[1], uid], 2)).filter((r) => r.rank !== null);
+  const all = [...people.map((u) => row(u.id, u.name, people.some((v) => v !== u && v.name === u.name) ? `@${u.username}` : '', [u.name, u.username, u.id].map((s) => s.toLowerCase()), 0))
+    .filter((r) => r.rank !== null), ...own].sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, language));
+  const shown = [...own, ...all.filter((r) => !own.includes(r))].slice(0, 6);
+  return { rows: all.filter((r) => shown.includes(r)), total: all.length };
 }
 
 // A web address goes to the first space, or to punctuation as Chinese writes it, which follows without one. An @ in one mentions nobody, nor
@@ -76,6 +65,25 @@ export function mentionsIn(text, who) {
     return `@${uid}${(uid.includes('/') ? /^[\w@-]/ : /^[\w@]|^\/[\w-]/).test(text.slice(at + all.length)) ? ' ' : ''}`;
   });
   return { text: words, mentions: [...mentions] };
+}
+
+// My own agent called by name in what I write: "@dots" wherever it stands, or "dots, …" at the start. The rest is then for it alone;
+// "dots 说周六可以" is said to friends.
+export function calledAgent(text, uids) {
+  for (const uid of uids) {
+    const name = uid.split('/')[1], call = [...text.matchAll(new RegExp(`${ADDRESS}|^\\s*${name}\\s*[,，:：]|${AT.slice(0, -1)}[@＠](?:${uid}|${name})${NAME_ENDS}[,，:：]?`, 'giu'))].find(([v]) => !/^http/i.test(v));
+    if (call) return { uid, words: [text.slice(0, call.index), text.slice(call.index + call[0].length)].map((v) => v.trim()).filter(Boolean).join(' ') };
+  }
+  return null;
+}
+
+// Whether I made `now` out of `was`: it holds it, or still begins and ends with most of it. Wiped and written anew, it does neither.
+export function madeFrom(was, now) {
+  was = was.trim();
+  let start = 0, end = 0;
+  while (start < was.length && was[start] === now[start]) start++;
+  while (end < was.length - start && was.at(-1 - end) === now.at(-1 - end)) end++;
+  return now.includes(was) || start + end >= was.length / 2;
 }
 
 // The agents that have read a message, in a chat as the snapshot gives it: what each was given there is kept as runs of message numbers.

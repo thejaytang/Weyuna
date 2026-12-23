@@ -556,8 +556,8 @@ test('private assist: requests and notes reach only the owner and the agent aske
 
   // A draft is a note; the person sends it in their own name. Dismissing a note also removes its request.
   const draftRequest = (await (await assist(mia, { agentUid: 'mia/dots', kind: 'draft', targetId: question.id })).json()).message;
-  const draft = (await (await dots(`${path}/messages`, 'POST', { text: 'Friday works.', replyToId: draftRequest.id, clientMessageId: 'd1' })).json()).message;
-  assert.equal(draft.private, true);
+  const draft = (await (await dots(`${path}/messages`, 'POST', { text: 'Friday works.', replyToId: draftRequest.id, clientMessageId: 'd1', draft: true, knownFrom: 'Friday is free in your calendar.' })).json()).message;
+  assert.deepEqual([draft.private, draft.draft, draft.knownFrom], [true, true, 'Friday is free in your calendar.']);
   const sent = (await (await mia(`${path}/messages`, 'POST', { text: draft.content.text, replyToId: question.id })).json()).message;
   assert.equal(sent.senderId, 'mia');
   assert.equal((await mia(`/messages/${draft.id}`, 'DELETE')).status, 200);

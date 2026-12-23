@@ -78,14 +78,15 @@ test('scene 1 in other words: they are passed on as they are, and become the res
 });
 
 test('scene 2: dots thinks of a sentence for Mia alone, she sends it as hers, and Ava takes one of its two times', async () => {
-  for (const [chinese, ask, words, reply, other, otherReply] of [
-    [false, 'Help me reply', 'yes! thursday at three or friday at ten, which is better for you', "Friday at ten. I'll bring them over", 'come by whenever you like', 'sure!'],
-    [true, '帮我想想怎么回', '好呀 周四下午三点或者周五上午十点 你哪个方便', '周五十点吧 我带过去', '你随时来', '行呀'],
+  for (const [chinese, ask, words, from, reply, other, otherReply] of [
+    [false, 'Help me reply', 'yes! thursday at three or friday at ten, which is better for you', 'The times are from your calendar.', "Friday at ten. I'll bring them over", 'come by whenever you like', 'sure!'],
+    [true, '帮我想想怎么回', '好呀 周四下午三点或者周五上午十点 你哪个方便', '时间是从你日历上看的。', '周五十点吧 我带过去', '你随时来', '行呀'],
   ]) {
     const { store, as, chat, said, until, goal, answer } = await demo({ chinese }), before = said('chat-ava').length;
     const draft = await answer(await goal('chat-ava', 'a5', ask, { alone: true }));
-    assert.deepEqual([draft.text, draft.senderId, said('chat-ava').length], [words, 'mia/dots', before]);
+    assert.deepEqual([draft.text, draft.draft, draft.knownFrom, draft.senderId, said('chat-ava').length], [words, true, from, 'mia/dots', before]);
     await as('mia', () => store.sendMessage('chat-ava', { text: draft.text }));
+    await as('mia', () => store.deleteMessage(draft.id)); // it was in her box, and is hers now: nothing of it stays
     await until('Ava to answer', () => said('chat-ava').length === before + 2);
     assert.deepEqual([said('chat-ava').slice(before), chat('chat-ava').outcomes ?? []], [[['mia', words], ['ava', reply]], []]);
     // Changed so that neither time is in it, she answers what is left.

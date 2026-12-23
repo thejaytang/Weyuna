@@ -647,7 +647,7 @@ test('what the demo had planned before a reset does not happen after it', async 
 
 test('a state file saved by an older version loads, and a request in it is handed off the same way', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-solo-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const dataFile = join(dir, 'state.json');
   await copyFile(new URL('./fixtures/state-before-numbering.json', import.meta.url), dataFile);
   const store = new Store({ dataFile, demoReplies: false });

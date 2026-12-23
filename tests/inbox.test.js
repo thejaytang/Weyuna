@@ -33,7 +33,7 @@ async function serve(t, store) {
 // memory until the next change is saved; after a restart the agent skips them again and never gets twice what it already had.
 test('check_inbox saves the state only when it returned events; after a restart nothing comes back twice', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-inbox-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const dataFile = join(dir, 'state.json');
   const store = new Store({ demoReplies: false, dataFile });
   const { human, inbox } = await serve(t, store);

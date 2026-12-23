@@ -174,7 +174,7 @@ test('a refresh token that comes back after it was replaced ends its connection,
 
 test('a renewal whose answer was lost gets the same answer again, a week and a restart later too, until the app has used it', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-renew-')), dataFile = join(dir, 'state.json'), origin = 'http://127.0.0.1';
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const start = async () => { const store = new Store({ demoReplies: false, dataFile }); await store.init(); return store; };
   let store = await start();
   const { client_id: clientId } = await register(store, { redirect_uris: ['http://127.0.0.1/cb'] }), { verifier, challenge } = pkce();

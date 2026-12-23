@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agoText, firstName, mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames } from '../public/chat-view.js';
+import { agoText, calledAgent, firstName, madeFrom, mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -11,9 +11,22 @@ test('names and UIDs that match a label of the interface are not translated', ()
     const agent = { id: 'you/dots', name: 'you/dots', ownerUid: 'you', type: 'agent' };
     const view = speakerView(agent, 'me', owner);
     assert.deepEqual([view.name, view.via], ['Settings', 'you/dots']);
-    const rows = mentionChoices({ memberIds: ['you'], openAgents: ['you/dots'] }, [owner], 'me', '').rows;
-    assert.deepEqual(rows.map(({ label, note }) => [label, note]), [['Settings', '@you'], ['Settings 的 dots', '@you/dots']]);
+    assert.deepEqual(mentionChoices({ memberIds: ['you'] }, [owner], 'me', '').rows.map((r) => r.label), ['Settings']);
   } finally { setLanguage('en'); }
+});
+
+test('what calls my own agent by name is said to it, what only speaks of it is not', () => {
+  const called = (text) => { const v = calledAgent(text, ['mia/dot', 'mia/dots']); return v && [v.uid.slice(4), v.words]; };
+  for (const text of ['@dots ask her', '@dots, ask her', '＠Dots，ask her', 'dots, ask her', 'Dots : ask her', '@mia/dots ask her']) assert.deepEqual(called(text), ['dots', 'ask her'], text);
+  assert.deepEqual([called('@dots帮我问问谁有桌子'), called('dots：帮我问问'), called('@dots')], [['dots', '帮我问问谁有桌子'], ['dots', '帮我问问'], ['dots', '']]);
+  for (const text of ['周六谁带桌子 @dots 帮我问下', '周六谁带桌子@dots，帮我问下']) assert.deepEqual(called(text), ['dots', '周六谁带桌子 帮我问下'], text); // wherever it stands
+  for (const text of ['dots 说周六可以', 'dots 刚说，周六可以', 'dots asks for Friday', '@dotsy hi', '@dots-2 hi', 'dotsy, hi', 'polka dots, please', '@ava ask dots', '@leo/dots hi', 'mia@dots.com', 'https://x.org/@dots/1'])
+    assert.equal(called(text), null, text);
+});
+
+test('what I had typed went with a goal I made of it, and stays for the chat when I wiped it and wrote another', () => {
+  for (const [was, now] of [['', 'ask her'], ['ask hre whether Friday suits', 'ask her whether Friday suits'], ['周六可以吗', '问问她周六可以吗，要几点'], ['Friday at ten ', 'tell her Friday at ten, please'], ['好', '好的，问她几点']]) assert.equal(madeFrom(was, now), true, now);
+  for (const [was, now] of [['I may be late, because', 'what does she mean'], ['我可能晚到，因为', '我该怎么回她'], ['Which day?', 'Help me reply']]) assert.equal(madeFrom(was, now), false, now);
 });
 
 test('someone whose name starts with an emoji is called by the word after it, in a sentence and in a mention', () => {
@@ -22,17 +35,13 @@ test('someone whose name starts with an emoji is called by the word after it, in
   assert.deepEqual(mentionsIn('@ava and @🌿 Ava', [['ava', '🌿 Ava']]).mentions, ['ava']);
 });
 
-test('the list of names puts the one meant first, and says what is worth knowing about each', () => {
-  const person = (id, name, more) => ({ id, name, username: id, online: true, ...more });
-  const users = [person('me', 'Zoe'), person('u1', 'Joanna'), person('u2', 'Anna B.'), person('ann', 'Ann'), person('u4', 'Bob', { online: false }), person('u5', 'Cy', { online: false, status: { text: 'On leave' } })];
-  const chat = { memberIds: users.map((u) => u.id), openAgents: ['me/anne', 'me/pip', 'u4/annex', 'u1/kit', 'u4/cy'] }, rows = (q, offline) => mentionChoices(chat, users, 'me', q, offline).rows;
-  assert.deepEqual(rows('ann').map((r) => r.uid), ['ann', 'u2', 'u1', 'me/anne', 'u4/annex', 'u1/kit']);
-  assert.deepEqual(rows('me/anne').map((r) => [r.uid, r.label, r.note]), [['me/anne', 'anne', '@me/anne · Your agent']]);
-  assert.deepEqual(rows('bob').map((r) => r.note), ['@u4', '@u4/annex', '@u4/cy']);
-  assert.deepEqual(rows('cy').map((r) => [r.uid, r.note]), [['u4/cy', '@u4/cy'], ['u5', '@u5']]);
-  assert.deepEqual(rows('pip', ['me/pip', 'u1/kit']).map((r) => r.note), ['@me/pip · Your agent · not connected']);
-  assert.deepEqual(rows('kit', ['me/pip', 'u1/kit']).map((r) => r.note), ['@u1/kit']); // whose it is not is not told
-  assert.deepEqual(mentionChoices({ memberIds: ['ann'] }, users, 'me', '').rows.map((r) => r.uid), ['ann']);
+test('the @ list has the people of the chat by name alone and my own agents, the one meant first, and no agent of anybody else', () => {
+  const person = (id, name) => ({ id, name, username: `${id}-name`, online: false });
+  const users = [person('me', 'Zoe'), person('u1', 'Joanna'), person('u2', 'Anna B.'), person('ann', 'Ann'), person('u4', 'Bob'), person('u5', 'Bob'), person('out', 'Annika')];
+  const chat = { memberIds: users.slice(0, 6).map((u) => u.id), openAgents: ['u4/annex', 'u1/kit'] }, rows = (q) => mentionChoices(chat, users, 'me', q, ['me/anne', 'me/pip']).rows.map((r) => [r.uid, r.label, r.note]);
+  assert.deepEqual(rows('ann'), [['ann', 'Ann', ''], ['u2', 'Anna B.', ''], ['u1', 'Joanna', ''], ['me/anne', 'anne', 'Your agent']]); // mine also when it does not read this chat
+  assert.deepEqual([rows('me/anne'), rows('kit'), rows('annex')], [[['me/anne', 'anne', 'Your agent']], [], []]);
+  assert.deepEqual(rows('bob').map((r) => r[2]), ['@u4-name', '@u5-name']); // only this tells the two apart
 });
 
 test('how long ago my agent looked in is said in the largest unit that fits, and in Chinese with a space after the number', () => {
@@ -52,25 +61,11 @@ test('a message is always a person\'s, and says which of their agents wrote it, 
   assert.equal(speakerView(undefined, 'me').name, 'Unknown');
 });
 
-test('100 people with 300 open accounts: bounded suggestions, people first, a name brings up its agents, and exact UID', () => {
-  const users = Array.from({ length: 101 }, (_, i) => ({ id: `u${i}`, name: `Member ${i}`, username: `member${i}`, online: i % 2 === 0 }));
-  const memberIds = users.slice(0, 100).map((u) => u.id);
-  const chat = { memberIds, openAgents: memberIds.flatMap((id) => ['dots', 'duvet', 'relay'].map((a) => `${id}/${a}`)) };
-  const search = (q) => mentionChoices(chat, users, 'u0', q);
-  assert.equal(search('').total, 99 + 300); // everyone but me, and every agent
-  assert.equal(search('').rows.length, 6);
-  assert.ok(search('').rows.every((r) => !r.uid.includes('/')));
-  assert.equal(search('dots').total, 100);
-  assert.equal(search('dots').rows.length, 6);
-  const inside = search('u99').rows;
-  // Offline people can be mentioned: they see it when they return, and their delegate may answer now.
-  assert.deepEqual(inside.map((r) => r.uid), ['u99', 'u99/dots', 'u99/duvet', 'u99/relay']);
-  assert.deepEqual(search('u99/').rows.map((r) => r.uid), ['u99/dots', 'u99/duvet', 'u99/relay']);
-  assert.equal(inside[0].note, '@u99');
-  assert.equal(search('u99/duv').rows[0].uid, 'u99/duvet');
-  assert.equal(search('u0/').rows.some((r) => r.uid === 'u0'), false);
-  assert.equal(search('u100').total, 0);
-  assert.equal(search('u99/private').total, 0);
+test('in a chat of 100 people the @ list stays short, has my own agent, and finds one by exact UID', () => {
+  const users = Array.from({ length: 101 }, (_, i) => ({ id: `u${i}`, name: `Member ${i}`, username: `member${i}` }));
+  const search = (q) => { const { rows, total } = mentionChoices({ memberIds: users.slice(0, 100).map((u) => u.id) }, users, 'u0', q, ['u0/dots']); return [rows.map((r) => r.uid), total]; };
+  assert.deepEqual([search('')[0].length, search('')[0].at(-1), search('')[1]], [6, 'u0/dots', 99 + 1]);
+  assert.deepEqual([search('u99'), search('u100')], [[['u99'], 1], [[], 0]]);
 });
 
 test('mention replacement covers one token at the caret and leaves adjacent text intact', () => {
