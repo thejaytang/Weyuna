@@ -1080,13 +1080,19 @@ export class Store {
         const { ended, outcomeId, ...open } = goal.assist;
         goal.assist = { ...open, deadline, replaces: o.id };
       }
-      return this.write(change, 'message.created', c, { text, mentions, replyToId: source ?? null, declines: o.id });
+      return this.write(change, 'message.created', c, { text, mentions, replyToId: source ?? null, ...(!n && { declines: o.id }) }); // of a talk's result only those in it know
     }
     change('message.created', () => this.request(c, a, { kind: 'goal', ...(source && { targetId: source }), replaces: o.id, deadline,
       ...(n ? { negotiationId: n.id } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) }) }, text, goal?.id));
     if (n) change('negotiation.changed', () => {
       for (const key of ['endedAt', 'concludedBy', 'outcomeId']) delete n[key];
-      Object.assign(n, { status: 'open', startedBy: me, askedBy: me, parties: n.parties.filter((uid) => o.required.includes(ownerOf(s, uid))), turns: 0, first: a.uid, summary: '', confirmedBy: [], deadline });
+      const agents = s.agents.filter((v) => n.parties.includes(v.uid) && o.required.includes(v.ownerUid));
+      // Of the others, whoever keeps another one's agent away since joins again by hand, as in a new talk.
+      const byHand = o.required.filter((uid) => agents.some((v) => v.ownerUid !== uid && keptAway(s, uid, v, c)));
+      Object.assign(n, { status: 'pending', startedBy: me, askedBy: me, parties: n.parties.filter((uid) => agents.some((v) => v.uid === uid)), approvedBy: o.required.filter((uid) => !byHand.includes(uid)), approveAt: {},
+        turns: 0, first: a.uid, summary: '', confirmedBy: [], deadline });
+      this.openIfApproved(n);
+      for (const uid of byHand) this.bump(c, uid);
       return { ...n, conversationId: c.id };
     });
   }

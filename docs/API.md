@@ -575,7 +575,7 @@ Others get `403`; an action that does not fit gets `409`, and so does everything
 
 **Otherwise.** What somebody wants instead stays in the same matter, and everyone is asked again:
 
-- **A talk's result:** the words are the next goal of their own agent, which alone reads them (`assist.replaces`, see [Goals](#goals)). The talk is `open` again among those still required, with no turns used and that agent first.
+- **A talk's result:** the words are the next goal of their own agent, which alone reads them (`assist.replaces`, see [Goals](#goals)). The talk is `open` again among those still required, with no turns used and that agent first. That takes everyone's agent as it was: once one of them was revoked or taken out of the chat, or this person and somebody else in the talk [keep an agent](#asking-for-the-person) of the other away, there is no `goesTo`, the talk stays ended, and the words are their message in the chat, which names no result. Whoever keeps the agent of a third person away joins again by hand.
 - **A result an agent proposed about a message:** its owner tells it the same way, before it went out or after. Anyone else's words are their message in the chat, a reply to the source with `declines` naming the outcome; it reaches that agent as `mentioned`, and its goal, which is open again, comes along.
 - **A result put up by hand:** the words are such a message in the chat, and it is for the people to go on.
 

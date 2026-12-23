@@ -37,9 +37,14 @@ export function mayDo(s, c, o, uid) {
     o.status === 'agreed' && o.kind === 'task' && (mine || o.assignee === uid) && 'done'].filter(Boolean);
 }
 // The agent that comes back with a new result once this person wants one otherwise: their own in the talk it came of, else the one that put it up.
+// A talk goes on only with everyone's agent as it was: none removed since, or taken out of the chat, or kept away from this person or by them.
+// Where there is none, their words are for the people.
 export function takesOn(s, c, o, uid) {
-  const parties = negotiationOf(c, o.negotiationId)?.parties, a = s.agents.find((v) => !v.revoked && (parties ? parties.includes(v.uid) && v.ownerUid === uid : v.uid === o.proposedBy));
-  return a && (parties || (accessible(c, a) && !keptAway(s, uid, a, c))) ? a : null;
+  const n = negotiationOf(c, o.negotiationId), agents = s.agents.filter((v) => (n ? n.parties.includes(v.uid) && o.required.includes(v.ownerUid) : v.uid === o.proposedBy));
+  const a = agents.find((v) => !n || v.ownerUid === uid), apart = (who, v) => who !== v.ownerUid && keptAway(s, who, v, c);
+  // One that was never in the chat has its owner's yes to the talk.
+  const out = (v) => v.revoked || (!accessible(c, v) && (!n || s.messages.some((m) => m.conversationId === c.id && m.system?.kind === 'left' && m.system.uid === v.uid && m.createdAt > n.at)));
+  return a && !agents.some((v) => out(v) || apart(uid, v)) && !(a.ownerUid === uid && o.required.some((who) => apart(who, a))) ? a : null;
 }
 // Only those who approve join a talk: their agents take turns. A party whose owner has not approved yet is only invited, and
 // someone who declines is no longer a party at all. Talks from before requests carry no approvals: everyone in them joined.
