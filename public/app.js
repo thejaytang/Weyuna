@@ -4459,7 +4459,7 @@ function bindStaticEvents() {
       if (view === 'me') navigateWorkspace(phoneLayout() ? '#me' : '#me/profile'); // beside the rows there is room for one of them
     });
   });
-  element('new-chat-button').addEventListener('click', ({ currentTarget }) => openPopover(currentTarget, [['new-group', 'New group', 'chat'], ['invite', 'Invite a friend', 'invite']]
+  element('new-chat-button').addEventListener('click', ({ currentTarget }) => !elements.menu.hidden ? closePopover() : openPopover(currentTarget, [['new-group', 'New group', 'chat'], ['invite', 'Invite a friend', 'invite']]
     .map(([action, words, sign]) => `<button class="menu-item" data-menu-action="${action}">${icon(sign)}${t(words)}</button>`).join('')));
   document.querySelector('[data-new-group]').addEventListener('click', openNewGroup);
   elements.conversationSearch.addEventListener('input', handleSearchInput);
@@ -5043,8 +5043,7 @@ function bindStaticEvents() {
     if (
       !elements.menu.hidden &&
       !elements.menu.contains(event.target) &&
-      !event.target.closest('#conversation-menu-button') &&
-      !event.target.closest('[data-message-action="more"], [data-goal-agent]')
+      !event.target.closest('#new-chat-button, [data-message-action="more"], [data-goal-agent]')
     ) {
       closePopover();
     }
