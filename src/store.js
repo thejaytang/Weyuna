@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, hearing, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, tokenEnded, turnIn, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, hearing, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, toRemind, tokenEnded, turnIn, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -1315,6 +1315,10 @@ export class Store {
           this.endUnsettled(change, c, n, 'expired', { senderId: n.parties.find((uid) => ownerOf(this.state, uid) === n.startedBy), expired: n.id, text: unsettled(n.startedBy) }, now);
         }
       }
+      for (const m of this.handOffsOf().filter((v) => toRemind(this.state, v, now))) change('message.updated', () => {
+        m.assist.calledAt = new Date(now).toISOString();
+        return m;
+      });
       // A request handed to an agent with a person comes back the same way.
       for (const m of this.handOffsOf().filter((v) => Date.parse(v.assist.deadline) <= now)) {
         const c = this.state.conversations.find((v) => v.id === m.conversationId), list = c.outcomes?.find((o) => o.id === m.assist.outcomeId);
@@ -1433,7 +1437,7 @@ export class Store {
       await this.saveUnsaved(); // as for a message (sendMessage)
       return clone(again);
     }
-    const { since, alone = first?.assist.alone, until } = input;
+    const { since, alone = first?.assist.alone, until, asksAt } = input;
     if (since != null && !(Number.isSafeInteger(since) && since >= 0 && since <= (c.lastSeq || 0))) throw new HttpError(400, 'Invalid since');
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
     if (until != null && !(typeof until === 'string' && Date.parse(until) > Date.now() && Date.parse(until) <= Date.now() + 7 * DAY)) throw new HttpError(400, 'until must be a time within the next seven days');
@@ -1445,13 +1449,16 @@ export class Store {
       return this.request(c, a, assist, text, before?.id);
     };
     const deadline = new Date(until ?? Date.now() + DAY).toISOString();
+    if (asksAt != null && !(typeof asksAt === 'string' && Date.parse(asksAt) < Date.parse(deadline))) throw new HttpError(400, 'asksAt must be a time before until, or null for never');
     // My own question to the group: it asks those I asked. What I add to it later, or answer it meanwhile, leaves the time I named as it is.
     const q = !alone && c.type !== 'direct' && topic?.senderId === me && !topic.call && !topic.system && questionOf(s, c, topic.id, me);
     if (q) return this.commit('message.created', () => {
       // Whatever this agent had on it before goes on as this one, with the list it has brought so far and until the time I named.
       const was = hearing(s, c, a).filter((m) => m.assist.targetId === topic.id), list = was.findLast((m) => m.assist.outcomeId)?.assist.outcomeId, runs = !until && was.find((m) => !m.assist.ended);
       for (const m of was) this.endHandOff(m, 'continued');
-      return ask({ ...goal, asked: q.asked, deadline: runs ? runs.assist.deadline : deadline, ...(list && { outcomeId: list }) });
+      // The hour at which it reminds whoever is missing. None that has come: it asks now, as a script does, whose clock is quick.
+      const hour = runs ? (runs.assist.calledAt ? null : runs.assist.asksAt) : asksAt && new Date(asksAt).toISOString(), waits = !a.demo && (hour === null || Date.parse(hour) > Date.now());
+      return ask({ ...goal, asked: q.asked, deadline: runs ? runs.assist.deadline : deadline, ...(waits && { asksAt: hour }), ...(list && { outcomeId: list }) });
     });
     // Nobody to ask when the answer is for me alone, about my own words or the chat's record, nor someone who left, or who wants me and not my agent;
     // nor a second talk where I am in one about this message or left it (see startNegotiation).
