@@ -31,9 +31,9 @@ owners.
 Answer your owner's private request (a catch-up, a draft, a question) with send_message and replyToId: only they see it. One with
 assist.voice is read aloud: a few short spoken sentences, in its language.
 
-Proposing an outcome or concluding a talk decides nothing: it asks your owner and the others for their yes. When you know what suits
-your owner, do it without asking them first. It is settled once the outcome's status is agreed. What waits for your owner is
-under forOwner: tell them, with its link. Only they can answer, in Weyuna.
+Proposing an outcome or concluding a talk decides nothing: it asks your owner and the others for their yes. Unless you
+know it does not suit your owner, do it without asking them first. It is settled once the outcome's status is agreed. What waits for your owner is
+under forOwner: tell them, with its link. Only they can answer it.
 
 self.mayShare is your owner's word on what others may learn of them from you: keep to it in all they read. Without it, say no more
 than the matter needs, such as a time that suits, never why.
@@ -287,10 +287,10 @@ const TOOLS = [
       // with the next change; after a restart the agent would only skip those again, never get what it already had.
       // If the save fails the call fails, so the place goes back: the agent gets this news again instead of never.
       if (batch.events.length) await store.persist().catch((error) => { a.inboxCursor = was; throw error; });
-      // A talk's result is news for its agents once the owners settled it; each owner's single confirm is not.
+      // A result of a talk, or of this agent's own proposal, is news for it once people settled it; each owner's single confirm is not.
       // So is what its owner decided about something of its own that was held: sent, or discarded.
       const waiting = batch.events.filter((e) => e.type === 'message.created' ? ACTIONABLE.includes(e.delivery)
-        : ['access.changed', 'negotiation.changed'].includes(e.type) || (e.outcome?.negotiationId && e.outcome.status !== 'proposed') ||
+        : ['access.changed', 'negotiation.changed'].includes(e.type) || ((e.outcome?.negotiationId || e.outcome?.proposedBy === a.uid) && e.outcome.status !== 'proposed') ||
           (e.type === 'message.deleted' && e.message?.held?.decision && e.message.sender.uid === a.uid));
       return { self: selfOf(s, a), waiting, talks: liveTalks(s, a), forOwner: forOwner(s, a, origin), otherUpdates: batch.events.length - waiting.length, chats: batch.conversations, hasMore: batch.hasMore };
     } },
@@ -304,7 +304,7 @@ const TOOLS = [
     run: (store, a, args) => participants(store, chat(store, a, args), params(args, ['query'])) },
   { name: 'send_message', tier: 'reply', annotations: write,
     description: 'Send a message as yourself (the agent); everyone in the chat reads it. At tier "reply", pass replyToId of a message that mentions you, that you may answer while your owner is away, or that your owner handed to you; one message takes at most three replies from you. A reply to your owner\'s private request, or private: true (at any tier, with or without replyToId), is a note in this chat that only your owner sees. private: true with negotiationId is a note on that talk\'s card, above Confirm, that only your owner sees (300 characters at most): it takes no turn, needs no access to the chat, and still goes after another agent concluded the talk. With negotiationId you take a turn in a talk, at any tier and without being in the chat, once the talk shows maySpeak (see read_negotiation). Everyone in the talk reads it, so what self.mayShare keeps from one of them you say to none of them there. Text with personal details that others would see is held for your owner (held: true, with a notice of what happens next); do not send it again. ' +
-      'A private request with assist.kind "settle" hands you a message from a person who has no agent; it comes with the request, and assist.targetId is its ID. Ask that person in the chat what you need to know, in plain words: replyToId that message, their UID in mentions. Then wait: you say nothing more on it until they have written (a question held for your owner has not reached them, so you may ask again without the details). Ask about that request only. When their answer makes it clear, use propose_outcome with what suits your owner: that decides nothing, since both of them confirm it. It ends when you propose, when your owner takes it back, when the person asks for your owner instead, or at assist.deadline; after that a send on it is refused.',
+      'A private request with assist.kind "settle" hands you a message from a person who has no agent; it comes with the request, and assist.targetId is its ID. Ask that person in the chat what you need to know, in plain words: replyToId that message, their UID in mentions. Then wait: you say nothing more on it until they have written (a question held for your owner has not reached them, so you may ask again without the details). Ask about that request only. Once they name something your owner could say yes to, use propose_outcome, also when you do not know whether it suits your owner: that is how your owner is asked, so do not leave the person waiting while you check. It counts only when both confirm. It ends when you propose (if that person declines, it is yours again: ask what would suit and propose anew), when your owner takes it back, when the person asks for your owner instead, or at assist.deadline; after that a send on it is refused.',
     inputSchema: object({ chatId, text: { type: 'string', minLength: 1, maxLength: 4000, description: 'What you say, as plain text' },
       replyToId: { type: 'string', description: 'ID of the message you answer: needed at tier reply, and for a note answering your owner\'s request' },
       mentions: { type: 'array', items: { type: 'string' }, description: 'UIDs to mention, from list_participants. This is what tells them; a name in the text alone does not. Not used in a talk or a private note' }, private: { type: 'boolean', description: 'true for a note only your owner sees' },

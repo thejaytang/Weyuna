@@ -1335,7 +1335,7 @@ export class Store {
     return this.askAgent(c, this.viewer, mine, { kind: 'settle', targetId: topic.id, with: topic.senderId, deadline: new Date(Date.now() + within * HOUR).toISOString() },
       `Settle this with @${topic.senderId}, who has no agent: ask them in this chat what you need to know, as yourself and in plain words, in a reply to their message ` +
       'that mentions them, then wait for their answer. When it is clear, propose the result with that message of theirs as sourceId (assist.targetId), for the people to confirm. ' +
-      'Ask about this request only. A proposal decides nothing until they and I confirm it, so make it without asking me first.', () => { topic.handedTo = mine.uid; });
+      'Ask about this request only. A proposal decides nothing until they and I confirm it, so make it without asking me first, also when you do not know whether it suits me.', () => { topic.handedTo = mine.uid; });
   }
 
   // Whoever asked sent this request back to me: none of my agents takes it again, nor meets one they have by now about it.
@@ -1359,6 +1359,21 @@ export class Store {
     const topic = this.state.messages.find((m) => m.id === request.assist.targetId);
     if (topic) delete topic.handedTo;
     return request;
+  }
+
+  // Inside a commit: whoever asked declined what the agent proposed on their request, so it is not settled yet, and the agent has it
+  // again for the time it was given. Not when its owner declined: they may have meant to end it, and can hand it off again.
+  resumeHandOff(change, c, outcome) {
+    const request = this.state.messages.find((m) => m.assist?.kind === 'settle' && m.assist.outcomeId === outcome.id && !m.deleted);
+    if (request?.assist.with !== outcome.declinedBy || Date.parse(request.assist.deadline) <= Date.now()) return;
+    const topic = this.state.messages.find((m) => m.id === request.assist.targetId && !m.deleted), a = this.state.agents.find((v) => v.uid === request.assist.agentUid && !v.revoked);
+    if (!topic || topic.handedTo || !a || !accessible(c, a) || keptAway(this.state, outcome.declinedBy, a, c)) return;
+    change('message.updated', () => {
+      topic.handedTo = a.uid;
+      const { ended, outcomeId, ...open } = request.assist;
+      request.assist = open;
+      return request;
+    });
   }
 
   // Whoever handed a message to their agent takes it back. Whoever asked can send it back to the person instead: nobody has to
@@ -1850,15 +1865,19 @@ export class Store {
     if (input.action === 'done' ? o.status !== 'agreed' : o.status !== 'proposed' || (input.action !== 'cancel' && o.confirmedBy.includes(me))) {
       throw new HttpError(409, 'The outcome is not waiting for this');
     }
-    const result = await this.commit('outcome.changed', () => {
-      const now = new Date().toISOString();
-      if (input.action === 'confirm') this.confirm(c, o, [me], now);
-      if (input.action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
-      if (input.action === 'cancel') Object.assign(o, { status: 'cancelled', endedAt: now });
-      if (input.action === 'done') Object.assign(o, { status: 'done', doneBy: me, doneAt: now });
-      // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed.
-      if (['decline', 'cancel'].includes(input.action)) for (const uid of o.confirmedBy) if (uid !== me) this.bump(c, uid);
-      return { ...o, conversationId: c.id };
+    let result;
+    await this.commitAll((change) => {
+      result = change('outcome.changed', () => {
+        const now = new Date().toISOString();
+        if (input.action === 'confirm') this.confirm(c, o, [me], now);
+        if (input.action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
+        if (input.action === 'cancel') Object.assign(o, { status: 'cancelled', endedAt: now });
+        if (input.action === 'done') Object.assign(o, { status: 'done', doneBy: me, doneAt: now });
+        // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed.
+        if (['decline', 'cancel'].includes(input.action)) for (const uid of o.confirmedBy) if (uid !== me) this.bump(c, uid);
+        return { ...o, conversationId: c.id };
+      });
+      if (input.action === 'decline') this.resumeHandOff(change, c, o);
     });
     await this.remindDue();
     return result;

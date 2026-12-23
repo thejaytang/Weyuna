@@ -152,6 +152,36 @@ test('at tier reply my agent answers exactly the request handed to it, one quest
   assert.equal(f.store.state.conversations.find((c) => c.id === 'chat-mia').outcomes.at(-1).status, 'agreed');
 });
 
+test('when whoever asked declines the result, the agent has the request again until its deadline; when I decline, I have it', async (t) => {
+  const f = await fixture(t), secret = await f.token('mia', 'mia/dots'), dots = f.agent(secret);
+  const propose = async (sourceId, text) => (await (await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text, sourceId })).json()).outcome;
+  const answer = (who, id, action) => f[who](`/conversations/chat-mia/outcomes/${id}`, 'PATCH', { action });
+  const settle = async () => { const ask = await f.say('ava', 'Mia, when can we review?', ['mia']); await f.handOff('mia', ask.id);
+    const { message: q } = await (await post(dots, 'chat-mia', { text: 'When suits you, Ava?', replyToId: ask.id, mentions: ['ava'], clientMessageId: ask.id })).json();
+    await f.say('ava', 'Friday at 10.', [], 'chat-mia', { replyToId: q.id }); return ask; };
+  const ask = await settle(), first = await propose(ask.id, 'Review on Friday at 10.');
+  await answer('mia', first.id, 'confirm');
+  await f.mcp(secret, 'check_inbox');
+  assert.equal((await answer('ava', first.id, 'decline')).status, 200);
+  // It is told, and goes on: one more question, and another result, which both confirm.
+  const { waiting } = (await f.mcp(secret, 'check_inbox')).structuredContent;
+  assert.deepEqual(waiting.map((e) => [e.type, e.outcome.id, e.outcome.status, e.outcome.declinedBy]), [['outcome.changed', first.id, 'declined', 'ava']]);
+  assert.deepEqual([f.live(ask.id).handedTo, f.requestFor(ask.id).assist.ended, f.requestFor(ask.id).assist.outcomeId], ['mia/dots', undefined, undefined]);
+  assert.equal((await post(dots, 'chat-mia', { text: 'What would suit instead?', replyToId: ask.id, mentions: ['ava'], clientMessageId: 'again' })).status, 201);
+  const second = await propose(ask.id, 'Review on Monday at 10.');
+  for (const who of ['mia', 'ava']) assert.equal((await answer(who, second.id, 'confirm')).status, 200);
+  assert.equal(f.live(ask.id).handedTo, undefined);
+  // I declined: it is with me, and mine to hand off again.
+  const mine = await settle(); await answer('mia', (await propose(mine.id, 'Review on Friday.')).id, 'decline');
+  assert.equal(f.live(mine.id).handedTo, undefined);
+  assert.equal((await post(dots, 'chat-mia', { text: 'Another time?', replyToId: mine.id, clientMessageId: 'no' })).status, 403);
+  // Nor does it go on when the time it was given is over, or when Ava asked for Mia herself meanwhile.
+  const late = await settle(), last = await propose(late.id, 'Review on Tuesday.');
+  f.requestFor(late.id).assist.deadline = new Date(Date.now() - 1000).toISOString();
+  await answer('ava', last.id, 'decline');
+  assert.equal(f.live(late.id).handedTo, undefined);
+});
+
 test('the grant lifts no other limit: three replies to the request at most, and it is one of my three hand-offs in the chat', async (t) => {
   const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
   const ask = await f.say('ava', 'Mia, can we move the review to Friday?', ['mia']);

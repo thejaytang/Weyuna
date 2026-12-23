@@ -585,10 +585,8 @@ export async function agentSend(store, a, c, input) {
   if (!aside && n?.turns >= TURN_LIMIT) throw new HttpError(409, 'Turn limit reached; conclude so the people can take over');
   if (!n && !accessible(c, a)) throw new HttpError(404, UNAVAILABLE);
   const { text, clientMessageId, replyToId } = input;
-  if (typeof text !== 'string' || !text.trim() || text.length > 4000 ||
-      typeof clientMessageId !== 'string' || !clientMessageId.trim() || clientMessageId.length > 128) {
-    throw new HttpError(400, 'Text (1-4000) and clientMessageId (1-128) are required');
-  }
+  if (typeof text !== 'string' || !text.trim() || text.length > 4000) throw new HttpError(400, 'text is required, up to 4000 characters');
+  if (typeof clientMessageId !== 'string' || !clientMessageId.trim() || clientMessageId.length > 128) throw new HttpError(400, 'clientMessageId is required, up to 128 characters');
   // What an agent means for its owner alone is never sent to others because of how it was asked: it is refused instead.
   if (input.private != null && typeof input.private !== 'boolean') throw new HttpError(400, 'private must be true or false. Nothing was sent');
   const cites = input.cites ?? [];

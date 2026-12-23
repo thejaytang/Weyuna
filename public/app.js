@@ -1558,9 +1558,12 @@ function renderMessages({ scroll = false } = {}) {
       <strong>${t("Start the chat")}</strong>
       <span>${t("Messages you send will appear here.")}</span>
     </div>`);
+  const touched = elements.messageFlow.querySelector('.is-touched')?.id;
   if (opened) elements.messageFlow.replaceChildren(fresh.content);
   else redrawIn(elements.messageFlow, fresh.content);
+  // What a tap or a jump put on a message stays: its tools must not go from under a finger because someone wrote.
   if (app.highlighted) element(app.highlighted)?.classList.add('is-highlighted');
+  if (touched) element(touched)?.classList.add('is-touched');
   if (opened) app.drawn = { chat: conversation.id, from }; // set once it is drawn: until then its cards say nothing
   else sayMessages(all.slice(app.drawn.count));
   app.drawn.count = all.length;
