@@ -200,7 +200,6 @@ function makeSeed() {
             name: 'onboarding-preview.svg',
             type: 'image/svg+xml',
             size: 2460,
-            kind: 'generated',
             url: '/assets/onboarding-preview.svg',
           },
         ],
@@ -945,14 +944,14 @@ export class Store {
     const cleanAttachments = attachments.map((attachment, index) => {
       if (ids[index]) {
         const { id, name, type, size } = this.pending.get(ids[index]);
-        return { id, name, type, size, kind: 'upload', stored: true };
+        return { id, name, type, size, stored: true };
       }
       const name = assertText(attachment?.name, `attachment ${index + 1} name`, 255);
       if (typeof attachment.url !== 'string' || !attachment.url) {
         throw new HttpError(400, `attachment ${index + 1} URL is required`);
       }
       const { type, bytes } = readDataUrl(attachment.url, `attachment ${index + 1}`);
-      return { id: randomUUID(), name, type: typeOf(bytes, type), size: bytes.length, kind: 'upload', stored: true, bytes };
+      return { id: randomUUID(), name, type: typeOf(bytes, type), size: bytes.length, stored: true, bytes };
     });
     for (const p of uploads) this.pending.delete(p.id);
     // Written before the message exists; a file whose message never does is removed at the next start.
@@ -1022,13 +1021,13 @@ export class Store {
         await this.commit('message.created', () => {
           this.bump(candidate);
           candidate.reads[otherId] = (candidate.lastSeq || 0) + 1;
-          return this.post({ conversationId: conversation.id, senderId: otherId, scripted: true, text: this.setting(otherId, 'language') === 'zh-CN' ? inZh(response) : response });
+          return this.post({ conversationId: conversation.id, senderId: otherId, text: this.setting(otherId, 'language') === 'zh-CN' ? inZh(response) : response });
         });
       } catch (error) {
         console.error('Could not persist simulated reply:', error);
       }
     }, this.replyDelay);
-    timer.unref?.();
+    timer.unref();
   }
 
   async editMessage(messageId, textInput, mentions) {
@@ -1642,7 +1641,7 @@ export class Store {
       const mentions = ['mia', 'sora'];
       for (const uid of c.memberIds) if (uid !== 'leo') this.bump(c, uid, mentions.includes(uid));
       const text = 'Leo asked me to share out the cabin chores: who brings the food, the drinks and the firewood?';
-      return this.post({ id: 'm-trip-chores', conversationId: c.id, senderId: 'leo/muse', scripted: true, mentions, text: this.setting('leo', 'language') === 'zh-CN' ? inZh(text) : text });
+      return this.post({ id: 'm-trip-chores', conversationId: c.id, senderId: 'leo/muse', mentions, text: this.setting('leo', 'language') === 'zh-CN' ? inZh(text) : text });
     });
   }
 
@@ -1774,7 +1773,7 @@ export class Store {
       else if (send) await this.commit('message.created', () => {
         if (!n) for (const member of c.memberIds) if (member !== a.ownerUid) this.bump(c, member, held.mentions.includes(member));
         return this.post({ conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId, mentions: held.mentions,
-          ...(n ? { negotiationId: n.id } : {}), ...(held.scripted ? { scripted: true } : {}), releasedBy: this.viewer });
+          ...(n ? { negotiationId: n.id } : {}), releasedBy: this.viewer });
       });
       await this.commit('message.deleted', () => {
         Object.assign(held, { text: '', deleted: true, deletedAt: new Date().toISOString(), held: { ...held.held, decision: send ? 'sent' : 'discarded' } });
@@ -1840,7 +1839,7 @@ export class Store {
       try {
         const answer = await this.commit('message.created', () => {
           this.bump(c, request.privateTo);
-          return this.post({ conversationId: c.id, senderId: person, scripted: true, text: 'Tomorrow at three works for me.', replyToId: questionId });
+          return this.post({ conversationId: c.id, senderId: person, text: 'Tomorrow at three works for me.', replyToId: questionId });
         });
         setTimeout(() => {
           if (!over() && a.demo && !a.revoked) this.proposeOutcome(c.id, demoSettled(this.state, request, answer), a).catch((e) => { if (![403, 409, 429].includes(e.status)) console.error('Demo agent:', e); });
@@ -2180,7 +2179,7 @@ export class Store {
       while (taken(uid)) uid = numbered();
       key = secret();
       s.users.push({ id: uid, name, username: uid, bio: '', avatar: initials(name),
-        color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][s.users.length % 6], keyHash: digest(key), joinedAt: new Date().toISOString() });
+        color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][s.users.length % 6], keyHash: digest(key) });
       this.humanAccounts.add(uid);
       // Everyone lists everyone, so every device gets the new person's row; only the chat they join gets more.
       this.announce(uid);

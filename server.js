@@ -244,7 +244,7 @@ function createEventStream(request, response, store, after) {
   if (Number(after) !== store.eventCount(uid)) send(stateEvent(store, uid));
   store.announce(uid);
   const heartbeat = setInterval(() => send(': heartbeat\n\n'), 20_000);
-  heartbeat.unref?.();
+  heartbeat.unref();
   request.on('close', () => {
     clearInterval(heartbeat);
     unsubscribe();

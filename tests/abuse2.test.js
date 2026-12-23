@@ -341,7 +341,7 @@ test('a message deleted while someone forwards it is not passed on: no copy of i
   f.store.files.copy = async (from, to) => { copies.push(to); const done = await copy(from, to); await f.mia(`/messages/${sent.id}`, 'DELETE'); return done; };
   const unread = f.unread('noah', 'chat-noah'), count = f.store.state.messages.length;
   assert.equal((await f.ava(`/messages/${sent.id}/forward`, 'POST', { conversationId: 'chat-noah' })).status, 409);
-  assert.deepEqual([f.store.state.messages.length, f.unread('noah', 'chat-noah'), copies.length, await f.store.files.get(copies[0])], [count, unread, 1, null]);
+  assert.deepEqual([f.store.state.messages.length, f.unread('noah', 'chat-noah'), copies.length, await f.store.files.size(copies[0])], [count, unread, 1, null]);
 });
 
 test('what one person\'s mark on a chat looks like to others is nothing, to the letter: asking for them, pinning it, or deleting twice moves nobody else\'s view or event count', async (t) => {

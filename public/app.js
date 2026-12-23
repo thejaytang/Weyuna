@@ -1993,7 +1993,6 @@ function renderAll({ scroll = false } = {}) {
   renderComposerBanner();
   renderDetails();
   renderIncomingCall();
-  hydrateIcons();
 }
 
 // What is on screen changes by the clock alone too: Today becomes Yesterday, a status ends, a result's time goes by.
@@ -2167,7 +2166,6 @@ function connectEvents() {
     if (!element('mention-picker').hidden) renderMentionPicker();
     renderMessages();
     renderDetails();
-    if (app.detailsOpen) hydrateIcons(elements.details);
   });
   app.eventSource.addEventListener('state', (event) => {
     try {
@@ -2217,7 +2215,6 @@ function connectEvents() {
       syncVoice();
       if (update.type === 'message.created') notifyMessage(update);
       notifyWaiting(waitingBefore, newsBefore);
-      if (app.detailsOpen) hydrateIcons(elements.details);
 
       const heard = update.type === 'message.created' && chatOnScreen(update.payload.conversationId) && update.payload.senderId !== app.data.currentUserId;
       if (heard) {

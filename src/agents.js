@@ -103,7 +103,7 @@ function seedNegotiation(state) {
   state.agents.push({ uid: 'leo/muse', ownerUid: 'leo', name: 'muse', demo: true, tier: 'speak', revoked: false });
   // Leo's requests mention Mia, so only Mia is asked; the rest of the group just reads along.
   const say = (id, senderId, text, minutes, n) => state.messages.push({ id, conversationId: c.id, senderId, text, replyToId: null,
-    scripted: true, mentions: n ? [] : ['mia'], createdAt: ago(minutes), ...(n ? { negotiationId: 'n-trip' } : {}) });
+    mentions: n ? [] : ['mia'], createdAt: ago(minutes), ...(n ? { negotiationId: 'n-trip' } : {}) });
   say('m-trip-ask', 'leo/muse', 'Mia cannot make the 08:42. Leo asked me to find Mia a later train: the 10:05 arrives 14:30, the 12:10 arrives 16:35. Which one suits Mia?', 95);
   say('m-trip-n1', 'mia/dots', 'Mia has a call until 09:30, so the 10:05 works. Can Leo move her seat on his booking?', 92, true);
   say('m-trip-n2', 'leo/muse', 'Yes, one seat moves at no cost. Cabin check-in opens at 15:00, so arriving at 14:30 is fine.', 90, true);
@@ -546,7 +546,7 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     for (const member of c.memberIds) if (takesPart(store.state, n, member)) store.bump(c, member);
     return { ...n, conversationId: c.id };
   });
-  store.scheduleDemoConfirm?.(c, n.outcomeId);
+  store.scheduleDemoConfirm(c, n.outcomeId);
   return { negotiation: standing(store.state, negotiationView(store.state, n), a) };
 }
 
@@ -680,7 +680,7 @@ export async function agentSend(store, a, c, input) {
   const heldFor = !priv && sensitive(text);
   const message = await store.commit('message.created', () => {
     const m = store.post({ conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source?.id ?? null,
-      ...(a.demo ? { scripted: true } : {}), ...(n ? { negotiationId: n.id } : {}),
+      ...(n ? { negotiationId: n.id } : {}),
       ...(priv || heldFor ? { privateTo: a.ownerUid } : {}), ...(heldFor ? { held: { reason: heldFor } } : {}), ...(cites.length ? { cites } : {}),
       mentions, clientMessageId, signature });
     if (n && !aside) n.turns++;
