@@ -1084,6 +1084,8 @@ export class Store {
     }
     change('message.created', () => this.request(c, a, { kind: 'goal', ...(source && { targetId: source }), replaces: o.id, deadline,
       ...(n ? { negotiationId: n.id } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) }) }, text, goal?.id));
+    // What an agent had held for its owner before the result would have the talk wait for that person.
+    for (const m of n ? s.messages.filter((v) => v.negotiationId === n.id && v.held && !v.deleted) : []) change('message.deleted', () => this.dropHeld(m, 'discarded'));
     if (n) change('negotiation.changed', () => {
       for (const key of ['endedAt', 'concludedBy', 'outcomeId']) delete n[key];
       const agents = s.agents.filter((v) => n.parties.includes(v.uid) && o.required.includes(v.ownerUid));
@@ -1357,13 +1359,16 @@ export class Store {
         return this.post({ conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId, mentions: held.mentions,
           ...(n ? { negotiationId: n.id } : {}), releasedBy: this.viewer });
       });
-      await this.commit('message.deleted', () => {
-        Object.assign(held, { text: '', deleted: true, deletedAt: new Date().toISOString(), held: { ...held.held, decision: send ? 'sent' : 'discarded' } });
-        return { id: held.id };
-      });
+      await this.commit('message.deleted', () => this.dropHeld(held, send ? 'sent' : 'discarded'));
     } finally {
       this.deciding.delete(held.id);
     }
+  }
+
+  // Inside a commit: nothing waits for its owner here any more.
+  dropHeld(held, decision) {
+    Object.assign(held, { text: '', deleted: true, deletedAt: new Date().toISOString(), held: { ...held.held, decision } });
+    return { id: held.id };
   }
 
   // A goal: I wake one of my agents and say what it should get done, about a message here or none. Only that agent and I read it.
@@ -1518,12 +1523,13 @@ export class Store {
         if (action === 'cancel') Object.assign(o, { status: 'cancelled', cancelledBy: me, endedAt: now });
         if (action === 'done') Object.assign(o, { status: 'done', doneBy: me, doneAt: now });
         if (action === 'leave') {
-          // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least.
+          // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least, and a task
+          // needs whoever would do it.
           const rest = (uids) => uids.filter((uid) => uid !== me);
           Object.assign(o, { required: rest(o.required), confirmedBy: rest(o.confirmedBy), without: [...(o.without ?? []), me] });
           const talk = negotiationOf(c, o.negotiationId);
           if (talk) talk.confirmedBy = rest(talk.confirmedBy);
-          if (o.required.length < 2) Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
+          if (o.required.length < 2 || o.assignee === me) Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
           else if (o.status === 'proposed') this.confirm(c, o, [], now);
         }
         // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed. A task

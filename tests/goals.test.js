@@ -217,6 +217,19 @@ test('a talk goes on only with everyone\'s agent as it was: one removed, taken o
   assert.equal(await goesTo(), undefined);
 });
 
+test('what an agent had held for its owner before the result does not hold up the talk that goes on', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), muse = await f.agent('leo/muse'), chat = '/conversations/chat-studio';
+  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  const { message: ask } = await muse.write('chat-studio', { text: 'When does Mia try the stall with Leo?', mentions: ['mia'] });
+  const { negotiationId } = (await f.goal({ text: 'Tuesday evening', messageId: ask.id }, 'chat-studio')).message.assist, talk = `${chat}/negotiations/${negotiationId}`;
+  const { message: held } = await muse.write('chat-studio', { text: 'Leo is at 912 34 567', negotiationId });
+  assert.equal((await dots(talk)).negotiation.waitingFor, 'leo');
+  const { negotiation } = await dots(`${talk}/conclude`, 'POST', { summary: 'Tuesday 19:00 at the stall' });
+  await f.mia(`${chat}/outcomes/${negotiation.outcomeId}`, 'PATCH', { action: 'decline', text: 'Rather Friday' });
+  assert.equal((await dots(talk)).negotiation.waitingFor, 'mia/dots');
+  assert.equal((await f.leo(`/messages/${held.id}/held`, 'POST', { action: 'send' })).status, 404);
+});
+
 test('what an agent asked a person comes back to it when one of the two wants it otherwise, with the words of whoever does', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), results = '/conversations/chat-mia/outcomes';
   const ask = await f.say('ava', 'chat-mia', { text: 'Shall we eat together?' });
@@ -273,6 +286,13 @@ test('a plan made by hand: words go to the chat, one can stay out, and whoever s
   // Of two, one who stays out ends it.
   const third = await plan(['ava']);
   assert.deepEqual([(await act('ava', third, 'cancel')).status, (await act('ava', third, 'leave')).outcome.status], [409, 'declined']);
+  // A task does not go on without whoever would do it, also once it is agreed, and reminds nobody of it.
+  const { outcome: task } = await f.leo(results, 'POST', { kind: 'task', text: 'Ava books the table', assignee: 'ava', sourceId: source.id, people: ['mia'], due: new Date(Date.now() + 1000).toISOString() });
+  for (const who of ['mia', 'ava']) await act(who, task, 'confirm');
+  const { outcome: nobody } = await act('ava', task, 'leave');
+  assert.deepEqual([nobody.status, nobody.declinedBy], ['declined', 'ava']);
+  await f.store.remindDue(Date.now() + 2000);
+  assert.equal(f.store.state.messages.some((m) => m.reminder), false);
 });
 
 test('a goal that is for me alone asks nobody and opens no talk, whoever wrote the message', async (t) => {
