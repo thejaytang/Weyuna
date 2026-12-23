@@ -1,0 +1,148 @@
+// What every walk stands on: a server of its own with four friends in one group, one person at a phone or a computer,
+// friends who act through the server, and agents that are scripts. Things on the screen are found by their role and
+// their words (words.mjs), never by a class or an id, as a person or a screen reader finds them.
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { say } from './words.mjs';
+
+const ROOT = process.env.WALKS_TREE ?? fileURLToPath(new URL('../../', import.meta.url));
+export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const digest = (text) => createHash('sha256').update(text).digest('hex');
+
+// Weyuna has no dependencies, so the browser comes from wherever Playwright is installed on this computer.
+export async function browsers() {
+  try { return await import('playwright'); } catch { /* not here: the global one */ }
+  const where = execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim();
+  return import(pathToFileURL(join(where, 'playwright', 'index.mjs')).href);
+}
+
+const freePort = () => new Promise((done) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
+
+/** The state of the evening before it begins: who is there, which agents, what was said. */
+function evening(lang, { agents = { mia: ['dots'] }, said = [], open = {} } = {}) {
+  const settings = { theme: 'light', sound: true, demoReplies: false, language: lang === 'zh' ? 'zh-CN' : 'en' };
+  const now = new Date().toISOString(), people = ['mia', 'leo', 'sora', 'ava'], name = (uid) => say(lang, uid);
+  const own = Object.entries(agents).flatMap(([uid, list]) => list.map((a) => `${uid}/${a}`));
+  const chat = (id, type, title, memberIds, more = {}) => ({ id, type, title, memberIds, pinned: false, muted: false, archived: false, unread: 0, lastSeq: 0, openAgents: open[id] ?? own.filter((uid) => memberIds.includes(uid.split('/')[0])), reads: Object.fromEntries(memberIds.map((u) => [u, 0])), preferences: Object.fromEntries(memberIds.map((u) => [u, { pinned: false, muted: false, archived: false, unread: 0, mentions: 0 }])), ...more });
+  const chats = [chat('stall', 'group', name('stall'), people, { ownerUid: 'mia', allowDelegatedReplies: false, avatar: name('stall').slice(0, 2), color: '#5f76e8' }), ...['leo', 'sora', 'ava'].map((u) => chat(u, 'direct', 'x', ['mia', u]))];
+  const messages = said.map(([chatId, senderId, text, minutesAgo, more]) => { const c = chats.find((v) => v.id === chatId); c.lastSeq += 1; for (const u of c.memberIds) c.reads[u] = c.lastSeq; return { id: randomUUID(), conversationId: chatId, senderId, text, replyToId: null, mentions: [], attachments: [], reactions: [], delivery: {}, createdAt: new Date(Date.now() - minutesAgo * 60_000).toISOString(), seq: c.lastSeq, ...more }; });
+  return {
+    version: 1, currentUserId: 'mia', conversations: chats, messages, calls: [], invites: [], agentJournal: [], agentCursor: 0, updatedAt: now,
+    users: people.map((id, i) => ({ id, name: name(id), username: `${id}-stall`, bio: '', avatar: [...name(id)][0], color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1'][i], keyHash: digest(`key-${id}`), joinedAt: '2026-11-01T09:00:00.000Z' })),
+    settings, preferences: Object.fromEntries(people.map((id) => [id, settings])),
+    agents: own.map((uid) => ({ uid, ownerUid: uid.split('/')[0], name: uid.split('/')[1], revoked: false, tier: 'speak', hash: digest(tokenOf(uid)), tokenMadeAt: now, tokenUsedAt: now })),
+    delegates: Object.fromEntries(Object.entries(agents).map(([uid, list]) => [uid, `${uid}/${list[0]}`])),
+  };
+}
+const tokenOf = (uid) => digest(`token of ${uid}`).slice(0, 43);
+
+/** A server of its own on a folder of its own. */
+async function startServer(state) {
+  const dir = mkdtempSync(join(tmpdir(), 'weyuna-walk-')), port = await freePort(), base = `http://127.0.0.1:${port}`;
+  mkdirSync(join(dir, 'files')); writeFileSync(join(dir, 'weyuna-state.json'), JSON.stringify(state));
+  const server = { base, dir, log: '', agents: state.agents };
+  server.start = async () => {
+    server.child = spawn(process.execPath, [join(ROOT, 'server.js')], { cwd: ROOT, env: { ...process.env, PORT: String(port), WEYUNA_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe'] });
+    for (const stream of [server.child.stdout, server.child.stderr]) stream.on('data', (d) => { server.log += d; });
+    for (let i = 0; i < 200; i += 1) { try { if ((await fetch(`${base}/api/health`)).ok) return; } catch { /* not yet */ } await sleep(30); }
+    throw new Error(`The server did not start: ${server.log}`);
+  };
+  server.stop = () => new Promise((done) => { if (server.child.exitCode !== null || server.child.signalCode) return done(); server.child.once('exit', done); server.child.kill('SIGKILL'); });
+  process.on('exit', () => { server.child?.kill('SIGKILL'); });
+  await server.start();
+  return server;
+}
+
+/** A friend at their own phone, played through the server. `heard` keeps everything that ever reached that phone. */
+async function friendOf(server, uid) {
+  const login = await fetch(`${server.base}/api/login`, { method: 'POST', body: JSON.stringify({ key: `key-${uid}` }) }), cookie = login.headers.get('set-cookie').split(';')[0];
+  const friend = { uid, heard: '' };
+  friend.ask = async (method, path, body) => { const r = await fetch(server.base + path, { method, headers: { cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }), data = await r.json().catch(() => null); if (!r.ok) throw new Error(`${uid} ${method} ${path}: ${r.status} ${data?.error}`); return data; };
+  friend.all = () => friend.ask('GET', '/api/bootstrap');
+  friend.say = (chat, text, more = {}) => friend.ask('POST', `/api/conversations/${chat}/messages`, { text, ...more }).then((d) => d.message);
+  friend.messages = async (chat) => (await friend.all()).messages.filter((m) => m.conversationId === chat && !m.system);
+  friend.results = async () => (await friend.all()).conversations.flatMap((c) => (c.outcomes ?? []).map((o) => ({ ...o, chat: c.id })));
+  friend.answer = async (action = 'confirm') => { const o = (await friend.results()).findLast((v) => v.required?.includes(uid) && !v.confirmedBy?.includes(uid)); if (!o) throw new Error(`Nothing waits for ${uid}`); return friend.ask('PATCH', `/api/conversations/${o.chat}/outcomes/${o.id}`, { action }); };
+  // Every word this person can come across: what their screen is drawn from now, and all that was ever sent to it.
+  friend.comesAcross = async (pattern) => { const text = `${JSON.stringify(await friend.all())}\n${friend.heard}`; return text.match(pattern)?.[0] ?? null; };
+  const listen = new AbortController(); friend.leave = () => listen.abort();
+  fetch(`${server.base}/api/events`, { headers: { cookie }, signal: listen.signal }).then(async (r) => { for await (const part of r.body) friend.heard += Buffer.from(part).toString(); }).catch(() => { /* the evening is over */ });
+  return friend;
+}
+
+/** Somebody's agent as an app connects it: over MCP. The walk says what it does. */
+function agentOf(server, uid) {
+  const agent = { uid };
+  agent.call = async (name, args = {}) => { const r = await (await fetch(`${server.base}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${tokenOf(uid)}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })).json(), text = r.result?.content?.[0]?.text ?? JSON.stringify(r.error); if (r.error || r.result.isError) throw new Error(`${uid} ${name}: ${text}`); try { return JSON.parse(text); } catch { return text; } };
+  // No agent answers within the same moment. What waits for it: the goal its owner gave (a message to it alone), or whatever else it was sent.
+  agent.goal = async (within = 4000) => { for (const until = Date.now() + within; ;) { const inbox = await agent.call('check_inbox'), found = (inbox.waiting ?? []).findLast((w) => (w.message ?? w).fromOwner && (w.message ?? w).assist); if (found) { await sleep(600); return found.message ?? found; } if (Date.now() > until) throw new Error(`${uid} was given nothing to do`); await sleep(100); } };
+  agent.inbox = () => agent.call('check_inbox');
+  return agent;
+}
+
+const LOOK = 400; // ms: nobody presses what came up only just now, and the app takes no decision from such a press
+
+/** The person at the screen. Taps and seconds are counted; a picture is taken after each step. */
+class Me {
+  constructor(page, lang, phone) { Object.assign(this, { page, lang, phone, taps: 0 }); }
+  word(key, fill) { return say(this.lang, key, fill); }
+  // The last one in view with exactly these words: what was drawn last is what a person means.
+  async tap(key, fill) { const name = this.word(key, fill), all = this.page.getByRole('button', { name, exact: true }), until = Date.now() + 4000; for (;;) { for (let i = await all.count() - 1; i >= 0; i -= 1) { const one = all.nth(i); if (await one.isVisible() && await one.isEnabled()) { await sleep(LOOK); this.taps += 1; return this.phone ? one.tap() : one.click(); } } if (Date.now() > until) throw new Error(`I look for "${name}" and it is not there`); await sleep(60); } }
+  async write(text) { await this.field().fill(text); }
+  field(name = this.word('box')) { return this.page.getByRole('textbox', { name, exact: true }); }
+  // A goal for my agent: its sign beside the box, my words in the box that is now for it, Start.
+  async wake(text, agent = 'dots') { await this.tap('agent'); await this.field(this.word('forAgent', { name: agent })).fill(text); await this.tap('start'); }
+  async say(text) { await this.write(text); await this.tap('send'); }
+  async home() { const back = this.page.getByRole('button', { name: this.word('back'), exact: true }); if (this.phone && await back.isVisible()) { this.taps += 1; await back.tap(); } }
+  async open(chat) { await this.home(); this.taps += 1; const row = this.page.getByRole('button').filter({ hasText: this.word(chat) }).first(); await (this.phone ? row.tap() : row.click()); await this.sees(this.word(chat)); }
+  // A tap on something that is no button: a card opens.
+  async press(text) { await this.sees(text); await sleep(LOOK); this.taps += 1; const it = await this.inView(text); await (this.phone ? it.tap() : it.click()); }
+  // A message's menu: a long press on a phone, the right button on a computer. Then the word in it.
+  async menu(text, key) {
+    await this.sees(text); this.taps += 1; const it = await this.inView(text);
+    if (!this.phone) await it.click({ button: 'right' });
+    else { const r = await it.boundingBox(), at = [{ x: r.x + r.width / 2, y: r.y + r.height / 2 }], cdp = await this.page.context().newCDPSession(this.page); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at }); await sleep(700); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await cdp.detach(); }
+    const item = this.page.getByRole('menuitem', { name: this.word(key), exact: true }).last();
+    try { await item.waitFor({ state: 'visible', timeout: 1500 }); } catch { throw new Error(`The menu of "${text}" has no "${this.word(key)}"`); }
+    this.taps += 1; await (this.phone ? item.tap() : item.click());
+  }
+  // On the screen, and nothing over it: a list behind an open chat, or a line scrolled away, is not seen.
+  async inView(text) { for (const it of (await this.page.getByText(text).all()).reverse()) if (await it.evaluate((e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, top = r.width && r.height && document.elementFromPoint(x, y); return Boolean(top) && (e.contains(top) || top.contains(e)); }).catch(() => false)) return it; return null; }
+  async sees(text, within = 5000) { for (const until = Date.now() + within; !await this.inView(text);) { if (Date.now() > until) throw new Error(`I do not see "${text}"`); await sleep(60); } }
+  async seesNot(text, after = 400) { await sleep(after); if (await this.inView(text)) throw new Error(`I see "${text}", and should not`); }
+  async screen() { return (await this.page.locator('body').innerText()).replace(/\s+/g, ' '); }
+}
+
+/** The next Thursday at that hour, for a plan "on Thursday". */
+export const thursday = (hour) => { const d = new Date(); d.setDate(d.getDate() + ((4 - d.getDay() + 7) % 7 || 7)); d.setHours(hour, 0, 0, 0); return d.toISOString(); };
+
+export function must(condition, otherwise) { if (!condition) throw new Error(otherwise); }
+
+/** Plays one walk in one setting: `lang` zh or en, on a phone or a computer. Answers what went wrong, or null. */
+export async function play(walk, { browser, devices, lang, phone, pictures }) {
+  const server = await startServer(evening(lang, walk.evening?.(lang) ?? {})), notes = [], pageErrors = [];
+  const context = await browser.newContext({ ...(phone ? devices['Pixel 7'] : { viewport: { width: 1280, height: 800 } }), locale: lang === 'zh' ? 'zh-CN' : 'en-US', permissions: ['clipboard-read', 'clipboard-write'], ...walk.context });
+  await context.addInitScript(() => { if (!localStorage.getItem('weyuna.key')) localStorage.setItem('weyuna.key', 'key-mia'); });
+  const page = await context.newPage(); page.setDefaultTimeout(6000); page.on('pageerror', (e) => pageErrors.push(e.message));
+  const me = new Me(page, lang, phone), friends = {}, stage = { me, server, context, lang, zh: lang === 'zh', word: (key, fill) => say(lang, key, fill), friend: (uid) => friends[uid], agent: (uid) => agentOf(server, uid) };
+  let trouble = null, n = 0;
+  stage.step = async (what, act) => { const began = Date.now(), taps = me.taps; await act(); await sleep(250); notes.push({ what, taps: me.taps - taps, seconds: (Date.now() - began - 250) / 1000 }); if (pictures) { mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: join(pictures, `${String(walk.n).padStart(2, '0')}-${lang}-${phone ? 'phone' : 'computer'}-${String(n += 1).padStart(2, '0')}.png`) }); } };
+  try {
+    for (const uid of ['leo', 'sora', 'ava']) friends[uid] = await friendOf(server, uid);
+    for (const { uid } of walk.away ? [] : server.agents) await agentOf(server, uid).inbox(); // it looked in just now, so it counts as at home
+    await page.goto(server.base); await me.sees(say(lang, 'stall'));
+    await walk.run(stage);
+    if (pageErrors.length) throw new Error(`The page itself reported: ${pageErrors[0]}`);
+  } catch (error) {
+    trouble = `${notes.length ? `after "${notes.at(-1).what}": ` : ''}${error.message.split('\n')[0]}`;
+    if (pictures) { mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: join(pictures, `${String(walk.n).padStart(2, '0')}-${lang}-${phone ? 'phone' : 'computer'}-WRONG.png`) }).catch(() => {}); }
+  }
+  for (const f of Object.values(friends)) f.leave();
+  await context.close(); await server.stop(); rmSync(server.dir, { recursive: true, force: true });
+  return { trouble, notes, taps: me.taps };
+}
