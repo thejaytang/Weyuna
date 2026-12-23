@@ -116,6 +116,7 @@ const app = {
   expandedNegotiations: new Set(),
   catchup: null,
   skipPops: 0,
+  goBack: 0,
   declinedCalls: new Set(),
   data: null,
   activeConversationId: null,
@@ -1818,6 +1819,7 @@ function syncSendSlot() {
 function renderDetails() {
   const conversation = activeConversation();
   if (!app.detailsOpen || !conversation) {
+    closedLayer('details');
     elements.details.hidden = true;
     return;
   }
@@ -1976,11 +1978,15 @@ const whereIAm = () => [elements.dialogContent.querySelector('h2')?.textContent,
 async function selectConversation(conversationId, { messageId = null } = {}) {
   const conversation = conversationById(conversationId);
   if (!conversation) return;
+  // What is over the chats goes: a notification is clicked wherever I am.
   closeDialog();
+  closeVoice();
+  if (!elements.callScreen.hidden) toggleCallScreen(false);
+  if (phoneLayout()) app.detailsOpen = false;
   const onContacts = onContactsPage();
   if (onContacts) navigateWorkspace('');
   // A voice note belongs to the chat it was started in, so leaving cancels it; an edit in progress is dropped, as Cancel would.
-  if (conversationId !== app.activeConversationId && app.recording) stopRecording();
+  if (conversationId !== app.activeConversationId) stopRecording();
   syncDraft();
   app.activeConversationId = conversationId;
   app.editingMessageId = null;
@@ -1989,6 +1995,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   app.messageSearch = '';
   elements.messageSearch.value = '';
   elements.chatSearchBar.hidden = true;
+  closedLayer('search');
   elements.emojiTray.hidden = true;
   // Chosen again while it is on screen and read: its New line, if it has one, and my place stay.
   const here = app.drawn?.chat === conversationId && chatOnScreen(conversationId) && !conversation.unread && !onContacts;
@@ -2182,6 +2189,7 @@ function playTone() {
 function openPopover(anchor, markup, width = 200) {
   elements.menu.innerHTML = markup;
   elements.menu.style.width = `${width}px`;
+  if (phoneLayout() && elements.menu.hidden) openLayer('menu');
   elements.menu.hidden = false;
   const bounds = anchor.getBoundingClientRect();
   const menuBounds = elements.menu.getBoundingClientRect();
@@ -2204,6 +2212,7 @@ function openPopover(anchor, markup, width = 200) {
 }
 
 function closePopover() {
+  closedLayer('menu');
   const inside = elements.menu.contains(document.activeElement);
   elements.menu.hidden = true;
   elements.menu.innerHTML = '';
@@ -2261,6 +2270,7 @@ async function archiveActiveConversation() {
   const id = app.activeConversationId;
   if (!await updateActiveConversation({ archived: true })) return;
   if (id === app.activeConversationId) {
+    stopRecording();
     app.activeConversationId = null;
     localStorage.removeItem('weyuna.activeConversation');
     renderAll();
@@ -2282,20 +2292,27 @@ function openLayer(name) {
 }
 
 function closedLayer(name) {
-  const i = layers.lastIndexOf(name);
-  if (i < 0) return;
-  const top = i === layers.length - 1 && history.state?.layer === name;
-  layers.splice(i, 1);
-  if (top) { app.skipPops += 1; history.back(); }
+  const left = layers.filter((v) => v !== name), gone = layers.length - left.length;
+  layers.splice(0, layers.length, ...left);
+  if (!gone || !history.state?.layer) return; // Contacts, a page of its own, was opened since
+  // As many entries fewer, whichever was on top: an entry only says how many are open. In one go once all that closes and opens
+  // now has done so, since going back takes a moment, and what opened meanwhile would be gone from history.
+  if (!app.goBack) queueMicrotask(() => { app.skipPops += 1; history.go(-app.goBack); app.goBack = 0; });
+  app.goBack += gone;
 }
 
 function onPopState() {
   if (app.skipPops) return void (app.skipPops -= 1);
   const depth = history.state?.depth ?? 0;
-  while (layers.length > depth) ({ chat: closeChat, dialog: closeDialog, voice: closeVoice })[layers.pop()]();
+  while (layers.length > depth) {
+    const name = layers.pop();
+    if (name === 'dialog' && layers.includes(name)) openSettings(); // from one of its pages
+    else ({ chat: closeChat, dialog: closeDialog, voice: closeVoice, call: () => toggleCallScreen(false), menu: closePopover, details: closeDetails, search: closeChatSearch })[name]();
+  }
 }
 
 function closeChat() {
+  if (phoneLayout()) stopRecording(); // as on the way to another chat; on a wide screen this chat stays
   elements.app.classList.remove('chat-open');
   renderConversationList(); // on a phone the list comes back, with this chat's draft on its row
   app.detailsOpen = false;
@@ -2315,7 +2332,8 @@ function openDialog(markup) {
   title?.setAttribute('id', 'dialog-title'); // the dialog's name
   // Words left in a region that comes back from under a dialog could be read a second time.
   if (!elements.dialog.open) { elements.liveRegion.textContent = ''; elements.dialog.showModal(); renderIncomingCall(); openLayer('dialog'); }
-  else if (!elements.dialog.contains(document.activeElement)) {
+  else if (phoneLayout() && was === t('Settings') && title?.textContent !== was) openLayer('dialog'); // Back returns to Settings
+  if (!elements.dialog.contains(document.activeElement)) {
     // New content replaced the focused control. The same dialog has another in its place (Undo after Ask for Mia, the choice just made).
     if (title?.textContent === was) controls()[at]?.focus({ preventScroll: true });
     if (!elements.dialog.contains(document.activeElement)) element('dialog-close').focus();
@@ -3378,13 +3396,18 @@ function handleAttachment(files) {
 }
 
 async function startRecording() {
-  if (!activeConversation() || app.recording) return;
+  if (!activeConversation() || app.recording || app.openingMicrophone) return;
+  const at = whereIAm();
+  app.openingMicrophone = true;
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch {
     return showToast('The microphone is blocked. Allow it in your browser, or type instead.', 'error');
+  } finally {
+    app.openingMicrophone = false;
   }
+  if (at !== whereIAm() || !chatOnScreen(app.activeConversationId) || app.call) return stream.getTracks().forEach((track) => track.stop()); // I have moved on
   const recorder = new MediaRecorder(stream), chunks = [];
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   recorder.start();
@@ -3402,17 +3425,19 @@ async function startRecording() {
   renderComposerBanner();
 }
 
-function stopRecording({ send = false } = {}) {
+// Sent, thrown away, or kept in the message box: a call that takes the microphone does not take what I said.
+function stopRecording({ send = false, keep = send } = {}) {
   if (!app.recording) return;
   const { recorder, chunks, stream, startedAt } = app.recording;
   const elapsed = Math.max(1, Math.floor((Date.now() - startedAt) / 1000));
   recorder.onstop = () => {
     stream.getTracks().forEach((track) => track.stop());
-    if (!send) return;
+    if (!keep) return;
     const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
     dropAttachment();
     app.attachment = stageAttachment(blob, `${t('Voice message')} ${formatDuration(elapsed)}.${blob.type.split(/[/;]/)[1]}`, blob.type.split(';')[0]);
-    submitMessage();
+    if (send) submitMessage();
+    else renderComposerBanner();
   };
   recorder.stop();
   clearInterval(app.recordingTimer);
@@ -3437,6 +3462,8 @@ function setCallStatus(text) {
 // It covers the app, so the keyboard and a screen reader stay on it, and come back to what opened it (or to the bar).
 function toggleCallScreen(open) {
   const was = !elements.callScreen.hidden, from = document.activeElement;
+  if (open && !was) openLayer('call');
+  if (!open) closedLayer('call');
   elements.callScreen.hidden = !open;
   elements.callReturn.hidden = open || !app.call;
   elements.app.inert = open;
@@ -3500,6 +3527,8 @@ async function enterCall(call) {
   } finally {
     app.enteringCall = false;
   }
+  closeVoice();
+  stopRecording({ keep: true });
   app.call = { id: call.id, type: call.type, conversationId: call.conversationId, local, peers: new Map(), muted: false, camera: call.type === 'video' };
   element('call-videos').innerHTML = call.type === 'video' ? '<video class="call-local" autoplay playsinline muted></video>' : '';
   const preview = element('call-videos').querySelector('.call-local');
@@ -3763,11 +3792,20 @@ async function endCall(callId = app.call?.id) {
 }
 
 function openChatSearch() {
+  if (phoneLayout() && elements.chatSearchBar.hidden) openLayer('search');
   elements.chatSearchBar.hidden = false;
   elements.messageSearch.focus();
 }
 
+function closeDetails() {
+  app.detailsOpen = false;
+  renderDetails();
+  keepFocus();
+  backAtChat();
+}
+
 function closeChatSearch() {
+  closedLayer('search');
   elements.chatSearchBar.hidden = true;
   elements.messageSearch.value = '';
   app.messageSearch = '';
@@ -3924,6 +3962,7 @@ function bindStaticEvents() {
   elements.mobileBack.addEventListener('click', closeChat);
   element('chat-identity').addEventListener('click', () => {
     app.detailsOpen = true;
+    if (phoneLayout()) openLayer('details');
     renderDetails();
     elements.details.querySelector('[data-details-action="close"]').focus(); // the pane is the last thing on the page
   });
@@ -4185,12 +4224,7 @@ function bindStaticEvents() {
     }
     const actionButton = event.target.closest('[data-details-action]');
     if (!actionButton) return;
-    if (actionButton.dataset.detailsAction === 'close') {
-      app.detailsOpen = false;
-      renderDetails();
-      keepFocus();
-      backAtChat();
-    }
+    if (actionButton.dataset.detailsAction === 'close') closeDetails();
   });
 
   // Arrow keys, Home and End move between the items of a menu; Escape closes it (see the keydown handler below).
@@ -4534,7 +4568,7 @@ function bindStaticEvents() {
       hideMentionPicker();
       closePopover();
       elements.emojiTray.hidden = true;
-      if (app.recording) stopRecording();
+      stopRecording();
     }
   });
 }
@@ -4614,6 +4648,8 @@ async function initialize() {
   // It stays in the address until it is used, so Try again still has it.
   const invite = new URLSearchParams(location.search).get('invite'), taken = () => history.replaceState(history.state, '', location.pathname);
   bindStaticEvents();
+  // Loaded again with a chat or a dialog open: neither is now, so the first Back would do nothing.
+  if (history.state?.depth) { app.skipPops = 1; history.go(-history.state.depth); }
   const ended = sessionStorage.getItem('weyuna.ended');
   // Present only when the server runs with --demo and this browser is on the same computer.
   const demo = api('/api/demo').then((v) => v.people, () => null);
