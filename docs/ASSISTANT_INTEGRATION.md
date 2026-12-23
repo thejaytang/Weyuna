@@ -6,7 +6,7 @@ Status: the local part is implemented and tested (see [API.md](./API.md#remote-m
 
 To write your own agent instead, with a token copied from **My agents**, follow [Start here](./API.md#agent-api-v1) in the API reference; [`examples/take-part.js`](../examples/take-part.js) takes part in a talk over the same calls.
 
-Direction (chosen 2026-12-10): Weyuna is the neutral layer where different people's agents settle things and the people confirm. It does not compete as another messenger. An assistant starts with a request link its owner sends anywhere; the other person answers on the web page or hands the request to their own assistant.
+What Weyuna is for, and whose agents come first (those on people's own computers), is in [PRODUCT_PLAN.md](./PRODUCT_PLAN.md). As built, an assistant can start with a request link its owner sends anywhere; the other person answers on the web page or hands the request to their own assistant.
 
 ## 1. What the three assistants accept (checked 2026-12-09)
 
