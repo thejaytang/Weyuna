@@ -112,16 +112,22 @@ both('yes! thursday at three or friday at ten, which is better for you', '好呀
 
 **3 While you slept (阿乐).** Nothing to do. l4 to l6 are there because Mia had switched on 我不在时，可以替我回 / May answer while I am away. Tap the mark AI · dots on l5: 撤回 / Take back.
 
-**4 Who brings what (摆摊小分队),** as soon as a goal without a message may ask people. It shows what a goal is for, that a friend without an agent takes part by typing, and the other left word, 改一下: Mia writes 桌子我来带吧 / I'll bring the table, and the card comes back with it. You write 问问谁带什么 / ask who brings what, and tap 开始.
+**4 Who brings what (摆摊小分队).** Several things at once, each friend asked for what is theirs. It shows what a goal is for: one line to dots, three friends who answer as always, and a list. Nobody but Mia has anything to tap. You write what the field gives as its example, 我先睡了，周六谁带什么、几点到，帮我问齐 / I'm off to bed, ask who brings what and when we meet, and tap 开始.
 
 ```js
-['mia/dots', both('Mia would like to sort out who brings what on Saturday. What can each of you bring, @Leo, @Sora, @Ava?', '米粒想分一下周六谁带什么。@阿乐 @苏苏 @小雅 各自能带什么？')], // in the chat, on your side, with the mark
-['ava', both('Mia has the tablecloth right? then I\'ll bring the chalkboard', '桌布是米粒的吧 那我带小黑板')], // typed in the chat
-['leo/muse', both('Leo brings the folding table and the lamp, both fit in the car.', '阿乐带折叠桌和灯，车里放得下。')], // on the card
-['sora/duet', both('Sora brings the candles and small change.', '苏苏带蜡烛和零钱。')], // on the card
-// The result, for all four. It waits for you last.
-both('Saturday: Leo table, lamp. Sora candles, change. Ava chalkboard. Mia cloth, prices', '周六带什么：阿乐桌子和灯，苏苏蜡烛和零钱，小雅小黑板，米粒桌布和价目表')
+// in the chat, on your side, with the mark; it begins with whom it asks for, no numbers
+['mia/dots', both('Asking for Mia: who brings what on Saturday, and when can you be there? @Leo you have a table, right? @Sora enough candles? @Ava will the stickers be ready?', '帮米粒问一下：周六谁带什么、几点能到？@阿乐 桌子你有吧 @苏苏 蜡烛够不够 @小雅 贴纸来得及吗')],
+['leo', both("table yes, I'll bring the lamp too. nine", '桌子有 灯也拿上 九点到')], // typed in the chat
+['sora', both('30 candles, plenty 😂 and some change. nine', '蜡烛 30 个够了😂 再带点零钱 九点到')],
+['ava', both('the stickers will be ready! chalkboard too. half past nine for me', '贴纸来得及 小黑板也带 我九点半')],
+// The list, for you alone first. The last line comes from what Mia wrote earlier (桌布我有 白的那块), so nobody asked for it.
+both('Who brings what on Saturday, and when\nLeo: table, lamp, 9:00\nSora: candles, change, 9:00\nAva: stickers, chalkboard, 9:30\nMia: tablecloth', '周六带什么、几点到\n阿乐：桌子、灯，9:00\n苏苏：蜡烛、零钱，9:00\n小雅：贴纸、小黑板，9:30\n米粒：桌布')
+// Under it: 问齐了，先给你看 [改一下] [发给大家]. After 发给大家 it is agreed at once: they typed it themselves.
+// After 改一下 and 桌子我来带吧 / I'll bring the table the list comes back with 阿乐：灯，9:00 and 米粒：桌布、桌子, and nobody is asked again.
 ```
+
+- You may also ask the group yourself, 周六谁带什么？, and then tap AI: your question comes along, dots asks whoever has not answered yet, and the same list comes.
+- In a chat of two the example is 找找上次说的那家面包店 / find that bakery we talked about. With 小雅 dots finds it, for you alone: 地铁口出来右转，门口有棵大树。是你告诉小雅的。 / Right by the metro exit, with a big tree in front. You told Ava. With anybody else: 这里没人说起过。 / Nobody has mentioned it here.
 
 What the guide says:
 
@@ -131,7 +137,7 @@ What the guide says:
 | **三个人约时间。** 打开“摆摊小分队”，点输入框旁边的 AI，再点“开始”。等一会儿，合适就点“可以”。 | **A time for three.** Open Stall crew, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap Works for me. |
 | **朋友来问你。** 小雅想给你看贴纸，问你哪天有空。点输入框旁边的 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。 | **A friend asks you.** Ava wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it. |
 | **你睡着的时候。** 昨晚阿乐问价目表，dots 替你答了。说得不对，点一下“AI · dots”，就能撤回。 | **While you slept.** Last night Leo asked about the price list and dots answered for you. If it was wrong, tap “AI · dots” and take it back. |
-| *(with scene 4)* **谁带什么。** 回到“摆摊小分队”，点 AI，写“问问谁带什么”，再点“开始”。小雅没有 Agent，就在聊天里打字回。 | **Who brings what.** Back in Stall crew, tap AI, write: ask who brings what, then Start. Ava has no agent and simply types an answer. |
+| **谁带什么。** 回到“摆摊小分队”，点 AI，写“我先睡了，周六谁带什么、几点到，帮我问齐”，再点“开始”。阿乐、苏苏、小雅都是自己打字回的。 | **Who brings what.** Back in Stall crew, tap AI, write “I'm off to bed, ask who brings what and when we meet”, then Start. Leo, Sora and Ava all type their answers themselves. |
 
 ## 4. Who knows what
 
@@ -139,10 +145,10 @@ For the page, where Claude plays the others. What stands after 秘密 / Secret m
 
 | Who | 中文 | English |
 |---|---|---|
-| Mia | 周二晚上、周三五点后、周四下午三点、周五上午十点有空。价目表写好了，只差蜡烛的价钱。秘密：周三下午去医院。 | Free Tuesday evening, Wednesday after five, Thursday at three, Friday at ten. The price list is done but for the candles. Secret: at the hospital on Wednesday afternoon. |
-| Leo | 周三晚上有空，家里客厅摆得下。秘密：周二晚上去谈一份新工作。 | Free Wednesday evening, room enough at home. Secret: sees someone about a new job on Tuesday evening. |
-| Sora | 周三六点以后有空。蜡烛 30 个，想卖 25 块一个。秘密：周二晚上相亲。 | Free Wednesday from six. 30 candles, would like 25 for each. Secret: a blind date on Tuesday evening. |
-| Ava | 只有周五上午有空。秘密：有两张贴纸画坏了，想当面说。 | Free only on Friday morning. Secret: two stickers went wrong, better said in person. |
+| Mia | 周二晚上、周三五点后、周四下午三点、周五上午十点有空。价目表写好了，只差蜡烛的价钱。周六带桌布。秘密：周三下午去医院。 | Free Tuesday evening, Wednesday after five, Thursday at three, Friday at ten. The price list is done but for the candles. Brings the tablecloth on Saturday. Secret: at the hospital on Wednesday afternoon. |
+| Leo | 周三晚上有空，家里客厅摆得下。周六带折叠桌和灯，九点到。秘密：周二晚上去谈一份新工作。 | Free Wednesday evening, room enough at home. On Saturday a folding table and a lamp, at nine. Secret: sees someone about a new job on Tuesday evening. |
+| Sora | 周三六点以后有空。蜡烛 30 个，想卖 25 块一个。周六带蜡烛和零钱，九点到。秘密：周二晚上相亲。 | Free Wednesday from six. 30 candles, would like 25 for each. On Saturday candles and change, at nine. Secret: a blind date on Tuesday evening. |
+| Ava | 只有周五上午有空。周六带贴纸和小黑板，九点半到。秘密：有两张贴纸画坏了，想当面说。 | Free only on Friday morning. On Saturday stickers and a chalkboard, at half past nine. Secret: two stickers went wrong, better said in person. |
 | Nina | 周五生日。觉得大家有事瞒着自己，会套话。 | Birthday on Friday. Suspects something and fishes for it. |
 | Noah | 秘密：周五给娜娜过生日，不能让娜娜知道。话不多。 | Secret: Friday is a surprise for Nina. A person of few words. |
 

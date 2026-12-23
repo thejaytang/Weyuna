@@ -42,10 +42,10 @@ test('what is said when something fails has a Chinese string', () => {
 
 test('a name or a number in a Chinese text gets a space beside it only where Han letters meet Latin ones or digits', () => {
   const said = (key, values) => { setLanguage('zh-CN'); try { return t(key, values); } finally { setLanguage('en'); } };
-  const of = "{owner}'s {name}", asks = 'What should it do? Such as: find a time with {name}'; // written with spaces, and without
+  const of = "{owner}'s {name}", waits = 'Only {name} has not answered yet'; // written with spaces, and without
   assert.deepEqual([said(of, { owner: 'Ava', name: 'dots' }), said(of, { owner: '小雅', name: 'dots' }), said(of, { owner: '小雅', name: '小助' })],
     ['Ava 的 dots', '小雅的 dots', '小雅的小助']);
-  assert.deepEqual([said(asks, { name: 'Ava' }), said(asks, { name: '小雅' })], ['想让它办什么？比如：和 Ava 约个时间', '想让它办什么？比如：和小雅约个时间']);
+  assert.deepEqual([said(waits, { name: 'Ava' }), said(waits, { name: '小雅' })], ['就差 Ava 还没回', '就差小雅还没回']);
   assert.equal(said(of, { owner: '<b class="x">小雅</b>', name: '<i>dots</i>' }), '<b class="x">小雅</b>的 <i>dots</i>');
   assert.equal(said('{name}: {text}', { name: '小雅', text: '周五 去吗 ok吗' }), '小雅：周五 去吗 ok吗'); // what a person wrote is theirs
   assert.equal(said('Catch up on {count} new', { count: 3 }), '跟上 3 条新消息');
