@@ -437,6 +437,7 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/conversations/:id/negotiations/:nid', 200, 1024, async ({ store, id, nid, body }) => ({ negotiation: await store.updateNegotiation(id, nid, body) })],
   ['DELETE', '/api/messages/:id/handoff', 200, 0, ({ store, id }) => store.takeBack(id)],
   ['POST', '/api/messages/:id/held', 200, 256, ({ store, id, body }) => store.releaseHeld(id, body.action)],
+  ['POST', '/api/conversations/:id/goals', 201, 4096, ({ store, id, body }) => said(store, store.giveGoal(id, body))],
   ['POST', '/api/conversations/:id/assist', 201, 4096, ({ store, id, body }) => said(store, store.assist(id, body))],
   ['POST', '/api/conversations/:id/outcomes', 201, 4096, async ({ store, id, body }) => ({ outcome: await store.proposeOutcome(id, body) })],
   ['PATCH', '/api/conversations/:id/outcomes/:oid', 200, 1024, async ({ store, id, oid, body }) => ({ outcome: await store.respondOutcome(id, oid, body) })],
