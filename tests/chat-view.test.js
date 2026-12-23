@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agoText, calledAgent, firstName, gistOf, madeFrom, mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
+import { readFileSync } from 'node:fs';
+import { agoText, asksSomething, calledAgent, firstName, gistOf, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, richText, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -168,4 +169,20 @@ test('a mention stands out by name, whether its text holds the ID or, from an ag
   assert.equal(richText('@李雷 好', [], true, nameOf), '@李雷 好');
   assert.equal(richText('@Leo, ask @leo', ['leo'], false, nameOf), '@Leo, ask <bdi class="mention">@Leo Martin</bdi>'); // a person meant another Leo, or nobody
   assert.match(richText('https://x.org/@leo', ['leo'], false, nameOf), />https:\/\/x\.org\/@leo</);
+});
+
+// Three made-up chats of four days, with what is to come along at 64 moments; the lines were judged by product, not by these patterns.
+test('my open question is the last one I asked the group, with who has yet to write', () => {
+  const { me, people, asks, asksNot, chats, looks } = JSON.parse(readFileSync(new URL('./fixtures/open-question.json', import.meta.url), 'utf8'));
+  assert.deepEqual([asks.filter((text) => !asksSomething(text)), asksNot.filter(asksSomething)], [[], []]);
+  for (const { chat, now, clock, brings, missing } of looks) {
+    const said = chats[chat].filter((m) => m.at <= now).map((m, i) => ({ id: String(i), senderId: m.who, createdAt: new Date(m.at * 6e4).toISOString(), text: m.kind === 'text' ? m.text : '', mentions: people.filter((uid) => m.text.includes(`@${uid}`)) }));
+    const q = openQuestion(said, me, people, { now: now * 6e4 });
+    assert.deepEqual(q?.missing.length ? [q.lines.map((m) => m.text), q.missing] : [null, []], [brings, missing], `${chat} ${clock}`);
+  }
+  // A line of somebody's agent is theirs, one by mine is not my question, and an older one of mine counts once I point at it.
+  const line = (id, senderId, text, more) => ({ id, senderId, text, createdAt: `2027-01-04T10:0${id}:00.000Z`, ...more }), now = Date.parse('2027-01-04T10:09:00.000Z');
+  const said = [line('1', 'mia', 'Bring what you like'), line('2', 'mia', 'Who drives?', { mentions: ['leo', 'ava'] }), line('3', 'leo/muse', 'Leo drives.'), line('4', 'mia/dots', 'Which day?'), line('5', 'mia', 'who said this?', { forwardedFrom: { senderId: 'ava' } })];
+  const at = (id, all = said) => { const q = openQuestion(all, 'mia', ['ava', 'leo', 'sora'], { id, now }); return q && [q.lines.map((m) => m.id), q.asked, q.missing]; };
+  assert.deepEqual([at(), at('1'), at('3'), at(undefined, said.slice(2))], [[['2'], ['ava', 'leo'], ['ava']], [['1'], ['ava', 'leo', 'sora'], ['ava', 'sora']], null, null]);
 });

@@ -415,3 +415,34 @@ test('the scripted agents understand a goal, so the demo shows what one does', a
   await as('mia', () => store.giveGoal('chat-mia', { agentUid: 'mia/dots', text: 'Saturday would be nice', messageId: hers.id }));
   await until(() => store.state.conversations.find((c) => c.id === 'chat-mia').outcomes?.some((o) => o.sourceId === hers.id));
 });
+
+test('my own question to the group is a goal: my agent asks those I asked, hears who has yet to write, and brings me the list at my time', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), until = new Date(Date.now() + 5 * 36e5).toISOString();
+  f.store.state.conversations.find((c) => c.id === 'chat-trip').openAgents.push('mia/dots');
+  const ask = await f.say('mia', 'chat-trip', { text: 'Who brings what on Saturday?' });
+  await f.say('leo', 'chat-trip', { text: 'The table' });
+  await dots.news();
+  const trip = (body) => f.goal({ messageId: ask.id, ...body }, 'chat-trip');
+  for (const wrong of [new Date(Date.now() - 1000).toISOString(), new Date(Date.now() + 8 * 864e5).toISOString(), 'tonight', 5]) assert.equal((await trip({ until: wrong })).status, 400, String(wrong));
+  const before = JSON.stringify([await f.view('ava'), await f.view('leo')]);
+  const { message: goal } = await trip({ until });
+  assert.deepEqual([goal.text, goal.assist], ['', { kind: 'goal', agentUid: 'mia/dots', targetId: ask.id, asked: ['ava', 'leo', 'sora'], deadline: until }]);
+  const [event] = await dots.news();
+  assert.deepEqual([event.delivery, event.request.content.text, event.message.question, event.message.missing], ['assist', ask.text, ask.text, ['ava', 'sora']]);
+  assert.equal(JSON.stringify([await f.view('ava'), await f.view('leo')]), before);
+  // More that I say about it leaves the time I named as it is.
+  const more = (await f.goal({ messageId: goal.id, text: 'And who has a lamp?' }, 'chat-trip')).message;
+  assert.deepEqual([more.assist.asked, more.assist.deadline, f.live(goal.id).assist.ended], [['ava', 'leo', 'sora'], until, 'continued']);
+  const remind = () => dots.write('chat-trip', { text: 'Asking for Mia: @ava @sora what are you bringing?', replyToId: ask.id, mentions: ['ava', 'sora'] });
+  assert.deepEqual([(await remind()).status, (await remind()).status], [201, 409]);
+  await dots.news();
+  await f.say('ava', 'chat-trip', { text: 'Stickers' });
+  const [answer] = await dots.news();
+  assert.deepEqual([answer.delivery, answer.goal.id, answer.goal.missing], ['mentioned', more.id, ['sora']]);
+  // Whom the list asks is whom I asked, unless it says otherwise; I have it first.
+  const made = await dots('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'Saturday\nLeo: table\nAva: stickers\nSora: not said yet', sourceId: ask.id });
+  assert.deepEqual([made.status, made.outcome.required, made.outcome.heldFor, f.live(more.id).assist.ended], [202, ['mia', 'ava', 'leo', 'sora'], 'mia', 'proposed']);
+  // Named in it, it is for these alone; without a time it has a day.
+  const named = await f.say('mia', 'chat-trip', { text: '@leo when do we leave?', mentions: ['leo'] }), { assist } = (await trip({ messageId: named.id })).message;
+  assert.deepEqual([assist.asked, Math.round((Date.parse(assist.deadline) - Date.now()) / 36e5)], [['leo'], 24]);
+});
