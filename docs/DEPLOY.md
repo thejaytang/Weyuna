@@ -35,6 +35,14 @@ sudo deploy/install.sh https://<vm-name>.<tailnet>.ts.net
 
 Do not run `tailscale funnel` for this: Funnel puts the service on the internet.
 
+**With the made-up friends,** to spend some days there before anybody real does, begin it with `--friends`:
+
+```bash
+sudo deploy/install.sh https://<vm-name>.<tailnet>.ts.net --friends
+```
+
+What they do is in the [README](../README.md#2-run). It stays such a server, also when a later run leaves the word out. One that was begun without them keeps its people: to begin anew, move `/var/lib/weyuna` away first. On your own computer `npm run friends` does the same; there `tailscale serve --bg 3000` and `WEYUNA_PUBLIC_URL=https://<computer>.<tailnet>.ts.net npm run friends` open it to your phone.
+
 ## 3. Public, with Caddy (only when you decide to)
 
 1. Point a DNS record (A or AAAA) for your domain at the VM, and open ports 80 and 443 in the VM's firewall.
@@ -51,13 +59,15 @@ To close the public door, delete `/etc/caddy/weyuna.caddy`, remove its `import` 
 
 ## 4. Signing in
 
-The seeded people sign in with files the server writes when it starts. They stay the same when it restarts; delete one and restart to get a new key.
+You sign in with a file that the server writes when it starts: `mia-3000.key`, and without `--friends` also `ava-3000.key`. It stays the same when the server restarts; delete it and restart to get a new key.
 
 ```bash
 sudo ls /var/lib/weyuna/
 ```
 
-Copy `mia-3000.key` (or `ava-3000.key`) to your computer, for example with `scp`, and choose it on the sign-in screen. Delete the copy afterwards. To add your phone, invite yourself from **Contacts > Invite a friend** and open the link there. People who join by invite link stay signed in on their device.
+Copy it to your computer, for example with `scp`, and choose it on the sign-in screen. On your phone choose the same file: send it there with AirDrop or a cable, save it in Files, and open the address. You are then the same person on both, and stay signed in when the server restarts. Delete the copies afterwards. (Choosing the file has been tried in phone-sized browsers, not on a real phone.)
+
+A link from **Contacts > Invite a friend** is for somebody else: whoever opens it becomes a person of their own, and stays signed in on that device.
 
 ## 5. Running it
 

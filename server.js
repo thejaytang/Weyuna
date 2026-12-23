@@ -8,10 +8,10 @@ import { Readable, pipeline } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
 import { Store, HttpError } from './src/store.js';
-import { speakChinese } from './src/demo.js';
+import { meetFriends, seed, speakChinese } from './src/demo.js';
 import { INLINE, MAX_FILE, MAX_PHOTO } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
-import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, through, token, waysIn } from './src/mcp.js';
+import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, standIn, through, token, waysIn } from './src/mcp.js';
 import { setLanguage, t } from './public/i18n.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -462,7 +462,7 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/conversations/:id/request', 200, 1024, async ({ store, id, body }) => { await store.answerRequest(id, body); }],
   ['POST', '/api/conversations/:id/ask', 200, 1024, ({ store, id, body }) => store.askForOwner(id, body)],
   ['DELETE', '/api/blocks/:uid', 200, 0, ({ store, uid }) => store.unblock(uid)],
-  ['POST', '/api/connect', 201, 0, ({ store, origin }) => waysIn(store, store.viewer, origin)],
+  ['POST', '/api/connect', 201, 0, ({ store, origin, demo }) => (demo ? { agents: [], seconds: 900, standIn: true } : waysIn(store, store.viewer, origin))],
   ['GET', '/api/oauth/request', 200, 0, ({ store, url, origin }) => consentInfo(store, store.viewer, url.search.slice(1), origin)],
   ['POST', '/api/oauth/decision', 200, 8192, ({ store, body, origin }) => decide(store, store.viewer, body, origin)],
 
@@ -477,7 +477,7 @@ const PERSON_ROUTES = routes([
   ['POST', '/api/conversations/:id/goals', 201, 4096, ({ store, id, body }) => said(store, store.giveGoal(id, body))],
   ['POST', '/api/conversations/:id/assist', 201, 4096, ({ store, id, body }) => said(store, store.assist(id, body))],
   ['POST', '/api/conversations/:id/outcomes', 201, 4096, async ({ store, id, body }) => ({ outcome: await store.proposeOutcome(id, body) })],
-  ['PATCH', '/api/conversations/:id/outcomes/:oid', 200, 1024, async ({ store, id, oid, body }) => ({ outcome: await store.respondOutcome(id, oid, body) })],
+  ['PATCH', '/api/conversations/:id/outcomes/:oid', 200, 4096, async ({ store, id, oid, body }) => ({ outcome: await store.respondOutcome(id, oid, body) })],
 
   ['POST', '/api/calls', 201, MAX_BODY, async ({ store, body, page }) => ({ call: await store.startCall(body.conversationId, body.type, page) })],
   ['POST', '/api/calls/:id/join', 200, 0, async ({ store, id, page }) => ({ call: await store.joinCall(id, page) })],
@@ -493,9 +493,14 @@ export async function createApp(options = {}) {
       dataFile: options.dataFile || join(root, 'data', 'weyuna-state.json'),
       demoReplies: options.demoReplies,
       replyDelay: options.replyDelay,
+      ...(options.friends && { seed: () => seed({ friends: {} }) }),
     });
   await store.init();
+  // Made-up friends on a server of one's own (src/demo.js). Once begun it stays one, with or without the option.
+  const { friends } = store.state;
+  if (options.friends && !friends) throw new Error('This data folder belongs to a server without the made-up friends. Give this one a folder of its own with WEYUNA_DATA_DIR.');
   const loginKeys = options.loginKeys || { ava: secret(), mia: secret() };
+  if (friends) delete loginKeys.ava; // nobody signs in as someone made up
   // People who joined by invite link are people too, so simulated replies never speak for them.
   store.humanAccounts = new Set([...Object.keys(loginKeys), ...store.state.users.filter((u) => u.keyHash).map((u) => u.id)]);
   const cookieName = `weyuna_${secret().slice(0, 10)}`;
@@ -505,6 +510,7 @@ export async function createApp(options = {}) {
   const demo = !!options.demo || !!demoAutoLogin;
   // Behind a proxy every request comes from 127.0.0.1, and some proxies also send Host: 127.0.0.1, so demo sign-in would be open to anyone.
   if (demo && options.publicUrl) throw new Error('Demo mode is for this computer only: do not combine it with WEYUNA_PUBLIC_URL');
+  if (demo && friends) throw new Error('Demo mode opens as anybody without asking: do not combine it with --friends or its data folder');
   const cookieFlags = `HttpOnly; SameSite=Strict; Path=/api${options.publicUrl?.startsWith('https:') ? '; Secure' : ''}`;
   // shortcut: one cap for the whole server, since behind a proxy every client has the same address; per-client limits need X-Forwarded-For.
   const joins = [], JOINS_PER_HOUR = 30;
@@ -558,14 +564,16 @@ export async function createApp(options = {}) {
     ['GET', '/api/demo-login', null, 0, here((given) => demoSignIn(given, given.url.searchParams.get('as') ?? demoAutoLogin, given.url.searchParams.get('lang')))],
     // A phone on the same Wi-Fi is not this computer: it signs in with the address `npm run demo:phone` prints, and nothing else of the demo is open to it.
     ...(demo && options.phoneCode ? [['GET', `/api/phone/${options.phoneCode}`, null, 0, (given) => demoSignIn(given, 'mia', /^zh/i.test(given.request.headers['accept-language'] ?? '') && 'zh-CN')]] : []),
-    ['POST', '/api/login', 200, 512, ({ body: { key }, signIn }) => {
-      const uid = Object.entries(loginKeys).find(([, v]) => v === key)?.[0] ?? store.keyOwner(key);
+    ['POST', '/api/login', 200, 512, async ({ body, signIn }) => {
+      const uid = Object.entries(loginKeys).find(([, v]) => v === body.key)?.[0] ?? store.keyOwner(body.key);
       if (!uid) throw new HttpError(401, 'Invalid local sign-in key');
+      if (store.state.friends && !store.state.friends.told) await meetFriends(store, body);
       signIn(uid);
       return { uid };
     }],
     // Invite links work before sign-in: someone new joins with just a name.
     ['GET', '/api/invites/:token', 200, 0, ({ token, who }) => store.inviteInfo(token, who())],
+    ['GET', '/api/invites/:token/photo/:file', null, 0, async ({ token, file, request, response }) => serveFile(request, response, await store.doorPhoto(token, file))],
     ['POST', '/api/invites/:token/accept', 200, 512, async ({ token, body, who, signIn }) => {
       const current = who() ?? null;
       if (!current) {
@@ -584,6 +592,8 @@ export async function createApp(options = {}) {
       response.setHeader('Set-Cookie', `${cookieName}=; ${cookieFlags}; Max-Age=0`);
     }],
     ['GET', '/api/metrics', 200, 0, here(() => store.metrics())],
+    // Also from the phone: it changes nothing but what the person who is signed in there has.
+    ...(demo ? [['POST', '/api/demo/agent', 200, 64, ({ session, body }) => standIn(store, session.uid, body.name)]] : []),
     ['POST', '/api/demo/reset', 200, 0, here(async ({ session }) => {
       const zh = store.setting(session.uid, 'language') === 'zh-CN';
       await store.reset();
@@ -618,7 +628,7 @@ export async function createApp(options = {}) {
       }
       return uid;
     };
-    const given = { store, request, response, url, origin, cookie, signIn, who, page: url.searchParams.get('page') };
+    const given = { store, request, response, url, origin, demo, cookie, signIn, who, page: url.searchParams.get('page') };
     if (await answer(OPEN_ROUTES, path, given)) return;
     const session = who() && sessions.get(cookie), signedIn = { ...given, session };
     if (!session) throw new HttpError(401, 'Human sign-in required');
@@ -667,13 +677,14 @@ if (isMain) {
   const port = Number(process.env.PORT || 3000);
   const phoneCode = process.argv.includes('--phone') && randomBytes(5).toString('hex'); // short enough to type
   const host = process.env.HOST || (phoneCode ? '0.0.0.0' : '127.0.0.1');
-  const directory = resolve(process.env.WEYUNA_DATA_DIR || join(root, 'data'));
+  const friends = process.argv.includes('--friends');
+  const directory = resolve(process.env.WEYUNA_DATA_DIR || join(root, 'data', friends ? 'friends' : ''));
   await mkdir(directory, { recursive: true, mode: 0o700 });
   await holdFolder(directory).catch((error) => { console.error(error.message); process.exit(1); });
   // The sign-in files stay the same from one start to the next: a restart would end every sign-in made with one for good.
   const loginKeys = Object.fromEntries(await Promise.all(['ava', 'mia'].map(async (uid) =>
     [uid, (await readFile(join(directory, `${uid}-${port}.key`), 'utf8').catch(() => '')).trim() || secret()])));
-  const server = await createApp({ loginKeys, dataFile: join(directory, 'weyuna-state.json'),
+  const server = await createApp({ loginKeys, dataFile: join(directory, 'weyuna-state.json'), friends,
     demo: process.argv.includes('--demo'), phoneCode, demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL, log: console.log });
   server.listen(port, host, async () => {
     for (const [uid, key] of Object.entries(server.loginKeys)) {
@@ -687,6 +698,6 @@ if (isMain) {
       console.log('Whoever has that address is Mia in this demo until you stop it. Use it only on a network you trust.');
     }
     if (process.argv.includes('--demo')) console.log('Demo mode: it opens as Mia. Me > Demo can switch people, open the other person in a second window, or reset it.');
-    else console.log(`Choose your local sign-in file in ${directory} (ava-${server.address().port}.key or mia-${server.address().port}.key).`);
+    else console.log(`Choose your local sign-in file in ${directory} (${Object.keys(server.loginKeys).map((uid) => `${uid}-${server.address().port}.key`).join(' or ')}).`);
   });
 }

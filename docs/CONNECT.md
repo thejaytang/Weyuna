@@ -36,7 +36,7 @@ From a chat it is one tap more, from 我 two. What I had typed in the chat waits
 
 **The sentence for Muse:** 帮我接上 Weyuna，我和朋友聊天用的应用。请用这个地址建一个自定义连接器（Custom Connector，MCP，用 OAuth 登录）：*address* 接好以后，马上去看看有什么在等你，再在那边告诉我一声。以后每小时自己去看一次。 / Please connect Weyuna, the app I chat with my friends in. Make a custom connector for this address (MCP, sign-in with OAuth): *address* Once it is in, look at what is waiting for you there and tell me there. After that, look in by yourself every hour.
 
-**The sentence for Duet.** Connecting it starts nothing, and left alone it looks in every few hours. But it [repeats a task on a schedule and takes standing rules](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet), so the sheet goes on: 还差一句话：打开 duet，粘贴，发出去。它马上就来，这句话也请它以后每小时自己来看。[打开 duet] / One sentence to go: open duet, paste, send. It comes at once, and the sentence asks it to look in every hour from then on. [Open duet]. (Whether it can do that with a service added by hand nobody has tried, so this says only what is asked.) *Copied:* 去 Weyuna 看看有什么在等你，有就办。以后每小时自己去看一次。在那里写话不用先问我，要定的事那边会问我。 / Look in on Weyuna and do what waits for you there. From now on look in every hour by yourself. You need not ask me before you write there; whatever is to be settled, I am asked there. How often Duet may, nobody writes; for Claude Code it is [once an hour](https://code.claude.com/docs/en/routines).
+**The sentence for Duet.** Connecting it starts nothing, and left alone it looks in every few hours. But it [repeats a task on a schedule and takes standing rules](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet), so the sheet goes on: 打开 duet，粘贴，发出去。它马上就来，这句话也请它以后每小时自己来看。[打开 duet] / Open duet, paste, send. It comes at once, and the sentence asks it to look in every hour from then on. [Open duet]. (Whether it can do that with a service added by hand nobody has tried, so this says only what is asked.) *Copied:* 去 Weyuna 看看有什么在等你，有就办。以后每小时自己去看一次。在那里写话不用先问我，要定的事那边会问我。 / Look in on Weyuna and do what waits for you there. From now on look in every hour by yourself. You need not ask me before you write there; whatever is to be settled, I am asked there. How often Duet may, nobody writes; for Claude Code it is [once an hour](https://code.claude.com/docs/en/routines).
 
 **Its first word** is its own; Weyuna never writes it. It stands on the sheet and in 和 duet 说话: 我是 duet，接上了。在聊天里点输入框旁边的 AI，写一句要我办什么就行，定之前都先问你。
 
@@ -65,16 +65,18 @@ None of the three sits on a computer that is asleep. What counts is when mine la
 
 | | 中文 | English |
 |---|---|---|
-| Not looked yet: Duet and Muse at once, Dots after a minute | 等 duet 来看，它 40 分钟前来过 [打开 duet] *opened* 急的话，自己在群里问一句也行，它来了会接着办。 | Waiting for duet, which looked in 40 minutes ago [Open duet] *opened* In a hurry? Ask in the chat yourself; it goes on from there when it comes. |
+| Not looked yet (Dots after a minute, once something can wake it) | 等 duet 来看，它 40 分钟前来过 [打开 duet] *opened, unless the goal is for me alone* 急的话，自己在聊天里问一句也行，它来了会接着办。 | Waiting for duet, which looked in 40 minutes ago [Open duet] *opened* In a hurry? Ask in the chat yourself; it goes on from there when it comes. |
 | At the tap, and when I am back | 已复制“去 Weyuna 看看”，贴给它就行 | "Look in on Weyuna" is copied, just paste it |
 | Looked, and nothing came for two minutes | duet 看过了，还没动手 [打开 duet] *opened* 它可能在那边等你点头，或者你的套餐还不让它写到这里。 | duet has seen it and not started [Open duet] *opened* It may be waiting for your yes over there, or your plan may not let it write here yet. |
 | Its connection has ended | duet 断开了 [重新接上] | duet is disconnected [Connect again] |
 
+What has asked somebody has begun, so its card never says 还没动手. The goal box says 40 分钟前来看过 beside its name, not 不在线, which is for a program of one's own.
+
 **This is the weak point.** What one gives it here waits until it looks in by itself, an hour if the sentence above holds, or costs three more taps (open, paste, send). A talk of four turns between two of them can take an evening. Dots can be woken *(search)*, but on a personal plan perhaps not write. What could take this away, and at what cost: [section 7 of the plan](./PRODUCT_PLAN.md#7-the-first-trial).
 
-## 5. The owner's page, where nothing can be connected
+## 5. The demo and the owner's page, where nothing can be connected
 
-The same sheet and the same number of taps, with a plain stand-in in our own look; no sign, colour or page of the three. 真用时，这里会打开你的 Duet。那边要点两下： [1 Add] [2 Connect] / In real use this opens your Duet. Two taps over there: Then duet 接上了（替身）, and its word: 我是替身，照着稿子说话。真接上以后，在这里说话的是你自己的 duet。 / I am a stand-in and follow a script. Once yours is connected, it speaks here itself.
+The same sheet and the same number of taps, with a plain stand-in in our own look; no sign, colour or page of the three. **演示：这里本来会打开 Claude** 那边要点 2 下： [1 Add] [2 Connect] [返回] / **Demo: this would open Claude** 2 taps over there: [1 Add] [2 Connect] [Back]. Then duet 可以用了（替身）, what to do now, and its word: 我是替身，照着稿子说话。真接上以后，在这里说话的是你自己的 duet。 / I am a stand-in and follow a script. Once yours is connected, it speaks here itself. Ava has none and three new messages in 周末滑雪, so there the box offers 跟上新消息 at once, and the first thing the stand-in does is a real one.
 
 ## 6. What leaves the interface
 

@@ -59,6 +59,10 @@ async function world(t, options = {}) {
   // An event only these streams get, sent after everything else: once it has arrived, so has all that came before it.
   let marks = 0;
   const flush = async () => {
+    // A change is told once it is saved, and in a turn of its own (see commitAll): a mark sent before that would overtake it.
+    await store.writeQueue;
+    await new Promise(setImmediate);
+    await store.telling;
     const mark = ++marks;
     store.emit('typing', { mark, to: [...streams.keys()] });
     await until(() => [...streams.values()].every((device) => device.mark === mark));
@@ -67,6 +71,10 @@ async function world(t, options = {}) {
     const { users, currentUserId, ...rest } = store.snapshot(uid), view = JSON.stringify({ users, currentUserId, ...rest }), said = JSON.stringify(rest);
     // Whoever is named in what someone gets has a row there, or the page would show an ID.
     for (const { id } of store.state.users) if (said.includes(`"${id}"`) || said.includes(`"${id}/`)) assert.ok(users.some((u) => u.id === id), `${uid} reads of ${id} and has no name for them`);
+    // So has an agent whose message or result stands there with its name and its owner's face: without the row the page draws nothing at all.
+    for (const { senderId } of [...rest.messages, ...rest.conversations.flatMap((c) => c.outcomes.map((o) => ({ senderId: o.proposedBy })))]) {
+      assert.ok(!senderId.includes('/') || rest.agents.some((a) => a.uid === senderId), `${uid} is sent something of ${senderId} and has no row for it`);
+    }
     return [uid, view];
   }));
   const withRows = (view, rows) => {
@@ -209,6 +217,10 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
   authenticate(store, `Bearer ${(await exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token })).access_token}`);
   for (const v of store.state.oauth.tokens) if (v.replacedAt) v.replacedAt = new Date(Date.now() - 61_000).toISOString();
   await step('a used refresh token comes back', () => exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token }).catch((error) => error), { exactly: ['mia'] });
+
+  // What an agent put up stays in the chat after it was taken out, also for those who meet it nowhere else.
+  await step('an agent proposes', () => store.proposeOutcome('chat-trip', { kind: 'plan', text: 'Leave at 8', sourceId: 'm-trip-1', people: ['ava'] }, agent('sora/kit')), { exactly: TRIP });
+  await step('and is taken out of the chat', () => as('sora', () => store.setAccess('chat-trip', { openAgents: [] })), { exactly: TRIP });
   await step('disconnecting', () => manageAgent(store, 'sora', { uid: 'sora/kit', action: 'disconnect' }), { exactly: aroundSora });
   await step('revoking takes it out of its chats', () => manageAgent(store, 'sora', { uid: 'sora/kit', action: 'revoke' }), { exactly: aroundSora });
 });

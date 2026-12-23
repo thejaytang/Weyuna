@@ -202,7 +202,7 @@ Answer with one JSON object and nothing else: {"text":"..."}`);
       if ((m && typed(m) && !m.system) || (v.type === 'negotiation.changed' && !v.payload.turns)) calls = 0;
       if (m && m.text && !m.privateTo && !m.negotiationId && !m.call && !m.system && (typed(m) || m.senderId.includes('/'))) for (const uid of meant(m)) soon(uid, () => friend(uid, m));
     }
-    for (const { a } of agents) soon(a.uid, () => look(a));
+    for (const { a } of agents) if (!a.demo) soon(a.uid, () => look(a)); // one that came back as a stand-in has its script again
   };
 
   for (const { a } of agents) {
