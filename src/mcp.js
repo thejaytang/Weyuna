@@ -2,8 +2,8 @@
 // Agent API functions, so a connected assistant has exactly the rights of the agent account its owner chose for it.
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { HttpError } from './store.js';
-import { accessible, agentConversation, agentSend, concludeNegotiation, dealtWith, delta, digest, forOwner, gave, history, liveTalks, manageAgent, openDirect,
-  outcomesFor, participants, readNegotiation, seat, secret, selfOf, summary, takeOver, tierOf, tokenEnded } from './agents.js';
+import { accessible, agentConversation, agentSend, concludeNegotiation, dealtWith, delta, digest, forOwner, gave, history, liveTalks, manageAgent, notSeen, openDirect,
+  outcomesFor, participants, readNegotiation, seat, secret, selfOf, summary, takeOver, tierOf, tokenEnded, toScript } from './agents.js';
 
 const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
 // 2026-07-28 has no handshake: each request names its version, in a header and in its _meta. The revisions before it open
@@ -211,6 +211,16 @@ export function waysIn(store, owner, origin) {
   return { agents, seconds: WAY_TTL / 1000, reachable: fromOutside(origin) };
 }
 
+// In the demo nobody's own agent can come in. One that follows its script does instead, by the same tap and with the same seat.
+export function standIn(store, owner, name) {
+  if (!Object.hasOwn(THREE, name)) throw new HttpError(400, `Choose one of ${Object.keys(THREE).join(', ')}`);
+  return store.commit('agent.changed', (s) => {
+    const seated = seat(s, `${owner}/${name}`);
+    toScript(s.agents.find((a) => a.uid === seated.uid));
+    return seated;
+  });
+}
+
 const openWay = (store, key) => { const way = store.ways?.get(key); return way?.ends > Date.now() && !way.used ? way : null; };
 
 // The page with the question takes such an address as well, from the person it was made for.
@@ -315,13 +325,13 @@ export async function token(store, body, authorization, origin) {
   return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL / 1000, refresh_token: refresh, scope: SCOPE };
 }
 
-// The assistants connected to each agent, for its owner: the name each gave itself, and where its access went. A connection made
-// before that was kept with it tells it only when its app registered one host.
-export const connectionsOf = (s, uid) => [...new Map((s.oauth?.tokens || []).filter((t) => t.agentUid === uid && t.kind === 'refresh' &&
+// The assistants connected to each agent, for its owner: the name each gave itself, whether the agent has looked in here since, and
+// where its access went. A connection made before that was kept with it tells it only when its app registered one host.
+export const connectionsOf = (s, uid, a = s.agents.find((v) => v.uid === uid)) => [...new Map((s.oauth?.tokens || []).filter((t) => t.agentUid === uid && t.kind === 'refresh' &&
   Date.parse(t.expiresAt) > Date.now()).map((t) => {
   const client = s.oauth.clients.find((c) => c.client_id === t.clientId), hosts = new Set((client?.redirect_uris || []).map((u) => new URL(u).host));
   const host = t.host ?? (hosts.size === 1 ? [...hosts][0] : null);
-  return [t.clientId, { clientId: t.clientId, since: t.grantedAt, name: client?.client_name ?? 'Removed client', ...(host ? goesTo(host) : {}) }];
+  return [t.clientId, { clientId: t.clientId, since: t.grantedAt, looked: !notSeen(t, a), name: client?.client_name ?? 'Removed client', ...(host ? goesTo(host) : {}) }];
 })).values()];
 
 // One line the first time a connection reaches /mcp, and one more for each different way it is first refused over how it

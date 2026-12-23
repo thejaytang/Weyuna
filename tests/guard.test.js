@@ -370,7 +370,7 @@ test('a token of its own is the fallback an owner can watch: an app connects wit
   assert.deepEqual([stored.hash, (await mine('mia/pal')).hasToken, 'tokenUsedAt' in (await use('mia/pal')), tokens.expires_in], [undefined, undefined, false, 3600]);
   assert.equal((await sync(tokens.access_token)).status, 200);
   const [connection] = (await mine('mia/pal')).connections, [last] = (await use('mia/pal')).connections;
-  assert.deepEqual([connection.name, Object.keys(connection).sort(), last.clientId, Date.parse(last.usedAt) >= before - 1000], ['Test App', ['clientId', 'host', 'local', 'name', 'since'], connection.clientId, true]);
+  assert.deepEqual([connection.name, Object.keys(connection).sort(), last.clientId, Date.parse(last.usedAt) >= before - 1000], ['Test App', ['clientId', 'host', 'local', 'looked', 'name', 'since'], connection.clientId, true]);
   // Its owner can still make one, and then watches it like any other; the seeded demo agents have none either.
   const own = await f.mia('/agents', 'POST', { action: 'rotate', uid: 'mia/pal' });
   assert.deepEqual([(await mine('mia/pal')).hasToken, (await use('mia/pal')).tokenUsedAt, (await sync(own.token)).status, (await mine('mia/duvet')).hasToken], [true, null, 200, undefined]);

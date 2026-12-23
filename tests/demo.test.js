@@ -26,7 +26,7 @@ test('Mia finds six chats among friends, with what waits for her, who has read w
   const mia = of('mia'), last = (c) => mia.messages.filter((m) => m.conversationId === c.id).at(-1).createdAt;
   assert.deepEqual([...mia.conversations].sort((a, b) => last(b).localeCompare(last(a))).map((c) => [c.title, c.memberIds.length, c.unread, c.muted]),
     [['Stall crew', 4, 1, false], ['Ava', 2, 2, false], ['Nina', 2, 0, false], ['Leo', 2, 2, false], ["Nina's birthday (shh)", 5, 0, false], ['Ski weekend', 4, 0, true]]);
-  assert.deepEqual(of('ava').conversations.map((c) => [c.id, c.unread, c.muted]), [['chat-stall', 1, false], ['chat-ava', 0, false], ['chat-birthday', 0, false], ['chat-ski', 0, false]]);
+  assert.deepEqual(of('ava').conversations.map((c) => [c.id, c.unread, c.muted]), [['chat-stall', 1, false], ['chat-ava', 0, false], ['chat-birthday', 0, false], ['chat-ski', 3, false]]);
   assert.deepEqual(of('nina').conversations.map((c) => c.id), ['chat-nina']);
   assert.ok(!JSON.stringify(of('nina')).includes('birthday'));
   // Beside what Mia wrote: read by everybody, by nobody yet, and apart from people the agents that did.

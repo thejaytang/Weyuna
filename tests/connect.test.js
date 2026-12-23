@@ -192,15 +192,21 @@ test('a new connection takes the place of the older one, and the page that is op
 
 test('an agent has looked in once it read or wrote something here, not when its app connects, renews, asks what there is or watches for it', async (t) => {
   const f = await fixture(t), app = await f.app(await f.tap('mia', 'duet'), COMPANIES.duet), first = await app.exchange((await app.open()).code);
-  const looked = async () => (await (await f.mia('/api/agents')).json()).agents.find((a) => a.uid === 'mia/duet').lookedAt;
+  const looked = async () => (await (await f.mia('/api/agents')).json()).agents.find((a) => a.uid === 'mia/duet').lookedAt, heard = [];
+  const works = async () => (await (await f.mia('/api/bootstrap')).json()).agents.find((a) => a.uid === 'mia/duet').connections[0].looked;
+  f.store.subscribe((e) => e.type !== 'presence' && heard.push([e.type, [...e.people]]));
   const { access_token: token } = await app.token({ grant_type: 'refresh_token', refresh_token: first.refresh_token });
   assert.equal((await f.post('/mcp', token, 'tools/list', {})).status, 200);
   assert.equal((await f.http('/api/agent/v1/sync?duty=Kit', { headers: { authorization: `Bearer ${token}` } })).status, 200);
-  assert.equal(await looked(), null);
+  assert.deepEqual([await looked(), await works(), heard], [null, false, []]);
   const before = Date.now();
-  assert.equal((await f.post('/mcp', token)).status, 200);
+  for (let i = 0; i < 2; i++) assert.equal((await f.post('/mcp', token)).status, 200);
   assert.ok(Date.parse(await looked()) >= before);
+  assert.deepEqual([await works(), heard], [true, [['agent.read', ['mia']]]]); // the first time is news, to her alone
   assert.ok(!/lookedAt/.test(await (await f.mia('/api/bootstrap')).text()));
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 1000 });
+  const again = await f.app(await f.tap('mia', 'duet'), COMPANIES.duet), next = await again.exchange((await again.open()).code);
+  assert.deepEqual([next.status, await works()], [200, false]); // another app came in as it, and that one has not been here
   await f.mia('/api/agents', 'POST', { action: 'revoke', uid: 'mia/duet' });
   assert.equal(f.agent('mia/duet').lookedAt, undefined); // should it come back, it comes as a new one
 });
@@ -261,4 +267,23 @@ test('it says when none of the three can open the address', async (t) => {
   const reachable = async (publicUrl) => { const f = await fixture(t, { publicUrl }); return (await (await f.mia('/api/connect', 'POST')).json()).reachable; };
   for (const url of [undefined, 'http://chat.example.com', 'https://weyuna.tail1234.ts.net', 'https://10.0.0.7', 'https://box.local', 'https://localhost', 'https://[fd7a::1]']) assert.equal(await reachable(url), false, url);
   for (const url of ['https://chat.example.com', 'https://chat.example.com:8443']) assert.equal(await reachable(url), true, url);
+});
+
+test('in the demo a stand-in comes in by the same tap, follows the script until it is disconnected, and comes back as the same agent', async (t) => {
+  const f = await fixture(t, { demo: true, publicUrl: undefined }), sheet = await (await f.mia('/api/connect', 'POST')).json();
+  assert.deepEqual([sheet.standIn, sheet.agents, f.store.ways], [true, [], undefined]);
+  const tap = async (name) => (await f.mia('/api/demo/agent', 'POST', { name })).status;
+  const act = async (action, uid) => (await f.mia('/api/agents', 'POST', { action, uid })).status;
+  // Whether the script plays it, and how many chats it reads.
+  const mia = (name) => { const a = f.agent(`mia/${name}`); return a && !a.revoked && [a.demo, f.store.state.conversations.filter((c) => c.openAgents.includes(a.uid)).length]; };
+  assert.deepEqual([await tap('duet'), await tap('duet'), await tap('claude'), await tap('toString'), await tap()], [200, 200, 400, 400, 400]);
+  assert.deepEqual([mia('dots'), mia('duet')], [[true, 2], [true, 0]]);
+  // One that was there from the start is disconnected in the same way, and finds its chats when it is back. A removed one is new again.
+  assert.deepEqual([await act('disconnect', 'mia/dots'), mia('dots')], [200, [false, 2]]);
+  assert.deepEqual([await tap('dots'), mia('dots')], [200, [true, 2]]);
+  assert.deepEqual([await act('revoke', 'mia/dots'), mia('dots'), await tap('dots'), mia('dots')], [200, false, 200, [true, 0]]);
+  assert.equal((await f.http('/api/demo/agent', { method: 'POST', body: '{"name":"muse"}', headers: { 'content-type': 'application/json' } })).status, 401);
+  // Where a real one can come in, there is no such thing.
+  const real = await fixture(t);
+  assert.deepEqual([(await real.mia('/api/demo/agent', 'POST', { name: 'duet' })).status, real.agent('mia/duet')], [404, undefined]);
 });

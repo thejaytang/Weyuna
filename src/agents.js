@@ -170,7 +170,8 @@ export function authenticate(store, authorization) {
 // see arrive) or only asks now and then ('app'), which ends when its owner disconnects it.
 const played = (a) => ({ demo: false, script: a.script ?? 'app' });
 export const takeOver = (store, a) => store.commit('agent.changed', () => { Object.assign(a, played(a)); return { uid: a.uid }; });
-const giveBack = (a) => { if (a.script) { a.demo = true; delete a.script; } };
+export const toScript = (a) => { a.demo = true; delete a.script; };
+const giveBack = (a) => { if (a.script) toScript(a); };
 
 // The agent that comes in by a tap (waysIn in src/mcp.js): the one its owner has by that name, or a new one. One they had removed
 // comes back as a new one would be: in no chat, with nothing of before waiting for it, and with neither the tier nor the words
@@ -230,12 +231,13 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
       }
       if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
       // Disconnecting ends every assistant connected to this agent over OAuth, and what was made before that would still let one in:
-      // an address for a tap on it, a yes that no app has taken up yet. The agent and its own token stay.
+      // an address for a tap on it, a yes that no app has taken up yet. The agent and its own token stay. Where the demo's script
+      // speaks as it, that ends; where an app had taken the script's place, it goes on.
       if (['disconnect', 'revoke'].includes(body.action)) {
         if (s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
         for (const made of [store.ways, store.oauthCodes]) for (const [key, v] of made ?? []) if ([v.uid, v.agentUid].includes(a.uid)) made.delete(key);
       }
-      if (body.action === 'disconnect' && !a.hash) giveBack(a);
+      if (body.action === 'disconnect' && !a.hash) { if (a.demo) a.demo = false; else giveBack(a); }
       return { uid: a.uid };
     });
     for (const c of open) change('message.created', () => store.accessLine(c, a, 'left'));
@@ -309,10 +311,12 @@ function messageView(state, m) {
 // people have, would claim what its inbox passed over and all that was written before the page it asked for.
 // shortcut: the last 100 runs of a chat, and what is older no longer counts; keep more once an agent lives by its inbox alone.
 // This is also the moment it looked in (`lookedAt`): its app renews a connection and asks what tools there are without it. Kept
-// as a token's last use is (authenticate): in memory, and saved with the next change.
+// as a token's last use is (authenticate): in memory, and saved with the next change. The first look since an app came in is a
+// change of its own: only now does its owner know that it works (`looked`, see connectionsOf).
+export const notSeen = (t, a) => t.grantedAt > (a.lookedAt ?? '');
 export function gave(store, a, answer) {
+  const s = store.state, ids = new Set(), news = new Map(), first = s.oauth?.tokens.some((t) => t.agentUid === a.uid && notSeen(t, a));
   a.lookedAt = new Date().toISOString();
-  const s = store.state, ids = new Set(), news = new Map();
   (function look(v) {
     if (!v || typeof v !== 'object') return;
     if (v.id && v.seq) ids.add(v.id);
@@ -325,7 +329,7 @@ export function gave(store, a, answer) {
   }
   // What it wrote itself only joins what lies on both sides of it.
   for (const [c, got] of news) if (got.every((m) => m.senderId === a.uid)) news.delete(c);
-  if (news.size) store.commit('agent.read', () => {
+  if (news.size || first) store.commit('agent.read', () => {
     for (const [c, got] of news) {
       const runs = [...(c.agentReads?.[a.uid] ?? []), ...got.map((m) => [m.seq, m.seq])].sort((x, y) => x[0] - y[0]), whole = [];
       for (const [from, to] of runs) {

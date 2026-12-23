@@ -654,6 +654,8 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .setting-copy > small:has(+ .soft-button) { color: var(--text); font-size: calc(14 * var(--px)); } /* what to do now, not a note */
 .setting-row > .text-button { align-self: start; }
 .setting-row.is-off { opacity: .5; }
+.stand-in { display: grid; gap: 10px; }
+.stand-in > button { gap: 10px; min-height: 48px; }
 /* It opens something: a chevron at its end. */
 :is(button.setting-row, a.setting-row[target], .demo-person)::after { flex: none; width: 8px; height: 8px; margin: 0 3px 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.8px 1.8px 0 0; transform: rotate(45deg); transition: transform var(--slide); }
 
