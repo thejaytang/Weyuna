@@ -189,7 +189,6 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .faces:has(> :nth-child(5)) { gap: 3%; }
 .faces:has(> :nth-child(5)) i { width: 31.3%; font-size: .38em; }
 [data-letter]::before { content: attr(data-letter); }
-.avatar-online { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border: 2px solid var(--ground, var(--bg)); border-radius: 50%; background: var(--success); }
 
 /* ---- The three places ---- */
 
@@ -301,25 +300,28 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 /* A word and what it is set to: side by side, or one under the other where there is no room. */
 .cell-copy { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; min-width: 0; padding: 8px 0; line-height: 1.4; }
 .cell-copy small { color: var(--text-soft); font-size: var(--type-note); }
+.cell:has(> .text-button) .cell-copy small { flex-basis: 100%; }
+.cell > .text-button { flex: none; min-height: 44px; font-size: calc(15 * var(--px)); font-weight: 400; }
 .cells-note { margin: 8px 16px 0; color: var(--text-soft); font-size: var(--type-note); }
+.cells-note + .cells { margin-top: 16px; }
 .cell > small { flex: 1; min-width: 0; overflow: hidden; color: var(--text-soft); font-size: var(--type-note); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .cell + .cell::before { position: absolute; top: 0; right: 0; left: 16px; content: ''; border-top: .5px solid var(--line); }
 .cell:has(> svg:first-child) + .cell:has(> svg:first-child)::before { left: 52px; } /* it starts where the words do */
-.cell:is(button, a):not(.is-act)::after { flex: none; width: 7px; height: 7px; margin: 0 3px 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
-.cell > small + ::after, .cell:has(> small)::after { margin-left: 0; }
+.cell:is(button, a):not(.is-act)::after { flex: none; width: 7px; height: 7px; margin: 0 0 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.cell:has(small)::after { margin-left: -5px; }
 .cell.is-act { justify-content: center; gap: 8px; color: var(--accent); }
 .cell.is-plain { color: var(--text); }
 .cell.is-danger { color: var(--danger); }
 /* What one writes stands in the row itself, without an edge of its own; the words before it say what it is. */
-.cell > span:first-child:not(.cell-copy):has(+ :is(input, textarea)) { flex: none; min-width: 4em; }
+.cell > span:first-child:not(.cell-copy):has(+ :is(input, textarea)) { flex: none; min-width: 4.8em; }
 .cell > :is(input:not([type="radio"]), textarea), textarea.cell { flex: 1; min-width: 0; min-height: 44px; padding: 10px 0; line-height: 1.4; border: 0; border-radius: var(--radius-s); background: none; resize: none; field-sizing: content; }
 textarea.cell { display: block; padding: 14px 16px; }
-textarea.cell:focus-visible, .cell:is(a, button):focus-visible, .cell:has(> input[type="radio"]:focus-visible), .said > button:first-child:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .person:focus-visible, .cell:has(> input[type="radio"]:focus-visible), .said > button:first-child:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 /* One of several: the whole row is the choice, a tick stands on the one it is. */
 .cell > input[type="radio"] { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .cell > input[type="radio"] ~ svg { --tone: var(--accent); }
 .cell > input[type="radio"]:not(:checked) ~ svg { visibility: hidden; }
-.said > button:first-child { flex: 1; min-width: 0; padding: 10px 0; text-align: left; border: 0; background: none; }
+.said > button:first-child { flex: 1; min-width: 0; margin-left: -8px; padding: 10px 8px; text-align: left; border: 0; background: none; }
 .said > button:first-child > * { display: block; }
 .said small { color: var(--text-soft); font-size: var(--type-note); }
 .said.is-new small::before { display: inline-block; width: 8px; height: 8px; margin-right: 6px; content: ''; border-radius: 50%; background: var(--accent); }
@@ -327,6 +329,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, .cell:has(> inpu
 /* Me: the board's page. My face and name on white, then the rows; on a computer the page of a row stands at their right. */
 #me-index { overflow-y: auto; }
 #me-index > * { flex: none; }
+#me-open .list-section-label { padding: 16px 16px 0; font-weight: 400; }
 #me-index .person { color: inherit; text-decoration: none; }
 #me-index .person::after { flex: none; width: 7px; height: 7px; margin: 0 3px 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .cell.is-act svg { width: 20px; height: 20px; }
@@ -701,7 +704,6 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, .cell:has(> inpu
 .agent-panel.is-new > strong::before { display: inline-block; width: 8px; height: 8px; margin: 0 8px 1px 0; content: ''; border-radius: 50%; background: var(--accent); }
 .agent-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 4px; }
 .agent-controls > .text-button { padding-inline: 0; font-size: 14px; }
-.agent-abilities { margin: 0; padding-left: 20px; }
 
 .demo-steps { margin: 8px 0; padding: 0; list-style: none; counter-reset: step; }
 .demo-step { display: flex; align-items: center; gap: 14px; padding: 12px 0; counter-increment: step; }
@@ -783,15 +785,23 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, .cell:has(> inpu
 .toast svg { flex: none; width: 19px; height: 19px; color: var(--success); }
 .toast.is-error svg { color: var(--danger); }
 
-/* A minimised call, and the word that the connection is down: a line across the top that moves the app down by its height rather than covering it. */
-:root:has(#call-return:not([hidden])) { --call-bar: calc(36px + env(safe-area-inset-top)); }
-.call-return { position: fixed; z-index: 75; top: 0; right: 0; left: 0; height: var(--call-bar); padding: env(safe-area-inset-top) 16px 0; overflow: hidden; color: var(--on-accent); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; border: 0; background: var(--success); }
+/* A minimised call, the word that the connection is down, and that an agent is in: lines across the top that move the app down by their height rather than covering it.
+   Nothing is set where none is there. */
+:root { --call-bar: var(--over); }
+:root:has(#call-return:not([hidden])) { --over: calc(36px + env(safe-area-inset-top)); }
+.call-return { position: fixed; z-index: 75; top: 0; right: 0; left: 0; height: var(--over); padding: env(safe-area-inset-top) 16px 0; overflow: hidden; color: var(--on-accent); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; border: 0; background: var(--success); }
 .call-return:focus-visible { outline-color: var(--on-accent); outline-offset: -4px; }
-:root[data-offline]:not(:has(#call-return:not([hidden]))) { --call-bar: calc(28px + env(safe-area-inset-top)); }
+:root[data-offline]:not(:has(#call-return:not([hidden]))) { --over: calc(28px + env(safe-area-inset-top)); }
 :root[data-offline]:not(:has(#call-return:not([hidden]))) .app-shell::before {
-  position: fixed; z-index: 90; top: 0; right: 0; left: 0; display: grid; place-items: center; height: var(--call-bar); padding-top: env(safe-area-inset-top); color: var(--text-soft); font-size: var(--type-note); font-weight: 500;
+  position: fixed; z-index: 90; top: 0; right: 0; left: 0; display: grid; place-items: center; height: var(--over); padding-top: env(safe-area-inset-top); color: var(--text-soft); font-size: var(--type-note); font-weight: 500;
   content: attr(data-offline-text); background: var(--fill-strong); pointer-events: none;
 }
+:root:has(#arrival:not([hidden])) { --call-bar: var(--arrival); } /* its height as it is: its words wrap */
+.arrival { position: fixed; z-index: 74; inset: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 20px; padding: var(--over, env(safe-area-inset-top)) 16px 0; border-bottom: 1px solid var(--line); background: var(--surface-raised); animation: from-above var(--slide); }
+.arrival > button { position: relative; min-width: 44px; min-height: 44px; padding: 0; color: var(--accent); text-align: left; border: 0; background: none; }
+.arrival > [data-told] { position: static; color: var(--text); }
+.arrival > [data-told]::after { position: absolute; inset: 0; content: ''; } /* a touch anywhere on it but on the other two */
+.arrival > [data-not-me] { color: var(--text-soft); font-size: var(--type-note); }
 
 /* ---- Before the app: opening, signing in, joining, allowing ---- */
 
@@ -900,6 +910,8 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, .cell:has(> inpu
   .composer-button svg { width: 28px; height: 28px; }
   .details-pane { top: var(--call-bar, env(safe-area-inset-top)); bottom: var(--tabbar); width: min(360px, 94vw); }
   .incoming-call { right: 12px; left: 12px; min-width: 0; }
+  .arrival { flex-wrap: wrap; justify-content: space-between; gap: 0; }
+  .arrival > [data-told] { flex: 1 0 100%; min-height: 0; padding-top: 12px; }
 }
 
 /* Phones: a dialog comes up from the bottom edge, and what a chat is about is a page of its own. */

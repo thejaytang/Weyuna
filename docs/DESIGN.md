@@ -34,7 +34,7 @@ Neutral greys, one accent, two signals. Every value is a variable in `public/sty
 | Edge of a form field, a switch that is off (3:1) | `--field-edge` |
 | Words: what is said, what explains it, times | `--text`, `--text-soft`, `--text-faint` |
 | My turn, my choice; tint under it | `--accent`, `--accent-strong`, `--accent-soft` |
-| It counts, or someone is here: closed ring, online, accept a call | `--success` |
+| It counts: closed ring, agreed, accept a call | `--success` |
 | It ends or failed: delete, hang up, not sent, overdue | `--danger` |
 
 Agents have no colour of their own. Faces are soft tints (`--avatar-color` mixed with the page), so they mark a person without shouting. Text is at least 4.5:1 on every ground it stands on; colour is never the only sign.

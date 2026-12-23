@@ -2,8 +2,6 @@
 import { setLanguage, t } from '/i18n.js';
 
 const root = document.getElementById('consent'), query = location.search.slice(1);
-// The same wording per tier as My agents and the agent's profile.
-const TIERS = { reply: 'Answers only when someone asks it', speak: 'Answers, and speaks up on its own', contact: 'Speaks up, and contacts people its owner knows' };
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const showError = (message) => { root.querySelector('.consent-error')?.remove(); root.insertAdjacentHTML('beforeend', `<p class="consent-error" role="alert">${escape(message)}</p>`); };
 // Until the account's language is known (signed out, or before the request loads), follow the browser, as the sign-in and join screens do.
@@ -41,9 +39,9 @@ async function load() {
   root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>${escape(local ? t('An app on this device wants to connect') : t('{name} wants to connect', { name: host }))}</h1>
     ${name ? `<p class="dialog-subtitle">${t('It calls itself “{name}”.', { name: `<strong><bdi>${escape(name)}</bdi></strong>` })}</p>` : ''}
     ${local ? `<p class="consent-warning">${escape(t('Weyuna cannot tell which app on this device ({host}) is asking. Allow it only if you just started this yourself.', { host }))}</p>` : ''}
-    <p class="dialog-subtitle">${escape(t('It acts as one of your agents, never as you, and sees only the chats you open to that agent. Disconnect it any time in Settings > My agents.'))}</p>
+    <p class="dialog-subtitle">${escape(t('It acts as one of your agents, never as you, and sees only the chats you open to that agent. Disconnect it any time under Me > My agents.'))}</p>
     <form id="consent-form"><fieldset><legend>${escape(t('Act as'))}</legend>
-      ${data.agents.map((a, i) => `<label class="agent-choice"><input type="radio" name="agent" value="${escape(a.uid)}" ${i ? '' : 'checked'}> <span><strong>${escape(a.uid.split('/')[1])}</strong> · ${escape(t(TIERS[a.tier]))}</span></label>`).join('')}
+      ${data.agents.map((a, i) => `<label class="agent-choice"><input type="radio" name="agent" value="${escape(a.uid)}" ${i ? '' : 'checked'}> ${escape(a.uid.split('/')[1])}</label>`).join('')}
       <label class="agent-choice"><input type="radio" name="agent" value="" ${data.agents.length ? '' : 'checked hidden'}> ${escape(t('New agent'))}
         <input class="form-input" name="name" maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" title="${escape(t('Lowercase letters a to z, digits, - and _'))}" autocapitalize="none" placeholder="helper" aria-label="${escape(t('New agent'))}"></label>
     </fieldset>
