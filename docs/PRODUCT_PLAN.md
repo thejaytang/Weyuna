@@ -234,4 +234,4 @@ Four need the owner: the first two now, the third after the half hour on the pag
 
 **6. Before the circle**
 
-- A server without the made-up people; today none can be started. A friend comes in [as the words have it](./CARD_AND_CHAT.md#7-coming-in-by-a-friends-link). `LEAVE_GROUP` and the reminder are in. Two of us have rehearsed the first hour.
+- A server without the made-up people; today none can be started. A friend comes in [as the words have it](./COMING_IN.md). `LEAVE_GROUP` and the reminder are in. Two of us have rehearsed the first hour.

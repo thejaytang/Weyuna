@@ -1,6 +1,6 @@
 # The first ten minutes, with nobody there yet
 
-A server for friends holds nobody made up. This is what the one who comes first sees until the first friend has written: 小周 comes first and makes the group, 大伟 is the first friend. **°** has to be built; the rest stands in the app (walked on a phone-sized screen, round 431). The friends' door and the link for a second phone are in [section 7 of the words](./CARD_AND_CHAT.md#7-coming-in-by-a-friends-link).
+A server for friends holds nobody made up. This is what the one who comes first sees until the first friend has written: 小周 comes first and makes the group, 大伟 is the first friend. **°** has to be built; the rest stands in the app (walked on a phone-sized screen, round 431). The friends' door and the link for a second phone are in [COMING_IN.md](./COMING_IN.md).
 
 **The way:** the link the server prints, my name, the group's name, one message into WeChat, and 大伟 comes in. Four taps, two names. Nothing has to be explained on the way, and no 账号 or 设置 stands in it.
 
