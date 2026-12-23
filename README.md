@@ -115,7 +115,8 @@ The tests start isolated servers. They cover the human API, agent clients over B
 │   ├── DEPLOY.md        # Running it on a VM
 │   └── PM_REVIEW.md     # Product review, changes and simulated tests
 ├── server.js            # Static server, REST endpoints and SSE
-├── PROJECT_STATE.md     # Delivery state and next steps
+├── PROJECT_STATE.md     # Where the project stands, on one page
+├── PROJECT-SUPPORT/     # History, research, plans and drafts that wait for a decision
 └── package.json
 ```
 

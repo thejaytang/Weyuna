@@ -3,7 +3,7 @@
 Built in rounds 192-194 with the recommended answers to section 11; the optional agent fetch route was not built. Where
 the code is more precise than the plan: a waiting upload sent by someone else, or in another chat, answers 400; the 11th
 waiting upload answers 429; there is no route to drop a waiting upload: it is removed after an hour, and a restart drops
-it, since waiting uploads are kept in memory. Lines cited are at 808a307. Why: PROJECT_STATE row 147 found that the
+it, since waiting uploads are kept in memory. Lines cited are at 808a307. Why: HISTORY.md row 147 found that the
 first thing to break is a photo stored inside its message (50 photos make one event cost each member 17 MB).
 
 ## 1. Today

@@ -81,7 +81,7 @@ An outcome is a structured result that people agree on: a **decision**, a **plan
 
 ## 6. Roadmap
 
-Each milestone is done when its acceptance checks pass as automated tests plus a browser walk-through recorded in `PROJECT_STATE.md`.
+Each milestone is done when its acceptance checks pass as automated tests plus a browser walk-through recorded in `PROJECT-SUPPORT/HISTORY.md`.
 
 ### M0. Agent foundation (done)
 
