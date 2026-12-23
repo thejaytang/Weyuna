@@ -66,7 +66,7 @@ test('the server ends a call nobody answers, and leaves an answered one alone', 
 
 test('a call the server stopped in the middle of is over when it starts again', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-calls-')), dataFile = join(dir, 'state.json');
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const before = new Store({ demoReplies: false, dataFile });
   await before.init();
   const rang = await as(before, 'ava', () => before.startCall('chat-mia', 'voice')), talked = await as(before, 'ava', () => before.startCall('chat-studio', 'voice'));

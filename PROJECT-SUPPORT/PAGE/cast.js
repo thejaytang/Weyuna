@@ -22,6 +22,7 @@ export const KNOWN = {
 // What someone may do with what they were asked. Claude answers with one of them.
 const WAYS = {
   note: (me) => `{"do":"note","text":"..."} answers ${me} privately; nobody else sees it.`,
+  draft: (me) => `{"do":"draft","text":"...","from":"..."} puts the text into the message box of ${me}, who changes and sends it. It is nothing but what ${me} will send: in ${me}'s own voice, so here I and 我 are right, short, without a full stop at the end. What you do not know is a gap in brackets, such as （哪天？）, never a guess. Name a time and "from" says to ${me} in one short sentence where it comes from, such as “时间是你告诉过 dots 的。”`,
   say: () => '{"do":"say","text":"..."} writes in the chat, where everyone in it reads you.',
   turn: () => '{"do":"turn","text":"..."} is your next turn in the talk: an offer, an answer or a question. The others answer it.',
   settle: () => '{"do":"settle","text":"..."} ends the talk with its result, once every other agent in it has said yes to it. Their people are then asked to confirm that text, so it says in one sentence who does what and when.',
@@ -124,15 +125,16 @@ ${kind === 'goal' ? `If ${me} only wants something explained, translated, drafte
       const target = m.assist.targetId && s.messages.find((v) => v.id === m.assist.targetId);
       const others = c.memberIds.filter((uid) => uid !== a.ownerUid && store.talkAgentOf(uid)).map((uid) => `${uid} (${name(uid)})`);
       const { kind, alone } = m.assist, draft = kind === 'draft' || (alone && /reply|怎么回/i.test(m.content.text)); // a ready-made goal is for its owner alone
-      const note = (text) => use(a, 'send_message', { chatId, text, replyToId: m.id });
+      const note = (text, more) => use(a, 'send_message', { chatId, text, replyToId: m.id, ...more });
       try {
-        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}${draft ? `\nThe text of your note is what ${me} will send, and nothing else: in ${me}'s own voice, so here I and 我 are right, short, without a full stop at the end.` : ''}`, ['ask', 'goal'].includes(kind) && !alone ? ['note', 'ask', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
+        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}`, draft ? ['draft'] : ['ask', 'goal'].includes(kind) && !alone ? ['note', 'ask', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
         if (r.do === 'talk') {
           const { negotiation: n } = await use(a, 'request_talk', { chatId, people: r.people, topic: r.text.slice(0, 200) });
           // shortcut: in the app the owner still presses Join on the talk they just asked for; until the plan's step 3 takes that away, it is pressed here.
           if (!n.approvedBy.includes(a.ownerUid)) await store.requestUser.run(a.ownerUid, () => store.updateNegotiation(chatId, n.id, { action: 'approve' }));
         }
         if (r.do === 'ask') await use(a, 'send_message', { chatId, text: r.text });
+        if (r.do === 'draft') return await note(r.text, { draft: true, ...(typeof r.from === 'string' && r.from.trim() && { knownFrom: r.from.trim().slice(0, 100) }) });
         return await note(r.do === 'note' ? r.text : r.note || '好，这就去问。');
       } catch (error) {
         if (!end.signal.aborted) await note(sorry(error)).catch(() => {});

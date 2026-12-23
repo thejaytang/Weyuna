@@ -14,7 +14,7 @@ const JOURNAL_FILES = ['state-before-consent.json', 'state-before-join.json', 's
 
 async function load(t, name) {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-upgrade-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const dataFile = join(dir, 'state.json');
   await copyFile(new URL(`./fixtures/${name}`, import.meta.url), dataFile);
   const raw = JSON.parse(await readFile(dataFile, 'utf8'));
@@ -268,7 +268,7 @@ test('state-with-data-urls.json: each data URL becomes its own file at once, saf
 
 test('state-with-data-urls.json: a start stopped before its save leaves the data URLs, and the next start finishes', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-upgrade-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const dataFile = join(dir, 'state.json');
   await copyFile(new URL('./fixtures/state-with-data-urls.json', import.meta.url), dataFile);
   const stopped = new Store({ dataFile, demoReplies: false });

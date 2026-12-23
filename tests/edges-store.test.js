@@ -10,7 +10,7 @@ import { Store } from './world.js';
 // As tests/edges.test.js, for src/store.js: each rule here could be taken out of the code and no other test noticed.
 async function world(t, { disk = false } = {}) {
   const dir = disk && await mkdtemp(join(tmpdir(), 'weyuna-edges-'));
-  if (dir) t.after(() => rm(dir, { recursive: true, force: true }));
+  if (dir) t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const dataFile = dir ? join(dir, 'state.json') : undefined, store = new Store({ demoReplies: false, dataFile });
   await store.init();
   const s = store.state, as = (uid, f) => store.requestUser.run(uid, f);
