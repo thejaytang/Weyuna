@@ -142,7 +142,7 @@ test('a talk\'s result reaches its agents, in the chat or not; whoever was only 
     assert.equal((await a('read_negotiation', talk)).outcome.status, 'agreed');
   }
   assert.equal((await muse('read_outcomes', { chatId: 'chat-trip' })).outcomes.at(-1).status, 'agreed');
-  assert.match((await dots('read_outcomes', { chatId: 'chat-trip' })).refused, /this chat is not open to you\. A talk you take part in there is read with read_negotiation and answered with its negotiationId$/);
+  assert.match((await dots('read_outcomes', { chatId: 'chat-trip' })).refused, /this chat is not open to you\. A talk you take part in there is read with read_negotiation and answered with its negotiationId; so is a private note/);
 
   // Sora never answered, so the talk ended without her: kit is told it is out, and gets neither the summary nor the result.
   const left = await kit('check_inbox');

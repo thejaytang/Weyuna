@@ -383,7 +383,7 @@ export async function sync(store, authorization, params, signal) {
 }
 
 // An agent delegated to a talk is usually not in the chat the talk is in, so the refusal points it back to the talk.
-const UNAVAILABLE = 'Conversation unavailable: this chat is not open to you. A talk you take part in there is read with read_negotiation and answered with its negotiationId';
+const UNAVAILABLE = 'Conversation unavailable: this chat is not open to you. A talk you take part in there is read with read_negotiation and answered with its negotiationId; so is a private note to your owner about it';
 
 export function agentConversation(store, a, id) {
   const c = store.state.conversations.find((v) => v.id === id);
