@@ -482,15 +482,15 @@ const followTo = (el) => document.activeElement !== elements.messageInput && foc
 const keepFocus = (target) => focusAt([target, redrawn(target), element('chat-identity')].find(shown));
 
 // Makes what is on screen read as `markup`, touching only what differs: a voice note plays on, chosen words stay chosen, a press
-// still down counts, and a screen reader keeps its place while others write. A message is known by its id, and a card, a row or a
-// button by what it is for (its data attributes), so a press never lands on a button that became another; the rest by its place.
+// still down counts, and a screen reader keeps its place while others write. A message, a card, a row or a button is known
+// by its id and what it is for (its data attributes), so a press never lands on a button that became another; the rest by its place.
 function draw(box, markup) {
   const fresh = document.createElement('template');
   fresh.innerHTML = markup;
   redrawIn(box, fresh.content);
 }
 function redrawIn(old, fresh) {
-  const key = (node) => node.id || named(node).map((a) => `${a.name}=${a.value}`).join(' ');
+  const key = (node) => [node.id, ...named(node).map((a) => `${a.name}=${a.value}`)].filter(Boolean).join(' ');
   const names = new Set([...fresh.children].map(key));
   let at = old.firstChild;
   const drop = () => {
@@ -1695,13 +1695,13 @@ function renderComposerBanner() {
     const preview = app.attachment.type.startsWith('image/')
       ? `<img src="${escapeHtml(app.attachment.url)}" alt="" />`
       : `<span class="file-icon">${icon('file')}</span>`;
-    elements.attachmentPreview.innerHTML = `
+    draw(elements.attachmentPreview, `
       ${preview}
       <span class="attachment-preview-copy">
         <strong>${escapeHtml(app.attachment.name)}</strong>
         <span>${escapeHtml(formatSize(app.attachment.size))}${app.attachment.up ? '' : ` · ${t('Uploading…')}`}</span>
       </span>
-      <button class="icon-button small" id="remove-attachment" type="button" aria-label="${t("Remove attachment")}">${icon('x')}</button>`;
+      <button class="icon-button small" id="remove-attachment" type="button" aria-label="${t("Remove attachment")}">${icon('x')}</button>`);
   }
   syncSendSlot();
 }
@@ -2325,14 +2325,10 @@ function renderDirectory() {
       <strong>${escapeHtml(agentLabel(a.uid))}</strong>${a.delegate || replySpeed(a) ? `<small>${escapeHtml([a.delegate && t('Answers while away'), replySpeed(a)].filter(Boolean).join(' · '))}</small>` : ''}</button>`).join('')}</section>` : ''}
     <button class="primary-button" data-start-direct="${escapeHtml(selected.id)}">${icon('chat')} ${t("Send message")}</button></article>` :
     `<div class="conversation-empty">${icon('users')}<strong>${t("Select a contact")}</strong></div>`;
-  // Keep the focused row and scroll position across unrelated SSE refreshes.
   for (const [id, markup] of [
     ['directory-list', list || `<p class="conversation-empty">${t("No contacts found.")}</p>`], ['directory-letters', letters],
     ['contact-profile', selected ? `<button class="text-button profile-back" data-contact-back>${icon('arrow-left')}${t("Contacts")}</button>${profile}` : profile],
-  ]) {
-    const target = element(id);
-    if (target._markup !== markup) { target.innerHTML = markup; target._markup = markup; }
-  }
+  ]) draw(element(id), markup);
   element('contacts-page').classList.toggle('has-profile', !!selected);
   document.title = `${selected?.name ? `${selected.name} · ` : ''}${t('Contacts')} · Weyuna`;
   syncBadge();
@@ -2973,9 +2969,9 @@ function renderMentionPicker() {
   element('mention-heading').textContent = scope ? t('Accounts · {name}', { name: personName(scope) }) : t('Mention someone');
   const list = element('mention-list');
   const last = !picker.hidden && picker.dataset.query === token.query && list.querySelector('[aria-selected="true"]')?.dataset.uid;
-  list.innerHTML = rows.map((r, i) => `<button type="button" role="option" tabindex="-1" aria-selected="false"
+  draw(list, rows.map((r, i) => `<button type="button" role="option" tabindex="-1" aria-selected="false"
     id="mention-opt-${i}" data-uid="${escapeHtml(r.uid)}" ${r.branch ? 'data-branch' : ''}>
-    <strong>${escapeHtml(r.label)}</strong><small>${escapeHtml(r.note)}</small></button>`).join('');
+    <strong>${escapeHtml(r.label)}</strong><small>${escapeHtml(r.note)}</small></button>`).join(''));
   // The list shows how to use it; the hint speaks only when the list is cut short or empty.
   const hint = element('mention-hint');
   hint.textContent = total > rows.length ? t('{count} of {total} · Keep typing to narrow the list', { count: rows.length, total })
@@ -3517,12 +3513,12 @@ function renderIncomingCall() {
   Object.assign(sheet.dataset, { callId: call.id, key });
   const conversation = conversationById(call.conversationId), view = conversationView(conversation), caller = personName(call.startedBy);
   // A direct call is titled with the caller already; only a group says who is calling.
-  sheet.innerHTML = `${avatarMarkup(view)}<span class="incoming-copy"><strong>${escapeHtml(view.title)}</strong>
+  draw(sheet, `${avatarMarkup(view)}<span class="incoming-copy"><strong>${escapeHtml(view.title)}</strong>
     <small>${escapeHtml(conversation.type === 'direct' ? t(call.type === 'video' ? 'Video call' : 'Voice call')
       : t(call.type === 'video' ? '{name} is video calling' : '{name} is calling', { name: caller }))}</small>
     ${brief ? `<small class="incoming-brief" title="${escapeHtml(brief.text)}">${icon('lock')}${escapeHtml(brief.text.split('\n').slice(1).join(' ') || brief.text)}</small>` : ''}</span>
     <button class="call-control end-call" data-call-decline="${escapeHtml(call.id)}" aria-label="${t("Decline")}">${icon('phone')}</button>
-    <button class="call-control accept-call" data-call-accept="${escapeHtml(call.id)}" aria-label="${t("Accept")}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>`;
+    <button class="call-control accept-call" data-call-accept="${escapeHtml(call.id)}" aria-label="${t("Accept")}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>`);
   if (ringing && app.data.settings.sound) playTone();
   if (ringing && elements.dialog.open) say(`${t('Incoming call')} · ${sheet.querySelector('.incoming-copy').innerText}`); // the sheet is out of reach under a dialog
 }
