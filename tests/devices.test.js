@@ -97,3 +97,22 @@ test('a link brings its owner in on another device: by the tap there and not by 
   t.mock.method(Date, 'now', () => now + 600_001);
   assert.deepEqual([(await open(phone, third)).status, (await tap(phone, third)).status], [404, 404]);
 });
+
+test('everybody sees where they are in and nobody else does, and can sign one place out from another', async (t) => {
+  const f = await fixture(t), laptop = f.browser(), phone = f.browser(), hers = f.browser();
+  await laptop('/login', 'POST', { key: keys.mia, device: 'Mac · Safari' });
+  await hers('/login', 'POST', { key: keys.ava, device: `a\u202eb\n${'c'.repeat(60)}` });
+  const { token } = await f.server.store.requestUser.run('mia', () => f.server.store.createInvite(null));
+  await phone(`/invites/${token}/accept`, 'POST', { name: 'Kai Lee', device: 7 });
+  const link = async () => (await laptop('/devices/link', 'POST')).body.url.split('=')[1], mine = async (browser) => { const { devices, device } = (await browser('/bootstrap')).body; return [devices.map((d) => d.name), devices.findIndex((d) => d.id === device)]; };
+  assert.deepEqual([await mine(laptop), await mine(hers), await mine(phone)], [[['Mac · Safari'], 0], [[`a b ${'c'.repeat(36)}`], 0], [[''], 0]]);
+
+  await phone('/login', 'POST', { link: await link(), device: 'iPhone · Safari' });
+  assert.deepEqual([await mine(laptop), await mine(phone)], [[['Mac · Safari', 'iPhone · Safari'], 0], [['Mac · Safari', 'iPhone · Safari'], 1]]);
+  const { devices } = (await laptop('/bootstrap')).body, gone = devices[1].id;
+  assert.equal((await hers(`/devices/${gone}`, 'DELETE')).status, 404);
+  const stream = (await phone('/events')).body;
+  assert.equal((await laptop(`/devices/${gone}`, 'DELETE')).status, 200);
+  for await (const _ of stream.body); // it ends
+  assert.deepEqual([await phone.me(), await laptop.me(), await mine(laptop), (await laptop(`/devices/${gone}`, 'DELETE')).status], [undefined, 'mia', [['Mac · Safari'], 0], 404]);
+});

@@ -51,6 +51,8 @@ const RULES = {
   // The agents a person keeps away (they asked for its owner, or blocked it) are theirs alone to see. The owner hears of
   // being asked for by a private note, which is a change of its own.
   'block.changed': mine,
+  // Where I am in is mine alone to see.
+  'device.changed': mine,
   // My pin, mute, archive and unread are mine alone; my read position also shows to the members who share theirs with me.
   'conversation.updated'(store) {
     const s = store.state, me = store.viewer, was = new Map(s.conversations.map((c) => [c.id, c.reads?.[me]]));
