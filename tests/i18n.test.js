@@ -56,7 +56,8 @@ test('a name or a number in a Chinese text gets a space beside it only where Han
 // "AI assistant" stands only where someone meets an agent for the first time, to say what that is.
 const EXPLAINED = ["People's own AI assistants. They see every message here, earlier ones too.",
   "It is {owner}'s AI assistant and sees every message here, earlier ones too. What it writes is marked AI, and you can end this at any time.",
-  'For my AI assistant {name}', 'An agent is your own AI assistant. Once it is connected, it can do things for you in any chat, such as finding a time. Nothing counts until you say yes.',
+  'For my AI assistant {name}', 'An agent is your own AI assistant. It can find times and ask around for you. It sees only the chats you let it see, what it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in.',
+  'You are {mia}. You have an AI assistant, called an agent here; yours is dots. {leo} and {sora} have one too, {ava} has none. They are all made up and follow a script.',
   "{agent} is {name}'s agent, an AI assistant."];
 test('the interface has one word for an agent, and assistant or 助手 only explain it', () => {
   const said = Object.entries(zh).filter(([en, cn]) => /assistant/i.test(en) || cn.includes('助手')).map(([en]) => en);

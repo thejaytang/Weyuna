@@ -4,7 +4,6 @@ import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { agentSend, authenticate, concludeNegotiation, gave, manageAgent, openDirect } from '../src/agents.js';
-import { threeWay } from '../src/demo.js';
 import { decide, register, token } from '../src/mcp.js';
 import { Store } from './world.js';
 import { createApp } from '../server.js';
@@ -467,16 +466,19 @@ test('scripted replies, talks and confirmations reach the same people as real on
   const { store, step, as, chat } = await world(t, { demoReplies: true, replyDelay: 5 });
   store.humanAccounts = new Set(['ava', 'mia']);
   const last = () => store.state.messages.at(-1);
-  await step('a simulated person replies', () => as('ava', () => store.sendMessage('chat-noah', { text: 'Lunch?' })), { exactly: ['ava', 'noah'], settle: () => last().senderId === 'noah' });
-  await step('a scripted agent answers a mention', () => as('ava', () => store.sendMessage('chat-mia', { text: 'dots, noted?', mentions: ['mia/dots'] })),
+  await step('a made-up person replies', () => as('ava', () => store.sendMessage('chat-noah', { text: 'Lunch?' })), { exactly: ['ava', 'noah'], settle: () => last().senderId === 'noah' });
+  await step('its owner is busy', () => as('mia', () => store.updateProfile({ status: { text: 'Out', busy: true } })));
+  await step('a scripted agent answers for its busy owner', () => as('ava', () => store.sendMessage('chat-mia', { text: 'Are you in?' })),
     { exactly: ['ava', 'mia'], settle: () => last().senderId === 'mia/dots' });
   await step('a scripted agent answers its owner', () => as('mia', () => store.assist('chat-mia', { agentUid: 'mia/dots', kind: 'catchup' })),
     { exactly: ['mia'], settle: () => last().senderId === 'mia/dots' && last().privateTo === 'mia' });
   const settled = (topicId) => chat('chat-trip').outcomes.some((o) => o.sourceId === topicId && o.negotiationId !== 'n-trip' && o.confirmedBy.length);
-  await step('a hand-off the scripted agents settle and a simulated person confirms',
+  await step('a hand-off the scripted agents settle and a made-up person confirms',
     () => as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })), { exactly: ['leo', 'mia'], settle: () => settled('m-trip-pay') });
-  // The guide's three-way step: Sora is played by the person at the demo from here on, which her row says to everyone.
-  await step('the three-way step', () => threeWay(store), { exactly: TRIP, rows: ['sora'] });
+  // Sora decides for herself from here on, and has an agent.
+  store.humanAccounts.add('sora');
+  store.state.agents.push({ uid: 'sora/kit', name: 'kit', ownerUid: 'sora', demo: true, revoked: false });
+  await step('an agent asks two people', () => as('mia', () => store.commit('message.created', () => store.post({ id: 'm-trip-chores', conversationId: 'chat-trip', senderId: 'leo/muse', text: 'Who brings what?', mentions: ['mia', 'sora'] }))), { exactly: TRIP });
   const { result: talk } = await step('handed off to three agents', () => as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-chores', agentUid: 'mia/dots' })),
     { exactly: ['leo', 'mia', 'sora'], settle: () => chat('chat-trip').negotiations.at(-1).turns === 2 });
   await step('the third declines and the two conclude', () => as('sora', () => store.updateNegotiation('chat-trip', talk.id, { action: 'decline' })),

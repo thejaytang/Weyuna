@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Weyuna 演示</title>
-<meta name="claude:search" content="可以直接点着用的聊天应用演示：两部手机（Mia 和 Ava）和一台电脑，共用同一份演示聊天。两个人的 Agent 先商量，人来确认。像 WhatsApp 或微信，但每个人的 Agent 也在聊天里。界面简洁，浅色和深色都有，中文。">
+<meta name="claude:search" content="可以直接点着用的聊天应用演示：几个朋友周六要去摆摊，两部手机（米粒和小雅）和一台电脑共用同一份聊天。约时间这类事，各自的 Agent 先商量，人点头才算。像微信一样轻，浅色和深色都有，中文。">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#d8dcd9,#0b0c0b);--ink:light-dark(#181a19,#e6e8e7);--soft:light-dark(#4f5351,#a8acaa);--line:light-dark(#c3c8c4,#2a2d2b);--raised:light-dark(#fff,#262928);--body:light-dark(#181a19,#2a2d2b);--accent:light-dark(#0a7b52,#55cc99);--on-accent:light-dark(#fff,#0b1511);--dot:#d8372e}
@@ -18,6 +18,7 @@ h2{margin:0;font-size:15px;font-weight:500}
 p{margin:0}
 ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:16px}
 li{counter-increment:n;padding-inline-start:30px;position:relative}
+li b{display:block;font-weight:500}
 li::before{content:counter(n);position:absolute;inset-inline-start:0;top:2px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;line-height:20px;text-align:center;font-weight:600}
 .soft{color:var(--soft);font-size:14px}.soft a{color:inherit}
 iframe{display:block;width:100%;height:100%;border:0;background:var(--raised)}
@@ -80,40 +81,42 @@ textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius
 <main class="page">
   <section class="about">
     <h1>Weyuna</h1>
-    <p>两个人的 Agent 先商量，人来确认。</p>
+    <p>和朋友聊天。约时间这类事，各自的 Agent 先商量，你点头才算。</p>
+    <p class="soft">你是米粒。你有一个 AI 助手，在这里叫 Agent，它名叫 dots。阿乐和苏苏也各有一个，小雅没有。他们都是编出来的，照着稿子说话。</p>
     <div class="pick" role="group" aria-label="看哪台设备">
-      <button type="button" data-choose="mia" aria-pressed="true"><span class="one">Mia</span><span class="both">手机</span></button>
-      <button type="button" data-choose="ava" aria-pressed="false">Ava</button>
+      <button type="button" data-choose="mia" aria-pressed="true"><span class="one">米粒</span><span class="both">手机</span></button>
+      <button type="button" data-choose="ava" aria-pressed="false">小雅</button>
       <button type="button" data-choose="desk" aria-pressed="false">电脑</button>
     </div>
     <h2>先试这三步</h2>
     <!--STEPS-->
-    <p class="soft">人和消息都是假的，只在这个页面里。这里不能通话、录音、邀请朋友和收通知。头像是 Flickr 上的真照片（CC BY 2.0，裁成了方形），作者：<!--AUTHORS-->。</p>
+    <p class="soft">你写的只留在这个页面里。这里不能通话、录音、邀请朋友和收通知。头像和聊天里的照片是 Flickr 上的真照片（CC BY 2.0，裁剪过），作者：<!--AUTHORS-->。</p>
     <button type="button" class="who" id="who" hidden aria-haspopup="dialog">让 Claude 来答</button>
     <button type="button" class="again" id="again" data-again>从头再来</button>
     <button type="button" class="more" id="more">试什么</button>
   </section>
   <section class="stage">
-    <div class="device"><h2>Mia</h2><div class="phone" id="at-mia"></div></div>
-    <div class="device"><h2>Ava</h2><div class="phone" id="at-ava"></div></div>
+    <div class="device"><h2>米粒</h2><div class="phone" id="at-mia"></div></div>
+    <div class="device"><h2>小雅</h2><div class="phone" id="at-ava"></div></div>
     <div class="device"><h2>电脑</h2><div class="desk" id="at-desk"></div></div>
   </section>
 </main>
 <dialog id="sheet"><form method="dialog">
+  <p>你是米粒。你有一个 AI 助手，在这里叫 Agent，它名叫 dots。阿乐和苏苏也各有一个，小雅没有。他们都是编出来的，照着稿子说话。</p>
   <h2>先试这三步</h2>
   <!--STEPS-->
-  <p class="soft">人和消息都是假的，只在这个页面里。这里不能通话、录音、邀请朋友和收通知。头像是 Flickr 上的真照片（CC BY 2.0，裁成了方形），作者：<!--AUTHORS-->。</p>
   <div class="row"><button class="quiet" data-again>从头再来</button><button class="go">知道了</button></div>
+  <p class="soft">你写的只留在这个页面里。这里不能通话、录音、邀请朋友和收通知。头像和聊天里的照片是 Flickr 上的真照片（CC BY 2.0，裁剪过），作者：<!--AUTHORS-->。</p>
 </form></dialog>
 <dialog id="cast"><form method="dialog">
   <button class="x" aria-label="关闭">×</button>
   <h2>让真的 Claude 来回答</h2>
-  <p>平时 dots 和别人按剧本回答。打开后，dots 和 Leo 的 Agent 会真的去谈，朋友们也会正常回话。</p>
-  <label>dots 知道的关于 Mia 的事<textarea data-known="mia"></textarea></label>
-  <label>Leo 的 Agent 知道的关于 Leo 的事<textarea data-known="leo"></textarea></label>
-  <p class="soft">都可以改，比如给 Mia 加一句“这个月只能拿出 €80”，再谈一次结果就不同。会用你自己的 Claude 用量，你在演示里写的也会发给它。</p>
+  <p>平时大家照着稿子说话。打开后，dots、muse 和 duet 会真的去谈，朋友们也会自己回话。</p>
+  <label>dots 知道的关于米粒的事<textarea data-known="mia"></textarea></label>
+  <label>muse 知道的关于阿乐的事<textarea data-known="leo"></textarea></label>
+  <p class="soft">都可以改，比如把米粒的“周三五点后”改成“周三八点后”，再约一次结果就不同。会用你自己的 Claude 用量，你在演示里写的也会发给它。</p>
   <p class="soft" id="cast-line" role="status"></p>
-  <div class="row"><button type="button" class="quiet" id="script" hidden>换回剧本</button><button type="button" class="go" id="play">打开</button></div>
+  <div class="row"><button type="button" class="quiet" id="script" hidden>换回稿子</button><button type="button" class="go" id="play">打开</button></div>
 </form></dialog>
 <script>document.getElementById('more').addEventListener('click', () => document.getElementById('sheet').showModal());</script>
 <script src="server.js"></script>

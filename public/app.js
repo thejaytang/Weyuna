@@ -546,8 +546,9 @@ function redrawIn(old, fresh) {
 const reasonOf = (error, fallback) => (error.message && (language !== 'zh-CN' || Object.hasOwn(zh, error.message)) ? error.message : fallback);
 
 // Over plain http, as on a phone that opened the demo over Wi-Fi, a page is offered no clipboard; the old way still copies there.
-async function copyText(text) {
-  if (navigator.clipboard) return navigator.clipboard.writeText(text);
+// It also copies at once (`now`), which a tap that opens another page needs.
+async function copyText(text, now = false) {
+  if (navigator.clipboard && !now) return navigator.clipboard.writeText(text);
   const box = document.createElement('textarea'), back = document.activeElement;
   box.value = text;
   (elements.dialog.open ? elements.dialog : document.body).append(box);
@@ -616,7 +617,8 @@ const newsIn = (conversation) => tidings(conversation).find((o) => o.id === conv
 const newsState = (o) => (unsettled(o) && o.parties ? t('Not settled') : o.parties ? t(o.status === 'stopped' ? 'Stopped by {name}' : leaverOf(o) === o.declinedBy ? 'Declined by {name}' : '{name} left', { name: personName(leaverOf(o)) }) : outcomeState(o));
 const newsAbout = (o) => (o.parties ? (messageById(o.topicId) ? previewForMessage(messageById(o.topicId)) : talkRequest(o)) : o.text);
 const reminded = (o) => o.status === 'agreed' && o.assignee === app.data.currentUserId && o.remindedAt;
-const newsLine = (o) => (reminded(o) ? t('Reminder: {text}', o) : o.status === 'agreed' ? t('Agreed: {text}', o) : t('{name}: {text}', { name: newsState(o), text: newsAbout(o) }));
+const newsLine = (o) => (reminded(o) ? t('Reminder: {text}', o) : o.status === 'agreed' ? t('Agreed: {text}', o)
+  : t('{name}: {text}', { name: o.status === 'proposed' ? t('Waiting for {names}', { names: missingFrom(o) }) : newsState(o), text: newsAbout(o) }));
 const isLive = (n) => ['pending', 'open'].includes(n.status);
 // Cards that need me to act: a result to confirm, or a talk I am invited to and have not joined.
 const asksMe = (conversation) => [...waitingOnMe(conversation).map((o) => o.id), ...conversation.negotiations
@@ -826,10 +828,10 @@ function renderHeader() {
 }
 
 // That the other person writes stands in the head of a chat of two for as long as they do; a group says nothing of it.
-function showTyping(conversationId, time = 4500) {
+function showTyping(conversationId) {
   clearTimeout(app.typingTimer);
   app.typing = conversationById(conversationId)?.type === 'direct' ? conversationId : null;
-  if (app.typing) app.typingTimer = setTimeout(showTyping, time);
+  if (app.typing) app.typingTimer = setTimeout(showTyping, 4500);
   renderHeader();
 }
 
@@ -950,13 +952,15 @@ const wishFor = (o) => (o.due || /\d\s*[:：]\s*\d\d|[\d一二三四五六七八
   : { word: 'Change it', asks: 'What should change?', mine: 'You asked for a change', theirs: '{name} asks for a change' });
 
 // How it stands, in one line: who has said yes, then for whom it waits. The other way round it read as if it waited for those who had.
+const leftOf = (o) => o.required.filter((uid) => !o.confirmedBy.includes(uid));
+const missingFrom = (o) => peopleIn(leftOf(o), { pair: true });
 function outcomeState(o) {
-  const me = app.data.currentUserId, left = o.required.filter((uid) => !o.confirmedBy.includes(uid)), yes = o.confirmedBy.filter((uid) => uid !== me);
-  const names = peopleIn(yes), others = peopleIn(left, { pair: true }), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: firstName(personName(uid)) }));
+  const me = app.data.currentUserId, yes = o.confirmedBy.filter((uid) => uid !== me);
+  const names = peopleIn(yes), others = missingFrom(o), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: firstName(personName(uid)) }));
   if (o.status === 'proposed') {
     if (!o.confirmedBy.length) return t('Waiting for {names}', { names: others });
     if (o.confirmedBy.includes(me)) return t(yes.length ? 'You and {names} said yes, waiting for {others}' : 'You said yes, waiting for {others}', { names, others });
-    if (left.length > 1) return t('{name} said yes, waiting for {others}', { name: names, others });
+    if (leftOf(o).length > 1) return t('{name} said yes, waiting for {others}', { name: names, others });
     return t(yes.length > 1 ? '{names} said yes, waiting for you' : '{name} said yes, waiting for you', { name: names, names });
   }
   if (o.status === 'declined') return who(o.declinedBy, wishFor(o).mine, wishFor(o).theirs);
@@ -1402,7 +1406,7 @@ function renderNegotiation(c, n) {
 // A card I just opened or made comes into view whole; one taller than the chat, from its top.
 function showCard(id) {
   requestAnimationFrame(() => {
-    const card = elements.messageFlow.querySelector(`[data-card="${CSS.escape(id)}"]`);
+    const at = elements.messageFlow.querySelector(`[data-card="${CSS.escape(id)}"]`), card = at?.closest('.negotiation') ?? at; // whole, with the talk it came from
     card?.scrollIntoView({ block: card.offsetHeight > elements.messageScroller.clientHeight ? 'start' : 'nearest' });
   });
 }
@@ -1645,7 +1649,7 @@ function readyGoals() {
 // One of my agents is wanted: something has to be connected as it, then it has to be let into this chat, then the box is its.
 function wake(uid) {
   const c = activeConversation(), a = ownedAgents().find((v) => v.uid === uid);
-  if (!a || !reachable(a)) return offerAgent();
+  if (!a || !reachable(a)) return openConnect(true);
   if (!c.openAgents?.includes(uid)) return askToLetIn(c, uid);
   if (app.editingMessageId) cancelComposerContext();
   const { replyToId, answering, attachment, goal } = app, text = elements.messageInput.value, messageId = goal ? goal.messageId : replyToId ?? unanswered(c)?.id ?? null;
@@ -2537,7 +2541,7 @@ const agentState = (a) => t(!reachable(a) ? 'Not connected' : a.online ? 'Online
 
 function myAgents(a) {
   const mine = ownedAgents(), connect = (label) => `<div class="cells"><button class="cell" type="button" data-connect>${cell(t(label))}</button></div>`;
-  if (!mine.length) return `${connect('Connect my agent')}<p class="cells-note">${t('An agent is your own AI assistant. Once it is connected, it can do things for you in any chat, such as finding a time. Nothing counts until you say yes.')}</p>`;
+  if (!mine.length) return connect('Connect my agent');
   if (!a) return `<div class="cells">${mine.map((v) => `<a class="cell" href="#me/agents/${encodeURIComponent(v.uid)}">${icon('agent')}${cell(escapeHtml(agentLabel(v.uid)), agentState(v))}</a>`).join('')}</div>${connect('Connect another agent')}`;
   const uid = escapeHtml(a.uid), on = app.data.delegate === a.uid, said = agentActivity().filter((m) => m.senderId === a.uid).slice(0, 20);
   const act = (action, label, tone = '') => `<button class="cell is-act${tone}" type="button" data-agent-action="${action}" data-agent-uid="${uid}">${t(label)}</button>`;
@@ -2607,29 +2611,91 @@ async function openInvite(c = null) {
   element('invite-link').select();
 }
 
-// For someone asked by another person's agent: what to paste into their own assistant so it can answer for them.
-// How an app connects. ChatGPT or Claude on the web cannot reach an address of this computer or a private network, so there it is a
-// command for what runs on the person's own computer; both sign in on Weyuna's consent page.
-function connectWays() {
-  const url = `${location.origin}/mcp`, near = /^(localhost|127\.0\.0\.1|\[::1\])$|\.ts\.net$/.test(location.hostname);
-  return `<p class="dialog-subtitle">${t(near ? 'Run one of these in a terminal on your computer, then allow it in the browser.' : 'In ChatGPT, Claude or Muse, add a connector with this address.')}</p>
-    ${(near ? [['Claude Code', `claude mcp add -s user -t http weyuna ${url}; claude mcp login weyuna`], ['Codex', `codex mcp add weyuna --url ${url}`]] : [[t('Connector address'), url]])
-      .map(([name, value], i) => `<div class="connect-way"><label class="form-field"><span>${name}</span><input class="form-input" id="connect-${i}" readonly value="${escapeHtml(value)}"></label>
-    <button class="secondary-button" type="button" data-copy="connect-${i}" aria-label="${escapeHtml(`${t('Copy')} · ${name}`)}">${t('Copy')}</button></div>`).join('')}`;
+// --- My agent comes in from the app it lives in: one sheet with the three that can, and nothing to choose or to type here
+// (docs/CONNECT.md). The tap on a row is the yes, so what that means stands above them. The shortest way comes first. `missed`: what
+// the row says to someone who is back without it; `paste`: what they need to have copied over there.
+const OVER_THERE = {
+  duet: { where: 'in Claude, two more taps over there', steps: 'In Claude tap Add, then Connect. This changes by itself once it is in.',
+    missed: 'Not connected yet. It takes the tap on Connect in Claude.', home: 'https://claude.ai/duet' },
+  muse: { where: 'by Meta, paste one sentence over there', steps: 'Copied, just paste it to {agent}',
+    missed: 'Send Muse the sentence that is copied, then tap Connect on its card. This changes by itself once it is in.',
+    paste: 'Please connect Weyuna, the app I chat with my friends in. Make a custom connector for this address (MCP, sign-in with OAuth): {address} Once it is in, look at what is waiting for you there and tell me there. After that, look in by yourself every hour.' },
+  dots: { where: 'in ChatGPT, a small form over there; a personal plan may let it read, but not write yet',
+    steps: "On ChatGPT's Plugins page: tap +, choose Add custom MCP server, name it Weyuna, paste the address, sign in with OAuth, accept the warning, Create. This changes by itself once it is in.", paste: '{address}' },
+};
+const isIn = (name) => ownedAgents().some((a) => a.uid === `${app.data.currentUserId}/${name}` && a.connections.length);
+const atConnect = () => elements.dialog.open && app.dialogAgain === connectSheet;
+
+// Each row needs its address before it is tapped: a browser blocks a page that opens after a wait. `fromChat`: the sign at the
+// message box led here, and leads on to the box once one is in.
+async function openConnect(fromChat = false) {
+  const at = whereIAm(), made = await safely(() => api('/api/connect', { method: 'POST' }));
+  if (!made || at !== whereIAm()) return;
+  clearTimeout(app.connect?.renewal);
+  app.connect = { fromChat, before: Object.keys(OVER_THERE).filter(isIn) };
+  keepWays(made);
+  connectSheet();
 }
 
-// No agent yet: what one is, before any command. A phone has no place to run one.
-function offerAgent() {
-  const phone = ['ios', 'android'].includes(platform);
-  openDialog(`<h2>${t('Your agent')}</h2>
-    <p class="dialog-subtitle">${t('An agent is your own AI assistant. Once it is connected, it can do things for you in any chat, such as finding a time. Nothing counts until you say yes.')}</p>
-    ${phone ? `<p>${t('This takes a computer: open Weyuna there. Under Me > My agent there is one command.')}</p>` : ''}
-    <div class="dialog-actions"><button class="secondary-button" data-dialog-action="close">${t('Later')}</button>
-      ${phone ? '' : `<button class="primary-button" data-connect>${t('Connect my agent')}</button>`}</div>`);
+// They end after a quarter of an hour, so a sheet that is still open gets new ones a minute before.
+function keepWays(made) {
+  clearTimeout(app.connect.renewal);
+  Object.assign(app.connect, made, { at: Date.now(), renewal: setTimeout(renewWays, (made.seconds - 60) * 1000) });
+}
+async function renewWays() {
+  const sheet = app.connect, made = atConnect() && await api('/api/connect', { method: 'POST' }).catch(() => null); // without new ones the old have to do
+  if (!made || app.connect !== sheet) return;
+  keepWays(made);
+  if (atConnect()) followDialog();
 }
 
-function openConnect() {
-  openDialog(`<h2>${t('Connect your agent')}</h2>${connectWays()}<p class="dialog-subtitle">${t('Then come back and tap the agent button beside the message box.')}</p>`);
+function connectSheet() {
+  const sheet = app.connect, { agents, reachable } = sheet, names = Object.keys(OVER_THERE), now = names.filter(isIn), was = sheet.now ?? now;
+  const turned = names.filter((name) => now.includes(name) !== was.includes(name));
+  sheet.now = now;
+  if (turned.length) renewWays(); // what came in has used its address up
+  if (turned.includes(sheet.tapped)) sheet.tapped = null;
+  for (const name of turned) if (now.includes(name)) say(t('{agent} is connected', { agent: name }));
+  openDialog(`<h2>${t('Connect my agent')}</h2>
+    <p class="dialog-subtitle">${t(reachable ? 'An agent is your own AI assistant. It can find times and ask around for you. It sees only the chats you let it see, what it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in.'
+      : "This Weyuna runs on somebody's own computer, and they cannot open it from outside. Just chat for now; an agent can come later.")}</p>
+    ${names.map((name) => {
+      const { where, steps, missed = steps, home, paste } = OVER_THERE[name];
+      const tapped = sheet.tapped === name, { link } = agents.find((v) => v.name === name);
+      const copy = (head, line, more = '') => `<span class="setting-copy"><strong>${head}</strong>${line && `<small>${line}</small>`}${more}</span>`;
+      const opens = (href, label) => `<a class="soft-button small" href="${escapeHtml(href)}" target="_blank" rel="noopener" data-way="${name}">${label}</a>`;
+      if (now.includes(name)) return `<div class="setting-row">${copy(t('{agent} is connected', { agent: name }),
+        home ? t(tapped ? '“Look in on Weyuna” is copied, just paste it' : 'It looks in every few hours. To have it now, open it and paste “look in on Weyuna”.') : '', home && opens(home, t('Open {agent}', { agent: name })))}
+        <button class="text-button" type="button" data-agent-action="disconnect" data-agent-uid="${escapeHtml(`${app.data.currentUserId}/${name}`)}" data-sure>${t('Disconnect')}</button></div>`;
+      const title = name[0].toUpperCase() + name.slice(1);
+      if (!reachable) return `<div class="setting-row is-off">${copy(title, t(where))}</div>`;
+      if (name === 'dots' && ['ios', 'android'].includes(platform)) return `<div class="setting-row">${copy(title, t('ChatGPT can only be connected on a computer. Open Weyuna there and tap Dots.'))}</div>`;
+      if (tapped) return `<div class="setting-row">${copy(title, t(sheet.back ? missed : steps, { agent: name }), opens(link, t(name === 'dots' ? 'Copy the address, open ChatGPT' : 'Open it again'))
+        + (paste ? `<small>${t('Like a login code: it works once, and is for nobody else')}</small>${sheet.back ? `<small>${t("Your plan does not allow it? Try another one; Claude's free plan can.")}</small>` : ''}` : ''))}</div>`;
+      // Nobody could guess the form in ChatGPT, so this one shows the steps before it leaves.
+      if (name === 'dots') return `<button class="setting-row" type="button" data-way="dots">${copy(title, t(where))}</button>`;
+      return `<a class="setting-row" href="${escapeHtml(link)}" target="_blank" rel="noopener" data-way="${name}">${copy(title, t(where))}</a>`;
+    }).join('')}`, connectSheet);
+}
+
+// The link goes on by itself to the app it names, and what has to be pasted there is copied in the same moment, before that page takes the focus.
+function takeWay(name, leaves) {
+  const { address } = app.connect.agents.find((v) => v.name === name), paste = isIn(name) ? 'look in on Weyuna' : OVER_THERE[name].paste;
+  if (leaves && paste) copyText(t(paste, { address }), true).catch(() => showToast('Could not copy', 'error'));
+  Object.assign(app.connect, { tapped: name, leaves, back: false });
+  setTimeout(followDialog); // the link has to stand until this tap has opened it
+}
+
+// Back from over there. An address may have ended meanwhile, with its time or with the server, and would lead to the same closed
+// door again; and once the news of a connection has had its time, the row says that there is none yet.
+function backAtConnect() {
+  if (document.hidden || !atConnect()) return;
+  const sheet = app.connect;
+  if (Date.now() - sheet.at > 60_000) renewWays();
+  if (sheet.leaves && !sheet.back) setTimeout(() => {
+    sheet.back = true;
+    if (atConnect() && app.connect === sheet) followDialog();
+  }, 3000);
 }
 
 // --- Installed app, notifications and the unread badge: the same web app on iOS, Android, Windows and Mac.
@@ -2725,14 +2791,11 @@ function bindApp() {
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch((error) => console.warn('Offline support is unavailable', error));
 }
 
-// Demo mode: each step names who to be and where to go. `open` opens a dialog there instead of a chat.
-// The guide starts with what only Weyuna does: agents settle things between people, and people confirm.
+// Demo mode: what there is to try, and as whom. The scenes are written in PROJECT-SUPPORT/BOARD/SCENES.md, and src/demo.js plays them.
 const DEMO_STEPS = [
-  { as: 'mia', chat: 'chat-trip', title: 'Confirm what two agents settled', body: "Leo's agent and dots settled Mia's train: confirm it. Then answer Leo's cabin question with dots: tap AI beside the message box, then Start. Do the same in {chat} for Nina, who has no agent: dots asks Nina. Nothing is agreed until you confirm." },
-  { as: 'mia', chat: 'chat-trip', open: 'three-way', title: 'Let three agents settle it', body: "Leo's agent asks Mia and Sora who brings what. Give it to dots at the message box, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline." },
-  { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent', body: 'Tap AI beside the message box, then Catch me up. Only you see the answer.' },
-  { as: 'ava', chat: 'chat-trip', title: 'Invite a friend', body: 'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.' },
-  { as: 'mia', open: 'agents', title: 'Connect a real agent', body: 'My agents shows the command that connects Claude Code or Codex. You choose which agent it acts as.' },
+  { as: 'mia', chat: 'chat-stall', title: 'A time for three', body: 'Open {chat}, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap {yes}.' },
+  { as: 'mia', chat: 'chat-ava', title: 'A friend asks you', body: '{ava} wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it.' },
+  { as: 'mia', chat: 'chat-leo', title: 'While you slept', body: 'Last night {leo} asked about the price list and dots answered for you. If it was wrong, tap it, then {more}, and take it back.' },
 ];
 
 // The other loopback name has its own cookies, so a second window can be signed in as someone else.
@@ -2748,32 +2811,21 @@ function switchPerson(uid, step) {
 }
 
 function openDemoGuide() {
-  const me = app.data.currentUserId, people = new Map(app.demo.map((p) => [p.uid, p.name]));
-  const steps = DEMO_STEPS.map((step, i) => [step, i]).filter(([step]) => people.has(step.as));
+  const me = app.data.currentUserId, people = Object.fromEntries(app.data.users.map((u) => [u.id, u.name]));
   openDialog(`<h2>${t('Demo guide')}</h2>
-    <p class="dialog-subtitle">${escapeHtml(t('You are {name}. People stay in charge; agents act for them.', { name: people.get(me) || me }))}</p>
-    <ol class="demo-steps">${steps.map(([step, i]) => `<li class="demo-step">
-      <span class="setting-copy"><strong>${t(step.title)}</strong><small>${escapeHtml(t(step.body, { chat: conversationById('chat-studio')?.title ?? '' }))}</small></span>
-      <button class="${step.as === me ? 'soft-button' : 'secondary-button'} small" type="button" data-demo-step="${i}">${escapeHtml(step.as === me ? t('Go') : t('As {name}', { name: people.get(step.as) }))}</button>
+    <p class="dialog-subtitle">${escapeHtml(me === 'mia' ? t('You are {mia}. You have an AI assistant, called an agent here; yours is dots. {leo} and {sora} have one too, {ava} has none. They are all made up and follow a script.', people)
+      : t('You are {name}. People stay in charge; agents act for them.', { name: people[me] }))}</p>
+    <ol class="demo-steps">${DEMO_STEPS.map((step, i) => `<li class="demo-step">
+      <span class="setting-copy"><strong>${t(step.title)}</strong><small>${escapeHtml(t(step.body, { ...people, chat: conversationById(step.chat)?.title, yes: t('Works for me'), more: t('More') }))}</small></span>
+      <button class="${step.as === me ? 'soft-button' : 'secondary-button'} small" type="button" data-demo-step="${i}">${escapeHtml(step.as === me ? t('Go') : t('As {name}', { name: people[step.as] }))}</button>
     </li>`).join('')}</ol>
-    <p class="dialog-subtitle">${t('Settings > Demo has this guide, switching people and reset.')}</p>`);
+    <p class="dialog-subtitle">${t('Me > Demo has this guide, switching people and reset.')}</p>`);
 }
 
 function runDemoStep(step) {
   if (step.as !== app.data.currentUserId) return switchPerson(step.as, step);
   closeDialog();
-  if (step.chat) selectConversation(step.chat);
-  if (step.open === 'agents') openMine('agents');
-  if (step.open === 'three-way') startThreeWay();
-}
-
-// Leo's agent asks Mia and Sora, and Sora becomes someone to switch to: the server says who the demo people are now.
-function startThreeWay() {
-  return void safely(async () => {
-    await api('/api/demo/three-way', { method: 'POST' });
-    [app.data, app.demo] = await Promise.all([api('/api/bootstrap'), api('/api/demo').then((v) => v.people)]);
-    selectConversation('chat-trip');
-  }, 'Could not start this step');
+  selectConversation(step.chat);
 }
 
 async function saveSettings(patch) {
@@ -2955,10 +3007,6 @@ function wentOut(id, message) {
   app.newFrom = null; // whoever answers has read them
   element('new-line')?.remove();
   renderComposerBanner();
-  const conversation = conversationById(id);
-  if (!app.data.settings.demoReplies || conversation.openAgents?.length || message.mentions.length ||
-      !conversation.memberIds.some((uid) => userById(uid)?.simulated)) return;
-  showTyping(id, 1800);
 }
 
 // Before what I have written since, and over an edit that is open only once that ends.
@@ -3201,7 +3249,7 @@ function agentsSeen() {
 async function applyAgentAction(body) {
   const at = whereIAm(), result = await api('/api/agents', { method: 'POST', body });
   await refresh();
-  if (!result.token) return at === whereIAm() && closeDialog();
+  if (!result.token) return at === whereIAm() && !atConnect() && closeDialog(); // the sheet follows by itself
   // The token is shown once: Copy puts it on the clipboard only, and closing the dialog clears it (the API docs say where it goes).
   openDialog(`<span class="dialog-kicker">${t("Shown once")}</span><h2>${escapeHtml(t('Connect {uid}', { uid: agentLabel(result.uid) }))}</h2>
     <p class="dialog-subtitle">${t("Copy this private token into your own client. It works until you rotate or revoke it, or do not use it for 30 days. Then, in a chat, tap Change to let it in.")}</p>
@@ -3849,7 +3897,7 @@ function bindStaticEvents() {
   window.addEventListener('hashchange', ({ oldURL }) => {
     renderWorkspace();
     backAtChat();
-    if (document.activeElement === document.body || !shown(document.activeElement)) focusAt([...element('me-page').querySelectorAll('a')].find((row) => row.href === oldURL)); // the row of the page I leave
+    if (document.activeElement === document.body || !shown(document.activeElement)) focusAt([...element('me-page').querySelectorAll('a')].find((row) => row.hash === new URL(oldURL).hash)); // the row of the page I leave
   });
   window.addEventListener('focus', backAtChat);
   // A message that waits here too was sent, or taken back, in another tab of mine.
@@ -3862,7 +3910,7 @@ function bindStaticEvents() {
   });
   window.addEventListener('pagehide', () => app.call?.id && navigator.sendBeacon(`/api/calls/${encodeURIComponent(app.call.id)}/end?page=${PAGE}`)); // closed or loaded again: the others need not wait
   matchMedia('(max-width: 820px)').addEventListener('change', () => { layersFollow(); backAtChat(); }); // a phone turned on its side shows the chat beside its details
-  document.addEventListener('visibilitychange', () => { backAtChat(); agentsSeen(); });
+  document.addEventListener('visibilitychange', () => { backAtChat(); agentsSeen(); backAtConnect(); });
   window.addEventListener('popstate', onPopState);
   element('contact-search').addEventListener('input', renderDirectory);
   element('contacts-page').addEventListener('click', (event) => {
@@ -4237,6 +4285,8 @@ function bindStaticEvents() {
     const lost = document.activeElement === document.body || elements.dialog.contains(document.activeElement);
     if (lost) keepFocus(app.dialogOpener);
     backAtChat();
+    const { fromChat, before } = app.dialogAgain === connectSheet ? app.connect : {}, came = fromChat && Object.keys(OVER_THERE).find((name) => isIn(name) && !before.includes(name));
+    if (came) wake(`${app.data.currentUserId}/${came}`); // the sign that led to the sheet leads on to the box
   });
   for (const box of [elements.dialogContent, element('me-page')]) box.addEventListener('click', (event) => { // a page of mine offers what a dialog about the same thing does
     const sure = event.target.closest('[data-sure]');
@@ -4247,6 +4297,7 @@ function bindStaticEvents() {
       await endCall();
       app.eventSource.close(); // its end would be taken for a sign-in that ran out
       await api('/api/logout', { method: 'POST' }).catch((error) => { connectEvents(); throw error; });
+      sessionStorage.setItem('weyuna.asked', '1'); // the demo asks who one is now, instead of opening as Mia again
       localStorage.removeItem('weyuna.key');
       localStorage.removeItem('weyuna.theme');
       localStorage.removeItem('weyuna.drafts');
@@ -4254,6 +4305,8 @@ function bindStaticEvents() {
     });
     if (event.target.closest('[data-my-agents]')) return void openMine('agents');
     if (event.target.closest('[data-connect]')) return openConnect();
+    const way = event.target.closest('[data-way]');
+    if (way) return takeWay(way.dataset.way, way.matches('a'));
     const ends = event.target.closest('[data-end-reading]');
     if (ends) return void setAccess(ends.closest('[data-chat]').dataset.chat, { remove: [ends.dataset.endReading] });
     const letIn = event.target.closest('[data-let-in]')?.dataset.letIn;
@@ -4283,7 +4336,8 @@ function bindStaticEvents() {
     const card = event.target.closest('[data-open-card]')?.dataset.openCard, change = event.target.closest('[data-change]')?.dataset.change, off = event.target.closest('[data-call-off]')?.dataset.callOff;
     if (card) return openCard(card);
     if (change) return openChange(change);
-    if (off) return ask(t('Call it off?'), [escapeHtml(t('{names} will see it, and it no longer counts.', { names: peopleIn(outcomeById(off)[1].required.filter((uid) => uid !== app.data.currentUserId)) }))],
+    const told = off && outcomeById(off)[1].required.filter((uid) => uid !== app.data.currentUserId);
+    if (off) return ask(t('Call it off?'), [escapeHtml(t(told.length > 1 ? '{names} will see it, and it no longer counts.' : '{name} will see it, and it no longer counts.', { name: peopleIn(told), names: peopleIn(told) }))],
       t('Call it off'), `data-outcome-action="cancel" data-outcome-id="${escapeHtml(off)}"`, 'Keep it');
     const fill = event.target.closest('[data-fill]');
     if (fill) {
@@ -4590,6 +4644,7 @@ async function begin(opened) {
       await api('/api/login', { method: 'POST', body: { key } }).catch((e) => { if (e.status === 401) localStorage.removeItem('weyuna.key'); throw e; });
       await loadState();
     });
+    sessionStorage.removeItem('weyuna.asked');
     app.demo = await demo;
     renderWorkspace();
     connectEvents();
@@ -4619,6 +4674,11 @@ async function begin(opened) {
       if (invite) { taken(); return showJoin(invite); }
       const people = await demo;
       if (navigator.language?.startsWith('zh')) { setLanguage('zh-CN'); document.documentElement.lang = 'zh-CN'; }
+      // The demo opens as Mia without asking. Once only: where the browser keeps no sign-in it would do so for ever.
+      if (people && !ended && !sessionStorage.getItem('weyuna.asked')) {
+        sessionStorage.setItem('weyuna.asked', '1');
+        return location.replace(`/api/demo-login?as=mia&lang=${language}`);
+      }
       elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>Weyuna · ${t('Human + Agent')}</h1>${ended ? `<span>${t('Your sign-in ended. Sign in again to go on.')}</span>` : ''}
         ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
         <span class="demo-people">${people.map((p) => `<a class="demo-person" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
