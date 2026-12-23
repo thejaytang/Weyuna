@@ -298,6 +298,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .cell.is-act > span { text-align: center; }
 .cell.is-act small { display: block; color: var(--text-soft); font-size: var(--type-small); }
 .cell.is-plain { color: var(--text); }
+.cell.is-left { justify-content: flex-start; } /* one of a group of rows, and not the word a page ends with */
 .cell.is-danger { color: var(--danger); }
 /* What one writes stands in the row itself, without an edge of its own; the words before it say what it is. */
 .cell > :is(span, label):first-child:not(.cell-copy):has(+ :is(input, textarea)) { flex: none; min-width: 4.8em; }
