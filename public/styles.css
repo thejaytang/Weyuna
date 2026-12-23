@@ -1008,6 +1008,7 @@ summary.face-row { cursor: pointer; }
 /* Windows high contrast drops backgrounds and shadows, so what only they show gets an edge: a button, a switch and its state, what is chosen. */
 @media (forced-colors: active) {
   .primary-button, .soft-button, .secondary-button, .call-control, .switch, .message-bubble, .slip, .composer textarea, .search-box { border: 1px solid ButtonText; }
+  .menu-popover, .mention-picker, .app-dialog, .details-pane, .chat-tab, .jump-latest, .toast, .incoming-call { border: 1px solid CanvasText; } /* what floats has no shadow here */
   .switch::after { background: ButtonText; }
   .member-option:not(.is-selected) .member-option-check svg { visibility: hidden; }
   .switch-control input:checked + .switch { background: Highlight; }
