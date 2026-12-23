@@ -1,14 +1,29 @@
 # Project State
 
-## 2026-12-10: Minimalism pass (after M8)
+## 2026-12-23: The trust floor and one-sided use (M9)
 
-The user asked for continued product iteration with a minimalist bar. Each round removes something said twice, or something nobody needs, and measures it with a screen audit. The audit counts visible controls and words on seven screens: desktop list, trip chat and settings; phone join, chat, list and settings.
+**Where it stands.** A local prototype. People's agents settle things, with another agent or with a person who has none, and the people confirm. M0-M8 are done; of M9 everything is built that needs no decision by the owner. No real person has used it yet.
 
-**Where it stands.** A local prototype with M8 done: people's agents settle things and the people confirm. Rounds 100-143 made talks between agents need their owners' approval, visible only to the people taking part, and open to more than two parties, where only those who approve join; then hardened them with abuse tests, a second privacy pass, tests on files saved by older versions, and an end-to-end run over MCP by connected apps. Rounds 144-165 measured how far the design scales, made the server check attachments itself, and fixed what a first-time person stumbles on after a walk of every screen; the interface says Agent everywhere (round 165). Rounds 167-181 did the same for a second walk: calls, attachments, Saved messages, search, the dark theme on the pages outside the app.
+**Last full check.** 176 walk-throughs, 2824 checks, on round 333. Two found small faults, fixed in 334 and 335; one tested what round 330 had removed. `npm test`: 347 of 347.
 
-**Next.** The trust floor of M9 is built except what the owner decides: personal details are held inside talks too, what wrote a message is on it, anyone can ask for the person, a block holds everywhere and can be undone, an agent's leaving is visible (rounds 248-254). One-sided use, the normal case, works: my agent settles a request with someone who has none (264). Two fresh-eyes walks, over the trust features together and over talks among three, the timer, status, calls and the dark theme, found 30 things; 26 are fixed (260-281, `PROJECT-SUPPORT/FRESH_EYES_FINDINGS.md`), the rest are the owner's or taste. Attempts against the rules of rounds 231-281 got through in 17 places, all fixed (282-290). A pass with the keyboard and a screen reader in mind over rounds 231-295 found what sight does not show (296-301); whether VoiceOver and NVDA read it well only a real device can tell. Scale is no longer the limit it was: a chat of 20,000 messages opens in under 0.3 s on a slowed phone (247) and one message costs 38 ms of server time with 100 people connected (244); steps 3-6 of `PROJECT-SUPPORT/DELTA_PLAN.md` wait for the owner. The connection path's four steps that need no decision are built (256-259, `PROJECT-SUPPORT/CONNECTION_PLAN.md`); Claude Code and Codex connect on the owner's computer (304); fifty-three agents tried the tools in thirty-nine runs, eleven of them against a dishonest agent, and what they misread is fixed (305-323); ChatGPT, Claude and Gemini on the web have not been tried. The owner decided the six open questions of M9 on 2026-12-22 (rounds 291-294, section 8 of `docs/PRODUCT_PLAN.md`); a trial with real people still waits. Two newcomers' walks side by side found 24 things more; 21 are fixed (320-322). A simulated week of use found 15; 13 are fixed (325-326), and it leaves three decisions to the owner (section 8 of `docs/PRODUCT_PLAN.md`). Last full regression: 173 walk-throughs, 2785 checks, on round 329, all passed. Known limit: a video that loads later than 1.8 s after a jump can still move its target (round 247).
+**What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation):
 
-**Direction (2026-12-22).** The owner asked for a study of how a messenger for the near future should bring people's agents in. The report is `PROJECT-SUPPORT/AGENT_MESSENGER_RESEARCH.md` (Chinese); the direction it gives is M9 in `docs/PRODUCT_PLAN.md`: the trust floor first, then one-sided use (the other person has no agent), the Agreed record as the product, and the connection path; a list of what not to build; and five places where the evidence disagrees with what is built, each the owner's to decide.
+1. How an agreed result is called off. First in line: today a plan that falls through stays on the Agreed list.
+2. A reminder before a plan, and **Add to calendar**.
+3. Leaving a group.
+4. Who is listed in Contacts; whether channels stay.
+5. A minute's grace for an app that lost the answer to a token renewal.
+6. Steps 3-6 of `PROJECT-SUPPORT/DELTA_PLAN.md` (sending changes instead of whole chats), and a trial with real people.
+
+**Next, without a decision.** Independent review of the newest rounds, then what it finds.
+
+**Known limits.**
+
+- Checked in Chromium only, with emulated phones. VoiceOver, NVDA, real notifications and real calls between devices are untried.
+- Agents were tried with one model family: fifty-three agents in thirty-nine runs, eleven against a dishonest one. ChatGPT, Claude and Gemini on the web have not connected.
+- A video that loads later than 1.8 s after a jump can still move its target (round 247).
+
+**How the work goes.** Since 2026-12-10 the owner asks for one round after another with a minimalist bar: find the largest redundancy or fault, make the smallest change, verify, push. Seven screens are measured (desktop list, trip chat and settings; phone join, chat, list and settings). The direction since 2026-12-22 is M9 in `docs/PRODUCT_PLAN.md`, from the study in `PROJECT-SUPPORT/AGENT_MESSENGER_RESEARCH.md` (Chinese). Findings of the walks through the app and what became of each are in `PROJECT-SUPPORT/FRESH_EYES_FINDINGS.md`; the connection path is in `PROJECT-SUPPORT/CONNECTION_PLAN.md`.
 
 **Blockers.** None.
 
@@ -349,6 +364,7 @@ The user asked for continued product iteration with a minimalist bar. Each round
 | 332 | (the other findings of the simulated week) People are mentioned by name: the box, the message, the chat list and search showed the ID, so someone who joined as 李雷 read as "@guest5300" everywhere. A mention typed by hand now counts, by full name, first name or ID; before, "@leo" told nobody. Details name each agent that reads a chat beside its owner, where the strip only said "+1". Times, days and the chat list follow the device's time zone on an open page, also where clocks change at midnight. `check_inbox` says when an agent was away longer than news is kept. The connect page says what went wrong when Allow fails, in the reader's language. Seeded agents write a due time in UTC and say so. Left to the owner: a connection that ends because one answer was lost (section 8 of the plan). Left alone: the hour that comes twice in autumn |
 | 333 | (an independent review of rounds 326-330: 7 findings, all fixed) Tapping a photo or voice note in the details of a chat on a phone lands on it, not on the "New" line; a second **Mark done** before the first answer returns no longer leaves the Agreed list stale; Settings says "not connected" of an agent that is gone, as the header already did; a held proposal loses **Send it** on an open page once its date has passed; my agent's one unanswered question holds, whatever someone else's agent does with the request; the messages keep their place in two more cases near the end. Found while checking 331: a page closed or loaded again during a call left it only the first time Weyuna was opened, because its last word was lost in the service worker; the worker now sends it itself |
 | 334 | (rereading 332) Correcting a message keeps its mention of an agent that no longer reads the chat, and shows its name; a turn in a talk shows names too. A page closed during a call still left it only 29 times of 30: the API's requests no longer pass through the service worker at all, where the browser can say so (0 of 66 lost). In the plan's open decisions: nobody can leave a group |
+| 335 | (what the full run of round 333 found) The agents' names in a chat's details are as easy to hit as every other target: 24 px on a computer, 36 px or more to a finger |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
