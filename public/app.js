@@ -663,7 +663,7 @@ function renderConversationRow(conversation, hit) {
   const senderPrefix = message?.senderId && !mine && !message.system && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
     ? `${shortByline(message)}: ` : '';
   const preview = decision || (latest.result ? newsLine(latest.result) : '') || `${senderPrefix}${message ? previewForMessage(message)
-    : conversation.type === 'group' && conversation.createdAt && conversation.ownerUid !== app.data.currentUserId ? t('{name} added you', { name: personName(conversation.ownerUid) }) : t('No messages yet')}`;
+    : conversation.type !== 'direct' && conversation.createdAt && conversation.ownerUid !== app.data.currentUserId ? t('{name} added you', { name: personName(conversation.ownerUid) }) : t('No messages yet')}`;
   const metaTime = formatListTime(latest.at);
   const live = joinableCall(conversation.id);
   const kindIcon = conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon')
@@ -940,6 +940,7 @@ function openVoice() {
   const c = activeConversation(), uid = assistAgent(c);
   if (!uid || app.voice) return;
   if (app.call) return showToast('Finish the call first', 'error');
+  stopRecording({ keep: true });
   closePopover();
   closeDialog();
   const agent = app.data.agents.find((a) => a.uid === uid), screen = element('voice-screen'), name = agentLabel(uid);
@@ -2007,7 +2008,10 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   closeVoice();
   if (!elements.callScreen.hidden) toggleCallScreen(false);
   if (phoneLayout()) app.detailsOpen = false;
+  closePopover(); // it belongs to the chat I leave
   const onContacts = onContactsPage();
+  // What just closed is still on its way out of history, and would take the chats along.
+  if (onContacts && (app.goBack || app.skipPops)) await new Promise((resolve) => addEventListener('popstate', resolve, { once: true }));
   if (onContacts) navigateWorkspace('');
   // A voice note belongs to the chat it was started in, so leaving cancels it; an edit in progress is dropped, as Cancel would.
   if (conversationId !== app.activeConversationId) {
@@ -2316,9 +2320,18 @@ const phoneLayout = () => matchMedia('(max-width: 820px)').matches;
 // On a phone the last chat stays selected after Back, but only the list is on screen; only a chat on screen is read.
 const chatOnScreen = (id) => id === app.activeConversationId && (!phoneLayout() || elements.app.classList.contains('chat-open'));
 
-function openLayer(name) {
-  layers.push(name);
+function openLayer(name, under) {
+  layers[under ? 'unshift' : 'push'](name);
   history.pushState({ depth: layers.length, layer: name }, '');
+}
+
+// Turned, or the window made wider or narrower: on a phone Back closes the chat and what is open in it; side by side they stay.
+function layersFollow() {
+  const open = { menu: !elements.menu.hidden, search: !elements.chatSearchBar.hidden, details: app.detailsOpen, chat: elements.app.classList.contains('chat-open') && !onContactsPage() };
+  for (const name of Object.keys(open)) {
+    if (!phoneLayout()) closedLayer(name);
+    else if (open[name] && !layers.includes(name)) openLayer(name, 'under');
+  }
 }
 
 function closedLayer(name) {
@@ -2334,6 +2347,8 @@ function closedLayer(name) {
 function onPopState() {
   if (app.skipPops) return void (app.skipPops -= 1);
   const depth = history.state?.depth ?? 0;
+  // The browser's Forward, to something closed since: it does not come back, and must not take a Back of its own.
+  if (depth > layers.length) return void (app.skipPops += 1, history.go(layers.length - depth));
   while (layers.length > depth) {
     const name = layers.pop();
     if (name === 'dialog' && layers.includes(name)) openSettings(); // from one of its pages
@@ -2486,6 +2501,7 @@ function renderWorkspace() {
     else button.removeAttribute('aria-current');
   }
   if (contacts) {
+    stopRecording({ keep: true });
     app.detailsOpen = false;
     renderDetails();
     hideMentionPicker();
@@ -2648,8 +2664,8 @@ function openSettings() {
 
 // The north star (agreed outcomes per active chat) and guardrails that rise when agents overstep.
 async function openMetrics() {
-  const m = await safely(() => api('/api/metrics'), 'Could not load metrics');
-  if (!m) return;
+  const at = whereIAm(), m = await safely(() => api('/api/metrics'), 'Could not load metrics');
+  if (!m || at !== whereIAm()) return;
   const pct = (v) => (v == null ? '–' : `${v}%`), g = m.guardrails, k = m.talks;
   const row = (label, value, hint) => `<div class="setting-row"><span class="setting-copy"><strong>${escapeHtml(t(label))}</strong><small>${escapeHtml(t(hint))}</small></span><span class="metric">${escapeHtml(String(value))}</span></div>`;
   openDialog(`<span class="dialog-kicker">${t('Last 7 days')}</span><h2>${t('Product metrics')}</h2>
@@ -2669,8 +2685,8 @@ async function openMetrics() {
 
 // Invite links: a group link adds people to the group; a personal link starts a direct chat with me. Joining needs only a name.
 async function openInvite(c = null) {
-  const r = await safely(() => api('/api/invites', { method: 'POST', body: { conversationId: c?.id ?? null } }), 'Could not create an invite link');
-  if (!r) return;
+  const at = whereIAm(), r = await safely(() => api('/api/invites', { method: 'POST', body: { conversationId: c?.id ?? null } }), 'Could not create an invite link');
+  if (!r || at !== whereIAm()) return;
   openDialog(`${c ? `<span class="dialog-kicker">${escapeHtml(conversationView(c).title)}</span>` : ''}
     <h2>${t(c ? 'Invite people to this group' : 'Invite someone to chat with you')}</h2>
     <p class="dialog-subtitle">${t('Anyone with the link can join with just a name, no sign-up. It works for 7 days.')}</p>
@@ -3482,6 +3498,7 @@ function handleAttachment(files) {
 
 async function startRecording() {
   if (!activeConversation() || app.recording || app.openingMicrophone) return;
+  if (app.call) return showToast('Finish the call first', 'error');
   const at = whereIAm();
   app.openingMicrophone = true;
   let stream;
@@ -3518,6 +3535,7 @@ function stopRecording({ send = false, keep = send } = {}) {
   recorder.onstop = () => {
     stream.getTracks().forEach((track) => track.stop());
     if (!keep) return;
+    if (app.editingMessageId) cancelComposerContext(); // the note is a message of its own
     const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
     dropAttachment();
     app.attachment = stageAttachment(blob, `${t('Voice message')} ${formatDuration(elapsed)}.${blob.type.split(/[/;]/)[1]}`, blob.type.split(';')[0]);
@@ -3971,12 +3989,14 @@ function bindStaticEvents() {
     if (e.target.closest('[data-shelf]')) return openShelf(activeConversation());
     const control = e.target.closest('[data-request]');
     if (control) return void safely(async () => {
-      const { request: decision, requestUid: uid } = control.dataset;
+      const { request: decision, requestUid: uid } = control.dataset, at = whereIAm();
       await api(`/api/conversations/${encodeURIComponent(activeConversation().id)}/request`, { method: 'PATCH', body: { uid, decision } });
       await refresh();
       if (decision !== 'block') return;
+      const done = t('You blocked {who}. It cannot answer or mention you in any chat.', { who: agentLabel(uid) });
+      if (at !== whereIAm()) return showToast(done);
       openAgentProfile(uid); // says what a block does, with Undo
-      say(t('You blocked {who}. It cannot answer or mention you in any chat.', { who: agentLabel(uid) }));
+      say(done);
     });
   });
   element('mention-button').addEventListener('click', openMentionPicker);
@@ -4001,7 +4021,7 @@ function bindStaticEvents() {
   window.addEventListener('hashchange', () => { renderWorkspace(); backAtChat(); });
   window.addEventListener('focus', backAtChat);
   window.addEventListener('pagehide', () => app.call?.id && navigator.sendBeacon(`/api/calls/${encodeURIComponent(app.call.id)}/end?page=${PAGE}`)); // closed or loaded again: the others need not wait
-  matchMedia('(max-width: 820px)').addEventListener('change', backAtChat); // a phone turned on its side shows the chat beside its details
+  matchMedia('(max-width: 820px)').addEventListener('change', () => { layersFollow(); backAtChat(); }); // a phone turned on its side shows the chat beside its details
   document.addEventListener('visibilitychange', backAtChat);
   window.addEventListener('popstate', onPopState);
   element('contact-search').addEventListener('input', renderDirectory);
@@ -4468,9 +4488,10 @@ function bindStaticEvents() {
     if (retract) return askToDeleteMessage(retract.dataset.retract);
     const cancelLink = event.target.closest('[data-cancel-link]');
     if (cancelLink) return void safely(async () => {
+      const at = whereIAm();
       await api(`/api/invites/${cancelLink.dataset.cancelLink}`, { method: 'DELETE' });
       await load();
-      openMyAgents();
+      if (at === whereIAm()) openMyAgents();
     }, 'Could not cancel the link');
     const jump = event.target.closest('[data-open-message]');
     if (jump) {
@@ -4686,14 +4707,15 @@ function bindStaticEvents() {
     }
     if (event.key === 'Escape' && !event.isComposing && event.keyCode !== 229) { // an input method's own Escape only drops its suggestion
       if (app.voice) return void closeVoice();
+      if (elements.dialog.open) return; // it closes itself, and nothing under it
       if (event.target === elements.messageSearch) return closeChatSearch();
       if (event.target.closest?.('#details-pane')) return elements.details.querySelector('[data-details-action="close"]').click();
       // From among the messages to the message box: Tab passes every control of every message on the way, hundreds in a long chat.
       if (elements.menu.hidden && event.target.closest?.('#message-flow')) elements.messageInput.focus();
+      if (elements.menu.hidden) stopRecording();
       hideMentionPicker();
       closePopover();
       elements.emojiTray.hidden = true;
-      stopRecording();
     }
   });
 }
