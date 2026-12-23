@@ -131,7 +131,7 @@ At the end: What is this, in one sentence? Which words were unclear? What would 
 
 In this order; the first only the owner can settle.
 
-1. **Plan, country and door are decided** (points 1 and 4 of section 8). Today's install opens everything or nothing, so a door for three paths is still to be built; that can be done closed, inside the private network.
+1. **Plan, country and door are decided** (points 1 and 4 of section 8). The door is built and shut: an address for agents alone, on a port of its own, off by default ([DEPLOY.md](./DEPLOY.md)). Nothing is opened before the owner's yes.
 2. **The owner's own server has friends on it** who write Chinese and let an agent in: `npm run friends`, built.
 3. **The way in was walked with a stand-in that behaves like Claude,** over https: in, turned back, too late, disconnected, and the line for somebody who did not do it.
 4. **It knows what to do when it comes:** the goal that waited is the first thing it reads, and the card says honestly that it has not come yet.
@@ -234,4 +234,4 @@ Four need the owner: the first two now, the third after the half hour on the pag
 
 **6. Before the circle**
 
-- A server without the made-up people; today none can be started. A friend comes in [as the words have it](./CARD_AND_CHAT.md#7-coming-in-by-a-friends-link). `LEAVE_GROUP` and the reminder are in. Two of us have rehearsed the first hour.
+- A server without the made-up people; today none can be started. A friend comes in [as the words have it](./COMING_IN.md). `LEAVE_GROUP` and the reminder are in. Two of us have rehearsed the first hour.
