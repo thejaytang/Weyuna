@@ -136,13 +136,6 @@ svg { stroke-width: 1.6; }
 .text-button.danger { color: var(--danger); }
 :is(.primary-button, .soft-button, .secondary-button, .text-button) svg { flex: none; width: 16px; height: 16px; }
 
-/* Two answers to one question: the other way on the left, the way on at the right, as wide as each other. */
-.pair { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pair > span { flex: 1 1 100%; color: var(--text-soft); font-size: var(--type-note); }
-.pair > button { flex: 1 1 0; min-width: fit-content; min-height: 40px; padding: 4px 16px; font-size: calc(15 * var(--px)); font-weight: 500; }
-.pair > .text-button { color: var(--text); background: var(--fill); }
-.pair > button:only-of-type { flex: none; }
-
 .icon-button {
   position: relative; display: inline-grid; flex: none; place-items: center; width: 36px; height: 36px; padding: 0; color: var(--text-soft); border: 0; border-radius: 50%; background: none;
   transition: color var(--quick), background var(--quick);
@@ -261,7 +254,6 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .conversation-empty svg { width: 32px; height: 32px; margin-bottom: 4px; color: var(--text-faint); }
 .conversation-empty strong { color: var(--text); }
 .conversation-empty span { font-size: calc(14 * var(--px)); }
-.agent-review { display: block; width: 100%; padding: 12px; color: var(--accent); font-size: var(--type-note); text-align: left; border: 0; background: var(--fill); }
 
 .directory { display: grid; grid-column: 2 / -1; grid-template-columns: var(--side) minmax(0, 1fr); min-height: 0; }
 .directory-scroll h2 { position: sticky; z-index: 1; top: 0; padding: 12px 12px 4px; background: var(--ground); }
@@ -310,6 +302,8 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .cell:is(button, a, :has([type="file"])):not(.is-act)::after { flex: none; width: 7px; height: 7px; margin: 0 0 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .cell:has(small)::after { margin-left: -5px; }
 .cell.is-act { justify-content: center; gap: 8px; color: var(--accent); }
+.cell.is-act > span { text-align: center; }
+.cell.is-act small { display: block; color: var(--text-soft); font-size: var(--type-small); }
 .cell.is-plain { color: var(--text); }
 .cell.is-danger { color: var(--danger); }
 /* What one writes stands in the row itself, without an edge of its own; the words before it say what it is. */
@@ -411,7 +405,8 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .is-outgoing.from-agent .message-bubble::before { border-width: 1px 1px 0 0; }
 .message-text { display: inline; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .message-text a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.message-text .mention { display: inline-block; max-width: 100%; color: var(--accent); } /* a name does not break where the line ends */
+.mention:not(.is-long) { white-space: nowrap; }
+.message-text .mention { color: var(--accent); }
 .is-outgoing:not(.from-agent) .mention { color: inherit; font-weight: 500; }
 .message-edited { color: color-mix(in srgb, currentColor 72%, transparent); font-size: var(--type-small); white-space: nowrap; }
 .message-from { color: var(--text-soft); font-size: var(--type-small); }
@@ -421,20 +416,6 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 
 /* The message these words belong to: one grey line under them. */
 .reply-quote { max-width: 100%; padding: 4px 8px; overflow: hidden; color: var(--text-soft); font-size: calc(13 * var(--px)); text-align: left; text-overflow: ellipsis; white-space: nowrap; border: 0; border-radius: var(--radius-s); background: var(--fill); }
-
-/* Seen by me alone, or not sent yet: dashed, across, and with nobody's face. */
-.is-private .message-bubble { flex: 1; min-width: 0; padding: 10px 14px 12px; border: 1px dashed var(--field-edge); background: none; }
-.is-private .message-bubble::before { content: none; }
-.is-private .message-text { display: block; white-space: pre-line; }
-.private-label { display: flex; align-items: center; gap: 5px; min-height: 22px; margin-bottom: 4px; color: var(--text-soft); font-size: var(--type-small); }
-.private-label > svg { flex: none; width: 13px; height: 13px; }
-.private-label > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.private-label .icon-button { margin: -4px -8px -4px 0; }
-.private-label .icon-button svg { width: 15px; height: 15px; }
-.is-private .reply-quote { display: block; margin-top: 8px; }
-.note-extras { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
-.cite-chip { max-width: 100%; min-height: 30px; padding: 0 10px; overflow: hidden; color: var(--text-soft); font-size: calc(13 * var(--px)); text-overflow: ellipsis; white-space: nowrap; border: 0; border-radius: var(--radius-s); background: var(--fill); }
-.held-actions { margin-top: 10px; }
 
 /* A picture has its box from the start, so that nothing moves when it has come. */
 .message-attachment { display: block; overflow: hidden; border-radius: var(--radius-m); }
@@ -455,8 +436,8 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .reaction-chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 34px; min-height: 26px; padding: 0 8px; font-size: calc(14 * var(--px)); border: 0; border-radius: var(--radius-s); background: var(--surface-raised); }
 .reaction-chip.is-mine { color: var(--accent-strong); background: var(--accent-soft); }
 .reaction-chip small { font-size: var(--type-small); }
-:is(.message-row.is-highlighted :is(.message-bubble, .slip), .negotiation .is-highlighted) { animation: point-at 1.5s ease; }
-:is(.message-row.is-search-match :is(.message-bubble, .slip), .negotiation .is-search-match) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); }
+.message-row.is-highlighted :is(.message-bubble, .slip) { animation: point-at 1.5s ease; }
+.message-row.is-search-match :is(.message-bubble, .slip) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); }
 @keyframes point-at { 30%, 70% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent); } }
 
 .message-tools {
@@ -470,7 +451,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 @media (hover: none), (max-width: 1080px) { .tools-below .message-tools { top: calc(100% - 2px); bottom: auto; } }
 @media (hover: hover) and (max-width: 1080px) { /* above their message, where they must not cover the words of a card before it; below the first, over which the head lies */
   .message-flow > :is(.message-row:first-child, .moment:first-child + .message-row) .message-tools { top: calc(100% - 2px); bottom: auto; }
-  :is(.is-card, .negotiation) + .message-row:has(.message-tools) { margin-top: 40px; }
+  .is-card + .message-row:has(.message-tools) { margin-top: 40px; }
 }
 @media (hover: hover) and (min-width: 1081px) { /* beside it */
   .message-tools { top: 0; bottom: 0; left: calc(100% + 6px); height: fit-content; margin: auto 0; transform: translateX(-4px); }
@@ -486,22 +467,13 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .jump-latest b { position: absolute; top: -7px; right: -3px; min-width: 18px; padding: 0 5px; color: var(--on-alert); font-size: calc(12 * var(--px)); font-weight: 500; line-height: 1.5; border-radius: 999px; background: var(--alert); }
 .jump-latest b:empty { display: none; }
 
-/* What I asked my own agent, and what it reminds me of: mine alone, so dashed as well. */
-.assist-request { display: flex; align-items: center; gap: 8px; margin: 12px var(--edge) 0; padding: 8px 14px; color: var(--text-soft); font-size: var(--type-note); border: 1px dashed var(--field-edge); border-radius: var(--radius-m); }
-.assist-request > svg { flex: none; width: 13px; height: 13px; }
-.assist-more { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding: 0; color: inherit; font: inherit; text-align: left; background: none; border: 0; }
-:is(.assist-request, .assist-more) > span:first-of-type { flex: none; }
-:is(.assist-question, .assist-target) { min-width: 0; padding: 0; overflow: hidden; color: var(--text); font-size: 14px; text-align: left; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; }
-.assist-request .icon-button { margin: -4px -8px -4px auto; }
-.assist-request .text-button { flex: none; }
-
 /* ---- What people say yes to ---- */
 
 /* A slip in the column of whoever put it up, white on both sides. Its last line is grey and tells how things stand; words to tap stand
    under it only while the next step is mine. */
 .slip { width: calc(266 * var(--px)); max-width: 100%; overflow: hidden; border-radius: var(--radius-m); background: var(--surface-raised); }
 .slip-open { display: grid; width: 100%; padding: 10px 12px 0; color: inherit; text-align: left; border: 0; background: none; }
-.slip-title { margin-bottom: 4px; font-size: var(--type-body); line-height: 1.38; overflow-wrap: anywhere; }
+.slip-title { display: -webkit-box; margin-bottom: 4px; overflow: hidden; font-size: var(--type-body); line-height: 1.38; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .slip-open small { overflow: hidden; color: var(--text-soft); font-size: calc(13 * var(--px)); line-height: 1.46; text-overflow: ellipsis; white-space: nowrap; }
 .slip-state { margin-top: 6px; padding: 6px 0 8px; color: var(--text-soft); font-size: var(--type-small); line-height: 1.4; border-top: .5px solid var(--line); overflow-wrap: anywhere; }
 .slip-words { display: flex; margin: -4px 12px 0; }
@@ -510,25 +482,18 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .slip-words button + button::before { position: absolute; top: 12px; bottom: 12px; left: 0; width: .5px; content: ''; background: var(--line-strong); }
 :is(.slip-open, .slip-words button):focus-visible { outline-offset: -3px; }
 
-.negotiation { max-width: 480px; margin: 12px var(--in) 0; }
-.negotiation.card { padding: 16px; border-radius: var(--radius-m); background: var(--surface-raised); }
-.negotiation header { display: grid; gap: 0 8px; font-size: 14px; }
-.negotiation header strong { font-weight: 500; }
-.negotiation header small { color: var(--text-soft); font-size: var(--type-note); }
-.negotiation header small:empty, .negotiation-actions:empty { display: none; }
-.negotiation-summary { margin: 6px 0 0; }
-.negotiation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 8px; }
-.negotiation-actions > .pair { flex: 1 1 100%; margin-top: 8px; }
-.negotiation-actions > .text-button { padding-inline: 0; font-size: 14px; white-space: nowrap; }
-.negotiation.is-asking header strong { font-size: var(--type-name); font-weight: 500; }
-
-/* What my agent holds back, or tells me alone, about the talk. */
-.negotiation-held { margin-top: 14px; padding-top: 12px; font-size: 14px; border: 0 dashed var(--line-strong); border-top-width: 1px; overflow-wrap: anywhere; }
-.negotiation-held p { margin: 0; }
-.negotiation-exchange { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; font-size: 14px; list-style: none; }
-.negotiation-exchange li { padding-left: 12px; border-left: 2px solid var(--line-strong); }
-.negotiation-exchange strong { display: block; font-size: var(--type-note); }
-.negotiation-exchange time { margin-left: 6px; color: var(--text-faint); font-size: var(--type-small); white-space: nowrap; }
+/* Mine alone, what my agent has in hand, holds back or tells me: a dashed edge, and no ground. */
+.slip.is-own { border: 1px dashed var(--field-edge); background: none; }
+.is-own .slip-title { -webkit-line-clamp: 2; }
+.is-own .slip-title.is-brief { -webkit-line-clamp: 1; word-break: break-all; }
+.slip-body { display: block; margin-bottom: 4px; color: var(--text); font-size: var(--type-body); line-height: 1.38; overflow-wrap: anywhere; }
+.slip.is-note { width: fit-content; min-width: calc(200 * var(--px)); }
+.is-note .slip-open { gap: 4px; }
+.is-note .message-text { display: block; white-space: pre-line; }
+.is-note .reply-quote { justify-self: start; }
+.is-note .slip-state { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 0; }
+.is-note .slip-state button { position: relative; flex: none; padding: 0; color: inherit; font-size: inherit; border: 0; background: none; }
+.is-note .slip-state button::after { position: absolute; inset: -14px -12px; content: ''; }
 
 /* ---- The box ---- */
 
@@ -703,6 +668,9 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .dialog-content .face-rows { margin: 0; }
 .dialog-content .face-row { min-height: 52px; padding: 6px 0; }
 .dialog-content .face-row > small { flex: none; }
+/* What I told my agent, which nobody else reads. */
+.told { white-space: pre-line; margin: 0 0 14px; padding: 9px 12px; border: 1px dashed var(--field-edge); border-radius: var(--radius-m); overflow-wrap: anywhere; }
+.told small { display: block; margin-top: 2px; color: var(--text-soft); font-size: var(--type-small); }
 .turns { display: grid; gap: 14px; margin: 8px 0 16px; padding: 0; list-style: none; }
 .turns li { display: flex; gap: 12px; }
 .turns .avatar { --size: 40px; }
@@ -872,7 +840,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
   .contact-card-copy { min-height: 58px; border-bottom: .5px solid var(--line); }
   :is(.conversation-row, .contact-card):focus-visible { outline-offset: -3px; } /* they reach the edge of the screen */
   :is(.conversation-topline, .contact-card-copy) strong { font-size: var(--type-name); }
-  .list-section-label, .directory-scroll h2, .agent-review { padding-inline: 16px; }
+  .list-section-label, .directory-scroll h2 { padding-inline: 16px; }
   .directory { display: block; }
   .directory-index, .contact-profile { height: 100%; }
   .directory:not(.has-profile) .contact-profile, .directory.has-profile .directory-index { display: none; }
@@ -904,9 +872,6 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
   .app-dialog[open] { animation-name: sheet-up; }
   .dialog-content { padding: 0 16px 24px; }
   .dialog-actions > :is(.primary-button, .secondary-button, .danger-button) { flex: 1; min-height: 46px; }
-  .pair > button { min-height: 44px; }
-  .is-reminder { flex-wrap: wrap; row-gap: 0; } /* its task on a line of its own: beside the rest there is room for no word of it */
-  .is-reminder .assist-target { order: 1; flex: 1 0 100%; padding-left: 21px; }
 }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 @media (max-width: 430px) { .call-avatar { --size: 104px; } }
@@ -931,14 +896,13 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 @media (pointer: coarse) {
   .message-tool { width: 44px; min-height: 44px; }
   .reaction-picker-menu button { width: 44px; height: 44px; }
-  .pair > button, .chat-notice .text-button, .menu-item, .agent-choice, #mention-list button { min-height: 44px; }
-  :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .cite-chip, .reaction-chip, .reply-quote, .search-box) { position: relative; }
-  :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .cite-chip, .reaction-chip, .reply-quote, .search-box, .jump-latest, .chat-tab)::after { position: absolute; inset: -4px 0; content: ''; }
-  :is(.text-button, .soft-button, .cite-chip, .reaction-chip)::after { inset: -8px -2px; } /* a label of two Chinese characters is 40px wide */
+  .chat-notice .text-button, .menu-item, .agent-choice, #mention-list button { min-height: 44px; }
+  :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .reaction-chip, .reply-quote, .search-box) { position: relative; }
+  :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .reaction-chip, .reply-quote, .search-box, .jump-latest, .chat-tab)::after { position: absolute; inset: -4px 0; content: ''; }
+  :is(.text-button, .soft-button, .reaction-chip)::after { inset: -8px -2px; } /* a label of two Chinese characters is 40px wide */
   .small::after { inset: -5px 0; }
-  .negotiation-actions > .text-button::after { inset: -9px; }
+
   .icon-button.small::after, .new-chat-button::after { position: absolute; inset: -7px; content: ''; }
-  .pair > button::after { content: none; }
   /* No hover to name a tool, so under its icon each says what it does; and the message they act on is ringed, as they float over
      the one above. Solid for 3:1; the transparent outline is what forced-colors mode draws, since it drops shadows. */
   .message-tools { align-items: flex-start; border-radius: var(--radius-l); }
@@ -970,7 +934,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 }
 /* Windows high contrast drops backgrounds and shadows, so what only they show gets an edge: a button, a switch and its state, what is chosen. */
 @media (forced-colors: active) {
-  .primary-button, .soft-button, .secondary-button, .pair > button, .call-control, .switch, .message-bubble, .slip, .composer textarea, .search-box { border: 1px solid ButtonText; }
+  .primary-button, .soft-button, .secondary-button, .call-control, .switch, .message-bubble, .slip, .composer textarea, .search-box { border: 1px solid ButtonText; }
   .switch::after { background: ButtonText; }
   .member-option:not(.is-selected) .member-option-check svg { visibility: hidden; }
   .switch-control input:checked + .switch { background: Highlight; }
