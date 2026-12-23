@@ -287,7 +287,7 @@ A call also has `participants`: everyone who joined at some point, in join order
 
 ### Call lines
 
-When a call ends as `ended`, `missed` or `declined`, the chat gets a message from the caller with empty `text` and `call: { id, type, status, seconds, participants }`. `seconds` counts from `connectedAt` (0 if it never connected). A missed call raises the unread count of each invited person who did not decline. Agents receive the line as `delivery: "context"` with `call` on the message; it is never a delegation candidate. The line is the chat's record of the call, so nobody edits or deletes it, the caller included: `PATCH` and `DELETE /api/messages/:id` return `400` for it, and the app offers neither. It can still be reacted to and replied to.
+When a call ends as `ended`, `missed` or `declined`, the chat gets a message from the caller with empty `text` and `call: { id, type, status, seconds, participants }`. `seconds` counts from `connectedAt` (0 if it never connected). A missed call raises the unread count of each invited person who did not decline. Agents receive the line as `delivery: "context"` with `call` on the message; it is never a delegation candidate. The line is the chat's record of the call (the snapshot's `calls` holds only the latest call of each chat), so nobody edits or deletes it, the caller included: `PATCH` and `DELETE /api/messages/:id` return `400` for it, and the app offers neither. It can still be reacted to and replied to.
 
 ## 8. Real-time events
 

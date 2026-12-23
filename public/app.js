@@ -2581,34 +2581,6 @@ function renderDirectory() {
   syncBadge();
 }
 
-function openCalls() {
-  const calls = app.data.calls.filter((call) => call.endedAt);
-  openDialog(`
-    <h2>${t("Recent calls")}</h2>
-    <div class="call-log">
-      ${
-        calls.length
-          ? calls
-              .map((call) => {
-                const conversation = conversationById(call.conversationId);
-                if (!conversation) return '';
-                const view = conversationView(conversation);
-                return `
-                  <div class="call-log-row">
-                    ${avatarMarkup(view)}
-                    <span class="call-log-copy">
-                      <strong>${escapeHtml(view.title)}</strong>
-                      <small>${escapeHtml(callLabel({ ...call, seconds: call.connectedAt ? (Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000 : 0 }, call.startedBy))} · ${escapeHtml(formatListTime(call.startedAt))}</small>
-                    </span>
-                    <button class="icon-button small" data-call-conversation="${escapeHtml(conversation.id)}" data-call-type="${call.type}" aria-label="${escapeHtml([t('Call again'), t(call.type === 'video' ? 'Video call' : 'Voice call'), view.title].join(' · '))}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>
-                  </div>`;
-              })
-              .join('')
-          : `<div class="conversation-empty"><strong>${t("No call history")}</strong><span>${t("Start a call from any direct message or group.")}</span></div>`
-      }
-    </div>`, openCalls);
-}
-
 function openSettings() {
   const settings = app.data.settings;
   const user = currentUser();
@@ -2632,7 +2604,6 @@ function openSettings() {
         activeStatus(user)?.busy && app.data.delegate && t(app.data.agents.find((a) => a.uid === app.data.delegate)?.online ? '{name} answers for you' : '{name} (not connected)', { name: agentLabel(app.data.delegate) })].filter(Boolean).join(' · '))}</small></span></button>
     <button class="setting-row status-row" type="button" data-my-agents>${icon('sparkles')}
       <span class="setting-copy"><strong>${t('My agents')}</strong></span></button>
-    <button class="setting-row status-row" type="button" data-dialog-action="calls">${icon('phone')}<span class="setting-copy"><strong>${t('Recent calls')}</strong></span></button>
     ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
       href="data:text/plain;charset=utf-8,${encodeURIComponent(localStorage.getItem('weyuna.key'))}">${icon('download')}
       <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('This device holds your only key. Keep the file to sign in on another device.')}</small></span></a>` : ''}
@@ -3785,7 +3756,8 @@ const PAGE = Math.random().toString(36).slice(2); // a call is on one of my page
 const isHere = (call) => ['ringing', 'active'].includes(call?.status) && call.joined.includes(app.data.currentUserId) && call.pages?.[app.data.currentUserId] === PAGE;
 const serverNow = () => Date.now() + (app.clockSkew || 0);
 
-async function startCall(type, conversation = activeConversation()) {
+async function startCall(type) {
+  const conversation = activeConversation();
   if (!conversation) return;
   if (app.call) return void toggleCallScreen(true);
   closeDialog();
@@ -3910,7 +3882,7 @@ async function endCall(callId = app.call?.id) {
   leaveCallLocally();
   if (!callId) return;
   // The new call line in the chat says it ended; a screen reader still hears it once.
-  await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/end?page=${PAGE}`, { method: 'POST' }), 'Could not update the call history'); // syncCall sends it again
+  await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/end?page=${PAGE}`, { method: 'POST' }), 'Could not end the call'); // syncCall sends it again
   say(t('Call ended'));
 }
 
@@ -4524,7 +4496,6 @@ function bindStaticEvents() {
     const close = event.target.closest('[data-dialog-action="close"]');
     if (close) return void closeDialog();
     if (event.target.closest('[data-dialog-action="status"]')) return openStatusEditor();
-    if (event.target.closest('[data-dialog-action="calls"]')) return openCalls();
     if (event.target.closest('[data-dialog-action="clear-status"]')) return void saveStatus(null);
     const editProfile = event.target.closest('[data-dialog-action="edit-profile"]');
     if (editProfile) return void openProfileEditor();
@@ -4548,12 +4519,6 @@ function bindStaticEvents() {
     if (forward) {
       forwardMessage(forward.dataset.forwardMessage, forward.dataset.forwardTarget);
       return;
-    }
-    const callAgain = event.target.closest('[data-call-conversation]');
-    if (callAgain) {
-      const { callConversation: id, callType } = callAgain.dataset;
-      selectConversation(id);
-      return void startCall(callType, conversationById(id));
     }
     const deleteButton = event.target.closest('[data-delete-message]');
     if (deleteButton) deleteMessage(deleteButton.dataset.deleteMessage);

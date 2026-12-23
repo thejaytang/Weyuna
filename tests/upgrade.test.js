@@ -155,6 +155,7 @@ test('state-before-removals.json: what an agent wrote about a call stays its own
   const mine = store.snapshot('mia').messages;
   assert.deepEqual(mine.filter((m) => recaps.includes(m.id)), []);
   assert.deepEqual([mine.find((m) => m.id === note.id).text, mine.filter((m) => m.call).length], [note.text, 2]);
+  assert.deepEqual([raw.calls.length > 0, s.calls], [true, []]);
   for (const gone of ['callBriefs', 'savedBy']) assert.deepEqual([JSON.stringify(raw).includes(gone), JSON.stringify(s).includes(gone)], [true, false], gone);
 });
 

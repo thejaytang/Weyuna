@@ -1491,36 +1491,6 @@ button:disabled {
 .contact-card-copy small { overflow: hidden; color: var(--text-soft); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 
 
-.call-log {
-  display: grid;
-  gap: 5px;
-}
-
-.call-log-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 5px;
-  border-bottom: 1px solid var(--border);
-}
-
-.call-log-row .avatar {
-  width: 39px;
-  height: 39px;
-  font-size: 13px;
-  border-radius: 13px;
-}
-
-.call-log-copy {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-}
-.call-log-copy strong { font-size: 15px; font-weight: 600; }
-.call-log-copy small { color: var(--text-soft); font-size: 13px; }
-
 .call-screen {
   position: fixed;
   z-index: 100;
@@ -2023,7 +1993,7 @@ a.secondary-button { color:var(--text); }
 .setting-row > strong.setting-copy { font-size: 14.5px; font-weight: 600; }
 .details-pane { background: var(--surface-raised); }
 /* People are round, groups are rounded squares, agents are small squares. */
-.avatar.round, :is(.chat-identity, .contact-card, .member-row, .member-option, .call-log-row, .settings-profile-card, .details-hero, .contact-profile) .avatar.round { border-radius: 50%; }
+.avatar.round, :is(.chat-identity, .contact-card, .member-row, .member-option, .settings-profile-card, .details-hero, .contact-profile) .avatar.round { border-radius: 50%; }
 
 /* Voice mode: talking to my own agent. The orb follows my voice while listening, breathes while thinking, pulses while speaking. */
 .voice-screen { --level:0; position:fixed; z-index:100; inset:0; display:flex; flex-direction:column; align-items:center; gap:18px; padding:22px 22px 26px; overflow:hidden; color:#fff;

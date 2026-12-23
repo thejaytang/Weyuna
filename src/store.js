@@ -1794,7 +1794,8 @@ export class Store {
         startedAt: new Date().toISOString(), connectedAt: null, endedAt: null, status: 'ringing',
         invited: conversation.memberIds.filter((uid) => uid !== this.viewer), joined: [this.viewer], participants: [this.viewer], declined: [], pages: { [this.viewer]: page },
       };
-      state.calls.unshift(call);
+      // The line a call leaves in the chat is its record. Here a chat keeps only its latest call, whose end the pages on it still read.
+      state.calls = [call, ...state.calls.filter((v) => v.conversationId !== conversationId)];
       return call;
     });
     setTimeout(async () => {

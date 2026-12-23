@@ -172,7 +172,7 @@ test('direct delegation needs no room switch; only group owner can enable it; re
 });
 
 test('upgrading an existing history never grants an agent access implicitly', () => {
-  const old = { settings: {}, conversations: [{ id: 'chat-mia', type: 'direct', memberIds: ['ava','mia'] }],
+  const old = { settings: {}, calls: [], conversations: [{ id: 'chat-mia', type: 'direct', memberIds: ['ava','mia'] }],
     messages: [{ id: 'existing', conversationId: 'chat-mia', createdAt: '2025-01-03T00:00:00Z', text: 'Keep this' }] };
   upgrade(old);
   upgrade(old);

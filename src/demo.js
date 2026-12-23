@@ -89,7 +89,7 @@ export function seed() {
           required: ['leo', 'mia'], confirmedBy: ['leo'], confirmedAt: { leo: ago(86) }, status: 'proposed', at: ago(88) }] }) })),
     messages: MESSAGES.map(([conversationId, id, senderId, minutes, text, more]) => ({ id, conversationId, senderId, text, createdAt: ago(minutes), ...structuredClone(more) })),
     settings: { theme: 'system', sound: true, demoReplies: true },
-    calls: [{ id: 'call-1', conversationId: 'chat-noah', type: 'voice', startedAt: ago(1800), connectedAt: ago(1800), endedAt: ago(1792), status: 'ended' }],
+    calls: [],
   };
 }
 

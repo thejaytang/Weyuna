@@ -68,6 +68,7 @@ export function upgrade(state) {
   // A state from an older version opens with every message; what it holds that nothing reads any more goes.
   // Channels were groups where nothing could be handed off. They are groups now, their first member's.
   for (const c of state.conversations) if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0], allowDelegatedReplies: false }); delete c.subscribers; }
+  state.calls = state.calls.filter((v) => !v.endedAt);
   for (const p of [state.settings, ...Object.values(state.preferences ?? {})]) delete p.callBriefs;
   for (const m of state.messages) {
     delete m.savedBy;
