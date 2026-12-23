@@ -1568,8 +1568,8 @@ export class Store {
   demoPartner() {
     const s = this.state, scripted = (uid) => s.agents.find((a) => a.uid === uid && a.demo && !a.revoked);
     for (const c of s.conversations) for (const n of c.negotiations || []) {
-      const a = scripted(turnIn(s, n));
-      if (!a || this.answering.has(n.id) || n.parties.every(scripted) || ownersOf(s, n.parties).some((uid) => this.setting(uid, 'demoReplies') === false)) continue;
+      const a = n.status === 'open' && n.parties.some(scripted) && !n.parties.every(scripted) && scripted(turnIn(s, n));
+      if (!a || this.answering.has(n.id) || ownersOf(s, n.parties).some((uid) => this.setting(uid, 'demoReplies') === false)) continue;
       this.answering.add(n.id);
       setTimeout(async () => {
         this.answering.delete(n.id);
