@@ -282,10 +282,12 @@ function messageView(state, m) {
 // people have, would claim what its inbox passed over and all that was written before the page it asked for.
 // shortcut: the last 100 runs of a chat, and what is older no longer counts; keep more once an agent lives by its inbox alone.
 // This is also the moment it looked in (`lookedAt`): its app renews a connection and asks what tools there are without it. Kept
-// as a token's last use is (authenticate): in memory, and saved with the next change.
+// as a token's last use is (authenticate): in memory, and saved with the next change. The first look since an app came in is a
+// change of its own: only now does its owner know that it works (`looked`, see connectionsOf).
+export const notSeen = (t, a) => t.grantedAt > (a.lookedAt ?? '');
 export function gave(store, a, answer) {
+  const s = store.state, ids = new Set(), news = new Map(), first = s.oauth?.tokens.some((t) => t.agentUid === a.uid && notSeen(t, a));
   a.lookedAt = new Date().toISOString();
-  const s = store.state, ids = new Set(), news = new Map();
   (function look(v) {
     if (!v || typeof v !== 'object') return;
     if (v.id && v.seq) ids.add(v.id);
@@ -298,7 +300,7 @@ export function gave(store, a, answer) {
   }
   // What it wrote itself only joins what lies on both sides of it.
   for (const [c, got] of news) if (got.every((m) => m.senderId === a.uid)) news.delete(c);
-  if (news.size) store.commit('agent.read', () => {
+  if (news.size || first) store.commit('agent.read', () => {
     for (const [c, got] of news) {
       const runs = [...(c.agentReads?.[a.uid] ?? []), ...got.map((m) => [m.seq, m.seq])].sort((x, y) => x[0] - y[0]), whole = [];
       for (const [from, to] of runs) {

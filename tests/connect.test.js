@@ -192,15 +192,21 @@ test('a new connection takes the place of the older one, and the page that is op
 
 test('an agent has looked in once it read or wrote something here, not when its app connects, renews, asks what there is or watches for it', async (t) => {
   const f = await fixture(t), app = await f.app(await f.tap('mia', 'duet'), COMPANIES.duet), first = await app.exchange((await app.open()).code);
-  const looked = async () => (await (await f.mia('/api/agents')).json()).agents.find((a) => a.uid === 'mia/duet').lookedAt;
+  const looked = async () => (await (await f.mia('/api/agents')).json()).agents.find((a) => a.uid === 'mia/duet').lookedAt, heard = [];
+  const works = async () => (await (await f.mia('/api/bootstrap')).json()).agents.find((a) => a.uid === 'mia/duet').connections[0].looked;
+  f.store.subscribe((e) => e.type !== 'presence' && heard.push([e.type, [...e.people]]));
   const { access_token: token } = await app.token({ grant_type: 'refresh_token', refresh_token: first.refresh_token });
   assert.equal((await f.post('/mcp', token, 'tools/list', {})).status, 200);
   assert.equal((await f.http('/api/agent/v1/sync?duty=Kit', { headers: { authorization: `Bearer ${token}` } })).status, 200);
-  assert.equal(await looked(), null);
+  assert.deepEqual([await looked(), await works(), heard], [null, false, []]);
   const before = Date.now();
-  assert.equal((await f.post('/mcp', token)).status, 200);
+  for (let i = 0; i < 2; i++) assert.equal((await f.post('/mcp', token)).status, 200);
   assert.ok(Date.parse(await looked()) >= before);
+  assert.deepEqual([await works(), heard], [true, [['agent.read', ['mia']]]]); // the first time is news, to her alone
   assert.ok(!/lookedAt/.test(await (await f.mia('/api/bootstrap')).text()));
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 1000 });
+  const again = await f.app(await f.tap('mia', 'duet'), COMPANIES.duet), next = await again.exchange((await again.open()).code);
+  assert.deepEqual([next.status, await works()], [200, false]); // another app came in as it, and that one has not been here
   await f.mia('/api/agents', 'POST', { action: 'revoke', uid: 'mia/duet' });
   assert.equal(f.agent('mia/duet').lookedAt, undefined); // should it come back, it comes as a new one
 });

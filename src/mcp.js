@@ -2,7 +2,7 @@
 // Agent API functions, so a connected assistant has exactly the rights of the agent account its owner chose for it.
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { HttpError } from './store.js';
-import { accessible, agentConversation, agentSend, concludeNegotiation, dealtWith, delta, digest, forOwner, gave, history, liveTalks, manageAgent, openDirect,
+import { accessible, agentConversation, agentSend, concludeNegotiation, dealtWith, delta, digest, forOwner, gave, history, liveTalks, manageAgent, notSeen, openDirect,
   outcomesFor, participants, readNegotiation, seat, secret, selfOf, summary, takeOver, tierOf, tokenEnded, toScript } from './agents.js';
 
 const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
@@ -324,13 +324,13 @@ export async function token(store, body, authorization, origin) {
   return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL / 1000, refresh_token: refresh, scope: SCOPE };
 }
 
-// The assistants connected to each agent, for its owner: the name each gave itself, and where its access went. A connection made
-// before that was kept with it tells it only when its app registered one host.
-export const connectionsOf = (s, uid) => [...new Map((s.oauth?.tokens || []).filter((t) => t.agentUid === uid && t.kind === 'refresh' &&
+// The assistants connected to each agent, for its owner: the name each gave itself, whether the agent has looked in here since, and
+// where its access went. A connection made before that was kept with it tells it only when its app registered one host.
+export const connectionsOf = (s, uid, a = s.agents.find((v) => v.uid === uid)) => [...new Map((s.oauth?.tokens || []).filter((t) => t.agentUid === uid && t.kind === 'refresh' &&
   Date.parse(t.expiresAt) > Date.now()).map((t) => {
   const client = s.oauth.clients.find((c) => c.client_id === t.clientId), hosts = new Set((client?.redirect_uris || []).map((u) => new URL(u).host));
   const host = t.host ?? (hosts.size === 1 ? [...hosts][0] : null);
-  return [t.clientId, { clientId: t.clientId, since: t.grantedAt, name: client?.client_name ?? 'Removed client', ...(host ? goesTo(host) : {}) }];
+  return [t.clientId, { clientId: t.clientId, since: t.grantedAt, looked: !notSeen(t, a), name: client?.client_name ?? 'Removed client', ...(host ? goesTo(host) : {}) }];
 })).values()];
 
 // One line the first time a connection reaches /mcp, and one more for each different way it is first refused over how it
