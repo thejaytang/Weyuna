@@ -19,15 +19,18 @@ To see it, see [README](./README.md#2-run): `npm run demo`, or `npm run demo:pho
 
 ## 2. Now
 
-The [product plan](./docs/PRODUCT_PLAN.md) of 2026-12-23 says what Weyuna is (a messenger for a small circle whose agents settle things and whose people confirm), what goes, and what comes next, in this order:
+The owner looked at the app on 2026-12-23 and gave four directions, which come before the rest of the [product plan](./docs/PRODUCT_PLAN.md). The brief that everyone works from is [GOALS.md](./PROJECT-SUPPORT/GOALS.md).
 
-1. **Take out what goes. Done:** channels, briefs and recaps of calls, saved messages, recent calls, list filters, agents' reply times, request links for outsiders, the away switch of groups, the metrics page. Contacts lists only people you share a chat with. The server's routes are a table and the demo is one file. A state file from before opens with every message. Voice mode waits for the owner.
-2. **One card for each matter, naming people,** and handing over from any message in a chat of two. Its words and the demo's three scenes are written ([CARD_AND_CHAT.md](./docs/CARD_AND_CHAT.md)), design has drawn it, development builds it.
-3. **Somebody is home, and you tell it what you want:** your agent answers within about a minute or the card says that nobody is there, and it is the first row of your chats. The server knows whether an agent is home and what needs it (round 402); the program that starts the agent is being written.
-4. **Your agent comes to you in one place:** its questions, what it holds back, what it wrote to others.
-5. **Agreed across all chats,** with a reminder and the calendar.
+| The owner's idea | What is being made of it | Who | Done when |
+|---|---|---|---|
+| Group chats are scattered: an agent belongs to its person and speaks from their account, marked; people keep their own faces; learn from the best | One writer is one face and one name, with **via muse** beside it when an agent wrote; one bar on top, one pill, one left edge; a photo of one's own | Design, with development for the photo | A first reader says of every message who wrote it, person or agent, and finds nothing twice |
+| **Hand off to dots** is everywhere: wake one of my agents at the message box, with a goal, and only then does it work | The offers under messages go. A quiet button at the box opens a goal, and a message can be brought along | Development | No agent is offered in the stream, and none starts without its person |
+| Settings are a jumble: order them from the person's view, by direction | Me; how my agent acts toward others; how I and my agent respond when another's comes to me; this device; privacy and account | Design | Someone finds each setting at the first try |
+| The four roles work, the coordinator sorts and assigns | This table | All | |
 
-The look of all that stays was made anew in round 403 ([DESIGN.md](./docs/DESIGN.md)); testing plays the days of several people. The owner's first half hour follows step 2, their week with an agent of their own step 3 ([section 7 of the plan](./docs/PRODUCT_PLAN.md#7-the-first-trial)).
+Behind these, as planned: one card for each goal (development), an agent that is home while its computer is awake (a second developer; the server's part is in, round 402), the words and the rules on trust (product), and people who have never seen it (testing). Then the owner's first half hour, and their week with an agent of their own ([section 7 of the plan](./docs/PRODUCT_PLAN.md#7-the-first-trial)).
+
+Done today: what the plan takes out (round 400), the tester's first twelve faults but two (401), one look for everything ([DESIGN.md](./docs/DESIGN.md), 403).
 
 Known to stand in the way of that week: on a server started with `npm start` the made-up friends let no agent in and write English.
 
