@@ -145,10 +145,7 @@ One needs the owner. Two smaller ones in section 5 wait for the owner's word: vo
 1. *Yes, with an empty call* through the maker of the browser (Google, Apple, Mozilla or Microsoft). **Recommended:** that company learns that a device was woken and when, never by whom or for what. These would be the first requests the server ever sends out, and the draft has not been tried on a real phone; the owner's week is the best time to try it, since it concerns only their own. Right for days with the phone in the pocket.
 2. *No; people keep it open.* Nothing leaves the server. Right for a demo at one table.
 
-**With whom do we start? Decided on 23 December 2026:** the owner tries it alone first ("我自己先尝试"), which was none of the three ways offered here. That leaves open:
-
-- *Who comes second.* My recommendation stays people who make something together, as in section 2: they have the most to settle, their agents can connect today, and no big company serves a mix of agents. Family and close friends are nearer to the messenger the owner has in mind, but Meta, Instinct and WeChat aim at exactly them, and few of them have an agent that can connect. The owner's week ends with a name or without one, and that decides.
-- *Whether a circle has enough to settle.* Nobody can find that out alone.
+**With whom do we start? Decided on 23 December 2026:** the owner tries it alone first ("我自己先尝试"), then come friends they make projects with ("一起做项目的朋友"), as recommended in section 2: they have the most to settle, their agents can connect today, and no big company serves a mix of agents. Family and close friends are nearer to the messenger the owner has in mind, but Meta, Instinct and WeChat aim at exactly them, and few of them have an agent that can connect; they come later. Still open is whether a circle has enough to settle, which nobody can find out alone.
 
 **Settled with this plan.** The other [drafts](../PROJECT-SUPPORT/DRAFTS/README.md) go in, each with its step (section 9). Left as they are, since people still confirm: the timer in a talk of three, and an agent that ends a talk before the other has spoken.
 
