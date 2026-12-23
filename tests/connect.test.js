@@ -8,7 +8,7 @@ import { createApp } from '../server.js';
 // One tap in Weyuna connects Dots, Duet or Muse: an address made for that person and that agent, which lets one app in without
 // the page that asks. These tests walk the way as each company's app does, with a stand-in for it, and then every way that must
 // not lead in.
-const ORIGIN = 'https://weyuna.example', LATE = 'This way in has expired. Go back to Weyuna and tap again.';
+const ORIGIN = 'https://weyuna.example', LATE = 'This way in has expired. Go back to Weyuna and tap again.', LATE_DUET = LATE.replace('tap', 'tap Duet');
 const PEOPLE = ['ava', 'mia', 'leo'];
 // Where each returns to after the sign-in, and one of the three ways an app may prove who it is.
 const COMPANIES = {
@@ -124,7 +124,7 @@ test('an address lets one app in: used, late or guessed it says to tap again, an
   assert.deepEqual(await refused(second.code, other), [400, 'invalid_grant']); // it had its code before the first was in
   assert.deepEqual(await refused(first.code), [400, 'invalid_grant']);
   const used = await app.open(), chinese = await app.open('zh-TW');
-  assert.deepEqual([used.status, used.said, used.to, chinese.said], [410, LATE, '', '这个入口过期了。回到 Weyuna，再点一次。']);
+  assert.deepEqual([used.status, used.said, used.to, chinese.said], [410, LATE_DUET, '', '这个入口过期了。回到 Weyuna，再点一次 Duet。']);
 
   // Never made: the endpoint and its metadata look the same, so nobody learns which addresses there are.
   const guess = `${ORIGIN}/mcp/${'x'.repeat(22)}`, guessed = await f.app(guess, COMPANIES.duet);
@@ -140,7 +140,7 @@ test('an address lets one app in: used, late or guessed it says to tap again, an
   const [intime, unused] = [await late.open(), await late.open()];
   assert.equal(intime.status, 200);
   t.mock.timers.setTime(now + 15.1 * 60_000);
-  assert.deepEqual([(await late.open()).status, (await late.exchange(intime.code)).status], [410, 200]);
+  assert.deepEqual([(await late.open()).status, (await late.open()).said, (await late.exchange(intime.code)).status], [410, LATE_DUET, 200]);
   assert.deepEqual(await refused(unused.code, late), [400, 'invalid_grant']);
 });
 

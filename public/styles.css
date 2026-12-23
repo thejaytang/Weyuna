@@ -802,15 +802,23 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, .cell:has(> inpu
 .toast svg { flex: none; width: 19px; height: 19px; color: var(--success); }
 .toast.is-error svg { color: var(--danger); }
 
-/* A minimised call, and the word that the connection is down: a line across the top that moves the app down by its height rather than covering it. */
-:root:has(#call-return:not([hidden])) { --call-bar: calc(36px + env(safe-area-inset-top)); }
-.call-return { position: fixed; z-index: 75; top: 0; right: 0; left: 0; height: var(--call-bar); padding: env(safe-area-inset-top) 16px 0; overflow: hidden; color: var(--on-accent); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; border: 0; background: var(--success); }
+/* A minimised call, the word that the connection is down, and that an agent is in: lines across the top that move the app down by their height rather than covering it.
+   Nothing is set where none is there. */
+:root { --call-bar: var(--over); }
+:root:has(#call-return:not([hidden])) { --over: calc(36px + env(safe-area-inset-top)); }
+.call-return { position: fixed; z-index: 75; top: 0; right: 0; left: 0; height: var(--over); padding: env(safe-area-inset-top) 16px 0; overflow: hidden; color: var(--on-accent); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; border: 0; background: var(--success); }
 .call-return:focus-visible { outline-color: var(--on-accent); outline-offset: -4px; }
-:root[data-offline]:not(:has(#call-return:not([hidden]))) { --call-bar: calc(28px + env(safe-area-inset-top)); }
+:root[data-offline]:not(:has(#call-return:not([hidden]))) { --over: calc(28px + env(safe-area-inset-top)); }
 :root[data-offline]:not(:has(#call-return:not([hidden]))) .app-shell::before {
-  position: fixed; z-index: 90; top: 0; right: 0; left: 0; display: grid; place-items: center; height: var(--call-bar); padding-top: env(safe-area-inset-top); color: var(--text-soft); font-size: var(--type-note); font-weight: 500;
+  position: fixed; z-index: 90; top: 0; right: 0; left: 0; display: grid; place-items: center; height: var(--over); padding-top: env(safe-area-inset-top); color: var(--text-soft); font-size: var(--type-note); font-weight: 500;
   content: attr(data-offline-text); background: var(--fill-strong); pointer-events: none;
 }
+:root:has(#arrival:not([hidden])) { --call-bar: var(--arrival); } /* its height as it is: its words wrap */
+.arrival { position: fixed; z-index: 74; inset: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 20px; padding: var(--over, env(safe-area-inset-top)) 16px 0; border-bottom: 1px solid var(--line); background: var(--surface-raised); animation: from-above var(--slide); }
+.arrival > button { position: relative; min-width: 44px; min-height: 44px; padding: 0; color: var(--accent); text-align: left; border: 0; background: none; }
+.arrival > [data-told] { position: static; color: var(--text); }
+.arrival > [data-told]::after { position: absolute; inset: 0; content: ''; } /* a touch anywhere on it but on the other two */
+.arrival > [data-not-me] { color: var(--text-soft); font-size: var(--type-note); }
 
 /* ---- Before the app: opening, signing in, joining, allowing ---- */
 
@@ -919,6 +927,8 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, .cell:has(> inpu
   .composer-button svg { width: 28px; height: 28px; }
   .details-pane { top: var(--call-bar, env(safe-area-inset-top)); bottom: var(--tabbar); width: min(360px, 94vw); }
   .incoming-call { right: 12px; left: 12px; min-width: 0; }
+  .arrival { flex-wrap: wrap; justify-content: space-between; gap: 0; }
+  .arrival > [data-told] { flex: 1 0 100%; min-height: 0; padding-top: 12px; }
 }
 
 /* Phones: a dialog comes up from the bottom edge, and what a chat is about is a page of its own. */
