@@ -374,7 +374,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 
 /* ---- Messages ---- */
 
-.message-scroller { position: relative; flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth; }
+.message-scroller { position: relative; flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth; scroll-padding-bottom: 16px; }
 .message-flow { min-height: 100%; padding-bottom: 16px; }
 /* What stands in the middle: the time after a pause, what happened, a message taken back. */
 .moment { margin: 12px var(--edge) 0; color: var(--text-soft); font-size: var(--type-small); text-align: center; overflow-wrap: anywhere; }
@@ -690,6 +690,8 @@ summary.face-row { cursor: pointer; }
 .turns small { display: block; color: var(--text-soft); font-size: var(--type-note); }
 .turns small span { margin-left: 4px; color: var(--accent); }
 .dialog-content > .slip-words { margin: 8px 0; border-top: .5px solid var(--line); border-bottom: .5px solid var(--line); }
+.dialog-content > .slip-ready { margin: 0; }
+.dialog-content > .slip-ready + .slip-words { margin-top: 0; border-top: 0; }
 .dialog-content > .cells { margin: 8px 0 0; background: none; }
 .change-of { margin: 0 0 12px; color: var(--text-soft); font-size: var(--type-note); text-align: center; overflow-wrap: anywhere; }
 .change-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
