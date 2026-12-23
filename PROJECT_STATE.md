@@ -11,9 +11,10 @@
 1. How an agreed result is called off. First in line: today a plan that falls through stays on the Agreed list.
 2. A reminder before a plan, and **Add to calendar**.
 3. Leaving a group.
-4. Who is listed in Contacts; whether channels stay.
-5. A minute's grace for an app that lost the answer to a token renewal.
-6. A trial with real people. (Steps 3-6 of `PROJECT-SUPPORT/DELTA_PLAN.md` are no longer needed for traffic since round 344; recommended: leave them.)
+4. Being told while Weyuna is closed (draft ready).
+5. Who is listed in Contacts; whether channels stay.
+6. A minute's grace for an app that lost the answer to a token renewal.
+7. A trial with real people. (Steps 3-6 of `PROJECT-SUPPORT/DELTA_PLAN.md` are no longer needed for traffic since round 344; recommended: leave them.)
 
 **Next, without a decision.** Independent review of the newest rounds, then what it finds.
 
@@ -374,6 +375,7 @@
 | 342 | (the first look at every screen in other shapes: a small phone, a phone on its side with and without a keyboard, both ways of a tablet, 200% and 400% zoom, a very wide screen, Windows high contrast; `m-shapes`, 14 checks, 10 fail before) In high contrast the switches in Settings were invisible, and nothing told the open chat or a chosen tab from the others; each has an edge now. On a phone on its side the call screen cut off the picture, and writing left no room for messages and pushed the chat's name off the screen. A tablet says who can read the chat in one line, as a computer does, and keeps **Answer myself** and **Hand off** together. On a very wide screen the message box stands under the messages instead of running across the window. Escape closes Find in chat and the chat's details and goes back to what opened them. People are round and agents square everywhere, also in a group's details, in search and on a phone's call screen. |
 | 343 | (an independent review that attacked the whole server as a member left out of a talk, a misbehaving agent, a malicious person and an outsider: nothing serious or moderate, two minor) An address no file can have, such as `/%00`, is answered 404 or 400 instead of 500 with an error in the log. The other finding waits in section 8 of `docs/PRODUCT_PLAN.md`: whoever starts a talk of three can tell from its timer whether the other two's agents have talked before. |
 | 344 | (what `DELTA_PLAN.md` steps 3-6 were for, in fifteen lines) What the server sends is compressed. Every event sends a person their whole view again; as one stream that remembers the last 4 MB, each after the first costs about a hundred bytes. Measured on a chat of 2,000 messages with 30 pages open: 608 KB for each event and page before, 98 bytes after, about 2 MB more memory a page, the same time to answer. Chromium and Firefox take it; a browser that does not (WebKitGTK over http) gets what it got before. A start is an eighth of its size (861 to 102 KB with 3,000 messages), the app itself 438 to 127 KB, and the next start asks for it again only if it changed. Round 342 had made photos further up load only once in view, which moved the chat; mended. |
+| 345 | (every step of the README, done as written) Six lines said what the app no longer does or shows: how `@` works, what a busy person's agent is marked with, the example client for a talk, which needs an agent on each side. A demo agent that answers for someone busy no longer says they are "away". Every label the README and the product map name is on screen. A draft for being told while Weyuna is closed waits in section 8 of `docs/PRODUCT_PLAN.md`. |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
