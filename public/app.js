@@ -1066,7 +1066,7 @@ function resultCard(c, o) {
   // One whose time has come says so, and what I took on is mine to tick off.
   const now = reminded(o), done = `<button type="button" data-outcome-action="done" data-outcome-id="${escapeHtml(o.id)}">${t('Mark done')}</button>`;
   return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, lines, after, state: now ? t('Reminder: {text}', { text: formatMoment(o.due ?? now) }) : outcomeState(o),
-    words: missing.length && !askedAlone(c, o) ? overWords(o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : now && o.may.includes('done') ? done : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && formatFullDate(o.due, DUE), yes: o, turns, goal, source,
+    words: missing.length && !askedAlone(c, o) ? overWords(o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : now && o.may.includes('done') ? done : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && formatFullDate(o.due, DUE), turns, goal, source,
     cells: [['agreed', 'done'].includes(o.status) && cellTo('data-copy-record', o.id, t('Copy')), !now && o.may.includes('done') && cellTo('data-outcome-action="done" data-outcome-id', o.id, t('Mark done')),
       o.may.includes('decline') && (!o.may.includes('confirm') || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
 }
@@ -1200,20 +1200,19 @@ function matterOf(id) {
 const chatOf = (o) => outcomeById(o.id)[0];
 const outcomeById = (id) => { const c = app.data.conversations.find((v) => v.outcomes.some((o) => o.id === id)); return [c, c?.outcomes.find((o) => o.id === id)]; };
 
-// The rest of a card: who said yes and when, what I told my agent, what the agents said, and what I can still do about it.
+// The rest of a card: what I told my agent, what the agents said, and what I can still do about it.
 // `far`: the message it began with is not on the screen, so the sheet leads there. It keeps to that while it is open.
 function openCard(id, far = null) {
   const v = matterOf(id);
   if (!v) return closeDialog();
-  const { yes, turns, source } = v, at = (uid, i, all) => yes.confirmedAt?.[uid] ?? (i === all.length - 1 && yes.agreedAt), face = (uid) => avatarMarkup(userById(ownerOf(uid)));
+  const { turns, source } = v;
   far ??= !inSight(source?.id);
   openDialog(`<h2>${titleMarkup(v.title)}</h2>
     ${v.rows?.length ? `<p class="slip-body" dir="auto">${v.rows.map(escapeHtml).join('<br>')}</p>` : ''}
     ${v.when ? `<p class="dialog-subtitle">${escapeHtml(v.when)}</p>` : ''}
     <p class="list-caption">${escapeHtml([v.state, v.after].filter(Boolean).join(' · '))}</p>
-    ${yes ? `<div class="face-rows">${yes.confirmedBy.map((uid, i, all) => `<div class="face-row">${face(uid)}<span><strong>${escapeHtml(personName(uid))}</strong></span>${at(uid, i, all) ? `<small>${escapeHtml(formatMoment(at(uid, i, all)))}</small>` : ''}</div>`).join('')}</div>` : ''}
     ${v.goal?.text ? `<p class="told">${escapeHtml(t('You said: {text}', { text: toldIn(v.goal).join('\n') }))}<small>${t('Only you see this')}</small></p>` : ''}
-    ${turns.length ? `<p class="list-caption">${t('What they said')}</p><ol class="turns">${turns.map((m) => `<li>${face(m.senderId)}<p><small>${escapeHtml(calledBy(m.senderId))} <span>AI · ${escapeHtml(agentName(m.senderId))}</span></small>${escapeHtml(wordsOf(m))}</p></li>`).join('')}</ol>` : ''}
+    ${turns.length ? `<p class="list-caption">${t('What they said')}</p><ol class="turns">${turns.map((m) => `<li>${avatarMarkup(userById(ownerOf(m.senderId)))}<p><small>${escapeHtml(calledBy(m.senderId))} <span>AI · ${escapeHtml(agentName(m.senderId))}</span></small>${escapeHtml(wordsOf(m))}</p></li>`).join('')}</ol>` : ''}
     ${v.body ? `<p class="slip-body" dir="auto">${escapeHtml(v.body)}</p>` : ''}
     ${v.ready ?? ''}${v.words && `<div class="slip-words">${v.words}</div>`}
     <div class="cells">${far && source && !source.deleted ? cellTo('data-open-message', source.id, t('Show in chat')) : ''}${v.cells.filter(Boolean).join('')}</div>`, () => openCard(id, far));
@@ -1688,11 +1687,7 @@ function renderMessages({ scroll = false } = {}) {
   const from = opened ? Math.max(0, all.length - DRAWN) : app.drawn.from;
   const touched = elements.messageFlow.querySelector('.is-touched')?.id, decisions = decisionsShown();
   if (opened) elements.messageFlow.innerHTML = '';
-  draw(elements.messageFlow, flowMarkup(conversation, all, from) || (from ? '' : `
-    <div class="conversation-empty">
-      ${icon('chat')}
-      <span>${t('Say hi')}</span>
-    </div>`));
+  draw(elements.messageFlow, flowMarkup(conversation, all, from));
   // What a tap or a jump put on a message stays, whoever writes meanwhile.
   if (app.highlighted) element(app.highlighted)?.classList.add('is-highlighted');
   if (touched) element(touched)?.classList.add('is-touched');
@@ -2063,7 +2058,7 @@ function syncSendSlot() {
 }
 
 // Under someone's name, on their page and in a chat's info.
-const aboutPerson = (u) => [u.madeUp && t('Made up, and follows a script'), t('Username: {name}', { name: u.username }), u.bio].filter(Boolean).map((v) => `<p>${escapeHtml(v)}</p>`).join('');
+const aboutPerson = (u, more) => [u.madeUp && t('Made up, and follows a script'), more, u.bio].filter(Boolean).map((v) => `<p>${escapeHtml(v)}</p>`).join('');
 
 function renderDetails() {
   const conversation = activeConversation();
@@ -2094,7 +2089,7 @@ function renderDetails() {
     return fileChip(`href="${escapeHtml(a.url)}" download="${escapeHtml(a.name)}"`, 'file', a.name, `${formatSize(a.size)} · ${line}`);
   };
   const c = conversation, group = c.type === 'group', people = group ? c.memberIds.map(userById).filter(Boolean) : [];
-  const agreed = c.outcomes.filter((o) => ['agreed', 'done'].includes(o.status)).length, live = joinableCall(c.id);
+  const agreed = c.outcomes.filter((o) => ['agreed', 'done'].includes(o.status)).length;
   const cell = (action, label, value = '') => `<button class="cell" type="button" data-details-action="${action}"><span>${t(label)}</span>${value ? `<small>${escapeHtml(value)}</small>` : ''}</button>`;
   const choice = (name, label, on) => `<label class="cell switch-control"><span>${t(label)}</span><input type="checkbox" role="switch" name="${name}" ${on ? 'checked' : ''}><span class="switch"></span></label>`;
   elements.details.hidden = false;
@@ -2106,7 +2101,6 @@ function renderDetails() {
       ${c.description ? `<p>${escapeHtml(c.description)}</p>` : ''}</div>`
     : `<div class="person">${avatarMarkup(view.user)}<div><h2>${escapeHtml(view.title)}</h2>${view.user ? aboutPerson(view.user) : ''}</div></div>`}
     <div class="cells">${cell('search', 'Search this chat')}${cell('agents', 'Agents here', listNames((c.openAgents || []).map(agentName)))}${agreed ? cell('agreed', 'Our plans', agreed) : ''}</div>
-    ${live ? '' : `<div class="cells">${cell('voice', 'Voice call')}${cell('video', 'Video call')}</div>`}
     <div class="cells">${choice('muted', 'Mute', c.muted)}${choice('pinned', 'Pin', c.pinned)}
       <button class="cell is-act is-plain is-left" type="button" data-details-action="archive">${t('Hide this chat')}</button></div>
     ${sharedImages.length ? `<section class="details-section"><h4>${t('Photos')}</h4>
@@ -2774,7 +2768,7 @@ function renderDirectory() {
   const theirAgents = selected ? app.data.agents.filter((a) => a.ownerUid === selected.id && !a.revoked) : [];
   const letters = !long ? '' : [...byInitial.keys()].map((letter, i) => `<button data-initial="${i}" aria-label="${escapeHtml(t('Jump to {letter}', { letter }))}">${escapeHtml(letter)}</button>`).join('');
   const profile = selected ? `<article>
-    <div class="person">${avatarMarkup(selected)}<div><h2>${escapeHtml(selected.name)}</h2>${aboutPerson(selected)}</div></div>
+    <div class="person">${avatarMarkup(selected)}<div><h2>${escapeHtml(selected.name)}</h2>${aboutPerson(selected, t('Username: {name}', { name: selected.username }))}</div></div>
     ${theirAgents.length ? `<div class="cells">${theirAgents.map((a) => `<button class="cell" data-agent-profile="${escapeHtml(a.uid)}">
       <span>${escapeHtml(t("{name}'s agent", { name: selected.name }))}</span><small>${escapeHtml(userById(a.uid).name)}</small></button>`).join('')}</div>` : ''}
     <div class="cells"><button class="cell is-act" data-start-direct="${escapeHtml(selected.id)}">${icon('chat')}${t('Send message')}</button></div></article>` :
@@ -4792,11 +4786,10 @@ function bindStaticEvents() {
     if (action === 'invite') openInvite(activeConversation());
     if (action === 'leave') ask(t('Leave this group?'), [t('You will no longer see its messages.')], t('Leave'), `data-leave-group="${escapeHtml(app.activeConversationId)}"`);
     // What happens in the chat itself happens where the page about it stood.
-    if (['search', 'voice', 'video', 'archive'].includes(action)) {
+    if (['search', 'archive'].includes(action)) {
       if (phoneLayout()) closeDetails();
       if (action === 'search') openChatSearch();
-      else if (action === 'archive') archiveActiveConversation();
-      else startCall(action);
+      else archiveActiveConversation();
     }
   });
   elements.details.addEventListener('change', ({ target }) => updateActiveConversation({ [target.name]: target.checked }));
