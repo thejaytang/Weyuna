@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, bareName, calledAgent, escapeHtml, firstName, gistOf, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, richText, silentSince, speakerView, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, bareName, calledAgent, escapeHtml, firstName, gistOf, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -200,7 +200,7 @@ function speaker(message) {
 
 // Who has read a message: people, whose read position has reached it, and never agents. Of whoever shares no read receipts nothing is known.
 function readState(message) {
-  const c = conversationById(message.conversationId), others = c.memberIds.filter((uid) => uid !== ownerOf(message.senderId)), hidden = others.filter((uid) => !(uid in (c.reads ?? {})));
+  const c = conversationById(message.conversationId), others = thereAt(c, message).filter((uid) => uid !== ownerOf(message.senderId)), hidden = others.filter((uid) => !(uid in (c.reads ?? {})));
   const read = others.filter((uid) => c.reads?.[uid] >= message.seq);
   return { c, others, hidden, read, all: others.length > 0 && read.length === others.length };
 }
@@ -564,7 +564,11 @@ function systemLine(message) {
     if (by !== ownerOf(message.system.uid)) return by === app.data.currentUserId ? t('You no longer let {name} read this chat', { name }) : t('{person} no longer lets {name} read this chat', { person: personName(by), name });
     return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} can no longer read this chat', { name });
   }
-  if (message.senderId === app.data.currentUserId) return t("You joined with {inviter}'s invite link", { inviter: personName(message.system.by) }); // in the list only
+  if (message.senderId === app.data.currentUserId) {
+    const c = conversationById(message.conversationId), { by } = message.system, there = thereAt(c, message).filter((uid) => ![app.data.currentUserId, by].includes(uid));
+    if (c.type === 'direct') return t("You joined with {inviter}'s invite link", { inviter: personName(by) }); // in the list only
+    return t(there.length > 1 ? '{inviter} invited you. {names} are here too.' : there.length ? '{inviter} invited you. {names} is here too.' : '{inviter} invited you.', { inviter: calledBy(by), names: peopleIn(there, { most: 9 }) });
+  }
   return message.system.by === app.data.currentUserId ? t('{name} joined with your invite link', { name: personName(message.senderId) })
     : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) });
 }
@@ -871,7 +875,7 @@ function readTicks(message) {
 
 // Who has read it: people first, their agents apart. Never who has not. What an agent is, and by whose leave it reads here, a tap on it says.
 function openReaders(id) {
-  const m = messageById(id), { c, hidden, read } = readState(m), open = app.following && elements.dialogContent.querySelector('details[open] > summary')?.dataset.uid;
+  const m = messageById(id), { c, others, hidden, read } = readState(m), open = app.following && elements.dialogContent.querySelector('details[open] > summary')?.dataset.uid;
   const agents = agentsWhoRead(c, m).filter((uid) => ownerOf(uid) !== app.data.currentUserId), row = (uid, name) => `${avatarMarkup(userById(uid))}<span><strong>${escapeHtml(name)}</strong></span>`;
   const about = (uid) => {
     const owner = ownerOf(uid), name = calledBy(owner), by = decides(c, uid);
@@ -881,7 +885,7 @@ function openReaders(id) {
   const unknown = app.data.settings.readReceipts === false ? t("You turned off read receipts, so you don't see other people's either")
     : hidden.length && (c.type === 'direct' ? t("You can't see whether {name} has read it", { name: calledBy(hidden[0]) }) : t('Someone not listed may have read it too'));
   openDialog(`<h2>${t('Read by')}</h2>
-    ${read.length ? `<div class="face-rows">${read.map((uid) => `<div class="face-row">${row(uid, personName(uid))}</div>`).join('')}</div>` : unknown && (c.type === 'direct' || hidden.length === c.memberIds.length - 1) ? '' : `<p class="dialog-subtitle">${t('Nobody yet')}</p>`}
+    ${read.length ? `<div class="face-rows">${read.map((uid) => `<div class="face-row">${row(uid, personName(uid))}</div>`).join('')}</div>` : unknown && (c.type === 'direct' || hidden.length === others.length) ? '' : `<p class="dialog-subtitle">${t('Nobody yet')}</p>`}
     ${agents.length ? `<p class="list-caption">${t('Their agents')}</p><div class="face-rows">${agents.map((uid) => `<details${uid === open ? ' open' : ''}><summary class="face-row" data-uid="${escapeHtml(uid)}">${row(uid, agentOf(uid))}</summary><p>${escapeHtml(about(uid))}</p></details>`).join('')}</div>` : ''}
     ${unknown ? `<p class="dialog-subtitle">${escapeHtml(unknown)}</p>` : ''}`, () => openReaders(id));
 }
@@ -1024,7 +1028,7 @@ const goalBehind = (c, { id, negotiationId = id }) => (indexed().byChat.get(c.id
 // All I told it about the matter, first to last: what I add later answers what I said before.
 const toldIn = (goal) => { const before = messageById(goal.replyToId); return [...(before?.assist ? toldIn(before) : []), goal.text].filter((text, i, all) => text && text !== all[i - 1]); };
 const goOn = (goal, agentUid, source) => ({ agentUid, messageId: goal?.text ? goal.id : source?.id, text: goal?.text });
-const aboutOf = (topic, words) => (!topic || topic.deleted ? words || t('This message was taken back') : topic.text ? gistOf(topic.text, topic.mentions, nameInWords) : previewForMessage(topic));
+const aboutOf = (topic, words) => (!topic || topic.deleted ? words || t(topic ? 'This message was taken back' : 'A message from before you came') : topic.text ? gistOf(topic.text, topic.mentions, nameInWords) : previewForMessage(topic));
 const youSaid = (words, title) => words && words !== title && t('You said: {text}', { text: words });
 // Asked once more what nobody answered: the same goal again.
 const askAgain = (id, agent) => `<button type="button" data-again="${escapeHtml(id)}">${escapeHtml(t('Let {agent} ask again', { agent }))}</button>`;
@@ -1304,8 +1308,8 @@ function messageRow(m, inside, first, look = '') {
 // What happened, and what was taken back: a small line in the middle.
 const lineMarkup = (m, words) => `<p class="moment" id="message-${escapeHtml(m.id)}">${escapeHtml(words)}</p>`;
 const isPicture = (a) => servedUrl(a.url) && /^(image\/(?!svg)|video\/)/.test(a.type || '');
-// Under a bubble, as in WeChat; whoever does not know it from there is told by the arrow.
-const quoteMarkup = (m) => `<button class="reply-quote" data-jump-message="${escapeHtml(m.id)}" type="button">${language === 'zh-CN' ? '' : icon('reply')}${escapeHtml(lineOf(m))}</button>`;
+// Under a bubble, as in WeChat; whoever does not know it from there is told by the arrow. Without `m` it is one the reader came after.
+const quoteMarkup = (m) => (!m ? `<span class="reply-quote">${t('A message from before you came')}</span>` : `<button class="reply-quote" data-jump-message="${escapeHtml(m.id)}" type="button">${language === 'zh-CN' ? '' : icon('reply')}${escapeHtml(lineOf(m))}</button>`);
 
 // The last word between my agent and me, and it was the agent's: what I say to it belongs there and not into the chat. Not under a
 // sentence for my box or what else I asked for ready-made, which asks nothing, nor under a line the app keeps.
@@ -1350,8 +1354,8 @@ function renderMessage(message, previous) {
   if (message.assist || message.reminder) return '';
   const first = previous?.senderId !== message.senderId;
   if (message.call) return renderCall(message, first);
-  // The newcomer knows they joined; the line is for everyone else. An agent that came or left is said to all, its owner too.
-  if (message.system) return message.system.kind === 'joined' && message.senderId === app.data.currentUserId ? '' : lineMarkup(message, systemLine(message));
+  // To whoever came it says who is here, where what they can read begins. An agent that came or left is said to all, its owner too.
+  if (message.system) return message.system.kind === 'joined' && message.senderId === app.data.currentUserId && conversationById(message.conversationId).since?.[message.senderId] !== message.seq ? '' : lineMarkup(message, systemLine(message));
   if (message.privateTo) return renderNote(message);
   if (message.deleted) return lineMarkup(message, takenBack(message));
   const c = conversationById(message.conversationId), id = escapeHtml(message.id), reply = message.replyToId && messageById(message.replyToId);
@@ -1375,7 +1379,7 @@ function renderMessage(message, previous) {
   return messageRow(message, `
         ${from ? `<small class="message-from">${escapeHtml(from === app.data.currentUserId ? t('Forwarded from you') : `${t('Forwarded from')} ${shortByline({ senderId: from })}`)}</small>` : ''}
         ${parts.join('')}
-        ${reply && !reply.deleted ? quoteMarkup(reply) : ''}
+        ${message.replyToId && !reply?.deleted ? quoteMarkup(reply) : ''}
         ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
         ${tools}`, first, matchesQuery(message, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
 }
@@ -1714,7 +1718,7 @@ function unanswered(c) {
 // Else what I asked this group myself and somebody has yet to answer: the latest, or the line with this ID. Not once an agent of mine is
 // on it or a result came of it.
 function myQuestion(c, id) {
-  const me = app.data.currentUserId, q = c.type === 'direct' ? null : openQuestion(saidIn(c), me, c.memberIds.filter((uid) => uid !== me), { id, now: serverNow() });
+  const me = app.data.currentUserId, q = c.type === 'direct' ? null : openQuestion(saidIn(c), me, c.memberIds.filter((uid) => uid !== me), { id, now: serverNow(), since: c.since });
   const about = (v) => q.lines.some((m) => m.id === v);
   return q?.missing.length && !conversationMessages(c.id).some((m) => m.assist && !m.assist.ended && !m.deleted && about(m.assist.targetId)) &&
     !c.outcomes.some((o) => ['proposed', 'agreed', 'done'].includes(o.status) && about(o.sourceId)) ? q : null;
@@ -1724,7 +1728,7 @@ const missingFor = (c, { asked, targetId }) => silentSince(saidIn(c), targetId, 
 // The one that stands on top of the box now, if one does.
 const boxAsks = () => (app.goal?.messageId ? myQuestion(activeConversation(), app.goal.messageId) : null);
 // Who has yet to answer it.
-const notHeard = ({ missing }) => (missing.length === activeConversation().memberIds.length - 1 ? t('Nobody has answered yet')
+const notHeard = ({ missing, lines }) => (missing.length === thereAt(activeConversation(), lines.at(-1)).length - 1 ? t('Nobody has answered yet')
   : missing.length > 3 ? t('{count} people have not answered', { count: missing.length })
   : t(missing.length > 1 ? '{names} have not answered' : '{names} has not answered', { names: peopleIn(missing) }));
 // When it tells me what has come: the next two of noon and ten at night, by my clock. Tonight begins at seven, and lasts until five.
@@ -2845,7 +2849,7 @@ async function openInvite(c = null) {
   const at = whereIAm(), r = await safely(() => api('/api/invites', { method: 'POST', body: { conversationId: c?.id ?? null } }), 'Could not create an invite link');
   if (!r || at !== whereIAm()) return;
   linkSheet('invite-link', t(c ? 'Invite people to this group' : 'Invite someone to chat with you'),
-    `${t('Anyone with the link can join with just a name, no sign-up. It works for 7 days.')}${c ? `<br>${t('Whoever joins can read what was written before.')}` : ''}`,
+    t('Anyone with the link can join with just a name, no sign-up. It works for 7 days.'),
     r.url, navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Share')}</button>` : '');
 }
 
@@ -3517,7 +3521,8 @@ function renderNotice(c) {
     : `<p>${escapeHtml(notLetIn(no.uid))}</p>${answer('block', t('Never'))}`);
   const owner = firstName(personName(ownerOf(asks.uid))), wants = t('{owner} would like an agent, {name}, to read this chat.', { owner, name: agentName(asks.uid) });
   announceCard(`${asks.uid} ${asks.at}`, wants);
-  draw(box, `<p>${escapeHtml([wants, t("It is {owner}'s AI assistant and sees every message here, earlier ones too. What it writes is marked AI, and you can end this at any time.", { owner })].join(language === 'zh-CN' ? '' : ' '))}
+  draw(box, `<p>${escapeHtml([wants, t(c.since?.[ownerOf(asks.uid)] ? "It is {owner}'s AI assistant and sees every message here from when {owner} came. What it writes is marked AI, and you can end this at any time."
+    : "It is {owner}'s AI assistant and sees every message here, earlier ones too. What it writes is marked AI, and you can end this at any time.", { owner })].join(language === 'zh-CN' ? '' : ' '))}
     ${asks.note ? `<small>${escapeHtml(asks.note)}</small>` : ''}</p>
     ${answer('decline', t('No'))}${answer('accept', t('Let it'))}`);
 }
@@ -3603,7 +3608,7 @@ function openRoomAgents(id = app.activeConversationId) {
       : `<div class="face-row"><button class="face-link" type="button" data-agent-profile="${escapeHtml(uid)}">${words}</button>${by === me ? `<button class="text-button" type="button" data-end-reading="${escapeHtml(uid)}">${t('Stop it')}</button>` : ''}</div>`;
   });
   openDialog(`<h2>${t('Agents here')}</h2>
-    <p class="dialog-subtitle">${t(rows.length ? "People's own AI assistants. They see every message here, earlier ones too." : 'No agents here')}</p>
+    <p class="dialog-subtitle">${t(!rows.length ? 'No agents here' : c.since ? "People's own AI assistants. Each sees every message here that its person sees, earlier ones too." : "People's own AI assistants. They see every message here, earlier ones too.")}</p>
     <div class="face-rows" data-chat="${escapeHtml(id)}">${rows.join('')}</div>
     ${mine.length ? '' : `<button class="cell is-act" type="button" data-connect>${t('Connect my agent')}</button>`}`, () => openRoomAgents(id));
 }
