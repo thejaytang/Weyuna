@@ -43,8 +43,10 @@ const iconPaths = {
   folder: '<path d="M3 18V6.5A1.5 1.5 0 0 1 4.5 5h4.6l2.2 2.5h8.2A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18Z"/>',
   keyboard: '<rect x="3" y="6" width="18" height="12.5" rx="2.5"/><path d="M7 10h.01M10.3 10h.01M13.7 10h.01M17 10h.01M8.5 14.5h7"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.07.07l3-3A5 5 0 0 0 13 3L11.3 4.7M14 11a5 5 0 0 0-7.07-.07l-3 3A5 5 0 0 0 11 21l1.7-1.7"/>',
-  lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
-  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  bell: '<path d="M18 9a6 6 0 0 0-12 0c0 6.5-2.5 7-2.5 8.5h17C20.5 16 18 15.5 18 9ZM10 20.5h4"/>',
+  incoming: '<path d="M4 12.5a7.5 7.5 0 1 1 3.3 6.2L4 20l.9-3.3A7.4 7.4 0 0 1 4 12.5Z"/><path d="M15.5 9.5 11 14M11 10.5V14h3.5"/>',
+  globe: '<circle cx="12" cy="12" r="8.8"/><path d="M3.2 12h17.6M12 3.2c5 5.3 5 12.3 0 17.6M12 3.2c-5 5.3-5 12.3 0 17.6"/>',
   'check-circle': '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
   alert: '<path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
   download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
@@ -242,7 +244,7 @@ function openAgentProfile(uid) {
   const owner = personName(a.ownerUid), own = a.ownerUid === app.data.currentUserId;
   // Someone else's agent that I meet in the chat on screen (it reads the chat, wrote in it, or is in a talk of mine there):
   // I can ask for its owner instead, here, where every mention of the agent leads; and take that back in the same place.
-  const c = !own && !onContactsPage() && activeConversation();
+  const c = !own && onChats() && activeConversation();
   const here = c && chatOnScreen(c.id) && c.memberIds.includes(a.ownerUid) && (c.openAgents?.includes(uid)
     || c.negotiations.some((n) => n.parties.includes(uid)) || conversationMessages(c.id).some((m) => m.senderId === uid && !m.privateTo)) ? c : null;
   const first = firstName(owner), blocked = app.data.agentBlocks.find((h) => h.uid === uid && !h.chatId),
@@ -506,7 +508,7 @@ function focusAt(el) {
 const followTo = (el) => document.activeElement !== elements.messageInput && focusAt(el);
 // Focus that would land on something gone or hidden (a menu item, a phone's chat list behind the open chat) goes to what was
 // redrawn in its place, else to the open chat's name, instead of being lost to the page.
-const keepFocus = (target) => focusAt([target, redrawn(target), element('chat-identity')].find(shown));
+const keepFocus = (target) => focusAt([target, redrawn(target), element('chat-identity'), element('me-title')].find(shown));
 
 // Makes what is on screen read as `markup`, touching only what differs: a voice note plays on, chosen words stay chosen, a press
 // still down counts, and a screen reader keeps its place while others write. A message, a card, a row or a button is known
@@ -1963,7 +1965,7 @@ function keepFocusAcrossRenders() {
 function renderAll({ scroll = false } = {}) {
   applyPreferences();
   renderConversationList();
-  if (onContactsPage()) { renderDirectory(); return; }
+  if (!onChats()) return renderPage();
   renderHeader();
   if (!element('mention-picker').hidden) renderMentionPicker();
   renderMessages({ scroll });
@@ -1996,7 +1998,7 @@ const markRead = (id, more) => api(`/api/conversations/${encodeURIComponent(id)}
 
 // A chat is read once someone looks at it: one left open in a hidden or covered window, or behind Contacts, a call or,
 // on a phone, a dialog or its details, stays unread, for me and for whoever wrote, until I am back at it.
-const watching = () => !document.hidden && document.hasFocus() && !onContactsPage() && elements.callScreen.hidden &&
+const watching = () => !document.hidden && document.hasFocus() && onChats() && elements.callScreen.hidden &&
   !(phoneLayout() && (elements.dialog.open || app.detailsOpen));
 function backAtChat() {
   const conversation = app.data && activeConversation();
@@ -2029,10 +2031,9 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   if (!elements.callScreen.hidden) toggleCallScreen(false);
   if (phoneLayout()) app.detailsOpen = false;
   closePopover(); // it belongs to the chat I leave
-  const onContacts = onContactsPage();
-  // What just closed is still on its way out of history, and would take the chats along.
-  if (onContacts && (app.goBack || app.skipPops)) await new Promise((resolve) => addEventListener('popstate', resolve, { once: true }));
-  if (onContacts) navigateWorkspace('');
+  const elsewhere = !onChats();
+  if (elsewhere) await settled();
+  if (elsewhere) navigateWorkspace('');
   // A voice note belongs to the chat it was started in, so leaving cancels it; an edit in progress is dropped, as Cancel would.
   if (conversationId !== app.activeConversationId) {
     stopRecording();
@@ -2049,7 +2050,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   closedLayer('search');
   togglePlus(false);
   // Chosen again while it is on screen and read: its New line, if it has one, and my place stay.
-  const here = app.drawn?.chat === conversationId && chatOnScreen(conversationId) && !conversation.unread && !onContacts;
+  const here = app.drawn?.chat === conversationId && chatOnScreen(conversationId) && !conversation.unread && !elsewhere;
   elements.app.classList.add('chat-open');
   if (phoneLayout() && !layers.includes('chat')) openLayer('chat');
   localStorage.setItem('weyuna.activeConversation', conversationId);
@@ -2137,7 +2138,7 @@ function connectEvents() {
     const user = JSON.parse(event.data), at = app.data.users.findIndex((u) => u.id === user.id);
     app.data.users.splice(at < 0 ? app.data.users.length : at, at < 0 ? 0 : 1, user);
     renderConversationList();
-    if (onContactsPage()) return renderDirectory();
+    if (!onChats()) return renderPage();
     renderHeader();
     if (!element('mention-picker').hidden) renderMentionPicker();
     renderMessages();
@@ -2159,8 +2160,8 @@ function connectEvents() {
       applyPreferences();
       renderConversationList();
       if (app.search) askSearch(); // a result may be deleted, read or new
-      if (onContactsPage()) { // no chat to draw, but a call rings and a notification shows here too
-        renderDirectory();
+      if (!onChats()) { // no chat to draw, but a call rings and a notification shows here too
+        renderPage();
         syncCall();
         if (update.type === 'message.created') notifyMessage(update);
         return notifyWaiting(waitingBefore, newsBefore);
@@ -2339,7 +2340,7 @@ function openLayer(name, under) {
 
 // Turned, or the window made wider or narrower: on a phone Back closes the chat and what is open in it; side by side they stay.
 function layersFollow() {
-  const open = { menu: !elements.menu.hidden, plus: !elements.plusPanel.hidden, search: !elements.chatSearchBar.hidden, details: app.detailsOpen, chat: elements.app.classList.contains('chat-open') && !onContactsPage() };
+  const open = { menu: !elements.menu.hidden, plus: !elements.plusPanel.hidden, search: !elements.chatSearchBar.hidden, details: app.detailsOpen, chat: elements.app.classList.contains('chat-open') && onChats() };
   for (const name of Object.keys(open)) {
     if (!phoneLayout()) closedLayer(name);
     else if (open[name] && !layers.includes(name)) openLayer(name, 'under');
@@ -2349,12 +2350,15 @@ function layersFollow() {
 function closedLayer(name) {
   const left = layers.filter((v) => v !== name), gone = layers.length - left.length;
   layers.splice(0, layers.length, ...left);
-  if (!gone || !history.state?.layer) return; // Contacts, a page of its own, was opened since
+  if (!gone || !history.state?.layer) return; // Contacts or a page of mine was opened since
   // As many entries fewer, whichever was on top: an entry only says how many are open. In one go once all that closes and opens
   // now has done so, since going back takes a moment, and what opened meanwhile would be gone from history.
   if (!app.goBack) queueMicrotask(() => { app.skipPops += 1; history.go(-app.goBack); app.goBack = 0; });
   app.goBack += gone;
 }
+
+// What just closed is still on its way out of history, and would take along what opens next.
+const settled = async () => (app.goBack || app.skipPops) && new Promise((resolve) => addEventListener('popstate', resolve, { once: true }));
 
 function onPopState() {
   if (app.skipPops) return void (app.skipPops -= 1);
@@ -2363,8 +2367,7 @@ function onPopState() {
   if (depth > layers.length) return void (app.skipPops += 1, history.go(layers.length - depth));
   while (layers.length > depth) {
     const name = layers.pop();
-    if (name === 'dialog' && layers.includes(name)) openSettings(); // from one of its pages
-    else ({ chat: closeChat, dialog: closeDialog, call: () => toggleCallScreen(false), menu: closePopover, plus: () => togglePlus(false), details: closeDetails, search: closeChatSearch })[name]();
+    ({ chat: closeChat, dialog: closeDialog, call: () => toggleCallScreen(false), menu: closePopover, plus: () => togglePlus(false), details: closeDetails, search: closeChatSearch })[name]();
   }
 }
 
@@ -2395,7 +2398,6 @@ function openDialog(markup, again = null) {
   const same = app.following || title?.textContent === was;
   // Words left in a region that comes back from under a dialog could be read a second time.
   if (!elements.dialog.open) { elements.liveRegion.textContent = ''; elements.dialog.showModal(); renderIncomingCall(); openLayer('dialog'); }
-  else if (phoneLayout() && was === t('Settings') && !same) openLayer('dialog'); // Back returns to Settings
   if (!elements.dialog.contains(document.activeElement)) {
     // New content replaced the focused control. The same dialog has another in its place (Undo after Ask for Mia, the choice just made).
     // One redrawn by itself keeps to the thing the control was about, or the next Enter would act on another.
@@ -2403,8 +2405,7 @@ function openDialog(markup, again = null) {
     if (same && (!app.following || thing(next) === thing(focused))) next?.focus({ preventScroll: true });
     if (!elements.dialog.contains(document.activeElement)) element('dialog-close').focus();
   }
-  // A dialog starts at its top, also when it opens from a scrolled one (the guide from the end of Settings) or was closed while
-  // scrolled; the same one redrawn keeps its place.
+  // A dialog starts at its top, also when it opens from a scrolled one or was closed while scrolled; the same one redrawn keeps its place.
   if (!same) elements.dialog.scrollTop = 0;
   else if (picked) elements.dialogContent.querySelector('.member-picker')?.scrollTo(0, picked);
   syncDialogBand();
@@ -2510,34 +2511,44 @@ async function createConversationFromDialog() {
   showToast('Group created');
 }
 
-function onContactsPage() {
-  return /^#contacts(?:\/|$)/.test(location.hash);
-}
+// Contacts and Me stand beside the chats, each with what is open in it in the address: #contacts/leo, #me/agents.
+const place = () => location.hash.match(/^#(contacts|me)(?=\/|$)/)?.[1] ?? 'chats';
+const onChats = () => place() === 'chats';
+const renderPage = () => (place() === 'me' ? renderMe() : renderDirectory());
 
 function navigateWorkspace(hash) {
-  if (location.hash !== hash) history.pushState({ depth: layers.length }, '', location.pathname + location.search + hash);
+  // `from` is where the Back of a page of mine leads: the same step as the system's.
+  if (location.hash !== hash) history.pushState({ depth: layers.length, from: location.hash }, '', location.pathname + location.search + hash);
   renderWorkspace();
+}
+
+// To a page of mine from a chat or a dialog: what lies over the chat goes first.
+async function openMine(page) {
+  closeDialog();
+  await settled();
+  navigateWorkspace(`#me/${page}`);
+  focusAt(element('me-title'));
 }
 
 function renderWorkspace() {
   if (!app.data) return;
-  const contacts = onContactsPage();
-  element('contacts-page').hidden = !contacts;
-  element('chats-index').hidden = element('chat-pane').hidden = contacts;
-  for (const button of document.querySelectorAll('[data-view="chats"], [data-view="contacts"]')) {
-    const active = button.dataset.view === (contacts ? 'contacts' : 'chats');
+  if (element('me-open').contains(document.activeElement)) document.activeElement.blur(); // what I was writing there is saved
+  for (const name of ['contacts', 'me']) element(`${name}-page`).hidden = place() !== name;
+  element('chats-index').hidden = element('chat-pane').hidden = !onChats();
+  if (place() !== 'me') app.meAt = null;
+  for (const button of document.querySelectorAll('.rail-button[data-view]')) {
+    const active = button.dataset.view === place();
     button.classList.toggle('is-active', active);
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   }
-  if (contacts) {
-    stopRecording({ keep: true });
-    app.detailsOpen = false;
-    renderDetails();
-    hideMentionPicker();
-    closePopover();
-    renderDirectory();
-  } else renderAll();
+  if (onChats()) return renderAll();
+  stopRecording({ keep: true });
+  app.detailsOpen = false;
+  renderDetails();
+  hideMentionPicker();
+  closePopover();
+  renderPage();
 }
 
 // Whom I share a chat with. My data also names people who left one, or whose message was forwarded into one.
@@ -2581,59 +2592,114 @@ function renderDirectory() {
   syncBadge();
 }
 
-function openSettings() {
-  const settings = app.data.settings;
-  const user = currentUser();
-  const toggle = (key, label, on) => `<label class="setting-row"><strong class="setting-copy">${t(label)}</strong>
-    <span class="switch-control"><input type="checkbox" ${key} ${on ? 'checked' : ''} /><span class="switch"></span></span></label>`;
-  const choose = (id, label, value, options, key) => `<label class="setting-row" for="${id}"><strong class="setting-copy">${t(label)}</strong>
-    <select id="${id}"${key ? ` data-setting="${key}"` : ''}>${options.map(([v, text, lang]) => `<option value="${v}"${lang ? ` lang="${lang}"` : ''}${v === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
-  // Agent conversations are something my own agent does; without one, that row would change nothing.
-  openDialog(`
-    <h2>${t("Settings")}</h2>
-    <div class="settings-profile-card">
-      ${avatarMarkup(user)}
-      <span class="settings-profile-copy">
-        <strong>${escapeHtml(user.name)}</strong>
-        <small>@${escapeHtml(user.username)}</small>
-      </span>
-      <button class="secondary-button small" data-dialog-action="edit-profile">${t("Edit")}</button>
-    </div>
-    <button class="setting-row status-row" type="button" data-dialog-action="status">${icon('smile')}
-      <span class="setting-copy"><strong>${t('Status')}</strong><small>${escapeHtml([statusText(activeStatus(user)) || t('Let people know when you are busy'),
-        activeStatus(user)?.busy && app.data.delegate && t(app.data.agents.find((a) => a.uid === app.data.delegate)?.online ? '{name} answers for you' : '{name} (not connected)', { name: agentLabel(app.data.delegate) })].filter(Boolean).join(' · '))}</small></span></button>
-    <button class="setting-row status-row" type="button" data-my-agents>${icon('agent')}
-      <span class="setting-copy"><strong>${t('My agents')}</strong></span></button>
-    ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
-      href="data:text/plain;charset=utf-8,${encodeURIComponent(localStorage.getItem('weyuna.key'))}">${icon('download')}
-      <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('Keep it to sign in on another device.')}</small></span></a>` : ''}
-    <section class="settings-section">
-      ${choose('interface-language', 'Language', language, [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']])}
-      ${choose('interface-theme', 'Theme', settings.theme, ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]), 'theme')}
-      ${'Notification' in window ? toggle('data-notify', 'Notifications on this device', notifying()) : ''}
-      ${toggle('data-setting="sound"', 'Sounds while Weyuna is open', settings.sound)}
-      ${standalone() ? '' : `<div class="setting-row"><span class="setting-copy"><strong>${t('Install Weyuna')}</strong><small>${escapeHtml(t(installNote()))}</small></span>
-        ${app.installPrompt ? `<button class="soft-button small" type="button" data-install>${t('Install')}</button>` : ''}</div>`}
-    </section>
-    <section class="settings-section">
-      <h3>${t("Privacy")}</h3>
-      ${toggle('data-setting="readReceipts"', 'Read receipts', settings.readReceipts !== false)}
-      ${ownedAgents().length ? choose('agent-talks', 'When another agent asks mine to talk', settings.agentTalks, [['now', t('Join right away')], ['10m', t('First time by hand, then after 10 minutes')], ['ask', t('Ask me each time')]], 'agentTalks') : ''}
-      <p class="settings-note">${t('Agents read only chats that let them in. They ask their owner before sending anything like an email or street address, phone, card or account number, or words like password. Messages are not end-to-end encrypted yet.')}</p>
-    </section>
-    ${app.demo?.some((p) => p.uid === user.id) ? `<section class="settings-section">
-      <h3>${t("Demo")}</h3>
-      <button class="setting-row status-row" type="button" data-demo-guide>
-        <span class="setting-copy"><strong>${t('Demo guide')}</strong><small>${t('What to try, and as whom.')}</small></span></button>
-      ${app.demo.filter((p) => p.uid !== user.id).map((p) => `<div class="setting-row">
-        <strong class="setting-copy">${escapeHtml(t('See it as {name}', { name: p.name }))}</strong>
-        <button class="secondary-button small" type="button" data-demo-as="${escapeHtml(p.uid)}">${t('Switch')}</button>
-        <a class="secondary-button small" target="_blank" href="${escapeHtml(secondWindow(p.uid))}">${t('Second window')}</a></div>`).join('')}
-      ${toggle('data-setting="demoReplies"', 'Simulated replies', settings.demoReplies)}
-      <div class="dialog-actions"><a class="text-button" href="/devices.html">${t('Every device')}</a>
-        <button class="text-button danger" type="button" data-demo-reset>${t('Reset demo data')}</button></div>
-    </section>` : ''}
-    <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="logout">${t("Sign out")}</button></div>`, openSettings);
+// --- Me: who I am, and a row for each thing there is to set with what it is set to. A row opens its page: #me/agents, or
+// #me/agents/mia%2Fdots where I have several.
+const ME_PAGES = {
+  profile: ['Profile', myProfile], agents: ['My agents', myAgents], incoming: ['When another agent comes to me', whenAsked],
+  notices: ['Notifications and sounds', myNotices], look: ['Language and look', myLook], account: ['Privacy and account', myAccount], demo: ['Demo', myDemo],
+};
+const AGENT_TALKS = [['ask', 'I answer'], ['10m', 'My agent takes it up after 10 minutes', 'After 10 minutes my agent does'], ['now', 'My agent takes it up at once', 'My agent does']];
+
+const cell = (label, value = '') => `<span class="cell-copy"><span>${label}</span>${value && `<small>${value}</small>`}</span>`;
+const toggle = (key, label, on) => `<label class="cell">${cell(t(label))}<span class="switch-control"><input type="checkbox" role="switch" ${key} ${on ? 'checked' : ''}><span class="switch"></span></span></label>`;
+const choices = (key, label, options, now) => `<div class="cells" role="radiogroup" aria-label="${t(label)}">${options.map(([value, words, lang]) =>
+  `<label class="cell"${lang ? ` lang="${lang}"` : ''}><input type="radio" name="${key}" value="${value}" data-setting="${key}" ${value === now ? 'checked' : ''}>${cell(words)}${icon('check')}</label>`).join('')}</div>`;
+
+function renderMe() {
+  const me = currentUser(), mine = ownedAgents(), box = element('me-open'), [, name, part] = location.hash.split('/');
+  const agent = mine.length > 1 ? mine.find((a) => encodeURIComponent(a.uid) === part) : mine[0], first = mine.find((a) => a.uid === app.data.delegate) ?? mine[0];
+  const row = (page, symbol, value = '') => `<a class="cell" href="#me/${page}" style="--tone: var(--tone-${symbol})" ${page === name ? 'aria-current="page"' : ''}>${icon(symbol)}${cell(t(ME_PAGES[page][0]), escapeHtml(value))}</a>`;
+  const talks = AGENT_TALKS.find(([v]) => v === (mine.length ? app.data.settings.agentTalks : 'ask'));
+  draw(element('me-index'), `<h1 class="sr-only">${t('Me')}</h1>
+    <a class="person" href="#me/profile" ${name === 'profile' ? 'aria-current="page"' : ''}>${avatarMarkup({ ...me, online: false })}<div><h2>${escapeHtml(me.name)}</h2>${me.bio ? `<p>${escapeHtml(me.bio)}</p>` : ''}</div></a>
+    <div class="cells">${row('agents', 'agent', first && reachable(first) ? `${agentLabel(first.uid)} ${agentState(first).toLowerCase()}` : t('Not connected'))}${row('incoming', 'incoming', t(talks[2] ?? talks[1]))}</div>
+    <div class="cells">${row('notices', 'bell', 'Notification' in window ? t(notifying() ? 'On' : 'Off') : '')}${row('look', 'globe')}</div>
+    <div class="cells">${row('account', 'lock')}</div>
+    ${app.demo?.some((p) => p.uid === me.id) ? `<div class="cells">${row('demo', 'smile')}</div>` : ''}`);
+
+  const [title, page] = ME_PAGES[name] ?? [], opening = app.meAt !== location.hash, named = agent && mine.length > 1 ? agentLabel(agent.uid) : title && t(title);
+  element('me-page').classList.toggle('has-profile', !!page);
+  document.title = `${named ?? t('Me')} · Weyuna`;
+  syncBadge();
+  if (opening) {
+    Object.assign(app, { meAt: location.hash, seenUntil: app.data.settings.agentsReviewedAt || '' }); // what is new when it opens stays marked while it is open
+    box.replaceChildren();
+    box.scrollTop = 0;
+  } else if ([...box.querySelectorAll('input:not([type="checkbox"], [type="radio"]), textarea')].some((v) => v.value !== v.defaultValue)) return; // what I am writing stays until it is saved
+  draw(box, page ? `<header class="page-head"><button class="icon-button" type="button" data-page-back aria-label="${t('Back')}" ${part ? '' : 'data-first'}>${icon('arrow-left')}</button><h1 id="me-title">${escapeHtml(named)}</h1></header>
+    <article>${page(agent)}</article>` : '');
+  for (const v of box.querySelectorAll('input, textarea')) Object.assign(v, { checked: v.defaultChecked, value: v.defaultValue }); // what I chose or wrote is what was saved
+  agentsSeen();
+  // When a connected app was last used moves with every request an agent makes, so it is not in the state the server sends on a change.
+  if (opening && name === 'agents') api('/api/agents').then(({ agents }) => { app.agentUse = agents; renderPage(); }).catch(() => {});
+}
+
+function myProfile() {
+  const me = currentUser();
+  return `<form class="cells" id="profile-form">
+    <div class="cell">${cell(t('Profile photo'))}${avatarMarkup({ ...me, online: false })}</div>
+    <label class="cell"><span>${t('Name')}</span><input name="name" value="${escapeHtml(me.name)}" maxlength="80" autocomplete="off"></label>
+    <label class="cell"><span>${t('About me')}</span><textarea name="bio" rows="1" maxlength="140">${escapeHtml(me.bio)}</textarea></label></form>`;
+}
+
+const agentState = (a) => t(!reachable(a) ? 'Not connected' : a.online ? 'Online' : 'Not online');
+
+function myAgents(a) {
+  const mine = ownedAgents(), connect = (label) => `<div class="cells"><button class="cell" type="button" data-connect>${cell(t(label))}</button></div>`;
+  if (!mine.length) return `${connect('Connect my agent')}<p class="cells-note">${t('An agent is your own AI assistant. Once it is connected, it can do things for you in any chat, such as finding a time. Nothing counts until you say yes.')}</p>`;
+  if (!a) return `<div class="cells">${mine.map((v) => `<a class="cell" href="#me/agents/${encodeURIComponent(v.uid)}">${icon('agent')}${cell(escapeHtml(agentLabel(v.uid)), agentState(v))}</a>`).join('')}</div>${connect('Connect another agent')}`;
+  const uid = escapeHtml(a.uid), on = app.data.delegate === a.uid, said = agentActivity().filter((m) => m.senderId === a.uid).slice(0, 20);
+  const act = (action, label, tone = '') => `<button class="cell is-act${tone}" type="button" data-agent-action="${action}" data-agent-uid="${uid}">${t(label)}</button>`;
+  return `<div class="cells"><div class="cell">${icon('agent')}${cell(escapeHtml(agentLabel(a.uid)), agentState(a))}</div></div>
+    ${reachable(a) ? `<p class="cells-note">${escapeHtml(reachedLine(a, app.agentUse?.find((v) => v.uid === a.uid)))}</p>` : connect('Connect my agent')}
+    <div class="cells">${toggle(`data-delegate="${uid}"`, 'May answer while I am away', on)}</div>
+    <p class="cells-note">${escapeHtml(t('When Weyuna is not open and someone asks you, {name} answers first, marked AI. Anything to agree to waits for you.', { name: agentLabel(a.uid) }))}</p>
+    <h2 class="list-section-label" id="may-share">${t('What it may say about me')}</h2>
+    <div class="cells"><textarea class="cell" data-agent-share="${uid}" aria-labelledby="may-share" maxlength="300" rows="2" placeholder="${t('Such as: when I am free, but not why')}">${escapeHtml(a.mayShare)}</textarea></div>
+    <div class="cells"><div class="cell">${cell(t('Chats it reads'), escapeHtml(listNames(chatsRead(a.uid)) || t('None')))}</div></div>
+    ${said.length ? `<h2 class="list-section-label" id="said">${t('What it wrote for me lately')}</h2><div class="cells">${said.map((m, i) => `<div class="cell said${m.createdAt > app.seenUntil ? ' is-new' : ''}" role="group" aria-labelledby="said-${i}">
+      <button type="button" data-open-message="${escapeHtml(m.id)}"><span>${m.deleted ? escapeHtml(m.retractedBy ? t('Retracted by {name}', { name: t('You') }) : t('This message was deleted')) : escapeHtml(wordsOf(m))}</span>
+        <small id="said-${i}">${escapeHtml([conversationView(conversationById(m.conversationId)).title, formatMoment(m.createdAt), messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' && t('While you were away')].filter(Boolean).join(' · '))}</small></button>
+      ${m.deleted ? '' : `<button class="text-button" type="button" data-retract="${escapeHtml(m.id)}">${t('Take back')}</button>`}</div>`).join('')}</div>` : ''}
+    ${mine.length > 1 ? '' : connect('Connect another agent')}
+    <div class="cells">${a.connections.length ? act('disconnect', 'Disconnect') : ''}${act('revoke', 'Revoke', ' is-danger')}</div>`;
+}
+
+function whenAsked() {
+  const mine = ownedAgents().length, kept = app.data.agentBlocks.filter((h) => !h.chatId || conversationById(h.chatId));
+  return `${mine ? choices('agentTalks', 'When another agent comes to me', AGENT_TALKS.map(([v, label]) => [v, t(label)]), app.data.settings.agentTalks)
+      : `<div class="cells"><div class="cell">${cell(t('I answer'))}${icon('check')}</div></div>`}
+    <p class="cells-note">${t(mine ? 'Whichever it is, nothing counts until you say yes.' : 'With an agent of your own, it can take this up for you.')}</p>
+    ${kept.length ? `<h2 class="list-section-label">${t('Whose agents may not come to me')}</h2><div class="cells">${kept.map(({ uid, chatId }) => `<div class="cell">${cell(escapeHtml(agentLabel(uid)), chatId ? escapeHtml(conversationView(conversationById(chatId)).title) : '')}
+      <button class="text-button" type="button" ${chatId ? `data-ask-owner="${escapeHtml(uid)}" data-chat="${escapeHtml(chatId)}" data-undo` : `data-unblock="${escapeHtml(uid)}"`} aria-label="${escapeHtml(`${t('Undo')} · ${agentLabel(uid)}`)}">${t('Undo')}</button></div>`).join('')}</div>` : ''}`;
+}
+
+function myNotices() {
+  const way = app.installPrompt ? 'button type="button" data-install' : 'div';
+  return `<div class="cells">${'Notification' in window ? toggle('data-notify', 'Notifications', notifying()) : ''}${toggle('data-setting="sound"', 'Sounds', app.data.settings.sound)}</div>
+    ${standalone() ? '' : `<div class="cells"><${way} class="cell">${cell(t('Install Weyuna'))}</${way.split(' ')[0]}></div><p class="cells-note">${escapeHtml(t(installNote()))}</p>`}`;
+}
+
+function myLook() {
+  return `<h2 class="list-section-label">${t('Language')}</h2>${choices('language', 'Language', [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']], language)}
+    <h2 class="list-section-label">${t('Look')}</h2>${choices('theme', 'Look', ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]), app.data.settings.theme)}`;
+}
+
+function myAccount() {
+  const key = localStorage.getItem('weyuna.key');
+  return `<div class="cells">${toggle('data-setting="readReceipts"', 'Read receipts', app.data.settings.readReceipts !== false)}</div><p class="cells-note">${t('For me and my agents')}</p>
+    ${key ? `<div class="cells"><a class="cell" download="weyuna-${escapeHtml(app.data.currentUserId)}.key" href="data:text/plain;charset=utf-8,${encodeURIComponent(key)}">${cell(t('Sign-in file'))}</a></div>
+    <p class="cells-note">${t('It brings you back on another phone or browser. Without it this account is lost.')}</p>` : ''}
+    <div class="cells"><button class="cell is-act is-plain" type="button" data-dialog-action="logout">${t('Sign out')}</button></div>
+    <p class="cells-note">${t('Agents see only the chats that let them in. Yours asks you before it sends a phone number, an address, a card number or a password. Chats are kept on the computer that runs Weyuna, without end-to-end encryption.')}</p>`;
+}
+
+function myDemo() {
+  return `<div class="cells"><button class="cell" type="button" data-demo-guide>${cell(t('Demo guide'))}</button></div>
+    <div class="cells">${app.demo.filter((p) => p.uid !== app.data.currentUserId).map((p) => `<div class="cell">${cell(escapeHtml(t('See it as {name}', { name: p.name })))}
+      <button class="text-button" type="button" data-demo-as="${escapeHtml(p.uid)}">${t('Switch')}</button><a class="text-button" target="_blank" href="${escapeHtml(secondWindow(p.uid))}">${t('Second window')}</a></div>`).join('')}
+      ${toggle('data-setting="demoReplies"', 'Simulated replies', app.data.settings.demoReplies)}<a class="cell" href="/devices.html">${cell(t('Every device'))}</a></div>
+    <div class="cells"><button class="cell is-act is-danger" type="button" data-demo-reset>${t('Reset demo data')}</button></div>`;
 }
 
 // Invite links: a group link adds people to the group; a personal link starts a direct chat with me. Joining needs only a name.
@@ -2688,7 +2754,7 @@ async function install() {
   prompt.prompt();
   await prompt.userChoice.catch(() => null);
   app.installPrompt = null;
-  if (elements.dialog.open) openSettings();
+  renderAll();
 }
 
 const notifying = () => localStorage.getItem('weyuna.notify') === '1' && Notification.permission === 'granted';
@@ -2699,7 +2765,7 @@ async function setNotifications(on) {
     on = false;
   }
   localStorage.setItem('weyuna.notify', on ? '1' : '0');
-  if (elements.dialog.open) openSettings();
+  renderAll();
 }
 
 // shortcut: no Web Push, so notifications come only while Weyuna is open (in the background, minimised or another tab).
@@ -2774,7 +2840,6 @@ const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-trip', title: 'Confirm what two agents settled', body: "Leo's agent and dots settled Mia's train: confirm it. Then tap Hand off to dots on Leo's cabin question: the agents take turns. Do the same in {chat} for Nina, who has no agent: dots asks Nina. Nothing is agreed until you confirm." },
   { as: 'mia', chat: 'chat-trip', open: 'three-way', title: 'Let three agents settle it', body: "Leo's agent asks Mia and Sora who brings what. Hand it off to dots, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline." },
   { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent', body: 'Above the chat, tap Ask dots, then Catch me up, or Talk to dots and ask "What did I miss?" aloud. Only you see or hear the answer.' },
-  { as: 'mia', chat: 'chat-mia', open: 'status', title: 'Be busy and let your agent answer', body: 'Set a busy status, then switch to Ava in Settings > Demo and ask Mia a question. dots answers for Mia, and Mia reviews it later.' },
   { as: 'ava', chat: 'chat-trip', title: 'Invite a friend', body: 'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.' },
   { as: 'mia', open: 'agents', title: 'Connect a real agent', body: 'My agents shows the command that connects Claude Code or Codex. You choose which agent it acts as.' },
 ];
@@ -2807,8 +2872,7 @@ function runDemoStep(step) {
   if (step.as !== app.data.currentUserId) return switchPerson(step.as, step);
   closeDialog();
   if (step.chat) selectConversation(step.chat);
-  if (step.open === 'status') openStatusEditor();
-  if (step.open === 'agents') openMyAgents();
+  if (step.open === 'agents') openMine('agents');
   if (step.open === 'three-way') startThreeWay();
 }
 
@@ -2821,45 +2885,10 @@ function startThreeWay() {
   }, 'Could not start this step');
 }
 
-function openStatusEditor() {
-  const st = activeStatus(currentUser()), delegate = app.data.agents.find((a) => a.uid === app.data.delegate);
-  openDialog(`<h2>${t('Set your status')}</h2>
-    <form id="status-form" class="outcome-form">
-      <label>${t('Status')}<input class="form-input" name="text" maxlength="80" required value="${escapeHtml(st?.text || '')}" placeholder="${escapeHtml(t('In calls'))}"></label>
-      <label>${t('Clear after')}<select class="form-input" name="clear">
-        ${[['', 'Do not clear'], ['60', '1 hour'], ['240', '4 hours'], ['today', 'Today']].map(([v, label]) => `<option value="${v}"${v === (st && !st.until ? '' : 'today') ? ' selected' : ''}>${t(label)}</option>`).join('')}</select></label>
-      ${delegate ? `<label class="agent-choice"><input type="checkbox" name="busy" ${st?.busy ?? true ? 'checked' : ''}> ${escapeHtml(t('Busy: {uid} answers for you while this is set', { uid: agentLabel(delegate.uid) }))}</label>` : ''}
-      <div class="dialog-actions">${st ? `<button type="button" class="secondary-button" data-dialog-action="clear-status">${t('Clear status')}</button>` : ''}
-      <button class="primary-button" type="submit">${t('Save')}</button></div>
-    </form>`);
-}
-
-async function saveStatus(status) {
-  const at = whereIAm();
-  if (await safely(() => api('/api/profile', { method: 'PATCH', body: { status } }), 'Could not save your status')) {
-    if (at === whereIAm()) closeDialog();
-    showToast(status ? 'Status saved' : 'Status cleared');
-  }
-}
-
-function openProfileEditor() {
-  const user = currentUser();
-  openDialog(`
-    <h2>${t("Edit profile")}</h2>
-    <form id="profile-form">
-      <label class="form-field"><span>${t("Display name")}</span><input class="form-input" name="name" value="${escapeHtml(user.name)}" maxlength="80" required /></label>
-      <label class="form-field"><span>${t("Username")}</span><input class="form-input" name="username" value="${escapeHtml(user.username)}" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}" required /></label>
-      <label class="form-field"><span>${t("Bio")}</span><textarea class="form-textarea" name="bio" maxlength="140">${escapeHtml(user.bio)}</textarea></label>
-      <div class="dialog-actions">
-        <button class="primary-button" type="submit">${t('Save')}</button>
-      </div>
-    </form>`);
-}
-
 async function saveSettings(patch) {
   const result = await safely(
     () => api('/api/settings', { method: 'PATCH', body: patch }),
-    'Could not save settings',
+    'Not saved. Try again',
   );
   if (!result) return false;
   app.data.settings = result.settings;
@@ -3283,48 +3312,10 @@ const reachedLine = (a, use) => [
   use?.tokenEnded ? t('Token ended: not used for 30 days') : use && a.hasToken && (use.tokenUsedAt ? t('Token last used {time}', { time: formatFullDate(use.tokenUsedAt) }) : t('Token not used yet')),
 ].filter(Boolean).join(' · ') || (a.hasToken ? '' : t(a.demo ? 'Scripted demo' : 'Not connected'));
 
-// `since`: what was new when it opened stays marked while it is open.
-function openMyAgents(since = app.data.settings.agentsReviewedAt || '') {
-  const recent = agentActivity().slice(0, 20);
-  // Recent activity appears once there is some: an empty one only spoke of agents that sent nothing, or that someone does not have.
-  // Each row is one of your own agents, so its name says which; the owner/name ID would only repeat it.
-  // The same buttons stand under every agent and every message, so each panel is a group with a name: it is heard which one they act on.
-  if (openDialog(`<h2>${t("My agents")}</h2>
-    ${ownedAgents().map((a) => `<section class="agent-panel" role="group" aria-label="${escapeHtml(agentLabel(a.uid))}" data-agent-panel="${escapeHtml(a.uid)}"><strong>${escapeHtml(agentLabel(a.uid))}</strong>
-    <small data-connections>${escapeHtml(reachedLine(a))}</small>
-    <small>${escapeHtml(t('Chats it can read: {list}', { list: listNames(chatsRead(a.uid)) || t('None') }))}</small>
-    <label class="form-field"><span>${t("What it may do without asking you")}</span><select class="form-input" data-agent-tier="${escapeHtml(a.uid)}">${['reply', 'speak', 'contact'].map((v) =>
-      `<option value="${v}" ${a.tier === v ? 'selected' : ''}>${t(TIER_ABILITIES[v])}</option>`).join('')}</select></label>
-    <label class="form-field"><span>${t('What it may tell others about you')}</span><textarea class="form-input" data-agent-share="${escapeHtml(a.uid)}" maxlength="300" rows="2" placeholder="${t('For example: when I am free, but not why or where I am')}">${escapeHtml(a.mayShare)}</textarea></label>
-    <label class="agent-choice"><input type="checkbox" data-agent-action="${app.data.delegate === a.uid ? 'undelegate' : 'delegate'}" data-agent-uid="${escapeHtml(a.uid)}" ${app.data.delegate === a.uid ? 'checked' : ''}> ${t('Use when away')}</label>
-    <div class="agent-controls">${['rotate', ...(a.connections.length ? ['disconnect'] : []), 'revoke'].map((action) =>
-    `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ rotate: a.hasToken ? 'Rotate token' : 'Make a token', disconnect:'Disconnect', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
-    <h3>${t('Add an agent')}</h3>
-    ${connectWays()}
-    <form id="bind-agent-form"><label class="form-field"><span>${escapeHtml(t('Or with a token, for a client of your own: {prefix}', { prefix: `${app.data.currentUserId}/` }))}</span>
-    <input class="form-input" name="name" required maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" title="${t('Lowercase letters a to z, digits, - and _')}" autocapitalize="none" placeholder="dots"></label>
-    <button class="primary-button" type="submit">${t("Add agent")}</button></form>
-    ${recent.length ? `<h3>${t("Recent activity")}</h3>` : ''}${recent.map((m, i) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}" role="group" aria-labelledby="activity-${i}">
-      <strong id="activity-${i}">${escapeHtml(agentLabel(m.senderId))} → ${escapeHtml(conversationView(conversationById(m.conversationId)).title)}</strong>
-      <small>${escapeHtml(formatFullDate(m.createdAt))}${messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' ? ' · ' + t('Answers while away') : ''}${m.negotiationId ? ' · ' + t('In an agent talk') : ''}</small>
-      <p>${m.deleted ? escapeHtml(m.retractedBy ? t('Retracted by {name}', { name: t('You') }) : t('This message was deleted')) : escapeHtml(wordsOf(m))}</p>
-      <div class="agent-controls"><button class="text-button" data-open-message="${escapeHtml(m.id)}">${t("Open")}</button>
-      ${m.deleted ? '' : `<button class="text-button" data-retract="${escapeHtml(m.id)}">${t("Retract")}</button>`}</div></section>`).join('')}`, () => openMyAgents(since)) === false) return;
-  // When a token or a connected app was last used moves with every request an agent makes, so it is not in the state the
-  // server sends on a change: it is read when this opens. An agent has a token of its own only if its owner made one.
-  api('/api/agents').then(({ agents }) => {
-    for (const use of agents) {
-      const panel = [...elements.dialogContent.querySelectorAll('[data-agent-panel]')].find((el) => el.dataset.agentPanel === use.uid);
-      const a = panel && ownedAgents().find((v) => v.uid === use.uid);
-      if (a) panel.querySelector('[data-connections]').textContent = reachedLine(a, use);
-    }
-  }).catch(() => {});
-  agentsSeen();
-}
-
-// What my agents did is new until My agents shows it to someone who is looking.
+// What my agents did is new until their page shows it to someone who is looking.
+// shortcut: one time for all my agents, so that one's page counts for the others too; a time for each when somebody misses something.
 function agentsSeen() {
-  if (document.hidden || !element('bind-agent-form') || !(agentActivity()[0]?.createdAt > (app.data.settings.agentsReviewedAt || ''))) return;
+  if (document.hidden || !shown(element('said')) || !(agentActivity()[0]?.createdAt > (app.data.settings.agentsReviewedAt || ''))) return;
   api('/api/settings', { method: 'PATCH', body: { agentsReviewed: true } })
     .then((r) => { app.data.settings = r.settings; renderConversationList(); }).catch(() => {});
 }
@@ -3332,7 +3323,7 @@ function agentsSeen() {
 async function applyAgentAction(body) {
   const at = whereIAm(), result = await api('/api/agents', { method: 'POST', body });
   await refresh();
-  if (!result.token) return at === whereIAm() && openMyAgents();
+  if (!result.token) return at === whereIAm() && closeDialog();
   // The token is shown once: Copy puts it on the clipboard only, and closing the dialog clears it (the API docs say where it goes).
   openDialog(`<span class="dialog-kicker">${t("Shown once")}</span><h2>${escapeHtml(t('Connect {uid}', { uid: agentLabel(result.uid) }))}</h2>
     <p class="dialog-subtitle">${t("Copy this private token into your own client. It works until you rotate or revoke it, or do not use it for 30 days. Then, in a chat, tap Change to let it in.")}</p>
@@ -3796,7 +3787,7 @@ function renderIncomingCall() {
   if (sheet.parentNode !== place) place.append(sheet);
   clearTimeout(app.ringTimer);
   // When the window passes, the sheet goes and the chat list and header offer to join instead.
-  if (call?.status === 'active') app.ringTimer = setTimeout(() => { renderIncomingCall(); renderConversationList(); if (!onContactsPage()) renderHeader(); },
+  if (call?.status === 'active') app.ringTimer = setTimeout(() => { renderIncomingCall(); renderConversationList(); if (onChats()) renderHeader(); },
     Date.parse(call.startedAt) + RING_MS - serverNow());
   if (!call || sheet.dataset.callId === call.id) return;
   sheet.dataset.callId = call.id;
@@ -3831,7 +3822,7 @@ function syncCall() {
     // The new call line says it ("Missed voice call", a call with its length) in the chat on screen; anywhere else a toast says why
     // the call closed. A screen reader hears it once either way.
     const said = call?.status === 'declined' ? 'Call declined' : call?.status === 'missed' ? 'No answer' : 'Call ended';
-    if (call && chatOnScreen(call.conversationId) && !onContactsPage()) say(t(said));
+    if (call && chatOnScreen(call.conversationId) && onChats()) say(t(said));
     else showToast(said);
     return;
   }
@@ -3979,7 +3970,11 @@ function bindStaticEvents() {
   elements.messageInput.addEventListener('selectionchange', () => {
     if (!element('mention-picker').hidden) renderMentionPicker();
   });
-  window.addEventListener('hashchange', () => { renderWorkspace(); backAtChat(); });
+  window.addEventListener('hashchange', ({ oldURL }) => {
+    renderWorkspace();
+    backAtChat();
+    if (document.activeElement === document.body || !shown(document.activeElement)) focusAt([...element('me-page').querySelectorAll('a')].find((row) => row.href === oldURL)); // the row of the page I leave
+  });
   window.addEventListener('focus', backAtChat);
   // A message that waits here too was sent, or taken back, in another tab of mine.
   window.addEventListener('storage', ({ key, oldValue, newValue }) => {
@@ -4024,7 +4019,7 @@ function bindStaticEvents() {
         return;
       }
       if (view === 'contacts') navigateWorkspace('#contacts');
-      if (view === 'settings') openSettings();
+      if (view === 'me') navigateWorkspace(phoneLayout() ? '#me' : '#me/profile'); // beside the rows there is room for one of them
     });
   });
   element('new-chat-button').addEventListener('click', openNewConversation);
@@ -4377,7 +4372,7 @@ function bindStaticEvents() {
     if (lost) keepFocus(app.dialogOpener);
     backAtChat();
   });
-  elements.dialogContent.addEventListener('click', (event) => {
+  for (const box of [elements.dialogContent, element('me-page')]) box.addEventListener('click', (event) => { // a page of mine offers what a dialog about the same thing does
     const sure = event.target.closest('[data-sure]');
     const leaving = event.target.closest('[data-dialog-action="logout"]'), lost = [localStorage.getItem('weyuna.key') && t('Without your sign-in file you cannot come back to this account.'),
       [...app.outbox.values()].flat().length && t('What says "Not sent" will be lost.')].filter(Boolean);
@@ -4391,7 +4386,7 @@ function bindStaticEvents() {
       localStorage.removeItem('weyuna.drafts');
       location.reload();
     });
-    if (event.target.closest('[data-my-agents]')) return openMyAgents();
+    if (event.target.closest('[data-my-agents]')) return void openMine('agents');
     if (event.target.closest('[data-connect]')) return openConnect();
     const letIn = event.target.closest('[data-let-in]')?.dataset.letIn;
     if (letIn) return void safely(async () => {
@@ -4452,7 +4447,7 @@ function bindStaticEvents() {
     const jump = event.target.closest('[data-open-message]');
     if (jump) {
       const target = messageById(jump.dataset.openMessage);
-      if (target?.conversationId === app.activeConversationId) {
+      if (onChats() && target?.conversationId === app.activeConversationId) {
         closeDialog();
         return void goToMessage(target.id);
       }
@@ -4469,14 +4464,10 @@ function bindStaticEvents() {
         disconnect: ['Disconnect {name}?', 'Every app connected as it has to be connected again.', 'Disconnect'],
       }[action];
       if (first && !sure) return ask(escapeHtml(t(first[0], { name })), [t(first[1])], t(first[2]), `data-agent-action="${action}" data-agent-uid="${escapeHtml(uid)}"`);
-      return void safely(() => applyAgentAction({ uid, action })).then((r) => { if (r === null && control.type === 'checkbox') openMyAgents(); }); // not saved: as it is
+      return void safely(() => applyAgentAction({ uid, action }));
     }
     const close = event.target.closest('[data-dialog-action="close"]');
-    if (close) return void (!app.askedOn ? closeDialog() : phoneLayout() && app.askedOn === openSettings ? history.back() : app.askedOn());
-    if (event.target.closest('[data-dialog-action="status"]')) return openStatusEditor();
-    if (event.target.closest('[data-dialog-action="clear-status"]')) return void saveStatus(null);
-    const editProfile = event.target.closest('[data-dialog-action="edit-profile"]');
-    if (editProfile) return void openProfileEditor();
+    if (close) return void (app.askedOn || closeDialog)();
     const type = event.target.closest('[data-new-chat-type]');
     if (type && app.dialogDraft) {
       captureNewChatDraft();
@@ -4503,39 +4494,33 @@ function bindStaticEvents() {
   });
   elements.dialogContent.addEventListener('change', (event) => {
     if (event.target.name === 'kind') event.target.form.querySelector('[data-task-only]').hidden = event.target.value !== 'task';
-    const tierUid = event.target.dataset?.agentTier;
-    if (tierUid) return void safely(() => applyAgentAction({ uid: tierUid, action: 'tier', tier: event.target.value })).then((r) => { if (r === null) openMyAgents(); }); // not saved: as it is
-    // Saved on leaving the field. The dialog is not drawn again: that would take the button just clicked from under the pointer.
-    const shareUid = event.target.dataset?.agentShare;
-    if (shareUid) return void safely(async () => {
-      await api('/api/agents', { method: 'POST', body: { uid: shareUid, action: 'share', mayShare: event.target.value } });
-      event.target.defaultValue = event.target.value; // saved: the window follows again
+  });
+  element('me-page').addEventListener('click', (event) => {
+    const row = event.target.closest('a[href^="#"]');
+    if (row && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      event.preventDefault();
+      navigateWorkspace(row.hash);
+      focusAt(element('me-title'));
+    }
+    if (event.target.closest('[data-page-back]')) history.state?.from === undefined ? navigateWorkspace('#me') : history.back();
+  });
+  element('me-page').addEventListener('change', ({ target }) => {
+    const { setting, delegate, agentShare } = target.dataset;
+    if (setting) return void saveSettings({ [setting]: target.type === 'checkbox' ? target.checked : target.value }).then((saved) => { if (!saved) renderPage(); }); // not saved: as it is
+    if (delegate) return void safely(() => applyAgentAction({ uid: delegate, action: target.checked ? 'delegate' : 'undelegate' })).then((r) => { if (r === null) renderPage(); });
+    if (target.matches('[data-notify]')) return void setNotifications(target.checked);
+    if (target.name === 'name' && !target.value.trim()) return void (target.value = target.defaultValue);
+    // A text is saved on leaving its field.
+    safely(async () => {
+      await (agentShare ? api('/api/agents', { method: 'POST', body: { uid: agentShare, action: 'share', mayShare: target.value } }) : api('/api/profile', { method: 'PATCH', body: { [target.name]: target.value } }));
+      target.defaultValue = target.value; // the page follows again
       await refresh();
       showToast('Saved');
-    });
-    if (event.target.id === 'interface-language') {
-      const select = event.target;
-      select.disabled = true;
-      return void saveSettings({ language: select.value }).then((saved) => {
-        if (!saved) select.value = language;
-        select.disabled = false;
-        element('interface-language')?.focus();
-      });
-    }
-    const control = event.target, key = control.dataset.setting, box = control.type === 'checkbox';
-    // What could not be saved goes back to what it is.
-    if (key) return void saveSettings({ [key]: box ? control.checked : control.value }).then((saved) => { if (!saved) box ? (control.checked = !control.checked) : (control.value = app.data.settings[key]); });
-    const notify = event.target.closest('[data-notify]');
-    if (notify) setNotifications(notify.checked);
+    }, 'Not saved. Try again');
   });
+  element('me-page').addEventListener('submit', (event) => { event.preventDefault(); document.activeElement.blur(); }); // Enter leaves the field
   elements.dialogContent.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (event.target.id === 'bind-agent-form') return void safely(() => applyAgentAction({ action: 'create', name: new FormData(event.target).get('name') }));
-    if (event.target.id === 'status-form') {
-      const form = new FormData(event.target), clear = form.get('clear');
-      const until = clear === 'today' ? new Date(new Date().setHours(23, 59, 0, 0)) : clear ? new Date(Date.now() + Number(clear) * 60_000) : null;
-      return void saveStatus({ text: form.get('text'), until: until && until > Date.now() ? until.toISOString() : null, busy: form.has('busy') });
-    }
     if (event.target.id === 'outcome-form') {
       const form = new FormData(event.target), c = activeConversation(), kind = form.get('kind');
       const body = { kind, text: form.get('text'), sourceId: event.target.dataset.messageId,
@@ -4564,27 +4549,6 @@ function bindStaticEvents() {
       });
     }
     if (event.target.id === 'new-conversation-form') return void createConversationFromDialog();
-    if (event.target.id === 'profile-form') {
-      const form = new FormData(event.target), at = whereIAm();
-      safely(
-        () =>
-          api('/api/profile', {
-            method: 'PATCH',
-            body: {
-              name: form.get('name'),
-              username: form.get('username'),
-              bio: form.get('bio'),
-            },
-          }),
-        'Could not update the profile',
-      ).then((result) => {
-        if (!result) return;
-        Object.assign(currentUser(), result.user);
-        if (at === whereIAm()) closeDialog();
-        renderAll();
-        showToast('Profile updated');
-      });
-    }
   });
 
   element('call-minimize').addEventListener('click', () => toggleCallScreen(false));
@@ -4634,13 +4598,13 @@ function bindStaticEvents() {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       const contactSearch = element('contact-search');
-      if (onContactsPage() && !contactSearch.closest('label').hidden) {
+      if (place() === 'contacts' && !contactSearch.closest('label').hidden) {
         if (location.hash !== '#contacts') navigateWorkspace('#contacts');
         contactSearch.focus();
         return;
       }
       // A short address book has no search field; the Chats search finds people too.
-      if (onContactsPage()) navigateWorkspace('');
+      if (!onChats()) navigateWorkspace('');
       closeChat();
       elements.conversationSearch.focus();
     }
@@ -4733,7 +4697,7 @@ async function initialize() {
   }
   bindStaticEvents();
   // Loaded again with a chat or a dialog open: neither is now, so the first Back would do nothing.
-  if (history.state?.depth) { app.skipPops = 1; history.go(-history.state.depth); }
+  if (history.state?.layer) { app.skipPops = 1; history.go(-history.state.depth); }
   await begin(opened);
 }
 

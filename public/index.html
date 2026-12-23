@@ -42,7 +42,7 @@
         </nav>
         <div class="rail-bottom">
           <!-- One way in: my face at the top of the rail on computers, the third tab on a phone. -->
-          <button class="rail-button" data-view="settings" title="Me" aria-label="Me">
+          <button class="rail-button" data-view="me" title="Me" aria-label="Me">
             <span data-icon="me"></span><span class="profile-button" id="profile-button"></span><small>Me</small>
           </button>
         </div>
@@ -59,6 +59,10 @@
           <nav id="directory-letters" aria-label="Jump to initial"></nav>
         </section>
         <section class="contact-profile" id="contact-profile" aria-label="Contact profile"></section>
+      </main>
+      <main class="directory" id="me-page" aria-label="Me" hidden>
+        <section class="directory-index" id="me-index"></section>
+        <section class="contact-profile" id="me-open" aria-labelledby="me-title"></section>
       </main>
       <aside class="conversation-pane" id="chats-index" aria-label="Chats">
         <header class="conversation-header">
