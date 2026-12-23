@@ -595,8 +595,10 @@ const tidings = (c) => [...c.outcomes, ...c.negotiations.filter((n) => (unsettle
 const newsIn = (conversation) => tidings(conversation).find((o) => o.id === conversation.news);
 const newsState = (o) => (!o.parties ? outcomeState(o) : isLive(o) ? t('{name} answers in person', { name: calledBy(leaverOf(o)) }) : talkCard(o).state);
 const reminded = (o) => o.status === 'agreed' && app.data.messages.findLast((m) => m.reminder === o.id && !m.deleted)?.createdAt;
-const newsLine = (o) => (reminded(o) ? t('Reminder: {text}', o) : o.status === 'agreed' ? t('Agreed: {text}', o)
-  : t('{name}: {text}', { name: o.status === 'proposed' && !o.heldFor ? t('Waiting for {names}', { names: missingFrom(o) }) : newsState(o), text: o.parties ? talkCard(o).title : o.text }));
+// A list is its text: the first line says what it is about, each further line is a row.
+const headOf = (o) => o.text.split('\n')[0];
+const newsLine = (o) => (reminded(o) ? t('Reminder: {text}', { text: headOf(o) }) : o.status === 'agreed' ? t('Agreed: {text}', { text: headOf(o) })
+  : t('{name}: {text}', { name: o.status === 'proposed' && !o.heldFor ? t('Waiting for {names}', { names: missingFrom(o) }) : newsState(o), text: o.parties ? talkCard(o).title : headOf(o) }));
 // A talk I am asked into: who asks, and what about.
 const askLine = (n) => { const { state, lines, title } = talkCard(n); return t('{name}: {text}', { name: n.approveAt?.[app.data.currentUserId] ? lines[0] : state, text: title }); };
 const isLive = (n) => ['pending', 'open'].includes(n.status);
@@ -643,7 +645,7 @@ function renderConversationRow(conversation, hit) {
   const asks = !hit && !active && !waiting && agentAsks(conversation), news = !hit && !active && !waiting && !asks && newsIn(conversation);
   const joins = !active && !waiting && !asks && !news && latest.joins;
   const talk = !active && !waiting && !asks && !news && !joins && latest.talk;
-  const decision = waiting ? asked.at(-1).text : asks ? previewForMessage(asks) : news ? newsLine(news) : joins ? t('{name} would like to read this chat', { name: agentLabel(joins.uid) }) : talk ? askLine(talk) : '';
+  const decision = waiting ? headOf(asked.at(-1)) : asks ? previewForMessage(asks) : news ? newsLine(news) : joins ? t('{name} would like to read this chat', { name: agentLabel(joins.uid) }) : talk ? askLine(talk) : '';
   // Next, once I have read what is new, what I left unsent there, marked so it cannot be read as a message someone sent.
   const stuck = outboxOf(conversation.id).find((m) => m.stuck), draft = !hit && !active && !decision && !conversation.unread && (stuck ?? draftsFor().get(conversation.id));
   const unsent = draft && ((stuck?.typed ?? draft.text).trim() || (draft.attachment && (draft.attachment.type.startsWith('image/') ? t('Photo') : draft.attachment.name)));
@@ -912,9 +914,9 @@ function peopleIn(uids, { most = 3, pair = false } = {}) {
   return names.length === 2 && (pair || many) ? t('{a} and {b}', { a: names[0], b: names[1] }) : andNames(names);
 }
 
-// The words for whoever wants it otherwise: about the time where a time is what it settles.
+// The words for whoever wants it otherwise: about the time where a time is what it settles, and not a list with one.
 // shortcut: without a time of its own the hour is looked for in its words; ask the server once a result says what it settles.
-const isTime = (o) => Boolean(o.due) || /\d\s*[:：]\s*\d\d|[\d一二三四五六七八九十两]\s*点|\b\d{1,2}\s?[ap]\.?m\b/i.test(o.text);
+const isTime = (o) => Boolean(o.due) || (!o.text.includes('\n') && /\d\s*[:：]\s*\d\d|[\d一二三四五六七八九十两]\s*点|\b\d{1,2}\s?[ap]\.?m\b/i.test(o.text));
 const wishFor = (o) => (isTime(o)
   ? { word: 'Another time', asks: 'When instead?', mine: 'You asked for another time', theirs: '{name} asks for another time' }
   : { word: 'Change it', asks: 'What should change?', mine: 'You asked for a change', theirs: '{name} asks for a change' });
@@ -986,13 +988,13 @@ function drawCard(v, first) {
 
 function resultCard(c, o) {
   const turns = turnsOf(c, o.negotiationId);
-  const first = o.heldFor && o.may.includes('confirm');
+  const first = o.heldFor && o.may.includes('confirm'), rows = o.text.split('\n').slice(1);
   const lines = [o.status === 'proposed' && !o.heldFor && o.replaces && t('It has changed, so everyone says yes again'), whenOf(o), o.without && t('Not taking part: {names}', { names: peopleIn(o.without) }),
     first && t('Once it is sent, waiting for {names}', { names: peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId), { pair: true }) })].filter(Boolean);
   if (o.status === 'proposed') lines.push(...turns.slice(Math.max(0, turns.length + lines.length - 2)).map(lineOf));
   // One whose time has come says so, and what I took on is mine to tick off.
   const now = reminded(o), done = `<button type="button" data-outcome-action="done" data-outcome-id="${escapeHtml(o.id)}">${t('Mark done')}</button>`;
-  return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: o.text, lines, state: now ? t('Reminder: {text}', { text: formatMoment(o.due ?? now) }) : outcomeState(o),
+  return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, lines: [...rows, ...lines], state: now ? t('Reminder: {text}', { text: formatMoment(o.due ?? now) }) : outcomeState(o),
     words: o.may.includes('confirm') ? answerWords(o) : now && o.may.includes('done') ? done : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && formatFullDate(o.due, DUE), yes: o, turns, goal: goalBehind(c, o), source: messageById(o.sourceId),
     cells: [['agreed', 'done'].includes(o.status) && cellTo('data-copy-record', o.id, t('Copy')), !now && o.may.includes('done') && cellTo('data-outcome-action="done" data-outcome-id', o.id, t('Mark done')),
       o.may.includes('decline') && !o.may.includes('confirm') && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
@@ -1108,6 +1110,7 @@ function openCard(id) {
   if (!v) return closeDialog();
   const { yes, turns, source } = v, at = (uid, i, all) => yes.confirmedAt?.[uid] ?? (i === all.length - 1 && yes.agreedAt), face = (uid) => avatarMarkup(userById(ownerOf(uid)));
   openDialog(`<h2>${titleMarkup(v.title)}</h2>
+    ${v.rows?.length ? `<p class="slip-body" dir="auto">${v.rows.map(escapeHtml).join('<br>')}</p>` : ''}
     ${v.when ? `<p class="dialog-subtitle">${escapeHtml(v.when)}</p>` : ''}
     <p class="list-caption">${escapeHtml(v.state)}</p>
     ${v.come?.hint ? `<p class="dialog-subtitle">${v.come.hint}</p>` : ''}
@@ -1145,7 +1148,7 @@ function openChange(id) {
   if (!o?.may.includes('decline')) return;
   openDialog(`<h2>${t(wishFor(o).asks)}</h2>
     <form id="change-form" data-outcome="${escapeHtml(id)}">
-      <p class="change-of">${escapeHtml(o.text)}</p>
+      <p class="change-of">${escapeHtml(o.text).replaceAll('\n', '<br>')}</p>
       <textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${t(wishFor(o).asks)}" aria-describedby="change-note">${escapeHtml(messageById(o.sourceId)?.demoGoal ?? '')}</textarea>
       <p class="dialog-subtitle" id="change-note">${escapeHtml(o.heldFor ? t('Only {agent} sees what you write here.', { agent: agentLabel(o.goesTo) }) : o.goesTo ? t('Nobody has seen this yet. Once you send it, {names} are asked again.', { names: others })
         : t('Nobody has seen this yet. Once you send it, the old one no longer counts, and you settle it in the chat.'))}</p>
@@ -1209,7 +1212,7 @@ function recordText(c, o) {
 function openShelf(c) {
   const all = c.outcomes.filter((o) => ['agreed', 'done'].includes(o.status)).sort((a, b) => movedAt(b).localeCompare(movedAt(a)));
   openDialog(`<h2>${t('Our plans')}</h2>
-    <div class="plans">${all.map((o) => `<button class="cell" type="button" data-open-card="${escapeHtml(o.id)}"><span>${escapeHtml(o.text)}<small>${escapeHtml([whenOf(o), outcomeState(o)].filter(Boolean).join(' · '))}</small></span></button>`).join('')}</div>`, () => openShelf(conversationById(c.id)));
+    <div class="plans">${all.map((o) => `<button class="cell" type="button" data-open-card="${escapeHtml(o.id)}"><span>${escapeHtml(headOf(o))}<small>${escapeHtml([whenOf(o), outcomeState(o)].filter(Boolean).join(' · '))}</small></span></button>`).join('')}</div>`, () => openShelf(conversationById(c.id)));
 }
 
 // Why what my agent wrote can no longer go to these people, if so (the server holds to the same, see mayDo in src/agents.js): it was
@@ -2975,7 +2978,7 @@ function notifyWaiting(before, newsBefore) {
     if (c.muted || (watching() && chatOnScreen(c.id))) continue;
     const waiting = waitingOnMe(c);
     const talk = c.negotiations.find((n) => asksMe(c).includes(n.id) && !before.has(n.id));
-    if (waiting.some((o) => !before.has(o.id))) showNotification(c, waiting.length > 1 ? waitingTitle(waiting.length) : `${waiting[0].text} · ${outcomeState(waiting[0])}`);
+    if (waiting.some((o) => !before.has(o.id))) showNotification(c, waiting.length > 1 ? waitingTitle(waiting.length) : `${headOf(waiting[0])} · ${outcomeState(waiting[0])}`);
     else if (talk) showNotification(c, askLine(talk));
     else if (newsIn(c) && !newsBefore.has(newsMark(c))) showNotification(c, newsLine(newsIn(c)));
   }

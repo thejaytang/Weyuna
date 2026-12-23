@@ -452,7 +452,7 @@ const TOOLS = [
   { name: 'propose_outcome', tier: 'reply', annotations: write,
     description: 'Propose a decision, plan or task anchored to a shared message. Your owner has it first, and nobody else (heldFor): they send it, which is their yes, or say what should change, and that comes to you as a goal. So do not ask them before, and tell nobody that you proposed it. Once it is sent, each of the people asked confirms it themselves in the app: confirmedBy names only who did. At tier "reply" only the result of a goal or request your owner gave you with a person (assist.with), with its assist.targetId as sourceId, not the answer to it; anything else needs tier speak. If your last one on the same message was refused, or your owner has yet to send it, this takes its place and asks the same people. In one chat, at most three of your proposals may be waiting for answers; room comes back as people answer.',
     inputSchema: object({ chatId, kind: { type: 'string', enum: ['decision', 'plan', 'task'], description: 'A task also needs an assignee' },
-      text: { type: 'string', minLength: 1, maxLength: 500, description: 'The decision, plan or task, in a sentence' },
+      text: { type: 'string', minLength: 1, maxLength: 500, description: 'The decision, plan or task, in a sentence. A list (who brings what): first line what it is about, then a line for each, "Leo: table, lamp, 9:00"' },
       sourceId: { type: 'string', description: 'ID of the shared message in this chat it comes from' },
       assignee: { type: 'string', description: 'UID of the person in this chat who does it; required for a task, refused for the others' },
       due,
