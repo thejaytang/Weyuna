@@ -1895,7 +1895,7 @@ const onlyHelps = (about) => Boolean(about) && activeConversation().type === 'di
 // What goes out in my name, when and to whom, before I tap a time; as I write, what becomes of that. Null where nobody is reminded.
 // shortcut: for the first of the two times; the card says it for the one I took.
 function remindNote({ lines, missing }, text, agent) {
-  const me = userById(app.data.currentUserId), at = untilThen(readyEnds()[0], lines.at(-1).createdAt).asksAt, quick = ownedAgents().find((a) => a.uid === app.goal.agentUid)?.demo, now = quick || Date.parse(at) <= serverNow();
+  const me = userById(app.data.currentUserId), at = untilThen(readyEnds()[0], lines.at(-1).createdAt).asksAt, quick = ownedAgents().find((a) => a.uid === app.goal.agentUid)?.quick, now = quick || Date.parse(at) <= serverNow();
   if (text) return at && !now ? t('Only {agent} sees what you write here. What you add it asks now, and at {time} it reminds once.', { agent, time: hourOf(at) }) : t('Only {agent} sees what you write here. What you add it asks now.', { agent });
   if (!at && !quick) return null;
   const question = lines.map((m) => bareQuestion(m.text, m.mentions, nameInWords)).join(' ').replace(/^(?:who|what|when|where|which|how|can|could|is|are|do|does|will|would|shall|should|any)/i, (v) => v.toLowerCase());

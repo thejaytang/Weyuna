@@ -661,6 +661,11 @@ test('my own question waits for the hour I was told: only then has my agent the 
   f.live(first.message.id).createdAt = f.live(more.id).createdAt = hours(-2);
   await hourComes(more.id);
   assert.deepEqual([(await asks()).map((e) => [e.type, e.message.id]), (await duty()).includes(more.id), (await write(lamp, 'ava')).status, (await write(lamp, 'ava')).status], [[['message.updated', more.id]], true, 201, 409]);
+  // A stand-in, or an agent the page's Claude plays, asks at once.
+  f.store.played = true;
+  assert.equal((await given(await ask('Who sings?'), { asksAt: hours(3) })).message.assist.asksAt, undefined);
+  f.store.played = false;
+  await asks();
   // Where my time comes first nobody is reminded; what I say to it later leaves that as it is, and is asked at once.
   const late = await ask('Who drives?'), never = (await given(late, { asksAt: null })).message, told = (await f.goal({ messageId: never.id, text: 'Leo has a car' }, 'chat-trip')).message;
   assert.deepEqual([never.assist.asksAt, told.assist.asksAt, (await asks()).map((e) => e.message.id), (await write(late, 'leo')).status], [null, null, [told.id], 201]);

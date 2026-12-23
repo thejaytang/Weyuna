@@ -522,7 +522,7 @@ export class Store {
     this.known.set(uid, known);
     return { currentUserId: uid, users: s.users.filter((u) => known.has(u.id)).map((u) => this.humanUser(u, uid)), agentBlocks: kept,
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
-        ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
+        ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, quick: this.quick(a), revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid,
         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
         ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),
@@ -1078,6 +1078,9 @@ export class Store {
     return this.state.messages.filter((m) => askedOf(m.assist) && !m.assist.ended && (!a || m.assist.agentUid === a.uid) && (!c || m.conversationId === c.id));
   }
 
+  // A script plays this agent, or the page's Claude (PAGE/cast.js): nobody waits hours for what it does.
+  quick(a) { return !!a.demo || !!this.played; }
+
   // Inside a commit: the message is with nobody again, and its agent may say nothing more on it.
   endHandOff(request, ended, more) {
     Object.assign(request.assist, { ended, ...more });
@@ -1457,7 +1460,7 @@ export class Store {
       const was = hearing(s, c, a).filter((m) => m.assist.targetId === topic.id), list = was.findLast((m) => m.assist.outcomeId)?.assist.outcomeId, runs = !until && was.find((m) => !m.assist.ended);
       for (const m of was) this.endHandOff(m, 'continued');
       // The hour at which it reminds whoever is missing. None that has come: it asks now, as a script does, whose clock is quick.
-      const hour = runs ? (runs.assist.calledAt ? null : runs.assist.asksAt) : asksAt && new Date(asksAt).toISOString(), waits = !a.demo && (hour === null || Date.parse(hour) > Date.now());
+      const hour = runs ? (runs.assist.calledAt ? null : runs.assist.asksAt) : asksAt && new Date(asksAt).toISOString(), waits = !this.quick(a) && (hour === null || Date.parse(hour) > Date.now());
       return ask({ ...goal, asked: q.asked, deadline: runs ? runs.assist.deadline : deadline, ...(waits && { asksAt: hour }), ...(list && { outcomeId: list }) });
     });
     // Nobody to ask when the answer is for me alone, about my own words or the chat's record, nor someone who left, or who wants me and not my agent;
