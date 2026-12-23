@@ -4758,11 +4758,11 @@ function bindStaticEvents() {
     if (action === 'more') openMessageMenu(actionButton);
   });
   // Held for a moment, or with the right button, a message opens its menu. Words one has marked, a link and a player keep the browser's.
-  let held = false; // the finger that opened it is down, or was just now: what lifting it presses is no tap
+  let held = false; // the finger that opened it is down, or was just now: what lifting it presses is no tap, also where the menu came under it
+  document.addEventListener('pointerdown', () => { held = false; }, true);
   const pressed = ({ target }) => !target.closest('button, .message-text a, audio, video') && target.closest('.message-row:has(.message-more) :is(.message-bubble, .message-attachment)');
   const moreOf = (bubble) => bubble.closest('.message-row').querySelector('.message-more');
   elements.messageFlow.addEventListener('pointerdown', (event) => {
-    held = false;
     const bubble = event.pointerType !== 'mouse' && event.isPrimary && pressed(event);
     if (!bubble) return;
     const over = new AbortController(), { signal } = over, stop = () => { clearTimeout(timer); over.abort(); setTimeout(() => { held = false; }, 300); };
@@ -4772,7 +4772,7 @@ function bindStaticEvents() {
       openMessageMenu(moreOf(bubble), { by: bubble.getBoundingClientRect(), over: true, held });
     }, 420);
     for (const end of ['pointerup', 'pointercancel']) addEventListener(end, stop, { signal });
-    addEventListener('pointermove', (move) => { if (Math.hypot(move.clientX - event.clientX, move.clientY - event.clientY) > 10) stop(); }, { signal });
+    addEventListener('pointermove', (move) => { if (!held && Math.hypot(move.clientX - event.clientX, move.clientY - event.clientY) > 10) stop(); }, { signal });
   });
   elements.messageFlow.addEventListener('contextmenu', (event) => {
     const bubble = !held && pressed(event), words = getSelection();
@@ -4780,7 +4780,7 @@ function bindStaticEvents() {
     event.preventDefault();
     if (bubble) openMessageMenu(moreOf(bubble), { by: new DOMRect(event.clientX, event.clientY - 5, 0, 0) });
   });
-  elements.messageFlow.addEventListener('click', (event) => {
+  document.addEventListener('click', (event) => {
     if (!held) return;
     held = false;
     event.preventDefault();
