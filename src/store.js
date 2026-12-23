@@ -939,7 +939,7 @@ export class Store {
             ? shelfText(this.state, conversation)
             : reason === 'mentioned'
             ? (zh ? '收到。你提到了我，所以我读了这条消息。' : 'Got it. I read this because you mentioned me.')
-            : zh ? `${owner} 现在不在，我先接下你的问题。` : `${owner} is away right now; I picked up your question.`,
+            : zh ? `${owner} 现在不方便回复，我先接下你的问题。` : `${owner} cannot answer right now; I picked up your question.`,
           clientMessageId: `demo:${message.id}`, replyToId: message.id }).catch((e) => {
             if (e.status !== 403 && e.status !== 404) console.error('Demo agent:', e);
           });

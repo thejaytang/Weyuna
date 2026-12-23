@@ -227,7 +227,7 @@ Browser
   └─ SSE /api/events <────────────── emit to the people concerned: their snapshot, or one person's row
 ```
 
-The REST API is the authority. An event reaches only the people it concerns, but still as a full snapshot, which is not a production synchronization protocol (`PROJECT-SUPPORT/DELTA_PLAN.md` has the next steps).
+The REST API is the authority. An event reaches only the people it concerns, but still as a full snapshot. The stream is compressed as one, so each costs about a hundred bytes; the server and the app still handle the whole of it (`PROJECT-SUPPORT/DELTA_PLAN.md` has the next steps).
 
 ## 8. Production architecture path
 
