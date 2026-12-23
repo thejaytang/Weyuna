@@ -1,6 +1,6 @@
 # The first ten minutes, with nobody there yet
 
-A server for friends holds nobody made up. This is what the one who comes first sees until the first friend has written: 小周 comes first and makes the group, 大伟 is the first friend. **°** has to be built; the rest stands in the app (walked on a phone-sized screen, round 431). The friends' door and the link for a second phone are in [section 7 of the words](./CARD_AND_CHAT.md#7-coming-in-by-a-friends-link).
+A server for friends holds nobody made up. This is what the one who comes first sees until the first friend has written: 小周 comes first and makes the group, 大伟 is the first friend. **°** has to be built; the rest stands in the app (walked on a phone-sized screen, round 431). The friends' door and the link for a second phone are in [COMING_IN.md](./COMING_IN.md).
 
 **The way:** the link the server prints, my name, the group's name, one message into WeChat, and 大伟 comes in. Four taps, two names. Nothing has to be explained on the way, and no 账号 or 设置 stands in it.
 
@@ -51,7 +51,7 @@ A server for friends holds nobody made up. This is what the one who comes first 
 | **It is opened°** | 连不上小周的电脑 *grey* Weyuna 开在那台电脑上，它多半睡着了，跟小周说一声。 *with .ts.net* 先看看 Tailscale 开着没有。开着的话，就是那台电脑睡着了，跟小周说一声。 *for 小周* 连不上你的电脑 *grey* 它多半睡着了，去叫醒它。 [重试] | Cannot reach 小周's computer *grey* Weyuna runs on that computer. It is probably asleep: tell 小周. *with .ts.net* First see whether Tailscale is on. If it is, that computer is asleep: tell 小周. *for 小周* Cannot reach your computer *grey* It is probably asleep: wake it. [Try again] |
 
 - Today the second says You are offline, in English on a Chinese phone, and it is untrue. The name is that of whoever came first, kept on each phone. What I write meanwhile waits over the box as 未发送 and goes out by itself.
-- Whoever opens the link for the first time then meets the browser's own error, where nothing of ours can stand. So the computer must not sleep: on a Mac the server keeps it awake while it runs (`caffeinate`)°, and everywhere the terminal asks for it.
+- Whoever opens the link for the first time then meets the browser's own error, where nothing of ours can stand. So the computer must not sleep. The server starts no other program; the terminal asks for it, on a Mac with the words to type: `caffeinate -is npm start`°.
 
 ## 5. The server°
 

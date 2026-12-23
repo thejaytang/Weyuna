@@ -517,7 +517,7 @@ export class Store {
       ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties), ...outcomesFor(s, c, uid).map((o) => o.proposedBy)])]);
     // The people I share a chat with, and whoever is named in one of mine: they have left it, or a message of theirs was
     // forwarded there. Anyone else is found by their exact username. What I hold is kept, for `holds`.
-    const known = new Set([uid, ...conversations.flatMap((c) => [...c.memberIds, ...(c.outcomes || []).flatMap((o) => o.required)]),
+    const known = new Set([uid, ...conversations.flatMap((c) => [...c.memberIds, ...outcomesFor(s, c, uid).flatMap((o) => o.required)]),
       ...messages.flatMap((m) => [m.senderId, m.forwardedFrom?.senderId, m.system?.by, ...(m.mentions || []), ...(m.call?.participants || []), ...(m.reactions || []).flatMap((r) => r.userIds)])].map((id) => id?.split('/')[0]));
     this.known.set(uid, known);
     return { currentUserId: uid, users: s.users.filter((u) => known.has(u.id)).map((u) => this.humanUser(u, uid)), agentBlocks: kept,
@@ -532,7 +532,7 @@ export class Store {
       devices: s.devices.filter((d) => d.uid === uid).map(({ id, name, at, seen = at, link, file }) => ({ id, name, at, seen, ...(link && { link }), ...(file && { file }) })),
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
       messages: messages.map((m) => this.humanMessage(m, uid, answers.get(m.id))),
-      calls: s.calls.filter((v) => chats.has(v.conversationId)), settings: this.preferences(uid) };
+      calls: s.calls.filter((v) => chats.has(v.conversationId) && (!v.endedAt || [v.invited, v.participants].some((uids) => uids?.includes(uid)))), settings: this.preferences(uid) };
   }
 
   // Saves run one at a time and each writes the whole state. One that fails rejects for whoever asked for it and for
@@ -613,8 +613,8 @@ export class Store {
     return message;
   }
 
-  // A message the whole chat reads: a turn or a private note would hand its text to whoever is pointed at it.
-  sharedMessage(c, id) { return this.state.messages.find((m) => m.id === id && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId); }
+  // A message the whole chat reads, this person or agent among them: any other would hand its text to whoever is pointed at it.
+  sharedMessage(c, id, uid = this.viewer) { return this.state.messages.find((m) => m.id === id && m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && mayRead(this.state, c, m, uid)); }
 
   async sendMessage(conversationId, input) {
     const conversation = this.getConversation(conversationId);
@@ -1178,8 +1178,10 @@ export class Store {
       if (!theirs) throw new HttpError(409, `${uid} has no active agent`);
       return theirs.uid;
     });
-    const topic = input.messageId == null ? null : this.sharedMessage(c, input.messageId);
+    const topic = input.messageId == null ? null : this.sharedMessage(c, input.messageId, a.uid);
     if (input.messageId != null && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat');
+    // Their agents would be given its words.
+    if (topic && !people.every((uid) => mayRead(s, c, topic, uid))) throw new HttpError(400, 'Someone you name came to this chat after that message and does not see it. Leave messageId out and say in topic what it is about');
     const subject = !topic && typeof input.topic === 'string' ? input.topic.trim() : '';
     if (!topic && (!subject || subject.length > 200)) throw new HttpError(400, 'Give messageId or a topic (1-200)');
     // A topic is shown to the others before any owner approved the talk, so it carries no personal details.
@@ -1506,7 +1508,7 @@ export class Store {
     if (!OUTCOME_KINDS.includes(input.kind)) throw new HttpError(400, 'kind must be decision, plan or task');
     const text = typeof input.text === 'string' ? input.text.trim() : '';
     if (!text || text.length > 500) throw new HttpError(400, 'text (1-500) is required');
-    const source = this.sharedMessage(c, input.sourceId);
+    const source = this.sharedMessage(c, input.sourceId, agent?.uid);
     if (!source) throw new HttpError(400, 'sourceId must be a shared message in this chat');
     // What they put up about this message before, if it came to nothing or its owner has yet to send it: this takes its place, and asks
     // the same people unless told otherwise.
@@ -1546,7 +1548,7 @@ export class Store {
       made = change('outcome.changed', () => {
         const at = new Date().toISOString();
         const o = { id: randomUUID(), kind: input.kind, text, sourceId: source.id, proposedBy: by, required,
-          confirmedBy: agent ? [] : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, status: 'proposed', at,
+          confirmedBy: agent ? [] : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, status: 'proposed', at, seq: c.lastSeq || 0,
           ...(assignee ? { assignee } : {}), ...(before && { replaces: before }), ...(agent && { heldFor: proposer }), ...(reason && { reason }), ...due };
         c.outcomes = [...(c.outcomes ?? []).filter((v) => !(v === was && v.heldFor)), o];
         for (const uid of agent ? [proposer] : required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);
@@ -1575,7 +1577,7 @@ export class Store {
         if (action === 'confirm' && o.heldFor) {
           delete o.heldFor;
           delete o.reason;
-          Object.assign(o, { at: now, releasedBy: me });
+          Object.assign(o, { at: now, seq: c.lastSeq || 0, releasedBy: me });
           for (const uid of o.required) if (uid !== me) this.bump(c, uid);
         }
         if (action === 'confirm') this.confirm(c, o, [me], now);
@@ -1844,7 +1846,10 @@ export class Store {
           chat = { id: randomUUID(), type: 'direct', title: inviter.name, memberIds: [v.by, uid], openAgents: [], pinned: false, muted: false, archived: false, unread: 0 };
           st.conversations.unshift(chat);
           this.bump(chat, v.by);
-        } else chat.memberIds.push(uid);
+        } else {
+          chat.memberIds.push(uid);
+          (chat.since ||= {})[uid] = (chat.lastSeq || 0) + 1; // the line below
+        }
         (chat.reads ||= {})[uid] = chat.lastSeq || 0;
         return this.post({ conversationId: chat.id, senderId: uid, system: { kind: 'joined', by: v.by }, text: `${who.name} joined with ${inviter.name}'s invite link.` });
       });
@@ -1942,6 +1947,14 @@ export class Store {
   elders(id) {
     const { devices } = this.state, mine = devices.find((d) => d.id === id);
     return mine?.link && Date.parse(mine.at) > Date.now() - DAY ? devices.filter((d) => d.uid === mine.uid && d !== mine && !(d.link && d.at > mine.at)) : [];
+  }
+  // Read on one that was there before it, the day has done its work. Not on one that has yet to be read about itself: whoever opened a
+  // wrong link would open a second one and say it there.
+  async knowDevice(uid, id, by) {
+    const [device, before] = [id, by].map((v) => this.state.devices.find((d) => d.id === v && d.uid === uid));
+    if (!device) throw new HttpError(404, 'Not found');
+    if (!before || before.at >= device.at || this.elders(by).length) throw new HttpError(403, JUST_IN);
+    if (device.link) await this.commit('device.changed', () => { delete device.link; return { by: uid }; });
   }
   async dropDevice(id, withFile) {
     const device = this.state.devices.find((d) => d.id === id);

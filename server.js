@@ -638,6 +638,7 @@ export async function createApp(options = {}) {
       links.set(token, { uid: session.uid, until: Date.now() + 600_000 });
       return { url: `${origin}/?device=${token}` };
     }],
+    ['POST', '/api/devices/:id/known', 200, 0, ({ id, session: { uid, device } }) => store.knowDevice(uid, id, device)],
     // From afar, since it may be in wrong hands. So it comes back with nothing that was made there: not with a link, nor with an address
     // for an app or a yes to one that is still open, nor with the sign-in file. Signing out on the spot (logout) leaves them all: one may
     // just have made the link for the other phone.
@@ -691,7 +692,7 @@ export async function createApp(options = {}) {
     // By a key, a link or a name of their own. Whoever was in on this browser before is not any more.
     const comeIn = async (uid, name, how) => {
       const before = known(), key = secret();
-      if (before?.uid === uid) return stay(Object.assign(before, how), cookieOf(deviceCookie()));
+      if (before?.uid === uid) return stay(how?.link ? before : Object.assign(before, how), cookieOf(deviceCookie())); // a link brings in, and nobody who is
       for (const device of [before, store.lastOfMany(uid)]) if (device) { endDevice(device.id); await store.dropDevice(device.id); }
       stay(await store.addDevice(uid, key, name, how), key);
     };
