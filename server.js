@@ -181,7 +181,7 @@ function stateEvent(store, uid, event, replyTimes) {
     .map((v) => v.payload?.id);
   const m = created.length ? state.messages.findLast((v) => created.includes(v.id)) : null;
   return `event: state\ndata: ${JSON.stringify({ type: m ? 'message.created' : 'refresh', state,
-    payload: m ? { id: m.id, conversationId: m.conversationId, senderId: m.senderId, ...(m.senderId === uid && { key: store.state.messages.findLast((v) => v.id === m.id)?.clientMessageId }) } : null })}\n\n`;
+    payload: m ? { id: m.id, conversationId: m.conversationId, senderId: m.senderId } : null })}\n\n`;
 }
 
 const MAX_WAITING = 32 * 1024 * 1024;

@@ -37,7 +37,7 @@ export const zh = {
   Reply: '回复', Forward: '转发', 'Add reaction': '添加回应', 'Remove from saved': '取消收藏', 'Save message': '收藏消息', Delete: '删除',
   'React {emoji}': '回应 {emoji}', edited: '已编辑', 
   'Start the chat': '开始聊天', 'Messages you send will appear here.': '发送的消息会显示在这里。', '{count} match': '{count} 条结果', '{count} matches': '{count} 条结果', '{at} of {count}': '第 {at} 条，共 {count} 条', 'Previous match': '上一条结果', '{name} added you': '{name} 把你加进了群',
-  'Replying to {name}': '回复 {name}', 'Editing message': '正在编辑消息', 'Remove attachment': '移除附件', 'Uploading…': '上传中…', 'Sending…': '发送中…', 'Not sent': '未发送', 'Take back': '撤回', 'Not sent:': '[未发送]', 'Download {name}': '下载 {name}',
+  'Replying to {name}': '回复 {name}', 'Editing message': '正在编辑消息', 'Remove attachment': '移除附件', 'Uploading…': '上传中…', 'Sending…': '发送中…', 'Not sent': '未发送', 'Sign out? What says "Not sent" will be lost.': '退出登录？标着“未发送”的消息会丢失。', 'Take back': '撤回', 'Not sent:': '[未发送]', 'Download {name}': '下载 {name}',
   'Close details': '关闭详情',
   Username: '用户名', Members: '成员',
   None: '无',

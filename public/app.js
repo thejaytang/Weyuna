@@ -1854,7 +1854,7 @@ function renderComposerBanner() {
       ${preview}
       <span class="attachment-preview-copy">
         <strong>${escapeHtml(app.attachment.name)}</strong>
-        <span>${escapeHtml(formatSize(app.attachment.size))}${app.attachment.up ? '' : ` · ${t('Uploading…')}`}</span>
+        <span>${escapeHtml(formatSize(app.attachment.size))}${app.attachment.up || app.attachment.failed ? '' : ` · ${t('Uploading…')}`}</span>
       </span>
       <button class="icon-button small" id="remove-attachment" type="button" aria-label="${t("Remove attachment")}">${icon('x')}</button>`);
   }
@@ -2122,6 +2122,7 @@ async function loadState() {
   app.activeConversationId = (chats.find((c) => c.id === saved) ?? chats.find((c) => c.pinned) ?? chats[0])?.id ?? null;
   if (app.activeConversationId !== before) restoreBox(draftsFor().get(app.activeConversationId));
   renderAll({ scroll: true });
+  dropArrived();
 }
 
 function connectEvents() {
@@ -2163,8 +2164,6 @@ function connectEvents() {
     try {
       const update = JSON.parse(event.data);
       if (update.state.currentUserId !== app.data.currentUserId) return location.reload();
-      const { conversationId: sentTo, key } = update.payload ?? {}, mine = key && outboxOf(sentTo).find((m) => m.key === key);
-      if (mine) wentOut(sentTo, mine);
       const oldCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
       const { cameBack } = app;
       app.cameBack = false;
@@ -2172,6 +2171,7 @@ function connectEvents() {
       const newsBefore = new Set(app.data.conversations.map(newsMark));
       const scroller = elements.messageScroller, nearBottom = app.atLatest || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120; // or on the way there
       app.data = update.state;
+      dropArrived();
       const newCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
       applyPreferences();
       renderConversationList();
@@ -3006,6 +3006,10 @@ async function submitMessage() {
   const message = { typed, attachment, replyToId, ...mentionsIn(typed, mentionable(conversation)), answers: replyToId || boxAnswers(conversation), at: Date.now(),
     // Sent again, it carries the same name: if only the answer was lost, the server has it and does not take it twice.
     key: `${PAGE}${app.sentCount++}` };
+  // So does one I took back and send as it was.
+  const { taken } = app;
+  if (taken?.to === conversation.id && ['typed', 'attachment', 'answers'].every((k) => taken[k] === message[k])) message.key = taken.key;
+  app.taken = null;
   message.taken = new Promise((resolve) => { message.take = resolve; });
   app.outbox.set(conversation.id, [...outboxOf(conversation.id), message]);
   restoreBox();
@@ -3025,7 +3029,10 @@ function boxAnswers(c) {
 
 // All that waits in a chat, in the order it was written.
 async function sendAgain(id) {
-  for (const m of outboxOf(id)) m.stuck = false;
+  for (const m of outboxOf(id)) {
+    m.stuck = false;
+    if (m.attachment) m.attachment.again = null;
+  }
   renderComposerBanner();
   if (app.sending.has(id)) return;
   app.sending.add(id);
@@ -3083,6 +3090,15 @@ async function sendOut(id) {
   }
 }
 
+// What stands in a chat waits no more: only the answer was lost, or this page was closed before it came.
+function dropArrived() {
+  for (const [id, waiting] of app.outbox) {
+    if (!waiting.length) continue;
+    const there = new Set(conversationMessages(id).map((m) => m.clientMessageId));
+    for (const m of waiting) if (there.has(m.key)) wentOut(id, m);
+  }
+}
+
 function wentOut(id, message) {
   if (!outboxOf(id).includes(message)) return;
   app.outbox.set(id, outboxOf(id).filter((m) => m !== message));
@@ -3106,7 +3122,7 @@ function takeBack(id, message) {
   if (message.attachment && now?.attachment) return showToast('A message carries one file. Send or remove the one in the box first.', 'error');
   app.outbox.set(id, outboxOf(id).filter((m) => m !== message));
   message.take?.();
-  if (message.attachment?.failed) message.attachment.start();
+  app.taken = { ...message, to: id };
   const draft = { text: [message.typed, now?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: now?.replyToId ?? message.replyToId,
     answering: now?.answering ?? message.answers, attachment: now?.attachment ?? message.attachment };
   draftsFor().set(id, draft);
@@ -3439,10 +3455,10 @@ function stageAttachment(blob, name, type) {
       return file;
     }).catch((error) => {
       attachment.failed = error;
-      if ([...app.outbox.values()].flat().some((m) => m.attachment === attachment)) return null; // it stays with its message, which says it was not sent
+      // It stays with its message, which says it was not sent. Without a connection it stays in the box too, and goes up when I send it.
+      if (error.offline || [...app.outbox.values()].flat().some((m) => m.attachment === attachment)) return void renderComposerBanner();
       forgetAttachment(attachment);
-      // Offline, the connection line already says so, as for everything else that fails to send (see safely).
-      if (!(error.offline && !navigator.onLine)) showToast(error.status === 413 ? 'Choose a file smaller than 10 MB' : reasonOf(error, 'Could not attach the file'), 'error');
+      showToast(error.status === 413 ? 'Choose a file smaller than 10 MB' : reasonOf(error, 'Could not attach the file'), 'error');
       return null;
     });
   };
@@ -3472,17 +3488,22 @@ function forgetAttachment(attachment) {
 // What I was writing, per chat: the words, the message they answer and a chosen file. Only the words (with
 // what they answer) outlive a reload, on this device and for this person; sign-out clears them, as on a shared
 // computer unsent words are private. What waits to be sent is kept the same way. A file stays while this tab is open (its upload waits on the server for an hour).
-// shortcut: per device and not synced, and of two tabs the last to write is kept; keep them on the server if people start a message on one device and finish on another.
+// shortcut: per device and not synced, and of two tabs' drafts the last to write is kept; keep them on the server if people start a message on one device and finish on another.
 function draftsFor() {
   const uid = app.data.currentUserId;
   if (app.drafts?.uid !== uid) {
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem('weyuna.drafts')); } catch {}
-    if (saved?.uid !== uid) saved = null;
+    const saved = draftsKept();
     app.drafts = { uid, chats: new Map(Object.entries(saved?.chats ?? {})) };
     app.outbox = new Map(Object.entries(saved?.waiting ?? {}).map(([id, messages]) => [id, messages.map((m) => ({ ...m, stuck: true }))]));
+    app.drafts.held = new Set([...app.outbox.values()].flat().map((m) => m.key));
   }
   return app.drafts.chats;
+}
+
+function draftsKept() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('weyuna.drafts')); } catch {}
+  return saved?.uid === app.data.currentUserId ? saved : null;
 }
 
 function saveDrafts() {
@@ -3491,13 +3512,18 @@ function saveDrafts() {
     const draft = chats.get(id);
     return [id, { text: [...outboxOf(id).filter((m) => m.attachment).map((m) => m.typed), draft?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: draft?.replyToId, answering: draft?.answering }];
   }).filter(([, d]) => d.text);
-  const waiting = [...app.outbox].map(([id, messages]) => [id, messages.filter((m) => !m.attachment).map(({ typed, text, mentions, replyToId, answers, at, key }) => ({ typed, text, mentions, replyToId, answers, at, key }))])
-    .filter(([, messages]) => messages.length);
-  const saved = JSON.stringify({ uid: app.drafts.uid, chats: Object.fromEntries(words), waiting: Object.fromEntries(waiting) });
+  const waiting = Object.fromEntries([...app.outbox].map(([id, messages]) => [id, messages.filter((m) => !m.attachment).map(({ typed, text, mentions, replyToId, answers, at, key }) => ({ typed, text, mentions, replyToId, answers, at, key }))])
+    .filter(([, messages]) => messages.length));
+  const drafts = { uid: app.drafts.uid, chats: Object.fromEntries(words), waiting }, saved = JSON.stringify(drafts);
   // Drawing passes here too: writing only a change keeps a late event from putting back what sign-out just cleared.
   if (saved === app.drafts.saved) return;
   app.drafts.saved = saved;
-  if (words.length || waiting.length) localStorage.setItem('weyuna.drafts', saved);
+  // What another tab of mine waits to send stays kept: only the tab that has it can say that it went out or was taken back.
+  for (const [id, messages] of Object.entries(draftsKept()?.waiting ?? {})) {
+    const others = messages.filter((m) => !m.key.startsWith(PAGE) && !app.drafts.held.has(m.key));
+    if (others.length) waiting[id] = [...others, ...(waiting[id] ?? [])];
+  }
+  if (words.length || Object.keys(waiting).length) localStorage.setItem('weyuna.drafts', JSON.stringify(drafts));
   else localStorage.removeItem('weyuna.drafts');
 }
 
@@ -4068,6 +4094,14 @@ function bindStaticEvents() {
   });
   window.addEventListener('hashchange', () => { renderWorkspace(); backAtChat(); });
   window.addEventListener('focus', backAtChat);
+  // A message that waits here too was sent, or taken back, in another tab of mine.
+  window.addEventListener('storage', ({ key, oldValue, newValue }) => {
+    if (key !== 'weyuna.drafts' || !app.drafts) return;
+    const keys = (text) => Object.values(JSON.parse(text)?.waiting ?? {}).flat().map((m) => m.key), left = keys(newValue), gone = keys(oldValue).filter((k) => !left.includes(k));
+    for (const [id, waiting] of app.outbox) app.outbox.set(id, waiting.filter((m) => !gone.includes(m.key)));
+    renderComposerBanner();
+    renderConversationList();
+  });
   window.addEventListener('pagehide', () => app.call?.id && navigator.sendBeacon(`/api/calls/${encodeURIComponent(app.call.id)}/end?page=${PAGE}`)); // closed or loaded again: the others need not wait
   matchMedia('(max-width: 820px)').addEventListener('change', () => { layersFollow(); backAtChat(); }); // a phone turned on its side shows the chat beside its details
   document.addEventListener('visibilitychange', backAtChat);
@@ -4469,6 +4503,7 @@ function bindStaticEvents() {
   elements.dialogContent.addEventListener('click', (event) => {
     if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
       if (localStorage.getItem('weyuna.key') && !window.confirm(t('Sign out? This device holds your only key. Without your saved sign-in file you cannot come back to this account.'))) return;
+      if ([...app.outbox.values()].flat().length && !window.confirm(t('Sign out? What says "Not sent" will be lost.'))) return;
       await endCall();
       app.eventSource.close(); // its end would be taken for a sign-in that ran out
       await api('/api/logout', { method: 'POST' }).catch((error) => { connectEvents(); throw error; });

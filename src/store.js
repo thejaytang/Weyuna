@@ -675,9 +675,10 @@ export class Store {
   // A stored file is fetched by URL, which is computed here and never saved: the route checks access on every use.
   // What each agent made of a message (`delivery`) is not for the chat: "context" on one that mentions an agent would tell
   // everyone that its sender keeps that agent away. Only an answer they can read says that it was given for an absent owner.
+  // The name its sender gave it is theirs: so their app knows that what it waits to send has arrived.
   humanMessage({ signature, clientMessageId, delivery, ...m }, uid = this.viewer, answeredBy = []) {
     const away = answeredBy.filter((a) => delivery?.[a] === 'delegation_candidate');
-    return { ...m, ...(away.length && { delivery: Object.fromEntries(away.map((a) => [a, delivery[a]])) }), savedBy: (m.savedBy || []).filter((id) => id === uid),
+    return { ...m, ...(clientMessageId && m.senderId === uid && { clientMessageId }), ...(away.length && { delivery: Object.fromEntries(away.map((a) => [a, delivery[a]])) }), savedBy: (m.savedBy || []).filter((id) => id === uid),
       attachments: (m.attachments || []).map((a) => a.stored ? { ...a, url: `/api/messages/${m.id}/files/${a.id}` } : a) };
   }
 

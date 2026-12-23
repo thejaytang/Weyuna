@@ -112,7 +112,7 @@ Creates a message.
 Constraints:
 
 - Text or at least one attachment is required.
-- `clientMessageId` (up to 128 characters) makes a repeat safe: the same one from the same person in the same chat returns the message it made. Nobody but the sender's own stream is told it (`payload.key` of `message.created`).
+- `clientMessageId` (up to 128 characters) makes a repeat safe: the same one from the same person in the same chat returns the message it made. Only its sender reads it back on the message.
 - Text is limited to 4,000 characters.
 - At most five attachments are accepted.
 - An attachment is `{ "id" }` from `POST /api/conversations/:id/files` below: only the person who uploaded it, in the chat it was uploaded to, and only once (`400` otherwise).

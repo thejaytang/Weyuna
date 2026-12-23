@@ -106,7 +106,7 @@ test('a message the app sends again after a lost answer is there once, and a pag
   const [, { message }] = await say({ text: 'Hi', clientMessageId: 'a1' });
   assert.deepEqual((await say({ text: 'Hi', clientMessageId: 'a1' }))[1].message.id, message.id);
   assert.equal(count(), before + 1);
-  assert.equal('clientMessageId' in message, false);
+  assert.equal(message.clientMessageId, 'a1');
   await say({ text: 'Hi', clientMessageId: 'a2' });
   await say({ text: 'Hi' });
   await say({ text: 'Hi' });
@@ -116,11 +116,11 @@ test('a message the app sends again after a lost answer is there once, and a pag
   await store.requestUser.run('mia', () => store.sendMessage('chat-studio', { text: 'Hello', clientMessageId: 'a1' }));
   assert.equal(count(), before + 6);
   for (const clientMessageId of [7, '', null, 'x'.repeat(129)]) assert.equal((await say({ text: 'Hi', clientMessageId }))[0], 400, String(clientMessageId));
-  // Only the sender's own live update carries it.
+  // Only its sender reads the name back, so their app knows that what it waits to send has arrived.
   await new Promise((r) => setTimeout(r, 50));
-  const told = heard.split('\n').filter((l) => l.startsWith('data: {"type":"message.created"')).map((l) => JSON.parse(l.slice(6))).map(({ payload }) => [payload.senderId, payload.key]);
-  assert.deepEqual(told.slice(0, 2), [['mia', 'a1'], ['mia', 'a2']]);
-  assert.deepEqual(told.find(([who]) => who === 'ava'), ['ava', undefined]);
+  const { messages } = heard.split('\n').filter((l) => l.startsWith('data: {"type":"message.created"')).map((l) => JSON.parse(l.slice(6)).state).at(-1);
+  assert.deepEqual(messages.filter((m) => m.clientMessageId).map((m) => [m.senderId, m.clientMessageId]), [['mia', 'a1'], ['mia', 'a2'], ['mia', 'a1']]);
+  assert.ok(messages.some((m) => m.senderId === 'ava' && m.text === 'Hello'));
   live.destroy();
   assert.deepEqual([(await say({ text: 'Hi' }, { 'x-weyuna-person': 'ava' }))[0], (await say({ text: 'Hi' }, { 'x-weyuna-person': 'mia' }))[0], count()], [409, 201, before + 7]);
   // Nor does whoever is signed in join a group from a page that was loaded for someone else.
