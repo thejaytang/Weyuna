@@ -152,20 +152,10 @@
               <small id="mention-hint" aria-live="polite"></small>
             </div>
             <div class="outbox" id="outbox" hidden></div>
-            <div class="reply-banner" id="reply-banner" hidden>
-              <span class="reply-accent"></span>
-              <span class="reply-banner-copy">
-                <strong id="reply-name">Replying</strong>
-                <small id="reply-text"></small>
-              </span>
-              <button class="icon-button small" id="cancel-reply" aria-label="Cancel reply">
-                <span data-icon="x"></span>
-              </button>
-            </div>
             <div class="attachment-preview" id="attachment-preview" hidden></div>
-            <div class="goal-ready" id="goal-ready" hidden></div>
             <form class="composer" id="message-form">
               <input id="file-input" type="file" hidden />
+              <p class="goal-to" id="goal-to" hidden></p>
               <button class="composer-button" type="button" id="voice-button" aria-label="Record voice message" title="Voice message">
                 <span data-icon="mic"></span>
               </button>
@@ -174,16 +164,16 @@
                 dir="auto"
                 rows="1"
                 maxlength="4000"
-                placeholder="Write a message..."
                 aria-label="Message"
+                aria-describedby="reply-text goal-note"
                 aria-controls="mention-list"
                 aria-autocomplete="list"
               ></textarea>
-              <button class="composer-button" type="button" id="agent-button" aria-pressed="false" aria-label="Give my agent a goal" title="Give my agent a goal">
+              <button class="composer-button" type="button" id="agent-button" aria-label="Let my agent do it" title="Let my agent do it">
                 <span data-icon="agent"></span>
               </button>
               <button class="composer-button" type="button" id="plus-button" aria-label="More" aria-controls="plus-panel" aria-expanded="false" title="More">
-                <span data-icon="plus"></span>
+                <span data-icon="add"></span>
               </button>
               <button class="primary-button" type="submit" id="send-button" hidden>Send</button>
             </form>
@@ -194,9 +184,17 @@
               <button class="text-button danger" id="cancel-recording">Cancel</button>
               <button class="primary-button" id="send-recording" aria-label="Send voice note">Send</button>
             </div>
+            <div class="reply-banner" id="reply-banner" hidden>
+              <small id="reply-text"></small>
+              <button class="icon-button small" id="cancel-reply" type="button" aria-label="Cancel reply">
+                <span data-icon="x"></span>
+              </button>
+            </div>
+            <p class="goal-note" id="goal-note" hidden></p>
+            <div class="goal-ready" id="goal-ready" hidden></div>
             <div class="plus-panel" id="plus-panel" hidden>
               <button type="button" data-plus="photo"><span data-icon="image"></span>Photos</button>
-              <button type="button" data-plus="file"><span data-icon="file"></span>File</button>
+              <button type="button" data-plus="file"><span data-icon="folder"></span>File</button>
               <button type="button" data-plus="voice"><span data-icon="phone"></span>Voice call</button>
               <button type="button" data-plus="video"><span data-icon="video"></span>Video call</button>
             </div>

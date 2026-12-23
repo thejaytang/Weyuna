@@ -21,7 +21,6 @@ const iconPaths = {
   phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.7 19.7 0 0 1-8.59-3.05 19.4 19.4 0 0 1-6-6A19.7 19.7 0 0 1 2.18 4.3 2 2 0 0 1 4.17 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.69 2.8a2 2 0 0 1-.45 2.11L8.14 9.9a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.33 1.84.56 2.8.69A2 2 0 0 1 22 16.92Z"/>',
   compose: '<path d="M20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5"/><path d="M18.4 3.6a2 2 0 0 1 2.9 2.9L13 14.8l-3.8.9.9-3.8Z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
   'arrow-left': '<path d="m15 18-6-6 6-6"/>',
   video: '<path d="M15 10 21 6v12l-6-4"/><rect x="3" y="5" width="12" height="14" rx="2"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
@@ -41,6 +40,8 @@ const iconPaths = {
   agent: '<rect x="4" y="4" width="16" height="16" rx="5"/><path d="M9.5 10.8v2.4M14.5 10.8v2.4"/>',
   'check-double': '<path d="m3 12 4 4L17 6M9 12l4 4 8-10"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
+  folder: '<path d="M3 18V6.5A1.5 1.5 0 0 1 4.5 5h4.6l2.2 2.5h8.2A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18Z"/>',
+  keyboard: '<rect x="3" y="6" width="18" height="12.5" rx="2.5"/><path d="M7 10h.01M10.3 10h.01M13.7 10h.01M17 10h.01M8.5 14.5h7"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.07.07l3-3A5 5 0 0 0 13 3L11.3 4.7M14 11a5 5 0 0 0-7.07-.07l-3 3A5 5 0 0 0 11 21l1.7-1.7"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
@@ -85,7 +86,6 @@ const elements = {
   typing: element('typing-indicator'),
   typingName: element('typing-name'),
   replyBanner: element('reply-banner'),
-  replyName: element('reply-name'),
   replyText: element('reply-text'),
   attachmentPreview: element('attachment-preview'),
   outbox: element('outbox'),
@@ -900,9 +900,9 @@ function openReaders(id) {
 }
 
 // Ready-made goals, in the words of whoever gives one.
-const READY = ['Catch me up', 'Draft a reply', 'What does this mean?', 'Translate'];
+const READY = ['Catch me up', 'Help me reply', 'What does this mean?', 'Translate'];
 const readyMade = (text) => READY.some((key) => [key, zh[key]].includes(text));
-const wantsDraft = ({ assist, text }) => assist.kind === 'draft' || (assist.kind === 'goal' && /draft|reply|起草|草拟|回复/i.test(text));
+const wantsDraft = ({ assist, text }) => assist.kind === 'draft' || (assist.kind === 'goal' && /draft|reply|起草|草拟|回复|怎么回/i.test(text));
 
 const ASSIST_ASKED = { ask: 'You asked {uid}', goal: 'You asked {uid}', catchup: 'You asked {uid} to catch you up', explain: 'You asked {uid} to explain', translate: 'You asked {uid} to translate', draft: 'You asked {uid} to draft a reply' };
 const ASSIST_ACTIONS = { explain: 'Explain', translate: 'Translate', draft: 'Draft a reply' };
@@ -1173,7 +1173,7 @@ function renderMessage(message, previousMessage) {
   const held = priv && message.held && !message.deleted;
   const noteExtras = priv && !message.deleted ? [
     ...[...new Set([request?.assist.targetId, ...(message.cites || [])])].map(messageById).filter(Boolean).map((m) => `<button class="cite-chip" data-jump-message="${escapeHtml(m.id)}">${escapeHtml(`${shortByline(m)}: ${previewForMessage(m)}`)}</button>`),
-    request && wantsDraft(request) ? `<button class="soft-button small" data-use-draft="${escapeHtml(message.id)}">${t('Use this')}</button>` : '',
+    request && wantsDraft(request) ? `<button class="soft-button small" data-use-draft="${escapeHtml(message.id)}">${t('Edit and send')}</button>` : '',
   ].join('') : '';
   // A deleted message keeps only its placeholder and time: no reactions, quote, forwarded label or edited mark.
   // An emoji on its own already means one person; the count starts at two.
@@ -1357,12 +1357,16 @@ const composerAnswers = (c = activeConversation()) =>
 function syncComposerHint() {
   const { goal } = app, box = elements.messageInput;
   box.maxLength = goal ? 500 : 4000;
-  box.setAttribute('aria-label', goal ? t('For {name}', { name: agentLabel(goal.agentUid) }) : t('Message'));
-  if (goal) return void (box.placeholder = t(goal.messageId ? 'What do you want? (optional)' : 'What should it get done? Such as: find a time for all of us'));
+  box.setAttribute('aria-label', goal ? t('For my agent {name}', { name: agentLabel(goal.agentUid) }) : t('Message'));
+  if (goal) {
+    const c = activeConversation(), other = c.type === 'direct' && firstName(personName(decides(c)));
+    return void (box.placeholder = goal.messageId ? t('What should it say? (optional)')
+      : other ? t('What should it do? Such as: find a time with {name}', { name: other }) : t('What should it do? Such as: find a time that suits us all'));
+  }
   const ask = !app.replyToId && !app.editingMessageId && composerAnswers();
   // What it says as I begin to write is what I answer: a question that comes meanwhile is not what my words are about.
   if (!elements.messageInput.value.trim()) app.answering = ask?.id ?? null;
-  elements.messageInput.placeholder = ask ? t('Answer {name}...', { name: agentLabel(ask.senderId) }) : t('Write a message...');
+  elements.messageInput.placeholder = ask ? t('Answer {name}...', { name: agentLabel(ask.senderId) }) : '';
 }
 
 // The request a talk starts as, on its card and in its notification: "Mia's dots wants to talk with kit and Leo's muse". My own
@@ -1708,18 +1712,17 @@ function unanswered(c) {
 const foreign = (text) => (language === 'zh-CN' ? /\p{L}/u.test(text) && !/\p{sc=Han}/u.test(text) : /(?!\p{sc=Latin})\p{L}/u.test(text));
 function readyGoals() {
   const about = messageById(app.goal.messageId);
-  return !about ? ['Catch me up'] : ['Draft a reply', about.text && 'What does this mean?', about.text && foreign(wordsOf(about)) && 'Translate'].filter(Boolean);
+  return !about ? (app.catchup?.conversationId === app.activeConversationId ? ['Catch me up'] : []) : ['Help me reply', about.text && 'What does this mean?', about.text && foreign(wordsOf(about)) && 'Translate'].filter(Boolean);
 }
 
 // One of my agents is wanted: something has to be connected as it, then it has to be let into this chat, then the box is its.
 function wake(uid) {
   const c = activeConversation(), a = ownedAgents().find((v) => v.uid === uid);
-  if (!a || !reachable(a)) return openConnect();
+  if (!a || !reachable(a)) return offerAgent();
   if (!c.openAgents?.includes(uid)) return askToLetIn(c, uid);
   if (app.editingMessageId) cancelComposerContext();
-  const { replyToId, answering, attachment, goal } = app, text = elements.messageInput.value;
-  restoreBox(goal ? { ...goal.box, goal: { agentUid: uid, messageId: goal.messageId, text } }
-    : { text, replyToId, answering, attachment, goal: { agentUid: uid, messageId: replyToId ?? unanswered(c)?.id ?? null, text } });
+  const { replyToId, answering, attachment, goal } = app, text = elements.messageInput.value, messageId = goal ? goal.messageId : replyToId ?? unanswered(c)?.id ?? null;
+  restoreBox({ ...(goal ? goal.box : { text, replyToId, answering, attachment }), goal: { agentUid: uid, messageId, text: text || messageById(messageId)?.demoGoal || '' } });
   boxChanged();
 }
 
@@ -1750,6 +1753,15 @@ function askToLetIn(c, uid) {
       <button class="primary-button" data-let-in="${escapeHtml(uid)}">${escapeHtml(mine ? t('Let it in') : t('Ask {name}', { name }))}</button></div>`);
 }
 
+// What becomes of what I write, before I press Start: who reads it, and whom it goes to ask.
+function goalNote(text) {
+  const about = messageById(app.goal.messageId), by = about && ownerOf(about.senderId), agent = agentLabel(app.goal.agentUid);
+  return by && by !== app.data.currentUserId && !readyMade(text)
+    ? t('Only {agent} sees what you write here. It asks {name} for you, and asks you before anything is settled.', { agent, name: firstName(personName(by)) })
+    : t('Only {agent} sees what you write here.', { agent });
+}
+
+// `alone`: the answer is for me and nobody else is asked, whoever wrote the message.
 async function giveGoal(c, body) {
   const given = await safely(() => api(`/api/conversations/${encodeURIComponent(c.id)}/goals`, { method: 'POST', body }), 'Could not ask your agent');
   if (!given) return false;
@@ -1760,7 +1772,7 @@ async function giveGoal(c, body) {
 
 async function catchUp(agentUid = assistAgent(activeConversation())) {
   const c = activeConversation(), behind = app.catchup?.conversationId === c.id;
-  const given = await giveGoal(c, { agentUid, text: t('Catch me up'), ...(behind && { since: app.catchup.since }) });
+  const given = await giveGoal(c, { agentUid, text: t('Catch me up'), alone: true, ...(behind && { since: app.catchup.since }) });
   if (given && behind) {
     app.catchup = null;
     renderAgentStrip(activeConversation());
@@ -1774,7 +1786,7 @@ async function startGoal(ready) {
   if (goal.leaving || (!text && !messageId)) return;
   if (text.length > 500) return showToast('Say it in 500 characters');
   goal.leaving = true;
-  const given = await (ready === 'Catch me up' ? catchUp(agentUid) : giveGoal(c, { agentUid, text, messageId }));
+  const given = await (ready === 'Catch me up' ? catchUp(agentUid) : giveGoal(c, { agentUid, text, messageId, alone: readyMade(text) }));
   goal.leaving = false;
   if (!given) return;
   if (app.goal === goal) return closeGoal({ attachment: goal.box.attachment });
@@ -1793,30 +1805,24 @@ function togglePlus(open = elements.plusPanel.hidden) {
 }
 
 function renderComposerBanner() {
-  const { goal } = app, about = goal && messageById(goal.messageId);
-  const reply = app.replyToId ? messageById(app.replyToId) : null;
-  const editing = app.editingMessageId ? messageById(app.editingMessageId) : null;
-  const active = goal || reply || editing;
-  elements.replyBanner.hidden = !active;
-  for (const part of [elements.replyBanner, elements.messageForm]) part.classList.toggle('is-private', Boolean(goal));
-  element('agent-button').setAttribute('aria-pressed', String(Boolean(goal)));
-  element('cancel-reply').hidden = Boolean(goal && !about);
-  draw(element('goal-ready'), goal ? readyGoals().map((key) => `<button class="secondary-button small" type="button" data-ready="${key}">${t(key)}</button>`).join('') : '');
-  syncComposerHint();
+  const { goal } = app, about = messageById(goal ? goal.messageId : app.replyToId ?? app.editingMessageId);
+  // Under the field, the message my words belong to: the one I reply to, that I am editing, or that comes along with a goal.
+  elements.replyBanner.hidden = !about;
+  elements.replyText.textContent = about ? t('{name}: {text}', { name: app.editingMessageId ? t('Editing message') : shortByline(about), text: previewForMessage(about) }) : '';
+  element('cancel-reply').setAttribute('aria-label', t(goal ? 'Leave this message out' : 'Cancel reply'));
+  elements.messageForm.classList.toggle('is-private', Boolean(goal));
+  const button = element('agent-button'), to = element('goal-to');
+  draw(button.firstElementChild, icon(goal ? 'keyboard' : 'agent'));
+  button.title = t(goal ? 'Back to typing' : 'Let my agent do it');
+  button.setAttribute('aria-label', button.title);
+  to.hidden = !goal;
   if (goal) {
-    const name = escapeHtml(t('For {name}', { name: agentLabel(goal.agentUid) }));
-    draw(elements.replyName, `${icon('lock')}${ownedAgents().length > 1 ? `<button class="text-button" type="button" data-goal-agent aria-haspopup="menu">${name}${icon('chevron-down')}</button>` : `<span>${name}</span>`}
-      ${gone(goal.agentUid) ? `<small>${t('offline, starts when it is back')}</small>` : ''}`);
-    elements.replyText.textContent = about ? t('{name}: {text}', { name: shortByline(about), text: previewForMessage(about) }) : '';
+    const name = escapeHtml(agentLabel(goal.agentUid)), known = app.data.messages.some((m) => m.assist?.kind === 'goal');
+    draw(to, `${t(known ? 'For my agent {name}' : 'For my AI assistant {name}', { name: ownedAgents().length > 1
+      ? `<button class="text-button" type="button" data-goal-agent aria-haspopup="menu">${name}${icon('chevron-down')}</button>` : `<b>${name}</b>` })}${gone(goal.agentUid) ? ` <small>${t('offline, starts when it is back')}</small>` : ''}`);
   }
-  if (reply) {
-    elements.replyName.textContent = t('Replying to {name}', { name: shortByline(reply) });
-    elements.replyText.textContent = previewForMessage(reply);
-  }
-  if (editing) {
-    elements.replyName.textContent = t('Editing message');
-    elements.replyText.textContent = previewForMessage(editing);
-  }
+  draw(element('goal-ready'), goal ? readyGoals().map((key) => `<button class="secondary-button" type="button" data-ready="${key}">${t(key)}</button>`).join('') : '');
+  syncComposerHint();
   elements.attachmentPreview.hidden = !app.attachment;
   if (app.attachment) {
     const preview = app.attachment.type.startsWith('image/')
@@ -1851,6 +1857,8 @@ function syncSendSlot() {
   element('plus-button').hidden = sends;
   element('voice-button').hidden = Boolean(goal || app.editingMessageId); // a voice note is for the chat, and cannot take the place of the message being edited
   element('goal-ready').hidden = !goal || typed;
+  element('goal-note').hidden = !goal;
+  element('goal-note').textContent = goal ? goalNote(elements.messageInput.value.trim()) : '';
   if (sends) togglePlus(false);
 }
 
@@ -2649,6 +2657,16 @@ function connectWays() {
     ${(near ? [['Claude Code', `claude mcp add -s user -t http weyuna ${url}; claude mcp login weyuna`], ['Codex', `codex mcp add weyuna --url ${url}`]] : [[t('Connector address'), url]])
       .map(([name, value], i) => `<div class="connect-way"><label class="form-field"><span>${name}</span><input class="form-input" id="connect-${i}" readonly value="${escapeHtml(value)}"></label>
     <button class="secondary-button" type="button" data-copy="connect-${i}" aria-label="${escapeHtml(`${t('Copy')} · ${name}`)}">${t('Copy')}</button></div>`).join('')}`;
+}
+
+// No agent yet: what one is, before any command. A phone has no place to run one.
+function offerAgent() {
+  const phone = ['ios', 'android'].includes(platform);
+  openDialog(`<h2>${t('Your agent')}</h2>
+    <p class="dialog-subtitle">${t('An agent is your own AI assistant. Once it is connected, it can do things for you in any chat, such as finding a time. Nothing counts until you say yes.')}</p>
+    ${phone ? `<p>${t('This takes a computer: open Weyuna there. Under Me > My agent there is one command.')}</p>` : ''}
+    <div class="dialog-actions"><button class="secondary-button" data-dialog-action="close">${t('Later')}</button>
+      ${phone ? '' : `<button class="primary-button" data-connect>${t('Connect my agent')}</button>`}</div>`);
 }
 
 function openConnect() {
@@ -4145,7 +4163,7 @@ function bindStaticEvents() {
     const own = ownedAgents().filter(reachable).map((a) => a.uid);
     wake(assistAgent(activeConversation()) ?? (own.includes(app.data.delegate) ? app.data.delegate : own[0]));
   });
-  elements.replyBanner.addEventListener('click', (event) => {
+  element('goal-to').addEventListener('click', (event) => {
     const choose = event.target.closest('[data-goal-agent]');
     if (choose) openPopover(choose, ownedAgents().map((a) => `<button class="menu-item" data-menu-action="wake" data-uid="${escapeHtml(a.uid)}">${icon('agent')}${escapeHtml(agentLabel(a.uid))}</button>`).join(''));
   });
@@ -4372,6 +4390,7 @@ function bindStaticEvents() {
       location.reload();
     });
     if (event.target.closest('[data-my-agents]')) return openMyAgents();
+    if (event.target.closest('[data-connect]')) return openConnect();
     const letIn = event.target.closest('[data-let-in]')?.dataset.letIn;
     if (letIn) return void safely(async () => {
       const { id } = activeConversation();
