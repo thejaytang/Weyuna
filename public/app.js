@@ -325,6 +325,7 @@ function conversationView(conversation) {
     return {
       title: other?.name || conversation.title,
       initials: other?.avatar || conversation.avatar || '?',
+      picture: other?.picture,
       color: other?.color || conversation.color,
       online: Boolean(other?.online),
       status: t(other?.online ? 'online' : 'offline'),
@@ -334,18 +335,28 @@ function conversationView(conversation) {
   return {
     title: conversation.title,
     initials: conversation.avatar || conversation.title.slice(0, 2).toUpperCase(),
+    faces: conversation.memberIds.map(userById).filter(Boolean).slice(0, 9),
     color: conversation.color || '#6877df',
     online: false,
     status: t('{count} members', { count: conversation.memberIds.length }),
   };
 }
 
-function avatarMarkup(view) {
-  const initials = escapeHtml(view.avatar || view.initials || view.name?.slice(0, 2) || '?');
-  const color = safeColor(view.color);
-  const online = view.online ? '<span class="avatar-online"></span>' : '';
-  // Initials only repeat the name beside them, so screen readers skip them.
-  return `<span class="avatar${view.ownerUid ? ' is-agent' : ''}" style="--avatar-color:${color}" aria-hidden="true">${initials}${online}</span>`;
+// A face is a photo, or the first letters of the name; a group's is the faces of its first nine people, as they are.
+function faceOf(view) {
+  if (view.faces?.length > 1) return `<span class="faces">${view.faces.map((v) => `<i style="--avatar-color:${safeColor(v.color)}">${faceOf(v)}</i>`).join('')}</span>`;
+  return view.picture ? `<img src="${escapeHtml(view.picture)}" alt="" />` : escapeHtml(view.avatar || view.initials || view.name?.slice(0, 2) || '?');
+}
+
+// It only repeats the name beside it, so screen readers skip it.
+function avatarMarkup(view, name = 'avatar') {
+  return `<span class="${name}" style="--avatar-color:${safeColor(view.color)}" aria-hidden="true">${faceOf(view)}${view.online ? '<span class="avatar-online"></span>' : ''}</span>`;
+}
+
+// The same in an element that stays.
+function showFace(box, view) {
+  box.style.setProperty('--avatar-color', safeColor(view?.color));
+  draw(box, view ? `${faceOf(view)}${view.online ? '<span class="avatar-online"></span>' : ''}` : '');
 }
 
 // One formatter per language: making one costs far more than using it, and a long chat shows a time on every message. It is
@@ -810,8 +821,7 @@ function renderConversationList() {
   elements.mobileBack.setAttribute('aria-label', elsewhere ? t('Back to chats, {count} unread', { count: elements.backUnread.textContent }) : t('Back to chats'));
   syncBadge();
   const me = currentUser();
-  elements.profile.textContent = me?.avatar || 'ME';
-  elements.profile.style.setProperty('--avatar-color', safeColor(me?.color));
+  showFace(elements.profile, me && { ...me, online: false });
 }
 
 function renderHeader() {
@@ -822,13 +832,7 @@ function renderHeader() {
   if (!conversation) return;
   const view = conversationView(conversation);
   elements.activeChat.dataset.chatType = conversation.type;
-  elements.chatAvatar.style.setProperty('--avatar-color', safeColor(view.color));
-  elements.chatAvatar.textContent = view.initials;
-  if (view.online) {
-    const online = document.createElement('span');
-    online.className = 'avatar-online';
-    elements.chatAvatar.append(online);
-  }
+  showFace(elements.chatAvatar, view);
   elements.chatTitle.textContent = view.title;
   const live = joinableCall(conversation.id), voice = element('voice-call-button');
   // A group call I could join says who is in it, where the member count was.
@@ -1401,7 +1405,7 @@ function renderMessage(message, previousMessage) {
       ${
         !who.role && (outgoing || c.type === 'direct')
           ? ''
-          : `<span class="message-author-avatar${who.role ? ' is-agent' : ''}" style="--avatar-color:${safeColor(sender?.color)}" aria-hidden="true">${escapeHtml(sender?.avatar || '?')}</span>`
+          : avatarMarkup({ ...(userById(sender?.ownerUid) ?? sender), online: false }, 'message-author-avatar') // an agent has its person's
       }
       <div class="message-body-wrap">
         ${isNewGroup || who.role ? `<div class="message-author${!who.role && (outgoing || c.type === 'direct') ? ' sr-only' : ''}">${sender?.type === 'agent' ? `<button class="author-link" data-agent-profile="${escapeHtml(sender.id)}">${escapeHtml(who.name)}</button>` : `<strong>${escapeHtml(who.name)}</strong>`}
@@ -3568,8 +3572,7 @@ function showCallScreen(call, label) {
   elements.callName.textContent = element('call-return-name').textContent = view.title;
   setCallStatus(label);
   say(label);
-  elements.callAvatar.textContent = view.initials;
-  elements.callAvatar.style.setProperty('--avatar-color', safeColor(view.color));
+  showFace(elements.callAvatar, { ...view, online: false });
   elements.callScreen.classList.toggle('is-video', call.type === 'video');
   toggleCallScreen(true);
   const mic = element('toggle-microphone'), camera = element('toggle-camera');

@@ -19,11 +19,12 @@ To see it, see [README](./README.md#2-run): `npm run demo`, or `npm run demo:pho
 
 ## 2. Now
 
-The owner looked at the app on 2026-12-23 and gave four directions, which come before the rest of the [product plan](./docs/PRODUCT_PLAN.md). The brief that everyone works from is [GOALS.md](./PROJECT-SUPPORT/GOALS.md).
+The owner looked at the app on 2026-12-23 and gave these directions, which come before the rest of the [product plan](./docs/PRODUCT_PLAN.md). The brief that everyone works from is [GOALS.md](./PROJECT-SUPPORT/GOALS.md).
 
 | The owner's idea | What is being made of it | Who | Done when |
 |---|---|---|---|
-| Group chats are scattered: an agent belongs to its person and speaks from their account, marked; people keep their own faces; learn from the best | One writer is one face and one name, with **via muse** beside it when an agent wrote; one bar on top, one pill, one left edge; a photo of one's own | Design, with development for the photo | A first reader says of every message who wrote it, person or agent, and finds nothing twice |
+| It tastes of Feishu, as if at work; more like WeChat, light is enough | A new look and other words: friends instead of a work group, faces, white and green bubbles on a light page, one light card in place of an approval form, no ticks, no presence. A picture of it goes to the owner first | All: design the look, product the words and the demo's friends | Shown a screen for two seconds, people say "a chat with friends" |
+| Group chats are scattered: an agent belongs to its person and speaks from their account, marked; people keep their own faces; learn from the best | One writer is one face and one name, with **Sent by AI · muse** beside it when an agent wrote; one bar on top, one pill, one left edge; a photo of one's own | Design, with development for the photo | A first reader says of every message who wrote it, person or agent, and finds nothing twice |
 | **Hand off to dots** is everywhere: wake one of my agents at the message box, with a goal, and only then does it work | The offers under messages go. A quiet button at the box opens a goal, and a message can be brought along | Development | No agent is offered in the stream, and none starts without its person |
 | Settings are a jumble: order them from the person's view, by direction | Me; how my agent acts toward others; how I and my agent respond when another's comes to me; this device; privacy and account | Design | Someone finds each setting at the first try |
 | The four roles work, the coordinator sorts and assigns | This table | All | |
@@ -41,11 +42,12 @@ Decided on 2026-12-23:
 - **The owner tries Weyuna alone first,** before anyone is invited: on the page with made-up friends, where their own Claude can play the others, then on their own computer and phone with their own agent. The order of the steps above follows from that.
 - **Then friends the owner makes projects with,** as one circle for two weeks. What has to be ready before they come is at the end of [section 9 of the plan](./docs/PRODUCT_PLAN.md#9-when-a-step-is-done).
 
+- **Friends, not work** ("more like WeChat, light is enough"). So Contacts stays the second tab, as in WeChat, and what was agreed lives behind the chat's menu.
+
 Open:
 
 1. **May the server wake a closed phone** with an empty call through Google, Apple, Mozilla or Microsoft? Recommended: yes.
 2. **Voice mode** goes? Recommended: yes. The owner chose it on 10 December.
-3. **Agreed as a tab** in place of Contacts? Recommended: yes. The drawing was shown to the owner on 2026-12-23.
 
 The plan settles the other open points: calling off what was agreed, a reminder and **Add to calendar**, leaving a group. Their [drafts](./PROJECT-SUPPORT/DRAFTS/README.md) go in with the step they belong to.
 
