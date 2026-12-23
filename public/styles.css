@@ -487,7 +487,8 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 /* What I asked my own agent, and what it reminds me of: mine alone, so dashed as well. */
 .assist-request { display: flex; align-items: center; gap: 8px; margin: 12px var(--edge) 0; padding: 8px 14px; color: var(--text-soft); font-size: var(--type-note); border: 1px dashed var(--field-edge); border-radius: var(--radius-m); }
 .assist-request > svg { flex: none; width: 13px; height: 13px; }
-.assist-request > span:first-of-type { flex: none; }
+.assist-more { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding: 0; color: inherit; font: inherit; text-align: left; background: none; border: 0; }
+:is(.assist-request, .assist-more) > span:first-of-type { flex: none; }
 :is(.assist-question, .assist-target) { min-width: 0; padding: 0; overflow: hidden; color: var(--text); font-size: 14px; text-align: left; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; }
 .assist-request .icon-button { margin: -4px -8px -4px auto; }
 .assist-request .text-button { flex: none; }
@@ -540,6 +541,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .composer > [hidden] + textarea { margin-left: var(--in); }
 .primary-button:disabled { color: var(--text-faint); background: var(--fill); }
 /* To my agent alone: dashed, as everything is that only I see. */
+.composer:focus { outline: 0; } /* where the cursor goes when it leaves the field: nothing to see there, and nothing it does */
 .composer-wrap:has(> .is-private) { --below: 12px; }
 .composer.is-private { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 10px; margin: 0 var(--in); }
 .composer.is-private > #agent-button { grid-area: 1 / 2; justify-self: end; margin-right: -10px; }

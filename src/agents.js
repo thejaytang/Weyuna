@@ -53,6 +53,13 @@ export function dueOf({ due }) {
 // them, which can hold the name of whoever invited them.
 const seen = (s, m, a, view = messageView(s, m)) => ({ ...view,
   fromOwner: m.senderId === a.ownerUid && !m.system && (!m.forwardedFrom || m.forwardedFrom.senderId === a.ownerUid) });
+// A goal may go on from what was said between the two before, which an agent that keeps nothing no longer knows: it comes along,
+// oldest first. shortcut: the last 20 of it; tell more once a goal goes back and forth that often.
+function goalView(s, goal, a) {
+  const earlier = [];
+  for (let m = goal; earlier.length < 20 && (m = s.messages.find((v) => v.id === m.replyToId && v.privateTo));) if (!m.deleted) earlier.unshift(seen(s, m, a));
+  return { ...seen(s, goal, a), ...(earlier.length && { earlier }) };
+}
 const agentSees = (s, c, m, a) => (!m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid))) &&
   mayRead(s, c, m, a.uid);
 const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit');
@@ -383,14 +390,14 @@ export function delta(store, a, cursor) {
       const m = s.messages.find((v) => v.id === e.messageId);
       if (m.deleted && e.type !== 'message.deleted') continue;
       const current = delivery(store, c, m, a);
-      const event = { type: e.type, conversationId: c.id, message: seen(s, m, a),
+      const event = { type: e.type, conversationId: c.id, message: (m.assist ? goalView : seen)(s, m, a),
         delivery: e.type === 'message.created' && current === m.delivery?.[a.uid] ? current : 'context' };
       // The message its owner's request is about comes with it, as it reads now: nothing of one deleted since. And an answer to what
       // it asked for a goal comes with that goal: a client that keeps nothing would answer without its owner's words.
       const about = event.delivery === 'assist' && m.assist.targetId && s.messages.find((v) => v.id === m.assist.targetId && !v.deleted);
       if (about) event.request = seen(s, about, a);
       const goal = event.delivery === 'mentioned' && store.handOffsOf(a, c).find((g) => g.assist.kind === 'goal' && g.assist.with === m.senderId);
-      if (goal) event.goal = seen(s, goal, a);
+      if (goal) event.goal = goalView(s, goal, a);
       events.push(event);
     }
     // A talk can bring news from a chat that is not open to the agent: said here, or it reads the chat and is refused.
@@ -616,7 +623,7 @@ const standing = (s, view, a) => {
   const you = view.joined.includes(a.uid) ? 'joined' : 'invited', topic = view.topic && s.messages.find((m) => m.id === view.topic.id);
   // What its owner wants of the talk, in their words: for this agent alone, each time it reads the talk.
   const goal = s.messages.findLast((m) => m.assist?.negotiationId === view.id && m.assist.agentUid === a.uid && !m.deleted);
-  return { ...view, ...(topic ? { topic: seen(s, topic, a, view.topic) } : {}), ...(goal && { goal: seen(s, goal, a) }), you, maySpeak: you === 'joined' && view.status === 'open' };
+  return { ...view, ...(topic ? { topic: seen(s, topic, a, view.topic) } : {}), ...(goal && { goal: goalView(s, goal, a) }), you, maySpeak: you === 'joined' && view.status === 'open' };
 };
 
 // The talks an agent is in now and where it stands in each, named as the talk tools take them. An assistant keeps nothing
