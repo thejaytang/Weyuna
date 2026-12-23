@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { agentsWhoRead } from '../public/chat-view.js';
+import { agentsWhoRead, openQuestion } from '../public/chat-view.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -78,12 +78,21 @@ export function dueOf({ due }) {
 // them, which can hold the name of whoever invited them.
 const seen = (s, m, a, view = messageView(s, m)) => ({ ...view,
   fromOwner: m.senderId === a.ownerUid && !m.system && (!m.forwardedFrom || m.forwardedFrom.senderId === a.ownerUid) });
+// Whom an agent may ask about a goal: whoever wrote the message it is about, or those its owner asked in it. Null: nobody, it answers
+// its owner alone.
+export const askedOf = (assist) => assist?.asked ?? (assist?.with ? [assist.with] : null);
+// What was said in a chat, as everyone there reads it.
+const saidIn = (c) => (m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted;
+// The question an owner put to a group themselves, by its last line: who was asked, and who has yet to write. `people`: a goal keeps its own.
+export const questionOf = (s, c, id, owner, people = c.memberIds) => openQuestion(s.messages.filter(saidIn(c)), owner, people.filter((uid) => uid !== owner && c.memberIds.includes(uid)), { id });
+
 // A goal may go on from what was said between the two before, which an agent that keeps nothing no longer knows: it comes along,
 // oldest first. shortcut: the last 20 of it; tell more once a goal goes back and forth that often.
 function goalView(s, goal, a) {
   const earlier = [], was = goal.assist.replaces && s.conversations.find((c) => c.id === goal.conversationId).outcomes.find((o) => o.id === goal.assist.replaces);
   for (let m = goal; earlier.length < 20 && (m = s.messages.find((v) => v.id === m.replyToId && v.privateTo));) if (!m.deleted) earlier.unshift(seen(s, m, a));
-  return { ...seen(s, goal, a), ...(was && { refused: { text: was.text, ...(was.due && { due: was.due }), by: was.declinedBy } }), ...(earlier.length && { earlier }) };
+  const q = goal.assist.asked && questionOf(s, s.conversations.find((c) => c.id === goal.conversationId), goal.assist.targetId, goal.privateTo, goal.assist.asked);
+  return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), missing: q.missing }), ...(was && { refused: { text: was.text, ...(was.due && { due: was.due }), by: was.declinedBy } }), ...(earlier.length && { earlier }) };
 }
 const agentSees = (s, c, m, a) => (!m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid))) &&
   mayRead(s, c, m, a.uid);
@@ -98,6 +107,8 @@ function integer(value, min, max, field) {
 }
 
 export function upgrade(state) {
+  state.id ??= secret().slice(0, 8);
+  state.devices ??= [];
   // A state from an older version opens with every message; what it holds that nothing reads any more goes.
   for (const c of state.conversations) {
     // Channels were groups where nothing could be handed off. They are groups now, their first member's.
@@ -280,14 +291,16 @@ export function validateMentions(store, c, input) {
   return [...new Set(input)];
 }
 
-// What a person writes next after an agent asked them about their request (a hand-off: see Store.handToAgent) is the answer,
-// though most people do not press Reply: without this nobody would tell the agent.
+// What a person writes next after an agent asked them about its goal, or its owner did in the question the goal is about, is the
+// answer, though most people do not press Reply: without this nobody would tell the agent.
 function answersIt(store, c, m, a) {
   if (m.declines) return store.handOffsOf(a, c).some((r) => r.assist.replaces === m.declines);
-  if (!store.handOffsOf(a, c).some((r) => r.assist.with === m.senderId)) return false;
-  const all = store.state.messages, theirs = (id) => all.some((x) => x.id === id && x.senderId === m.senderId);
-  return all.slice(0, all.indexOf(m)).findLast((x) => x.conversationId === c.id && !x.privateTo && !x.negotiationId && !x.system && !x.call && !x.deleted &&
-    (x.senderId === m.senderId || (x.senderId === a.uid && (c.type === 'direct' || x.mentions?.includes(m.senderId) || theirs(x.replyToId)))))?.senderId === a.uid;
+  const goals = store.handOffsOf(a, c).filter((r) => askedOf(r.assist).includes(m.senderId)), all = store.state.messages;
+  if (!goals.length) return false;
+  const theirs = (id) => all.some((x) => x.id === id && x.senderId === m.senderId), question = (id) => goals.some((g) => g.assist.asked && g.assist.targetId === id);
+  const asks = (x) => question(x.id) || (x.senderId === a.uid && (c.type === 'direct' || x.mentions?.includes(m.senderId) || theirs(x.replyToId) || (question(x.replyToId) && !x.mentions.length)));
+  const said = saidIn(c), before = all.slice(0, all.indexOf(m)).findLast((x) => said(x) && (x.senderId === m.senderId || asks(x)));
+  return Boolean(before) && before.senderId !== m.senderId;
 }
 
 function delivery(store, c, m, a) {
@@ -444,7 +457,7 @@ export function delta(store, a, cursor) {
       // it asked for a goal comes with that goal: a client that keeps nothing would answer without its owner's words.
       const about = event.delivery === 'assist' && m.assist.targetId && s.messages.find((v) => v.id === m.assist.targetId && !v.deleted);
       if (about) event.request = seen(s, about, a);
-      const goal = event.delivery === 'mentioned' && store.handOffsOf(a, c).find((g) => g.assist.kind === 'goal' && (m.declines ? g.assist.replaces === m.declines : g.assist.with === m.senderId));
+      const goal = event.delivery === 'mentioned' && store.handOffsOf(a, c).find((g) => g.assist.kind === 'goal' && (m.declines ? g.assist.replaces === m.declines : askedOf(g.assist).includes(m.senderId)));
       if (goal) event.goal = goalView(s, goal, a);
       events.push(event);
     }
@@ -577,7 +590,7 @@ export async function moveInbox(store, a, { again, done }) {
 // taken away since), or, for a request handed to it, it waits for the person or for its owner.
 export function dealtWith(s, m, a) {
   const under = (id) => s.messages.filter((x) => x.senderId === a.uid && x.replyToId === id);
-  if (!m.assist?.with) return under(m.id).length > 0;
+  if (!askedOf(m.assist)) return under(m.id).length > 0;
   const c = s.conversations.find((v) => v.id === m.conversationId), topic = s.messages.find((x) => x.id === m.assist.targetId);
   return !topic || waitsForAnswer(s, c, topic, a) || under(topic.id).some((x) => x.held && !x.deleted);
 }
@@ -599,7 +612,7 @@ function needs(store, a) {
     const asks = m.delivery?.[a.uid];
     if (!['mentioned', 'assist', 'delegation_candidate'].includes(asks) || m.deleted || Date.parse(m.createdAt) < Date.now() - 7 * DAY) return false;
     const c = chatOf(m.conversationId);
-    return isNew(m.id, m.assist?.with && m.assist.targetId) && accessible(c, a) && delivery(store, c, m, a) === asks && !dealtWith(s, m, a);
+    return isNew(m.id, askedOf(m.assist) && m.assist.targetId) && accessible(c, a) && delivery(store, c, m, a) === asks && !dealtWith(s, m, a);
   });
   const talks = liveTalks(s, a).filter((v) => v.maySpeak && v.waitingFor === a.uid && isNew(v.negotiationId));
   return [
@@ -791,27 +804,28 @@ export function sensitive(text) {
   return null;
 }
 
-// The open request in which its owner gave this agent a message, to settle with whoever wrote it.
-export const handedOn = (s, topic, a) => s.messages.find((m) => m.assist?.with && !m.assist.ended && m.assist.targetId === topic.id && m.assist.agentUid === a.uid);
+// The open request in which its owner gave this agent a message, to settle with those it asks.
+export const handedOn = (s, topic, a) => s.messages.find((m) => askedOf(m.assist) && !m.assist.ended && m.assist.targetId === topic.id && m.assist.agentUid === a.uid);
 
 // Whether an agent wrote this for its owner: on a goal of theirs, or unasked, since they let it start things. What it answered
 // to someone who asked it, or its absent owner, says nothing of what its owner wants.
 export function onOwnersWord(s, m, a) {
   const asked = s.messages.find((v) => v.id === m.replyToId);
   return !['mentioned', 'delegation_candidate'].includes(asked?.delivery?.[a.uid]) || asked.senderId === a.ownerUid ||
-    s.messages.some((v) => v.assist?.with === asked.senderId && v.assist.agentUid === a.uid && (v.assist.targetId === asked.id || !v.assist.ended));
+    s.messages.some((v) => askedOf(v.assist)?.includes(asked.senderId) && v.assist.agentUid === a.uid && (v.assist.targetId === asked.id || !v.assist.ended));
 }
 
-// A request handed to an agent with a person: the agent asks, then waits. It says nothing more on that message until the
-// person has written in the chat. Counted from the first time the message was handed off, so stopping and handing it off
-// again gets no second question in; but afresh once the agent gave it back, as it told the person why, and once its owner wants
-// the result otherwise. A call they made or a line the chat keeps about them is stored as theirs, but is no answer.
+// A request handed to an agent with a person: the agent asks, then waits. It says nothing more on that message until one of those
+// it asked has written in the chat. Counted from the first time the message was handed off, so stopping and handing it off
+// again gets no second question in; but afresh once the agent gave it back, as it told the person why, once its owner has it ask
+// again after its time passed without an answer, and once they want the result otherwise. A call they made or a line the chat
+// keeps about them is stored as theirs, but is no answer.
 function waitsForAnswer(s, c, topic, a) {
-  const handed = s.messages.filter((m) => m.assist?.with && m.assist.targetId === topic.id && m.assist.agentUid === a.uid);
-  const since = s.messages.indexOf(handed[Math.max(0, handed.findLastIndex((m, i) => m.assist.replaces || handed[i - 1]?.assist.ended === 'unsettled'))]);
+  const handed = s.messages.filter((m) => askedOf(m.assist) && m.assist.targetId === topic.id && m.assist.agentUid === a.uid), people = askedOf(handed.at(-1)?.assist);
+  const since = s.messages.indexOf(handed[Math.max(0, handed.findLastIndex((m, i) => m.assist.replaces || ['unsettled', 'expired'].includes(handed[i - 1]?.assist.ended)))]);
   const shared = s.messages.slice(since + 1).filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call);
   const asked = shared.findLastIndex((m) => m.senderId === a.uid && m.replyToId === topic.id);
-  return asked >= 0 && !shared.slice(asked + 1).some((m) => m.senderId === topic.senderId);
+  return asked >= 0 && !shared.slice(asked + 1).some((m) => people.includes(m.senderId));
 }
 
 // Whoever asked said they would rather have the person. This agent then says nothing more under their request, whatever else

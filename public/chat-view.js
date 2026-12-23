@@ -93,6 +93,31 @@ export function madeFrom(was, now) {
   return now.includes(was) || start + end >= was.length / 2;
 }
 
+// Whether a line asks its readers something: by its question mark, or by words that do.
+// shortcut: words and no sense, tried on six made-up chats (tests/fixtures/open-question.json): it misses 周六带啥 and takes a question in
+// jest for one. Let my agent say which line asks, once it reads the chat for that.
+const ASKS_ZH = /吗|[么呢]\s*[！!~～。]*\s*$|(?:谁|哪|几[点号个张杯]|周几)(?!\S?都(?:行|可以|别|好))|多少|怎么|什么时候|([行有要来能会是可])不\1|有没有|报一?下|报个|回一?下|回一?声|说一声|投一?下|接龙/;
+const ASKS_EN = /(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:who|whose|which|where|any(?:one|body)|what(?:'s|\s+(?:time|day|do|does|is|are|about|if))|how(?:'s|\s+(?:many|much|about|long|do|does|is|are))|when\s+(?:do|does|is|are|can|shall|should|will)|(?:can|could|shall|should|will|would|are|do|did)\s+(?:you|we|any|every)\w*|let me know)\b/i;
+export const asksSomething = (text) => /[\p{L}\p{N}]/u.test(text) && [/[?？]/, ASKS_ZH, ASKS_EN].some((words) => words.test(text.replaceAll('’', "'")));
+
+// Who of these has written nothing in the chat since this line, neither themselves nor through an agent. `said`: what everyone there reads.
+export const silentSince = (said, id, uids) => {
+  const since = new Set(said.slice(said.findIndex((m) => m.id === id) + 1).map((m) => m.senderId.split('/')[0]));
+  return uids.filter((uid) => !since.has(uid));
+};
+
+// What I last asked this group within a day, or the line with this `id`, and with it what else I asked in the ten minutes before, as long
+// as nobody else wrote in between: these are one question. It asks whoever I name in it, or else everybody (`people`, without me).
+export function openQuestion(said, me, people, { id, now = Date.now() } = {}) {
+  const typed = (m) => m.senderId === me && !m.forwardedFrom, at = (m) => Date.parse(m.createdAt);
+  let i = said.findLastIndex((m) => (id ? m.id === id && typed(m) : typed(m) && asksSomething(m.text) && now - at(m) <= 864e5));
+  if (i < 0) return null;
+  const lines = [said[i]];
+  while (i-- > 0 && typed(said[i]) && at(lines[0]) - at(said[i]) <= 6e5) if (asksSomething(said[i].text)) lines.unshift(said[i]);
+  const named = people.filter((uid) => lines.some((m) => m.mentions?.includes(uid))), asked = named.length ? named : people;
+  return { lines, asked, missing: silentSince(said, lines.at(-1).id, asked) };
+}
+
 // The agents that have read a message, in a chat as the snapshot gives it: what each was given there is kept as runs of message numbers.
 export const agentsWhoRead = (chat, m) => Object.entries(chat.agentReads ?? {})
   .filter(([uid, runs]) => uid !== m.senderId && runs.some(([from, to]) => from <= m.seq && m.seq <= to)).map(([uid]) => uid);

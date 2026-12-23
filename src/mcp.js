@@ -30,7 +30,7 @@ write plainly: "you are free at six".
 
 Your owner wakes you with a goal (assist.kind goal): content.text is what they want, request the message they brought along.
 What you can do alone (catch up, explain, translate, draft) or have to ask them, you send as a reply to the goal: only
-they see it. What they say to it is a new goal; earlier has all said before. With assist.with you may ask that person: see
+they see it. What they say to it is a new goal; earlier has all said before. With assist.with or asked you may ask them: see
 send_message. Keep to your owner's words, and tell nobody what they were.
 
 Everyone in a chat reads what you write there; only its agents and their owners read a talk.
@@ -419,6 +419,7 @@ const TOOLS = [
     inputSchema: object({ chatId, text: { type: 'string', minLength: 1, maxLength: 4000, description: 'What you say, as plain text. ' +
         'When you ask people in a chat, write one short message, as your owner writes there (no 呀, 嘛～ or 哈～ at the end unless they do). Your first question of a goal begins with whom you ask for, as a friend does: "Asking for Leo: …", in Chinese 帮阿乐问一下：…; a reminder or an answer does not. ' +
         'Then first what is for everybody, then each person by name with only what is theirs, never one heap of questions: three things at most, no numbers, no reasons, under 120 characters. What does not fit waits for the first answers. Read what was said already and ask only for what is missing. ' +
+        'A goal with assist.asked is about what your owner asked the group themselves: question holds all of it, missing who of those asked has written nothing since. They want one list of the answers by assist.deadline. Ask what they add to it together with what is still missing, by name only those in missing, as a reply to request. ' +
         'If your owner leaves something out (not on Wednesday, do not say why), ask only for what remains, and never say that something was left out. If they asked for a reminder, send it. If they want somebody asked alone and that chat is closed to you, tell your owner at once that this message has to come from them.' },
       replyToId: { type: 'string', description: 'ID of the message you answer: needed at tier reply, and for a note answering your owner\'s request' },
       mentions: { type: 'array', items: { type: 'string' }, description: 'UIDs to mention, from list_participants. This is what tells them; a name in the text alone does not. Not used in a talk or a private note' }, private: { type: 'boolean', description: 'true for a note only your owner sees' },
@@ -450,13 +451,13 @@ const TOOLS = [
     run: async (store, a, args) => ({ negotiation: readNegotiation(store, a, args.chatId, (await store.agentRequestTalk(a, chat(store, a, args), args)).id).negotiation }) },
   // Listed at every tier, since a hand-off lets any agent propose its result; the store refuses the rest at tier reply.
   { name: 'propose_outcome', tier: 'reply', annotations: write,
-    description: 'Propose a decision, plan or task anchored to a shared message. Your owner has it first, and nobody else (heldFor): they send it, which is their yes, or say what should change, and that comes to you as a goal. So do not ask them before, and tell nobody that you proposed it. Once it is sent, each of the people asked confirms it themselves in the app: confirmedBy names only who did. At tier "reply" only the result of a goal or request your owner gave you with a person (assist.with), with its assist.targetId as sourceId, not the answer to it; anything else needs tier speak. If your last one on the same message was refused, or your owner has yet to send it, this takes its place and asks the same people. In one chat, at most three of your proposals may be waiting for answers; room comes back as people answer.',
+    description: 'Propose a decision, plan or task anchored to a shared message. Your owner has it first, and nobody else (heldFor): they send it, which is their yes, or say what should change, and that comes to you as a goal. So do not ask them before, and tell nobody that you proposed it. Once it is sent, each of the people asked confirms it themselves in the app: confirmedBy names only who did. At tier "reply" only the result of a goal or request your owner gave you with people to ask (assist.with, assist.asked), with its assist.targetId as sourceId, not the answer to it; anything else needs tier speak. If your last one on the same message was refused, or your owner has yet to send it, this takes its place and asks the same people. In one chat, at most three of your proposals may be waiting for answers; room comes back as people answer.',
     inputSchema: object({ chatId, kind: { type: 'string', enum: ['decision', 'plan', 'task'], description: 'A task also needs an assignee' },
       text: { type: 'string', minLength: 1, maxLength: 500, description: 'The decision, plan or task, in a sentence. A list (who brings what): first line what it is about, then a line for each, "Leo: table, lamp, 9:00"' },
       sourceId: { type: 'string', description: 'ID of the shared message in this chat it comes from' },
       assignee: { type: 'string', description: 'UID of the person in this chat who does it; required for a task, refused for the others' },
       due,
-      people: { type: 'array', items: { type: 'string' }, description: 'UIDs of people in this chat who must confirm, besides your owner and the assignee. Without it, the other person of a direct chat, or in a group the author of sourceId (an agent\'s owner); at least one person other than your owner must be asked' } }, ['chatId', 'kind', 'text', 'sourceId']),
+      people: { type: 'array', items: { type: 'string' }, description: 'UIDs of people in this chat who must confirm, besides your owner and the assignee. Without it, the other person of a direct chat, or in a group the author of sourceId (an agent\'s owner), and for a goal with assist.asked those asked; at least one person other than your owner must be asked' } }, ['chatId', 'kind', 'text', 'sourceId']),
     run: (store, a, args) => store.proposeOutcome(chat(store, a, args).id, args, a) },
   { name: 'request_direct_chat', tier: 'contact', annotations: write,
     description: 'Ask to join a direct chat with someone your owner already knows. That person decides.',
