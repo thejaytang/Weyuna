@@ -197,8 +197,27 @@ const TOLD = {
   find: { a2: both('Right by the metro exit, with a big tree in front. You told Ava.', '地铁口出来右转，门口有棵大树。是你告诉小雅的。') },
   explain: { s7: both('Sora is joking: whatever is left over, Leo has to buy.', '苏苏在开玩笑：蜡烛卖剩下的，都归阿乐买。') },
 };
-// What a friend writes back, in turn, to something no scene knows; and to an agent that asks.
-const CHAT = [both('haha', '哈哈哈'), both('ok!', '好呀'), both('really?', '真的吗'), both('sure', '行'), both('out right now, talk later', '在外面 晚点说')];
+// What a friend writes back, in turn, to something no scene knows and that asks nothing: by its words, the first that fits, or whatever fits
+// most things. A laugh answers a laugh and nothing else.
+const PICTURE = [both('oh nice', '好看！'), both('where is that', '这是哪')];
+const REMARKS = [
+  [/^(哈|嘿嘿|笑死|ha(ha)+|lol|lmao|[😂🤣😆😹]+$)/iu, [both('haha', '哈哈哈'), '😂']],
+  [/^[\p{Extended_Pictographic}\u{fe0f}\s]*[😭😢😞😡😩]|唉|烦死|难过|\b(ugh|so sad)\b/iu, [both('what happened', '怎么啦'), both('oh no', '啊 怎么了')]],
+  [/^[\p{Extended_Pictographic}\u{fe0f}\s]+$/u, ['😄', '👀']],
+  [/^早(安|上好|啊|呀)?[~～!！]*$|^(good )?morning\b/i, [both('morning', '早'), both('morning ☀️', '早呀')]],
+  [/晚安|先?睡(了|啦|觉去)|\b(good ?night|off to bed|going to bed)\b|^night\b/i, [both('night', '晚安'), both('sleep well', '早点睡')]],
+  [/迟到|堵(车|住)|晚(点|一点|会儿|几分钟)到|来晚|(running|be|bit) late\b/i, [both('no rush', '不急'), both('no worries, see you there', '没事 慢慢来')]],
+  [/累|好困|\b(tired|exhausted|sleepy)\b/i, [both('get some rest', '早点歇着'), both('same here', '我也是')]],
+  [/谢|\bthank|\bthx\b/i, [both('any time', '客气啥'), '😄']],
+  [/^(好(的|啊|呀|嘞|滴)?|行|可以|收到|嗯+|知道了|没问题|ok(ay)?|sure|got it|cool)[~～!！.。]*$/i, ['👌', both('cool', '嗯嗯')]],
+  [/我(来|去|再|也|可以|能|负责)?(带|拿|买)|\b(i'll|i will|i can|let me) (bring|buy|get|take)\b/i, [both('great, thanks', '好嘞'), both("then I'll bring less", '那我少拿点')]],
+  [/我(来|去|做|订|借|搬|开车|负责)|\b(i'll|i will|i can|let me)\b/i, [both('great', '好嘞'), both('you are the best', '辛苦啦')]],
+];
+const CHAT = [both('ok!', '好呀'), both('really?', '真的吗'), both('sure', '行'), both('out right now, talk later', '在外面 晚点说')];
+const saysBack = ({ text, attachments }, turn) => {
+  const lines = !text && attachments?.some((v) => v.type.startsWith('image/')) ? PICTURE : REMARKS.find(([words]) => words.test(text.trim().replaceAll('’', "'")))?.[1] ?? CHAT;
+  return lines[turn % lines.length];
+};
 const SURE = both('sure!', '行呀'), FRIDAY = both('Friday morning works', '周五上午可以'), DECIDE = both('up to you, fine with me', '你定 我都行');
 // The goal the message box suggests, a time that suits everybody: the agent asks them all, each says when they can, and what suits all goes up.
 const TIME = /约.{0,12}时间|约一下|(哪天|周几|什么时候).{0,4}(有空|方便|可以|行)|\bfind (a|some) (time|day)\b|\bwhen\b.{0,30}\b(free|suits?|works?)\b/i, WHEN = /哪天|周几|什么时候|\b(which|what) day\b|\bwhen\b/i;
@@ -225,6 +244,8 @@ const BRING = {
 const HOURS = { '7:00': both('seven', '七点到'), '9:00': both('nine', '九点到'), '9:30': both('half past nine', '九点半到'), '18:30': both('half past six', '六点半到'), '19:00': both('seven', '七点到') };
 const AGREE = { leo: both('fine with me', '可以'), sora: both('sure!', '行呀'), ava: both('no objections', '没意见'), noah: both('ok', '好') };
 const QUESTIONS = [
+  [/^(有人)?在(吗|么|不|嘛|不在)[?？]?$|^有人吗|^(hey,? |hi,? )?(anyone|anybody|are you|you) (there|here|around)\b/i, { leo: both('here', '在'), sora: both("here! what's up", '在呢 怎么啦'), ava: both('yes?', '在的'), noah: both('here', '在'), nina: both('always 😏', '一直在😏') }],
+  [/到(家)?了(吗|没|么)|到哪(儿|里)?了|\b(there yet|home yet|where are you)\b/i, { leo: both('nearly there', '快到了'), sora: both('just left, sorry 😂', '刚出门 等我一下😂'), ava: both('on my way', '在路上'), noah: both('there', '到了'), nina: both('two minutes!', '两分钟！') }],
   [BRINGS, (c, uid) => BRING[c.id]?.[uid]?.[0]],
   [/几点|什么时候(到|出发|集合|碰头|见面|走)|what time|\bwhen (do|does|shall|should|will|are) \w+ (meet|leave|arrive|start|get|be there|going)/i, (c, uid) => HOURS[BRING[c.id]?.[uid]?.[1].match(/\d+:\d+/)?.[0] ?? '19:00']],
   [WHEN, (c, uid) => (c.type === 'direct' ? FRIDAY : FREE[uid])],
@@ -306,7 +327,7 @@ export function simulate(store) {
     mine.add(key);
     later(seconds, async () => {
       try {
-        if (free()) await as(uid, () => store.sendMessage(c.id, { text: voice(s, uid, m.text).say(text ?? CHAT[turns++ % CHAT.length]), clientMessageId: `demo:${m.id}`, ...(replyToId && { replyToId }) }));
+        if (free()) await as(uid, () => store.sendMessage(c.id, { text: voice(s, uid, m.text).say(text ?? saysBack(m, turns++)), clientMessageId: `demo:${m.id}`, ...(replyToId && { replyToId }) }));
       } finally { mine.delete(key); }
     });
   };
@@ -545,7 +566,7 @@ const STARTS = 'demo:day:', ASKS = 'demo:all:';
 const scriptWrote = (m) => !!m.clientMessageId?.startsWith('demo:');
 export const isZh = (text) => /[㐀-鿿]/.test(text ?? '');
 const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
-const asks = (text) => asksSomething(text) || QUESTIONS[0][0].test(text);
+const asks = (text) => asksSomething(text) || BRINGS.test(text);
 const findsTime = (text) => TIME.test(text) && !daysIn(text, 0).length;
 const first = (s, uid) => firstName(actor(s, ownerOf(s, uid)).displayName);
 const wordsOf = (s, m) => withNames(m.text, m.mentions, (uid) => actor(s, uid).displayName);
@@ -583,7 +604,8 @@ function dayTyped(s, c, m) {
   if (before) return { says: 'other', word: before, at: `${Math.min(Number(h) + 1, 22)}:${min}` };
   const parts = m.text.split(/[，,。；;！!？?\n]+|\.\s|\bbut\b|(?<=[㐀-鿿]) +(?=[㐀-鿿])/).filter((v) => v?.trim()), named = parts.filter((v) => dayWord(v) && !WEEKEND.test(v));
   // Elsewhere in the chat only what is short, or says that it suits her: "周五我请大家喝奶茶" is no answer.
-  const good = named.filter((v) => !NO.test(v) && (here || v.length < (isZh(v) ? 9 : 30) || /可以|有空|方便|\b(works?|free|suits?)\b/i.test(v)));
+  // Nor what only has today or tomorrow in it: "今天好冷".
+  const good = named.filter((v) => !NO.test(v) && (!/今|明|to(day|night|morrow)/i.test(dayWord(v)) || HOUR_NAMED.test(v) || /可以|有空|方便|行|\b(works?|free|suits?|fine|ok)\b/i.test(v)) && (here || v.length < (isZh(v) ? 9 : 30) || /可以|有空|方便|\b(works?|free|suits?)\b/i.test(v)));
   const at = (v) => { const rest = parts.slice(parts.indexOf(v)), next = rest.findIndex((w, i) => i && dayWord(w)); return hourIn(rest.slice(0, next < 0 ? undefined : next).join(' ')); };
   const wednesday = good.find((v) => /[周期拜]三|\bwed/i.test(v)), tuesday = good.find((v) => /[周期拜]二|\btue/i.test(v));
   if (was && !good.length && here && HOUR_NAMED.test(m.text)) return { says: 'other', word: was.text.split(' ')[0], at: hourIn(m.text) }; // the same day at another hour
