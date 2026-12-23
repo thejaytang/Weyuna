@@ -246,8 +246,9 @@ export function simulate(store) {
   const turn = (c, n) => {
     const s = store.state;
     if (n.status !== 'open' || ownersOf(s, n.parties).some(off)) return null;
-    const said = s.messages.filter((m) => m.negotiationId === n.id && !m.deleted && (m.held || !m.privateTo)), spoke = (uid) => said.some((m) => m.senderId === uid);
-    if (said.some((m) => m.held)) return null;
+    const all = s.messages.filter((m) => m.negotiationId === n.id && !m.deleted && (m.held || !m.privateTo));
+    if (all.some((m) => m.held)) return null;
+    const said = all.slice(all.length - n.turns), spoke = (uid) => said.some((m) => m.senderId === uid); // since it opened, or opened again
     const script = scriptOf(s, c, n), last = n.parties.every(spoke) && scripted(script.ends);
     if (last) return { a: last, conclude: { kind: 'plan', summary: script.result(said) } };
     const a = scripted(turnIn(s, n));
@@ -265,7 +266,7 @@ export function simulate(store) {
       if (turn(c, n)) later(2, () => {
         const next = turn(c, n);
         if (next) return next.conclude ? concludeNegotiation(store, next.a, c.id, n.id, next.conclude)
-          : agentSend(store, next.a, c, { negotiationId: n.id, text: next.text, clientMessageId: `demo:${n.id}:${n.turns}` });
+          : agentSend(store, next.a, c, { negotiationId: n.id, text: next.text, clientMessageId: `demo:${n.id}:${n.deadline}:${n.turns}` }); // the deadline is another one once the talk opened again
       }, n.id);
     }
   };
@@ -324,7 +325,7 @@ function matter(s, c, goal) {
 function scriptOf(s, c, n) {
   const topic = s.messages.find((m) => m.id === n.topicId), scene = n.topicId === 's8', again = scene && results(c, 's8').length;
   const starter = n.parties.find((uid) => ownerOf(s, uid) === n.startedBy), ends = scene ? topic.senderId : starter;
-  const words = s.messages.find((m) => m.assist?.negotiationId === n.id && m.privateTo === n.startedBy)?.text, own = words && !(scene && isText(words, STALL.goal));
+  const words = s.messages.findLast((m) => m.assist?.negotiationId === n.id && m.privateTo === n.startedBy)?.text, own = words && !(scene && isText(words, STALL.goal));
   const about = topic ? wordsOf(s, topic) : n.subject ?? '', L = voice(s, n.startedBy, about);
   return {
     ends,

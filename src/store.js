@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, dueOf, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, tokenEnded, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, dueOf, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, tokenEnded, turnIn, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -463,8 +463,9 @@ export class Store {
       uid: n.absent.find((v) => ownerOf(this.state, v) === uid), settled: !!outcomes?.some((o) => o.negotiationId === n.id && o.agreedAt) })); // and stays so: what became of it later is not theirs to know
     // The two lists are always there, empty or not: a list that appeared with a chat's first talk, or with its result, would
     // tell someone outside the talk that it began.
-    // heldFor: the owners an open talk waits for, while something their agent wrote is held for their approval.
-    const waits = (n) => { const heldFor = awaited(this.state, n); return heldFor.length ? { ...n, heldFor } : n; };
+    // For an open talk, `turn`: whose turn it is (turnIn), and heldFor: the owners it waits for, while something their agent wrote is
+    // held for their approval.
+    const waits = (n) => { const heldFor = awaited(this.state, n); return n.status !== 'open' ? n : { ...n, turn: turnIn(this.state, n), ...(heldFor.length && { heldFor }) }; };
     // `may`: what I can do about a result, and `goesTo`: the agent that takes what I want otherwise. One that another took the place of is gone.
     const results = outcomesFor(this.state, c, uid).filter((o, _, all) => !all.some((v) => v.replaces === o.id))
       .map((o) => { const may = mayDo(this.state, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); return { ...o, may, ...(a && { goesTo: a.uid }) }; });
@@ -1051,7 +1052,7 @@ export class Store {
       ...(n ? { negotiationId: n.id } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) }) }, text, goal?.id));
     if (n) change('negotiation.changed', () => {
       for (const key of ['endedAt', 'concludedBy', 'outcomeId']) delete n[key];
-      Object.assign(n, { status: 'open', startedBy: me, askedBy: me, parties: n.parties.filter((uid) => o.required.includes(ownerOf(s, uid))), turns: 0, summary: '', confirmedBy: [], deadline });
+      Object.assign(n, { status: 'open', startedBy: me, askedBy: me, parties: n.parties.filter((uid) => o.required.includes(ownerOf(s, uid))), turns: 0, first: a.uid, summary: '', confirmedBy: [], deadline });
       return { ...n, conversationId: c.id };
     });
   }

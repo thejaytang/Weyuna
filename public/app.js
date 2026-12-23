@@ -1014,7 +1014,7 @@ function openChange(id) {
   openDialog(`<h2>${t(wishFor(o).asks)}</h2>
     <form id="change-form" data-outcome="${escapeHtml(id)}">
       <p class="change-of">${escapeHtml(o.text)}</p>
-      <textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${t(wishFor(o).asks)}" aria-describedby="change-note"></textarea>
+      <textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${t(wishFor(o).asks)}" aria-describedby="change-note">${escapeHtml(messageById(o.sourceId)?.demoGoal ?? '')}</textarea>
       <p class="dialog-subtitle" id="change-note">${escapeHtml(o.goesTo ? t('Nobody has seen this yet. Once you send it, {names} are asked again.', { names: others })
         : t('Nobody has seen this yet. Once you send it, this no longer stands, and you settle it in the chat.'))}</p>
       <div class="change-end"><button class="secondary-button" type="button" data-outcome-action="leave" data-outcome-id="${escapeHtml(id)}">${t('Leave me out this time')}</button><button class="primary-button" type="submit">${t('Send')}</button></div>
@@ -1328,8 +1328,6 @@ function renderNegotiation(c, n) {
   // Only those whose owner approved have joined (talks from before requests carry no approvals); the rest are invited.
   const joined = n.approvedBy ? n.parties.filter((uid) => n.approvedBy.includes(ownerOf(uid))) : n.parties;
   const invited = n.parties.filter((uid) => !joined.includes(uid)), missing = invited.map(ownerOf);
-  // Turns go round the agents that joined, in order, starting after the first.
-  const last = exchange.filter((m) => !m.deleted).at(-1)?.senderId, turn = joined[(joined.indexOf(last ?? joined[0]) + 1) % joined.length];
   // A requested talk starts once two owners approve, one of them whoever asked for it: when enough automatic times come, or
   // sooner when someone says so. Until whoever asked approves, it waits for them.
   const asker = missing.includes(n.startedBy) && n.startedBy, others = missing.filter((o) => o !== asker);
@@ -1344,7 +1342,6 @@ function renderNegotiation(c, n) {
   // when it comes back to them. Once everyone who joined has spoken and someone is still invited, it waits for them, not a turn.
   const starter = n.startedBy === me, declined = starter ? [n.declinedBy && t('Declined by {name}', { name: personName(n.declinedBy) }),
     n.stoppedBy && t('{name} left', { name: personName(n.stoppedBy) })].filter(Boolean).join(' · ') : '';
-  const toJoin = invited.length && joined.every((uid) => exchange.some((m) => m.senderId === uid));
   const soon = starter && endsSoon(n);
   // Whoever a timer joins is told that doing nothing is a yes; whoever must answer by hand is named beside the time.
   const mineJoins = startsAt && missing.includes(me) && n.approveAt?.[me] <= startsAt, byHand = waitFor.filter((o) => !n.approveAt?.[o]);
@@ -1355,7 +1352,7 @@ function renderNegotiation(c, n) {
     : n.status === 'declined' ? (n.declinedBy === me ? t('Declined by you') : t('Declined by {name}', { name: personName(n.declinedBy) }))
     // While something an agent wrote waits for its owner's approval, the talk waits for that person, not for an agent's turn.
     : n.status === 'open' ? [n.heldFor?.includes(me) ? t('Waiting for your approval') : n.heldFor ? t('Waiting for {name}', { name: andNames(n.heldFor.map(personName)) })
-        : !toJoin && [t('Waiting for {name}', { name: agentLabel(turn) }), gone(turn) && t('not connected')].filter(Boolean).join(' · '),
+        : n.turn && [t('Waiting for {name}', { name: agentLabel(n.turn) }), gone(n.turn) && t('not connected')].filter(Boolean).join(' · '),
       invited.length && t('{names} not joined yet', { names: andNames(invited.map(agentLabel)) }), declined, soon && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
     : unsettled(n) ? [t('Not settled'), invited.length && !n.absent && t('{names} did not join', { names: andNames(invited.map(agentLabel)) })].filter(Boolean).join(' · ') // the request's own buttons and the starter's private note say it is back
     : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: personName(n.stoppedBy) }))
@@ -1405,9 +1402,9 @@ const PAUSE = 5 * 6e4;
 // The cards of a chat by their time: each where its matter began, and at the end once it waits for a yes or is over.
 function cardsIn(c) {
   const results = c.outcomes.map((o) => ({ id: o.id, at: movedAt(o), by: o.proposedBy, draw: (first) => renderOutcome(c, o, first) }));
-  // Handed off again after it came to nothing, a talk has one card, the last.
+  // Handed off again after it came to nothing, a talk has one card, the last. One that goes on because someone wants its result otherwise stands under that.
   const talks = c.negotiations.filter((n) => !c.outcomes.some((o) => o.id === n.outcomeId) && (!n.topicId || n === c.negotiations.findLast((v) => v.topicId === n.topicId)))
-    .map((n) => ({ id: n.id, at: n.at, draw: () => renderNegotiation(c, n) }));
+    .map((n) => ({ id: n.id, at: c.outcomes.find((o) => o.negotiationId === n.id)?.endedAt ?? n.at, draw: () => renderNegotiation(c, n) }));
   // A talk that went on without me: I have no card for it, only that it was settled.
   const missed = (c.missed ?? []).filter((v) => v.settled).map((v) => ({ id: `missed ${v.at}`, at: v.at, draw: () => renderMissed(v) }));
   return [...results, ...talks, ...missed].sort((a, b) => a.at.localeCompare(b.at));
@@ -1433,7 +1430,7 @@ function flowMarkup(conversation, all, from, to = all.length) {
   const card = (v) => put(v.at, (previous) => v.draw(previous?.senderId !== v.by), v.by && { senderId: v.by });
   for (const message of all.slice(from, to)) {
     if (message.negotiationId && !isAside(conversation, message)) continue;
-    while (cards[0]?.at < message.createdAt) card(cards.shift());
+    while (cards[0]?.at <= message.createdAt) card(cards.shift()); // of the same moment, the card first: my words say what I want instead of it
     // Where the new ones begin is said only when they fill more than the screen, so that I stand at it (see showNew).
     if (message.id === app.newFrom) {
       output.push(`<p class="moment${app.newShown ? '' : ' sr-only'}" id="new-line">${t('New messages from here')}</p>`);
@@ -2119,12 +2116,12 @@ function connectEvents() {
       if (!element('mention-picker').hidden) renderMentionPicker();
       takeDraft(draftBefore);
       followMessages();
-      // A new message brings the chat to its end for whoever is at it, or wrote it. Whoever reads further up stays there, and
+      // Whoever is at the end stays there, also when a card grows or comes; a new message brings whoever is near it, or wrote it. Whoever reads further up stays there, and
       // the button that leads to the latest message says how many arrived (agents' turns fold into a card, and
       // what I hand to my agent or a call asks of it is drawn nowhere, so they do not count).
       const fresh = newCount > oldCount ? conversationMessages(app.activeConversationId).slice(oldCount)
         .filter((m) => !m.negotiationId && !(m.assist && !ASSIST_ASKED[m.assist.kind]) && m.id !== fromAgent()?.id) : [];
-      const follow = newCount > oldCount && (nearBottom || fresh.some((m) => m.senderId === app.data.currentUserId));
+      const follow = app.atEnd || (newCount > oldCount && (nearBottom || fresh.some((m) => m.senderId === app.data.currentUserId)));
       // What was written while the connection was gone comes at once: a line stands where it begins, as when I come back to a chat.
       const missed = cameBack && newCount > oldCount && watching() && chatOnScreen(app.activeConversationId) && activeConversation().unread;
       if (missed) noticeNew(activeConversation());

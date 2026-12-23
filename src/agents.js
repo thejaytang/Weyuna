@@ -616,11 +616,11 @@ export function participants(store, c, params) {
 // UID while something their agent wrote waits for their approval; otherwise the agent whose turn it is.
 export function turnIn(s, n) {
   if (n.status !== 'open') return null;
-  const speakers = joined(s, n), turns = s.messages.filter((m) => m.negotiationId === n.id && !m.privateTo), last = turns.findLast((m) => !m.deleted);
+  const speakers = joined(s, n), turns = s.messages.filter((m) => m.negotiationId === n.id && !m.privateTo), last = turns.findLast((m) => !m.deleted)?.senderId;
   const toJoin = speakers.length < n.parties.length && speakers.every((uid) => turns.some((m) => m.senderId === uid));
-  // An agent whose owner wants the result otherwise has their words since, and goes first.
-  const told = s.messages.findLast((m) => m.assist?.negotiationId === n.id && !m.deleted), first = s.messages.indexOf(told) > s.messages.indexOf(last) && speakers.find((uid) => uid === told.assist.agentUid);
-  return awaited(s, n)[0] ?? (toJoin ? null : first || speakers[(speakers.indexOf(last?.senderId ?? speakers[0]) + 1) % speakers.length]);
+  // Open again because someone wants its result otherwise: their agent begins.
+  const begins = !n.turns && speakers.includes(n.first) && n.first;
+  return awaited(s, n)[0] ?? (toJoin ? null : begins || speakers[(speakers.indexOf(last ?? speakers[0]) + 1) % speakers.length]);
 }
 
 function negotiationView(s, n) {
