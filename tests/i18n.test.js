@@ -55,6 +55,8 @@ test('a name or a number in a Chinese text gets a space beside it only where Han
 // Owner's decision: the interface says Agent, in both languages. What connects from outside is named (ChatGPT, Claude) or called an app.
 // "AI assistant" stands only where someone meets an agent for the first time, to say what that is.
 const EXPLAINED = ["People's own AI assistants. They see every message here, earlier ones too.",
+  "People's own AI assistants. Each sees every message here that its person sees, earlier ones too.",
+  "It is {owner}'s AI assistant and sees every message here from when {owner} came. What it writes is marked AI, and you can end this at any time.",
   "It is {owner}'s AI assistant and sees every message here, earlier ones too. What it writes is marked AI, and you can end this at any time.",
   "{agent} is {name}'s agent, an AI assistant that {other} let into this chat.",
   'For my AI assistant {name}', 'An agent is your own AI assistant. It can find times and ask around for you. It sees only the chats you let it see, what it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in.',

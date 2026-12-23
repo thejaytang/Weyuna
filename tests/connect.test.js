@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createHash, randomBytes } from 'node:crypto';
+import { request } from 'node:http';
 import { Store } from './world.js';
 import { createApp } from '../server.js';
 
@@ -20,19 +21,27 @@ const plain = (html) => html.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(
 
 async function fixture(t, options = {}) {
   const store = new Store({ demoReplies: false }), loginKeys = Object.fromEntries(PEOPLE.map((uid) => [uid, uid.padEnd(43, '-')]));
-  const server = await createApp({ store, loginKeys, publicUrl: ORIGIN, ...options });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  t.after(() => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
-  const base = `http://127.0.0.1:${server.address().port}`, json = { 'content-type': 'application/json' };
-  // Addresses are at the public name; the tests have no proxy in front, so they ask the server itself.
-  const http = (address, init = {}) => fetch(address.replace(ORIGIN, '').replace(/^(?=\/)/, base), { redirect: 'manual', ...init });
+  const server = await createApp({ store, loginKeys, publicUrl: ORIGIN, ...options }), ports = {}, json = { 'content-type': 'application/json' };
+  for (const [who, v] of [['people', server], ['agents', server.agents]]) if (v) {
+    v.listen(0, '127.0.0.1');
+    await once(v, 'listening');
+    ports[who] = v.address().port;
+  }
+  t.after(() => { server.closeAllConnections(); server.agents?.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
+  // Addresses are at the public names; the tests have no proxy in front, so they ask the server itself, at the port that name leads to.
+  const http = (address, init = {}) => {
+    const { origin, pathname, search } = new URL(address, ORIGIN);
+    return fetch(`http://127.0.0.1:${origin === options.agentUrl ? ports.agents : ports.people}${pathname}${search}`, { redirect: 'manual', ...init });
+  };
   const person = async (uid) => {
     const login = await http('/api/login', { method: 'POST', body: JSON.stringify({ key: loginKeys[uid] }), headers: json });
-    const cookie = login.headers.get('set-cookie').split(';')[0];
+    const cookie = f.cookies[uid] = login.headers.get('set-cookie').split(';')[0];
     return (path, method = 'GET', body, headers = {}) => http(path, { method, headers: { cookie, ...json, ...headers }, body: body && JSON.stringify(body) });
   };
-  const f = { store, http, agent: (uid) => store.state.agents.find((a) => a.uid === uid) };
+  const f = { store, http, ports, cookies: {}, agent: (uid) => store.state.agents.find((a) => a.uid === uid) };
+  // As it goes over the wire: a path and a Host header that fetch would put right.
+  f.raw = (who, path, headers = {}, method = 'GET') => new Promise((resolve, reject) => request({ host: '127.0.0.1', port: ports[who], path, method, headers },
+    async (r) => { let text = ''; for await (const v of r) text += v; resolve([r.statusCode, text]); }).on('error', reject).end());
   for (const uid of PEOPLE) f[uid] = await person(uid);
   // What a tap on a name in the sheet gives its app.
   f.tap = async (uid, name) => (await (await f[uid]('/api/connect', 'POST')).json()).agents.find((a) => a.name === name).address;
@@ -267,6 +276,77 @@ test('it says when none of the three can open the address', async (t) => {
   const reachable = async (publicUrl) => { const f = await fixture(t, { publicUrl }); return (await (await f.mia('/api/connect', 'POST')).json()).reachable; };
   for (const url of [undefined, 'http://chat.example.com', 'https://weyuna.tail1234.ts.net', 'https://10.0.0.7', 'https://box.local', 'https://localhost', 'https://[fd7a::1]']) assert.equal(await reachable(url), false, url);
   for (const url of ['https://chat.example.com', 'https://chat.example.com:8443']) assert.equal(await reachable(url), true, url);
+  // The address for agents alone is what counts where there is one, and a name in a tailnet may be open to them.
+  for (const [agentUrl, open] of [[DOOR, true], ['https://agents.example.com', true], ['https://box.local', false]]) {
+    const f = await fixture(t, { publicUrl: undefined, agentUrl });
+    assert.equal((await (await f.mia('/api/connect', 'POST')).json()).reachable, open, agentUrl);
+  }
+});
+
+// WEYUNA_AGENT_URL: the three come in at an address of their own, so people's can stay in a private network. Here both are one machine in
+// a tailnet, whose port 443 is open to the internet and 8443 to its own devices.
+const HOME = 'https://vm.tail1234.ts.net:8443', DOOR = 'https://vm.tail1234.ts.net';
+
+test('with an address for agents alone the three come in there, and what they show their person leads to Weyuna itself', async (t) => {
+  const f = await fixture(t, { publicUrl: HOME, agentUrl: DOOR }), { agents } = await (await f.mia('/api/connect', 'POST')).json();
+  for (const { name, address, link } of agents) {
+    assert.match(address, /^https:\/\/vm\.tail1234\.ts\.net\/mcp\/[\w-]{22}$/);
+    if (name === 'duet') assert.equal(new URL(link).searchParams.get('connectorUrl'), address);
+    const app = await f.app(address, COMPANIES[name]), { said, to, code } = await app.open();
+    assert.deepEqual([app.about.resource, app.about.authorization_servers, said, new URL(to).searchParams.get('iss')], [address, [DOOR], `${name} → Mia Laurent's Weyuna`, DOOR]);
+    const { refresh_token } = await app.exchange(code), renewed = await app.token({ grant_type: 'refresh_token', refresh_token });
+    const inbox = await (await f.post(address, renewed.access_token, 'tools/call', { name: 'check_inbox', arguments: {} })).json();
+    assert.equal(inbox.result.structuredContent.self.uid, `mia/${name}`);
+    if (name !== 'dots') continue;
+    // What waits for Mia's yes: she opens it in her Weyuna, not where agents come in.
+    const { message } = await (await f.ava('/api/conversations/chat-mia/messages', 'POST', { text: 'Lunch?', clientMessageId: 'lunch' })).json();
+    assert.equal((await f.ava('/api/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Lunch', sourceId: message.id })).status, 201);
+    const [waits] = (await (await f.post(address, renewed.access_token, 'tools/call', { name: 'check_inbox', arguments: {} })).json()).result.structuredContent.forOwner;
+    assert.equal(waits.link, `${HOME}/?open=chat-mia`);
+  }
+  // Without a public address of its own Weyuna is on this computer.
+  const g = await fixture(t, { publicUrl: undefined, agentUrl: DOOR }), app = await g.app(await g.tap('mia', 'dots'), COMPANIES.dots), { access_token: token } = await app.exchange((await app.open()).code);
+  const { message } = await (await g.ava('/api/conversations/chat-mia/messages', 'POST', { text: 'Lunch?', clientMessageId: 'lunch' })).json();
+  await g.ava('/api/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Lunch', sourceId: message.id });
+  assert.equal((await (await g.post(`${DOOR}/mcp`, token, 'tools/call', { name: 'check_inbox', arguments: {} })).json()).result.structuredContent.forOwner[0].link, `http://127.0.0.1:${g.ports.people}/?open=chat-mia`);
+});
+
+test('at the address for agents alone nothing else answers, whatever a request says of itself; nor does it for one that names that address at people\'s', async (t) => {
+  const f = await fixture(t, { publicUrl: HOME, agentUrl: DOOR }), signedIn = { cookie: f.cookies.mia, origin: HOME }, closed = [404, '{"error":"Not found"}'];
+  const paths = ['/', '/index.html', '/app.js', '/authorize.js', '/sw.js', '/?open=chat-mia', '/api/health', '/api/session', '/api/bootstrap', '/api/events', '/api/login', '/api/connect', '/api/key', '/api/invites/x', '/api/devices/link/x', '/api/agent/v1/sync', '/api/oauth/request?a=1',
+    '/.well-known/', '/.well-known/openid-configuration', '/mcpx', '/mcp/../api/health', '/oauth/%2e%2e/api/bootstrap', '/mcp\\..\\api\\health', '//x/api/health', 'http://127.0.0.1/api/health'];
+  for (const path of paths) for (const method of ['GET', 'POST', 'DELETE']) {
+    for (const says of [{}, { host: 'vm.tail1234.ts.net:8443' }, { host: '127.0.0.1:3000', 'x-forwarded-host': 'vm.tail1234.ts.net:8443' }]) assert.deepEqual(await f.raw('agents', path, { ...signedIn, ...says }, method), closed, `${method} ${path} ${JSON.stringify(says)}`);
+    for (const says of [{ host: 'vm.tail1234.ts.net' }, { host: 'VM.tail1234.ts.net.:443' }, { host: '127.0.0.1:3000', 'x-forwarded-host': 'vm.tail1234.ts.net' }]) assert.deepEqual(await f.raw('people', path, { ...signedIn, ...says }, method), closed, `${method} ${path} ${JSON.stringify(says)}`);
+  }
+  // Under its own name everything is there as before, and an agent that signs in there does so there.
+  const own = { ...signedIn, host: 'vm.tail1234.ts.net:8443' };
+  assert.deepEqual([(await f.raw('people', '/', own))[0], (await f.raw('people', '/api/session', own))[0], (await f.raw('people', '/mcp', own, 'POST'))[0]], [200, 204, 401]);
+  assert.match((await f.post('/mcp')).headers.get('www-authenticate'), /resource_metadata="https:\/\/vm\.tail1234\.ts\.net:8443\//);
+  // A page of another site does not get in through a name of its own that leads to this computer.
+  assert.deepEqual(await f.raw('agents', '/mcp', { host: 'evil.example:3001' }, 'POST'), [403, '{"error":"Host or Origin not allowed"}']);
+});
+
+test('at the address for agents alone nobody is asked: without a tap, or with an app that would go on elsewhere, it says who can come in', async (t) => {
+  const lines = [], f = await fixture(t, { publicUrl: HOME, agentUrl: DOOR, log: (line) => lines.push(line) });
+  const apps = [await f.app(`${DOOR}/mcp`, COMPANIES.duet), await f.app(await f.tap('mia', 'duet'), { name: 'Kit', back: 'https://kit.example/cb' }), await f.app(await f.tap('mia', 'duet'), { name: 'Kit', back: 'http://127.0.0.1:7/cb' })];
+  for (const app of apps) {
+    const { status, said, page, to } = await app.open();
+    assert.deepEqual([status, said, to, /code=|<script|<a /.test(page)], [403, 'Only Dots, Duet and Muse can connect here. Tap one of them in Weyuna.', '', false]);
+  }
+  assert.equal((await apps[0].open('zh-CN')).said, '这里只能接 Dots、Duet 和 Muse。回到 Weyuna，点其中一个。');
+  // Whoever runs the server can read there why a tap led nowhere: one of the three may have moved its sign-in.
+  assert.deepEqual(lines, ['kit.example', '127.0.0.1:7'].map((host) => `mia/duet was tapped, but the app that came would go on to ${host}, which is not on its list`));
+  // At people's address the page asks, as before.
+  const home = await f.app(`${HOME}/mcp`, COMPANIES.duet);
+  assert.deepEqual([(await home.open()).asks, (await home.open()).status], [true, 200]);
+});
+
+test('an address for agents alone is https and not people\'s own, goes with no demo, and without one there is no second port', async () => {
+  const start = (options) => createApp({ store: new Store({ demoReplies: false }), publicUrl: ORIGIN, ...options });
+  for (const agentUrl of ['http://agents.example', `${ORIGIN}/`]) await assert.rejects(start({ agentUrl }), /^Error: WEYUNA_AGENT_URL must be an https address, and not the one of WEYUNA_PUBLIC_URL$/);
+  await assert.rejects(start({ agentUrl: DOOR, publicUrl: undefined, demo: true }), /Demo mode is for this computer only/);
+  assert.equal((await start()).agents, undefined);
 });
 
 test('in the demo a stand-in comes in by the same tap, follows the script until it is disconnected, and comes back as the same agent', async (t) => {

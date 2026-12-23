@@ -338,13 +338,15 @@ ${to ? `<meta http-equiv="refresh" content="1;url=${safe(to)}">` : ''}<title>${l
 <body><h1>${line}</h1>${to ? `<p><a href="${safe(to)}">${t('Continue')}</a></p>` : ''}</body></html>`);
 }
 
-// The remote MCP endpoint for assistants and the OAuth 2.1 authorization server in front of it (see src/mcp.js).
-async function handleRemote(request, response, url, store, origin, hostAllowed, log) {
+// The remote MCP endpoint for assistants and the OAuth 2.1 authorization server in front of it (see src/mcp.js). `home` is where people
+// open Weyuna: another address than `origin` for what came in at the one for agents alone.
+async function handleRemote(request, response, url, store, { origin, home, hostAllowed, log }) {
   const path = url.pathname, method = request.method;
   if (path === '/oauth/authorize' && method === 'GET') {
     try {
-      const way = through(store, url.search.slice(1), origin);
+      const way = through(store, url.search.slice(1), origin, log);
       if (way) return sendWay(request, response, way);
+      if (home !== origin) throw new HttpError(403, 'Only Dots, Duet and Muse can connect here. Tap one of them in Weyuna.'); // nobody is signed in there to be asked
     } catch (error) {
       if (!(error instanceof HttpError)) throw error;
       return sendWay(request, response, {}, error);
@@ -392,7 +394,7 @@ async function handleRemote(request, response, url, store, origin, hostAllowed, 
   // What the protocol itself refuses is thrown with its status and its JSON-RPC error; the versions and headers are checked there.
   let answer = 'ok';
   try {
-    const reply = await handleMcp(store, a, message, origin, request.headers);
+    const reply = await handleMcp(store, a, message, home, request.headers);
     if (!reply) {
       response.writeHead(202);
       return response.end();
@@ -463,7 +465,7 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/conversations/:id/request', 200, 1024, async ({ store, id, body }) => { await store.answerRequest(id, body); }],
   ['POST', '/api/conversations/:id/ask', 200, 1024, ({ store, id, body }) => store.askForOwner(id, body)],
   ['DELETE', '/api/blocks/:uid', 200, 0, ({ store, uid }) => store.unblock(uid)],
-  ['POST', '/api/connect', 201, 0, ({ store, origin, demo }) => (demo ? { agents: [], seconds: 900, standIn: true } : waysIn(store, store.viewer, origin))],
+  ['POST', '/api/connect', 201, 0, ({ store, origin, agentOrigin, demo }) => (demo ? { agents: [], seconds: 900, standIn: true } : waysIn(store, store.viewer, agentOrigin ?? origin, !!agentOrigin))],
   ['GET', '/api/oauth/request', 200, 0, ({ store, url, origin }) => consentInfo(store, store.viewer, url.search.slice(1), origin)],
   ['POST', '/api/oauth/decision', 200, 8192, ({ store, body, origin }) => decide(store, store.viewer, body, origin)],
 
@@ -511,7 +513,7 @@ export async function createApp(options = {}) {
   // Demo mode adds one-click sign-in as any local human, switching people and resetting the data, from this computer only.
   const demo = !!options.demo || !!demoAutoLogin;
   // Behind a proxy every request comes from 127.0.0.1, and some proxies also send Host: 127.0.0.1, so demo sign-in would be open to anyone.
-  if (demo && options.publicUrl) throw new Error('Demo mode is for this computer only: do not combine it with WEYUNA_PUBLIC_URL');
+  if (demo && (options.publicUrl || options.agentUrl)) throw new Error('Demo mode is for this computer only: do not combine it with WEYUNA_PUBLIC_URL or WEYUNA_AGENT_URL');
   if (demo && friends) throw new Error('Demo mode opens as anybody without asking: do not combine it with --friends or its data folder');
   // Whoever comes in stays in on that browser: it gets a cookie with a secret of its own, which outlives a restart and which no script
   // can read. 400 days are the most a browser keeps one. Cookies do not tell ports apart, so its name says which state it belongs to.
@@ -523,14 +525,18 @@ export async function createApp(options = {}) {
   const local = (request) => demo && ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(`http://${request.headers.host}`).hostname) &&
     ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
   // Behind a tunnel or proxy, the public URL names this server in OAuth metadata and is an allowed Host.
-  const publicOrigin = options.publicUrl ? new URL(options.publicUrl).origin : null;
+  const [publicOrigin, agentOrigin] = [options.publicUrl, options.agentUrl].map((address) => (address ? new URL(address).origin : null));
   const originOf = (request) => publicOrigin ?? `http://${request.headers.host}`;
   const hostAllowed = (value) => {
     try {
       const u = new URL(String(value).includes('://') ? value : `http://${value}`);
-      return ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) || (!!publicOrigin && u.host === new URL(publicOrigin).host);
+      return ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) || [publicOrigin, agentOrigin].some((v) => v && u.host === new URL(v).host);
     } catch { return false; }
   };
+  // An address for agents alone, so that people's can stay in a private network. What comes in there is told by its port (server.agents):
+  // a Host header says what the sender or a proxy wrote. A request that names that address on the port for people gets no more than there.
+  if (agentOrigin && (!agentOrigin.startsWith('https:') || agentOrigin === publicOrigin)) throw new Error('WEYUNA_AGENT_URL must be an https address, and not the one of WEYUNA_PUBLIC_URL');
+  const namesAgents = ({ headers }) => !!agentOrigin && [headers.host, headers['x-forwarded-host']].join().toLowerCase().split(/[\s,]+/).some((v) => v.replace(/\.?(:443)?$/, '') === new URL(agentOrigin).host);
   if (demoAutoLogin && !Object.hasOwn(loginKeys, demoAutoLogin)) throw new Error('Demo auto-login must name a configured local human');
   const endSession = (id) => {
     const session = sessions.get(id);
@@ -652,10 +658,12 @@ export async function createApp(options = {}) {
     })],
   ]);
 
-  const serve = async (request, response) => {
+  const serve = async (request, response, agentsOnly) => {
     if (!URL.canParse(request.url, 'http://localhost')) throw new HttpError(400, 'Invalid URL');
-    const url = new URL(request.url, 'http://localhost'), path = url.pathname, origin = originOf(request);
-    if (path === '/mcp' || path.startsWith('/mcp/') || path.startsWith('/oauth/') || path.startsWith('/.well-known/oauth-')) return handleRemote(request, response, url, store, origin, hostAllowed, options.log);
+    const url = new URL(request.url, 'http://localhost'), path = url.pathname, there = agentsOnly || namesAgents(request);
+    const home = there ? publicOrigin ?? `http://127.0.0.1:${server.address().port}` : originOf(request), origin = there ? agentOrigin : home;
+    if (path === '/mcp' || path.startsWith('/mcp/') || path.startsWith('/oauth/') || path.startsWith('/.well-known/oauth-')) return handleRemote(request, response, url, store, { origin, home, hostAllowed, log: options.log });
+    if (there) throw new HttpError(404, 'Not found');
     if (!path.startsWith('/api/')) return serveStatic(response, path);
     if (path === '/api/health' && request.method === 'GET') return sendJson(response, store.unsaved ? 503 : 200, { ok: !store.unsaved, mode: demo ? 'demo' : 'standard', agentApi: 'v1' });
     if (path.startsWith('/api/agent/v1/')) return handleAgent(request, response, url, store);
@@ -696,7 +704,7 @@ export async function createApp(options = {}) {
       }
       return uid;
     };
-    const given = { store, request, response, url, origin, demo, signIn, comeIn, known, who, page: url.searchParams.get('page') };
+    const given = { store, request, response, url, origin, agentOrigin, demo, signIn, comeIn, known, who, page: url.searchParams.get('page') };
     if (await answer(OPEN_ROUTES, path, given)) return;
     // What a page asks first signs it in again by that cookie, which gets another 400 days. One that was open when its sign-in ended
     // asks for something else, is refused and loads again: that brings it the app that belongs to the server of now.
@@ -710,9 +718,9 @@ export async function createApp(options = {}) {
     throw new HttpError(404, 'API route not found');
   };
 
-  const server = createServer(async (request, response) => {
+  const listener = (agentsOnly) => async (request, response) => {
     try {
-      await serve(request, response);
+      await serve(request, response, agentsOnly);
     } catch (error) {
       if (response.headersSent) return void response.end();
       // An address or a sign-in whose percent signs spell nothing is the caller's mistake.
@@ -721,7 +729,12 @@ export async function createApp(options = {}) {
       if (error.retryAfter) response.setHeader('retry-after', error.retryAfter);
       sendJson(response, status, error.body ?? { error: status >= 500 ? 'Internal server error' : error.message });
     }
-  });
+  };
+  const server = createServer(listener(false));
+  if (agentOrigin) {
+    server.agents = createServer(listener(true));
+    server.once('close', () => server.agents.close());
+  }
 
   server.store = store;
   server.loginKeys = loginKeys;
@@ -757,12 +770,14 @@ if (isMain) {
   const loginKeys = Object.fromEntries(await Promise.all(['ava', 'mia'].map(async (uid) =>
     [uid, (await readFile(join(directory, `${uid}-${port}.key`), 'utf8').catch(() => '')).trim() || secret()])));
   const server = await createApp({ loginKeys, dataFile: join(directory, 'weyuna-state.json'), friends,
-    demo: process.argv.includes('--demo'), phoneCode, demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL, log: console.log });
+    demo: process.argv.includes('--demo'), phoneCode, demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL, agentUrl: process.env.WEYUNA_AGENT_URL, log: console.log });
   server.listen(port, host, async () => {
     for (const [uid, key] of Object.entries(server.loginKeys)) {
       await writeFile(join(directory, `${uid}-${server.address().port}.key`), key, { mode: 0o600 });
     }
     console.log(`Weyuna is available at ${process.env.WEYUNA_PUBLIC_URL || `http://${phoneCode ? '127.0.0.1' : host}:${port}`}`);
+    const own = server.address().port;
+    server.agents?.listen(own + 1, host, () => console.log(`Agents come in at ${process.env.WEYUNA_AGENT_URL}. Lead that address to port ${own + 1}, which answers nothing else, and not to port ${own}.`));
     if (phoneCode) {
       for (const v of Object.values(networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal)) {
         console.log(`On a phone on the same Wi-Fi, as Mia: http://${v.address}:${port}/api/phone/${phoneCode}`);
