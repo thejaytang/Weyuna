@@ -575,7 +575,13 @@ test('when nothing suits, my agent gives the request back at once with the reaso
   assert.ok(!JSON.stringify(await f.view('ava')).includes('you are away then'));
   assert.equal((await end({ settled: false })).isError, true); // once
   assert.equal((await f.handOff('mia', ask.id)).status, 201);
+  const says = (text) => f.mcp(dots, 'send_message', { chatId: 'chat-mia', text, replyToId: ask.id, clientMessageId: text });
+  assert.ok(!(await says('Mia cannot do Friday; I will tell her.')).isError);
   assert.match((await end({ settled: false, negotiationId: f.requestFor(ask.id).id })).structuredContent.notice, /back with your owner/); // the request's own ID does too
+  // What it told the person before giving the request back is no open question: handed it once more, it may ask again.
+  assert.equal((await f.handOff('mia', ask.id)).status, 201);
+  assert.ok(!(await says('Would Thursday do?')).isError);
+  assert.match((await says('Or Wednesday?')).content[0].text, /has not written since/);
 });
 
 test('the scripted agent plays it: one question to the person, their answer, then a proposal that quotes it', async (t) => {

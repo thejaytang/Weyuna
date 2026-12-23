@@ -564,7 +564,7 @@ const voiceLength = (a) => voiceLengths.get(a.url) || (a.type?.startsWith('audio
 // A message is found by its words or by the name of a file it carries, as the server's search does. Not a voice note's:
 // the app wrote that, in the sender's language, so "message" would find every one.
 const namedFile = (message, q) => (message.attachments || []).find((a) => !voiceLength(a) && a.name?.toLowerCase().includes(q));
-const matchesQuery = (message, q) => Boolean(q) && !message.deleted && (message.text.toLowerCase().includes(q) || Boolean(namedFile(message, q)));
+const matchesQuery = (message, q) => Boolean(q) && !message.deleted && !message.reminder && (message.text.toLowerCase().includes(q) || Boolean(namedFile(message, q)));
 
 // What a chat is waiting on me to confirm, and how the list row and the open chat say it.
 const waitingOnMe = (conversation) => conversation.outcomes.filter((o) =>
@@ -584,12 +584,12 @@ const asksMe = (conversation) => [...waitingOnMe(conversation).map((o) => o.id),
 const talkWaitingOnMe = (conversation) => conversation.negotiations.find((n) => asksMe(conversation).includes(n.id) && !n.approveAt?.[app.data.currentUserId]);
 
 // What a chat's row says last, and when that was, which is where the chat stands in the list: its last message; what my agent
-// wrote for me alone since, which made the chat unread; or a result proposed or settled since. What waits on me counts too.
+// wrote for me alone since, unless I asked for it and have read it; or a result proposed or settled since. What waits on me counts too.
 const movedAt = (o) => [o.at, o.agreedAt, o.endedAt, o.doneAt, reminded(o)].filter(Boolean).sort().at(-1);
 const later = (a, b) => (b && (!a || b > a) ? b : a);
 function latestIn(c) {
-  const last = lastMessage(c.id), note = c.unread && (indexed().byChat.get(c.id) || [])
-    .findLast((m) => m.privateTo && !m.held && !m.deleted && !m.negotiationId && m.senderId !== app.data.currentUserId);
+  const last = lastMessage(c.id), note = (indexed().byChat.get(c.id) || [])
+    .findLast((m) => m.privateTo && (c.unread || !messageById(m.replyToId)?.assist) && !m.held && !m.deleted && !m.negotiationId && m.senderId !== app.data.currentUserId);
   const message = note && !(last?.createdAt > note.createdAt) ? note : last;
   const result = c.outcomes.reduce((a, o) => (a && movedAt(a) > movedAt(o) ? a : o), null);
   const joins = c.agentRequests?.find((r) => r.status === 'pending' && r.approver === app.data.currentUserId), talk = talkWaitingOnMe(c);
@@ -1212,12 +1212,14 @@ function heldActions(m) {
   const people = talk ? talk.parties.map(ownerOf) : c.type === 'direct' ? c.memberIds : [];
   const me = app.data.currentUserId, names = andNames([...new Set(people)].filter((uid) => uid !== me).map(personName)), reason = t(m.held.reason);
   // A held proposal or result asks people to confirm, so whom, whose task and when are part of what I would be sending.
-  const p = m.held.proposes, asks = p ? [t('{names} would confirm it.', { names: andNames([...p.people.filter((uid) => uid !== me).map(personName), t('you')]) }), outcomeMeta(p)].filter(Boolean).join(' ') : outcomeMeta(m.held);
+  // The server takes no date more than a day old, so past that it can only be discarded.
+  const p = m.held.proposes, meta = outcomeMeta({ ...(p ?? m.held), status: 'proposed' }), gone = Date.parse((p ?? m.held).due) < Date.now() - 864e5;
+  const asks = p && !gone ? [t('{names} would confirm it.', { names: andNames([...p.people.filter((uid) => uid !== me).map(personName), t('you')]) }), meta].filter(Boolean).join(' ') : meta;
   // Someone it would reach has since asked for me in person: it is still my agent speaking, so I can only discard it.
   const to = talk ? [] : [messageById(m.replyToId)?.senderId, ...m.mentions, ...(p?.people || []), ...people].filter(Boolean).map(ownerOf);
-  const stays = wantsMe(m) || to.some((uid) => uid !== me && keepsMineAway(uid, c.id, m.senderId));
+  const stays = gone || wantsMe(m) || to.some((uid) => uid !== me && keepsMineAway(uid, c.id, m.senderId));
   const line = stays ? t('It contains {reason}.', { reason }) : names ? t('It contains {reason}. {names} would read it.', { reason, names }) : t('It contains {reason}. Everyone in this chat would read it.', { reason });
-  return `<div class="held-actions"><span>${escapeHtml([line, !stays && asks].filter(Boolean).join(' '))}</span>
+  return `<div class="held-actions"><span>${escapeHtml([line, (gone || !stays) && asks].filter(Boolean).join(' '))}</span>
   <button class="text-button" data-held="discard" data-message-id="${escapeHtml(m.id)}">${t('Discard')}</button>
   ${stays ? '' : `<button class="primary-button small" data-held="send" data-message-id="${escapeHtml(m.id)}">${t('Send it')}</button>`}</div>`;
 }
@@ -1646,7 +1648,7 @@ function syncPinned(looked) {
   const o = off ? c?.outcomes.find((v) => v.id === off)
     : c && waitingOnMe(c).findLast((v) => { const i = cardIndex(c, v.id); return i >= 0 && i < app.drawn?.from; });
   if (c?.news) app.news = c.news;
-  const news = c?.outcomes.find((v) => v.id === app.news && !reminded(v)), card = news && elements.messageFlow.querySelector(`[data-card="${CSS.escape(news.id)}"]`)?.getBoundingClientRect();
+  const news = c?.outcomes.find((v) => v.id === app.news && !reminded(v) && v.doneBy !== app.data.currentUserId), card = news && elements.messageFlow.querySelector(`[data-card="${CSS.escape(news.id)}"]`)?.getBoundingClientRect();
   const seen = card && card.bottom > box.top && card.top < box.bottom;
   if (looked && seen) app.news = null;
   const said = o || (!seen && news);
@@ -3644,7 +3646,7 @@ function syncCall() {
     // The new call line says it ("Missed voice call", a call with its length) in the chat on screen; anywhere else a toast says why
     // the call closed. A screen reader hears it once either way.
     const said = call?.status === 'declined' ? 'Call declined' : call?.status === 'missed' ? 'No answer' : 'Call ended';
-    if (call && chatOnScreen(call.conversationId)) say(t(said));
+    if (call && chatOnScreen(call.conversationId) && !onContactsPage()) say(t(said));
     else showToast(said);
     return;
   }
@@ -3693,7 +3695,7 @@ function handleSearchInput() {
       (conversation) =>
         conversation.type !== 'direct' && conversation.title.toLowerCase().includes(query.toLowerCase()),
     ),
-    messages: app.data.messages.filter((message) => !message.reminder && matchesQuery(message, query.toLowerCase())),
+    messages: app.data.messages.filter((message) => matchesQuery(message, query.toLowerCase())),
     users: app.data.users.filter((user) =>
       `${user.name} @${user.username} ${user.bio}`
         .toLowerCase()
@@ -3753,6 +3755,7 @@ function bindStaticEvents() {
   });
   window.addEventListener('hashchange', () => { renderWorkspace(); backAtChat(); });
   window.addEventListener('focus', backAtChat);
+  matchMedia('(max-width: 820px)').addEventListener('change', backAtChat); // a phone turned on its side shows the chat beside its details
   document.addEventListener('visibilitychange', backAtChat);
   window.addEventListener('popstate', onPopState);
   element('contact-search').addEventListener('input', renderDirectory);
@@ -3877,15 +3880,17 @@ function bindStaticEvents() {
     // Nor does scrolling up arrive at it: a jump from there to something far up starts within reach of it.
     if (moved < 0 && distance >= 120) app.atLatest = false;
     else if (moved > 0 && distance < 120) app.atLatest = true;
-    app.atEnd = distance < 2 || (moved > 0 && app.atEnd); // still so on the glide down to it
+    // Still at the end on the glide down to it. A box that just changed its size says nothing of where I was: that is settled below.
+    if (scroller.clientHeight === app.boxHeight) Object.assign(app, { atEnd: distance < 2 || (moved > 0 && app.atEnd), fromEnd: distance });
     syncPinned(true);
   });
   // The box growing (a chosen file, a reply bar, more lines, the keyboard) takes room from the messages: whoever was at the
-  // latest one stays at it. Not whoever has begun to scroll up from it: the pinned line coming or going on their way pulled them back.
+  // end stays at it, and whoever was a little way up from it stays that far up. The pinned line coming or going moves nobody else.
   new ResizeObserver(() => {
-    const strip = elements.pinnedStrip.offsetHeight, byStrip = strip !== app.stripHeight;
-    app.stripHeight = strip;
-    if (byStrip ? app.atEnd : app.atLatest) scrollToLatest(true);
+    const strip = elements.pinnedStrip.offsetHeight, byStrip = strip !== app.stripHeight, scroller = elements.messageScroller;
+    Object.assign(app, { stripHeight: strip, boxHeight: scroller.clientHeight });
+    if (app.atEnd) scrollToLatest(true);
+    else if (!byStrip && app.atLatest) scroller.scrollTo({ top: scroller.scrollHeight - scroller.clientHeight - app.fromEnd, behavior: 'instant' });
   }).observe(elements.messageScroller);
   elements.messageInput.addEventListener('input', resizeComposer);
   elements.messageInput.addEventListener('keydown', (event) => {
@@ -4069,7 +4074,8 @@ function bindStaticEvents() {
     if (jump) {
       app.detailsOpen = false;
       renderDetails();
-      return void goToMessage(jump.dataset.jumpMessage);
+      goToMessage(jump.dataset.jumpMessage);
+      return backAtChat();
     }
     const actionButton = event.target.closest('[data-details-action]');
     if (!actionButton) return;
@@ -4134,7 +4140,8 @@ function bindStaticEvents() {
   elements.dialogContent.addEventListener('click', (event) => {
     if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
       if (localStorage.getItem('weyuna.key') && !window.confirm(t('Sign out? This device holds your only key. Without your saved sign-in file you cannot come back to this account.'))) return;
-      await api('/api/logout', { method: 'POST' });
+      app.eventSource.close(); // its end would be taken for a sign-in that ran out
+      await api('/api/logout', { method: 'POST' }).catch((error) => { connectEvents(); throw error; });
       localStorage.removeItem('weyuna.key');
       localStorage.removeItem('weyuna.theme');
       localStorage.removeItem('weyuna.drafts');
@@ -4158,10 +4165,10 @@ function bindStaticEvents() {
     });
     const done = event.target.closest('[data-outcome-action]')?.dataset; // on the shelf
     if (done) return void safely(async () => {
-      const c = activeConversation();
-      await api(`/api/conversations/${encodeURIComponent(c.id)}/outcomes/${encodeURIComponent(done.outcomeId)}`, { method: 'PATCH', body: { action: done.outcomeAction } });
+      const { id } = activeConversation();
+      await api(`/api/conversations/${encodeURIComponent(id)}/outcomes/${encodeURIComponent(done.outcomeId)}`, { method: 'PATCH', body: { action: done.outcomeAction } });
       await refresh();
-      openShelf(activeConversation());
+      if (elements.dialog.open && event.target.isConnected) openShelf(conversationById(id)); // unless it was closed meanwhile
     }, 'Could not update the outcome');
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
@@ -4498,7 +4505,6 @@ async function initialize() {
   const invite = new URLSearchParams(location.search).get('invite'), taken = () => history.replaceState(history.state, '', location.pathname);
   bindStaticEvents();
   const ended = sessionStorage.getItem('weyuna.ended');
-  sessionStorage.removeItem('weyuna.ended');
   // Present only when the server runs with --demo and this browser is on the same computer.
   const demo = api('/api/demo').then((v) => v.people, () => null);
   try {
@@ -4522,6 +4528,7 @@ async function initialize() {
     else backAtChat();
     followClock();
     setInterval(followClock, 30_000);
+    sessionStorage.removeItem('weyuna.ended'); // not before: signing in by hand comes first, and loads the page again
     if (ended === 'file') showToast('That file expired. Choose it again.', 'error');
     if (invite) { taken(); acceptInvite(invite); }
     // The guide is for the demo's own people; someone who joined by link sees just their chats.

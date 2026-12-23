@@ -227,3 +227,14 @@ Worked well: everyone got back in each morning, drafts survived, times were righ
 Wished for, and the owner's to decide: a reminder before a plan or task and a word on the day; "Did it happen?" after a plan; a plan in one's own calendar; one summary for someone back after days.
 
 Not covered: a call while the sign-in ends, clients connected by signing in, the change to summer time, a real phone.
+
+## An independent review of rounds 323-326 (round 329)
+
+An agent that had not built them read the changes and tried them on a copy. It found 17 things; 13 are fixed (round 329). Left, with the reasons:
+
+| What it found | Why it stays |
+|---|---|
+| Two results in one chat at once: the row and the notification name only the last. | The unread count says 2 and both cards are in the chat. Keeping a list of them would add state for a rare case. |
+| A row's news line ("Reminder: ...") stays while newer messages arrive, with their time. | As with "Waiting for you to confirm": what concerns me comes before chatter until I have read the chat. |
+| "Answers for now" stays on an open page after the agent went quiet. | The next change in any of my chats corrects it, my own message included. Sending it to every page each time an agent comes and goes costs more than it tells. |
+| A plan for "today" written as its midnight says "(past)" at once (from reading, not tried). | The card shows midnight as its time, so the line is true. |

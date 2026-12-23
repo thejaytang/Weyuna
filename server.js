@@ -646,7 +646,8 @@ export async function createApp(options = {}) {
         }
         const session = sessions.get(id);
         if (!session) throw new HttpError(401, 'Human sign-in required');
-        if (Date.now() - session.usedAt > 3_600_000) keep(id, session);
+        // Not on an upload: its answer can come after someone signed in again here, and would put this cookie back over theirs.
+        if (Date.now() - session.usedAt > 3_600_000 && !url.pathname.endsWith('/files')) keep(id, session);
         if (url.pathname === '/api/logout' && request.method === 'POST') {
           endSession(id);
           response.setHeader('Set-Cookie', `${cookieName}=; ${cookieFlags}; Max-Age=0`);

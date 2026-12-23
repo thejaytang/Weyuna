@@ -555,9 +555,10 @@ export function sensitive(text) {
 
 // A request handed to an agent with a person: the agent asks, then waits. It says nothing more on that message until the
 // person has written in the chat. Counted from the first time the message was handed off, so stopping and handing it off
-// again gets no second question in. A call they made or a line the chat keeps about them is stored as theirs, but is no answer.
+// again gets no second question in; but afresh once the agent gave it back, as it told the person why. A call they made or a line the chat keeps about them is stored as theirs, but is no answer.
 function waitsForAnswer(s, c, topic, a) {
-  const since = s.messages.findIndex((m) => m.assist?.kind === 'settle' && m.assist.targetId === topic.id);
+  const handed = s.messages.filter((m) => m.assist?.kind === 'settle' && m.assist.targetId === topic.id);
+  const since = s.messages.indexOf(handed[handed.findLastIndex((m) => m.assist.ended === 'unsettled') + 1] ?? handed[0]);
   const shared = s.messages.slice(since + 1).filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call);
   const asked = shared.findLastIndex((m) => m.senderId === a.uid && m.replyToId === topic.id);
   return asked >= 0 && !shared.slice(asked + 1).some((m) => m.senderId === topic.senderId);

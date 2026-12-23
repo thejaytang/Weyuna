@@ -208,6 +208,9 @@ test('one-click demo login is opt-in and only accepts a loopback browser', async
   // It lasts 12 hours from its last use: whoever uses it gets the same cookie for 12 more, at most once an hour.
   assert.equal((await use()).headers.get('set-cookie'), null);
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 2 * 3_600_000 });
+  // Not by an upload, which can be answered after someone else signed in here.
+  const sent = await fetch(`${base}/conversations/chat-mia/files`, { method: 'POST', headers: { cookie, 'content-type': 'text/plain', 'x-file-name': 'a.txt' }, body: 'a' });
+  assert.deepEqual([sent.status, sent.headers.get('set-cookie')], [201, null]);
   assert.match((await use()).headers.get('set-cookie'), new RegExp(`^${cookie};.*HttpOnly.*Max-Age=43200`));
   assert.equal((await use()).headers.get('set-cookie'), null);
 });
