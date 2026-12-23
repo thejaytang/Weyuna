@@ -9,7 +9,7 @@
     "dev": "node --watch server.js",
     "demo": "node server.js --demo",
     "demo:phone": "node server.js --demo --phone",
-    "check": "node --check server.js && node --check src/store.js && node --check src/files.js && node --check src/agents.js && node --check src/changes.js && node --check src/mcp.js && node --check src/demo.js && node --check public/authorize.js && node --check public/app.js && node --check public/chat-view.js && node --check public/voice.js && node --check public/platform.js && node --check public/devices.js && node --check public/theme.js && node --check public/sw.js && node --check public/i18n.js && node --check examples/reply-once.js && node --check examples/take-part.js",
+    "check": "node --check server.js && node --check src/store.js && node --check src/files.js && node --check src/agents.js && node --check src/changes.js && node --check src/mcp.js && node --check src/demo.js && node --check src/on-duty.mjs && node --check public/authorize.js && node --check public/app.js && node --check public/chat-view.js && node --check public/voice.js && node --check public/platform.js && node --check public/devices.js && node --check public/theme.js && node --check public/sw.js && node --check public/i18n.js && node --check examples/reply-once.js && node --check examples/take-part.js",
     "test": "node --test"
   },
   "engines": {
