@@ -1,23 +1,23 @@
-From 8ea47d732b3e5b53ad144bd9d584e8abf35cff96 Mon Sep 17 00:00:00 2001
+From f903f498fec329c4b53170d21aaa81028400dd1a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 04:25:43 +0000
 Subject: [PATCH] draft: A plan reminds an hour before, and goes into a
  calendar
 
 ---
- public/app.js          |  9 +++++----
+ public/app.js          | 11 ++++++-----
  public/i18n.js         |  2 +-
  server.js              |  7 +++++++
  src/store.js           | 22 +++++++++++++++++-----
- tests/calendar.test.js | 25 +++++++++++++++++++++++++
- 5 files changed, 55 insertions(+), 10 deletions(-)
+ tests/calendar.test.js | 34 ++++++++++++++++++++++++++++++++++
+ 5 files changed, 65 insertions(+), 11 deletions(-)
  create mode 100644 tests/calendar.test.js
 
 diff --git a/public/app.js b/public/app.js
-index 9552b99..4468d47 100644
+index 4477eb7..09c1112 100644
 --- a/public/app.js
 +++ b/public/app.js
-@@ -584,7 +584,7 @@ const waitingTitle = (count) => t(count > 1 ? '{count} waiting for you to confir
+@@ -589,7 +589,7 @@ const waitingTitle = (count) => t(count > 1 ? '{count} waiting for you to confir
  // A result I had confirmed that was settled, fell or was done while I was away, or my task whose time has come (`news`, until I
  // read the chat), as its row and notification say it.
  const newsIn = (conversation) => conversation.outcomes.find((o) => o.id === conversation.news);
@@ -26,7 +26,7 @@ index 9552b99..4468d47 100644
  const newsLine = (o) => (reminded(o) ? t('Reminder: {text}', o) : o.status === 'agreed' ? t('Agreed: {text}', o) : o.status === 'declined' ? t('Declined by {name}: {text}', { name: personName(o.declinedBy), text: o.text })
    : `${outcomeState(o)}: ${o.text}`);
  const isLive = (n) => ['pending', 'open'].includes(n.status);
-@@ -1131,14 +1131,14 @@ function renderOutcome(o) {
+@@ -1139,14 +1139,14 @@ function renderOutcome(o) {
  }
  
  const remindedOf = (m) => conversationById(m.conversationId)?.outcomes.find((v) => v.id === m.reminder);
@@ -36,14 +36,15 @@ index 9552b99..4468d47 100644
  function renderReminder(m) {
    const o = remindedOf(m);
    return `<div class="assist-request is-reminder" id="message-${escapeHtml(m.id)}">${icon('bell')}
-     <span>${escapeHtml(reminderTitle(o))}</span>
+-    <span>${escapeHtml(reminderTitle(o))}</span>
++    <span>${escapeHtml([reminderTitle(o), o?.status === 'cancelled' && outcomeState(o)].filter(Boolean).join(' · '))}</span>
      ${o ? `<button class="assist-target" data-jump-message="${escapeHtml(o.sourceId)}">${escapeHtml(o.text)}</button>` : ''}
 -    ${o?.status === 'agreed' ? `<button class="text-button" data-outcome-action="done" data-outcome-id="${escapeHtml(o.id)}">${t('Mark done')}</button>` : ''}
 +    ${o && canFinish(o) ? `<button class="text-button" data-outcome-action="done" data-outcome-id="${escapeHtml(o.id)}">${t('Mark done')}</button>` : ''}
      <button class="icon-button small" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button>
    </div>`;
  }
-@@ -1202,7 +1202,8 @@ function openShelf(c) {
+@@ -1210,7 +1210,8 @@ function openShelf(c) {
    const item = (o, kind) => `<li><button class="shelf-item" data-open-message="${escapeHtml(o.sourceId)}">${kind ? `<span class="outcome-kind">${t(OUTCOME_LABELS[o.kind])}</span>` : ''}
      <span>${escapeHtml(o.text)}</span>${[[outcomeMeta(o), o.status === 'done' && `${outcomeState(o)} ${formatMoment(o.doneAt)}`,
        proposedBy(o, talkOf(c, o))], confirmedLines(o)]
@@ -54,10 +55,10 @@ index 9552b99..4468d47 100644
    // A card's state adds nothing under its heading when it is just "Agreed"; one group needs no heading.
    // The shelf lists what its chip counts. A proposal still waiting is said where it is asked: its card in the chat, pinned for whoever must confirm.
 diff --git a/public/i18n.js b/public/i18n.js
-index a3cecdd..379e11b 100644
+index 08e513e..e20443f 100644
 --- a/public/i18n.js
 +++ b/public/i18n.js
-@@ -140,7 +140,7 @@ export const zh = {
+@@ -144,7 +144,7 @@ export const zh = {
    'You confirmed': '你已确认', '{name} confirmed': '{name} 已确认', Copy: '复制', 'Could not copy': '无法复制', 'Chat: {name}': '聊天：{name}', 'Confirmed in Weyuna': '在 Weyuna 中确认',
    What: '内容', Assignee: '负责人', 'When or due (optional)': '时间或截止（可选）', 'Who needs to confirm': '需要谁确认', 'Choose at least one other person to confirm': '请至少选一位需要确认的人', Propose: '提议',
    'Agreed ({count})': '已达成（{count}）', 'Agreed in this chat': '本聊天已达成', 'Open tasks': '未完成任务',
@@ -67,10 +68,10 @@ index a3cecdd..379e11b 100644
    'Usually replies within {count} min': '通常 {count} 分钟内回复', 'Usually replies within {count} h': '通常 {count} 小时内回复', '{name} answers for now': '{name} 暂时代答',
    'Answers only when someone asks it': '只在有人问它时回答', 'Answers, and speaks up on its own': '回答提问，也会主动发言',
 diff --git a/server.js b/server.js
-index 12fb05d..6bba5c2 100644
+index 0f2214e..401333a 100644
 --- a/server.js
 +++ b/server.js
-@@ -352,6 +352,13 @@ async function handleApi(request, response, url, store, session, origin) {
+@@ -398,6 +398,13 @@ async function handleApi(request, response, url, store, session, origin) {
    if (negotiations && method === 'PATCH' && negotiations[2]) {
      return sendJson(response, 200, { negotiation: await store.updateNegotiation(decodeURIComponent(negotiations[1]), negotiations[2], await readJson(request, 1024)) });
    }
@@ -85,10 +86,10 @@ index 12fb05d..6bba5c2 100644
    if (outcomeRoute && method === 'POST' && !outcomeRoute[2]) {
      return sendJson(response, 201, { outcome: await store.proposeOutcome(decodeURIComponent(outcomeRoute[1]), await readJson(request, 4096)) });
 diff --git a/src/store.js b/src/store.js
-index 77d0432..d665680 100644
+index 143a84b..fa20241 100644
 --- a/src/store.js
 +++ b/src/store.js
-@@ -1892,7 +1892,8 @@ export class Store {
+@@ -1922,7 +1922,8 @@ export class Store {
      for (const uid of o.required) if (!people.includes(uid)) this.bumpResult(c, uid, o);
    }
  
@@ -98,7 +99,7 @@ index 77d0432..d665680 100644
    // for no more answers a day after its time: it ends as expired, and whoever had confirmed is told.
    async remindDue(now = Date.now()) {
      await this.commitAll((change) => {
-@@ -1903,17 +1904,28 @@ export class Store {
+@@ -1933,17 +1934,28 @@ export class Store {
              for (const uid of o.confirmedBy) this.bumpResult(c, uid, o);
              return { ...o, conversationId: c.id };
            });
@@ -106,7 +107,7 @@ index 77d0432..d665680 100644
 -          change('message.created', () => {
 +          const task = o.kind === 'task', from = Date.parse(o.due) - (task ? 0 : HOUR);
 +          if (o.status !== 'agreed' || !(from <= now) || o.remindedAt || (!task && (Date.parse(o.due) <= now || Date.parse(o.agreedAt) > from))) continue;
-+          for (const uid of task ? [o.assignee] : o.confirmedBy.filter((v) => c.memberIds.includes(v))) change('message.created', () => {
++          for (const uid of (task ? [o.assignee] : o.confirmedBy).filter((v) => c.memberIds.includes(v))) change('message.created', () => {
              o.remindedAt = new Date().toISOString();
 -            this.chatPrefs(c, o.assignee).news = o.id;
 -            return this.note(c, o.assignee, { senderId: o.assignee, reminder: o.id, text: `Reminder: "${o.text}" was due ${o.due}.`, createdAt: o.remindedAt });
@@ -122,7 +123,7 @@ index 77d0432..d665680 100644
 +  calendarEntry(id, oid) {
 +    const c = this.getConversation(id), o = outcomesFor(this.state, c, this.viewer).find((v) => v.id === oid && v.status === 'agreed' && v.due);
 +    if (!o) throw new HttpError(404, 'Outcome not found');
-+    const at = (ms) => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, ''), text = (v) => v.replace(/[\\,;]/g, '\\$&').replace(/\r?\n/g, '\\n');
++    const at = (ms) => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, ''), text = (v) => v.replace(/[\\,;]/g, '\\$&').replace(/\r\n?|[\n\u2028\u2029]/g, '\\n').replace(/\p{Cc}/gu, ''); // no line of its own for what someone wrote
 +    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Weyuna//EN', 'BEGIN:VEVENT', `UID:${o.id}@weyuna`, `DTSTAMP:${at(Date.parse(o.agreedAt))}`, `DTSTART:${at(Date.parse(o.due))}`,
 +      `DTEND:${at(Date.parse(o.due) + HOUR)}`, `SUMMARY:${text(o.text)}`, 'END:VEVENT', 'END:VCALENDAR', '']
 +      .map((line) => (Buffer.byteLength(line) > 75 ? line.replace(/(.{18})(?=.)/gu, '$1\r\n ') : line)).join('\r\n'); // a line holds 75 bytes at most
@@ -133,10 +134,10 @@ index 77d0432..d665680 100644
      const c = this.getConversation(id);
 diff --git a/tests/calendar.test.js b/tests/calendar.test.js
 new file mode 100644
-index 0000000..56eee1d
+index 0000000..b796e8c
 --- /dev/null
 +++ b/tests/calendar.test.js
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,34 @@
 +import test from 'node:test';
 +import assert from 'node:assert/strict';
 +import { Store } from '../src/store.js';
@@ -161,6 +162,15 @@ index 0000000..56eee1d
 +  assert.ok(lines.includes('SUMMARY:Dinner\\, 7 pm\\; bring 蛋糕 and everything else we need for a long evening by the lake'));
 +  assert.ok(lines.includes(`DTSTART:${new Date(start).toISOString().replace(/[-:]|\.\d+/g, '')}`));
 +  await assert.rejects(async () => as('sora', () => store.calendarEntry('chat-studio', dinner)), { status: 404 });
++  // Whatever someone wrote stays within its line.
++  Object.assign(store.state.conversations.find((c) => c.id === 'chat-studio').outcomes.find((o) => o.id === dinner), { text: 'Dinner\rURL:http://x\u2028BEGIN:VALARM\u0085\u0007\r\nEND:VEVENT' });
++  assert.deepEqual(as('ava', () => store.calendarEntry('chat-studio', dinner)).replaceAll('\r\n ', '').split(/[\r\n\u2028\u2029\u0085]+/).filter((l) => /^(SUMMARY|URL|BEGIN|END)/.test(l)),
++    ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'SUMMARY:Dinner\\nURL:http://x\\nBEGIN:VALARM\\nEND:VEVENT', 'END:VEVENT', 'END:VCALENDAR']);
++  // Whoever left the chat is reminded of nothing in it.
++  const later = await plan(start + 9 * HOUR, 'Breakfast'), chat = store.state.conversations.find((c) => c.id === 'chat-studio');
++  chat.memberIds = chat.memberIds.filter((uid) => uid !== 'ava');
++  await store.remindDue(start + 8 * HOUR);
++  assert.deepEqual(notes().filter(([id]) => id === later), [[later, 'leo']]);
 +});
 -- 
 2.43.0

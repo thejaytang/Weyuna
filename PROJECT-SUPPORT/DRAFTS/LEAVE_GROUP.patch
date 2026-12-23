@@ -1,21 +1,22 @@
-From 8ff375338648b609df5ff7c6ffaabfcd63a7aeac Mon Sep 17 00:00:00 2001
+From f91be6f09ddcbfc56dc72112402b11ffd1248ed6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 04:25:43 +0000
 Subject: [PATCH] draft: Leave group
 
 ---
- public/app.js         | 29 +++++++++++++++++++++++++++++
- public/i18n.js        |  3 +++
- server.js             |  6 ++++++
+ public/app.js         | 37 +++++++++++++++++++++--
+ public/i18n.js        |  3 ++
+ server.js             |  6 ++++
+ src/agents.js         | 17 ++++++-----
  src/changes.js        |  1 +
- src/store.js          | 30 ++++++++++++++++++++++++++++++
- tests/changes.test.js |  5 +++++
- tests/leave.test.js   | 25 +++++++++++++++++++++++++
- 7 files changed, 99 insertions(+)
+ src/store.js          | 63 ++++++++++++++++++++++++++++++---------
+ tests/changes.test.js |  5 ++++
+ tests/leave.test.js   | 68 +++++++++++++++++++++++++++++++++++++++++++
+ 8 files changed, 177 insertions(+), 23 deletions(-)
  create mode 100644 tests/leave.test.js
 
 diff --git a/public/app.js b/public/app.js
-index 758c70b..40ee509 100644
+index df9cbd7..4477eb7 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -556,6 +556,7 @@ async function safely(action, fallbackMessage = 'The action could not be complet
@@ -26,19 +27,21 @@ index 758c70b..40ee509 100644
    if (message.system.kind !== 'joined') return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} no longer reads this chat', { name: agentLabel(message.system.uid) });
    return message.system.by === app.data.currentUserId ? t('{name} joined with your invite link', { name: personName(message.senderId) })
      : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) });
-@@ -2076,6 +2077,11 @@ function connectEvents() {
+@@ -2079,6 +2080,13 @@ function connectEvents() {
        const newsBefore = new Set(app.data.conversations.map(newsMark));
        const scroller = elements.messageScroller, nearBottom = app.atLatest || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120; // or on the way there
        app.data = update.state;
 +      if (app.activeConversationId && !activeConversation()) { // I left it, here or on another device
 +        app.activeConversationId = null;
++        if (elements.dialogContent.querySelector('[data-leave-group]')) closeDialog();
++        renderAll();
 +        closeChat();
-+        return renderAll();
++        return syncCall();
 +      }
        const newCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
        applyPreferences();
        renderConversationList();
-@@ -2216,6 +2222,7 @@ function openConversationMenu(anchor) {
+@@ -2219,6 +2227,7 @@ function openConversationMenu(anchor) {
        <button class="menu-item" data-menu-action="mute">${icon('volume-off')}${t(conversation.muted ? 'Unmute notifications' : 'Mute notifications')}</button>
        <div class="menu-divider"></div>
        <button class="menu-item" data-menu-action="archive">${icon('archive')}${t("Archive chat")}</button>
@@ -46,17 +49,19 @@ index 758c70b..40ee509 100644
      `,
    );
  }
-@@ -2951,6 +2958,25 @@ async function toggleReaction(messageId, emoji) {
+@@ -2955,6 +2964,27 @@ async function toggleReaction(messageId, emoji) {
    );
  }
  
 +// What leaving takes from me, and what waits for me there, is said before it is answered.
 +function askToLeave(c) {
-+  const agents = (c.openAgents || []).filter((uid) => ownerOf(uid) === app.data.currentUserId).map(agentLabel), waiting = asksMe(c).length;
++  const me = app.data.currentUserId, agents = (c.openAgents || []).filter((uid) => ownerOf(uid) === me).map(agentLabel);
++  const open = asksMe(c).length || c.negotiations.some(isLive) || c.outcomes.some((o) => o.status === 'proposed' && [...o.required, ownerOf(o.proposedBy)].includes(me));
 +  openDialog(`
 +    <h2>${escapeHtml(t('Leave {title}?', { title: c.title }))}</h2>
 +    <p class="dialog-subtitle">${escapeHtml([t('You will no longer see this chat, nor what you saved from it.'), agents.length && t('{names} leave with you.', { names: andNames(agents) }),
-+      waiting && t('What waits for your answer here is declined.'), t('The others see that you left. An invite link brings you back.')].filter(Boolean).join(language === 'zh-CN' ? '' : ' '))}</p>
++      open && t('What is still open with you here ends.'), c.outcomes.some((o) => o.status === 'agreed' && o.confirmedBy.includes(me)) && t('What you agreed to here still stands.'),
++      c.memberIds.length > 1 && t('The others see that you left. An invite link brings you back.')].filter(Boolean).join(language === 'zh-CN' ? '' : ' '))}</p>
 +    <div class="dialog-actions">
 +      <button class="secondary-button" data-dialog-action="close">${t("Cancel")}</button>
 +      <button class="danger-button" data-leave-group="${escapeHtml(c.id)}">${t('Leave group')}</button>
@@ -64,15 +69,26 @@ index 758c70b..40ee509 100644
 +}
 +
 +async function leaveGroup(id) {
-+  if (!(await safely(() => api(`/api/conversations/${encodeURIComponent(id)}/leave`, { method: 'POST' }), 'Could not leave the group'))) return;
-+  closeDialog();
-+  showToast('You left the group');
++  closeDialog(); // before the chat goes, so that the way back on a phone holds nothing that is gone
++  if (app.call?.conversationId === id) await endCall();
++  if (await safely(() => api(`/api/conversations/${encodeURIComponent(id)}/leave`, { method: 'POST' }), 'Could not leave the group')) showToast('You left the group');
 +}
 +
  function askToDeleteMessage(messageId) {
    // Deleting a request ends the talk about it for everyone in it, or takes it back from the agent settling it, so the question
    // says so before it is answered.
-@@ -4176,6 +4202,7 @@ function bindStaticEvents() {
+@@ -4082,8 +4112,8 @@ function bindStaticEvents() {
+     }
+     const answer = event.target.closest('[data-outcome-action]');
+     if (answer?.dataset.outcomeAction === 'callOff') {
+-      const o = activeConversation().outcomes.find((v) => v.id === answer.dataset.outcomeId), others = o.confirmedBy.filter((uid) => uid !== app.data.currentUserId);
+-      if (!window.confirm(t('Call off “{text}”? {names} will be told.', { text: o.text, names: andNames(others.map(personName)) }))) return;
++      const o = activeConversation().outcomes.find((v) => v.id === answer.dataset.outcomeId), others = o.confirmedBy.filter((uid) => uid !== app.data.currentUserId && activeConversation().memberIds.includes(uid));
++      if (!window.confirm(t(others.length ? 'Call off “{text}”? {names} will be told.' : 'Call off “{text}”?', { text: o.text, names: andNames(others.map(personName)) }))) return;
+     }
+     if (answer) return void safely(() => api(`/api/conversations/${encodeURIComponent(activeConversation().id)}/outcomes/${encodeURIComponent(answer.dataset.outcomeId)}`,
+       { method: 'PATCH', body: { action: answer.dataset.outcomeAction } }), 'Could not update the outcome');
+@@ -4184,6 +4214,7 @@ function bindStaticEvents() {
      if (action === 'pin') updateActiveConversation({ pinned: !activeConversation().pinned });
      if (action === 'mute') updateActiveConversation({ muted: !activeConversation().muted });
      if (action === 'archive') archiveActiveConversation();
@@ -80,7 +96,7 @@ index 758c70b..40ee509 100644
      if (action === 'react') toggleReaction(item.dataset.messageId, item.dataset.emoji);
      if (action === 'assist') requestAssist(item.dataset.kind, item.dataset.messageId);
      const message = ['forward', 'save', 'edit', 'delete'].includes(action) && messageById(item.dataset.messageId);
-@@ -4338,6 +4365,8 @@ function bindStaticEvents() {
+@@ -4346,6 +4377,8 @@ function bindStaticEvents() {
      }
      const deleteButton = event.target.closest('[data-delete-message]');
      if (deleteButton) deleteMessage(deleteButton.dataset.deleteMessage);
@@ -90,7 +106,7 @@ index 758c70b..40ee509 100644
    elements.dialogContent.addEventListener('change', (event) => {
      if (event.target.name === 'kind') event.target.form.querySelector('[data-task-only]').hidden = event.target.value !== 'task';
 diff --git a/public/i18n.js b/public/i18n.js
-index a3cecdd..c8faf1a 100644
+index a15ecc9..08e513e 100644
 --- a/public/i18n.js
 +++ b/public/i18n.js
 @@ -44,6 +44,9 @@ export const zh = {
@@ -99,15 +115,15 @@ index a3cecdd..c8faf1a 100644
    'Archive chat': '归档聊天', 'Chat archived': '聊天已归档',
 +  'Leave group': '退出群聊', 'Leave {title}?': '退出“{title}”？', '{name} left': '{name} 退出了群聊', 'You left the group': '你已退出群聊', 'Could not leave the group': '无法退出群聊',
 +  'You will no longer see this chat, nor what you saved from it.': '你将不再看到这个群聊，以及你从中收藏的内容。', '{names} leave with you.': '{names} 会随你一起退出。',
-+  'What waits for your answer here is declined.': '这里等你答复的事项会被拒绝。', 'The others see that you left. An invite link brings you back.': '其他人会看到你已退出。通过邀请链接可以重新加入。',
++  'What is still open with you here ends.': '这里与你有关、还没谈定的事到此结束。', 'What you agreed to here still stands.': '你在这里达成的约定仍然有效。', 'Call off “{text}”?': '取消“{text}”？', 'The others see that you left. An invite link brings you back.': '其他人会看到你已退出。通过邀请链接可以重新加入。',
    Direct: '私聊', Group: '群聊', Channel: '频道', 'Create group': '创建群聊', 'Create channel': '创建频道', 'Group created': '群聊已创建', 'Channel created': '频道已创建',
    Name: '名称', 'Channel name': '频道名称', 'Group name': '群聊名称', Description: '简介', 'What is this chat for?': '简单介绍一下',
    'Add initial subscribers (optional)': '添加首批订阅者（可选）', 'Choose people': '选择联系人',
 diff --git a/server.js b/server.js
-index b48bb89..0a73a1c 100644
+index 1bfb623..0f2214e 100644
 --- a/server.js
 +++ b/server.js
-@@ -344,6 +344,12 @@ async function handleApi(request, response, url, store, session, origin) {
+@@ -383,6 +383,12 @@ async function handleApi(request, response, url, store, session, origin) {
    if (pathname === '/api/agents' && method === 'POST') {
      return sendJson(response, 200, await manageAgent(store, store.viewer, await readJson(request, 4096)));
    }
@@ -120,6 +136,76 @@ index b48bb89..0a73a1c 100644
    const negotiations = pathname.match(/^\/api\/conversations\/([^/]+)\/negotiations(?:\/([^/]+))?$/);
    if (negotiations && method === 'POST' && !negotiations[2]) {
      // A talk between agents; or, when the person who asked has none, the caller's request to their own agent to settle it with them.
+diff --git a/src/agents.js b/src/agents.js
+index 7e74527..3403c06 100644
+--- a/src/agents.js
++++ b/src/agents.js
+@@ -12,7 +12,8 @@ const TURN_LIMIT = 20;
+ // How many times a reply-tier agent may answer one message that mentions it, or that it may answer while its owner is away.
+ const REPLY_LIMIT = 3;
+ export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id);
+-const party = (n, a) => !!n?.parties.includes(a.uid);
++// Someone who left the chat takes no part in its talks any more, those that ended included, and nor does their agent.
++const party = (c, n, a) => !!n?.parties.includes(a.uid) && c.memberIds.includes(a.ownerUid);
+ // The one rule every read path follows: an agents' conversation is visible only to the people taking part in it (the owners of
+ // its parties, whatever its status) and to their agents. Nobody else in the chat sees the negotiation, its turns or its outcome.
+ export const ownerOf = (s, uid) => s.agents.find((a) => a.uid === uid)?.ownerUid ?? uid;
+@@ -196,7 +197,7 @@ export async function manageAgent(store, owner, body, { token: withToken = true
+     // A revoked agent leaves every talk that has not ended, as its owner stepping out would: otherwise the talk would wait
+     // until its deadline for a turn that never comes.
+     if (body.action === 'revoke') for (const c of store.state.conversations) {
+-      for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && party(v, a))) {
++      for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && party(c, v, a))) {
+         change('negotiation.changed', () => {
+           store.stepOut(c, n, owner);
+           return { ...n, conversationId: c.id };
+@@ -263,7 +264,7 @@ export function summary(state, c, a) {
+ export function recordChange(store, type, result) {
+   const s = store.state;
+   // The agents in a chat, and those party to a talk: one its owner delegated may not be in the chat.
+-  const hearing = (c, nid) => s.agents.filter((a) => accessible(c, a) || party(negotiationOf(c, nid), a));
++  const hearing = (c, nid) => s.agents.filter((a) => accessible(c, a) || party(c, negotiationOf(c, nid), a));
+   let event;
+   if (['message.created', 'message.forwarded', 'message.updated', 'message.deleted'].includes(type)) {
+     const m = s.messages.find((v) => v.id === result.id);
+@@ -317,7 +318,7 @@ export function delta(store, a, cursor) {
+     const out = !!e.left?.includes(a.uid);
+     // An audience is fixed when the event is recorded; a talk loses whoever declines or never joined, so check again on delivery.
+     if (talk && !out && !takesPart(s, negotiationOf(c, talk), a.uid)) continue;
+-    const allowed = accessible(c, a) || party(negotiationOf(c, talk), a);
++    const allowed = accessible(c, a) || party(c, negotiationOf(c, talk), a);
+     if (e.type === 'access.changed') {
+       events.push({ type: e.type, conversationId: c.id, accessible: !!allowed });
+     } else if (e.type === 'negotiation.changed') {
+@@ -446,7 +447,7 @@ const standing = (s, view, a) => {
+ 
+ // The talks an agent is in now and where it stands in each, named as the talk tools take them. An assistant keeps nothing
+ // between sessions, so this is where it finds its talks again.
+-export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(n, a))
++export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(c, n, a))
+   .map((n) => {
+     const { id, status, you, maySpeak, waitingFor } = standing(s, negotiationView(s, n), a);
+     return { chatId: c.id, negotiationId: id, status, you, maySpeak, waitingFor };
+@@ -458,8 +459,8 @@ export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiation
+ export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
+   const chat = { chatId: c.id, link: `${origin}/?open=${encodeURIComponent(c.id)}` }, me = a.ownerUid;
+   const results = outcomesFor(s, c, a.uid).filter((o) => o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me) &&
+-    (accessible(c, a) || party(negotiationOf(c, o.negotiationId), a)));
+-  const talks = (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(n, a) && !speaks(s, n, a));
++    (accessible(c, a) || party(c, negotiationOf(c, o.negotiationId), a)));
++  const talks = (c.negotiations || []).filter((n) => LIVE.includes(n.status) && party(c, n, a) && !speaks(s, n, a));
+   return [
+     ...results.map((o) => ({ kind: 'confirm', ...chat, id: o.id, ...(o.negotiationId ? { negotiationId: o.negotiationId } : {}), text: o.text, ...(o.due ? { due: o.due } : {}), proposedBy: o.proposedBy, confirmedBy: o.confirmedBy, since: o.at })),
+     // `joinsAt`: their setting joins them then, unless they decline first.
+@@ -471,7 +472,7 @@ export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
+ // The talk an agent asks for by ID, if it is a party. Whoever is not learns nothing, not even whether it exists.
+ function talkOf(c, nid, a) {
+   const n = negotiationOf(c, nid);
+-  if (!party(n, a)) throw new HttpError(404, 'Talk unavailable: your owner takes no part in it (they declined, stopped their side, or it ended before they joined), or the ID is wrong. There is nothing for you to do in it');
++  if (!party(c, n, a)) throw new HttpError(404, 'Talk unavailable: your owner takes no part in it (they declined, stopped their side, or it ended before they joined), or the ID is wrong. There is nothing for you to do in it');
+   return n;
+ }
+ 
 diff --git a/src/changes.js b/src/changes.js
 index 35c5a7e..12bdc72 100644
 --- a/src/changes.js
@@ -133,27 +219,72 @@ index 35c5a7e..12bdc72 100644
    // Saved is each person's own mark.
    'message.saved': (store) => () => only([store.viewer]),
 diff --git a/src/store.js b/src/store.js
-index 3b0da3a..658ce24 100644
+index f0a3d10..143a84b 100644
 --- a/src/store.js
 +++ b/src/store.js
-@@ -1980,6 +1980,36 @@ export class Store {
+@@ -1886,24 +1886,30 @@ export class Store {
+     }
+     let result;
+     await this.commitAll((change) => {
+-      result = change('outcome.changed', () => {
+-        const now = new Date().toISOString();
+-        if (input.action === 'confirm') this.confirm(c, o, [me], now);
+-        if (input.action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
+-        if (input.action === 'cancel') Object.assign(o, { status: 'cancelled', endedAt: now });
+-        if (input.action === 'callOff') Object.assign(o, { status: 'cancelled', cancelledBy: me, endedAt: now });
+-        if (input.action === 'done') Object.assign(o, { status: 'done', doneBy: me, doneAt: now });
+-        // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed. A task
+-        // done is told the same way to everyone who agreed on it: whoever asked for it waits for that.
+-        if (input.action !== 'confirm') for (const uid of o.confirmedBy) if (uid !== me) this.bumpResult(c, uid, o);
+-        return { ...o, conversationId: c.id };
+-      });
+-      if (input.action === 'decline') this.resumeHandOff(change, c, o);
++      result = this.answerOutcome(change, c, o, input.action);
+     });
+     await this.remindDue();
+     return result;
+   }
+ 
++  // Inside commitAll: what one person answers, allowed or not being checked before.
++  answerOutcome(change, c, o, action, me = this.viewer) {
++    const result = change('outcome.changed', () => {
++      const now = new Date().toISOString();
++      if (action === 'confirm') this.confirm(c, o, [me], now);
++      if (action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
++      if (action === 'cancel') Object.assign(o, { status: 'cancelled', endedAt: now });
++      if (action === 'callOff') Object.assign(o, { status: 'cancelled', cancelledBy: me, endedAt: now });
++      if (action === 'done') Object.assign(o, { status: 'done', doneBy: me, doneAt: now });
++      // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed. A task
++      // done is told the same way to everyone who agreed on it: whoever asked for it waits for that.
++      if (action !== 'confirm') for (const uid of o.confirmedBy) if (uid !== me) this.bumpResult(c, uid, o);
++      return { ...o, conversationId: c.id };
++    });
++    if (action === 'decline') this.resumeHandOff(change, c, o);
++    return result;
++  }
++
+   // `confirmedAt` says when each person confirmed; results stored before it have none for whoever confirmed until then.
+   // The last confirm settles it. Everyone who confirmed before it has moved on, so the chat is marked unread for them,
+   // the same way a proposal reached them: otherwise nobody tells them it is settled.
+@@ -2002,6 +2008,37 @@ export class Store {
        text: `${actor(this.state, a.ownerUid).displayName}'s ${a.name} ${kind === 'reads' ? 'can now read' : 'no longer reads'} this chat.` });
    }
  
-+  // A person goes from a group, with their agents. What waited for their yes is declined and what they had proposed withdrawn, a talk
-+  // goes on without them as when they step out of it, and the group passes to whoever has been in it longest. Everything written stays
-+  // with those who stay, and an invite link brings them back.
++  // A person goes from a group, with their agents. What is not agreed yet with them is declined, also where they had said yes, and what
++  // they had proposed is withdrawn; what was agreed stands. A talk goes on without them as when they step out of it, and the group
++  // passes to whoever has been in it longest. Everything written stays with those who stay, and an invite link brings them back.
 +  // shortcut: the last one to go leaves a group nobody can open; delete it with its files if that ever takes room.
 +  async leaveConversation(id) {
-+    const c = this.getConversation(id), me = this.viewer, s = this.state, mine = (uid) => ownerOf(s, uid) === me;
-+    if (c.type !== 'group') throw new HttpError(409, 'Only a group can be left');
++    const me = this.viewer, s = this.state, mine = (uid) => ownerOf(s, uid) === me;
++    if (this.getConversation(id).type !== 'group') throw new HttpError(409, 'Only a group can be left');
 +    const call = this.liveCall(id);
 +    if (call?.joined.includes(me)) await this.endCall(call.id);
-+    for (const o of outcomesFor(s, c, me).filter((v) => v.status === 'proposed')) {
-+      if (mine(o.proposedBy)) await this.respondOutcome(id, o.id, { action: 'cancel' });
-+      else if (o.required.includes(me) && !o.confirmedBy.includes(me)) await this.respondOutcome(id, o.id, { action: 'decline' });
-+    }
++    const c = this.getConversation(id); // again: another device of theirs may have left meanwhile
 +    await this.commitAll((change) => {
++      for (const o of outcomesFor(s, c, me).filter((v) => v.status === 'proposed')) {
++        if (mine(o.proposedBy)) this.answerOutcome(change, c, o, 'cancel');
++        else if (o.required.includes(me)) this.answerOutcome(change, c, o, 'decline');
++      }
 +      for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && takesPart(s, v, me))) {
 +        change('negotiation.changed', () => { this.stepOut(c, n, me); return { ...n, conversationId: id }; });
 +      }
@@ -166,7 +297,7 @@ index 3b0da3a..658ce24 100644
 +        c.agentRequests = (c.agentRequests || []).filter((r) => !mine(r.uid)).map((r) => (r.approver === me ? { ...r, approver: c.ownerUid } : r));
 +        return { conversationId: id };
 +      });
-+      change('message.created', () => this.post({ conversationId: id, senderId: me, system: { kind: 'gone' }, text: `${actor(s, me).displayName} left.` }));
++      change('message.created', () => this.post({ conversationId: id, senderId: me, system: { kind: 'gone', uid: me }, text: `${actor(s, me).displayName} left.` }));
 +    });
 +  }
 +
@@ -191,25 +322,29 @@ index 4f2073e..33b0acb 100644
    await step('an unknown change', () => store.commit('something.new', (s) => { s.users[0].bio = 'Changed.'; return {}; }), { exactly: PEOPLE });
 diff --git a/tests/leave.test.js b/tests/leave.test.js
 new file mode 100644
-index 0000000..65d4e44
+index 0000000..34113e7
 --- /dev/null
 +++ b/tests/leave.test.js
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,68 @@
 +import test from 'node:test';
 +import assert from 'node:assert/strict';
++import { agentSend, concludeNegotiation, manageAgent, readNegotiation, sync } from '../src/agents.js';
 +import { Store } from '../src/store.js';
 +
 +test('a person leaves a group with their agents: nothing waits for them there, and the group goes on', async () => {
 +  const store = new Store({ demoReplies: false });
 +  await store.init();
-+  const as = (uid, f) => store.requestUser.run(uid, f), chat = () => store.state.conversations.find((c) => c.id === 'chat-studio'), told = [];
-+  store.state.conversations.find((c) => c.id === 'chat-studio').openAgents = ['mia/dots', 'ava/scout'].filter((uid) => store.state.agents.some((a) => a.uid === uid));
++  const as = (uid, f) => store.requestUser.run(uid, f), chat = () => store.state.conversations.find((c) => c.id === 'chat-studio'), heard = [];
++  await manageAgent(store, 'ava', { action: 'create', name: 'kit' });
++  Object.assign(chat(), { openAgents: ['mia/dots', 'ava/kit'], agentRequests: [{ uid: 'ava/kit', approver: 'mia' }, { uid: 'leo/muse', approver: 'ava' }] });
 +  const { id: source } = await as('leo', () => store.sendMessage('chat-studio', { text: 'Dinner on Friday?' }));
 +  const asked = await as('leo', () => store.proposeOutcome('chat-studio', { kind: 'plan', text: 'Dinner on Friday', sourceId: source, people: ['ava'] }));
 +  const own = await as('ava', () => store.proposeOutcome('chat-studio', { kind: 'plan', text: 'Lunch on Monday', sourceId: source, people: ['leo'] }));
-+  store.subscribe((e) => told.push(e.type));
++  const handed = await as('ava', () => store.commit('message.created', () => store.note(chat(), 'ava', { senderId: 'ava', text: 'Settle it', assist: { kind: 'settle', agentUid: 'ava/kit', targetId: source, with: 'leo', deadline: new Date(Date.now() + 9e6).toISOString() } })));
 +  await as('ava', () => store.leaveConversation('chat-studio'));
 +  assert.deepEqual([chat().memberIds.includes('ava'), chat().ownerUid], [false, 'mia']);
++  assert.deepEqual([chat().openAgents, chat().agentRequests], [['mia/dots'], [{ uid: 'leo/muse', approver: 'mia' }]]);
++  assert.equal(store.state.messages.find((m) => m.id === handed.id).assist.ended, 'stopped');
 +  assert.deepEqual([asked.id, own.id].map((id) => chat().outcomes.find((o) => o.id === id).status), ['declined', 'cancelled']);
 +  assert.equal(as('ava', () => store.snapshot()).conversations.some((c) => c.id === 'chat-studio'), false);
 +  assert.equal(as('leo', () => store.snapshot()).messages.findLast((m) => m.conversationId === 'chat-studio').system.kind, 'gone');
@@ -219,6 +354,45 @@ index 0000000..65d4e44
 +  const { token } = await as('mia', () => store.createInvite('chat-studio'));
 +  await store.acceptInvite(token, 'ava');
 +  assert.equal(chat().memberIds.at(-1), 'ava');
++  // With nothing open there, their own devices still hear that they went.
++  store.subscribe((e) => heard.push(e.people?.has('ava')));
++  await as('ava', () => store.leaveConversation('chat-studio'));
++  assert.deepEqual(heard, [true]);
++});
++
++test('whoever left hears nothing more, nor does their agent: not of talks that ended, nor of what was agreed', async () => {
++  const store = new Store({ demoReplies: false });
++  await store.init();
++  const as = (uid, f) => store.requestUser.run(uid, f), chat = () => store.state.conversations.find((c) => c.id === 'chat-trip'), agent = (uid) => store.state.agents.find((a) => a.uid === uid);
++  const { token } = await manageAgent(store, 'sora', { action: 'create', name: 'kit' }), poll = (cursor) => sync(store, `Bearer ${token}`, new URLSearchParams(cursor == null ? {} : { cursor }));
++  for (const uid of ['sora', 'leo', 'mia']) await as(uid, () => store.updateSettings({ agentTalks: 'now' }));
++  const ask = async (text, mentions) => { const { message } = await agentSend(store, agent('leo/muse'), chat(), { text, mentions, clientMessageId: text }); return message.id; };
++  const start = async (text) => { const messageId = await ask(text, ['mia', 'sora']); const { id } = await as('mia', () => store.startNegotiation('chat-trip', { messageId, agentUid: 'mia/dots' })); return [id]; };
++  const [done] = await start('Who drives?'), [live] = await start('Who cooks?'), talk = (id) => chat().negotiations.find((n) => n.id === id);
++  await concludeNegotiation(store, agent('leo/muse'), 'chat-trip', done, { summary: 'Leo drives.', kind: 'plan' });
++  const agreed = talk(done).outcomeId, pending = () => chat().outcomes.find((o) => o.id === agreed);
++  await as('sora', () => store.respondOutcome('chat-trip', agreed, { action: 'confirm' }));
++  const kit = agent('sora/kit'), { nextCursor } = await poll();
++  assert.equal(readNegotiation(store, kit, 'chat-trip', done).negotiation.id, done);
++  const { id: call } = await as('leo', () => store.startCall('chat-trip', 'voice'));
++  await as('sora', () => store.joinCall(call));
++  const heard = [];
++  store.subscribe((e) => { if (!e.people || e.people.has('sora')) heard.push(e.type); });
++
++  // Two devices at once leave one line.
++  const both = await Promise.allSettled([1, 2].map(() => as('sora', () => store.leaveConversation('chat-trip'))));
++  assert.deepEqual(both.map((v) => v.status).sort(), ['fulfilled', 'rejected']);
++  assert.equal(store.state.messages.filter((m) => m.system?.kind === 'gone').length, 1);
++  assert.ok(heard.length, 'their own devices are told');
++  assert.deepEqual([talk(live).parties.includes('sora/kit'), talk(live).status, store.state.calls.find((v) => v.id === call).joined.includes('sora')], [false, 'open', false]);
++  assert.deepEqual([pending().status, pending().declinedBy], ['declined', 'sora'], 'what was not agreed yet falls, their yes included');
++  heard.length = 0;
++  Object.assign(pending(), { status: 'agreed', agreedAt: new Date().toISOString(), required: ['leo', 'mia', 'sora'], confirmedBy: ['leo', 'mia', 'sora'] });
++  await as('mia', () => store.respondOutcome('chat-trip', agreed, { action: 'callOff' }));
++  assert.deepEqual(heard, []);
++  assert.throws(() => readNegotiation(store, kit, 'chat-trip', done), { status: 404 });
++  const { events } = await poll(nextCursor);
++  assert.doesNotMatch(JSON.stringify(events), /cancelled/);
 +});
 -- 
 2.43.0

@@ -16,7 +16,7 @@
 6. A minute's grace for an app that lost the answer to a token renewal.
 7. A trial with real people. (Steps 3-6 of `PROJECT-SUPPORT/DELTA_PLAN.md` are no longer needed for traffic since round 344; recommended: leave them.)
 
-**Next, without a decision.** Independent review of the four drafts, so that they can go in as soon as they are approved.
+**Next, without a decision.** The four drafts are reviewed and can go in as soon as they are approved.
 
 **Known limits.**
 
@@ -383,6 +383,7 @@
 | 350 | (nothing to mend) After 348 the real server was sent 20,000 requests cut off half-way, with odd bodies or answers nobody reads: it stayed up, never answered 500, and what they left opened without an error. Behind a real Caddy with the site file `deploy/install.sh` writes, messages show within 65 ms and a call rings in Chromium, Firefox and WebKitGTK. |
 | 351 | A screen reader is told what only the eye was told: how many messages wait ("Chats, 2 unread"), which kind of new chat is chosen, and a heading on the sign-in, join and error pages; the call screen goes by the chat's name; talks no longer fill the list of landmarks. Found by the first pass of `axe-core` over 60 screen states (WCAG 2.2 A and AA). Left: a phone's open chat has no level-one heading, the open menu is outside the landmarks, and the avatar's initials on **Settings** are a picture. Times, day names and day lines were compared with the clock in five time zones, over clock changes and a night with the page open: 174 of 174 right. |
 | 352 | A chat archived with the keyboard leaves the keyboard on the first chat of the list, instead of on nothing. |
+| 353 | (drafts only) The four drafts that wait for the owner were reviewed independently before anyone approves them: twelve faults, all mended in `PROJECT-SUPPORT/DRAFTS/`, with tests that fail when the code is broken on purpose. |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
