@@ -1521,12 +1521,13 @@ export class Store {
         if (action === 'cancel') Object.assign(o, { status: 'cancelled', cancelledBy: me, endedAt: now });
         if (action === 'done') Object.assign(o, { status: 'done', doneBy: me, doneAt: now });
         if (action === 'leave') {
-          // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least.
+          // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least, and a task
+          // needs whoever would do it.
           const rest = (uids) => uids.filter((uid) => uid !== me);
           Object.assign(o, { required: rest(o.required), confirmedBy: rest(o.confirmedBy), without: [...(o.without ?? []), me] });
           const talk = negotiationOf(c, o.negotiationId);
           if (talk) talk.confirmedBy = rest(talk.confirmedBy);
-          if (o.required.length < 2) Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
+          if (o.required.length < 2 || o.assignee === me) Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
           else if (o.status === 'proposed') this.confirm(c, o, [], now);
         }
         // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed. A task

@@ -565,7 +565,7 @@ An outcome is a **decision**, **plan** or **task** that becomes agreed only when
 |---|---|---|
 | `confirm` | proposed, until they have | Added to `confirmedBy`, with the time in `confirmedAt`; `status` becomes `agreed` when everyone required has confirmed, and then each other required person's unread count rises |
 | `decline` | proposed or agreed, also after their own yes | `status: "declined"`, `declinedBy`, `endedAt`. With `text` (up to 500 characters, with `mentions` as in a message) it says what they want instead: see **Otherwise** |
-| `leave` | proposed or agreed | It goes on without them: they are taken out of `required` and `confirmedBy` and named in `without`. The others' yes stands, so it may be agreed by this; when only one person is left it is `declined` |
+| `leave` | proposed or agreed | It goes on without them: they are taken out of `required` and `confirmedBy` and named in `without`. The others' yes stands, so it may be agreed by this; when only one person is left, or a task loses its assignee, it is `declined` |
 | `cancel` | proposed or agreed, once they have said yes or when they or their agent proposed it | Called off for everyone: `status: "cancelled"`, `cancelledBy`, `endedAt` |
 | `done` | agreed, by the task's assignee or proposer | `status: "done"`, `doneBy`, `doneAt` |
 
