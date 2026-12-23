@@ -197,11 +197,11 @@ function makeSeed() {
         attachments: [
           {
             id: 'a-preview',
-            name: 'onboarding-preview.svg',
-            type: 'image/svg+xml',
-            size: 2460,
+            name: 'onboarding-preview.png',
+            type: 'image/png',
+            size: 67107,
             kind: 'generated',
-            url: '/assets/onboarding-preview.svg',
+            url: '/assets/onboarding-preview.png',
           },
         ],
       },
@@ -347,7 +347,7 @@ function makeSeed() {
       },
     ],
     settings: {
-      theme: 'light',
+      theme: 'system',
       sound: true,
       demoReplies: true,
     },
@@ -675,7 +675,7 @@ export class Store {
   preferences(uid = this.viewer) {
     this.state.preferences ||= {};
     const settings = uid === this.state.currentUserId ? this.state.settings :
-      (this.state.preferences[uid] ||= { theme: 'light', sound: true, demoReplies: true });
+      (this.state.preferences[uid] ||= { theme: 'system', sound: true, demoReplies: true });
     settings.language ??= 'en';
     settings.readReceipts ??= true;
     settings.callBriefs ??= true;

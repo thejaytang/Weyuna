@@ -50,5 +50,5 @@ await writeFile(join(out, 'app.html'), swap(await readFile(join(root, 'public/in
   ['<script type="module" src="/app.js?v=apps1"></script>', '<script src="app.js"></script>', 1],
 ]));
 await mkdir(join(out, 'assets'));
-for (const name of ['mark.svg', 'onboarding-preview.svg', 'icon-192.png']) await cp(join(root, 'public/assets', name), join(out, 'assets', name));
+for (const name of ['mark.svg', 'onboarding-preview.png', 'icon-192.png']) await cp(join(root, 'public/assets', name), join(out, 'assets', name));
 await writeFile(join(out, 'index.html'), (await readFile(join(here, 'outer.html'), 'utf8')).replaceAll('<!--STEPS-->', (await readFile(join(here, 'steps.html'), 'utf8')).trim()));

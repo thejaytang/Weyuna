@@ -403,6 +403,7 @@ Each round finds the largest redundancy or fault, makes the smallest change, che
 | 392 | The demo guide names the group as the list does. With the interface in Chinese and the chats in English it said 产品小组 for a chat that is called Product Studio there. | | |
 | 393 | By touch, an answered card leaves focus on the chat's name instead of in the message box: on a phone, the keyboard could come up over what had just been agreed. | | |
 | 394 | The app as one page (`PROJECT-SUPPORT/PAGE/`): the real server and app bundled into a page that opens on any phone, with Mia's phone, Ava's phone and Mia's computer side by side. | | |
+| 395 | A new person's appearance follows the device instead of being light. The demo's preview is a picture, so its first chat shows how a photo looks. | | |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.

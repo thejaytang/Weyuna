@@ -58,7 +58,7 @@ test('one mention, two independent deliveries, scoped full history and idempoten
   const older = await (await dots(`${path}?limit=4&before=${nextCursor}`)).json();
   assert.equal(older.messages.length, 3);
   assert.ok(older.messages.every((m) => m.seq < latest[0].seq));
-  assert.equal(older.messages[1].content.attachments[0].name, 'onboarding-preview.svg');
+  assert.equal(older.messages[1].content.attachments[0].name, 'onboarding-preview.png');
   assert.equal((await dots('/conversations/chat-sora/messages')).status, 404);
   assert.equal((await call('/bootstrap')).status, 401);
   assert.equal((await call('/events', 'GET', undefined, { authorization: `Bearer ${token}` })).status, 403);

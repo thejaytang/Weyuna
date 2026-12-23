@@ -109,7 +109,6 @@ function fit() {
 async function start() {
   for (const device of devices) hangUp(Object.assign(device, { streams: device.streams ?? new Map() }));
   server = await createApp({ demo: true, store: new Store({}) });
-  for (const { id } of server.store.state.users) server.store.preferences(id).theme = 'system';
   for (const device of devices) {
     Object.assign(device, { cookie: '', local: { 'weyuna.demoGuideSeen': '1' }, session: {} });
     await load(device, `/api/demo-login?as=${device.as}&lang=zh-CN`);
