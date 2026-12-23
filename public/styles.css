@@ -358,6 +358,8 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .chat-notice p { flex: 1 1 100%; margin: 0; }
 .chat-notice p:nth-last-child(2) { display: flex; flex: 1; align-items: center; gap: 8px; } /* with one word to tap: beside it */
 .chat-notice p svg { flex: none; width: 20px; height: 20px; color: var(--accent); }
+.chat-notice:not(:has(button)) { padding: 6px 16px 0; background: none; } /* nothing to do about it: a line, no strip */
+.chat-notice p:only-child { color: var(--text-soft); font-size: var(--type-note); text-align: center; }
 .chat-notice small { display: block; margin-top: 2px; color: var(--text-soft); font-size: var(--type-note); }
 .chat-notice .text-button { min-height: 40px; padding: 0; font-size: calc(16 * var(--px)); font-weight: 400; }
 .chat-notice [data-request="block"] { color: var(--text-soft); }
@@ -622,7 +624,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 /* Once a dialog scrolls, its close button sits on a band of the dialog's own colour instead of floating over the content. */
 .app-dialog.is-scrolled::before { position: sticky; z-index: 2; top: 0; display: block; height: 54px; margin-bottom: -54px; content: ''; border-bottom: 1px solid var(--line); background: var(--surface-raised); }
 .dialog-content { padding: 0 24px 24px; }
-.dialog-content h2 { min-height: 54px; padding: 16px 40px 14px; font-size: var(--type-title); text-align: center; text-wrap: balance; }
+.dialog-content h2 { min-height: 54px; padding: 16px 40px 14px; font-size: var(--type-title); text-align: center; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; } /* Chinese breaks where it pauses */
 .dialog-content h3 { margin: 28px 0 4px; }
 .dialog-content > p { margin: 8px 0; }
 .dialog-kicker { display: block; color: var(--text-soft); font-size: var(--type-note); }

@@ -1729,7 +1729,7 @@ const mineIn = (c) => ownedAgents().map((a) => a.uid).filter((uid) => c.openAgen
 
 function askToLetIn(c, uid) {
   const who = decides(c), mine = who === app.data.currentUserId, name = firstName(personName(who));
-  if (mineIn(c).includes(uid)) return showToast(t('Waiting for {name} to agree', { name }));
+  if (mineIn(c).includes(uid)) return openRoomAgents(c.id); // it was asked for: how that stands, and a switch to take it back
   const agent = agentLabel(uid);
   openDialog(`<h2>${escapeHtml(mine ? t('Let {agent} read this chat?', { agent }) : t('{agent} cannot read this chat yet. That is up to {name}.', { agent, name }))}</h2>
     ${mine ? `<p class="dialog-subtitle">${t('It then sees every message here, earlier ones too.')}</p>` : ''}
@@ -3356,8 +3356,9 @@ function resizeComposer() {
   syncSendSlot();
 }
 
-const lastOfMine = (c) => conversationMessages(c.id).findLast((m) => m.senderId === app.data.currentUserId)?.id;
+const lastOfMine = (c) => conversationMessages(c.id).findLast((m) => m.senderId === app.data.currentUserId);
 const notLetIn = (uid) => t('You did not let {agent} in', { agent: agentName(uid) });
+const askedFor = (r) => t(r.status === 'pending' ? 'Waiting for {name} to let {agent} read this chat' : '{name} did not let {agent} in', { name: firstName(personName(r.approver)), agent: agentName(r.uid) });
 const keptOut = (uid) => t('{who} will not contact you again.', { who: agentLabel(uid) });
 const letReachMe = (uid) => safely(async () => {
   await api(`/api/blocks/${encodeURIComponent(uid)}`, { method: 'DELETE' });
@@ -3369,12 +3370,19 @@ function renderNotice(c) {
   const box = element('chat-notice'), live = c && joinableCall(c.id);
   const asks = c?.agentRequests?.find((r) => r.status === 'pending' && r.approver === app.data.currentUserId);
   // After a no, one word more stands there until I write or leave: never again. That holds for every chat, so a group has none.
-  const no = !asks && c?.type === 'direct' && app.refused?.chat === c.id && app.refused.last === lastOfMine(c) && c.agentRequests.find((r) => r.uid === app.refused.uid && r.status !== 'pending');
-  box.hidden = !live && !asks && !no;
+  const no = !asks && c?.type === 'direct' && app.refused?.chat === c.id && app.refused.last === lastOfMine(c)?.id && c.agentRequests.find((r) => r.uid === app.refused.uid && r.status !== 'pending');
+  // One of mine is to read here: that it was asked for, and a no, for a day at most and until I write.
+  const mine = !asks && !no && c?.agentRequests?.findLast((r) => ownerOf(r.uid) === app.data.currentUserId && (r.status === 'pending' || (Date.now() - Date.parse(r.at) < 864e5 && !(lastOfMine(c)?.createdAt > r.at))));
+  box.hidden = !live && !asks && !no && !mine;
   if (box.hidden) return;
   decisionsMoved(decisionsShown());
   if (live) return void draw(box, `<p>${icon(live.type === 'video' ? 'video' : 'phone')}${escapeHtml(t('In the call: {names}', { names: andNames(live.joined.map(personName)) }))}</p>
     <button class="text-button" data-join-call>${t('Join')}</button>`);
+  if (mine) {
+    const line = askedFor(mine);
+    announceCard(`${mine.uid} ${mine.at}`, line);
+    return void draw(box, `<p>${escapeHtml(line)}</p>`);
+  }
   const answer = (decision, label) => `<button class="text-button" data-request="${decision}" data-request-uid="${escapeHtml((asks ?? no).uid)}">${escapeHtml(label)}</button>`;
   if (no) return void draw(box, no.status === 'blocked' ? `<p>${escapeHtml(keptOut(no.uid))}</p><button class="text-button" data-unblock="${escapeHtml(no.uid)}">${t('Undo')}</button>`
     : `<p>${escapeHtml(notLetIn(no.uid))}</p>${answer('block', t('Never'))}`);
@@ -4136,7 +4144,7 @@ function bindStaticEvents() {
     if (control) return void safely(async () => {
       const { request: decision, requestUid: uid } = control.dataset, at = whereIAm(), c = activeConversation();
       await api(`/api/conversations/${encodeURIComponent(c.id)}/request`, { method: 'PATCH', body: { uid, decision } });
-      app.refused = decision !== 'accept' && { chat: c.id, uid, last: lastOfMine(c) };
+      app.refused = decision !== 'accept' && { chat: c.id, uid, last: lastOfMine(c)?.id };
       await refresh();
       if (decision !== 'accept') (at === whereIAm() ? say : showToast)((decision === 'block' ? keptOut : notLetIn)(uid));
     });
