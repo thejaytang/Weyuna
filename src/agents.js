@@ -128,6 +128,8 @@ export function authenticate(store, authorization) {
   // in memory and saved with the next change: a save here would be one for every poll. A pasted token's use is saved once a
   // day all the same, or a client that only reads would seem unused after a restart, and its token would end.
   const at = new Date().toISOString(), saved = (store.tokenUseSaved ||= new Map());
+  // The app has what its last renewal gave it, so the token that was replaced then no longer stands in for a lost answer.
+  if (grant && !grant.usedAt) for (const t of store.state.oauth.tokens) if (t.replacedAt && t.grant === grant.grant) t.taken = true;
   if (grant) grant.usedAt = at; else a.tokenUsedAt = at;
   if (!grant && Date.now() - (saved.get(a.uid) ?? 0) > DAY) {
     saved.set(a.uid, Date.now());

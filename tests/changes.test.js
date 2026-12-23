@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
-import { agentSend, concludeNegotiation, manageAgent, openDirect } from '../src/agents.js';
+import { agentSend, authenticate, concludeNegotiation, manageAgent, openDirect } from '../src/agents.js';
 import { threeWay } from '../src/demo.js';
 import { decide, register, token } from '../src/mcp.js';
 import { Store } from '../src/store.js';
@@ -203,7 +203,8 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
   const { result: duvetCode } = await step('connecting a scripted agent ends its script', () => code('mia', 'mia/duvet'), { exactly: PEOPLE });
   // A refresh token that comes back after it was replaced ends its connection, which only its owner lists.
   const first = await exchange({ grant_type: 'authorization_code', code: duvetCode, code_verifier: verifier });
-  await exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token });
+  authenticate(store, `Bearer ${(await exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token })).access_token}`);
+  for (const v of store.state.oauth.tokens) if (v.replacedAt) v.replacedAt = new Date(Date.now() - 61_000).toISOString();
   await step('a used refresh token comes back', () => exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token }).catch((error) => error), { exactly: ['mia'] });
   await step('disconnecting', () => manageAgent(store, 'sora', { uid: 'sora/kit', action: 'disconnect' }), { exactly: aroundSora });
   await step('revoking takes it out of its chats', () => manageAgent(store, 'sora', { uid: 'sora/kit', action: 'revoke' }), { exactly: aroundSora });

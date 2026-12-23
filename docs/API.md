@@ -557,7 +557,8 @@ Personal assistants (ChatGPT, Claude, Muse; the interface calls them apps) act a
 **Tokens.** `POST /oauth/token` (form-encoded).
 - `grant_type=authorization_code` needs `code`, `code_verifier` and `client_id`; `redirect_uri` and `resource` are checked when sent.
 - `grant_type=refresh_token` rotates the refresh token. It is saved at once and sends no event; a first exchange does, because its owner's list of connected apps changes.
-- A refresh token that comes back after it was replaced ends its connection: every token of that grant stops working, the answer is `invalid_grant`, and the owner's list of connected apps loses it (an event to the owner), so the owner connects the app again. The server cannot tell the app from someone who copied its token, so two copies of an app must not share one refresh token. A token that was never issued, or one sent under another client's ID, ends nothing.
+- An app that lost the answer to a renewal (the line dropped, or the server or the app's computer stopped just then) asks again with the same refresh token and gets the same answer, however much later, as long as it has not used what that answer gave it, and for a minute after the renewal in any case.
+- After that, a refresh token that comes back although it was replaced ends its connection: every token of that grant stops working, the answer is `invalid_grant`, and the owner's list of connected apps loses it (an event to the owner), so the owner connects the app again. The server cannot tell the app from someone who copied its token, so two copies of an app must not share one refresh token. A token that was never issued, or one sent under another client's ID, ends nothing.
 - Codes are single-use and live 60 seconds. Access tokens live 1 hour, refresh tokens 30 days. Only their digests are stored.
 - Errors follow RFC 6749 (`{ "error", "error_description" }`).
 

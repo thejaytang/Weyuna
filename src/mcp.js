@@ -11,7 +11,7 @@ const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
 const MODERN = VERSIONS[0], HANDSHAKE = VERSIONS.slice(1), META = 'io.modelcontextprotocol/';
 const SERVER_INFO = { name: 'weyuna', title: 'Weyuna', version: '0.6.0' };
 const SCOPE = 'agent';
-const ACCESS_TTL = 3_600_000, REFRESH_TTL = 30 * 86_400_000, CODE_TTL = 60_000, CLIENT_LIMIT = 200;
+const ACCESS_TTL = 3_600_000, REFRESH_TTL = 30 * 86_400_000, RENEW_AGAIN = 60_000, CODE_TTL = 60_000, CLIENT_LIMIT = 200;
 // shortcut: one cap for the whole server, as for new people (server.js): behind a proxy every caller has the same address.
 // Anyone can use it up for the hour; per-caller limits need X-Forwarded-For.
 const REGISTRATIONS_PER_HOUR = 30, HOUR = 3_600_000;
@@ -190,9 +190,13 @@ export async function token(store, body, authorization, origin) {
     asked = `${c.resource}/${resourceForm(p, origin)}`;
   } else if (p.get('grant_type') === 'refresh_token') {
     const hash = digest(presented), live = (t) => t.clientId === client.client_id && Date.parse(t.expiresAt) > now;
-    const known = g.tokens.find((t) => t.hash === hash && t.kind === 'refresh');
+    const found = g.tokens.find((t) => t.hash === hash && t.kind === 'refresh');
+    // The answer to a renewal may be lost: the line drops, or the server or the app's computer stops just then. So the token it
+    // replaced is kept and gets the same answer until the app has used that (`taken`: see authenticate), and for a minute in any
+    // case, since two windows of an app may renew at once.
+    const known = found?.taken && Date.parse(found.replacedAt) < now - RENEW_AGAIN ? null : found;
     used = known && live(known) ? known : null;
-    // A refresh token is replaced each time it is used, so one that comes back afterwards was copied: by the app itself or by
+    // A refresh token is replaced each time it is used, so one that comes back later was copied: by the app itself or by
     // someone else, and the server cannot tell which. The grant ends for both (OAuth 2.1, 4.3.1) and the owner connects the
     // app again. Their list of connected apps loses it, so this is an event.
     const grant = !known && grantPart(presented) && digest(grantPart(presented));
@@ -204,14 +208,19 @@ export async function token(store, body, authorization, origin) {
     ({ agentUid, host } = used);
   } else throw oauthError(400, 'unsupported_grant_type', 'Use authorization_code or refresh_token');
   if (!store.state.agents.some((a) => a.uid === agentUid && !a.revoked)) throw oauthError(400, 'invalid_grant', 'The agent was revoked');
+  // What a renewal issues follows from the token it is asked with and a key only this server has: the same answer each time,
+  // without keeping any token that was issued.
+  const next = (what) => (used ? createHash('sha256').update(`${g.key ||= secret()} ${what} ${presented}`).digest('base64url') : secret());
   // A token issued before grants had a part of their own gets one at its first renewal.
-  const part = (used && grantPart(presented)) || secret().slice(0, 22);
-  const access = secret(), refresh = `${part}.${secret()}`, grantedAt = used?.grantedAt ?? new Date(now).toISOString();
+  const part = (used && grantPart(presented)) || next('grant').slice(0, 22), grant = digest(part), at = new Date(now).toISOString();
+  const access = next('access'), refresh = `${part}.${next('refresh')}`, issued = [digest(access), digest(refresh)];
   const issue = () => {
-    g.tokens = g.tokens.filter((t) => t !== used && Date.parse(t.expiresAt) > now);
-    const base = { agentUid, clientId: client.client_id, grantedAt, host, grant: digest(part), usedAt: new Date(now).toISOString() };
-    g.tokens.push({ ...base, kind: 'access', hash: digest(access), expiresAt: new Date(now + ACCESS_TTL).toISOString() },
-      { ...base, kind: 'refresh', hash: digest(refresh), expiresAt: new Date(now + REFRESH_TTL).toISOString() });
+    // The token before the one asked with goes now: whoever holds this one had the answer to that.
+    g.tokens = g.tokens.filter((t) => Date.parse(t.expiresAt) > now && !issued.includes(t.hash) && !(t.replacedAt && t.grant === grant && t !== used));
+    if (used) Object.assign(used, { grant }, !used.taken && { replacedAt: at });
+    const base = { agentUid, clientId: client.client_id, grantedAt: used?.grantedAt ?? at, host, grant };
+    g.tokens.push({ ...base, kind: 'access', hash: issued[0], expiresAt: new Date(now + ACCESS_TTL).toISOString() },
+      { ...base, kind: 'refresh', hash: issued[1], usedAt: at, expiresAt: new Date(now + REFRESH_TTL).toISOString() });
     return {};
   };
   // A new connection shows in its owner's list of connected apps, so it is an event. Renewing one changes nothing anyone

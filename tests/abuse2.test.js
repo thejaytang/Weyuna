@@ -337,7 +337,7 @@ test('a profile change that is refused changes nothing: neither the name nor the
 
 // What follows held when it was tried; each stays because no other test stands in the same place.
 
-test('a refresh token used by two holders at the same moment ends the connection for both, along with the request one of them is waiting on', async (t) => {
+test('a refresh token used twice at the same moment gets one answer; used by a second holder later, it ends the connection for both, along with the request one of them is waiting on', async (t) => {
   const f = await fixture(t, { disk: true }), verifier = randomBytes(32).toString('base64url'), uri = 'https://app.example/cb';
   const { body: client } = await f.send('/oauth/register', 'POST', { redirect_uris: [uri], client_name: 'Kit' });
   const query = new URLSearchParams({ response_type: 'code', client_id: client.client_id, redirect_uri: uri, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' }).toString();
@@ -346,8 +346,11 @@ test('a refresh token used by two holders at the same moment ends the connection
   const { body: tokens } = await token({ grant_type: 'authorization_code', code, code_verifier: verifier }), waiting = f.agent(tokens.access_token);
   const poll = waiting(`/sync?wait=20&cursor=${(await waiting('/sync')).body.nextCursor}`), renew = (refresh_token) => token({ grant_type: 'refresh_token', refresh_token });
   const both = await Promise.all([renew(tokens.refresh_token), renew(tokens.refresh_token)]);
-  assert.deepEqual(both.map((r) => r.status).sort(), [200, 400]);
-  const lucky = both.find((r) => r.status === 200).body;
+  assert.deepEqual([both.map((r) => r.status), both[0].body], [[200, 200], both[1].body]);
+  const lucky = both[0].body;
+  assert.equal((await f.agent(lucky.access_token)('/sync')).status, 200);
+  for (const v of f.store.state.oauth.tokens) if (v.replacedAt) v.replacedAt = new Date(Date.now() - 61_000).toISOString();
+  assert.equal((await renew(tokens.refresh_token)).status, 400);
   assert.deepEqual([(await f.agent(lucky.access_token)('/sync')).status, (await renew(lucky.refresh_token)).status, (await waiting('/sync')).status, (await poll).status], [401, 400, 401, 401]);
 });
 
