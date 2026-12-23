@@ -96,8 +96,8 @@ test('people who take no part in an agents\' conversation get nothing of it; the
     assert.ok(!s.messages.some((m) => m.negotiationId));
     for (const trace of ['n-trip', 'o-trip', ...TURNS, 'move her seat', 'Mia takes the 10:05']) assert.ok(!text.includes(trace), trace);
     assert.ok(!(await (await outsider('/search?q=10:05')).json()).messages.some((m) => m.negotiationId));
-    // A turn is not found by its id either: not to react to, save, forward or reply to.
-    for (const [path, body] of [['/messages/m-trip-n1/reactions', { emoji: '👍' }], ['/messages/m-trip-n1/save'],
+    // A turn is not found by its id either: not to react to, forward or reply to.
+    for (const [path, body] of [['/messages/m-trip-n1/reactions', { emoji: '👍' }],
       ['/messages/m-trip-n1/forward', { conversationId: 'chat-trip' }], ['/conversations/chat-trip/messages', { text: 'Re', replyToId: 'm-trip-n1' }]]) {
       assert.equal((await outsider(path, 'POST', body)).status, 404, path);
     }
@@ -110,7 +110,7 @@ test('people who take no part in an agents\' conversation get nothing of it; the
     assert.deepEqual(s.messages.filter((m) => m.negotiationId === 'n-trip').map((m) => m.id), TURNS);
     assert.ok((await (await member('/search?q=10:05')).json()).messages.some((m) => m.id === 'm-trip-n1'));
   }
-  assert.equal((await f.mia('/messages/m-trip-n1/save', 'POST')).status, 200);
+  assert.equal((await f.mia('/messages/m-trip-n1/reactions', 'POST', { emoji: '👍' })).status, 200);
 
   // Any number of agents may talk; each one's owner takes part. Ava's agent joins a three-way talk, so Ava sees that one.
   await f.ava('/agents', 'POST', { action: 'create', name: 'pip' });

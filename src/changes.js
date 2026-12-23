@@ -48,8 +48,6 @@ const RULES = {
   // A link shows only in its maker's list of their agents' request links.
   'invite.created': mine, 'invite.cancelled': mine,
   'conversation.created': () => (result) => only(result.memberIds),
-  // Saved is each person's own mark.
-  'message.saved': (store) => () => only([store.viewer]),
   // The agents a person keeps away (they asked for its owner, or blocked it) are theirs alone to see. The owner hears of
   // being asked for by a private note, which is a change of its own.
   'block.changed': mine,

@@ -17,7 +17,6 @@ const iconPaths = {
   chat: '<path d="M20 13a4 4 0 0 1-4 4H8l-5 3v-7a8 8 0 0 1 8-8h5a4 4 0 0 1 4 4v4Z"/><path d="M8 9h7M8 13h4"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.7 19.7 0 0 1-8.59-3.05 19.4 19.4 0 0 1-6-6A19.7 19.7 0 0 1 2.18 4.3 2 2 0 0 1 4.17 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.69 2.8a2 2 0 0 1-.45 2.11L8.14 9.9a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.33 1.84.56 2.8.69A2 2 0 0 1 22 16.92Z"/>',
-  bookmark: '<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M10.6 4.9L10.8 2.5L13.2 2.5L13.4 4.9L16 6L17.9 4.4L19.6 6.1L18 8L19.1 10.6L21.5 10.8L21.5 13.2L19.1 13.4L18 16L19.6 17.9L17.9 19.6L16 18L13.4 19.1L13.2 21.5L10.8 21.5L10.6 19.1L8 18L6.1 19.6L4.4 17.9L6 16L4.9 13.4L2.5 13.2L2.5 10.8L4.9 10.6L6 8L4.4 6.1L6.1 4.4L8 6z"/>',
   compose: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
@@ -1281,6 +1280,19 @@ function wantsMe(m) {
   return false;
 }
 
+// What More on a message holds; with nothing in it the button is not drawn.
+function moreOf(message) {
+  const who = speaker(message), id = escapeHtml(message.id);
+  const elsewhere = app.data.conversations.some((c) => !c.archived && c.id !== message.conversationId);
+  return [
+    elsewhere ? `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>` : '',
+    // While agents talk about a message, one agent is settling it with me, or people are asked to confirm something about it,
+    // its words stay as asked (the server refuses an edit), so Edit steps aside until that ends.
+    who.canEdit && !liveTalkOn(message) && !message.handedTo && !conversationById(message.conversationId).outcomes.some((o) => o.sourceId === message.id && o.status === 'proposed') ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('compose')}${t('Edit')}</button>` : '',
+    who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('trash')}${t(who.role ? 'Retract' : 'Delete')}</button>` : '',
+  ].join('');
+}
+
 function renderMessage(message, previousMessage) {
   // A request handed to my agent shows on the message it is about.
   if (message.assist) return ASSIST_ASKED[message.assist.kind] ? renderAssistRequest(message) : '';
@@ -1353,7 +1365,7 @@ function renderMessage(message, previousMessage) {
         <button class="message-tool" data-message-action="reply" data-message-id="${id}" aria-label="${t("Reply")}" title="${t("Reply")}">${icon('reply')}</button>
         ${!who.mine && mineAgent ? `<button class="message-tool" data-message-action="assist" data-message-id="${id}" aria-label="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}" title="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}">${icon('sparkles')}</button>` : ''}
         <button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>
-        <button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>
+        ${moreOf(message) && `<button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>`}
       </div>`;
   // Where the box already answers the request ("Answer Mia's dots..."), "is asking you" and Answer myself would only repeat it,
   // so the row keeps just the other way out. Only beside the offer to hand it off is an answer "myself"; to anyone else it is a
@@ -2597,32 +2609,6 @@ function openCalls() {
     </div>`, openCalls);
 }
 
-function openSaved() {
-  const saved = app.data.messages
-    .filter((message) => !message.deleted && message.savedBy?.includes(app.data.currentUserId))
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  openDialog(`
-    <h2>${t("Saved messages")}</h2>
-    <div class="saved-message-list">
-      ${
-        saved.length
-          ? saved
-              .map((message) => {
-                const conversation = conversationById(message.conversationId);
-                const view = conversation ? conversationView(conversation) : null;
-                // A direct chat goes by the other person's name, which is then said once.
-                return `
-                  <button class="saved-message" data-saved-conversation="${escapeHtml(message.conversationId)}" data-saved-message="${escapeHtml(message.id)}">
-                    <p>${escapeHtml(previewForMessage(message))}</p>
-                    <small>${escapeHtml([...new Set([speaker(message).name, view?.title || t('Chat')]), formatListTime(message.createdAt)].join(' · '))}</small>
-                  </button>`;
-              })
-              .join('')
-          : `<div class="conversation-empty"><strong>${t("No saved messages yet")}</strong><span>${t("Save a message from its More menu.")}</span></div>`
-      }
-    </div>`, openSaved);
-}
-
 function openSettings() {
   const settings = app.data.settings;
   const user = currentUser();
@@ -2647,7 +2633,6 @@ function openSettings() {
     <button class="setting-row status-row" type="button" data-my-agents>${icon('sparkles')}
       <span class="setting-copy"><strong>${t('My agents')}</strong></span></button>
     <button class="setting-row status-row" type="button" data-dialog-action="calls">${icon('phone')}<span class="setting-copy"><strong>${t('Recent calls')}</strong></span></button>
-    <button class="setting-row status-row" type="button" data-dialog-action="saved">${icon('bookmark')}<span class="setting-copy"><strong>${t('Saved messages')}</strong></span></button>
     ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
       href="data:text/plain;charset=utf-8,${encodeURIComponent(localStorage.getItem('weyuna.key'))}">${icon('download')}
       <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('This device holds your only key. Keep the file to sign in on another device.')}</small></span></a>` : ''}
@@ -3109,12 +3094,6 @@ function takeBack(id, message) {
   if (!app.editingMessageId) restoreBox(draft);
   resizeComposer();
   renderComposerBanner();
-}
-
-async function saveMessage(messageId, saved) {
-  if (await safely(() => api(`/api/messages/${encodeURIComponent(messageId)}/save`, { method: 'POST', body: { saved } }), 'Could not update saved messages')) {
-    showToast(saved ? 'Message saved' : 'Removed from saved messages');
-  }
 }
 
 async function toggleReaction(messageId, emoji) {
@@ -4386,18 +4365,7 @@ function bindStaticEvents() {
     if (action === 'readers') openReaders(message.id);
     if (action === 'react') toggleReaction(message.id, actionButton.dataset.emoji);
     if (action === 'reaction-picker') openReactionPicker(actionButton, message.id);
-    if (action === 'more') {
-      const who = speaker(message), id = escapeHtml(message.id);
-      const elsewhere = app.data.conversations.some((c) => !c.archived && c.id !== message.conversationId);
-      openPopover(actionButton, [
-        elsewhere ? `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>` : '',
-        `<button class="menu-item" data-menu-action="save" data-on="${!message.savedBy?.includes(app.data.currentUserId)}" data-message-id="${id}">${icon('bookmark')}${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}</button>`,
-        // While agents talk about a message, one agent is settling it with me, or people are asked to confirm something about it,
-        // its words stay as asked (the server refuses an edit), so Edit steps aside until that ends.
-        who.canEdit && !liveTalkOn(message) && !message.handedTo && !conversationById(message.conversationId).outcomes.some((o) => o.sourceId === message.id && o.status === 'proposed') ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('compose')}${t('Edit')}</button>` : '',
-        who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('trash')}${t(who.role ? 'Retract' : 'Delete')}</button>` : '',
-      ].join(''));
-    }
+    if (action === 'more') openPopover(actionButton, moreOf(message));
   });
 
   elements.details.addEventListener('click', (event) => {
@@ -4440,9 +4408,8 @@ function bindStaticEvents() {
     if (action === 'archive') archiveActiveConversation();
     if (action === 'react') toggleReaction(item.dataset.messageId, item.dataset.emoji);
     if (action === 'assist') requestAssist(item.dataset.kind, item.dataset.messageId);
-    const message = ['forward', 'save', 'edit', 'delete'].includes(action) && messageById(item.dataset.messageId);
-    if (message) ({ forward: () => openForwardDialog(message.id), save: () => saveMessage(message.id, on), edit: () => startEdit(message),
-      delete: () => askToDeleteMessage(message.id) })[action]();
+    const message = ['forward', 'edit', 'delete'].includes(action) && messageById(item.dataset.messageId);
+    if (message) ({ forward: () => openForwardDialog(message.id), edit: () => startEdit(message), delete: () => askToDeleteMessage(message.id) })[action]();
     if (action === 'catchup') requestAssist('catchup');
     if (action === 'talk') openVoice();
     closePopover();
@@ -4558,7 +4525,6 @@ function bindStaticEvents() {
     if (close) return void closeDialog();
     if (event.target.closest('[data-dialog-action="status"]')) return openStatusEditor();
     if (event.target.closest('[data-dialog-action="calls"]')) return openCalls();
-    if (event.target.closest('[data-dialog-action="saved"]')) return openSaved();
     if (event.target.closest('[data-dialog-action="clear-status"]')) return void saveStatus(null);
     const editProfile = event.target.closest('[data-dialog-action="edit-profile"]');
     if (editProfile) return void openProfileEditor();
@@ -4578,8 +4544,6 @@ function bindStaticEvents() {
       else app.dialogDraft.memberIds.add(id);
       return void renderNewConversationDialog();
     }
-    const saved = event.target.closest('[data-saved-conversation]');
-    if (saved) return void selectConversation(saved.dataset.savedConversation, { messageId: saved.dataset.savedMessage });
     const forward = event.target.closest('[data-forward-target]');
     if (forward) {
       forwardMessage(forward.dataset.forwardMessage, forward.dataset.forwardTarget);

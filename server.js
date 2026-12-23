@@ -400,7 +400,6 @@ const PERSON_ROUTES = routes([
   ['DELETE', '/api/messages/:id', 200, 0, ({ store, id }) => store.deleteMessage(id)],
   ['POST', '/api/messages/:id/forward', 201, MAX_BODY, ({ store, id, body }) => said(store, store.forwardMessage(id, body.conversationId))],
   ['POST', '/api/messages/:id/reactions', 200, MAX_BODY, ({ store, id, body }) => said(store, store.toggleReaction(id, body.emoji))],
-  ['POST', '/api/messages/:id/save', 200, 256, ({ store, id, body }) => said(store, store.toggleSaved(id, body.saved))],
   // The raw bytes of one file, before the message that sends it: its type in content-type, its name in x-file-name.
   ['POST', '/api/conversations/:id/files', 201, 0, async ({ store, id, request, response }) => {
     // Counted among the person's ten from here on, so the 11th is refused before any of its body is read.

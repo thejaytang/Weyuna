@@ -84,10 +84,8 @@ test('one mention, two independent deliveries, scoped full history and idempoten
   assert.equal((await dots(path, 'POST', { ...body, replyToId: message.id, clientMessageId: 'loop' })).status, 403);
   assert.equal((await (await dots(path, 'POST', body)).json()).message.id, message.id);
   assert.equal((await dots(path, 'POST', { ...body, text: 'different' })).status, 409);
-  await ava(`/messages/${message.id}/save`, 'POST');
-  const saved = await (await mia(`/messages/${message.id}/save`, 'POST')).json();
-  assert.deepEqual(saved.message.savedBy, ['mia']);
-  assert.ok(!('signature' in saved.message || 'clientMessageId' in saved.message));
+  const reacted = await (await mia(`/messages/${message.id}/reactions`, 'POST', { emoji: '👍' })).json();
+  assert.ok(!('signature' in reacted.message || 'clientMessageId' in reacted.message));
   const humanView = await (await ava('/bootstrap')).json();
   assert.equal(humanView.messages.filter((m) => m.id === message.id).length, 1);
   assert.ok(!JSON.stringify(humanView).includes('"hash"'));

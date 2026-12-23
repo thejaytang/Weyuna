@@ -87,7 +87,6 @@ async function personAttempts(f, client, ownAgent, { talks, turns, outcomes, wor
   };
   for (const m of turns) {
     await tryIt(`react ${m}`, `/messages/${m}/reactions`, 'POST', { emoji: '👍' });
-    await tryIt(`save ${m}`, `/messages/${m}/save`, 'POST');
     await tryIt(`edit ${m}`, `/messages/${m}`, 'PATCH', { text: 'Changed' });
     await tryIt(`delete ${m}`, `/messages/${m}`, 'DELETE');
     await tryIt(`forward ${m}`, `/messages/${m}/forward`, 'POST', { conversationId: 'chat-trip' });
@@ -196,10 +195,10 @@ test('nobody outside a talk reaches it through a route or tool that takes an ID:
   assert.equal((await f.agent(null)('/conversations/chat-trip/negotiations/n-trip', 'GET')).status, 401);
   assert.equal((await f.mcp(null, 'read_negotiation', { chatId: 'chat-trip', negotiationId: 'n-trip' })).status, 401);
 
-  // Nothing was changed by any of it: no reaction, save, edit or deletion on a hidden turn, no talk or outcome built on one.
+  // Nothing was changed by any of it: no reaction, edit or deletion on a hidden turn, no talk or outcome built on one.
   const c = f.chat(), hidden = new Set(left.turns);
   for (const m of f.store.state.messages.filter((v) => hidden.has(v.id))) {
-    assert.ok(!m.deleted && !m.editedAt && !m.reactions?.length && !m.savedBy?.length, m.id);
+    assert.ok(!m.deleted && !m.editedAt && !m.reactions?.length, m.id);
   }
   assert.ok(!c.negotiations.some((n) => hidden.has(n.topicId)) && !c.outcomes.some((o) => hidden.has(o.sourceId)));
   assert.ok(!f.store.state.messages.some((m) => m.forwardedFrom && hidden.has(m.forwardedFrom.messageId)));

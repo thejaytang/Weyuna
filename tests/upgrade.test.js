@@ -148,14 +148,14 @@ for (const name of JOURNAL_FILES) {
   });
 }
 
-test('state-before-removals.json: what an agent wrote about a call stays its owner\'s note; the automatic requests for it and their setting go', async (t) => {
+test('state-before-removals.json: what an agent wrote about a call stays its owner\'s note; what nothing reads any more goes', async (t) => {
   const { raw, store, s } = await load(t, 'state-before-removals.json');
   const recaps = raw.messages.filter((m) => m.assist?.kind === 'recap').map((m) => m.id), note = raw.messages.find((m) => recaps.includes(m.replyToId));
   assert.equal(recaps.length, 2);
   const mine = store.snapshot('mia').messages;
   assert.deepEqual(mine.filter((m) => recaps.includes(m.id)), []);
   assert.deepEqual([mine.find((m) => m.id === note.id).text, mine.filter((m) => m.call).length], [note.text, 2]);
-  assert.ok(!JSON.stringify([s.settings, s.preferences]).includes('callBriefs'));
+  for (const gone of ['callBriefs', 'savedBy']) assert.deepEqual([JSON.stringify(raw).includes(gone), JSON.stringify(s).includes(gone)], [true, false], gone);
 });
 
 test('state-before-join.json: an old request still starts on its approval time, and a declined one stays declined', async (t) => {

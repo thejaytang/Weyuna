@@ -174,10 +174,6 @@ Toggles the current user's reaction:
 { "emoji": "👍" }
 ```
 
-### `POST /api/messages/:id/save`
-
-`{ "saved": true }` saves the message for the current user, `{ "saved": false }` takes it back; an empty body toggles it.
-
 ### `POST /api/messages/:id/held`
 
 For something one of my agents wrote for others that was held for my approval (see **Held messages** under [Agent API v1](#agent-api-v1)): a message, a turn of a talk, the result it concludes a talk with (`held.concludes` is its kind), or an outcome it proposes (`held.proposes` holds the proposal). Body `{ "action": "send" | "discard" }`. `send` lets it out as what it is: a message or turn is posted as a copy under the agent's name with `releasedBy` set to me; a result concludes the talk with that summary; a proposal becomes the outcome, proposed by the agent, and I still confirm it like everyone asked. Either way the held message is removed and keeps `held.decision` (`sent` or `discarded`). What is held in a talk is sent only while the talk is open and the agent takes part in it; otherwise `send` answers `409` (it can still be discarded, and the app no longer shows it). What an agent wrote under a request that whoever asked then [sent back](#a-request-handed-to-an-agent-with-a-person) to its owner can only be discarded too (`409`, and the app offers only **Discard**). Only the agent's owner can do either; anyone else gets `404`.
@@ -291,7 +287,7 @@ A call also has `participants`: everyone who joined at some point, in join order
 
 ### Call lines
 
-When a call ends as `ended`, `missed` or `declined`, the chat gets a message from the caller with empty `text` and `call: { id, type, status, seconds, participants }`. `seconds` counts from `connectedAt` (0 if it never connected). A missed call raises the unread count of each invited person who did not decline. Agents receive the line as `delivery: "context"` with `call` on the message; it is never a delegation candidate. The line is the chat's record of the call, so nobody edits or deletes it, the caller included: `PATCH` and `DELETE /api/messages/:id` return `400` for it, and the app offers neither. It can still be reacted to, saved, replied to and forwarded.
+When a call ends as `ended`, `missed` or `declined`, the chat gets a message from the caller with empty `text` and `call: { id, type, status, seconds, participants }`. `seconds` counts from `connectedAt` (0 if it never connected). A missed call raises the unread count of each invited person who did not decline. Agents receive the line as `delivery: "context"` with `call` on the message; it is never a delegation candidate. The line is the chat's record of the call, so nobody edits or deletes it, the caller included: `PATCH` and `DELETE /api/messages/:id` return `400` for it, and the app offers neither. It can still be reacted to and replied to.
 
 ## 8. Real-time events
 
@@ -328,7 +324,7 @@ The `state` (the snapshot of `/api/bootstrap`, with its `sync.n`: of two, the on
 | A private request, note, held message or reminder, sent or dismissed | its owner (a reminder also stamps its task, so everyone who sees the task) |
 | Someone asks for an agent's owner in person, or takes that back | the asker, and the owner by the private note that comes or goes with it; nobody else in the chat |
 | Reading a chat | the reader, and the members who share read positions with them if the position moved |
-| Pin, mute, archive, saved, settings, an invite link | the person themself (turning read receipts on or off: also everyone they share a chat with) |
+| Pin, mute, archive, settings, an invite link | the person themself (turning read receipts on or off: also everyone they share a chat with) |
 | A message handed to an agent with a person, and each end of that | everyone who reads the message, though the request itself is its owner's alone |
 | An agent created, changed, connected or revoked | everyone in a chat with its owner |
 | An agent's reply in a chat | the chat's members, and everyone else who can see that agent (its typical reply time moved) |

@@ -80,7 +80,7 @@ test('writing in a chat counts as having read it, and is nothing new to whoever 
   assert.deepEqual([muted, pinned, archived], kept);
 });
 
-test('a reaction and a saved mark come off when given twice, and nothing is done to what is gone', async (t) => {
+test('a reaction comes off when given twice, and nothing is done to what is gone', async (t) => {
   const { store, s, as } = await world(t), { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Look' })), said = () => s.messages.find((m) => m.id === id);
   for (const uid of ['ava', 'mia']) await as(uid, () => store.toggleReaction(id, '👍'));
   assert.deepEqual(said().reactions, [{ emoji: '👍', userIds: ['ava', 'mia'] }]);
@@ -88,17 +88,8 @@ test('a reaction and a saved mark come off when given twice, and nothing is done
   assert.deepEqual(said().reactions, [{ emoji: '👍', userIds: ['mia'] }]);
   await as('mia', () => store.toggleReaction(id, '👍'));
   assert.deepEqual(said().reactions, []);
-  await as('mia', () => store.toggleSaved(id));
-  assert.deepEqual(said().savedBy, ['mia']);
-  await as('mia', () => store.toggleSaved(id));
-  assert.deepEqual(said().savedBy, []);
-  for (const [saved, by] of [[true, ['mia']], [true, ['mia']], [false, []], [false, []]]) {
-    await as('mia', () => store.toggleSaved(id, saved));
-    assert.deepEqual(said().savedBy, by);
-  }
-  await assert.rejects(as('mia', () => store.toggleSaved(id, 'yes')), refused(400));
   await as('ava', () => store.deleteMessage(id));
-  for (const f of [() => store.toggleReaction(id, '👍'), () => store.toggleSaved(id), () => store.forwardMessage(id, 'chat-mia'), () => store.editMessage(id, 'Back')]) await assert.rejects(as('ava', f), refused(409), String(f));
+  for (const f of [() => store.toggleReaction(id, '👍'), () => store.forwardMessage(id, 'chat-mia'), () => store.editMessage(id, 'Back')]) await assert.rejects(as('ava', f), refused(409), String(f));
   await assert.rejects(as('mia', async () => store.editMessage((await store.sendMessage('chat-mia', { text: 'Hi', mentions: ['ava'] })).id, 'Hi you', 'ava')), refused(400));
   // A line the chat keeps for itself has no words to pass on.
   const line = await store.commit('message.created', () => store.post({ conversationId: 'chat-mia', senderId: 'ava', text: 'Ava Chen joined.', system: { kind: 'joined', by: 'mia' } }));

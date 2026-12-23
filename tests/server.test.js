@@ -187,10 +187,6 @@ test('creates, edits, reacts to, saves, and deletes an owned message', async () 
   assert.equal(reactionResponse.status, 200);
   assert.deepEqual((await reactionResponse.json()).message.reactions[0].userIds, ['ava']);
 
-  const saveResponse = await request(`/api/messages/${created.id}/save`, { method: 'POST' });
-  assert.equal(saveResponse.status, 200);
-  assert.deepEqual((await saveResponse.json()).message.savedBy, ['ava']);
-
   const deleteResponse = await request(`/api/messages/${created.id}`, { method: 'DELETE' });
   assert.equal(deleteResponse.status, 200);
   const snapshot = await request('/api/bootstrap').then((response) => response.json());

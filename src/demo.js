@@ -44,7 +44,7 @@ const MESSAGES = [
   ['chat-mia', 'm-mia-5', 'mia', 17, both('I added notes directly to the prototype as well.', '批注我也直接写在原型里了。')],
   ['chat-studio', 'm-studio-1', 'noah', 222, both('Ship room is open. Drop your release blockers here.', '发布群开了，卡住发布的问题都发到这里。')],
   ['chat-studio', 'm-studio-2', 'nina', 194, both('The responsive shell is merged. Keyboard navigation needs one more pass.', '响应式框架已经合并，键盘导航还要再过一遍。'), { reactions: [{ emoji: '🚀', userIds: ['ava', 'leo'] }] }],
-  ['chat-studio', 'm-studio-3', 'ava', 175, both('I can take the navigation pass after lunch.', '导航那块我午饭后来弄。'), { savedBy: ['ava'] }],
+  ['chat-studio', 'm-studio-3', 'ava', 175, both('I can take the navigation pass after lunch.', '导航那块我午饭后来弄。')],
   ['chat-studio', 'm-studio-4', 'leo', 38, both('Preview build is live. The compact mode is especially nice.', '预览版上线了，紧凑模式特别好看。'), { replyToId: 'm-studio-2' }],
   // Nina has no agent, as most people: handed to dots, it asks Nina itself.
   ['chat-studio', 'm-studio-nina', 'nina', 34, both('Mia, the keyboard test needs a second pair of eyes. When could you look at it with me?', 'Mia，键盘测试需要再有个人看一眼，你什么时候能和我一起看？'), { mentions: ['mia'] }],
@@ -52,7 +52,7 @@ const MESSAGES = [
   ['chat-studio', 'm-studio-ask', 'leo', 30, both('Mia, can we go over the release notes together before we ship? When suits you?', 'Mia，发布前我们一起过一遍更新说明吧？你什么时候方便？'), { mentions: ['mia'] }],
   ['chat-design', 'm-design-1', 'sora', 300, both('THE QUIET INTERFACE', '安静的界面')],
   ['chat-design', 'm-design-2', 'sora', 300, both('Good interfaces do not compete with the work. They keep the next step obvious, preserve context, and get out of the way.', '好的界面不和手头的事抢注意力：下一步一目了然，上下文不丢，然后让到一边。'),
-    { reactions: [{ emoji: '❤', userIds: ['ava', 'mia', 'nina'] }, { emoji: '🔥', userIds: ['leo'] }], savedBy: ['ava'] }],
+    { reactions: [{ emoji: '❤', userIds: ['ava', 'mia', 'nina'] }, { emoji: '🔥', userIds: ['leo'] }] }],
   ['chat-noah', 'm-noah-1', 'noah', 1440, both('I pushed a small performance fix. The timeline loads much faster now.', '我提交了一个小的性能修复，时间线加载快多了。')],
   ['chat-noah', 'm-noah-2', 'ava', 1380, both('Excellent. I will test it against the large account fixture.', '太好了，我拿大账号的数据测一下。')],
   ['chat-trip', 'm-trip-1', 'leo', 1680, both('Cabin is booked! Train leaves Central at 08:42.', '木屋订好了！火车 08:42 从中央车站出发。'), { reactions: [{ emoji: '🎉', userIds: ['ava', 'sora', 'mia'] }] }],

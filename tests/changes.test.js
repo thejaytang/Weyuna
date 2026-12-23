@@ -111,13 +111,12 @@ async function world(t, options = {}) {
   return { store, base, streams, connect, flush, step, as, agent, chat, say, until };
 }
 
-test('messages, reads, saved marks and settings reach the chat, or only me', async (t) => {
+test('messages, reads and settings reach the chat, or only me', async (t) => {
   const { store, step, as } = await world(t);
   const { result: hello } = await step('a message in a group', () => as('ava', () => store.sendMessage('chat-trip', { text: 'Who brings the map?' })), { exactly: TRIP });
   await step('a message in a direct chat', () => as('noah', () => store.sendMessage('chat-noah', { text: 'Lunch?' })), { exactly: ['ava', 'noah'] });
   await step('an edit', () => as('ava', () => store.editMessage(hello.id, 'Who brings the paper map?')), { exactly: TRIP });
   await step('a reaction', () => as('sora', () => store.toggleReaction(hello.id, '👍')), { exactly: TRIP });
-  await step('a saved mark is mine alone', () => as('leo', () => store.toggleSaved(hello.id)), { exactly: ['leo'] });
   await step('a forward reaches the chat it lands in', () => as('ava', () => store.forwardMessage(hello.id, 'chat-sora')), { exactly: ['ava', 'sora'] });
 
   await step('reading moves my position for everyone who shares theirs', () => as('mia', () => store.updateConversation('chat-trip', { read: true })), { exactly: TRIP });

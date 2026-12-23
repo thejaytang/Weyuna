@@ -346,7 +346,7 @@ export class Store {
   // The name its sender gave it is theirs: so their app knows that what it waits to send has arrived.
   humanMessage({ signature, clientMessageId, delivery, ...m }, uid = this.viewer, answeredBy = []) {
     const away = answeredBy.filter((a) => delivery?.[a] === 'delegation_candidate');
-    return { ...m, ...(clientMessageId && m.senderId === uid && { clientMessageId }), ...(away.length && { delivery: Object.fromEntries(away.map((a) => [a, delivery[a]])) }), savedBy: (m.savedBy || []).filter((id) => id === uid),
+    return { ...m, ...(clientMessageId && m.senderId === uid && { clientMessageId }), ...(away.length && { delivery: Object.fromEntries(away.map((a) => [a, delivery[a]])) }),
       attachments: (m.attachments || []).map((a) => a.stored ? { ...a, url: `/api/messages/${m.id}/files/${a.id}` } : a) };
   }
 
@@ -721,18 +721,6 @@ export class Store {
       if (currentIndex >= 0) reaction.userIds.splice(currentIndex, 1);
       else reaction.userIds.push(this.viewer);
       message.reactions = message.reactions.filter((item) => item.userIds.length);
-      return message;
-    });
-  }
-
-  async toggleSaved(messageId, saved) {
-    const message = this.getMessage(messageId);
-    if (saved !== undefined && typeof saved !== 'boolean') throw new HttpError(400, 'saved must be true or false');
-    if (message.deleted) throw new HttpError(409, 'Deleted messages cannot be saved');
-    return this.commit('message.saved', () => {
-      message.savedBy ||= [];
-      const others = message.savedBy.filter((uid) => uid !== this.viewer);
-      message.savedBy = saved ?? others.length === message.savedBy.length ? [...others, this.viewer] : others;
       return message;
     });
   }
