@@ -197,6 +197,13 @@ test('whoever asked for me in person is not asked by my agent, which can still h
   assert.equal((await dots.write('chat-mia', { text: 'Of course, call me at six.', replyToId: goal.id })).status, 201);
   const other = await f.say('ava', 'chat-mia', { text: 'And the keys?' });
   assert.equal((await f.goal({ messageId: other.id })).message.assist.with, undefined, 'nor about anything else she writes, until Mia has written');
+  // From then on they may ask Ava about that; what she sent back stays Mia's to answer, whichever of her agents gets it.
+  const later = await f.say('ava', 'chat-mia', { text: 'It is about the kitchen', replyToId: ask.id });
+  await f.say('mia', 'chat-mia', { text: 'Tonight, promised.' });
+  for (const agentUid of ['mia/dots', 'mia/duvet']) {
+    const asks = async (messageId) => (await f.goal({ agentUid, messageId })).message.assist.with;
+    assert.deepEqual([await asks(other.id), await asks(ask.id), await asks(later.id)], ['ava', undefined, undefined], agentUid);
+  }
 });
 
 test('the scripted agents understand a goal, so the demo shows what one does', async (t) => {

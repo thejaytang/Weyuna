@@ -1323,7 +1323,7 @@ export class Store {
     const goal = { kind: 'goal', ...(topic && { targetId: topic.id }), ...(since != null && { since }), ...(alone && { alone }) };
     const by = topic && !topic.call && !topic.system && ownerOf(s, topic.senderId), theirs = by && s.agents.find((v) => v.uid === topic.senderId);
     // Nobody to ask when the answer is for me alone, about my own words or the chat's record, nor someone who left, or who wants me and not my agent.
-    if (alone || !by || by === me || !c.memberIds.includes(by) || theirs?.revoked || keptAway(s, by, a, c) || sentBack(s, topic, a) ||
+    if (alone || !by || by === me || !c.memberIds.includes(by) || theirs?.revoked || keptAway(s, by, a, c) || s.agents.some((v) => v.ownerUid === me && sentBack(s, topic, v)) ||
         (theirs && (keptAway(s, me, theirs, c) || this.liveTalkOn(c, topic, me)))) return this.askAgent(c, a, goal, text);
     if (!theirs) return this.askAgent(c, a, { ...goal, with: by, deadline: new Date(Date.now() + 24 * HOUR).toISOString() }, text);
     let made;
