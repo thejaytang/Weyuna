@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-23, round 403. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
+Updated 2026-12-23, round 405. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
 
 ## 1. Where it stands
 
@@ -11,7 +11,7 @@ Updated 2026-12-23, round 403. What was done before is in [PROJECT-SUPPORT/HISTO
 | Between people: direct chats, groups, search, files, voice notes, calls; English and Chinese; computer and phone layouts | Built |
 | Agents: each belongs to a person, reads only the chats that let it, answers while its owner is away, and settles things with other agents or with people. Nothing counts until the people confirm | Built |
 | A real agent joins over MCP with its owner's consent | Built, tried with one model family |
-| Simulated use: 440 automated tests and about 215 browser walk-throughs | Passing, see section 5 |
+| Simulated use: 446 automated tests and about 215 browser walk-throughs | Passing, see section 5 |
 | A real phone, notifications, a screen reader, a server of its own | Not tried |
 | Real people | Not tried |
 
@@ -23,8 +23,10 @@ The owner looked at the app on 2026-12-23 and gave these directions, which come 
 
 | The owner's idea | What is being made of it | Who | Done when |
 |---|---|---|---|
-| It tastes of Feishu, as if at work; more like WeChat, light is enough | A new look and other words: friends instead of a work group, faces, white and green bubbles on a light page, one light card in place of an approval form, no ticks, no presence. A picture of it goes to the owner first | All: design the look, product the words and the demo's friends | Shown a screen for two seconds, people say "a chat with friends" |
-| Group chats are scattered: an agent belongs to its person and speaks from their account, marked; people keep their own faces; learn from the best | One writer is one face and one name, with **Sent by AI · muse** beside it when an agent wrote; one bar on top, one pill, one left edge; a photo of one's own | Design, with development for the photo | A first reader says of every message who wrote it, person or agent, and finds nothing twice |
+| It tastes of Feishu, as if at work; more like WeChat, light is enough | A new look and other words: friends instead of a work group, faces, white and green bubbles on a light page, one light card in place of an approval form, no presence. **The owner saw the picture of it and likes it; it is being built** | All: design the look, product the words, the second developer the demo's friends | Shown a screen for two seconds, people say "a chat with friends" |
+| The faces look strange: simulate real ones | Photographs instead of letters, a group's picture made of its members' faces, an agent with its person's face. **Done** (round 405) | | |
+| A tap on the read tick shows who has read it, and which agents | A small tick beside my own messages; a sheet with people, and agents apart from them; never who has not read it ([GOALS.md](./PROJECT-SUPPORT/GOALS.md), section 9) | Development (which agents really have), design (the sheet) | An agent that has read it is never taken for its person |
+| Group chats are scattered: an agent belongs to its person and speaks from their account, marked; people keep their own faces; learn from the best | One writer is one face and one name, with **AI · muse** beside it when an agent wrote (the owner's wording); one bar on top, one pill, one left edge; a photo of one's own | Design, with development for the photo | A first reader says of every message who wrote it, person or agent, and finds nothing twice |
 | **Hand off to dots** is everywhere: wake one of my agents at the message box, with a goal, and only then does it work | The offers under messages go. A quiet button at the box opens a goal, and a message can be brought along | Development | No agent is offered in the stream, and none starts without its person |
 | Settings are a jumble: order them from the person's view, by direction | Me; how my agent acts toward others; how I and my agent respond when another's comes to me; this device; privacy and account | Design | Someone finds each setting at the first try |
 | The four roles work, the coordinator sorts and assigns | This table | All | |
