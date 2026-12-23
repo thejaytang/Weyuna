@@ -94,8 +94,8 @@ window.addEventListener('message', ({ source, data }) => {
   if (data.type === 'theme') { dark = data.dark; for (const fn of themes) fn({ matches: dark }); }
 });
 
-// The page around it says whether it is light or dark.
-const matchMedia = (query) => (query.includes('prefers-color-scheme')
+// The page around it says whether it is light or dark; nothing is to be installed from it.
+const matchMedia = (query) => (query.includes('display-mode') ? { matches: true } : query.includes('prefers-color-scheme')
   ? { get matches() { return dark === query.includes('dark'); }, addEventListener: (_, fn) => themes.add(fn), removeEventListener: (_, fn) => themes.delete(fn) }
   : window.matchMedia(query));
 
@@ -111,6 +111,9 @@ const navigator = new Proxy(window.navigator, {
   },
 });
 delete window.Notification;
+for (const name of ['SpeechRecognition', 'webkitSpeechRecognition']) delete window[name]; // without a microphone it only waits
+// A browser's own question is not shown in a frame like this one and counts as a no; here every yes can be undone by starting over.
+window.confirm = () => true;
 
 // A picture or a file that someone sent lies in the server, which no address reaches: it is asked for and shown from memory.
 const files = new Map(), known = new Map();

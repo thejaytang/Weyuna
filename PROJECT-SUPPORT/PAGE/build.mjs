@@ -36,12 +36,18 @@ await build({
 });
 await writeFile(join(out, 'app.js'), swap(await readFile(join(out, 'app.js'), 'utf8'), [
   ['"/assets/', '"assets/'],
-  ['麦克风需要安全地址：HTTPS，或本机的 localhost。', '这个演示页里没有麦克风。', 1],
+  ['麦克风需要安全地址：HTTPS，或本机的 localhost。', '这个演示页里用不了麦克风，所以不能通话和录音。', 1],
+  ['和 {name} 语音对话', '和 {name} 对话', 1],
+  ...['在 ChatGPT、Claude 或 Muse 里用这个地址添加一个连接器。', '在电脑的终端里运行其中一条，再到浏览器里点“允许”。'].map((v) => [v, '演示页里接不了你自己的 Agent，要先在你的电脑上运行 Weyuna。', 1]),
 ]));
 const boot = await transform(await readFile(join(here, 'shims/boot.js'), 'utf8'), { format: 'iife', charset: 'utf8' });
 const theme = await transform(await readFile(join(root, 'public/theme.js'), 'utf8'), { define: { localStorage: 'WY.localStorage', matchMedia: 'WY.matchMedia' }, charset: 'utf8' });
 await writeFile(join(out, 'boot.js'), boot.code + theme.code);
-await writeFile(join(out, 'styles.css'), `${await readFile(join(root, 'public/styles.css'), 'utf8')}\na[href="/devices.html"] { display: none; }\n`);
+await writeFile(join(out, 'styles.css'), `${await readFile(join(root, 'public/styles.css'), 'utf8')}
+/* Not on this page: an invitation nobody could open, an address no agent could reach, and what the page itself has (its phones, its steps, starting over). */
+[data-invite-friend], [data-menu-action="invite"], .settings-section:has([data-demo-guide]),
+.connect-way, .connect-way ~ .dialog-subtitle, #bind-agent-form, [data-agent-action="rotate"] { display: none; }
+`);
 await writeFile(join(out, 'app.html'), swap(await readFile(join(root, 'public/index.html'), 'utf8'), [
   ['    <link rel="manifest" href="/manifest.webmanifest" />\n', '', 1], ['    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />\n', '', 1],
   ['<html lang="en">', '<html lang="zh-CN">', 1], ['Opening your chats...', '正在打开你的聊天…', 1],

@@ -12,6 +12,7 @@ The page is then in `PROJECT-SUPPORT/PAGE/out/`. Serve that folder with any stat
 
 - `build.mjs` bundles; it stops when a text it replaces is no longer there.
 - `outer.html`, `outer.js` and `steps.html` are the page around the phones.
+- `cast.js` lets the viewer's own Claude answer for the others instead of the demo's script, where the page may ask it (on claude.ai, after the viewer's yes). Each agent acts only through the tools a real one has, and knows what the page's two boxes say; the friends answer as people.
 - `shims/node.js` stands in for Node.js, `shims/boot.js` for the browser's network, storage, address and history.
 
-Calls, voice, notifications, installing, invite links and connecting a real agent need the real server: `npm run demo`, or `npm run demo:phone` for a phone beside the computer.
+Calls, voice, notifications, installing, invite links and connecting a real agent need the real server, so the page does not offer them: `npm run demo`, or `npm run demo:phone` for a phone beside the computer.

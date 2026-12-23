@@ -405,6 +405,7 @@ Each round finds the largest redundancy or fault, makes the smallest change, che
 | 394 | The app as one page (`PROJECT-SUPPORT/PAGE/`): the real server and app bundled into a page that opens on any phone, with Mia's phone, Ava's phone and Mia's computer side by side. | | |
 | 395 | A new person's appearance follows the device instead of being light. The demo's preview is a picture, so its first chat shows how a photo looks. | | |
 | 396 | A new product plan: what Weyuna is and for whom first, what stays, what goes, five next steps with checks, the first trial. Milestones and the reasons for earlier decisions moved to `PROJECT-SUPPORT/MILESTONES.md`. | | |
+| 397 | The page for one person alone: a switch lets the viewer's own Claude play the agents and the friends, through the tools any agent has, with what each agent knows about its owner open to change. What cannot work on the page (invitations, connecting an agent, installing, the demo's own controls) is no longer offered there. The owner's decision to try Weyuna alone first is recorded. | `tests/page-cast.test.js` | |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
