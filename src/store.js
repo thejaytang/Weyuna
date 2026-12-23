@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, dueOf, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, tokenEnded, turnIn, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, tokenEnded, turnIn, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -490,9 +490,10 @@ export class Store {
     // For an open talk, `turn`: whose turn it is (turnIn), and heldFor: the owners it waits for, while something their agent wrote is
     // held for their approval.
     const waits = (n) => { const heldFor = awaited(this.state, n); return n.status !== 'open' ? n : { ...n, turn: turnIn(this.state, n), ...(heldFor.length && { heldFor }) }; };
-    // `may`: what I can do about a result, and `goesTo`: the agent that takes what I want otherwise. One that another took the place of is gone.
-    const results = outcomesFor(this.state, c, uid).filter((o, _, all) => !all.some((v) => v.replaces === o.id))
-      .map((o) => { const may = mayDo(this.state, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); return { ...o, may, ...(a && { goesTo: a.uid }) }; });
+    // `may`: what I can do about a result, and `goesTo`: the agent that takes what I want otherwise. One that another took the place of is
+    // gone, and so is one that I alone had and did not send.
+    const results = outcomesFor(this.state, c, uid).filter((o, _, all) => !all.some((v) => v.replaces === o.id) && !(o.heldFor && ['declined', 'cancelled'].includes(o.status)))
+      .map((o) => { const may = mayDo(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); return { ...o, may, ...(a && { goesTo: a.uid }) }; });
     return { ...shared, negotiations: (negotiations || []).filter((n) => takesPart(this.state, n, uid)).map(waits), outcomes: results,
       ...(left.length && { leftRequests: left }), ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(news && { news }) };
   }
@@ -1062,7 +1063,7 @@ export class Store {
     change('message.updated', () => {
       if (request.assist.kind === 'settle') topic.handedTo = a.uid;
       const { ended, outcomeId, ...open } = request.assist;
-      request.assist = open;
+      request.assist = { ...open, replaces: outcome.id };
       return request;
     });
   }
@@ -1079,13 +1080,19 @@ export class Store {
         const { ended, outcomeId, ...open } = goal.assist;
         goal.assist = { ...open, deadline, replaces: o.id };
       }
-      return this.write(change, 'message.created', c, { text, mentions, replyToId: source ?? null, declines: o.id });
+      return this.write(change, 'message.created', c, { text, mentions, replyToId: source ?? null, ...(!n && { declines: o.id }) }); // of a talk's result only those in it know
     }
     change('message.created', () => this.request(c, a, { kind: 'goal', ...(source && { targetId: source }), replaces: o.id, deadline,
       ...(n ? { negotiationId: n.id } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) }) }, text, goal?.id));
     if (n) change('negotiation.changed', () => {
       for (const key of ['endedAt', 'concludedBy', 'outcomeId']) delete n[key];
-      Object.assign(n, { status: 'open', startedBy: me, askedBy: me, parties: n.parties.filter((uid) => o.required.includes(ownerOf(s, uid))), turns: 0, first: a.uid, summary: '', confirmedBy: [], deadline });
+      const agents = s.agents.filter((v) => n.parties.includes(v.uid) && o.required.includes(v.ownerUid));
+      // Of the others, whoever keeps another one's agent away since joins again by hand, as in a new talk.
+      const byHand = o.required.filter((uid) => agents.some((v) => v.ownerUid !== uid && keptAway(s, uid, v, c)));
+      Object.assign(n, { status: 'pending', startedBy: me, askedBy: me, parties: n.parties.filter((uid) => agents.some((v) => v.uid === uid)), approvedBy: o.required.filter((uid) => !byHand.includes(uid)), approveAt: {},
+        turns: 0, first: a.uid, summary: '', confirmedBy: [], deadline });
+      this.openIfApproved(n);
+      for (const uid of byHand) this.bump(c, uid);
       return { ...n, conversationId: c.id };
     });
   }
@@ -1338,14 +1345,13 @@ export class Store {
       // Whoever asked wanted the person instead of this agent, and that holds for what it wrote under their request before.
       if (sentBack(s, held, a)) throw new HttpError(409, 'Whoever asked would rather hear from you, so this can only be discarded: answer them yourself');
       // Nor does it go to someone who has since asked for this owner in person, or blocked the agent: it is still the agent speaking.
-      const to = held.held.proposes?.people ?? [s.messages.find((m) => m.id === held.replyToId)?.senderId, ...held.mentions, ...(c.type === 'direct' ? c.memberIds : [])];
+      const to = [s.messages.find((m) => m.id === held.replyToId)?.senderId, ...held.mentions, ...(c.type === 'direct' ? c.memberIds : [])];
       if (to.some((uid) => uid && keptAway(s, ownerOf(s, uid), a, c))) throw new HttpError(403, ASKED_FOR_YOU);
     }
     this.deciding.add(held.id);
     try {
-      // A held result or proposal goes out as what it is: the talk concludes with it, or it becomes a card for the people asked.
+      // A held result goes out as what it is: the talk concludes with it.
       if (send && held.held.concludes) await concludeNegotiation(this, a, c.id, n.id, { summary: held.text, kind: held.held.concludes, due: held.held.due }, true);
-      else if (send && held.held.proposes) await this.proposeOutcome(c.id, { ...held.held.proposes, text: held.text }, a, true);
       else if (send) await this.commit('message.created', () => {
         if (!n) for (const member of c.memberIds) if (member !== a.ownerUid) this.bump(c, member, held.mentions.includes(member));
         return this.post({ conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId, mentions: held.mentions,
@@ -1430,10 +1436,9 @@ export class Store {
     return this.post({ conversationId: c.id, senderId: this.viewer, privateTo: this.viewer, assist: { ...assist, agentUid: a.uid }, text, replyToId });
   }
 
-  // Outcomes: decisions, plans and tasks that become agreed when every required person confirms.
-  // An agent proposes on its owner's behalf, so the owner confirms too.
-  // `approved` is set only when the owner sends a held proposal (releaseHeld); no route passes it.
-  async proposeOutcome(id, input, agent = null, approved = false) {
+  // Outcomes: decisions, plans and tasks that become agreed when every required person confirms. What an agent proposes its owner has
+  // first, and nobody else (`heldFor`): they send it, which is their yes, or have it changed (respondOutcome).
+  async proposeOutcome(id, input, agent = null) {
     const s = this.state, c = agent ? s.conversations.find((v) => v.id === id) : this.getConversation(id);
     const proposer = agent ? agent.ownerUid : this.viewer, humans = c.memberIds;
     if (!OUTCOME_KINDS.includes(input.kind)) throw new HttpError(400, 'kind must be decision, plan or task');
@@ -1441,12 +1446,15 @@ export class Store {
     if (!text || text.length > 500) throw new HttpError(400, 'text (1-500) is required');
     const source = this.sharedMessage(c, input.sourceId);
     if (!source) throw new HttpError(400, 'sourceId must be a shared message in this chat');
+    // What they put up about this message before, if it came to nothing or its owner has yet to send it: this takes its place, and asks
+    // the same people unless told otherwise.
+    const by = agent?.uid ?? proposer, last = c.outcomes?.findLast((o) => o.sourceId === source.id && o.proposedBy === by && !o.negotiationId);
+    const was = (last?.endedAt || last?.heldFor) && last;
     // An agent proposes unprompted from tier speak. At tier reply it proposes one thing: the result of a request its owner
-    // handed to it, which ends the hand-off whatever the tier. Refused here, before anything is held; what its owner sends
-    // after a hold goes out on the owner's word, whatever has become of the tier or the hand-off meanwhile.
-    const handed = agent && handedOn(s, source, agent);
+    // handed to it, which ends the hand-off whatever the tier; and that again, for as long as its owner has not answered it.
+    const handed = agent && (handedOn(s, source, agent) ?? s.messages.findLast((m) => was?.heldFor && !was.endedAt && m.assist?.outcomeId === was.id));
     if (agent && sentBack(s, source, agent)) throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: propose nothing on it');
-    if (agent && !approved && tierOf(agent) === 'reply' && !handed) {
+    if (agent && tierOf(agent) === 'reply' && !handed) {
       throw new HttpError(403, 'You propose only the result of a request your owner handed to you, with that request as sourceId. ' +
         'Anything else you would settle goes to your owner, as a note (private: true)');
     }
@@ -1454,49 +1462,37 @@ export class Store {
     // Left out in silence, whoever proposed it would believe that someone had taken it on.
     if (input.kind !== 'task' && input.assignee != null) throw new HttpError(400, 'assignee goes with kind "task" only: a decision or plan has nobody who does it. Nothing was proposed');
     if (input.kind === 'task' && !humans.includes(assignee)) throw new HttpError(400, 'A task needs an assignee from this chat');
-    const due = dueOf(input), by = agent?.uid ?? proposer;
-    // What they put up about this message before, if it came to nothing: this takes its place, and asks the same people unless told otherwise.
-    const last = c.outcomes?.findLast((o) => o.sourceId === source.id && o.proposedBy === by && !o.negotiationId), was = last?.endedAt && last;
+    const due = dueOf(input);
     const people = input.people ?? (was ? was.required.filter((uid) => humans.includes(uid)) : c.type === 'direct' ? humans : [ownerOf(s, source.senderId)]);
     if (!Array.isArray(people) || people.some((uid) => !humans.includes(uid))) throw new HttpError(400, 'people must be members of this chat');
     // Whoever asked confirms what an agent proposes on the request handed to it, whoever else it names.
     const required = [...new Set([proposer, ...people, assignee, handed?.assist.with].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
-    if (handed && !approved && tierOf(agent) === 'reply' && required.length > 2) throw new HttpError(403, 'The result of a request handed to you is for your owner and whoever asked to confirm, and for nobody else');
     // A proposal asks each of them to answer, so an agent proposes nothing to someone who keeps it away.
     if (agent) for (const uid of required) turnedAway(s, c, uid, agent);
     // Each proposal turns the chat unread for everyone asked to confirm, so an agent has at most three waiting on people in a
     // chat; more fit once people answer. A person proposing by hand has far more room than anyone would use. The result of a
     // talk the agent concluded is not counted: the owners approved that talk, and talks have their own limit.
-    if ((c.outcomes || []).filter((o) => o.status === 'proposed' && o.proposedBy === by && !o.negotiationId).length >= (agent ? 3 : 20)) {
+    if ((c.outcomes || []).filter((o) => o !== was && o.status === 'proposed' && o.proposedBy === by && !o.negotiationId).length >= (agent ? 3 : 20)) {
       throw new HttpError(429, `${agent ? 'Three' : 'Twenty'} proposals from you still wait for answers in this chat; propose more once people answer`);
     }
-    // What an agent proposes becomes a card for everyone asked, so its text passes the same hold as a message of its own:
-    // with personal details it waits for the owner, one such proposal at a time, and is proposed when they send it. Until
-    // then it ends no hand-off, and it keeps whom it asks: whoever made the request confirms it even if the hand-off lapsed.
-    const reason = agent && !approved && sensitive(text);
-    if (reason) {
-      if (s.messages.some((m) => m.conversationId === c.id && m.senderId === agent.uid && m.held?.proposes && !m.deleted)) {
-        throw new HttpError(409, 'A proposal of yours in this chat is held for your owner, who sends or discards it; propose again once they have decided');
-      }
-      return hold(this, c, agent, { text, replyToId: source.id, held: { reason, proposes: { kind: input.kind, sourceId: source.id, people: required,
-        ...(assignee ? { assignee } : {}), ...due } } });
-    }
+    // One the others never saw leaves no trace: what they had before it is what this one replaces.
+    const before = was?.heldFor ? was.replaces : was?.id, reason = agent && sensitive(text);
     let made;
     await this.commitAll((change) => {
       made = change('outcome.changed', () => {
         const at = new Date().toISOString();
         const o = { id: randomUUID(), kind: input.kind, text, sourceId: source.id, proposedBy: by, required,
           confirmedBy: agent ? [] : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, status: 'proposed', at,
-          ...(assignee ? { assignee } : {}), ...(was && { replaces: was.id }), ...due };
-        if (approved) o.releasedBy = proposer; // held for its owner first, who sent it
-        (c.outcomes ||= []).push(o);
-        for (const uid of required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);
+          ...(assignee ? { assignee } : {}), ...(before && { replaces: before }), ...(agent && { heldFor: proposer }), ...(reason && { reason }), ...due };
+        c.outcomes = [...(c.outcomes ?? []).filter((v) => !(v === was && v.heldFor)), o];
+        for (const uid of agent ? [proposer] : required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);
         return { ...o, conversationId: c.id };
       });
       if (handed) change('message.updated', () => this.endHandOff(handed, 'proposed', { outcomeId: made.id }));
     });
-    return clone(made);
+    return agent ? { held: true, outcome: clone(made), notice: 'Your owner has it first, and nobody else: if they send it, that is their yes and the others are asked; if they want it otherwise, their words come to you as a goal. ' +
+      'Do not send it again, and tell nobody that you proposed it' } : clone(made);
   }
 
   async respondOutcome(id, oid, { action, text, mentions: named }) {
@@ -1504,12 +1500,19 @@ export class Store {
     if (!o) throw new HttpError(404, 'Outcome not found');
     if (!['confirm', 'decline', 'leave', 'cancel', 'done'].includes(action)) throw new HttpError(400, 'action must be confirm, decline, leave, cancel or done');
     if (!o.required.includes(me)) throw new HttpError(403, 'This outcome is not yours to change');
-    if (!mayDo(this.state, o, me).includes(action)) throw new HttpError(409, 'This result does not wait for that any more');
+    if (!mayDo(this.state, c, o, me).includes(action)) throw new HttpError(409, 'This result does not wait for that any more');
     const words = action === 'decline' && text != null && { text: assertText(text, 'text', 500), mentions: validateMentions(this, c, named) };
     let result;
     await this.commitAll((change) => {
       result = change('outcome.changed', () => {
         const now = new Date().toISOString();
+        // My agent showed it to me first: with my yes it goes out, and the others are asked from now on.
+        if (action === 'confirm' && o.heldFor) {
+          delete o.heldFor;
+          delete o.reason;
+          Object.assign(o, { at: now, releasedBy: me });
+          for (const uid of o.required) if (uid !== me) this.bump(c, uid);
+        }
         if (action === 'confirm') this.confirm(c, o, [me], now);
         if (action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
         if (action === 'cancel') Object.assign(o, { status: 'cancelled', cancelledBy: me, endedAt: now });
@@ -1526,7 +1529,7 @@ export class Store {
         // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed. A task
         // done is told the same way to everyone who agreed on it: whoever asked for it waits for that.
         if (action !== 'confirm' && o.agreedAt !== now) for (const uid of o.confirmedBy) if (uid !== me) this.bumpResult(c, uid, o);
-        if (o.endedAt === now) this.overUnread(c, o.required.filter((uid) => uid !== me && !o.confirmedBy.includes(uid)), o);
+        if (o.endedAt === now && !o.heldFor) this.overUnread(c, o.required.filter((uid) => uid !== me && !o.confirmedBy.includes(uid)), o);
         return { ...o, conversationId: c.id };
       });
       if (words) this.goOn(change, c, o, words);
@@ -1557,7 +1560,7 @@ export class Store {
           if (o.status === 'proposed' && Date.parse(o.due) + DAY <= now) change('outcome.changed', () => {
             Object.assign(o, { status: 'expired', endedAt: new Date(now).toISOString() });
             for (const uid of o.confirmedBy) this.bumpResult(c, uid, o);
-            this.overUnread(c, o.required.filter((uid) => !o.confirmedBy.includes(uid)), o);
+            this.overUnread(c, (o.heldFor ? [o.heldFor] : o.required).filter((uid) => !o.confirmedBy.includes(uid)), o);
             return { ...o, conversationId: c.id };
           });
           if (o.kind !== 'task' || o.status !== 'agreed' || !o.due || o.remindedAt || Date.parse(o.due) > now) continue;
@@ -1791,7 +1794,7 @@ export class Store {
     const shared = s.messages.filter((m) => recent(m.createdAt) && !m.privateTo && !m.negotiationId && !m.system && !m.call);
     const byAgents = shared.filter((m) => agentIds.has(m.senderId));
     const active = new Set(shared.filter((m) => !agentIds.has(m.senderId)).map((m) => m.conversationId));
-    const outcomes = chats.flatMap((c) => (c.outcomes || []).map((o) => ({ ...o, c })));
+    const outcomes = chats.flatMap((c) => (c.outcomes || []).filter((o) => !o.heldFor).map((o) => ({ ...o, c })));
     const agreed = outcomes.filter((o) => o.agreedAt && !o.endedAt && recent(o.agreedAt));
     // The loop starts at the message an outcome is about, or at the talk request when a talk had only a subject.
     const minutes = agreed.map((o) => (Date.parse(o.agreedAt) - Date.parse(s.messages.find((m) => m.id === o.sourceId)?.createdAt ?? negotiationOf(o.c, o.negotiationId)?.at ?? o.at)) / 60_000)

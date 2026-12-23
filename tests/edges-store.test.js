@@ -252,7 +252,8 @@ test('a result declined by whoever asked goes back to the agent only while it co
     agent('mia/dots').revoked = false;
     const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Dinner on Friday?', mentions: ['mia'] })), topic = s.messages.find((m) => m.id === id);
     const request = await as('mia', () => store.startNegotiation('chat-mia', { messageId: id, agentUid: 'mia/dots' }));
-    const plan = await store.proposeOutcome('chat-mia', { kind: 'plan', text: 'Dinner at seven', sourceId: id }, agent('mia/dots'));
+    const { outcome: plan } = await store.proposeOutcome('chat-mia', { kind: 'plan', text: 'Dinner at seven', sourceId: id }, agent('mia/dots'));
+    await as('mia', () => store.respondOutcome('chat-mia', plan.id, { action: 'confirm' }));
     assert.equal(topic.handedTo, undefined);
     await meanwhile({ topic, request: s.messages.find((m) => m.id === request.id) });
     await as('ava', () => store.respondOutcome('chat-mia', plan.id, { action: 'decline' }));

@@ -16,23 +16,35 @@ export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id
 const party = (n, a) => !!n?.parties.includes(a.uid);
 // The one rule every read path follows: an agents' conversation is visible only to the people taking part in it (the owners of
 // its parties, whatever its status) and to their agents. Nobody else in the chat sees the negotiation, its turns or its outcome.
+// Nor does anyone but its owner see what an agent proposes before they have sent it (`heldFor`), another agent of theirs included.
 export const ownerOf = (s, uid) => s.agents.find((a) => a.uid === uid)?.ownerUid ?? uid;
 export const ownersOf = (s, uids) => [...new Set(uids.map((uid) => ownerOf(s, uid)))];
 export const takesPart = (s, n, uid) => !!n && n.parties.some((p) => ownerOf(s, p) === ownerOf(s, uid));
-export const mayRead = (s, c, item, uid) => !item.negotiationId || takesPart(s, negotiationOf(c, item.negotiationId), uid);
+export const mayRead = (s, c, item, uid) => (!item.negotiationId || takesPart(s, negotiationOf(c, item.negotiationId), uid)) && (!item.heldFor || [item.heldFor, item.proposedBy].includes(uid));
 export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
 // What someone asked about a result can still do: say yes; want it otherwise, also after their yes; have it go on without them; or call
-// it off for everyone, which takes a yes of theirs, or having put it up. A day after its time it stays as it is.
-export function mayDo(s, o, uid) {
+// it off for everyone, which takes a yes of theirs, or having put it up. A day after its time it stays as it is. What only the agent's
+// owner has goes out with their yes, or never once the agent may not say it here any more: it was taken out, or someone wants them in person.
+export function mayDo(s, c, o, uid) {
   if (!o.required.includes(uid)) return [];
   const yes = o.confirmedBy.includes(uid), mine = ownerOf(s, o.proposedBy) === uid, live = ['proposed', 'agreed'].includes(o.status) && !(Date.parse(o.due) + DAY <= Date.now());
+  if (o.heldFor) {
+    const a = s.agents.find((v) => v.uid === o.proposedBy), source = s.messages.find((m) => m.id === o.sourceId);
+    if (live && accessible(c, a) && !sentBack(s, source, a) && !o.required.some((v) => keptAway(s, v, a, c))) return ['confirm', 'decline', 'cancel'];
+    return ['proposed', 'expired'].includes(o.status) ? ['cancel'] : [];
+  }
   return [...(live ? [!yes && 'confirm', 'decline', 'leave', (yes || mine) && 'cancel'] : []),
     o.status === 'agreed' && o.kind === 'task' && (mine || o.assignee === uid) && 'done'].filter(Boolean);
 }
 // The agent that comes back with a new result once this person wants one otherwise: their own in the talk it came of, else the one that put it up.
+// A talk goes on only with everyone's agent as it was: none removed since, or taken out of the chat, or kept away from this person or by them.
+// Where there is none, their words are for the people.
 export function takesOn(s, c, o, uid) {
-  const parties = negotiationOf(c, o.negotiationId)?.parties, a = s.agents.find((v) => !v.revoked && (parties ? parties.includes(v.uid) && v.ownerUid === uid : v.uid === o.proposedBy));
-  return a && (parties || (accessible(c, a) && !keptAway(s, uid, a, c))) ? a : null;
+  const n = negotiationOf(c, o.negotiationId), agents = s.agents.filter((v) => (n ? n.parties.includes(v.uid) && o.required.includes(v.ownerUid) : v.uid === o.proposedBy));
+  const a = agents.find((v) => !n || v.ownerUid === uid), apart = (who, v) => who !== v.ownerUid && keptAway(s, who, v, c);
+  // One that was never in the chat has its owner's yes to the talk.
+  const out = (v) => v.revoked || (!accessible(c, v) && (!n || s.messages.some((m) => m.conversationId === c.id && m.system?.kind === 'left' && m.system.uid === v.uid && m.createdAt > n.at)));
+  return a && !agents.some((v) => out(v) || apart(uid, v)) && !(a.ownerUid === uid && o.required.some((who) => apart(who, a))) ? a : null;
 }
 // Only those who approve join a talk: their agents take turns. A party whose owner has not approved yet is only invited, and
 // someone who declines is no longer a party at all. Talks from before requests carry no approvals: everyone in them joined.
@@ -106,6 +118,15 @@ export function upgrade(state) {
     delete m.savedBy;
     // The server asked agents for these around calls, which nobody saw. What they answered stays, a note as any other.
     if (['brief', 'recap'].includes(m.assist?.kind)) Object.assign(m, { text: '', deleted: true });
+    // What an agent proposed and its owner had yet to send was a note to them. It is a result now, and the goal it came of waits for no more.
+    if (m.held?.proposes && !m.deleted) {
+      const { people, ...rest } = m.held.proposes, goal = state.messages.find((v) => v.assist?.with && !v.assist.ended && v.assist.targetId === rest.sourceId && v.assist.agentUid === m.senderId);
+      (state.conversations.find((c) => c.id === m.conversationId).outcomes ||= []).push({ id: m.id, text: m.text, proposedBy: m.senderId, required: people, confirmedBy: [], confirmedAt: {},
+        status: 'proposed', at: m.createdAt, heldFor: m.privateTo, reason: m.held.reason, ...rest });
+      if (goal) Object.assign(goal.assist, { ended: 'proposed', outcomeId: m.id });
+      if (goal?.assist.kind === 'settle') delete state.messages.find((v) => v.id === rest.sourceId)?.handedTo;
+      Object.assign(m, { text: '', deleted: true });
+    }
   }
   // Cursors used to be numbers of the journal itself; an agent's own count goes on from there, so none it still holds skips anything.
   for (const a of state.agents || []) a.heard ??= state.agentCursor;
@@ -611,7 +632,7 @@ export function history(store, a, c, params) {
   const page = rows.slice(start), results = outcomesFor(store.state, c, a.uid);
   // What came of a message stands on it, as its card does for people: asked whether a plan was still on, agents read the chat,
   // found no word of it and told everyone that nothing was agreed.
-  const cameOf = (m) => results.filter((o) => o.sourceId === m.id).map(({ id, kind, text, due, status }) => ({ id, kind, text, due, status }));
+  const cameOf = (m) => results.filter((o) => o.sourceId === m.id).map(({ id, kind, text, due, status, heldFor }) => ({ id, kind, text, due, status, heldFor }));
   return { conversation: summary(store.state, c, a), messages: page.map((m) => { const outcomes = cameOf(m); return { ...seen(store.state, m, a), ...(outcomes.length && { outcomes }) }; }),
     nextCursor: start > 0 ? String(page[0].seq) : null, hasMore: start > 0 };
 }
@@ -735,8 +756,8 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
   const heldFor = !approved && sensitive(input.summary);
   if (heldFor) {
     oneHeld(store.state, n, a);
-    const kept = await hold(store, c, a, { text: input.summary.trim(), negotiationId: n.id, held: { reason: heldFor, concludes: kind, ...due } });
-    return { negotiation: standing(store.state, negotiationView(store.state, n), a), ...kept };
+    const note = await store.commit('message.created', () => store.note(c, a.ownerUid, { senderId: a.uid, text: input.summary.trim(), negotiationId: n.id, held: { reason: heldFor, concludes: kind, ...due } }));
+    return { negotiation: standing(store.state, negotiationView(store.state, n), a), held: true, notice: heldNotice(store, a, note), message: messageView(store.state, note) };
   }
   await store.commit('negotiation.changed', () => {
     Object.assign(n, { status: 'concluded', summary: input.summary.trim(), concludedBy: a.uid, endedAt: new Date().toISOString() });
@@ -810,8 +831,7 @@ function heldNotice(store, a, m) {
   const settling = !m.negotiationId && m.replyToId && handedOn(store.state, { id: m.replyToId }, a);
   return `Held for your owner: it contains ${m.held.reason}. They send or discard it; do not send it again.${m.negotiationId
     ? ' Until they decide the talk waits for them: waitingFor names them, and names you again if they discard it.'
-    : !settling ? '' : m.held.proposes ? ' Whoever asked has not seen it, and the request stays with you until your owner sends it.'
-      : ' Whoever asked has not seen it: you may still ask them, without those details.'}`;
+    : settling ? ' Whoever asked has not seen it: you may still ask them, without those details.' : ''}`;
 }
 
 // One thing at a time waits for an owner in a talk: until they decide, their agent adds nothing after it.
@@ -819,12 +839,6 @@ function oneHeld(s, n, a) {
   if (s.messages.some(heldIn(n, a))) {
     throw new HttpError(409, 'Your last turn or result in this talk is held for your owner, who sends or discards it. Send nothing more here until waitingFor names an agent again: you, if your owner discarded it');
   }
-}
-
-// A result or proposal with personal details, kept as a note to the agent's owner until they send or discard it.
-export async function hold(store, c, a, fields) {
-  const message = await store.commit('message.created', () => store.note(c, a.ownerUid, { senderId: a.uid, ...fields }));
-  return { held: true, notice: heldNotice(store, a, message), message: messageView(store.state, message) };
 }
 
 export async function agentSend(store, a, c, input) {
