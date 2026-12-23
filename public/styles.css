@@ -688,7 +688,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .dialog-content .face-row { min-height: 52px; padding: 6px 0; }
 .dialog-content .face-row > small { flex: none; }
 /* What I told my agent, which nobody else reads. */
-.told { margin: 0 0 14px; padding: 9px 12px; border: 1px dashed var(--field-edge); border-radius: var(--radius-m); overflow-wrap: anywhere; }
+.told { white-space: pre-line; margin: 0 0 14px; padding: 9px 12px; border: 1px dashed var(--field-edge); border-radius: var(--radius-m); overflow-wrap: anywhere; }
 .told small { display: block; margin-top: 2px; color: var(--text-soft); font-size: var(--type-small); }
 .turns { display: grid; gap: 14px; margin: 8px 0 16px; padding: 0; list-style: none; }
 .turns li { display: flex; gap: 12px; }
