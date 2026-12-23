@@ -657,6 +657,9 @@ test('my own question waits for the hour I was told: only then has my agent the 
   assert.deepEqual([await asks(), await duty()], [[], []]);
   const early = await write(q);
   assert.deepEqual([early.status, early.error.includes(goal.assist.asksAt)], [409, true]);
+  // Nor does it take the question to Leo's agent before.
+  const { state } = f.store, talk = f.store.agentRequestTalk(state.agents.find((a) => a.uid === 'mia/dots'), state.conversations.find((c) => c.id === 'chat-trip'), { people: ['leo'], messageId: q.id });
+  await assert.rejects(talk, (e) => e.status === 409 && e.message.includes(goal.assist.asksAt));
   await f.store.expireNegotiations(); // the hour has not come
   assert.deepEqual([await asks(), await duty()], [[], []]);
   await hourComes(goal.id);
