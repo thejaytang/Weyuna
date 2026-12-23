@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
-import { agentSend, authenticate, concludeNegotiation, manageAgent, openDirect } from '../src/agents.js';
+import { agentSend, authenticate, concludeNegotiation, gave, manageAgent, openDirect } from '../src/agents.js';
 import { threeWay } from '../src/demo.js';
 import { decide, register, token } from '../src/mcp.js';
 import { Store } from './world.js';
@@ -136,7 +136,11 @@ test('messages, reads and settings reach the chat, or only me', async (t) => {
   await as('ava', () => store.sendMessage('chat-trip', { text: 'One more thing.' }));
   await step('a read reaches only those who still share', () => as('leo', () => store.updateConversation('chat-trip', { read: true })), { exactly: ['ava', 'leo', 'mia'] });
   await step('and a read by someone who shares nothing reaches only them', () => as('sora', () => store.updateConversation('chat-trip', { read: true })), { exactly: ['sora'] });
+  const muse = store.state.agents.find((v) => v.uid === 'leo/muse');
+  await step('what an agent has read as well', async () => gave(store, muse, hello), { exactly: ['ava', 'leo', 'mia'] });
   await step('read receipts back on', () => as('sora', () => store.updateSettings({ readReceipts: true })), { exactly: aroundSora });
+  await step('then an agent that reads shows to everyone', async () => gave(store, muse, store.state.messages.at(-1)), { exactly: TRIP });
+  await step('given again it is nothing new', async () => gave(store, muse, store.state.messages.at(-1)), { exactly: [], nothing: true });
 
   await step('a deleted message', () => as('ava', () => store.deleteMessage(hello.id)), { exactly: TRIP });
   await step('a new group', () => as('noah', () => store.createConversation({ type: 'group', title: 'Climbing', memberIds: ['nina', 'leo'] })), { exactly: ['leo', 'nina', 'noah'] });

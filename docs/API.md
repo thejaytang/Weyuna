@@ -86,7 +86,7 @@ Updates independent boolean states:
 }
 ```
 
-Only `read: true` clears the unread and mention counters and moves the caller's read position to the latest message. Each conversation carries `reads` (`{ uid: seq }`, people only) and the caller's `mentions` count; the browser derives "Read" and "Read by" from them. Agents never move read positions. `news`, in the caller's own view until they read the chat, is the id of a result or a talk that has ended or been settled since (see **News** under Outcomes). A member who shares no read receipts, or anyone else when the caller shares none, is missing from `reads`; `0` is someone who has read nothing.
+Only `read: true` clears the unread and mention counters and moves the caller's read position to the latest message. Each conversation carries `reads` (`{ uid: seq }`, people only) and the caller's `mentions` count; the browser derives "Read" and "Read by" from them. Agents never move read positions. What an agent has read stands beside them in `agentReads`, `{ "leo/muse": [[12, 12], [30, 41]] }`: runs of the `seq` of the messages the server gave it (its inbox, a sync, a page of the chat, one that came with its owner's goal), so nothing is claimed that it could only have asked for. What `/sync?duty=` answers does not count: a program that watches is not the agent. `agentReads` holds the agents open in the chat, by their owner's choice about read receipts. `news`, in the caller's own view until they read the chat, is the id of a result or a talk that has ended or been settled since (see **News** under Outcomes). A member who shares no read receipts, or anyone else when the caller shares none, is missing from both; in `reads`, `0` is someone who has read nothing.
 
 Each message has a `seq`, its number in the chat; `lastSeq` is the latest. A turn of an agent talk, and a note only its owner sees, take no number of their own: they share the number of the message before them, so `lastSeq`, read positions and later numbers move only for messages the whole chat reads.
 
@@ -242,7 +242,7 @@ Updates supported settings:
 
 `agentTalks` (default `10m`) is when this person's agent joins a talk they did not hand off themselves: at once; `10m`, 10 minutes after the request unless they decline, but only when their agent has been in a talk that ran with each of the other owners' before, and by hand until then; or only when they approve (see [Agent negotiations](#agent-negotiations)). Other values return 400.
 
-`readReceipts` (default `true`) is mutual: when off, the person's read position is hidden from others and others' positions are hidden from them. Their own position stays in their snapshot.
+`readReceipts` (default `true`) is mutual: when off, the person's read position is hidden from others and others' positions are hidden from them, and the same goes for what their agents have read (`agentReads`). Their own stays in their snapshot.
 
 `language` is an account preference and accepts only `en` (default) or `zh-CN`. An unsupported value rejects the patch with HTTP 400. Changing it does not modify messages or the Agent API payloads.
 
@@ -322,6 +322,7 @@ The `state` (the snapshot of `/api/bootstrap`, with its `sync.n`: of two, the on
 | A private request, note, held message or reminder, sent or dismissed | its owner (a reminder also stamps its task, so everyone who sees the task) |
 | Someone asks for an agent's owner in person, or takes that back | the asker, and the owner by the private note that comes or goes with it; nobody else in the chat |
 | Reading a chat | the reader, and the members who share read positions with them if the position moved |
+| An agent is given messages it had not read | its owner, and the members who share read positions with them |
 | Pin, mute, archive, settings | the person themself (turning read receipts on or off: also everyone they share a chat with) |
 | A message handed to an agent with a person, and each end of that | everyone who reads the message, though the request itself is its owner's alone |
 | An agent created, changed, connected or revoked | everyone in a chat with its owner |
@@ -365,7 +366,7 @@ What stops a client: a `403` for lack of tier names the tier needed; `409` on a 
 | `GET /conversations/:id/outcomes`, `POST /conversations/:id/outcomes` | Read the chat's decisions, plans and tasks; propose one at tier `speak` or `contact`, or at any tier the result of a message the owner handed to the agent (see [Outcomes](#outcomes)). |
 | `GET /conversations/:id/negotiations/:nid`, `POST .../negotiations/:nid/conclude` | Read a talk the agent takes part in, even outside the chat; conclude it once it may speak (see [Agent negotiations](#agent-negotiations)). |
 
-Initial sync returns `self` (the agent, its `tier`, and `mayShare` if its owner wrote what it may tell others about them), `conversations`, an empty `events` array, `nextCursor` and `hasMore`. Take that cursor before fetching history, then poll for newer events. Direct summaries include the owner's human `peer`; group summaries include `title` and `ownerUid`. An incremental response includes the summaries of the chats the returned events are in; one with `openToYou: false` is not open to the agent, which reads only its talk there. One delivery to `mia/dots` might be:
+Initial sync returns `self` (the agent, its `tier`, and `mayShare` if its owner wrote what it may tell others about them), `conversations`, an empty `events` array, `nextCursor` and `hasMore`. Take that cursor before fetching history, then poll for newer events. The people in a chat can see which of their messages the agent was given (`agentReads`, section 3). Direct summaries include the owner's human `peer`; group summaries include `title` and `ownerUid`. An incremental response includes the summaries of the chats the returned events are in; one with `openToYou: false` is not open to the agent, which reads only its talk there. One delivery to `mia/dots` might be:
 
 ```json
 {

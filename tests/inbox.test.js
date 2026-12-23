@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { agentsWhoRead } from '../public/chat-view.js';
 import { Store } from './world.js';
 import { createApp } from '../server.js';
 
@@ -25,7 +26,7 @@ async function serve(t, store) {
   const inbox = async (token) => (await (await fetch(`${base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json',
     accept: 'application/json, text/event-stream', authorization: `Bearer ${token}` },
     body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name: 'check_inbox', arguments: {} } }) })).json()).result.structuredContent;
-  return { human, inbox };
+  return { base, human, inbox };
 }
 
 // check_inbox writes the state file only when it returned something. Moving past events that were none of the agent's stays in
@@ -46,7 +47,7 @@ test('check_inbox saves the state only when it returned events; after a restart 
   await ava('/conversations/chat-mia/messages', 'POST', { text: 'Dots, when is Mia free?', mentions: ['mia/dots'] });
   writes = 0;
   assert.equal((await inbox(token)).waiting.length, 1);
-  assert.equal(writes, 1);
+  assert.equal(writes, 2); // where it has got to, and that it has read this
   assert.equal((await inbox(token)).waiting.length, 0);
   // Ava writes to Noah, a chat dots is not in: the event is not for dots, so the cursor moves without a write.
   await ava('/conversations/chat-noah/messages', 'POST', { text: 'See you at noon' });
@@ -84,4 +85,52 @@ test('an agent that was away for longer than the news is kept is told that it mi
   store.state.agentCursor += 5;
   assert.match((await inbox(token)).missed, /read_messages/);
   assert.equal((await inbox(token)).missed, undefined);
+});
+
+// "Read" is said of an agent only for what the server gave it. Its inbox passes over most messages, and a page of the chat leaves out
+// what came before it, so neither may count as read.
+test('an agent has read what it was given, and nothing else', async (t) => {
+  const store = new Store({ demoReplies: false });
+  const { base, human, inbox } = await serve(t, store);
+  const ava = await human('ava'), mia = await human('mia');
+  const { token } = await (await mia('/agents', 'POST', { action: 'rotate', uid: 'mia/dots' })).json();
+  const dots = async (path) => (await fetch(`${base}/api/agent/v1${path}`, { headers: { authorization: `Bearer ${token}` } })).json();
+  await mia('/agents', 'POST', { action: 'undelegate', uid: 'mia/dots' }); // or everything Ava writes here is for dots while Mia is away
+  const write = async (text, more) => (await (await ava('/conversations/chat-mia/messages', 'POST', { text, ...more })).json()).message;
+  // Which of these messages dots has read, as this person's app is told.
+  const read = async (who, ...messages) => {
+    const c = (await (await who('/bootstrap')).json()).conversations.find((v) => v.id === 'chat-mia');
+    return messages.filter((m) => agentsWhoRead(c, m).includes('mia/dots')).map((m) => m.text);
+  };
+  const { nextCursor } = await dots('/sync');
+  const one = await write('one'), two = await write('two'), three = await write('three', { mentions: ['mia/dots'] });
+  assert.deepEqual(await read(ava, one, two, three), [], 'let in, but it never came for them');
+  await dots('/sync?duty=claude');
+  await dots(`/sync?duty=claude&cursor=${nextCursor}`);
+  assert.deepEqual(await read(ava, one, two, three), [], 'a program that watches for it is not the agent');
+
+  assert.deepEqual((await inbox(token)).waiting.map((e) => e.message.content.text), ['three']);
+  assert.deepEqual(await read(ava, one, two, three), ['three'], 'the inbox gives what is meant for it');
+  await dots('/conversations/chat-mia/messages?limit=2');
+  const four = await write('four');
+  assert.deepEqual(await read(ava, one, two, three, four), ['two', 'three'], 'a page of the chat, and nothing newer');
+  await mia('/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/dots', text: 'What is open here?' });
+  assert.deepEqual((await inbox(token)).waiting.map((e) => e.message.content.text), ['What is open here?']);
+  assert.deepEqual(await read(ava, four), [], 'nor by a note that shares its number');
+  await dots(`/sync?cursor=${nextCursor}`);
+  assert.deepEqual(await read(ava, one, two, three, four), ['one', 'two', 'three', 'four']);
+  const kept = store.state.conversations.find((c) => c.id === 'chat-mia').agentReads['mia/dots'];
+  assert.deepEqual(kept, [[one.seq, four.seq]], 'runs that touch are one');
+
+  // Its owner's choice about read receipts is its own, and whoever shows none sees none.
+  await mia('/settings', 'PATCH', { readReceipts: false });
+  assert.deepEqual([await read(ava, four), await read(mia, four)], [[], ['four']]);
+  await mia('/settings', 'PATCH', { readReceipts: true });
+  await ava('/settings', 'PATCH', { readReceipts: false });
+  assert.deepEqual([await read(ava, four), await read(mia, four)], [[], ['four']]);
+  await ava('/settings', 'PATCH', { readReceipts: true });
+  assert.deepEqual(await read(ava, four), ['four']);
+  // Out of the chat, it is no longer among those who read here.
+  await mia('/conversations/chat-mia/agents', 'PATCH', { openAgents: [] });
+  assert.deepEqual([await read(ava, four), await read(mia, four)], [[], []]);
 });

@@ -59,6 +59,11 @@ const RULES = {
       return only(moved && store.sharesReads(me) ? [me, ...c.memberIds.filter((uid) => store.sharesReads(uid))] : [me]);
     };
   },
+  // What an agent has read shows to its owner and, where both share read receipts, to the others in the chat.
+  'agent.read': (store) => ({ uid, chats }) => {
+    const owner = uid.split('/')[0];
+    return only([owner, ...(store.sharesReads(owner) ? chats.flatMap((id) => chatOf(store.state, id).memberIds).filter((v) => store.sharesReads(v)) : [])]);
+  },
   // A talk drops whoever declines, stops their side or never joined when it concludes: they lose it and its turns, so the
   // parties before the change count as well as those after. Whoever asked for it hears of a decline as unread.
   'negotiation.changed'(store) {

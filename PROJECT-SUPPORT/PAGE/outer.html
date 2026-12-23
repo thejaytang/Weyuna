@@ -6,15 +6,15 @@
 <meta name="claude:search" content="可以直接点着用的聊天应用演示：两部手机（Mia 和 Ava）和一台电脑，共用同一份演示聊天。两个人的 Agent 先商量，人来确认。像 WhatsApp 或微信，但每个人的 Agent 也在聊天里。界面简洁，浅色和深色都有，中文。">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ebe9e4,#0e0d0c);--ink:light-dark(#1c1b19,#f2f0ec);--soft:light-dark(#5f5b54,#a8a39a);--line:light-dark(#d5d1c9,#2c2a27);--raised:light-dark(#fff,#1e1c1a);--body:light-dark(#1c1b19,#2a2826);--dot:#d8432b}
+:root{color-scheme:light dark;--bg:light-dark(#d8dcd9,#0b0c0b);--ink:light-dark(#181a19,#e6e8e7);--soft:light-dark(#4f5351,#a8acaa);--line:light-dark(#c3c8c4,#2a2d2b);--raised:light-dark(#fff,#262928);--body:light-dark(#181a19,#2a2d2b);--accent:light-dark(#0a7b52,#55cc99);--on-accent:light-dark(#fff,#0b1511);--dot:#d8372e}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;overflow-x:clip}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-h1{margin:0;font-size:34px;line-height:1.1;font-weight:650;letter-spacing:-.01em}
-h2{margin:0;font-size:15px;font-weight:600}
+h1{margin:0;font-size:32px;line-height:1.1;font-weight:500}
+h2{margin:0;font-size:15px;font-weight:500}
 p{margin:0}
 ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:16px}
 li{counter-increment:n;padding-inline-start:30px;position:relative}
@@ -25,18 +25,18 @@ iframe{display:block;width:100%;height:100%;border:0;background:var(--raised)}
 .page{display:grid;grid-template-columns:minmax(200px,300px) max-content;gap:clamp(24px,5vw,72px);justify-content:center;align-items:center;min-height:100%;padding:16px clamp(16px,3vw,40px)}
 .about{display:grid;gap:22px;align-content:center}
 .about>p:not(.soft){font-size:18px;line-height:1.5}
-.pick{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--line);justify-self:start}
-.pick button{position:relative;min-height:38px;padding:0 14px;border-radius:9px;font-size:14px;font-weight:550;white-space:nowrap}
-.pick button[aria-pressed=true]{background:var(--raised)}
+.pick{display:inline-flex;gap:2px;padding:3px;border-radius:8px;background:var(--line);justify-self:start}
+.pick button{position:relative;min-height:38px;padding:0 14px;border-radius:6px;font-size:14px;white-space:nowrap}
+.pick button[aria-pressed=true]{background:light-dark(#fff,#525755)}
 .has-news::after{content:"";position:absolute;top:7px;inset-inline-end:6px;width:7px;height:7px;border-radius:50%;background:var(--dot)}
-.who{position:relative;justify-self:start;min-height:44px;padding:0 16px;border-radius:12px;background:var(--raised);font-size:14px;font-weight:600;white-space:nowrap}
-.who[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.who{position:relative;justify-self:start;min-height:44px;padding:0 16px;border-radius:8px;background:var(--raised);font-size:14px;white-space:nowrap}
+.who[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
 .who[hidden]{display:none}
 .again{justify-self:start;min-height:44px;padding:0;color:var(--soft);font-size:14px;text-decoration:underline;text-underline-offset:3px}
 @media(max-height:760px){.about{gap:14px}h1{font-size:28px}ol{gap:10px}}
 .stage{display:flex;gap:28px;justify-content:center}
 .device{display:grid;gap:10px;justify-items:center}
-.device h2{color:var(--soft);font-weight:550;font-size:14px}
+.device h2{color:var(--soft);font-weight:400;font-size:14px}
 .phone{height:clamp(440px,100dvh - 66px,812px);padding:9px;border-radius:46px;background:var(--body);width:408px;max-width:100%}
 .phone iframe{border-radius:37px}
 .desk{--scale:1;width:calc(1200px*var(--scale));height:calc(760px*var(--scale))}
@@ -71,9 +71,9 @@ dialog label{display:grid;gap:6px;font-size:14px;font-weight:600}
 textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;font:16px/1.5 inherit;font-family:inherit;font-weight:400;resize:vertical;field-sizing:content;min-height:76px}
 .row{display:flex;gap:10px}.row>*{flex:1}
 .x{position:absolute;top:10px;inset-inline-end:10px;width:44px;height:44px;font-size:26px;line-height:1;color:var(--soft)}
-.quiet{min-height:44px;border-radius:12px;background:var(--line);font-weight:600}
-.more,.go{min-height:44px;padding:0 14px;font-size:14px;font-weight:600}
-.go{border-radius:12px;background:var(--ink);color:var(--bg);font-size:16px}
+.quiet{min-height:44px;border-radius:8px;background:var(--line)}
+.more,.go{min-height:44px;padding:0 14px;font-size:14px}
+.go{border-radius:8px;background:var(--accent);color:var(--on-accent);font-size:16px}
 </style>
 </head>
 <body>
