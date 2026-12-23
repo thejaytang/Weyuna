@@ -178,8 +178,9 @@ test('a mention stands out by name, whether its text holds the ID or, from an ag
 test('my open question is the last one I asked the group, with who has yet to write', () => {
   const { me, people, asks, asksNot, answers, answersNot, chats, looks } = JSON.parse(readFileSync(new URL('./fixtures/open-question.json', import.meta.url), 'utf8'));
   assert.deepEqual([asks.filter((text) => !asksSomething(text)), asksNot.filter(asksSomething)], [[], []]);
-  const missingAfter = (text) => silentSince([{ id: 'q', senderId: 'mia', text: '谁带什么？' }, { id: 'r', senderId: 'ava', text }], 'q', ['ava']).length;
+  const missingAfter = (text, _, __, question = '谁带什么？') => silentSince([{ id: 'q', senderId: 'mia', text: question }, { id: 'r', senderId: 'ava', text }], 'q', ['ava']).length;
   assert.deepEqual([answers.filter(missingAfter), answersNot.filter((text) => !missingAfter(text))], [[], []]);
+  for (const [question, missing] of [['周六十点行吗', 0], ['十点行不行？', 0], ['Saturday at ten, ok?', 0], ['Can we meet at ten?', 0], ['周六谁带什么', 1], ['who can bring a lamp?', 1]]) assert.equal(missingAfter('👌🏻', 0, 0, question), missing, question);
   for (const { chat, now, clock, brings, missing } of looks) {
     const said = chats[chat].filter((m) => m.at <= now).map((m, i) => ({ id: String(i), senderId: m.who, createdAt: new Date(m.at * 6e4).toISOString(), text: m.kind === 'text' ? m.text : '', attachment: !['text', 'sticker'].includes(m.kind), mentions: people.filter((uid) => m.text.includes(`@${uid}`)) }));
     const q = openQuestion(said, me, people, { now: now * 6e4 });
