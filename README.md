@@ -109,6 +109,7 @@ The tests start isolated servers. They cover the human API, agent clients over B
 ├── deploy/install.sh    # Service install on a Linux VM (Tailscale or Caddy in front)
 ├── docs/
 │   ├── PRODUCT_PLAN.md  # What the product is, what stays and goes, what comes next
+│   ├── CARD_AND_CHAT.md  # The card, the agent's chat and the demo's scenes, word for word
 │   ├── PRODUCT_MAP.md   # Features, screens, domain model, production path
 │   ├── API.md           # Endpoints, events, agent API and MCP
 │   ├── ASSISTANT_INTEGRATION.md  # Connecting dots, Duet and Muse
