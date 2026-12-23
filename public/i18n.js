@@ -271,6 +271,7 @@ export const zh = {
   'Disconnected. It sees nothing now and cannot write. Your chats are all still here; connect it again whenever you like': '断开了，它什么都看不到，也写不了了。聊天都还在，想用再接上',
   "{name}'s Weyuna": '{name}的 Weyuna', 'This way in has expired. Go back to Weyuna and tap again.': '这个入口过期了。回到 Weyuna，再点一次。', 'This way in has expired. Go back to Weyuna and tap {agent} again.': '这个入口过期了。回到 Weyuna，再点一次 {agent}。',
   'Too many tries in a short time. Try again in a few minutes.': '试得太频繁了，过几分钟再试。',
+  'Tap ··· at the top and open this in your browser. If you come in inside WeChat, your browser will not know you.': '点右上角 ···，选用浏览器打开。在微信里进来的话，换个浏览器就认不出你了。',
   'Ask the friend who sent it for another.': '让发给你的朋友再发一个。', 'You are signed out here.': '这台已经退出了。',
   'Where you are still in, tap Me > Privacy and account > Use on another phone or computer, and paste the link here.': '在还登录着的那台上点“我 > 隐私与账号 > 在另一台手机或电脑上用”，把链接粘贴到这里。', 'That is not a link to come in with': '这个链接进不来', 'This is your own link': '这是你自己的链接', 'Too many people joined in the last hour; try again later': '最近一小时加入的人太多，请稍后再试',
   '{name} invited you to this group': '{name} 邀请你加入群聊', '{name} would like to chat with you': '{name} 想和你聊天',

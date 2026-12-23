@@ -1,6 +1,6 @@
 import { agentsWhoRead, agoText, bareName, calledAgent, escapeHtml, firstName, gistOf, madeFrom, mentionAt, mentionChoices, mentionsIn, richText, speakerView, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
-import { PLATFORMS, browserOf, deviceName, installSteps, platformOf, shortcut } from './platform.js';
+import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
 const refreshShell = bindShell(document.body);
 
@@ -4945,7 +4945,7 @@ function invitation({ by, chat }, h) {
 async function showJoin(token) {
   const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; });
   if (!info) return deadLink('Ask the friend who sent it for another.');
-  elements.boot.innerHTML = `${invitation(info, 'h1')}
+  elements.boot.innerHTML = `${notHere()}${invitation(info, 'h1')}
     <form class="join-form" id="join-form">
       <label class="form-field"><span>${t('Profile photo')}</span><input class="sr-only" type="file" accept="image/*"><span class="avatar" id="join-face">${icon('image')}</span></label>
       <label class="form-field"><span>${t('What do friends call you')}</span><input class="form-input" name="name" required maxlength="40" autocomplete="nickname" aria-describedby="login-error"></label>
@@ -4992,6 +4992,9 @@ function speakAsBrowser() {
   document.documentElement.lang = 'zh-CN';
 }
 
+// Said before anybody comes in: a link sent in WeChat opens in WeChat.
+const notHere = () => (inWeChat(navigator.userAgent) ? `<p class="not-here">${t('Tap ··· at the top and open this in your browser. If you come in inside WeChat, your browser will not know you.')}</p>` : '');
+
 const deadLink = (next = 'Get another where you are in: Me > Privacy and account > Use on another phone or computer.') => {
   elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>${t('This link no longer works')}</h1><span>${t(next)}</span>`;
 };
@@ -5001,7 +5004,7 @@ const deadLink = (next = 'Get another where you are in: Me > Privacy and account
 function showComeIn(token, { name, here, last, ...face }) {
   speakAsBrowser();
   const say = (...lines) => lines.filter(Boolean).map((line) => escapeHtml(t(line, { name, here }))).join('<br>');
-  elements.boot.innerHTML = `<div class="invitation">${avatarMarkup(face)}<h1>${escapeHtml(name)}</h1><p>${say('{name} made this link for their own use.', 'If you are not {name}, leave it.')}</p></div>
+  elements.boot.innerHTML = `${notHere()}<div class="invitation">${avatarMarkup(face)}<h1>${escapeHtml(name)}</h1><p>${say('{name} made this link for their own use.', 'If you are not {name}, leave it.')}</p></div>
     ${here ? `<span>${say('{here} is in here now.', 'When you come in, {here} is signed out.', last && 'Without a sign-in file there is no way back for {here}.')}</span>` : ''}
     <div class="join-form"><button class="primary-button" type="button" id="come-in">${t('Come in')}</button>
     ${here ? `<button class="secondary-button" type="button" id="stay-out">${t('Not now')}</button>` : ''}</div>

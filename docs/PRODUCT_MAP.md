@@ -56,6 +56,7 @@ The product's six rules are in [section 1 of the plan](./PRODUCT_PLAN.md#1-what-
 - The same link again opens the chat for whoever is in it. On a device that does not know me it asks for a name; one that is there already is not taken a second time, and the door says under the field where I get a link that brings me in as myself. An old link says so, and whom to ask for another; a lost connection is not taken for one.
 - Someone who is signed in gets the same invitation as a sheet, with **Join the group** and **Not now**.
 - **The page of a link to my other phone or computer**: my photo and name, that the link is mine alone, and **Come in**, which is what uses it up. Where somebody else is in, it says who, and that they will be signed out there; **Not now** leaves everything as it is.
+- In WeChat's own browser, where a link sent in WeChat opens, the door and that page begin with how to open them in the phone's browser: who comes in inside WeChat is not known anywhere else.
 - Once I am in there, each phone or computer I was in on before says so in a line above everything, with **Sign it out**, until I touch it.
 - The sheet with the link says that whoever joins a group can read what was written before.
 - Offline and startup-failure states with retry. While the app runs, one line at the top says "You are offline" or "Reconnecting…", and moves the app down rather than covering it; a message sent then waits in the box.
