@@ -1,6 +1,6 @@
 # Goals: the owner's decisions of 23 December, afternoon, and what follows
 
-This wins over docs/CARD_AND_CHAT.md, docs/PRODUCT_PLAN.md, docs/DESIGN.md and the boards wherever they differ. Product brings those in line.
+This wins over [CARD_AND_CHAT.md](../docs/CARD_AND_CHAT.md), [PRODUCT_PLAN.md](../docs/PRODUCT_PLAN.md) and [DESIGN.md](../docs/DESIGN.md) wherever they differ, until those are brought in line; then this page goes.
 
 The owner, looking at the app:
 
