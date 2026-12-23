@@ -1384,6 +1384,13 @@ export class Store {
     const topic = this.sharedMessage(c, before ? first?.assist.targetId ?? before.replyToId : input.messageId), text = typeof input.text === 'string' ? input.text.trim() : '';
     if (input.messageId != null && !before && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat, or one that stands between you and this agent alone');
     if (text.length > 500 || (!text && (before || !topic))) throw new HttpError(400, 'text (1-500) is required, or messageId of a message to work on');
+    // Asked again on two of my devices at once it is one goal, or the agent would have two of them, and I two cards.
+    const goesOn = ({ assist }) => !assist.ended && (!assist.negotiationId || LIVE.includes(negotiationOf(c, assist.negotiationId).status));
+    const again = before?.assist && !goesOn(before) && s.messages.find((m) => m.replyToId === before.id && m.text === text && m.assist?.agentUid === a.uid && !m.deleted && goesOn(m));
+    if (again) {
+      await this.saveUnsaved(); // as for a message (sendMessage)
+      return clone(again);
+    }
     const { since, alone = first?.assist.alone } = input;
     if (since != null && !(Number.isSafeInteger(since) && since >= 0 && since <= (c.lastSeq || 0))) throw new HttpError(400, 'Invalid since');
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
