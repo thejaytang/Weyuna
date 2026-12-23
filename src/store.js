@@ -1334,11 +1334,10 @@ export class Store {
     if (!a || !accessible(c, a)) throw new HttpError(400, 'Choose one of your agents that is open in this chat');
     if (!ASSIST_KINDS.includes(input.kind)) throw new HttpError(400, 'kind must be catchup, explain, translate, draft or ask');
     const assist = { kind: input.kind };
-    // ask: a question in the owner's own words; voice means the answer will be read aloud, so it should be short and speakable.
+    // ask: a question in the owner's own words.
     const question = input.kind === 'ask' && typeof input.text === 'string' ? input.text.trim() : '';
     if (input.kind === 'ask') {
       if (!question || question.length > 500) throw new HttpError(400, 'text (1-500) is required');
-      if (input.voice === true) assist.voice = true;
     } else if (input.kind === 'catchup') {
       assist.since = input.since ?? Math.max(0, (c.lastSeq || 0) - 50);
       if (!Number.isSafeInteger(assist.since) || assist.since < 0 || assist.since > (c.lastSeq || 0)) throw new HttpError(400, 'Invalid since');
