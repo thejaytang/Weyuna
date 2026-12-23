@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksSomething, calledAgent, firstName, gistOf, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksSomething, calledAgent, firstName, gistOf, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -172,6 +172,18 @@ test('a mention stands out by name, whether its text holds the ID or, from an ag
   assert.equal(richText('@李雷 好', [], true, nameOf), '@李雷 好');
   assert.equal(richText('@Leo, ask @leo', ['leo'], false, nameOf), '@Leo, ask <bdi class="mention">@Leo Martin</bdi>'); // a person meant another Leo, or nobody
   assert.match(richText('https://x.org/@leo', ['leo'], false, nameOf), />https:\/\/x\.org\/@leo</);
+});
+
+test('my agent reminds halfway or three hours after I asked, on the full hour and never at night', () => {
+  const at = (day, hour, minute = 0) => new Date(2027, 0, day, hour, minute), said = (...args) => { const v = remindAt(...args); return v && new Date(v).toString().slice(8, 21).replace(' 2027', ''); };
+  for (const [now, asked, until, want] of [
+    [at(4, 14, 20), at(4, 14, 13), at(4, 22), '04 18:00'], // three hours after I asked
+    [at(4, 18, 30), at(4, 18, 29), at(4, 22), '04 21:00'], // halfway
+    [at(4, 15), at(4, 10), at(4, 22), '04 15:00'], // now: I asked long ago
+    [at(4, 20, 31), at(4, 20, 30), at(5, 12), '05 09:00'], // eleven at night becomes the morning
+    [at(4, 23), at(4, 10), at(5, 12), '05 09:00'], [at(5, 2), at(5, 1), at(5, 12), '05 09:00'],
+    [at(5, 6), at(4, 10), at(5, 8), null], // my time comes first
+  ]) assert.equal(said(asked, until.toISOString(), now), want, `${now}`);
 });
 
 // Three made-up chats of four days, with what is to come along at 64 moments; the lines were judged by product, not by these patterns.
