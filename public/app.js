@@ -5096,7 +5096,8 @@ function fitKeyboard() {
 function invitation({ by, chat }, h) {
   const { readers = [] } = chat ?? {}, asks = escapeHtml(t(chat ? '{name} invited you to this group' : '{name} would like to chat with you', { name: by.name }));
   const names = readers.length > 1 ? t('{a} and {b}', { a: listNames(readers.slice(0, -1)), b: readers.at(-1) }) : readers[0];
-  return `<div class="invitation">${avatarMarkup(chat ?? by)}<${h}>${chat ? `${escapeHtml(chat.title)}${countOf(chat.people)}` : asks}</${h}>${chat ? `<p>${asks}</p>` : ''}
+  const alone = chat?.people === 1; // whoever made it: then it is their face, and no number
+  return `<div class="invitation">${avatarMarkup(alone ? by : chat ?? by)}<${h}>${chat ? `${escapeHtml(chat.title)}${alone ? '' : countOf(chat.people)}` : asks}</${h}>${chat ? `<p>${asks}</p>` : ''}
     ${names ? `<p>${escapeHtml(t(readers.length > 1 ? '{names} have brought their own AI assistants, which see the messages here too.'
     : '{names} has brought their own AI assistant, which sees the messages here too.', { names }))}</p>` : ''}</div>`;
 }
