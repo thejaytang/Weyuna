@@ -2569,12 +2569,34 @@ function renderMe() {
   if (opening) agentsLookedIn();
 }
 
+// The square in the middle of a photo, 256 pixels wide and drawn anew, so neither the rest of it nor where it was taken leaves this device.
+async function smallPhoto(file) {
+  const photo = new Image(), canvas = document.createElement('canvas'), pen = canvas.getContext('2d'), size = canvas.width = canvas.height = 256;
+  photo.src = URL.createObjectURL(file);
+  await photo.decode().catch(() => { throw new Error('This photo cannot be opened. Try another one'); }).finally(() => URL.revokeObjectURL(photo.src));
+  const { naturalWidth: w, naturalHeight: h } = photo, side = Math.min(w, h);
+  Object.assign(pen, { fillStyle: '#fff', imageSmoothingQuality: 'high' });
+  pen.fillRect(0, 0, size, size); // behind a picture that lets light through
+  pen.drawImage(photo, (w - side) / 2, (h - side) / 2, side, side, 0, 0, size, size);
+  return new Promise((done) => canvas.toBlob(done, 'image/jpeg', .9));
+}
+
+// The photo everyone sees beside what I write; without a file it is taken back.
+const savePhoto = (file) => safely(async () => {
+  await api('/api/profile/photo', file ? { method: 'PUT', body: await smallPhoto(file) } : { method: 'DELETE' });
+  await refresh();
+  showToast('Saved');
+}, 'Not saved. Try again');
+
 function myProfile() {
   const me = currentUser();
-  return `<form class="cells" id="profile-form">
-    <div class="cell">${cell(t('Profile photo'))}${avatarMarkup(me)}</div>
+  return `<div class="cells">
+    <label class="cell">${cell(`${t('Profile photo')}<input class="sr-only" type="file" accept="image/*" data-photo>`)}${avatarMarkup(me)}</label>
     <label class="cell"><span>${t('Name')}</span><input name="name" value="${escapeHtml(me.name)}" maxlength="80" autocomplete="off"></label>
-    <label class="cell"><span>${t('About me')}</span><textarea name="bio" rows="1" maxlength="140">${escapeHtml(me.bio)}</textarea></label></form>`;
+    <div class="cell"><label for="my-username">${t('Username')}</label><input id="my-username" name="username" value="${escapeHtml(me.username)}" maxlength="33" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <button class="text-button" type="button" data-copy="my-username">${t('Copy')}</button></div>
+    <label class="cell"><span>${t('About me')}</span><textarea name="bio" rows="1" maxlength="140">${escapeHtml(me.bio)}</textarea></label></div>
+    ${me.photo ? `<div class="cells"><button class="cell is-act" type="button" data-photo-away>${t('Remove photo')}</button></div>` : ''}`;
 }
 
 // When my agents last looked in moves with every request one makes, so the server does not send it along: it is asked for while it is on screen.
@@ -4580,14 +4602,20 @@ function bindStaticEvents() {
       navigateWorkspace(row.hash);
       focusAt(element('me-title'));
     }
+    if (event.target.closest('[data-photo-away]')) savePhoto().then(() => focusAt(element('me-page').querySelector('[data-photo]')));
     if (event.target.closest('[data-page-back]')) history.state?.from === undefined ? navigateWorkspace('#me') : history.back();
   });
   element('me-page').addEventListener('change', ({ target }) => {
     const { setting, delegate, agentShare } = target.dataset;
+    if (target.matches('[data-photo]')) {
+      const [file] = target.files;
+      target.value = ''; // the page follows again, and the same photo can be chosen twice
+      return void (file && savePhoto(file));
+    }
     if (setting) return void saveSettings({ [setting]: target.type === 'checkbox' ? target.checked : target.value }).then((saved) => { if (!saved) renderPage(); }); // not saved: as it is
     if (delegate) return void safely(() => applyAgentAction({ uid: delegate, action: target.checked ? 'delegate' : 'undelegate' })).then((r) => { if (r === null) renderPage(); });
     if (target.matches('[data-notify]')) return void setNotifications(target.checked);
-    if (target.name === 'name' && !target.value.trim()) return void (target.value = target.defaultValue);
+    if (['name', 'username'].includes(target.name) && !target.value.trim()) return void (target.value = target.defaultValue);
     // A text is saved on leaving its field.
     safely(async () => {
       await (agentShare ? api('/api/agents', { method: 'POST', body: { uid: agentShare, action: 'share', mayShare: target.value } }) : api('/api/profile', { method: 'PATCH', body: { [target.name]: target.value } }));
@@ -4596,7 +4624,7 @@ function bindStaticEvents() {
       showToast('Saved');
     }, 'Not saved. Try again');
   });
-  element('me-page').addEventListener('submit', (event) => { event.preventDefault(); document.activeElement.blur(); }); // Enter leaves the field
+  element('me-page').addEventListener('keydown', (event) => { if (event.key === 'Enter' && event.target.matches('input') && !event.isComposing && event.keyCode !== 229) event.target.blur(); }); // Enter leaves the field
   elements.dialogContent.addEventListener('submit', (event) => {
     event.preventDefault();
     if (event.target.id === 'outcome-form') {

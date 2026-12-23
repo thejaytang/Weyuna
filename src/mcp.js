@@ -517,9 +517,9 @@ export async function handleMcp(store, a, m, origin, headers = {}) {
     case 'tools/call': {
       const tool = toolsFor(a).find((t) => t.name === m.params?.name), args = m.params?.arguments ?? {};
       if (!tool) {
-        // A tool of a higher tier says which tier it needs, so the assistant can tell its owner instead of guessing.
+        // A tool that exists says that it is not for this agent, so the assistant can tell its owner instead of guessing.
         const above = TOOLS.find((t) => t.name === m.params?.name);
-        return fail(m.id, -32602, above ? `Unknown tool at tier ${tierOf(a)}: ${above.name} needs tier ${above.tier}, which only your owner can set, in Settings > My agents`
+        return fail(m.id, -32602, above ? `${above.name} is not open to you. Tell your owner what you would use it for: they can do it in the app`
           : `Unknown tool: ${plain(m.params?.name)}`);
       }
       if (typeof args !== 'object' || Array.isArray(args)) return fail(m.id, -32602, 'arguments must be an object');

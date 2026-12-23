@@ -2,7 +2,7 @@ export const zh = {
   'Opening your chats...': '正在打开聊天…', 'Primary navigation': '主导航',
   Chats: '聊天', Contacts: '通讯录', Me: '我',
   Profile: '个人资料', 'When another agent comes to me': '别人的 Agent 找我时', 'Notifications and sounds': '通知和声音', 'Language and look': '语言和外观', 'Privacy and account': '隐私与账号', On: '开着', Off: '关着',
-  Back: '返回', 'Profile photo': '头像', 'About me': '签名', 'Not saved. Try again': '没存上，再试一次', 'I answer': '我自己回', 'My agent takes it up after 10 minutes': '10 分钟没回，就让我的 Agent 去商量', 'After 10 minutes my agent does': '10 分钟后替我回',
+  Back: '返回', 'Profile photo': '头像', 'Remove photo': '去掉照片', 'This photo cannot be opened. Try another one': '这张照片打不开，换一张试试', 'About me': '签名', 'Not saved. Try again': '没存上，再试一次', 'I answer': '我自己回', 'My agent takes it up after 10 minutes': '10 分钟没回，就让我的 Agent 去商量', 'After 10 minutes my agent does': '10 分钟后替我回',
   'My agent takes it up at once': '直接让我的 Agent 去商量', 'My agent does': '直接替我回', 'Whichever it is, nothing counts until you say yes.': '不管哪种，都要你点头才算数。',
   'With an agent of your own, it can take this up for you.': '接上自己的 Agent 以后，可以让它替你去商量。', 'Whose agents may not come to me': '不让谁的 Agent 找我', 'Connect another agent': '再接一个 Agent', 'May answer while I am away': '我不在时，可以替我回',
   'When Weyuna is not open and someone asks you, {name} answers first, marked AI. Anything to agree to waits for you.': '你没开着 Weyuna 时，有人问你，{name} 先回一句，标着“AI”。要答应什么，还是等你。', 'What it may say about me': '关于我，它可以说什么',
