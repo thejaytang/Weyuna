@@ -509,7 +509,9 @@ const keepFocus = (target) => focusAt([target, redrawn(target), element('chat-id
 function draw(box, markup) {
   const fresh = document.createElement('template');
   fresh.innerHTML = markup;
+  const focused = document.activeElement;
   redrawIn(box, fresh.content);
+  if (document.activeElement !== focused && box.contains(focused)) focused.focus({ preventScroll: true }); // its row moved, which takes focus off it
 }
 function redrawIn(old, fresh) {
   const key = (node) => [node.id, ...named(node).map((a) => `${a.name}=${a.value}`)].filter(Boolean).join(' ');
@@ -1514,7 +1516,7 @@ function renderNegotiation(c, n) {
   const starter = n.startedBy === me, declined = starter ? [n.declinedBy && t('Declined by {name}', { name: personName(n.declinedBy) }),
     n.stoppedBy && t('{name} left', { name: personName(n.stoppedBy) })].filter(Boolean).join(' · ') : '';
   const toJoin = invited.length && joined.every((uid) => exchange.some((m) => m.senderId === uid));
-  const soon = starter && n.deadline && Date.parse(n.deadline) - Date.now() < 36e5;
+  const soon = starter && endsSoon(n);
   // Whoever a timer joins is told that doing nothing is a yes; whoever must answer by hand is named beside the time.
   const mineJoins = startsAt && missing.includes(me) && n.approveAt?.[me] <= startsAt, byHand = waitFor.filter((o) => !n.approveAt?.[o]);
   const state = n.status === 'pending' ? [startsAt && t(mineJoins ? (comers.length > 1 ? '{names} join {time} unless you decline' : '{names} joins {time} unless you decline')
@@ -1929,8 +1931,10 @@ function renderAll({ scroll = false } = {}) {
 }
 
 // What is on screen changes by the clock alone too: Today becomes Yesterday, a status ends, a result's time goes by.
+const endsSoon = (n) => Boolean(n.deadline) && Date.parse(n.deadline) - Date.now() < 36e5; // a talk says so in its last hour
+
 function followClock() {
-  const now = [new Date().toDateString(), new Date().getTimezoneOffset(), ...app.data.users.filter(activeStatus).map((u) => u.id), ...app.data.conversations.flatMap((c) => c.outcomes.filter(isLate).map((o) => o.id)),
+  const now = [new Date().toDateString(), new Date().getTimezoneOffset(), ...app.data.users.filter(activeStatus).map((u) => u.id), ...app.data.conversations.flatMap((c) => [...c.outcomes.filter(isLate), ...c.negotiations.filter(endsSoon)].map((v) => v.id)),
     ...app.data.messages.filter((m) => m.held).flatMap((m) => [0, 864e5].filter((ms) => Date.parse((m.held.proposes ?? m.held).due) < Date.now() - ms).map((ms) => m.id + ms))].join(); // see heldActions
   if (app.clock && app.clock !== now) renderAll();
   app.clock = now;
@@ -1986,7 +1990,10 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   const onContacts = onContactsPage();
   if (onContacts) navigateWorkspace('');
   // A voice note belongs to the chat it was started in, so leaving cancels it; an edit in progress is dropped, as Cancel would.
-  if (conversationId !== app.activeConversationId) stopRecording();
+  if (conversationId !== app.activeConversationId) {
+    stopRecording();
+    elements.typing.hidden = true; // someone was, in the other chat
+  }
   syncDraft();
   app.activeConversationId = conversationId;
   app.editingMessageId = null;
@@ -2038,23 +2045,21 @@ const createConversation = (body) => safely(async () => {
 
 // Shows what I just did at once, before its event arrives.
 async function refresh() {
-  app.data = await api('/api/bootstrap');
+  await load();
   renderAll();
 }
 
-async function loadState() {
+// An answer that a live update has overtaken is older than what is on screen.
+async function load() {
   const state = await api('/api/bootstrap');
-  app.data = state;
+  if (!(state.sync.n < app.data?.sync.n)) app.data = state;
+}
+
+async function loadState() {
+  await load();
   const before = app.activeConversationId;
-  const savedConversationId = localStorage.getItem('weyuna.activeConversation');
-  if (!conversationById(savedConversationId)) {
-    app.activeConversationId =
-      app.data.conversations.find((conversation) => conversation.pinned)?.id ||
-      app.data.conversations[0]?.id ||
-      null;
-  } else {
-    app.activeConversationId = savedConversationId;
-  }
+  const chats = app.data.conversations.filter((c) => !c.archived), saved = localStorage.getItem('weyuna.activeConversation');
+  app.activeConversationId = (chats.find((c) => c.id === saved) ?? chats.find((c) => c.pinned) ?? chats[0])?.id ?? null;
   if (app.activeConversationId !== before) restoreBox(draftsFor().get(app.activeConversationId));
   renderAll({ scroll: true });
 }
@@ -2109,6 +2114,7 @@ function connectEvents() {
       const newCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
       applyPreferences();
       renderConversationList();
+      if (app.search) askSearch(); // a result may be deleted, read or new
       if (onContactsPage()) { // no chat to draw, but a call rings and a notification shows here too
         renderDirectory();
         syncCall();
@@ -2117,6 +2123,7 @@ function connectEvents() {
       }
       renderHeader();
       if (!element('mention-picker').hidden) renderMentionPicker();
+      followMessages();
       // A new message brings the chat to its end for whoever is at it, or wrote it. Whoever reads further up stays there, and
       // the button that leads to the latest message says how many arrived (agents' turns fold into a card, and
       // what I hand to my agent or a call asks of it is drawn nowhere, so they do not count).
@@ -2217,7 +2224,7 @@ function closePopover() {
   elements.menu.hidden = true;
   elements.menu.innerHTML = '';
   app.menuAnchor?.removeAttribute('aria-expanded');
-  if (inside && !elements.dialog.open) app.menuAnchor?.focus();
+  if (inside && !elements.dialog.open) keepFocus(app.menuAnchor); // its message may be gone
 }
 
 function openReactionPicker(anchor, messageId) {
@@ -2318,7 +2325,7 @@ function closeChat() {
   app.detailsOpen = false;
   renderDetails();
   // The chat I leave has its row in the list; one that left the list (archived) has none, and the first row stands in.
-  if (document.activeElement === document.body || !shown(document.activeElement)) focusAt(elements.conversationList.querySelector(app.activeConversationId ? `[data-conversation-id="${CSS.escape(app.activeConversationId)}"]` : '[data-conversation-id]'));
+  if (document.activeElement === document.body || !shown(document.activeElement)) focusAt(elements.conversationList.querySelector(`[data-conversation-id="${CSS.escape(app.activeConversationId ?? '')}"]`) ?? elements.conversationList.querySelector('[data-conversation-id]'));
   closedLayer('chat');
 }
 
@@ -2858,10 +2865,31 @@ function startEdit(message) {
   elements.messageInput.focus();
 }
 
+// The message I answer, edit or forward was edited or deleted meanwhile. What I wrote in an edit outlives the message.
+function followMessages() {
+  const deleted = messageById(app.replyToId ?? app.editingMessageId)?.deleted, words = app.editingMessageId ? elements.messageInput.value : '';
+  if (deleted) {
+    cancelComposerContext();
+    addToBox(words);
+  } else renderComposerBanner();
+  const forwarded = messageById(elements.dialogContent.querySelector('[data-forward-message]')?.dataset.forwardMessage);
+  if (forwarded?.deleted) {
+    closeDialog();
+    showToast('Message deleted');
+  } else if (forwarded && previewForMessage(forwarded) !== elements.dialogContent.querySelector('.dialog-subtitle').textContent) openForwardDialog(forwarded.id);
+}
+
+// Below what I have written.
+function addToBox(text) {
+  elements.messageInput.value = [elements.messageInput.value, text].filter((v) => v.trim()).join('\n');
+  resizeComposer();
+  syncDraft();
+}
+
 function startReply(message) {
   if (message.deleted) return;
+  if (app.editingMessageId) cancelComposerContext(); // my draft comes back, and is the reply
   app.replyToId = message.id;
-  app.editingMessageId = null;
   renderComposerBanner();
   elements.messageInput.focus();
 }
@@ -3717,8 +3745,9 @@ function joinableCall(conversationId) {
 
 function renderIncomingCall() {
   const sheet = element('incoming-call');
-  const call = !app.call && app.data?.calls.find(ringsMe);
+  const call = !app.call && app.data?.calls.find(ringsMe), left = !call && sheet.contains(document.activeElement);
   sheet.hidden = !call;
+  if (left) keepFocus(app.beforeIncoming); // the caller hung up
   // Under an open dialog the sheet could be neither seen nor answered, so it rings inside it.
   const place = elements.dialog.open ? elements.dialog : document.body;
   if (sheet.parentNode !== place) place.append(sheet);
@@ -3814,11 +3843,11 @@ function closeChatSearch() {
 }
 
 function handleSearchInput() {
-  clearTimeout(app.searchTimer);
   const query = elements.conversationSearch.value.trim();
   app.search = query;
-  const version = ++app.searchVersion;
   if (!query) {
+    clearTimeout(app.searchTimer);
+    app.searchVersion += 1;
     app.searchResults = { conversations: [], messages: [], users: [] };
     renderConversationList();
     return;
@@ -3836,6 +3865,12 @@ function handleSearchInput() {
     ),
   };
   renderConversationList();
+  askSearch();
+}
+
+function askSearch() {
+  clearTimeout(app.searchTimer);
+  const query = app.search, version = ++app.searchVersion;
   app.searchTimer = setTimeout(async () => {
     const result = await safely(
       () => api(`/api/search?q=${encodeURIComponent(query)}`),
@@ -4133,10 +4168,9 @@ function bindStaticEvents() {
     if (useDraft) {
       const note = messageById(useDraft.dataset.useDraft), target = messageById(messageById(note?.replyToId)?.assist.targetId);
       if (!note) return;
-      app.editingMessageId = null;
+      if (app.editingMessageId) cancelComposerContext();
       app.replyToId = target && !target.deleted ? target.id : null;
-      elements.messageInput.value = note.text;
-      resizeComposer();
+      if (!elements.messageInput.value.includes(note.text)) addToBox(note.text);
       renderComposerBanner();
       return elements.messageInput.focus();
     }
@@ -4347,7 +4381,7 @@ function bindStaticEvents() {
     const cancelLink = event.target.closest('[data-cancel-link]');
     if (cancelLink) return void safely(async () => {
       await api(`/api/invites/${cancelLink.dataset.cancelLink}`, { method: 'DELETE' });
-      app.data = await api('/api/bootstrap');
+      await load();
       openMyAgents();
     }, 'Could not cancel the link');
     const jump = event.target.closest('[data-open-message]');
@@ -4367,7 +4401,7 @@ function bindStaticEvents() {
       if (action === 'rotate' && (owned.hasToken || owned.demo) && !window.confirm(t('Invalidate the current token for {uid}?', { uid }))) return;
       if (action === 'revoke' && !window.confirm(t('Revoke {name}? It leaves every chat and talk, and can no longer act for you.', { name: agentLabel(uid) }))) return;
       if (action === 'disconnect' && !window.confirm(t('Disconnect everything connected as {name}?', { name: agentLabel(uid) }))) return;
-      return void safely(() => applyAgentAction({ uid, action }));
+      return void safely(() => applyAgentAction({ uid, action })).then((r) => { if (r === null && control.type === 'checkbox') openMyAgents(); }); // not saved: as it is
     }
     const close = event.target.closest('[data-dialog-action="close"]');
     if (close) return void closeDialog();
@@ -4464,7 +4498,7 @@ function bindStaticEvents() {
       if (delegation) body.allowDelegatedReplies = delegation.checked;
       return void safely(async () => {
         await api(`/api/conversations/${encodeURIComponent(c.id)}/agents`, { method: 'PATCH', body });
-        app.data = await api('/api/bootstrap');
+        await load();
         // The strip (asked, and by whom it is decided) and a line in the chat (let in, or taken out) show what came of it and are
         // spoken; the setting for away replies shows nowhere, so it gets a toast.
         if (at === whereIAm()) closeDialog();
@@ -4628,7 +4662,7 @@ async function acceptInvite(token) {
     <button class="primary-button" type="button" id="accept-invite">${t(info.chat ? 'Join the group' : 'Start chatting')}</button></div>`);
   element('accept-invite').addEventListener('click', () => safely(async () => {
     const r = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: {} });
-    app.data = await api('/api/bootstrap');
+    await load();
     selectConversation(r.conversationId);
   }, 'Could not join'));
 }

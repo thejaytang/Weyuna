@@ -175,7 +175,7 @@ const perEvent = new WeakMap();
 // One person's snapshot as the stream sends it. It is labelled as a new message when the event holds one this person can
 // read, so the app sounds and notifies; when the timer made several at once, the newest of them. Anything else is a refresh.
 function stateEvent(store, uid, event, replyTimes) {
-  const state = store.snapshot(uid, replyTimes);
+  const state = { ...store.snapshot(uid, replyTimes), sync: { n: store.eventCount(uid) } };
   // The line a chat keeps when an agent starts or stops reading it is only a refresh: people see it there, and nothing rings.
   const created = (event?.type === 'batch' ? event.payload.changes : [event]).filter((v) => ['message.created', 'message.forwarded'].includes(v?.type) && !['reads', 'left'].includes(v.payload?.system?.kind))
     .map((v) => v.payload?.id);

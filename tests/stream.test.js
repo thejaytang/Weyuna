@@ -90,7 +90,7 @@ test('an event carries, byte for byte, a deep copy of the snapshot with each rep
   const { message } = await (await post('/api/conversations/chat-mia/messages', { text: 'Thanks!' }, { cookie: ava })).json();
   await wait(300);
   for (const [uid, events] of [['mia', toMia], ['ava', toAva]]) {
-    const state = structuredClone(store.snapshot(uid));
+    const state = { ...structuredClone(store.snapshot(uid)), sync: { n: store.eventCount(uid) } }; // the count tells the page which of two answers is newer
     for (const a of state.agents) a.typicalReplyMs = typicalReply(replyDelays(store.state, a.uid), new Set(state.conversations.map((c) => c.id)));
     assert.equal(typeof state.agents.find((a) => a.uid === 'mia/dots').typicalReplyMs, 'number');
     assert.equal(events.length, 1);
