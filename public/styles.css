@@ -397,7 +397,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .is-outgoing .message-bubble::before { right: -4px; left: auto; }
 /* Whether it has been read stands at the lower left of what is mine. */
 .sent { position: relative; max-width: 100%; }
-.ticks { position: absolute; right: 100%; bottom: 0; display: flex; align-items: flex-end; justify-content: flex-end; width: 44px; height: 44px; padding: 0 5px 2px 0; color: var(--text-soft); border: 0; background: none; }
+.ticks { position: absolute; z-index: 1; right: 100%; bottom: 0; display: flex; align-items: flex-end; justify-content: flex-end; width: 28px; height: 28px; padding: 0 5px 2px 0; color: var(--text-soft); border: 0; background: none; }
 .ticks svg { width: 17px; height: 17px; stroke-width: 1.5; }
 /* What an agent wrote for its person is not filled: a thin line holds it. */
 .from-agent .message-bubble { color: var(--text); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line-strong); }
@@ -440,23 +440,15 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .message-row.is-search-match :is(.message-bubble, .slip) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); }
 @keyframes point-at { 30%, 70% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent); } }
 
-.message-tools {
-  position: absolute; z-index: 2; bottom: calc(100% - 2px); left: 0; display: flex; align-items: center; padding: 3px; border-radius: var(--radius-l); background: var(--surface-raised); box-shadow: var(--shadow-float);
-  opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity var(--quick), transform var(--quick);
-}
-.is-outgoing .message-tools { right: 0; left: auto; }
-.message-tool { display: grid; place-items: center; width: 32px; height: 30px; padding: 0; color: var(--text-soft); border: 0; border-radius: var(--radius-m); background: none; }
-.message-tool svg { width: 17px; height: 17px; }
-:is(.message-row.is-touched .message-tools, .message-tools:focus-within) { opacity: 1; transform: none; pointer-events: auto; }
-@media (hover: none), (max-width: 1080px) { .tools-below .message-tools { top: calc(100% - 2px); bottom: auto; } }
-@media (hover: hover) and (max-width: 1080px) { /* above their message, where they must not cover the words of a card before it; below the first, over which the head lies */
-  .message-flow > :is(.message-row:first-child, .moment:first-child + .message-row) .message-tools { top: calc(100% - 2px); bottom: auto; }
-  .is-card + .message-row:has(.message-tools) { margin-top: 40px; }
-}
-@media (hover: hover) and (min-width: 1081px) { /* beside it */
-  .message-tools { top: 0; bottom: 0; left: calc(100% + 6px); height: fit-content; margin: auto 0; transform: translateX(-4px); }
-  .is-outgoing .message-tools { right: calc(100% + 28px); transform: translateX(4px); } /* beyond the tick */
-}
+/* Beside a message one small sign opens its menu, for the keyboard and for whoever neither holds a message nor clicks it with the right
+   button. */
+.message-more { position: absolute; top: 0; bottom: 0; left: 100%; display: grid; place-items: center; width: 36px; height: 36px; margin: auto 0; padding: 0; color: var(--text-soft); border: 0; border-radius: 50%; background: none; opacity: 0; pointer-events: none; transition: opacity var(--quick); }
+.is-outgoing .message-more { right: calc(100% + 24px); left: auto; } /* beyond the tick */
+.message-more::after { position: absolute; inset: -4px; content: ''; }
+.is-outgoing .message-more::after { right: -24px; } /* the way to it from the message */
+.message-more svg { width: 18px; height: 18px; }
+:is(.is-touched .message-more, .message-more:is(:focus-visible, [aria-expanded])) { opacity: 1; pointer-events: auto; }
+.message-body:has(> .message-more[aria-expanded]) :is(.message-bubble, .message-attachment) { filter: brightness(.86); } /* the one the menu is about */
 
 /* Back to the latest message, in the column of my own face, so that it never lies on a word one answers with. */
 .jump-latest {
@@ -528,9 +520,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .plus-panel button { display: grid; align-content: start; justify-items: center; gap: 7px; padding: 0; color: var(--text-soft); font-size: var(--type-small); border: 0; background: none; }
 .plus-panel button > span { display: grid; place-items: center; width: 60px; height: 60px; color: var(--text); border-radius: 14px; background: var(--surface-raised); }
 .plus-panel svg { width: 28px; height: 28px; stroke-width: 1.6; }
-.reaction-picker-menu { display: grid; grid-template-columns: repeat(6, auto); }
-.reaction-picker-menu button { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; font-size: 20px; border: 0; border-radius: 50%; background: none; }
-:is(.mention-picker, .menu-popover) { padding: 6px; border-radius: 16px; background: var(--surface-raised); box-shadow: var(--shadow-float); }
+:is(.mention-picker, .menu-popover) { padding: 6px; border-radius: var(--radius-xl); background: var(--surface-raised); box-shadow: var(--shadow-float); }
 .mention-picker { position: absolute; bottom: calc(100% + 4px); left: 12px; display: flex; flex-direction: column; width: min(340px, calc(100% - 24px)); max-height: 45dvh; }
 #mention-hint { padding: 6px 10px; color: var(--text-soft); font-size: var(--type-note); }
 #mention-list { min-height: 0; overflow-y: auto; }
@@ -606,11 +596,11 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 
 .menu-popover { position: fixed; z-index: 60; width: max-content; min-width: 200px; max-width: calc(100vw - 20px); animation: grow var(--quick); transform-origin: top; }
 @keyframes grow { from { opacity: 0; transform: scale(.97); } }
-.menu-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px; text-align: left; border: 0; border-radius: 10px; background: none; }
-.menu-item.danger { color: var(--danger); }
+.menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 10px; text-align: left; border: 0; border-radius: var(--radius-m); background: none; }
 .menu-item svg { flex: none; width: 18px; height: 18px; color: var(--text-soft); }
-.menu-item.danger svg { color: inherit; }
-.menu-divider { height: 1px; margin: 6px 12px; background: var(--line); }
+.menu-emojis { display: grid; grid-template-columns: repeat(6, minmax(36px, 1fr)); }
+.menu-emojis button { height: 36px; padding: 0; font-size: calc(21 * var(--px)); line-height: 1; border: 0; border-radius: var(--radius-l); background: none; }
+.menu-message { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 
 .app-dialog { --ground: var(--surface-raised); width: min(520px, calc(100vw - 32px)); max-height: min(760px, calc(100dvh - 40px)); padding: 0; overflow: auto; color: var(--text); border: 0; border-radius: var(--radius-xl); background: var(--surface-raised); box-shadow: var(--shadow-sheet); }
 .app-dialog[open] { animation: sheet-in var(--slide); }
@@ -932,6 +922,10 @@ summary.face-row { cursor: pointer; }
   .back-button { display: inline-flex; }
   .message-attachment:has(> :is(img, video)) { width: 148px; } /* two of them, and what is said about them, on one screen */
   .composer-wrap { padding: 6px 2px calc(var(--below) + env(safe-area-inset-bottom)); }
+  /* Over a message a finger holds: two rows, short enough to leave the message in view. */
+  .menu-message { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .menu-message .menu-item { flex-direction: column; gap: 5px; min-height: 58px; padding: 9px 2px 6px; font-size: var(--type-small); line-height: 1.2; text-align: center; }
+  .menu-message svg { width: 22px; height: 22px; color: var(--text); stroke-width: 1.6; }
   .keyboard-open .composer-wrap { padding-bottom: var(--below); }
   .plus-panel { max-width: none; }
   .composer-button svg { width: 28px; height: 28px; }
@@ -954,24 +948,30 @@ summary.face-row { cursor: pointer; }
 /* A phone, held either way, has no room for a second window beside the first, nor for the page that shows every device. */
 @media (max-width: 430px), (max-height: 430px) { .cell a[target], a[href="/devices.html"] { display: none; } }
 
-/* ---- With a mouse. A touch screen keeps :hover after a tap, so there nothing of this shows, and the tools of a message come with .is-touched ---- */
+/* ---- With a mouse. A touch screen keeps :hover after a tap, so there nothing of this shows ---- */
 
 @media (hover: hover) {
-  :is(.icon-button, .message-tool, .composer-button, .rail-button):hover { color: var(--text); }
-  #mention-list button:hover, :is(.icon-button, .message-tool, .menu-item, .reaction-picker-menu button):hover { background: var(--fill); }
+  :is(.icon-button, .message-more, .composer-button, .rail-button):hover { color: var(--text); }
+  #mention-list button:hover, :is(.icon-button, .message-more, .menu-item, .menu-emojis button):hover { background: var(--fill); }
   :is(.conversation-row, .contact-card, .member-option):where(:hover) { background: var(--fill); }
   :is(.secondary-button, .composer-button):hover { background: var(--fill-strong); }
   .primary-button:not(:disabled):hover { background: var(--accent-strong); }
   :is(.call-minimize, .call-control:not(.is-active, .end-call, .accept-call)):hover { color: #ffffff; background: rgb(255 255 255 / 20%); }
   .mark:hover { text-decoration: underline; }
-  .message-row:hover .message-tools { opacity: 1; transform: none; pointer-events: auto; }
+  .message-body:hover .message-more { opacity: 1; pointer-events: auto; }
 }
 
 /* ---- Touch: 44px to aim at (WCAG 2.5.5). What looks smaller has an invisible band around it, where nothing else is that close ---- */
 
 @media (pointer: coarse) {
-  .message-tool { width: 44px; min-height: 44px; }
-  .reaction-picker-menu button { width: 44px; height: 44px; }
+  /* Held, a message opens its menu, and neither the browser's nor a selection. */
+  .message-row :is(.message-bubble, .message-attachment) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+  .ticks { width: 44px; height: 44px; }
+  .message-more { z-index: 2; }
+  .is-outgoing .message-more::after { right: 0; }
+  .message-body:has(:is(audio, video)) .message-more { opacity: 1; pointer-events: auto; } /* a player keeps every touch to itself */
+  .menu-emojis { grid-template-columns: repeat(6, minmax(44px, 1fr)); }
+  .menu-emojis button { height: 44px; }
   .chat-notice .text-button, .menu-item, .agent-choice, #mention-list button { min-height: 44px; }
   :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .reaction-chip, .reply-quote, .search-box) { position: relative; }
   :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .reaction-chip, .reply-quote, .search-box, .jump-latest, .chat-tab)::after { position: absolute; inset: -4px 0; content: ''; }
@@ -979,12 +979,6 @@ summary.face-row { cursor: pointer; }
   .small::after { inset: -5px 0; }
 
   .icon-button.small::after, .new-chat-button::after { position: absolute; inset: -7px; content: ''; }
-  /* No hover to name a tool, so under its icon each says what it does; and the message they act on is ringed, as they float over
-     the one above. Solid for 3:1; the transparent outline is what forced-colors mode draws, since it drops shadows. */
-  .message-tools { align-items: flex-start; border-radius: var(--radius-l); }
-  .message-tool { width: auto; min-width: 44px; max-width: 76px; height: auto; padding: 6px; gap: 3px; border-radius: 14px; }
-  .message-tool::after { font-size: calc(11 * var(--px)); line-height: 1.2; text-align: center; content: attr(aria-label); }
-  .message-row:is(.is-touched, :has(.message-tools:focus-within)) .message-bubble { box-shadow: 0 0 0 2px var(--accent); outline: 2px solid transparent; }
 }
 
 /* ---- Low windows: a phone on its side, or a computer zoomed in ---- */
