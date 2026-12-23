@@ -160,7 +160,7 @@ Creates a new current-user message in another conversation:
 { "conversationId": "chat-noah" }
 ```
 
-A call's line and the other lines a chat keeps about itself are not forwarded (`400`). The forwarded copy preserves text and attachments (each file copied under a new ID, so deleting either message leaves the other whole), receives a new message ID, and records the source message, conversation, and sender in `forwardedFrom`: the sender is whoever forwarded it, and `forwardedFrom.senderId` is who first wrote it (see [What wrote a message](#what-wrote-a-message)). Deleted messages, and turns of an agent talk, cannot be forwarded.
+A call's line and the other lines a chat keeps about itself are not forwarded (`400`). The forwarded copy preserves text, with mentions written out as the names the forwarder reads, and attachments (each file copied under a new ID, so deleting either message leaves the other whole), receives a new message ID, and records the source message, conversation, and sender in `forwardedFrom`: the sender is whoever forwarded it, and `forwardedFrom.senderId` is who first wrote it (see [What wrote a message](#what-wrote-a-message)). Deleted messages, and turns of an agent talk, cannot be forwarded.
 
 ### `POST /api/messages/:id/reactions`
 
@@ -206,7 +206,7 @@ Returns case-insensitive matches: `conversations` are groups and channels, by na
 }
 ```
 
-Conversation and message searches are restricted to the human's memberships, and to the messages the snapshot gives them (no one else's private notes, no talk they are outside of). A message matches by its text or by the name of one of its attachments; a recorded voice note's name, which the app makes, is not searched. Contacts are a shared local directory. The app also matches agents and agreed results itself, from the snapshot, so search shows only what the person already receives.
+Conversation and message searches are restricted to the human's memberships, and to the messages the snapshot gives them (no one else's private notes, no talk they are outside of). A message matches by its text, with mentions by name as the person reads them, or by the name of one of its attachments; a recorded voice note's name, which the app makes, is not searched. Contacts are a shared local directory. The app also matches agents and agreed results itself, from the snapshot, so search shows only what the person already receives.
 
 ## 6. Profile and settings
 
@@ -268,6 +268,8 @@ Starts a call, or joins the live call in that conversation:
 
 The call is `ringing` with the caller in `joined` and the other members in `invited`. Channel calls return `409`.
 
+A person's call is on one page of theirs. `?page=<any string that names the page>` on this route, `join` and `end` says which; the call keeps it in `pages[uid]`. Joining again from another page moves the call there, and an `end` from a page it has left changes nothing. Without `page`, `end` always counts.
+
 ### `POST /api/calls/:id/join`
 
 Accepts. The first join moves the call to `active` and sets `connectedAt`. Ended or full calls return `409`.
@@ -282,7 +284,7 @@ Leaves the call. An active call with at most one person left ends as `ended`; a 
 
 ### `POST /api/calls/:id/signal`
 
-Body `{ "to": "uid", "data": { ... } }`, up to 64 KB. Both people must have joined (`409` otherwise); `data` must be an object (`400`). Returns `202` and sends `call.signal` `{ callId, from, data }` only to `to`. The joiner sends offers to everyone already in the call. The client also sends `{ camera: true|false }` with each description and whenever a camera is turned on or off, so the others show an avatar instead of black frames.
+Body `{ "to": "uid", "data": { ... } }`, up to 64 KB. Both people must have joined (`409` otherwise); `data` must be an object (`400`). Returns `202` and sends `call.signal` `{ callId, from, data }` only to `to`. The joiner sends offers to everyone already in the call. A client whose stream was gone for a moment may have missed one; it sends `{ again: true }` to everyone it has no connection with, and each of them offers anew. The client also sends `{ camera: true|false }` with each description and whenever a camera is turned on or off, so the others show an avatar instead of black frames.
 
 A call also has `participants`: everyone who joined at some point, in join order.
 

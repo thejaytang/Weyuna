@@ -4,7 +4,7 @@
 
 **Where it stands.** A local prototype. People's agents settle things, with another agent or with a person who has none, and the people confirm. M0-M8 are done; of M9 everything is built that needs no decision by the owner. No real person has used it yet.
 
-**Last full check.** 176 walk-throughs, 2824 checks, on round 333. Two found small faults, fixed in 334 and 335; one tested what round 330 had removed. `npm test`: 349 of 349.
+**Last full check.** 176 walk-throughs, 2824 checks, on round 333. Two found small faults, fixed in 334 and 335; one tested what round 330 had removed. `npm test`: 351 of 351.
 
 **What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation):
 
@@ -367,6 +367,7 @@
 | 335 | (what the full run of round 333 found) The agents' names in a chat's details are as easy to hit as every other target: 24 px on a computer, 36 px or more to a finger |
 | 336 | When something fails, a Chinese reader is told so in Chinese. The server's reasons are written for agents too, about 170 of them, and a person who was a moment late on a second device read them raw, in English; 22 of the app's own words for it had no Chinese either, which nobody saw because the server's always won. Now a reason without Chinese gives way to what could not be done ("无法更新结果"), the eight a person is likely to meet are translated, and a test keeps every such word in both languages (m-said-zh, 7 checks). The page for connecting an app says what to do when Weyuna no longer knows the app, as after a demo reset: remove Weyuna there and add it again |
 | 337 | (two trial runs in a Chinese group, and a second look at 332) An @ inside an address mentions nobody: since 332, a pasted link to somebody's page at `/@leo` mentioned Leo. A mention an agent wrote by name stands out like one it wrote by ID. `propose_outcome` says that nobody is counted who did not confirm in the app |
+| 338 | (the nine findings of an independent review of 331-334; `m-review-338`, 15 checks) **Calls.** A call is on one page of a person: its call button on another device or window moves it there, where it used to say "in another window" and leave no way in after a crash or a dead laptop. A hang-up that arrives late ends nothing elsewhere, and an answer that was lost leaves nobody in a call their page does not show. A line that drops just as someone answers no longer leaves both waiting for good. Whoever joined with the call button and was gone too long is told so too. **Names.** A link such as `medium.com/@alex` is sent as it was written and mentions nobody. Another person's longer name cannot take a mention, and a name holds no line break or direction mark. A phone's apostrophe, two names with a stroke between them and Chinese without a space all mention whom they name. Search, Find in chat and forwarding go by the names people read, not by IDs. **Rest.** The details of a direct chat name its agents when more than two read it, and two more connect errors have Chinese |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.

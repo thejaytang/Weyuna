@@ -209,7 +209,7 @@ test('a message is drawn as text with links that are only links: no image, frame
   // A link shows the address as written, whole, and opens that address.
   assert.equal(richText('See https://example.com/a?b=1&c=2 now', [], true),
     'See <a href="https://example.com/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">https://example.com/a?b=1&amp;c=2</a> now');
-  assert.equal(richText('@mia/dots and @leo', ['mia/dots'], true), '<span class="mention">@mia/dots</span> and @leo');
+  assert.equal(richText('@mia/dots and @leo', ['mia/dots'], true), '<bdi class="mention">@mia/dots</bdi> and @leo');
 });
 
 test("in an agent's text an address is a link only when the host it shows is the host it opens", () => {

@@ -40,6 +40,19 @@ test('a dropped line keeps its person in a call for a moment; longer, or a sign-
   assert.deepEqual(joined(), ['ava', 'leo']);
 });
 
+test('a call is on one page of a person: joined on another it moves there, and what the first still sends ends nothing', async () => {
+  const store = new Store({ demoReplies: false });
+  await store.init();
+  const { id } = await as(store, 'ava', () => store.startCall('chat-studio', 'voice', 'desk')), now = () => store.state.calls.find((v) => v.id === id);
+  await as(store, 'mia', () => store.joinCall(id, 'laptop'));
+  await as(store, 'mia', () => store.startCall('chat-studio', 'voice', 'phone')); // the call button, on the phone
+  assert.deepEqual([now().joined, now().pages.mia], [['ava', 'mia'], 'phone']);
+  await as(store, 'mia', () => store.endCall(id, 'laptop'));
+  assert.deepEqual([now().status, now().joined], ['active', ['ava', 'mia']]);
+  await as(store, 'mia', () => store.endCall(id, 'phone'));
+  assert.equal(now().status, 'ended');
+});
+
 test('the server ends a call nobody answers, and leaves an answered one alone', async () => {
   const store = new Store({ demoReplies: false });
   await store.init();

@@ -136,7 +136,6 @@ const app = {
   reconnecting: false,
   call: null,
   enteringCall: false,
-  hungUp: null, // a call I left while the server could not be reached
   callTimer: null,
   recording: null,
   recordingTimer: null,
@@ -180,8 +179,8 @@ const mentionName = (uid) => (uid.includes('/') ? agentLabel(uid) : personName(u
 const wordsOf = (message) => withNames(message.text, message.mentions, mentionName);
 // Everyone I can mention here, for what I write. An edit keeps the mentions the message had, also of someone who has left, and adds none.
 const mentionable = (c, edited) => (edited ? edited.mentions || [] : c.type === 'channel' ? [] : [...c.memberIds.filter((uid) => uid !== app.data.currentUserId), ...(c.openAgents || [])]).map((uid) => [uid, mentionName(uid)]);
-// How I write one: by name, or by ID where two of them go by the same name.
-const typedMention = (uid, who) => (mentionsIn(`@${mentionName(uid)}`, who).mentions[0] === uid ? mentionName(uid) : uid);
+// How I write one: by name, or by ID where another goes by the same name, or by one that begins with it and could go on in what I write.
+const typedMention = (uid, who) => (mentionsIn(`@${mentionName(uid)}`, who).mentions[0] === uid && !who.some(([, name]) => name.toLowerCase().startsWith(`${mentionName(uid).toLowerCase()} `)) ? mentionName(uid) : uid);
 
 function speaker(message) {
   const sender = userById(message.senderId);
@@ -576,7 +575,7 @@ const voiceLength = (a) => voiceLengths.get(a.url) || (a.type?.startsWith('audio
 // A message is found by its words or by the name of a file it carries, as the server's search does. Not a voice note's:
 // the app wrote that, in the sender's language, so "message" would find every one.
 const namedFile = (message, q) => (message.attachments || []).find((a) => !voiceLength(a) && a.name?.toLowerCase().includes(q));
-const matchesQuery = (message, q) => Boolean(q) && !message.deleted && !message.reminder && (message.text.toLowerCase().includes(q) || Boolean(namedFile(message, q)));
+const matchesQuery = (message, q) => Boolean(q) && !message.deleted && !message.reminder && (wordsOf(message).toLowerCase().includes(q) || Boolean(namedFile(message, q)));
 
 // What a chat is waiting on me to confirm, and how the list row and the open chat say it.
 const waitingOnMe = (conversation) => conversation.outcomes.filter((o) =>
@@ -729,7 +728,7 @@ function renderSearchResults() {
         const conversation = conversationById(message.conversationId);
         if (!conversation) return '';
         // Found by a file's name: the row shows that name, not the words or the first file.
-        const file = !message.text.toLowerCase().includes(q) && namedFile(message, q);
+        const file = !wordsOf(message).toLowerCase().includes(q) && namedFile(message, q);
         return renderConversationRow(conversation, { ...message, text: file ? file.name : aroundMatch(wordsOf(message), q) });
       }),
     );
@@ -1529,7 +1528,7 @@ function renderNegotiation(c, n) {
         : n.status === 'open' || (n.status === 'pending' && starter) ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${leaves ? t('Leave') : t('Stop and take over')}</button>` : ''}
       ${exchange.length ? `<button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>` : ''}
     </div>
-    ${open ? `<ol class="negotiation-exchange">${exchange.map((m) => `<li id="message-${escapeHtml(m.id)}"${found(m) ? ' class="is-search-match"' : ''}><strong>${escapeHtml(agentLabel(m.senderId))}</strong> ${escapeHtml(m.deleted ? t('This message was deleted') : wordsOf(m))}
+    ${open ? `<ol class="negotiation-exchange">${exchange.map((m) => `<li id="message-${escapeHtml(m.id)}"${found(m) ? ' class="is-search-match"' : ''}><strong>${escapeHtml(agentLabel(m.senderId))}</strong> ${escapeHtml(m.deleted ? t('This message was deleted') : withNames(m.text, [...n.parties, ...owners], mentionName))}
       <time>${escapeHtml(formatTime(m.createdAt))}</time></li>`).join('')}</ol>` : ''}
   </section>`;
 }
@@ -1826,6 +1825,7 @@ function renderDetails() {
       ${avatarMarkup(view)}
       <h3>${escapeHtml(view.title)}</h3>
       ${view.user ? `<small>@${escapeHtml(view.user.username)}</small>` : ''}
+      ${view.user && conversation.openAgents?.length > 2 ? `<small>${t('Agents: {names}', { names: listNames(conversation.openAgents.map((uid) => profileLink(uid))) })}</small>` : ''}
       ${description ? `<p>${escapeHtml(description)}</p>` : ''}
     </div>
     ${sharedImages.length ? `<section class="details-section">
@@ -2038,6 +2038,7 @@ function connectEvents() {
   // stream means live updates are back.
   app.eventSource.addEventListener('ready', (event) => {
     app.clockSkew = Date.parse(JSON.parse(event.data).connectedAt) - Date.now();
+    if (app.reconnecting && app.call) app.call.again = true; // an offer or an answer sent meanwhile reached nobody
     app.cameBack = app.reconnecting; // what the server sends next holds all that this device missed
     app.reconnecting = false;
     showConnection();
@@ -3535,11 +3536,19 @@ function showCamera(uid) {
 
 async function onCallSignal({ callId, from, data }) {
   if (!app.call || app.call.id !== callId) return;
+  const anew = () => { app.call.peers.get(from)?.close(); app.call.peers.delete(from); };
+  if (data.again) { anew(); return void offerTo(from); }
+  // An offer where there was one already: they joined again, or both asked at once, and then one of the two stands on both sides.
+  const had = data.description?.type === 'offer' && app.call.peers.get(from);
+  if (had?.localDescription) {
+    if (had.signalingState === 'have-local-offer' && app.data.currentUserId < from) return;
+    anew();
+  }
   const pc = peerFor(from);
   try {
     if (data.description) {
       await pc.setRemoteDescription(data.description);
-      for (const candidate of pc.pendingCandidates.splice(0)) await pc.addIceCandidate(candidate);
+      for (const candidate of pc.pendingCandidates.splice(0)) await pc.addIceCandidate(candidate).catch(() => {}); // one of an offer given up
       if (data.description.type === 'offer') {
         await pc.setLocalDescription(await pc.createAnswer());
         sendSignal(from, { description: pc.localDescription.toJSON(), camera: app.call.camera });
@@ -3565,6 +3574,8 @@ function connectTo(call) {
 // How long a group call rings those who have not answered once someone has; the server ends a call nobody answers after the same time.
 const RING_MS = 30_000;
 const CALL_MAX = 4; // as in joinCall on the server
+const PAGE = Math.random().toString(36).slice(2); // a call is on one of my pages: this is its name
+const isHere = (call) => ['ringing', 'active'].includes(call?.status) && call.joined.includes(app.data.currentUserId) && call.pages?.[app.data.currentUserId] === PAGE;
 const serverNow = () => Date.now() + (app.clockSkew || 0);
 
 async function startCall(type = 'voice') {
@@ -3577,14 +3588,14 @@ async function startCall(type = 'voice') {
   closeDialog();
   // A call already going on here is joined as it is: voice or video.
   const live = app.data.calls.find((v) => v.conversationId === conversation.id && ['ringing', 'active'].includes(v.status));
-  if (live?.joined.includes(app.data.currentUserId)) return showToast('You are in this call in another window', 'error');
   type = live?.type || type;
   // Ask for the devices first, so a refused permission never rings anyone.
   if (!(await enterCall({ conversationId: conversation.id, type }))) return;
-  const result = await safely(() => api('/api/calls', { method: 'POST', body: { conversationId: conversation.id, type } }), 'Could not start the call');
-  if (!result) return leaveCallLocally();
+  const result = await safely(() => api(`/api/calls?page=${PAGE}`, { method: 'POST', body: { conversationId: conversation.id, type } }), 'Could not start the call');
+  if (!result) return notInCall();
   if (!app.call) return endCall(result.call.id); // hung up before the server knew of it
   app.call.id = result.call.id;
+  app.call.seen = isHere(currentCall());
   showCallScreen(result.call, t(result.call.status === 'ringing' ? 'Ringing...' : 'Connecting...'));
   connectTo(result.call);
 }
@@ -3593,11 +3604,17 @@ async function acceptCall(callId) {
   const call = app.data.calls.find((v) => v.id === callId);
   if (!call || app.call || !(await enterCall(call))) return;
   renderIncomingCall();
-  const result = await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/join`, { method: 'POST' }), 'Could not join the call');
-  if (!result) return leaveCallLocally();
+  const result = await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/join?page=${PAGE}`, { method: 'POST' }), 'Could not join the call');
+  if (!result) return notInCall();
   if (!app.call) return endCall(callId);
   showCallScreen(result.call, t('Connecting...'));
   connectTo(result.call);
+}
+
+// No answer came, though the server may have let me in: syncCall sees to that.
+function notInCall() {
+  leaveCallLocally();
+  syncCall();
 }
 
 async function declineCall(callId) {
@@ -3650,19 +3667,18 @@ function renderIncomingCall() {
 function syncCall() {
   renderIncomingCall();
   renderCallBrief();
-  if (app.hungUp && !app.call) { // hanging up did not reach the server
-    const callId = app.hungUp;
-    app.hungUp = null;
-    if (app.data.calls.find((v) => v.id === callId)?.joined.includes(app.data.currentUserId)) return void endCall(callId);
-  }
+  // The server has me in a call on this page, which shows none: hanging up did not reach it, or its answer to my joining did not reach me.
+  const left = !app.call && app.data.calls.find(isHere);
+  if (left) return void endCall(left.id);
   if (!app.call?.id) return;
   const call = currentCall();
-  if (call?.joined.includes(app.data.currentUserId)) app.call.seen = true;
-  // Gone for longer than the server waits: the others lost me, though this page still shows the call.
-  else if (app.call.seen && call?.status === 'active') {
+  if (isHere(call)) app.call.seen = true;
+  // I joined it from another page since, or was gone for longer than the server waits and the others lost me.
+  else if (app.call.seen && ['ringing', 'active'].includes(call?.status)) {
     leaveCallLocally();
     renderHeader();
-    return showToast('Your connection was lost, so you left the call. You can join it again.', 'error');
+    return call.joined.includes(app.data.currentUserId) ? showToast('You are in this call in another window')
+      : showToast('Your connection was lost, so you left the call. You can join it again.', 'error');
   }
   if (!call || !['ringing', 'active'].includes(call.status)) {
     leaveCallLocally();
@@ -3680,13 +3696,20 @@ function syncCall() {
     element('call-videos').querySelector(`[data-peer="${CSS.escape(uid)}"]`)?.remove();
   }
   renderCallPeople(call);
+  if (!app.call.again) return;
+  app.call.again = false;
+  for (const uid of call.joined) if (uid !== app.data.currentUserId && app.call.peers.get(uid)?.connectionState !== 'connected') {
+    app.call.peers.get(uid)?.close();
+    app.call.peers.delete(uid);
+    sendSignal(uid, { again: true });
+  }
 }
 
 async function endCall(callId = app.call?.id) {
   leaveCallLocally();
   if (!callId) return;
   // The new call line in the chat says it ended; a screen reader still hears it once.
-  if (!(await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/end`, { method: 'POST' }), 'Could not update the call history'))) app.hungUp = callId;
+  await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/end?page=${PAGE}`, { method: 'POST' }), 'Could not update the call history'); // syncCall sends it again
   say(t('Call ended'));
 }
 
@@ -3776,7 +3799,7 @@ function bindStaticEvents() {
   });
   window.addEventListener('hashchange', () => { renderWorkspace(); backAtChat(); });
   window.addEventListener('focus', backAtChat);
-  window.addEventListener('pagehide', () => app.call?.id && navigator.sendBeacon(`/api/calls/${encodeURIComponent(app.call.id)}/end`)); // closed or loaded again: the others need not wait
+  window.addEventListener('pagehide', () => app.call?.id && navigator.sendBeacon(`/api/calls/${encodeURIComponent(app.call.id)}/end?page=${PAGE}`)); // closed or loaded again: the others need not wait
   matchMedia('(max-width: 820px)').addEventListener('change', backAtChat); // a phone turned on its side shows the chat beside its details
   document.addEventListener('visibilitychange', backAtChat);
   window.addEventListener('popstate', onPopState);

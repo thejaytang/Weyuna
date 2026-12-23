@@ -520,7 +520,7 @@ async function handleApi(request, response, url, store, session, origin) {
   }
   if (pathname === '/api/calls' && method === 'POST') {
     const body = await readJson(request);
-    const call = await store.startCall(body.conversationId, body.type);
+    const call = await store.startCall(body.conversationId, body.type, url.searchParams.get('page'));
     return sendJson(response, 201, { call });
   }
 
@@ -531,7 +531,7 @@ async function handleApi(request, response, url, store, session, origin) {
       store.signal(id, await readJson(request, 64_000));
       return sendJson(response, 202, { ok: true });
     }
-    const call = await store[`${callRoute[2]}Call`](id);
+    const call = await store[`${callRoute[2]}Call`](id, url.searchParams.get('page'));
     return sendJson(response, 200, { call });
   }
 

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
+import { withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoSettled, dueOf, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, replyDelays, requestJoin, sentBack, shelfText, takesPart, tierOf, tokenEnded, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
@@ -390,6 +391,9 @@ function readDataUrl(url, label) {
 // Every attachment the state lists as stored, so its file is kept.
 const storedIds = (state) => new Set(state.messages.flatMap((m) => (m.attachments || []).filter((v) => v.stored).map((v) => v.id)));
 
+// Names and titles stand inside sentences of the app and of other people: they break no line and turn no text around.
+const inLine = (v) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Zl}\p{Zp}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, ' ') : v);
+
 function assertText(value, field, maxLength) {
   if (typeof value !== 'string') {
     throw new HttpError(400, `${field} must be a string`);
@@ -647,6 +651,14 @@ export class Store {
     const away = answeredBy.filter((a) => delivery?.[a] === 'delegation_candidate');
     return { ...m, ...(away.length && { delivery: Object.fromEntries(away.map((a) => [a, delivery[a]])) }), savedBy: (m.savedBy || []).filter((id) => id === uid),
       attachments: (m.attachments || []).map((a) => a.stored ? { ...a, url: `/api/messages/${m.id}/files/${a.id}` } : a) };
+  }
+
+  // A message as the viewer reads it, with its mentions by name (mentionName in public/app.js).
+  wordsOf(m) {
+    return withNames(m.text, m.mentions, (uid) => {
+      const [owner, agent] = uid.split('/'), name = actor(this.state, owner).displayName;
+      return !agent ? name : owner === this.viewer ? agent : `${name.split(' ')[0]}${this.setting(this.viewer, 'language') === 'zh-CN' ? ' 的 ' : "'s "}${agent}`;
+    });
   }
 
   // An upload waits an hour for the message that sends it; a person has at most 10 waiting or arriving, so nobody fills the
@@ -1104,7 +1116,7 @@ export class Store {
       this.chatPrefs(conversation).unread = 0;
       this.chatPrefs(conversation).archived = false;
       for (const uid of conversation.memberIds) if (uid !== this.viewer) this.bump(conversation, uid);
-      return this.post({ conversationId, senderId: this.viewer, text: original.text, attachments,
+      return this.post({ conversationId, senderId: this.viewer, text: this.wordsOf(original), attachments,
         forwardedFrom: { messageId: original.id, conversationId: original.conversationId, senderId: original.senderId } });
     });
   }
@@ -1968,7 +1980,7 @@ export class Store {
 
   async createConversation(input) {
     const type = ['direct', 'group', 'channel'].includes(input.type) ? input.type : 'group';
-    const title = assertText(input.title, 'Title', 120);
+    const title = assertText(inLine(input.title), 'Title', 120);
     const members = Array.isArray(input.memberIds)
       ? input.memberIds.filter((id) => this.state.users.some((user) => user.id === id))
       : [];
@@ -2032,7 +2044,7 @@ export class Store {
     // A message is found by its words or by the name of a file it carries. Not a voice note's: the app names those
     // ("Voice message 00:03.webm", in the sender's language), so "message" would find every one.
     // Nor a reminder: its task is found by itself.
-    const messages = snapshot.messages.filter((message) => !message.deleted && !message.reminder && (message.text.toLowerCase().includes(query)
+    const messages = snapshot.messages.filter((message) => !message.deleted && !message.reminder && (this.wordsOf(message).toLowerCase().includes(query)
       || (message.attachments || []).some((a) => !(a.type?.startsWith('audio/') && /\d+:\d{2}/.test(a.name)) && a.name?.toLowerCase().includes(query))));
     return { conversations: clone(conversations), users: clone(users), messages: clone(messages) };
   }
@@ -2086,7 +2098,7 @@ export class Store {
     const { v, c } = this.invite(token), s = this.state;
     let key = null;
     if (!uid) {
-      const name = assertText(nameInput, 'Name', 40);
+      const name = assertText(inLine(nameInput), 'Name', 40);
       const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16), stem = base.length >= 3 ? base : 'guest';
       // A session acts as this ID, so it is nobody else's: every name in Chinese gives "guest" and a number, which was once drawn
       // without looking whether someone had it. Nor is it a word every object already knows ("constructor"), since lists are kept
@@ -2196,7 +2208,7 @@ export class Store {
       // Gathered first: a refusal below changes nothing, not even what came before it.
       const next = {};
       if (st !== undefined) next.status = st && { text: st.text.trim(), until: st.until ? new Date(st.until).toISOString() : null, busy: !!st.busy };
-      if (input.name !== undefined) next.name = assertText(input.name, 'Name', 80);
+      if (input.name !== undefined) next.name = assertText(inLine(input.name), 'Name', 80);
       if (input.username !== undefined) {
         const username = assertText(input.username, 'Username', 32)
           .replace(/^@/, '')
@@ -2240,6 +2252,7 @@ export class Store {
   }
 
   // Calls: people ring, join, decline and leave here; media flows browser to browser (WebRTC), signalled below.
+  // `pages` holds which of a person's open pages their call is on.
   liveCall(conversationId) {
     return this.state.calls.find((v) => v.conversationId === conversationId && ['ringing', 'active'].includes(v.status));
   }
@@ -2251,25 +2264,25 @@ export class Store {
     return call;
   }
 
-  async startCall(conversationId, type) {
+  async startCall(conversationId, type, page) {
     const conversation = this.getConversation(conversationId);
     if (conversation.type === 'channel') {
       throw new HttpError(409, 'Calls are available in direct chats and groups');
     }
     const live = this.liveCall(conversationId);
-    if (live) return this.joinCall(live.id);
+    if (live) return this.joinCall(live.id, page);
     const call = await this.commit('call.started', (state) => {
       const call = {
         id: randomUUID(), conversationId, type: type === 'video' ? 'video' : 'voice', startedBy: this.viewer,
         startedAt: new Date().toISOString(), connectedAt: null, endedAt: null, status: 'ringing',
-        invited: conversation.memberIds.filter((uid) => uid !== this.viewer), joined: [this.viewer], participants: [this.viewer], declined: [],
+        invited: conversation.memberIds.filter((uid) => uid !== this.viewer), joined: [this.viewer], participants: [this.viewer], declined: [], pages: { [this.viewer]: page },
       };
       state.calls.unshift(call);
       return call;
     });
     setTimeout(async () => {
       const live = this.liveCall(conversationId);
-      try { if (live?.id === call.id && live.status === 'ringing') await this.endCall(call.id, call.startedBy); } catch (error) { console.error('Could not end a call nobody answered:', error); }
+      try { if (live?.id === call.id && live.status === 'ringing') await this.endCall(call.id, null, call.startedBy); } catch (error) { console.error('Could not end a call nobody answered:', error); }
     }, this.ringMs).unref();
     // Each brief is asked for with a save of its own; when the caller hangs up meanwhile, the rest are not asked for any more.
     for (const uid of [call.startedBy, ...call.invited]) {
@@ -2309,14 +2322,16 @@ export class Store {
     if (call.status === 'ended' && seconds >= 60) for (const uid of participants) await this.askAboutCall(c, call, uid, 'recap', participants, line.id);
   }
 
-  async joinCall(callId) {
+  async joinCall(callId, page) {
     const call = this.callFor(callId);
     if (!['ringing', 'active'].includes(call.status)) throw new HttpError(409, 'This call has ended');
-    if (call.joined.includes(this.viewer)) return clone(call);
+    // In it already, on another page of theirs: the call moves to this one, and that one lets go.
+    if (call.joined.includes(this.viewer)) return this.commit('call.updated', () => { (call.pages ||= {})[this.viewer] = page; return call; });
     // shortcut: peer-to-peer mesh, so a call holds 4 people; a media server is needed beyond that.
     if (call.joined.length >= 4) throw new HttpError(409, 'This call is full');
     return this.commit('call.updated', () => {
       call.joined.push(this.viewer);
+      (call.pages ||= {})[this.viewer] = page;
       if (!(call.participants ||= [call.startedBy]).includes(this.viewer)) call.participants.push(this.viewer);
       call.declined = call.declined.filter((uid) => uid !== this.viewer);
       if (call.status === 'ringing') Object.assign(call, { status: 'active', connectedAt: new Date().toISOString() });
@@ -2339,9 +2354,10 @@ export class Store {
     return result;
   }
 
-  async endCall(callId, uid = this.viewer) {
+  // Told by a page the call has left since, it ends nothing: a hang-up may arrive late.
+  async endCall(callId, page, uid = this.viewer) {
     const call = uid === this.viewer ? this.callFor(callId) : this.state.calls.find((v) => v.id === callId);
-    if (!['ringing', 'active'].includes(call.status)) return clone(call);
+    if (!['ringing', 'active'].includes(call.status) || (page && call.pages?.[uid] && call.pages[uid] !== page)) return clone(call);
     const result = await this.commit('call.ended', () => {
       call.joined = call.joined.filter((v) => v !== uid);
       if (call.joined.length <= (call.status === 'active' ? 1 : 0)) {
@@ -2355,13 +2371,13 @@ export class Store {
 
   // A person whose last connection closed has left every call, unless they are back in a moment: a phone changing networks
   // goes on talking meanwhile. A page that closes says so itself, so nobody waits for this.
-  // shortcut: a call is a person's, not a tab's, so a tab that crashes in a call while another is open stays in it until its
-  // person hangs up there; tie calls to connections if that happens to anyone.
+  // shortcut: this waits for a person's last connection, not for the page the call is on, so after a crash with another page open
+  // they stay in it until they join from there; tie calls to connections if that happens to anyone.
   leaveSoon(uid, ms) {
     clearTimeout(this.leaving.get(uid));
     this.leaving.set(uid, setTimeout(async () => {
       this.leaving.delete(uid);
-      try { for (const call of this.state.calls.filter((v) => v.joined?.includes(uid))) await this.endCall(call.id, uid); } catch (error) { console.error('Could not leave calls:', error); }
+      try { for (const call of this.state.calls.filter((v) => v.joined?.includes(uid))) await this.endCall(call.id, null, uid); } catch (error) { console.error('Could not leave calls:', error); }
     }, ms).unref());
   }
 

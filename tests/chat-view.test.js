@@ -60,6 +60,18 @@ test('a mention is written by name, or typed by ID, kept by ID and read by name'
     ["@Mia's dots go", '@mia/dots go', ['mia/dots']], ['@mia/dots go', '@mia/dots go', ['mia/dots']], ["@Mia's turn", "@mia's turn", ['mia']],
     ['@Sam Lee or @x2', '@Sam Lee or @x2', ['x2']], ['a@leo.com, @leo.martin, @mia/pal', 'a@leo.com, @leo.martin, @mia/pal', []], ['nothing', 'nothing', []], ['https://x.org/@Leo and @Leo', 'https://x.org/@Leo and @leo', ['leo']],
   ]) assert.deepEqual(mentionsIn(typed, who), { text, mentions }, typed);
+  // Addresses are left as they are. A name ends where a longer word does not go on, and Chinese goes on without a space.
+  const more = [...who, ['sin', "Sinéad O'Connor"], ['ann', 'Анна'], ['leo/muse', "Leo's muse"]];
+  for (const [typed, text, mentions] of [
+    ['medium.com/@leo https://medium.com/@leo @leo@mastodon.social', 'medium.com/@leo https://medium.com/@leo @leo@mastodon.social', []],
+    ['看 https://x.org/a，@李雷 好', '看 https://x.org/a，@guest5300 好', ['guest5300']], ['@李雷3点开会，@李雷OK吗', '@guest5300 3点开会，@guest5300 OK吗', ['guest5300']],
+    ['@Leo Martin/@Sinéad O’Connor', '@leo/@sin', ['leo', 'sin']], ['@Leo’s muse- go', '@leo/muse - go', ['leo/muse']], ['@Leo- go, @Leo/-, @Leo-Ann', '@leo- go, @leo /-, @Leo-Ann', ['leo']],
+    ['@Аннабель, @Анна', '@Аннабель, @ann', ['ann']],
+  ]) assert.deepEqual(mentionsIn(typed, more), { text, mentions }, typed);
+  const crowd = Array.from({ length: 40 }, (_, i) => [`p${i}`, `P${i} Q`]);
+  assert.equal(mentionsIn(crowd.map(([uid]) => `@${uid}`).join(' '), crowd).mentions.length, 32);
+  assert.equal(mentionAt('https://medium.com/@al', 22), null);
+  assert.equal(mentionAt('medium.com/@al', 14), null);
   assert.deepEqual(mentionsIn('@leo', []), { text: '@leo', mentions: [] });
   assert.equal(withNames('@guest5300 and @leo', ['guest5300'], (uid) => new Map(who).get(uid)), '@李雷 and @leo');
 });
@@ -93,7 +105,7 @@ test('platforms: iPadOS counts as iOS, shortcuts use the system modifier, and ev
 
 test('a mention stands out by name, whether its text holds the ID or, from an agent, the name; an address stays as it is', () => {
   const nameOf = (uid) => ({ guest5300: '李雷', leo: 'Leo Martin' })[uid];
-  for (const text of ['@guest5300 好', '@李雷 好']) assert.equal(richText(text, ['guest5300'], true, nameOf), '<span class="mention">@李雷</span> 好');
+  for (const text of ['@guest5300 好', '@李雷 好']) assert.equal(richText(text, ['guest5300'], true, nameOf), '<bdi class="mention">@李雷</bdi> 好');
   assert.equal(richText('@李雷 好', [], true, nameOf), '@李雷 好');
   assert.match(richText('https://x.org/@leo', ['leo'], false, nameOf), />https:\/\/x\.org\/@leo</);
 });
