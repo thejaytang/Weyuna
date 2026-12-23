@@ -3826,7 +3826,7 @@ function bindStaticEvents() {
   window.addEventListener('hashchange', ({ oldURL }) => {
     renderWorkspace();
     backAtChat();
-    if (document.activeElement === document.body || !shown(document.activeElement)) focusAt([...element('me-page').querySelectorAll('a')].find((row) => row.href === oldURL)); // the row of the page I leave
+    if (document.activeElement === document.body || !shown(document.activeElement)) focusAt([...element('me-page').querySelectorAll('a')].find((row) => row.hash === new URL(oldURL).hash)); // the row of the page I leave
   });
   window.addEventListener('focus', backAtChat);
   // A message that waits here too was sent, or taken back, in another tab of mine.
