@@ -50,7 +50,7 @@ export function typedYeses(s, c, o) {
     const q = o.heldFor && all.findLast((m) => m.senderId === o.proposedBy && (c.type === 'direct' || m.mentions?.includes(uid) || all.some((v) => v.id === m.replyToId && v.senderId === uid)));
     const question = o.heldFor ? q?.text : o.text, at = o.heldFor ? q?.createdAt : o.at, hers = [nameOf(uid), firstName(nameOf(uid))];
     if (!question || (o.heldFor && hers.some((name) => o.text.includes(name)) && ![...hers, `@${uid}`].some((name) => question.includes(name)))) return null; // the card says no more than the question
-    const since = q ? all.slice(all.indexOf(q) + 1) : all.filter((m) => m.createdAt >= at), from = since.findIndex((m) => ownerOf(s, m.senderId) === uid);
+    const since = q ? all.slice(all.indexOf(q) + 1) : all.filter((m) => m.seq > o.seq), from = since.findIndex((m) => ownerOf(s, m.senderId) === uid);
     const between = since.slice(0, Math.max(from, 0)).some((m) => m.call || asksSomething(m.text)), said = since.filter((m) => ownerOf(s, m.senderId) === uid && (!between || m.replyToId === q?.id));
     if (!said.length || said.some((m) => m.senderId !== uid || m.call || m.forwardedFrom || m.attachments?.length)) return null;
     const about = { names, asker: by, asked: at, typed: said.at(-1).createdAt, due: o.due };

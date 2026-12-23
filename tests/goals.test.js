@@ -327,7 +327,9 @@ test('a talk goes on only with everyone\'s agent as it was: one removed, taken o
     assert.equal(first.goesTo, 'mia/dots');
     assert.equal((await f[who](path, method, body)).status, 200);
     assert.equal((await result()).goesTo, undefined, what);
-    assert.equal((await f.mia(`${chat}/outcomes/${first.id}`, 'PATCH', { action: 'decline', text: 'Rather Friday' })).status, 200);
+    // What she wrote while it was for dots alone goes to nobody else in its place: she sees who gets it now, and sends it or not.
+    const wish = (goesTo) => f.mia(`${chat}/outcomes/${first.id}`, 'PATCH', { action: 'decline', text: 'Rather Friday', goesTo }), written = f.store.state.messages.length;
+    assert.deepEqual([(await wish('mia/dots')).status, f.store.state.messages.length, (await wish(null)).status], [409, written, 200], what);
     for (const agent of [dots, muse]) assert.ok((await agent.write('chat-studio', { text: 'Friday at seven?', negotiationId })).status >= 400, what);
     // Hers for all to read. That there was a result only the two know.
     const words = f.store.state.messages.at(-1);
