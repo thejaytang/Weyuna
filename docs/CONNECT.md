@@ -16,12 +16,14 @@ Two doors, one sheet: the sign AI at the message box while I have no agent, and 
 | After it, where something was copied (Muse; Dots, beside its button) | 已复制，贴给 muse 就行 *grey* 和验证码一样：只能用一次，别发给别人 | Copied, just paste it to muse *grey* Like a login code: it works once, and is for nobody else |
 | On the sheet: in, but it has not looked in since | duet 接上了，还差一句话 *grey* 打开 duet，粘贴，发出去。它马上就来，这句话也请它以后每小时自己来看。 [打开 duet] [断开] | duet is in, one sentence to go *grey* Open duet, paste, send. It comes at once, and the sentence asks it to look in every hour from then on. [Open duet] [Disconnect] |
 | The same where no sentence is left (Muse, Dots), for a minute | muse 接上了，等它来看一眼 [断开] | muse is in, it still has to look in once [Disconnect] |
-| On the sheet: it has looked in | duet 可以用了 *grey, the first time* 在聊天里点输入框旁边的 AI，写一句要它办什么 [断开] | duet is ready *grey* In a chat, tap AI beside the message box and write what you want done [Disconnect] |
+| On the sheet: it has looked in | duet 可以用了 *grey, the first time* 要睡了，或者问了几遍还没凑齐，就点输入框旁边的 AI，让它接着问 [断开] | duet is ready *grey* Off to bed, or asked three times already? Tap AI beside the message box and let it carry on [Disconnect] |
 | It is in: one line wherever else I am | duet 接上了，还看不到你的聊天 *or* 看得到你的 3 个聊天 *grey* 不是你接的？ [断开] | duet is connected and sees none of your chats yet *or* sees 3 of your chats *grey* Not you? [Disconnect] |
 | A tap on 不是你接的？ | 这是一个 AI 助手，用你这边给的地址接进来的。不是你接的，就是有人拿到了那个地址，或者用过你的手机、电脑。断开就行，那个地址已经作废了。 [断开] | This is an AI assistant that came in with an address from your Weyuna. If it was not you, somebody had that address, or used your phone or computer. Disconnect it, and that is all: the address no longer works. [Disconnect] |
 | After 断开 | 断开了，它什么都看不到，也写不了了。聊天都还在，想用再接上 | Disconnected. It sees nothing now and cannot write. Your chats are all still here; connect it again whenever you like |
 
 **可以用了 is said once it has really been here,** never before. Of ten readers who saw 接上了 or 连上了 none took it to mean that it works; of ten who saw 可以用了 nine did. If Muse or Dots has not come within a minute, its row says 还差一句话 too, with the same sentence to paste. A stand-in is ready at once: duet 可以用了（替身） / duet is ready (a stand-in). Twelve of the twenty did not know whether their chats survive 断开, so the line after it says so.
+
+**The grey line teaches the moment, not the button.** On an evening with nothing else to do none of twenty handed anything over; after asking three times 19 did, before driving 16, before going to sleep 12. The line leaves out driving, because an agent that looks in once an hour has not even begun after forty minutes. The example in the goal box says the same ([section 2 of the words](./CARD_AND_CHAT.md#2-the-message-box)).
 
 **The line "it is in"** keeps 接上了, since it asks 不是你接的？ and not whether it works. It stands above everything on every device where I am signed in, as WeChat has it for a second device, until I touch it there; a connection that only renews itself brings none. Its question is for a kind slip more than for a thief: a friend asks how it goes, I forward my sentence, and their Muse comes in as mine.
 
