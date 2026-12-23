@@ -1487,6 +1487,8 @@ function renderMessage(message, previous) {
           <span>${escapeHtml(inColour(reaction.emoji))}</span>${reaction.userIds.length > 1 ? `<small>${reaction.userIds.length}</small>` : ''}</button>`).join('');
   // Who first wrote it: a person, or an agent, which is named with its owner even if I never met it.
   const from = message.forwardedFrom?.senderId;
+  // An agent that asks for its person says so in its words: the line of theirs it goes on is not quoted under it as well.
+  const goesOn = reply && ownerOf(message.senderId) === reply.senderId && message.senderId !== reply.senderId;
   const files = message.attachments || [], pictures = files.filter(isPicture), inside = files.filter((a) => !isPicture(a)).map(attachmentMarkup).join('') +
     (message.text ? `<p class="message-text" dir="auto">${richText(message.text, message.mentions, message.senderId.includes('/'), nameInWords)}</p>` : '');
   const parts = [...pictures.map(attachmentMarkup), inside && `<div class="message-bubble">${inside}${message.editedAt ? ` <small class="message-edited">${t("edited")}</small>` : ''}</div>`].filter(Boolean);
@@ -1494,7 +1496,7 @@ function renderMessage(message, previous) {
   return messageRow(message, `
         ${from ? `<small class="message-from">${escapeHtml(from === app.data.currentUserId ? t('Forwarded from you') : `${t('Forwarded from')} ${shortByline({ senderId: from })}`)}</small>` : ''}
         ${parts.join('')}
-        ${message.replyToId && !reply?.deleted ? quoteMarkup(reply) : ''}
+        ${message.replyToId && !reply?.deleted && !goesOn ? quoteMarkup(reply) : ''}
         ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
         <button class="message-more" data-message-action="more" data-message-id="${id}" aria-haspopup="menu" aria-label="${t('More')}" title="${t('More')}">${icon('more')}</button>`, first, matchesQuery(message, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
 }
@@ -3755,7 +3757,7 @@ function openMark(id) {
   const agent = who.via, title = `<h2>AI · ${escapeHtml(agent)}</h2>`;
   if (who.mine && (v?.own || m.privateTo)) return openDialog(`${title}<p>${escapeHtml(t('This is from {agent}, your agent. Only you see it.', { agent }))}</p>`);
   const stands = who.delegated && app.data.delegate === uid; // it still answers while I am away
-  if (who.mine) return openDialog(`${title}<p>${escapeHtml(who.delegated ? t('You were away, so it answered first. The others see the AI mark too.') : t('{agent} wrote this. The others see the AI mark too.', { agent }))}</p>
+  if (who.mine) return openDialog(`${title}<p>${escapeHtml(who.delegated ? t('You switched on “May answer while I am away”, so it answered first. The others see the AI mark too.') : t('{agent} wrote this. The others see the AI mark too.', { agent }))}</p>
     ${who.delegated && !stands ? `<p class="dialog-subtitle">${t('It no longer answers while you are away.')}</p>` : ''}
     ${!o ? `<button class="cell is-act" type="button" data-take-back="${escapeHtml(id)}">${t('Take back')}</button>`
       : o.status === 'proposed' ? `<button class="cell is-act" type="button" data-call-off="${escapeHtml(id)}">${t('Call it off')}</button>` : ''}
