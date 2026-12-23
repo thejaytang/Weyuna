@@ -51,8 +51,8 @@ function readDataUrl(url, label) {
   return { type: `${kind}/${sub}`, size, bytes: Buffer.from(body, 'base64') };
 }
 
-// Every attachment the state lists as stored, so its file is kept.
-const storedIds = (state) => new Set(state.messages.flatMap((m) => (m.attachments || []).filter((v) => v.stored).map((v) => v.id)));
+// Every attachment the state lists as stored, and every person's own photo, so its file is kept.
+const storedIds = (state) => new Set([...state.users.map((u) => u.photo), ...state.messages.flatMap((m) => (m.attachments || []).filter((v) => v.stored).map((v) => v.id))]);
 
 // Names and titles stand inside sentences of the app and of other people: they break no line and turn no text around.
 const inLine = (v) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Zl}\p{Zp}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, ' ') : v);
@@ -436,9 +436,31 @@ export class Store {
   // Read receipts are mutual: people who turn them off neither share nor see others' read positions.
   sharesReads(uid) { return this.setting(uid, 'readReceipts') !== false; }
 
-  // A person's row as everyone gets it: never the digest of their key, and presence as it is now.
-  humanUser({ keyHash, demo, ...u }) {
-    return { ...u, status: this.statusOf(u.id), online: this.isOnline(u.id) };
+  // A person's row as `uid` gets it: never the digest of their key, presence as it is now, and their own photo where the two share a chat.
+  humanUser({ keyHash, demo, photo, ...u }, uid = this.viewer) {
+    return { ...u, ...(photo && this.together(uid, u.id) && { photo, picture: `/api/people/${u.id}/photo/${photo}` }), status: this.statusOf(u.id), online: this.isOnline(u.id) };
+  }
+  together(uid, id) { return uid === id || this.state.conversations.some((c) => c.memberIds.includes(uid) && c.memberIds.includes(id)); }
+
+  // The same rule on every use; anything else is the same 404 as a photo that has been taken back.
+  async photoFor(uid, id) {
+    const size = this.state.users.some((u) => u.id === uid && u.photo === id) && this.together(this.viewer, uid) ? await this.files.size(id) : null;
+    if (size === null) throw new HttpError(404, 'File not found');
+    return { attachment: { id, name: 'photo.jpg', type: 'image/jpeg' }, size, read: (start, end) => this.files.read(id, size, start, end) };
+  }
+
+  // My own photo, or null to take it back. The app makes a small JPEG of whatever I choose, so nothing else is one; the file it replaces goes.
+  async setPhoto(bytes) {
+    if (bytes && typeOf(bytes) !== 'image/jpeg') throw new HttpError(415, 'A profile photo must be a JPEG');
+    const id = bytes ? randomUUID() : undefined;
+    let before;
+    if (id) await this.files.put(id, bytes);
+    await this.commit('profile.updated', (s) => {
+      const me = s.users.find((u) => u.id === this.viewer);
+      before = me.photo;
+      return Object.assign(me, { photo: id });
+    });
+    await this.files.remove(before);
   }
 
   // Whether the demo's script plays someone (src/demo.js): nobody has an account as them, or they are made up though whoever runs the
@@ -489,7 +511,7 @@ export class Store {
     const known = new Set([uid, ...conversations.flatMap((c) => [...c.memberIds, ...(c.outcomes || []).flatMap((o) => o.required)]),
       ...messages.flatMap((m) => [m.senderId, m.forwardedFrom?.senderId, m.system?.by, ...(m.mentions || []), ...(m.call?.participants || []), ...(m.reactions || []).flatMap((r) => r.userIds)])].map((id) => id?.split('/')[0]));
     this.known.set(uid, known);
-    return { currentUserId: uid, users: s.users.filter((u) => known.has(u.id)).map((u) => this.humanUser(u)), agentBlocks: kept,
+    return { currentUserId: uid, users: s.users.filter((u) => known.has(u.id)).map((u) => this.humanUser(u, uid)), agentBlocks: kept,
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid,

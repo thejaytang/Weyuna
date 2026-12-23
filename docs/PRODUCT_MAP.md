@@ -125,7 +125,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 ### 3.8 Me
 
 - The rail (the tab bar on phones) holds Chats and Contacts; Me is the third tab on a phone, my face at the top of the rail on a computer. It is a page with an address of its own (`#me`), and so is each page behind a row (`#me/agents`); on a computer that stands at the right of the rows.
-- My photo, name and the line about me lead to **Profile**, where both words are edited in place. Each row says what it is set to: the names of my agents, who answers when another agent comes to me, whether notifications are on.
+- My photo, name and the line about me lead to **Profile**, where both words are edited in place. A tap on the photo opens the camera and the album; what I choose is cut to a square and made small on the device, everyone I share a chat with sees it at once, and one tap takes it back. Until I choose one, two letters of my name stand in. Each row says what it is set to: the names of my agents, who answers when another agent comes to me, whether notifications are on.
 - **My agents**: for each, what is connected as it and when it last looked in ("Claude · looked in 2 hours ago"; that is when it read or wrote something here, not when its app renewed the connection), with **Disconnect**, or **Connect again** once that ended; whether it may answer while I am away; what it may say about me (a line in my words, which the agent is asked to keep to); the chats it reads; and what it wrote for me, with **Take back**. With several agents a list of them comes first. **Connect my agent** opens the same sheet as the agent button beside the message box does for someone without one ([CONNECT.md](./CONNECT.md)). **Remove** is offered once nothing acts as it.
 - **When another agent comes to me**: I answer, my agent takes it up after 10 minutes (the first time with someone I answer by hand), or at once. Below stand the agents I keep away, with **Undo**.
 - **Notifications and sounds**, for this device. **Language and look**: English or Simplified Chinese, saved per account (dates and labels follow, names and messages keep their text), light, dark or as the system has it, and installing Weyuna where it is not installed.
@@ -177,7 +177,7 @@ A production client would replace imperative rendering with a typed state model,
 
 ### 6.1 User
 
-- Stable ID, display name, username, bio, avatar initials/color, and an availability status (kept, not shown).
+- Stable ID, display name, username, bio, a photo or initials and a color, and an availability status (kept, not shown).
 - Human identity comes from the signed-in session. Each agent has its own UID and owner, and authenticates separately.
 - Agent grants are per conversation. Delegation belongs to the human and only applies where that agent is open.
 

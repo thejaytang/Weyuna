@@ -321,7 +321,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .cell > small { flex: 1; min-width: 0; overflow: hidden; color: var(--text-soft); font-size: var(--type-note); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .cell + .cell::before { position: absolute; top: 0; right: 0; left: 16px; content: ''; border-top: .5px solid var(--line); }
 .cell:has(> svg:first-child) + .cell:has(> svg:first-child)::before { left: 52px; } /* it starts where the words do */
-.cell:is(button, a):not(.is-act)::after { flex: none; width: 7px; height: 7px; margin: 0 0 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.cell:is(button, a, :has([type="file"])):not(.is-act)::after { flex: none; width: 7px; height: 7px; margin: 0 0 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .cell:has(small)::after { margin-left: -5px; }
 .cell.is-act { justify-content: center; gap: 8px; color: var(--accent); }
 .cell.is-plain { color: var(--text); }
@@ -330,7 +330,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .cell > span:first-child:not(.cell-copy):has(+ :is(input, textarea)) { flex: none; min-width: 4.8em; }
 .cell > :is(input:not([type="radio"]), textarea), textarea.cell { flex: 1; min-width: 0; min-height: 44px; padding: 10px 0; line-height: 1.4; border: 0; border-radius: var(--radius-s); background: none; resize: none; field-sizing: content; }
 textarea.cell { display: block; padding: 14px 16px; }
-textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .person:focus-visible, .cell:has(> input[type="radio"]:focus-visible), .said > button:first-child:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .person:focus-visible, .cell:has(input:is([type="radio"], [type="file"]):focus-visible), .said > button:first-child:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 /* One of several: the whole row is the choice, a tick stands on the one it is. */
 .cell > input[type="radio"] { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .cell > input[type="radio"] ~ svg { --tone: var(--accent); }
