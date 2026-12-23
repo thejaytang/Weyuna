@@ -2,7 +2,7 @@ export const zh = {
   'Opening your chats...': '正在打开聊天…', 'Primary navigation': '主导航', 
   Chats: '聊天', Contacts: '通讯录', Me: '我', Settings: '设置',
   'Contact directory': '联系人列表', 'Find a name or username': '搜索姓名或用户名', 'Search contacts': '搜索联系人',
-  'New group': '新建群聊', 'Jump to initial': '按首字查找', 'Jump to {letter}': '跳到 {letter}', 'Contact profile': '联系人资料',
+  'New group': '发起群聊', 'Username: {name}': '用户名：{name}', "{name}'s agent": '{name}的 Agent', 'Jump to initial': '按首字查找', 'Jump to {letter}': '跳到 {letter}', 'Contact profile': '联系人资料',
   Messages: '消息', 'Start a chat': '发起聊天', 'New chat': '发起聊天',
   Search: '搜索', 'Search chats and messages': '搜索聊天和消息',
   'Back to chats': '返回聊天列表', 'Back to chats, {count} unread': '返回聊天列表，{count} 条未读', 'Open chat details': '打开聊天详情', 'Search this chat': '搜索聊天记录',
