@@ -32,7 +32,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Attachments | Image/file selection, preview, persistence | Implemented | 10 MB per file, uploaded as raw bytes when chosen (previewed from the local file); stored as files beside the state file and served at `/api/messages/:id/files/:fileId` only to those who may read the message (404 otherwise); images, audio and video show inline, the rest (text files included) are downloads; the server types each file from its bytes, and the app refuses SVG, HTML and scripts |
 | Search | Groups by name (archived too), agreed results, people, agents, messages, in-chat match | Implemented | In-memory matching over the person's snapshot (no key digests), not a search index |
 | Conversation controls | Pin, mute, archive | Implemented | Kept per person on the server |
-| Contacts | Contact list and direct conversation creation | Implemented | No phone/address-book import |
+| Contacts | The people I share a chat with, and direct conversation creation; anyone else by their whole username | Implemented | No phone/address-book import |
 | Notifications | Unread counts and `@` markers, optional sound, system notifications (messages, anything newly waiting for me to confirm, an agent talk I am invited to, and what I confirmed once the others settle it) and an icon badge while Weyuna runs; on a phone, inside a chat, the back arrow carries the other chats' unread count | Implemented | No Web Push when Weyuna is closed |
 | Voice notes | Microphone recording sent as playable audio | Implemented | Uploaded and stored as a file, 5 minutes / 10 MB |
 | Calls | Ringing, accept/decline, missed, WebRTC voice/video, mute/camera, a line in the chat for each finished call, with **Call again** | Implemented locally | Mesh of up to 4, no STUN/TURN, same network only |
@@ -112,7 +112,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 ### 3.6 Contacts
 
-- List with **Invite a friend** and **New group**; a search field, letter headings and an A–Z bar from 20 contacts on. A contact's profile lists their agents by name. On narrow screens the list and profile are successive pages.
+- List of the people I share a chat with, with **Invite a friend** and **New group**; a search field, letter headings and an A–Z bar from 20 contacts on. A contact's profile lists their agents by name. On narrow screens the list and profile are successive pages.
 
 ### 3.7 Calls
 

@@ -64,7 +64,12 @@ async function world(t, options = {}) {
     store.emit('typing', { mark, to: [...streams.keys()] });
     await until(() => [...streams.values()].every((device) => device.mark === mark));
   };
-  const views = () => new Map([...streams.keys()].map((uid) => [uid, JSON.stringify(store.snapshot(uid))]));
+  const views = () => new Map([...streams.keys()].map((uid) => {
+    const { users, currentUserId, ...rest } = store.snapshot(uid), view = JSON.stringify({ users, currentUserId, ...rest }), said = JSON.stringify(rest);
+    // Whoever is named in what someone gets has a row there, or the page would show an ID.
+    for (const { id } of store.state.users) if (said.includes(`"${id}"`) || said.includes(`"${id}/`)) assert.ok(users.some((u) => u.id === id), `${uid} reads of ${id} and has no name for them`);
+    return [uid, view];
+  }));
   const withRows = (view, rows) => {
     if (!rows.length) return view;
     const state = JSON.parse(view);
@@ -97,7 +102,7 @@ async function world(t, options = {}) {
       if (device.states.length || !before.has(uid)) continue;
       const held = withRows(before.get(uid), device.rows);
       assert.ok(held === after.get(uid), `${label}: ${uid} was sent no snapshot, so theirs must be as it was, but this changed: ${held === after.get(uid) || differs(held, after.get(uid))}`);
-      if (rows) assert.deepEqual(device.rows.map((row) => row.id), rows, `${label}: the rows ${uid} was sent`);
+      if (rows) assert.deepEqual(device.rows.map((row) => row.id), rows.filter((id) => store.holds(uid, id)), `${label}: the rows ${uid} was sent`);
     }
     if (exactly) assert.deepEqual(sent, [...exactly].sort(), `${label}: who is sent a snapshot`);
     // A step that changed nothing for anyone would prove nothing, unless that is what it is here to show.
@@ -137,15 +142,15 @@ test('messages, reads and settings reach the chat, or only me', async (t) => {
   await step('a new group', () => as('noah', () => store.createConversation({ type: 'group', title: 'Climbing', memberIds: ['nina', 'leo'] })), { exactly: ['leo', 'nina', 'noah'] });
 });
 
-test('a profile, a status and coming or going send everyone one row and nobody a snapshot', async (t) => {
+test('a profile, a status and coming or going send whoever knows them one row and nobody a snapshot', async (t) => {
   const { store, streams, connect, step, as } = await world(t);
   await step('a profile', () => as('nina', () => store.updateProfile({ bio: 'Frontend, and bread.' })), { exactly: [], rows: ['nina'] });
   await step('a status', () => as('mia', () => store.updateProfile({ status: { text: 'In calls', busy: true } })), { exactly: [], rows: ['mia'] });
 
-  // Someone new joins the group by its link: the group gets the line, everyone gets the new person's row.
+  // Someone new joins the group by its link: the group gets the line, and nobody else hears of the new person.
   const { token: link } = await as('ava', () => store.createInvite('chat-trip'));
   const { result: casey } = await step('a new person joins by a group link', () => store.acceptInvite(link, null, 'Casey Lin'), { exactly: TRIP, rows: ['caseylin'] });
-  // Their first device: everyone, Casey included, gets the row that says they are online. Nobody gets a snapshot, the new
+  // Their first device: the group, Casey included, gets the row that says they are online. Nobody gets a snapshot, the new
   // device neither: its page has just loaded.
   const controller = new AbortController();
   await step('someone comes online', async () => { streams.set('caseylin', await connect('caseylin', casey.key, controller.signal)); }, { exactly: [], rows: ['caseylin'] });

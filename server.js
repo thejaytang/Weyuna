@@ -229,15 +229,16 @@ function createEventStream(request, response, store, after) {
       if (event.payload.to.includes(uid)) send(`event: ${event.type}\ndata: ${JSON.stringify({ ...event.payload, to: undefined })}\n\n`);
       return;
     }
-    const once = perEvent.get(event) ?? perEvent.set(event, { states: new Map(), rows: null }).get(event);
+    const states = perEvent.get(event) ?? perEvent.set(event, new Map()).get(event);
     // Only the people an event concerns get their snapshot; nobody else learns that anything happened.
     if (!event.people || event.people.has(uid)) {
-      if (!once.states.has(uid)) once.states.set(uid, stateEvent(store, uid, event));
-      send(once.states.get(uid));
-    } else if (event.rows.length) {
-      once.rows ??= event.rows.map((id) => store.state.users.find((u) => u.id === id)).filter(Boolean)
-        .map((u) => `event: user\ndata: ${JSON.stringify(store.humanUser(u))}\n\n`).join('');
-      send(once.rows);
+      if (!states.has(uid)) states.set(uid, stateEvent(store, uid, event));
+      send(states.get(uid));
+    } else {
+      for (const id of event.rows) {
+        const user = store.holds(uid, id) && store.state.users.find((u) => u.id === id); // none after a reset of the demo
+        if (user) send(`event: user\ndata: ${JSON.stringify(store.humanUser(user))}\n\n`);
+      }
     }
   });
   // A page that has just loaded holds everything already. A snapshot goes to this device alone when something reached the

@@ -50,6 +50,7 @@ export const zh = {
   'Select a contact': '选择联系人',
   'No contacts found.': '没有找到联系人。',
   'Call again': '再次呼叫',
+  'For anyone else, search for their exact @username, or invite them.': '找其他人：搜索对方完整的 @用户名，或发邀请链接。',
   'Edit profile': '编辑资料', 
   'Display name': '显示名称', Bio: '个人简介', 'Profile updated': '资料已更新',
   'Delete message': '删除消息', 'Delete this message?': '删除这条消息？',

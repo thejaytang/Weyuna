@@ -113,6 +113,7 @@ export class Store {
     this.demoGuests = new Set();
     this.requestUser = new AsyncLocalStorage();
     this.connections = new Map();
+    this.known = new Map(); // person -> the people their last snapshot listed
     this.leaving = new Map(); // people whose last connection closed a moment ago: uid -> the timer that takes them out of their calls
     this.graceMs = 15_000; // how long a dropped line may be gone before that happens
     this.ringMs = 30_000; // how long a call nobody answers rings
@@ -238,7 +239,9 @@ export class Store {
 
   eventCount(uid) { return this.reached.all + (this.reached.own.get(uid) || 0); }
 
-  // One person's row changed outside any commit (they came or went, or are new): every device gets that row.
+  // Whether this person's pages list that one, so that they are told when the row changes.
+  holds(uid, id) { return !!this.known.get(uid)?.has(id); }
+  // One person's row changed outside any commit (they came or went, or are new): every device that lists them gets that row.
   announce(uid) { this.emit('presence', null, { people: new Set(), rows: [uid] }); }
 
   get viewer() { return this.requestUser.getStore() ?? this.state.currentUserId; }
@@ -473,7 +476,12 @@ export class Store {
     const kept = keptBy(s, uid).map(({ uid, chatId, stopped }) => ({ uid, ...(chatId && { chatId }), ...(stopped && { stopped }) }));
     const used = new Set([...messages.map((m) => m.senderId), ...kept.map((h) => h.uid), ...conversations.flatMap((c) => [...(c.openAgents || []),
       ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties)])]);
-    return { currentUserId: uid, users: s.users.map((u) => this.humanUser(u)), agentBlocks: kept,
+    // The people I share a chat with, and whoever is named in one of mine: they have left it, or a message of theirs was
+    // forwarded there. Anyone else is found by their exact username. What I hold is kept, for `holds`.
+    const known = new Set([uid, ...conversations.flatMap((c) => [...c.memberIds, ...(c.outcomes || []).flatMap((o) => o.required)]),
+      ...messages.flatMap((m) => [m.senderId, m.forwardedFrom?.senderId, m.system?.by, ...(m.mentions || []), ...(m.call?.participants || []), ...(m.reactions || []).flatMap((r) => r.userIds)])].map((id) => id?.split('/')[0]));
+    this.known.set(uid, known);
+    return { currentUserId: uid, users: s.users.filter((u) => known.has(u.id)).map((u) => this.humanUser(u)), agentBlocks: kept,
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid,
@@ -1549,6 +1557,9 @@ export class Store {
     const users = snapshot.users.filter((user) => // snapshot: no key digests, live presence
       `${user.name} @${user.username} ${user.bio || ''}`.toLowerCase().includes(query),
     );
+    // Whoever I share no chat with is found by their username alone, whole: nobody can leaf through who is here.
+    const other = this.state.users.find((u) => u.username.toLowerCase() === query.replace(/^@/, '') && !snapshot.users.some((v) => v.id === u.id));
+    if (other) users.push(this.humanUser(other));
     // A message is found by its words or by the name of a file it carries. Not a voice note's: the app names those
     // ("Voice message 00:03.webm", in the sender's language), so "message" would find every one.
     // Nor a reminder: its task is found by itself.
@@ -1599,16 +1610,16 @@ export class Store {
       const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16), stem = base.length >= 3 ? base : 'guest';
       // A session acts as this ID, so it is nobody else's: every name in Chinese gives "guest" and a number, which was once drawn
       // without looking whether someone had it. Nor is it a word every object already knows ("constructor"), since lists are kept
-      // by ID. It is their username too, and nobody joins under another person's. There are always ten times more numbers than
-      // people, so a free one is soon found.
-      const taken = (id) => id in {} || s.users.some((u) => u.id === id || u.username === id), numbered = () => `${stem}${Math.floor(1000 + Math.random() * (9000 + 10 * s.users.length))}`;
+      // by ID. It is their username too, and nobody joins under another person's. Seven digits, so that nobody finds people by
+      // trying one after the other. shortcut: at thousands of searches a second that still takes an hour; count searches that find nobody if strangers are ever let in.
+      const taken = (id) => id in {} || s.users.some((u) => u.id === id || u.username === id), numbered = () => `${stem}${Math.floor(1e6 + Math.random() * 9e6)}`;
       uid = stem === base ? base : numbered();
       while (taken(uid)) uid = numbered();
       key = secret();
       s.users.push({ id: uid, name, username: uid, bio: '', avatar: initials(name),
         color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][s.users.length % 6], keyHash: digest(key) });
       this.humanAccounts.add(uid);
-      // Everyone lists everyone, so every device gets the new person's row; only the chat they join gets more.
+      // Whoever they share a chat with gets their row; so far that is nobody but themselves, and the chat they join gets more.
       this.announce(uid);
     }
     if (uid === v.by && !c) throw new HttpError(400, 'This is your own link');

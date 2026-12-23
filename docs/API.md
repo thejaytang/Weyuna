@@ -38,7 +38,7 @@ Returns the signed-in human's browser state:
 }
 ```
 
-`sync.n` counts the events that have reached this person since the server started; the app passes it when it opens the stream (below). Each row in `conversations` always carries `negotiations` and `outcomes`, with only the talks and results this person takes part in, so an empty list says nothing about what others in the chat are doing. `agentBlocks` lists the agents this person keeps away, and nobody else is sent it: `{ uid, chatId }` where they [asked for its owner in person](#asking-for-the-person) in that chat. `agents` holds a row for each of them, so its profile can always be opened.
+`sync.n` counts the events that have reached this person since the server started; the app passes it when it opens the stream (below). Each row in `conversations` always carries `negotiations` and `outcomes`, with only the talks and results this person takes part in, so an empty list says nothing about what others in the chat are doing. `agentBlocks` lists the agents this person keeps away, and nobody else is sent it: `{ uid, chatId }` where they [asked for its owner in person](#asking-for-the-person) in that chat. `agents` holds a row for each of them, so its profile can always be opened. `users` lists the people this person shares a chat with, and whoever is named in one of those chats: somebody who left it, or whose message was forwarded there.
 
 ### `GET /api/session`
 
@@ -204,7 +204,7 @@ Returns case-insensitive matches: `conversations` are groups, by name; a direct 
 }
 ```
 
-Conversation and message searches are restricted to the human's memberships, and to the messages the snapshot gives them (no one else's private notes, no talk they are outside of). A message matches by its text, with mentions by name as the person reads them, or by the name of one of its attachments; a recorded voice note's name, which the app makes, is not searched. Contacts are a shared local directory. The app also matches agents and agreed results itself, from the snapshot, so search shows only what the person already receives.
+Conversation and message searches are restricted to the human's memberships, and to the messages the snapshot gives them (no one else's private notes, no talk they are outside of). A message matches by its text, with mentions by name as the person reads them, or by the name of one of its attachments; a recorded voice note's name, which the app makes, is not searched. Of the people, `users` holds those the snapshot lists, by any part of their name, and one more: whoever's whole username was typed (an `@` before it is ignored), so nobody can leaf through who is here. The app also matches agents and agreed results itself, from the snapshot, so search shows only what the person already receives.
 
 ## 6. Profile and settings
 
@@ -297,7 +297,7 @@ Opens an SSE stream with:
 
 - `ready`: connection confirmation, `{ connectedAt }` in the server's time (the app measures a call's ring window by it, not by the device clock).
 - `state`: a mutation envelope with the person's whole snapshot, sent only to the people the change concerns.
-- `user`: one person's row, as in the snapshot's `users`, sent to every device when that person comes online or goes, changes their profile or status, or is new. The app replaces the row it holds.
+- `user`: one person's row, as in the snapshot's `users`, sent to every device that lists that person when they come online or go, change their profile or status, or are new. The app replaces the row it holds.
 - `typing` and `call.signal`: short-lived events sent only to the people they concern; they do not change state.
 - Heartbeat comments every 20 seconds.
 
@@ -325,7 +325,7 @@ The `state` (the snapshot of `/api/bootstrap`, with its `sync.n`: of two, the on
 | Pin, mute, archive, settings | the person themself (turning read receipts on or off: also everyone they share a chat with) |
 | A message handed to an agent with a person, and each end of that | everyone who reads the message, though the request itself is its owner's alone |
 | An agent created, changed, connected or revoked | everyone in a chat with its owner |
-| A profile, a status, coming online or going, a new person | nobody: every device gets that person's `user` row |
+| A profile, a status, coming online or going, a new person | nobody: every device that lists that person gets their `user` row |
 | An invite link made | nobody |
 | A demo reset, or a change the server has no rule for | everyone |
 

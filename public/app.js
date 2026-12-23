@@ -2060,7 +2060,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
 }
 
 async function openDirectConversation(userId) {
-  const user = userById(userId);
+  const user = userById(userId) ?? app.searchResults.users.find((u) => u.id === userId); // someone I share no chat with yet
   if (!user || user.id === app.data.currentUserId) return;
   const existing = app.data.conversations.find(
     (conversation) =>
@@ -2435,7 +2435,7 @@ function openNewConversation(type = 'direct') {
 
 function renderNewConversationDialog() {
   const draft = app.dialogDraft;
-  const users = app.data.users.filter((user) => user.id !== app.data.currentUserId);
+  const users = contacts();
   const groupLike = draft.type !== 'direct';
   // Picking people needs a face, a name and the @handle that tells two of the same name apart; presence is in the chat once it opens.
   openDialog(`
@@ -2471,6 +2471,7 @@ function renderNewConversationDialog() {
           )
           .join('')}
       </div>
+      <p class="dialog-subtitle">${t('For anyone else, search for their exact @username, or invite them.')}</p>
       ${groupLike ? `<div class="dialog-actions">
         <button class="primary-button" type="submit" ${draft.memberIds.size ? '' : 'disabled'}>${t("Create group")}</button>
       </div>` : ''}
@@ -2523,11 +2524,14 @@ function renderWorkspace() {
   } else renderAll();
 }
 
+// Whom I share a chat with. My data also names people who left one, or whose message was forwarded into one.
+const contacts = () => app.data.users.filter((u) => u.id !== app.data.currentUserId && app.data.conversations.some((c) => c.memberIds.includes(u.id)));
+
 function renderDirectory() {
-  const contacts = app.data.users.filter((u) => u.id !== app.data.currentUserId);
-  const selected = contacts.find((u) => location.hash === `#contacts/${encodeURIComponent(u.id)}`);
+  const people = contacts();
+  const selected = app.data.users.find((u) => u.id !== app.data.currentUserId && location.hash === `#contacts/${encodeURIComponent(u.id)}`);
   const q = element('contact-search').value.trim().toLowerCase().replace(/^@/, '');
-  const visible = contacts.filter((u) => [u.name, u.username, u.id].some((v) => v.toLowerCase().includes(q)))
+  const visible = people.filter((u) => [u.name, u.username, u.id].some((v) => v.toLowerCase().includes(q)))
     .sort((a, b) => a.name.localeCompare(b.name, language) || a.id.localeCompare(b.id));
   const byInitial = new Map();
   for (const u of visible) {
@@ -2536,7 +2540,7 @@ function renderDirectory() {
     byInitial.get(letter).push(u);
   }
   // Letters (headings and the jump bar) and search help only in a long address book; a short one fits on screen.
-  const long = contacts.length >= 20;
+  const long = people.length >= 20;
   element('contact-search').closest('label').hidden = !long;
   const list = [...byInitial].map(([letter, rows], i) => `<section id="initial-${i}">${long ? `<h2>${escapeHtml(letter)}</h2>` : ''}${rows.map((u) =>
     `<button class="contact-card" data-contact-profile="${escapeHtml(u.id)}" aria-pressed="${selected?.id === u.id}">

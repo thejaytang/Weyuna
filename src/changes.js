@@ -75,7 +75,7 @@ const RULES = {
     const n = result.status === 'agreed' && negotiationOf(c, result.negotiationId), missed = n ? ownersOf(s, n.absent ?? []) : [];
     return only(c.memberIds.filter((uid) => mayRead(s, c, result, uid) || missed.includes(uid)));
   },
-  // Only the person's own row changes, and everyone lists everyone: each device gets that row, none a snapshot.
+  // Only the person's own row changes: each device that lists them gets that row, none a snapshot.
   'profile.updated': () => (result) => ({ people: new Set(), rows: [result.id] }),
   // Turning read receipts on or off shows or hides read positions for everyone I share a chat with.
   'settings.updated'(store) {
@@ -91,7 +91,7 @@ const RULES = {
 };
 
 // Call before the change is made; call what it returns with the commit's result right after. The answer is null for
-// everyone, or { people: who gets a snapshot, rows: whose own row every device gets }.
+// everyone, or { people: who gets a snapshot, rows: whose own row every device that lists them gets }.
 export function concerned(store, type) {
   const guarded = (work) => { try { return work(); } catch (error) { console.error(`Could not tell who ${type} concerns:`, error); return null; } };
   const after = Object.hasOwn(RULES, type) ? guarded(() => RULES[type](store, type)) : null;
