@@ -8,7 +8,7 @@ import { Readable, pipeline } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
 import { Store, HttpError } from './src/store.js';
-import { speakChinese, threeWay } from './src/demo.js';
+import { speakChinese } from './src/demo.js';
 import { INLINE, MAX_FILE } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
 import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, through, token, waysIn } from './src/mcp.js';
@@ -499,8 +499,7 @@ export async function createApp(options = {}) {
   const cookieFlags = `HttpOnly; SameSite=Strict; Path=/api${options.publicUrl?.startsWith('https:') ? '; Secure' : ''}`;
   // shortcut: one cap for the whole server, since behind a proxy every client has the same address; per-client limits need X-Forwarded-For.
   const joins = [], JOINS_PER_HOUR = 30;
-  // The people the demo can sign in as: the local humans, and anyone a demo step brought in to play.
-  const demoPeople = () => [...new Set([...Object.keys(loginKeys), ...store.demoGuests])];
+  const demoPeople = Object.keys(loginKeys);
   const local = (request) => demo && ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(`http://${request.headers.host}`).hostname) &&
     ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
   // Behind a tunnel or proxy, the public URL names this server in OAuth metadata and is an allowed Host.
@@ -528,7 +527,7 @@ export async function createApp(options = {}) {
     response.setHeader('Set-Cookie', `${cookieName}=${id}; ${cookieFlags}; Max-Age=43200`);
   };
   const demoSignIn = async ({ response, signIn }, uid, lang) => {
-    if (!demoPeople().includes(uid)) throw new HttpError(404, 'Not found');
+    if (!demoPeople.includes(uid)) throw new HttpError(404, 'Not found');
     // The demo keeps the language of the window it is tried in, whoever you switch to.
     if (['en', 'zh-CN'].includes(lang) && (store.setting(uid, 'language') ?? 'en') !== lang) {
       await store.requestUser.run(uid, () => store.updateSettings({ language: lang }));
@@ -546,7 +545,7 @@ export async function createApp(options = {}) {
   // What works before anyone is signed in here.
   const OPEN_ROUTES = routes([
     // null outside demo mode, rather than a 404 every browser logs as an error.
-    ['GET', '/api/demo', 200, 0, ({ request }) => ({ people: local(request) ? demoPeople().map((uid) => ({ uid, name: store.state.users.find((u) => u.id === uid)?.name ?? uid })) : null })],
+    ['GET', '/api/demo', 200, 0, ({ request }) => ({ people: local(request) ? demoPeople.map((uid) => ({ uid, name: store.state.users.find((u) => u.id === uid)?.name ?? uid })) : null })],
     ['GET', '/api/demo-login', null, 0, here((given) => demoSignIn(given, given.url.searchParams.get('as') ?? demoAutoLogin, given.url.searchParams.get('lang')))],
     // A phone on the same Wi-Fi is not this computer: it signs in with the address `npm run demo:phone` prints, and nothing else of the demo is open to it.
     ...(demo && options.phoneCode ? [['GET', `/api/phone/${options.phoneCode}`, null, 0, (given) => demoSignIn(given, 'mia', /^zh/i.test(given.request.headers['accept-language'] ?? '') && 'zh-CN')]] : []),
@@ -576,13 +575,10 @@ export async function createApp(options = {}) {
       response.setHeader('Set-Cookie', `${cookieName}=; ${cookieFlags}; Max-Age=0`);
     }],
     ['GET', '/api/metrics', 200, 0, here(() => store.metrics())],
-    ['POST', '/api/demo/three-way', 200, 0, here(() => threeWay(store))],
     ['POST', '/api/demo/reset', 200, 0, here(async ({ session }) => {
-      const guests = [...store.demoGuests], zh = store.setting(session.uid, 'language') === 'zh-CN';
+      const zh = store.setting(session.uid, 'language') === 'zh-CN';
       await store.reset();
       if (zh) await speakChinese(store);
-      // Whoever a demo step brought in is simulated again, so their sign-in ends and the sign-in screen offers the demo's people.
-      for (const [id, s] of sessions) if (guests.includes(s.uid)) endSession(id);
     })],
   ]);
 
@@ -681,7 +677,7 @@ if (isMain) {
       }
       console.log('Whoever has that address is Mia in this demo until you stop it. Use it only on a network you trust.');
     }
-    if (process.argv.includes('--demo')) console.log('Demo mode: choose a person on the sign-in screen. Settings can switch people, open the other person in a second window, or reset the demo.');
+    if (process.argv.includes('--demo')) console.log('Demo mode: it opens as Mia. Me > Demo can switch people, open the other person in a second window, or reset it.');
     else console.log(`Choose your local sign-in file in ${directory} (ava-${server.address().port}.key or mia-${server.address().port}.key).`);
   });
 }
