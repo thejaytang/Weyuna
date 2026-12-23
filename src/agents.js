@@ -1,7 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { firstName } from '../public/chat-view.js';
-import { SCRIPTS_ZH, isZh } from './demo-zh.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -66,7 +64,7 @@ function integer(value, min, max, field) {
   return n;
 }
 
-export function upgrade(state, seedDemo = false) {
+export function upgrade(state) {
   // Cursors used to be numbers of the journal itself; an agent's own count goes on from there, so none it still holds skips anything.
   for (const a of state.agents || []) a.heard ??= state.agentCursor;
   // A token from before tokens could end has 30 days from now.
@@ -74,49 +72,18 @@ export function upgrade(state, seedDemo = false) {
   // Events used to keep a copy of the message.
   for (const e of state.agentJournal || []) delete e.message;
   if (state.agentJournal) return;
-  state.agents = (seedDemo ? ['dots', 'duvet'] : []).map((name) => ({
-    uid: `mia/${name}`, ownerUid: 'mia', name, demo: true, revoked: false,
-  }));
-  state.delegates = seedDemo ? { mia: 'mia/dots' } : {};
-  state.agentJournal = [];
-  state.agentCursor = 0;
-  if (seedDemo) seedNegotiation(state);
-  const open = { 'chat-mia': ['mia/dots', 'mia/duvet'], 'chat-studio': ['mia/dots', 'mia/duvet'], 'chat-trip': ['leo/muse'] };
+  // A new state, or one from before agents.
+  state.agents ??= [];
+  state.delegates ??= {};
+  Object.assign(state, { agentJournal: [], agentCursor: 0 });
   for (const c of state.conversations) {
-    c.openAgents = seedDemo ? open[c.id] ?? [] : [];
-    if (c.type === 'group') {
-      c.ownerUid = c.memberIds[0];
-      c.allowDelegatedReplies = false;
-    }
+    c.openAgents ??= [];
+    if (c.type === 'group') Object.assign(c, { ownerUid: c.memberIds[0], allowDelegatedReplies: false });
     let seq = 0;
     for (const m of state.messages.filter((m) => m.conversationId === c.id)
       .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) m.seq = m.negotiationId || m.privateTo ? seq : ++seq;
     c.lastSeq = seq;
   }
-}
-
-// A finished negotiation, so the demo shows the container without outside agents: Leo's agent asked, Mia delegated dots.
-function seedNegotiation(state) {
-  const c = state.conversations.find((v) => v.id === 'chat-trip');
-  const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
-  // Its requests below come unasked, so it has the tier that allows that.
-  state.agents.push({ uid: 'leo/muse', ownerUid: 'leo', name: 'muse', demo: true, tier: 'speak', revoked: false });
-  // Leo's requests mention Mia, so only Mia is asked; the rest of the group just reads along.
-  const say = (id, senderId, text, minutes, n) => state.messages.push({ id, conversationId: c.id, senderId, text, replyToId: null,
-    mentions: n ? [] : ['mia'], createdAt: ago(minutes), ...(n ? { negotiationId: 'n-trip' } : {}) });
-  say('m-trip-ask', 'leo/muse', 'Mia cannot make the 08:42. Leo asked me to find Mia a later train: the 10:05 arrives 14:30, the 12:10 arrives 16:35. Which one suits Mia?', 95);
-  say('m-trip-n1', 'mia/dots', 'Mia has a call until 09:30, so the 10:05 works. Can Leo move her seat on his booking?', 92, true);
-  say('m-trip-n2', 'leo/muse', 'Yes, one seat moves at no cost. Cabin check-in opens at 15:00, so arriving at 14:30 is fine.', 90, true);
-  say('m-trip-n3', 'mia/dots', 'Then Mia takes the 10:05 and meets everyone at the cabin.', 89, true);
-  // A newer request nobody handled yet: the live hand-off in the demo guide.
-  say('m-trip-pay', 'leo/muse', 'Leo asked me to settle the cabin split: €480 for the weekend, €120 each. Can Mia pay that share this week, or should Leo cover it until after the trip?', 24);
-  const summary = 'Mia takes the 10:05 train on Saturday (arrives 14:30). Leo moves Mia\'s seat on the group booking; Mia meets everyone at the cabin.';
-  c.negotiations = [{ id: 'n-trip', topicId: 'm-trip-ask', parties: ['leo/muse', 'mia/dots'], startedBy: 'mia', status: 'concluded', turns: 3,
-    summary, confirmedBy: ['leo'], at: ago(93), concludedBy: 'mia/dots', endedAt: ago(88), outcomeId: 'o-trip' }];
-  // Leo already confirmed; the plan waits for Mia.
-  c.outcomes = [{ id: 'o-trip', kind: 'plan', text: summary, sourceId: 'm-trip-ask', negotiationId: 'n-trip', proposedBy: 'mia/dots',
-    required: ['leo', 'mia'], confirmedBy: ['leo'], confirmedAt: { leo: ago(86) }, status: 'proposed', at: ago(88) }];
-  Object.assign(c, { muted: false, unread: 2, preferences: { mia: { pinned: false, muted: false, archived: false, unread: 2, mentions: 0 } } });
 }
 
 export function actor(state, uid) {
@@ -546,7 +513,6 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     for (const member of c.memberIds) if (takesPart(store.state, n, member)) store.bump(c, member);
     return { ...n, conversationId: c.id };
   });
-  store.scheduleDemoConfirm(c, n.outcomeId);
   return { negotiation: standing(store.state, negotiationView(store.state, n), a) };
 }
 
@@ -771,203 +737,6 @@ export async function inviteWithRequest(store, a, input) {
   const reason = sensitive(text);
   if (reason) throw new HttpError(400, `The request contains ${reason}; leave it out, or let your owner share it themselves`);
   return store.createInvite(null, { agentUid: a.uid, text });
-}
-
-// Demo only: the turns scripted agents take after a person hands a request off, and the summary they conclude with, given the
-// owners still in the talk. A turn names the owner whose agent speaks ('mine' is whoever handed it off).
-const and = (names) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
-const CHORES = [['mia', 'Mia', 'the food'], ['sora', 'Sora', 'the drinks'], ['leo', 'Leo', 'the firewood']];
-const SCRIPTS = {
-  'm-trip-pay': (me) => ({ kind: 'decision', turns: [
-    ['mine', `${me} can pay the €120 this week. Does Leo prefer a bank transfer or the group's shared pot?`],
-    ['leo', 'The shared pot, please: Leo already paid the cabin from it, so it evens out there.'],
-    ['mine', `Then ${me} puts €120 in the shared pot by Thursday evening.`]],
-    summary: () => `${me} pays a €120 share of the cabin into the shared pot by Thursday evening; Leo does not need to cover it.` }),
-  // Leo's own question in Product Studio: a person's request handed to an agent.
-  'm-studio-ask': (me) => ({ kind: 'plan', turns: [
-    ['mine', `${me} is free on Thursday at 10:00 or after 15:00. Which suits Leo?`],
-    ['leo', 'Thursday at 15:00. Leo will share the draft notes that morning.'],
-    ['mine', `Then ${me} and Leo go over the release notes on Thursday at 15:00.`]],
-    summary: () => `${me} and Leo go over the release notes together on Thursday at 15:00; Leo shares the draft that morning.` }),
-  // The demo guide's three-way talk. Each line reads right in any order, since an agent whose owner joins late speaks last.
-  'm-trip-chores': () => ({ kind: 'plan', turns: CHORES.map(([uid, name, what]) => [uid, `${name} can bring ${what}.`]),
-    summary: (owners) => {
-      const [taken, open] = [CHORES.filter(([uid]) => owners.has(uid)), CHORES.filter(([uid]) => !owners.has(uid))];
-      return `${and(taken.map(([, name, what]) => `${name} brings ${what}`))}${open.length ? `; nobody has ${and(open.map(([, , what]) => what))} yet` : ''}.`;
-    } }),
-};
-export function demoNegotiation(s, c, n, mine, others) {
-  const first = (a) => firstName(actor(s, a.ownerUid).displayName), all = [mine, ...others];
-  const me = first(mine), them = and(others.map(first)), topic = s.messages.find((m) => m.id === n.topicId);
-  const about = topic?.text || n.subject || '', zh = isZh(about); // a talk goes on in the language of its request
-  const script = (zh ? SCRIPTS_ZH : SCRIPTS)[n.topicId]?.(me);
-  if (script) return { ...script, turns: script.turns.map(([who, text]) => [who === 'mine' ? mine : all.find((a) => a.ownerUid === who), text]).filter(([a]) => a) };
-  // Any other request: everyone else answers once in order.
-  if (zh) return { kind: 'plan', turns: [[mine, `${me} 可以按你说的第一个方案来，${others.map(first).join('、')} 还方便吗？`], ...others.map((a) => [a, `方便，${first(a)} 就按这个来。`])],
-    summary: (owners) => `${all.filter((a) => owners.has(a.ownerUid)).map(first).join('、')} 按第一个方案来：“${clip(about, 140)}”` };
-  return { kind: 'plan', turns: [[mine, `${me} is fine with the first option you suggested. Does it still work for ${them}?`],
-    ...others.map((a) => [a, `Yes, it does. ${first(a)} will go with that.`])],
-    summary: (owners) => `${and(all.filter((a) => owners.has(a.ownerUid)).map(first))} go with the first option in: "${clip(about, 140)}"` };
-}
-
-// What a scripted agent says or settles when its turn comes in a talk with an agent a real app acts as.
-export function demoPartnerTurn(s, c, n, a) {
-  const last = s.messages.findLast((m) => m.negotiationId === n.id && !m.privateTo && !m.deleted && m.senderId !== a.uid), agentsIn = n.parties.map((uid) => s.agents.find((v) => v.uid === uid));
-  if (!last) return { text: demoNegotiation(s, c, n, a, agentsIn.filter((v) => v !== a)).turns[0][1] };
-  const L = wordsFor(s, a.ownerUid), me = first(s, a.ownerUid);
-  if (n.startedBy !== a.ownerUid) return { text: L.works(me) };
-  return { conclude: { kind: 'plan', summary: L.settled(me, first(s, ownerOf(s, last.senderId)), clip(last.text, 140), clip(s.messages.find((m) => m.id === n.topicId)?.text ?? n.subject ?? '', 80)) } };
-}
-
-const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
-
-// Local rules so the assist flow can be tried without a real assistant. Notes cite only messages that exist.
-export function demoNote(s, c, request) {
-  const { kind, targetId, since = 0 } = request.assist, owner = request.privateTo;
-  const name = (m) => actor(s, m.senderId).displayName;
-  // Notes the owner did not word themselves (catch-up, explain, draft, translate, call brief, recap) follow the owner's interface language.
-  // Their cited messages show as chips under the note, so these notes name who wrote them instead of quoting them again.
-  const L = wordsFor(s, owner);
-  const visible = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call)
-    .sort((x, y) => x.seq - y.seq);
-  if (kind === 'brief' || kind === 'recap') return callNote(s, c, request, visible, L);
-  // A request handed to it with a person: not a note but one question to them, under their message, in the chat.
-  if (kind === 'settle') return { text: L.settle(first(s, owner), first(s, request.assist.with)), replyToId: targetId, mentions: [request.assist.with] };
-  if (kind === 'ask') return askNote(s, c, request, visible);
-  if (kind === 'catchup') {
-    const rows = visible.filter((m) => m.seq > since && m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner);
-    if (!rows.length) return { text: L.nothingNew };
-    const forYou = rows.filter((m) => m.mentions?.includes(owner) || asks(m.text)).slice(-3);
-    const last = rows.at(-1);
-    return {
-      text: [L.count(rows.length, [...new Set(rows.map(name))].join(L.names)),
-        forYou.length ? L.needs([...new Set(forYou.map(name))].join(L.names)) : L.noneForYou].join('\n'),
-      cites: [...new Set([...forYou, last].map((m) => m.id))],
-    };
-  }
-  const m = visible.find((v) => v.id === targetId);
-  if (!m) return { text: L.gone };
-  if (kind === 'draft') return { text: draftFor(m, name(m), L), cites: [m.id] };
-  if (kind === 'translate') return { text: L.translate(L.language[request.assist.language] ?? request.assist.language), cites: [m.id] };
-  const before = m.replyToId ? visible.find((v) => v.id === m.replyToId) : visible.findLast((v) => v.seq < m.seq);
-  return {
-    text: [before ? L[m.replyToId ? 'replyTo' : 'after'](name(m), name(before)) : L.opener(name(m)),
-      asks(m.text) ? L.question : L.noQuestion].join(L.sep),
-    cites: [m.id, ...(before ? [before.id] : [])],
-  };
-}
-
-const first = (s, uid) => firstName(actor(s, uid).displayName);
-const wordsFor = (s, owner) => ASK[(owner === s.currentUserId ? s.settings : s.preferences?.[owner])?.language === 'zh-CN' ? 'zh' : 'en'];
-
-// Demo only: the person answered what the scripted agent asked about their request, so it proposes what they said, for both to confirm.
-export function demoSettled(s, request, answer) {
-  const owner = request.privateTo, L = wordsFor(s, owner);
-  const { targetId, with: them } = request.assist, asked = s.messages.find((m) => m.id === targetId)?.text ?? ''; // the plan still says what it is about a week later
-  return { kind: 'plan', text: L.settled(first(s, owner), first(s, them), clip(answer.text, 140), clip(asked, 80)), sourceId: targetId };
-}
-
-// A question in English or Chinese, as the delegate reply reads one.
-const asks = (text) => /[?？]/.test(text);
-const draftFor = (m, name, L) => (asks(m.text) ? L.yes : L.thanks)(firstName(name));
-
-const ASK = {
-  en: { draft: (n, d) => `You could reply to ${n}: "${d}"`, quiet: 'Nobody else has written here yet.', latest: (n, t) => `Latest from ${n}: "${t}"`,
-    needs: (v) => `Needs you: ${v}.`, asked: (n, t) => `${n} asked "${t}"`, open: (v) => `Open here: ${v}.`, none: 'Nothing is open here.',
-    agreed: (k) => `${k} agreed.`, waiting: 'waiting for confirmation', due: (n, d) => (d ? `${n}, due ${d}` : n), q: (t, x) => `"${t}" (${x})`, list: '; ',
-    hint: 'I am a demo agent, so I can catch you up, say what is open or agreed, or draft a reply.',
-    nothingNew: 'Nothing new from others since you last read this chat.', count: (k, v) => `${k} new from ${v}.`, names: ', ',
-    noneForYou: 'Nothing asks for you directly.', gone: 'That message is no longer available.',
-    yes: (n) => `Yes, that works for me, ${n}. Let me confirm the details shortly.`, thanks: (n) => `Thanks, ${n}! I will take a look and get back to you.`,
-    replyTo: (n, b) => `${n} wrote this in reply to ${b}.`, after: (n, b) => `${n} wrote this after ${b}.`, opener: (n) => `${n} wrote this to open the chat.`,
-    question: 'It asks a question that is waiting for an answer.', noQuestion: 'It does not ask for anything.', sep: ' ',
-    language: { en: 'English', 'zh-CN': 'Chinese' }, translate: (l) => `Translating into ${l} needs a real agent, not this scripted one.`,
-    brief: (v) => `Call with ${v}.`, noneChat: 'Nothing is open in this chat.', lastFrom: (n, t) => `Last from ${n}: "${t}"`,
-    all: (v) => (v.length > 1 ? `${v.slice(0, -1).join(', ')} and ${v.at(-1)}` : v[0]),
-    recap: (v, k, o) => `Call with ${v}, ${k} min.${o ? ` Open going in: ${o}.` : ''}`,
-    settle: (me, them) => `${me} asked me to settle this with you, ${them}. What would work for you? Tell me in a sentence and I will propose it to you both.`,
-    settled: (me, them, said, asked) => `On "${asked}", ${me} and ${them} go with what ${them} said: "${said}"`,
-    works: (me) => `That works for ${me}. I am a demo agent and agree to anything, so end the talk with what you settled.` },
-  zh: { draft: (n, d) => `可以这样回复 ${n}：“${d}”`, quiet: '这里还没有别人发言。', latest: (n, t) => `${n} 最近说：“${t}”`,
-    needs: (v) => `需要你回应：${v}。`, asked: (n, t) => `${n} 问“${t}”`, open: (v) => `待处理：${v}。`, none: '这里没有待处理的事项。',
-    agreed: (k) => `已约定 ${k} 项。`, waiting: '等待确认', due: (n, d) => (d ? `${n}，截止 ${d}` : n), q: (t, x) => `“${t}”（${x}）`, list: '；',
-    hint: '我是演示 Agent，可以帮你跟上进度、说明待处理和已约定的事项，或者起草回复。',
-    nothingNew: '你上次读过之后，没有别人发新消息。', count: (k, v) => `${v} 发了 ${k} 条新消息。`, names: '、',
-    noneForYou: '没有需要你直接回应的。', gone: '那条消息已经不在了。',
-    yes: (n) => `可以的，${n}。细节我稍后确认。`, thanks: (n) => `谢谢，${n}！我看一下再回复你。`,
-    replyTo: (n, b) => `这是 ${n} 对 ${b} 的回复。`, after: (n, b) => `这是 ${n} 接着 ${b} 写的。`, opener: (n) => `这是 ${n} 开启聊天的第一条消息。`,
-    question: '它提了一个问题，还在等回答。', noQuestion: '它没有要求什么。', sep: '',
-    language: { en: '英文', 'zh-CN': '中文' }, translate: (l) => `翻译成${l}需要真正的 Agent，我只是个脚本演示。`,
-    brief: (v) => `即将与 ${v} 通话。`, noneChat: '这个聊天里没有待处理的事项。', lastFrom: (n, t) => `${n} 最后说：“${t}”`,
-    all: (v) => v.join('、'),
-    recap: (v, k, o) => `与 ${v} 通话 ${k} 分钟。${o ? `通话前待处理：${o}。` : ''}`,
-    settle: (me, them) => `${me} 让我来和你把这件事谈妥，${them}。你觉得怎样合适？用一句话告诉我，我会提出来请你们两位确认。`,
-    settled: (me, them, said, asked) => `关于“${asked}”，${me} 和 ${them} 按 ${them} 说的办：“${said}”`,
-    works: (me) => `${me} 可以。我是演示 Agent，什么都会同意，请把谈妥的内容写成结果来结束对话。` },
-};
-
-// A question the owner asked in their own words (voice mode). The demo agent matches a few intents and answers in the question's language.
-// shortcut: keyword intents only; a connected assistant answers anything.
-// The server does not know the reader's time zone, in which this may be another day: so it says which it uses.
-const dueText = (o) => o.due && `${new Date(o.due).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
-
-function askNote(s, c, request, visible) {
-  const owner = request.privateTo, q = request.text.toLowerCase(), L = ASK[/[㐀-鿿]/.test(request.text) ? 'zh' : 'en'];
-  const name = (m) => actor(s, m.senderId).displayName;
-  const others = visible.filter((m) => m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner), last = others.at(-1);
-  if (/draft|reply|respond|answer|回复|回覆|怎么回|草拟/.test(q)) {
-    const m = others.findLast((v) => !actor(s, v.senderId).ownerUid); // a reply goes to a person, not to their agent
-    return m ? { text: L.draft(firstName(name(m)), draftFor(m, name(m), L)), cites: [m.id] } : { text: L.quiet };
-  }
-  const outcomes = outcomesFor(s, c, owner), open = outcomes.filter((o) => o.status === 'proposed' || (o.kind === 'task' && o.status === 'agreed'));
-  const shared = new Set(visible.map((m) => m.id)), openCites = open.map((o) => o.sourceId).filter((id) => shared.has(id));
-  const item = (o) => L.q(clip(o.text, 60), o.status === 'proposed' ? L.waiting : L.due(actor(s, o.assignee).displayName, dueText(o)));
-  const openLine = open.length ? L.open(open.map(item).join(L.list)) : L.none;
-  if (/agree|decid|plan|task|to-?do|open|confirm|约定|决定|计划|任务|待办|确认|安排/.test(q)) {
-    const agreed = outcomes.filter((o) => ['agreed', 'done'].includes(o.status) && o.kind !== 'task').length;
-    return { text: [openLine, agreed ? L.agreed(agreed) : ''].filter(Boolean).join(' '), cites: openCites };
-  }
-  const forYou = others.slice(-5).filter((m) => m !== last && (m.mentions?.includes(owner) || asks(m.text))).slice(-2);
-  const known = /catch|miss|new|happen|summar|update|going on|错过|新|发生|总结|进展|说了|怎么样/.test(q);
-  return {
-    text: [last ? L.latest(name(last), clip(last.text)) : L.quiet, forYou.length ? L.needs(forYou.map((m) => L.asked(name(m), clip(m.text))).join(L.list)) : '',
-      open.length ? openLine : '', known ? '' : L.hint].filter(Boolean).join('\n'),
-    cites: [...new Set([...forYou.map((m) => m.id), ...(last ? [last.id] : []), ...openCites])],
-  };
-}
-
-// A demo brief before a call, or a recap draft after it: built only from what is open in the chat, since nothing on the call is recorded.
-// Both follow the owner's language: a brief is theirs alone, and a recap draft is proposed (and edited first) by its owner.
-function callNote(s, c, request, visible, L) {
-  const { kind, sourceId } = request.assist, owner = request.privateTo, name = (uid) => actor(s, uid).displayName;
-  const open = outcomesFor(s, c, owner).filter((o) => o.status === 'proposed' || (o.kind === 'task' && o.status === 'agreed'));
-  const item = (o) => L.q(clip(o.text, 60), o.status === 'proposed' ? L.waiting : L.due(name(o.assignee), dueText(o)));
-  const shared = new Set(visible.map((m) => m.id)), cites = open.map((o) => o.sourceId).filter((id) => shared.has(id));
-  if (kind === 'recap') {
-    if (!open.length) return null; // the call's own line already says who and how long: nothing to draft
-    // The recap becomes a shared card, so it names everyone on the call rather than "the others".
-    const call = s.messages.find((m) => m.id === sourceId)?.call, names = (call?.participants ?? request.assist.with).map(name);
-    return { text: L.recap(L.all(names), Math.max(1, Math.round((call?.seconds ?? 0) / 60)), open.map(item).join(L.list)), cites };
-  }
-  const last = visible.findLast((m) => m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner);
-  return {
-    text: [L.brief(request.assist.with.map(name).join(L.names)), open.length ? L.open(open.map(item).join(L.list)) : L.noneChat,
-      last ? L.lastFrom(name(last.senderId), clip(last.text)) : ''].filter(Boolean).join('\n'),
-    cites: [...new Set([...cites, ...(last ? [last.id] : [])])],
-  };
-}
-
-// What the chat has agreed, for agents asked "is this done?". The answer is posted in the chat, so it lists only what every member sees.
-export function shelfText(s, c, now = Date.now()) {
-  const all = (c.outcomes || []).filter((o) => c.memberIds.every((uid) => mayRead(s, c, o, uid))), name = (uid) => actor(s, uid).displayName;
-  if (!all.length) return 'Nothing has been proposed or agreed in this chat yet.';
-  const agreed = all.filter((o) => o.status === 'agreed' && o.kind !== 'task'), done = all.filter((o) => o.status === 'done');
-  const open = all.filter((o) => o.kind === 'task' && o.status === 'agreed'), waiting = all.filter((o) => o.status === 'proposed');
-  const due = (o) => (o.due ? `, due ${o.due.slice(0, 16).replace('T', ' ')} UTC${Date.parse(o.due) < now ? ' (overdue)' : ''}` : '');
-  return [`Agreed: ${agreed.map((o) => `"${clip(o.text, 60)}"`).join('; ') || 'nothing yet'}.`,
-    `Open tasks: ${open.map((o) => `${name(o.assignee)}: "${clip(o.text, 60)}"${due(o)}`).join('; ') || 'none'}.`,
-    done.length ? `Done: ${done.map((o) => `"${clip(o.text, 60)}"`).join('; ')}.` : '',
-    waiting.length ? `Waiting for confirmation: ${waiting.length}.` : ''].filter(Boolean).join('\n');
 }
 
 // How long each of an agent's latest answers took, and in which chat: whoever is shown its typical reply time counts only their own.

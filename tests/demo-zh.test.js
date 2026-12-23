@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { request } from 'node:http';
 import { createApp } from '../server.js';
 import { Store } from '../src/store.js';
-import { isZh } from '../src/demo-zh.js';
+import { isZh, threeWay } from '../src/demo.js';
 
 test('a demo opened in Chinese speaks Chinese, its scripted agents too, keeps what people wrote, and stays so after a reset', async (t) => {
   const store = new Store({ replyDelay: 1 }), app = await createApp({ store, demo: true });
@@ -26,7 +26,7 @@ test('a demo opened in Chinese speaks Chinese, its scripted agents too, keeps wh
 
   // Leo's cabin question, handed off, and the three-way step.
   await store.requestUser.run('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' }));
-  await store.demoThreeWay();
+  await threeWay(store);
   const trip = store.state.conversations.find((c) => c.id === 'chat-trip');
   for (let i = 0; i < 200 && !trip.outcomes.some((o) => /公共账/.test(o.text)); i += 1) await new Promise((r) => setTimeout(r, 5));
   assert.ok(trip.outcomes.some((o) => /公共账/.test(o.text)), 'the talk ends with a result in Chinese');

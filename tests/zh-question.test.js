@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { demoNote } from '../src/agents.js';
+import { demoNote } from '../src/demo.js';
 import { Store } from '../src/store.js';
 
 // The scripted notes read a full-width ？ as a question, as the delegate reply does: Chinese chats ask with it.

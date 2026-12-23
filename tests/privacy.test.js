@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { demoNote, shelfText } from '../src/agents.js';
+import { demoNote, shelfText } from '../src/demo.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
 

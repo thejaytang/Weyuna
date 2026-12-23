@@ -98,10 +98,10 @@ The tests start isolated servers. They cover the human API, agent clients over B
 │   ├── styles.css       # Desktop, mobile, light and dark presentation
 │   └── assets/          # Icons and images
 ├── src/
-│   ├── store.js         # Domain rules, validation, seeding and persistence
+│   ├── store.js         # Domain rules, validation and persistence
 │   ├── agents.js        # Agent identities, grants, journal, cursors and reply rules
 │   ├── changes.js       # Whom an event concerns, so only they are sent one
-│   ├── demo-zh.js       # The demo's chats and scripted agents in Chinese
+│   ├── demo.js          # The demo: its people, chats and texts, and what its simulated people and scripted agents do
 │   ├── files.js         # Attachment bytes on disk, and their type read from the first bytes
 │   └── mcp.js           # Remote MCP server and OAuth for connected apps
 ├── tests/               # node --test: server, agents, coordination, MCP, files, chat view, i18n

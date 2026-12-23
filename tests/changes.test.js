@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { agentSend, concludeNegotiation, inviteWithRequest, manageAgent, openDirect } from '../src/agents.js';
+import { threeWay } from '../src/demo.js';
 import { decide, register, token } from '../src/mcp.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
@@ -476,7 +477,7 @@ test('scripted replies, talks and confirmations reach the same people as real on
   await step('a hand-off the scripted agents settle and a simulated person confirms',
     () => as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })), { exactly: ['leo', 'mia'], settle: () => settled('m-trip-pay') });
   // The guide's three-way step: Sora is played by the person at the demo from here on, which her row says to everyone.
-  await step('the three-way step', () => store.demoThreeWay(), { exactly: TRIP, rows: ['sora'] });
+  await step('the three-way step', () => threeWay(store), { exactly: TRIP, rows: ['sora'] });
   const { result: talk } = await step('handed off to three agents', () => as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-chores', agentUid: 'mia/dots' })),
     { exactly: ['leo', 'mia', 'sora'], settle: () => chat('chat-trip').negotiations.at(-1).turns === 2 });
   await step('the third declines and the two conclude', () => as('sora', () => store.updateNegotiation('chat-trip', talk.id, { action: 'decline' })),

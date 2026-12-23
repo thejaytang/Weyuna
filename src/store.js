@@ -6,8 +6,8 @@ import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
 import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
-import { inZh, seedInZh } from './demo-zh.js';
-import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoPartnerTurn, demoSettled, dueOf, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, replyDelays, requestJoin, sentBack, shelfText, takesPart, tierOf, tokenEnded, turnIn, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { seed, simulate } from './demo.js';
+import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, dueOf, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, replyDelays, requestJoin, sentBack, takesPart, tierOf, tokenEnded, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -26,343 +26,6 @@ const LEFT_TALK = 'You declined, left or did not join the talk about this reques
 // owner, and to the person who keeps it away.
 const ASKED_FOR_YOU = 'They asked for you in person, or blocked your agent, so it cannot take this. Answer it yourself.';
 const KEPT_AWAY = 'You asked for the owner of this agent in person, or blocked it, so it takes no talk with yours. Undo that on its profile first.';
-
-function at(hoursAgo, minutesAgo = 0) {
-  return new Date(Date.now() - hoursAgo * HOUR - minutesAgo * MINUTE).toISOString();
-}
-
-function makeSeed() {
-  return {
-    version: 1,
-    currentUserId: 'ava',
-    updatedAt: new Date().toISOString(),
-    users: [
-      {
-        id: 'ava',
-        name: 'Ava Chen',
-        username: 'avachen',
-        bio: 'Designing useful things. Oslo, CET.',
-        avatar: 'AC',
-        color: '#5f76e8',
-        online: true,
-      },
-      {
-        id: 'mia',
-        name: 'Mia Laurent',
-        username: 'mialaurent',
-        bio: 'Product, coffee, and cities.',
-        avatar: 'ML',
-        color: '#e36a8d',
-        online: true,
-      },
-      {
-        id: 'noah',
-        name: 'Noah Williams',
-        username: 'noahw',
-        bio: 'Building quiet software.',
-        avatar: 'NW',
-        color: '#52a77e',
-        online: false,
-      },
-      {
-        id: 'sora',
-        name: 'Sora Kim',
-        username: 'sorakim',
-        bio: 'Research, music, tiny notebooks.',
-        avatar: 'SK',
-        color: '#9b6cc1',
-        online: false,
-      },
-      {
-        id: 'leo',
-        name: 'Leo Martin',
-        username: 'leomartin',
-        bio: 'Always taking the scenic route.',
-        avatar: 'LM',
-        color: '#d88b48',
-        online: true,
-      },
-      {
-        id: 'nina',
-        name: 'Nina Petrov',
-        username: 'ninap',
-        bio: 'Frontend engineer.',
-        avatar: 'NP',
-        color: '#4e93b8',
-        online: false,
-      },
-    ],
-    conversations: [
-      {
-        id: 'chat-mia',
-        type: 'direct',
-        title: 'Mia Laurent',
-        memberIds: ['ava', 'mia'],
-        pinned: true,
-        muted: false,
-        archived: false,
-        unread: 2,
-      },
-      {
-        id: 'chat-studio',
-        type: 'group',
-        title: 'Product Studio',
-        description: 'Weekly product critique, notes, and release coordination.',
-        memberIds: ['ava', 'mia', 'noah', 'nina', 'leo'],
-        avatar: 'PS',
-        color: '#7665d8',
-        pinned: true,
-        muted: false,
-        archived: false,
-        unread: 4,
-        // Leo's question mentions Mia and is new to her.
-        preferences: { mia: { pinned: false, muted: false, archived: false, unread: 1, mentions: 1 } },
-      },
-      {
-        id: 'channel-design',
-        type: 'channel',
-        title: 'Design Dispatch',
-        description: 'Curated notes on product craft and interface design.',
-        memberIds: ['ava', 'mia', 'sora', 'nina'],
-        avatar: 'DD',
-        color: '#e1a74b',
-        pinned: false,
-        muted: false,
-        archived: false,
-        unread: 1,
-        subscribers: 2840,
-      },
-      {
-        id: 'chat-noah',
-        type: 'direct',
-        title: 'Noah Williams',
-        memberIds: ['ava', 'noah'],
-        pinned: false,
-        muted: false,
-        archived: false,
-        unread: 0,
-      },
-      {
-        id: 'chat-trip',
-        type: 'group',
-        title: 'Alpine Weekend',
-        description: 'Train times, cabins, and the all-important packing list.',
-        memberIds: ['ava', 'leo', 'sora', 'mia'],
-        avatar: 'AW',
-        color: '#439b8b',
-        pinned: false,
-        muted: true,
-        archived: false,
-        unread: 0,
-      },
-      {
-        id: 'chat-sora',
-        type: 'direct',
-        title: 'Sora Kim',
-        memberIds: ['ava', 'sora'],
-        pinned: false,
-        muted: false,
-        archived: false,
-        unread: 0,
-      },
-      {
-        id: 'channel-updates',
-        type: 'channel',
-        title: 'Weyuna Updates',
-        description: 'A simulated product update channel.',
-        memberIds: ['ava', 'noah', 'nina'],
-        avatar: 'WU',
-        color: '#4e7fd5',
-        pinned: false,
-        muted: true,
-        archived: false,
-        unread: 0,
-        subscribers: 12400,
-      },
-    ],
-    messages: [
-      {
-        id: 'm-mia-1',
-        conversationId: 'chat-mia',
-        senderId: 'mia',
-        text: 'Morning! I finished the new onboarding flow.',
-        createdAt: at(1, 28),
-      },
-      {
-        id: 'm-mia-2',
-        conversationId: 'chat-mia',
-        senderId: 'mia',
-        text: 'It now has a much calmer first screen. Sending you a preview.',
-        createdAt: at(1, 27),
-        attachments: [
-          {
-            id: 'a-preview',
-            name: 'onboarding-preview.svg',
-            type: 'image/svg+xml',
-            size: 2460,
-            url: '/assets/onboarding-preview.svg',
-          },
-        ],
-      },
-      {
-        id: 'm-mia-3',
-        conversationId: 'chat-mia',
-        senderId: 'ava',
-        text: 'Love this direction. The hierarchy feels clearer already.',
-        createdAt: at(1, 16),
-        reactions: [{ emoji: '👏', userIds: ['mia'] }],
-      },
-      {
-        id: 'm-mia-4',
-        conversationId: 'chat-mia',
-        senderId: 'mia',
-        text: 'Want to review the final interaction at 14:30?',
-        createdAt: at(0, 19),
-      },
-      {
-        id: 'm-mia-5',
-        conversationId: 'chat-mia',
-        senderId: 'mia',
-        text: 'I added notes directly to the prototype as well.',
-        createdAt: at(0, 17),
-      },
-      {
-        id: 'm-studio-1',
-        conversationId: 'chat-studio',
-        senderId: 'noah',
-        text: 'Ship room is open. Drop your release blockers here.',
-        createdAt: at(3, 42),
-      },
-      {
-        id: 'm-studio-2',
-        conversationId: 'chat-studio',
-        senderId: 'nina',
-        text: 'The responsive shell is merged. Keyboard navigation needs one more pass.',
-        createdAt: at(3, 14),
-        reactions: [{ emoji: '🚀', userIds: ['ava', 'leo'] }],
-      },
-      {
-        id: 'm-studio-3',
-        conversationId: 'chat-studio',
-        senderId: 'ava',
-        text: 'I can take the navigation pass after lunch.',
-        createdAt: at(2, 55),
-        savedBy: ['ava'],
-      },
-      {
-        id: 'm-studio-4',
-        conversationId: 'chat-studio',
-        senderId: 'leo',
-        text: 'Preview build is live. The compact mode is especially nice.',
-        createdAt: at(0, 38),
-        replyToId: 'm-studio-2',
-      },
-      // Nina has no agent, as most people: handed to dots, it asks Nina itself.
-      {
-        id: 'm-studio-nina',
-        conversationId: 'chat-studio',
-        senderId: 'nina',
-        text: 'Mia, the keyboard test needs a second pair of eyes. When could you look at it with me?',
-        mentions: ['mia'],
-        createdAt: at(0, 34),
-      },
-      // Leo asks Mia himself, and he has an agent to speak for him, so Mia can hand this to dots: the demo's person-to-person request.
-      {
-        id: 'm-studio-ask',
-        conversationId: 'chat-studio',
-        senderId: 'leo',
-        text: 'Mia, can we go over the release notes together before we ship? When suits you?',
-        mentions: ['mia'],
-        createdAt: at(0, 30),
-      },
-      {
-        id: 'm-design-1',
-        conversationId: 'channel-design',
-        senderId: 'sora',
-        text: 'THE QUIET INTERFACE',
-        createdAt: at(5),
-      },
-      {
-        id: 'm-design-2',
-        conversationId: 'channel-design',
-        senderId: 'sora',
-        text: 'Good interfaces do not compete with the work. They keep the next step obvious, preserve context, and get out of the way.',
-        createdAt: at(5),
-        reactions: [
-          { emoji: '❤', userIds: ['ava', 'mia', 'nina'] },
-          { emoji: '🔥', userIds: ['leo'] },
-        ],
-        savedBy: ['ava'],
-      },
-      {
-        id: 'm-noah-1',
-        conversationId: 'chat-noah',
-        senderId: 'noah',
-        text: 'I pushed a small performance fix. The timeline loads much faster now.',
-        createdAt: at(24),
-      },
-      {
-        id: 'm-noah-2',
-        conversationId: 'chat-noah',
-        senderId: 'ava',
-        text: 'Excellent. I will test it against the large account fixture.',
-        createdAt: at(23),
-      },
-      {
-        id: 'm-trip-1',
-        conversationId: 'chat-trip',
-        senderId: 'leo',
-        text: 'Cabin is booked! Train leaves Central at 08:42.',
-        createdAt: at(28),
-        reactions: [{ emoji: '🎉', userIds: ['ava', 'sora', 'mia'] }],
-      },
-      {
-        id: 'm-trip-2',
-        conversationId: 'chat-trip',
-        senderId: 'sora',
-        text: 'I can bring a thermos and the folding map.',
-        createdAt: at(27),
-      },
-      {
-        id: 'm-sora-1',
-        conversationId: 'chat-sora',
-        senderId: 'sora',
-        text: 'Sending you the interview synthesis when I get back.',
-        createdAt: at(49),
-      },
-      {
-        id: 'm-sora-2',
-        conversationId: 'chat-sora',
-        senderId: 'ava',
-        text: 'Perfect, no rush. Thank you!',
-        createdAt: at(48),
-      },
-      {
-        id: 'm-updates-1',
-        conversationId: 'channel-updates',
-        senderId: 'noah',
-        text: 'Weyuna 0.1 ships with conversations, search, groups, channels, reactions, attachments, settings, and calls.',
-        createdAt: at(72),
-      },
-    ],
-    settings: {
-      theme: 'light',
-      sound: true,
-      demoReplies: true,
-    },
-    calls: [
-      {
-        id: 'call-1',
-        conversationId: 'chat-noah',
-        type: 'voice',
-        startedAt: at(30),
-        connectedAt: at(30),
-        endedAt: at(30, -8),
-        status: 'ended',
-      },
-    ],
-  };
-}
 
 function clone(value) {
   return structuredClone(value);
@@ -395,7 +58,7 @@ const storedIds = (state) => new Set(state.messages.flatMap((m) => (m.attachment
 const inLine = (v) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Zl}\p{Zp}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, ' ') : v);
 
 // What stands in an avatar: the first letter of the first two words, or the first two of a single one. Whole characters: half an emoji is none.
-const initials = (name) => {
+export const initials = (name) => {
   const letters = (word) => Array.from(new Intl.Segmenter().segment(word), (v) => v.segment), [one, two] = name.trim().split(/\s+/);
   return (two ? letters(one)[0] + letters(two)[0] : letters(one).slice(0, 2).join('')).toUpperCase();
 };
@@ -444,11 +107,9 @@ export class Store {
     this.deciding = new Set();
     this.demoReplies = demoReplies;
     this.replyDelay = replyDelay;
-    this.state = makeSeed();
-    upgrade(this.state, true);
-    seedReads(this.state);
+    this.state = this.fresh();
     this.humanAccounts = new Set(['ava', 'mia']);
-    // Demo only: seeded people a demo step brought in to be played by the person running the demo (see demoThreeWay).
+    // Demo only: seeded people a demo step brought in to be played by the person running the demo (threeWay in src/demo.js).
     this.demoGuests = new Set();
     this.requestUser = new AsyncLocalStorage();
     this.connections = new Map();
@@ -457,8 +118,7 @@ export class Store {
     this.ringMs = 30_000; // how long a call nobody answers rings
     this.lastAgentSeen = new Map();
     this.listeners = new Set();
-    this.answering = new Set(); // demo only: talks in which a scripted agent is about to take its turn
-    if (demoReplies) this.subscribe(() => this.demoPartner());
+    simulate(this);
     // How many events have reached everyone, and each person alone, since this server started (see emit).
     this.reached = { all: 0, own: new Map() };
     this.writeQueue = Promise.resolve();
@@ -538,26 +198,22 @@ export class Store {
     await this.persist();
   }
 
+  fresh() {
+    const state = seed();
+    upgrade(state);
+    seedReads(state);
+    return state;
+  }
+
   // Demo mode only: back to the seed, so a walk-through can start over. Agent tokens and assistant grants go too.
   async reset() {
-    this.state = makeSeed();
-    upgrade(this.state, true);
-    seedReads(this.state);
+    this.state = this.fresh();
     this.oauthCodes?.clear();
     this.lastAgentSeen.clear();
     for (const uid of this.demoGuests) this.humanAccounts.delete(uid);
     this.demoGuests.clear();
     this.pending.clear();
     await this.files.clear();
-    await this.persist();
-    this.emit('demo.reset');
-  }
-
-  // Demo mode only: whoever opens it in Chinese finds it in Chinese. shortcut: one way; reset it from an English window to go back.
-  async demoInZh() {
-    if (!seedInZh(this.state)) return;
-    for (const { id } of this.state.users) this.preferences(id).language = 'zh-CN';
-    for (const c of this.state.conversations) if (c.avatar) c.avatar = initials(c.title);
     await this.persist();
     this.emit('demo.reset');
   }
@@ -960,7 +616,7 @@ export class Store {
       delete a.bytes;
     }
 
-    const message = await this.commitWritten('message.created', conversation, () => {
+    return this.commitWritten('message.created', conversation, () => {
       for (const id of conversation.memberIds) {
         if (id !== this.viewer) this.bump(conversation, id, mentions.includes(id));
       }
@@ -968,66 +624,6 @@ export class Store {
       this.markRead(conversation, this.viewer, (conversation.lastSeq || 0) + 1); // the number recordChange gives this message right after
       return this.post({ conversationId, senderId: this.viewer, mentions, text, attachments: cleanAttachments, replyToId: input.replyToId || null, clientMessageId });
     });
-
-    if (this.demoReplies && this.preferences().demoReplies && conversation.openAgents?.length) {
-      for (const a of this.state.agents.filter((v) => v.demo && accessible(conversation, v))) {
-        const reason = message.delivery?.[a.uid];
-        if (reason !== 'mentioned' && !(reason === 'delegation_candidate' && /[?？]/.test(message.text))) continue;
-        const timer = setTimeout(() => {
-          if (!a.demo || a.revoked) return;
-          // What it asked about a request handed to it has an answer: it proposes that, for the people to confirm.
-          const handed = reason === 'mentioned' && message.text && this.handOffsOf(a, conversation).findLast((m) => m.assist.with === message.senderId);
-          if (handed) {
-            return void this.proposeOutcome(conversation.id, demoSettled(this.state, handed, message), a)
-              .catch((e) => { if (![403, 409, 429].includes(e.status)) console.error('Demo agent:', e); });
-          }
-          // The byline already names the agent; who else could read the message is not chat content. It writes in its owner's language.
-          const owner = actor(this.state, a.ownerUid).displayName, zh = this.setting(a.ownerUid, 'language') === 'zh-CN';
-          agentSend(this, a, conversation, { text: reason === 'mentioned' && /\b(done|agreed|status|tasks?)\b/i.test(message.text)
-            ? shelfText(this.state, conversation)
-            : reason === 'mentioned'
-            ? (zh ? '收到。你提到了我，所以我读了这条消息。' : 'Got it. I read this because you mentioned me.')
-            : zh ? `${owner} 现在不方便回复，我先接下你的问题。` : `${owner} cannot answer right now; I picked up your question.`,
-          clientMessageId: `demo:${message.id}`, replyToId: message.id }).catch((e) => {
-            if (e.status !== 403 && e.status !== 404) console.error('Demo agent:', e);
-          });
-        }, this.replyDelay);
-        timer.unref();
-      }
-    } else if (this.demoReplies && this.preferences().demoReplies && !mentions.length) {
-      this.scheduleDemoReply(conversation, message);
-    }
-    return message;
-  }
-
-  scheduleDemoReply(conversation, previousMessage) {
-    if (!['direct', 'group'].includes(conversation.type)) return;
-    const otherId = conversation.memberIds.find((id) => id !== this.viewer && !this.humanAccounts.has(id));
-    if (!otherId) return;
-    const timer = setTimeout(async () => {
-      const candidate = this.state.conversations.find((item) => item.id === conversation.id);
-      if (!candidate) return;
-      const outgoing = this.state.messages.find((item) => item.id === previousMessage.id);
-      if (outgoing) (candidate.reads ||= {})[otherId] = outgoing.seq;
-
-      const replies = [
-        'Got it. I will take a closer look.',
-        'That works for me. Thanks for the update!',
-        'Nice. Let us keep the next step small and clear.',
-        'I am on it. I will send you a note shortly.',
-      ];
-      const response = replies[previousMessage.text.length % replies.length];
-      try {
-        await this.commit('message.created', () => {
-          this.bump(candidate);
-          candidate.reads[otherId] = (candidate.lastSeq || 0) + 1;
-          return this.post({ conversationId: conversation.id, senderId: otherId, text: this.setting(otherId, 'language') === 'zh-CN' ? inZh(response) : response });
-        });
-      } catch (error) {
-        console.error('Could not persist simulated reply:', error);
-      }
-    }, this.replyDelay);
-    timer.unref();
   }
 
   async editMessage(messageId, textInput, mentions) {
@@ -1542,15 +1138,13 @@ export class Store {
       if (policy === 'now') approvedBy.push(uid);
       else n.approveAt[uid] = new Date(now + 10 * MINUTE).toISOString();
     }
-    const result = await this.commit('negotiation.changed', () => {
+    return this.commit('negotiation.changed', () => {
       (c.negotiations ||= []).push(n);
       this.openIfApproved(n);
       // An owner who answers each request by hand has a decision waiting, so the chat turns unread for them, as for a result to confirm.
       for (const uid of owners) if (!approvedBy.includes(uid) && !n.approveAt[uid]) this.bump(c, uid);
       return { ...n, conversationId: c.id };
     });
-    this.demoTalk(c, n);
-    return result;
   }
 
   // Whether the agents of two people have been in a talk together that ran, in any chat, with both of them having joined it.
@@ -1576,90 +1170,6 @@ export class Store {
     return { ...n, conversationId: c.id };
   }
 
-  // Demo only: once a talk opens, the scripted agents take turns, including those whose owners have not joined yet.
-  demoTalk(c, n) {
-    if (!this.demoReplies || this.setting(n.startedBy, 'demoReplies') === false) return;
-    const agents = n.parties.map((uid) => this.state.agents.find((a) => a.uid === uid));
-    const i = agents.findIndex((a) => a?.ownerUid === n.startedBy), mine = agents[i];
-    // The others answer in the order the card's turns go round: the parties after mine, then those before.
-    if (n.status === 'open' && mine && agents.every((a) => a?.demo)) this.playNegotiation(c, n.id, mine, ...agents.slice(i + 1), ...agents.slice(0, i));
-  }
-
-  // Demo only: scripted agents take turns a few seconds apart, then conclude, so the hand-off can be tried end to end.
-  // An agent whose owner has not joined yet speaks once they do, and the talk waits for that before it concludes; a decline
-  // takes the agent out of the parties, and its turn with it.
-  playNegotiation(c, nid, mine, ...others) {
-    const n = negotiationOf(c, nid), script = demoNegotiation(this.state, c, n, mine, others), all = [mine, ...others];
-    const left = script.turns.map(([who, text], i) => ({ who, text, i }));
-    const step = () => setTimeout(async () => {
-      if (n.status !== 'open' || all.some((a) => a.revoked || !a.demo)) return;
-      try {
-        const ready = joined(this.state, n), next = left.find((v) => ready.includes(v.who.uid));
-        if (next) {
-          left.splice(left.indexOf(next), 1);
-          await agentSend(this, next.who, c, { negotiationId: n.id, text: next.text, clientMessageId: `demo:${n.id}:${next.i}` });
-        } else if (!left.some((v) => n.parties.includes(v.who.uid))) {
-          return void await concludeNegotiation(this, mine, c.id, n.id, { summary: script.summary(new Set(ownersOf(this.state, ready))), kind: script.kind });
-        }
-        step();
-      } catch (e) { if (e.status !== 409) console.error('Demo negotiation:', e); }
-    }, this.replyDelay * 2).unref();
-    step();
-  }
-
-  // Demo only: a talk with an agent that a real app acts as, tried from either side. The scripted agent answers each turn that
-  // comes to it, and ends the talk its own owner asked for. It looks after every change, so a turn that was held first counts too.
-  demoPartner() {
-    const s = this.state, scripted = (uid) => s.agents.find((a) => a.uid === uid && a.demo && !a.revoked);
-    for (const c of s.conversations) for (const n of c.negotiations || []) {
-      const a = n.status === 'open' && n.parties.some(scripted) && !n.parties.every(scripted) && scripted(turnIn(s, n));
-      if (!a || this.answering.has(n.id) || ownersOf(s, n.parties).some((uid) => this.setting(uid, 'demoReplies') === false)) continue;
-      this.answering.add(n.id);
-      setTimeout(async () => {
-        this.answering.delete(n.id);
-        if (turnIn(s, n) !== a.uid || !scripted(a.uid)) return;
-        const { text, conclude } = demoPartnerTurn(s, c, n, a);
-        await (conclude ? concludeNegotiation(this, a, c.id, n.id, conclude) : agentSend(this, a, c, { negotiationId: n.id, text, clientMessageId: `demo:${n.id}:${n.turns}` }))
-          .catch((e) => { if (e.status !== 409) console.error('Demo negotiation:', e); });
-      }, this.replyDelay * 2).unref();
-    }
-  }
-
-  // Demo only: the guide's three-way step. Leo's agent asks Mia and Sora who brings what, and Sora gets an agent if she has none.
-  // From here on the person running the demo plays Sora too: nothing simulated approves, confirms or replies for her, so her card
-  // waits for her Join or Decline, and Settings > Demo can switch to her. shortcut: one scene; reset the demo to play it again.
-  async demoThreeWay() {
-    const s = this.state, c = s.conversations.find((v) => v.id === 'chat-trip' && v.memberIds.includes('sora'));
-    if (!c) throw new HttpError(404, 'Reset the demo to try this again');
-    this.demoGuests.add('sora');
-    this.humanAccounts.add('sora');
-    // Her row no longer says she is simulated.
-    this.announce('sora');
-    if (s.messages.some((m) => m.id === 'm-trip-chores')) return;
-    await this.commit('message.created', (st) => {
-      if (!this.talkAgentOf('sora')) st.agents.push({ uid: 'sora/kit', ownerUid: 'sora', name: 'kit', demo: true, revoked: false });
-      const mentions = ['mia', 'sora'];
-      for (const uid of c.memberIds) if (uid !== 'leo') this.bump(c, uid, mentions.includes(uid));
-      const text = 'Leo asked me to share out the cabin chores: who brings the food, the drinks and the firewood?';
-      return this.post({ id: 'm-trip-chores', conversationId: c.id, senderId: 'leo/muse', mentions, text: this.setting('leo', 'language') === 'zh-CN' ? inZh(text) : text });
-    });
-  }
-
-  // Demo only: simulated people confirm what they are asked to a moment later, so a loop closes without a second person.
-  // shortcut: instant consent from simulated people; real people decide in their own time.
-  scheduleDemoConfirm(c, oid) {
-    const o = c.outcomes.find((v) => v.id === oid);
-    if (!this.demoReplies || this.setting(ownerOf(this.state, o.proposedBy), 'demoReplies') === false) return;
-    setTimeout(() => {
-      const waiting = o.required.filter((uid) => !this.humanAccounts.has(uid) && !o.confirmedBy.includes(uid));
-      if (o.status !== 'proposed' || !waiting.length) return;
-      this.commit('outcome.changed', () => {
-        this.confirm(c, o, waiting);
-        return { ...o, conversationId: c.id };
-      }).catch((e) => console.error('Demo confirm:', e));
-    }, this.replyDelay * 2).unref();
-  }
-
   // A talk that ends with nothing settled, at its deadline or when the agent whose owner asked for it gives up (see
   // concludeNegotiation): it is back with that owner, told by their agent. Whoever declined their own agent's request is out of it.
   endUnsettled(change, c, n, status, note, now = Date.now()) {
@@ -1675,17 +1185,13 @@ export class Store {
   // A negotiation not settled by its deadline goes back to the people, with a note to whoever handed it off.
   // All that is due is one save and one event: after a pause or a restart that can be every talk there is.
   async expireNegotiations(now = Date.now()) {
-    const started = [];
     // The request it quotes offers Answer myself and Hand off again, so the note only says what happened, in the owner's language.
     const unsettled = (owner) => (this.setting(owner, 'language') === 'zh-CN' ? '这件事没有按时谈妥，现在交还给你。' : 'This was not settled in time, so it is back with you.');
     await this.commitAll((change) => {
       for (const c of this.state.conversations) {
         for (const n of c.negotiations || []) {
           const due = LIVE.includes(n.status) ? Object.keys(n.approveAt || {}).filter((uid) => Date.parse(n.approveAt[uid]) <= now) : [];
-          if (due.length) {
-            if (n.status === 'pending') started.push([c, n]);
-            change('negotiation.changed', () => this.approve(c, n, due));
-          }
+          if (due.length) change('negotiation.changed', () => this.approve(c, n, due));
           if (!LIVE.includes(n.status) || !n.deadline || Date.parse(n.deadline) > now) continue;
           this.endUnsettled(change, c, n, 'expired', { senderId: n.parties.find((uid) => ownerOf(this.state, uid) === n.startedBy), expired: n.id, text: unsettled(n.startedBy) }, now);
         }
@@ -1698,7 +1204,6 @@ export class Store {
           text: unsettled(m.privateTo), createdAt: new Date(now).toISOString() }));
       }
     });
-    for (const [c, n] of started) this.demoTalk(c, n);
   }
 
   async updateNegotiation(id, nid, input) {
@@ -1714,11 +1219,7 @@ export class Store {
     if (['approve', 'decline'].includes(input.action) && (!LIVE.includes(n.status) || inTalk)) {
       throw new HttpError(409, 'Nothing to approve');
     }
-    if (input.action === 'approve') {
-      const was = n.status, result = await this.commit('negotiation.changed', () => this.approve(c, n, [this.viewer]));
-      if (was === 'pending') this.demoTalk(c, n);
-      return result;
-    }
+    if (input.action === 'approve') return this.commit('negotiation.changed', () => this.approve(c, n, [this.viewer]));
     return this.commit('negotiation.changed', () => {
       this.stepOut(c, n, this.viewer, input.action);
       return { ...n, conversationId: c.id };
@@ -1810,42 +1311,12 @@ export class Store {
     return this.askAgent(c, this.viewer, a, assist, text);
   }
 
-  // An owner-only request to one of the owner's agents; a demo agent answers with an owner-only note.
-  async askAgent(c, owner, a, assist, text, also) {
-    const request = await this.commit('message.created', () => {
+  // An owner-only request to one of the owner's agents.
+  askAgent(c, owner, a, assist, text, also) {
+    return this.commit('message.created', () => {
       also?.();
       return this.post({ conversationId: c.id, senderId: owner, privateTo: owner, assist: { ...assist, agentUid: a.uid }, text });
     });
-    if (a.demo && this.demoReplies && this.setting(owner, 'demoReplies') !== false) {
-      setTimeout(() => {
-        const live = this.state.messages.find((m) => m.id === request.id);
-        if (!live || live.deleted || live.assist.ended || !a.demo || a.revoked) return;
-        const note = demoNote(this.state, c, live);
-        if (!note) return;
-        // A note answers the request; what it asks about a request handed to it goes under that request (409: it already asked).
-        agentSend(this, a, c, { replyToId: request.id, ...note, clientMessageId: `demo:${request.id}` })
-          .then(({ message }) => { if (assist.kind === 'settle') this.demoAnswer(c, a, live, message.id); })
-          .catch((e) => { if (![403, 404, 409].includes(e.status)) console.error('Demo assist:', e); });
-      }, this.replyDelay).unref();
-    }
-    return request;
-  }
-
-  // Demo only: whoever asked is simulated too, so they answer what the scripted agent asked them, and it proposes what they said.
-  demoAnswer(c, a, request, questionId) {
-    const { with: person } = request.assist, over = () => request.assist.ended || request.deleted || this.humanAccounts.has(person);
-    setTimeout(async () => {
-      if (over()) return;
-      try {
-        const answer = await this.commit('message.created', () => {
-          this.bump(c, request.privateTo);
-          return this.post({ conversationId: c.id, senderId: person, text: 'Tomorrow at three works for me.', replyToId: questionId });
-        });
-        setTimeout(() => {
-          if (!over() && a.demo && !a.revoked) this.proposeOutcome(c.id, demoSettled(this.state, request, answer), a).catch((e) => { if (![403, 409, 429].includes(e.status)) console.error('Demo agent:', e); });
-        }, this.replyDelay).unref();
-      } catch (error) { console.error('Could not persist simulated reply:', error); }
-    }, this.replyDelay * 2).unref();
   }
 
   // Outcomes: decisions, plans and tasks that become agreed when every required person confirms.
@@ -1915,7 +1386,6 @@ export class Store {
       });
       if (handed) change('message.updated', () => this.endHandOff(handed, 'proposed', { outcomeId: made.id }));
     });
-    this.scheduleDemoConfirm(c, made.id);
     return clone(made);
   }
 

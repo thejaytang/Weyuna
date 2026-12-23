@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { request } from 'node:http';
-import { demoNote, replyDelays, shelfText, tierOf, typicalReply, upgrade } from '../src/agents.js';
+import { replyDelays, tierOf, typicalReply, upgrade } from '../src/agents.js';
+import { demoNote, shelfText } from '../src/demo.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
 

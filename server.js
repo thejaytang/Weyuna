@@ -7,6 +7,7 @@ import { Readable, pipeline } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
 import { Store, HttpError } from './src/store.js';
+import { speakChinese, threeWay } from './src/demo.js';
 import { INLINE, MAX_FILE } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
 import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
@@ -504,7 +505,7 @@ export async function createApp(options = {}) {
     if (['en', 'zh-CN'].includes(lang) && (store.setting(uid, 'language') ?? 'en') !== lang) {
       await store.requestUser.run(uid, () => store.updateSettings({ language: lang }));
     }
-    if (lang === 'zh-CN') await store.demoInZh();
+    if (lang === 'zh-CN') await speakChinese(store);
     signIn(uid);
     response.writeHead(302, { location: '/', 'cache-control': 'no-store' }).end();
   };
@@ -547,11 +548,11 @@ export async function createApp(options = {}) {
       response.setHeader('Set-Cookie', `${cookieName}=; ${cookieFlags}; Max-Age=0`);
     }],
     ['GET', '/api/metrics', 200, 0, here(() => store.metrics())],
-    ['POST', '/api/demo/three-way', 200, 0, here(() => store.demoThreeWay())],
+    ['POST', '/api/demo/three-way', 200, 0, here(() => threeWay(store))],
     ['POST', '/api/demo/reset', 200, 0, here(async ({ session }) => {
       const guests = [...store.demoGuests], zh = store.setting(session.uid, 'language') === 'zh-CN';
       await store.reset();
-      if (zh) await store.demoInZh();
+      if (zh) await speakChinese(store);
       // Whoever a demo step brought in is simulated again, so their sign-in ends and the sign-in screen offers the demo's people.
       for (const [id, s] of sessions) if (guests.includes(s.uid)) endSession(id);
     })],
