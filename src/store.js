@@ -1083,6 +1083,8 @@ export class Store {
     }
     change('message.created', () => this.request(c, a, { kind: 'goal', ...(source && { targetId: source }), replaces: o.id, deadline,
       ...(n ? { negotiationId: n.id } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) }) }, text, goal?.id));
+    // What an agent had held for its owner before the result would have the talk wait for that person.
+    for (const m of n ? s.messages.filter((v) => v.negotiationId === n.id && v.held && !v.deleted) : []) change('message.deleted', () => this.dropHeld(m, 'discarded'));
     if (n) change('negotiation.changed', () => {
       for (const key of ['endedAt', 'concludedBy', 'outcomeId']) delete n[key];
       const agents = s.agents.filter((v) => n.parties.includes(v.uid) && o.required.includes(v.ownerUid));
@@ -1357,13 +1359,16 @@ export class Store {
         return this.post({ conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId, mentions: held.mentions,
           ...(n ? { negotiationId: n.id } : {}), releasedBy: this.viewer });
       });
-      await this.commit('message.deleted', () => {
-        Object.assign(held, { text: '', deleted: true, deletedAt: new Date().toISOString(), held: { ...held.held, decision: send ? 'sent' : 'discarded' } });
-        return { id: held.id };
-      });
+      await this.commit('message.deleted', () => this.dropHeld(held, send ? 'sent' : 'discarded'));
     } finally {
       this.deciding.delete(held.id);
     }
+  }
+
+  // Inside a commit: nothing waits for its owner here any more.
+  dropHeld(held, decision) {
+    Object.assign(held, { text: '', deleted: true, deletedAt: new Date().toISOString(), held: { ...held.held, decision } });
+    return { id: held.id };
   }
 
   // A goal: I wake one of my agents and say what it should get done, about a message here or none. Only that agent and I read it.
