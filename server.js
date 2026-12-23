@@ -273,7 +273,7 @@ async function answer(rows, path, given, afterBody) {
     const body = limit ? await readJson(request, limit) : null;
     if (limit) afterBody?.();
     const result = await work({ ...given, ...parts, body });
-    if (given.a) gave(given.store, given.a, result);
+    if (given.a && status) gave(given.store, given.a, result); // a row that answers by itself says so itself
     if (status === 204) response.writeHead(204, { 'cache-control': 'no-store' }).end();
     else if (status) sendJson(response, typeof status === 'function' ? status(result) : status, result ?? { ok: true });
     return true;
@@ -325,7 +325,7 @@ const WAY_POLICY = `default-src 'none'; style-src 'sha256-${createHash('sha256')
 function sendWay(request, response, { agent, owner, to }, error) {
   const language = /^zh/i.test(request.headers['accept-language'] ?? '') ? 'zh-CN' : 'en', safe = (v) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   setLanguage(language); // nothing waits between here and the last t() below, so no other request changes it on the way
-  const line = safe(error ? t(error.message) : `${agent} → ${t("{name}'s Weyuna", { name: owner })}`);
+  const line = safe(error ? t(error.message, error) : `${agent} → ${t("{name}'s Weyuna", { name: owner })}`);
   sendPage(response, error?.status ?? 200, WAY_POLICY, `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 ${to ? `<meta http-equiv="refresh" content="1;url=${safe(to)}">` : ''}<title>${line}</title><style>${WAY_STYLE}</style></head>
 <body><h1>${line}</h1>${to ? `<p><a href="${safe(to)}">${t('Continue')}</a></p>` : ''}</body></html>`);
