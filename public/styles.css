@@ -233,6 +233,8 @@ button:disabled {
   border: 0;
   background: none;
 }
+/* The icon itself sits in the button's grid: inside a line of text it stood three pixels above the middle. */
+[data-icon] { display: contents; }
 .brand-mark { width: 40px; height: 40px; margin-bottom: 20px; }
 
 .rail-nav,
@@ -1723,6 +1725,7 @@ button:disabled {
   .chat-pane {
     width: 100%;
     height: calc(100dvh - 58px);
+    border-right: 0;
   }
 
   .conversation-header {
