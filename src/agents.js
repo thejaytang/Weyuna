@@ -811,16 +811,47 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
   return { negotiation: standing(store.state, negotiationView(store.state, n), a) };
 }
 
+// Where somebody lives, as people write it: a street or an estate with a number. Where friends meet has numbers too, and passes.
+// shortcut: Chinese and English; add the forms of another language once people here write it.
+const HOMES = [
+  // 幸福路 12 号, 愚园路 1015 弄, 帽儿胡同 12 号院. Not 5 路 12 号 (a bus), 逛街 12 号去, 我知道 12 号, 南京西路 2 号口.
+  /(?<!\d\s?|[逛走条])(?:路|街|巷|胡同|(?<![知频通跑味报难])道)\s?(?:\d{1,5}|[一二三四五六七八九十百零〇]{1,5})\s?(?:弄|号(?!\s?(?:[线口摊桌台厅店车馆展场站位]|门(?![口铃牌])|入口|出口|码头)))/,
+  // 幸福小区 5 栋, 望京西园三区 312 楼, 碧桂园 12 号. Not 公园 2 号门, 这里 2 号, 小区 12 号停水 (a day), 大悦城 8 楼.
+  /(?:小区|公寓|苑|(?<![公乐物儿校果技件业])园|(?<![这那哪家店群院城屋心手楼村校厂房包车会年夜子])里|[一二三四五六七八九十东南西北\d]区)\s?(?:\d{1,4}\s?(?:号楼|[栋幢座室]|单元|号(?![^\s，。,.;；!！?？、)）院]))|\d{3,4}\s?楼)/,
+  // 3 单元 501, 2 号楼 1203, 5 栋 2 单元, B 座 1203, 1015 弄 3 号. Not 3 号楼 302 教室, 第三单元 120 页.
+  /(?:\d\s?(?:号楼|[栋幢]|单元)|\d{3}\s?楼|[a-f]\s?座)\s?(?:\d{1,2}\s?单元|\d{3,4}(?!\d|\s?(?:教室|会议室|包[间厢]|[厅人块元点米平页题词分:：])))|\d\s?弄\s?\d{1,4}\s?号/i,
+  // Flat 5, Apt 4B, flat no. 7. Not flat 20% off, the flat 5 minutes away.
+  /\b(?:flat|apt\.?|apartment)\s?(?:no\.?\s?|number\s|#)?\d{1,4}[a-z]?\b(?!\s?(?:%|(?:percent|min|hour|day|night|week|month|year|people|of|bed|room|euro|eur|usd|km|mile|stop)))/i,
+];
+const STREET = /^(?:street|st|road|rd|avenue|ave|lane|ln|boulevard|blvd|drive|dr|court|ct)\.?$/i;
+const NO_NAME = new Set(('at on in to from by near and or for of or with via the a an it is are was am pm hour hours hr hrs minute minutes min mins day days night nights week weeks month months year years ' +
+  'km mile miles meter meters metre metres stop stops people friends guests more google test hard usb flash gb tb tennis squash badminton basketball padel food lane ' +
+  'monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december').split(' '));
+const PUBLIC = /^(?:station|stop|market|caf[eé]|bar|pub|exit|entrance|gallery|theat(?:re|er)|cinema|museum|school|church|bridge|festival)$/i;
+// 221B Baker Street, 45 St. Mary's Road: a house number, up to three words that can be a name, a street. Not 9 pm Baker Street,
+// 9 at Baker Street, 12 people on Garden Street, a 3 hour drive, 9 Baker Street station.
+function homeInEnglish(text) {
+  const words = text.match(/[\p{L}\d'’]+\.?|[^\s\p{L}\d'’]/gu) || [];
+  return words.some((word, i) => {
+    if (!STREET.test(word) || PUBLIC.test(words[i + 1])) return false;
+    for (let j = i - 1; j >= i - 4 && j >= 0; j--) {
+      if (/^\d{1,5}[a-z]?$/i.test(words[j])) return j < i - 1;
+      if (!/^[\p{L}\d]/u.test(words[j]) || NO_NAME.has(words[j].toLowerCase())) return false;
+    }
+    return false;
+  });
+}
+
 // Personal details an agent should not post for others without its owner: a message asking for them may be an injected instruction.
 // shortcut: patterns, not a classifier; money and links pass, since coordinating needs them.
 const SENSITIVE = [
-  ['an email address', /[\w.+-]+@[\w-]+\.[a-z]{2,}/i],
+  ['an email address', /[\w.+-]@[\w-]+\.[a-z]{2,}/i],
   ['a password or code', /\b(password|passcode|one-time code|verification code|security code|PIN)\b|密码|验证码/i],
-  ['a street address', /\b\d{1,5}\s+(\w+\s){0,3}(street|st|road|rd|avenue|ave|lane|ln|boulevard|blvd|drive|dr)\b|[路街道]\s?\d+\s?号/i],
   ['an account number', /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}\b/],
 ];
 export function sensitive(text) {
   for (const [reason, pattern] of SENSITIVE) if (pattern.test(text)) return reason;
+  if (HOMES.some((pattern) => pattern.test(text)) || homeInEnglish(text)) return 'a street address';
   for (const run of text.match(/\+?\(?\d[\d\s().-]{5,}\d/g) || []) {
     const digits = run.replace(/\D/g, '').length;
     if (/^\d{4}-\d{2}-\d{2}/.test(run.trim()) || digits < 7) continue;
