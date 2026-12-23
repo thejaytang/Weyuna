@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { speakChinese } from '../src/demo.js';
+import { seed, speakChinese } from '../src/demo.js';
 import { Store } from '../src/store.js';
 import { agentsWhoRead } from '../public/chat-view.js';
 
@@ -38,10 +38,17 @@ test('Mia finds six chats among friends, with what waits for her, who has read w
   // Each step of the guide leads whoever it is for into a chat of theirs.
   const steps = [...(await readFile(new URL('../public/app.js', import.meta.url), 'utf8')).matchAll(/\{ as: '(\w+)', chat: '([\w-]+)', title: /g)];
   assert.ok(steps.length >= 3 && steps.every(([, uid, chat]) => of(uid).conversations.some((c) => c.id === chat)));
-  // What happened in the night was at night, and long enough ago.
-  const night = mia.messages.filter((m) => ['l4', 'l5', 'l6'].includes(m.id)).map((m) => new Date(m.createdAt));
-  assert.deepEqual(night.map((d) => [d.getHours(), d.getMinutes()]), [[23, 41], [23, 41], [23, 43]]);
-  assert.ok(Date.now() - night[0] >= 6 * 3_600_000);
+});
+
+test('what happened in the night was last night, by the clock of whoever the demo is for', () => {
+  for (const [now, lines] of [['2026-12-24T09:00', ['2026-12-23T23:41', '2026-12-23T23:41', '2026-12-23T23:43']], ['2026-12-24T05:41', ['2026-12-23T23:41', '2026-12-23T23:41', '2026-12-23T23:43']],
+    ['2026-12-24T05:40', ['2026-12-23T00:41', '2026-12-23T00:41', '2026-12-23T00:43']], ['2026-12-24T00:20', ['2026-12-23T00:41', '2026-12-23T00:41', '2026-12-23T00:43']],
+    ['2026-12-23T23:59', ['2026-12-22T23:41', '2026-12-22T23:41', '2026-12-22T23:43']]]) {
+    for (const [zone, offset] of [['+08:00', -480], ['-05:00', 300], ['Z', 0]]) {
+      const said = seed({ now: Date.parse(`${now}:00${zone}`), offset }).messages.filter((m) => ['l4', 'l5', 'l6'].includes(m.id));
+      assert.deepEqual(said.map((m) => new Date(Date.parse(m.createdAt) - offset * 60_000).toISOString().slice(0, 16)), lines, `${now} ${zone}`);
+    }
+  }
 });
 
 test('scene 1: three agents find a time from what Mia wrote, and nothing counts until she says yes', async () => {

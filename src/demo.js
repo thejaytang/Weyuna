@@ -5,6 +5,8 @@ import { initials } from './store.js';
 import { accessible, actor, agentSend, concludeNegotiation, gave, outcomesFor, ownerOf, ownersOf, turnIn } from './agents.js';
 import { firstName, withNames } from '../public/chat-view.js';
 
+const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
+
 // A text of the demo in both languages: the English one, whose Chinese is found by it.
 const ZH = {};
 const both = (en, zh) => { ZH[en] = zh; return en; };
@@ -35,7 +37,7 @@ const CHATS = [
   { id: 'chat-ski', type: 'group', title: both('Ski weekend', '周末滑雪'), memberIds: ['ava', 'leo', 'sora', 'mia'], color: '#7665d8', muted: true },
 ];
 
-// Chat, ID, who wrote it, how many minutes ago (`night`: since the last 23:41 at which Mia slept), the text, and what else the
+// Chat, ID, who wrote it, how many minutes ago (`night`: since Mia slept, 23:41 or so), the text, and what else the
 // message has. People leave out full stops; an agent writes whole sentences, names its person and never says "I".
 // What belongs together lies less than five minutes apart: from there on the chat puts the time between two lines.
 const MESSAGES = [
@@ -86,12 +88,13 @@ const HOT_POT = both('Friday 19:00, hot pot at the usual place. Leo books, Ava b
 
 const agent = (ownerUid, name, more) => ({ uid: `${ownerUid}/${name}`, ownerUid, name, demo: true, revoked: false, ...more });
 
-// The state a new server starts with.
-export function seed() {
-  const now = Date.now(), slept = new Date(), ago = (minutes) => new Date(now - minutes * 60_000).toISOString();
-  slept.setHours(23, 41, 0, 0);
-  while (now - slept < 6 * 3_600_000) slept.setDate(slept.getDate() - 1);
-  const night = (now - slept) / 60_000, party = CHATS.find((c) => c.id === 'chat-birthday').memberIds;
+// The state a new server starts with. `offset`: minutes from the clock of whoever it is for to UTC.
+export function seed({ now = Date.now(), offset = new Date(now).getTimezoneOffset() } = {}) {
+  const ago = (minutes) => new Date(now - minutes * MINUTE).toISOString(), clock = now - offset * MINUTE, day = (at) => Math.floor(at / DAY);
+  let slept = day(clock) * DAY + (23 * 60 + 41) * MINUTE;
+  while (clock - slept < 6 * HOUR) slept -= DAY;
+  if (day(clock) - day(slept) > 1) slept += HOUR; // before the morning that is two dates ago: an hour later it was yesterday, as one says
+  const night = (clock - slept) / MINUTE, party = CHATS.find((c) => c.id === 'chat-birthday').memberIds;
   return {
     version: 1, currentUserId: 'mia', updatedAt: ago(0),
     users: PEOPLE.map(([id, name, color, bio]) => ({ id, name, username: id, bio, avatar: initials(name), picture: `${PHOTOS}${id}.jpg`, color, ...(id !== 'mia' && { demo: true }) })),
