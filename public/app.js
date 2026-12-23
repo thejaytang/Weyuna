@@ -583,11 +583,11 @@ function systemLine(message) {
   }
   if (message.senderId === app.data.currentUserId) {
     const c = conversationById(message.conversationId), { by } = message.system, there = thereAt(c, message).filter((uid) => ![app.data.currentUserId, by].includes(uid));
-    if (c.type === 'direct') return t("You joined with {inviter}'s invite link", { inviter: personName(by) }); // in the list only
+    if (c.type === 'direct') return t("You joined with {inviter}'s link", { inviter: personName(by) }); // in the list only
     return t(there.length > 1 ? '{inviter} invited you. {names} are here too.' : there.length ? '{inviter} invited you. {names} is here too.' : '{inviter} invited you.', { inviter: calledBy(by), names: peopleIn(there, { most: 9 }) });
   }
-  return message.system.by === app.data.currentUserId ? t('{name} joined with your invite link', { name: personName(message.senderId) })
-    : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) });
+  return message.system.by === app.data.currentUserId ? t('{name} joined with your link', { name: personName(message.senderId) })
+    : t("{name} joined with {inviter}'s link", { name: personName(message.senderId), inviter: personName(message.system.by) });
 }
 
 function previewForMessage(message) {
@@ -2914,7 +2914,7 @@ function myAgents(a) {
     <p class="cells-note">${t('It asks you before it sends a phone number, an address, a card number or a password.')}</p>
     ${reachable(a) ? `<div class="cells"><div class="cell">${cell(t('Chats it reads'), escapeHtml(listNames(chatsRead(a.uid)) || t('None')))}</div></div>` : ''}
     ${said.length ? `<h2 class="list-section-label" id="said">${t('What it wrote for me lately')}</h2><div class="cells">${said.map((m, i) => `<div class="cell said${m.createdAt > app.seenUntil ? ' is-new' : ''}" role="group" aria-labelledby="said-${i}">
-      <button type="button" data-open-message="${escapeHtml(m.id)}"><span>${m.deleted ? escapeHtml(m.retractedBy ? t('Retracted by {name}', { name: t('You') }) : t('This message was deleted')) : escapeHtml(wordsOf(m))}</span>
+      <button type="button" data-open-message="${escapeHtml(m.id)}"><span>${m.deleted ? t('This message was taken back') : escapeHtml(wordsOf(m))}</span>
         <small id="said-${i}">${escapeHtml([conversationView(conversationById(m.conversationId)).title, formatMoment(m.createdAt), messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' && t('While you were away')].filter(Boolean).join(' · '))}</small></button>
       ${m.deleted ? '' : `<button class="text-button" type="button" data-retract="${escapeHtml(m.id)}">${t('Take back')}</button>`}</div>`).join('')}</div>` : ''}
     ${reachable(a) ? mine.length > 1 ? '' : connect('Connect another agent') : `<div class="cells">${act('revoke', 'Remove', 'cell is-act is-danger')}</div>`}`;
@@ -2991,7 +2991,7 @@ function myDemo() {
 async function openInvite(c = null) {
   const at = whereIAm(), r = await safely(() => api('/api/invites', { method: 'POST', body: { conversationId: c?.id ?? null } }), 'Could not create an invite link');
   if (!r || at !== whereIAm()) return;
-  linkSheet('invite-link', t(c ? 'Invite people to this group' : 'Invite someone to chat with you'),
+  linkSheet('invite-link', t(c ? 'Add people' : 'Invite a friend to chat'),
     t('Anyone with the link can join with just a name, no sign-up. It works for 7 days.'),
     r.url, navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Share')}</button>` : '');
 }
@@ -3342,14 +3342,14 @@ function followMessages() {
   const forwarded = messageById(elements.dialogContent.querySelector('[data-forward-message]')?.dataset.forwardMessage);
   if (forwarded?.deleted) {
     closeDialog();
-    showToast('Message deleted');
+    showToast('This message was taken back');
   } else if (forwarded && previewForMessage(forwarded) !== elements.dialogContent.querySelector('.dialog-subtitle').textContent) openForwardDialog(forwarded.id);
 }
 
 // What my agent wrote for me to send goes into my box, and there it is mine: no note is drawn any more, and it goes from the server
 // once I have sent it or emptied the box. `from` in the chat's draft says what it was: { id, text, agentUid, knownFrom }.
 const fromAgent = () => draftsFor().get(app.activeConversationId)?.from;
-const dropDraft = ({ id }) => safely(() => api(`/api/messages/${encodeURIComponent(id)}`, { method: 'DELETE' }), 'Could not dismiss');
+const dropDraft = ({ id }) => safely(() => api(`/api/messages/${encodeURIComponent(id)}`, { method: 'DELETE' }), 'Could not close it');
 
 function useDraft(note) {
   const c = activeConversation(), draft = draftsFor().get(c.id), was = draft?.from, typed = was?.text === draft?.text ? '' : draft?.text ?? '';
@@ -3583,7 +3583,7 @@ async function deleteMessage(messageId) {
   if (!result) return;
   if (at === whereIAm()) closeDialog();
   // The placeholder in the chat says it; a toast over it would only repeat it.
-  say(t('Message deleted'));
+  say(t('You took back a message'));
 }
 
 function openForwardDialog(messageId) {
@@ -4741,7 +4741,7 @@ function bindStaticEvents() {
     if (heldButton) return void safely(async () => {
       const { messageId, held: action } = heldButton.dataset;
       await api(`/api/messages/${encodeURIComponent(messageId)}/held`, { method: 'POST', body: { action } });
-      say(t(action === 'send' ? 'Sent' : 'Message deleted'));
+      say(t(action === 'send' ? 'Sent' : 'This was not sent'));
     }, 'Could not update the message');
     if (event.target.closest('[data-connect]')) return openConnect();
     if (tapCard(event)) return;
@@ -4752,7 +4752,7 @@ function bindStaticEvents() {
     if (!message) return;
     const action = actionButton.dataset.messageAction;
     if (action === 'reply') startReply(message);
-    if (action === 'dismiss') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' }), 'Could not dismiss');
+    if (action === 'dismiss') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' }), 'Could not close it');
     if (action === 'readers') openReaders(message.id);
     if (action === 'react') toggleReaction(message.id, actionButton.dataset.emoji);
     if (action === 'more') openMessageMenu(actionButton);
@@ -4912,7 +4912,7 @@ function bindStaticEvents() {
       const { askOwner: uid, chat } = askOwner.dataset, undo = askOwner.hasAttribute('data-undo');
       await api(`/api/conversations/${encodeURIComponent(chat)}/ask`, { method: 'POST', body: { uid, undo } });
       await refresh();
-      if (!undo) say(t('{name} is paused for you', { name: agentLabel(uid) }));
+      if (!undo) say(t('{name} leaves you alone for now', { name: agentLabel(uid) }));
     });
     if (tapCard(event)) return;
     const off = event.target.closest('[data-call-off]')?.dataset.callOff;
