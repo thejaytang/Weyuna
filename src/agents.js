@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { agentsWhoRead, isAnswer, openQuestion } from '../public/chat-view.js';
+import { agentsWhoRead, firstName, inOneLine, isAnswer, openQuestion, reminder } from '../public/chat-view.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -102,6 +102,13 @@ const askedOn = (s, goal, from = '') => s.messages.slice(s.messages.indexOf(goal
 // The hour has come and somebody is missing. What it asked for its owner meanwhile is an hour old by then.
 export const toRemind = (s, m, now) => m.assist.asksAt && !m.assist.calledAt && Date.parse(m.assist.asksAt) <= now && Date.parse(m.assist.deadline) > now &&
   questionBehind(s, m)?.missing.length > 0 && !askedOn(s, m).some((v) => Date.parse(v.createdAt) + DAY / 24 > now);
+// At that hour it sends its owner's question as they asked it, for whom, and who is still missing; more than five are not named. Null where
+// it has words of theirs to ask, which it puts itself.
+export function reminderOf(s, goal) {
+  if (goal.text && !askedOn(s, goal).length) return null;
+  const { lines, missing } = questionBehind(s, goal), nameOf = (uid) => firstName(actor(s, uid).displayName), mentions = missing.length > 5 ? [] : missing;
+  return { text: reminder(inOneLine(lines, nameOf), nameOf(goal.privateTo), mentions), mentions, missing };
+}
 // Its time came without a result, though somebody had answered: its agent is asked once more, for what there is.
 const wantsWhatIsThere = (s, m) => m.assist.ended === 'expired' && hears(s, m) && questionBehind(s, m)?.missing.length < m.assist.asked?.length;
 
@@ -111,7 +118,8 @@ function goalView(s, goal, a) {
   const earlier = [], was = goal.assist.replaces && s.conversations.find((c) => c.id === goal.conversationId).outcomes.find((o) => o.id === goal.assist.replaces);
   for (let m = goal; earlier.length < 20 && (m = s.messages.find((v) => v.id === m.replyToId && v.privateTo));) if (!m.deleted) earlier.unshift(seen(s, m, a));
   const q = questionBehind(s, goal), list = goal.assist.outcomeId && s.conversations.find((c) => c.id === goal.conversationId).outcomes.find((o) => o.id === goal.assist.outcomeId);
-  return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), missing: q.missing }), ...(list && { list: list.text }), ...(was && { refused: { text: was.text, ...(was.due && { due: was.due }), by: was.declinedBy } }), ...(earlier.length && { earlier }) };
+  const due = q?.missing.length && !goal.assist.ended && called(goal) && !askedOn(s, goal, goal.assist.calledAt).length && reminderOf(s, goal);
+  return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), missing: q.missing }), ...(due && { remind: due.text }), ...(list && { list: list.text }), ...(was && { refused: { text: was.text, ...(was.due && { due: was.due }), by: was.declinedBy } }), ...(earlier.length && { earlier }) };
 }
 const agentSees = (s, c, m, a) => (!m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid))) &&
   mayRead(s, c, m, a.uid);
@@ -956,6 +964,10 @@ export async function agentSend(store, a, c, input) {
     if (!called(handed)) throw new HttpError(409, `Your owner asked this themselves. Whoever is still missing is reminded once, ${handed.assist.asksAt ? `and you get this goal for that at ${handed.assist.asksAt}` : 'and not on this goal'}: say nothing on it in the chat before. Nothing was sent`);
     throw new HttpError(409, 'You asked about this request and the person has not written since. Wait for their answer: you say nothing more on it until then');
   }
+  // The app told its owner in which words whoever is missing is reminded, before they gave the goal.
+  const due = handed?.assist?.asked && reminderOf(store.state, handed), letters = (v) => v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  if (due && !due.missing.length) throw new HttpError(409, 'Everyone your owner asked has answered: propose the list. Nothing was sent');
+  if (due && letters(text) !== letters(due.text)) throw new HttpError(400, `Those who are missing are reminded in your owner's own words, and nothing else is said. Nothing was sent; send exactly this: ${due.text}`);
   // A mention lets a reply-tier agent answer; it is not leave to keep posting, so one message gets at most three replies from
   // it. Notes to its owner and a talk's turns are not replies in the chat, and an agent its owner lets post unprompted (speak,
   // contact) is not held by this: it could post without replying anyway.
@@ -963,10 +975,10 @@ export async function agentSend(store, a, c, input) {
     throw new HttpError(429, 'You have replied to this message three times, the most one message allows at tier reply. Wait until you are mentioned again; ' +
       'a note to your owner (private: true) is not limited');
   }
-  const mentions = n || priv ? [] : validateMentions(store, c, input.mentions);
+  const mentions = n || priv ? [] : due ? due.mentions : validateMentions(store, c, input.mentions);
   toward(mentions);
   // Anything others would see that carries personal details waits for the owner, who sends or discards it.
-  const heldFor = !priv && sensitive(text);
+  const heldFor = !priv && !due && sensitive(text);
   const message = await store.commit('message.created', () => {
     const m = store.post({ conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source?.id ?? null,
       ...(n ? { negotiationId: n.id } : {}),
