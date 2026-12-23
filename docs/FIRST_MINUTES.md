@@ -55,4 +55,4 @@ A server for friends holds nobody made up. This is what the one who comes first 
 
 ## 5. The server°
 
-`npm start` begins with nobody and no key files; a folder that has people keeps them. It prints 打开这个链接，第一个进来： / Open this link to come in first: and 别让这台电脑睡着，也别合上盖子。 / Keep this computer awake and its lid open. Later it prints 换了手机，用这个进来（小周）： / On a new phone, come in as 小周 by this: Each link works once, and only [进来] uses it up. The first person is made as every friend is, in the language of their phone and with a username of their own, not `mia`.
+`npm start` begins with nobody and no key files; a folder that has people keeps them. It prints 打开这个链接，第一个进来： / Open this link to come in first: and 别让这台电脑睡着，也别合上盖子。 / Keep this computer awake and its lid open. Later it prints 换了手机，一天内用这个进来（小周）： / On a new phone, come in as 小周 by this within a day: Each link works once, and only [进来] uses it up. The first person is made as every friend is, in the language of their phone and with a username of their own, not `mia`.

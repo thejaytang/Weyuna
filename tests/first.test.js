@@ -59,3 +59,15 @@ test('at each later start the server prints a link by which the first one comes 
   assert.equal((await other('/login', 'POST', { link: token, device: 'iPad' })).status, 404); // once
   assert.equal((await zhou('/bootstrap')).body.currentUserId, uid); // whoever was in stays in
 });
+
+test('a printed link that comes in as somebody ends after a day; one for whoever comes first waits', async (t) => {
+  const f = await fixture(t), first = f.server.printed().token, page = f.browser(), day = 86_400_000;
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 30 * day });
+  assert.deepEqual((await page(`/devices/link/${first}`)).body, { first: true });
+  await page('/login', 'POST', { link: first, name: '小周' });
+  const { token } = f.server.printed(), late = f.browser();
+  t.mock.timers.setTime(Date.now() + day - 1000);
+  assert.equal((await late(`/devices/link/${token}`)).body.name, '小周');
+  t.mock.timers.setTime(Date.now() + 2000);
+  assert.deepEqual([(await late(`/devices/link/${token}`)).status, (await late('/login', 'POST', { link: token })).status], [404, 404]);
+});

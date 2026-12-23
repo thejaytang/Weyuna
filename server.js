@@ -554,10 +554,11 @@ export async function createApp(options = {}) {
     if (!user && !(link?.uid === null && !store.state.users.length)) throw new HttpError(404, 'This link no longer works');
     return user;
   };
-  // The one the server prints as it starts: for whoever comes in first, and later for that person, who may have lost every phone.
+  // The one the server prints as it starts: for whoever comes in first, and later for that person, who may have lost every phone. It
+  // works once, and as somebody for a day only, since a log keeps it. While nobody is there it waits for the first one.
   const printed = () => {
     const token = randomBytes(16).toString('base64url'), { users, currentUserId } = store.state, user = users.find((u) => u.id === currentUserId) ?? users[0];
-    links.set(token, { uid: user?.id ?? null, until: Infinity });
+    links.set(token, { uid: user?.id ?? null, until: user ? Date.now() + 86_400_000 : Infinity });
     return { token, name: user?.name };
   };
   // Of every tab there, also one whose cookie another tab has replaced since.
@@ -800,7 +801,7 @@ if (isMain) {
     else if (friends || Object.keys(server.loginKeys).length) console.log(`Choose your local sign-in file in ${directory} (${Object.keys(server.loginKeys).map((uid) => `${uid}-${server.address().port}.key`).join(' or ')}).`);
     if (seeded) return;
     const { token, name } = server.printed(), zh = /^zh/i.test(process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || '');
-    console.log(`${name ? (zh ? `换了手机，用这个进来（${name}）：` : `On a new phone, come in as ${name} by this:`) : zh ? '打开这个链接，第一个进来：' : 'Open this link to come in first:'} ${process.env.WEYUNA_PUBLIC_URL?.replace(/\/$/, '') || `http://${host}:${own}`}/?device=${token}`);
+    console.log(`${name ? (zh ? `换了手机，一天内用这个进来（${name}）：` : `On a new phone, come in as ${name} by this within a day:`) : zh ? '打开这个链接，第一个进来：' : 'Open this link to come in first:'} ${process.env.WEYUNA_PUBLIC_URL?.replace(/\/$/, '') || `http://${host}:${own}`}/?device=${token}`);
     console.log(zh ? '别让这台电脑睡着，也别合上盖子。' : 'Keep this computer awake and its lid open.');
     if (process.platform === 'darwin') console.log(zh ? '在 Mac 上可以这样开，它就不睡：caffeinate -is npm start' : 'On a Mac, start it like this and it stays awake: caffeinate -is npm start');
   });

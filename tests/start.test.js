@@ -37,7 +37,7 @@ test('npm start prints a link for whoever comes first, and once somebody is ther
   assert.equal(await login({ link, name: '小周' }), 200);
   await server.stop();
   server = await start(t, dir, port);
-  assert.deepEqual([await login({ link: linkIn(server.said, '换了手机，用这个进来（小周）：') }), await login({ link })], [200, 404]);
+  assert.deepEqual([await login({ link: linkIn(server.said, '换了手机，一天内用这个进来（小周）：') }), await login({ link })], [200, 404]);
   await server.stop();
   assert.deepEqual((await readdir(dir)).filter((name) => name.endsWith('.key')), []);
 });

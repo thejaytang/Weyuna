@@ -88,7 +88,7 @@ Whoever comes first opens the link that the server prints when it starts, and ty
 journalctl -u weyuna -o cat | grep device= | tail -1
 ```
 
-It works once. Every later start prints another one, for the same person: with it you come in again if you have lost every phone and computer you were in on. Whoever can read the log can use it before you do, so open it soon after the first install. You stay signed in when the server restarts.
+It works once. Every later start prints another one, for the same person, which ends after a day: with it you come in again if you have lost every phone and computer you were in on. Whoever can read the log can use it before you do, so open the first one soon after the install; your devices are told when a later one was used. You stay signed in when the server restarts.
 
 **With `--friends`** you sign in with a file instead, `/var/lib/weyuna/mia-3000.key`. Copy it to your computer, for example with `scp`, choose it on the sign-in screen, and delete the copy afterwards. The file stays the same when the server restarts; delete it and restart to get a new key. A server from before this page changed keeps its people and their files.
 
