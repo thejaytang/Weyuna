@@ -670,8 +670,8 @@ test("whether a person has an agent is not told to someone their request does no
   assert.ok(!seen.agents.some((v) => v.uid === 'ava/pip') && !f.chat().negotiations.some((n) => n.topicId === ask.id));
 });
 
-// Calls: the line a call leaves and the recap drafts after it come from the server's own record of who joined and when.
-test("a call's times and people are the server's own: no request sets them, nobody outside the chat or after its end joins, and only those who were on it are asked for a recap", async (t) => {
+// Calls: the line a call leaves comes from the server's own record of who joined and when.
+test("a call's times and people are the server's own: no request sets them, and nobody outside the chat or after its end joins", async (t) => {
   const f = await fixture(t), a = await cast(f);
   const forged = { connectedAt: '2000-01-01T00:00:00.000Z', startedAt: '2000-01-01T00:00:00.000Z', endedAt: '2099-01-01T00:00:00.000Z',
     participants: ['ava', 'sora', 'noah'], joined: ['ava', 'sora'], status: 'active', seconds: 7200 };
@@ -688,32 +688,12 @@ test("a call's times and people are the server's own: no request sets them, nobo
   const answered = (await post(f.leo, `/calls/${started.id}/join`)).call;
   assert.deepEqual([answered.status, answered.participants, recent(answered.connectedAt)], ['active', ['ava', 'leo'], true]);
   assert.equal((await post(f.sora, `/calls/${started.id}/decline`)).status, 200);
-  // A recap is asked for by the server alone, never by hand.
-  for (const kind of ['recap', 'brief']) {
-    assert.equal((await f.sora('/conversations/chat-trip/assist', 'POST', { agentUid: 'sora/kit', kind, callId: started.id, with: ['ava', 'leo'] })).status, 400, kind);
-  }
-  // Ended after a moment, whatever the request says: the line counts the server's own seconds and nobody gets a recap.
+  // Ended after a moment, whatever the request says: the line counts the server's own seconds.
   const ended = (await post(f.ava, `/calls/${started.id}/end`)).call;
   const line = (id) => f.store.state.messages.find((m) => m.call?.id === id);
-  const recaps = (id) => f.store.state.messages.filter((m) => m.assist?.kind === 'recap' && m.assist.callId === id).map((m) => m.privateTo).sort();
-  assert.deepEqual([ended.status, recent(ended.endedAt), line(started.id).call.seconds < 60, recaps(started.id)], ['ended', true, true, []]);
+  assert.deepEqual([ended.status, recent(ended.endedAt), line(started.id).call.seconds < 60], ['ended', true, true]);
   // Editing the line changes nothing it records, and nobody joins a call that is over.
   await f.ava(`/messages/${line(started.id).id}`, 'PATCH', { text: 'We talked for two hours', call: { ...line(started.id).call, seconds: 7200 } });
-  assert.deepEqual([line(started.id).call.seconds < 60, line(started.id).call.participants, recaps(started.id)], [true, ['ava', 'leo'], []]);
+  assert.deepEqual([line(started.id).call.seconds < 60, line(started.id).call.participants], [true, ['ava', 'leo']]);
   assert.equal((await post(f.sora, `/calls/${started.id}/join`)).status, 409);
-
-  // A call of two minutes (its connection time is moved back in the state, which no request can do): drafts go to Ava and
-  // Leo, who were on it. Sora declined and Mia never answered, so nothing is asked for them and nothing of the drafts reaches them.
-  const long = (await post(f.ava, '/calls', { conversationId: 'chat-trip', type: 'voice' })).call;
-  await post(f.leo, `/calls/${long.id}/join`);
-  await post(f.sora, `/calls/${long.id}/decline`);
-  f.store.state.calls.find((v) => v.id === long.id).connectedAt = new Date(Date.now() - 120_000).toISOString();
-  assert.equal((await post(f.leo, `/calls/${long.id}/end`)).call.status, 'ended');
-  assert.deepEqual([line(long.id).call.participants, recaps(long.id)], [['ava', 'leo'], ['ava', 'leo']]);
-  assert.equal((await post(f.sora, `/calls/${long.id}/join`)).status, 409);
-  for (const [client, secret] of [[f.sora, a.kit], [f.mia, a.dots]]) {
-    const seen = JSON.stringify([await (await client('/bootstrap')).json(), await synced(f, secret),
-      await (await f.agent(secret)('/conversations/chat-trip/messages?limit=100')).text()]);
-    assert.ok(!seen.includes('Draft a recap') && !seen.includes('recap'), 'a recap draft reached someone who was not on the call');
-  }
 });

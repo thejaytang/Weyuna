@@ -69,6 +69,10 @@ export function upgrade(state) {
   for (const c of state.conversations) if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0], allowDelegatedReplies: false }); delete c.subscribers; }
   // Cursors used to be numbers of the journal itself; an agent's own count goes on from there, so none it still holds skips anything.
   for (const a of state.agents || []) a.heard ??= state.agentCursor;
+  // Agents used to brief their owner before a call and draft a recap after it. What they wrote stays, as any note of theirs; what asked
+  // for it, which nobody saw, goes.
+  for (const p of [state.settings, ...Object.values(state.preferences ?? {})]) delete p.callBriefs;
+  for (const m of state.messages) if (['brief', 'recap'].includes(m.assist?.kind)) Object.assign(m, { text: '', deleted: true });
   // A token from before tokens could end has 30 days from now.
   for (const a of state.agents || []) if (a.hash) a.tokenMadeAt ??= new Date().toISOString();
   // Events used to keep a copy of the message.

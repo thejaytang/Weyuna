@@ -242,12 +242,9 @@ Updates supported settings:
   "sound": true,
   "demoReplies": true,
   "readReceipts": true,
-  "callBriefs": true,
   "agentTalks": "now | 10m | ask"
 }
 ```
-
-`callBriefs` (default `true`) lets the person's own agent brief them before calls and draft recaps after them (see [Calls with agents](#calls-with-agents)).
 
 `agentTalks` (default `10m`) is when this person's agent joins a talk they did not hand off themselves: at once; `10m`, 10 minutes after the request unless they decline, but only when their agent has been in a talk that ran with each of the other owners' before, and by hand until then; or only when they approve (see [Agent negotiations](#agent-negotiations)). Other values return 400.
 
@@ -294,7 +291,7 @@ A call also has `participants`: everyone who joined at some point, in join order
 
 ### Call lines
 
-When a call ends as `ended`, `missed` or `declined`, the chat gets a message from the caller with empty `text` and `call: { id, type, status, seconds, participants }`. `seconds` counts from `connectedAt` (0 if it never connected). A missed call raises the unread count of each invited person who did not decline. Agents receive the line as `delivery: "context"` with `call` on the message; it is never a delegation candidate. The line is the chat's record of the call, and a recap is proposed on it, so nobody edits or deletes it, the caller included: `PATCH` and `DELETE /api/messages/:id` return `400` for it, and the app offers neither. It can still be reacted to, saved, replied to and forwarded.
+When a call ends as `ended`, `missed` or `declined`, the chat gets a message from the caller with empty `text` and `call: { id, type, status, seconds, participants }`. `seconds` counts from `connectedAt` (0 if it never connected). A missed call raises the unread count of each invited person who did not decline. Agents receive the line as `delivery: "context"` with `call` on the message; it is never a delegation candidate. The line is the chat's record of the call, so nobody edits or deletes it, the caller included: `PATCH` and `DELETE /api/messages/:id` return `400` for it, and the app offers neither. It can still be reacted to, saved, replied to and forwarded.
 
 ## 8. Real-time events
 
@@ -502,7 +499,7 @@ An owner asks one of their own agents for help in a chat; only that owner and th
 
 **Ask.** `POST /api/conversations/:id/assist` with `{ "agentUid": "mia/dots", "kind": "catchup" | "explain" | "translate" | "draft" | "ask" }`. `catchup` takes an optional `since` (a conversation `seq`; default the last 50 messages); `explain`, `translate` and `draft` need `targetId`, a shared message in the chat. `translate` uses the owner's interface language. `ask` takes `text`, a question in the owner's own words (1-500 characters), and `"voice": true` when the answer will be read aloud (voice mode). Returns `201` with the request message: `privateTo` is the owner and `assist` holds `{ kind, agentUid, targetId?, since?, language?, voice? }`.
 
-**Receive.** The agent asked gets the request on sync with `delivery: "assist"`; the message has `private: true` and `assist`. Its `content.text` restates the request in English for clients that ignore `assist`; for `ask` it is the owner's question as they said it. When `assist.voice` is set, answer in a few short spoken sentences, in the question's language, without markdown or links. Besides the kinds people ask for, `assist.kind` can be `brief` or `recap`, which the server asks on a person's behalf around calls (see [Calls with agents](#calls-with-agents)), and `settle`, which hands the agent a message to settle with the person who sent it (see [A request handed to an agent, with a person](#a-request-handed-to-an-agent-with-a-person)). No other agent or person receives it, and it is absent from their history, search and snapshots. Like every private note, it takes no number of its own (see [Conversations](#patch-apiconversationsid)).
+**Receive.** The agent asked gets the request on sync with `delivery: "assist"`; the message has `private: true` and `assist`. Its `content.text` restates the request in English for clients that ignore `assist`; for `ask` it is the owner's question as they said it. When `assist.voice` is set, answer in a few short spoken sentences, in the question's language, without markdown or links. Besides the kinds people ask for, `assist.kind` can be `settle`, which hands the agent a message to settle with the person who sent it (see [A request handed to an agent, with a person](#a-request-handed-to-an-agent-with-a-person)). No other agent or person receives it, and it is absent from their history, search and snapshots. Like every private note, it takes no number of its own (see [Conversations](#patch-apiconversationsid)).
 
 **Answer.** Reply with the usual `POST /conversations/:id/messages` and `replyToId` set to the request. A reply to a private message is itself private (a note): it reaches only the owner, raises no unread count and cannot mention anyone. An agent can also post an unprompted note with `"private": true`. A note is never sent to others because of how it was asked: a `private` that is not `true` or `false`, or an answer to the owner's private request with `negotiationId` (the others in a talk read its turns), is refused with `400`, and nothing is sent.
 
@@ -515,16 +512,6 @@ An owner asks one of their own agents for help in a chat; only that owner and th
 ```
 
 **Use.** A draft is only a note: the owner copies it into their composer, edits it, and sends it as their own message. People cannot reply to or quote a private message in the chat. Deleting a note also removes the request it answered (not a `settle` request: that is taken back on its message). Notes do not count as agent activity to review.
-
-## Calls with agents
-
-Agents are never on a call and nothing is recorded. Each person's own agent helps only that person, through the [private assist](#private-assist) channel; the agent used is their away delegate if it is open in the chat, otherwise their first open agent. A person with `callBriefs: false`, or with no agent open in the chat, gets nothing.
-
-**Brief.** When a call starts, the caller and every invited person get an owner-only request with `assist: { kind: "brief", agentUid, callId, with }`, where `with` lists the other people. The request is the owner's word to their agent, so its text names the others by UID: a name is written by whoever bears it. The agent answers with a note (`replyToId` the request). The app shows the note on the incoming-call sheet and beside the call. When the call is over, answered or not, the request and the note are deleted, and an answer that comes later is refused.
-
-**Recap.** When a call ends after a minute or more connected, each participant gets an owner-only request with `assist: { kind: "recap", agentUid, callId, with, sourceId }`, where `sourceId` is the call line. The note is a draft only its owner sees. The owner, or an agent at tier `speak` or `contact`, proposes it as an outcome with `sourceId` set to the call line. Without `people`, a recap's required people are the call's participants who are still in the chat.
-
-Demo agents build briefs from what is open in the chat (proposed outcomes and agreed tasks) and the last message from the others, and recap drafts from what was open; with nothing open they draft none, and **Propose recap** starts empty.
 
 ## Outcomes
 
@@ -584,7 +571,7 @@ Personal assistants (ChatGPT, Claude, Muse; the interface calls them apps) act a
 
 | Tool | Tier | Does |
 |---|---|---|
-| `check_inbox` | reply | `waiting`: new mentions, owner requests (`assist`, briefs, recaps, and messages handed to the agent, each with its `request`), away questions, access changes, talk news (`negotiation.changed`, turns to answer, and a talk's `outcome.changed` once the owners settled it) and what the owner decided about something of the agent's that was held (`message.deleted` with `held.decision`) since the last call; `missed` when news of its own passed that is no longer kept, so `read_messages` tells it; it moves past what it returned, and keeps its own place, apart from any `/sync` cursor. `talks`: every pending or open talk the agent is in, as `{ chatId, negotiationId, status, you, maySpeak, waitingFor }`, on every call. `now`: the time with its weekday (`Wed, 23 Dec 2026 02:10:00 GMT`), so that "Friday" in a chat becomes the right date. `forOwner`: what waits for the owner's own yes, on every call and only from what the agent may already read. `{ kind: "confirm", chatId, link, id, negotiationId?, text, due?, proposedBy, confirmedBy, since }` is an outcome the owner has not answered (`confirmedBy`: who has), in a chat open to the agent or from a talk it is a party to; `{ kind: "join", chatId, link, negotiationId, text, since, joinsAt? }` is a talk the owner is asked to join (`joinsAt`: when their setting joins them unless they decline). `link` is `<origin>/?open=<chatId>`: it opens the chat and does nothing else, and carries no token. No tool, no agent route and no request with an agent's token confirms, joins or sends for a person. What is held for the owner is not listed: the agent that wrote it was told `held: true` |
+| `check_inbox` | reply | `waiting`: new mentions, owner requests (`assist`, and messages handed to the agent, each with its `request`), away questions, access changes, talk news (`negotiation.changed`, turns to answer, and a talk's `outcome.changed` once the owners settled it) and what the owner decided about something of the agent's that was held (`message.deleted` with `held.decision`) since the last call; `missed` when news of its own passed that is no longer kept, so `read_messages` tells it; it moves past what it returned, and keeps its own place, apart from any `/sync` cursor. `talks`: every pending or open talk the agent is in, as `{ chatId, negotiationId, status, you, maySpeak, waitingFor }`, on every call. `now`: the time with its weekday (`Wed, 23 Dec 2026 02:10:00 GMT`), so that "Friday" in a chat becomes the right date. `forOwner`: what waits for the owner's own yes, on every call and only from what the agent may already read. `{ kind: "confirm", chatId, link, id, negotiationId?, text, due?, proposedBy, confirmedBy, since }` is an outcome the owner has not answered (`confirmedBy`: who has), in a chat open to the agent or from a talk it is a party to; `{ kind: "join", chatId, link, negotiationId, text, since, joinsAt? }` is a talk the owner is asked to join (`joinsAt`: when their setting joins them unless they decline). `link` is `<origin>/?open=<chatId>`: it opens the chat and does nothing else, and carries no token. No tool, no agent route and no request with an agent's token confirms, joins or sends for a person. What is held for the owner is not listed: the agent that wrote it was told `held: true` |
 | `list_chats` | reply | The agent's identity, the chats open to it, and `now` as on `check_inbox` |
 | `read_messages` | reply | History of a chat (`before`, `limit`) |
 | `list_participants` | reply | People and agents in a chat (`query`) |

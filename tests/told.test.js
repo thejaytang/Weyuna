@@ -121,28 +121,6 @@ test('a pasted token not used for 30 days ends, one in use never does, and one f
   assert.equal(saves, 1);
 });
 
-test('a brief goes when its call is over, answered or not, and one still being written does not come after it', async () => {
-  const { store, as, agent, chat } = setup();
-  const briefs = () => store.state.messages.filter((m) => !m.deleted && (m.assist?.kind === 'brief' || m.senderId === 'mia/dots' && m.privateTo === 'mia' && /about to call/i.test(m.text)));
-  const ring = async () => {
-    const call = await as('ava', () => store.startCall('chat-mia', 'voice'));
-    const request = store.state.messages.findLast((m) => m.assist?.kind === 'brief' && m.assist.callId === call.id && m.privateTo === 'mia');
-    return { call, request, brief: () => agentSend(store, agent('mia/dots'), chat('chat-mia'), { text: 'You are about to call Ava Chen.', replyToId: request.id, clientMessageId: `b-${call.id}` }) };
-  };
-  const answered = await ring();
-  await answered.brief();
-  await as('mia', () => store.joinCall(answered.call.id));
-  assert.ok(briefs().length >= 2, 'it stays while they talk');
-  await as('ava', () => store.endCall(answered.call.id));
-  assert.deepEqual(briefs(), []);
-  const missed = await ring();
-  await as('ava', () => store.endCall(missed.call.id));
-  await assert.rejects(missed.brief);
-  assert.deepEqual(briefs(), []);
-  // The call's own line stays, and nothing else was touched.
-  assert.equal(store.state.messages.filter((m) => m.call && [answered.call.id, missed.call.id].includes(m.call.id) && !m.deleted).length, 2);
-});
-
 test('asking for the person keeps every agent of theirs quiet toward the asker in that chat, and taking it back on any of them ends it', async () => {
   const { store, as, chat, agent } = setup(), studio = chat('chat-studio');
   for (const uid of ['mia/dots', 'mia/duvet']) agent(uid).tier = 'speak';

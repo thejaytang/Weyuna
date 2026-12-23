@@ -41,7 +41,7 @@ for (const name of JOURNAL_FILES) {
     for (const m of raw.messages) {
       const now = s.messages.find((v) => v.id === m.id);
       assert.equal(now.seq, m.seq, m.id);
-      assert.equal(now.text, m.text, m.id);
+      assert.equal(now.text, m.assist?.kind === 'recap' ? '' : m.text, m.id);
     }
     for (const old of raw.conversations) {
       const c = chatOf(s, old.id), numbers = s.messages.filter((m) => m.conversationId === c.id).map((m) => m.seq);
@@ -131,7 +131,7 @@ for (const name of JOURNAL_FILES) {
     const { store, dataFile } = await load(t, name);
     for (const uid of ['ava', 'mia', 'leo']) {
       const p = store.preferences(uid);
-      assert.deepEqual([p.agentTalks, p.readReceipts, p.callBriefs, p.language], ['10m', true, true, 'en'], uid);
+      assert.deepEqual([p.agentTalks, p.readReceipts, p.language], ['10m', true, 'en'], uid);
     }
     const again = structuredClone(store.state);
     upgrade(again);
@@ -147,6 +147,16 @@ for (const name of JOURNAL_FILES) {
     assert.equal(third.state.messages.find((m) => m.id === sent.id)?.seq, sent.seq);
   });
 }
+
+test('state-before-removals.json: what an agent wrote about a call stays its owner\'s note; the automatic requests for it and their setting go', async (t) => {
+  const { raw, store, s } = await load(t, 'state-before-removals.json');
+  const recaps = raw.messages.filter((m) => m.assist?.kind === 'recap').map((m) => m.id), note = raw.messages.find((m) => recaps.includes(m.replyToId));
+  assert.equal(recaps.length, 2);
+  const mine = store.snapshot('mia').messages;
+  assert.deepEqual(mine.filter((m) => recaps.includes(m.id)), []);
+  assert.deepEqual([mine.find((m) => m.id === note.id).text, mine.filter((m) => m.call).length], [note.text, 2]);
+  assert.ok(!JSON.stringify([s.settings, s.preferences]).includes('callBriefs'));
+});
 
 test('state-before-join.json: an old request still starts on its approval time, and a declined one stays declined', async (t) => {
   const { store, s } = await load(t, 'state-before-join.json');

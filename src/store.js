@@ -15,8 +15,8 @@ const HOUR = 60 * MINUTE;
 const TALK_POLICIES = ['now', '10m', 'ask'];
 // A talk is requested (pending) until two owners approve; it is live until it ends.
 export const LIVE = ['pending', 'open'];
-// The line a call leaves is stored as the caller's message, but it is the chat's record of the call, and a recap is proposed
-// on it: nobody edits or deletes it, the caller included.
+// The line a call leaves is stored as the caller's message, but it is the chat's record of the call: nobody edits or deletes it,
+// the caller included.
 const CALL_RECORD = "A call's line is its record in the chat. It cannot be edited or deleted.";
 // So is a line the chat itself keeps (who joined by a link, an agent that no longer reads the chat): it is stored as a message
 // of whoever it is about, and neither they nor the owner of an agent it names may reword it or take it away.
@@ -333,7 +333,6 @@ export class Store {
       (this.state.preferences[uid] ||= { theme: 'system', sound: true, demoReplies: true });
     settings.language ??= 'en';
     settings.readReceipts ??= true;
-    settings.callBriefs ??= true;
     settings.agentTalks ??= '10m';
     return settings;
   }
@@ -974,7 +973,7 @@ export class Store {
     }
     this.notReturned(topic);
     // The text is my word to my agent, so it names the asker by UID: their name is theirs to write, up to 80 characters of it.
-    return this.askAgent(c, this.viewer, mine, { kind: 'settle', targetId: topic.id, with: topic.senderId, deadline: new Date(Date.now() + within * HOUR).toISOString() },
+    return this.askAgent(c, mine, { kind: 'settle', targetId: topic.id, with: topic.senderId, deadline: new Date(Date.now() + within * HOUR).toISOString() },
       `Settle this with @${topic.senderId}, who has no agent: ask them in this chat what you need to know, as yourself and in plain words, in a reply to their message ` +
       'that mentions them, then wait for their answer. When it is clear, propose the result with that message of theirs as sourceId (assist.targetId), for the people to confirm. ' +
       'Ask about this request only. A proposal decides nothing until they and I confirm it, so make it without asking me first, also when you do not know whether it suits me.', () => { topic.handedTo = mine.uid; });
@@ -1101,9 +1100,9 @@ export class Store {
     return alone + (c.negotiations || []).filter((n) => asker(n) === uid && (LIVE.includes(n.status) || (Date.parse(n.at) > Date.now() - HOUR && !settled(n)))).length;
   }
 
-  // The agent that speaks for a person: their away delegate, else their first active agent. With a chat, only one open there.
-  talkAgentOf(uid, c) {
-    const theirs = this.state.agents.filter((a) => a.ownerUid === uid && (c ? accessible(c, a) : !a.revoked));
+  // The agent that speaks for a person: their away delegate, else their first active agent.
+  talkAgentOf(uid) {
+    const theirs = this.state.agents.filter((a) => a.ownerUid === uid && !a.revoked);
     return theirs.find((a) => a.uid === this.state.delegates?.[uid]) ?? theirs[0];
   }
 
@@ -1306,14 +1305,14 @@ export class Store {
     }
     const text = { catchup: `Catch me up on this chat after message ${assist.since}.`, explain: 'Explain this message to me.',
       translate: `Translate this message into ${assist.language}.`, draft: 'Draft a reply to this message; I will edit and send it myself.', ask: question }[input.kind];
-    return this.askAgent(c, this.viewer, a, assist, text);
+    return this.askAgent(c, a, assist, text);
   }
 
   // An owner-only request to one of the owner's agents.
-  askAgent(c, owner, a, assist, text, also) {
+  askAgent(c, a, assist, text, also) {
     return this.commit('message.created', () => {
       also?.();
-      return this.post({ conversationId: c.id, senderId: owner, privateTo: owner, assist: { ...assist, agentUid: a.uid }, text });
+      return this.post({ conversationId: c.id, senderId: this.viewer, privateTo: this.viewer, assist: { ...assist, agentUid: a.uid }, text });
     });
   }
 
@@ -1342,8 +1341,7 @@ export class Store {
     if (input.kind !== 'task' && input.assignee != null) throw new HttpError(400, 'assignee goes with kind "task" only: a decision or plan has nobody who does it. Nothing was proposed');
     if (input.kind === 'task' && !humans.includes(assignee)) throw new HttpError(400, 'A task needs an assignee from this chat');
     const due = dueOf(input);
-    // A call recap goes to everyone who was on the call.
-    const people = input.people ?? (source.call ? source.call.participants.filter((uid) => humans.includes(uid)) : c.type === 'direct' ? humans : [ownerOf(s, source.senderId)]);
+    const people = input.people ?? (c.type === 'direct' ? humans : [ownerOf(s, source.senderId)]);
     if (!Array.isArray(people) || people.some((uid) => !humans.includes(uid))) throw new HttpError(400, 'people must be members of this chat');
     // Whoever asked confirms what an agent proposes on the request handed to it, whoever else it names.
     const required = [...new Set([proposer, ...people, assignee, handed?.assist.with].filter(Boolean))];
@@ -1778,7 +1776,7 @@ export class Store {
       if (input.language !== undefined) settings.language = input.language;
       if (input.agentTalks !== undefined) settings.agentTalks = input.agentTalks;
       if (input.agentsReviewed === true) settings.agentsReviewedAt = new Date().toISOString();
-      for (const key of ['sound', 'demoReplies', 'readReceipts', 'callBriefs']) {
+      for (const key of ['sound', 'demoReplies', 'readReceipts']) {
         if (typeof input[key] === 'boolean') settings[key] = input[key];
       }
       return settings;
@@ -1815,42 +1813,18 @@ export class Store {
       const live = this.liveCall(conversationId);
       try { if (live?.id === call.id && live.status === 'ringing') await this.endCall(call.id, null, call.startedBy); } catch (error) { console.error('Could not end a call nobody answered:', error); }
     }, this.ringMs).unref();
-    // Each brief is asked for with a save of its own; when the caller hangs up meanwhile, the rest are not asked for any more.
-    for (const uid of [call.startedBy, ...call.invited]) {
-      if (this.liveCall(conversationId)?.id === call.id) await this.askAboutCall(conversation, call, uid, 'brief', [call.startedBy, ...call.invited]);
-    }
     return call;
   }
 
-  // Each person's own agent briefs them before a call and drafts a recap after one, unless they turned call briefs off.
-  async askAboutCall(c, call, uid, kind, people, sourceId) {
-    const a = this.talkAgentOf(uid, c);
-    if (!a || this.setting(uid, 'callBriefs') === false) return;
-    // The request is this person's word to their agent, so it names the others by UID (see handToAgent): a name is its owner's to write.
-    const others = people.filter((v) => v !== uid), names = others.map((v) => `@${v}`).join(', ');
-    await this.askAgent(c, uid, a, { kind, callId: call.id, with: others, ...(sourceId ? { sourceId } : {}) }, kind === 'brief'
-      ? `Brief me for the ${call.type} call with ${names}.` : `Draft a recap of the ${call.type} call with ${names}; I will check it before proposing it.`);
-  }
-
-  // A finished call leaves a line in the chat; a call connected for a minute or more also gets a recap draft for each person on it.
-  // A recap counts in whole minutes, and a shorter call (a dropped line, a quick hello) has settled nothing to recap.
+  // A finished call leaves a line in the chat.
   async logCall(call) {
     const c = this.state.conversations.find((v) => v.id === call.conversationId);
     const seconds = call.connectedAt ? Math.round((Date.parse(call.endedAt) - Date.parse(call.connectedAt)) / 1000) : 0;
-    const participants = call.participants || [call.startedBy];
-    let line;
-    await this.commitAll((change) => {
-      line = change('message.created', () => {
-        if (call.status === 'missed') for (const uid of call.invited) if (!call.declined.includes(uid)) this.bump(c, uid);
-        return this.post({ conversationId: c.id, senderId: call.startedBy, text: '', call: { id: call.id, type: call.type, status: call.status, seconds, participants }, createdAt: call.endedAt });
-      });
-      // A brief is for the call: over, or never answered, "about to call" is no longer true. One still being written does not come.
-      const briefs = this.state.messages.filter((m) => m.assist?.kind === 'brief' && m.assist.callId === call.id && !m.deleted).map((m) => m.id);
-      for (const m of this.state.messages.filter((v) => !v.deleted && (briefs.includes(v.id) || (v.privateTo && briefs.includes(v.replyToId))))) {
-        change('message.deleted', () => { Object.assign(m, { text: '', deleted: true, deletedAt: call.endedAt }); return { id: m.id }; });
-      }
+    await this.commit('message.created', () => {
+      if (call.status === 'missed') for (const uid of call.invited) if (!call.declined.includes(uid)) this.bump(c, uid);
+      return this.post({ conversationId: c.id, senderId: call.startedBy, text: '',
+        call: { id: call.id, type: call.type, status: call.status, seconds, participants: call.participants || [call.startedBy] }, createdAt: call.endedAt });
     });
-    if (call.status === 'ended' && seconds >= 60) for (const uid of participants) await this.askAboutCall(c, call, uid, 'recap', participants, line.id);
   }
 
   async joinCall(callId, page) {

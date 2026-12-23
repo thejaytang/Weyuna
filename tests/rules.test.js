@@ -313,7 +313,7 @@ test('deleting or retracting a request ends every live talk about it for everyon
   assert.deepEqual([f.talk('n-trip').status, f.chat().outcomes.find((o) => o.id === 'o-trip').status], ['concluded', 'proposed']);
 });
 
-test("a call's line is a record: nobody edits or deletes it, so a recap can still be proposed; it stays in its chat; saving, replying and reacting are as before", async (t) => {
+test("a call's line is a record: nobody edits or deletes it, and it stays in its chat; saving, replying and reacting are as before", async (t) => {
   const f = await fixture(t);
   // Ava calls Alpine Weekend, Leo answers, and it lasts two minutes (its connection time is moved back in the state).
   const call = (await (await f.ava('/calls', 'POST', { conversationId: 'chat-trip', type: 'voice' })).json()).call;
@@ -331,11 +331,6 @@ test("a call's line is a record: nobody edits or deletes it, so a recap can stil
     }
   }
   assert.deepEqual(line(), was);
-  // So the other person on the call can still propose its recap, which the caller's delete used to break.
-  const recap = await f.leo('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'Ava books the cabin for the 14th.', sourceId: id });
-  assert.equal(recap.status, 201);
-  assert.deepEqual((await recap.json()).outcome.required.sort(), ['ava', 'leo']);
-
   // What else a person can do with a line is unchanged: react, save, reply to it. Forwarded, it would be a message with no words.
   assert.equal((await f.mia(`/messages/${id}/reactions`, 'POST', { emoji: '👍' })).status, 200);
   assert.equal((await f.mia(`/messages/${id}/save`, 'POST')).status, 200);

@@ -445,16 +445,13 @@ test('a request handed to my agent with a person reaches everyone who reads that
   assert.equal(handedTo(seventh.id), undefined);
 });
 
-test('calls reach the chat they ring in; a brief before one reaches only its owner', async (t) => {
+test('calls reach the chat they ring in', async (t) => {
   const { store, step, as } = await world(t);
   const { result: call } = await step('a call rings', () => as('ava', () => store.startCall('chat-noah', 'voice')), { exactly: ['ava', 'noah'] });
   await step('is joined', () => as('noah', () => store.joinCall(call.id)), { exactly: ['ava', 'noah'] });
   await step('and ends, leaving a line', () => as('noah', () => store.endCall(call.id)), { exactly: ['ava', 'noah'] });
   const { result: second } = await step('another rings', () => as('ava', () => store.startCall('chat-sora', 'video')), { exactly: ['ava', 'sora'] });
   await step('and is declined', () => as('sora', () => store.declineCall(second.id)), { exactly: ['ava', 'sora'] });
-  // Mia's agent is in this chat and briefs her, privately; Ava has none there.
-  await step('a call where an agent briefs its owner', () => as('ava', () => store.startCall('chat-mia', 'voice')), { exactly: ['ava', 'mia'] });
-  assert.equal(store.state.messages.at(-1).privateTo, 'mia');
 });
 
 test('a change the rules do not know, and a reset, reach everyone', async (t) => {

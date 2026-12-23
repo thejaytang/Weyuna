@@ -1202,35 +1202,20 @@ function callLabel(call, caller) {
   return t(kind === 'video' ? 'Video call · {duration}' : 'Voice call · {duration}', { duration: formatDuration(call.seconds || 0) });
 }
 
-// The latest note my agent answered a call request with: a brief before the call, a recap draft after it.
-function callNote(kind, match) {
-  const request = app.data.messages.findLast((m) => m.assist?.kind === kind && match(m.assist));
-  return request && app.data.messages.findLast((m) => m.replyToId === request.id && !m.deleted);
-}
-
-// The one way to a recap, for people with or without an agent; it starts from my agent's draft when there is one.
 function renderCallLine(m) {
-  const me = app.data.currentUserId, recap = m.call.status === 'ended' && m.call.participants.includes(me) &&
-    !conversationById(m.conversationId).outcomes.some((o) => o.sourceId === m.id && ['proposed', 'agreed', 'done'].includes(o.status));
   return `<div class="call-line is-${m.call.status}" id="message-${escapeHtml(m.id)}">${icon(m.call.type === 'video' ? 'video' : 'phone')}
     <span>${escapeHtml(callLabel(m.call, m.senderId))}</span><time>${escapeHtml(formatTime(m.createdAt))}</time>
-    ${recap ? `<button class="text-button" data-propose-recap="${escapeHtml(m.id)}">${t('Propose recap')}</button>` : ''}
+    <button class="text-button" data-call-again="${m.call.type}">${t('Call again')}</button>
   </div>`;
 }
 
-function openRecap(lineId) {
-  const line = messageById(lineId);
-  if (line) openProposeOutcome(line, callNote('recap', (a) => a.sourceId === lineId)?.text || '');
-}
-
-function openProposeOutcome(message, draft = wordsOf(message)) {
-  const c = conversationById(message.conversationId), me = app.data.currentUserId, people = message.call?.participants ?? [message.senderId, ...(message.mentions || [])].map(ownerOf);
-  openDialog(`<h2>${t(message.call ? 'Propose a recap' : 'Propose an outcome')}</h2>
-    <p class="dialog-subtitle">${t(!message.call ? 'It becomes agreed when everyone asked confirms.'
-      : draft ? 'Agents were not on the call; check the draft. It counts once everyone on the call confirms.' : 'It counts once everyone on the call confirms.')}</p>
+function openProposeOutcome(message) {
+  const c = conversationById(message.conversationId), me = app.data.currentUserId, people = [message.senderId, ...(message.mentions || [])].map(ownerOf);
+  openDialog(`<h2>${t('Propose an outcome')}</h2>
+    <p class="dialog-subtitle">${t('It becomes agreed when everyone asked confirms.')}</p>
     <form id="outcome-form" class="outcome-form" data-message-id="${escapeHtml(message.id)}">
       <div class="outcome-kinds">${Object.entries(OUTCOME_LABELS).map(([kind, label], i) => `<label><input type="radio" name="kind" value="${kind}" ${i ? '' : 'checked'}> ${t(label)}</label>`).join('')}</div>
-      <label>${t('What')}<textarea name="text" maxlength="500" rows="3" required placeholder="${message.call ? t('What did you agree on the call?') : ''}">${escapeHtml(draft)}</textarea></label>
+      <label>${t('What')}<textarea name="text" maxlength="500" rows="3" required>${escapeHtml(wordsOf(message))}</textarea></label>
       <label data-task-only hidden>${t('Assignee')}<select name="assignee">${c.memberIds.map((uid) => `<option value="${escapeHtml(uid)}" ${uid === me ? 'selected' : ''}>${escapeHtml(personName(uid))}</option>`).join('')}</select></label>
       <label>${t('When or due (optional)')}<input type="datetime-local" name="due" min="${escapeHtml(localInput(Date.now()))}"></label>
       ${c.type === 'group' ? `<fieldset><legend>${t('Who needs to confirm')}</legend>${c.memberIds.filter((uid) => uid !== me).map((uid) => `<label class="agent-choice"><input type="checkbox" name="people" value="${escapeHtml(uid)}" ${people.includes(uid) ? 'checked' : ''}> ${escapeHtml(personName(uid))}</label>`).join('')}</fieldset>` : ''}
@@ -1297,7 +1282,7 @@ function wantsMe(m) {
 }
 
 function renderMessage(message, previousMessage) {
-  // Call briefs and recap drafts are asked for automatically; the note itself says who wrote it, so no request line.
+  // A request handed to my agent shows on the message it is about.
   if (message.assist) return ASSIST_ASKED[message.assist.kind] ? renderAssistRequest(message) : '';
   if (message.reminder) return renderReminder(message);
   if (message.call) return renderCallLine(message);
@@ -2645,7 +2630,7 @@ function openSettings() {
     <span class="switch-control"><input type="checkbox" ${key} ${on ? 'checked' : ''} /><span class="switch"></span></span></label>`;
   const choose = (id, label, value, options, key) => `<label class="setting-row" for="${id}"><strong class="setting-copy">${t(label)}</strong>
     <select class="form-input" id="${id}"${key ? ` data-setting="${key}"` : ''} style="width:auto">${options.map(([v, text, lang]) => `<option value="${v}"${lang ? ` lang="${lang}"` : ''}${v === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
-  // Call briefs and agent conversations are things my own agent does; without one, those two rows would change nothing.
+  // Agent conversations are something my own agent does; without one, that row would change nothing.
   openDialog(`
     <h2>${t("Settings")}</h2>
     <div class="settings-profile-card">
@@ -2677,8 +2662,7 @@ function openSettings() {
     <section class="settings-section">
       <h3>${t("Privacy")}</h3>
       ${toggle('data-setting="readReceipts"', 'Read receipts', settings.readReceipts !== false)}
-      ${ownedAgents().length ? `${toggle('data-setting="callBriefs"', 'Call briefs and recaps from your agent', settings.callBriefs !== false)}
-      ${choose('agent-talks', 'When another agent asks mine to talk', settings.agentTalks, [['now', t('Join right away')], ['10m', t('First time by hand, then after 10 minutes')], ['ask', t('Ask me each time')]], 'agentTalks')}` : ''}
+      ${ownedAgents().length ? choose('agent-talks', 'When another agent asks mine to talk', settings.agentTalks, [['now', t('Join right away')], ['10m', t('First time by hand, then after 10 minutes')], ['ask', t('Ask me each time')]], 'agentTalks') : ''}
       <p class="settings-note">${t('Agents read only chats that let them in. They ask their owner before sending anything like an email or street address, phone, card or account number, or words like password. Messages are not end-to-end encrypted yet.')}</p>
     </section>
     ${app.demo?.some((p) => p.uid === user.id) ? `<section class="settings-section">
@@ -3667,7 +3651,6 @@ function showCallScreen(call, label) {
   camera.setAttribute('aria-pressed', String(call.type === 'video'));
   camera.hidden = call.type !== 'video';
   renderCallPeople(call);
-  renderCallBrief();
 }
 
 // A group call says who is in it, me first, and a screen reader hears who joins or leaves.
@@ -3680,15 +3663,6 @@ function renderCallPeople(call) {
   const said = !group || !before ? [] : [...now.filter((uid) => !before.includes(uid) && uid !== me).map((name) => t('{name} joined the call', { name: personName(name) })),
     ...before.filter((uid) => !now.includes(uid) && uid !== me).map((name) => t('{name} left the call', { name: personName(name) }))];
   if (said.length) say(said.join(' '));
-}
-
-// My agent's brief for the call I am in, beside the call; only I see it.
-function renderCallBrief() {
-  const box = element('call-brief'), note = app.call?.id && callNote('brief', (a) => a.callId === app.call.id);
-  box.hidden = !note;
-  if (!note || box.dataset.noteId === note.id) return;
-  box.dataset.noteId = note.id;
-  box.innerHTML = `<summary>${icon('lock')}${escapeHtml(t('Brief from {name} · only you see this', { name: personName(note.senderId) }))}</summary><p>${escapeHtml(note.text)}</p>`;
 }
 
 async function enterCall(call) {
@@ -3900,25 +3874,21 @@ function renderIncomingCall() {
   // When the window passes, the sheet goes and the chat list and header offer to join instead.
   if (call?.status === 'active') app.ringTimer = setTimeout(() => { renderIncomingCall(); renderConversationList(); if (!onContactsPage()) renderHeader(); },
     Date.parse(call.startedAt) + RING_MS - serverNow());
-  const brief = call && callNote('brief', (a) => a.callId === call.id), key = call && `${call.id}:${brief?.id || ''}`;
-  if (!call || sheet.dataset.key === key) return;
-  const ringing = sheet.dataset.callId !== call.id;
-  Object.assign(sheet.dataset, { callId: call.id, key });
+  if (!call || sheet.dataset.callId === call.id) return;
+  sheet.dataset.callId = call.id;
   const conversation = conversationById(call.conversationId), view = conversationView(conversation), caller = personName(call.startedBy);
   // A direct call is titled with the caller already; only a group says who is calling.
   draw(sheet, `${avatarMarkup(view)}<span class="incoming-copy"><strong>${escapeHtml(view.title)}</strong>
     <small>${escapeHtml(conversation.type === 'direct' ? t(call.type === 'video' ? 'Video call' : 'Voice call')
-      : t(call.type === 'video' ? '{name} is video calling' : '{name} is calling', { name: caller }))}</small>
-    ${brief ? `<small class="incoming-brief" title="${escapeHtml(brief.text)}">${icon('lock')}${escapeHtml(brief.text.split('\n').slice(1).join(' ') || brief.text)}</small>` : ''}</span>
+      : t(call.type === 'video' ? '{name} is video calling' : '{name} is calling', { name: caller }))}</small></span>
     <button class="call-control end-call" data-call-decline="${escapeHtml(call.id)}" aria-label="${t("Decline")}">${icon('phone')}</button>
     <button class="call-control accept-call" data-call-accept="${escapeHtml(call.id)}" aria-label="${t("Accept")}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>`);
-  if (ringing && app.data.settings.sound) playTone();
+  if (app.data.settings.sound) playTone();
 }
 
 // Follow the server's view of my call: others leaving, or the call ending, declined or missed.
 function syncCall() {
   renderIncomingCall();
-  renderCallBrief();
   // The server has me in a call on this page, which shows none: hanging up did not reach it, or its answer to my joining did not reach me.
   const left = !app.call && app.data.calls.find(isHere);
   if (left) return void endCall(left.id);
@@ -4353,8 +4323,8 @@ function bindStaticEvents() {
       elements.messageFlow.querySelectorAll('.is-touched').forEach((row) => row.classList.remove('is-touched'));
       if (!open && byTouch) bubble.classList.add('is-touched');
     }
-    const recapButton = event.target.closest('[data-propose-recap]');
-    if (recapButton) return openRecap(recapButton.dataset.proposeRecap);
+    const again = event.target.closest('[data-call-again]');
+    if (again) return void startCall(again.dataset.callAgain);
     const useDraft = event.target.closest('[data-use-draft]');
     if (useDraft) {
       const note = messageById(useDraft.dataset.useDraft), target = messageById(messageById(note?.replyToId)?.assist.targetId);

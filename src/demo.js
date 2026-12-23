@@ -337,9 +337,6 @@ const WORDS = {
     replyTo: (n, b) => `${n} wrote this in reply to ${b}.`, after: (n, b) => `${n} wrote this after ${b}.`, opener: (n) => `${n} wrote this to open the chat.`,
     question: 'It asks a question that is waiting for an answer.', noQuestion: 'It does not ask for anything.', sep: ' ',
     language: { en: 'English', 'zh-CN': 'Chinese' }, translate: (l) => `Translating into ${l} needs a real agent, not this scripted one.`,
-    brief: (v) => `Call with ${v}.`, noneChat: 'Nothing is open in this chat.', lastFrom: (n, t) => `Last from ${n}: "${t}"`,
-    all: (v) => (v.length > 1 ? `${v.slice(0, -1).join(', ')} and ${v.at(-1)}` : v[0]),
-    recap: (v, k, o) => `Call with ${v}, ${k} min.${o ? ` Open going in: ${o}.` : ''}`,
     settle: (me, them) => `${me} asked me to settle this with you, ${them}. What would work for you? Tell me in a sentence and I will propose it to you both.`,
     settled: (me, them, said, asked) => `On "${asked}", ${me} and ${them} go with what ${them} said: "${said}"`,
     works: (me) => `That works for ${me}. I am a demo agent and agree to anything, so end the talk with what you settled.` },
@@ -353,9 +350,6 @@ const WORDS = {
     replyTo: (n, b) => `这是 ${n} 对 ${b} 的回复。`, after: (n, b) => `这是 ${n} 接着 ${b} 写的。`, opener: (n) => `这是 ${n} 开启聊天的第一条消息。`,
     question: '它提了一个问题，还在等回答。', noQuestion: '它没有要求什么。', sep: '',
     language: { en: '英文', 'zh-CN': '中文' }, translate: (l) => `翻译成${l}需要真正的 Agent，我只是个脚本演示。`,
-    brief: (v) => `即将与 ${v} 通话。`, noneChat: '这个聊天里没有待处理的事项。', lastFrom: (n, t) => `${n} 最后说：“${t}”`,
-    all: (v) => v.join('、'),
-    recap: (v, k, o) => `与 ${v} 通话 ${k} 分钟。${o ? `通话前待处理：${o}。` : ''}`,
     settle: (me, them) => `${me} 让我来和你把这件事谈妥，${them}。你觉得怎样合适？用一句话告诉我，我会提出来请你们两位确认。`,
     settled: (me, them, said, asked) => `关于“${asked}”，${me} 和 ${them} 按 ${them} 说的办：“${said}”`,
     works: (me) => `${me} 可以。我是演示 Agent，什么都会同意，请把谈妥的内容写成结果来结束对话。` },
@@ -367,7 +361,6 @@ export function demoNote(s, c, request) {
   const { kind, targetId, since = 0 } = request.assist, owner = request.privateTo, L = wordsFor(s, owner);
   const visible = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call).sort((x, y) => x.seq - y.seq);
   const others = visible.filter((m) => ownerOf(s, m.senderId) !== owner), names = (list) => [...new Set(list.map((m) => nameOf(s, m.senderId)))].join(L.names);
-  if (kind === 'brief' || kind === 'recap') return callNote(s, c, request, visible, others.at(-1), L);
   // A request handed to it with a person: not a note but one question to them, under their message, in the chat.
   if (kind === 'settle') return { text: L.settle(first(s, owner), first(s, request.assist.with)), replyToId: targetId, mentions: [request.assist.with] };
   if (kind === 'ask') return askNote(s, c, request, visible, others);
@@ -412,20 +405,6 @@ function askNote(s, c, request, visible, others) {
   const known = /catch|miss|new|happen|summar|update|going on|错过|新|发生|总结|进展|说了|怎么样/.test(q);
   return { text: [last ? L.latest(nameOf(s, last.senderId), clip(last.text)) : L.quiet, forYou.length ? L.needs(forYou.map((m) => L.asked(nameOf(s, m.senderId), clip(m.text))).join(L.list)) : '',
     items && L.open(items), known ? '' : L.hint].filter(Boolean).join('\n'), cites: [...new Set([...forYou.map((m) => m.id), ...(last ? [last.id] : []), ...cites])] };
-}
-
-// A brief before a call, or a recap draft after it: built only from what is open in the chat, since nothing on the call is recorded.
-// A brief is its owner's alone; a recap draft is proposed (and edited first) by them.
-function callNote(s, c, request, visible, last, L) {
-  const { kind, sourceId, with: people } = request.assist, { items, cites } = openHere(s, c, request.privateTo, visible, L);
-  if (kind === 'recap') {
-    if (!items) return null; // the call's own line already says who and how long: nothing to draft
-    // The recap becomes a shared card, so it names everyone on the call rather than "the others".
-    const call = s.messages.find((m) => m.id === sourceId)?.call;
-    return { text: L.recap(L.all((call?.participants ?? people).map((uid) => nameOf(s, uid))), Math.max(1, Math.round((call?.seconds ?? 0) / 60)), items), cites };
-  }
-  return { text: [L.brief(people.map((uid) => nameOf(s, uid)).join(L.names)), items ? L.open(items) : L.noneChat, last ? L.lastFrom(nameOf(s, last.senderId), clip(last.text)) : ''].filter(Boolean).join('\n'),
-    cites: [...new Set([...cites, ...(last ? [last.id] : [])])] };
 }
 
 // What the chat has agreed, for agents asked "is this done?". The answer is posted in the chat, so it lists only what every member sees.

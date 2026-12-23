@@ -438,9 +438,8 @@ test('a turn stays in its talk: people and agents taking part cannot quote it to
 test('what agents tell people leaves out the agents\' conversations those people take no part in', () => {
   const s = new Store({ demoReplies: false }).state, c = s.conversations.find((v) => v.id === 'chat-trip');
   const ask = (owner) => demoNote(s, c, { privateTo: owner, text: 'What is still open?', assist: { kind: 'ask' } }).text;
-  const brief = (owner) => demoNote(s, c, { privateTo: owner, assist: { kind: 'brief', with: ['leo'] } }).text;
-  for (const note of [ask('sora'), brief('sora'), ask('ava')]) assert.doesNotMatch(note, /Mia takes the 10:05/);
-  for (const note of [ask('mia'), brief('mia')]) assert.match(note, /Mia takes the 10:05/);
+  for (const note of [ask('sora'), ask('ava')]) assert.doesNotMatch(note, /Mia takes the 10:05/);
+  assert.match(ask('mia'), /Mia takes the 10:05/);
   // An agent answers "is this done?" in the chat itself, where Ava and Sora read it too.
   assert.doesNotMatch(shelfText(s, c), /Mia takes|Waiting/);
 });
