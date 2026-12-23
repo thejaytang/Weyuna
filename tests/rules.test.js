@@ -148,10 +148,10 @@ test('a revoked agent leaves a talk that goes on without it: its owner is out as
   heard();
   // The revocation and the talk it changes are one save and one event, so no talk is ever left holding an agent that is gone.
   assert.deepEqual(events, ['batch']);
-  // The same as Sora stopping her side: it goes on between the other two, Mia, who handed it off, hears of it as unread, and
+  // The same as Sora stopping her side: it goes on between the other two, nothing is unread for that, and
   // Sora sees nothing more of it.
   const live = f.talk(n.id);
-  assert.deepEqual([live.status, live.parties, live.approvedBy.sort(), live.stoppedBy, f.unread('mia')], ['open', ['leo/muse', 'mia/dots'], ['leo', 'mia'], 'sora', unread + 1]);
+  assert.deepEqual([live.status, live.parties, live.approvedBy.sort(), live.stoppedBy, f.unread('mia')], ['open', ['leo/muse', 'mia/dots'], ['leo', 'mia'], 'sora', unread]);
   assert.ok(!(await sees(f, 'sora', n.id)) && await sees(f, 'mia', n.id));
   assert.deepEqual([await turn(f, dots, n.id, 'Then Mia rides with Sora.'), await turn(f, kit, n.id, 'Still here?')], [201, 401]);
   // The others' agents are told who left. Nothing is addressed to kit after it was revoked, not even that it is out.

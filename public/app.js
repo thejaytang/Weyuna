@@ -615,14 +615,13 @@ const waitingOnMe = (conversation) => conversation.outcomes.filter((o) => o.may.
 const waitingTitle = (count) => t(count > 1 ? '{count} waiting for your yes' : 'Waiting for your yes', { count });
 // A result I had confirmed that was settled, fell or was done while I was away, or my task whose time has come (`news`, until I
 // read the chat), as its row and notification say it.
-// So is a talk that someone else declined, stopped or left, or that nobody settled. One that was handed off again since speaks for itself.
-const leaverOf = (n) => (n.status === 'stopped' ? n.stoppedBy : n.status === 'declined' ? n.declinedBy : isLive(n) && n.leftBy?.at(-1));
+// So is a talk that someone else ended, or that nobody settled. One that was handed off again since speaks for itself.
+const leaverOf = (n) => (n.status === 'stopped' ? n.stoppedBy : n.status === 'declined' && n.declinedBy);
 const unsettled = (n) => ['expired', 'unsettled'].includes(n.status);
 const tidings = (c) => [...c.outcomes.filter((o) => !stillAsking(c, o)), ...c.negotiations.filter((n) => (unsettled(n) || ![undefined, null, false, app.data.currentUserId].includes(leaverOf(n))) &&
   (!n.topicId || n === c.negotiations.findLast((v) => v.topicId === n.topicId)))];
 const newsIn = (conversation) => tidings(conversation).find((o) => o.id === conversation.news);
-const newsState = (o) => (!o.parties ? outcomeState(o) : isLive(o) ? outOfTalk(o, leaverOf(o)) : talkCard(o).state);
-const outOfTalk = (n, uid) => t(!app.data.conversations.find((c) => c.negotiations.includes(n)).memberIds.includes(ownerOf(uid)) ? '{name} left the group' : uid === n.startedBy ? '{name} no longer needs this' : '{name} answers in person', { name: calledBy(uid) });
+const newsState = (o) => (!o.parties ? outcomeState(o) : talkCard(o).state);
 const reminded = (o) => o.status === 'agreed' && app.data.messages.findLast((m) => m.reminder === o.id && !m.deleted)?.createdAt;
 // A list is its text: the first line says what it is about, each further line is a row.
 const headOf = (o) => o.text.split('\n')[0];
@@ -1097,14 +1096,14 @@ function talkCard(n) {
   const people = [...new Set(n.parties.map(ownerOf))], others = people.filter((uid) => uid !== me), inIt = (uid) => !n.approvedBy || n.approvedBy.includes(ownerOf(uid)), missing = people.filter((uid) => !inIt(uid));
   const turns = turnsOf(c, n.id), was = c.outcomes.findLast((o) => o.negotiationId === n.id);
   const invited = isLive(n) && missing.includes(me), at = invited && n.approveAt?.[me], goal = goalBehind(c, n), said = goal?.text, source = messageById(n.topicId), title = aboutOf(source, n.subject || said);
-  const who = { agent, name: calledBy(others[0]), names: peopleIn(others) }, left = (uid) => outOfTalk(n, uid);
+  const who = { agent, name: calledBy(others[0]), names: peopleIn(others) }, isGone = (uid) => !c.memberIds.includes(uid), out = leaverOf(n);
   const wants = n.startedBy !== me ? t('{name} would like your agents to work it out', { name: calledBy(n.startedBy) })
     : t(others.length > 1 ? '{agent} would like to work it out with the agents of {names}' : "{agent} would like to work it out with {name}'s agent", who);
   const aside = isLive(n) && asideOn(c, (m) => m.negotiationId === n.id && (!m.held || n.status === 'open')), held = aside?.held && heldBack(aside);
   const why = conversationMessages(c.id).find((m) => onCard(m) && m.createdAt === n.endedAt && !m.expired)?.text, over = unsettled(n), again = over && n.startedBy === me && (source || said) && canAsk(c, mine);
   const come = !held && !invited && n.status === 'open' && !n.heldFor && n.turn && notCome(n.id, n.turn, [n.openedAt ?? n.at, was?.endedAt, turns.at(-1)?.createdAt].filter(Boolean).sort().at(-1));
   const state = held ? held.state : invited ? (at ? t("If you don't answer, {agent} takes it up at {time}", { agent, time: formatTime(at) }) : wants)
-    : leaverOf(n) && !isLive(n) ? (leaverOf(n) === me ? t('You stopped it') : left(leaverOf(n)))
+    : out ? (out === me ? t('You stopped it') : t(isGone(out) ? '{name} left the group' : '{name} no longer needs this', { name: calledBy(out) }))
     : over ? (why ? t('No luck: {text}', { text: why }) : missing.length ? nobodyCame(n, missing) : t('No luck'))
     : !isLive(n) ? t('Agreed: {text}', { text: n.summary ?? '' }) // from before results had a card of their own
     : n.heldFor || n.status === 'pending' ? t('Waiting for {name}', { name: peopleIn(n.heldFor ?? missing, { pair: true }) })
@@ -1113,7 +1112,7 @@ function talkCard(n) {
     : t(others.length > 1 ? '{agent} is working it out with the agents of {names}, and asks you before it is settled' : "{agent} is working it out with {name}'s agent, and asks you before it is settled", who);
   const act = (action, label) => `<button type="button" data-negotiation-action="${action}" data-negotiation-id="${escapeHtml(n.id)}">${escapeHtml(label)}</button>`;
   return { c, id: n.id, own: true, invited, body: aside?.text, after: held?.after, by: invited && n.startedBy !== me ? n.parties.find((uid) => ownerOf(uid) === n.startedBy) : mine, title, state, turns, goal, source,
-    lines: [at && wants, isLive(n) && n.leftBy?.length && left(n.leftBy.at(-1)), was && outcomeState(was), youSaid(said, title), turns.length && lineOf(turns.at(-1))].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
+    lines: [at && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title), turns.length && lineOf(turns.at(-1))].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
     words: held ? held.words : invited ? act('decline', t('No need')) + act('approve', t('Let {agent} do it', { agent })) : again ? askAgain(n.id, agent) : come?.words ?? '', come, again: goOn(goal, mine, source),
     cells: [(n.status === 'open' ? !missing.includes(me) : n.status === 'pending' && n.startedBy === me) && cellTo('data-stop', n.id, t('Stop'), turns.length ? t('What was sent stays') : '')] };
 }

@@ -1377,7 +1377,7 @@ export class Store {
       delete n.approveAt?.[uid];
       if (ownersOf(this.state, joined(this.state, n)).length < 2) n.status = 'pending';
     } else Object.assign(n, { status: action === 'stop' ? 'stopped' : 'declined', [field]: by, endedAt: new Date().toISOString() });
-    if (uid !== n.startedBy) this.bumpResult(c, n.startedBy, n);
+    if (uid !== n.startedBy) { if (!LIVE.includes(n.status)) this.bumpResult(c, n.startedBy, n); }
     else this.overUnread(c, ownersOf(this.state, n.parties).filter((v) => v !== uid), n);
   }
 
