@@ -681,7 +681,7 @@ function renderConversationRow(conversation, hit) {
   const muted = !hit && conversation.muted ? `<span role="img" aria-label="${t('Muted')}">${icon('volume-off')}</span>` : '';
   const pin = !hit && conversation.pinned ? `<span role="img" aria-label="${t('Pinned')}">${icon('pin')}</span>` : '';
   const read = mine && readState(message).all;
-  const outgoingCheck = mine ? `<span role="img" aria-label="${t(read ? 'Read' : 'Sent')}">${icon(read ? 'check-double' : 'check')}</span>` : '';
+  const outgoingCheck = mine && !message.call ? `<span role="img" aria-label="${t(read ? 'Read' : 'Sent')}">${icon(read ? 'check-double' : 'check')}</span>` : '';
 
   return `
     <button
@@ -833,7 +833,9 @@ function renderConversationList() {
   elements.backUnread.textContent = elsewhere ? (elsewhere > 99 ? '99+' : String(elsewhere)) : '';
   elements.mobileBack.setAttribute('aria-label', elsewhere ? t('Back to chats, {count} unread', { count: elements.backUnread.textContent }) : t('Back to chats'));
   syncBadge();
-  elements.profile.textContent = currentUser()?.avatar || 'ME';
+  const me = currentUser(), mine = safeColor(me?.color);
+  elements.profile.textContent = me?.avatar || 'ME';
+  Object.assign(elements.profile.style, { background: mine, color: avatarInk(mine) });
 }
 
 function renderHeader() {
@@ -2264,10 +2266,9 @@ function openPopover(anchor, markup, width = 200) {
   elements.menu.hidden = false;
   const bounds = anchor.getBoundingClientRect();
   const menuBounds = elements.menu.getBoundingClientRect();
-  const left = Math.min(
-    window.innerWidth - menuBounds.width - 10,
-    Math.max(10, bounds.right - menuBounds.width),
-  );
+  // From its button to the right, over what the button is about, and to the left only where the page ends.
+  const wanted = bounds.left + menuBounds.width + 10 <= window.innerWidth ? bounds.left : bounds.right - menuBounds.width;
+  const left = Math.min(window.innerWidth - menuBounds.width - 10, Math.max(10, wanted));
   const top =
     bounds.bottom + menuBounds.height + 12 > window.innerHeight
       ? Math.max(10, bounds.top - menuBounds.height - 7)
@@ -2413,7 +2414,7 @@ function openDialog(markup, again = null) {
   if (!elements.dialog.open) app.dialogOpener = elements.menu.contains(document.activeElement) ? app.menuAnchor : document.activeElement;
   const was = elements.dialogContent.querySelector('h2')?.textContent, picked = elements.dialogContent.querySelector('.member-picker')?.scrollTop;
   const controls = () => [...elements.dialog.querySelectorAll('button, input, select, textarea, a[href]')], focused = document.activeElement, at = controls().indexOf(focused);
-  const thing = (el) => Object.entries(el?.dataset ?? {}).filter(([name]) => !name.endsWith('Action')).join(); // what a control acts on
+  const thing = (el) => Object.entries(el?.dataset ?? {}).filter(([name]) => name !== 'undo' && !name.endsWith('Action')).join(); // what a control acts on, not what it does
   elements.dialogContent.innerHTML = `<div class="dialog-content">${markup}</div>`;
   const title = elements.dialogContent.querySelector('h2');
   title?.setAttribute('id', 'dialog-title'); // the dialog's name
