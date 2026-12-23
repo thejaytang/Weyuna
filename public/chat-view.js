@@ -105,6 +105,20 @@ export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[character]);
 }
 
+// An agent's question begins with whom it asks for: 帮阿乐问一下：… / Asking for Leo: …. Where that stands beside it anyway, it is left out.
+const FOR_WHOM = /^\s*(?:帮[^：:]{1,24}问一下|asking for [^：:]{1,40})[：:]\s*/iu;
+export const withoutForWhom = (text) => text.replace(FOR_WHOM, '') || text;
+// A message as the title of its matter: neither for whom it is asked nor whom it calls, and no more sentences than say what it is about. A
+// name that is part of what it says stays, without its "@".
+const CALLED = new RegExp(`(^|[，。；：！？,.;:!?\\n]\\s*)(?:@${UID}[\\s,，、]*(?:(?:和|and )\\s*(?=@))?)+`, 'giu');
+export function gistOf(text, mentions = [], nameOf = (uid) => uid) {
+  const bare = text.replace(FOR_WHOM, '').replace(CALLED, '$1').replace(MENTIONED, (all, uid) => (mentions.includes(uid) ? nameOf(uid) : all)).replace(/[,，、]\s*(?=[.。!！?？]|$)/gu, '').trim();
+  let title = '';
+  for (const sentence of bare.match(/.+?(?:[。！？]+|[.!?]+(?=\s|$|\p{sc=Han})|\n|$)/gsu) ?? []) if (title.length + (title.match(/\p{sc=Han}/gu)?.length ?? 0) < 16) title += sentence;
+  title = title.trim().replace(/[。.]+$/u, '');
+  return (bare === text ? title : title.charAt(0).toUpperCase() + title.slice(1)) || withNames(text, mentions, nameOf);
+}
+
 // A name after @ stays on one line, unless it is too long for that.
 const mentionMarkup = (name) => `<bdi class="mention${name.length > 10 ? ' is-long' : ''}">@${escapeHtml(name)}</bdi>`;
 // A title is often a message with names in it.

@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, calledAgent, escapeHtml, firstName, madeFrom, mentionAt, mentionChoices, mentionsIn, richText, speakerView, titleMarkup, withNames } from './chat-view.js';
+import { agentsWhoRead, agoText, calledAgent, escapeHtml, firstName, gistOf, madeFrom, mentionAt, mentionChoices, mentionsIn, richText, speakerView, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -564,7 +564,7 @@ function previewForMessage(message) {
   if (message.system) return systemLine(message);
   if (message.deleted) return takenBack(message);
   if (message.call) return callLabel(message.call, message.senderId);
-  if (message.text) return wordsOf(message);
+  if (message.text) return message.senderId.includes('/') ? withoutForWhom(wordsOf(message)) : wordsOf(message);
   const attachment = message.attachments?.[0];
   if (attachment?.type?.startsWith('image/')) return t('Photo');
   if (attachment?.type?.startsWith('audio/')) return t('Voice message');
@@ -1001,7 +1001,7 @@ const goalBehind = (c, { id, negotiationId = id }) => (indexed().byChat.get(c.id
 // All I told it about the matter, first to last: what I add later answers what I said before.
 const toldIn = (goal) => { const before = messageById(goal.replyToId); return [...(before?.assist ? toldIn(before) : []), goal.text].filter((text, i, all) => text && text !== all[i - 1]); };
 const goOn = (goal, agentUid, source) => ({ agentUid, messageId: goal?.text ? goal.id : source?.id, text: goal?.text });
-const aboutOf = (topic, words) => (topic && !topic.deleted ? previewForMessage(topic) : words || t('This message was taken back'));
+const aboutOf = (topic, words) => (!topic || topic.deleted ? words || t('This message was taken back') : topic.text ? gistOf(topic.text, topic.mentions, mentionName) : previewForMessage(topic));
 const youSaid = (words, title) => words && words !== title && t('You said: {text}', { text: words });
 // Asked once more what nobody answered: the same goal again.
 const askAgain = (id, agent) => `<button type="button" data-again="${escapeHtml(id)}">${escapeHtml(t('Let {agent} ask again', { agent }))}</button>`;
