@@ -584,6 +584,19 @@ test('when nothing suits, my agent gives the request back at once with the reaso
   assert.match((await says('Or Wednesday?')).content[0].text, /has not written since/);
 });
 
+test('that someone else\'s agent gave the request back gets mine no second question in', async (t) => {
+  const f = await fixture(t), dots = await f.token('mia', 'mia/dots');
+  const ask = await f.say('ava', 'Mia, can we move the review to Friday?', ['mia']);
+  const says = (text) => f.mcp(dots, 'send_message', { chatId: 'chat-mia', text, replyToId: ask.id, clientMessageId: text });
+  await f.handOff('mia', ask.id);
+  assert.ok(!(await says('Would Thursday do?')).isError);
+  f.requestFor(ask.id).assist.ended = 'back';
+  f.store.state.messages.push({ ...f.requestFor(ask.id), id: 'theirs', privateTo: 'leo', assist: { ...f.requestFor(ask.id).assist, agentUid: 'leo/muse', ended: 'unsettled' } });
+  delete f.live(ask.id).handedTo;
+  assert.equal((await f.handOff('mia', ask.id)).status, 201);
+  assert.match((await says('Or Wednesday?')).content[0].text, /has not written since/);
+});
+
 test('the scripted agent plays it: one question to the person, their answer, then a proposal that quotes it', async (t) => {
   const store = new Store({ demoReplies: true, replyDelay: 20 }), f = await fixture(t, store);
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

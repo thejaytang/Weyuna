@@ -15,7 +15,8 @@ export function mentionChoices(chat, users, viewer, query, offline = []) {
     for (const uid of chat.openAgents || []) {
       const [owner, short] = uid.split('/');
       if (owner !== u.id || !(match || (q.includes('/') ? uid.startsWith(q) : short.includes(q)))) continue;
-      rows.push({ uid, label: uid, note: self ? [t('Your agent'), offline.includes(uid) && t('not connected')].filter(Boolean).join(' · ') : t("{owner}'s agent", { owner: u.name }), rank: short === q || uid === q ? 0 : 3 });
+      rows.push({ uid, label: self ? short : t("{owner}'s {name}", { owner: u.name.split(' ')[0], name: short }),
+        note: [`@${uid}`, self && t('Your agent'), self && offline.includes(uid) && t('not connected')].filter(Boolean).join(' · '), rank: short === q || uid === q ? 0 : 3 });
     }
   }
   rows.sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, language));
@@ -28,6 +29,29 @@ export function mentionAt(value, caret) {
   const match = /(?<![a-zA-Z0-9._%+@-])@([\p{L}\p{M}\p{N}_/-]*)$/u.exec(value.slice(0, caret));
   if (!match) return null;
   return { start: caret - match[1].length - 1, end: caret + (match[1] ? /^[a-z0-9_/-]*/.exec(value.slice(caret))[0].length : 0), query: match[1] };
+}
+
+// A mention is kept by ID, as agents need it, and read and written by name ("@Leo Martin", "@Leo's muse"): the ID of someone
+// whose name is in Chinese is "guest" and a number.
+export const withNames = (text, mentions = [], nameOf) => text.replace(/(?<![a-z0-9._%+@-])@([a-z0-9_]+(?:\/[a-z0-9_-]+)?)/gi, (all, uid) => (mentions.includes(uid) ? `@${nameOf(uid)}` : all));
+
+// What was written, by ID, and whom it mentions, picked from the list or typed: `who` holds [uid, name] of everyone here who can be
+// mentioned. A person's first name will do. A name two of them share mentions nobody, and an ID is never someone else's name.
+export function mentionsIn(text, who) {
+  const keys = new Map(), mentions = new Set();
+  for (const [uid, name] of who) {
+    const names = uid.includes('/') ? [name] : [name, name.split(' ')[0]];
+    for (const key of new Set(names.map((v) => v.toLowerCase()))) keys.set(key, keys.has(key) ? null : uid);
+  }
+  for (const [uid] of who) keys.set(uid, uid);
+  if (!keys.size) return { text, mentions: [] };
+  const any = [...keys.keys()].sort((a, b) => b.length - a.length).map((v) => v.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|');
+  const words = text.replace(new RegExp(`(?<![a-z0-9._%+@-])@(${any})(?![\\p{sc=Latin}\\p{N}_/-]|\\.[a-z0-9])`, 'giu'), (all, key) => {
+    const uid = keys.get(key.toLowerCase());
+    if (uid) mentions.add(uid);
+    return uid ? `@${uid}` : all;
+  });
+  return { text: words, mentions: [...mentions] };
 }
 
 export function speakerView(sender, viewer, owner, delivery) {
@@ -49,7 +73,7 @@ export function escapeHtml(value) {
 // written, opens in a new tab and tells the site neither where it was clicked nor which window opened it.
 // What an agent wrote may repeat an address someone else gave it, so there an address is a link only when the host it shows
 // is the host it opens: not with a name and password before the host, nor a host written in look-alike letters or as a number.
-export function richText(text, mentions = [], byAgent = false) {
+export function richText(text, mentions = [], byAgent = false, nameOf = (uid) => uid) {
   const value = String(text || '');
   const token = /(https?:\/\/[^\s]+|(?<![a-z0-9._%+@-])@[a-z0-9_]+(?:\/[a-z0-9_-]+)?)/gi;
   let output = '';
@@ -58,7 +82,7 @@ export function richText(text, mentions = [], byAgent = false) {
     output += escapeHtml(value.slice(cursor, match.index));
     const candidate = match[0];
     if (candidate.startsWith('@')) {
-      output += mentions.includes(candidate.slice(1)) ? `<span class="mention">${escapeHtml(candidate)}</span>` : escapeHtml(candidate);
+      output += mentions.includes(candidate.slice(1)) ? `<span class="mention">@${escapeHtml(nameOf(candidate.slice(1)))}</span>` : escapeHtml(candidate);
     } else {
       let url = null;
       try { url = new URL(candidate); } catch { /* not an address: shown as the text it is */ }

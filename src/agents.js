@@ -557,7 +557,7 @@ export function sensitive(text) {
 // person has written in the chat. Counted from the first time the message was handed off, so stopping and handing it off
 // again gets no second question in; but afresh once the agent gave it back, as it told the person why. A call they made or a line the chat keeps about them is stored as theirs, but is no answer.
 function waitsForAnswer(s, c, topic, a) {
-  const handed = s.messages.filter((m) => m.assist?.kind === 'settle' && m.assist.targetId === topic.id);
+  const handed = s.messages.filter((m) => m.assist?.kind === 'settle' && m.assist.targetId === topic.id && m.assist.agentUid === a.uid);
   const since = s.messages.indexOf(handed[handed.findLastIndex((m) => m.assist.ended === 'unsettled') + 1] ?? handed[0]);
   const shared = s.messages.slice(since + 1).filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call);
   const asked = shared.findLastIndex((m) => m.senderId === a.uid && m.replyToId === topic.id);
@@ -882,6 +882,9 @@ const ASK = {
 
 // A question the owner asked in their own words (voice mode). The demo agent matches a few intents and answers in the question's language.
 // shortcut: keyword intents only; a connected assistant answers anything.
+// The server does not know the reader's time zone, in which this may be another day: so it says which it uses.
+const dueText = (o) => o.due && `${new Date(o.due).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+
 function askNote(s, c, request, visible) {
   const owner = request.privateTo, q = request.text.toLowerCase(), L = ASK[/[㐀-鿿]/.test(request.text) ? 'zh' : 'en'];
   const name = (m) => actor(s, m.senderId).displayName;
@@ -892,7 +895,7 @@ function askNote(s, c, request, visible) {
   }
   const outcomes = outcomesFor(s, c, owner), open = outcomes.filter((o) => o.status === 'proposed' || (o.kind === 'task' && o.status === 'agreed'));
   const shared = new Set(visible.map((m) => m.id)), openCites = open.map((o) => o.sourceId).filter((id) => shared.has(id));
-  const item = (o) => L.q(clip(o.text, 60), o.status === 'proposed' ? L.waiting : L.due(actor(s, o.assignee).displayName, o.due?.slice(0, 10)));
+  const item = (o) => L.q(clip(o.text, 60), o.status === 'proposed' ? L.waiting : L.due(actor(s, o.assignee).displayName, dueText(o)));
   const openLine = open.length ? L.open(open.map(item).join(L.list)) : L.none;
   if (/agree|decid|plan|task|to-?do|open|confirm|约定|决定|计划|任务|待办|确认|安排/.test(q)) {
     const agreed = outcomes.filter((o) => ['agreed', 'done'].includes(o.status) && o.kind !== 'task').length;
@@ -912,7 +915,7 @@ function askNote(s, c, request, visible) {
 function callNote(s, c, request, visible, L) {
   const { kind, sourceId } = request.assist, owner = request.privateTo, name = (uid) => actor(s, uid).displayName;
   const open = outcomesFor(s, c, owner).filter((o) => o.status === 'proposed' || (o.kind === 'task' && o.status === 'agreed'));
-  const item = (o) => L.q(clip(o.text, 60), o.status === 'proposed' ? L.waiting : L.due(name(o.assignee), o.due?.slice(0, 10)));
+  const item = (o) => L.q(clip(o.text, 60), o.status === 'proposed' ? L.waiting : L.due(name(o.assignee), dueText(o)));
   const shared = new Set(visible.map((m) => m.id)), cites = open.map((o) => o.sourceId).filter((id) => shared.has(id));
   if (kind === 'recap') {
     if (!open.length) return null; // the call's own line already says who and how long: nothing to draft

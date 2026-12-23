@@ -64,3 +64,14 @@ test('check_inbox saves the state only when it returned events; after a restart 
   assert.deepEqual([after.waiting.length, after.otherUpdates], [0, 0]);
   await again.writeQueue; // the token's first use after the restart is being saved; the folder must not go meanwhile
 });
+
+test('an agent that was away for longer than the news is kept is told that it missed some', async (t) => {
+  const store = new Store({ demoReplies: false }), { human, inbox } = await serve(t, store);
+  const { token } = await (await (await human('mia'))('/agents', 'POST', { action: 'rotate', uid: 'mia/dots' })).json();
+  assert.equal((await inbox(token)).missed, undefined);
+  await store.requestUser.run('ava', () => store.sendMessage('chat-mia', { text: 'Are you in?', mentions: ['mia/dots'] }));
+  store.state.agentJournal = [{ ...store.state.agentJournal.at(-1), n: store.state.agentCursor + 5 }]; // what lies between is no longer kept
+  store.state.agentCursor += 5;
+  assert.match((await inbox(token)).missed, /read_messages/);
+  assert.equal((await inbox(token)).missed, undefined);
+});

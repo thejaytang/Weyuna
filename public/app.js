@@ -1,4 +1,4 @@
-import { escapeHtml, mentionAt, mentionChoices, richText, speakerView } from './chat-view.js';
+import { escapeHtml, mentionAt, mentionChoices, mentionsIn, richText, speakerView, withNames } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, installSteps, platformOf, shortcut } from './platform.js';
 import { Voice } from './voice.js';
@@ -112,7 +112,6 @@ const elements = {
 };
 
 const app = {
-  mentions: new Set(),
   expandedNegotiations: new Set(),
   catchup: null,
   skipPops: 0,
@@ -173,6 +172,19 @@ function agentLabel(uid) {
   const [owner, name] = uid.split('/');
   return !name ? uid : owner === app.data.currentUserId ? name : t("{owner}'s {name}", { owner: personName(owner).split(' ')[0], name });
 }
+
+// An agent's name, which opens its profile.
+const profileLink = (uid, name = agentLabel(uid)) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(name)}</button>`;
+// A mention as it is read, and a message's words with its mentions read so.
+const mentionName = (uid) => (uid.includes('/') ? agentLabel(uid) : personName(uid));
+const wordsOf = (message) => withNames(message.text, message.mentions, mentionName);
+// Everyone I can mention here, for what I write; an edit keeps the mentions it had and adds none.
+function mentionable(c, only) {
+  const all = c.type === 'channel' ? [] : [...c.memberIds.filter((uid) => uid !== app.data.currentUserId), ...(c.openAgents || [])];
+  return all.filter((uid) => !only || only.includes(uid)).map((uid) => [uid, mentionName(uid)]);
+}
+// How I write one: by name, or by ID where two here go by the same name.
+const typedMention = (uid, c) => (mentionsIn(`@${mentionName(uid)}`, mentionable(c)).mentions[0] === uid ? mentionName(uid) : uid);
 
 function speaker(message) {
   const sender = userById(message.senderId);
@@ -350,13 +362,14 @@ function formatNumber(value) {
   return new Intl.NumberFormat(language, { notation: value >= 10_000 ? 'compact' : 'standard' }).format(value);
 }
 
-// One formatter per language: making one costs far more than using it, and a long chat shows a time on every message.
+// One formatter per language: making one costs far more than using it, and a long chat shows a time on every message. It is
+// given local time as if it were UTC, since a formatter keeps the time zone it was made in and a page outlives a journey.
 const timeFormats = new Map();
 function formatTime(iso) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  if (!timeFormats.has(language)) timeFormats.set(language, new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' }));
-  return timeFormats.get(language).format(date);
+  if (!timeFormats.has(language)) timeFormats.set(language, new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }));
+  return timeFormats.get(language).format(date - date.getTimezoneOffset() * 6e4);
 }
 
 // A date half a year away or more says its year: a plan for last year's date is caught by whoever confirms it.
@@ -366,11 +379,9 @@ function formatListTime(iso) {
   if (!iso) return '';
   const date = new Date(iso);
   const today = new Date();
-  const startToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  if (date >= startToday) return formatTime(iso);
-  const yesterday = new Date(startToday);
-  yesterday.setDate(yesterday.getDate() - 1);
-  if (date >= yesterday) return t('Yesterday');
+  const startOf = (day) => new Date(today.getFullYear(), today.getMonth(), day);
+  if (date >= startOf(today.getDate())) return formatTime(iso);
+  if (date >= startOf(today.getDate() - 1)) return t('Yesterday');
   return new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', ...yearOf(iso) }).format(date);
 }
 
@@ -550,7 +561,7 @@ function previewForMessage(message) {
   if (message.system) return systemLine(message);
   if (message.deleted) return message.retractedBy ? t('Retracted by {name}', { name: personName(message.retractedBy) }) : t('Message deleted');
   if (message.call) return callLabel(message.call, message.senderId);
-  if (message.text) return message.text;
+  if (message.text) return wordsOf(message);
   const attachment = message.attachments?.[0];
   if (attachment?.type?.startsWith('image/')) return t('Photo');
   if (attachment?.type?.startsWith('audio/')) return t('Voice message');
@@ -718,7 +729,7 @@ function renderSearchResults() {
         if (!conversation) return '';
         // Found by a file's name: the row shows that name, not the words or the first file.
         const file = !message.text.toLowerCase().includes(q) && namedFile(message, q);
-        return renderConversationRow(conversation, { ...message, text: file ? file.name : aroundMatch(message.text, q) });
+        return renderConversationRow(conversation, { ...message, text: file ? file.name : aroundMatch(wordsOf(message), q) });
       }),
     );
   }
@@ -1161,7 +1172,7 @@ function openRecap(lineId) {
   if (line) openProposeOutcome(line, callNote('recap', (a) => a.sourceId === lineId)?.text || '');
 }
 
-function openProposeOutcome(message, draft = message.text) {
+function openProposeOutcome(message, draft = wordsOf(message)) {
   const c = conversationById(message.conversationId), me = app.data.currentUserId, people = message.call?.participants ?? [ownerOf(message.senderId)];
   openDialog(`<h2>${t(message.call ? 'Propose a recap' : 'Propose an outcome')}</h2>
     <p class="dialog-subtitle">${t(!message.call ? 'It becomes agreed when everyone asked confirms.'
@@ -1289,7 +1300,7 @@ function renderMessage(message, previousMessage) {
   const textMarkup = message.deleted
     ? `<p class="message-text">${message.retractedBy ? escapeHtml(t('Retracted by {name}', { name: personName(message.retractedBy) })) : t("This message was deleted")}</p>`
     : message.text
-      ? `<p class="message-text">${held && message.held.proposes ? `<span class="outcome-kind">${t(OUTCOME_LABELS[message.held.proposes.kind])}</span> ` : ''}${richText(message.text, message.mentions, sender?.type === 'agent')}</p>`
+      ? `<p class="message-text">${held && message.held.proposes ? `<span class="outcome-kind">${t(OUTCOME_LABELS[message.held.proposes.kind])}</span> ` : ''}${richText(message.text, message.mentions, sender?.type === 'agent', mentionName)}</p>`
       : '';
   const attachments = message.deleted
     ? ''
@@ -1800,6 +1811,8 @@ function renderDetails() {
   // No count beside Members (the header says how many) or beside images that are all on screen.
   // A channel's readers are its subscribers, counted in the header; listing the few people known here would contradict that.
   const members = conversation.type === 'group' ? conversation.memberIds.map(userById).filter(Boolean) : [];
+  // Which agents read a chat is said above it only as far as there is room; here each stands with its owner.
+  const readersOf = (owner) => { const own = (conversation.openAgents || []).filter((uid) => ownerOf(uid) === owner); return own.length && t('Agents: {names}', { names: listNames(own.map((uid) => profileLink(uid, uid.split('/')[1]))) }); };
   const description = conversation.description || view.user?.bio;
   elements.details.hidden = false;
   draw(elements.details, `
@@ -1829,7 +1842,7 @@ function renderDetails() {
           ${avatarMarkup(member)}
           <span class="member-copy">
             <strong>${escapeHtml(member.name)}${member.id === app.data.currentUserId ? t(' (you)') : ''}</strong>
-            ${member.id === app.data.currentUserId ? '' : `<small>${escapeHtml(t(member.online ? 'online' : 'offline'))}</small>`}
+            <small>${[member.id !== app.data.currentUserId && escapeHtml(t(member.online ? 'online' : 'offline')), readersOf(member.id)].filter(Boolean).join(' · ')}</small>
           </span>
         </div>`).join('')}</div>
     </section>` : ''}`);
@@ -1880,7 +1893,8 @@ function renderAll({ scroll = false } = {}) {
 
 // What is on screen changes by the clock alone too: Today becomes Yesterday, a status ends, a result's time goes by.
 function followClock() {
-  const now = [new Date().toDateString(), ...app.data.users.filter(activeStatus).map((u) => u.id), ...app.data.conversations.flatMap((c) => c.outcomes.filter(isLate).map((o) => o.id))].join();
+  const now = [new Date().toDateString(), new Date().getTimezoneOffset(), ...app.data.users.filter(activeStatus).map((u) => u.id), ...app.data.conversations.flatMap((c) => c.outcomes.filter(isLate).map((o) => o.id)),
+    ...app.data.messages.filter((m) => m.held).flatMap((m) => [0, 864e5].filter((ms) => Date.parse((m.held.proposes ?? m.held).due) < Date.now() - ms).map((ms) => m.id + ms))].join(); // see heldActions
   if (app.clock && app.clock !== now) renderAll();
   app.clock = now;
 }
@@ -1904,7 +1918,7 @@ const watching = () => !document.hidden && document.hasFocus() && !onContactsPag
 function backAtChat() {
   const conversation = app.data && activeConversation();
   if (!conversation?.unread || !watching() || !chatOnScreen(conversation.id)) return;
-  const follow = app.atLatest ?? true; // at start-up it is being put there
+  const follow = (app.atLatest ?? true) && !app.highlighted; // at start-up it is being put there; or I was just brought to a message
   noticeNew(conversation);
   renderAll();
   if (follow) requestAnimationFrame(showNew);
@@ -2513,7 +2527,7 @@ function openSettings() {
     </div>
     <button class="setting-row status-row" type="button" data-dialog-action="status">${icon('smile')}
       <span class="setting-copy"><strong>${t('Status')}</strong><small>${escapeHtml([statusText(activeStatus(user)) || t('Let people know when you are busy'),
-        activeStatus(user)?.busy && app.data.delegate && t(reachable(app.data.agents.find((a) => a.uid === app.data.delegate)) ? '{name} answers for you' : '{name} (not connected)', { name: agentLabel(app.data.delegate) })].filter(Boolean).join(' · '))}</small></span></button>
+        activeStatus(user)?.busy && app.data.delegate && t(app.data.agents.find((a) => a.uid === app.data.delegate)?.online ? '{name} answers for you' : '{name} (not connected)', { name: agentLabel(app.data.delegate) })].filter(Boolean).join(' · '))}</small></span></button>
     <button class="setting-row status-row" type="button" data-my-agents>${icon('sparkles')}
       <span class="setting-copy"><strong>${t('My agents')}</strong></span></button>
     <button class="setting-row status-row" type="button" data-dialog-action="calls">${icon('phone')}<span class="setting-copy"><strong>${t('Recent calls')}</strong></span></button>
@@ -2797,8 +2811,7 @@ function startEdit(message) {
   if (message.senderId !== app.data.currentUserId || message.deleted) return;
   app.editingMessageId = message.id;
   app.replyToId = null;
-  elements.messageInput.value = message.text;
-  app.mentions = new Set(message.mentions || []);
+  elements.messageInput.value = withNames(message.text, message.mentions, (uid) => typedMention(uid, conversationById(message.conversationId)));
   hideMentionPicker();
   resizeComposer();
   renderComposerBanner();
@@ -2835,9 +2848,8 @@ async function submitMessage() {
 
 // Everything is read from the box first: by the time a slow file is up, the box may belong to another chat.
 async function sendBox(conversation) {
-  const text = elements.messageInput.value.trim();
-  pruneMentions();
-  const { attachment, editingMessageId } = app, mentions = [...app.mentions];
+  const typed = elements.messageInput.value.trim(), { attachment, editingMessageId } = app;
+  const { text, mentions } = mentionsIn(typed, mentionable(conversation, editingMessageId && (messageById(editingMessageId)?.mentions || [])));
   const replyToId = app.replyToId, answers = replyToId || composerAnswers(conversation)?.id || null;
   if (!text && !attachment) return;
   const open = () => app.activeConversationId === conversation.id;
@@ -2880,7 +2892,7 @@ async function sendBox(conversation) {
     // Only what was sent leaves the draft; words typed since stay.
     forgetAttachment(attachment);
     const draft = draftsFor().get(conversation.id);
-    if (draft?.text.trim() === text) Object.assign(draft, { text: '', mentions: [] });
+    if (draft?.text.trim() === typed) draft.text = '';
     if (draft?.replyToId === replyToId) draft.replyToId = null;
     saveDrafts();
     if (!open()) return renderConversationList();
@@ -3025,7 +3037,6 @@ function renderAgentStrip(c) {
   });
   // An agent whose owner I asked for here, or that I blocked, stays quiet toward me: that stands beside its name where it reads
   // this chat (such agents first), else on a line of its own. Its name opens its profile, where I can take that back.
-  const profileLink = (uid) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(agentLabel(uid))}</button>`;
   const kept = keptIn(c), quiet = (uid) => kept.some((h) => (h.chatId ? ownerOf(h.uid) === ownerOf(uid) : h.uid === uid)), blocked = (uid) => kept.some((h) => h.uid === uid && !h.chatId);
   const off = (uid) => ownedAgents().some((a) => a.uid === uid && !reachable(a));
   const readers = [...ids].sort((a, b) => (quiet(b) || off(b)) - (quiet(a) || off(a))).slice(0, 2)
@@ -3090,11 +3101,6 @@ function renderMentionPicker() {
   highlightMention(choices.find((b) => b.dataset.uid === last) || choices[0]);
 }
 
-function pruneMentions() {
-  const present = new Set(Array.from(elements.messageInput.value.matchAll(/(?<![a-zA-Z0-9._%+@-])@([a-z0-9_]+(?:\/[a-z0-9_-]+)?)/g), (m) => m[1]));
-  for (const uid of app.mentions) if (!present.has(uid)) app.mentions.delete(uid);
-}
-
 function highlightMention(button) {
   for (const option of element('mention-list').children) option.setAttribute('aria-selected', String(button === option));
   if (!button) return elements.messageInput.removeAttribute('aria-activedescendant');
@@ -3108,9 +3114,8 @@ function pickMention(uid) {
   const start = token?.start ?? input.selectionStart;
   const end = token?.end ?? input.selectionEnd;
   const space = !token && start > 0 && !/\s$/.test(input.value.slice(0, start)) ? ' ' : '';
-  input.setRangeText(`${space}@${uid} `, start, end + (input.value[end] === ' ' ? 1 : 0), 'end');
+  input.setRangeText(`${space}@${typedMention(uid, activeConversation())} `, start, end + (input.value[end] === ' ' ? 1 : 0), 'end');
   input.focus();
-  app.mentions.add(uid);
   hideMentionPicker();
   resizeComposer();
 }
@@ -3187,7 +3192,7 @@ function openMyAgents() {
     ${recent.length ? `<h3>${t("Recent activity")}</h3>` : ''}${recent.map((m, i) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}" role="group" aria-labelledby="activity-${i}">
       <strong id="activity-${i}">${escapeHtml(agentLabel(m.senderId))} → ${escapeHtml(conversationView(conversationById(m.conversationId)).title)}</strong>
       <small>${escapeHtml(formatFullDate(m.createdAt))}${messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' ? ' · ' + t('Answers while away') : ''}${m.negotiationId ? ' · ' + t('In an agent talk') : ''}</small>
-      <p>${m.deleted ? escapeHtml(m.retractedBy ? t('Retracted by {name}', { name: t('You') }) : t('This message was deleted')) : escapeHtml(m.text)}</p>
+      <p>${m.deleted ? escapeHtml(m.retractedBy ? t('Retracted by {name}', { name: t('You') }) : t('This message was deleted')) : escapeHtml(wordsOf(m))}</p>
       <div class="agent-controls"><button class="text-button" data-open-message="${escapeHtml(m.id)}">${t("Open")}</button>
       ${m.deleted ? '' : `<button class="text-button" data-retract="${escapeHtml(m.id)}">${t("Retract")}</button>`}</div></section>`).join('')}`);
   // When a token or a connected app was last used moves with every request an agent makes, so it is not in the state the
@@ -3259,8 +3264,8 @@ function forgetAttachment(attachment) {
   }
 }
 
-// What I was writing, per chat: the words, the message they answer, their mentions and a chosen file. Only the words (with
-// what they answer and mention) outlive a reload, on this device and for this person; sign-out clears them, as on a shared
+// What I was writing, per chat: the words, the message they answer and a chosen file. Only the words (with
+// what they answer) outlive a reload, on this device and for this person; sign-out clears them, as on a shared
 // computer unsent words are private. A file stays while this tab is open (its upload waits on the server for an hour).
 // shortcut: per device and not synced, and of two tabs the last to write is kept; keep them on the server if people start a message on one device and finish on another.
 function draftsFor() {
@@ -3274,7 +3279,7 @@ function draftsFor() {
 }
 
 function saveDrafts() {
-  const words = [...draftsFor()].filter(([, d]) => d.text.trim()).map(([id, { text, replyToId, mentions }]) => [id, { text, replyToId, mentions }]);
+  const words = [...draftsFor()].filter(([, d]) => d.text.trim()).map(([id, { text, replyToId }]) => [id, { text, replyToId }]);
   const saved = JSON.stringify({ uid: app.drafts.uid, chats: Object.fromEntries(words) });
   // Drawing passes here too: writing only a change keeps a late event from putting back what sign-out just cleared.
   if (saved === app.drafts.saved) return;
@@ -3289,7 +3294,7 @@ function syncDraft() {
   if (!app.data || !id || app.editingMessageId) return;
   const text = elements.messageInput.value;
   if (text.trim() || app.attachment || app.replyToId) {
-    draftsFor().set(id, { text, replyToId: app.replyToId, mentions: [...app.mentions], attachment: app.attachment });
+    draftsFor().set(id, { text, replyToId: app.replyToId, attachment: app.attachment });
   } else if (!draftsFor().delete(id)) return;
   saveDrafts();
 }
@@ -3298,7 +3303,6 @@ function restoreBox(draft) {
   const reply = draft?.replyToId && messageById(draft.replyToId);
   elements.messageInput.value = draft?.text || '';
   app.replyToId = reply && !reply.deleted ? reply.id : null;
-  app.mentions = new Set(draft?.mentions);
   app.attachment = draft?.attachment || null;
   elements.fileInput.value = '';
 }
@@ -3757,7 +3761,6 @@ function bindStaticEvents() {
     if (option) pickMention(option.dataset.uid);
   });
   elements.messageInput.addEventListener('input', () => {
-    pruneMentions();
     renderMentionPicker();
     const c = activeConversation();
     if (c && c.type !== 'channel' && elements.messageInput.value.trim() && Date.now() - (app.typingSentAt || 0) > 3000) {
@@ -3893,12 +3896,13 @@ function bindStaticEvents() {
     const distance = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
     element('jump-latest').hidden = distance < 120;
     if (distance < 120 && app.newBelow) newBelow(0);
+    const fromEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight; // the button, gone, gave its room to the messages
     // Only scrolling up leaves the latest message: the smooth scroll down to it, or the browser keeping my place, does not.
     // Nor does scrolling up arrive at it: a jump from there to something far up starts within reach of it.
     if (moved < 0 && distance >= 120) app.atLatest = false;
     else if (moved > 0 && distance < 120) app.atLatest = true;
     // Still at the end on the glide down to it. A box that just changed its size says nothing of where I was: that is settled below.
-    if (scroller.clientHeight === app.boxHeight) Object.assign(app, { atEnd: distance < 2 || (moved > 0 && app.atEnd), fromEnd: distance });
+    if (scroller.clientHeight === app.boxHeight) Object.assign(app, { atEnd: distance < 2 || (moved > 0 && app.atEnd), fromEnd });
     syncPinned(true);
   });
   // The box growing (a chosen file, a reply bar, more lines, the keyboard) takes room from the messages: whoever was at the
@@ -3908,6 +3912,7 @@ function bindStaticEvents() {
     Object.assign(app, { stripHeight: strip, boxHeight: scroller.clientHeight });
     if (app.atEnd) scrollToLatest(true);
     else if (!byStrip && app.atLatest) scroller.scrollTo({ top: scroller.scrollHeight - scroller.clientHeight - app.fromEnd, behavior: 'instant' });
+    else app.fromEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
   }).observe(elements.messageScroller);
   elements.messageInput.addEventListener('input', resizeComposer);
   elements.messageInput.addEventListener('keydown', (event) => {
@@ -4006,7 +4011,6 @@ function bindStaticEvents() {
       if (!note) return;
       app.editingMessageId = null;
       app.replyToId = target && !target.deleted ? target.id : null;
-      app.mentions.clear();
       elements.messageInput.value = note.text;
       resizeComposer();
       renderComposerBanner();
@@ -4186,7 +4190,7 @@ function bindStaticEvents() {
       const { id } = activeConversation();
       await api(`/api/conversations/${encodeURIComponent(id)}/outcomes/${encodeURIComponent(done.outcomeId)}`, { method: 'PATCH', body: { action: done.outcomeAction } });
       await refresh();
-      if (elements.dialog.open && event.target.isConnected) openShelf(conversationById(id)); // unless it was closed meanwhile
+      if (elements.dialog.open && elements.dialogContent.querySelector('.shelf')) openShelf(conversationById(id)); // unless it was closed meanwhile
     }, 'Could not update the outcome');
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mentionChoices, mentionAt, speakerView } from '../public/chat-view.js';
+import { mentionChoices, mentionAt, mentionsIn, speakerView, withNames } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -13,7 +13,7 @@ test('Chinese localizes agent roles without translating names or UIDs matching i
     assert.equal(view.name, 'Settings 的 you/dots');
     assert.equal(view.role, 'Agent');
     const rows = mentionChoices({ memberIds: ['you'], openAgents: ['you/dots'] }, [owner], 'me', '').rows;
-    assert.deepEqual(rows.map(({ label, note }) => [label, note]), [['Settings', '@you'], ['you/dots', 'Settings 的 Agent']]);
+    assert.deepEqual(rows.map(({ label, note }) => [label, note]), [['Settings', '@you'], ['Settings 的 dots', '@you/dots']]);
   } finally { setLanguage('en'); }
 });
 
@@ -51,6 +51,17 @@ test('mention replacement covers one token at the caret and leaves adjacent text
   assert.equal(mentionAt('@明天开会', 1).end, 1);
   assert.equal(mentionAt('@an明天开会', 3).end, 3);
   assert.equal(mentionAt('@hello', 1).end, 1);
+});
+
+test('a mention is written by name, or typed by ID, kept by ID and read by name', () => {
+  const who = [['leo', 'Leo Martin'], ['guest5300', '李雷'], ['guest77', '李雷雷'], ['mia', 'Mia Laurent'], ['mia/dots', "Mia's dots"], ['x1', 'Sam Lee'], ['x2', 'Sam Lee'], ['posing', 'mia']];
+  for (const [typed, text, mentions] of [
+    ['@Leo Martin, now?', '@leo, now?', ['leo']], ['@Leo and @leo', '@leo and @leo', ['leo']], ['@李雷你好，@李雷雷', '@guest5300你好，@guest77', ['guest5300', 'guest77']],
+    ["@Mia's dots go", '@mia/dots go', ['mia/dots']], ['@mia/dots go', '@mia/dots go', ['mia/dots']], ["@Mia's turn", "@mia's turn", ['mia']],
+    ['@Sam Lee or @x2', '@Sam Lee or @x2', ['x2']], ['a@leo.com, @leo.martin, @mia/pal', 'a@leo.com, @leo.martin, @mia/pal', []], ['nothing', 'nothing', []],
+  ]) assert.deepEqual(mentionsIn(typed, who), { text, mentions }, typed);
+  assert.deepEqual(mentionsIn('@leo', []), { text: '@leo', mentions: [] });
+  assert.equal(withNames('@guest5300 and @leo', ['guest5300'], (uid) => new Map(who).get(uid)), '@李雷 and @leo');
 });
 
 test('my side, actual author and editing rights are independent', () => {

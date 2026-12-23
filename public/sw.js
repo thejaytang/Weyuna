@@ -17,6 +17,8 @@ self.addEventListener('activate', (event) => {
 // Network first, so an online app is always current; the cache answers only when the network does not.
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+  // Sent by a page as it closes, to leave its call: passed on by the browser it would be lost with the page, so it is sent from here.
+  if (/^\/api\/calls\/[^/]+\/end$/.test(url.pathname)) return void event.respondWith(fetch(event.request));
   if (event.request.method !== 'GET' || url.origin !== location.origin || !isShell(url)) return;
   const key = url.pathname === '/index.html' ? '/' : url.pathname;
   event.respondWith(fetch(event.request).then((response) => {

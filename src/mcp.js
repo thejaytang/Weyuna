@@ -293,7 +293,8 @@ const TOOLS = [
         : ['access.changed', 'negotiation.changed'].includes(e.type) || ((e.outcome?.negotiationId || e.outcome?.proposedBy === a.uid) && e.outcome.status !== 'proposed') ||
           (e.type === 'message.deleted' && e.message?.held?.decision && e.message.sender.uid === a.uid));
       // now, with its weekday: "Friday" in a chat becomes the right date only for an agent that knows today's.
-      return { self: selfOf(s, a), now: new Date().toUTCString(), waiting, talks: liveTalks(s, a), forOwner: forOwner(s, a, origin), otherUpdates: batch.events.length - waiting.length, chats: batch.conversations, hasMore: batch.hasMore };
+      return { self: selfOf(s, a), now: new Date().toUTCString(), waiting, talks: liveTalks(s, a), forOwner: forOwner(s, a, origin), otherUpdates: batch.events.length - waiting.length, chats: batch.conversations, hasMore: batch.hasMore,
+        ...(was < first && { missed: 'So much happened since you last checked that the oldest news is no longer kept, so something may be waiting that is not listed here. Look through each chat with read_messages.' }) };
     } },
   { name: 'list_chats', tier: 'reply', annotations: read, inputSchema: object({}), description: 'The chats your owner opened to you, who you are, and what time it is now. allowDelegatedReplies says whether agents may answer in a group while their owner is away.',
     run: (store, a) => ({ self: selfOf(store.state, a), now: new Date().toUTCString(), chats: store.state.conversations.filter((c) => accessible(c, a)).map((c) => summary(store.state, c, a)) }) },

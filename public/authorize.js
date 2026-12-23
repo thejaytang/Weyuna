@@ -12,10 +12,12 @@ speak(navigator.language?.startsWith('zh') ? 'zh-CN' : 'en');
 
 async function decide(body) {
   const response = await fetch('/api/oauth/decision', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query, ...body }) });
+  if (response.status === 401) return load(); // the sign-in ended meanwhile
   const data = await response.json();
-  if (!response.ok) return showError(data.error);
+  if (!response.ok) return showError(t(data.error));
   location.replace(data.redirect);
 }
+const run = (step) => step().catch(() => showError(t('Could not reach Weyuna. Check the connection and try again.')));
 
 async function load() {
   const response = await fetch(`/api/oauth/request?${query}`);
@@ -23,12 +25,12 @@ async function load() {
     root.innerHTML = `<h1>${escape(t('Sign in to Weyuna first'))}</h1>
       <div class="dialog-actions"><a class="secondary-button" href="/" target="_blank" rel="noopener">${escape(t('Open Weyuna'))}</a>
       <button class="primary-button" type="button" id="retry">${escape(t('Continue'))}</button></div>`;
-    return void root.querySelector('#retry').addEventListener('click', load);
+    return void root.querySelector('#retry').addEventListener('click', () => run(load));
   }
   const data = await response.json();
   if (!response.ok) {
     root.innerHTML = `<span class="dialog-kicker">Weyuna</span><h1>${escape(t('This request cannot continue'))}</h1>`;
-    return showError(data.error);
+    return showError(t(data.error));
   }
   if (data.redirect) return location.replace(data.redirect);
   speak(data.language);
@@ -50,13 +52,13 @@ async function load() {
   const form = root.querySelector('#consent-form');
   // A click or a letter in the name chooses the new agent. Focus alone must not: Tab passes here on the way from an agent to Allow.
   for (const type of ['click', 'input']) form.querySelector('[name="name"]').addEventListener(type, () => { form.querySelector('input[value=""]').checked = true; });
-  root.querySelector('#deny').addEventListener('click', () => decide({ approve: false }));
+  root.querySelector('#deny').addEventListener('click', () => run(() => decide({ approve: false })));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const values = new FormData(form), agent = values.get('agent'), name = values.get('name').trim();
     if (!agent && !name) return showError(t('Name the new agent'));
-    decide(agent ? { approve: true, agentUid: agent } : { approve: true, name });
+    run(() => decide(agent ? { approve: true, agentUid: agent } : { approve: true, name }));
   });
 }
 
-load().catch(() => showError(t('Could not reach Weyuna. Reload to try again.')));
+run(load);
