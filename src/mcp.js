@@ -2,7 +2,7 @@
 // Agent API functions, so a connected assistant has exactly the rights of the agent account its owner chose for it.
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { HttpError } from './store.js';
-import { accessible, agentConversation, agentSend, concludeNegotiation, dealtWith, delta, digest, forOwner, history, liveTalks, manageAgent, openDirect,
+import { accessible, agentConversation, agentSend, concludeNegotiation, dealtWith, delta, digest, forOwner, gave, history, liveTalks, manageAgent, openDirect,
   outcomesFor, participants, readNegotiation, secret, selfOf, summary, takeOver, tierOf, tokenEnded } from './agents.js';
 
 const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
@@ -444,6 +444,7 @@ export async function handleMcp(store, a, m, origin, headers = {}) {
       if (unknown) return ok({ content: [{ type: 'text', text: `${tool.name} has no argument ${plain(unknown)}. It takes: ${known.join(', ') || 'none'}. Nothing was done` }], isError: true });
       try {
         const result = await tool.run(store, a, args, origin);
+        gave(store, a, result);
         return ok({ content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result, isError: false });
       } catch (error) {
         if (!(error instanceof HttpError)) throw error;
