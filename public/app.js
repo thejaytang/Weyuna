@@ -2206,7 +2206,7 @@ function openConversationMenu(anchor) {
       <button class="menu-item" data-menu-action="pin">${icon('pin')}${t(conversation.pinned ? 'Unpin chat' : 'Pin chat')}</button>
       <button class="menu-item" data-menu-action="mute">${icon('volume-off')}${t(conversation.muted ? 'Unmute notifications' : 'Mute notifications')}</button>
       <div class="menu-divider"></div>
-      <button class="menu-item danger" data-menu-action="archive">${icon('archive')}${t("Archive chat")}</button>
+      <button class="menu-item" data-menu-action="archive">${icon('archive')}${t("Archive chat")}</button>
     `,
   );
 }

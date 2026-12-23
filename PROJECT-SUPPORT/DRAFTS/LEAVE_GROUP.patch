@@ -1,0 +1,227 @@
+From feffa810f808bbf5748484351bd47a29d34e9753 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 04:25:43 +0000
+Subject: [PATCH] draft: Leave group
+
+---
+ public/app.js         | 31 ++++++++++++++++++++++++++++++-
+ public/i18n.js        |  3 +++
+ server.js             |  6 ++++++
+ src/changes.js        |  1 +
+ src/store.js          | 30 ++++++++++++++++++++++++++++++
+ tests/changes.test.js |  5 +++++
+ tests/leave.test.js   | 25 +++++++++++++++++++++++++
+ 7 files changed, 100 insertions(+), 1 deletion(-)
+ create mode 100644 tests/leave.test.js
+
+diff --git a/public/app.js b/public/app.js
+index 9552b99..8e35978 100644
+--- a/public/app.js
++++ b/public/app.js
+@@ -552,6 +552,7 @@ async function safely(action, fallbackMessage = 'The action could not be complet
+ 
+ // A line the chat itself keeps, in the reader's language.
+ function systemLine(message) {
++  if (message.system.kind === 'gone') return t('{name} left', { name: personName(message.senderId) });
+   if (message.system.kind !== 'joined') return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} no longer reads this chat', { name: agentLabel(message.system.uid) });
+   return message.system.by === app.data.currentUserId ? t('{name} joined with your invite link', { name: personName(message.senderId) })
+     : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) });
+@@ -2067,6 +2068,11 @@ function connectEvents() {
+       const newsBefore = new Set(app.data.conversations.map(newsMark));
+       const scroller = elements.messageScroller, nearBottom = app.atLatest || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120; // or on the way there
+       app.data = update.state;
++      if (app.activeConversationId && !activeConversation()) { // I left it, here or on another device
++        app.activeConversationId = null;
++        closeChat();
++        return renderAll();
++      }
+       const newCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
+       applyPreferences();
+       renderConversationList();
+@@ -2206,7 +2212,8 @@ function openConversationMenu(anchor) {
+       <button class="menu-item" data-menu-action="pin">${icon('pin')}${t(conversation.pinned ? 'Unpin chat' : 'Pin chat')}</button>
+       <button class="menu-item" data-menu-action="mute">${icon('volume-off')}${t(conversation.muted ? 'Unmute notifications' : 'Mute notifications')}</button>
+       <div class="menu-divider"></div>
+-      <button class="menu-item danger" data-menu-action="archive">${icon('archive')}${t("Archive chat")}</button>
++      <button class="menu-item" data-menu-action="archive">${icon('archive')}${t("Archive chat")}</button>
++      ${conversation.type === 'group' ? `<button class="menu-item danger" data-menu-action="leave">${icon('x')}${t('Leave group')}</button>` : ''}
+     `,
+   );
+ }
+@@ -2942,6 +2949,25 @@ async function toggleReaction(messageId, emoji) {
+   );
+ }
+ 
++// What leaving takes from me, and what waits for me there, is said before it is answered.
++function askToLeave(c) {
++  const agents = (c.openAgents || []).filter((uid) => ownerOf(uid) === app.data.currentUserId).map(agentLabel), waiting = asksMe(c).length;
++  openDialog(`
++    <h2>${escapeHtml(t('Leave {title}?', { title: c.title }))}</h2>
++    <p class="dialog-subtitle">${escapeHtml([t('You will no longer see this chat, nor what you saved from it.'), agents.length && t('{names} leave with you.', { names: andNames(agents) }),
++      waiting && t('What waits for your answer here is declined.'), t('The others see that you left. An invite link brings you back.')].filter(Boolean).join(language === 'zh-CN' ? '' : ' '))}</p>
++    <div class="dialog-actions">
++      <button class="secondary-button" data-dialog-action="close">${t("Cancel")}</button>
++      <button class="danger-button" data-leave-group="${escapeHtml(c.id)}">${t('Leave group')}</button>
++    </div>`);
++}
++
++async function leaveGroup(id) {
++  if (!(await safely(() => api(`/api/conversations/${encodeURIComponent(id)}/leave`, { method: 'POST' }), 'Could not leave the group'))) return;
++  closeDialog();
++  showToast('You left the group');
++}
++
+ function askToDeleteMessage(messageId) {
+   // Deleting a request ends the talk about it for everyone in it, or takes it back from the agent settling it, so the question
+   // says so before it is answered.
+@@ -4155,6 +4181,7 @@ function bindStaticEvents() {
+     if (action === 'pin') updateActiveConversation({ pinned: !activeConversation().pinned });
+     if (action === 'mute') updateActiveConversation({ muted: !activeConversation().muted });
+     if (action === 'archive') archiveActiveConversation();
++    if (action === 'leave') askToLeave(activeConversation());
+     if (action === 'react') toggleReaction(item.dataset.messageId, item.dataset.emoji);
+     if (action === 'assist') requestAssist(item.dataset.kind, item.dataset.messageId);
+     const message = ['forward', 'save', 'edit', 'delete'].includes(action) && messageById(item.dataset.messageId);
+@@ -4317,6 +4344,8 @@ function bindStaticEvents() {
+     }
+     const deleteButton = event.target.closest('[data-delete-message]');
+     if (deleteButton) deleteMessage(deleteButton.dataset.deleteMessage);
++    const leaving = event.target.closest('[data-leave-group]');
++    if (leaving) leaveGroup(leaving.dataset.leaveGroup);
+   });
+   elements.dialogContent.addEventListener('change', (event) => {
+     if (event.target.name === 'kind') event.target.form.querySelector('[data-task-only]').hidden = event.target.value !== 'task';
+diff --git a/public/i18n.js b/public/i18n.js
+index a3cecdd..c8faf1a 100644
+--- a/public/i18n.js
++++ b/public/i18n.js
+@@ -44,6 +44,9 @@ export const zh = {
+   'Shared media': '聊天中的图片', Files: '文件', ' (you)': '（我）',
+   'Mute notifications': '消息免打扰', 'Unmute notifications': '恢复消息通知', 'Pin chat': '置顶聊天', 'Unpin chat': '取消置顶', Pinned: '已置顶', Muted: '已静音', '{count} unread': '{count} 条未读',
+   'Archive chat': '归档聊天', 'Chat archived': '聊天已归档',
++  'Leave group': '退出群聊', 'Leave {title}?': '退出“{title}”？', '{name} left': '{name} 退出了群聊', 'You left the group': '你已退出群聊', 'Could not leave the group': '无法退出群聊',
++  'You will no longer see this chat, nor what you saved from it.': '你将不再看到这个群聊，以及你从中收藏的内容。', '{names} leave with you.': '{names} 会随你一起退出。',
++  'What waits for your answer here is declined.': '这里等你答复的事项会被拒绝。', 'The others see that you left. An invite link brings you back.': '其他人会看到你已退出。通过邀请链接可以重新加入。',
+   Direct: '私聊', Group: '群聊', Channel: '频道', 'Create group': '创建群聊', 'Create channel': '创建频道', 'Group created': '群聊已创建', 'Channel created': '频道已创建',
+   Name: '名称', 'Channel name': '频道名称', 'Group name': '群聊名称', Description: '简介', 'What is this chat for?': '简单介绍一下',
+   'Add initial subscribers (optional)': '添加首批订阅者（可选）', 'Choose people': '选择联系人',
+diff --git a/server.js b/server.js
+index 12fb05d..568ca6a 100644
+--- a/server.js
++++ b/server.js
+@@ -343,6 +343,12 @@ async function handleApi(request, response, url, store, session, origin) {
+   if (pathname === '/api/agents' && method === 'POST') {
+     return sendJson(response, 200, await manageAgent(store, store.viewer, await readJson(request, 4096)));
+   }
++  const leave = pathname.match(/^\/api\/conversations\/([^/]+)\/leave$/);
++  if (leave && method === 'POST') {
++    await store.leaveConversation(decodeURIComponent(leave[1]));
++    return sendJson(response, 200, { ok: true });
++  }
++
+   const negotiations = pathname.match(/^\/api\/conversations\/([^/]+)\/negotiations(?:\/([^/]+))?$/);
+   if (negotiations && method === 'POST' && !negotiations[2]) {
+     // A talk between agents; or, when the person who asked has none, the caller's request to their own agent to settle it with them.
+diff --git a/src/changes.js b/src/changes.js
+index 35c5a7e..12bdc72 100644
+--- a/src/changes.js
++++ b/src/changes.js
+@@ -47,6 +47,7 @@ const RULES = {
+   'access.changed': members, 'call.started': members, 'call.updated': members, 'call.ended': members,
+   // A link shows only in its maker's list of their agents' request links.
+   'invite.created': mine, 'invite.cancelled': mine,
++  'conversation.left': (store) => (result) => only([store.viewer, ...chatOf(store.state, result.conversationId).memberIds]),
+   'conversation.created': () => (result) => only(result.memberIds),
+   // Saved is each person's own mark.
+   'message.saved': (store) => () => only([store.viewer]),
+diff --git a/src/store.js b/src/store.js
+index 77d0432..b6e7fee 100644
+--- a/src/store.js
++++ b/src/store.js
+@@ -1978,6 +1978,36 @@ export class Store {
+       text: `${actor(this.state, a.ownerUid).displayName}'s ${a.name} ${kind === 'reads' ? 'can now read' : 'no longer reads'} this chat.` });
+   }
+ 
++  // A person goes from a group, with their agents. What waited for their yes is declined and what they had proposed withdrawn, a talk
++  // goes on without them as when they step out of it, and the group passes to whoever has been in it longest. Everything written stays
++  // with those who stay, and an invite link brings them back.
++  // shortcut: the last one to go leaves a group nobody can open; delete it with its files if that ever takes room.
++  async leaveConversation(id) {
++    const c = this.getConversation(id), me = this.viewer, s = this.state, mine = (uid) => ownerOf(s, uid) === me;
++    if (c.type !== 'group') throw new HttpError(409, 'Only a group can be left');
++    const call = this.liveCall(id);
++    if (call?.joined.includes(me)) await this.endCall(call.id);
++    for (const o of outcomesFor(s, c, me).filter((v) => v.status === 'proposed')) {
++      if (mine(o.proposedBy)) await this.respondOutcome(id, o.id, { action: 'cancel' });
++      else if (o.required.includes(me) && !o.confirmedBy.includes(me)) await this.respondOutcome(id, o.id, { action: 'decline' });
++    }
++    await this.commitAll((change) => {
++      for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && takesPart(s, v, me))) {
++        change('negotiation.changed', () => { this.stepOut(c, n, me); return { ...n, conversationId: id }; });
++      }
++      for (const m of this.handOffsOf(null, c).filter((v) => mine(v.assist.agentUid) || v.assist.with === me)) change('message.updated', () => this.endHandOff(m, 'stopped'));
++      const agents = (c.openAgents || []).filter(mine);
++      if (agents.length) change('access.changed', () => { c.openAgents = c.openAgents.filter((uid) => !mine(uid)); return { conversationId: id, audience: agents }; });
++      change('conversation.left', () => {
++        c.memberIds = c.memberIds.filter((uid) => uid !== me);
++        if (c.ownerUid === me) c.ownerUid = c.memberIds[0];
++        c.agentRequests = (c.agentRequests || []).filter((r) => !mine(r.uid)).map((r) => (r.approver === me ? { ...r, approver: c.ownerUid } : r));
++        return { conversationId: id };
++      });
++      change('message.created', () => this.post({ conversationId: id, senderId: me, system: { kind: 'gone' }, text: `${actor(s, me).displayName} left.` }));
++    });
++  }
++
+   async createConversation(input) {
+     const type = ['direct', 'group', 'channel'].includes(input.type) ? input.type : 'group';
+     const title = assertText(inLine(input.title), 'Title', 120);
+diff --git a/tests/changes.test.js b/tests/changes.test.js
+index 4f2073e..33b0acb 100644
+--- a/tests/changes.test.js
++++ b/tests/changes.test.js
+@@ -444,6 +444,11 @@ test('calls reach the chat they ring in; a brief before one reaches only its own
+   assert.equal(store.state.messages.at(-1).privateTo, 'mia');
+ });
+ 
++test('someone who leaves a group concerns those who stay, and themselves', async (t) => {
++  const { store, step, as } = await world(t);
++  await step('Mia leaves', () => as('mia', () => store.leaveConversation('chat-studio')), { exactly: STUDIO });
++});
++
+ test('a change the rules do not know, and a reset, reach everyone', async (t) => {
+   const { store, step } = await world(t);
+   await step('an unknown change', () => store.commit('something.new', (s) => { s.users[0].bio = 'Changed.'; return {}; }), { exactly: PEOPLE });
+diff --git a/tests/leave.test.js b/tests/leave.test.js
+new file mode 100644
+index 0000000..65d4e44
+--- /dev/null
++++ b/tests/leave.test.js
+@@ -0,0 +1,25 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { Store } from '../src/store.js';
++
++test('a person leaves a group with their agents: nothing waits for them there, and the group goes on', async () => {
++  const store = new Store({ demoReplies: false });
++  await store.init();
++  const as = (uid, f) => store.requestUser.run(uid, f), chat = () => store.state.conversations.find((c) => c.id === 'chat-studio'), told = [];
++  store.state.conversations.find((c) => c.id === 'chat-studio').openAgents = ['mia/dots', 'ava/scout'].filter((uid) => store.state.agents.some((a) => a.uid === uid));
++  const { id: source } = await as('leo', () => store.sendMessage('chat-studio', { text: 'Dinner on Friday?' }));
++  const asked = await as('leo', () => store.proposeOutcome('chat-studio', { kind: 'plan', text: 'Dinner on Friday', sourceId: source, people: ['ava'] }));
++  const own = await as('ava', () => store.proposeOutcome('chat-studio', { kind: 'plan', text: 'Lunch on Monday', sourceId: source, people: ['leo'] }));
++  store.subscribe((e) => told.push(e.type));
++  await as('ava', () => store.leaveConversation('chat-studio'));
++  assert.deepEqual([chat().memberIds.includes('ava'), chat().ownerUid], [false, 'mia']);
++  assert.deepEqual([asked.id, own.id].map((id) => chat().outcomes.find((o) => o.id === id).status), ['declined', 'cancelled']);
++  assert.equal(as('ava', () => store.snapshot()).conversations.some((c) => c.id === 'chat-studio'), false);
++  assert.equal(as('leo', () => store.snapshot()).messages.findLast((m) => m.conversationId === 'chat-studio').system.kind, 'gone');
++  await assert.rejects(async () => as('ava', () => store.sendMessage('chat-studio', { text: 'still here?' })), { status: 404 });
++  await assert.rejects(async () => as('ava', () => store.leaveConversation('chat-mia')), { status: 409 });
++  // A link brings them back.
++  const { token } = await as('mia', () => store.createInvite('chat-studio'));
++  await store.acceptInvite(token, 'ava');
++  assert.equal(chat().memberIds.at(-1), 'ava');
++});
+-- 
+2.43.0
+
