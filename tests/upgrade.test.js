@@ -167,6 +167,21 @@ test('state-before-removals.json: what an agent wrote about a call stays its own
   for (const gone of ['callBriefs', 'savedBy', 'allowDelegatedReplies']) assert.deepEqual([JSON.stringify(raw).includes(gone), JSON.stringify(s).includes(gone)], [true, false], gone);
 });
 
+test('what an agent had proposed and its owner had yet to send, a note to them before, is a result only they have; the goal it came of is over', async () => {
+  const store = new Store({ demoReplies: false }), s = store.state, as = (uid, work) => store.requestUser.run(uid, work);
+  const ask = await as('ava', () => store.sendMessage('chat-mia', { text: 'Where is dinner on Friday?' }));
+  const goal = await as('mia', () => store.giveGoal('chat-mia', { agentUid: 'mia/dots', messageId: ask.id, text: 'At mine' }));
+  s.messages.push({ ...s.messages.at(-1), id: 'old', senderId: 'mia/dots', text: 'Dinner at 12 Baker Street.', assist: undefined, replyToId: ask.id, privateTo: 'mia',
+    held: { reason: 'a street address', proposes: { kind: 'plan', sourceId: ask.id, people: ['mia', 'ava'], due: '2099-01-09T19:00:00.000Z' } } });
+  upgrade(s);
+  upgrade(s); // and only once
+  const mine = store.snapshot('mia'), [result] = mine.conversations.find((c) => c.id === 'chat-mia').outcomes;
+  assert.deepEqual([result.id, result.text, result.due, result.reason, result.may, mine.messages.some((m) => m.id === 'old')], ['old', 'Dinner at 12 Baker Street.', '2099-01-09T19:00:00.000Z', 'a street address', ['confirm', 'decline', 'cancel'], false]);
+  assert.deepEqual([s.messages.find((m) => m.id === goal.id).assist.ended, s.messages.find((m) => m.id === goal.id).assist.outcomeId], ['proposed', 'old']);
+  assert.ok(!JSON.stringify(store.snapshot('ava')).includes('Baker'));
+  assert.equal((await as('mia', () => store.respondOutcome('chat-mia', 'old', { action: 'confirm' }))).confirmedBy[0], 'mia');
+});
+
 test('state-before-join.json: an old request still starts on its approval time, and a declined one stays declined', async (t) => {
   const { store, s } = await load(t, 'state-before-join.json');
   const talks = chatOf(s, 'chat-trip').negotiations, waiting = talks.find((n) => n.status === 'pending');

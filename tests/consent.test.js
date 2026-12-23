@@ -474,19 +474,23 @@ test('a request is handed off only by someone it asks: a bystander is refused, a
   assert.equal((await start(ava, reply.id, 'ava/pip'))[0], 400);
 });
 
-test('an agent has at most three proposals waiting in a chat; answers make room, and a person proposing by hand is not held back', async (t) => {
+test('an agent has at most three results waiting in a chat, with its owner or with others; answers make room, and a person proposing by hand is not held back', async (t) => {
   const { store, mia, leo, token, agent } = await fixture(t);
   await leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
   const muse = agent(await token(leo, 'leo/muse'));
-  const body = (text) => ({ kind: 'plan', text, sourceId: 'm-trip-pay', people: ['mia'] });
-  const c = store.state.conversations.find((v) => v.id === 'chat-trip'), unread = () => store.chatPrefs(c, 'mia').unread, before = unread();
-  for (const n of [1, 2, 3]) assert.equal((await muse('/conversations/chat-trip/outcomes', 'POST', body(`Plan ${n}`))).status, 201);
-  // The fourth would turn Mia's chat unread once more; it waits until she answers one.
-  assert.equal((await muse('/conversations/chat-trip/outcomes', 'POST', body('Plan 4'))).status, 429);
-  assert.equal(unread(), before + 3);
-  const first = c.outcomes.find((o) => o.text === 'Plan 1');
-  await mia(`/conversations/chat-trip/outcomes/${first.id}`, 'PATCH', { action: 'decline' });
-  assert.equal((await muse('/conversations/chat-trip/outcomes', 'POST', body('Plan 4'))).status, 201);
+  const body = (text, sourceId = 'm-trip-pay') => ({ kind: 'plan', text, sourceId, people: ['mia'] });
+  const c = store.state.conversations.find((v) => v.id === 'chat-trip'), unread = (uid) => store.chatPrefs(c, uid).unread, before = [unread('leo'), unread('mia')];
+  const propose = async (text, sourceId) => (await muse('/conversations/chat-trip/outcomes', 'POST', body(text, sourceId))).status;
+  for (const id of ['m-trip-1', 'm-trip-2', 'm-trip-ask']) assert.equal(await propose(`About ${id}`, id), 202);
+  // The fourth would turn Leo's chat unread once more; it waits until one is answered. One in the place of another needs no room.
+  assert.equal(await propose('Plan 4'), 429);
+  assert.equal(await propose('Changed', 'm-trip-1'), 202);
+  assert.deepEqual([unread('leo') - before[0], unread('mia') - before[1]], [4, 0]);
+  const first = c.outcomes.find((o) => o.text === 'Changed'), answer = (who, action) => who(`/conversations/chat-trip/outcomes/${first.id}`, 'PATCH', { action });
+  await answer(leo, 'confirm');
+  assert.deepEqual([await propose('Plan 4'), unread('mia') - before[1]], [429, 1]);
+  await answer(mia, 'decline');
+  assert.equal(await propose('Plan 4'), 202);
   // Leo by hand: twenty waiting at once is beyond what anyone does; only past that is he asked to wait.
   for (let n = 0; n < 20; n++) assert.equal((await leo('/conversations/chat-trip/outcomes', 'POST', body(`By hand ${n}`))).status, 201);
   assert.equal((await leo('/conversations/chat-trip/outcomes', 'POST', body('By hand 20'))).status, 429);
