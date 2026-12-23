@@ -2510,7 +2510,7 @@ function myAgents(a) {
     <h2 class="list-section-label" id="may-share">${t('What it may say about me')}</h2>
     <div class="cells"><textarea class="cell" data-agent-share="${uid}" aria-labelledby="may-share" maxlength="300" rows="2" placeholder="${t('Such as: when I am free, but not why')}">${escapeHtml(a.mayShare)}</textarea></div>
     <p class="cells-note">${t('It asks you before it sends a phone number, an address, a card number or a password.')}</p>
-    <div class="cells"><div class="cell">${cell(t('Chats it reads'), escapeHtml(listNames(chatsRead(a.uid)) || t('None')))}</div></div>
+    ${reachable(a) ? `<div class="cells"><div class="cell">${cell(t('Chats it reads'), escapeHtml(listNames(chatsRead(a.uid)) || t('None')))}</div></div>` : ''}
     ${said.length ? `<h2 class="list-section-label" id="said">${t('What it wrote for me lately')}</h2><div class="cells">${said.map((m, i) => `<div class="cell said${m.createdAt > app.seenUntil ? ' is-new' : ''}" role="group" aria-labelledby="said-${i}">
       <button type="button" data-open-message="${escapeHtml(m.id)}"><span>${m.deleted ? escapeHtml(m.retractedBy ? t('Retracted by {name}', { name: t('You') }) : t('This message was deleted')) : escapeHtml(wordsOf(m))}</span>
         <small id="said-${i}">${escapeHtml([conversationView(conversationById(m.conversationId)).title, formatMoment(m.createdAt), messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' && t('While you were away')].filter(Boolean).join(' · '))}</small></button>
@@ -2753,7 +2753,7 @@ function bindApp() {
 // The guide starts with what only Weyuna does: agents settle things between people, and people confirm.
 const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-trip', title: 'Confirm what two agents settled', body: "Leo's agent and dots settled Mia's train: confirm it. Then answer Leo's cabin question with dots: tap AI beside the message box, then Start. Do the same in {chat} for Nina, who has no agent: dots asks Nina. Nothing is agreed until you confirm." },
-  { as: 'mia', chat: 'chat-trip', open: 'three-way', title: 'Let three agents settle it', body: "Leo's agent asks Mia and Sora who brings what. Give it to dots at the message box, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline." },
+  { as: 'mia', chat: 'chat-trip', open: 'three-way', title: 'Let three agents settle it', body: "Leo's agent asks Mia and Sora who brings what. Give it to dots at the message box, then switch to Sora under Me > Demo: the talk starts without her, and she can join late or decline." },
   { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent', body: 'Tap AI beside the message box, then Catch me up. Only you see the answer.' },
   { as: 'ava', chat: 'chat-trip', title: 'Invite a friend', body: 'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.' },
 ];
@@ -2779,7 +2779,7 @@ function openDemoGuide() {
       <span class="setting-copy"><strong>${t(step.title)}</strong><small>${escapeHtml(t(step.body, { chat: conversationById('chat-studio')?.title ?? '' }))}</small></span>
       <button class="${step.as === me ? 'soft-button' : 'secondary-button'} small" type="button" data-demo-step="${i}">${escapeHtml(step.as === me ? t('Go') : t('As {name}', { name: people.get(step.as) }))}</button>
     </li>`).join('')}</ol>
-    <p class="dialog-subtitle">${t('Settings > Demo has this guide, switching people and reset.')}</p>`);
+    <p class="dialog-subtitle">${t('Me > Demo has this guide, switching people and reset.')}</p>`);
 }
 
 function runDemoStep(step) {

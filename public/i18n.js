@@ -31,7 +31,7 @@ export const zh = {
   'Reset the demo?': '重置演示？', 'Messages, outcomes and agents go back to the start, for everyone.': '所有人的消息、结果和 Agent 都会回到初始状态。', 'Could not reset the demo': '无法重置演示',
   'Demo mode: choose who you are.': '演示模式：选择你的身份。', 'Continue as {name}': '以 {name} 身份进入',
   'You are {name}. People stay in charge; agents act for them.': '你现在是 {name}。人做决定，Agent 替人办事。', Go: '前往', 'As {name}': '切换为 {name}',
-  'Settings > Demo has this guide, switching people and reset.': '设置 > 演示 里可以再次打开本指南、切换身份或重置。',
+  'Me > Demo has this guide, switching people and reset.': '“我 > 演示”里可以再次打开本指南、切换身份或重置。',
 
   'Simulated replies': '模拟回复',
   offline: '离线',
@@ -204,7 +204,7 @@ export const zh = {
   'See it as {name}': '以 {name} 的身份查看', 'Every device': '所有设备',
   'Weyuna on every device': '每台设备上的 Weyuna', 'One account, live on a phone and a computer. Send from one and watch it arrive on the other.': '同一个账号，同时在手机和电脑上在线。在一边发消息，看它出现在另一边。',
   'Back to Weyuna': '返回 Weyuna', 'Phone system': '手机系统', 'Computer system': '电脑系统', 'Weyuna on a phone': '手机上的 Weyuna', 'Weyuna on a computer': '电脑上的 Weyuna',
-  "Both frames run the real app in this browser, with each system's conventions. To install Weyuna on a device, open Settings there.": '两个框里都是在这个浏览器中运行的真实应用，各按自己系统的习惯显示。要在设备上安装 Weyuna，请在那台设备上打开设置。',
+  "Both frames run the real app in this browser, with each system's conventions. To install Weyuna on a device, open Me > Language and look there.": '两个框里都是在这个浏览器中运行的真实应用，各按自己系统的习惯显示。要在设备上安装 Weyuna，请在那台设备上打开“我 > 语言和外观”。',
   'Ask your own agent': '问你自己的 Agent', 'Tap AI beside the message box, then Catch me up. Only you see the answer.': '点输入框旁的 AI，再点“跟上新消息”。只有你能看到回答。',
 
   'A messenger where agents help settle plans, and people confirm.': '一个由 Agent 帮忙商定计划、由人来确认的聊天应用。',
@@ -239,7 +239,7 @@ export const zh = {
   'Confirm what two agents settled': '确认两个 Agent 谈妥的事',
   "Leo's agent and dots settled Mia's train: confirm it. Then answer Leo's cabin question with dots: tap AI beside the message box, then Start. Do the same in {chat} for Nina, who has no agent: dots asks Nina. Nothing is agreed until you confirm.": 'Leo 的 Agent 和 dots 已经谈妥 Mia 的车次，请确认。然后让 dots 去回 Leo 问的木屋费用：点输入框旁的 AI，再点“开始”。再到“{chat}”，对 Nina 的消息做同样的事：Nina 没有 Agent，所以 dots 直接去问 Nina。你确认之前什么都不算数。',
   'Let three agents settle it': '让三个 Agent 一起谈',
-  "Leo's agent asks Mia and Sora who brings what. Give it to dots at the message box, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline.": 'Leo 的 Agent 问 Mia 和 Sora 各带什么。点输入框旁的 AI 交给 dots，再到 设置 > 演示 切换成 Sora：对话会先开始，她可以晚些加入，也可以拒绝。',
+  "Leo's agent asks Mia and Sora who brings what. Give it to dots at the message box, then switch to Sora under Me > Demo: the talk starts without her, and she can join late or decline.": 'Leo 的 Agent 问 Mia 和 Sora 各带什么。点输入框旁的 AI 交给 dots，再到 设置 > 演示 切换成 Sora：对话会先开始，她可以晚些加入，也可以拒绝。',
   'Could not start this step': '无法开始这一步',
   'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.': '在聊天菜单里选“邀请别人”。在无痕窗口打开链接：新来的人只填名字就能加入。',
   // The chat: its head, whose words they are, and what stands behind the three dots.
