@@ -122,7 +122,7 @@ export class Store {
     simulate(this);
     // How many events have reached everyone, and each person alone, since this server started (see emit).
     this.reached = { all: 0, own: new Map() };
-    this.writeQueue = this.telling = Promise.resolve();
+    this.writeQueue = Promise.resolve();
     this.unsaved = false;
     this.initialized = false;
     // An agent that a program was on duty for when the server stopped has a minute to come back; then its script goes on.
@@ -581,9 +581,10 @@ export class Store {
     try {
       await this.persist();
     } finally {
-      // Telling makes a snapshot for each person concerned. Changes that shared a save are told one by one, with a look in between
-      // at what else came in, so that nobody else waits for all of them.
-      await (this.telling = this.telling.then(() => new Promise((next) => setImmediate(next))));
+      // Telling makes a snapshot for each person concerned. One change is told at once; of those that shared a save each further one
+      // in a turn of its own, after a look at what else came in, so that nobody else waits for all of them.
+      while (this.told) await this.told;
+      this.told = new Promise((next) => setImmediate(() => { this.told = null; next(); }));
       if (changes.length === 1) this.emit(changes[0].type, changes[0].payload, to);
       else this.emit('batch', { changes }, to);
     }
