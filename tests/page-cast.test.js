@@ -159,6 +159,23 @@ test('a question Mia asked the group herself: dots reads it, asks only whoever h
   assert.ok(!said().some((m) => m.senderId === 'mia/dots' && m.seq > other.seq));
 });
 
+test('Mia answers what muse asked the group, Sora does too, and muse puts up a time for them; to anything else it says nothing', async (t) => {
+  for (const [text, comes] of [['周三晚上可以', '周三 18:00 在阿乐家试摆一次'], ['哈哈', undefined]]) {
+    const store = new Friends({ replyDelay: 2 }), prompts = [], s = store.state, c = s.conversations.find((v) => v.id === 'chat-stall');
+    await createApp({ demo: true, store });
+    await speakChinese(store);
+    store.connections.set('mia', 1);
+    const leave = await enter(store, { json: async (prompt) => {
+      prompts.push(prompt);
+      return prompt.startsWith('You play') ? { text: comes ? '周三六点以后可以' : '哈哈哈' } : prompt.startsWith('You are muse') && prompt.includes('苏苏: 周三六点以后可以') ? { do: 'list', text: comes } : { do: 'pass' };
+    } }, { known: (uid) => KNOWN[uid], tell() {} });
+    t.after(leave);
+    await store.requestUser.run('mia', () => store.sendMessage('chat-stall', { text }));
+    for (let i = 0; i < 200 && !(comes ? c.outcomes?.[0]?.confirmedBy.length === 2 : prompts.length === 2); i++) await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual([c.outcomes?.map((o) => [o.text, o.proposedBy, o.sourceId, o.required.toSorted().join()]), prompts.length], [comes && [[comes, 'leo/muse', 's8', 'leo,mia,sora']], 2]);
+  }
+});
+
 test('before it tells anybody why, dots asks Mia alone, with answers to tap, and goes on with the one she taps', async (t) => {
   const store = new Friends({ replyDelay: 2 }), prompts = [], s = store.state, as = (uid, work) => store.requestUser.run(uid, work);
   const until = async (what, done) => { for (let i = 0; i < 500; i++) { const v = done(); if (v) return v; await new Promise((r) => setTimeout(r, 5)); } assert.fail(`Waited in vain: ${what}`); };
