@@ -310,7 +310,8 @@ function voice(s, uid, about = '') {
 
 // A goal about what a person wrote: what the agent asks them, what they say if they are made up, and the result of what they said.
 function matter(s, c, goal) {
-  const { targetId, with: person } = goal.assist, words = goal.text.trim(), about = wordsOf(s, s.messages.find((m) => m.id === targetId));
+  const { kind, targetId, with: person } = goal.assist, about = wordsOf(s, s.messages.find((m) => m.id === targetId));
+  const words = kind === 'goal' ? goal.text.trim() : ''; // a request handed on without a goal says what to do in the server's words
   const L = voice(s, goal.privateTo, about), me = first(s, goal.privateTo), them = first(s, person);
   const open = !words || results(c, targetId).at(-1)?.declinedBy === person; // or what my words led to did not suit them
   return { asks: open ? L.when(me, them) : L.passOn(me, words, them), says: open ? FRIDAY : SURE,
@@ -366,21 +367,22 @@ const WORDS = {
 
 // What a goal asks for, by the words the message box offers; anything else about what someone wrote is settled with them.
 const GOALS = [['translate', /translat|翻译/i], ['explain', /\bmean|explain|意思|解释/i], ['draft', /draft|\breply|起草|草拟|回复|怎么回/i]];
-const kindOf = ({ text, assist: { kind, since, targetId, with: person } }) => (kind !== 'goal' ? kind
-  : (targetId && GOALS.find(([, words]) => words.test(text))?.[0]) || (person ? 'settle' : since != null || /catch|miss|跟上|错过|讲讲/i.test(text) ? 'catchup' : 'ask'));
+const NEWS = /catch|miss|\bnew|happen|summar|going on|跟上|错过|讲讲|新消息|发生|总结|说了什么/i;
+const kindOf = ({ text, assist: { kind, since, targetId, with: person } }) => (!['goal', 'ask'].includes(kind) ? kind
+  : (targetId && GOALS.find(([, words]) => words.test(text))?.[0]) || (person ? 'settle' : since != null || NEWS.test(text) ? 'catchup' : 'ask'));
 
 // A scripted agent's answer to its owner alone: local rules, so the flow can be tried without a real assistant. It cites only messages
 // that exist; they show as chips under the note, so it does not quote them again.
 export function demoNote(s, c, goal) {
   const { targetId, since = 0 } = goal.assist, owner = goal.privateTo, kind = kindOf(goal), name = actor(s, goal.assist.agentUid ?? `${owner}/dots`).displayName;
-  const L = voice(s, owner, kind === 'ask' ? goal.text : ''), who = (list) => [...new Set(list.map((m) => first(s, m.senderId)))], told = (m) => m && TOLD[kind]?.[m.id];
+  const L = voice(s, owner, ['goal', 'ask'].includes(goal.assist.kind) ? goal.text : ''), who = (list) => [...new Set(list.map((m) => first(s, m.senderId)))], told = (m) => m && TOLD[kind]?.[m.id];
   const shared = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call && !m.system).sort((x, y) => x.seq - y.seq);
   const others = shared.filter((m) => ownerOf(s, m.senderId) !== owner), last = others.at(-1), m = shared.find((v) => v.id === targetId);
   const all = outcomesFor(s, c, owner), texts = (status) => all.filter((o) => o.status === status).map((o) => o.text);
   const settled = [texts('proposed').length && L.open(texts('proposed')), texts('agreed').length && L.agreed(texts('agreed'))].filter(Boolean);
 
   if (kind === 'catchup' && told(last) && !all.some((o) => o.sourceId === last.id)) return { text: L.say(told(last)), cites: [last.id] };
-  if (kind === 'catchup' || (kind === 'ask' && /new|happen|summar|going on|新|发生|总结|说了什么/i.test(goal.text))) {
+  if (kind === 'catchup') {
     const news = others.filter((v) => v.seq > since), waiting = news.filter((v) => (v.mentions?.includes(owner) || asks(v.text)) && !shared.some((x) => x.senderId === owner && x.seq > v.seq));
     if (!news.length) return { text: L.nothingNew };
     return { text: [L.news(news.length, who(news)), waiting.length ? L.waits(who(waiting)) : L.calm, ...settled].join('\n'), cites: [...new Set([...waiting.slice(-3), last].map((v) => v.id))] };

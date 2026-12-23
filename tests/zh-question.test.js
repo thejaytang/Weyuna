@@ -11,9 +11,10 @@ test('demo notes treat a Chinese ？ as a question', () => {
   say('zh-q', '周五可以吗？');
   const note = (assist, text) => demoNote(s, c, { privateTo: 'mia', text, assist }).text;
   store.preferences('mia').language = 'zh-CN';
-  assert.match(note({ kind: 'draft', targetId: 'zh-q' }), /^可以的/);
-  assert.match(note({ kind: 'explain', targetId: 'zh-q' }), /提了一个问题/);
-  assert.match(note({ kind: 'catchup', since: c.lastSeq - 1 }), /需要你回应：Leo Martin/);
+  assert.equal(note({ kind: 'draft', targetId: 'zh-q' }), '我看一下 晚点回你');
+  assert.equal(note({ kind: 'explain', targetId: 'zh-q' }), 'Leo在问一件事，等人回。');
+  assert.equal(note({ kind: 'catchup', since: c.lastSeq - 1 }), 'Leo发了 1 条。\nLeo在等你回。');
   say('zh-after', '我先订了车票。');
-  assert.match(note({ kind: 'ask' }, '我错过了什么？'), /周五可以吗/);
+  assert.equal(note({ kind: 'explain', targetId: 'zh-after' }), 'Leo随口一说，不用回。');
+  assert.match(note({ kind: 'ask' }, '我错过了什么？'), /在等你回/);
 });

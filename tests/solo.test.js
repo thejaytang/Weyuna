@@ -606,20 +606,20 @@ test('the scripted agent plays it: one question to the person, their answer, the
   await wait(80);
   const question = shared().at(-1);
   assert.deepEqual([question.senderId, question.replyToId, question.mentions], ['mia/dots', ask.id, ['ava']]);
-  assert.match(question.text, /^Mia asked me to settle this with you, Ava\. What would work for you\?/);
+  assert.equal(question.text, 'Mia would like to settle this. When would suit you, Ava?');
   await wait(80);
   assert.equal(shared().at(-1).id, question.id);
   await f.say('ava', 'Friday at 10 works for me.', [], 'chat-mia', { replyToId: question.id });
   await wait(80);
   const plan = store.state.conversations.find((c) => c.id === 'chat-mia').outcomes.at(-1);
   assert.deepEqual([plan.kind, plan.text, plan.sourceId, plan.proposedBy, [...plan.required].sort(), plan.confirmedBy, plan.status],
-    ['plan', `On "${ask.text}", Mia and Ava go with what Ava said: "Friday at 10 works for me."`, ask.id, 'mia/dots', ['ava', 'mia'], [], 'proposed']);
+    ['plan', `Ava: "Friday at 10 works for me." (about "${ask.text}")`, ask.id, 'mia/dots', ['ava', 'mia'], [], 'proposed']);
   // The proposal is its answer: no canned reply beside it, and the request is with nobody.
   assert.equal(shared().filter((m) => m.senderId === 'mia/dots' && m.createdAt >= question.createdAt).length, 1);
   assert.equal(f.live(ask.id).handedTo, undefined);
 });
 
-test('the demo plays both sides: Nina, simulated and without an agent, answers what dots asks, and only Mia is left to confirm', async (t) => {
+test('the demo plays both sides: Nina, made up and without an agent, answers what dots asks, and only Mia is left to confirm', async (t) => {
   const store = new Store({ demoReplies: true, replyDelay: 10 }), f = await fixture(t, store);
   store.humanAccounts.delete('nina');
   const chat = () => store.state.conversations.find((c) => c.id === 'chat-studio'), said = (uid) => store.state.messages.filter((m) => m.conversationId === 'chat-studio' && m.senderId === uid);
@@ -627,7 +627,7 @@ test('the demo plays both sides: Nina, simulated and without an agent, answers w
   const before = said('nina').length;
   await f.handOff('mia', 'm-studio-nina', 'mia/dots', 'chat-studio');
   const plan = await ready(() => chat().outcomes?.find((o) => o.sourceId === 'm-studio-nina' && o.confirmedBy.includes('nina')));
-  assert.equal(plan?.text, `On "${store.state.messages.find((m) => m.id === 'm-studio-nina').text.slice(0, 79)}…", Mia and Nina go with what Nina said: "Tomorrow at three works for me."`);
+  assert.equal(plan?.text, `Nina: "Friday morning works" (about "${store.state.messages.find((m) => m.id === 'm-studio-nina').text.slice(0, 79)}…")`);
   assert.deepEqual([[...plan.required].sort(), plan.confirmedBy, plan.status, said('nina').length - before], [['mia', 'nina'], ['nina'], 'proposed', 1]);
   // Someone who signs in as Nina answers for themselves: nothing is said in their name.
   Object.assign(chat(), { outcomes: [] }); store.state.messages.find((m) => m.id === 'm-studio-nina').handedTo = undefined;
@@ -639,7 +639,7 @@ test('the demo plays both sides: Nina, simulated and without an agent, answers w
 
 test('what the demo had planned before a reset does not happen after it', async () => {
   const store = new Store({ replyDelay: 10 }), texts = () => store.state.messages.map((m) => m.text), seed = texts();
-  await store.requestUser.run('ava', () => store.sendMessage('chat-noah', { text: 'Can you look at it?' })); // Noah, simulated, is about to answer
+  await store.requestUser.run('ava', () => store.sendMessage('chat-noah', { text: 'Can you look at it?' })); // Noah, made up, is about to answer
   await store.reset();
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert.deepEqual(texts(), seed);

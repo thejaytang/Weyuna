@@ -138,42 +138,45 @@ test('only an agent someone meets in a chat is asked aside for its owner', async
   assert.deepEqual(away(), []);
 });
 
-test('demo agents answer once, those spoken to, and only while the demo setting is on', async (t) => {
+test('the script answers for made-up people and absent owners, once, and only while the demo setting is on', async (t) => {
   const store = new Store({ demoReplies: true, replyDelay: 3 });
   await store.init();
-  const s = store.state, as = (uid, f) => store.requestUser.run(uid, f), wait = () => new Promise((r) => setTimeout(r, 25));
+  const s = store.state, chat = (id) => s.conversations.find((c) => c.id === id), as = (uid, f) => store.requestUser.run(uid, f), wait = () => new Promise((r) => setTimeout(r, 60));
   const send = async (chatId, text, mentions = [], uid = 'mia') => { const from = s.messages.length; await as(uid, () => store.sendMessage(chatId, { text, mentions })); await wait(); return s.messages.slice(from + 1).map((m) => m.senderId); };
-  Object.assign(s.conversations.find((c) => c.id === 'chat-mia'), { openAgents: ['mia/dots', 'mia/duvet'], negotiations: [] });
-  assert.deepEqual(await send('chat-mia', 'Thanks', ['mia/dots']), ['mia/dots']);
-  assert.deepEqual(await send('chat-mia', 'Thanks'), []); // agents read here: nobody is played, and none was spoken to
-  s.agents.find((a) => a.uid === 'mia/dots').demo = false;
+  // An agent answers nobody but whoever gave it work: a mention starts none, whoever's it is.
   assert.deepEqual(await send('chat-mia', 'Thanks', ['mia/dots']), []);
-  s.agents.find((a) => a.uid === 'mia/dots').demo = true;
-  const later = send('chat-mia', 'Thanks', ['mia/dots']);
-  s.agents.find((a) => a.uid === 'mia/dots').revoked = true;
+  assert.deepEqual(await send('chat-mia', 'Thanks', ['mia/dots'], 'ava'), []);
+  // While Mia is away her delegate takes up a question, not a remark; it answers in the language it was asked in.
+  assert.deepEqual(await send('chat-mia', 'Are you in?', [], 'ava'), ['mia/dots']);
+  assert.equal(s.messages.at(-1).text, 'Mia is not here right now, and will answer later.');
+  assert.deepEqual(await send('chat-mia', '你在吗？', [], 'ava'), ['mia/dots']);
+  assert.equal(s.messages.at(-1).text, 'Mia现在不在，看到了会回。');
+  assert.deepEqual(await send('chat-mia', 'See you.', [], 'ava'), []);
+  const dots = s.agents.find((a) => a.uid === 'mia/dots'), later = send('chat-mia', 'Are you in?', [], 'ava');
+  dots.revoked = true;
   assert.deepEqual(await later, []); // gone before its turn came
-  s.agents.find((a) => a.uid === 'mia/dots').revoked = false;
-  await as('mia', () => store.updateSettings({ demoReplies: false }));
-  assert.deepEqual(await send('chat-mia', 'Thanks', ['mia/dots']), []);
-  // In a chat with no agent the seeded person is played, and has read what was said; not somebody who came themselves.
+  Object.assign(dots, { revoked: false, demo: false });
+  assert.deepEqual(await send('chat-mia', 'Are you in?', [], 'ava'), []); // someone's own agent, not the script's
+  // A made-up person answers, and has read what was said; in a group that is whoever was named, or else who wrote last.
   assert.deepEqual(await send('chat-sora', 'Thanks', [], 'ava'), ['sora']);
-  assert.equal(s.conversations.find((c) => c.id === 'chat-sora').reads.sora, s.messages.at(-1).seq);
+  assert.equal(chat('chat-sora').reads.sora, s.messages.at(-1).seq);
+  assert.deepEqual([await send('chat-design', 'Look', ['nina'], 'ava'), await send('chat-design', 'And?', [], 'ava')], [['nina'], ['nina']]);
+  // Not after more from whoever wrote: that gets the answer.
+  as('ava', () => store.sendMessage('chat-sora', { text: 'One' }));
+  assert.deepEqual(await send('chat-sora', 'Two', [], 'ava'), ['sora']);
+  assert.equal(s.messages.filter((m) => m.conversationId === 'chat-sora' && m.senderId === 'sora' && m.clientMessageId).length, 2);
   await as('ava', () => store.updateSettings({ demoReplies: false }));
   assert.deepEqual(await send('chat-sora', 'Thanks', [], 'ava'), []);
   await as('ava', () => store.updateSettings({ demoReplies: true }));
+  // Nobody is made to answer themselves, nor someone who came themselves.
+  assert.deepEqual(await send('chat-noah', 'Thanks', [], 'noah'), []);
   store.humanAccounts.add('sora');
   assert.deepEqual(await send('chat-sora', 'Thanks', [], 'ava'), []);
-  assert.deepEqual(await send('chat-noah', 'Thanks', [], 'noah'), []); // and nobody is made to answer themselves
-  // While Mia is away her delegate takes up a question, not a remark; it answers in her language.
-  Object.assign(s.conversations.find((c) => c.id === 'chat-mia'), { openAgents: ['mia/dots'] });
-  await as('mia', () => store.updateSettings({ language: 'zh-CN' }));
-  assert.deepEqual(await send('chat-mia', 'Are you in?', [], 'ava'), ['mia/dots']);
-  assert.match(s.messages.at(-1).text, /现在不方便回复/);
-  assert.deepEqual(await send('chat-mia', 'See you.', [], 'ava'), []);
-  assert.deepEqual(await send('chat-mia', 'What is the status', ['mia/dots'], 'ava'), ['mia/dots']);
-  assert.doesNotMatch(s.messages.at(-1).text, /你提到了我/); // asked how things stand, it says what is open here
-  assert.deepEqual(await send('chat-mia', 'Thanks!', ['mia/dots'], 'ava'), ['mia/dots']);
-  assert.match(s.messages.at(-1).text, /你提到了我/);
+  // The demo can open as someone made up too: the script goes on for them, but not while they type themselves.
+  s.users.find((u) => u.id === 'sora').demo = true;
+  assert.deepEqual(await send('chat-sora', 'Thanks', [], 'ava'), ['sora']);
+  as('sora', () => store.typing('chat-sora'));
+  assert.deepEqual(await send('chat-sora', 'Thanks', [], 'ava'), []);
 });
 
 test('a talk or a turn someone cannot see tells them of no agent, and leaving one talk leaves the others', async (t) => {

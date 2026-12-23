@@ -25,10 +25,7 @@ async function request(path, options = {}) {
 
 before(async () => {
   directory = await mkdtemp(join(tmpdir(), 'weyuna-test-'));
-  server = await createApp({
-    dataFile: join(directory, 'state.json'),
-    demoReplies: false,
-  });
+  server = await createApp({ store: new Store({ dataFile: join(directory, 'state.json'), demoReplies: false }) });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   baseUrl = `http://127.0.0.1:${address.port}`;
