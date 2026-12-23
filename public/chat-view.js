@@ -18,7 +18,7 @@ export function mentionChoices(chat, users, viewer, query, offline = []) {
     if (!members.has(u.id)) continue;
     const self = u.id === viewer, keys = [u.name, u.username, u.id].map((s) => s.toLowerCase()), match = keys.some((s) => s.includes(q));
     if (match && !self) {
-      rows.push({ uid: u.id, label: u.name, note: [`@${u.id}`, !u.online && t('Offline')].filter(Boolean).join(' · '),
+      rows.push({ uid: u.id, label: u.name, note: `@${u.id}`,
         rank: keys.includes(q) ? 0 : keys.some((s) => s.startsWith(q)) ? 1 : 2 });
     }
     for (const uid of chat.openAgents || []) {

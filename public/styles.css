@@ -189,7 +189,6 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .faces:has(> :nth-child(5)) { gap: 3%; }
 .faces:has(> :nth-child(5)) i { width: 31.3%; font-size: .38em; }
 [data-letter]::before { content: attr(data-letter); }
-.avatar-online { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border: 2px solid var(--ground, var(--bg)); border-radius: 50%; background: var(--success); }
 
 .ring { flex: none; width: 22px; height: 22px; overflow: visible; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .ring-arc { stroke: var(--line-strong); transition: stroke .2s ease; }
@@ -729,7 +728,6 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, .cell:has(> inpu
 .agent-panel.is-new > strong::before { display: inline-block; width: 8px; height: 8px; margin: 0 8px 1px 0; content: ''; border-radius: 50%; background: var(--accent); }
 .agent-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 4px; }
 .agent-controls > .text-button { padding-inline: 0; font-size: 14px; }
-.agent-abilities { margin: 0; padding-left: 20px; }
 .connect-way { display: flex; align-items: end; gap: 8px; margin: 12px 0; }
 .connect-way .form-field { flex: 1; min-width: 0; margin: 0; }
 .connect-way .secondary-button { min-height: 44px; }
