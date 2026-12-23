@@ -896,14 +896,13 @@ function openReaders(id) {
   const m = messageById(id), { c, others, hidden, read } = readState(m), open = app.following && elements.dialogContent.querySelector('details[open] > summary')?.dataset.uid;
   const agents = agentsWhoRead(c, m).filter((uid) => ownerOf(uid) !== app.data.currentUserId), row = (uid, name) => `${avatarMarkup(userById(uid))}<span><strong>${escapeHtml(name)}</strong></span>`;
   const about = (uid) => {
-    const owner = ownerOf(uid), name = calledBy(owner), by = decides(c, uid);
-    return [t("{agent} is {name}'s agent, an AI assistant that {other} let into this chat.", { agent: agentName(uid), name, other: by === app.data.currentUserId ? t('you') : calledBy(by) }),
-      !read.includes(owner) && t('It has read this; that does not mean {name} has.', { name })].filter(Boolean).join(language === 'zh-CN' ? '' : ' ');
+    const by = decides(c, uid);
+    return t("{agent} is {name}'s agent, an AI assistant that {other} let into this chat.", { agent: agentName(uid), name: calledBy(uid), other: by === app.data.currentUserId ? t('you') : calledBy(by) });
   };
   const unknown = app.data.settings.readReceipts === false ? t("You turned off read receipts, so you don't see other people's either")
-    : hidden.length && (c.type === 'direct' ? t("You can't see whether {name} has read it", { name: calledBy(hidden[0]) }) : t('Someone not listed may have read it too'));
+    : !read.length && hidden.length && t("You can't see whether {name} has read it", { name: peopleIn(others) }); // not whose it is that hides it
   openDialog(`<h2>${t('Read by')}</h2>
-    ${read.length ? `<div class="face-rows">${read.map((uid) => `<div class="face-row">${row(uid, personName(uid))}</div>`).join('')}</div>` : unknown && (c.type === 'direct' || hidden.length === others.length) ? '' : `<p class="dialog-subtitle">${t('Nobody yet')}</p>`}
+    ${read.length ? `<div class="face-rows">${read.map((uid) => `<div class="face-row">${row(uid, personName(uid))}</div>`).join('')}</div>` : unknown ? '' : `<p class="dialog-subtitle">${t('Nobody yet')}</p>`}
     ${agents.length ? `<p class="list-caption">${t('Their agents')}</p><div class="face-rows">${agents.map((uid) => `<details${uid === open ? ' open' : ''}><summary class="face-row" data-uid="${escapeHtml(uid)}">${row(uid, agentOf(uid))}</summary><p>${escapeHtml(about(uid))}</p></details>`).join('')}</div>` : ''}
     ${unknown ? `<p class="dialog-subtitle">${escapeHtml(unknown)}</p>` : ''}`, () => openReaders(id));
 }
