@@ -4943,18 +4943,15 @@ function invitation({ by, chat }, h) {
 // Someone opened an invite link without being signed in: they join with a name, and a photo if they like, and this device keeps them
 // signed in. The link stays in the address until then: a phone may load the page again when they come back from its camera.
 async function showJoin(token) {
-  const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch(() => null);
-  if (!info) {
-    elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>${t('This invite link has expired')}</h1>
-      <span>${t('Ask the person who sent it for a new one.')}</span><a class="secondary-button" href="/">${t('Open Weyuna')}</a>`;
-    return;
-  }
+  const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; });
+  if (!info) return deadLink('Ask the friend who sent it for another.');
   elements.boot.innerHTML = `${invitation(info, 'h1')}
     <form class="join-form" id="join-form">
       <label class="form-field"><span>${t('Profile photo')}</span><input class="sr-only" type="file" accept="image/*"><span class="avatar" id="join-face">${icon('image')}</span></label>
-      <label class="form-field"><span>${t('What do friends call you')}</span><input class="form-input" name="name" required maxlength="40" autocomplete="nickname"></label>
+      <label class="form-field"><span>${t('What do friends call you')}</span><input class="form-input" name="name" required maxlength="40" autocomplete="nickname" aria-describedby="login-error"></label>
+      <p id="login-error" role="alert"></p>
       <button class="primary-button" type="submit">${t(info.chat ? 'Join the group' : 'Start chatting')}</button></form>
-    <small>${t('No sign-up')}</small><small id="login-error" role="alert"></small>`;
+    <small>${t('No sign-up')}</small>`;
   focusAt(elements.boot.querySelector('h1')); // a screen reader begins there
   const form = element('join-form'), told = element('login-error');
   let photo = null;
@@ -4978,12 +4975,10 @@ async function showJoin(token) {
       await begin(r.conversationId);
       if (lost) showToast('Your photo did not arrive. Choose it once more under Me', 'error');
     } catch (error) {
-      if (error.status !== 409) return void (told.textContent = t(reasonOf(error, 'Could not join')));
-      // Most likely they are here already, from another phone or browser: this one cannot know them.
-      told.textContent = t('Someone here is called {name} already. If that is not you, choose another name. If it is, open Me > Privacy and account where you are signed in, save your sign-in file, and choose it here.', { name });
-      if (element('login-key')) return;
-      told.insertAdjacentHTML('afterend', keyChoice('secondary-button'));
-      bindKeyChoice();
+      // A name that is taken is most likely their own, from another phone or computer: this one cannot know them.
+      told.textContent = error.status !== 409 ? t(reasonOf(error, 'Could not join'))
+        : t('There is a {name} here already. If that is not you, choose another name, so that friends can tell you apart. If it is you, tap Me > Privacy and account > Use on another phone or computer where you were before, and open that link here.', { name });
+      told.scrollIntoView({ block: 'nearest' }); // large text, or the keyboard over it
     }
   });
 }
@@ -4997,8 +4992,9 @@ function speakAsBrowser() {
   document.documentElement.lang = 'zh-CN';
 }
 
-const deadLink = () => { elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>${t('This link no longer works')}</h1>
-  <span>${t('Get another where you are in: Me > Privacy and account > Use on another phone or computer.')}</span>`; };
+const deadLink = (next = 'Get another where you are in: Me > Privacy and account > Use on another phone or computer.') => {
+  elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>${t('This link no longer works')}</h1><span>${t(next)}</span>`;
+};
 
 // A link somebody made to come in on another phone or computer. Only a tap here signs in: a friend it was sent to by mistake reads
 // that it is not for them, and whoever is in on this browser reads that they will be out.
@@ -5032,9 +5028,22 @@ function showComeIn(token, { name, here, last, ...face }) {
   });
 }
 
-// Their sign-in file brings someone back on a device that does not know them.
-const keyChoice = (look) => `<label class="${look} login-key">${t('Choose sign-in file')}<input type="file" id="login-key" accept=".key"></label>`;
-function bindKeyChoice() {
+// This browser does not know who it is: a link from where they are still in brings them back, or the sign-in file where they are in
+// nowhere. An app on an iPhone's home screen has no address to open a link in, so it is pasted. The demo offers its people instead.
+function showSignIn(people, ended) {
+  elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>Weyuna</h1>${ended ? `<span>${t('You are signed out here.')}</span>` : ''}
+    ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
+    <span class="demo-people">${people.map((p) => `<a class="demo-person" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>`
+    : `<label class="form-field"><span>${t('Where you are still in, tap Me > Privacy and account > Use on another phone or computer, and paste the link here.')}</span>
+      <input class="form-input" id="login-link" inputmode="url" autocomplete="off" placeholder="https://" aria-describedby="login-error"></label>`}
+    <label class="secondary-button login-key">${t('Choose sign-in file')}<input type="file" id="login-key" accept=".key"></label>
+    <small id="login-error" role="alert"></small>`;
+  const told = element('login-error');
+  element('login-link')?.addEventListener('input', ({ target }) => {
+    const [, link] = /[?&](device=[\w-]{22}|invite=[\w-]{43})/.exec(target.value) ?? [];
+    if (link) location.search = link;
+  });
+  element('login-link')?.addEventListener('change', ({ target }) => { told.textContent = target.value ? t('That is not a link to come in with') : ''; });
   element('login-key').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -5043,14 +5052,14 @@ function bindKeyChoice() {
       const key = (await file.text()).trim();
       await signInWith({ key });
       location.reload();
-    } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not sign in')); e.target.value = ''; }
+    } catch (err) { told.textContent = t(reasonOf(err, 'Could not sign in')); e.target.value = ''; }
   });
 }
 
 // Signed in already: one tap joins the group, or opens the chat with the person who shared their link.
 async function acceptInvite(token) {
-  const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch(() => null);
-  if (!info) return showToast('This invite link has expired', 'error');
+  const info = await safely(() => api(`/api/invites/${encodeURIComponent(token)}`), 'Could not join');
+  if (!info) return;
   if (info.conversationId) return selectConversation(info.conversationId); // I am in that chat already
   openDialog(`${invitation(info, 'h2')}
     <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="close">${t('Not now')}</button>
@@ -5132,36 +5141,27 @@ async function begin(opened) {
     if (error.status === 401) {
       speakAsBrowser();
       if (own) return deadLink();
-      if (invite) return showJoin(invite);
+      if (invite) return showJoin(invite).catch(couldNotOpen);
       const people = await demo;
       // The demo opens as Mia without asking. Once only: where the browser keeps no sign-in it would do so for ever.
       if (people && !ended && !sessionStorage.getItem('weyuna.asked')) {
         sessionStorage.setItem('weyuna.asked', '1');
         return location.replace(`/api/demo-login?as=mia&lang=${language}`);
       }
-      elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>Weyuna · ${t('Human + Agent')}</h1>${ended ? `<span>${t('Your sign-in ended. Sign in again to go on.')}</span>` : ''}
-        ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
-        <span class="demo-people">${people.map((p) => `<a class="demo-person" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
-        ${keyChoice(people ? 'secondary-button' : 'primary-button')}
-        <small id="login-error" role="alert"></small>`;
-      return bindKeyChoice();
+      return showSignIn(people, ended);
     }
-    if (!navigator.onLine || error.offline) {
-      elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64" />
-        <h1>${t('You are offline')}</h1><span>${t('Weyuna opens when this device is back online.')}</span>
-        <button class="primary-button" id="retry-boot">${t('Try again')}</button>`;
-      element('retry-boot').addEventListener('click', () => location.reload());
-      addEventListener('online', () => location.reload(), { once: true });
-      return;
-    }
-    console.error('Weyuna could not start', error);
-    elements.boot.innerHTML = `
-      <img src="/assets/mark.svg" alt="" width="64" height="64" />
-      <h1>${t("Could not open Weyuna")}</h1>
-      <span>${escapeHtml(t(reasonOf(error, '')))}</span>
-      <button class="primary-button" id="retry-boot">${t("Try again")}</button>`;
-    element('retry-boot').addEventListener('click', () => location.reload());
+    couldNotOpen(error);
   }
+}
+
+function couldNotOpen(error) {
+  const offline = !navigator.onLine || error.offline;
+  if (!offline) console.error('Weyuna could not start', error);
+  elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64">
+    <h1>${t(offline ? 'You are offline' : 'Could not open Weyuna')}</h1><span>${escapeHtml(t(offline ? 'Weyuna opens when this device is back online.' : reasonOf(error, '')))}</span>
+    <button class="primary-button" id="retry-boot">${t('Try again')}</button>`;
+  element('retry-boot').addEventListener('click', () => location.reload());
+  if (offline) addEventListener('online', () => location.reload(), { once: true });
 }
 
 initialize();

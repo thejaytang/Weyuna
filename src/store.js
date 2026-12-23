@@ -1738,7 +1738,7 @@ export class Store {
   invite(token) {
     const v = typeof token === 'string' && this.state.invites.find((i) => i.hash === digest(token) && Date.parse(i.expiresAt) > Date.now());
     const c = v && v.conversationId && this.state.conversations.find((x) => x.id === v.conversationId);
-    if (!v || (v.conversationId && !c?.memberIds.includes(v.by))) throw new HttpError(404, 'This invite link has expired or does not exist');
+    if (!v || (v.conversationId && !c?.memberIds.includes(v.by))) throw new HttpError(404, 'This link no longer works');
     return { v, c };
   }
 

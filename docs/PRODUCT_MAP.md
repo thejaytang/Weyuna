@@ -51,9 +51,9 @@ The product's six rules are in [section 1 of the plan](./PRODUCT_PLAN.md#1-what-
 
 ### 3.1 Boot and empty states
 
-- Sign-in: one button per demo person in demo mode, and a sign-in file otherwise.
+- Sign-in: where the link to come in with is made and a field to paste it in (an app on an iPhone's home screen has no address bar), and under it the sign-in file. In demo mode one button per demo person instead of the link.
 - **The door** (what an invite link opens for someone new, [section 7 of the words](./CARD_AND_CHAT.md#7-coming-in-by-a-friends-link)): the group's picture made of its members' faces, its name and how many are in it, who invites me; behind a personal link that person's photo. Where agents read the chat it says once whose. Then a place for my photo, a field for my name, and one button. No sign, no slogan. The link stays in the address until I am in, so a page that is loaded again after the camera is still the door.
-- The same link again opens the chat for whoever is in it. On a device that does not know me it asks for a name; one that is there already is not taken a second time, and the door offers my sign-in file instead.
+- The same link again opens the chat for whoever is in it. On a device that does not know me it asks for a name; one that is there already is not taken a second time, and the door says under the field where I get a link that brings me in as myself. An old link says so, and whom to ask for another; a lost connection is not taken for one.
 - Someone who is signed in gets the same invitation as a sheet, with **Join the group** and **Not now**.
 - **The page of a link to my other phone or computer**: my photo and name, that the link is mine alone, and **Come in**, which is what uses it up. Where somebody else is in, it says who, and that they will be signed out there; **Not now** leaves everything as it is.
 - Once I am in there, each phone or computer I was in on before says so in a line above everything, with **Sign it out**, until I touch it.
@@ -87,7 +87,7 @@ The product's six rules are in [section 1 of the plan](./PRODUCT_PLAN.md#1-what-
 - What wrote a message is said wherever it shows: an agent's message is headed by its name and **Agent** in the chat, and named in the chat list and in a notification, in a direct chat too (the notification's title there is the person's name).
 - A chat's row says the last thing that happened in it, a message or a result proposed or settled, and stands in the list at that time. While the chat is unread, what is new shows above a draft of mine.
 - Time passes over results. A task's reminder is on its chat's row and in a notification; everyone who agreed on a task hears that it is done. What has gone by says **(overdue)** or **(past)**, on the card and on the Agreed list, where a task can be marked done. A proposal nobody settled stops asking a day after its time. A date more than half a year away says its year, and one more than a day ago is refused.
-- A page left open follows the clock: Today becomes Yesterday, a time that went by says so. A browser I came in on keeps me in, also when the server starts again, for 400 days after I was last there; when it no longer does, the sign-in screen says so, and a file that was chosen and lost is named. An expired invite link leads on to Weyuna.
+- A page left open follows the clock: Today becomes Yesterday, a time that went by says so. A browser I came in on keeps me in, also when the server starts again, for 400 days after I was last there; when it no longer does, the sign-in screen says so, and a file that was chosen and lost is named.
 - Image/file attachment rendering.
 - Edit marker, read ticks (a "Read by" list in groups), reactions, and deleted-message placeholder.
 - Message actions: react, reply, **Ask {agent}**, **Note what was agreed**, and **More** (forward, edit, delete or retract); on touch screens each is named under its icon. While agents talk about a message, its author is not offered Edit, and deleting it stops their talk (the question says so).
