@@ -1,7 +1,7 @@
 # Plan: how a person's own assistant connects to Weyuna
 
 Proposal for the owner to decide. The four steps that need no decision are built (rounds 256-259). Lines cited are at 3b2bedd. Why: point 5 of M9 in
-`docs/PRODUCT_PLAN.md`, "the connection path". The research behind M9 rested on search summaries, so the specification
+`PROJECT-SUPPORT/MILESTONES.md`, "the connection path". The research behind M9 rested on search summaries, so the specification
 was read here from its source files, and each claim names the file. The probe script is kept outside the repo.
 
 **Evidence marks.** [P] read in a primary text in this session. [S] reported in `RESEARCH_NOTES/` or `docs/` from a

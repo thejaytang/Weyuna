@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-23, round 395. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
+Updated 2026-12-23, round 396. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
 
 ## 1. Where it stands
 
@@ -19,26 +19,24 @@ To see it, see [README](./README.md#2-run): `npm run demo`, or `npm run demo:pho
 
 ## 2. Now
 
-Since 2026-12-23 four roles work side by side, and each checks what the others bring:
+The [product plan](./docs/PRODUCT_PLAN.md) of 2026-12-23 says what Weyuna is (a messenger for a small circle whose agents settle things and whose people confirm), what goes, and what comes next, in this order:
 
-| Role | Task |
-|---|---|
-| Product | Who it is for, the one need, what it is not, how it can win; judge every feature and every waiting draft |
-| Design | Every screen against one short set of principles; close the visual and interaction loops |
-| Development | Front and back end together: the same behaviour with less code, then what the others ask for |
-| Testing | Stress, functional and interaction tests as simulated people, with numbers and breaking points |
+1. **Take out what goes:** channels, briefs and recaps of calls, saved messages, recent calls, list filters, agents' reply times, request links for outsiders, the away switch of groups, the metrics page. Development is on it.
+2. **One card for each matter, naming people,** and handing over from any message in a chat of two. Design draws it, development builds it.
+3. **Your agent gets a chat of its own.**
+4. **Somebody is home:** an agent answers within about a minute, or the card says that nobody is there.
+5. **Agreed across all chats,** with a reminder and the calendar.
+
+Meanwhile design makes one pass over what stays, and testing measures load and plays the days of several people. Then a trial with one circle of five to ten people (section 7 of the plan).
 
 ## 3. Decisions for the owner
 
-Each has a recommendation in section 8 of [PRODUCT_PLAN.md](./docs/PRODUCT_PLAN.md); 1 to 6 have drafts in [DRAFTS](./PROJECT-SUPPORT/DRAFTS/README.md). The product role reviews the list first and brings back the one or two that matter most.
+1. **With whom to start:** people who make something together (recommended), family and friends, or nobody yet. Reasons in [section 8](./docs/PRODUCT_PLAN.md#8-open-decisions).
+2. **May the server wake a closed phone** with an empty call through Google, Apple, Mozilla or Microsoft? Recommended: yes.
+3. **Voice mode** goes? Recommended: yes. The owner chose it on 10 December.
+4. **Agreed as a tab** in place of Contacts? Recommended: yes; a drawing comes first, since the owner chose today's tabs.
 
-1. How an agreed result is called off. Today a plan that falls through stays on the Agreed list.
-2. A reminder before a plan, and **Add to calendar**.
-3. Leaving a group.
-4. Being told while Weyuna is closed.
-5. Who is listed in Contacts (today everyone reads everyone's name), and whether channels stay.
-6. A minute's grace for an app that lost the answer to a token renewal.
-7. A trial with real people.
+The plan settles the other open points: calling off what was agreed, a reminder and **Add to calendar**, leaving a group, who is listed in Contacts, a minute's grace for a lost token renewal, and sign-in files that survive a restart. Their [drafts](./PROJECT-SUPPORT/DRAFTS/README.md) go in with the step they belong to.
 
 ## 4. Known limits
 

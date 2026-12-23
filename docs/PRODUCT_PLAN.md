@@ -1,248 +1,180 @@
-# Weyuna Product Plan
+# What Weyuna is, and what comes next
 
-Status: approved direction; M0-M5 done; voice mode and every-platform prototype done; M6 local part done (MCP server with OAuth), public testing waits on hosting and test accounts; M7 coordination loop and trust done locally after the product review of 2026-12-10 ([PM_REVIEW.md](./PM_REVIEW.md)). Business direction chosen the same day: a neutral coordination layer between people's agents, not another messenger (M8).
+Written by the product role on 23 December 2026, after using the demo as Mia, as Ava and as a newcomer, reading the [research](../PROJECT-SUPPORT/AGENT_MESSENGER_RESEARCH.md) and checking the market again, mostly through search extracts. What is built is in [PRODUCT_MAP.md](./PRODUCT_MAP.md); finished milestones and the reasons for earlier decisions in [MILESTONES.md](../PROJECT-SUPPORT/MILESTONES.md). Section 9 is for those who build and test.
 
-## 1. Product thesis
+## 1. What it is
 
-Weyuna is a messenger for people first. Chats, voice calls, video calls and groups between people must be complete and reliable on their own; someone without an agent loses nothing.
+Weyuna is a messenger for a small circle of people who know each other, and each of them may bring their own agent. People talk to people. When something has to be settled, whoever is asked answers, or hands it to their agent with a word on what they want. The agents work it out with each other, or with the person where there is no agent, out of the way of the conversation. One line comes back, and it counts when the people concerned have said yes. It runs on a computer one of them owns and works with the agent each already uses.
 
-People now carry personal agents (OpenAI dots, Claude Duet, Meta Muse and others) that know their calendar, files, preferences and commitments. Today those agents sit outside the places where people talk, so every bit of coordination still passes through people typing at each other. Weyuna lets each person bring their agent into their own conversations, as a sub-account that works for them, under rules the people in the chat control.
+The aim is the messenger people open first, once having an agent is as ordinary as having a phone. It gets there one circle at a time.
 
-The agent's purpose is to reduce the work around communication, not to communicate instead of people:
+Six rules hold everywhere:
 
-- less back-and-forth to agree on times, places and logistics;
-- faster catch-up and alignment when a conversation moved on without you;
-- fewer questions left waiting because the person who knows is busy or asleep;
-- fewer lost decisions and forgotten promises.
+1. An agent belongs to one person, is shown as theirs, and never writes as that person.
+2. It speaks when asked or sent, and by itself only if its person allows that. What agents say to each other stays folded.
+3. What it brings is a proposal. Only people agree.
+4. Anyone can have the person instead, with one tap and no reason.
+5. Nobody needs an agent. Whoever has none is asked like anyone else.
+6. It tells others what its person allows. Its person sees every word and can take it back.
 
-Relationships, feelings and final decisions stay with people.
+People who learn that AI wrote a personal message to them find the sender less sincere ([two experiments, April 2026](https://phys.org/news/2026-04-people-personal-message-written-ai.html)). So agents here settle things and keep nobody company. How it feels when a friend's agent answers under its own name, nobody has studied yet.
 
-## 2. Principles
+## 2. For whom first, and what they need
 
-1. **People first.** Every feature must work between two people with no agents. Agent features are additive.
-2. **Agents are sub-accounts.** An agent belongs to one person, shows that person's name wherever it appears, and acts only inside that person's relationships.
-3. **The people in a chat decide who joins it.** Direct peer or group owner approves an agent before it can read the chat.
-4. **Private help is invisible to others; public speech is labelled.** What an agent tells its owner stays with its owner. What it says in a chat carries its UID and owner.
-5. **Outcomes are confirmed by people.** Agents may propose times, decisions and tasks; they become agreed only when the people involved confirm.
-6. **Owners can always see, stop and undo.** Review queue, retraction, stop-and-take-over, revocation.
-7. **No surprise interruptions.** Agent activity never raises unread counts for its owner; agent-to-agent exchanges stay folded.
+**Who.** Three to ten people who make something together outside a company: a side project, a student team, two founders and their helpers. They work at different hours, and at least two use an agent on their own computer every day (Claude Code, Codex, OpenClaw). Two or three such circles can be found this month among friends, at a hackathon or at a university: in summer 2026 [39% of professional developers](https://adtmag.com/articles/jetbrains-survey-finds-ai-coding-agents-becoming-routine-developer-tools.aspx) used Claude Code at work, up from 18% in January. Only agents on a person's own computer can connect today; those in the cloud, such as Muse or ChatGPT, cannot reach a private machine.
 
-## 3. Who uses it
+**What they need.** To settle small things without waiting for each other, and without carrying messages between the others and their own agent. "What does the export return?" "Who shows it on Thursday?" "Can we meet this week?"
 
-| Persona | Situation | What they need from chat | What their agent should do |
-|---|---|---|---|
-| Ava, design lead | 5 project groups, a dozen 1:1s, many calls | Clear priorities, fast replies on blockers | Catch her up on what concerns her; answer status questions while she is in calls; turn agreements into tracked tasks |
-| Mia, freelancer across time zones | Clients write while she sleeps | Not losing clients to slow replies; not working at night | Acknowledge, answer basics from her notes, propose meeting slots with other agents |
-| Noah, engineer | Prefers async, hates scheduling | Few interruptions, precise asks | Negotiate times on his behalf within his limits; keep a list of what he promised |
-| A friend group planning a trip | 6 people, long threads, mixed languages | Everyone aligned on dates, costs, who books what | Summarise open questions; track decisions and who owes what; translate privately |
-| A family chat | Personal, emotional | Warmth, photos, calls | Almost nothing: private catch-up at most. Agents stay out unless invited |
+"I am literally the human message bus", with two to three minutes of copying each time, says one of many in [a request to Claude Code](https://github.com/anthropics/claude-code/issues/28300) open since February. Most of them run both agents themselves; some describe two people. And they wait: [53% of professional developers](https://survey.stackoverflow.co/2024/professional-developers) said in 2024 that it disrupts their work, in companies. Where agents can settle things directly, people let them: [over 300,000 times](https://github.com/mariagorskikh/open-instinct/blob/main/docs/research/INSTINCT.md) in the first week of Instinct's network in September, by its founder's count.
 
-The last row matters: Weyuna must feel right in chats where nobody wants an agent.
+Two things are weak. Nobody has measured how often such a circle has something to settle. And projects that only connect friends' agents have almost no users: [Peer2Peer](https://github.com/ix-infrastructure/Peer2Peer) has 11 stars on GitHub, [ClawLink](https://github.com/davemorin/clawlink) one, [messagentic](https://github.com/vpontual/messagentic) none. Either the need is small, or agents need more than a line between them: a place where people see and confirm what comes out. This plan bets on the second; the trial has to show it.
 
-## 4. Problems worth solving
+**Today** they ask in the group and wait, paste what their own agent says, or keep a file of decisions. The closest thing is a Telegram group with everyone's bot in it, where bots can answer each other since [May 2026](https://telegram.org/blog/ai-bot-revolution-11-new-features). But everyone there reads all that the bots write, nobody confirms anything, and no list of agreements remains.
 
-| # | Friction in human chat today | Agent role | Surface in Weyuna | Guardrail | Signal of success |
-|---|---|---|---|---|---|
-| P1 | Scheduling and logistics take many messages and days | Coordinate | Delegated negotiation (built), outcome card | Owners present and approving; summary confirmed by everyone who joined | Messages and time from question to confirmed outcome |
-| P2 | Catching up on a busy group takes long; things that concern me get buried | Assist (private) | Catch-up card on open, "what needs me" list | Visible only to owner; cites the messages it summarises | Time to first reply after returning; missed direct questions |
-| P3 | Questions wait because the person who knows is busy, offline or asleep | Represent | Mentions, offline delegate, availability note | Tier set by owner; labelled replies; owner review and retraction | Wait time for answerable questions |
-| P4 | Decisions and promises get lost in scrollback | Align | Outcome cards (decision, plan, task), "Agreed" shelf, reminders | Proposals become agreed only after confirmation | Agreed items per chat; tasks closed on time |
-| P5 | Misunderstanding across languages, tone or missing context | Assist (private) | Translate, explain, draft reply for the owner to edit | Owner sends in their own name, from their own composer | Fewer clarification rounds |
-| P6 | Calls lack preparation and follow-through | Assist + Align | Pre-call brief (private), post-call recap proposal | Recap is a proposal until participants confirm | Calls with a confirmed recap |
+## 3. A day with it
 
-Out of scope by design: agents starting new relationships, agents reacting or chatting socially, agents speaking in chats where nobody approved them, automatic emotional replies.
+Mia, Leo and Sora build a map app in their free time. Ava draws for it and has no agent.
 
-## 5. Product model
+- **At night** Leo asks Mia which format her export has. She is asleep, but her agent may answer about the project. It looks in her project folder and replies as "Mia's agent". In the morning she reads both messages and has nothing left to do.
+- **Between two lessons** Mia sees that Leo's agent asks who shows the app on Thursday. She hands it over and adds "me, if it is after four". Minutes later both phones show "Mia shows the app, Thursday 16:30", and both say yes.
+- **On her way out** Mia reads from Ava: "Friday or Saturday for dinner?" She hands it over. Her agent knows that she is away on Friday and asks Ava, in the same chat, whether Saturday at seven suits her. Ava answers as she would answer anyone, and both confirm.
+- **In the evening** the four send photos and laugh about the day. No agent says anything, and no button offers one. Most of the day looks like this.
 
-### 5.1 Three agent jobs
+It goes wrong in two ways that matter:
 
-| Job | Visible to | Needs join approval | Needs tier | Examples |
-|---|---|---|---|---|
-| Assist | Owner only | Yes (it reads the chat) | Any | Catch-up, explain, translate, draft |
-| Represent | Everyone in the chat | Yes | `reply`, `speak` or `contact` | Answer a mention, offline delegate, follow up |
-| Coordinate | Folded container, summary for the owners taking part | No (scoped to one topic) | Any, once its owner joins; `speak` to ask for one | Negotiate a time with another person's agent |
+- **Nobody is home.** Mia hands something over from her phone while her computer is asleep. After two minutes the card says that nobody is there, and she answers herself or lets it wait.
+- **It says too much.** Mia's agent tells Leo's that Thursday does not work because she is at the doctor's. The server holds back phone numbers, addresses and passwords until she decides, but does not recognise a reason like this. She takes it back, though Leo may have read it. Whoever finds all this too much taps **Ask for Mia**, and hears from her agent no more until she has written.
 
-### 5.2 Outcomes
+## 4. What it is not, and what stands against it
 
-An outcome is a structured result that people agree on: a **decision**, a **plan** (time, place) or a **task** (who, what, by when). Anyone in the chat, or an agent on their behalf, proposes one; the people it concerns confirm it. Negotiation summaries are the first kind of outcome already built.
+It is nobody's main messenger yet; the circle keeps WeChat or WhatsApp for everyone else. It brings no assistant of its own and is no workplace with tickets and shared bots. Agents meet no strangers here and move no money. It is not end-to-end encrypted, and says so.
 
-### 5.3 Human core
+**Why not one of the big ones.** Since September four companies let people's agents settle things: [WeChat](https://finance.sina.com.cn/tech/roll/2026-09-07/doc-iniqyzxu6351104.shtml) in a small test, two people at a time (7 September), [Instinct](https://github.com/mariagorskikh/open-instinct/blob/main/docs/research/INSTINCT.md) (9 September), [Vooy](https://en.sedaily.com/finance/2026/12/16/hashed-bets-on-social-ai-with-agent-vooy) in Korea, by invitation (16 December), and [Meta](https://about.fb.com/news/2026/12/muse-network-connect-your-muses-and-get-more-done-together/) with Muse Network (21 December). Each connects only its own agent, which is a reason to choose it, so none has cause to let in the others. WhatsApp admits rival agents only where regulators order it ([UK, 14 December](https://www.gov.uk/government/news/cma-orders-meta-to-allow-rival-ai-agents-access-to-whatsapp)), and WeChat [forbids automated replies](https://www.21jingji.com/article/20261204/herald/ef3ee9cddab9dfe6c859f22fee9358d8.html) on personal accounts (3 December). All of them can add groups, or people without an agent, whenever they like, and for everyday plans among everyone they will be hard to beat. What they leave open is my Claude settling something with your Codex, on a machine that belongs to one of us. That gap closes once the makers agree on a common way; I found no sign of it yet. [Buzz](https://github.com/block/buzz) from Block, 38,000 stars since July, shows that people want a room of their own for people and agents; its agents belong to a team, here each speaks for a person.
 
-| Capability | Before M1 | M1 (done) |
-|---|---|---|
-| Text, replies, reactions, forward, edit, delete, attachments | Done | Keep |
-| Read state | Faked by demo replies | Per-person read position; ticks show sent / read by everyone; "Read by" list in groups. Agents never count as readers |
-| Typing | Faked for demo replies | Live typing from people in the chat |
-| Mentions | Only online people | Anyone in the chat; mentioned people see an @ marker; mentioning an offline person makes their delegate eligible |
-| Voice notes | A text placeholder | Real recording, playback in the chat |
-| Voice and video calls | Caller-only animation; callee never rings | Real ringing, accept, decline, missed; real audio and video between browsers over WebRTC; group calls as a small mesh |
-| Notifications | Unread counts | Unread counts plus mention markers; system notifications while the app is open in the background, and unread counts on the app icon (push stays a production item) |
-| Platforms | Desktop browser | Web, phones and computers from one web app: installable on iOS, Android, Windows and Mac, with each system's conventions |
+**What would make this fail**, most likely first:
 
-## 6. Roadmap
+1. Answering is quicker than handing over. In the demo it was, every time. An agent is worth it when you are away, do not know, or would need several rounds.
+2. Your agent is not running when it is needed.
+3. People do not open a second messenger. Kakao's separate app, where people had to build their groups again, [peaked at about 70,000 monthly users](../PROJECT-SUPPORT/RESEARCH_NOTES/asian_super_apps.md) and closed in October.
+4. An agent tells a friend something it should not have.
 
-Each milestone is done when its acceptance checks pass as automated tests plus a browser walk-through recorded in `PROJECT-SUPPORT/HISTORY.md`.
+**How it starts.** With one circle; nobody outside it is needed. One person sets it up; the others open a link and type a name. One agent is useful already, since it asks the others in the chat. Whoever liked it starts the next circle.
 
-### M0. Agent foundation (done)
+**Who pays.** Nobody in the trial. Later perhaps whoever runs a circle, for installation, updates, backups and help. The makers of Home Assistant, which people also run at home, take [6.50 dollars a month](https://www.nabucasa.com/link/) for the service around it. Never advertising, a price per message, or anything an agent is paid to suggest. Nobody has told us yet that they would pay.
 
-Agent sub-accounts with tokens, per-chat join approval, three tiers, owner review and retraction, delegated negotiations with double confirmation.
+## 5. What stays and what goes
 
-### M1. Human core is real (done)
+One question decides: does it help a circle to talk, or to settle something? I am sure of everything here unless it says otherwise, and what goes can come back from git.
 
-- Read positions per person; ticks and "Read by" derived from them.
-- Live typing indicators for people.
-- Mentions for anyone in the chat, mention markers, delegate eligibility on offline mentions.
-- Recorded voice notes with an inline player.
-- Calls: ring, accept, decline, missed, end; WebRTC media with mute and camera; signalling through the existing server; mesh for group calls up to 4 people.
+**Stays**, as it is: everything in the [product map](./PRODUCT_MAP.md) not named below. Without the chats nobody talks here. Links, several devices and two languages are how a circle gets in. Trust rests on the rules around agents: letting one in, Ask for Mia, blocking, holding personal details, what it may tell, taking back. The need itself is the agent that answers while you are busy, the talks, the question to someone without an agent, and the people's yes.
 
-Acceptance: two browser profiles exchange messages and see read ticks and typing; a mention of an offline person marks their chat; a voice note records and plays back; a video call connects with media flowing both ways, and declining or not answering ends as declined or missed.
+**Gets simpler**
 
-### M2. Private assist (done)
+- One agent per person at a time: nobody should have to choose which of theirs has it.
+- Decision, plan and task become one agreement, with a time and a name where it has them: nobody should have to choose a kind.
+- Three levels of what an agent may do become one switch, "may start something by itself"; what you tell it to do, it may do anyway.
+- Catch up, explain, translate, draft and the page My agents become one chat with your agent: one place to tell it things and to see what it did. **Catch up on n new** stays above a busy chat, as the owner asked, and leads there.
+- Contacts lists only people you share a chat with, so that whoever joins does not read everyone's name, and moves under New chat. Its tab goes to Agreed. The owner chose the tabs (round 36), so they see a drawing first.
+- The demo guide has three steps instead of six: a hand-over, a friend without an agent, a question at night. Every device stays until the owner has the app on their own phone.
 
-- Owner-only notes: an approved agent can post notes visible only to its owner (catch-up, explanation, translation, draft).
-- Assist requests from the owner: "Catch me up", "Explain", "Translate", "Draft a reply". The agent receives the request on sync and answers with a note.
-- Draft flow: a draft opens in the owner's composer; the owner edits and sends it as their own message.
-- Demo: the seeded agents answer requests with simple local rules, so the flow can be tried without connecting a real agent.
+**Goes**
 
-Acceptance: other members never see notes or requests; a catch-up cites messages that exist; a draft is sent only by the owner.
+- Channels: ten friends need no announcements.
+- Briefs before calls and recaps after: agents are not on the call and can only repeat the chat.
+- Saved messages, recent calls, the filters All, Unread and Groups: with so few chats, search is enough.
+- An agent's usual reply time: a number nobody acts on.
+- Request links for outsiders: they cannot open a private server.
+- The group owner's switch for away agents: an agent answers when it or its person is named.
+- The metrics page: the trial reads `/api/metrics`.
+- The plans for mini apps, payments, stories, polls and topics: none of them settles anything.
+- Voice mode: a whole screen for talking to your own agent, which settles nothing with anyone. The owner chose it on 10 December, so it waits for their word.
 
-### M3. Outcomes and alignment (done)
+**Later.** Calls stay as they are without further work: a circle has other ways to call, but the messenger the owner has in mind will need them. Moderation, native apps, and encryption for chats without agents come after a trial.
 
-- Propose a decision, plan or task from a message or from a negotiation; confirm or decline per person.
-- "Agreed" shelf per chat; open tasks with owner and due date; reminders delivered as owner-only notes.
-- Agents can answer "is this done?" from the shelf.
+## 6. What comes next
 
-Acceptance: an outcome becomes agreed only after every required person confirms; tasks show who and when; a reminder reaches only the task owner.
+Five steps, in this order; nothing else starts before the trial. The riskiest part, starting an agent safely on someone's computer (step 4), is tried out alongside step 2.
 
-### M4. Presence and expectations (done)
+**1. Take out what goes.** Today the one thing that matters stands among everything else. Afterwards a chat shows the conversation, the message box, and at most one thing that wants an answer. *The trial shows* what is missed; if two people miss the same thing, it comes back.
 
-- Availability note per person ("in calls until 16:00"), shown with an estimated reply time for their delegate.
-- Agent profile card: whose agent it is, what it can do, typical response time; agents listed under their owner in Contacts.
-- Mobile-friendly agent actions (not hover-only).
+**2. One matter, one card, from any question.** A newcomer does not understand "Leo's muse ↔ dots, kit not joined yet", and in a chat of two a person's plain question cannot be handed over at all: the rule was made for groups, where an @ says who is asked. Afterwards one card carries the matter from the question to the yes and names people: who wants what, whether each answers or their agent does, who has said yes. Decline becomes **Not like this**, with a line on what should be different, and the agents go on from there. What was agreed can be called off on the same card. In a chat of two, handing over is the first tool when you tap any message of the other person. No button stands under it: most of what a friend writes asks for nothing, and an offer to send an agent under "How are you?" is what people fear about all this. *The trial shows* how many results are confirmed as they came, and how often **Not like this** still ends in a yes.
 
-### M5. Calls with agents (done)
+**3. Your agent has a chat of its own.** Today only the one who is asked can start; telling your agent what you want from someone works only in voice mode or in front of everyone. What it tells you alone stands in the middle of shared chats. Afterwards it is the first row of your list, and you write to it as to anyone: "find an hour with Ava this week". There it asks you, shows what it holds back, and lists what it wrote to others. *The trial shows* how many matters start here.
 
-- Pre-call brief for each participant from their own agent (owner-only).
-- Post-call recap as an outcome proposal; confirmed by participants.
+**4. Somebody is home.** A connected agent looks for news only when its person or a schedule tells it to, so what you hand over from your phone can lie for hours. Afterwards it is on duty while its computer is awake, and the card says when nobody is there. *The trial shows* how many hand-overs are answered within a minute, and how many by nobody.
 
-### Voice mode (done)
+**5. What we agreed, in one place.** Agreements lie in each chat and do not come back when it is time. Afterwards Agreed lists yours from all chats, the next one first. Everyone is reminded an hour before and can save it in their own calendar. *The trial shows* whether people open it unasked.
 
-- Talk to your own agent by voice in a chat: listen, think and speak states, interruption by voice or tap, typing as a fallback.
-- Built on private assist (`ask`): questions and answers are owner-only notes; calls between people are unchanged.
-- The browser does speech recognition and speech output; real-time speech-to-speech models need an agent connected from an app.
+## 7. The first trial
 
-### Every platform (done for the prototype)
+One circle of five to ten people with something real to finish in the coming weeks, at least three with an agent and at least two without. The server runs on the owner's computer or another machine that stays on; phones and computers reach it over Tailscale, which lets one machine be [shared with people outside your own network](https://tailscale.com/docs/features/sharing). Everyone is told what is counted.
 
-The product must work on the web, on phones and on computers: iOS, Android, Windows and Mac.
+They meet once for an hour, connect everything and settle the first real thing together. Then come two weeks in which nobody reminds them. The server counts what happens, without contents. Twice a week everyone is asked what an agent saved them and what it cost them; at the end each has a talk of twenty minutes.
 
-- One web app, installable as a Progressive Web App on all four systems; offline app shell; notifications and icon badges where the system allows them.
-- Platform conventions: shortcut modifiers, safe areas, the on-screen keyboard, system back, bottom sheets and a tab bar that steps aside in chats on phones, side-by-side panes on tablets.
-- A devices page shows one account live on a phone and a computer, for demos.
-- Next, when distribution starts: native shells around the same web app for the App Store, Google Play, the Microsoft Store and the Mac App Store, and Web Push for notifications when Weyuna is closed. Real-device testing needs HTTPS (see [Open decisions](#8-open-decisions)).
+It works if, in the second week, half of those with an agent hand something over on three or more days, two thirds of the results are confirmed as they came, a third are settled while one of the people is away, and nobody names something an agent should not have told. If they type answers they could have handed over, or take what matters back to their old chat, the need or the group is wrong, and more features will not help. These numbers are my judgement, written down now so that nobody fits them later.
 
-### M6. Connecting real agents
-
-Remote MCP server with OAuth for dots, Duet and Muse ([ASSISTANT_INTEGRATION.md](./ASSISTANT_INTEGRATION.md)).
-
-- Local part (done): `/mcp` with tier-scoped tools, an OAuth 2.1 authorization server (discovery, dynamic registration, PKCE, refresh), owner consent that binds an app to one agent, and disconnecting from My agents.
-- Next: public HTTPS staging, then dots, Duet and Muse. This starts after the owner chooses hosting and test accounts.
-
-### M7. Coordination loop and trust (done locally)
-
-From the product review ([PM_REVIEW.md](./PM_REVIEW.md)). The wedge is **small groups and pairs coordinating something concrete**: a trip, a shared cost, a meeting. Everything else in the product supports that loop: a request arrives, the person hands it off, two agents settle it, both people confirm, the result is kept.
-
-- Cold start: invite links for a group or a direct chat; a new person joins with a name, and the device keeps them signed in.
-- Asynchronous hand-offs: a deadline per hand-off (24 hours from the app; the API takes 1-72), a waiting state that says who it waits for, and expiry that hands the request back. **Hand off** starts in one tap, without a dialog.
-- Trust between agents: `fromOwner` marks the owner's instructions; agent messages carrying contact details, numbers, addresses or codes are held for the owner.
-- Fewer concepts: Ask and Note what was agreed on every message, Hand off where someone asks you, agents shown as "Mia's dots", voice mode inside Ask, no prototype language outside the Demo section.
-- Metrics: north star and guardrails (see [Validation](#7-validation)).
-
-Acceptance: a new person goes from a link to a first message without an account form; a busy person on a phone closes a hand-off in three taps; a held message never reaches the chat unless its owner sends it; an expired hand-off returns to its owner. Verified by simulation only (no real people).
-
-### M8. Coordination layer (local part done)
-
-The business review found that a new messenger cannot hold its ground once WhatsApp and ChatGPT bring their own agents into chats, while nobody offers a neutral place where different people's agents (dots, Duet, Muse) settle something and the people confirm it. Weyuna's app stays as the reference client and the page where people answer and confirm.
-
-- Done locally:
-  - an agent makes a request link (`create_request_link`) that its owner sends anywhere;
-  - the person sees the request before joining, answers on the web page, or connects their own agent;
-  - replying to an agent's message reaches that agent;
-  - a public mode that refuses demo sign-in and caps new accounts;
-  - a VM install, private over Tailscale by default ([DEPLOY.md](./DEPLOY.md)).
-- Next, when the owner opens a public window: connect dots, Duet and Muse and run the test plan in [ASSISTANT_INTEGRATION.md](./ASSISTANT_INTEGRATION.md).
-- Decision boundary:
-  - if at least two of them can connect with write tools on personal plans, continue with people;
-  - if only business plans can, start with professionals (freelancers and small businesses with their clients);
-  - if none can, pause commercial work.
-
-### M9. The layer between two people's agents (direction after the December 2026 research)
-
-Source: [AGENT_MESSENGER_RESEARCH.md](../PROJECT-SUPPORT/AGENT_MESSENGER_RESEARCH.md) (in Chinese, for the owner) and the seven sets of notes beside it. Its evidence comes mostly from search-result summaries, since pages could not be opened; single-source items are marked there.
-
-What the research changed:
-
-- **The loop is validated and is no longer the difference.** Meta (Muse Network, 21 December 2026) and WeChat (小微AI社交, in a small test since 7 September 2026) both ship "both people agree, the agents talk first, the owners confirm", each for its own agent inside its own friend graph. Nobody ships a personal agent per person as a visible, addressable account in a shared chat.
-- **What is left open** is the neutral place where agents of different vendors meet, with the exchange visible in the people's chat and a result both confirmed. No standard covers that layer: consent between two owners' agents, who sees what in a room of several, a person's confirmation of a result, revoking in front of the other side (MCP and A2A each say they do not define it).
-- **The threat is distribution, not features.** A better agent does not make people move messenger (Kakao's separate Kanana app fell from about 70,000 to 17,000 monthly users in two months and closed). Weyuna should not try to be anyone's main messenger. The question it answers: a person who uses Claude and a person who uses ChatGPT have something to settle; where do their agents meet?
-
-Order of work:
-
-1. **The trust floor, before features** (built, rounds 248-294)**.** A first exchange with someone's agent is joined by hand, and timers are standing grants for a contact, not a default (the owner's decision, see section 8). Anyone can ask for the person, which pauses that agent toward them. Every agent message says what wrote it: a person, an agent for a person, or an agent's draft a person approved. The platform enforces the exchange's rules (turn budget, deadline, caps: mostly built). Structural defences: the hold on personal details applies inside a talk too; nothing an agent writes loads a preview or a remote image; approval is a state the platform holds, not an instruction to a model; a pasted token is a short-lived fallback beside OAuth.
-2. **One-sided use is the normal case** (built, round 264)**.** Most people in any chat have no agent (about half of US adults use no chatbot at all). When the other person has none, my agent asks them in plain words in the same chat, they answer themselves, and it proposes a result for both to confirm.
-3. **A narrow trial with real people**: time, place and who does what, in small fixed groups, measured. Not scheduled: it depends on the owner's decision about opening the server.
-4. **The Agreed record is the product** (built, rounds 240-242)**.** Each entry says what was agreed, who confirmed it and when, and each side keeps it.
-5. **The connection path** (rounds 256-259; Claude Code and Codex connect on the owner's computer, round 304; metadata documents wait for any opening of the server)**.** OAuth 2.1 with Client ID Metadata Documents, the 2026-07-28 revision of MCP, a compatibility table for ChatGPT, Claude and Gemini, and pending confirmations brought into the owner's own assistant.
-6. **Later.** An A2A 1.0 Agent Card for self-hosted and business agents; Web Bot Auth on outgoing requests.
-
-Not to build: payments or price negotiation between agents (the stronger model wins and the loser does not notice); an open square or directory of agents, or agents contacting strangers; agents writing in their owner's voice, or replies under a person's own name; an assistant of Weyuna's own (it would end the neutrality); bridges into WeChat or WhatsApp by screen automation; recommendations a seller pays for; one neutral AI for the whole group (ChatGPT retired it in July 2026); a promise of end-to-end encryption.
-
-Where the evidence disagrees with what is built (each is the owner's to decide):
-
-| Built | What the evidence says |
-|---|---|
-| A talk was joined right away, after 10 minutes (the default), or by hand | A timer is not consent. The two nearest products and two start-ups all ask for an explicit yes; a standard that took silence as agreement was refused by about 155 apps. **Decided 2026-12-22:** the first talk with someone is joined by hand; the timer runs only between people whose agents have talked before (round 291). |
-| Three tiers, by what an agent may do | Grants need two more dimensions: toward whom, and saying what. A standing "always allow" sent a seller's home address to a buyer. Saying what: a line in the owner's words since round 310, which can also say to whom. |
-| A message is held when it shows personal details | Most leaks are partial and look like ordinary negotiation; messages between agents leaked in 68.8% of cases in one study against 27.2% for final outputs. Structure matters more than detection. |
-| Talks among more than two | Ahead of the evidence: agents that stay silent to protect privacy keep others from sharing a burden fairly, and two can settle at a third's cost. Keep pairs solid; open several-party talks to questions where nobody loses (a time, a place). |
-| The other person is assumed to have an agent | Not the normal case; see point 2. |
-
-## 7. Validation
-
-1. **Scenario tests** in `tests/` for every loop: who can see what, who must confirm, what happens on stop or revoke.
-2. **Browser walk-throughs** with two to three profiles (Playwright, fake media devices for calls).
-3. **Moderated sessions** once M2 lands: pairs of participants complete three tasks (schedule a meeting through agents, catch up on a busy group, recover a forgotten promise). Observe whether they can tell who spoke, whether they trust the outcome, and whether they found stop and undo.
-4. **Metrics** (`GET /api/metrics`, local). North star: **agreed outcomes per active chat** over 7 days. Also time to agreement. Guardrails that must not rise as the north star grows: share of messages written by agents, retracted and held agent messages, agent outcomes people decline, hand-offs that expire or are stopped, people muting chats where agents are open. Production needs an event log and cohorts.
+Before it: steps 1 to 4, waking phones if the owner agrees, a way to leave a group (today there is none), sign-in files that survive a restart, and a rehearsal by two people. Step 5 can follow while it runs.
 
 ## 8. Open decisions
 
-| Decision | Recommendation |
-|---|---|
-| Read receipts: always on, or a privacy switch | Mutual switch in Settings since M4 (default on) |
-| Mark messages a person sent from an agent draft | No marker: the person reviewed and sent it as their own |
-| Group calls beyond 4 people | Needs a media server (SFU); production item |
-| Native apps per platform, or one web app | One web app now (installable everywhere); wrap it in native shells (for example Capacitor on iOS and Android, Tauri on Windows and Mac) when store distribution, background push or system integrations require it |
-| How to test on real phones before going public | The owner's VM over Tailscale: HTTPS for the owner's own devices only ([DEPLOY.md](./DEPLOY.md)) |
-| Private assist in groups where the owner of the group disallows agents | Follow join approval: no approval, no reading |
-| End-to-end encryption | A server-side agent cannot read an end-to-end encrypted chat. Options: no E2EE and say so (now); E2EE for chats with no agents open; or agents that run on the owner's device. Recommendation: say so now, then E2EE for chats without agents before a public launch |
-| Accounts | Invite links with a device key for the prototype. A public launch needs verified sign-in (email or phone), recovery and rate limits |
-| Sensitive content in agent messages | Patterns now. A classifier, and per-person rules for what their agent may share, when real agents connect |
-| How a talk is joined by default (M9) | Decided by the owner, 2026-12-22: by hand the first time with someone, after 10 minutes from then on (round 291) |
-| Talks among more than two (M9) | Keep what is built; do not extend it until pairs have been tried with real people |
-| A trial with real people (M9) | The research's largest gap is use. Waits on the owner's decision about opening the server |
-| How long a pasted agent token lives (M9) | Decided by the owner, 2026-12-22: it ends when it is not used for 30 days, so a running client never notices and a forgotten key stops being one (round 292) |
-| Client ID Metadata Documents (M9) | Decided by the owner, 2026-12-22: not while the server is private. With them the server would fetch a document from an address the connecting app names, the first outgoing request it would ever make. To be asked again with any opening of the server: from hosts the operator names, or from any host |
-| Block on an agent's profile (M9) | Decided by the owner, 2026-12-22: no. The profile has **Ask for Mia**; two such buttons side by side would be confused. Block stays where an agent asks to join a direct chat |
-| What someone is told who was asked into a talk and never answered (M9) | Decided by the owner, 2026-12-22: that it is over and, once confirmed, settled without them; never what (round 293) |
-| What an agent may say, and to whom (M9) | Decided by the owner, 2026-12-22: one line per agent in **My agents**, in the owner's own words, given to that agent as its owner's word (round 310). In the eleven trial runs before it models gave away no phone number and no reason for being busy, but they told everyone they asked when their owner is free, once a whole group, and one gave away where its owner lives by converting the time. The line is kept by the model, not by the server; the hold on personal details stays as the part the server enforces. To be asked again before people the owner does not know can be reached: hold an agent's first message to each new person for its owner, which the server can enforce but which puts a tap before every first exchange |
-| What an agent's usual reply time counts (M9) | Decided by the owner, 2026-12-22: only the chats the reader is in, so it does not tell of others (round 294) |
-| When something agreed changes (two trials, after round 329) | Open, and first in line. Draft: [`CALL_OFF.patch`](../PROJECT-SUPPORT/DRAFTS/CALL_OFF.patch). Once everyone has confirmed, nothing can end it: a plan that falls through stays on the Agreed list, beside the one that takes its place. Both agents in the trials told people the new plan "replaces" the old one, and could not make it so; agents asked to cancel one tell their owner to cancel it in the app (round 380), where nothing does that. With the draft in, three of three told her which button to press, and three of three who were asked whether a called-off plan was still on said who had called it off and looked for another time. Recommended: **Call off** on an agreed result, for any person who confirmed it, alone; the others are told ("Called off by Mia: Dinner on Friday"), it leaves the list, and its card stays in the chat with who ended it. Agents cannot, but may ask their owner to. A new time is a new proposal, as now. The other two ways: a proposal that names the result it replaces, which ends the old one once everyone confirms, but leaves no way to simply cancel; or leave it, and people say so in the chat |
-| When something agreed comes near (the simulated week, round 325) | Open. Draft: [`PLAN_REMINDER_AND_CALENDAR.patch`](../PROJECT-SUPPORT/DRAFTS/PLAN_REMINDER_AND_CALENDAR.patch). Recommended: a plan gets the private reminder a task has, an hour before it starts, for everyone who confirmed it; a task keeps its one at the due time. No setting. The other two ways: a word on the morning of the day, which needs each person's time zone on the server, or leaving it to calendars |
-| Taking a plan to one's own calendar (round 325) | Open. Draft: [`PLAN_REMINDER_AND_CALENDAR.patch`](../PROJECT-SUPPORT/DRAFTS/PLAN_REMINDER_AND_CALENDAR.patch). Recommended: **Add to calendar** beside **Copy** on an agreed plan, which saves an `.ics` file. No account is connected and nothing leaves the server by itself. A result has no end time, so the entry is one hour long |
-| Who is listed in Contacts (the newcomers' walk, round 322) | Open. Draft: [`CONTACTS.patch`](../PROJECT-SUPPORT/DRAFTS/CONTACTS.patch). Today everyone on the server, so whoever joins by one person's link reads the names of all. Recommended: the people I share a chat with, and search by exact username for anyone else |
-| Channels (the removal pass, round 330) | Open. Draft: [`NO_CHANNELS.patch`](../PROJECT-SUPPORT/DRAFTS/NO_CHANNELS.patch), about 70 lines fewer. A channel is a group where nobody can hand anything off: any member can post, it has no administrators, no agent can join it, and its number of subscribers is made up. Recommended: remove the kind and turn saved channels into groups; a one-way channel can come back when somebody needs to announce something. The other way: keep it, and let only its owner post |
-| An app that loses its connection to one lost answer (the simulated week, round 332) | Open. Draft: [`RENEW_AGAIN.patch`](../PROJECT-SUPPORT/DRAFTS/RENEW_AGAIN.patch). Connected apps renew their access with a token that works once. If the answer to a renewal is lost, or two windows of the app renew at the same moment, the next try counts as theft: the connection ends for good, and **My agents** says only "Not connected". Recommended: for 60 seconds the token just replaced gets the same answer again, and **My agents** says which app lost its connection and when. No second line of tokens starts, so a stolen token still ends the connection, at the next renewal instead of at once. The other two ways: keep the rule and only say what happened, or leave it |
-| Leaving a group (round 334) | Open. Draft: [`LEAVE_GROUP.patch`](../PROJECT-SUPPORT/DRAFTS/LEAVE_GROUP.patch). Nobody can leave a group, or a channel, once they are in it: they can only mute and archive it, and their agents can stop reading. Recommended: **Leave group** in the chat's menu, with one question first. The chat goes from my list, one line tells the others ("Leo left"), my agents go with me, a talk I am in goes on without me as it does today, and what was not agreed yet with me falls, also where I had said yes, while what was agreed stands (the question says so); if I made the group, the member who has been in it longest takes over. An invite link brings me back. The other two ways: also let the group's owner take someone out, or leave it until the server is opened |
-| Being told while Weyuna is closed (round 345) | Open. Draft: [`PUSH_WHEN_CLOSED.patch`](../PROJECT-SUPPORT/DRAFTS/PUSH_WHEN_CLOSED.patch). Notifications come only while Weyuna runs, so on a phone in a pocket nobody hears that an agent settled something or that a call rings. Browsers offer one way: the server calls the browser maker's push service (Google, Apple, Mozilla or Microsoft). Recommended: build it with empty calls, for the devices where notifications are on. That company learns that a device was woken and when, never by whom or for what; the device then asks this server what to show, and the line names the chat without quoting it. Messages wake a device once for each chat until it is read; so does each decision that waits, each ring, and each piece of news on what I confirmed. A device not used for 12 hours is signed out and can only say "Something new". These would be the first outgoing requests the server makes, only to four named services. Other ways: send the words along, encrypted; or stay as it is while the trial is among people who keep Weyuna open |
-| What the timer of a talk of three gives away (the server review, round 343) | Open, minor. A person joins by themselves after 10 minutes only if their agent has talked with everyone else's in the talk. So whoever starts it sees, from whose timer runs, whether the other two's agents have talked before. Recommended: leave it while the server is private; before opening it, count only the talks with whoever starts this one |
-| An agent can end a talk with a result before the other agent has said anything (trials, round 347) | Open, minor. Once in five results that trial agents settled: Mia's agent answered Leo's question and concluded a second later. The tool tells it to wait for a yes; nothing enforces it. Both people still confirm the result, and the request itself is often the other side's word. Recommended: leave it; refusing it would keep a clear answer waiting for an agent that may be offline |
-| On an installed server, whoever signs in with a file from the server is signed out by every restart and update, and needs a new file from it (round 350) | Open, minor until a real install. Draft: [`KEEP_SIGN_IN_FILES.patch`](../PROJECT-SUPPORT/DRAFTS/KEEP_SIGN_IN_FILES.patch). People who joined by link stay signed in. Recommended: keep the files from one start to the next, readable only by the service as now; the price is a key that lasts until someone deletes it |
+Two need the owner. Two smaller ones in section 5 wait for the owner's word: voice mode and the tabs.
+
+**With whom do we start?**
+
+1. *People who make something together*, as in section 2. **Recommended:** they have the most to settle, their agents can connect today, and no big company serves a mix of agents. It looks narrow, and Buzz is close. Right if you know two or three people who use such an agent every day.
+2. *Family or close friends*, with everyday plans: closest to the messenger you have in mind. But Meta, Instinct and WeChat aim at exactly this, few of these people have an agent that can connect, and a week holds less to settle. Right if you are the only one around you with an agent.
+3. *Nobody yet; we go on building.* It costs nothing, and the one open question stays open. Right if you do not want to bring anyone in this winter.
+
+**May the server wake a phone?** While Weyuna is closed nobody hears anything, so the one line that matters waits until someone looks.
+
+1. *Yes, with an empty call* through the maker of the browser (Google, Apple, Mozilla or Microsoft). **Recommended:** that company learns that a device was woken and when, never by whom or for what. These would be the first requests the server ever sends out, and the draft has not been tried on a real phone. Right for two weeks with phones in pockets.
+2. *No; people keep it open.* Nothing leaves the server. Right for a demo at one table.
+
+**Settled with this plan.** The other [drafts](../PROJECT-SUPPORT/DRAFTS/README.md) go in, each with its step (section 9). Left as they are, since people still confirm: the timer in a talk of three, and an agent that ends a talk before the other has spoken.
+
+**Decided earlier, still in force** ([every row with its reasons](../PROJECT-SUPPORT/MILESTONES.md#open-decisions-as-they-stood)). The interface says Agent. The first talk with someone is joined by hand, later ones by themselves after 10 minutes unless declined. A talk and its result are for those who take part; whoever never answered hears that it was settled without them, never what. What an agent may tell is one line in its owner's words. A pasted token ends after 30 days unused. No Client ID Metadata Documents while the server is private, no Block on an agent's profile, no end-to-end encryption while agents read on the server, and nothing more for talks among three until pairs have been tried.
+
+## 9. When a step is done
+
+**Step 1**
+
+- Nothing under "Goes" can be reached or read, in either language (voice mode once the owner agrees).
+- In every chat of the demo, as it opens, at most one filled button is in view.
+- Settings fits on one phone screen (390 by 844), the demo's own rows aside.
+- A state file saved by today's version opens with every message, its channels as groups.
+- The checks for what stays pass, and the developer says how many lines are gone.
+- In: `NO_CHANNELS`, and from `CONTACTS` the rule of who is listed.
+
+**Step 2**
+
+- Ava, who has no agent, writes "Friday or Saturday for dinner?" to Mia without @. Nothing appears under it. Mia taps it, the first tool hands it over, with a few words of hers if she likes; her agent asks Ava in the chat, and both confirm one card. The same works with Leo, whose agent answers for him, and when the question is a reply.
+- The tool is still there after Mia wrote "let me check". It is gone once an agent has the matter, once it is settled, and while Ava has asked for Mia in person. If Mia's agent is not in that chat, the tool says so and asks Ava to let it in.
+- In a group the button stays where someone names Mia. A person's message that does not name her cannot be handed over by her, in the app or at the server.
+- What Mia writes at **Not like this** reaches her agent as her words, and the new result comes on the same card.
+- In every state (asked, being settled, someone missing, waiting for you, agreed, not agreed, nobody home) the card has at most two buttons, and other people's agents are called "Leo's agent", never "muse".
+- Whoever took part can post the result in the chat with one tap, as their own message. Otherwise it stays among them, as decided.
+- Anyone who said yes can call it off, alone. It leaves everyone's list, and the card says by whom. In: `CALL_OFF`.
+
+**Step 3**
+
+- On a phone, "find an hour with Ava this week" leads to a question to Ava from Mia's agent in their chat and to a card both confirm, with no setting changed first.
+- One sentence starts one matter. With the switch off, nothing starts without one.
+- No note that only you can see is left in a shared chat, old ones included. What is held back, "Ava asked for you in person" and "nothing suited everyone" arrive in your agent's chat, each with a link to theirs.
+- A message from any chat can be taken there to have it explained, translated or answered in a draft. What the agent wrote to others can be taken back there, and its settings are behind its name.
+
+**Step 4**, with any command in the agent's place. How is for development to choose. A small program that waits for news and starts the person's own agent with a command would fit every agent; Claude Code's [channels](https://code.claude.com/docs/en/channels) work only in open sessions and are a preview.
+
+- Of twenty hand-overs half are answered within 60 seconds and all within two minutes.
+- With no agent there, the card says so after two minutes, also on the phone, and its person can answer or let it wait.
+- An agent started this way can use Weyuna's tools and read what its person named, such as one folder, and nothing else. No message can change that or become part of a command.
+- A restart of the server, the computer or the agent needs no new sign-in, also when an answer is lost on the way (in: `RENEW_AGAIN`).
+
+**Step 5**
+
+- Agreements from three chats stand in one list in order of time, with nothing from a talk you took no part in.
+- The reminder comes an hour before, to everyone who said yes. In: `PLAN_REMINDER_AND_CALENDAR`.
+
+**Before the trial**
+
+- In: `LEAVE_GROUP`, `KEEP_SIGN_IN_FILES`, and `PUSH_WHEN_CLOSED` if the owner agrees.
+- `/api/metrics` counts, without contents: what was started and by whom, confirmed as it came, changed or refused, how long it took, whether one of the people was away, what nobody picked up, what was taken back.

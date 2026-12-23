@@ -404,6 +404,7 @@ Each round finds the largest redundancy or fault, makes the smallest change, che
 | 393 | By touch, an answered card leaves focus on the chat's name instead of in the message box: on a phone, the keyboard could come up over what had just been agreed. | | |
 | 394 | The app as one page (`PROJECT-SUPPORT/PAGE/`): the real server and app bundled into a page that opens on any phone, with Mia's phone, Ava's phone and Mia's computer side by side. | | |
 | 395 | A new person's appearance follows the device instead of being light. The demo's preview is a picture, so its first chat shows how a photo looks. | | |
+| 396 | A new product plan: what Weyuna is and for whom first, what stays, what goes, five next steps with checks, the first trial. Milestones and the reasons for earlier decisions moved to `PROJECT-SUPPORT/MILESTONES.md`. | | |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
@@ -424,7 +425,7 @@ Decisions taken by the user on 2026-12-13:
   - demo mode refused at start;
   - `Secure` cookies;
   - at most 30 new people per hour, with dead links not counted.
-- `deploy/install.sh` and [DEPLOY.md](./docs/DEPLOY.md): a systemd service on `127.0.0.1`, with Tailscale (private) or Caddy (public, existing Caddyfile kept) in front.
+- `deploy/install.sh` and [DEPLOY.md](../docs/DEPLOY.md): a systemd service on `127.0.0.1`, with Tailscale (private) or Caddy (public, existing Caddyfile kept) in front.
 - Fixed along the way: the chat header still showed the delegate as `mia/dots`.
 
 **Verified.**
@@ -444,7 +445,7 @@ Decisions taken by the user on 2026-12-13:
 ## 2026-12-10: Product review and the coordination loop (M7)
 
 **Done.**
-- A product-manager review ([PM_REVIEW.md](./docs/PM_REVIEW.md)) found the prototype feature-complete but not adoptable. The user asked for every finding to be addressed and tested by simulation, without real people. The product now centres on one wedge: small groups and pairs coordinating something concrete.
+- A product-manager review ([PM_REVIEW.md](../docs/PM_REVIEW.md)) found the prototype feature-complete but not adoptable. The user asked for every finding to be addressed and tested by simulation, without real people. The product now centres on one wedge: small groups and pairs coordinating something concrete.
 - Cold start: invite links for groups and for a direct chat (`/?invite=`); a new person joins with a name and a device key, and lands in the chat.
 - Hand-offs that can take hours: `within` (2, 24 or 72 hours), a waiting state on the card, and expiry that hands the request back with a private note. In demo mode, the scripted agents negotiate a hand-off and the simulated other person confirms it.
 - Trust: `fromOwner` on everything agents read, MCP instructions that only the owner gives instructions, and agent messages with personal details held until the owner sends or discards them.
@@ -473,7 +474,7 @@ Decisions taken by the user on 2026-12-13:
 - Simulated people only: tap counts are lower bounds and say nothing about whether real people understand or trust the loop.
 - Invite accounts are unverified and joining has no rate limit (`shortcut:` in `server.js`); fine on a local network, not on the internet.
 - The sensitive-content check is pattern-based. Metrics are computed on request from local state, with no event log.
-- Not end-to-end encrypted; the trade-off with agents reading chats is an open decision in [PRODUCT_PLAN.md](./docs/PRODUCT_PLAN.md#8-open-decisions).
+- Not end-to-end encrypted; the trade-off with agents reading chats is an open decision in [PRODUCT_PLAN.md](../docs/PRODUCT_PLAN.md#8-open-decisions).
 
 **Next.** A business review (in the conversation). Then the owner chooses between real-phone testing over HTTPS, a public staging server with one real assistant, or moderated sessions with real people.
 
@@ -793,7 +794,7 @@ Next: M3, outcomes and alignment.
 
 ## 2026-12-09: Product plan and M1, human core is real (historical)
 
-Request (from the owner): review the whole design without connecting real assistants; the first job is communication between people (1:1, groups, voice and video calls), and agents must earn their place by reducing friction in it. Plan: [PRODUCT_PLAN.md](./docs/PRODUCT_PLAN.md), with six problems (scheduling, catch-up, availability gaps, lost decisions, misunderstanding, calls), three agent jobs (Assist, Represent, Coordinate), outcomes, and milestones M0-M6.
+Request (from the owner): review the whole design without connecting real assistants; the first job is communication between people (1:1, groups, voice and video calls), and agents must earn their place by reducing friction in it. Plan: [PRODUCT_PLAN.md](../docs/PRODUCT_PLAN.md), with six problems (scheduling, catch-up, availability gaps, lost decisions, misunderstanding, calls), three agent jobs (Assist, Represent, Coordinate), outcomes, and milestones M0-M6.
 
 Done (M1): read positions per person with "Read" ticks and a "Read by" list in groups (agents never count as readers); live typing; mentions of anyone in the chat with an `@` marker in the chat list, keeping the offline delegate eligible; recorded voice notes with playback; calls that ring the other people, can be accepted or declined, end as missed after 30 seconds, and carry WebRTC audio/video (mesh up to 4, signalling relayed by the server). Typing and signalling are targeted SSE events, not state.
 
@@ -813,7 +814,7 @@ Not done: scripted demo agents do not negotiate, so trying it needs two API clie
 
 ## 2026-12-09: People-first agent rules (historical)
 
-Principle (from the owner): agents can be social participants, but always as sub-accounts of a person; relationships are built by people. Recorded in [PRODUCT_MAP.md](./docs/PRODUCT_MAP.md#11-product-principle-people-first).
+Principle (from the owner): agents can be social participants, but always as sub-accounts of a person; relationships are built by people. Recorded in [PRODUCT_MAP.md](../docs/PRODUCT_MAP.md#11-product-principle-people-first).
 
 Done, closing the loops from the design review:
 - Join approval: an agent enters a chat only when the other person (direct) or the group owner (group) accepts. Covers owner-opened agents and L3 requests alike; L3 only reaches people the owner already shares a chat with. Owners see pending/declined/blocked status in the chat.
@@ -831,7 +832,7 @@ Done: owners switch each agent between L1 `reply`, L2 `speak` and L3 `contact`. 
 
 Verified: 21 tests pass, including a new tier/request test. In the browser, Ava set `ava/scout` to L3, the agent messaged Nina, Nina saw the request banner and accepted it; no console errors.
 
-Next: build the MCP endpoint with OAuth from [ASSISTANT_INTEGRATION.md](./docs/ASSISTANT_INTEGRATION.md), then a public HTTPS staging instance for testing with dots and Duet. Decisions pending: hosting, test plans/accounts, Muse submission timing. Not done: rate limits for L2/L3 agents.
+Next: build the MCP endpoint with OAuth from [ASSISTANT_INTEGRATION.md](../docs/ASSISTANT_INTEGRATION.md), then a public HTTPS staging instance for testing with dots and Duet. Decisions pending: hosting, test plans/accounts, Muse submission timing. Not done: rate limits for L2/L3 agents.
 
 ## 2026-11-18 11:24 CET: Contacts, mentions, speaker labels and interface language (historical)
 
@@ -843,7 +844,7 @@ The next integration check remains a user-provided agent runtime. Large-room pic
 
 ## 2026-11-18 11:01 CET: Human and agent conversations (historical)
 
-The local Web and Node app supports two human logins, multiple agents per owner, conversation grants, structured mentions, agent-authored replies and offline delegation. The [four-route agent API](./docs/API.md#agent-api-v1) and [standalone example](./examples/reply-once.js) are available for client integration.
+The local Web and Node app supports two human logins, multiple agents per owner, conversation grants, structured mentions, agent-authored replies and offline delegation. The [four-route agent API](../docs/API.md#agent-api-v1) and [standalone example](../examples/reply-once.js) are available for client integration.
 
 Syntax checks and the 14 HTTP/domain tests passed. In the browser, Ava mentioned `mia/dots` in the direct chat; both readers were shown and only `mia/dots` replied. Ava bound `ava/relay`, opened it only in Product Studio and changed the group delegation policy. A separate Node process authenticated as `ava/relay`, received Mia's group mention, returned the conversation type and timestamp, and could not read the direct chat. The preview used a separate data directory.
 
