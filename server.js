@@ -596,12 +596,15 @@ export async function createApp(options = {}) {
         }
         const cookie = (request.headers.cookie || '').split(';').map((v) => v.trim()).find((v) => v.startsWith(`${cookieName}=`));
         const id = cookie?.slice(cookieName.length + 1);
+        // A sign-in ends 12 hours after it was last used, not in the middle of being used.
+        const keep = (token, session) => {
+          clearTimeout(session.timer);
+          sessions.set(token, Object.assign(session, { usedAt: Date.now(), timer: setTimeout(() => endSession(token), 43_200_000).unref() }));
+          response.setHeader('Set-Cookie', `${cookieName}=${token}; ${cookieFlags}; Max-Age=43200`);
+        };
         const signIn = (uid) => {
           endSession(id);
-          const token = secret();
-          const timer = setTimeout(() => endSession(token), 43_200_000).unref();
-          sessions.set(token, { uid, streams: new Set(), timer });
-          response.setHeader('Set-Cookie', `${cookieName}=${token}; ${cookieFlags}; Max-Age=43200`);
+          keep(secret(), { uid, streams: new Set() });
         };
         if (url.pathname === '/api/demo' && request.method === 'GET') {
           // null outside demo mode, rather than a 404 every browser logs as an error.
@@ -643,6 +646,7 @@ export async function createApp(options = {}) {
         }
         const session = sessions.get(id);
         if (!session) throw new HttpError(401, 'Human sign-in required');
+        if (Date.now() - session.usedAt > 3_600_000) keep(id, session);
         if (url.pathname === '/api/logout' && request.method === 'POST') {
           endSession(id);
           response.setHeader('Set-Cookie', `${cookieName}=; ${cookieFlags}; Max-Age=0`);

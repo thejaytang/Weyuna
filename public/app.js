@@ -215,7 +215,7 @@ function presenceLine(c) {
   if (!other) return null;
   const st = activeStatus(other);
   const base = st ? statusText(st) : t(other.online ? 'online' : 'offline');
-  const delegate = app.data.agents.find((a) => a.ownerUid === other.id && a.delegate && c.openAgents?.includes(a.uid));
+  const delegate = app.data.agents.find((a) => a.ownerUid === other.id && a.delegate && a.online && c.openAgents?.includes(a.uid)); // one that is gone answers nobody
   return delegate && (!other.online || st?.busy) ? [t('{name} answers for now', { name: agentLabel(delegate.uid) }), base, replySpeed(delegate)].filter(Boolean).join(' · ') : base;
 }
 
@@ -1877,6 +1877,13 @@ function renderAll({ scroll = false } = {}) {
   hydrateIcons();
 }
 
+// What is on screen changes by the clock alone too: Today becomes Yesterday, a status ends, a result's time goes by.
+function followClock() {
+  const now = [new Date().toDateString(), ...app.data.users.filter(activeStatus).map((u) => u.id), ...app.data.conversations.flatMap((c) => c.outcomes.filter(isLate).map((o) => o.id))].join();
+  if (app.clock && app.clock !== now) renderAll();
+  app.clock = now;
+}
+
 // Before a chat counts as read: what others wrote since I last read is what Catch up offers, and a line stands where it begins.
 // A card that asks you or is settled marks the chat unread too, but it is already in view.
 function noticeNew(conversation) {
@@ -2094,7 +2101,12 @@ function connectEvents() {
   // Asked on every lost connection, not only the first: a server that restarted has forgotten this device, and the stream
   // then fails for good instead of coming back, so only this question finds out and returns to sign-in.
   app.eventSource.onerror = () => {
-    api('/api/session').catch((error) => { if (error.status === 401) location.reload(); });
+    api('/api/session').catch((error) => {
+      if (error.status !== 401) return;
+      // Told once the page is back: why it asks to sign in, or that a file I had chosen did not survive.
+      sessionStorage.setItem('weyuna.ended', app.attachment || [...draftsFor().values()].some((d) => d.attachment) ? 'file' : 'yes');
+      location.reload();
+    });
     app.reconnecting = true;
     showConnection();
   };
@@ -2500,7 +2512,7 @@ function openSettings() {
     </div>
     <button class="setting-row status-row" type="button" data-dialog-action="status">${icon('smile')}
       <span class="setting-copy"><strong>${t('Status')}</strong><small>${escapeHtml([statusText(activeStatus(user)) || t('Let people know when you are busy'),
-        activeStatus(user)?.busy && app.data.delegate && t('{name} answers for you', { name: agentLabel(app.data.delegate) })].filter(Boolean).join(' · '))}</small></span></button>
+        activeStatus(user)?.busy && app.data.delegate && t(reachable(app.data.agents.find((a) => a.uid === app.data.delegate)) ? '{name} answers for you' : '{name} (not connected)', { name: agentLabel(app.data.delegate) })].filter(Boolean).join(' · '))}</small></span></button>
     <button class="setting-row status-row" type="button" data-my-agents>${icon('sparkles')}
       <span class="setting-copy"><strong>${t('My agents')}</strong></span></button>
     <button class="setting-row status-row" type="button" data-dialog-action="calls">${icon('phone')}<span class="setting-copy"><strong>${t('Recent calls')}</strong></span></button>
@@ -4430,7 +4442,7 @@ async function showJoin(token) {
   if (navigator.language?.startsWith('zh')) setLanguage('zh-CN');
   if (!info) {
     elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>${t('This invite link has expired')}</strong>
-      <span>${t('Ask the person who sent it for a new one.')}</span>`;
+      <span>${t('Ask the person who sent it for a new one.')}</span><a class="secondary-button" href="/">${t('Open Weyuna')}</a>`;
     return;
   }
   elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64">
@@ -4485,6 +4497,8 @@ async function initialize() {
   // It stays in the address until it is used, so Try again still has it.
   const invite = new URLSearchParams(location.search).get('invite'), taken = () => history.replaceState(history.state, '', location.pathname);
   bindStaticEvents();
+  const ended = sessionStorage.getItem('weyuna.ended');
+  sessionStorage.removeItem('weyuna.ended');
   // Present only when the server runs with --demo and this browser is on the same computer.
   const demo = api('/api/demo').then((v) => v.people, () => null);
   try {
@@ -4506,6 +4520,9 @@ async function initialize() {
     // Arriving for one chat (a join or a notification) opens it, on phones too, instead of the list or the demo guide.
     if (opened && conversationById(opened)) selectConversation(opened);
     else backAtChat();
+    followClock();
+    setInterval(followClock, 30_000);
+    if (ended === 'file') showToast('That file expired. Choose it again.', 'error');
     if (invite) { taken(); acceptInvite(invite); }
     // The guide is for the demo's own people; someone who joined by link sees just their chats.
     else if (app.demo?.some((p) => p.uid === app.data.currentUserId) && !opened) {
@@ -4521,7 +4538,7 @@ async function initialize() {
       if (invite) { taken(); return showJoin(invite); }
       const people = await demo;
       if (navigator.language?.startsWith('zh')) { setLanguage('zh-CN'); document.documentElement.lang = 'zh-CN'; }
-      elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>Weyuna · ${t('Human + Agent')}</strong>
+      elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>Weyuna · ${t('Human + Agent')}</strong>${ended ? `<span>${t('Your sign-in ended. Sign in again to go on.')}</span>` : ''}
         ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
         <span class="demo-people">${people.map((p) => `<a class="primary-button" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
         <label class="${people ? 'secondary-button' : 'primary-button'} login-key">${t("Choose sign-in file")}<input type="file" id="login-key" accept=".key"></label>

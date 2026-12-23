@@ -199,3 +199,31 @@ A fifth walk by two agents at once: a newcomer who joined by link, on an iPhone 
 Worked well: the join page, approving an agent, the held phone number, finding a plan a day later, "Stop and take over", Undo for Block and Ask for Leo.
 
 Not covered: a real phone, real notifications, a real outside agent, a screen reader.
+
+## One simulated week of use (rounds 325-326)
+
+A walk through seven days with the server's clock moved on, by three people: Mia (two agents), Noor in another time zone, and Kai, who joined by link and has a phone in Chinese. It looked for what only time shows. Most important first.
+
+| # | Where | What a person meets | Status |
+|---|---|---|---|
+| 1 | A task's reminder | Silent unless that chat is open: neither the row nor a notification says it. | fixed, round 325 |
+| 2 | A plan's time | No zone beside words that give another hour. | fixed, round 325 |
+| 3 | A plan for last year's date | Accepted, and the card shows no year. | fixed, round 325: refused, and a far date says its year |
+| 4 | A result nobody confirmed | It asks for ever, and can be agreed after its date. | fixed, round 325: it ends a day after its time |
+| 5 | The Agreed list | Late tasks and past plans look like the rest, and a task cannot be marked done there. | fixed, round 325 |
+| 6 | A task marked done | Whoever asked for it never hears. | fixed, round 325 |
+| 7 | Sign-in | It ends 12 hours after signing in, also in use, without a reason, and takes a chosen file along. | fixed, round 326 |
+| 8 | An old draft | It hides new messages on the row. | fixed, round 325 |
+| 9 | A row with news | It keeps an old time and place in the list. | fixed, round 325 |
+| 10 | An agent that is gone | The header and Settings still say it answers. | fixed, round 326. Its chats still say it can read them, which is true once it is back; a token that ended is said in My agents only |
+| 11 | A page left open | "Today" after midnight, a status after its end. | fixed, round 326 |
+| 12 | Search | A reminder's stored text, in English and UTC. | fixed, round 325 |
+| 13 | An agent that waited a day for my answer | It stops, and only its owner is told. | left: whoever asked is still waiting for the same person, who has it back |
+| 14 | Links that end | An expired page has no way on; an unused request link goes without a word. | the page is fixed, round 326; the link is left: its line gave the date |
+| 15 | The reminder on a phone in Chinese | One character per line. | fixed, round 325 |
+
+Worked well: everyone got back in each morning, drafts survived, times were right in both zones.
+
+Wished for, and the owner's to decide: a reminder before a plan or task and a word on the day; "Did it happen?" after a plan; a plan in one's own calendar; one summary for someone back after days.
+
+Not covered: a call while the sign-in ends, clients connected by signing in, the change to summer time, a real phone.

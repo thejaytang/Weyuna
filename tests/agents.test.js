@@ -203,8 +203,13 @@ test('one-click demo login is opt-in and only accepts a loopback browser', async
   const login = await fetch(`${base}/demo-login`, { redirect: 'manual' });
   assert.equal(login.status, 302);
   assert.equal(login.headers.get('location'), '/');
-  const cookie = login.headers.get('set-cookie').split(';')[0];
-  assert.equal((await fetch(`${base}/bootstrap`, { headers: { cookie } })).status, 200);
+  const cookie = login.headers.get('set-cookie').split(';')[0], use = () => fetch(`${base}/bootstrap`, { headers: { cookie } });
+  assert.equal((await use()).status, 200);
+  // It lasts 12 hours from its last use: whoever uses it gets the same cookie for 12 more, at most once an hour.
+  assert.equal((await use()).headers.get('set-cookie'), null);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 2 * 3_600_000 });
+  assert.match((await use()).headers.get('set-cookie'), new RegExp(`^${cookie};.*HttpOnly.*Max-Age=43200`));
+  assert.equal((await use()).headers.get('set-cookie'), null);
 });
 
 test('demo mode lists the people, signs in as any of them, resets the data, and only for this computer', async (t) => {

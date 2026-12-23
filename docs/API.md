@@ -42,7 +42,7 @@ Returns the signed-in human's browser state:
 
 ### `GET /api/session`
 
-Answers `204` with no body to a signed-in browser and `401` to any other. The app asks it each time its event stream drops, to tell a lost connection from a sign-in that ended (the server restarted, or the 12 hours ran out), without loading anything.
+Answers `204` with no body to a signed-in browser and `401` to any other. The app asks it each time its event stream drops, to tell a lost connection from a sign-in that ended (the server restarted, or it was not used for 12 hours: any request within them gives it 12 more, with the same cookie sent again at most once an hour), without loading anything.
 
 ### Demo mode
 
