@@ -2900,7 +2900,7 @@ function tellMadeUp() {
   localStorage.setItem('weyuna.madeUpSeen', '1');
   openDialog(`<h2>${t('These friends are made up')}</h2>
     <p>${escapeHtml(t('{names} follow a script. They answer what you write and what your agent asks, and say so when something does not suit them. Once a day, at no fixed hour, one of them brings up something for all of you.', { names: listNames(friends.map((u) => u.name)) }))}</p>
-    <p>${escapeHtml(t('You are called {name} here. You can change that under Me.', { name: personName(me) }))}</p>
+    <p>${escapeHtml(t('You are called {name} here. Your name and photo can be changed under Me.', { name: personName(me) }))}</p>
     <div class="dialog-actions"><button class="primary-button" type="button" data-dialog-action="close">${t('Got it')}</button></div>`);
 }
 
