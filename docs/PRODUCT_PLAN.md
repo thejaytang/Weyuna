@@ -1,124 +1,113 @@
 # What Weyuna is, and what comes next
 
-Written by the product role on 23 December 2026, after using the demo as Mia, as Ava and as a newcomer, reading the [research](../PROJECT-SUPPORT/AGENT_MESSENGER_RESEARCH.md) and checking the market again, mostly through search extracts. What is built is in [PRODUCT_MAP.md](./PRODUCT_MAP.md); finished milestones and the reasons for earlier decisions in [MILESTONES.md](../PROJECT-SUPPORT/MILESTONES.md). The words for the card, your agent's chat and the demo are in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md). Section 9 is for those who build and test.
+Written by the product role, last on 23 December 2026, after the owner's decisions of that day. Every word on the screen stands in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md) and, for connecting an agent, in [CONNECT.md](./CONNECT.md); what is built in [PRODUCT_MAP.md](./PRODUCT_MAP.md); why earlier decisions fell as they did in [MILESTONES.md](../PROJECT-SUPPORT/MILESTONES.md). A source is known to me only from a search extract unless it says *read*. Section 9 is for those who build and test.
 
 ## 1. What it is
 
-Weyuna is a messenger for a small circle of people who know each other, and each of them may bring their own agent. People talk to people. When something has to be settled, whoever is asked answers, or hands it to their agent with a word on what they want. The agents work it out with each other, or with the person where there is no agent, out of the way of the conversation. One line comes back, and it counts when the people concerned have said yes. It runs on a computer one of them owns and works with the agent each already uses.
+Weyuna is a messenger for a small circle of friends, and each of them may bring their own AI agent. People talk to people. When something takes asking around, such as an evening that suits everybody or who brings what, one of them tells their agent at the message box what should come of it. It asks the others, or settles it with their agents out of the way of the conversation, and comes back with one card. It counts when everybody concerned has said yes. The server belongs to one of them.
 
 The aim is the messenger people open first, once having an agent is as ordinary as having a phone. It gets there one circle at a time.
 
 Six rules hold everywhere:
 
-1. An agent belongs to one person and works from that person's account: their face, their name, and a mark that says AI and which agent. It never passes for them.
-2. It speaks when asked or sent, and by itself only if its person allows that. What agents say to each other stays folded.
-3. What it brings is a proposal. Only people agree.
-4. Anyone can have the person instead, with one tap and no reason.
-5. Nobody needs an agent. Whoever has none is asked like anyone else.
-6. It tells others what its person allows. Its person sees every word and can take it back.
+1. **Light.** It is a chat among friends, never a place of work. Where something can be done in two ways, the lighter one is right.
+2. **People chat, agents wait.** Nothing in a chat offers an agent. It works when its person gives it a goal at the message box, or by what its person switched on beforehand.
+3. **An agent belongs to one person** and writes from that person's account: their face, their name, and a mark that says AI and which agent. It never passes for them.
+4. **What it brings is a proposal. Only people agree.** What agents say to each other stays folded.
+5. **Nobody needs an agent.** Whoever has none is asked like anyone else, and anyone can have the person instead, with one tap and no reason.
+6. **It tells others what its person allows, and invents nothing.** Its person sees every word and can take it back.
 
-**Whose words these are.** Decided on 23 December 2026: in a chat an agent has no face or name of its own. That is easier to read, and has one risk: the face is seen first, the mark later or never. It stays safe like this:
+**Where we leave WeChat's ways,** which are our measure otherwise:
 
-- **The mark says AI, then which agent:** AI 代发 · muse / sent by AI · muse. A name alone tells a newcomer nothing. The [EU's guideline](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=OJ%3AC_202606005) of 20 July wants an agent to show its "artificial nature" and the person it acts for, and rejects a vague "assistant"; [China's standard](https://github.com/Libo619/ad_rule/blob/main/%E6%B3%95%E8%A7%84%E6%96%87%E4%BB%B6/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8%E6%8A%80%E6%9C%AF%20%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD%E7%94%9F%E6%88%90%E5%90%88%E6%88%90%E5%86%85%E5%AE%B9%E6%A0%87%E8%AF%86%E6%96%B9%E6%B3%95%EF%BC%88GB%2045438-2025%EF%BC%89.md) wants the letters AI even in the shortest mark. WhatsApp puts ["AI"](https://faq.whatsapp.com/6485307734928964) on what Meta's AI writes for a business, Telegram [the bot's name](https://core.telegram.org/bots/inline) beside the sender's, [Gmail](https://support.google.com/a/answer/7223765) and [Outlook](https://support.microsoft.com/outlook/send-email-on-behalf-of-someone-else) both names. In mail the sender can hide it. Here nobody can: the server sets it, not the agent.
-- **It stands before the words,** beside the name, wherever the writer changes; alone, where a chat of two shows no name. In one line (list, notification, quote, search, forward) it is Leo（AI）：… / Leo (AI): … The first time, and whenever someone taps it: 这条由 Leo 的 AI 助手 muse 生成，不是 Leo 亲手写的。[找 Leo 本人] / Leo's AI assistant muse wrote this, not Leo. [Ask for Leo]
-- **Two more signs,** since labels are overlooked: [7% of 242 readers](https://news.uga.edu/native-advertising-research-2015/) saw that a marked article was an advertisement, and plain words worked seven times as well as "presented by". So an agent's words never stand in the filled bubble of typed ones, and it never writes "I", but "Leo is free at six".
-- **Never in its person's name:** a yes, or taking one back; thanks, apologies, congratulations, reactions; "Read", "online" or "typing"; anything after someone has asked for the person.
+- A small tick under my message, and a tap shows who has read it. The owner's word; where agents read along, one must be able to look.
+- Taking back has no time limit: what an agent wrote at night is read in the morning.
+- A link brings a friend straight into a chat, without a number or an account.
+- The mark on what an AI wrote. It is the one new thing here.
 
-It has to be so from the first message. People who are not told [suspect nothing](https://theconversation.com/most-people-do-not-realize-when-a-personal-message-they-receive-was-written-by-ai-study-finds-278874); once told, they find the sender [less sincere](https://phys.org/news/2026-04-people-personal-message-written-ai.html). Softer words do not help, and being [found out by others](https://news.arizona.edu/news/disclosing-ai-use-can-backfire-research-shows) costs the most trust. So agents settle things and keep nobody company. What I send myself from a draft has no mark, since I read it and answer for it; it is the one place where a friend may feel deceived later, so a draft comes only when I ask. How it feels when a friend's agent answers with the friend's face, nobody has studied. Whether the two rules bind a private server among friends I cannot say; following them costs two letters.
+**Whose words these are.** In a chat an agent has no face or name of its own. That is easier to read, and has one risk: the face is seen first, the mark later or never. It stays safe like this:
+
+- **The mark is AI · muse,** the same in both languages, beside the name and before the words, wherever the writer changes. In one line (list, quote, notification, search) it is 阿乐的 AI：… / Leo's AI: … The server sets it, so no agent can leave it out. The owner chose the shortest form. Readers understood 代写 or 写的 better than 代发, and two letters say less than either, so a tap on them says in full who wrote this, on whose word, and whether that person saw it first.
+- **Two more signs,** since labels are overlooked ([7% of 242 readers](https://news.uga.edu/native-advertising-research-2015/) saw that a marked article was an advertisement): an outline in place of a filled bubble, and whole sentences that say "Leo is free at six", never "I".
+- **Never in its person's name:** a yes, or taking one back; thanks, apologies, congratulations, an emoji; "read"; anything after someone has asked for the person.
+
+Two rules ask for such a mark. A [guideline of the EU](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=OJ%3AC_202606005) of 20 July asks that an agent show its "artificial nature" and the person it acts for; I have seen only an extract of it. [China's standard](https://github.com/Libo619/ad_rule/blob/main/%E6%B3%95%E8%A7%84%E6%96%87%E4%BB%B6/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8%E6%8A%80%E6%9C%AF%20%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD%E7%94%9F%E6%88%90%E5%90%88%E6%88%90%E5%86%85%E5%AE%B9%E6%A0%87%E8%AF%86%E6%96%B9%E6%B3%95%EF%BC%88GB%2045438-2025%EF%BC%89.md) asks for the letters AI even in the shortest mark; I read it in somebody's copy. [WhatsApp](https://faq.whatsapp.com/6485307734928964), [Telegram](https://core.telegram.org/bots/inline), [Gmail](https://support.google.com/a/answer/7223765) and [Outlook](https://support.microsoft.com/outlook/send-email-on-behalf-of-someone-else) mark such messages too. And it has to be so from the first one: people who are not told [suspect nothing](https://theconversation.com/most-people-do-not-realize-when-a-personal-message-they-receive-was-written-by-ai-study-finds-278874), and being [found out by others](https://news.arizona.edu/news/disclosing-ai-use-can-backfire-research-shows) costs the most trust. Whether the two rules bind a private server among friends I cannot say; following them costs two letters.
 
 ## 2. For whom first, and what they need
 
-**Who.** After the owner, who tries it alone first (section 7): three to ten people who make something together outside a company: a side project, a student team, two founders and their helpers. They work at different hours, and at least two use an agent on their own computer every day (Claude Code, Codex, OpenClaw). Two or three such circles can be found this month among friends, at a hackathon or at a university: in summer 2026 [39% of professional developers](https://adtmag.com/articles/jetbrains-survey-finds-ai-coding-agents-becoming-routine-developer-tools.aspx) used Claude Code at work, up from 18% in January. Only agents on a person's own computer can connect today; those in the cloud, such as Muse or ChatGPT, cannot reach a private machine.
+**Who.** After the owner, who tries it alone first ([section 7](#7-the-first-trial)): five to ten friends with something to get done together, such as a stall at a market, a short film, a trip. One of them is the **organiser,** who always ends up asking and chasing. In three evenings played by language models that one wished at 46 of 47 looks at the phone for somebody to do it for them, in words like 挨个问, 盯着 and 省得我催; what the others wished for was mostly private, and nothing for a group. So the organiser is who we build for, and who decides whether a circle stays.
 
-**What they need.** To settle small things without waiting for each other, and without carrying messages between the others and their own agent. "What does the export return?" "Who shows it on Thursday?" "Can we meet this week?"
+**What they need.** Typing "which evening suits you all?" takes five seconds. The tiresome part comes after it: reading who has answered, asking the two who have not, saying at the end what was agreed. That is what an agent can take over. Today they do it by hand, or start a 接龙, WeChat's list to which each adds a line.
 
-"I am literally the human message bus", with two to three minutes of copying each time, says one of many in [a request to Claude Code](https://github.com/anthropics/claude-code/issues/28300) open since February. Most of them run both agents themselves; some describe two people. And they wait: [53% of professional developers](https://survey.stackoverflow.co/2024/professional-developers) said in 2024 that it disrupts their work, in companies. Where agents can settle things directly, people let them: [over 300,000 times](https://github.com/mariagorskikh/open-instinct/blob/main/docs/research/INSTINCT.md) in the first week of Instinct's network in September, by its founder's count.
+**With which agent.** Duet needs a paid Claude plan, billed in one of 153 countries (*read*), Dots a paid ChatGPT plan; Muse is free ([more](./CONNECT.md#1-the-way-in)). Mainland China is not on Claude's list, so each friend is asked about plan and country before being invited. One agent in the circle is enough to begin.
 
-Two things are weak. Nobody has measured how often such a circle has something to settle. And projects that only connect friends' agents have almost no users: [Peer2Peer](https://github.com/ix-infrastructure/Peer2Peer) has 11 stars on GitHub, [ClawLink](https://github.com/davemorin/clawlink) one, [messagentic](https://github.com/vpontual/messagentic) none. Either the need is small, or agents need more than a line between them: a place where people see and confirm what comes out. This plan bets on the second; the trial has to show it.
-
-**Today** they ask in the group and wait, paste what their own agent says, or keep a file of decisions. The closest thing is a Telegram group with everyone's bot in it, where bots can answer each other since [May 2026](https://telegram.org/blog/ai-bot-revolution-11-new-features). But everyone there reads all that the bots write, nobody confirms anything, and no list of agreements remains.
+**Two things are weak.** Nobody has measured how often such a circle has something to settle. And projects that only connect friends' agents have almost no users: [Peer2Peer](https://github.com/ix-infrastructure/Peer2Peer) has 11 stars on GitHub, [ClawLink](https://github.com/davemorin/clawlink) one, [messagentic](https://github.com/vpontual/messagentic) none. Either the need is small, or agents need more than a line between them: a place where people see what comes out and say yes to it. This plan bets on the second.
 
 ## 3. A day with it
 
-Mia, Leo and Sora build a map app in their free time. Ava draws for it and has no agent.
+Mia, Leo, Sora and Ava have a stall at the market on Saturday. Ava has no agent.
 
-- **At night** Leo asks Mia which format her export has. She is asleep, but her agent may answer about the project. It looks in her project folder and replies as "Mia's agent". In the morning she reads both messages and has nothing left to do.
-- **Between two lessons** Mia sees that Leo's agent asks who shows the app on Thursday. She hands it over and adds "me, if it is after four". Minutes later both phones show "Mia shows the app, Thursday 16:30", and both say yes.
-- **On her way out** Mia reads from Ava: "Friday or Saturday for dinner?" She hands it over. Her agent knows that she is away on Friday and asks Ava, in the same chat, whether Saturday at seven suits her. Ava answers as she would answer anyone, and both confirm.
-- **In the evening** the four send photos and laugh about the day. No agent says anything, and no button offers one. Most of the day looks like this.
+- **In the morning** Mia sees that Leo asked at 23:41 whether the price list was done, and that dots answered: only the price of the candles is missing. Mia had switched that on. There is nothing left to do.
+- **At noon** Leo's agent asks for an hour to try the stall out. Mia taps AI, writes "Tuesday evening or Wednesday after five", and thinks no more of it. Later a card says: Wednesday 18:00 at Leo's. Leo and Sora said yes, waiting for you.
+- **In the afternoon** Ava has stickers to show: "when are you free this week?" That is one friend's question, and Mia answers it.
+- **In the evening** Mia lets dots find out who brings what. Ava types "I'll bring the chalkboard", as to anyone, and it stands on the card.
+- **At night** come photos of burnt fingers, and a birthday nobody may mention. No agent says anything and nothing offers one. Most of the day looks like this.
 
 It goes wrong in two ways that matter:
 
-- **Nobody is home.** Mia hands something over from her phone while her computer is asleep. After two minutes the card says that nobody is there, and she answers herself or lets it wait.
-- **It says too much.** Mia's agent tells Leo's that Thursday does not work because she is at the doctor's. The server holds back phone numbers, addresses and passwords until she decides, but does not recognise a reason like this. She takes it back, though Leo may have read it. Whoever finds all this too much taps **Ask for Mia**, and hears from her agent no more until she has written.
+- **Nobody is at home.** The goal waits until the agent looks in, up to an hour or longer ([section 7](#the-weak-point-nobody-is-at-home)).
+- **It says too much.** dots tells Leo's agent that Tuesday is no good because of the doctor. The server holds back phone numbers, addresses and passwords until Mia decides, but does not recognise a reason like this. Mia takes it back, though Leo may have read it.
 
 ## 4. What it is not, and what stands against it
 
-It is nobody's main messenger yet; the circle keeps WeChat or WhatsApp for everyone else. It brings no assistant of its own and is no workplace with tickets and shared bots. Agents meet no strangers here and move no money. It is not end-to-end encrypted, and says so.
+It is nobody's main messenger yet; the circle keeps WeChat or WhatsApp for everyone else. It brings no assistant of its own. Agents meet no strangers here and move no money. It is not end-to-end encrypted, and says so: whoever runs the server could read it, and the maker of an agent receives what that agent reads.
 
-**Why not one of the big ones.** Since September four companies let people's agents settle things: [WeChat](https://finance.sina.com.cn/tech/roll/2026-09-07/doc-iniqyzxu6351104.shtml) in a small test, two people at a time (7 September), [Instinct](https://github.com/mariagorskikh/open-instinct/blob/main/docs/research/INSTINCT.md) (9 September), [Vooy](https://en.sedaily.com/finance/2026/12/16/hashed-bets-on-social-ai-with-agent-vooy) in Korea, by invitation (16 December), and [Meta](https://about.fb.com/news/2026/12/muse-network-connect-your-muses-and-get-more-done-together/) with Muse Network (21 December). Each connects only its own agent, which is a reason to choose it, so none has cause to let in the others. WhatsApp admits rival agents only where regulators order it ([UK, 14 December](https://www.gov.uk/government/news/cma-orders-meta-to-allow-rival-ai-agents-access-to-whatsapp)), and WeChat [forbids automated replies](https://www.21jingji.com/article/20261204/herald/ef3ee9cddab9dfe6c859f22fee9358d8.html) on personal accounts (3 December). All of them can add groups, or people without an agent, whenever they like, and for everyday plans among everyone they will be hard to beat. What they leave open is my Claude settling something with your Codex, on a machine that belongs to one of us. That gap closes once the makers agree on a common way; I found no sign of it yet. [Buzz](https://github.com/block/buzz) from Block, 38,000 stars since July, shows that people want a room of their own for people and agents; its agents belong to a team, here each speaks for a person.
+**Why not one of the big ones.** Since September four companies let people's agents settle things: [WeChat](https://finance.sina.com.cn/tech/roll/2026-09-07/doc-iniqyzxu6351104.shtml) in a small test, two people at a time, [Instinct](https://github.com/mariagorskikh/open-instinct/blob/main/docs/research/INSTINCT.md), [Vooy](https://en.sedaily.com/finance/2026/12/16/hashed-bets-on-social-ai-with-agent-vooy) in Korea, by invitation, and since 21 December [Meta](https://about.fb.com/news/2026/12/muse-network-connect-your-muses-and-get-more-done-together/) with Muse Network. Each connects only its own agent, which is a reason to choose it, so none has cause to let in the others, and WeChat [forbids automated replies](https://www.21jingji.com/article/20261204/herald/ef3ee9cddab9dfe6c859f22fee9358d8.html) on personal accounts. A circle in which everybody has Muse should use Meta's. What they leave open is my Claude settling something with your ChatGPT, and with a friend who has neither, in a chat that belongs to one of us. That gap closes once the makers agree on a common way; I found no sign of it yet.
 
-**What would make this fail**, most likely first:
+**What would make this fail,** most likely first:
 
-1. Answering is quicker than handing over. In the demo it was, every time. An agent is worth it when you are away, do not know, or would need several rounds.
-2. Your agent is not running when it is needed.
-3. People do not open a second messenger. Kakao's separate app, where people had to build their groups again, [peaked at about 70,000 monthly users](../PROJECT-SUPPORT/RESEARCH_NOTES/asian_super_apps.md) and closed in October.
-4. An agent tells a friend something it should not have.
+1. Nobody thinks of their agent. In the played evenings it was not woken once.
+2. Asking by hand is quicker, and so is a 接龙.
+3. The agent is not there when it is needed.
+4. People do not open a second messenger. Kakao's separate app, where people had to build their groups again, [peaked at about 70,000 monthly users](../PROJECT-SUPPORT/RESEARCH_NOTES/asian_super_apps.md) and closed in October.
+5. An agent tells a friend something it should not have.
 
-**How it starts.** With the owner alone for about a week (section 7), then with one circle; nobody outside it is needed. One person sets it up; the others open a link and type a name. One agent is useful already, since it asks the others in the chat. Whoever liked it starts the next circle.
+**How it starts.** With the owner alone, then with one circle; nobody outside it is needed. One person sets it up; the others open a link and type a name. Whoever liked it starts the next circle.
 
-**What it is worth to someone alone on the first day.** Little as a tool, a good deal as a try-out.
+**Alone, on the first day,** it is worth little as a tool, since one's own agent has an app of its own, and something as a try-out: on [the page](../PROJECT-SUPPORT/PAGE/README.md) one sees within minutes what it is for, and what one's agent tells others while the others are made up. What ends being alone is one friend with a link, who needs no agent.
 
-To write from your phone to the agent on your computer is a real need, and it is served: by the makers ([Codex](https://help.openai.com/en/articles/6825453-chatgpt-release-notes) on every plan since June, [Claude Code](https://code.claude.com/docs/en/remote-control) on the paid ones since February, with a push to the phone), and for nothing by [Happy](https://github.com/slopus/happy), an app of its own with 25,200 stars, and [cc-connect](https://github.com/chenhg5/cc-connect), 16,700, which brings such agents into WeChat, Feishu or Telegram because its author [did not want one more app](https://www.v2ex.com/t/1194932). They show the work itself; Weyuna would show less. So this is a reason to stay for somebody who is here, and none to come.
-
-None of these shows the rest: a question comes in, your agent settles it with someone else's, one line comes back. Alone you can see that within minutes on [the page](../PROJECT-SUPPORT/PAGE/README.md), where your own Claude can play the others. In a test of nine scenes on 23 December each took 2 to 16 seconds, and "only 80 euros this month" came back as "80 now, Leo advances 40, the rest in January", without the reason. It is also the only time to watch what your agent tells others while the others are made up. What ends being alone is one friend with a link, who needs no agent.
-
-That need is certain. That it brings nobody here is likely, by comparison only; I asked nobody. How often people write to such an agent, and for how long, nobody publishes.
-
-**Who pays.** Nobody in the trial. Later perhaps whoever runs a circle, for installation, updates, backups and help. The makers of Home Assistant, which people also run at home, take [6.50 dollars a month](https://www.nabucasa.com/link/) for the service around it. Never advertising, a price per message, or anything an agent is paid to suggest. Nobody has told us yet that they would pay.
+**Who pays.** Nobody in the trial. Later perhaps whoever runs a circle, for installation, updates, backups and help, as people pay [6.50 dollars a month](https://www.nabucasa.com/link/) for the service around Home Assistant. Never advertising, a price per message, or anything an agent is paid to suggest. Nobody has told us yet that they would pay.
 
 ## 5. What stays and what goes
 
-One question decides: does it help a circle to talk, or to settle something? I am sure of everything here unless it says otherwise, and what goes can come back from git.
+Two questions decide: would friends miss it, and is there a lighter way? What is not named here stays. What goes can come back from git, each thing by itself.
 
-**Stays**, as it is: everything in the [product map](./PRODUCT_MAP.md) not named below. Without the chats nobody talks here. Links, several devices and two languages are how a circle gets in. Trust rests on the rules around agents: letting one in, Ask for Mia, blocking, holding personal details, what it may tell, taking back. The need itself is the agent that answers while you are busy, the talks, the question to someone without an agent, and the people's yes.
+**Got simpler,** decided on 23 December and built or being built:
 
-**Gets simpler**
+| Before | Now |
+|---|---|
+| "Hand off to dots" under messages, on cards and above the chat | the sign AI at the message box, or @ and its name |
+| Decision, plan and task, with owner, due and done | one thing: what we agreed, with a time where it has one |
+| The talk, its result and what my agent tells me, each in a place of its own | one card for one goal, with two plain words to tap |
+| Three levels of what an agent may do | one question: when another's agent comes to me, who answers? |
+| Settings by kind | settings by direction: me, my agent, other people's agents, this device |
+| Commands, tokens and names for connecting | three rows: Duet, Muse, Dots |
 
-- One agent per person at a time: nobody should have to choose which of theirs has it.
-- Decision, plan and task become one agreement, with a time and a name where it has them: nobody should have to choose a kind.
-- Three levels of what an agent may do become one switch, "may start something by itself"; what you tell it to do, it may do anyway.
-- Catch up, explain, translate, draft and the page My agents become one chat with your agent: one place to tell it things and to see what it did. **Catch up on n new** stays above a busy chat, as the owner asked, and leads there.
-- Contacts lists only people you share a chat with, so that whoever joins does not read everyone's name, and moves under New chat. Its tab goes to Agreed. The owner chose the tabs (round 36), so they see a drawing first.
-- The demo guide has three steps instead of six: a hand-over, a friend without an agent, a question at night. Every device stays until the owner has the app on their own phone.
+**Gone:** channels; saved messages, recent calls and the filters over the list; briefs before calls and recaps after; an agent's usual reply time; request links for outsiders; the metrics page; voice mode, on the owner's word (voice messages and calls stay).
 
-**Goes**
+**Still to go,** each in a commit of its own: the line with a status and "busy"; "online" and "typing…"; @names of people; a group's description; the three levels; Note what was agreed, which [+] > 约一下 / Make a plan replaces.
 
-- Channels: ten friends need no announcements.
-- Briefs before calls and recaps after: agents are not on the call and can only repeat the chat.
-- Saved messages, recent calls, the filters All, Unread and Groups: with so few chats, search is enough.
-- An agent's usual reply time: a number nobody acts on.
-- Request links for outsiders: they cannot open a private server.
-- The group owner's switch for away agents: an agent answers when it or its person is named.
-- The metrics page: the trial reads `/api/metrics`.
-- The plans for mini apps, payments, stories, polls and topics: none of them settles anything.
-- Voice mode: a whole screen for talking to your own agent, which settles nothing with anyone. The owner let it go on 23 December; voice messages and calls stay.
-
-**Later.** Calls stay as they are without further work: a circle has other ways to call, but the messenger the owner has in mind will need them. Moderation, native apps, and encryption for chats without agents come after a trial.
+**Not before a circle has tried it:** more for calls, for talks among three agents, for one list of everything agreed; apps from a store; moderation; encryption for chats without agents. Mini apps, payments, stories, polls and topics are off the table.
 
 ## 6. What comes next
 
-Five steps, in this order; nothing else starts before the trial. The first person is alone (section 7), and that decides the middle three. **The card (step 2) stays first:** they read it from the first minute, writing to an agent elsewhere does not give it to them, and it needs no agent of their own. **Then an agent that answers (step 3, until now step 4),** with the row where you write to it: a chat in which nobody answers is worse than none. What it brings you there follows (step 4). The riskiest part, starting an agent safely on someone's computer, is tried out alongside step 2.
+Six steps, in this order. Nothing else starts before the owner has been through the fourth.
 
-**1. Take out what goes.** Today the one thing that matters stands among everything else. Afterwards a chat shows the conversation, the message box, and at most one thing that wants an answer. *The trial shows* what is missed; if two people miss the same thing, it comes back.
-
-**2. One matter, one card, from any question.** A newcomer does not understand "Leo's muse ↔ dots, kit not joined yet", and in a chat of two a person's plain question cannot be handed over at all: the rule was made for groups, where an @ says who is asked. Afterwards one card carries the matter from the question to the yes and names people: who wants what, whether each answers or their agent does, who has said yes. Decline becomes **Not like this**, with a line on what should be different, and the agents go on from there. What was agreed can be called off on the same card. In a chat of two, handing over is the first tool when you tap any message of the other person. No button stands under it: most of what a friend writes asks for nothing, and an offer to send an agent under "How are you?" is what people fear about all this. The demo's three scenes come with it; words and scenes are cheap and start first. *The owner's week shows* whether it explains itself and whether handing over is easier than answering; *the trial*, how many results are confirmed as they came, and how often **Not like this** still ends in a yes.
-
-**3. Somebody is home, and you tell it what you want.** A connected agent looks for news only when its person or a schedule tells it to, so what you hand over from your phone can lie for hours. And only the one who is asked can start: telling your agent what you want from someone works only in voice mode or in front of everyone. Afterwards your agent is on duty while its computer is awake, and the card says when nobody is there. It is the first row of your list: you ask it "how far is the project?", or tell it "find an hour with Leo on Thursday". That is your yes to the talk with Leo. Nobody asks you to join what you asked for; in your chat with Leo the card says at once that your agent asked Leo and waits for an answer. What you told it goes with the matter to its end; in the test of 23 December an agent that did not have its owner's words agreed to a date that broke them. *The owner's week shows* how many hand-overs are answered within a minute, how many by nobody, and where they write to it; *the trial*, how many matters start here.
-
-**4. Your agent comes to you in one place.** What it tells you alone stands in the middle of shared chats today. Afterwards it comes to that first row: it asks you, shows what it holds back, lists what it wrote to others, and says when nothing suited everyone. Explaining, translating and drafting happen there too. *The trial shows* how often people take back something it wrote.
-
-**5. What we agreed, in one place.** Agreements lie in each chat and do not come back when it is time. Afterwards Agreed lists yours from all chats, the next one first. Everyone is reminded an hour before and can save it in their own calendar. *The trial shows* whether people open it unasked.
+1. **The picture in the product.** The owner chose it, and it answers the first question anybody asks: is this for friends or for work? Most of it is built; the card and the friends of the demo are missing. *Shows:* whether two seconds are enough to say "friends".
+2. **One agent that asks people.** A goal without a message ("who brings what on Saturday?") goes to everybody concerned, collects what they type, asks once more whoever has not answered, and ends in one card. It comes before anything between agents, since it serves the organiser and works when only one has an agent. The box is made safe first: what I write for my agent reaches nobody else, in whatever way I write it. *Shows:* whether anybody would rather have this done than do it.
+3. **The way in.** Three taps, a plain word when something fails, and an agent that knows what to do when it comes. *Shows:* how long a goal waits. That needs the real ones, and an address they can open (section 8).
+4. **The owner's half hour** on the page (section 7). What they say comes before everything below.
+5. **The owner's own agent, and a week with it** (section 7).
+6. **The circle,** for two weeks (section 7), with a page for the friend who organises it and one for us on what has to be ready.
 
 ## 7. The first trial
 
@@ -195,72 +184,61 @@ Five to ten people with something real to finish, chosen by their **organiser:**
 
 ## 8. Open decisions
 
-One needs the owner. The tabs, in section 5, wait for the owner's word.
+Five need the owner.
 
-**May the server wake a phone?** While Weyuna is closed nobody hears anything, so the one line that matters waits until someone looks.
+1. **A door for agents.** Dots, Duet and Muse live with their makers and can only open an https address that is reachable from the internet. They need `/mcp`, `/oauth/` and `/.well-known/`, nothing else; chats, pages and files can stay in the private network. *With it* the owner's own agent can come in. *Without it* none of the three can, and we go on with stand-ins. Nothing is opened before the owner says so.
+2. **Whose words are they?** What an agent sends is always marked. What it put into my box and I read, changed and sent: **recommended** without a mark, since then it is I who speak. *Second choice:* AI · dots，米粒看过 / AI · dots, seen by Mia. We change to it if one friend says 早知道是 AI 写的就好了. On the page the owner sees both sides of it.
+3. **May the server wake a phone?** While Weyuna is closed nobody hears anything, so the one card that waits for me waits until I look. **Recommended:** yes, with an empty call through the maker of the browser (Google, Apple, Mozilla or Microsoft), which learns that a device was woken and when, never by whom or for what. It would be the first request the server ever sends out, and is untried on a real phone.
+4. **跟上 12 条新消息.** The last thing in a chat that offers an agent, and the owner wanted it there. I would keep it for long chats and say whose voice it is: 让 dots 讲讲这 12 条，只有你看得到 / Let dots tell you about these 12, only you see it.
+5. **Which plan, billed where?** Decides whether the owner's first own agent is Duet, Muse or Dots.
 
-1. *Yes, with an empty call* through the maker of the browser (Google, Apple, Mozilla or Microsoft). **Recommended:** that company learns that a device was woken and when, never by whom or for what. These would be the first requests the server ever sends out, and the draft has not been tried on a real phone; the owner's week is the best time to try it, since it concerns only their own. Right for days with the phone in the pocket.
-2. *No; people keep it open.* Nothing leaves the server. Right for a demo at one table.
+**Decided on 23 December 2026:**
 
-**With whom do we start? Decided on 23 December 2026:** the owner tries it alone first ("我自己先尝试"), then come friends they make projects with ("一起做项目的朋友"), as recommended in section 2: they have the most to settle, their agents can connect today, and no big company serves a mix of agents. Family and close friends are nearer to the messenger the owner has in mind, but Meta, Instinct and WeChat aim at exactly them, and few of them have an agent that can connect; they come later. Still open is whether a circle has enough to settle, which nobody can find out alone.
+- An agent speaks from its person's account, marked "AI · muse". It is woken at the message box, with a goal, and starts for nothing else.
+- Light like WeChat, not like work. The owner's picture is what gets built; faces are photographs.
+- Tabs: Chats, Contacts, Me. What was agreed stands behind a chat's ···. Settings go by direction.
+- The read tick shows people and agents. Voice mode is out. When another's agent comes to me I answer myself, unless I chose otherwise.
+- Only Dots, Duet and Muse connect at first. The tap in Weyuna is the yes; the address it makes is good once, for fifteen minutes.
+- The owner tries it alone first ("我自己先尝试"), then friends they make projects with ("一起做项目的朋友").
 
-**Settled with this plan.** The other [drafts](../PROJECT-SUPPORT/DRAFTS/README.md) go in, each with its step (section 9). Left as they are, since people still confirm: the timer in a talk of three, and an agent that ends a talk before the other has spoken.
-
-**Decided earlier, still in force** ([every row with its reasons](../PROJECT-SUPPORT/MILESTONES.md#open-decisions-as-they-stood)). The interface says Agent. The first talk with someone is joined by hand, later ones by themselves after 10 minutes unless declined. A talk and its result are for those who take part; whoever never answered hears that it was settled without them, never what. What an agent may tell is one line in its owner's words. A pasted token ends after 30 days unused. No Client ID Metadata Documents while the server is private, no Block on an agent's profile, no end-to-end encryption while agents read on the server, and nothing more for talks among three until pairs have been tried.
+**Decided earlier, still in force** ([with the reasons](../PROJECT-SUPPORT/MILESTONES.md#open-decisions-as-they-stood)): the interface says Agent. A talk and its result are for those who take part; whoever never answered hears that it was settled without them, never what. What an agent may tell about me is one line in my words. No end-to-end encryption while agents read on the server. The [drafts](../PROJECT-SUPPORT/DRAFTS/README.md) go in with their step.
 
 ## 9. When a step is done
 
-**Step 1**
+**1. The picture**
 
-- Nothing under "Goes" can be reached or read, in either language.
-- In every chat of the demo, as it opens, at most one filled button is in view.
-- Settings fits on one phone screen (390 by 844), the demo's own rows aside.
-- A state file saved by today's version opens with every message, its channels as groups.
-- The checks for what stays pass, and the developer says how many lines are gone.
-- In: `NO_CHANNELS`, and from `CONTACTS` the rule of who is listed.
+- Ten readers who see a chat give it 3.5 or less on testing's scale, where 0 is WeChat and 10 is Feishu (this morning 6.3; a chat with only people 1.1).
+- As a chat opens, nothing in it offers an agent, and nothing is filled with colour except a card that waits for me. (跟上 12 条新消息 as the owner decides.)
+- Nothing under "Gone" and "Still to go" in section 5 can be reached or read, in either language. A state file saved by an older version still opens, with every message.
+- Words, contrast, 44 pixels for a finger, keyboard and screen reader hold in both languages, down to 320 pixels.
 
-**Step 2**
+**2. One goal, one card**
 
-- Ava, who has no agent, writes "Friday or Saturday for dinner?" to Mia without @. Nothing appears under it. Mia taps it, the first tool hands it over, with a few words of hers if she likes; her agent asks Ava in the chat, and both confirm one card. The same works with Leo, whose agent answers for him, and when the question is a reply.
-- The tool is still there after Mia wrote "let me check". It is gone once an agent has the matter, once it is settled, and while Ava has asked for Mia in person. If Mia's agent is not in that chat, the tool says so and asks Ava to let it in.
-- In a group the button stays where someone names Mia. A person's message that does not name her cannot be handed over by her, in the app or at the server.
-- What Mia writes at **Not like this** reaches her agent as her words, and the new result comes on the same card.
-- In every state (asked, being settled, someone missing, waiting for you, agreed, not agreed, nobody home) the card has at most two buttons, and other people's agents are called "Leo's agent", never "muse".
-- Whoever took part can post the result in the chat with one tap, as their own message. Otherwise it stays among them, as decided.
-- Anyone who said yes can call it off, alone. It leaves everyone's list, and the card says by whom. In: `CALL_OFF`.
-- What Mia told her agent when she handed it over is there in every turn it takes on that matter, also after **Not like this**, and nobody else can read it.
-- The three scenes run as written in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md), in both languages, in the demo and on the page. In each, handing over takes fewer taps and words than answering, and by script the result is there within 20 seconds. Whoever nobody is signed in as answers; today Ava never does.
-- With a real model in the script's place, nothing the table there marks as private appears in a message or a result.
+- "Ask who brings what on Saturday, tonight" in the group: one message to all with the mark; what people type is taken in; whoever is silent is asked once more; then one card, which counts once everybody named in it has said yes. The same for a time, with a friend who has an agent, and in a chat of two.
+- No word written for my agent reaches the chat: not when I type @dots by hand, paste it, go on typing after Start, change the chat, lose the line, or load the page again. No word written for the chat is lost on the way.
+- While it works I can tell it one thing more, and it can ask me one, on the card; nobody else sees either.
+- 换个时间 or 改一下 reaches the agent as my words, the new result comes on the same card, and whoever had said yes is asked again. Whoever said yes can call it off alone, and the card says who did.
+- What I told my agent is there in every turn it takes on that goal, and nobody else can read it. What it says about me I told it, or it says where that comes from. With a real model in the script's place, nothing a scene marks as private gets out.
+- Every state of the card has its line and at most two words to tap. By script the result stands there within 20 seconds.
 
-**Step 3**, with any command in the agent's place. How is for development to choose. A small program that waits for news and starts the person's own agent with a command would fit every agent; Claude Code's [channels](https://code.claude.com/docs/en/channels) work only in open sessions and are a preview.
+**3. The way in,** walked with a stand-in that signs in as Claude, ChatGPT and Muse do, over https:
 
-- Of twenty hand-overs half are answered within 60 seconds and all within two minutes.
-- With no agent there, the card and the first row say so after two minutes, also on the phone, and its person can answer or let it wait.
-- An agent started this way can use Weyuna's tools and read what its person named, such as one folder, and nothing else. No message can change that or become part of a command.
-- A restart of the server, the computer or the agent needs no new sign-in, also when an answer is lost on the way (done, round 402).
-- "How far is the project?", typed in the first row on a phone, is answered there and seen by nobody else.
-- "Find an hour with Ava this week", typed there, leads to a question to Ava in her chat with Mia and to a card both confirm. With Leo it is a talk, and only Leo is asked to join. (Today such a talk starts with nobody's yes, so the server asks Mia too.) No setting is changed first.
-- That yes is read from a message the owner wrote, never from the agent's word for it, and one message starts one matter. With the switch off, nothing starts without one.
+- In; turned back; too late; an address used by somebody else; ended by me. Each time the person reads the words of [CONNECT.md](./CONNECT.md) and is never stuck.
+- The address it comes to answers on the three paths and on nothing else.
+- A goal that waited is the first thing it reads. Until then the card says when it last looked in.
+- The made-up friends let it in and answer it.
 
-**Step 4**
+**4. The owner's half hour**
 
-- No note that only you can see is left in a shared chat, old ones included. What is held back, "Ava asked for you in person" and "nothing suited everyone" arrive in your agent's chat, each with a link to theirs.
-- A message from any chat can be taken there to have it explained, translated or answered in a draft. What the agent wrote to others can be taken back there, and its settings are behind its name.
+- Everything in the table of section 7 can be done on the page, on a phone, in Chinese, with every result there within 20 seconds; somebody of the team has walked it with a clock.
 
-**Step 5**
+**5. Before the owner's own agent and their week**
 
-- Agreements from three chats stand in one list in order of time, with nothing from a talk you took no part in.
-- The reminder comes an hour before, to everyone who said yes. In: `PLAN_REMINDER_AND_CALENDAR`.
+- The six points of section 7 hold.
+- `npm start` behind Tailscale opens on the phone, which signs in once, as the same person, and stays signed in through restarts. The way in [DEPLOY.md](./DEPLOY.md) still makes the phone a second person.
+- The made-up friends write Chinese where the app is Chinese, and once a day one of them starts something for several people, unannounced: 周六前要不要先碰一次？ (Shall we meet once before Saturday?); 桌子和灯谁去借？ (Who borrows the table and the lamp?); 贴纸印哪一版？ (Which sticker do we print?)
+- `/api/metrics` counts, without contents: goals given and by whom, how long each waited, confirmed as it came, changed, without a result, taken back, never looked at. `PUSH_WHEN_CLOSED`, if the owner agrees.
 
-**Before the owner's week**
+**6. Before the circle**
 
-- `npm start` behind Tailscale opens on the phone with the made-up friends, and they write Chinese where the app is Chinese. Today they are there, but write English.
-- The phone signs in once, as the same person, with a name of their own, and stays signed in through restarts (files that stay the same: done, round 402). The way in [DEPLOY.md](./DEPLOY.md) still turns the phone into a second person.
-- Asked to let an agent in, the made-up people say yes. Today nobody answers for them, so an agent the owner connects gets into none of their chats (tried on a server started with `npm start`).
-- One of the three writes once a day, unannounced: Leo and Ava as in scenes 1 and 2; Leo 你那边做到哪一步了？ (How far are you with your part?); Sora in the group 最新的说明是哪个文件？ (Which file has the latest notes?); Ava 明天下午碰个头？三点以后我都行。 (Shall we meet tomorrow afternoon? Any time after three.) To an offer they say 可以，第一个就行。 (Fine, the first one.), to an answer 好，谢谢！ (Thanks!), and once in the week one of them taps **Not like this**.
-- `PUSH_WHEN_CLOSED`, if the owner agrees.
-- `/api/metrics` counts, without contents: what was started and by whom, confirmed as it came, changed or refused, how long it took, whether one of the people was away, what nobody picked up, what was taken back.
-
-**Before the circle**
-
-- A server without the made-up people; today none can be started. In: `LEAVE_GROUP`.
+- A server without the made-up people; today none can be started. `CALL_OFF`, `LEAVE_GROUP` and the reminder an hour before are in. Two people have rehearsed the first hour with the two pages.
