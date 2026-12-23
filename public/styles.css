@@ -514,6 +514,8 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 /* To my agent alone: dashed, as everything is that only I see. */
 .composer:focus { outline: 0; } /* where the cursor goes when it leaves the field: nothing to see there, and nothing it does */
 .composer-wrap:has(> .is-private) { --below: 12px; }
+/* With large text over a phone's keyboard all of it can be taller than the room there is: then it scrolls. */
+.composer-wrap:has(> .is-private) { flex-shrink: 1; min-height: 0; overflow-y: auto; }
 .composer.is-private { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 10px; margin: 0 var(--in); }
 .composer.is-private > #agent-button { grid-area: 1 / 2; justify-self: end; margin-right: -10px; }
 .composer.is-private > textarea { field-sizing: content; grid-area: 2 / 1; min-height: 44px; margin: 0; padding-block: 9px; border: 1px dashed var(--field-edge); box-shadow: none; }
