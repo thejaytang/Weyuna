@@ -133,6 +133,7 @@ export async function threeWay(store) {
 
 const REPLIES = [both('Got it. I will take a closer look.', '收到，我仔细看一下。'), both('That works for me. Thanks for the update!', '我这边可以，谢谢告诉我！'),
   both('Nice. Let us keep the next step small and clear.', '不错，下一步就做小一点、清楚一点。'), both('I am on it. I will send you a note shortly.', '我来处理，稍后给你发个说明。')];
+const SUITS = both('Tomorrow at three works for me.', '明天三点我可以。');
 
 // The simulated people and scripted agents, for as long as the store has `demoReplies` on; each person can turn them off for what they
 // do themselves (Settings > Demo). shortcut: instant consent and stock answers; real people decide in their own time.
@@ -186,7 +187,7 @@ export function simulate(store) {
       // Whoever sent it is simulated too: they answer, and the agent proposes what they said (`heard`).
       if (kind === 'settle') later(2, () => !over() && simulated(person) && store.commit('message.created', () => {
         store.bump(c, m.senderId);
-        return store.post({ conversationId: c.id, senderId: person, text: 'Tomorrow at three works for me.', replyToId: message.id });
+        return store.post({ conversationId: c.id, senderId: person, text: spoken(store, person, SUITS), replyToId: message.id });
       }));
     });
   };
