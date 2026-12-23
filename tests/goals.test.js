@@ -100,13 +100,13 @@ test('what my agent asks me may bring its answers, two or three short ones, for 
   const f = await fixture(t), dots = await f.agent('mia/dots'), before = JSON.stringify(await f.view('ava'));
   const ask = (more) => dots.write('chat-mia', { text: 'May I say why?', private: true, ...more }), refused = async (more) => { const { status, error } = await ask(more); return [status, error]; };
   const few = [400, 'answers must be two or three different ones, each a few words: at most 24 letters, or 12 characters in Chinese. Nothing was sent'];
-  for (const answers of [[], ['Yes'], ['a', 'b', 'c', 'd'], ['Yes', ' Yes '], ['Yes', ' '], ['Yes', 7], ['Yes', 'x'.repeat(25)], ['可以', '别告诉小雅，就说那天有别的事'], 'Yes or no', { 0: 'Yes', 1: 'No' }]) assert.deepEqual(await refused({ answers }), few, JSON.stringify(answers));
+  for (const answers of [[], ['Yes'], ['a', 'b', 'c', 'd'], ['Yes', ' Yes '], ['Yes', 'Yes\u200b'], ['Yes', ' '], ['Yes', '\u200b'], ['Yes', 7], ['Yes', 'x'.repeat(25)], ['可以', '别告诉小雅，就说那天有别的事'], 'Yes or no', { 0: 'Yes', 1: 'No' }]) assert.deepEqual(await refused({ answers }), few, JSON.stringify(answers));
   const alone = [400, 'answers go with a question to your owner alone, outside a talk: private: true, or a reply to what they asked of you. Nothing was sent'];
   const said = await f.say('ava', 'chat-mia', { text: 'Lunch? @dots', mentions: ['mia/dots'] }), { message: goal } = await f.goal({ text: 'Help me reply', messageId: said.id, alone: true });
   assert.deepEqual(await refused({ private: false, replyToId: said.id, answers: ['Yes', 'No'] }), alone, 'nobody else is asked this way');
   assert.deepEqual(await refused({ replyToId: goal.id, draft: true, answers: ['Yes', 'No'] }), alone);
-  // At their longest, with white space as nobody typed it.
-  const { status, message } = await ask({ clientMessageId: 'once', answers: ['  x'.repeat(6).trim(), '别说，接着约就好了吧，嗯', ' You may\nsay it '] });
+  // At their longest, with white space as nobody typed it and letters nobody sees.
+  const { status, message } = await ask({ clientMessageId: 'once', answers: ['  x'.repeat(6).trim(), '别说，接着约就好了吧，嗯', ' You may\nsay\u202e it \u{e0061}\u{e0062}'] });
   assert.deepEqual([status, message.answers], [201, ['x x x x x x', '别说，接着约就好了吧，嗯', 'You may say it']]);
   assert.deepEqual((await f.view('mia')).messages.find((m) => m.id === message.id).answers, message.answers);
   // Sent again it is the same question; with other answers it is another.
@@ -172,6 +172,30 @@ test('what my agent asked me about I do myself: the matter is over, a talk about
   const talk = f.store.state.conversations.find((c) => c.id === 'chat-studio').negotiations.find((n) => n.id === talked.assist.negotiationId);
   await mine((await dots.write('chat-studio', { text: 'Before five as well?', replyToId: talked.id })).message.id);
   assert.deepEqual([talk.status, talk.stoppedBy, f.live(talked.id).assist.ended], ['stopped', 'mia', 'self']);
+});
+
+test('what I do myself is over whatever became of it: with what I added beside its question, and if they want its result otherwise; but who wants me in person still does', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), ask = await f.say('ava', 'chat-mia', { text: 'Lunch on Wednesday?' }), ended = ({ id }) => f.live(id).assist.ended;
+  const begin = async (on) => (await f.goal({ text: 'Find a time with her', messageId: on.id })).message, mine = ({ id }) => f.mia(`/messages/${id}/self`, 'POST');
+  const question = async (goal) => (await dots.write('chat-mia', { text: 'May I say why?', replyToId: goal.id, answers: ['Go on', 'You may say it'] })).message;
+  // I had begun to write to the goal itself when it asked.
+  const goal = await begin(ask), note = await question(goal), added = await begin(goal);
+  await mine(note);
+  assert.deepEqual([ended(goal), ended(added)], ['answered', 'self']);
+  // It asks me something more while her answer to its plan is still out.
+  const planned = await begin(ask), { outcome } = await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Lunch at one', sourceId: ask.id }), answer = (who, body) => f[who](`/conversations/chat-mia/outcomes/${outcome.id}`, 'PATCH', body);
+  await answer('mia', { action: 'confirm' });
+  await mine(await question(planned));
+  await answer('ava', { action: 'decline' });
+  assert.equal(ended(planned), 'self');
+  // She would rather have me: it still says nothing under her message, and hears by its question that I do it.
+  const hers = await f.say('ava', 'chat-mia', { text: 'Are you coming on Sunday, Mia?', mentions: ['mia'] }), hand = () => f.mia('/conversations/chat-mia/negotiations', 'POST', { messageId: hers.id, agentUid: 'mia/dots' });
+  await hand();
+  const handed = f.store.state.messages.findLast((m) => m.assist?.kind === 'settle');
+  await f.ava(`/messages/${hers.id}/handoff`, 'DELETE');
+  const last = await question(handed);
+  await mine(last);
+  assert.deepEqual([ended(handed), f.live(last.id).ended, (await hand()).status], ['returned', 'self', 409]);
 });
 
 test('on what a person wrote my agent may ask them, with or without @ and also on a reply; its owner\'s words come along each time', async (t) => {

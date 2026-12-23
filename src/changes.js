@@ -48,6 +48,7 @@ const RULES = {
   // A link shows in nobody's view.
   'invite.created': () => () => only([]),
   'conversation.created': () => (result) => only(result.memberIds),
+  'conversation.left': (store) => (result) => only([store.viewer, ...(chatOf(store.state, result.conversationId)?.memberIds ?? [])]),
   // The agents a person keeps away (they asked for its owner, or blocked it) are theirs alone to see. The owner hears of
   // being asked for by a private note, which is a change of its own.
   'block.changed': mine,
