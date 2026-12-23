@@ -79,9 +79,11 @@ async function friendOf(server, uid) {
 function agentOf(server, uid) {
   const agent = { uid };
   agent.call = async (name, args = {}) => { const r = await (await fetch(`${server.base}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${tokenOf(uid)}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })).json(), text = r.result?.content?.[0]?.text ?? JSON.stringify(r.error); if (r.error || r.result.isError) throw new Error(`${uid} ${name}: ${text}`); try { return JSON.parse(text); } catch { return text; } };
-  // No agent answers within the same moment. What waits for it: the goal its owner gave (a message to it alone), or whatever else it was sent.
-  agent.goal = async (within = 4000) => { for (const until = Date.now() + within; ;) { const inbox = await agent.call('check_inbox'), found = (inbox.waiting ?? []).findLast((w) => (w.message ?? w).fromOwner && (w.message ?? w).assist); if (found) { await sleep(600); return found.message ?? found; } if (Date.now() > until) throw new Error(`${uid} was given nothing to do`); await sleep(100); } };
   agent.inbox = () => agent.call('check_inbox');
+  // Waits until something is there for it. No agent answers within the same moment, so it takes one.
+  agent.gets = async (what, wanted) => { for (const until = Date.now() + 4000; ;) { const found = (await agent.inbox()).waiting.findLast(wanted); if (found) { await sleep(600); return found.message ?? found.outcome ?? found; } if (Date.now() > until) throw new Error(`${uid} was not given ${what}`); await sleep(100); } };
+  agent.goal = () => agent.gets('a goal', (w) => w.message?.fromOwner && w.message.assist);
+  agent.hears = (who) => agent.gets(`what ${who} said`, (w) => w.message?.sender.uid === who);
   return agent;
 }
 
@@ -114,6 +116,8 @@ class Me {
   // On the screen, and nothing over it: a list behind an open chat, or a line scrolled away, is not seen.
   async inView(text) { for (const it of (await this.page.getByText(text).all()).reverse()) if (await it.evaluate((e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, top = r.width && r.height && document.elementFromPoint(x, y); return Boolean(top) && (e.contains(top) || top.contains(e)); }).catch(() => false)) return it; return null; }
   async sees(text, within = 5000) { for (const until = Date.now() + within; !await this.inView(text);) { if (Date.now() > until) throw new Error(`I do not see "${text}"`); await sleep(60); } }
+  // Said aloud to whoever does not look: what a screen reader would announce.
+  async hears(text, within = 5000) { try { await this.page.locator('[aria-live]').filter({ hasText: text }).first().waitFor({ state: 'attached', timeout: within }); } catch { throw new Error(`Nothing says "${text}"`); } }
   async seesNot(text, after = 400) { await sleep(after); if (await this.inView(text)) throw new Error(`I see "${text}", and should not`); }
   async screen() { return (await this.page.locator('body').innerText()).replace(/\s+/g, ' '); }
 }
