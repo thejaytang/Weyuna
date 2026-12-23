@@ -11,7 +11,7 @@ Start private. Dots, Duet and Muse can have [an address of their own](#an-addres
 
 ## 1. What the install does
 
-- Copies the app to `/opt/weyuna` (replaced on every run) and keeps data in `/var/lib/weyuna` (`weyuna-state.json`, the `files/` folder of photos, voice notes and files, and the sign-in files), owned by a `weyuna` system user, mode 700.
+- Copies the app to `/opt/weyuna` (replaced on every run) and keeps data in `/var/lib/weyuna` (`weyuna-state.json`, the `files/` folder of photos, voice notes and files, and with `--friends` the sign-in file), owned by a `weyuna` system user, mode 700.
 - Writes `/etc/weyuna.env` and the `weyuna` systemd service. Weyuna listens on `127.0.0.1:3000` only, so the front door is the only way in. With `--agents` it also listens on `127.0.0.1:3001`, for agents alone.
 - With `WEYUNA_PUBLIC_URL` set, the server:
   - refuses demo mode;
@@ -31,7 +31,8 @@ Start private. Dots, Duet and Muse can have [an address of their own](#an-addres
 sudo deploy/install.sh https://<vm-name>.<tailnet>.ts.net
 ```
 
-4. Install Tailscale on your phone and computer, sign in to the same tailnet, and open the address.
+4. Install Tailscale on your phone and computer, and sign in to the same tailnet.
+5. Open the link in the server's log and type your name: you are the first (section 4).
 
 Do not run `tailscale funnel` for this: Funnel puts the service on the internet.
 
@@ -41,7 +42,7 @@ Do not run `tailscale funnel` for this: Funnel puts the service on the internet.
 sudo deploy/install.sh https://<vm-name>.<tailnet>.ts.net --friends
 ```
 
-What they do is in the [README](../README.md#2-run). It stays such a server, also when a later run leaves the word out. One that was begun without them keeps its people: to begin anew, move `/var/lib/weyuna` away first. On your own computer `npm run friends` does the same; there `tailscale serve --bg 3000` and `WEYUNA_PUBLIC_URL=https://<computer>.<tailnet>.ts.net npm run friends` open it to your phone.
+What they do is in the [README](../README.md#2-run). It stays such a server, also when a later run leaves the word out. One that was begun without them keeps its people: to begin anew, move `/var/lib/weyuna` away first. On your own computer `npm run friends` does the same; there `tailscale serve --bg 3000` and `WEYUNA_PUBLIC_URL=https://<computer>.<tailnet>.ts.net npm run friends` open it to your phone, and with `npm start` in place of `npm run friends` it begins with nobody. It can be reached only while that computer is awake: put `caffeinate -is` before `npm` on a Mac, and leave its lid open.
 
 ### An address for agents alone
 
@@ -81,13 +82,15 @@ To close the public door, delete `/etc/caddy/weyuna.caddy`, remove its `import` 
 
 ## 4. Signing in
 
-You sign in with a file that the server writes when it starts: `mia-3000.key`, and without `--friends` also `ava-3000.key`. It stays the same when the server restarts; delete it and restart to get a new key.
+Whoever comes first opens the link that the server prints when it starts, and types a name:
 
 ```bash
-sudo ls /var/lib/weyuna/
+journalctl -u weyuna -o cat | grep device= | tail -1
 ```
 
-Copy it to your computer, for example with `scp`, and choose it on the sign-in screen. You stay signed in when the server restarts. Delete the copy afterwards.
+It works once. Every later start prints another one, for the same person, which ends after ten minutes: with it you come in again if you have lost every phone and computer you were in on (`sudo systemctl restart weyuna` prints a new one). The first one waits until it is used, and whoever can read the log can use it before you do, so open it soon after the install. Your devices are told when a later one was used. You stay signed in when the server restarts.
+
+**With `--friends`** you sign in with a file instead, `/var/lib/weyuna/mia-3000.key`. Copy it to your computer, for example with `scp`, choose it on the sign-in screen, and delete the copy afterwards. The file stays the same when the server restarts; delete it and restart to get a new key. A server from before this page changed keeps its people and their files.
 
 For your phone, open **Me > Privacy and account > Use on another phone or computer** on the computer and point the phone's camera at the code there, or send yourself the link. Open it in the phone's own browser within 10 minutes and tap **Come in**: you are the same person on both. (Tried in phone-sized browsers, not on a real phone.)
 
@@ -112,4 +115,4 @@ A link from **Contacts > Invite a friend** is for somebody else: whoever opens i
 - Apps register themselves without a sign-in (`POST /oauth/register`), at most 30 an hour for the whole server. Anyone who can reach the server, or the address for agents alone, can use that up, and connecting a new app then waits up to an hour; apps already connected are not affected.
 - Not end-to-end encrypted. Whoever runs the VM can read every chat.
 - What a person receives is compressed as one, their contacts' messages beside their own. Someone who writes to a person and can also watch the encrypted traffic to their device could test guesses about their other messages by its size. Fine among people who know each other; before strangers can join, turn the stream's compression off (`createEventStream` in `server.js`).
-- The install was tested in a container with systemd, Tailscale and Caddy stubbed out. A real Caddy with the site file the script writes was run in front of the server on one machine (a certificate of its own, not one from the internet): signing in with the file, messages, a ringing call and an agent's MCP call work in Chromium, Firefox and WebKitGTK. `--agents` was tried with the same stand-ins, and the server behind both addresses in Chromium with stand-ins for the three agents; no real Funnel has led to it, and no real agent has come in that way. The service and its front doors have not run on a real VM yet.
+- The install was tested in a container with systemd, Tailscale and Caddy stubbed out. A real Caddy with the site file the script writes was run in front of the server on one machine (a certificate of its own, not one from the internet): signing in with a file, messages, a ringing call and an agent's MCP call work in Chromium, Firefox and WebKitGTK. `--agents` was tried with the same stand-ins, and the server behind both addresses in Chromium with stand-ins for the three agents; no real Funnel has led to it, and no real agent has come in that way. The service and its front doors have not run on a real VM yet.

@@ -667,6 +667,8 @@ test('my own question waits for the hour I was told: only then has my agent the 
   await hourComes(goal.id);
   const [call] = await asks();
   assert.deepEqual([call.type, call.delivery, call.message.id, call.message.missing, call.request.id, await duty()], ['message.updated', 'assist', goal.id, ['ava', 'sora'], q.id, [goal.id]]);
+  // Leo has answered: it asks for no talk with him about it.
+  await assert.rejects(f.store.agentRequestTalk(state.agents.find((a) => a.uid === 'mia/dots'), state.conversations.find((c) => c.id === 'chat-trip'), { people: ['leo'], messageId: q.id }), (e) => e.status === 409 && e.message.includes('Still missing: ava, sora'));
   // It says what the app told me it would, and nothing else.
   const words = 'Asking for Mia: @ava @sora, who brings what on Saturday?', other = await write(q, 'Asking for Mia: @ava @sora, still nothing?');
   assert.deepEqual([call.message.remind, other.status, other.error.endsWith(words)], [words, 400, true]);

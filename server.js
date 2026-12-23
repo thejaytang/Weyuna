@@ -7,7 +7,7 @@ import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { Readable, pipeline } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
-import { Store, HttpError, JUST_IN } from './src/store.js';
+import { Store, HttpError, JUST_IN, nobody } from './src/store.js';
 import { meetFriends, seed, speakChinese } from './src/demo.js';
 import { INLINE, MAX_FILE, MAX_PHOTO } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
@@ -498,7 +498,7 @@ export async function createApp(options = {}) {
       dataFile: options.dataFile || join(root, 'data', 'weyuna-state.json'),
       demoReplies: options.demoReplies,
       replyDelay: options.replyDelay,
-      ...(options.friends && { seed: () => seed({ friends: {} }) }),
+      ...(options.friends ? { seed: () => seed({ friends: {} }) } : options.nobody && { seed: nobody }),
     });
   await store.init();
   // Made-up friends on a server of one's own (src/demo.js). Once begun it stays one, with or without the option.
@@ -551,8 +551,15 @@ export async function createApp(options = {}) {
   const links = new Map();
   const madeBy = (token) => {
     const link = links.get(token), user = link?.until > Date.now() && store.state.users.find((u) => u.id === link.uid);
-    if (!user) throw new HttpError(404, 'This link no longer works');
+    if (!user && !(link?.uid === null && !store.state.users.length)) throw new HttpError(404, 'This link no longer works');
     return user;
+  };
+  // The one the server prints as it starts: for whoever comes in first, and later for that person, who may have lost every phone. It
+  // works once, and as somebody for ten minutes only, like every link of that kind. While nobody is there it waits for the first one.
+  const printed = () => {
+    const token = randomBytes(16).toString('base64url'), { users, currentUserId } = store.state, user = users.find((u) => u.id === currentUserId) ?? users[0];
+    links.set(token, { uid: user?.id ?? null, until: user ? Date.now() + 600_000 : Infinity });
+    return { token, name: user?.name };
   };
   // Of every tab there, also one whose cookie another tab has replaced since.
   const endDevice = (device) => { for (const [id, session] of sessions) if (session.device === device) endSession(id); };
@@ -588,7 +595,7 @@ export async function createApp(options = {}) {
     // A phone on the same Wi-Fi is not this computer: it signs in with the address `npm run demo:phone` prints, and nothing else of the demo is open to it.
     ...(demo && options.phoneCode ? [['GET', `/api/phone/${options.phoneCode}`, null, 0, (given) => demoSignIn(given, 'mia', /^zh/i.test(given.request.headers['accept-language'] ?? '') && 'zh-CN')]] : []),
     ['POST', '/api/login', 200, 512, async ({ body, comeIn }) => {
-      const saved = !body.link && store.keyOwner(body.key), uid = body.link ? madeBy(body.link).id : Object.entries(loginKeys).find(([, v]) => v === body.key)?.[0] ?? saved;
+      const saved = !body.link && store.keyOwner(body.key), uid = body.link ? madeBy(body.link)?.id ?? store.comeFirst(body.name) : Object.entries(loginKeys).find(([, v]) => v === body.key)?.[0] ?? saved;
       if (!uid) throw new HttpError(401, 'Invalid local sign-in key');
       links.delete(body.link);
       if (store.state.friends && !store.state.friends.told) await meetFriends(store, body);
@@ -597,7 +604,9 @@ export async function createApp(options = {}) {
     }],
     // Whose link it is, and who is in on this browser until they tap there: `last` says that it is the only one that person is in on.
     ['GET', '/api/devices/link/:token', 200, 0, ({ token, who, known }) => {
-      const { id, name, avatar, color, picture, photo } = madeBy(token), device = known(), uid = who() ?? device?.uid;
+      const user = madeBy(token);
+      if (!user) return { first: true };
+      const { id, name, avatar, color, picture, photo } = user, device = known(), uid = who() ?? device?.uid;
       return { name, avatar, color, picture: photo ? `/api/devices/link/${token}/photo/${photo}` : picture, mine: uid === id,
         ...(uid && uid !== id ? { here: store.state.users.find((u) => u.id === uid).name, last: device?.uid === uid && !store.state.devices.some((d) => d.uid === uid && d !== device) } : {}) };
     }],
@@ -741,6 +750,7 @@ export async function createApp(options = {}) {
 
   server.store = store;
   server.loginKeys = loginKeys;
+  server.printed = printed;
   return server;
 }
 
@@ -766,28 +776,36 @@ if (isMain) {
   const phoneCode = process.argv.includes('--phone') && randomBytes(5).toString('hex'); // short enough to type
   const host = process.env.HOST || (phoneCode ? '0.0.0.0' : '127.0.0.1');
   const friends = process.argv.includes('--friends');
-  const directory = resolve(process.env.WEYUNA_DATA_DIR || join(root, 'data', friends ? 'friends' : ''));
+  const demo = process.argv.includes('--demo'), directory = resolve(process.env.WEYUNA_DATA_DIR || join(root, 'data', demo ? 'demo' : friends ? 'friends' : ''));
   await mkdir(directory, { recursive: true, mode: 0o700 });
   await holdFolder(directory).catch((error) => { console.error(error.message); process.exit(1); });
-  // The sign-in files stay the same from one start to the next, so the copy somebody keeps goes on working.
-  const loginKeys = Object.fromEntries(await Promise.all(['ava', 'mia'].map(async (uid) =>
-    [uid, (await readFile(join(directory, `${uid}-${port}.key`), 'utf8').catch(() => '')).trim() || secret()])));
-  const server = await createApp({ loginKeys, dataFile: join(directory, 'weyuna-state.json'), friends,
-    demo: process.argv.includes('--demo'), phoneCode, demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL, agentUrl: process.env.WEYUNA_AGENT_URL, log: console.log });
+  // Only made-up people have a sign-in file from the start; it stays the same from one start to the next. A folder that has some keeps them.
+  const seeded = demo || friends || !!process.env.WEYUNA_DEMO_AUTO_LOGIN;
+  const loginKeys = Object.fromEntries((await Promise.all(['ava', 'mia'].map(async (uid) =>
+    [uid, (await readFile(join(directory, `${uid}-${port}.key`), 'utf8').catch(() => '')).trim() || (seeded && secret())]))).filter(([, key]) => key));
+  const server = await createApp({ loginKeys, dataFile: join(directory, 'weyuna-state.json'), friends, nobody: !seeded,
+    demo, phoneCode, demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL, agentUrl: process.env.WEYUNA_AGENT_URL, log: console.log });
   server.listen(port, host, async () => {
     for (const [uid, key] of Object.entries(server.loginKeys)) {
       await writeFile(join(directory, `${uid}-${server.address().port}.key`), key, { mode: 0o600 });
     }
-    console.log(`Weyuna is available at ${process.env.WEYUNA_PUBLIC_URL || `http://${phoneCode ? '127.0.0.1' : host}:${port}`}`);
-    const own = server.address().port;
+    const own = server.address().port, everywhere = host === '0.0.0.0'; // that is where it listens, and nowhere to go
+    const network = Object.values(networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal).map((i) => i.address);
+    console.log(`Weyuna is available at ${process.env.WEYUNA_PUBLIC_URL || `http://${everywhere ? '127.0.0.1' : host}:${port}`}`);
     server.agents?.listen(own + 1, host, () => console.log(`Agents come in at ${process.env.WEYUNA_AGENT_URL}. Lead that address to port ${own + 1}, which answers nothing else, and not to port ${own}.`));
-    if (phoneCode) {
-      for (const v of Object.values(networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal)) {
-        console.log(`On a phone on the same Wi-Fi, as Mia: http://${v.address}:${port}/api/phone/${phoneCode}`);
-      }
+    if (demo && phoneCode) {
+      for (const address of network) console.log(`On a phone on the same Wi-Fi, as Mia: http://${address}:${port}/api/phone/${phoneCode}`);
       console.log('Whoever has that address is Mia in this demo until you stop it. Use it only on a network you trust.');
     }
-    if (process.argv.includes('--demo')) console.log('Demo mode: it opens as Mia. Me > Demo can switch people, open the other person in a second window, or reset it.');
-    else console.log(`Choose your local sign-in file in ${directory} (${Object.keys(server.loginKeys).map((uid) => `${uid}-${server.address().port}.key`).join(' or ')}).`);
+    if (demo) console.log('Demo mode: it opens as Mia. Me > Demo can switch people, open the other person in a second window, or reset it.');
+    else if (friends || Object.keys(server.loginKeys).length) console.log(`Choose your local sign-in file in ${directory} (${Object.keys(server.loginKeys).map((uid) => `${uid}-${server.address().port}.key`).join(' or ')}).`);
+    if (seeded) return;
+    const { token, name } = server.printed(), zh = /^zh/i.test(process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || '');
+    // Where it listens to the whole network, by the address a phone can open: the links made in there carry it on.
+    const at = process.env.WEYUNA_PUBLIC_URL ? [process.env.WEYUNA_PUBLIC_URL.replace(/\/$/, '')] : (!everywhere ? [host] : network.length ? network : ['127.0.0.1']).map((address) => `http://${address}:${own}`);
+    console.log(`${name ? (zh ? `换了手机，十分钟内用这个进来（${name}）；过了就重开一次。` : `On a new phone, come in as ${name} by this within ten minutes. Later, start again.`)
+      : zh ? '打开这个链接，第一个进来：' : 'Open this link to come in first:'} ${at.map((address) => `${address}/?device=${token}`).join('  ')}`);
+    console.log(zh ? '别让这台电脑睡着，也别合上盖子。' : 'Keep this computer awake and its lid open.');
+    if (process.platform === 'darwin') console.log(zh ? '在 Mac 上可以这样开，它就不睡：caffeinate -is npm start' : 'On a Mac, start it like this and it stays awake: caffeinate -is npm start');
   });
 }
