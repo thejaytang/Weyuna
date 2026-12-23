@@ -6,6 +6,8 @@ const SHELL = ['/', '/styles.css', '/app.js', '/chat-view.js', '/i18n.js', '/voi
 const isShell = (url) => !url.pathname.startsWith('/api/') && (url.pathname === '/' || /\.(html|js|css|svg|png|webmanifest)$/.test(url.pathname));
 
 self.addEventListener('install', (event) => {
+  // Nothing of the API passes here. What a page sends as it closes, to leave its call, would be lost with the page on the way through.
+  event.addRoutes?.({ condition: { urlPattern: '/api/*' }, source: 'network' });
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
@@ -17,7 +19,7 @@ self.addEventListener('activate', (event) => {
 // Network first, so an online app is always current; the cache answers only when the network does not.
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  // Sent by a page as it closes, to leave its call: passed on by the browser it would be lost with the page, so it is sent from here.
+  // Where a browser has no such routes, that last word is sent from here, which nearly always is in time.
   if (/^\/api\/calls\/[^/]+\/end$/.test(url.pathname)) return void event.respondWith(fetch(event.request));
   if (event.request.method !== 'GET' || url.origin !== location.origin || !isShell(url)) return;
   const key = url.pathname === '/index.html' ? '/' : url.pathname;
