@@ -461,13 +461,14 @@ async function request(path, options = {}) {
   return data;
 }
 
-// The same thing made again while the first is on its way, as by a double click on a slow line, is made once.
+// The same thing made again while the first is on its way, as by a double click on a slow line, is made once. After 5 seconds
+// without an answer (a phone that changed networks may never get one) it is another try.
 let lastAsked;
 function api(path, options = {}) {
   const asked = options.method === 'POST' && !(options.body instanceof Blob) && JSON.stringify([path, options.body]);
   if (!asked) return request(path, options);
-  if (lastAsked?.asked === asked) return lastAsked.answer;
-  const now = lastAsked = { asked, answer: request(path, options).finally(() => { if (lastAsked === now) lastAsked = null; }) };
+  if (lastAsked?.asked === asked && performance.now() - lastAsked.at < 5000) return lastAsked.answer;
+  const now = lastAsked = { asked, at: performance.now(), answer: request(path, options).finally(() => { if (lastAsked === now) lastAsked = null; }) };
   return now.answer;
 }
 
@@ -1682,17 +1683,18 @@ const IN_PASSING = 350; // ms
 const decisionOf = (el) => Object.values(el.dataset).join();
 const decisionsShown = () => new Map([...document.querySelectorAll(DECIDES)].map((el) => [decisionOf(el), el.getBoundingClientRect()]));
 
-// The chat, or a window over it, was drawn anew by itself: `before` is what whoever presses now may still have seen.
+// The chat, the strip above it or a window over it is drawn anew by itself: `before` is what whoever presses now may still have seen.
 function decisionsMoved(before) {
   const now = performance.now();
-  app.moved = { at: now, before: now - app.moved?.at < IN_PASSING ? app.moved.before : before };
+  app.moved = [...(app.moved ?? []).filter((m) => now - m.at < IN_PASSING), { at: now, before }];
 }
 
 // Meant for something else: the button came, or took another one's place, sooner before than anyone sees it, decides and presses.
 function pressedInPassing(button, x, y) {
-  if (!(performance.now() - app.moved?.at < IN_PASSING)) return false;
-  const there = [...app.moved.before].find(([, r]) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)?.[0];
-  return there ? there !== decisionOf(button) : !app.moved.before.has(decisionOf(button));
+  const seen = app.moved?.find((m) => performance.now() - m.at < IN_PASSING)?.before;
+  if (!seen) return false;
+  const there = [...seen].find(([, r]) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)?.[0];
+  return there ? there !== decisionOf(button) : !seen.has(decisionOf(button));
 }
 
 function renderMessages({ scroll = false } = {}) {
@@ -2407,7 +2409,8 @@ function openDialog(markup, again = null) {
   // A dialog opened from a menu goes back to the menu's button on close; the menu item is gone by then.
   if (!elements.dialog.open) app.dialogOpener = elements.menu.contains(document.activeElement) ? app.menuAnchor : document.activeElement;
   const was = elements.dialogContent.querySelector('h2')?.textContent, picked = elements.dialogContent.querySelector('.member-picker')?.scrollTop;
-  const controls = () => [...elements.dialog.querySelectorAll('button, input, select, textarea, a[href]')], at = controls().indexOf(document.activeElement);
+  const controls = () => [...elements.dialog.querySelectorAll('button, input, select, textarea, a[href]')], focused = document.activeElement, at = controls().indexOf(focused);
+  const thing = (el) => Object.entries(el?.dataset ?? {}).filter(([name]) => !name.endsWith('Action')).join(); // what a control acts on
   elements.dialogContent.innerHTML = `<div class="dialog-content">${markup}</div>`;
   const title = elements.dialogContent.querySelector('h2');
   title?.setAttribute('id', 'dialog-title'); // the dialog's name
@@ -2417,7 +2420,9 @@ function openDialog(markup, again = null) {
   else if (phoneLayout() && was === t('Settings') && !same) openLayer('dialog'); // Back returns to Settings
   if (!elements.dialog.contains(document.activeElement)) {
     // New content replaced the focused control. The same dialog has another in its place (Undo after Ask for Mia, the choice just made).
-    if (same) controls()[at]?.focus({ preventScroll: true });
+    // One redrawn by itself keeps to the thing the control was about, or the next Enter would act on another.
+    const next = redrawn(focused, elements.dialogContent) ?? controls()[at];
+    if (same && (!app.following || thing(next) === thing(focused))) next?.focus({ preventScroll: true });
     if (!elements.dialog.contains(document.activeElement)) element('dialog-close').focus();
   }
   // A dialog starts at its top, also when it opens from a scrolled one (the guide from the end of Settings) or was closed while
@@ -3210,6 +3215,7 @@ function renderAgentStrip(c) {
   const ids = c.openAgents || [];
   const me = app.data.currentUserId, requests = c.agentRequests || [];
   const incoming = requests.find((r) => r.status === 'pending' && r.approver === me);
+  decisionsMoved(decisionsShown());
   if (incoming) {
     const [uid, name] = incoming.uid.split('/'), owner = personName(uid), wants = t('{owner} wants their agent {name} to join', { owner, name });
     announceCard(`${incoming.uid} ${incoming.at}`, wants);
