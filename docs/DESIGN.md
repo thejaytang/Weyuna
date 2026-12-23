@@ -47,7 +47,7 @@ Colours, sizes and corners are variables at the top of `public/styles.css`, for 
 | | |
 |---|---|
 | **Row** | anything in a list: a face or sign, a word, what it is set to, an arrow if it opens. New is a red dot with a number on the picture |
-| **Head** | the name in the middle, back on the left, ··· on the right. The letters AI in a rounded square: an agent reads here |
+| **Head** | the name in the middle, back on the left, ··· on the right. Beside the name, the letters AI in a rounded square: an agent reads here |
 | **Tab** at the right edge | leads to what is out of view and waits for me or is new. Takes no height |
 | **Strip** above the messages | only what has to be answered before one reads on: a call without me, an agent that wants to read here |
 | **Box** | one field; AI makes it a dashed one for a goal. The rest is behind +, on a computer open above the field |
