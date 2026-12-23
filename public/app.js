@@ -1915,6 +1915,8 @@ function askToLetIn(c, uid) {
 // What becomes of what I write, before I press Start: who reads it, and whom it goes to ask.
 // What a friend asks me in a chat of two I answer myself: without a word my agent only thinks of a sentence for me.
 const onlyHelps = (about) => Boolean(about) && activeConversation().type === 'direct' && about.senderId === decides(activeConversation());
+// There, and at my own question, what an empty field could start is what a ready choice beside it says better.
+const needsNoStart = (goal) => Boolean(goal && !goal.leaving && (boxAsks() || onlyHelps(messageById(goal.messageId))));
 
 // What goes out in my name, when and to whom, before I tap a time; as I write, what becomes of that. Null where nobody is reminded.
 // shortcut: for the first of the two times; the card says it for the one I took.
@@ -1963,10 +1965,8 @@ async function catchUp(agentUid = assistAgent(activeConversation())) {
 // had begun for it: words, their message and a file. What of it I told my agent is gone with the goal.
 async function startGoal(ready, until = boxAsks() && elements.messageInput.value.trim() && readyEnds()[0]) {
   const c = activeConversation(), { goal } = app, { agentUid, messageId } = goal;
-  if (!ready && !elements.messageInput.value.trim() && onlyHelps(messageById(messageId))) ready = 'Help me reply';
-  const text = ready ? t(ready) : elements.messageInput.value.trim();
-  const asks = boxAsks();
-  if (goal.leaving || (!text && (asks ? !until : !wordless(goal)))) return; // my own question starts with a time
+  const text = ready ? t(ready) : elements.messageInput.value.trim(), asks = boxAsks();
+  if (goal.leaving || (!text && !until && (needsNoStart(goal) || !wordless(goal)))) return;
   if (text.length > 500) return showToast('Say it in 500 characters');
   if (!ownedAgents().some((a) => a.uid === agentUid && c.openAgents?.includes(a.uid))) { // I removed it, or somebody took it out
     closeGoal();
@@ -2059,7 +2059,7 @@ function renderComposerBanner() {
 function syncSendSlot() {
   syncDraft(); // every change to the box passes here
   const { goal } = app, typed = Boolean(elements.messageInput.value.trim()), sends = Boolean(goal || app.editingMessageId || typed || app.attachment);
-  elements.sendButton.hidden = !sends || (!typed && Boolean(boxAsks())); // there the two times are the start
+  elements.sendButton.hidden = !sends || (!typed && needsNoStart(goal));
   elements.sendButton.disabled = !typed && !app.attachment && !wordless(goal) && !goal?.leaving; // disabled under my finger, it would drop the focus
   elements.sendButton.textContent = t(!goal ? 'Send' : messageById(goal.messageId)?.privateTo ? 'Tell it' : 'Start');
   element('plus-button').hidden = sends;
