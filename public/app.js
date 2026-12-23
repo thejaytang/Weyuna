@@ -2088,7 +2088,7 @@ function renderDetails() {
     return fileChip(`href="${escapeHtml(a.url)}" download="${escapeHtml(a.name)}"`, 'file', a.name, `${formatSize(a.size)} · ${line}`);
   };
   const c = conversation, group = c.type === 'group', people = group ? c.memberIds.map(userById).filter(Boolean) : [];
-  const agreed = c.outcomes.filter((o) => ['agreed', 'done'].includes(o.status)).length, live = joinableCall(c.id);
+  const agreed = c.outcomes.filter((o) => ['agreed', 'done'].includes(o.status)).length;
   const cell = (action, label, value = '') => `<button class="cell" type="button" data-details-action="${action}"><span>${t(label)}</span>${value ? `<small>${escapeHtml(value)}</small>` : ''}</button>`;
   const choice = (name, label, on) => `<label class="cell switch-control"><span>${t(label)}</span><input type="checkbox" role="switch" name="${name}" ${on ? 'checked' : ''}><span class="switch"></span></label>`;
   elements.details.hidden = false;
@@ -2100,7 +2100,6 @@ function renderDetails() {
       ${c.description ? `<p>${escapeHtml(c.description)}</p>` : ''}</div>`
     : `<div class="person">${avatarMarkup(view.user)}<div><h2>${escapeHtml(view.title)}</h2>${view.user ? aboutPerson(view.user) : ''}</div></div>`}
     <div class="cells">${cell('search', 'Search this chat')}${cell('agents', 'Agents here', listNames((c.openAgents || []).map(agentName)))}${agreed ? cell('agreed', 'Our plans', agreed) : ''}</div>
-    ${live ? '' : `<div class="cells">${cell('voice', 'Voice call')}${cell('video', 'Video call')}</div>`}
     <div class="cells">${choice('muted', 'Mute', c.muted)}${choice('pinned', 'Pin', c.pinned)}</div>
     ${sharedImages.length ? `<section class="details-section"><h4>${t('Photos')}</h4>
       <div class="shared-media">${sharedImages.slice(0, 8).map((attachment) =>
@@ -4787,11 +4786,10 @@ function bindStaticEvents() {
     if (action === 'invite') openInvite(activeConversation());
     if (action === 'leave') ask(t('Leave this group?'), [t('You will no longer see its messages.')], t('Leave'), `data-leave-group="${escapeHtml(app.activeConversationId)}"`);
     // What happens in the chat itself happens where the page about it stood.
-    if (['search', 'voice', 'video', 'archive'].includes(action)) {
+    if (['search', 'archive'].includes(action)) {
       if (phoneLayout()) closeDetails();
       if (action === 'search') openChatSearch();
-      else if (action === 'archive') archiveActiveConversation();
-      else startCall(action);
+      else archiveActiveConversation();
     }
   });
   elements.details.addEventListener('change', ({ target }) => updateActiveConversation({ [target.name]: target.checked }));
