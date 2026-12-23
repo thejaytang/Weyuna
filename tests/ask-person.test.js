@@ -221,7 +221,7 @@ test('asking for the person keeps that agent away from the asker in that chat, t
     { text: 'Ava asked when you are free.', replyToId: mention.id, private: true }]) {
     assert.equal((await post(dots, 'chat-studio', body)).status, 201, JSON.stringify(body));
   }
-  assert.equal((await dots('/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: 'Ship on Friday', sourceId: 'm-studio-4' })).status, 201);
+  assert.equal((await dots('/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: 'Ship on Friday', sourceId: 'm-studio-4' })).status, 202);
   const direct = await f.say('ava', 'chat-mia', 'dots, and tomorrow?', { mentions: ['mia/dots'] });
   assert.equal((await post(dots, 'chat-mia', { text: 'Tomorrow at ten.', replyToId: direct.id })).status, 201);
 });

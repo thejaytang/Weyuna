@@ -133,18 +133,21 @@ test('at tier reply my agent answers exactly the request handed to it, one quest
   const answer = await f.say('ava', 'Friday at 10 works.', [], 'chat-mia', { replyToId: question.id });
   assert.equal(f.live(answer.id).delivery['mia/dots'], 'mentioned');
   assert.equal((await post(dots, 'chat-mia', { text: 'Thanks, I will put that to you both.', replyToId: answer.id, clientMessageId: 'thanks' })).status, 201);
-  // It proposes the result on the request and nowhere else; Ava and Mia are both asked, and nothing counts until they confirm.
+  // It proposes the result on the request and nowhere else, whomever it names: to Mia first, then Ava, and nothing counts until both confirm.
   const propose = (sourceId, extra = {}) => dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Review moves to Friday at 10.', sourceId, ...extra });
   assert.equal((await propose(other.id)).status, 403);
   const p = await propose(ask.id, { people: ['mia'] }), plan = (await p.json()).outcome;
-  assert.deepEqual([p.status, plan.proposedBy, [...plan.required].sort(), plan.confirmedBy, plan.status], [201, 'mia/dots', ['ava', 'mia'], [], 'proposed']);
+  assert.deepEqual([p.status, plan.proposedBy, [...plan.required].sort(), plan.confirmedBy, plan.status], [202, 'mia/dots', ['ava', 'mia'], [], 'proposed']);
   // The proposal ends the hand-off: the request is with nobody, and dots has no more to say on it.
   assert.deepEqual([f.live(ask.id).handedTo, f.requestFor(ask.id).assist.ended, f.requestFor(ask.id).assist.outcomeId], [undefined, 'proposed', plan.id]);
   assert.equal((await post(dots, 'chat-mia', { text: 'One more thing.', replyToId: ask.id, clientMessageId: 'late' })).status, 403);
-  assert.equal((await propose(ask.id)).status, 403);
-  for (const who of ['ava', 'mia']) {
+  // It can only bring Mia another one in its place, until she has answered.
+  const better = (await (await propose(ask.id, { text: 'Review moves to Friday at 10, in the big room.' })).json()).outcome;
+  assert.deepEqual([better.required, f.requestFor(ask.id).assist.outcomeId, f.store.state.conversations.find((c) => c.id === 'chat-mia').outcomes.map((o) => o.id)], [plan.required, better.id, [better.id]]);
+  for (const who of ['mia', 'ava']) {
     assert.equal(f.store.state.conversations.find((c) => c.id === 'chat-mia').outcomes.at(-1).status, 'proposed');
-    assert.equal((await f[who](`/conversations/chat-mia/outcomes/${plan.id}`, 'PATCH', { action: 'confirm' })).status, 200);
+    assert.equal((await f[who](`/conversations/chat-mia/outcomes/${better.id}`, 'PATCH', { action: 'confirm' })).status, 200);
+    assert.equal((await propose(ask.id)).status, 403);
   }
   assert.equal(f.store.state.conversations.find((c) => c.id === 'chat-mia').outcomes.at(-1).status, 'agreed');
 });
@@ -193,7 +196,7 @@ test('the grant lifts no other limit: three replies to the request at most, and 
   assert.equal(fourth.status, 429);
   assert.match(await error(fourth), /replied to this message three times/);
   // It can still propose, which is how the exchange is meant to end.
-  assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Review moves to Friday.', sourceId: ask.id })).status, 201);
+  assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Review moves to Friday.', sourceId: ask.id })).status, 202);
 
   // Three hand-offs in a chat that are open, or under an hour old and unsettled: a fourth is refused, with or without a talk.
   // The one dots settled with a proposal is not held against Mia.
@@ -261,67 +264,44 @@ test('what the agent says under a hand-off is held when it carries personal deta
   assert.deepEqual([again.status, /Wait for their answer/.test(await error(again))], [409, true]);
 });
 
-test('a proposal with personal details on a request handed to my agent waits for me: the request stays with the agent until I send it, and whoever asked confirms it', async (t) => {
-  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
+test('what my agent proposes on a request handed to it waits for me as long as it takes: its work is done, and whoever asked reads it once I send it', async (t) => {
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots')), path = '/conversations/chat-mia/outcomes';
   const chat = () => f.store.state.conversations.find((c) => c.id === 'chat-mia');
-  const propose = async (sourceId, text = 'Dinner at 12 Baker Street on Friday.') => {
-    const r = await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text, sourceId, people: ['mia'] });
+  const propose = async (sourceId) => {
+    const r = await dots(path, 'POST', { kind: 'plan', text: 'Dinner at 12 Baker Street on Friday.', sourceId, people: ['mia'] });
     return { status: r.status, ...(await r.json()) };
   };
-  const decide = (id, action) => f.mia(`/messages/${id}/held`, 'POST', { action });
   const ask = await f.say('ava', 'Mia, where is dinner on Friday?', ['mia']);
-  // Not handed to it: at tier reply it is refused outright, and nothing is kept for Mia to send.
-  const count = f.store.state.messages.length, refused = await propose(ask.id);
-  assert.deepEqual([refused.status, refused.held, f.store.state.messages.length], [403, undefined, count]);
+  // Not handed to it: at tier reply it is refused outright, and nothing is kept for Mia.
+  const refused = await propose(ask.id);
+  assert.deepEqual([refused.status, refused.held, chat().outcomes ?? []], [403, undefined, []]);
   assert.match(refused.error, /only the result of a request your owner handed to you/);
 
   await f.handOff('mia', ask.id);
-  const first = await propose(ask.id);
-  assert.deepEqual([first.status, first.held, first.outcome, first.message.held.proposes.kind], [202, true, undefined, 'plan']);
-  assert.match(first.notice, /Whoever asked has not seen it, and the request stays with you until your owner sends it/);
-  // Nothing is proposed, so nothing has ended, and Ava reads nothing of it. One such proposal waits at a time.
-  assert.deepEqual([f.live(ask.id).handedTo, f.requestFor(ask.id).assist.ended, chat().outcomes ?? []], ['mia/dots', undefined, []]);
-  assert.ok(!JSON.stringify(await f.view('ava')).includes('Baker'));
-  assert.equal((await propose(ask.id)).status, 409);
-  // Discarded, the request is still with dots, which may propose again.
-  assert.equal((await decide(first.message.id, 'discard')).status, 200);
-  assert.equal(f.live(ask.id).handedTo, 'mia/dots');
-  const second = await propose(ask.id);
-  assert.equal((await decide(second.message.id, 'send')).status, 200);
-  const plan = chat().outcomes.at(-1);
-  assert.deepEqual([plan.text, plan.proposedBy, plan.releasedBy, [...plan.required].sort(), plan.confirmedBy], ['Dinner at 12 Baker Street on Friday.', 'mia/dots', 'mia', ['ava', 'mia'], []]);
-  assert.deepEqual([f.live(ask.id).handedTo, f.requestFor(ask.id).assist.ended, f.requestFor(ask.id).assist.outcomeId], [undefined, 'proposed', plan.id]);
-  assert.equal((await f.mia(`/conversations/chat-mia/outcomes/${plan.id}`, 'PATCH', { action: 'confirm' })).status, 200);
-  assert.equal(chat().outcomes.at(-1).status, 'proposed');
-  assert.equal((await f.ava(`/conversations/chat-mia/outcomes/${plan.id}`, 'PATCH', { action: 'confirm' })).status, 200);
-  assert.equal(chat().outcomes.at(-1).status, 'agreed');
-
-  // Held when the hand-off ran out: Mia's Send it is her word, whatever has become of the hand-off, and Ava is still asked.
-  const next = await f.say('ava', 'Mia, and lunch?', ['mia']);
-  await f.handOff('mia', next.id);
-  const late = await propose(next.id, 'Lunch at 14 Baker Street.');
+  const { status, held, outcome } = await propose(ask.id), request = f.requestFor(ask.id).assist;
+  assert.deepEqual([status, held, outcome.reason, request.ended, request.outcomeId], [202, true, 'a street address', 'proposed', outcome.id]);
+  // Mia sleeps on it: what ran out for a request does not run out for its result.
   await f.store.expireNegotiations(Date.now() + 25 * HOUR);
-  assert.deepEqual([f.live(next.id).handedTo, f.requestFor(next.id).assist.ended], [undefined, 'expired']);
-  assert.equal((await decide(late.message.id, 'send')).status, 200);
-  assert.deepEqual([chat().outcomes.at(-1).text, [...chat().outcomes.at(-1).required].sort()], ['Lunch at 14 Baker Street.', ['ava', 'mia']]);
+  assert.deepEqual([request.ended, chat().outcomes.at(-1).status], ['proposed', 'proposed']);
+  assert.ok(!JSON.stringify(await f.view('ava')).includes('Baker'));
+  assert.equal((await f.mia(`${path}/${outcome.id}`, 'PATCH', { action: 'confirm' })).status, 200);
+  assert.deepEqual([chat().outcomes.at(-1).releasedBy, chat().outcomes.at(-1).status], ['mia', 'proposed']);
+  assert.equal((await f.ava(`${path}/${outcome.id}`, 'PATCH', { action: 'confirm' })).status, 200);
+  assert.equal(chat().outcomes.at(-1).status, 'agreed');
 });
 
 test('what my agent has held when whoever asked sends the request back stays unsent: I can only discard it', async (t) => {
   const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
   const ask = await f.say('ava', 'Mia, where is dinner on Friday?', ['mia']);
   await f.handOff('mia', ask.id);
-  const asked = await (await post(dots, 'chat-mia', { text: 'Is 12 Baker Street fine?', replyToId: ask.id, clientMessageId: 'q' })).json();
-  const proposed = await (await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'Dinner at 12 Baker Street.', sourceId: ask.id })).json();
-  assert.deepEqual([asked.held, proposed.held], [true, true]);
+  const { held, message } = await (await post(dots, 'chat-mia', { text: 'Is 12 Baker Street fine?', replyToId: ask.id, clientMessageId: 'q' })).json();
+  assert.equal(held, true);
   assert.equal((await f.back('ava', ask.id)).status, 200);
-  for (const { message } of [asked, proposed]) {
-    const r = await f.mia(`/messages/${message.id}/held`, 'POST', { action: 'send' });
-    assert.equal(r.status, 409);
-    assert.match(await error(r), /would rather hear from you, so this can only be discarded/);
-    assert.equal((await f.mia(`/messages/${message.id}/held`, 'POST', { action: 'discard' })).status, 200);
-  }
+  const r = await f.mia(`/messages/${message.id}/held`, 'POST', { action: 'send' });
+  assert.equal(r.status, 409);
+  assert.match(await error(r), /would rather hear from you, so this can only be discarded/);
+  assert.equal((await f.mia(`/messages/${message.id}/held`, 'POST', { action: 'discard' })).status, 200);
   assert.ok(!JSON.stringify(await f.view('ava')).includes('Baker'));
-  assert.equal(f.store.state.conversations.find((c) => c.id === 'chat-mia').outcomes?.length ?? 0, 0);
 });
 
 test('whoever asked sends it back to the person: the agent says nothing more on it, the owner is told, and it is not handed off again', async (t) => {
@@ -619,16 +599,18 @@ test('the scripted agent plays it: one question to the person, their answer, the
   assert.equal(f.live(ask.id).handedTo, undefined);
 });
 
-test('the demo plays both sides: Nina, made up and without an agent, answers what dots asks, and only Mia is left to confirm', async (t) => {
+test('the demo plays both sides: Nina, made up and without an agent, answers what dots asks, and says yes once Mia has sent what came of it', async (t) => {
   const store = new Store({ demoReplies: true, replyDelay: 10 }), f = await fixture(t, store);
   store.humanAccounts.delete('nina');
   const chat = () => store.state.conversations.find((c) => c.id === 'chat-studio'), said = (uid) => store.state.messages.filter((m) => m.conversationId === 'chat-studio' && m.senderId === uid);
   const ready = async (what) => { for (let i = 0; i < 100 && !what(); i++) await new Promise((resolve) => setTimeout(resolve, 10)); return what(); };
   const before = said('nina').length;
   await f.handOff('mia', 'm-studio-nina', 'mia/dots', 'chat-studio');
-  const plan = await ready(() => chat().outcomes?.find((o) => o.sourceId === 'm-studio-nina' && o.confirmedBy.includes('nina')));
+  const plan = await ready(() => chat().outcomes?.find((o) => o.sourceId === 'm-studio-nina'));
   assert.equal(plan?.text, `Nina: "Friday morning works" (about "${store.state.messages.find((m) => m.id === 'm-studio-nina').text.slice(0, 79)}…")`);
-  assert.deepEqual([[...plan.required].sort(), plan.confirmedBy, plan.status, said('nina').length - before], [['mia', 'nina'], ['nina'], 'proposed', 1]);
+  assert.deepEqual([[...plan.required].sort(), plan.confirmedBy, plan.heldFor, said('nina').length - before], [['mia', 'nina'], [], 'mia', 1]);
+  await f.mia(`/conversations/chat-studio/outcomes/${plan.id}`, 'PATCH', { action: 'confirm' });
+  assert.ok(await ready(() => plan.status === 'agreed'));
   // Someone who signs in as Nina answers for themselves: nothing is said in their name.
   Object.assign(chat(), { outcomes: [] }); store.state.messages.find((m) => m.id === 'm-studio-nina').handedTo = undefined;
   store.humanAccounts.add('nina');

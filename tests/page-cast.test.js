@@ -95,14 +95,14 @@ test('what dots asks the chat each friend answers once, having read the one befo
       if (!prompt.includes('What they answered:')) return { do: 'ask', text: question, note: '问了，等他们回。' };
       return { do: 'list', text: `周六带什么\n${prompt.includes('桌子我来带吧') ? '阿乐：灯\n米粒：桌子' : '阿乐：桌子、灯'}\n苏苏：蜡烛\n小雅：贴纸` };
     } }, { known: (uid) => KNOWN[uid], tell() {} }));
-    const c = s.conversations.find((v) => v.id === 'chat-stall'), start = c.lastSeq, results = (n) => until('a result', () => c.outcomes?.length === n && c.outcomes.at(-1));
+    const c = s.conversations.find((v) => v.id === 'chat-stall'), start = c.lastSeq, result = (but) => until('a result for Mia first', () => c.outcomes?.find((o) => o.heldFor === 'mia' && o.status === 'proposed' && o.id !== but));
     const said = () => s.messages.filter((m) => m.conversationId === c.id && m.seq > start && !m.privateTo && !m.negotiationId);
     const goal = await as('mia', () => store.giveGoal(c.id, { agentUid: 'mia/dots', text: '周六谁带什么，帮我问齐' }));
     if (typedByAva) {
       await until('the question', () => said().length);
       await as('ava', () => store.sendMessage(c.id, { text: typedByAva }));
     }
-    const first = await results(1), [asked, ...answers] = said();
+    const first = await result(), [asked, ...answers] = said();
     assert.deepEqual([asked.senderId, asked.mentions, asked.text.includes('@leo')], ['mia/dots', ['leo', 'sora', 'ava'], !typedByAva]);
     assert.deepEqual(Object.fromEntries(answers.map((m) => [m.senderId, m.text])), { leo: LINES['阿乐'], sora: LINES['苏苏'], ava: typedByAva ?? LINES['小雅'] });
     assert.deepEqual([answers.length, answers.some((m) => m.replyToId), prompts.length], [3, false, typedByAva ? 4 : 5]); // one for the goal, one for each friend, one for the list
@@ -112,8 +112,10 @@ test('what dots asks the chat each friend answers once, having read the one befo
     assert.deepEqual([first.text, first.sourceId, first.required.toSorted()], ['周六带什么\n阿乐：桌子、灯\n苏苏：蜡烛\n小雅：贴纸', asked.id, ['ava', 'leo', 'mia', 'sora']]);
     // Mia wants it otherwise, and it comes back so.
     await as('mia', () => store.respondOutcome(c.id, first.id, { action: 'decline', text: '桌子我来带吧' }));
-    const second = await results(2);
-    assert.deepEqual([second.text, second.replaces, second.sourceId, said().length], ['周六带什么\n阿乐：灯\n米粒：桌子\n苏苏：蜡烛\n小雅：贴纸', first.id, asked.id, 4]);
+    const second = await result(first.id);
+    assert.deepEqual([second.text, second.sourceId, said().length], ['周六带什么\n阿乐：灯\n米粒：桌子\n苏苏：蜡烛\n小雅：贴纸', asked.id, 4]);
+    await as('mia', () => store.respondOutcome(c.id, second.id, { action: 'confirm' }));
+    await until('everyone\'s yes', () => second.status === 'agreed');
   }
 });
 

@@ -308,13 +308,10 @@ const AGENT_ROUTES = routes([
     agentSend(store, a, body.negotiationId != null ? store.state.conversations.find((c) => c.id === id) : agentConversation(store, a, id), body)],
   ['GET', '/conversations/:id/participants', 200, 0, ({ store, a, id, url }) => participants(store, agentConversation(store, a, id), url.searchParams)],
   ['GET', '/conversations/:id/negotiations/:nid', 200, 0, ({ store, a, id, nid }) => readNegotiation(store, a, id, nid)],
-  // 202: held for the owner's approval. The talk stays open, or no outcome exists, until they send it.
+  // 202: its owner has it first. The talk stays open, or nobody else has the outcome, until they send it.
   ['POST', '/conversations/:id/negotiations/:nid/conclude', (made) => (made.held ? 202 : 200), 4096, ({ store, a, id, nid, body }) => concludeNegotiation(store, a, id, nid, body)],
   ['GET', '/conversations/:id/outcomes', 200, 0, ({ store, a, id }) => ({ outcomes: outcomesFor(store.state, agentConversation(store, a, id), a.uid) })],
-  ['POST', '/conversations/:id/outcomes', (made) => (made.held ? 202 : 201), 4096, async ({ store, a, id, body }) => {
-    const made = await store.proposeOutcome(agentConversation(store, a, id).id, body, a);
-    return made.held ? made : { outcome: made };
-  }],
+  ['POST', '/conversations/:id/outcomes', 202, 4096, ({ store, a, id, body }) => store.proposeOutcome(agentConversation(store, a, id).id, body, a)],
 ]);
 
 async function handleAgent(request, response, url, store) {

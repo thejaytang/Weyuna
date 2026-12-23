@@ -17,9 +17,11 @@ async function demo({ chinese = false, replyDelay = 2 } = {}) {
   const until = async (what, done) => { for (let i = 0; i < 1000; i++) { const v = done(); if (v) return v; await wait(3); } assert.fail(`Waited in vain: ${what}`); };
   const goal = (id, messageId, text, more) => as('mia', () => store.giveGoal(id, { agentUid: 'mia/dots', messageId, text, ...more }));
   const answer = (given) => until('an answer for Mia alone', () => store.state.messages.find((m) => m.replyToId === given.id && m.privateTo === 'mia'));
+  // The result that only Mia has yet.
+  const first = (id, text) => until('a result for Mia first', () => chat(id).outcomes?.find((o) => o.heldFor === 'mia' && o.status === 'proposed' && (!text || o.text === text)));
   // The result that waits for Mia last, everyone else having said yes.
   const waiting = (id, number = 0) => until('a result', () => { const o = chat(id).outcomes?.[number]; return o?.confirmedBy.length === o?.required.length - 1 && o; });
-  return { store, as, chat, said, until, goal, answer, waiting, s: store.state };
+  return { store, as, chat, said, until, goal, answer, first, waiting, s: store.state };
 }
 
 test('Mia finds six chats among friends, with what waits for her, who has read what, and a birthday the one concerned knows nothing of', async () => {
@@ -104,22 +106,40 @@ test('scene 2: dots thinks of a sentence for Mia alone, she sends it as hers, an
   }
 });
 
-test('scene 2 the other way: dots asks Ava itself, with what Mia wrote or without, and what she says yes to is the result', async () => {
+test('scene 2 the other way: dots asks Ava itself, with what Mia wrote or without, and what she says is a result for Mia first; sent, it is agreed', async () => {
   for (const [text, asks, says, result] of [
     ['周四下午三点', '帮米粒问一下：“周四下午三点”，小雅看行吗？', '行呀', '周四下午三点'],
     ['', '帮米粒问一下：小雅什么时候方便？', '周五上午可以', '小雅说“周五上午可以”（关于“想当面给你看 半小时就行 这周哪天有空？”）'],
   ]) {
-    const { said, goal, waiting } = await demo({ chinese: true }), before = said('chat-ava').length;
+    const { store, as, said, until, goal, first } = await demo({ chinese: true }), before = said('chat-ava').length;
     await goal('chat-ava', 'a5', text);
-    const plan = await waiting('chat-ava');
-    assert.deepEqual([said('chat-ava').slice(before), plan.text, plan.confirmedBy], [[['mia/dots', asks], ['ava', says]], result, ['ava']]);
+    const plan = await first('chat-ava');
+    assert.deepEqual([said('chat-ava').slice(before), plan.text, plan.confirmedBy], [[['mia/dots', asks], ['ava', says]], result, []]);
+    await as('mia', () => store.respondOutcome('chat-ava', plan.id, { action: 'confirm' }));
+    await until('Ava to say yes', () => plan.status === 'agreed');
   }
+});
+
+test('wanted otherwise by Mia, dots asks Ava once more in her words; and by Ava, it brings what she wrote, or asks her', async () => {
+  const { store, as, chat, said, goal, first } = await demo({ chinese: true }), respond = (who, o, body) => as(who, () => store.respondOutcome('chat-ava', o.id, body));
+  await goal('chat-ava', 'a5', '周四下午三点');
+  await respond('mia', await first('chat-ava'), { action: 'decline', text: '周四下午四点' });
+  const about = '（关于“想当面给你看 半小时就行 这周哪天有空？”）', second = await first('chat-ava', '周四下午四点');
+  assert.deepEqual([said('chat-ava').at(-2), chat('chat-ava').outcomes.length], [['mia/dots', '帮米粒问一下：“周四下午四点”，小雅看行吗？'], 1]);
+  // Someone who plays Ava says no before the script says yes for her.
+  await respond('mia', second, { action: 'confirm' });
+  await respond('ava', second, { action: 'decline', text: '周六行吗' });
+  const third = await first('chat-ava', `小雅说“周六行吗”${about}`);
+  assert.equal(third.replaces, second.id);
+  await respond('mia', third, { action: 'confirm' });
+  await respond('ava', third, { action: 'decline' });
+  assert.equal((await first('chat-ava', `小雅说“周五上午可以”${about}`)).replaces, third.id);
 });
 
 // What stands in the field as an example, in both languages: whoever types it word for word gets it done.
 const SUGGESTED = Object.keys(zh).filter((k) => k.startsWith('What should it do? Such as: ')).map((k) => [k, zh[k]].map((v) => v.split(/Such as: |比如：/)[1]));
 
-test('a goal as the message box suggests it: everybody is asked and answers once, and what suits them all goes up', async () => {
+test('a goal as the message box suggests it: everybody is asked and answers once, and what suits them all is Mia\'s first, then theirs', async () => {
   const [all, two] = [0, 1].map((n) => SUGGESTED.find(([en]) => en.includes('{name}') === !!n));
   assert.ok(SUGGESTED.length === 2 && all && two);
   for (const [i, L] of [
@@ -128,17 +148,18 @@ test('a goal as the message box suggests it: everybody is asked and answers once
     { all: '帮米粒问一下：大家哪天有空？@leo @sora @ava', each: ['周三晚上或者周五', '周三六点以后 周五也行', '我只有周五上午'], plan: '周五 10:00 碰个面',
       ava: '小雅', leo: '阿乐', one: (name) => `帮米粒问一下：${name}什么时候方便？`, can: '周五上午可以' },
   ].entries()) {
-    const { store, as, chat, said, goal, answer, waiting, s } = await demo({ chinese: i === 1 }), before = said('chat-stall').length;
-    const note = await answer(await goal('chat-stall', undefined, all[i])), plan = await waiting('chat-stall');
+    const { store, as, said, until, goal, answer, first, s } = await demo({ chinese: i === 1 }), before = said('chat-stall').length;
+    const settle = async (id, o) => { await as('mia', () => store.respondOutcome(id, o.id, { action: 'confirm' })); await until('everyone\'s yes', () => o.status === 'agreed'); };
+    const note = await answer(await goal('chat-stall', undefined, all[i])), plan = await first('chat-stall');
     assert.match(note.text, /^(Asked\. Now it is up to them\.|问了，等他们回。)$/);
     assert.deepEqual(said('chat-stall').slice(before), [['mia/dots', L.all], ...['leo', 'sora', 'ava'].map((uid, n) => [uid, L.each[n]])]);
     assert.deepEqual([plan.text, plan.required.toSorted(), plan.proposedBy], [L.plan, ['ava', 'leo', 'mia', 'sora'], 'mia/dots']);
-    assert.equal((await as('mia', () => store.respondOutcome('chat-stall', plan.id, { action: 'confirm' }))).status, 'agreed');
+    await settle('chat-stall', plan);
     // In a chat of two, with the friend's last message along, as the box has it, or without one.
     for (const [id, uid, messageId] of [['chat-ava', 'ava', 'a5'], ['chat-leo', 'leo', 'l6'], ['chat-ava', 'ava'], ['chat-leo', 'leo']]) {
-      const had = said(id).length, results = chat(id).outcomes?.length ?? 0;
+      const had = said(id).length;
       await goal(id, messageId, two[i].replace('{name}', L[uid]));
-      assert.equal((await waiting(id, results)).text, L.plan);
+      await settle(id, await first(id, L.plan));
       assert.deepEqual(said(id).slice(had), [['mia/dots', L.one(L[uid])], [uid, L.can]]);
     }
     assert.ok(!s.messages.some((m) => /follows a script|照着稿子/.test(m.text)));
@@ -186,7 +207,7 @@ test('friends answer whatever Mia writes, one line after the other, in the langu
 });
 
 test('a friend lets dots into a chat when Mia asks, and whoever runs the demo can be Ava', async () => {
-  const { store, as, chat, said, until, goal, waiting } = await demo();
+  const { store, as, chat, said, until, goal, first } = await demo();
   await as('mia', () => store.setAccess('chat-nina', { openAgents: ['mia/dots'] }));
   await until('Nina to let it in', () => chat('chat-nina').openAgents?.includes('mia/dots'));
   // Ava's own words, typed on her side, are the answer dots waits for; the script does not speak over them.
@@ -194,7 +215,7 @@ test('a friend lets dots into a chat when Mia asks, and whoever runs the demo ca
   await until('dots to ask', () => said('chat-ava').at(-1)[0] === 'mia/dots');
   as('ava', () => store.typing('chat-ava'));
   await as('ava', () => store.sendMessage('chat-ava', { text: 'sunday at noon' }));
-  assert.match((await waiting('chat-ava')).text, /^Ava: "sunday at noon"/);
+  assert.match((await first('chat-ava')).text, /^Ava: "sunday at noon"/);
   assert.deepEqual(said('chat-ava').filter(([uid]) => uid === 'ava').at(-1), ['ava', 'sunday at noon']);
 });
 
