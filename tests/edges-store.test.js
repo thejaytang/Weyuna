@@ -485,3 +485,13 @@ test('a file is what its first bytes say, whatever its sender called it', () => 
   assert.deepEqual([type('ffd8ffe0', 'text/plain'), type(text('%PDF-1.7'), 'image/png'), type(text('GIF89a'), ''), type('ffd8ffe0'), type(text('<html>'), 'text/html'), type(text('<svg>'), 'image/svg+xml'), type(text('hello'), 'text/plain')],
     ['image/jpeg', 'application/pdf', 'image/gif', 'image/jpeg', 'application/octet-stream', 'application/octet-stream', 'text/plain']);
 });
+
+test('a new group is unread for whoever was added, and knows when it was made; a direct chat only opened says nothing', async () => {
+  const { store, as } = await world();
+  const group = await as('mia', () => store.createConversation({ type: 'group', title: 'Hiking', memberIds: ['ava', 'leo'] }));
+  const unread = (uid, id) => store.snapshot(uid).conversations.find((c) => c.id === id).unread;
+  assert.deepEqual(['mia', 'ava', 'leo'].map((uid) => unread(uid, group.id)), [0, 1, 1]);
+  assert.ok(Date.parse(store.snapshot('ava').conversations.find((c) => c.id === group.id).createdAt) > Date.now() - 5000);
+  const direct = await as('nina', () => store.createConversation({ type: 'direct', title: 'Leo', memberIds: ['leo'] }));
+  assert.deepEqual([unread('leo', direct.id), direct.createdAt], [0, undefined]);
+});

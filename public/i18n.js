@@ -36,7 +36,7 @@ export const zh = {
   'Forwarded from': '转发自', 'Forwarded from you': '转发自你', 'This message was deleted': '此消息已删除', 'Message actions': '消息操作',
   Reply: '回复', Forward: '转发', 'Add reaction': '添加回应', 'Remove from saved': '取消收藏', 'Save message': '收藏消息', Delete: '删除',
   'React {emoji}': '回应 {emoji}', edited: '已编辑', 
-  'Start the chat': '开始聊天', 'Messages you send will appear here.': '发送的消息会显示在这里。', '{count} match': '{count} 条结果', '{count} matches': '{count} 条结果',
+  'Start the chat': '开始聊天', 'Messages you send will appear here.': '发送的消息会显示在这里。', '{count} match': '{count} 条结果', '{count} matches': '{count} 条结果', '{at} of {count}': '第 {at} 条，共 {count} 条', 'Previous match': '上一条结果', '{name} added you': '{name} 把你加进了群',
   'Replying to {name}': '回复 {name}', 'Editing message': '正在编辑消息', 'Remove attachment': '移除附件', 'Uploading…': '上传中…', 'Sending…': '发送中…', 'Download {name}': '下载 {name}',
   'Close details': '关闭详情',
   Username: '用户名', Members: '成员',
@@ -200,6 +200,7 @@ export const zh = {
   'Open': '打开',
   // Coordination loop: hand-off, held messages, invites, metrics.
   "{owner}'s {name}": '{owner} 的 {name}', 'at {time}': '{time}', 'Reconnecting…': '正在重新连接…',
+  "You joined with {inviter}'s invite link": '你通过 {inviter} 的邀请链接加入了',
   '{name} joined with your invite link': '{name} 通过你的邀请链接加入了', "{name} joined with {inviter}'s invite link": '{name} 通过 {inviter} 的邀请链接加入了',
   '{name} no longer reads this chat': '{name} 不再读这个聊天', '{name} can now read this chat': '{name} 现在能读这个聊天', '{name} wants to join': '{name} 想加入',
   'You blocked {who}. It cannot answer or mention you in any chat.': '你已屏蔽 {who}。它在任何聊天里都不能回复或提到你。',

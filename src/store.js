@@ -2052,8 +2052,11 @@ export class Store {
         archived: false,
         unread: 0,
         subscribers: type === 'channel' ? 1 : undefined,
+        // Its place in the lists until someone writes. Whoever only opens a direct chat has not said anything yet.
+        createdAt: type === 'direct' ? undefined : new Date().toISOString(),
       };
       state.conversations.unshift(conversation);
+      if (type !== 'direct') for (const uid of uniqueMembers) if (uid !== this.viewer) this.bump(conversation, uid);
       return conversation;
     });
   }

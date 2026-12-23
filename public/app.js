@@ -34,6 +34,7 @@ const iconPaths = {
   archive: '<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>',
   x: '<path d="m18 6-12 12M6 6l12 12"/>',
   'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+  'chevron-up': '<path d="m6 15 6-6 6 6"/>',
   reply: '<path d="m9 17-5-5 5-5"/><path d="M20 18a7 7 0 0 0-7-7H4"/>',
   forward: '<path d="m14 5 7 7-7 7v-4C8 15 5 17 3 20c0-8 5-12 11-11Z"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/>',
@@ -566,6 +567,7 @@ async function safely(action, fallbackMessage = 'The action could not be complet
 // A line the chat itself keeps, in the reader's language.
 function systemLine(message) {
   if (message.system.kind !== 'joined') return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} no longer reads this chat', { name: agentLabel(message.system.uid) });
+  if (message.senderId === app.data.currentUserId) return t("You joined with {inviter}'s invite link", { inviter: personName(message.system.by) }); // in the list only
   return message.system.by === app.data.currentUserId ? t('{name} joined with your invite link', { name: personName(message.senderId) })
     : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) });
 }
@@ -618,7 +620,7 @@ function latestIn(c) {
   const result = c.outcomes.reduce((a, o) => (a && movedAt(a) > movedAt(o) ? a : o), null);
   const joins = c.agentRequests?.find((r) => r.status === 'pending' && r.approver === app.data.currentUserId), talk = talkWaitingOnMe(c);
   return { message, result: result && movedAt(result) > (message?.createdAt ?? '') ? result : null, joins, talk,
-    at: [result && movedAt(result), joins?.at ?? (message ? null : c.agentRequests?.at(-1)?.at), talk?.at].reduce(later, message?.createdAt) };
+    at: [result && movedAt(result), joins?.at ?? (message ? null : c.agentRequests?.at(-1)?.at), talk?.at, c.createdAt].reduce(later, message?.createdAt) };
 }
 
 // A search hit shows that message with its sender and time; the chat's own state (unread, pin, mute) stays on its list row.
@@ -645,7 +647,8 @@ function renderConversationRow(conversation, hit) {
   const mine = !decision && !unsent && !latest.result && !message?.system && message?.senderId === app.data.currentUserId;
   const senderPrefix = message?.senderId && !mine && !message.system && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
     ? `${shortByline(message)}: ` : '';
-  const preview = decision || (latest.result ? newsLine(latest.result) : '') || `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
+  const preview = decision || (latest.result ? newsLine(latest.result) : '') || `${senderPrefix}${message ? previewForMessage(message)
+    : conversation.type === 'group' && conversation.createdAt && conversation.ownerUid !== app.data.currentUserId ? t('{name} added you', { name: personName(conversation.ownerUid) }) : t('No messages yet')}`;
   const metaTime = formatListTime(latest.at);
   const live = joinableCall(conversation.id);
   const kindIcon = conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon')
@@ -1662,10 +1665,7 @@ function renderMessages({ scroll = false } = {}) {
   // Agents' turns fold into their talk's card, so a long run of them can leave too little to scroll, and nothing would ask for
   // what came before.
   while (app.drawn.from && scroller.clientHeight && scroller.scrollHeight <= scroller.clientHeight) if (!drawEarlier()) break;
-  const matchCount = all.filter((message) => matchesQuery(message, app.messageSearch.toLocaleLowerCase())).length;
-  elements.messageSearchCount.textContent = app.messageSearch
-    ? t(matchCount === 1 ? '{count} match' : '{count} matches', { count: matchCount })
-    : '';
+  renderMatches();
 
   syncPinned();
   syncComposerHint();
@@ -3820,6 +3820,24 @@ async function endCall(callId = app.call?.id) {
   say(t('Call ended'));
 }
 
+const matchesHere = () => conversationMessages(app.activeConversationId).filter((m) => matchesQuery(m, app.messageSearch.toLocaleLowerCase())).map((m) => m.id);
+
+function renderMatches() {
+  const found = matchesHere(), at = found.indexOf(app.match);
+  elements.messageSearchCount.textContent = !app.messageSearch ? '' : at < 0 ? t(found.length === 1 ? '{count} match' : '{count} matches', { count: found.length })
+    : t('{at} of {count}', { at: found.length - at, count: found.length });
+  element('previous-match').hidden = found.length < 2;
+}
+
+// Brings the latest match into view, then the one `step` before it, and from the first starts over.
+function showMatch(step = 0) {
+  const found = matchesHere(), at = found.indexOf(app.match);
+  if (!found.length) return;
+  app.match = found.at(step && at >= 0 ? (at - step) % found.length : -1);
+  renderMatches();
+  jumpToMessage(app.match);
+}
+
 function openChatSearch() {
   if (phoneLayout() && elements.chatSearchBar.hidden) openLayer('search');
   elements.chatSearchBar.hidden = false;
@@ -3899,6 +3917,7 @@ function bindStaticEvents() {
       const { request: decision, requestUid: uid } = control.dataset;
       await api(`/api/conversations/${encodeURIComponent(activeConversation().id)}/request`, { method: 'PATCH', body: { uid, decision } });
       await refresh();
+      if (decision === 'block') openAgentProfile(uid); // says what a block does, with Undo
     });
   });
   element('mention-button').addEventListener('click', openMentionPicker);
@@ -4005,8 +4024,15 @@ function bindStaticEvents() {
   element('close-message-search').addEventListener('click', closeChatSearch);
   elements.messageSearch.addEventListener('input', () => {
     app.messageSearch = elements.messageSearch.value.trim();
+    app.match = null;
     renderMessages();
+    clearTimeout(app.matchTimer);
+    app.matchTimer = setTimeout(showMatch, 250); // once the word is there, not at each letter
   });
+  elements.messageSearch.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) showMatch(event.shiftKey ? -1 : 1);
+  });
+  element('previous-match').addEventListener('click', () => showMatch(1));
   element('conversation-menu-button').addEventListener('click', (event) =>
     openConversationMenu(event.currentTarget),
   );
@@ -4484,8 +4510,11 @@ function bindStaticEvents() {
         ...(c.type === 'group' ? { people: form.getAll('people') } : {}) };
       const at = whereIAm();
       return void safely(async () => {
-        await api(`/api/conversations/${encodeURIComponent(c.id)}/outcomes`, { method: 'POST', body });
-        if (at === whereIAm()) closeDialog();
+        const { outcome } = await api(`/api/conversations/${encodeURIComponent(c.id)}/outcomes`, { method: 'POST', body });
+        if (at !== whereIAm()) return;
+        await refresh();
+        closeDialog();
+        showCard(outcome.id);
       }, 'Could not propose the outcome');
     }
     if (event.target.id === 'room-agents-form') {
