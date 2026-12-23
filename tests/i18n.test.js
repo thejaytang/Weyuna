@@ -41,9 +41,12 @@ test('what is said when something fails has a Chinese string', () => {
 });
 
 // Owner's decision: the interface says Agent, in both languages. What connects from outside is named (ChatGPT, Claude) or called an app.
-test('the interface has one word for an agent: never assistant or 助手', () => {
+// "AI assistant" stands only where someone meets an agent for the first time, to say what that is.
+const EXPLAINED = ['For my AI assistant {name}',
+  'An agent is your own AI assistant. Once it is connected, it can do things for you in any chat, such as finding a time. Nothing counts until you say yes.'];
+test('the interface has one word for an agent, and assistant or 助手 only explain it', () => {
   const said = Object.entries(zh).filter(([en, cn]) => /assistant/i.test(en) || cn.includes('助手')).map(([en]) => en);
-  assert.deepEqual(said, []);
+  assert.deepEqual(said, EXPLAINED);
   const html = read('public', /\.html$/).join('\n').replace(/<!--[\s\S]*?-->/g, '');
   assert.ok(!/assistant|助手/i.test(html), 'a page still says assistant');
 });
