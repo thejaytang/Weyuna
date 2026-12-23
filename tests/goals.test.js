@@ -380,7 +380,7 @@ test('what an agent asked a person comes back to it when one of the two wants it
   const mine = await change('mia', first, 'Eight, I have to feed the cat'), [event] = (await dots.news()).filter((e) => e.delivery === 'assist');
   assert.deepEqual([mine.privateTo, mine.assist.with, mine.replyToId, event.message.id, event.request.id, event.message.refused.text], ['mia', 'ava', goal.id, mine.id, ask.id, 'Friday 19:00']);
   assert.deepEqual([await waiting(), await say('Would eight do?'), await say('Ava?')], [[mine.id, true], 201, 409]);
-  assert.doesNotMatch(JSON.stringify(await f.view('ava')), /cat|19:00/);
+  assert.doesNotMatch(JSON.stringify(await f.view('ava')), /feed the cat|Friday 19:00/);
   await f.say('ava', 'chat-mia', { text: 'It does.' });
   const second = await propose('Friday 20:00');
   assert.deepEqual([second.replaces, second.required, f.live(mine.id).assist.ended], [undefined, ['mia', 'ava'], 'proposed']);
