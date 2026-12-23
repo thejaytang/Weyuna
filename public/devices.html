@@ -7,7 +7,7 @@
     <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
     <style>
       /* A presentation page: the live app in a phone frame and a desktop window, signed in as the same person. */
-      :root { color-scheme: light; --bg: #f7f6f3; --text: #1d1b18; --soft: #6f6a62; --line: #ddd9d1; font-family: "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif; }
+      :root { color-scheme: light; --bg: #f6f6f8; --text: #16171b; --soft: #595b65; --line: #dcdce3; font-family: "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif; }
       * { box-sizing: border-box; }
       body { margin: 0; min-height: 100vh; overflow: hidden; color: var(--text); background: var(--bg); }
       header { display: flex; align-items: center; gap: 14px; padding: 18px 28px 0; }
@@ -17,19 +17,19 @@
       header a { margin-left: auto; color: #3d4fd6; font-size: 14px; font-weight: 600; text-decoration: none; }
       .stage { position: fixed; top: 86px; left: 50%; display: flex; align-items: flex-end; gap: 56px; transform-origin: top center; }
       figure { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 0; }
-      .switch { display: flex; padding: 3px; border-radius: 999px; background: #ebe8e2; }
+      .switch { display: flex; padding: 3px; border-radius: 999px; background: #e6e6ec; }
       .switch button { padding: 6px 16px; color: var(--soft); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; border: 0; border-radius: 999px; background: none; }
       .switch button[aria-pressed="true"] { color: var(--text); background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 10%); }
       iframe { display: block; border: 0; background: var(--bg); }
 
-      .phone { position: relative; width: 414px; padding: 12px; border-radius: 58px; background: #1d1b18; box-shadow: 0 30px 70px rgb(0 0 0 / 22%); }
+      .phone { position: relative; width: 414px; padding: 12px; border-radius: 58px; background: #16171b; box-shadow: 0 30px 70px rgb(0 0 0 / 22%); }
       .phone .screen { overflow: hidden; border-radius: 46px; background: var(--bg); }
       .phone .bar { display: flex; height: 47px; align-items: center; justify-content: space-between; padding: 4px 30px 0 34px; font-size: 15px; font-weight: 650; }
-      .phone .bar i { width: 66px; height: 18px; border-radius: 10px; background: #1d1b18; }
+      .phone .bar i { width: 66px; height: 18px; border-radius: 10px; background: #16171b; }
       .phone .bar span:last-child { letter-spacing: 2px; font-size: 12px; }
       .phone iframe { width: 390px; height: 763px; }
       .phone .home { display: grid; height: 34px; place-items: center; }
-      .phone .home::after { width: 134px; height: 5px; border-radius: 3px; background: #1d1b18; content: ""; }
+      .phone .home::after { width: 134px; height: 5px; border-radius: 3px; background: #16171b; content: ""; }
       .phone[data-os="android"] { border-radius: 40px; }
       .phone[data-os="android"] .screen { border-radius: 28px; }
       .phone[data-os="android"] .bar { padding: 0 22px; font-size: 14px; font-weight: 500; }
@@ -37,7 +37,7 @@
       .phone[data-os="android"] .home::after { width: 108px; height: 4px; }
 
       .window { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 30px 70px rgb(0 0 0 / 18%); }
-      .window .titlebar { display: flex; height: 38px; align-items: center; gap: 8px; padding: 0 14px; font-size: 13px; color: var(--soft); background: #efede8; border-bottom: 1px solid var(--line); }
+      .window .titlebar { display: flex; height: 38px; align-items: center; gap: 8px; padding: 0 14px; font-size: 13px; color: var(--soft); background: #eeeef2; border-bottom: 1px solid var(--line); }
       .window .titlebar img { width: 16px; height: 16px; }
       .window .lights { display: flex; gap: 8px; }
       .window .lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }

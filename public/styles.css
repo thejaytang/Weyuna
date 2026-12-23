@@ -107,10 +107,8 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 :is(.primary-button, .soft-button, .secondary-button, .danger-button):active { transform: scale(.97); }
 :is(.primary-button, .soft-button, .secondary-button).small { min-height: 34px; padding: 0 14px; font-size: 14px; }
 .primary-button { color: var(--on-accent); background: var(--accent); }
-.primary-button:hover { background: var(--accent-strong); }
 .soft-button { color: var(--accent-strong); background: var(--accent-soft); }
 .secondary-button { color: var(--text); background: var(--fill); }
-.secondary-button:hover { background: var(--fill-strong); }
 .danger-button { color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, var(--surface-raised)); }
 .text-button { padding: 4px 6px; color: var(--accent); background: none; font-weight: 500; }
 .text-button.danger { color: var(--danger); }
@@ -127,7 +125,6 @@ button:disabled { cursor: not-allowed; opacity: .55; }
   position: relative; display: inline-grid; flex: none; place-items: center; width: 36px; height: 36px; padding: 0; color: var(--text-soft); border: 0; border-radius: 50%; background: none;
   transition: color var(--quick), background var(--quick);
 }
-.icon-button:hover { color: var(--text); background: var(--fill); }
 .icon-button.small { width: 30px; height: 30px; }
 .icon-button svg { width: 20px; height: 20px; }
 .icon-button.small svg { width: 18px; height: 18px; }
@@ -191,7 +188,6 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
   position: relative; display: grid; align-content: center; justify-items: center; gap: 4px; width: 60px; height: 54px; padding: 0; color: var(--text-faint); border: 0; border-radius: var(--radius-m); background: none;
   transition: color var(--quick), background var(--quick);
 }
-.rail-button:hover { color: var(--text); }
 .rail-button.is-active { color: var(--text); background: var(--fill-strong); }
 .rail-button svg { width: 22px; height: 22px; }
 .rail-button small { font-size: 11px; font-weight: 500; line-height: 1.1; }
@@ -221,7 +217,6 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 66px; padding: 8px 10px; text-align: left; border: 0; border-radius: var(--radius-m); background: none;
   transition: background var(--quick);
 }
-:is(.conversation-row, .contact-card, .member-option, .shelf-item):hover { background: var(--fill); }
 :is(.conversation-row.is-active, .contact-card[aria-pressed="true"]) { background: var(--fill-strong); }
 .conversation-copy { display: grid; gap: 3px; min-width: 0; }
 .conversation-topline, .conversation-previewline { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -242,7 +237,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .mention-badge { padding: 0; }
 .list-section-label, .directory-scroll h2, .settings-section h3, .profile-agents h3, .dialog-content h3, .details-section h4 { color: var(--text-soft); font-size: var(--type-note); font-weight: 600; letter-spacing: 0; }
 .list-section-label { padding: 16px 10px 4px; }
-.conversation-empty { display: grid; justify-items: center; gap: 8px; padding: 64px 24px; color: var(--text-soft); text-align: center; }
+.conversation-empty { display: grid; align-content: center; justify-items: center; gap: 8px; padding: 64px 24px; color: var(--text-soft); text-align: center; }
 .conversation-empty svg { width: 32px; height: 32px; margin-bottom: 4px; color: var(--text-faint); }
 .conversation-empty strong { color: var(--text); }
 .conversation-empty span { font-size: 14px; }
@@ -312,6 +307,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .agent-strip [data-request="block"] { margin-right: auto; padding: 0; color: var(--text-soft); }
 
 .chat-search-bar { display: flex; flex: none; align-items: center; gap: 8px; height: 52px; padding: 6px 12px 6px 20px; border-bottom: 1px solid var(--line); }
+.chat-search-bar input:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--field-edge); }
 .chat-search-bar input { flex: 1; min-width: 0; height: 36px; padding: 0 14px; font-size: 14px; border: 0; border-radius: 999px; background: var(--fill); }
 .chat-search-bar input::-webkit-search-cancel-button { display: none; } /* Close already clears the search: the browser's own would be a second ✕ beside it */
 .chat-search-bar > span { color: var(--text-faint); font-size: var(--type-note); }
@@ -334,6 +330,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 
 .message-scroller { position: relative; flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth; }
 .message-flow { --beside: 38px; width: min(100%, var(--column)); min-height: 100%; margin: 0 auto; padding: 20px 24px 16px; }
+.message-flow:has(.outcome) { padding-top: 60px; } /* room for the pill that leads to an agreement out of view */
 [data-chat-type="direct"] .message-flow { --beside: 0px; } /* its one other person has their face at the top */
 .date-separator { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 20px 0 16px; color: var(--text-faint); font-size: var(--type-small); }
 .date-separator:first-child { margin-top: 0; }
@@ -351,8 +348,8 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .message-author strong { font-weight: 500; }
 .message-row:not(.from-agent) .message-author:not(.sr-only) { padding-left: 12px; }
 .message-author :is(small, .agent-tag) { font-size: var(--type-small); }
-.author-link { margin: -3px 0; padding: 3px 0; border: 0; background: none; color: inherit; font: inherit; }
-.author-link:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 2px; }
+.author-link { margin: -3px 0; padding: 3px 0; border: 0; background: none; color: inherit; font: inherit; text-underline-offset: 2px; }
+.author-link:focus-visible { text-decoration: underline; }
 
 .message-bubble { position: relative; display: flow-root; max-width: 100%; padding: 8px 12px; color: var(--text); text-wrap: pretty; border-radius: var(--radius-l); background: var(--fill); }
 .is-outgoing .message-bubble { color: var(--message-out-text); background: var(--message-out); }
@@ -396,6 +393,7 @@ button.read-ticks { cursor: pointer; }
 
 .message-attachment { display: block; overflow: hidden; border-radius: 10px; }
 .message-attachment:has(> :is(img, video)) { width: min(300px, 64vw); margin: -4px -8px 6px; border-radius: 14px; } /* nearly to the bubble's edge; words and time stand under it as in any message */
+.reply-quote + .message-attachment { margin-top: 2px; }
 .message-attachment :is(img, video) { display: block; width: 100%; max-height: 320px; object-fit: cover; }
 .message-bubble:has(> .message-attachment > :is(img, video)) { width: min-content; }
 .file-attachment { display: flex; align-items: center; gap: 10px; min-width: 200px; margin: 2px 0; padding: 0; color: inherit; text-align: left; text-decoration: none; border: 0; background: none; }
@@ -424,12 +422,8 @@ button.read-ticks { cursor: pointer; }
 }
 .is-outgoing:not(.from-agent) .message-tools { right: 0; left: auto; }
 .message-tool { display: grid; place-items: center; width: 32px; height: 30px; padding: 0; color: var(--text-soft); border: 0; border-radius: 999px; background: none; }
-.message-tool:hover { color: var(--text); background: var(--fill); }
 .message-tool svg { width: 17px; height: 17px; }
 :is(.message-row.is-touched .message-tools, .message-tools:focus-within) { opacity: 1; transform: none; pointer-events: auto; }
-@media (hover: hover) { /* a touch screen keeps :hover after a tap, so there they show on .is-touched */
-  .message-row:hover .message-tools { opacity: 1; transform: none; pointer-events: auto; }
-}
 @media (hover: hover) and (max-width: 1080px) { /* above their message, where they must not cover the buttons of an earlier one */
   :is(.message-row:has(.handoff), .negotiation, .outcome) + .message-row { margin-top: 40px; }
 }
@@ -528,16 +522,13 @@ button.read-ticks { cursor: pointer; }
 .composer { display: flex; align-items: flex-end; gap: 2px; min-height: 46px; padding: 4px; border-radius: 23px; background: var(--fill); }
 .composer textarea { flex: 1; min-width: 0; min-height: 38px; max-height: 160px; padding: 8px 6px; line-height: 1.45; resize: none; border: 0; outline: 0; background: none; }
 .composer-button, .send-button { display: grid; flex: none; place-items: center; width: 38px; height: 38px; padding: 0; color: var(--text-soft); font-size: 18px; border: 0; border-radius: 50%; background: none; transition: background var(--quick); }
-.composer-button:hover { color: var(--text); background: var(--fill-strong); }
 :is(.composer-button, .send-button) svg { width: 21px; height: 21px; }
-.send-button, .send-button:hover { color: var(--on-accent); background: var(--accent); }
-.send-button:hover { background: var(--accent-strong); }
+.send-button { color: var(--on-accent); background: var(--accent); }
 .send-button svg { stroke-width: 2.2; }
 .emoji-anchor { position: relative; }
 .emoji-tray { position: absolute; right: -44px; bottom: 48px; display: grid; grid-template-columns: repeat(5, 36px); }
 .reaction-picker-menu { display: grid; grid-template-columns: repeat(6, 1fr); }
 :is(.emoji-tray, .reaction-picker-menu) button { display: grid; place-items: center; height: 38px; padding: 0; font-size: 20px; border: 0; border-radius: 50%; background: none; }
-:is(.emoji-tray, .reaction-picker-menu) button:hover { background: var(--fill); }
 :is(.emoji-tray, .mention-picker, .menu-popover) { padding: 6px; border-radius: 16px; background: var(--surface-raised); box-shadow: var(--shadow-float); }
 .mention-picker { position: absolute; bottom: calc(100% + 4px); left: 12px; display: flex; flex-direction: column; width: min(340px, calc(100% - 24px)); max-height: 45dvh; }
 #mention-hint { padding: 6px 10px; color: var(--text-soft); font-size: var(--type-note); }
@@ -545,7 +536,7 @@ button.read-ticks { cursor: pointer; }
 #mention-list button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 6px 10px; text-align: left; border: 0; border-radius: 10px; background: none; overflow-wrap: anywhere; }
 #mention-list strong { font-weight: 500; }
 #mention-list small { color: var(--text-soft); font-size: var(--type-note); }
-#mention-list button:is([aria-selected="true"], :hover) { background: var(--fill); }
+#mention-list button[aria-selected="true"] { background: var(--fill); }
 .reply-banner, .attachment-preview { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 4px; padding: 0 4px 0 12px; }
 .reply-accent { flex: none; align-self: stretch; width: 2px; margin: 4px 0; border-radius: 2px; background: var(--field-edge); }
 :is(.reply-banner-copy, .attachment-preview-copy) { display: grid; flex: 1; min-width: 0; font-size: var(--type-note); }
@@ -595,7 +586,6 @@ button.read-ticks { cursor: pointer; }
 .menu-popover { position: fixed; z-index: 60; min-width: 200px; animation: grow var(--quick); transform-origin: top; }
 @keyframes grow { from { opacity: 0; transform: scale(.97); } }
 .menu-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px; text-align: left; border: 0; border-radius: 10px; background: none; }
-.menu-item:hover { background: var(--fill); }
 .menu-item.danger { color: var(--danger); }
 .menu-item svg { flex: none; width: 18px; height: 18px; color: var(--text-soft); }
 .menu-item.danger svg { color: inherit; }
@@ -701,19 +691,18 @@ button.read-ticks { cursor: pointer; }
 }
 .call-screen::before { flex: 1; content: ''; }
 .call-minimize { position: absolute; z-index: 3; top: max(16px, env(safe-area-inset-top)); left: 16px; width: 44px; height: 44px; color: #ffffff; }
-.call-minimize:hover, .call-control:hover { color: #ffffff; background: rgb(255 255 255 / 20%); }
 .call-avatar { --size: 120px; z-index: 1; margin-bottom: 20px; }
 .call-copy { z-index: 1; flex: 1.6; text-align: center; }
 .call-copy h2 { font-size: 26px; }
 .call-people, .call-timer { margin: 4px 0; color: rgb(255 255 255 / 72%); font-variant-numeric: tabular-nums; }
 .call-controls, .voice-controls { z-index: 3; display: flex; gap: 20px; margin-top: 20px; }
 .call-control { position: relative; display: grid; flex: none; place-items: center; width: 60px; height: 60px; padding: 0; color: #ffffff; border: 0; border-radius: 50%; background: rgb(255 255 255 / 14%); }
-.call-control.is-active, .call-control.is-active:hover { color: #16171b; background: #ffffff; }
+.call-control.is-active { color: #16171b; background: #ffffff; }
 .call-control svg { width: 22px; height: 22px; }
 .call-control:disabled { opacity: .4; }
-:is(.end-call, .voice-end), :is(.end-call, .voice-end):hover { background: #d13f37; }
+.end-call, .voice-end { background: #d13f37; }
 .end-call { transform: rotate(135deg); }
-.accept-call, .accept-call:hover { background: #1f7a4d; }
+.accept-call { background: #1f7a4d; }
 /* A microphone or camera that is switched off is struck through, so its state is not told by the button's shade alone. */
 :is(#toggle-microphone, #toggle-camera, [data-voice="mic"]):not(.is-active)::after { position: absolute; top: 50%; left: 50%; width: 32px; height: 2px; content: ''; border-radius: 1px; background: currentColor; transform: translate(-50%, -50%) rotate(45deg); }
 .simulation-note { z-index: 3; max-width: 520px; margin: 16px 0 0; color: rgb(255 255 255 / 60%); font-size: var(--type-small); text-align: center; }
@@ -904,6 +893,19 @@ button.read-ticks { cursor: pointer; }
 }
 /* A phone, held either way, has no room for a second window beside the first, nor for the page that shows every device. */
 @media (max-width: 430px), (max-height: 430px) { .setting-row a[target], a[href="/devices.html"] { display: none; } }
+
+/* ---- With a mouse. A touch screen keeps :hover after a tap, so there nothing of this shows, and the tools of a message come with .is-touched ---- */
+
+@media (hover: hover) {
+  :is(.icon-button, .message-tool, .composer-button, .rail-button):hover { color: var(--text); }
+  #mention-list button:hover, :is(.icon-button, .message-tool, .menu-item, .emoji-tray button, .reaction-picker-menu button):hover { background: var(--fill); }
+  :is(.conversation-row, .contact-card, .member-option, .shelf-item):where(:hover) { background: var(--fill); }
+  :is(.secondary-button, .composer-button):hover { background: var(--fill-strong); }
+  :is(.primary-button, .send-button):hover { background: var(--accent-strong); }
+  :is(.call-minimize, .call-control:not(.is-active, .end-call, .voice-end, .accept-call)):hover { color: #ffffff; background: rgb(255 255 255 / 20%); }
+  .author-link:hover { text-decoration: underline; }
+  .message-row:hover .message-tools { opacity: 1; transform: none; pointer-events: auto; }
+}
 
 /* ---- Touch: 44px to aim at (WCAG 2.5.5). What looks smaller has an invisible band around it, where nothing else is that close ---- */
 
