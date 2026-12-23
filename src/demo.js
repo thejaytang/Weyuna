@@ -32,7 +32,8 @@ const CHATS = [
   { id: 'chat-nina', type: 'direct', title: 'Nina', memberIds: ['mia', 'nina'], preferences: { nina: { ...UNMARKED, unread: 1 } } },
   { id: 'chat-leo', type: 'direct', title: 'Leo', memberIds: ['mia', 'leo'], openAgents: ['mia/dots', 'leo/muse'], unread: 2, reads: { mia: 3, leo: 6 } },
   { id: 'chat-birthday', type: 'group', title: both("Nina's birthday (shh)", '娜娜生日（嘘）'), memberIds: ['mia', 'noah', 'leo', 'sora', 'ava'], color: '#e1a74b' },
-  { id: 'chat-ski', type: 'group', title: both('Ski weekend', '周末滑雪'), memberIds: ['ava', 'leo', 'sora', 'mia'], color: '#7665d8', muted: true },
+  { id: 'chat-ski', type: 'group', title: both('Ski weekend', '周末滑雪'), memberIds: ['ava', 'leo', 'sora', 'mia'], color: '#7665d8', muted: true,
+    preferences: { ava: { ...UNMARKED, unread: 3 } } }, // so that the agent she connects has something to do for her at once
 ];
 
 // Chat, ID, who wrote it, how many minutes ago (`night`: since the last 23:41 at which Mia slept), the text, and what else the
@@ -141,14 +142,16 @@ const STALL = { goal: both('Tuesday evening or Wednesday after five', '周二晚
 // The second: Mia answers a5 herself, with the sentence dots thought of. Ava takes one of its two times, and anything else as it comes.
 const STICKERS = { times: /周[四五]|[三十]点|1[05][:：]00|thursday|friday|\bthree\b|\bten\b/i, says: both("Friday at ten. I'll bring them over", '周五十点吧 我带过去') };
 
-// What dots tells Mia alone about these messages; to catch up, for as long as they are the last. The times in a draft it knows from here:
+// What an agent tells its person alone about these messages; to catch up, for as long as they are the last. The times in a draft it knows from here:
 const CALENDAR = both('The times are from your calendar.', '时间是从你日历上看的。');
 const TOLD = {
   catchup: {
     s8: both('You have the stall: number 12, by the entrance. Sora has made 30 candles, Ava is on the stickers. Leo wants to try it out before Saturday and waits for your day.',
       '摊位批下来了，12 号，靠门口。苏苏做了 30 个蜡烛，小雅在画贴纸。阿乐想在周六前试摆一次，在等你说哪天。'),
     l6: both('Last night Leo asked about the price list, and got an answer for you: only the candles are missing. Leo goes on with the rest. Nothing is waiting for you.',
-      '昨晚阿乐问价目表，已经替你答了：只差蜡烛的价钱。阿乐先排别的，没有事在等你。') },
+      '昨晚阿乐问价目表，已经替你答了：只差蜡烛的价钱。阿乐先排别的，没有事在等你。'),
+    k6: both('The cabin is booked, and it has a fireplace. Mia brings a thermos, Sora only an appetite. Nothing is waiting for you.',
+      '木屋订好了，有壁炉。米粒带保温杯，苏苏只带嘴。没有事在等你。') },
   draft: { a5: both('yes! thursday at three or friday at ten, which is better for you', '好呀 周四下午三点或者周五上午十点 你哪个方便'),
     s8: both('Wednesday evening works. where?', '周三晚上可以 在哪摆？') },
   explain: { s7: both('Sora is joking: whatever is left over, Leo has to buy.', '苏苏在开玩笑：蜡烛卖剩下的，都归阿乐买。') },
@@ -246,8 +249,9 @@ export function simulate(store) {
   const turn = (c, n) => {
     const s = store.state;
     if (n.status !== 'open' || ownersOf(s, n.parties).some(off)) return null;
-    const said = s.messages.filter((m) => m.negotiationId === n.id && !m.deleted && (m.held || !m.privateTo)), spoke = (uid) => said.some((m) => m.senderId === uid);
-    if (said.some((m) => m.held)) return null;
+    const all = s.messages.filter((m) => m.negotiationId === n.id && !m.deleted && (m.held || !m.privateTo));
+    if (all.some((m) => m.held)) return null;
+    const said = all.slice(all.length - n.turns), spoke = (uid) => said.some((m) => m.senderId === uid); // since it opened, or opened again
     const script = scriptOf(s, c, n), last = n.parties.every(spoke) && scripted(script.ends);
     if (last) return { a: last, conclude: { kind: 'plan', summary: script.result(said) } };
     const a = scripted(turnIn(s, n));
@@ -265,7 +269,7 @@ export function simulate(store) {
       if (turn(c, n)) later(2, () => {
         const next = turn(c, n);
         if (next) return next.conclude ? concludeNegotiation(store, next.a, c.id, n.id, next.conclude)
-          : agentSend(store, next.a, c, { negotiationId: n.id, text: next.text, clientMessageId: `demo:${n.id}:${n.turns}` });
+          : agentSend(store, next.a, c, { negotiationId: n.id, text: next.text, clientMessageId: `demo:${n.id}:${n.deadline}:${n.turns}` }); // the deadline is another one once the talk opened again
       }, n.id);
     }
   };
@@ -324,7 +328,7 @@ function matter(s, c, goal) {
 function scriptOf(s, c, n) {
   const topic = s.messages.find((m) => m.id === n.topicId), scene = n.topicId === 's8', again = scene && results(c, 's8').length;
   const starter = n.parties.find((uid) => ownerOf(s, uid) === n.startedBy), ends = scene ? topic.senderId : starter;
-  const words = s.messages.find((m) => m.assist?.negotiationId === n.id && m.privateTo === n.startedBy)?.text, own = words && !(scene && isText(words, STALL.goal));
+  const words = s.messages.findLast((m) => m.assist?.negotiationId === n.id && m.privateTo === n.startedBy)?.text, own = words && !(scene && isText(words, STALL.goal));
   const about = topic ? wordsOf(s, topic) : n.subject ?? '', L = voice(s, n.startedBy, about);
   return {
     ends,

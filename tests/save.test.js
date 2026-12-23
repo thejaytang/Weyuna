@@ -125,6 +125,24 @@ test('an agent whose inbox could not be saved gets the same news again, not a ga
   assert.deepEqual(waiting.map((e) => e.message?.content.text), ['Dots, when is Mia free?']);
 });
 
+test('what changes while a save is being written goes out with the next one, and is answered only once it is on disk', async (t) => {
+  let turn = 0, counting = true;
+  const told = [], count = () => { turn++; if (counting) setImmediate(count); };
+  t.after(() => { counting = false; });
+  const disk = await folder(t), store = new Store({ dataFile: disk.dataFile, demoReplies: false });
+  await store.init();
+  const copies = t.mock.method(JSON, 'stringify'), onDisk = async (text) => (await readFile(disk.dataFile, 'utf8')).includes(`"${text}"`);
+  const say = (text) => store.requestUser.run('mia', () => store.sendMessage('chat-mia', { text })).then(() => onDisk(text));
+  store.subscribe(() => told.push(turn));
+  count();
+  const first = say('one'), rest = new Promise((done) => setImmediate(() => done(Promise.all(Array.from({ length: 100 }, (_, i) => say(`at once ${i}`))))));
+  assert.deepEqual([await first, (await rest).every(Boolean)], [true, true]);
+  assert.deepEqual([told.length, new Set(told).size], [101, 101], 'each is told in a turn of its own: nobody else waits for all of them');
+  // Each copy is the whole state in memory: a hundred waiting for their turn could end the server.
+  const made = copies.mock.calls.filter((call) => call.arguments[0] === store.state).length;
+  assert.ok(made <= 4, `${made} copies of the state for 101 messages`);
+});
+
 // Enough text that one save is several megabytes and takes many writes.
 const fill = (store) => store.state.messages.push({ ...store.state.messages[0], id: 'm-filler', text: 'x'.repeat(8_000_000) });
 

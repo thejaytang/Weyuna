@@ -101,6 +101,11 @@ export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[character]);
 }
 
+// A name after @ stays on one line, unless it is too long for that.
+const mentionMarkup = (name) => `<bdi class="mention${name.length > 10 ? ' is-long' : ''}">@${escapeHtml(name)}</bdi>`;
+// A title is often a message with names in it.
+export const titleMarkup = (text) => text.split(/@([^\s，。、；：！？,.;:!?]+)/u).map((part, i) => (i % 2 ? mentionMarkup(part) : escapeHtml(part))).join('');
+
 // A message's text as HTML: the text itself, mentions, and web addresses as links. Nothing else is ever made from it (no
 // image, preview or embed), so drawing a message asks no other server for anything. A link shows the address as it was
 // written, opens in a new tab and tells the site neither where it was clicked nor which window opened it.
@@ -116,7 +121,7 @@ export function richText(text, mentions = [], byAgent = false, nameOf = (uid) =>
     output += escapeHtml(value.slice(cursor, match.index));
     const candidate = match[0];
     if (candidate.startsWith('@')) {
-      output += mentions.includes(candidate.slice(1)) ? `<bdi class="mention">@${escapeHtml(nameOf(candidate.slice(1)))}</bdi>` : escapeHtml(candidate);
+      output += mentions.includes(candidate.slice(1)) ? mentionMarkup(nameOf(candidate.slice(1))) : escapeHtml(candidate);
     } else {
       let url = null;
       try { url = new URL(candidate); } catch { /* not an address: shown as the text it is */ }

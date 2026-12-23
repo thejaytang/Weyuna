@@ -18,7 +18,7 @@ test("a person's own photo: a small JPEG, set by them alone, seen by whoever sha
   const server = await createApp({ store: new Store({ demoReplies: false, dataFile }), loginKeys: keys }), { store } = server;
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  t.after(async () => { server.closeAllConnections(); await new Promise((done) => server.close(done)); await rm(dir, { recursive: true, force: true }); });
+  t.after(async () => { server.closeAllConnections(); await new Promise((done) => server.close(done)); await rm(dir, { recursive: true, force: true, maxRetries: 9 }); });
   const nobody = (path, method = 'GET', body, headers) => fetch(`http://127.0.0.1:${server.address().port}/api${path}`, { method, body, headers });
   const signedIn = (r) => (path, method, body) => nobody(path, method, body, { cookie: r.headers.get('set-cookie').split(';')[0] });
   const as = {};
