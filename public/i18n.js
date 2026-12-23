@@ -38,7 +38,7 @@ export const zh = {
   'You are called {name} here. Your name and photo can be changed under Me.': '你在这里叫{name}，名字和头像点“我”可以改。',
   'Demo guide': '演示指南',
   Switch: '切换', 'Second window': '第二个窗口',
-  'Reset demo data': '重置演示数据',
+  'Reset demo data': '重置演示数据', 'You have left the chat for this. Reset the demo to get it back.': '这个聊天你已经退出了，重置演示就回来了。',
   'Reset the demo?': '重置演示？', 'Messages, outcomes and agents go back to the start, for everyone.': '所有人的消息、结果和 Agent 都会回到初始状态。', 'Could not reset the demo': '无法重置演示',
   'Demo mode: choose who you are.': '演示模式：选择你的身份。', 'Continue as {name}': '以 {name} 身份进入',
   'You are {name}. People stay in charge; agents act for them.': '你现在是 {name}。人做决定，Agent 替人办事。', Go: '前往', 'As {name}': '切换为 {name}',
@@ -303,8 +303,7 @@ export const zh = {
   'You are {mia}. You have an AI assistant, called an agent here; yours is dots. {leo} and {sora} have one too, {ava} has none. They are all made up and follow a script.': '你是{mia}。你有一个 AI 助手，在这里叫 Agent，它名叫 dots。{leo}和{sora}也各有一个，{ava}没有。他们都是编出来的，照着稿子说话。',
   'A time for three': '三个人约时间', 'Open {chat}, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap {yes}.': '打开“{chat}”，点输入框旁边的 AI，再点“开始”。等一会儿，合适就点“{yes}”。',
   'A friend asks you': '朋友来问你', '{ava} wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it.': '{ava}想给你看贴纸，问你哪天有空。点输入框旁边的 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。',
-  'While you slept': '你睡着的时候', 'Last night {leo} asked about the price list and dots answered for you. If it was wrong, tap “AI · dots” and take it back.': '昨晚{leo}问价目表，dots 替你答了。说得不对，点一下“AI · dots”，就能撤回。',
-  'Who brings what': '谁带什么', 'Back in {chat}, tap AI, write “I\'m off to bed, ask who brings what and when we meet”, then Start. {leo}, {sora} and {ava} all type their answers themselves.': '回到“{chat}”，点 AI，写“我先睡了，周六谁带什么、几点到，帮我问齐”，再点“开始”。{leo}、{sora}、{ava}都是自己打字回的。',
+  'You ask everyone yourself': '你自己问大家', 'In {chat}, send “Who brings what on Saturday?”, tap AI, then either of the two times. A few seconds later it has all their answers in one list and shows you first.': '在“{chat}”里发一句“周六谁带什么？”，点 AI，再点一个时间。过几秒它把大家的回答凑齐，先给你看。',
   'An agent of your own': '接上自己的 Agent', '{ava} has none yet. Open {chat}, tap AI beside the message box, then Duet. In real use that opens Claude; here a stand-in comes in.': '{ava}还没有。打开“{chat}”，点输入框旁边的 AI，再点 Duet。真用时会打开 Claude，这里来的是替身。',
   // The chat: its head, whose words they are, and what stands behind the three dots.
   'Chat info': '聊天信息', Mute: '消息免打扰', Pin: '置顶聊天', 'Hide this chat': '不显示该聊天', 'Leave group': '退出群聊', 'Leave this group?': '退出群聊？', 'You will no longer see its messages.': '退出后看不到这个群的消息。', Leave: '退出', 'Could not leave the group': '没退成，再试一次',
