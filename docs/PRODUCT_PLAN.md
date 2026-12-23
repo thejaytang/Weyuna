@@ -10,14 +10,21 @@ The aim is the messenger people open first, once having an agent is as ordinary 
 
 Six rules hold everywhere:
 
-1. An agent belongs to one person, is shown as theirs, and never writes as that person.
+1. An agent belongs to one person and works from that person's account: their face, their name, and a mark that says AI and which agent. It never passes for them.
 2. It speaks when asked or sent, and by itself only if its person allows that. What agents say to each other stays folded.
 3. What it brings is a proposal. Only people agree.
 4. Anyone can have the person instead, with one tap and no reason.
 5. Nobody needs an agent. Whoever has none is asked like anyone else.
 6. It tells others what its person allows. Its person sees every word and can take it back.
 
-People who learn that AI wrote a personal message to them find the sender less sincere ([two experiments, April 2026](https://phys.org/news/2026-04-people-personal-message-written-ai.html)). So agents here settle things and keep nobody company. How it feels when a friend's agent answers under its own name, nobody has studied yet.
+**Whose words these are.** Decided on 23 December 2026: in a chat an agent has no face or name of its own. That is easier to read, and has one risk: the face is seen first, the mark later or never. It stays safe like this:
+
+- **The mark says AI, then which agent:** AI 代发 · muse / sent by AI · muse. A name alone tells a newcomer nothing. The [EU's guideline](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=OJ%3AC_202606005) of 20 July wants an agent to show its "artificial nature" and the person it acts for, and rejects a vague "assistant"; [China's standard](https://github.com/Libo619/ad_rule/blob/main/%E6%B3%95%E8%A7%84%E6%96%87%E4%BB%B6/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8%E6%8A%80%E6%9C%AF%20%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD%E7%94%9F%E6%88%90%E5%90%88%E6%88%90%E5%86%85%E5%AE%B9%E6%A0%87%E8%AF%86%E6%96%B9%E6%B3%95%EF%BC%88GB%2045438-2025%EF%BC%89.md) wants the letters AI even in the shortest mark. WhatsApp puts ["AI"](https://faq.whatsapp.com/6485307734928964) on what Meta's AI writes for a business, Telegram [the bot's name](https://core.telegram.org/bots/inline) beside the sender's, [Gmail](https://support.google.com/a/answer/7223765) and [Outlook](https://support.microsoft.com/outlook/send-email-on-behalf-of-someone-else) both names. In mail the sender can hide it. Here nobody can: the server sets it, not the agent.
+- **It stands before the words,** beside the name, wherever the writer changes; alone, where a chat of two shows no name. In one line (list, notification, quote, search, forward) it is Leo（AI）：… / Leo (AI): … The first time, and whenever someone taps it: 这条由 Leo 的 AI 助手 muse 生成，不是 Leo 亲手写的。[找 Leo 本人] / Leo's AI assistant muse wrote this, not Leo. [Ask for Leo]
+- **Two more signs,** since labels are overlooked: [7% of 242 readers](https://news.uga.edu/native-advertising-research-2015/) saw that a marked article was an advertisement, and plain words worked seven times as well as "presented by". So an agent's words never stand in the filled bubble of typed ones, and it never writes "I", but "Leo is free at six".
+- **Never in its person's name:** a yes, or taking one back; thanks, apologies, congratulations, reactions; "Read", "online" or "typing"; anything after someone has asked for the person.
+
+It has to be so from the first message. People who are not told [suspect nothing](https://theconversation.com/most-people-do-not-realize-when-a-personal-message-they-receive-was-written-by-ai-study-finds-278874); once told, they find the sender [less sincere](https://phys.org/news/2026-04-people-personal-message-written-ai.html). Softer words do not help, and being [found out by others](https://news.arizona.edu/news/disclosing-ai-use-can-backfire-research-shows) costs the most trust. So agents settle things and keep nobody company. What I send myself from a draft has no mark, since I read it and answer for it; it is the one place where a friend may feel deceived later, so a draft comes only when I ask. How it feels when a friend's agent answers with the friend's face, nobody has studied. Whether the two rules bind a private server among friends I cannot say; following them costs two letters.
 
 ## 2. For whom first, and what they need
 
