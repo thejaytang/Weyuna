@@ -6,6 +6,7 @@ All application endpoints are under `/api`.
 
 - Requests and responses use JSON unless an endpoint returns static assets or an event stream.
 - `POST /api/login` takes `{ "key": "<sign-in key>" }` (a seeded person's local key, or the device key of someone who joined by invite) and sets a 12-hour HttpOnly, SameSite=Strict cookie for the corresponding human. `POST /api/logout` invalidates that session. A wrong key answers `401`. Health is public; the other human routes require the cookie (`401` without it). Agent credentials work only under [`/api/agent/v1`](#agent-api-v1) and on [`/mcp`](#remote-mcp-for-personal-assistants).
+- A request may say whom its page was loaded for in `x-weyuna-person: <uid>`, as the app does. If someone else is signed in by now it answers `409`, so nothing goes out under another name.
 - Validation failures use `400`, missing records use `404`, ownership failures use `403`, conflicts use `409`, limits use `429`, and oversized request bodies use `413`.
 - The prototype returns `{ "error": "..." }` for request failures.
 - Pages (`/`, `/devices.html`) are served with `content-security-policy: default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'` and `referrer-policy: same-origin`: the browser loads scripts, images, media and frames from this server only and connects only to it, whatever text a message holds, and no request to another site names the page it came from.
@@ -103,13 +104,15 @@ Creates a message.
   "text": "Hello",
   "mentions": ["mia/dots"],
   "replyToId": "optional-message-id",
-  "attachments": [{ "id": "id-from-an-upload" }]
+  "attachments": [{ "id": "id-from-an-upload" }],
+  "clientMessageId": "optional-name-of-yours"
 }
 ```
 
 Constraints:
 
 - Text or at least one attachment is required.
+- `clientMessageId` (up to 128 characters) makes a repeat safe: the same one from the same person in the same chat returns the message it made. Nobody but the sender's own stream is told it (`payload.key` of `message.created`).
 - Text is limited to 4,000 characters.
 - At most five attachments are accepted.
 - An attachment is `{ "id" }` from `POST /api/conversations/:id/files` below: only the person who uploaded it, in the chat it was uploaded to, and only once (`400` otherwise).

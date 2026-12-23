@@ -879,6 +879,12 @@ export class Store {
     const text = typeof input.text === 'string' ? input.text.trim() : '';
     const attachments = Array.isArray(input.attachments) ? input.attachments : [];
 
+    // The app names what it sends: asked again after an answer that got lost, the message it made is the answer.
+    const { clientMessageId } = input;
+    if (clientMessageId !== undefined && (typeof clientMessageId !== 'string' || !clientMessageId || clientMessageId.length > 128)) throw new HttpError(400, 'clientMessageId must be text of up to 128 characters');
+    const sent = clientMessageId && this.state.messages.findLast((m) => m.clientMessageId === clientMessageId && m.senderId === this.viewer && m.conversationId === conversationId);
+    if (sent) return sent;
+
     if (!text && !attachments.length) {
       throw new HttpError(400, 'Message text or an attachment is required');
     }
@@ -927,7 +933,7 @@ export class Store {
       }
       // recordChange gives this message lastSeq + 1 right after this mutation.
       (conversation.reads ||= {})[this.viewer] = (conversation.lastSeq || 0) + 1;
-      return this.post({ conversationId, senderId: this.viewer, mentions, text, attachments: cleanAttachments, replyToId: input.replyToId || null });
+      return this.post({ conversationId, senderId: this.viewer, mentions, text, attachments: cleanAttachments, replyToId: input.replyToId || null, clientMessageId });
     });
 
     if (this.demoReplies && this.preferences().demoReplies && conversation.openAgents?.length) {

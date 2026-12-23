@@ -181,7 +181,7 @@ function stateEvent(store, uid, event, replyTimes) {
     .map((v) => v.payload?.id);
   const m = created.length ? state.messages.findLast((v) => created.includes(v.id)) : null;
   return `event: state\ndata: ${JSON.stringify({ type: m ? 'message.created' : 'refresh', state,
-    payload: m ? { id: m.id, conversationId: m.conversationId, senderId: m.senderId } : null })}\n\n`;
+    payload: m ? { id: m.id, conversationId: m.conversationId, senderId: m.senderId, ...(m.senderId === uid && { key: store.state.messages.findLast((v) => v.id === m.id)?.clientMessageId }) } : null })}\n\n`;
 }
 
 const MAX_WAITING = 32 * 1024 * 1024;
@@ -711,6 +711,11 @@ export async function createApp(options = {}) {
           // Whoever a demo step brought in is simulated again, so their sign-in ends and the sign-in screen offers the demo's people.
           for (const [token, s] of sessions) if (guests.includes(s.uid)) endSession(token);
           return sendJson(response, 200, { ok: true });
+        }
+        // A page says whom it was loaded for: someone else may have signed in in another tab since.
+        if ((request.headers['x-weyuna-person'] ?? session.uid) !== session.uid) {
+          response.setHeader('x-weyuna-person', session.uid);
+          throw new HttpError(409, 'Someone else is signed in here now');
         }
         await store.requestUser.run(session.uid, () => handleApi(request, response, url, store, session, originOf(request)));
         return;

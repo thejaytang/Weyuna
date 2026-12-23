@@ -89,3 +89,38 @@ test('an address answers only to its own methods, so no link that is opened chan
   }
   assert.equal(JSON.stringify(store.state), before);
 });
+
+test('a fault of the server says nothing of itself to whoever asked', async (t) => {
+  const { store, mia } = await world(t), said = t.mock.method(console, 'error', () => {});
+  store.search = () => { throw new Error('ENOENT /home/someone/data'); };
+  const { status, text } = await mia('/api/search?q=a');
+  assert.deepEqual([status, JSON.parse(text), said.mock.callCount()], [500, { error: 'Internal server error' }, 1]);
+});
+
+test('a message the app sends again after a lost answer is there once, and a page of someone else sends nothing', async (t) => {
+  const { store, open, mia, cookie } = await world(t), path = '/api/conversations/chat-mia/messages', count = () => store.state.messages.length, before = count();
+  const say = async (body, headers) => { const r = await mia(path, { method: 'POST', body: JSON.stringify(body), headers }); return [r.status, JSON.parse(r.text)]; };
+  const live = await open('/api/events?after=0', { headers: { cookie } });
+  let heard = '';
+  live.on('data', (part) => { heard += part; });
+  const [, { message }] = await say({ text: 'Hi', clientMessageId: 'a1' });
+  assert.deepEqual((await say({ text: 'Hi', clientMessageId: 'a1' }))[1].message.id, message.id);
+  assert.equal(count(), before + 1);
+  assert.equal('clientMessageId' in message, false);
+  await say({ text: 'Hi', clientMessageId: 'a2' });
+  await say({ text: 'Hi' });
+  await say({ text: 'Hi' });
+  assert.equal(count(), before + 4);
+  // The same name from someone else, or in another chat, is another message.
+  await store.requestUser.run('ava', () => store.sendMessage('chat-mia', { text: 'Hello', clientMessageId: 'a1' }));
+  await store.requestUser.run('mia', () => store.sendMessage('chat-studio', { text: 'Hello', clientMessageId: 'a1' }));
+  assert.equal(count(), before + 6);
+  for (const clientMessageId of [7, '', null, 'x'.repeat(129)]) assert.equal((await say({ text: 'Hi', clientMessageId }))[0], 400, String(clientMessageId));
+  // Only the sender's own live update carries it.
+  await new Promise((r) => setTimeout(r, 50));
+  const told = heard.split('\n').filter((l) => l.startsWith('data: {"type":"message.created"')).map((l) => JSON.parse(l.slice(6))).map(({ payload }) => [payload.senderId, payload.key]);
+  assert.deepEqual(told.slice(0, 2), [['mia', 'a1'], ['mia', 'a2']]);
+  assert.deepEqual(told.find(([who]) => who === 'ava'), ['ava', undefined]);
+  live.destroy();
+  assert.deepEqual([(await say({ text: 'Hi' }, { 'x-weyuna-person': 'ava' }))[0], (await say({ text: 'Hi' }, { 'x-weyuna-person': 'mia' }))[0], count()], [409, 201, before + 7]);
+});

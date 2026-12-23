@@ -90,6 +90,7 @@ const elements = {
   replyName: element('reply-name'),
   replyText: element('reply-text'),
   attachmentPreview: element('attachment-preview'),
+  outbox: element('outbox'),
   fileInput: element('file-input'),
   emojiTray: element('emoji-tray'),
   chatSearchBar: element('chat-search-bar'),
@@ -126,6 +127,9 @@ const app = {
   editingMessageId: null,
   attachment: null,
   drafts: null,
+  outbox: new Map(),
+  returned: null,
+  sentCount: 0,
   sending: new Set(),
   newBelow: 0,
   detailsOpen: false,
@@ -430,6 +434,8 @@ async function api(path, options = {}) {
   if (options.body && !raw) {
     headers.set('content-type', 'application/json');
   }
+  // Whom this page belongs to: after someone else signs in in another tab, nothing it still sends goes out under their name.
+  if (app.data) headers.set('x-weyuna-person', app.data.currentUserId);
   // The browser's own words for a lost connection ("Failed to fetch", "Load failed") never reach the person.
   const response = await fetch(path, {
     ...options,
@@ -441,6 +447,7 @@ async function api(path, options = {}) {
   if (!response.ok) {
     const error = new Error(data?.error || `Request failed with status ${response.status}`);
     error.status = response.status;
+    if (response.headers.has('x-weyuna-person')) setTimeout(() => location.reload()); // once the words are back in the box, and kept
     throw error;
   }
   return data;
@@ -1787,6 +1794,12 @@ function renderComposerBanner() {
       </span>
       <button class="icon-button small" id="remove-attachment" type="button" aria-label="${t("Remove attachment")}">${icon('x')}</button>`);
   }
+  const waiting = outboxOf(app.activeConversationId);
+  elements.outbox.hidden = !waiting.length;
+  draw(elements.outbox, waiting.map((m) => `
+    <p><span>${escapeHtml([m.attachment?.name, m.typed].filter(Boolean).join(' · '))}</span>
+      <small>${t(m.attachment && !m.attachment.up ? 'Uploading…' : 'Sending…')}</small>
+      ${m.leaving ? '' : `<button class="text-button" type="button" data-take-back="${m.key}">${t('Undo')}</button>`}</p>`).join(''));
   syncSendSlot();
 }
 
@@ -1796,7 +1809,7 @@ function syncSendSlot() {
   syncDraft(); // every change to the box passes here
   const empty = !elements.messageInput.value.trim() && !app.attachment;
   elements.sendButton.hidden = empty && !app.editingMessageId;
-  elements.sendButton.disabled = empty || app.sending.has(app.activeConversationId);
+  elements.sendButton.disabled = empty;
   element('voice-button').hidden = !elements.sendButton.hidden;
 }
 
@@ -2079,6 +2092,8 @@ function connectEvents() {
     try {
       const update = JSON.parse(event.data);
       if (update.state.currentUserId !== app.data.currentUserId) return location.reload();
+      const { conversationId: sentTo, key } = update.payload ?? {}, mine = key && outboxOf(sentTo).find((m) => m.key === key);
+      if (mine) wentOut(sentTo, mine);
       const oldCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
       const { cameBack } = app;
       app.cameBack = false;
@@ -2855,86 +2870,110 @@ function cancelComposerContext() {
   renderComposerBanner();
 }
 
+// What I send leaves the box at once, so what I type next is a message of its own, and goes out after what I sent before it. What
+// did not go out comes back into the box, with all that waited behind it.
+const outboxOf = (id) => app.outbox.get(id) ?? [];
+
 async function submitMessage() {
   const conversation = activeConversation();
-  if (!conversation || app.sending.has(conversation.id)) return;
+  if (!conversation) return;
+  if (app.editingMessageId) return submitEdit(conversation);
+  const typed = elements.messageInput.value.trim(), { attachment, replyToId } = app, again = app.returned;
+  if (!typed && !attachment) return;
+  const message = { typed, attachment, replyToId, ...mentionsIn(typed, mentionable(conversation)), answers: replyToId || composerAnswers(conversation)?.id || null,
+    // The same words sent again carry the same name: if only the answer was lost, the server has them and does not take them twice.
+    key: again?.typed === typed && again.attachment === attachment && again.replyToId === replyToId ? again.key : `${PAGE}${app.sentCount++}` };
+  message.taken = new Promise((resolve) => { message.take = resolve; });
+  app.outbox.set(conversation.id, [...outboxOf(conversation.id), message]);
+  restoreBox();
+  hideMentionPicker();
+  resizeComposer();
+  renderComposerBanner();
+  elements.messageInput.focus();
+  requestAnimationFrame(scrollToLatest);
+  if (app.sending.has(conversation.id)) return;
   app.sending.add(conversation.id);
-  syncSendSlot();
-  try { await sendBox(conversation); } finally {
-    app.sending.delete(conversation.id);
-    syncSendSlot();
+  try { await sendOut(conversation); } finally { app.sending.delete(conversation.id); }
+}
+
+async function submitEdit(conversation) {
+  const id = app.editingMessageId, typed = elements.messageInput.value.trim();
+  if (!typed) return;
+  const body = mentionsIn(typed, mentionable(conversation, messageById(id)));
+  const result = await safely(() => api(`/api/messages/${encodeURIComponent(id)}`, { method: 'PATCH', body }), 'Could not edit the message');
+  // What was typed meanwhile stays, as the edit it now is.
+  if (!result || app.editingMessageId !== id || elements.messageInput.value.trim() !== typed) return;
+  cancelComposerContext();
+  elements.messageInput.focus();
+  requestAnimationFrame(scrollToLatest);
+}
+
+async function sendOut(conversation) {
+  const { id } = conversation;
+  for (let message; (message = outboxOf(id)[0]);) {
+    // The file went up when it was chosen; the message names it once it is there, and does not go without it.
+    const file = message.attachment && await Promise.race([message.attachment.upload, message.taken]);
+    if (outboxOf(id)[0] !== message) continue; // taken back
+    if (message.attachment && !file) message.attachment = null;
+    else {
+      message.leaving = true;
+      renderComposerBanner();
+      const sent = await safely(() => api(`/api/conversations/${encodeURIComponent(id)}/messages`, {
+        method: 'POST',
+        body: { text: message.text, replyToId: message.answers, mentions: message.mentions, attachments: file ? [{ id: file.id }] : [], clientMessageId: message.key },
+      }).catch((error) => {
+        if (outboxOf(id)[0] !== message) return true; // it has arrived: only the answer was lost
+        // An upload waits on the server for an hour, and not across a restart. After that, sending it would fail every time.
+        if (error.message === 'An attachment is not a file you uploaded to this chat') {
+          message.attachment = null;
+          error.message = 'That file expired. Choose it again.';
+        }
+        throw error;
+      }), 'Could not send the message');
+      if (sent) {
+        wentOut(id, message);
+        continue;
+      }
+    }
+    takeBack(id, outboxOf(id));
   }
 }
 
-// Everything is read from the box first: by the time a slow file is up, the box may belong to another chat.
-async function sendBox(conversation) {
-  const typed = elements.messageInput.value.trim(), { attachment, editingMessageId } = app;
-  const { text, mentions } = mentionsIn(typed, mentionable(conversation, editingMessageId && messageById(editingMessageId)));
-  const replyToId = app.replyToId, answers = replyToId || composerAnswers(conversation)?.id || null;
-  if (!text && !attachment) return;
-  const open = () => app.activeConversationId === conversation.id;
-  if (editingMessageId) {
-    const result = await safely(
-      () =>
-        api(`/api/messages/${encodeURIComponent(editingMessageId)}`, {
-          method: 'PATCH',
-          body: { text, mentions },
-        }),
-      'Could not edit the message',
-    );
-    if (!result || app.editingMessageId !== editingMessageId) return;
-    cancelComposerContext();
-  } else {
-    // The file went up when it was chosen; Send names it once it is there.
-    const uploaded = attachment && await attachment.upload;
-    if (!text && !uploaded) return;
-    const result = await safely(
-      () =>
-        api(`/api/conversations/${encodeURIComponent(conversation.id)}/messages`, {
-          method: 'POST',
-          body: {
-            text,
-            replyToId: answers,
-            mentions,
-            attachments: uploaded ? [{ id: uploaded.id }] : [],
-          },
-        }).catch((error) => {
-          // An upload waits on the server for an hour, and not across a restart. After that, sending it would fail every time.
-          if (error.message === 'An attachment is not a file you uploaded to this chat') {
-            forgetAttachment(attachment);
-            error.message = 'That file expired. Choose it again.';
-          }
-          throw error;
-        }),
-      'Could not send the message',
-    );
-    if (!result) return;
-    // Only what was sent leaves the draft; words typed since stay.
-    forgetAttachment(attachment);
-    const draft = draftsFor().get(conversation.id);
-    if (draft?.text.trim() === typed) draft.text = '';
-    if (draft?.replyToId === replyToId) draft.replyToId = null;
-    saveDrafts();
-    if (!open()) return renderConversationList();
-    if (app.data.settings.demoReplies && !conversation.openAgents?.length && conversation.type !== 'channel' &&
-        conversation.memberIds.some((id) => userById(id)?.simulated) && !mentions.length) {
-      const view = conversationView(conversation);
-      elements.typingName.textContent = t('{name} is typing', { name: view.user?.name || t('Someone') });
-      elements.typing.hidden = false;
-      setTimeout(() => {
-        elements.typing.hidden = true;
-      }, 1800);
-    }
-    app.newFrom = null; // whoever answers has read them
-    element('new-line')?.remove();
-    if (app.editingMessageId) return;
-    restoreBox(draft);
-    hideMentionPicker();
-    resizeComposer();
-    renderComposerBanner();
+function wentOut(id, message) {
+  if (!outboxOf(id).includes(message)) return;
+  app.outbox.set(id, outboxOf(id).filter((m) => m !== message));
+  app.returned = null;
+  if (message.attachment) URL.revokeObjectURL(message.attachment.url);
+  saveDrafts();
+  if (app.activeConversationId !== id) return renderConversationList();
+  app.newFrom = null; // whoever answers has read them
+  element('new-line')?.remove();
+  renderComposerBanner();
+  const conversation = conversationById(id);
+  if (!app.data.settings.demoReplies || conversation.openAgents?.length || conversation.type === 'channel' || message.mentions.length ||
+      !conversation.memberIds.some((uid) => userById(uid)?.simulated)) return;
+  elements.typingName.textContent = t('{name} is typing', { name: conversationView(conversation).user?.name || t('Someone') });
+  elements.typing.hidden = false;
+  setTimeout(() => { elements.typing.hidden = true; }, 1800);
+}
+
+// Before what I have written since, and over an edit that is open only once that ends.
+function takeBack(id, messages) {
+  const now = draftsFor().get(id), file = now?.attachment ? null : messages.find((m) => m.attachment)?.attachment ?? null;
+  app.outbox.set(id, outboxOf(id).filter((m) => !messages.includes(m)));
+  [app.returned] = messages;
+  const draft = { text: [...messages.map((m) => m.typed), now?.text ?? ''].filter((v) => v.trim()).join('\n'),
+    replyToId: now?.replyToId ?? messages.find((m) => m.replyToId)?.replyToId ?? null, attachment: now?.attachment ?? file };
+  draftsFor().set(id, draft);
+  for (const m of messages) {
+    m.take();
+    if (m.attachment && m.attachment !== draft.attachment) m.attachment.unsend();
   }
-  elements.messageInput.focus();
-  requestAnimationFrame(scrollToLatest);
+  saveDrafts();
+  if (app.activeConversationId !== id) return renderConversationList();
+  if (!app.editingMessageId) restoreBox(draft);
+  resizeComposer();
+  renderComposerBanner();
 }
 
 async function toggleSaved(messageId) {
@@ -3254,7 +3293,7 @@ function stageAttachment(blob, name, type) {
     method: 'POST', body: blob, headers: { 'content-type': type, 'x-file-name': encodeURIComponent(name) },
   }).then((file) => {
     attachment.up = true;
-    if (app.attachment === attachment) renderComposerBanner();
+    renderComposerBanner();
     return file;
   }).catch((error) => {
     forgetAttachment(attachment);
@@ -3299,7 +3338,11 @@ function draftsFor() {
 }
 
 function saveDrafts() {
-  const words = [...draftsFor()].filter(([, d]) => d.text.trim()).map(([id, { text, replyToId }]) => [id, { text, replyToId }]);
+  // With what is on its way: a page that goes before it went out keeps the words.
+  const words = [...new Set([...draftsFor().keys(), ...app.outbox.keys()])].map((id) => {
+    const draft = draftsFor().get(id), waiting = outboxOf(id);
+    return [id, { text: [...waiting.map((m) => m.typed), draft?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: draft?.replyToId ?? waiting[0]?.replyToId ?? null }];
+  }).filter(([, d]) => d.text);
   const saved = JSON.stringify({ uid: app.drafts.uid, chats: Object.fromEntries(words) });
   // Drawing passes here too: writing only a change keeps a late event from putting back what sign-out just cleared.
   if (saved === app.drafts.saved) return;
@@ -4007,6 +4050,12 @@ function bindStaticEvents() {
     if (!files?.length || event.clipboardData.getData('text/plain')) return;
     event.preventDefault();
     handleAttachment(files);
+  });
+  elements.outbox.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-take-back]'), id = app.activeConversationId;
+    if (!button) return;
+    takeBack(id, outboxOf(id).filter((m) => m.key === button.dataset.takeBack));
+    elements.messageInput.focus();
   });
   elements.attachmentPreview.addEventListener('click', (event) => {
     if (event.target.closest('#remove-attachment')) {
