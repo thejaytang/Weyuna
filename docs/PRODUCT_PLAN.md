@@ -36,7 +36,7 @@ Two rules ask for such a mark. A [guideline of the EU](https://eur-lex.europa.eu
 
 **Who.** After the owner, who tries it alone first ([section 7](#7-the-first-trial)): five to ten friends with something to get done together, such as a stall at a market, a short film, a trip. One of them is the **organiser,** who always ends up asking and chasing. In three evenings played by language models that one wished at 46 of 47 looks at the phone for somebody to do it for them, in words like 挨个问, 盯着 and 省得我催; what the others wished for was mostly private, and nothing for a group. So the organiser is who we build for, and who decides whether a circle stays.
 
-**What they need.** Typing "which evening suits you all?" takes five seconds. The tiresome part comes after it: reading who has answered, asking the two who have not, saying at the end what was agreed. That is what an agent can take over. Today they do it by hand, or start a 接龙, WeChat's list to which each adds a line.
+**What they need.** Typing "which evening suits you all?" takes five seconds. The tiresome part comes after it: reading who has answered, asking the two who have not, saying at the end what was agreed. That is what an agent can take over, above all when the organiser goes to bed or has asked three times already. Today they do it by hand, or start a 接龙, WeChat's list to which each adds a line.
 
 **With which agent.** Duet needs a paid Claude plan, billed in one of 153 countries (*read*), Dots a paid ChatGPT plan; Muse is free ([more](./CONNECT.md#1-the-way-in)). Mainland China is not on Claude's list, so each friend is asked about plan and country before being invited. One agent in the circle is enough to begin.
 
@@ -65,15 +65,12 @@ It is nobody's main messenger yet; the circle keeps WeChat or WhatsApp for every
 
 **What would make this fail,** most likely first:
 
-1. Nobody thinks of their agent. In the played evenings it was not woken once.
-2. Asking by hand is quicker, and so is a 接龙.
-3. The agent is not there when it is needed.
-4. People do not open a second messenger. Kakao's separate app, where people had to build their groups again, [peaked at about 70,000 monthly users](../PROJECT-SUPPORT/RESEARCH_NOTES/asian_super_apps.md) and closed in October.
-5. An agent tells a friend something it should not have.
+1. Nobody thinks of their agent, since asking in the group is quicker, and so is a 接龙. In the played evenings it was hardly ever woken.
+2. The agent is not there when it is needed.
+3. People do not open a second messenger. Kakao's separate app, where people had to build their groups again, [peaked at about 70,000 monthly users](../PROJECT-SUPPORT/RESEARCH_NOTES/asian_super_apps.md) and closed in October.
+4. An agent tells a friend something it should not have.
 
-**How it starts.** With the owner alone, then with one circle; nobody outside it is needed. One person sets it up; the others open a link and type a name. Whoever liked it starts the next circle.
-
-**Alone, on the first day,** it is worth little as a tool, since one's own agent has an app of its own, and something as a try-out: on [the page](../PROJECT-SUPPORT/PAGE/README.md) one sees within minutes what it is for, and what one's agent tells others while the others are made up. What ends being alone is one friend with a link, who needs no agent.
+**Alone, on the first day,** it is worth little as a tool, since one's own agent has an app of its own, and something as a try-out: on [the page](../PROJECT-SUPPORT/PAGE/README.md) one sees within minutes what it is for, and what one's agent tells others while the others are made up. What ends being alone is one friend with a link, who needs no agent. Whoever liked it starts the next circle.
 
 **Who pays.** Nobody in the trial. Later perhaps whoever runs a circle, for installation, updates, backups and help, as people pay [6.50 dollars a month](https://www.nabucasa.com/link/) for the service around Home Assistant. Never advertising, a price per message, or anything an agent is paid to suggest. Nobody has told us yet that they would pay.
 
@@ -96,7 +93,7 @@ Two questions decide: would friends miss it, and is there a lighter way? What is
 
 **Still to go,** each in a commit of its own: the line with a status and "busy"; "online" and "typing…"; @names of people; a group's description; the three levels; Note what was agreed, which [+] > 约一下 / Make a plan replaces.
 
-**Not before a circle has tried it:** more for calls, for talks among three agents, for one list of everything agreed; apps from a store; moderation; encryption for chats without agents. Mini apps, payments, stories, polls and topics are off the table.
+**Not before a circle has tried it:** more for calls, for talks among three agents, for one list of everything agreed; apps from a store; moderation; encryption for chats without agents.
 
 ## 6. What comes next
 
@@ -132,20 +129,19 @@ At the end: What is this, in one sentence? Which words were unclear? What would 
 
 ### Before their own Duet comes in
 
-In this order. The first two only the owner can settle.
+In this order; the first only the owner can settle.
 
-1. **A plan and a country.** Duet comes with Claude's paid plans, billed in a country on its list; Muse is free ([who can have which](./CONNECT.md#1-the-way-in)).
-2. **An address that Claude's cloud can open,** over https, for `/mcp`, `/oauth/` and `/.well-known/` and nothing else; chats, pages and files stay in the private network. Today's install opens everything or nothing, so this is to be built once the owner has decided.
-3. **The owner's own server has friends on it** who write Chinese and let an agent in. One started with `npm start` has neither yet.
-4. **The way in was walked with a stand-in that behaves like Claude,** over https: in, turned back, too late, disconnected, and the line for somebody who did not do it.
-5. **It knows what to do when it comes:** the goal that waited is the first thing it reads, and the card says honestly that it has not come yet.
-6. **It meets made-up people only.** Duet may know the owner's mail and calendar, so nobody real reads what it says until the owner has seen a week of it.
+1. **Plan, country and door are decided** (points 1 and 4 of section 8). Today's install opens everything or nothing, so a door for three paths is still to be built; that can be done closed, inside the private network.
+2. **The owner's own server has friends on it** who write Chinese and let an agent in. One started with `npm start` has neither yet.
+3. **The way in was walked with a stand-in that behaves like Claude,** over https: in, turned back, too late, disconnected, and the line for somebody who did not do it.
+4. **It knows what to do when it comes:** the goal that waited is the first thing it reads, and the card says honestly that it has not come yet.
+5. **It meets made-up people only.** Duet may know the owner's mail and calendar, so nobody real reads what it says until the owner has seen a week of it.
 
 *The first evening, a quarter of an hour:* connect it, send it its one sentence, give it a goal in 摆摊小分队, and a second one just before going to bed. In the morning one number is known that decides much of the rest: how long the second goal waited.
 
 ### The weak point: nobody is at home
 
-The three live with their makers and look in when they please. A goal waits up to an hour if one sentence has put them on a schedule, for hours if not, or it costs three taps each time (open, paste, send); a talk of four turns between two of them can take an evening. Meanwhile 大家哪天有空？ is typed in five seconds, and in WeChat a [接龙](https://www.woshipm.com/pd/2996554.html) *(search)* collects who brings what without any AI. So for now an agent here is good for what may take a day, collecting answers and chasing them, and no good for a quick one. What could change that, and what it costs:
+The three live with their makers and look in when they please. A goal waits up to an hour if one sentence has put them on a schedule, for hours if not, or it costs three taps each time (open, paste, send); a talk of four turns between two of them can take an evening. Meanwhile 大家哪天有空？ is typed in five seconds, and in WeChat a [接龙](https://www.woshipm.com/pd/2996554.html) *(search)* collects who brings what without any AI. So for now an agent here is good for what may take a night or a day, collecting answers and chasing them. Of the moments in which people hand over, going to bed suits it; a drive of forty minutes is over before it begins. What could change that, and what it costs:
 
 | | Takes away | Costs |
 |---|---|---|
@@ -166,7 +162,7 @@ Five to ten people with something real to finish, chosen by their **organiser:**
 
 **To go on, we have to see all four:**
 
-1. **Somebody thinks of it, unasked.** In the second week at least two people besides the owner give a goal, and there are at least five. This is what can fail first, now that nothing in the chat offers an agent: in the three played evenings friends who have one looked at the group 113 times, wished 97 times that somebody would do something for them, and never woke it.
+1. **Somebody thinks of it, unasked.** In the second week at least two people besides the owner give a goal, and there are at least five. This is what can fail first, now that nothing in the chat offers an agent: in the three played evenings friends who have one looked at the group 113 times, wished 97 times that somebody would do something for them, and never woke it. Nothing we tried at the box changed that. What changes it is the moment: with nothing else to do that evening none of twenty would hand anything over, after asking three times 19, before driving 16, before going to sleep 12. So people know what it is for, and it is for when they cannot stay. The box's example and the first line after connecting say so; whether that is enough is being played on days when friends are apart.
 2. **It is there before the people are.** Half of the goals for several people end in everybody's yes, as they came or after one change, and not because somebody had typed the answer meanwhile.
 3. **It spares the organiser something.** Each week they name one thing they did not have to do; at the end they do not want to go back.
 4. **Nobody is hurt, and it stays a chat.** Nobody names something an agent should not have said, and on most days people also write about nothing at all.
@@ -175,7 +171,7 @@ Five to ten people with something real to finish, chosen by their **organiser:**
 
 | If | we stop | and do instead |
 |---|---|---|
-| nobody gives a goal | making agents cleverer | ask three of them what they wished for on those days: if they did, the way in is wrong, and the owner is asked again; if not, the need is |
+| nobody gives a goal | making agents cleverer | a goal given once that stays, 我在群里问大家的事，都帮我盯着, and is told to me alone (being played). If nobody wants that either, the need is missing, and the owner hears it |
 | people have answered before the agent comes | building on agents that look in now and then | only what may take a day, or an agent on one's own computer |
 | only the organiser uses it | talks between agents: the fold, joining, three at a time | one agent that asks people; far less to build and to explain |
 | answers while away are taken back or switched off | 我不在时，可以替我回 | |
@@ -184,13 +180,12 @@ Five to ten people with something real to finish, chosen by their **organiser:**
 
 ## 8. Open decisions
 
-Five need the owner.
+Four need the owner: the first two now, the third after the half hour on the page, the fourth on the day they want their own agent.
 
-1. **A door for agents.** Dots, Duet and Muse live with their makers and can only open an https address that is reachable from the internet. They need `/mcp`, `/oauth/` and `/.well-known/`, nothing else; chats, pages and files can stay in the private network. *With it* the owner's own agent can come in. *Without it* none of the three can, and we go on with stand-ins. Nothing is opened before the owner says so.
-2. **Whose words are they?** What an agent sends is always marked. What it put into my box and I read, changed and sent: **recommended** without a mark, since then it is I who speak. *Second choice:* AI · dots，米粒看过 / AI · dots, seen by Mia. We change to it if one friend says 早知道是 AI 写的就好了. On the page the owner sees both sides of it.
-3. **May the server wake a phone?** While Weyuna is closed nobody hears anything, so the one card that waits for me waits until I look. **Recommended:** yes, with an empty call through the maker of the browser (Google, Apple, Mozilla or Microsoft), which learns that a device was woken and when, never by whom or for what. It would be the first request the server ever sends out, and is untried on a real phone.
-4. **跟上 12 条新消息.** The last thing in a chat that offers an agent, and the owner wanted it there. I would keep it for long chats and say whose voice it is: 让 dots 讲讲这 12 条，只有你看得到 / Let dots tell you about these 12, only you see it.
-5. **Which plan, billed where?** Decides whether the owner's first own agent is Duet, Muse or Dots.
+1. **Which plan is the owner's Claude on, and where is it paid?** It decides which agent we get ready first, and opens nothing. *Paid, in a country on Claude's list:* Duet. *Otherwise:* Muse, which is free. For somebody who pays in mainland China none of the three is certain.
+2. **May the server wake a phone?** While Weyuna is closed nobody hears anything, not even that their agent has finished. *Yes:* an empty call through the maker of the browser (Google, Apple, Mozilla or Microsoft), which learns that a device was woken and when, never by whom or for what; nobody can come in by it. *No:* one has to look. **Recommended:** yes, their own phone first. Untried on a real one, and Android phones without Google's services will not ring *(search)*.
+3. **Is what it put into my box, and I read and sent, marked?** *Yes:* AI · dots，米粒看过 / AI · dots, seen by Mia. *No:* it is I who speak. **Recommended:** no, as built. We change it if one friend says 早知道是 AI 写的就好了.
+4. **A door for agents?** Dots, Duet and Muse live with their makers and can only open an https address on the internet. They need `/mcp`, `/oauth/` and `/.well-known/`, nothing else. The owner has said 先别上公网, so nothing is opened, and a week's wait costs nothing that is being built: we only learn later how long a real one lets a goal wait. *Yes:* their own agent comes in; anybody can knock at that door, and the sign-in keeps it. *No:* we go on with stand-ins.
 
 **Decided on 23 December 2026:**
 
@@ -199,6 +194,7 @@ Five need the owner.
 - Tabs: Chats, Contacts, Me. What was agreed stands behind a chat's ···. Settings go by direction.
 - The read tick shows people and agents. Voice mode is out. When another's agent comes to me I answer myself, unless I chose otherwise.
 - Only Dots, Duet and Muse connect at first. The tap in Weyuna is the yes; the address it makes is good once, for fifteen minutes.
+- What comes of my goal I see first, before anybody else. A newcomer reads from when they came, as in WeChat. (Decided in the team; the owner is told.)
 - The owner tries it alone first ("我自己先尝试"), then friends they make projects with ("一起做项目的朋友").
 
 **Decided earlier, still in force** ([with the reasons](../PROJECT-SUPPORT/MILESTONES.md#open-decisions-as-they-stood)): the interface says Agent. A talk and its result are for those who take part; whoever never answered hears that it was settled without them, never what. What an agent may tell about me is one line in my words. No end-to-end encryption while agents read on the server. The [drafts](../PROJECT-SUPPORT/DRAFTS/README.md) go in with their step.
@@ -208,7 +204,7 @@ Five need the owner.
 **1. The picture**
 
 - Ten readers who see a chat give it 3.5 or less on testing's scale, where 0 is WeChat and 10 is Feishu (this morning 6.3; a chat with only people 1.1).
-- As a chat opens, nothing in it offers an agent (point 4 of section 8 is open), and nothing is filled with colour except a card that waits for me.
+- As a chat opens, nothing in it offers an agent (above a busy chat 跟上 12 条新消息 stays, the owner's word), and nothing is filled with colour except a card that waits for me.
 - Nothing under "Gone" and "Still to go" in section 5 can be reached or read, in either language; the app's own sign is green like the rest, not indigo. A state file saved by an older version still opens, with every message.
 - Words, contrast, 44 pixels for a finger, keyboard and screen reader hold in both languages, down to 320 pixels.
 
@@ -229,14 +225,14 @@ Five need the owner.
 
 **4. The owner's half hour**
 
-- Everything in the table of section 7 can be done on the page, on a phone, in Chinese, with every result there within 20 seconds; somebody of the team has walked it with a clock.
+- Everything in the table of section 7 works on the page, on a phone, in Chinese, each result within 20 seconds; one of us has walked it with a clock.
 
 **5. Before the owner's own agent and their week**
 
-- The six points of section 7 hold, and `npm start` behind Tailscale opens on the phone, which signs in once, as the same person, under the owner's own name and photograph, and stays signed in through restarts. The way in [DEPLOY.md](./DEPLOY.md) still makes the phone a second person.
-- The made-up friends write Chinese where the app is Chinese, and once a day one of them starts something for several people, unannounced: 周六前要不要先碰一次？ (Shall we meet once before Saturday?); 桌子和灯谁去借？ (Who borrows the table and the lamp?); 贴纸印哪一版？ (Which sticker do we print?)
+- The five points of section 7 hold, and `npm start` behind Tailscale opens on the phone, which signs in once, as the same person, under the owner's own name and photograph, and stays signed in through restarts. The way in [DEPLOY.md](./DEPLOY.md) still makes the phone a second person.
+- The made-up friends write Chinese where the app is Chinese, and once a day one of them starts something for several people, unannounced, as section 7 has it.
 - `/api/metrics` counts, without contents: goals given and by whom, how long each waited, confirmed as it came, changed, without a result, taken back, never looked at. `PUSH_WHEN_CLOSED`, if the owner agrees.
 
 **6. Before the circle**
 
-- A server without the made-up people; today none can be started. A friend comes in [as the words have it](./CARD_AND_CHAT.md#8-coming-in-by-a-friends-link). `CALL_OFF`, `LEAVE_GROUP` and the reminder an hour before are in. Two of us have rehearsed the first hour.
+- A server without the made-up people; today none can be started. A friend comes in [as the words have it](./CARD_AND_CHAT.md#8-coming-in-by-a-friends-link). `CALL_OFF`, `LEAVE_GROUP` and the reminder are in. Two of us have rehearsed the first hour.
