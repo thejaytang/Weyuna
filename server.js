@@ -661,6 +661,7 @@ export async function createApp(options = {}) {
           if (['en', 'zh-CN'].includes(lang) && (store.setting(uid, 'language') ?? 'en') !== lang) {
             await store.requestUser.run(uid, () => store.updateSettings({ language: lang }));
           }
+          if (lang === 'zh-CN') await store.demoInZh();
           if (sessions.get(id)?.uid !== uid) signIn(uid);
           response.writeHead(302, { location: '/', 'cache-control': 'no-store' });
           return response.end();
@@ -712,8 +713,9 @@ export async function createApp(options = {}) {
         }
         if (url.pathname === '/api/demo/reset' && request.method === 'POST') {
           if (!local(request)) throw new HttpError(404, 'Not found');
-          const guests = [...store.demoGuests];
+          const guests = [...store.demoGuests], zh = store.setting(session.uid, 'language') === 'zh-CN';
           await store.reset();
+          if (zh) await store.demoInZh();
           // Whoever a demo step brought in is simulated again, so their sign-in ends and the sign-in screen offers the demo's people.
           for (const [token, s] of sessions) if (guests.includes(s.uid)) endSession(token);
           return sendJson(response, 200, { ok: true });

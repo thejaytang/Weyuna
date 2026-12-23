@@ -6,6 +6,7 @@ import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
 import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
+import { inZh, seedInZh } from './demo-zh.js';
 import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoPartnerTurn, demoSettled, dueOf, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, replyDelays, requestJoin, sentBack, shelfText, takesPart, tierOf, tokenEnded, turnIn, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
@@ -553,6 +554,15 @@ export class Store {
     this.emit('demo.reset');
   }
 
+  // Demo mode only: whoever opens it in Chinese finds it in Chinese. shortcut: one way; reset it from an English window to go back.
+  async demoInZh() {
+    if (!seedInZh(this.state)) return;
+    for (const { id } of this.state.users) this.preferences(id).language = 'zh-CN';
+    for (const c of this.state.conversations) if (c.avatar) c.avatar = initials(c.title);
+    await this.persist();
+    this.emit('demo.reset');
+  }
+
   subscribe(listener) {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -1012,7 +1022,7 @@ export class Store {
         await this.commit('message.created', () => {
           this.bump(candidate);
           candidate.reads[otherId] = (candidate.lastSeq || 0) + 1;
-          return this.post({ conversationId: conversation.id, senderId: otherId, scripted: true, text: response });
+          return this.post({ conversationId: conversation.id, senderId: otherId, scripted: true, text: this.setting(otherId, 'language') === 'zh-CN' ? inZh(response) : response });
         });
       } catch (error) {
         console.error('Could not persist simulated reply:', error);
@@ -1631,8 +1641,8 @@ export class Store {
       if (!this.talkAgentOf('sora')) st.agents.push({ uid: 'sora/kit', ownerUid: 'sora', name: 'kit', demo: true, revoked: false });
       const mentions = ['mia', 'sora'];
       for (const uid of c.memberIds) if (uid !== 'leo') this.bump(c, uid, mentions.includes(uid));
-      return this.post({ id: 'm-trip-chores', conversationId: c.id, senderId: 'leo/muse', scripted: true, mentions,
-        text: 'Leo asked me to share out the cabin chores: who brings the food, the drinks and the firewood?' });
+      const text = 'Leo asked me to share out the cabin chores: who brings the food, the drinks and the firewood?';
+      return this.post({ id: 'm-trip-chores', conversationId: c.id, senderId: 'leo/muse', scripted: true, mentions, text: this.setting('leo', 'language') === 'zh-CN' ? inZh(text) : text });
     });
   }
 

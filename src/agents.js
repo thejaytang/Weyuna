@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { firstName } from '../public/chat-view.js';
+import { SCRIPTS_ZH, isZh } from './demo-zh.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -798,12 +799,15 @@ const SCRIPTS = {
 export function demoNegotiation(s, c, n, mine, others) {
   const first = (a) => firstName(actor(s, a.ownerUid).displayName), all = [mine, ...others];
   const me = first(mine), them = and(others.map(first)), topic = s.messages.find((m) => m.id === n.topicId);
-  const script = SCRIPTS[n.topicId]?.(me);
+  const about = topic?.text || n.subject || '', zh = isZh(about); // a talk goes on in the language of its request
+  const script = (zh ? SCRIPTS_ZH : SCRIPTS)[n.topicId]?.(me);
   if (script) return { ...script, turns: script.turns.map(([who, text]) => [who === 'mine' ? mine : all.find((a) => a.ownerUid === who), text]).filter(([a]) => a) };
   // Any other request: everyone else answers once in order.
+  if (zh) return { kind: 'plan', turns: [[mine, `${me} 可以按你说的第一个方案来，${others.map(first).join('、')} 还方便吗？`], ...others.map((a) => [a, `方便，${first(a)} 就按这个来。`])],
+    summary: (owners) => `${all.filter((a) => owners.has(a.ownerUid)).map(first).join('、')} 按第一个方案来：“${clip(about, 140)}”` };
   return { kind: 'plan', turns: [[mine, `${me} is fine with the first option you suggested. Does it still work for ${them}?`],
     ...others.map((a) => [a, `Yes, it does. ${first(a)} will go with that.`])],
-    summary: (owners) => `${and(all.filter((a) => owners.has(a.ownerUid)).map(first))} go with the first option in: "${clip(topic?.text || n.subject || '', 140)}"` };
+    summary: (owners) => `${and(all.filter((a) => owners.has(a.ownerUid)).map(first))} go with the first option in: "${clip(about, 140)}"` };
 }
 
 // What a scripted agent says or settles when its turn comes in a talk with an agent a real app acts as.

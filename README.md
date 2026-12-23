@@ -35,7 +35,7 @@ Node.js 20 or newer; there is nothing to install.
 npm run demo
 ```
 
-Open `http://127.0.0.1:3000` and choose **Continue as Ava Chen** or **Continue as Mia Laurent**. On the first visit a guide lists six things to try, and as whom: confirm what two agents settled, then hand off the next request (the demo agents settle it in a few seconds and Leo confirms); let three agents settle something, switching to Sora to join late or decline; ask your own agent, by text or by voice; be busy and let your agent answer; invite a friend; connect a real agent.
+Open `http://127.0.0.1:3000` and choose **Continue as Ava Chen** or **Continue as Mia Laurent**. In a browser set to Chinese the whole demo is in Chinese; `http://127.0.0.1:3000/api/demo-login?as=mia&lang=zh-CN` opens it so in any browser. On the first visit a guide lists six things to try, and as whom: confirm what two agents settled, then hand off the next request (the demo agents settle it in a few seconds and Leo confirms); let three agents settle something, switching to Sora to join late or decline; ask your own agent, by text or by voice; be busy and let your agent answer; invite a friend; connect a real agent.
 
 **Settings > Demo** reopens the guide, switches person, opens the other person in a **Second window** (on `localhost` instead of `127.0.0.1`, so both stay signed in in one browser), shows the product metrics and **Every device**, and resets the demo data. Demo mode serves only a browser on the same computer; do not use it on a server other people can reach.
 
@@ -98,6 +98,7 @@ The tests start isolated servers. They cover the human API, agent clients over B
 │   ├── store.js         # Domain rules, validation, seeding and persistence
 │   ├── agents.js        # Agent identities, grants, journal, cursors and reply rules
 │   ├── changes.js       # Whom an event concerns, so only they are sent one
+│   ├── demo-zh.js       # The demo's chats and scripted agents in Chinese
 │   ├── files.js         # Attachment bytes on disk, and their type read from the first bytes
 │   └── mcp.js           # Remote MCP server and OAuth for connected apps
 ├── tests/               # node --test: server, agents, coordination, MCP, files, chat view, i18n
