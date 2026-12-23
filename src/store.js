@@ -443,8 +443,8 @@ export class Store {
   together(uid, id) { return uid === id || this.state.conversations.some((c) => c.memberIds.includes(uid) && c.memberIds.includes(id)); }
 
   // The same rule on every use; anything else is the same 404 as a photo that has been taken back.
-  async photoFor(uid, id) {
-    const size = this.state.users.some((u) => u.id === uid && u.photo === id) && this.together(this.viewer, uid) ? await this.files.size(id) : null;
+  async photoFor(uid, id, sees = this.together(this.viewer, uid)) {
+    const size = sees && this.state.users.some((u) => u.id === uid && u.photo === id) ? await this.files.size(id) : null;
     if (size === null) throw new HttpError(404, 'File not found');
     return { attachment: { id, name: 'photo.jpg', type: 'image/jpeg' }, size, read: (start, end) => this.files.read(id, size, start, end) };
   }
@@ -1690,10 +1690,20 @@ export class Store {
     return c ?? this.state.conversations.find((x) => x.type === 'direct' && uid !== v.by && x.memberIds.length === 2 && x.memberIds.includes(uid) && x.memberIds.includes(v.by));
   }
 
+  // What the door shows to whoever holds the link: faces and a few names, never a username or an ID. `readers`: the people whose
+  // agents read along. shortcut: all of them by name; give a number once a group is larger than a circle of friends.
   inviteInfo(token, uid) {
-    const { v, c } = this.invite(token), by = this.state.users.find((u) => u.id === v.by), chat = this.inviteChat(v, c, uid);
+    const { v, c } = this.invite(token), chat = this.inviteChat(v, c, uid), user = (id) => this.state.users.find((u) => u.id === id);
     if (chat?.memberIds.includes(uid)) return { conversationId: chat.id };
-    return { by: { name: by.name, avatar: by.avatar, color: by.color }, chat: c ? { title: c.title, people: c.memberIds.length } : null };
+    const face = ({ avatar, color, picture, photo }) => ({ avatar, color, picture: photo ? `/api/invites/${token}/photo/${photo}` : picture });
+    return { by: { name: user(v.by).name, ...face(user(v.by)) }, chat: c ? { title: c.title, avatar: c.avatar, color: c.color, people: c.memberIds.length,
+      faces: c.memberIds.slice(0, 9).map((id) => face(user(id))), readers: ownersOf(this.state, c.openAgents ?? []).map((id) => user(id).name) } : null };
+  }
+
+  // The photos on the door: of those in the chat behind the link, or of whoever sent it, for as long as it opens.
+  doorPhoto(token, id) {
+    const { v, c } = this.invite(token), people = c?.memberIds ?? [v.by];
+    return this.photoFor(this.state.users.find((u) => people.includes(u.id) && u.photo === id)?.id, id, true);
   }
 
   // uid is the signed-in person accepting, or null for someone new: they get an account and a key that keeps this device signed in.
@@ -1702,6 +1712,8 @@ export class Store {
     let key = null;
     if (!uid) {
       const name = assertText(inLine(nameInput), 'Name', 40);
+      // On a second device they would stand in the chat beside themselves, and anyone else beside someone of the same name.
+      if ((c?.memberIds ?? [v.by]).some((id) => s.users.find((u) => u.id === id).name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, 'Someone in this chat has this name already');
       const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16), stem = base.length >= 3 ? base : 'guest';
       // A session acts as this ID, so it is nobody else's: every name in Chinese gives "guest" and a number, which was once drawn
       // without looking whether someone had it. Nor is it a word every object already knows ("constructor"), since lists are kept

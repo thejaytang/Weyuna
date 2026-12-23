@@ -566,6 +566,7 @@ export async function createApp(options = {}) {
     }],
     // Invite links work before sign-in: someone new joins with just a name.
     ['GET', '/api/invites/:token', 200, 0, ({ token, who }) => store.inviteInfo(token, who())],
+    ['GET', '/api/invites/:token/photo/:file', null, 0, async ({ token, file, request, response }) => serveFile(request, response, await store.doorPhoto(token, file))],
     ['POST', '/api/invites/:token/accept', 200, 512, async ({ token, body, who, signIn }) => {
       const current = who() ?? null;
       if (!current) {

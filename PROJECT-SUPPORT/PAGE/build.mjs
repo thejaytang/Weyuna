@@ -49,7 +49,7 @@ await writeFile(join(out, 'styles.css'), `${await readFile(join(root, 'public/st
 `);
 await writeFile(join(out, 'app.html'), swap(await readFile(join(root, 'public/index.html'), 'utf8'), [
   ['    <link rel="manifest" href="/manifest.webmanifest" />\n', '', 1], ['    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />\n', '', 1],
-  ['<html lang="en">', '<html lang="zh-CN">', 1], ['Opening your chats...', '正在打开你的聊天…', 1],
+  ['<html lang="en">', '<html lang="zh-CN">', 1],
   ['href="/assets/', 'href="assets/'], ['src="/assets/', 'src="assets/'],
   ['href="/styles.css?v=apps1"', 'href="styles.css"', 1], ['<script src="/theme.js"></script>', '<script src="boot.js"></script>', 1],
   ['<script type="module" src="/app.js?v=apps1"></script>', '<script src="app.js"></script>', 1],

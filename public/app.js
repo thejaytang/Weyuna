@@ -9,8 +9,6 @@ const askedPlatform = new URLSearchParams(location.search).get('platform');
 const platform = PLATFORMS.includes(askedPlatform) ? askedPlatform : platformOf(navigator.userAgent, navigator.maxTouchPoints);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 document.documentElement.dataset.platform = platform;
-// Until the account's language arrives, the boot line follows the device, as the sign-in page does; the interface language is left as is.
-if (navigator.language?.startsWith('zh')) document.querySelector('#boot-screen span').firstChild.data = zh['Opening your chats...'];
 
 const iconPaths = {
   chat: '<path d="M12 4a8.5 8 0 0 0-7.3 12.1L3.5 20l4.1-1.15A8.5 8 0 1 0 12 4Z"/>',
@@ -312,6 +310,9 @@ function faceOf(view) {
   if (view.faces?.length > 1) return `<span class="faces">${view.faces.map((v) => `<i style="--avatar-color:${safeColor(v.color)}">${faceOf(v)}</i>`).join('')}</span>`;
   return view.picture ? `<img src="${escapeHtml(view.picture)}" alt="" />` : escapeHtml(view.avatar || view.initials || view.name?.slice(0, 2) || '?');
 }
+
+// How many are in a group, after its name.
+const countOf = (people) => `${language === 'zh-CN' ? '' : '\u00a0'}(${people})`;
 
 // It only repeats the name beside it, so screen readers skip it.
 function avatarMarkup(view, name = 'avatar') {
@@ -795,7 +796,7 @@ function renderHeader() {
   const { title } = conversationView(conversation);
   elements.activeChat.dataset.chatType = conversation.type;
   elements.chatTitle.textContent = app.typing === conversation.id ? t('typing…') : title;
-  element('chat-count').textContent = conversation.type === 'group' ? `${language === 'zh-CN' ? '' : '\u00a0'}(${conversation.memberIds.length})` : '';
+  element('chat-count').textContent = conversation.type === 'group' ? countOf(conversation.memberIds.length) : '';
   element('chat-agents').hidden = !conversation.openAgents?.length;
   document.title = `${title} · Weyuna`;
   syncBadge();
@@ -2674,9 +2675,8 @@ function myDemo() {
 async function openInvite(c = null) {
   const at = whereIAm(), r = await safely(() => api('/api/invites', { method: 'POST', body: { conversationId: c?.id ?? null } }), 'Could not create an invite link');
   if (!r || at !== whereIAm()) return;
-  openDialog(`${c ? `<span class="dialog-kicker">${escapeHtml(conversationView(c).title)}</span>` : ''}
-    <h2>${t(c ? 'Invite people to this group' : 'Invite someone to chat with you')}</h2>
-    <p class="dialog-subtitle">${t('Anyone with the link can join with just a name, no sign-up. It works for 7 days.')}</p>
+  openDialog(`<h2>${t(c ? 'Invite people to this group' : 'Invite someone to chat with you')}</h2>
+    <p class="dialog-subtitle">${t('Anyone with the link can join with just a name, no sign-up. It works for 7 days.')}${c ? `<br>${t('Whoever joins can read what was written before.')}` : ''}</p>
     <input class="form-input" id="invite-link" readonly aria-label="${t('Invite link')}">
     <div class="dialog-actions">${navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Share')}</button>` : ''}
     <button class="primary-button" type="button" data-copy="invite-link">${t('Copy link')}</button></div>`);
@@ -4730,34 +4730,79 @@ function fitKeyboard() {
   });
 }
 
-// Someone opened an invite link without being signed in: they join with a name and this device keeps them signed in.
+// What a link opens, before anyone says yes to it: whose chat it is, who asks, and once, whose agents read there
+// (docs/CARD_AND_CHAT.md, section 8). `h`: the heading it needs where it stands.
+function invitation({ by, chat }, h) {
+  const { readers = [] } = chat ?? {}, asks = escapeHtml(t(chat ? '{name} invited you to this group' : '{name} would like to chat with you', { name: by.name }));
+  const names = readers.length > 1 ? t('{a} and {b}', { a: listNames(readers.slice(0, -1)), b: readers.at(-1) }) : readers[0];
+  return `<div class="invitation">${avatarMarkup(chat ?? by)}<${h}>${chat ? `${escapeHtml(chat.title)}${countOf(chat.people)}` : asks}</${h}>${chat ? `<p>${asks}</p>` : ''}
+    ${names ? `<p>${escapeHtml(t(readers.length > 1 ? '{names} have brought their own AI assistants, which see the messages here too.'
+    : '{names} has brought their own AI assistant, which sees the messages here too.', { names }))}</p>` : ''}</div>`;
+}
+
+// Someone opened an invite link without being signed in: they join with a name, and a photo if they like, and this device keeps them
+// signed in. The link stays in the address until then: a phone may load the page again when they come back from its camera.
 async function showJoin(token) {
   const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch(() => null);
-  if (navigator.language?.startsWith('zh')) setLanguage('zh-CN');
   if (!info) {
     elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>${t('This invite link has expired')}</h1>
       <span>${t('Ask the person who sent it for a new one.')}</span><a class="secondary-button" href="/">${t('Open Weyuna')}</a>`;
     return;
   }
-  elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64">
-    <h1>${escapeHtml(info.chat ? t('{name} invited you to {chat}', { name: info.by.name, chat: info.chat.title }) : t('{name} invited you to chat on Weyuna', { name: info.by.name }))}</h1>
-    <span>${escapeHtml(t('A messenger where agents help settle plans, and people confirm.'))}</span>
-    <form class="join-form" id="join-form"><label class="form-field"><span>${t('Your name')}</span>
-      <input class="form-input" name="name" required maxlength="40" autocomplete="name" autofocus></label>
+  elements.boot.innerHTML = `${invitation(info, 'h1')}
+    <form class="join-form" id="join-form">
+      <label class="form-field"><span>${t('Profile photo')}</span><input class="sr-only" type="file" accept="image/*"><span class="avatar" id="join-face">${icon('image')}</span></label>
+      <label class="form-field"><span>${t('What do friends call you')}</span><input class="form-input" name="name" required maxlength="40" autocomplete="nickname"></label>
       <button class="primary-button" type="submit">${t(info.chat ? 'Join the group' : 'Start chatting')}</button></form>
-    <small>${t('No sign-up. This device stays signed in.')}</small><small id="login-error" role="alert"></small>`;
-  element('join-form').addEventListener('submit', async (e) => {
+    <small>${t('No sign-up')}</small><small id="login-error" role="alert"></small>`;
+  focusAt(elements.boot.querySelector('h1')); // a screen reader begins there
+  const form = element('join-form'), told = element('login-error');
+  let photo = null;
+  form.addEventListener('change', ({ target }) => {
+    if (!target.files?.[0]) return;
+    photo = smallPhoto(target.files[0]);
+    photo.then((small) => { element('join-face').innerHTML = `<img src="${URL.createObjectURL(small)}" alt="">`; told.textContent = ''; }, (error) => { photo = null; told.textContent = t(error.message); });
+  });
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const name = new FormData(form).get('name').trim();
     try {
-      const r = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name: new FormData(e.target).get('name') } });
+      const small = await photo, r = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name } });
       if (r.key) localStorage.setItem('weyuna.key', r.key);
       // A new account keeps the language its join page was in, so the chat does not switch to English once they have joined.
       if (r.key && language !== 'en') await api('/api/settings', { method: 'PATCH', body: { language } }).catch(() => {});
+      const lost = small && await api('/api/profile/photo', { method: 'PUT', body: small }).then(() => false, () => true);
+      history.replaceState(history.state, '', location.pathname);
       // The chat opens in this page, which was tapped: Safari's Back passes over what a page put into history by itself, so after a
       // reload it left Weyuna instead of closing the chat. The language is put on from the start, as in a page just loaded.
       setLanguage('en');
       await begin(r.conversationId);
-    } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not join')); }
+      if (lost) showToast('Your photo did not arrive. Choose it once more under Me', 'error');
+    } catch (error) {
+      if (error.status !== 409) return void (told.textContent = t(reasonOf(error, 'Could not join')));
+      // Most likely they are here already, from another phone or browser: this one cannot know them.
+      told.textContent = t('Someone here is called {name} already. If that is not you, choose another name. If it is, open Me > Privacy and account where you are signed in, save your sign-in file, and choose it here.', { name });
+      if (element('login-key')) return;
+      told.insertAdjacentHTML('afterend', keyChoice('secondary-button'));
+      bindKeyChoice(true);
+    }
+  });
+}
+
+// Their sign-in file brings someone back on a device that does not know them. `kept`: it signs them in here again after a restart of
+// the server, as it does for someone who joined by a link.
+const keyChoice = (look) => `<label class="${look} login-key">${t('Choose sign-in file')}<input type="file" id="login-key" accept=".key"></label>`;
+function bindKeyChoice(kept) {
+  element('login-key').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      if (file.size > 256) throw new Error('Choose a Weyuna .key file');
+      const key = (await file.text()).trim();
+      await api('/api/login', { method: 'POST', body: { key } });
+      if (kept) localStorage.setItem('weyuna.key', key);
+      location.reload();
+    } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not sign in')); e.target.value = ''; }
   });
 }
 
@@ -4766,7 +4811,7 @@ async function acceptInvite(token) {
   const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch(() => null);
   if (!info) return showToast('This invite link has expired', 'error');
   if (info.conversationId) return selectConversation(info.conversationId); // I am in that chat already
-  openDialog(`<h2>${escapeHtml(info.chat ? t('{name} invited you to {chat}', { name: info.by.name, chat: info.chat.title }) : t('{name} invited you to chat on Weyuna', { name: info.by.name }))}</h2>
+  openDialog(`${invitation(info, 'h2')}
     <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="close">${t('Not now')}</button>
     <button class="primary-button" type="button" id="accept-invite">${t(info.chat ? 'Join the group' : 'Start chatting')}</button></div>`);
   element('accept-invite').addEventListener('click', () => safely(async () => {
@@ -4838,9 +4883,9 @@ async function begin(opened) {
     }
   } catch (error) {
     if (error.status === 401) {
-      if (invite) { taken(); return showJoin(invite); }
-      const people = await demo;
       if (navigator.language?.startsWith('zh')) { setLanguage('zh-CN'); document.documentElement.lang = 'zh-CN'; }
+      if (invite) return showJoin(invite);
+      const people = await demo;
       // The demo opens as Mia without asking. Once only: where the browser keeps no sign-in it would do so for ever.
       if (people && !ended && !sessionStorage.getItem('weyuna.asked')) {
         sessionStorage.setItem('weyuna.asked', '1');
@@ -4849,20 +4894,9 @@ async function begin(opened) {
       elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>Weyuna · ${t('Human + Agent')}</h1>${ended ? `<span>${t('Your sign-in ended. Sign in again to go on.')}</span>` : ''}
         ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
         <span class="demo-people">${people.map((p) => `<a class="demo-person" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
-        <label class="${people ? 'secondary-button' : 'primary-button'} login-key">${t("Choose sign-in file")}<input type="file" id="login-key" accept=".key"></label>
+        ${keyChoice(people ? 'secondary-button' : 'primary-button')}
         <small id="login-error" role="alert"></small>`;
-      element('login-key').addEventListener('change', async (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        try {
-          if (file.size > 256) throw new Error('Choose a Weyuna .key file');
-          const key = (await file.text()).trim();
-          await api('/api/login', { method: 'POST', body: { key } });
-          if (!people) localStorage.setItem('weyuna.key', key); // signs this device in again after a restart of the server, as for someone who joined by a link
-          location.reload();
-        } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not sign in')); e.target.value = ''; }
-      });
-      return;
+      return bindKeyChoice(!people);
     }
     if (!navigator.onLine || error.offline) {
       elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64" />

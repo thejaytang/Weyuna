@@ -114,7 +114,8 @@ test('invite links: someone new joins a group with a name; a personal link opens
   assert.equal((await ava('/invites', 'POST', { conversationId: 'chat-mia' })).status, 400);
   assert.equal((await ava('/invites', 'POST', { conversationId: 'chat-sora-missing' })).status, 404);
   const { token } = await (await ava('/invites', 'POST', { conversationId: 'chat-studio' })).json();
-  assert.deepEqual(await (await call(`/invites/${token}`)).json(), { by: { name: 'Ava Chen', avatar: 'AC', color: '#5f76e8' }, chat: { title: 'Product Studio', people: 5 } });
+  const { by, chat } = await (await call(`/invites/${token}`)).json(); // more of it in door.test.js
+  assert.deepEqual([by.name, chat.title, chat.people], ['Ava Chen', 'Product Studio', 5]);
   assert.equal((await call(`/invites/${token}/accept`, 'POST', { name: '' })).status, 400);
   assert.deepEqual(await (await mia(`/invites/${token}`)).json(), { conversationId: 'chat-studio' }); // a member is taken there
 
