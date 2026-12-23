@@ -1030,7 +1030,7 @@ function drawCard(v, first) {
 function resultCard(c, o) {
   const turns = turnsOf(c, o.negotiationId);
   const first = o.heldFor && o.may.includes('confirm'), rows = o.text.split('\n').slice(1), goal = goalBehind(c, o), source = messageById(o.sourceId);
-  const missing = first && !o.reason && goal?.assist.asked && timeIsUp(goal.assist) ? missingFor(c, goal.assist) : [];
+  const missing = first && !o.reason && goal?.assist.asked ? missingFor(c, goal.assist) : [];
   const lines = [o.status === 'proposed' && !o.heldFor && o.replaces && t('It has changed, so everyone says yes again'), whenOf(o), o.without && t('Not taking part: {names}', { names: peopleIn(o.without) }),
     first && t('Once it is sent, waiting for {names}', { names: peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId), { pair: true }) })].filter(Boolean);
   if (o.status === 'proposed') lines.push(...turns.slice(Math.max(0, turns.length + lines.length - 2)).map(lineOf));
@@ -1045,7 +1045,7 @@ function resultCard(c, o) {
 // which I had it ask once more waits behind that card, until all have answered or my time has come.
 const goesOnIn = (c, o) => c.negotiations.find((n) => n.id === o.negotiationId && n.status !== 'concluded') ??
   conversationMessages(c.id).find((m) => m.assist?.replaces === o.id && m.createdAt >= o.endedAt && goalCard(m)) ?? stillAsking(c, o);
-const stillAsking = (c, o) => o.heldFor && conversationMessages(c.id).find((m) => m.assist?.outcomeId === o.id && !m.assist.ended && !m.deleted && goalCard(m));
+const stillAsking = (c, o) => (o.heldFor ? conversationMessages(c.id) : []).find((m) => m.assist?.outcomeId === o.id && !m.assist.ended && !m.deleted && goalCard(m));
 const cellTo = (data, id, label, note = '') => `<button class="cell is-act" type="button" ${data}="${escapeHtml(id)}">${note ? `<span>${escapeHtml(label)}<small>${escapeHtml(note)}</small></span>` : escapeHtml(label)}</button>`;
 
 // --- What my agent has in hand for me, a goal I gave it or a talk of agents it was let into, is the same card and mine alone, until
@@ -1098,6 +1098,7 @@ function talkCard(n) {
 // A goal my agent sees to alone, or asks somebody in the chat about. Once it has a talk, a result or an answer, that says the rest.
 const canAsk = (c, uid) => c.openAgents?.includes(uid) && ownedAgents().some((a) => a.uid === uid && reachable(a));
 function goalCard(m) {
+  if (!m) return null;
   const { kind, agentUid, targetId, with: person, asked, ended, negotiationId } = m.assist, c = conversationById(m.conversationId), agent = agentLabel(agentUid), mine = ownedAgents().find((a) => a.uid === agentUid);
   if (!mine || kind === 'settle' || negotiationId || (ended && ended !== 'expired') || (!asked && indexed().answered.has(m.id))) return null;
   // Asked again, it has one card: the new one.
@@ -1159,7 +1160,7 @@ function sendHere(uid) {
 // One matter goes from the goal over the talk to the result, and an open sheet goes with it.
 function matterOf(id) {
   const [c, o] = outcomeById(id), n = !o && talkById(id), m = messageById(id);
-  if (o) return resultCard(c, o);
+  if (o) return goalCard(stillAsking(c, o)) ?? resultCard(c, o);
   if (n) return outcomeById(n.outcomeId)[1] ? matterOf(n.outcomeId) : talkCard(n);
   return !m?.assist || m.deleted ? null : (m.assist.outcomeId && m.assist.ended) || m.assist.negotiationId ? matterOf(m.assist.outcomeId ?? m.assist.negotiationId) : goalCard(m);
 }
