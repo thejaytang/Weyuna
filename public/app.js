@@ -987,7 +987,7 @@ function firstState(c, o) {
   const me = app.data.currentUserId, { asked = ownerOf(messageById(o.sourceId)?.senderId) === me && o.required.filter((uid) => uid !== me), targetId = o.sourceId, ...goal } = goalBehind(c, o)?.assist ?? {};
   const missing = asked ? missingFor(c, { asked, targetId }) : [];
   // Somebody has answered since it wrote this: the next one says so.
-  if (!missing.length && asked && missingFor(c, { asked, targetId }, o.at).length) return notCome(o.id, o.proposedBy, o.at, { begun: true })?.state ?? t('{agent} is on it…', { agent: agentLabel(o.proposedBy) });
+  if (!missing.length && asked && missingFor(c, { asked, targetId }, o.at).length) return notCome(o.id, o.proposedBy, o.at)?.state ?? t('{agent} is on it…', { agent: agentLabel(o.proposedBy) });
   if (missing.length) return timeIsUp(goal) ? overState(c, { targetId }, missing) : notHeard(c, missing, targetId);
   return t('You see it first');
 }
@@ -1047,7 +1047,7 @@ const sendWord = (o) => `<button type="button" data-outcome-action="confirm" dat
 
 // A card as it stands in the chat: `by` is whose words it takes the place of, whose face, name and mark stand by it.
 function drawCard(v, first) {
-  const state = v.come?.spoken ?? v.state; // not again every minute
+  const { state } = v;
   announceCard(v.id, [v.body, state].filter(Boolean).join(' · '), [v.body, state, v.title].filter(Boolean).join(' · '));
   const found = v.turns.some((m) => matchesQuery(m, app.messageSearch.toLocaleLowerCase()));
   return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(v), first, found ? ' is-search-match' : '');
@@ -1134,7 +1134,7 @@ function goalCard(m) {
   const mineIs = asked && source && openQuestion(saidIn(c), app.data.currentUserId, asked, { id: targetId }), title = aboutOf(mineIs ? { ...source, text: mineIs.lines.map((v) => v.text).join('\n') } : source, m.text || t('Catch me up'));
   const aside = !ended && asideOn(c, (v) => v.held && !v.negotiationId && v.senderId === agentUid && v.createdAt > m.createdAt && v.replyToId === (targetId ?? v.replyToId)), held = aside && heldBack(aside);
   const was = c.outcomes.find((o) => o.id === m.assist.replaces), turn = since.findLast((v) => (asked ?? [person]).includes(ownerOf(v.senderId)))?.createdAt ?? m.createdAt; // since when it is my agent's
-  const wrote = since.some((v) => v.senderId === agentUid), come = !held && reachable(mine) && !waits && notCome(m.id, agentUid, turn, { begun: wrote, alone: m.assist.alone || asked });
+  const wrote = since.some((v) => v.senderId === agentUid), come = !held && reachable(mine) && !waits && notCome(m.id, agentUid, turn);
   const state = held ? held.state : ended && !asked ? person && nobodyCame({ ...m.assist, at: m.createdAt }, [person]) : !reachable(mine) ? t('{agent} is disconnected', { agent }) : waits ? t('{agent} asked {names} and waits for an answer', { agent, names })
     : come ? come.state : t('{agent} is on it…', { agent });
   const card = { c, id: m.id, own: true, by: agentUid, title, lines: [was && outcomeState(was), youSaid(m.text, title), ...(held?.lines ?? [])].filter(Boolean), body: aside?.text, after: held?.after, turns: [], goal: m, source, state,
@@ -1167,18 +1167,15 @@ function questionCard(m, card, come, connected) {
   return { ...card, come: null, words: ask ? card.words : '', state, brief: state };
 }
 
-// None of the three sits here: one looks in, does what is its to do and goes again. A card on which mine comes next says when that was
-// and opens its app (docs/CONNECT.md, state 7). `since`: from when on it was next. Here after that with nothing done yet (`begun`),
-// something over there keeps it. Null where it is here, or was within two minutes: it is at it.
-function notCome(id, uid, since, { begun, alone } = {}) {
+// None of the three sits here: one looks in, does what is its to do and goes again. A card on which mine comes next waits for that and
+// opens its app (docs/CONNECT.md, state 7). `since`: from when on it was next. Null where it is here, or was within two minutes: it is at it.
+function notCome(id, uid, since) {
   const agent = agentLabel(uid), spoken = t('Waiting for {agent} to look in', { agent });
   if (!gone(uid)) return null;
   if (ownerOf(uid) !== app.data.currentUserId) return { state: spoken };
-  const { at, home } = lastHere(uid), seen = at > since, idle = seen && !begun;
-  if (seen && Date.parse(at) > serverNow() - 120_000) return null;
-  const said = app.sent?.uid === uid && !(at > app.sent.at) ? t('"Look in on Weyuna" is copied, just paste it') : idle && t('{agent} has seen it and not started', { agent });
-  return { state: said || (at ? t('Waiting for {agent}, which looked in {ago}', { agent, ago: agoText(at) }) : spoken), spoken: said || spoken,
-    hint: idle ? t('It may be waiting for your yes over there, or your plan may not let it write here yet.') : !alone && t('In a hurry? Ask in the chat yourself; it goes on from there when it comes.'),
+  const { at, home } = lastHere(uid);
+  if (at > since && Date.parse(at) > serverNow() - 120_000) return null;
+  return { state: app.sent?.uid === uid && !(at > app.sent.at) ? t('"Look in on Weyuna" is copied, just paste it') : spoken,
     words: home && `<a href="${home}" target="_blank" rel="noopener" data-look-in="${escapeHtml(id)}">${escapeHtml(t('Open {agent}', { agent }))}</a>` };
 }
 // The link opens its app; what sends it here is copied in the same tap, and the card says so until it has been here.
@@ -1211,7 +1208,6 @@ function openCard(id, far = null) {
     ${v.rows?.length ? `<p class="slip-body" dir="auto">${v.rows.map(escapeHtml).join('<br>')}</p>` : ''}
     ${v.when ? `<p class="dialog-subtitle">${escapeHtml(v.when)}</p>` : ''}
     <p class="list-caption">${escapeHtml([v.state, v.after].filter(Boolean).join(' · '))}</p>
-    ${v.come?.hint ? `<p class="dialog-subtitle">${v.come.hint}</p>` : ''}
     ${yes ? `<div class="face-rows">${yes.confirmedBy.map((uid, i, all) => `<div class="face-row">${face(uid)}<span><strong>${escapeHtml(personName(uid))}</strong></span>${at(uid, i, all) ? `<small>${escapeHtml(formatMoment(at(uid, i, all)))}</small>` : ''}</div>`).join('')}</div>` : ''}
     ${v.goal?.text ? `<p class="told">${escapeHtml(t('You said: {text}', { text: toldIn(v.goal).join('\n') }))}<small>${t('Only you see this')}</small></p>` : ''}
     ${turns.length ? `<p class="list-caption">${t('What they said')}</p><ol class="turns">${turns.map((m) => `<li>${face(m.senderId)}<p><small>${escapeHtml(calledBy(m.senderId))} <span>AI · ${escapeHtml(agentName(m.senderId))}</span></small>${escapeHtml(wordsOf(m))}</p></li>`).join('')}</ol>` : ''}
@@ -1450,7 +1446,7 @@ function renderNote(m) {
   // so, or a question back: then both are offered.
   const back = !request && reply && (indexed().byChat.get(m.conversationId) || []).some((v) => v.assist?.ended === 'returned' && v.assist.targetId === reply.id && v.assist.agentUid === m.senderId);
   const said = conversationMessages(m.conversationId).filter((v) => v.assist && !v.deleted && askedIn(v) === m), last = said.at(-1), goes = !back && last && !last.assist.ended && goalCard(last), asks = !back && asksHere(m, request);
-  if (goes) announceCard(last.id, goes.brief && (goes.come?.spoken ?? goes.brief)); // it has no card to say so
+  if (goes) announceCard(last.id, goes.brief); // it has no card to say so
   const words = held ? held.words : asks || goes ? iDoIt(m) + (asks ? tellIt(m) : (!goes.body && goes.words) || tellIt(last, t('Say more')))
     : back && !reply.deleted ? `<button type="button" data-message-action="reply" data-message-id="${escapeHtml(reply.id)}">${escapeHtml(t('Reply to {name}', { name: calledBy(reply.senderId) }))}</button>`
     : [waitsForMe(m, request) && tellIt(m), (m.draft || (request && wantsDraft(request))) && noteAct('data-use-draft', m, t('Edit and send'))].filter(Boolean).join('');
