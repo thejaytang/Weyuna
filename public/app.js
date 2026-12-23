@@ -2242,8 +2242,8 @@ async function archiveActiveConversation() {
   const archived = await updateActiveConversation({ archived: true });
   if (!archived) return;
   app.activeConversationId = null;
-  closeChat();
   renderAll();
+  closeChat();
   showToast('Chat archived');
 }
 
@@ -2278,7 +2278,8 @@ function closeChat() {
   renderConversationList(); // on a phone the list comes back, with this chat's draft on its row
   app.detailsOpen = false;
   renderDetails();
-  if (!shown(document.activeElement)) focusAt(elements.conversationList.querySelector(`[data-conversation-id="${CSS.escape(app.activeConversationId ?? '')}"]`));
+  // The chat I leave has its row in the list; one that left the list (archived) has none, and the first row stands in.
+  if (document.activeElement === document.body || !shown(document.activeElement)) focusAt(elements.conversationList.querySelector(app.activeConversationId ? `[data-conversation-id="${CSS.escape(app.activeConversationId)}"]` : '[data-conversation-id]'));
   closedLayer('chat');
 }
 
