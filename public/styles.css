@@ -839,6 +839,42 @@ summary.face-row { cursor: pointer; }
   .conversation-header h1 { position: absolute; clip-path: inset(50%); } /* beside its rail a list needs no title of its own */
   .conversation-topline strong, .contact-card-copy strong { font-size: var(--type-body); }
 }
+/* On a computer the box has room: small signs, under them the field without a frame, and Send at its end. Nothing in it moves when one
+   writes, answers a message or turns to one's agent. */
+@media (min-width: 821px) and (min-height: 600px) and (hover: hover) {
+  .composer-wrap {
+    --in: 7px; --below: 12px; display: grid; padding: 6px 10px var(--below) 17px; background: none; reading-flow: grid-rows;
+    grid-template-columns: repeat(3, 36px) minmax(0, 1fr) repeat(2, 44px); grid-template-rows: auto 36px auto minmax(76px, auto) minmax(36px, auto);
+    grid-template-areas: "out out out out out out" "agent voice file . call video" "added added added added added added" "field field field field field field"
+      "about about about about send send" "note note note note send send" "ready ready ready ready send send";
+  }
+  .composer-wrap:has(> .is-private) { grid-template-rows: auto 36px auto minmax(68px, auto) auto; }
+  .composer, .composer.is-private { display: contents; }
+  .composer-button { width: 36px; height: 36px; color: var(--text-soft); }
+  .composer-button svg, .plus-panel svg { width: 22px; height: 22px; stroke-width: 1.7; }
+  #voice-button { grid-area: voice; }
+  #agent-button { grid-area: agent; }
+  .composer > #message-input { grid-area: field; align-self: stretch; min-height: 0; margin: 4px 14px 0 7px; padding: 0; background: none; }
+  .composer > #send-button { grid-area: send; align-self: end; justify-self: end; min-height: 34px; margin: 0 14px 0 0; }
+  .composer.is-private > #agent-button { grid-area: agent; justify-self: auto; margin: 0; }
+  .goal-to { grid-area: 2 / 2 / 3 / -1; margin-left: 4px; }
+  .composer.is-private > #message-input { field-sizing: fixed; margin: 2px 14px 8px 7px; padding: 8px 12px; }
+  .outbox { grid-area: out; }
+  .attachment-preview { grid-area: added; margin-top: 4px; }
+  .recording-bar { grid-area: field; align-self: start; margin-right: 14px; }
+  .reply-banner { grid-area: about; justify-self: start; max-width: 100%; margin: 0 12px 0 var(--in); }
+  :is(.goal-note, .draft-from) { grid-area: note; margin-block: 6px 0; }
+  .goal-ready { grid-area: ready; margin-top: 8px; }
+  /* What a phone has behind + stands open: a file, which may be a photo, and the two calls. */
+  #plus-button, .plus-panel::before, .plus-panel [data-plus="photo"], .composer-wrap:has(#voice-button[hidden], > .composer[hidden]) .plus-panel { display: none !important; }
+  .plus-panel { display: contents !important; }
+  .plus-panel button { place-content: center; gap: 0; width: 36px; height: 36px; font-size: 0; }
+  .plus-panel button > span { width: auto; height: auto; color: var(--text-soft); background: none; }
+  .plus-panel [data-plus="file"] { grid-area: file; }
+  .plus-panel [data-plus="voice"] { grid-area: call; }
+  .plus-panel [data-plus="video"] { grid-area: video; }
+  .plus-panel button:hover > span { color: var(--text); }
+}
 @media (min-width: 1181px) { /* room for a fourth column: what a chat is about stands beside it, not on it */
   .details-pane { position: static; grid-column: 4; box-shadow: none; border-left: 1px solid var(--line); }
 }
