@@ -5,3 +5,5 @@ npm-debug.log*
 *.tmp
 # Walk-through screenshots written at the repository root
 /*.png
+PROJECT-SUPPORT/PAGE/out/
+PROJECT-SUPPORT/PAGE/package-lock.json

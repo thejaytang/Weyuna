@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-23, round 391. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
+Updated 2026-12-23, round 395. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
 
 ## 1. Where it stands
 
@@ -15,7 +15,7 @@ Updated 2026-12-23, round 391. What was done before is in [PROJECT-SUPPORT/HISTO
 | A real phone, notifications, a screen reader, a server of its own | Not tried |
 | Real people | Not tried |
 
-To see it, see [README](./README.md#2-run): `npm run demo`, or `npm run demo:phone` for a phone beside the computer.
+To see it, see [README](./README.md#2-run): `npm run demo`, or `npm run demo:phone` for a phone beside the computer. [PROJECT-SUPPORT/PAGE](./PROJECT-SUPPORT/PAGE/README.md) makes it one page that opens anywhere without a server.
 
 ## 2. Now
 
@@ -50,4 +50,4 @@ Each has a recommendation in section 8 of [PRODUCT_PLAN.md](./docs/PRODUCT_PLAN.
 
 ## 5. Last full check
 
-213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. `npm test`: 420 of 420 on round 390.
+213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. Of these, 169 ran again on round 390 (2799 checks): one fault, mended in round 392, and one that passes only when run alone. `npm test`: 420 of 420 on round 394.

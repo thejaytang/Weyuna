@@ -40,7 +40,7 @@ const CHATS = [
 const MESSAGES = [
   ['chat-mia', 'm-mia-1', 'mia', 88, both('Morning! I finished the new onboarding flow.', '早！新的引导流程我做完了。')],
   ['chat-mia', 'm-mia-2', 'mia', 87, both('It now has a much calmer first screen. Sending you a preview.', '首屏清爽多了，先发你一张预览。'),
-    { attachments: [{ id: 'a-preview', name: 'onboarding-preview.svg', type: 'image/svg+xml', size: 2460, url: '/assets/onboarding-preview.svg' }] }],
+    { attachments: [{ id: 'a-preview', name: 'onboarding-preview.png', type: 'image/png', size: 67107, url: '/assets/onboarding-preview.png' }] }],
   ['chat-mia', 'm-mia-3', 'ava', 76, both('Love this direction. The hierarchy feels clearer already.', '喜欢这个方向，层级一下就清楚了。'), { reactions: [{ emoji: '👏', userIds: ['mia'] }] }],
   ['chat-mia', 'm-mia-4', 'mia', 19, both('Want to review the final interaction at 14:30?', '14:30 一起过一遍最终的交互？')],
   ['chat-mia', 'm-mia-5', 'mia', 17, both('I added notes directly to the prototype as well.', '批注我也直接写在原型里了。')],
@@ -91,7 +91,7 @@ export function seed() {
         outcomes: [{ id: 'o-trip', kind: 'plan', text: SETTLED, sourceId: 'm-trip-ask', negotiationId: 'n-trip', proposedBy: 'mia/dots',
           required: ['leo', 'mia'], confirmedBy: ['leo'], confirmedAt: { leo: ago(86) }, status: 'proposed', at: ago(88) }] }) })),
     messages: MESSAGES.map(([conversationId, id, senderId, minutes, text, more]) => ({ id, conversationId, senderId, text, createdAt: ago(minutes), ...structuredClone(more) })),
-    settings: { theme: 'light', sound: true, demoReplies: true },
+    settings: { theme: 'system', sound: true, demoReplies: true },
     calls: [{ id: 'call-1', conversationId: 'chat-noah', type: 'voice', startedAt: ago(1800), connectedAt: ago(1800), endedAt: ago(1792), status: 'ended' }],
   };
 }

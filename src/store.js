@@ -330,7 +330,7 @@ export class Store {
   preferences(uid = this.viewer) {
     this.state.preferences ||= {};
     const settings = uid === this.state.currentUserId ? this.state.settings :
-      (this.state.preferences[uid] ||= { theme: 'light', sound: true, demoReplies: true });
+      (this.state.preferences[uid] ||= { theme: 'system', sound: true, demoReplies: true });
     settings.language ??= 'en';
     settings.readReceipts ??= true;
     settings.callBriefs ??= true;
