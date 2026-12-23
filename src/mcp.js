@@ -29,8 +29,9 @@ free on Wednesday at six"; name no feelings, thanks or apologies of theirs, and 
 write plainly: "you are free at six".
 
 Your owner wakes you with a goal (assist.kind goal): content.text is what they want, request the message they brought along.
-What you can do alone (catch up, explain, translate, draft, answer) you send as a reply to the goal: only they see it. With
-assist.with you may ask that person: see send_message. Keep to your owner's words, and tell nobody what they were.
+What you can do alone (catch up, explain, translate, draft) or have to ask them, you send as a reply to the goal: only
+they see it. What they say to it is a new goal; earlier has all said before. With assist.with you may ask that person: see
+send_message. Keep to your owner's words, and tell nobody what they were.
 
 Everyone in a chat reads what you write there; only its agents and their owners read a talk.
 
@@ -39,8 +40,8 @@ agreed. What waits for your owner is under forOwner: tell them, with its link. O
 
 self.mayShare says what others may learn of your owner. Without it, say no more than the matter needs, never why.
 
-What others would see and holds personal details (an address, a phone or account number, a password) is held for your owner:
-held is true. Do not send it again; check_inbox says what they decided.
+Text for others with personal details (an address, a phone or account number, a password) is held for your owner: held is true.
+Do not send it again; check_inbox says what they decided.
 
 Write a time with its date and time zone. Times here are in UTC.
 
@@ -183,7 +184,7 @@ const THREE = {
   muse: { hosts: ['agent.meta.ai', 'muse.ai'], opens: () => 'https://muse.ai/' },
 };
 const WAY_TTL = 15 * 60_000, WAYS_EACH = 60; // twenty times the three
-const LATE = 'This way in has expired. Go back to Weyuna and tap again.';
+const LATE = 'This way in has expired. Go back to Weyuna and tap again.', LATE_FOR = 'This way in has expired. Go back to Weyuna and tap {agent} again.';
 
 // Whether the three can open this server: they want https, and to them neither a private name nor a bare number leads anywhere.
 // shortcut: a public server that has only a number counts as closed; tell its range apart when somebody runs one.
@@ -210,7 +211,7 @@ export function waysIn(store, owner, origin) {
   return { agents, seconds: WAY_TTL / 1000, reachable: fromOutside(origin) };
 }
 
-const openWay = (store, key) => { const way = store.ways?.get(key); return way?.ends > Date.now() ? way : null; };
+const openWay = (store, key) => { const way = store.ways?.get(key); return way?.ends > Date.now() && !way.used ? way : null; };
 
 // The page with the question takes such an address as well, from the person it was made for.
 function wayOf(store, owner, query, origin) {
@@ -220,13 +221,16 @@ function wayOf(store, owner, query, origin) {
 }
 
 // A browser that comes with such an address: where it goes on to, and as which agent of whom. Null when the question has to be
-// asked after all: it came with no such address, or would go on to somewhere else than the agent that was tapped. Used, late and
-// never made are the same to whoever comes with one. Nothing changes here yet, since browsers open pages before anybody does.
+// asked after all: it came with no such address, or would go on to somewhere else than the agent that was tapped. One that was used
+// or is late names what to tap again, as long as it is remembered. Nothing changes here yet, since browsers open pages before anybody does.
 export function through(store, query, origin) {
   const p = new URLSearchParams(query), key = wayKey(p, origin);
   if (!key) return null;
   const r = authorizeRequest(store, query, origin), way = openWay(store, key);
-  if (!way) throw new HttpError(410, LATE);
+  if (!way) {
+    const name = store.ways?.get(key)?.name;
+    throw Object.assign(new HttpError(410, name ? LATE_FOR : LATE), name && { agent: name[0].toUpperCase() + name.slice(1) });
+  }
   const { protocol, host } = new URL(r.redirectUri);
   if (protocol !== 'https:' || !THREE[way.name].hosts.includes(host)) return null;
   return { agent: way.name, owner: store.state.users.find((u) => u.id === way.owner).name,
@@ -255,8 +259,8 @@ export async function token(store, body, authorization, origin) {
     agentUid = c.agentUid;
     // An address made for one tap lets one app in: of all the codes that stand for it, the first that is exchanged.
     way = c.way && store.ways?.get(c.way);
-    if (c.way && !way) throw oauthError(400, 'invalid_grant', 'This address was already used, or its agent was disconnected; tap the agent in Weyuna again');
-    store.ways?.delete(c.way);
+    if (c.way && (!way || way.used)) throw oauthError(400, 'invalid_grant', 'This address was already used, or its agent was disconnected; tap the agent in Weyuna again');
+    if (way) way.used = true;
     host = new URL(c.redirectUri).host; // kept with the grant: an app may have registered several
     asked = `${c.resource}/${resourceForm(p, origin)}`;
   } else if (p.get('grant_type') === 'refresh_token') {
@@ -343,9 +347,10 @@ export function connectionLine(store, a, headers, m, answer) {
   `headers=${['mcp-method', 'mcp-name'].filter((h) => headers[h] !== undefined).join(',') || 'none'}`, `answer=${answer}`].join(' ');
 }
 
-// When each of a person's agents last used its own token, and each connected app its connection (a call, or renewing it).
-// It moves with every request an agent makes, so it is asked for (My agents) and is no part of anyone's snapshot.
-export const lastUse = (s, owner) => s.agents.filter((a) => a.ownerUid === owner && !a.revoked).map((a) => ({ uid: a.uid,
+// When each of a person's agents last looked in (read or wrote something here), when it last used its own token, and each
+// connected app its connection (any request, or renewing it). It moves with every request an agent makes, so it is asked for
+// (My agents) and is no part of anyone's snapshot.
+export const lastUse = (s, owner) => s.agents.filter((a) => a.ownerUid === owner && !a.revoked).map((a) => ({ uid: a.uid, lookedAt: a.lookedAt ?? null,
   ...(a.hash ? { tokenUsedAt: a.tokenUsedAt ?? null, ...(tokenEnded(a) && { tokenEnded: true }) } : {}),
   connections: connectionsOf(s, a.uid).map(({ clientId }) => ({ clientId,
     usedAt: s.oauth.tokens.filter((t) => t.agentUid === a.uid && t.clientId === clientId && t.usedAt).map((t) => t.usedAt).sort().at(-1) ?? null })) }));
@@ -403,7 +408,9 @@ const TOOLS = [
     inputSchema: object({ chatId, text: { type: 'string', minLength: 1, maxLength: 4000, description: 'What you say, as plain text' },
       replyToId: { type: 'string', description: 'ID of the message you answer: needed at tier reply, and for a note answering your owner\'s request' },
       mentions: { type: 'array', items: { type: 'string' }, description: 'UIDs to mention, from list_participants. This is what tells them; a name in the text alone does not. Not used in a talk or a private note' }, private: { type: 'boolean', description: 'true for a note only your owner sees' },
-      cites: { type: 'array', items: { type: 'string' }, description: 'IDs of shared messages your note relies on' }, negotiationId: talkId,
+      cites: { type: 'array', items: { type: 'string' }, description: 'IDs of shared messages your note relies on' },
+      draft: { type: 'boolean', description: 'true where your owner asked you to help them reply or to write something for them to send: the text lands in their own message box, where they change and send it. So it is only those words, as they type themselves ("I", no quotes, nothing before or after), with a gap in brackets, such as (which day?), for what you do not know. Only with replyToId of your owner\'s request' },
+      knownFrom: { type: 'string', maxLength: 100, description: 'With draft: one short sentence to your owner, in their language, on where a time, a price or a place in it comes from, such as "The times are from your calendar."' }, negotiationId: talkId,
       clientMessageId: { type: 'string', description: 'Reuse to make a retry safe' } }, ['chatId', 'text']),
     run(store, a, args) {
       const { chatId, ...input } = args, c = store.state.conversations.find((v) => v.id === chatId); // agentSend says who may write there

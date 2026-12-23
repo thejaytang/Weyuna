@@ -21,7 +21,7 @@ async function start(t, dir, port, ...args) {
 
 test('a sign-in file still signs in after the server was started again', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-start-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const free = createServer().listen(0, '127.0.0.1');
   await once(free, 'listening');
   const { port } = free.address();

@@ -88,7 +88,7 @@ test('a hand-off has a deadline; past it the negotiation comes back to the perso
   assert.equal((await start({})).status, 201);
 });
 
-test('demo: two scripted agents settle a hand-off and the simulated person confirms, so one person can close the loop', async (t) => {
+test('demo: two scripted agents settle a hand-off and the made-up person confirms, so one person can close the loop', async (t) => {
   const { mia, state, store } = await fixture(t, { demoReplies: true });
   const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })).json();
   const settled = async () => (await state(mia)).conversations.find((c) => c.id === 'chat-trip');
@@ -96,8 +96,9 @@ test('demo: two scripted agents settle a hand-off and the simulated person confi
   await wait(40);
   const c = await settled(), deal = c.negotiations.find((v) => v.id === n.id), outcome = c.outcomes.find((o) => o.id === deal.outcomeId);
   assert.equal(deal.status, 'concluded');
-  assert.equal((await state(mia)).messages.filter((m) => m.negotiationId === n.id).length, 3);
-  assert.deepEqual([outcome.kind, outcome.status, outcome.confirmedBy], ['decision', 'proposed', ['leo']]);
+  assert.deepEqual((await state(mia)).messages.filter((m) => m.negotiationId === n.id).map((m) => m.text), ['That works for Mia. Does it for Leo?', 'It works for Leo too.']);
+  assert.deepEqual([outcome.kind, outcome.text, outcome.status, outcome.confirmedBy], ['plan', deal.summary, 'proposed', ['leo']]);
+  assert.match(outcome.text, /^As suggested: "Leo asked me to settle the cabin split/);
   const leoUnread = () => store.chatPrefs(store.state.conversations.find((v) => v.id === 'chat-trip'), 'leo').unread;
   const before = [leoUnread(), c.unread];
   await mia(`/conversations/chat-trip/outcomes/${outcome.id}`, 'PATCH', { action: 'confirm' });
@@ -175,7 +176,7 @@ test('demo: a scripted agent answers a real one in a talk, from either side, and
   await until('dots speaks', async () => (await talkIn(ava, 'chat-mia', n.id)).turns === 1);
   await scout('/conversations/chat-mia/messages', 'POST', { text: 'Friday at one.', negotiationId: n.id, clientMessageId: 's1' });
   const ended = await until('dots ends it', async () => { const v = await talkIn(ava, 'chat-mia', n.id); return v.status === 'concluded' && v; });
-  assert.match(ended.summary, /Mia, lunch on Friday.*Friday at one\./);
+  assert.equal(ended.summary, 'Ava: "Friday at one." (about "Mia, lunch on Friday")');
 });
 
 test('metrics: agreed outcomes per active chat, and guardrails, only on this computer in demo mode', async (t) => {

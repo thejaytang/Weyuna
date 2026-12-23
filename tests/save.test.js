@@ -15,7 +15,7 @@ const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43) };
 // fails every write whoever runs the tests (a read-only folder would not stop root).
 async function folder(t) {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-save-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const data = join(dir, 'data'), aside = join(dir, 'aside');
   return { dir: data, dataFile: join(data, 'state.json'),
     async fail() { await rename(data, aside); await writeFile(data, ''); },

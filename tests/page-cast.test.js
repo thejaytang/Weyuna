@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import test from 'node:test';
 import { createApp } from '../server.js';
+import { speakChinese } from '../src/demo.js';
+import { Store as Friends } from '../src/store.js';
 import { Store } from './world.js';
 
 register(`data:text/javascript,${encodeURIComponent(`export const resolve = (s, c, next) => next(s.replace(/^weyuna\\//, '${new URL('..', import.meta.url)}'), c);`)}`);
@@ -42,4 +44,35 @@ test('agents that never agree are stopped', async (t) => {
   const { prompts, talk } = await stage(t, () => ({ do: 'turn', text: 'And another thing.' }));
   assert.notEqual(talk.status, 'open');
   assert.ok(prompts.length <= 14, `${prompts.length} calls`);
+});
+
+test('among the demo\'s friends: three agents find a time, a sentence for Mia stays with her until she sends it, and Ava answers it', async (t) => {
+  const store = new Friends({ replyDelay: 2 }), prompts = [], s = store.state, as = (uid, work) => store.requestUser.run(uid, work);
+  const until = async (what, done) => { for (let i = 0; i < 500; i++) { const v = done(); if (v) return v; await new Promise((r) => setTimeout(r, 5)); } assert.fail(`Waited in vain: ${what}`); };
+  await createApp({ demo: true, store });
+  await speakChinese(store);
+  store.connections.set('mia', 1); // she is there, so nobody answers for her
+  t.after(await enter(store, { json: async (prompt) => {
+    prompts.push(prompt);
+    await new Promise((r) => setTimeout(r, 10)); // Claude takes a moment, in which duet joins
+    if (prompt.startsWith('You play')) return { text: '周五十点吧' };
+    if (prompt.includes('"do":"draft"')) return { do: 'draft', text: '周四三点或者周五十点 你哪个方便', from: '时间是你告诉过 dots 的。' };
+    return prompt.startsWith('You are muse') ? { do: 'settle', text: '周三 18:00 在阿乐家试摆一次' } : { do: 'turn', text: '周三六点以后可以。' };
+  } }, { known: (uid) => KNOWN[uid], tell() {} }));
+  const chat = (id) => s.conversations.find((c) => c.id === id), last = (id) => s.messages.findLast((m) => m.conversationId === id && !m.privateTo);
+  await as('mia', () => store.giveGoal('chat-stall', { agentUid: 'mia/dots', messageId: 's8', text: '周二晚上或周三五点后' }));
+  const o = await until('everyone else said yes', () => { const v = chat('chat-stall').outcomes?.[0]; return v?.confirmedBy.length === 2 && v; });
+  assert.deepEqual([o.text, o.required, o.status], ['周三 18:00 在阿乐家试摆一次', ['leo', 'mia', 'sora'], 'proposed']);
+  assert.ok(prompts.some((p) => p.startsWith('You are duet') && p.includes(KNOWN.sora) && !p.includes(KNOWN.mia) && !p.includes(KNOWN.leo)));
+
+  const goal = await as('mia', () => store.giveGoal('chat-ava', { agentUid: 'mia/dots', messageId: 'a5', text: '帮我想想怎么回', alone: true }));
+  const draft = await until('a sentence for Mia', () => s.messages.find((m) => m.replyToId === goal.id && m.privateTo === 'mia'));
+  assert.deepEqual([draft.draft, draft.knownFrom, last('chat-ava').id], [true, '时间是你告诉过 dots 的。', 'a5']); // nobody else has seen it
+  await as('mia', () => store.sendMessage('chat-ava', { text: draft.text }));
+  await until('an answer from Ava', () => last('chat-ava').text === '周五十点吧');
+  // On Ava's own phone somebody types as her; that is hers, and Mia, who is no made-up person, answers herself.
+  const calls = prompts.length;
+  await as('ava', () => store.sendMessage('chat-ava', { text: '我带过去' }));
+  await new Promise((r) => setTimeout(r, 40));
+  assert.deepEqual([last('chat-ava').text, prompts.length], ['我带过去', calls]);
 });

@@ -29,6 +29,8 @@
 
     <!-- A minimised call shrinks to this bar; the time is left out of its name, and nothing here is live. -->
     <button class="call-return" id="call-return" type="button" hidden><span>Return to call</span> · <span id="call-return-name"></span><span aria-hidden="true"> · <span id="call-return-time"></span></span></button>
+    <!-- One of my agents has come in: it stands here until I touch it. Said through #live-region when it comes. -->
+    <div class="arrival" id="arrival" hidden></div>
     <div class="app-shell" id="app-shell" hidden>
       <aside class="nav-rail" aria-label="Primary navigation">
         <nav class="rail-nav">
@@ -133,6 +135,7 @@
             </div>
             <div class="outbox" id="outbox" hidden></div>
             <div class="attachment-preview" id="attachment-preview" hidden></div>
+            <p class="draft-from" id="draft-from" hidden></p>
             <form class="composer" id="message-form">
               <input id="file-input" type="file" hidden />
               <p class="goal-to" id="goal-to" hidden></p>
@@ -145,7 +148,7 @@
                 rows="1"
                 maxlength="4000"
                 aria-label="Message"
-                aria-describedby="reply-text goal-note"
+                aria-describedby="draft-from reply-text goal-note"
                 aria-controls="mention-list"
                 aria-autocomplete="list"
               ></textarea>

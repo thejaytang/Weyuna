@@ -92,7 +92,7 @@ test('a member gets the bytes with safe headers, a range, and a 304 while the fi
 
 test('a file is reached only through its own message: another message, another chat, or a made-up path is 404', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-files-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const f = await fixture(t, join(dir, 'weyuna-state.json'));
   const mine = await f.photo('mia', 'chat-mia');
   const other = await f.photo('ava', 'chat-noah');
@@ -129,7 +129,7 @@ test('a strange file name is only display text, and the header stays well formed
 
 test('no snapshot, event or state file carries a photo; the client gets its URL', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-files-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const f = await fixture(t, join(dir, 'weyuna-state.json'));
   const { file } = await f.photo('mia', 'chat-mia');
   const snapshot = await (await f.ava('/bootstrap')).text();
@@ -240,7 +240,7 @@ test('deleting a message removes its file; a forwarded copy has its own and outl
 
 test('a demo reset removes every file', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-files-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const f = await fixture(t, join(dir, 'weyuna-state.json'));
   const { file } = await f.photo('mia', 'chat-mia');
   assert.deepEqual(await readdir(join(dir, 'files')), [file.id]);

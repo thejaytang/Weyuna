@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { request } from 'node:http';
 import { tierOf, upgrade } from '../src/agents.js';
-import { demoNote, shelfText } from '../src/demo.js';
+import { demoNote } from '../src/demo.js';
 import { Store } from './world.js';
 import { createApp } from '../server.js';
 
@@ -556,8 +556,8 @@ test('private assist: requests and notes reach only the owner and the agent aske
 
   // A draft is a note; the person sends it in their own name. Dismissing a note also removes its request.
   const draftRequest = (await (await assist(mia, { agentUid: 'mia/dots', kind: 'draft', targetId: question.id })).json()).message;
-  const draft = (await (await dots(`${path}/messages`, 'POST', { text: 'Friday works.', replyToId: draftRequest.id, clientMessageId: 'd1' })).json()).message;
-  assert.equal(draft.private, true);
+  const draft = (await (await dots(`${path}/messages`, 'POST', { text: 'Friday works.', replyToId: draftRequest.id, clientMessageId: 'd1', draft: true, knownFrom: 'Friday is free in your calendar.' })).json()).message;
+  assert.deepEqual([draft.private, draft.draft, draft.knownFrom], [true, true, 'Friday is free in your calendar.']);
   const sent = (await (await mia(`${path}/messages`, 'POST', { text: draft.content.text, replyToId: question.id })).json()).message;
   assert.equal(sent.senderId, 'mia');
   assert.equal((await mia(`/messages/${draft.id}`, 'DELETE')).status, 200);
@@ -578,11 +578,10 @@ test('demo assist notes cite only shared messages that exist in the chat', () =>
     assert.ok(!note.cites.some((id) => note.text.includes(s.messages.find((m) => m.id === id).text.slice(0, 24))), `${assist.kind}: ${note.text}`);
   }
   assert.match(demoNote(s, c, { privateTo: 'mia', assist: { kind: 'catchup', since: c.lastSeq } }).text, /Nothing new/);
-  // An owner reading in Chinese gets Chinese notes, and translate names the language instead of its code.
+  // An owner reading in Chinese gets Chinese notes. It has no words of its own to translate with, and says so.
   store.preferences('mia').language = 'zh-CN';
-  assert.match(demoNote(s, c, { privateTo: 'mia', assist: { kind: 'catchup', since: 0 } }).text, /^.+ 发了 \d+ 条新消息。/);
-  const zhTranslate = demoNote(s, c, { privateTo: 'mia', assist: { kind: 'translate', targetId: target.id, language: 'zh-CN' } }).text;
-  assert.ok(zhTranslate.startsWith('翻译成中文') && !zhTranslate.includes('zh-CN'), zhTranslate);
+  assert.match(demoNote(s, c, { privateTo: 'mia', assist: { kind: 'catchup', since: 0 } }).text, /发了 \d+ 条。/);
+  assert.match(demoNote(s, c, { privateTo: 'mia', assist: { kind: 'translate', targetId: target.id, language: 'zh-CN' } }).text, /^演示里的 dots 照着稿子说话，只会翻演示里的句子/);
 });
 
 test('a call leaves one line for everyone in the chat, with who was on it and for how long; a missed one counts as unread', async (t) => {
@@ -629,33 +628,32 @@ test('a question in the owner\'s own words is validated, owner-only, and reaches
   assert.ok(!(await (await ava('/bootstrap')).json()).messages.some((m) => m.assist));
 });
 
-test('demo answers match a few intents, answer in the question\'s language, and cite only shared messages', () => {
+test('asked in the owner\'s own words, a scripted agent says what is new and what is open, in the words\' language, and otherwise that it follows a script', () => {
   const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-trip');
   const shared = new Set(s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.deleted && !m.negotiationId).map((m) => m.id));
-  const answer = (text) => demoNote(s, c, { privateTo: 'mia', text, assist: { kind: 'ask' } });
-  const notes = ['What did I miss?', 'Draft a reply', 'What is still open?', 'Tell me a joke', '我错过了什么', '帮我回复一下', '还有什么待确认的'].map(answer);
-  for (const note of notes) assert.ok(note.text && note.cites.length > 0 && note.cites.every((id) => shared.has(id)), note.text);
-  const [missed, draft, open, other, zhMissed, zhDraft, zhOpen] = notes.map((n) => n.text);
-  assert.match(draft, /^You could reply to \w+: "/);
-  assert.ok(!s.agents.some((a) => a.uid === s.messages.find((m) => m.id === notes[1].cites[0]).senderId), 'a reply goes to a person');
-  assert.match(open, /^Open here: .*waiting for confirmation/);
-  assert.ok(!/demo agent/.test(missed) && /demo agent/.test(other));
-  assert.match(zhMissed, /最近说/);
-  assert.match(zhDraft, /^可以这样回复/);
-  assert.match(zhOpen, /^待处理：.*（等待确认）/);
+  const answer = (text) => demoNote(s, c, { privateTo: 'mia', text, assist: { kind: 'goal', agentUid: 'mia/dots' } });
+  const notes = ['What did I miss?', '我错过了什么', 'What is still open?', '还有什么待确认的', 'Tell me a joke', '讲个笑话'].map(answer);
+  for (const note of notes.slice(0, 4)) assert.ok(note.cites.length > 0 && note.cites.every((id) => shared.has(id)), note.text);
+  const [missed, zhMissed, open, zhOpen, other, zhOther] = notes.map((n) => n.text);
+  assert.match(missed, /^4 new from Leo and Sora\.\nWaiting for your answer: Leo\.\nStill waiting for a yes: Mia takes the 10:05/);
+  assert.match(zhMissed, /^Leo、Sora发了 4 条。\nLeo在等你回。\n还等点头：/);
+  assert.match(open, /^Still waiting for a yes: Mia takes the 10:05/);
+  assert.match(zhOpen, /^还等点头：/);
+  assert.match(other, /^dots follows a script in this demo/);
+  assert.match(zhOther, /^演示里的 dots 照着稿子说话/);
 });
 
-test('asked what is open, a demo agent lists what waits and what was agreed to be done, by whom and when, and cites the messages', () => {
+test('asked what is open, a scripted agent lists what waits and what is agreed, not what is over, and cites the messages', () => {
   const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-mia');
   const source = s.messages.findLast((m) => m.conversationId === c.id && !m.privateTo && m.senderId === 'ava');
-  c.outcomes = [{ id: 'o1', kind: 'task', text: 'Book the venue', sourceId: source.id, assignee: 'ava', due: '2026-12-12T10:00:00.000Z', status: 'agreed' },
-    { id: 'o2', kind: 'decision', text: 'Old idea', sourceId: source.id, status: 'declined' }];
+  c.outcomes = [{ id: 'o1', kind: 'task', text: 'Book the venue', sourceId: source.id, assignee: 'ava', required: ['ava', 'mia'], status: 'agreed' },
+    { id: 'o2', kind: 'plan', text: 'Dinner at eight', sourceId: source.id, required: ['ava', 'mia'], status: 'proposed' },
+    { id: 'o3', kind: 'decision', text: 'Old idea', sourceId: source.id, required: ['ava', 'mia'], status: 'declined' }];
   const ask = (text) => demoNote(s, c, { privateTo: 'mia', text, assist: { kind: 'ask' } });
-  assert.match(ask('What is still open?').text, /^Open here: "Book the venue" \(Ava[^)]*, due 2026-12-12 \d\d:\d\d UTC\)\.$/);
-  assert.deepEqual(ask('What is still open?').cites, [source.id]);
-  assert.match(ask('还有什么待确认的').text, /^待处理：“Book the venue”（Ava[^）]*，截止 2026-12-12 \d\d:\d\d UTC）。$/);
+  assert.deepEqual(ask('What is still open?'), { text: 'Still waiting for a yes: Dinner at eight.\nAgreed: Book the venue.', cites: [source.id] });
+  assert.equal(ask('还有什么待确认的').text, '还等点头：Dinner at eight。\n说好了：Book the venue。');
   c.outcomes = [];
-  assert.match(ask('What is still open?').text, /^Nothing is open here/);
+  assert.equal(ask('What is still open?').text, 'Nothing has been agreed here yet.');
 });
 
 test('outcomes are agreed only when every required person confirms; tasks have who and when; reminders reach only the assignee', async (t) => {
@@ -750,16 +748,6 @@ test('time passes over results: a reminder, a task done and a plan nobody settle
   assert.equal(now(plan), 'expired');
   assert.deepEqual(news(), { ava: plan.id, mia: undefined, noah: plan.id });
   await assert.rejects(as('mia', () => store.respondOutcome(c.id, plan.id, { action: 'confirm' })), { status: 409 });
-});
-
-test('the shelf answers "is this done?" from agreed outcomes and open tasks', async () => {
-  const store = new Store({ demoReplies: false }), c = store.state.conversations.find((v) => v.id === 'chat-mia');
-  assert.match(shelfText(store.state, c), /Nothing has been proposed/);
-  const source = store.state.messages.find((m) => m.conversationId === c.id).id;
-  const due = new Date(Date.now() - 3_600_000).toISOString(), task = await store.proposeOutcome(c.id, { kind: 'task', text: 'Send the deck', sourceId: source, assignee: 'mia', due });
-  assert.match(shelfText(store.state, c), /Waiting for confirmation: 1/);
-  await store.requestUser.run('mia', () => store.respondOutcome(c.id, task.id, { action: 'confirm' }));
-  assert.match(shelfText(store.state, c), new RegExp(`Open tasks: Mia Laurent: "Send the deck", due ${due.slice(0, 16).replace('T', ' ')} UTC \\(overdue\\)`));
 });
 
 test('a busy availability note lets the delegate answer while the owner is online, and lapses at its end', async (t) => {

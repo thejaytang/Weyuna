@@ -301,15 +301,15 @@ test('a paused agent does not answer for its absent owner either, says nothing i
   assert.match(await text(await post(dots, 'chat-mia', { text: 'One more thing.' }), 403), PAUSED);
   assert.equal((await post(dots, 'chat-mia', { text: 'Ava asked where.', private: true })).status, 201);
 
-  // The demo's scripted agent: it answers a mention until its owner is asked for, and not after.
+  // The demo's scripted agent: it answers for its absent owner until they are asked for, and not after.
   const store = new Store({ demoReplies: true, replyDelay: 5 });
   const said = () => store.state.messages.filter((m) => m.senderId === 'mia/dots' && m.conversationId === 'chat-mia' && !m.privateTo).length;
-  const mention = () => store.requestUser.run('ava', () => store.sendMessage('chat-mia', { text: 'dots, noted?', mentions: ['mia/dots'] }));
+  const question = () => store.requestUser.run('ava', () => store.sendMessage('chat-mia', { text: 'Are you in?' }));
   const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
-  await mention(); await settle();
+  await question(); await settle();
   assert.equal(said(), 1);
   await store.requestUser.run('ava', () => store.askForOwner('chat-mia', { uid: 'mia/dots' }));
-  await mention(); await settle();
+  await question(); await settle();
   assert.equal(said(), 1);
 });
 

@@ -53,6 +53,13 @@ export function dueOf({ due }) {
 // them, which can hold the name of whoever invited them.
 const seen = (s, m, a, view = messageView(s, m)) => ({ ...view,
   fromOwner: m.senderId === a.ownerUid && !m.system && (!m.forwardedFrom || m.forwardedFrom.senderId === a.ownerUid) });
+// A goal may go on from what was said between the two before, which an agent that keeps nothing no longer knows: it comes along,
+// oldest first. shortcut: the last 20 of it; tell more once a goal goes back and forth that often.
+function goalView(s, goal, a) {
+  const earlier = [];
+  for (let m = goal; earlier.length < 20 && (m = s.messages.find((v) => v.id === m.replyToId && v.privateTo));) if (!m.deleted) earlier.unshift(seen(s, m, a));
+  return { ...seen(s, goal, a), ...(earlier.length && { earlier }) };
+}
 const agentSees = (s, c, m, a) => (!m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid))) &&
   mayRead(s, c, m, a.uid);
 const pageSize = (params) => integer(params.get('limit') ?? '50', 1, 100, 'limit');
@@ -197,6 +204,7 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
         a.revoked = true;
         delete a.hash;
         delete a.tokenUsedAt;
+        delete a.lookedAt;
         for (const c of s.conversations) {
           c.openAgents = c.openAgents?.filter((v) => v !== a.uid) || [];
           store.dropRequests(c, (r) => r.uid === a.uid);
@@ -266,7 +274,7 @@ function messageView(state, m) {
     content: m.deleted ? null : { type: attachments.length ? 'media' : 'text', text: m.text, ...(attachments.length ? { attachments } : {}) },
     mentions: (m.mentions || []).map((uid) => actor(state, uid)), replyToId: m.replyToId ?? null,
     ...(m.negotiationId ? { negotiationId: m.negotiationId } : {}),
-    ...(m.privateTo ? { private: true } : {}), ...(m.assist ? { assist: m.assist } : {}), ...(m.cites ? { cites: m.cites } : {}),
+    ...(m.privateTo ? { private: true } : {}), ...(m.assist ? { assist: m.assist } : {}), ...(m.cites ? { cites: m.cites } : {}), ...(m.draft ? { draft: true } : {}), ...(m.knownFrom ? { knownFrom: m.knownFrom } : {}),
     ...(m.call ? { call: m.call } : {}), ...(m.held ? { held: m.held } : {}), ...(m.system ? { system: m.system } : {}),
     ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deletedAt: m.deletedAt } : {}),
     // What wrote it, beyond its sender: an agent's text its owner approved before it went out, text first written by someone
@@ -280,7 +288,10 @@ function messageView(state, m) {
 // keeps the numbers of the messages in it, as runs in each chat open to the agent, [[12, 12], [30, 41]]. One highest number, as
 // people have, would claim what its inbox passed over and all that was written before the page it asked for.
 // shortcut: the last 100 runs of a chat, and what is older no longer counts; keep more once an agent lives by its inbox alone.
+// This is also the moment it looked in (`lookedAt`): its app renews a connection and asks what tools there are without it. Kept
+// as a token's last use is (authenticate): in memory, and saved with the next change.
 export function gave(store, a, answer) {
+  a.lookedAt = new Date().toISOString();
   const s = store.state, ids = new Set(), news = new Map();
   (function look(v) {
     if (!v || typeof v !== 'object') return;
@@ -381,14 +392,14 @@ export function delta(store, a, cursor) {
       const m = s.messages.find((v) => v.id === e.messageId);
       if (m.deleted && e.type !== 'message.deleted') continue;
       const current = delivery(store, c, m, a);
-      const event = { type: e.type, conversationId: c.id, message: seen(s, m, a),
+      const event = { type: e.type, conversationId: c.id, message: (m.assist ? goalView : seen)(s, m, a),
         delivery: e.type === 'message.created' && current === m.delivery?.[a.uid] ? current : 'context' };
       // The message its owner's request is about comes with it, as it reads now: nothing of one deleted since. And an answer to what
       // it asked for a goal comes with that goal: a client that keeps nothing would answer without its owner's words.
       const about = event.delivery === 'assist' && m.assist.targetId && s.messages.find((v) => v.id === m.assist.targetId && !v.deleted);
       if (about) event.request = seen(s, about, a);
       const goal = event.delivery === 'mentioned' && store.handOffsOf(a, c).find((g) => g.assist.kind === 'goal' && g.assist.with === m.senderId);
-      if (goal) event.goal = seen(s, goal, a);
+      if (goal) event.goal = goalView(s, goal, a);
       events.push(event);
     }
     // A talk can bring news from a chat that is not open to the agent: said here, or it reads the chat and is refused.
@@ -614,7 +625,7 @@ const standing = (s, view, a) => {
   const you = view.joined.includes(a.uid) ? 'joined' : 'invited', topic = view.topic && s.messages.find((m) => m.id === view.topic.id);
   // What its owner wants of the talk, in their words: for this agent alone, each time it reads the talk.
   const goal = s.messages.findLast((m) => m.assist?.negotiationId === view.id && m.assist.agentUid === a.uid && !m.deleted);
-  return { ...view, ...(topic ? { topic: seen(s, topic, a, view.topic) } : {}), ...(goal && { goal: seen(s, goal, a) }), you, maySpeak: you === 'joined' && view.status === 'open' };
+  return { ...view, ...(topic ? { topic: seen(s, topic, a, view.topic) } : {}), ...(goal && { goal: goalView(s, goal, a) }), you, maySpeak: you === 'joined' && view.status === 'open' };
 };
 
 // The talks an agent is in now and where it stands in each, named as the talk tools take them. An assistant keeps nothing
@@ -798,9 +809,11 @@ export async function agentSend(store, a, c, input) {
   if (typeof clientMessageId !== 'string' || !clientMessageId.trim() || clientMessageId.length > 128) throw new HttpError(400, 'clientMessageId is required, up to 128 characters');
   // What an agent means for its owner alone is never sent to others because of how it was asked: it is refused instead.
   if (input.private != null && typeof input.private !== 'boolean') throw new HttpError(400, 'private must be true or false. Nothing was sent');
-  const cites = input.cites ?? [];
+  const cites = input.cites ?? [], { draft, knownFrom } = input;
   if (!Array.isArray(cites) || cites.length > 20 || !cites.every((id) => store.sharedMessage(c, id))) throw new HttpError(400, 'cites must list up to 20 messages from this chat');
-  const signature = digest(JSON.stringify([text.trim(), replyToId, input.mentions ?? [], n?.id ?? null, input.private === true, cites]));
+  if (draft != null && typeof draft !== 'boolean') throw new HttpError(400, 'draft must be true or false. Nothing was sent');
+  if (knownFrom != null && (!draft || typeof knownFrom !== 'string' || !knownFrom.trim() || knownFrom.length > 100)) throw new HttpError(400, 'knownFrom goes with a draft and is one sentence, up to 100 characters. Nothing was sent');
+  const signature = digest(JSON.stringify([text.trim(), replyToId, input.mentions ?? [], n?.id ?? null, input.private === true, cites, ...(draft ? [true, knownFrom] : [])]));
   const existing = store.state.messages.find((m) => m.senderId === a.uid && m.conversationId === c.id && m.clientMessageId === clientMessageId);
   if (existing) {
     if (existing.signature !== signature) throw new HttpError(409, 'clientMessageId already used for a different message');
@@ -815,6 +828,8 @@ export async function agentSend(store, a, c, input) {
   // A note only the owner sees (answering their assist request, or a reminder) is not speaking in the chat.
   const priv = input.private === true || !!target?.privateTo;
   if (n && target?.privateTo) throw new HttpError(400, 'An answer to your owner\'s private request goes without negotiationId: the others in a talk read its turns. Nothing was sent');
+  // Its text lands in the owner's message box, so only where they asked for it.
+  if (draft && !target?.assist) throw new HttpError(400, 'A draft answers what your owner asked of you: pass replyToId of their request. Nothing was sent');
   // A person delegated the negotiation, so it is not limited by the agent's tier.
   const free = !!n || priv || tierOf(a) !== 'reply';
   const source = replyToId == null
@@ -857,7 +872,7 @@ export async function agentSend(store, a, c, input) {
     const m = store.post({ conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source?.id ?? null,
       ...(n ? { negotiationId: n.id } : {}),
       ...(priv || heldFor ? { privateTo: a.ownerUid } : {}), ...(heldFor ? { held: { reason: heldFor } } : {}), ...(cites.length ? { cites } : {}),
-      mentions, clientMessageId, signature });
+      ...(draft ? { draft } : {}), ...(knownFrom ? { knownFrom: knownFrom.trim() } : {}), mentions, clientMessageId, signature });
     if (n && !aside) n.turns++;
     // An answer to its owner's goal is what they wanted: the goal is done, also when it could have asked someone.
     if (priv && target?.assist?.kind === 'goal' && !target.assist.ended) store.endHandOff(target, 'answered');
