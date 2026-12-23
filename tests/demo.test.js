@@ -175,6 +175,42 @@ test('a goal as the message box suggests it: everybody is asked and answers once
   assert.equal(s.messages.find((m) => m.negotiationId === chat('chat-stall').negotiations[0].id).text, '米粒周二晚上，或者周三五点以后有空。');
 });
 
+// "Who brings what?", asked by Mia herself: the box brings it along with the two times it offers.
+test('a question Mia asked the group herself: dots asks whoever has yet to write, and a list with a row for each is hers first', async () => {
+  const own = async ({ store, as, chat, until }, text, hours, more = '', id = 'chat-stall') => {
+    const c = chat(id), q = await as('mia', () => store.sendMessage(id, { text }));
+    if (!c.openAgents?.includes('mia/dots')) (c.openAgents ??= []).push('mia/dots');
+    const first = await until('a friend to answer', () => store.state.messages.find((m) => m.conversationId === id && m.seq > q.seq && !m.privateTo));
+    const goal = await as('mia', () => store.giveGoal(id, { agentUid: 'mia/dots', messageId: q.id, text: more, until: new Date(Date.now() + hours * 36e5).toISOString() }));
+    const plan = await until('the list', () => c.outcomes?.find((o) => o.sourceId === q.id && o.status === 'proposed'));
+    return { q, first, goal, plan, c, asks: store.state.messages.find((m) => m.replyToId === q.id && m.senderId === 'mia/dots') };
+  };
+  for (const [chinese, text, asks, list, change, changed] of [
+    [true, '周六谁带什么？', '帮米粒问一下：@leo @ava 周六带什么？', '周六带什么\n阿乐：桌子、灯，9:00\n苏苏：蜡烛、零钱，9:00\n小雅：贴纸、小黑板，9:30\n米粒：桌布', '桌子我来带吧', ['阿乐：灯，9:00', '米粒：桌布、桌子']],
+    [false, 'Who brings what on Saturday?', 'Asking for Mia: @leo @ava what are you bringing on Saturday?', 'Who brings what on Saturday\nLeo: table, lamp, 9:00\nSora: candles, change, 9:00\nAva: stickers, chalkboard, 9:30\nMia: tablecloth', "I'll bring the table.", ['Leo: lamp, 9:00', 'Mia: tablecloth, table']],
+  ]) {
+    const d = await demo({ chinese }), { store, as, said, until } = d, before = said('chat-stall').length, made = await own(d, text, 5);
+    assert.deepEqual([made.first.senderId, made.asks.text, made.asks.mentions, made.plan.text, made.plan.heldFor], ['sora', asks, ['leo', 'ava'], list, 'mia']);
+    assert.deepEqual(said('chat-stall').slice(before).map(([uid]) => uid), ['mia', 'sora', 'mia/dots', 'leo', 'ava']);
+    // Wanted otherwise, it comes back without asking anybody again; sent, it is agreed: each of them typed their own row.
+    await as('mia', () => store.respondOutcome('chat-stall', made.plan.id, { action: 'decline', text: change }));
+    const again = await until('the list as Mia wants it', () => made.c.outcomes.find((o) => o.sourceId === made.q.id && o.status === 'proposed' && o.id !== made.plan.id));
+    assert.deepEqual([again.text.split('\n').filter((row) => !list.includes(row)), again.heldFor, said('chat-stall').length], [changed, 'mia', before + 5]);
+    await as('mia', () => store.respondOutcome('chat-stall', again.id, { action: 'confirm' }));
+    await until('everyone\'s yes', () => again.status === 'agreed');
+    assert.deepEqual(made.c.outcomes.map((o) => o.id), [again.id]); // and nothing else was put up
+  }
+  // With the later one of the two times the last of them keeps quiet; and what the list has no row for gets one.
+  const d = await demo({ chinese: true }), late = await own(d, '周六谁带什么？', 20);
+  assert.deepEqual([late.plan.text.split('\n')[3], late.asks.mentions.at(-1)], ['小雅：还没说', 'ava']);
+  await d.as('mia', () => d.store.respondOutcome('chat-stall', late.plan.id, { action: 'decline', text: '九点半集合吧' }));
+  assert.equal((await d.until('the row', () => late.c.outcomes.find((o) => o.text.includes('另外')))).text.split('\n').at(-1), '另外：九点半集合');
+  // In the other groups, once dots reads them; and what she adds is asked at once.
+  assert.equal((await own(await demo({ chinese: true }), '周五谁带啥？', 5, '', 'chat-birthday')).plan.text, '周五带什么\n方舟：音箱，18:30\n阿乐：花，18:30\n苏苏：蜡烛，19:00\n小雅：蛋糕、卡片，18:30');
+  const more = await own(await demo({ chinese: true }), '都带什么呀？', 5, '有没有车', 'chat-ski');
+  assert.deepEqual([more.asks.text, more.plan.text.split('\n').at(-1)], ['帮米粒问一下：@ava @leo 带什么？有没有车？', '米粒：保温杯']);
+});
+
 test('scene 3: what dots answered in the night can be taken back, and caught up on', async () => {
   const { store, as, said, goal, answer, s } = await demo({ chinese: true });
   const told = await answer(await goal('chat-leo', undefined, '跟上新消息', { since: 3, alone: true }));

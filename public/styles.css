@@ -53,9 +53,8 @@
   --radius-xl: 12px; /* what opens over the page */
   --quick: .14s ease;
   --slide: .24s cubic-bezier(.2, .8, .2, 1);
-  --rail: 68px;
-  --side: 320px;
-  --column: 860px; /* the messages and the box under them */
+  --rail: 60px;
+  --side: 300px;
 }
 
 :root[data-theme="dark"] {
@@ -145,7 +144,7 @@ svg { stroke-width: 1.6; }
 .icon-button.small svg { width: 18px; height: 18px; }
 
 .form-field { display: grid; gap: 6px; margin: 16px 0; }
-.form-field > span, .form-label, .outcome-form label, .outcome-form legend { color: var(--text-soft); font-size: var(--type-note); }
+.form-field > span, .form-label, .outcome-form label, .outcome-form legend { color: var(--text-soft); font-size: var(--type-note); text-wrap: pretty; }
 .form-input, .form-textarea, .outcome-form :is(textarea, select, input[type="datetime-local"]) {
   width: 100%; min-height: 44px; padding: 10px 14px; color: var(--text); font-size: var(--type-body); line-height: 1.45;
   border: 1px solid var(--field-edge); border-radius: var(--radius-m); background: var(--surface-raised);
@@ -189,20 +188,19 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
   display: grid; grid-template: minmax(0, 1fr) / var(--rail) var(--side) minmax(0, 1fr) auto; height: var(--app-height, 100dvh); background: var(--bg);
   padding: var(--call-bar, 0px) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
-.nav-rail { z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 0; padding: 18px 0 12px; background: var(--fill); }
+.nav-rail { z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; padding: 7px 0 12px; background: var(--fill); }
 .rail-nav { display: contents; }
-.rail-bottom { order: -1; margin-bottom: 14px; } /* my face stands on top; on a phone it is the last of the three */
+.rail-bottom { order: -1; margin-bottom: 8px; } /* my face stands on top; on a phone it is the last of the three */
 .rail-button {
-  position: relative; display: grid; align-content: center; justify-items: center; gap: 3px; width: 56px; height: 52px; padding: 0; color: var(--text-soft); border: 0; border-radius: var(--radius-l); background: none;
+  position: relative; display: grid; align-content: center; justify-items: center; gap: 3px; width: 44px; height: 44px; padding: 0; color: var(--text-soft); border: 0; border-radius: var(--radius-l); background: none;
   transition: color var(--quick), background var(--quick);
 }
 .rail-button.is-active { color: var(--accent); }
 .rail-button.is-active svg > :first-child { fill: currentColor; }
 .rail-button.is-active .profile-button { outline: 2px solid var(--accent); outline-offset: 2px; }
 .rail-button svg { width: 25px; height: 25px; }
-.rail-button small { font-size: min(calc(11 * var(--px)), 16px); line-height: 1.1; white-space: nowrap; } /* as large as the rail is wide */
 .rail-button .profile-button { --size: 36px; }
-.rail-bottom small, .rail-bottom [data-icon] { display: none; }
+.rail-button small, .rail-bottom [data-icon] { display: none; } /* a name comes under the pointer */
 .rail-badge, .unread-badge {
   display: grid; min-width: 1.5em; height: 1.5em; place-items: center; padding: 0 .4em; color: var(--on-alert); font-size: min(var(--type-small), 18px); font-weight: 500; line-height: 1; border-radius: 999px; background: var(--alert);
 } /* larger, it would hide the face, or the word under the icon */
@@ -212,16 +210,11 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .conversation-pane { z-index: 10; }
 .chat-pane { position: relative; display: flex; min-width: 0; min-height: 0; }
 
-.conversation-header { display: flex; align-items: center; gap: 4px; padding: 14px 6px 10px 12px; }
+.conversation-header { display: flex; align-items: center; gap: 4px; padding: 12px 6px 12px 12px; }
 .conversation-header h1 { font-size: var(--type-title); }
-.new-chat-button { color: var(--text); }
+.new-chat-button { margin-block: -1px; color: var(--text); }
 .new-chat-button svg { width: 24px; height: 24px; }
 .search-box { display: flex; flex: 1; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; color: var(--text-soft); border-radius: var(--radius-m); background: var(--surface-raised); }
-/* Its word stands in the middle until one writes there, where the browser can fit a field to its words. */
-@supports (field-sizing: content) {
-  .search-box:has(:placeholder-shown):not(:focus-within) { justify-content: center; }
-  .search-box input:placeholder-shown:not(:focus) { width: auto; field-sizing: content; }
-}
 :is(.search-box input, .chat-search-bar input, .composer textarea):focus-visible { outline: 0; } /* white on the grey page, with the caret in it */
 .search-box svg { width: 16px; height: 16px; }
 .search-box input { width: 100%; min-width: 0; padding: 0; color: var(--text); font-size: var(--type-note); text-overflow: ellipsis; border: 0; outline: 0; background: none; }
@@ -291,10 +284,10 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .cell > svg { width: 24px; height: 24px; color: var(--tone, var(--text-soft)); }
 /* A word and what it is set to: side by side, or one under the other where there is no room. */
 .cell-copy { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; min-width: 0; padding: 8px 0; line-height: 1.4; }
-.cell-copy small { color: var(--text-soft); font-size: var(--type-note); }
+.cell-copy small { color: var(--text-soft); font-size: var(--type-note); text-wrap: pretty; }
 .cell:has(> .text-button) .cell-copy small { flex-basis: 100%; }
 .cell > .text-button { flex: none; min-height: 44px; font-size: calc(15 * var(--px)); font-weight: 400; }
-.cells-note { margin: 8px 16px 0; color: var(--text-soft); font-size: var(--type-note); }
+.cells-note { margin: 8px 16px 0; color: var(--text-soft); font-size: var(--type-note); text-wrap: pretty; }
 .cells-note + .cells { margin-top: 16px; }
 .cell > small { flex: 1; min-width: 0; overflow: hidden; color: var(--text-soft); font-size: var(--type-note); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .cell + .cell::before { position: absolute; top: 0; right: 0; left: 16px; content: ''; border-top: .5px solid var(--line); }
@@ -319,7 +312,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .cell > input[type="radio"]:not(:checked) ~ svg { visibility: hidden; }
 .said > button:first-child { flex: 1; min-width: 0; margin-left: -8px; padding: 10px 8px; text-align: left; border: 0; background: none; }
 .said > button:first-child > * { display: block; }
-.said small { color: var(--text-soft); font-size: var(--type-note); }
+.said small { color: var(--text-soft); font-size: var(--type-note); text-wrap: pretty; }
 .said.is-new small::before { display: inline-block; width: 8px; height: 8px; margin-right: 6px; content: ''; border-radius: 50%; background: var(--accent); }
 
 /* Me: the board's page. My face and name on white, then the rows; on a computer the page of a row stands at their right. */
@@ -382,7 +375,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 /* ---- Messages ---- */
 
 .message-scroller { position: relative; flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth; }
-.message-flow { width: min(100%, var(--column)); min-height: 100%; margin: 0 auto; padding: 0 0 16px; }
+.message-flow { min-height: 100%; padding-bottom: 16px; }
 /* What stands in the middle: the time after a pause, what happened, a message taken back. */
 .moment { margin: 12px var(--edge) 0; color: var(--text-soft); font-size: var(--type-small); text-align: center; overflow-wrap: anywhere; }
 
@@ -506,7 +499,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 /* ---- The box ---- */
 
 /* The box lies on a bar of its own, down to the edge of the screen. What stands under the field starts where the field does without its buttons. */
-.composer-wrap { --in: 8px; --below: 6px; position: relative; z-index: 5; flex: none; padding: 6px max(10px, calc((100% - var(--column)) / 2 + 16px)) var(--below); border-top: 1px solid var(--line); background: var(--surface); }
+.composer-wrap { --in: 8px; --below: 6px; position: relative; z-index: 5; flex: none; padding: 6px 16px var(--below); border-top: 1px solid var(--line); background: var(--surface); }
 .composer { display: flex; align-items: flex-end; }
 .composer textarea { flex: 1; min-width: 0; min-height: 40px; max-height: 160px; margin: 2px 0; padding: 7px 12px; line-height: 1.5; resize: none; border: 1px solid transparent; border-radius: var(--radius-m); outline: 0; background: var(--surface-raised); }
 .composer-button { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; color: var(--text); border: 0; border-radius: 50%; background: none; transition: background var(--quick); }
@@ -780,7 +773,8 @@ summary.face-row { cursor: pointer; }
 .boot-screen h1 { max-width: 440px; margin-top: 4px; font-size: calc(26 * var(--px)); letter-spacing: -.02em; text-wrap: balance; }
 .boot-screen > :is(span, small) { max-width: 380px; color: var(--text-soft); text-wrap: balance; }
 .boot-screen > small { font-size: var(--type-note); }
-.boot-screen > #login-error { color: var(--text); }
+.boot-screen #login-error { color: var(--text); }
+.boot-screen > .form-field { width: min(340px, 100%); margin: 8px 0; text-align: left; }
 .boot-spinner { width: 26px; height: 26px; margin-top: 12px; border: 3px solid var(--line-strong); border-top-color: var(--text-soft); border-radius: 50%; animation: turn 1.4s linear infinite; }
 .boot-screen > .demo-people { display: grid; width: min(340px, 100%); margin: 12px 0; }
 .demo-person { display: flex; align-items: center; min-height: 54px; padding: 0 4px; color: var(--text); text-align: left; text-decoration: none; }
@@ -802,6 +796,8 @@ summary.face-row { cursor: pointer; }
 .join-form .avatar { --size: 48px; cursor: pointer; }
 .join-form input:focus-visible + .avatar { outline: 2px solid var(--accent); outline-offset: 2px; }
 .join-form > :is(.primary-button, .secondary-button) { grid-column: 1 / -1; min-height: 48px; }
+.join-form > #login-error { grid-column: 1 / -1; margin: 0; font-size: var(--type-note); text-wrap: pretty; }
+.join-form > #login-error:empty { display: none; }
 
 .consent-page { display: grid; place-items: center; height: auto; min-height: 100%; padding: 24px; overflow: auto; background: var(--surface); }
 .consent-card { width: min(480px, 100%); min-width: 0; padding: 28px; border-radius: var(--radius-xl); background: var(--surface-raised); box-shadow: var(--shadow-float); } /* min-width: this and the fieldset are else as wide as their content, which pushed Allow off a phone */
@@ -821,6 +817,16 @@ summary.face-row { cursor: pointer; }
 
 @media (min-width: 821px) {
   .active-chat { --edge: 24px; }
+  /* One line across the window: my face, the search, and what the chat, the page or the sheet beside it is called. */
+  .chat-header, .page-head { height: 58px; border-bottom: 1px solid var(--line); }
+  .active-chat > .chat-header { justify-content: flex-start; padding: 0 60px 0 var(--edge); }
+  [data-chat-type="direct"] > .chat-header { padding-right: 100px; }
+  .chat-header #chat-agents { margin-left: -5px; }
+  #conversation-menu-button { right: 10px; }
+  [data-chat-type="direct"] #chat-agents { right: 50px; }
+  .page-head { display: flex; padding: 0 10px 0 24px; }
+  .page-head h1 { flex: 1; }
+  .page-head [data-page-back] { margin-left: -14px; }
   .contact-profile .page-head:not(:has(h1)), .page-head [data-first] { display: none; } /* the list it came from stands beside it */
   #me-index { padding: 14px 8px; }
   #me-index :is(.person, .cells) { background: none; }
@@ -831,15 +837,50 @@ summary.face-row { cursor: pointer; }
   #me-index .cell { min-height: 48px; padding-inline: 12px; font-size: var(--type-body); }
   #me-index .cell::before, #me-index :is(.person, .cell)::after { content: none; }
   #me-index [aria-current="page"] { background: var(--fill-strong); }
-  #me-open article { padding-top: 8px; }
+  #me-open article { width: min(100%, 608px); margin: 0; padding: 16px 24px 24px; } /* one left edge with the title above */
   :is(.person, .cells) { border-radius: var(--radius-l); }
   .conversation-header h1 { position: absolute; clip-path: inset(50%); } /* beside its rail a list needs no title of its own */
   .conversation-topline strong, .contact-card-copy strong { font-size: var(--type-body); }
 }
+/* On a computer the box has room: small signs, under them the field without a frame, and Send at its end. Nothing in it moves when one
+   writes, answers a message or turns to one's agent. */
+@media (min-width: 821px) and (min-height: 600px) and (hover: hover) {
+  .composer-wrap {
+    --in: 7px; --below: 12px; display: grid; padding: 6px 10px var(--below) 17px; background: none; reading-flow: grid-rows;
+    grid-template-columns: repeat(3, 36px) minmax(0, 1fr) repeat(2, 44px); grid-template-rows: auto 36px auto minmax(76px, auto) minmax(36px, auto);
+    grid-template-areas: "out out out out out out" "agent voice file . call video" "added added added added added added" "field field field field field field"
+      "about about about about send send" "note note note note send send" "ready ready ready ready send send";
+  }
+  .composer-wrap:has(> .is-private) { grid-template-rows: auto 36px auto minmax(68px, auto) auto; }
+  .composer, .composer.is-private { display: contents; }
+  .composer-button { width: 36px; height: 36px; color: var(--text-soft); }
+  .composer-button svg, .plus-panel svg { width: 22px; height: 22px; stroke-width: 1.7; }
+  #voice-button { grid-area: voice; }
+  #agent-button { grid-area: agent; }
+  .composer > #message-input { grid-area: field; align-self: stretch; min-height: 0; margin: 4px 14px 0 7px; padding: 0; background: none; }
+  .composer > #send-button { grid-area: send; align-self: end; justify-self: end; min-height: 34px; margin: 0 14px 0 0; }
+  .composer.is-private > #agent-button { grid-area: agent; justify-self: auto; margin: 0; }
+  .goal-to { grid-area: 2 / 2 / 3 / -1; margin-left: 4px; }
+  .composer.is-private > #message-input { field-sizing: fixed; margin: 2px 14px 8px 7px; padding: 8px 12px; }
+  .outbox { grid-area: out; }
+  .attachment-preview { grid-area: added; margin-top: 4px; }
+  .recording-bar { grid-area: field; align-self: start; margin-right: 14px; }
+  .reply-banner { grid-area: about; justify-self: start; max-width: 100%; margin: 0 12px 0 var(--in); }
+  :is(.goal-note, .draft-from) { grid-area: note; margin-block: 6px 0; }
+  .goal-ready { grid-area: ready; margin-top: 8px; }
+  /* What a phone has behind + stands open: a file, which may be a photo, and the two calls. */
+  #plus-button, .plus-panel::before, .plus-panel [data-plus="photo"], .composer-wrap:has(#voice-button[hidden], > .composer[hidden]) .plus-panel { display: none !important; }
+  .plus-panel { display: contents !important; }
+  .plus-panel button { place-content: center; gap: 0; width: 36px; height: 36px; font-size: 0; }
+  .plus-panel button > span { width: auto; height: auto; color: var(--text-soft); background: none; }
+  .plus-panel [data-plus="file"] { grid-area: file; }
+  .plus-panel [data-plus="voice"] { grid-area: call; }
+  .plus-panel [data-plus="video"] { grid-area: video; }
+  .plus-panel button:hover > span { color: var(--text); }
+}
 @media (min-width: 1181px) { /* room for a fourth column: what a chat is about stands beside it, not on it */
   .details-pane { position: static; grid-column: 4; box-shadow: none; border-left: 1px solid var(--line); }
 }
-@media (max-width: 1080px) { :root { --side: 300px; } }
 
 @media (max-width: 820px) {
   :root { --type-body: calc(17 * var(--px)); --type-name: calc(17 * var(--px)); --type-note: calc(14 * var(--px)); --tabbar: calc(56px + env(safe-area-inset-bottom)); }
@@ -848,11 +889,11 @@ summary.face-row { cursor: pointer; }
   .conversation-pane, .directory-index { --ground: var(--row); background: var(--bg); border-right: 0; }
   .nav-rail { gap: 0; background: var(--surface); }
   .rail-nav, .rail-bottom { display: contents; } /* the three places share the bar evenly */
-  .rail-bottom small, .rail-bottom [data-icon] { display: revert; }
+  .rail-button small, .rail-bottom [data-icon] { display: revert; }
   .rail-button .profile-button { display: none; }
-  .rail-button { flex: 1; max-width: 120px; height: 52px; color: var(--text); }
+  .rail-button { flex: 1; width: 56px; max-width: 120px; height: 52px; color: var(--text); }
   .rail-button svg { width: 26px; height: 26px; }
-  .rail-button small { font-size: min(calc(11 * var(--px)), 22px); }
+  .rail-button small { font-size: min(calc(11 * var(--px)), 22px); line-height: 1.1; white-space: nowrap; }
   .conversation-pane, .chat-pane, .directory { width: 100%; height: calc(var(--app-height, 100dvh) - var(--call-bar, env(safe-area-inset-top)) - var(--tabbar)); }
   .chat-pane, .app-shell.chat-open .conversation-pane { display: none; }
   .app-shell.chat-open .chat-pane { display: flex; }
@@ -863,8 +904,13 @@ summary.face-row { cursor: pointer; }
   /* The title small in the middle, the way to someone new at its right, the search across under them. */
   .conversation-header { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 0; padding: 2px 10px 10px; }
   .conversation-header h1 { grid-column: 2; line-height: 44px; text-align: center; }
-  .conversation-header .new-chat-button { grid-area: 1 / 3; width: 44px; height: 44px; margin-right: -6px; }
+  .conversation-header .new-chat-button { grid-area: 1 / 3; width: 44px; height: 44px; margin: 0 -6px 0 0; }
   .search-box { grid-column: 1 / -1; min-height: 38px; }
+  /* Its word stands in the middle until one writes there, where the browser can fit a field to its words. */
+  @supports (field-sizing: content) {
+    .search-box:has(:placeholder-shown):not(:focus-within) { justify-content: center; }
+    .search-box input:placeholder-shown:not(:focus) { width: auto; field-sizing: content; }
+  }
   .search-box input { font-size: max(16px, calc(16 * var(--px))); }
   .conversation-list, .directory-scroll { background: var(--row); }
   .conversation-row { --size: 48px; padding-left: 16px; }
