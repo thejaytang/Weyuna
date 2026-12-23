@@ -65,6 +65,8 @@ test('someone asked into a talk that is settled without them is named to those w
   Object.assign(chat().outcomes.at(-1), { status: 'proposed', confirmedBy: ['mia'] });
   await as('leo', () => store.respondOutcome('chat-trip', chat().outcomes.at(-1).id, { action: 'confirm' }));
   assert.deepEqual(missed(), [{ topicId: message.id, uid: 'sora/kit', settled: true }]);
+  await as('leo', () => store.respondOutcome('chat-trip', chat().outcomes.at(-1).id, { action: 'cancel' }));
+  assert.equal(missed()[0].settled, true, 'nor that it was called off later');
   // Someone in the group who was never asked is told nothing at all.
   assert.equal(store.snapshot('ava').conversations.find((c) => c.id === 'chat-trip').missed, undefined);
   // The same for a talk about a topic, which hangs under no message: she sees the topic she was asked about, and that it is over.

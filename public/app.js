@@ -577,15 +577,14 @@ const namedFile = (message, q) => (message.attachments || []).find((a) => !voice
 const matchesQuery = (message, q) => Boolean(q) && !message.deleted && !message.reminder && (wordsOf(message).toLowerCase().includes(q) || Boolean(namedFile(message, q)));
 
 // What a chat is waiting on me to confirm, and how the list row and the open chat say it.
-const waitingOnMe = (conversation) => conversation.outcomes.filter((o) =>
-  o.status === 'proposed' && o.required.includes(app.data.currentUserId) && !o.confirmedBy.includes(app.data.currentUserId));
+const waitingOnMe = (conversation) => conversation.outcomes.filter((o) => o.may.includes('confirm'));
 const waitingTitle = (count) => t(count > 1 ? '{count} waiting for your yes' : 'Waiting for your yes', { count });
 // A result I had confirmed that was settled, fell or was done while I was away, or my task whose time has come (`news`, until I
 // read the chat), as its row and notification say it.
 // So is a talk that someone else declined, stopped or left, or that nobody settled. One that was handed off again since speaks for itself.
 const leaverOf = (n) => (n.status === 'stopped' ? n.stoppedBy : n.status === 'declined' ? n.declinedBy : isLive(n) && n.leftBy?.at(-1));
 const unsettled = (n) => ['expired', 'unsettled'].includes(n.status);
-const tidings = (c) => [...c.outcomes.filter((o) => !replaced(c, o)), ...c.negotiations.filter((n) => (unsettled(n) || ![undefined, null, false, app.data.currentUserId].includes(leaverOf(n))) &&
+const tidings = (c) => [...c.outcomes, ...c.negotiations.filter((n) => (unsettled(n) || ![undefined, null, false, app.data.currentUserId].includes(leaverOf(n))) &&
   (!n.topicId || n === c.negotiations.findLast((v) => v.topicId === n.topicId)))];
 const newsIn = (conversation) => tidings(conversation).find((o) => o.id === conversation.news);
 const newsState = (o) => (unsettled(o) && o.parties ? t('Not settled') : o.parties ? t(o.status === 'stopped' ? 'Stopped by {name}' : leaverOf(o) === o.declinedBy ? 'Declined by {name}' : '{name} left', { name: personName(leaverOf(o)) }) : outcomeState(o));
@@ -939,7 +938,7 @@ function outcomeState(o) {
     return t(yes.length > 1 ? '{names} said yes, waiting for you' : '{name} said yes, waiting for you', { name: names, names });
   }
   if (o.status === 'declined') return who(o.declinedBy, wishFor(o).mine, wishFor(o).theirs);
-  if (o.status === 'cancelled') return who(ownerOf(o.proposedBy), 'You called it off', '{name} called it off');
+  if (o.status === 'cancelled') return who(o.cancelledBy ?? ownerOf(o.proposedBy), 'You called it off', '{name} called it off');
   if (o.status === 'expired') return t('A day has passed without a yes from {names}', { names: others });
   if (o.status === 'done') return who(o.doneBy, 'Done by you', 'Done by {name}');
   return t('Agreed: {names}', { names: peopleIn(o.confirmedBy, { most: 6 }) });
@@ -957,8 +956,6 @@ function whenOf(o) {
 
 // What the agents said in the talk behind it.
 const turnsOf = (c, talk) => (talk ? (indexed().byChat.get(c.id) || []).filter((m) => m.negotiationId === talk && !m.privateTo && !m.deleted) : []);
-// One that came to nothing goes once the same thing is put up anew.
-const replaced = (c, o) => ['declined', 'cancelled', 'expired'].includes(o.status) && c.outcomes.some((v) => v.sourceId === o.sourceId && v.at > o.endedAt);
 
 // The chat is redrawn on every update, so a live region inside it would speak on each redraw. What a card, a request's row or the
 // agent strip says is spoken once instead, when it changes or appears (`fresh` when that needs more words) while its chat is on
@@ -970,8 +967,6 @@ function announceCard(id, state, fresh = state) {
   seen.set(id, state);
 }
 
-const canFinish = (o) => o.status === 'agreed' && o.kind === 'task' && [o.assignee, ownerOf(o.proposedBy)].includes(app.data.currentUserId);
-
 const slipMarkup = ({ id, title, lines, state, words = '' }) => `<div class="slip" data-card="${escapeHtml(id)}">
     <button class="slip-open" type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"><span class="slip-title" dir="auto">${escapeHtml(title)}</span>
       ${lines.map((line) => `<small>${escapeHtml(line)}</small>`).join('')}<span class="slip-state">${escapeHtml(state)}</span></button>
@@ -981,7 +976,7 @@ const answerWords = (o) => `<div class="slip-words"><button type="button" data-c
   <button type="button" data-outcome-action="confirm" data-outcome-id="${escapeHtml(o.id)}">${t('Works for me')}</button></div>`;
 
 function renderOutcome(c, o, first) {
-  const state = outcomeState(o), lines = [o.status === 'proposed' && c.outcomes.some((v) => v.sourceId === o.sourceId && replaced(c, v)) && t('It has changed, so everyone says yes again'), whenOf(o)].filter(Boolean);
+  const state = outcomeState(o), lines = [o.status === 'proposed' && o.replaces && t('It has changed, so everyone says yes again'), whenOf(o), o.without && t('Not taking part: {names}', { names: peopleIn(o.without) })].filter(Boolean);
   const turns = turnsOf(c, o.negotiationId), found = turns.some((m) => matchesQuery(m, app.messageSearch.toLocaleLowerCase()));
   if (o.status === 'proposed') lines.push(...turns.slice(Math.max(0, turns.length + lines.length - 2)).map(lineOf));
   announceCard(o.id, state, `${state} · ${o.text}`);
@@ -1003,37 +998,39 @@ function openCard(id) {
     <p class="list-caption">${escapeHtml(outcomeState(o))}</p>
     <div class="face-rows">${o.confirmedBy.map((uid, i, all) => `<div class="face-row">${face(uid)}<span><strong>${escapeHtml(personName(uid))}</strong></span>${at(uid, i, all) ? `<small>${escapeHtml(formatMoment(at(uid, i, all)))}</small>` : ''}</div>`).join('')}</div>
     ${turns.length ? `<p class="list-caption">${t('What they said')}</p><ol class="turns">${turns.map((m) => `<li>${face(m.senderId)}<p><small>${escapeHtml(firstName(personName(ownerOf(m.senderId))))} <span>AI · ${escapeHtml(agentName(m.senderId))}</span></small>${escapeHtml(wordsOf(m))}</p></li>`).join('')}</ol>` : ''}
-    ${waitingOnMe(c).includes(o) ? answerWords(o) : ''}
+    ${o.may.includes('confirm') ? answerWords(o) : ''}
     <div class="cells">${source && !source.deleted ? `<button class="cell is-act" type="button" data-open-message="${escapeHtml(source.id)}">${t('Show in chat')}</button>` : ''}
       ${['agreed', 'done'].includes(o.status) ? cell('data-copy-record', 'Copy') : ''}
-      ${canFinish(o) ? `<button class="cell is-act" type="button" data-outcome-action="done" data-outcome-id="${escapeHtml(id)}">${t('Mark done')}</button>` : ''}
-      ${o.status === 'proposed' && ownerOf(o.proposedBy) === app.data.currentUserId ? cell('data-call-off', 'Call it off') : ''}</div>`, () => openCard(id));
+      ${o.may.includes('done') ? `<button class="cell is-act" type="button" data-outcome-action="done" data-outcome-id="${escapeHtml(id)}">${t('Mark done')}</button>` : ''}
+      ${o.may.includes('decline') && !o.may.includes('confirm') ? cell('data-change', wishFor(o).word) : ''}
+      ${o.may.includes('cancel') ? cell('data-call-off', 'Call it off') : ''}</div>`, () => openCard(id));
 }
 
-// Whoever wants it otherwise says how; until it is sent nobody sees a thing. The words go to the chat, and the result waits for no one any more.
+// Whoever wants it otherwise says how; until it is sent nobody sees a thing. An agent in the matter (`goesTo`) comes back with a new
+// result for all; without one the words are a message in the chat, and it is for the people to go on.
 function openChange(id) {
-  const [c, o] = outcomeById(id);
-  if (!o || !waitingOnMe(c).includes(o)) return;
+  const [, o] = outcomeById(id), others = o && peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId));
+  if (!o?.may.includes('decline')) return;
   openDialog(`<h2>${t(wishFor(o).asks)}</h2>
-    <form id="change-form" data-outcome="${escapeHtml(id)}" data-key="${PAGE}${app.sentCount++}">
+    <form id="change-form" data-outcome="${escapeHtml(id)}">
       <p class="change-of">${escapeHtml(o.text)}</p>
       <textarea class="form-textarea" name="text" rows="2" maxlength="500" dir="auto" required aria-label="${t(wishFor(o).asks)}" aria-describedby="change-note"></textarea>
-      <p class="dialog-subtitle" id="change-note">${escapeHtml(t('Nobody has seen this yet. Once you send it, {names} are asked again.', { names: peopleIn(o.required.filter((uid) => uid !== app.data.currentUserId)) }))}</p>
-      <div class="change-end"><button class="secondary-button" type="button" data-fill>${t('Leave me out this time')}</button><button class="primary-button" type="submit">${t('Send')}</button></div>
+      <p class="dialog-subtitle" id="change-note">${escapeHtml(o.goesTo ? t('Nobody has seen this yet. Once you send it, {names} are asked again.', { names: others })
+        : t('Nobody has seen this yet. Once you send it, this no longer stands, and you settle it in the chat.'))}</p>
+      <div class="change-end"><button class="secondary-button" type="button" data-outcome-action="leave" data-outcome-id="${escapeHtml(id)}">${t('Leave me out this time')}</button><button class="primary-button" type="submit">${t('Send')}</button></div>
     </form>`);
   elements.dialogContent.querySelector('textarea').focus();
 }
 
-// The words first: if the result was settled in the meantime they are still an answer in the chat.
 function sendChange(form) {
-  const [c, o] = outcomeById(form.dataset.outcome), text = form.elements.text.value.trim(), send = form.querySelector('[type="submit"]'), source = messageById(o?.sourceId);
+  const [c, o] = outcomeById(form.dataset.outcome), text = form.elements.text.value.trim(), send = form.querySelector('[type="submit"]');
   if (!text || !o || send.disabled) return;
   send.disabled = true;
-  const chat = `/api/conversations/${encodeURIComponent(c.id)}`;
   void safely(async () => {
-    await api(`${chat}/messages`, { method: 'POST', body: { ...mentionsIn(text, mentionable(c)), replyToId: source && !source.deleted ? source.id : null, attachments: [], clientMessageId: form.dataset.key } });
+    // What only my own agent reads stays as I wrote it; in the chat a name in it tells whoever is meant.
+    const words = o.goesTo && ownerOf(o.goesTo) === app.data.currentUserId ? { text } : mentionsIn(text, mentionable(c));
+    await api(`/api/conversations/${encodeURIComponent(c.id)}/outcomes/${encodeURIComponent(o.id)}`, { method: 'PATCH', body: { action: 'decline', ...words } });
     closeDialog();
-    await api(`${chat}/outcomes/${encodeURIComponent(o.id)}`, { method: 'PATCH', body: { action: 'decline' } });
     await refresh();
     if (c.id === app.activeConversationId) scrollToLatest();
   }, 'Could not send the message').finally(() => { send.disabled = false; });
@@ -1406,7 +1403,7 @@ const PAUSE = 5 * 6e4;
 
 // The cards of a chat by their time: each where its matter began, and at the end once it waits for a yes or is over.
 function cardsIn(c) {
-  const results = c.outcomes.filter((o) => !replaced(c, o)).map((o) => ({ id: o.id, at: movedAt(o), by: o.proposedBy, draw: (first) => renderOutcome(c, o, first) }));
+  const results = c.outcomes.map((o) => ({ id: o.id, at: movedAt(o), by: o.proposedBy, draw: (first) => renderOutcome(c, o, first) }));
   // Handed off again after it came to nothing, a talk has one card, the last.
   const talks = c.negotiations.filter((n) => !c.outcomes.some((o) => o.id === n.outcomeId) && (!n.topicId || n === c.negotiations.findLast((v) => v.topicId === n.topicId)))
     .map((n) => ({ id: n.id, at: n.at, draw: () => renderNegotiation(c, n) }));
@@ -4422,12 +4419,6 @@ function bindStaticEvents() {
     const others = off && outcomeById(off)[1].required.filter((uid) => uid !== app.data.currentUserId);
     if (off) return ask(t('Call it off?'), [escapeHtml(t(others.length > 1 ? '{names} will see it, and it no longer counts.' : '{name} will see it, and it no longer counts.', { name: peopleIn(others), names: peopleIn(others) }))],
       t('Call it off'), `data-outcome-action="cancel" data-outcome-id="${escapeHtml(off)}"`, 'Keep it');
-    const fill = event.target.closest('[data-fill]');
-    if (fill) {
-      const box = fill.form.elements.text;
-      box.value = fill.textContent;
-      return box.focus();
-    }
     const said = event.target.closest('[data-outcome-action]')?.dataset;
     if (said) return void safely(async () => {
       await api(`/api/conversations/${encodeURIComponent(outcomeById(said.outcomeId)[0].id)}/outcomes/${encodeURIComponent(said.outcomeId)}`, { method: 'PATCH', body: { action: said.outcomeAction } });
