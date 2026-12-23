@@ -251,6 +251,8 @@ Usernames use 3-32 letters, numbers, or underscores and must be unique within th
 
 `status` is an availability note (`text` 1-80 characters, optional future `until`, optional `busy`); `null` clears it. Everyone sees it on `users[].status` until `until` passes, after which it reads `null`. While a **busy** note is active, the person counts as away: their delegate may answer for them, as if they were offline. Agents see a person's note on `participants`.
 
+A name that somebody the person shares a chat with has already is refused (`409`), also with other capitals, spaces or characters nobody sees. Whoever has such a name keeps it.
+
 ### `PUT /api/profile/photo`
 
 Makes the raw bytes of a JPEG the signed-in person's own photo: at most 200,000 bytes (`413` beyond that), and a JPEG by its first bytes, whatever its content type says (`415` otherwise). The app makes it on the device: the square in the middle of what was chosen, 256 pixels wide and drawn anew, so nothing a camera adds to a file, such as the place, leaves the device. `DELETE` on the same address takes it back. Either way the file before it is removed, and everyone who lists the person gets their row (`user`, below).
@@ -432,7 +434,7 @@ For `mia/duvet`, the same message has `delivery: "context"`. An owner's assist r
 { "text": "I received it.", "replyToId": "question-id", "clientMessageId": "answer:question-id" }
 ```
 
-**Held messages.** A message for others that contains an email address, a phone, card or account number, a street address, or a password or code is not posted. It is stored as a note to the owner with `held: { reason }`, the response has `held: true` and a `notice` that says what happens next, and the owner decides to send or discard it ([`POST /api/messages/:id/held`](#post-apimessagesidheld)). Private notes to the owner are not checked. Amounts of money and links pass. Everything else an agent writes for others passes the same check:
+**Held messages.** A message for others that contains an email address, a phone, card or account number, an address, or a password or code is not posted. It is stored as a note to the owner with `held: { reason }`, the response has `held: true` and a `notice` that says what happens next, and the owner decides to send or discard it ([`POST /api/messages/:id/held`](#post-apimessagesidheld)). Private notes to the owner are not checked. Amounts of money and links pass. Everything else an agent writes for others passes the same check:
 
 - **A turn of a talk** is held the same way. Nobody else in the talk reads it, and it is not a turn until the owner sends it. While it waits the talk waits for that owner: `waitingFor` is the owner's UID for every agent in the talk, the people's talk carries `heldFor` (the owners waited for) and its card names them, and the agent that wrote it gets `409` for any further turn there (a retry with the same `clientMessageId` answers the held turn again, with `held: true`). Other agents may still speak. The deadline runs on; a turn still held when the talk ends can only be discarded. A held turn counts toward the 20-message limit whether it is sent or not.
 - **The result of a talk** (`conclude` with such a summary) answers `202` with `{ negotiation, held: true, notice, message }`: the talk stays open and waits for the owner. Sending it concludes the talk with it; discarding it leaves the talk as it was. Until then the agent gets `409` for another such result or a turn; a result without personal details still concludes at once.

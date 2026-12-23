@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { agentsWhoRead, firstName, inOneLine, isAnswer, openQuestion, reminder } from '../public/chat-view.js';
+import { agentsWhoRead, asksSomething, firstName, inOneLine, isAnswer, openQuestion, reminder } from '../public/chat-view.js';
+import { sameTime, yesTo } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -37,6 +38,25 @@ export function mayDo(s, c, o, uid) {
   }
   return [...(live ? [!yes && 'confirm', 'decline', 'leave', (yes || mine) && 'cancel'] : []),
     o.status === 'agreed' && o.kind === 'task' && (mine || o.assignee === uid) && 'done'].filter(Boolean);
+}
+// What each of those asked has typed that can only mean yes to this result: { uid: message }. Read under the last question its agent put to
+// them, or under the card itself once it waits for them. It has to be all they sent since; where somebody else asked something in between,
+// all they sent as a reply to it. shortcut: only a result with its time as `due`, read by the server's clock; a yes it misses costs a tap.
+export function typedYeses(s, c, o) {
+  if (o.status !== 'proposed' || o.kind === 'task' || o.negotiationId || !(Date.parse(o.due) > Date.now())) return {};
+  const all = s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.deleted), nameOf = (uid) => actor(s, uid).displayName;
+  const by = [o.proposedBy, ownerOf(s, o.proposedBy)].flatMap((uid) => [nameOf(uid), firstName(nameOf(uid))]), names = [...by, ...c.memberIds.flatMap((uid) => [nameOf(uid), firstName(nameOf(uid))])];
+  const typed = (uid) => {
+    const q = o.heldFor && all.findLast((m) => m.senderId === o.proposedBy && (c.type === 'direct' || m.mentions?.includes(uid) || all.some((v) => v.id === m.replyToId && v.senderId === uid)));
+    const question = o.heldFor ? q?.text : o.text, at = o.heldFor ? q?.createdAt : o.at, hers = [nameOf(uid), firstName(nameOf(uid))];
+    if (!question || (o.heldFor && hers.some((name) => o.text.includes(name)) && ![...hers, `@${uid}`].some((name) => question.includes(name)))) return null; // the card says no more than the question
+    const since = q ? all.slice(all.indexOf(q) + 1) : all.filter((m) => m.seq > o.seq), from = since.findIndex((m) => ownerOf(s, m.senderId) === uid);
+    const between = since.slice(0, Math.max(from, 0)).some((m) => m.call || asksSomething(m.text)), said = since.filter((m) => ownerOf(s, m.senderId) === uid && (!between || m.replyToId === q?.id));
+    if (!said.length || said.some((m) => m.senderId !== uid || m.call || m.forwardedFrom || m.attachments?.length)) return null;
+    const about = { names, asker: by, asked: at, typed: said.at(-1).createdAt, due: o.due };
+    return yesTo(question, said.map((m) => m.text).join('\n'), about) && (!o.heldFor || sameTime(question, o.text, about)) ? said.at(-1) : null;
+  };
+  return Object.fromEntries(o.required.filter((uid) => !o.confirmedBy.includes(uid) && uid !== ownerOf(s, o.proposedBy)).map((uid) => [uid, typed(uid)]).filter(([, m]) => m));
 }
 // The agent that comes back with a new result once this person wants one otherwise: their own in the talk it came of, else the one that put it up.
 // A talk goes on only with everyone's agent as it was: none removed since, or taken out of the chat, or gone with its owner, or kept away from this person or by them.
@@ -97,6 +117,10 @@ const questionBehind = (s, { assist, conversationId, privateTo }) => (assist.ask
 // Its owner asked the group themselves, and was told at what hour whoever is still missing is reminded: until it comes (`calledAt`) the
 // agent has the goal only for what they added to it. Without an hour (`asksAt`) it asks at once; null is one that never comes.
 const called = ({ text, assist }) => assist.asksAt === undefined || !!text || !!assist.calledAt;
+// Its owner was told when it reminds: until then it says nothing on their question, in the chat or to the others' agents.
+export function notBefore(goal) {
+  if (goal && !called(goal)) throw new HttpError(409, `Your owner asked this themselves. Whoever is still missing is reminded once, ${goal.assist.asksAt ? `and you get this goal for that at ${goal.assist.asksAt}` : 'and not on this goal'}: say nothing on it before, in the chat or in a talk. Nothing was sent`);
+}
 // What it wrote about the question since it had the goal, or since `from`.
 const askedOn = (s, goal, from = '') => s.messages.slice(s.messages.indexOf(goal) + 1).filter((m) => m.senderId === goal.assist.agentUid && m.replyToId === goal.assist.targetId && !m.privateTo && m.createdAt >= from);
 // The hour has come and somebody is missing. What it asked for its owner meanwhile is an hour old by then.
@@ -859,7 +883,7 @@ const SENSITIVE = [
 ];
 export function sensitive(text) {
   for (const [reason, pattern] of SENSITIVE) if (pattern.test(text)) return reason;
-  if (HOMES.some((pattern) => pattern.test(text)) || homeInEnglish(text)) return 'a street address';
+  if (HOMES.some((pattern) => pattern.test(text)) || homeInEnglish(text)) return 'an address';
   for (const run of text.match(/\+?\(?\d[\d\s().-]{5,}\d/g) || []) {
     const digits = run.replace(/\D/g, '').length;
     if (/^\d{4}-\d{2}-\d{2}/.test(run.trim()) || digits < 7) continue;
@@ -992,7 +1016,7 @@ export async function agentSend(store, a, c, input) {
       'Anything else goes to your owner, as a note (private: true)');
   }
   if (handed && waitsForAnswer(store.state, c, source, a)) {
-    if (!called(handed)) throw new HttpError(409, `Your owner asked this themselves. Whoever is still missing is reminded once, ${handed.assist.asksAt ? `and you get this goal for that at ${handed.assist.asksAt}` : 'and not on this goal'}: say nothing on it in the chat before. Nothing was sent`);
+    notBefore(handed);
     throw new HttpError(409, 'You asked about this request and the person has not written since. Wait for their answer: you say nothing more on it until then');
   }
   // The app told its owner in which words whoever is missing is reminded, before they gave the goal.
@@ -1006,12 +1030,12 @@ export async function agentSend(store, a, c, input) {
     throw new HttpError(429, 'You have replied to this message three times, the most one message allows at tier reply. Wait until you are mentioned again; ' +
       'a note to your owner (private: true) is not limited');
   }
-  const mentions = n || priv ? [] : due ? due.mentions : validateMentions(store, c, input.mentions);
+  const mentions = n || priv ? [] : due ? due.mentions : validateMentions(store, c, input.mentions), said = due ? due.text : text.trim(); // not what it hung on, a sign or letters nobody sees
   toward(mentions);
   // Anything others would see that carries personal details waits for the owner, who sends or discards it.
   const heldFor = !priv && !due && sensitive(text);
   const message = await store.commit('message.created', () => {
-    const m = store.post({ conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source?.id ?? null,
+    const m = store.post({ conversationId: c.id, senderId: a.uid, text: said, replyToId: source?.id ?? null,
       ...(n ? { negotiationId: n.id } : {}),
       ...(priv || heldFor ? { privateTo: a.ownerUid } : {}), ...(heldFor ? { held: { reason: heldFor } } : {}), ...(cites.length ? { cites } : {}),
       ...(draft ? { draft } : {}), ...(knownFrom ? { knownFrom: knownFrom.trim() } : {}), ...(answers && { answers }), mentions, clientMessageId, signature });

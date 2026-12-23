@@ -279,7 +279,7 @@ test('what my agent proposes on a request handed to it waits for me as long as i
 
   await f.handOff('mia', ask.id);
   const { status, held, outcome } = await propose(ask.id), request = f.requestFor(ask.id).assist;
-  assert.deepEqual([status, held, outcome.reason, request.ended, request.outcomeId], [202, true, 'a street address', 'proposed', outcome.id]);
+  assert.deepEqual([status, held, outcome.reason, request.ended, request.outcomeId], [202, true, 'an address', 'proposed', outcome.id]);
   // Mia sleeps on it: what ran out for a request does not run out for its result.
   await f.store.expireNegotiations(Date.now() + 25 * HOUR);
   assert.deepEqual([request.ended, chat().outcomes.at(-1).status], ['proposed', 'proposed']);
