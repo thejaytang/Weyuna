@@ -1971,13 +1971,15 @@ function applyPreferences() {
 }
 
 // Re-rendering the list, the messages, the agent strip or the details replaces the focused control, or hides it with its strip.
-// Put focus back on its replacement, or on the composer when it is gone (an answered card), so keyboard users keep their place.
+// Put focus back on its replacement, or on the composer when it is gone (an answered card), so keyboard users keep their place;
+// by touch on the chat's name, since the composer would bring the keyboard up over what was just agreed.
 function keepFocusAcrossRenders() {
   let last = null, region = null;
   document.addEventListener('focusin', (event) => { last = event.target; region = last.closest?.('#conversation-list, #message-flow, #agent-strip, #details-pane'); });
   new MutationObserver(() => {
     if (!region || shown(last) || ![document.body, last].includes(document.activeElement)) return;
-    const next = [redrawn(last, region), region !== elements.conversationList && elements.messageInput].find(shown);
+    const rest = matchMedia('(pointer: coarse)').matches ? element('chat-identity') : elements.messageInput;
+    const next = [redrawn(last, region), region !== elements.conversationList && rest].find(shown);
     region = null;
     focusAt(next);
   }).observe(elements.app, { childList: true, subtree: true });
