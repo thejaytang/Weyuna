@@ -70,6 +70,7 @@ dialog form{display:grid;gap:18px}
 dialog label{display:grid;gap:6px;font-size:14px;font-weight:600}
 textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;font:16px/1.5 inherit;font-family:inherit;font-weight:400;resize:vertical;field-sizing:content;min-height:76px}
 .row{display:flex;gap:10px}.row>*{flex:1}
+.x{position:absolute;top:10px;inset-inline-end:10px;width:44px;height:44px;font-size:26px;line-height:1;color:var(--soft)}
 .quiet{min-height:44px;border-radius:12px;background:var(--line);font-weight:600}
 .more,.go{min-height:44px;padding:0 14px;font-size:14px;font-weight:600}
 .go{border-radius:12px;background:var(--ink);color:var(--bg);font-size:16px}
@@ -89,7 +90,7 @@ textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius
     <!--STEPS-->
     <p class="soft">人和消息都是假的，只在这个页面里。这里不能通话、录音、邀请朋友和收通知。</p>
     <button type="button" class="who" id="who" hidden aria-haspopup="dialog">让 Claude 来答</button>
-    <button type="button" class="again" id="again">从头再来</button>
+    <button type="button" class="again" id="again" data-again>从头再来</button>
     <button type="button" class="more" id="more">试什么</button>
   </section>
   <section class="stage">
@@ -102,16 +103,17 @@ textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius
   <h2>先试这三步</h2>
   <!--STEPS-->
   <p class="soft">人和消息都是假的，只在这个页面里。这里不能通话、录音、邀请朋友和收通知。</p>
-  <button class="go">知道了</button>
+  <div class="row"><button class="quiet" data-again>从头再来</button><button class="go">知道了</button></div>
 </form></dialog>
 <dialog id="cast"><form method="dialog">
+  <button class="x" aria-label="关闭">×</button>
   <h2>让真的 Claude 来回答</h2>
-  <p>现在 dots 和别人都按剧本回答。打开后，dots 和 Leo 的 Agent 会真的去谈，朋友们也会正常回话。</p>
+  <p>平时 dots 和别人按剧本回答。打开后，dots 和 Leo 的 Agent 会真的去谈，朋友们也会正常回话。</p>
   <label>dots 知道的关于 Mia 的事<textarea data-known="mia"></textarea></label>
   <label>Leo 的 Agent 知道的关于 Leo 的事<textarea data-known="leo"></textarea></label>
-  <p class="soft">改了就按新的谈，比如给 Mia 加一句“这个月只能拿出 €80”。会用你自己的 Claude 用量，你在演示里写的也会发给它。</p>
+  <p class="soft">都可以改，比如给 Mia 加一句“这个月只能拿出 €80”，再谈一次结果就不同。会用你自己的 Claude 用量，你在演示里写的也会发给它。</p>
   <p class="soft" id="cast-line" role="status"></p>
-  <div class="row"><button class="quiet">关闭</button><button type="button" class="go" id="play">打开</button></div>
+  <div class="row"><button type="button" class="quiet" id="script" hidden>换回剧本</button><button type="button" class="go" id="play">打开</button></div>
 </form></dialog>
 <script>document.getElementById('more').addEventListener('click', () => document.getElementById('sheet').showModal());</script>
 <script src="server.js"></script>
