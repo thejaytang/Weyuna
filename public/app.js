@@ -810,6 +810,7 @@ function renderConversationList() {
         <strong>${t('No chats yet')}</strong>
         <button class="secondary-button" type="button" data-new-group>${t('New group')}</button>
       </div>`);
+  element('empty-chat').querySelector('button').hidden = !conversations.length; // the list has the same one then
   // The badge counts only chats the list shows; an archived chat stays out of sight until I open it again.
   const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.archived ? 0 : conversation.unread || 0), 0);
   const badge = elements.navUnread.textContent = unread ? (unread > 99 ? '99+' : String(unread)) : '';
@@ -2656,7 +2657,7 @@ function openNewGroup() {
   const users = contacts(), named = (user) => users.filter((u) => u.name === user.name).length > 1; // then the username tells them apart
   openDialog(`<h2>${t('New group')}</h2>
     <form id="new-group-form">
-      <label class="form-field"><span>${t('Group name')}</span><input class="form-input" name="title" maxlength="120" placeholder="${t('Such as: Saturday stall')}" autocomplete="off" required></label>
+      <label class="form-field"><span>${t('Group name')}</span><input class="form-input" name="title" maxlength="120" placeholder="${t('Such as: Saturday stall')}" autocomplete="off" required autofocus></label>
       ${users.length ? `<span class="form-label">${t('Choose people')}</span>
       <div class="member-picker">${users.map((user) => `<button type="button" class="member-option" data-member-id="${escapeHtml(user.id)}" aria-pressed="false">
         ${avatarMarkup(user)}<span class="member-option-copy"><strong>${escapeHtml(user.name)}</strong>${named(user) ? `<small>@${escapeHtml(user.username)}</small>` : ''}</span>
