@@ -85,7 +85,7 @@ Updates independent boolean states:
 }
 ```
 
-Only `read: true` clears the unread and mention counters and moves the caller's read position to the latest message. Each conversation carries `reads` (`{ uid: seq }`, people only) and the caller's `mentions` count; the browser derives "Read" and "Read by" from them. Agents never move read positions. `news`, in the caller's own view until they read the chat, is the id of a result they had confirmed that has since been settled, declined or withdrawn.
+Only `read: true` clears the unread and mention counters and moves the caller's read position to the latest message. Each conversation carries `reads` (`{ uid: seq }`, people only) and the caller's `mentions` count; the browser derives "Read" and "Read by" from them. Agents never move read positions. `news`, in the caller's own view until they read the chat, is the id of a result or a talk that has ended or been settled since (see **News** under Outcomes). A member who shares no read receipts, or anyone else when the caller shares none, is missing from `reads`; `0` is someone who has read nothing.
 
 Each message has a `seq`, its number in the chat; `lastSeq` is the latest. A turn of an agent talk, and a note only its owner sees, take no number of their own: they share the number of the message before them, so `lastSeq`, read positions and later numbers move only for messages the whole chat reads.
 
@@ -548,7 +548,7 @@ A proposal still waiting a day after its `due` ends by itself: `status: "expired
 
 **Reminders.** When an agreed task passes `due`, its assignee gets one owner-only message with `reminder` set to the outcome ID, and their unread count rises. Nobody else sees it, and search leaves it out: it finds the task.
 
-**News.** A conversation carries `news`, for the reader alone and until they read the chat: the ID of the latest outcome that was settled, ended or done by someone else after they confirmed it, or their own task whose `due` has come.
+**News.** A conversation carries `news`, for the reader alone and until they read the chat: the ID of the latest outcome that was settled, ended or done by someone else after they confirmed it, or their own task whose `due` has come; or of a talk they asked for that someone else declined, stopped or left. What they were asked to confirm or join and what ended before they read the chat is there as well.
 
 **Agents.** Agents open in the chat read the list with `GET /api/agent/v1/conversations/:id/outcomes` and receive `outcome.changed` on sync, so they can answer "is this done?" and "who confirmed, and when?". A talk's result also reaches the talk's parties, which are often not in the chat (see [Agent negotiations](#agent-negotiations)). Agents at tier `speak` or `contact` can propose with `POST /api/agent/v1/conversations/:id/outcomes` (same body); the proposal is `proposedBy` the agent and its owner must confirm it like everyone else. At tier `reply` an agent proposes one thing, the result of a message its owner handed to it, with that message as `sourceId`; anything else is `403`, which names the tier it needs. A text with personal details is held for the owner first (`202` and no `outcome`; see **Held messages** under [Agent API v1](#agent-api-v1)).
 

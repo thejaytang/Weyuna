@@ -603,19 +603,38 @@ export class Store {
     if (!prefs.muted) prefs.archived = false;
   }
 
-  // Inside a change: this person is asked something that can be taken back and asked again (`what`: to let an agent in, to come
-  // in person). It adds to their unread once until they have read the chat; repeating it would raise the count without end and
-  // leave nothing there to read. Kept in memory, so after a restart it can count once more.
-  // A result someone had confirmed is settled or fell: until they read the chat, `news` says which one, so its row and the open
-  // chat can say so. The unread count alone stood beside the last message, which said nothing of it.
+  // A result someone had confirmed is settled or fell, or a talk they asked for was declined or stopped: until they read the
+  // chat, `news` says which one, so its row and the open chat can say so. The unread count alone stood beside the last message,
+  // which said nothing of it.
   bumpResult(c, uid, o) {
     this.bump(c, uid);
     this.chatPrefs(c, uid).news = o.id;
   }
+  // What these people were asked is over before they read of it: the count stays, and leads to what became of it.
+  overUnread(c, uids, o) {
+    for (const uid of uids) if (this.chatPrefs(c, uid).unread) this.chatPrefs(c, uid).news = o.id;
+  }
+
+  // Inside a change: this person is asked something that can be taken back and asked again (`what`: to let an agent in, to come
+  // in person). It adds to their unread once until they have read the chat; repeating it would raise the count without end and
+  // leave nothing there to read. Kept in memory, so after a restart it can count once more.
   bumpOnce(c, uid, what, mentioned) {
     const key = `${c.id} ${uid} ${what}`;
     if (!this.askedOnce.has(key) || !this.chatPrefs(c, uid).unread) this.bump(c, uid, mentioned);
     this.askedOnce.add(key);
+  }
+  // Taken back before they read it: nothing of it is left to find, so it counts no more.
+  unbump(c, uid, what, mentioned) {
+    const prefs = this.chatPrefs(c, uid);
+    if (!this.askedOnce.delete(`${c.id} ${uid} ${what}`) || !prefs.unread) return;
+    prefs.unread--;
+    if (mentioned && prefs.mentions) prefs.mentions--;
+  }
+  // They have read the chat, or written in it.
+  markRead(c, uid, upTo = c.lastSeq || 0) {
+    Object.assign(this.chatPrefs(c, uid), { unread: 0, mentions: 0, news: undefined });
+    (c.reads ||= {})[uid] = upTo;
+    for (const key of this.askedOnce) if (key.startsWith(`${c.id} ${uid} `)) this.askedOnce.delete(key);
   }
 
   // Inside a change: a new message, with what every message has.
@@ -754,7 +773,8 @@ export class Store {
     // before the rest is shared: their value is replaced below, but where they stand in it would still tell when they appeared.
     const { preferences, negotiations, outcomes, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, reads: _reads, ...shared } = c;
     const { pinned, muted, archived, unread, mentions = 0, news } = this.chatPrefs(c, uid);
-    const reads = Object.fromEntries(Object.entries(c.reads || {}).filter(([id]) => id === uid || (this.sharesReads(id) && this.sharesReads(uid))));
+    // Who shares no receipts, or everyone when this person shares none, has no entry: 0 is someone who has read nothing.
+    const reads = Object.fromEntries(c.memberIds.filter((id) => id === uid || (this.sharesReads(id) && this.sharesReads(uid))).map((id) => [id, c.reads?.[id] ?? 0]));
     // Whoever stepped out of a talk sees no more of it, so their own view names the requests concerned: the app then offers
     // them no second hand-off, on any device. Nobody else's view carries it.
     const left = this.leftRequests(c, uid);
@@ -928,11 +948,10 @@ export class Store {
 
     const message = await this.commitWritten('message.created', conversation, () => {
       for (const id of conversation.memberIds) {
-        if (id === this.viewer) Object.assign(this.chatPrefs(conversation), { unread: 0, mentions: 0, news: undefined, archived: false });
-        else this.bump(conversation, id, mentions.includes(id));
+        if (id !== this.viewer) this.bump(conversation, id, mentions.includes(id));
       }
-      // recordChange gives this message lastSeq + 1 right after this mutation.
-      (conversation.reads ||= {})[this.viewer] = (conversation.lastSeq || 0) + 1;
+      this.chatPrefs(conversation).archived = false;
+      this.markRead(conversation, this.viewer, (conversation.lastSeq || 0) + 1); // the number recordChange gives this message right after
       return this.post({ conversationId, senderId: this.viewer, mentions, text, attachments: cleanAttachments, replyToId: input.replyToId || null, clientMessageId });
     });
 
@@ -1063,7 +1082,8 @@ export class Store {
       for (const n of (c.negotiations || []).filter((v) => v.topicId === message.id && LIVE.includes(v.status))) {
         change('negotiation.changed', () => {
           Object.assign(n, { status: 'stopped', stoppedBy: this.viewer, endedAt: message.deletedAt });
-          if (this.viewer !== n.startedBy) this.bump(c, n.startedBy);
+          if (this.viewer !== n.startedBy) this.bumpResult(c, n.startedBy, n);
+          this.overUnread(c, ownersOf(this.state, n.parties).filter((uid) => uid !== this.viewer), n);
           return { ...n, conversationId: c.id };
         });
       }
@@ -1141,10 +1161,7 @@ export class Store {
     const conversation = this.getConversation(conversationId);
     const prefs = this.chatPrefs(conversation);
     return this.commit('conversation.updated', () => {
-      if (input.read === true) {
-        Object.assign(prefs, { unread: 0, mentions: 0, news: undefined });
-        (conversation.reads ||= {})[this.viewer] = conversation.lastSeq || 0;
-      }
+      if (input.read === true) this.markRead(conversation, this.viewer);
       for (const key of ['pinned', 'muted', 'archived']) {
         if (typeof input[key] === 'boolean') prefs[key] = input[key];
       }
@@ -1213,6 +1230,7 @@ export class Store {
       if (asked) await this.commitAll((change) => {
         change('block.changed', () => {
           s.agentBlocks[me] = keptBy(s, me).filter((h) => !(h.uid === asked.uid && h.chatId === c.id));
+          this.unbump(c, a.ownerUid, `${me} asks for ${asked.uid}`, true);
           return { by: me };
         });
         this.dropAskNote(change, asked);
@@ -1705,7 +1723,8 @@ export class Store {
       delete n.approveAt?.[uid];
       if (ownersOf(this.state, joined(this.state, n)).length < 2) n.status = 'pending';
     } else Object.assign(n, { status: action === 'stop' ? 'stopped' : 'declined', [by]: uid, endedAt: new Date().toISOString() });
-    if (uid !== n.startedBy) this.bump(c, n.startedBy);
+    if (uid !== n.startedBy) this.bumpResult(c, n.startedBy, n);
+    else this.overUnread(c, ownersOf(this.state, n.parties).filter((v) => v !== uid), n);
   }
 
   // A held agent message (it carried personal details): the owner sends it as written, or discards it.
@@ -1906,6 +1925,7 @@ export class Store {
         // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed. A task
         // done is told the same way to everyone who agreed on it: whoever asked for it waits for that.
         if (input.action !== 'confirm') for (const uid of o.confirmedBy) if (uid !== me) this.bumpResult(c, uid, o);
+        if (['decline', 'cancel'].includes(input.action)) this.overUnread(c, o.required.filter((uid) => uid !== me && !o.confirmedBy.includes(uid)), o);
         return { ...o, conversationId: c.id };
       });
       if (input.action === 'decline') this.resumeHandOff(change, c, o);
@@ -1935,6 +1955,7 @@ export class Store {
           if (o.status === 'proposed' && Date.parse(o.due) + DAY <= now) change('outcome.changed', () => {
             Object.assign(o, { status: 'expired', endedAt: new Date(now).toISOString() });
             for (const uid of o.confirmedBy) this.bumpResult(c, uid, o);
+            this.overUnread(c, o.required.filter((uid) => !o.confirmedBy.includes(uid)), o);
             return { ...o, conversationId: c.id };
           });
           if (o.kind !== 'task' || o.status !== 'agreed' || !o.due || o.remindedAt || Date.parse(o.due) > now) continue;
@@ -1980,6 +2001,7 @@ export class Store {
       result = change('access.changed', () => {
         c.openAgents = after.filter((uid) => before.includes(uid));
         if (Object.hasOwn(input, 'openAgents')) {
+          for (const r of c.agentRequests || []) if (r.status === 'pending' && !after.includes(r.uid) && own.some((a) => a.uid === r.uid)) this.unbump(c, r.approver, r.uid);
           c.agentRequests = (c.agentRequests || []).filter((r) => after.includes(r.uid) || !own.some((a) => a.uid === r.uid));
         }
         // Whoever approves a request finds the chat unread, as anyone a talk waits for does; otherwise only the open chat says it.

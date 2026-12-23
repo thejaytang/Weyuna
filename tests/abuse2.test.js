@@ -222,28 +222,34 @@ test('an agent someone asked not to hear from in their direct chat does not come
   assert.equal((await knock()).structuredContent.status, 'pending');
 });
 
-test('nobody\'s unread count grows without something to read: asking for a person, or to let an agent in, and taking it back, over and over, counts once until they have read the chat', async (t) => {
+test('nobody\'s unread count grows without something to read: asking for a person, or to let an agent in, counts once, and not at all once it is taken back', async (t) => {
   const f = await fixture(t), dots = await f.token('mia', 'dots', 'contact');
   const agents = (cid, ...openAgents) => f.mia(`/conversations/${cid}/agents`, 'PATCH', { openAgents });
   const loops = [
     // Ava asks for Mia and takes it back.
-    ['mia', 'chat-studio', { unread: 1, mentions: 1 }, async () => { await f.ask('ava', 'chat-studio', 'mia/dots'); await f.ask('ava', 'chat-studio', 'mia/dots', true); }],
+    ['mia', 'chat-studio', { unread: 1, mentions: 1 }, () => f.ask('ava', 'chat-studio', 'mia/dots'), () => f.ask('ava', 'chat-studio', 'mia/dots', true)],
     // Mia asks Ava, who approves for the group, to let dots in, and takes it back.
-    ['ava', 'chat-trip', { unread: 1, mentions: 0 }, async () => { await agents('chat-trip', 'mia/dots'); await agents('chat-trip'); }],
+    ['ava', 'chat-trip', { unread: 1, mentions: 0 }, () => agents('chat-trip', 'mia/dots'), () => agents('chat-trip')],
     // The agent asks for itself, in a chat its owner starts with Sora for it.
     ['sora', (await f.mia('/conversations', 'POST', { type: 'direct', title: 'Sora Kim', memberIds: ['sora'] })).body.conversation.id, { unread: 1, mentions: 0 },
-      async (cid) => { assert.equal((await f.tool(dots, 'request_direct_chat', { peerUid: 'sora' })).structuredContent.status, 'pending'); await agents(cid); }],
+      async () => assert.equal((await f.tool(dots, 'request_direct_chat', { peerUid: 'sora' })).structuredContent.status, 'pending'), (cid) => agents(cid)],
   ];
-  for (const [who, cid, once, repeat] of loops) {
+  for (const [who, cid, once, ask, back] of loops) {
     const grown = (from) => { const now = f.unread(who, cid); return { unread: now.unread - from.unread, mentions: now.mentions - from.mentions }; };
-    const before = f.unread(who, cid);
-    for (let i = 0; i < 5; i++) await repeat(cid);
-    assert.deepEqual(grown(before), once, `${who} in ${cid}`);
-    // Read, and asked again: that is news again.
+    const before = f.unread(who, cid), none = { unread: 0, mentions: 0 };
+    for (let i = 0; i < 3; i++) {
+      await ask(cid);
+      assert.deepEqual(grown(before), once, `${who} in ${cid}`);
+      await back(cid);
+      assert.deepEqual(grown(before), none, `${who} in ${cid}, taken back`);
+    }
+    // Taken back after they read of it: what is unread by then is something else, and stays.
+    await ask(cid);
     await f[who](`/conversations/${cid}`, 'PATCH', { read: true });
-    const read = f.unread(who, cid);
-    await repeat(cid);
-    assert.deepEqual([read.unread, grown(read)], [0, once]);
+    const c = f.store.state.conversations.find((v) => v.id === cid);
+    f.store.bump(c, who);
+    await back(cid);
+    assert.equal(f.unread(who, cid).unread, 1);
   }
 });
 
