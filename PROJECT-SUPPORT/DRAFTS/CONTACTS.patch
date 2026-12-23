@@ -1,6 +1,6 @@
-From d1d0958a4a2c3b1156eb7d9ed9e554d9dcfc2927 Mon Sep 17 00:00:00 2001
+From 990120da8b3f14178732ab603be95ea11098a08f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
-Date: Wed, 23 Dec 2026 06:54:20 +0000
+Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: Contacts lists whom I share a chat with
 
 Anyone else is found by their whole username.
@@ -16,7 +16,7 @@ Anyone else is found by their whole username.
  create mode 100644 tests/known.test.js
 
 diff --git a/public/app.js b/public/app.js
-index 2c099cb..520ac4b 100644
+index 7286c07..098d8ec 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -1986,7 +1986,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
@@ -73,7 +73,7 @@ index 2c099cb..520ac4b 100644
    const list = [...byInitial].map(([letter, rows], i) => `<section id="initial-${i}">${long ? `<h2>${escapeHtml(letter)}</h2>` : ''}${rows.map((u) =>
      `<button class="contact-card" data-contact-profile="${escapeHtml(u.id)}" aria-pressed="${selected?.id === u.id}">
 diff --git a/public/i18n.js b/public/i18n.js
-index 5d06945..f0c408a 100644
+index d3b7874..be0cad3 100644
 --- a/public/i18n.js
 +++ b/public/i18n.js
 @@ -55,6 +55,7 @@ export const zh = {

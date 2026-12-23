@@ -22,6 +22,12 @@ test('every Chinese string is still used somewhere, so removed features leave no
   assert.deepEqual(unused, []);
 });
 
+test('each Chinese string is written once: a second one with the same key would hide the first', () => {
+  const keys = [...readFileSync(`${root}public/i18n.js`, 'utf8').matchAll(/(?:^|[,{])\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|([A-Za-z_]\w*))\s*:\s*['"]/gm)].map((m) => m[1] ?? m[2] ?? m[3]);
+  assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), []);
+  assert.equal(keys.length, Object.keys(zh).length);
+});
+
 test("every t('...') in the client has a Chinese string", () => {
   const keys = client.flatMap((src) => [...src.matchAll(/\bt\(\s*(?:'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)")/g)].map((m) => (m[1] ?? m[2]).replace(/\\(['"\\])/g, '$1')));
   assert.ok(keys.length > 300);

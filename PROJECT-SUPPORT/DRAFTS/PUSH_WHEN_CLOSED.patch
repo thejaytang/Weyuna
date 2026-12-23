@@ -1,6 +1,6 @@
-From 0e28b77171466e2da4f559aa88e965359a832947 Mon Sep 17 00:00:00 2001
+From 7ae8df6c9719ea22b8dee1b25f93346b2e83a9da Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
-Date: Wed, 23 Dec 2026 06:54:20 +0000
+Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: tell a closed device that something waits
 
 ---
@@ -28,7 +28,7 @@ index c1259a4..5c91b2a 100644
    },
    "engines": {
 diff --git a/public/app.js b/public/app.js
-index 09c1112..2c099cb 100644
+index cfb4c2b..7286c07 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -2667,9 +2667,25 @@ async function setNotifications(on) {

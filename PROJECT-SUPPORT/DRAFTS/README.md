@@ -1,6 +1,6 @@
 # Drafts waiting for a decision
 
-Each patch is a working draft of an open row in section 8 of [the product plan](../../docs/PRODUCT_PLAN.md), made to fit round 352. None of them is in the product. They apply together, and the unit tests pass with all of them (365 of 365).
+Each patch is a working draft of an open row in section 8 of [the product plan](../../docs/PRODUCT_PLAN.md), made to fit round 352. None of them is in the product. They apply together, and the unit tests pass with all of them (366 of 366).
 
 An independent review on 2026-12-23 found twelve faults in the first four, all mended here: the worst were an agent that still read ended talks after its owner had left the group, a chat that an older version could not open after someone had left, and a ring that a closed device did not show. The tests now fail for each of 22 ways to break the four on purpose; the review's own checks in a browser were run again.
 

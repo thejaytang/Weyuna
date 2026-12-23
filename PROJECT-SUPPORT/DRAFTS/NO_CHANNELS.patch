@@ -1,6 +1,6 @@
-From 4e4ae991dbf1961ccd3da4ccee43854a805f7d6d Mon Sep 17 00:00:00 2001
+From 2feac1f8668a92429bab4d1eae805eb51c202386 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
-Date: Wed, 23 Dec 2026 06:54:20 +0000
+Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: No channels
 
 A channel was a group where nothing could be handed off. Saved ones become groups of their first member.
@@ -126,7 +126,7 @@ index e89a613..2ac48a7 100644
  ### 6.3 Message
  
 diff --git a/public/app.js b/public/app.js
-index 520ac4b..d1c4ee5 100644
+index 098d8ec..061a575 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -48,7 +48,6 @@ const iconPaths = {
@@ -343,7 +343,7 @@ index 520ac4b..d1c4ee5 100644
        api(`/api/conversations/${encodeURIComponent(c.id)}/typing`, { method: 'POST' }).catch(() => {});
      }
 diff --git a/public/i18n.js b/public/i18n.js
-index f0c408a..89c8f96 100644
+index be0cad3..d7ce33e 100644
 --- a/public/i18n.js
 +++ b/public/i18n.js
 @@ -28,7 +28,7 @@ export const zh = {

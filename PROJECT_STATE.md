@@ -386,6 +386,7 @@
 | 353 | (drafts only) The four drafts that wait for the owner were reviewed independently before anyone approves them: twelve faults, all mended in `PROJECT-SUPPORT/DRAFTS/`, with tests that fail when the code is broken on purpose. |
 | 354 | (a draft only) **Contacts** as recommended: whoever joins by one person's link sees that person, not everyone on the server. Walked once on a phone in Chinese. |
 | 355 | (a draft only) Without channels, as recommended: about 70 lines fewer, and data files saved by older versions open with their channels as groups. |
+| 356 | The unit tests refuse a Chinese string written twice: the second hides the first without a word. The **Leave group** draft had one, so its line in the chat read wrong. |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.

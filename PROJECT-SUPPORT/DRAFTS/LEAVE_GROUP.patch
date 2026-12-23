@@ -1,6 +1,6 @@
-From 302bc1ff009c3f91097e93f276904b428c860747 Mon Sep 17 00:00:00 2001
+From e8c982ce0774753f4663e70a4da4d62dcd3df09e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
-Date: Wed, 23 Dec 2026 06:54:20 +0000
+Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: Leave group
 
 ---
@@ -16,14 +16,14 @@ Subject: [PATCH] draft: Leave group
  create mode 100644 tests/leave.test.js
 
 diff --git a/public/app.js b/public/app.js
-index df9cbd7..4477eb7 100644
+index df9cbd7..47f574c 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -556,6 +556,7 @@ async function safely(action, fallbackMessage = 'The action could not be complet
  
  // A line the chat itself keeps, in the reader's language.
  function systemLine(message) {
-+  if (message.system.kind === 'gone') return t('{name} left', { name: personName(message.senderId) });
++  if (message.system.kind === 'gone') return t('{name} left the group', { name: personName(message.senderId) });
    if (message.system.kind !== 'joined') return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} no longer reads this chat', { name: agentLabel(message.system.uid) });
    return message.system.by === app.data.currentUserId ? t('{name} joined with your invite link', { name: personName(message.senderId) })
      : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) });
@@ -106,14 +106,14 @@ index df9cbd7..4477eb7 100644
    elements.dialogContent.addEventListener('change', (event) => {
      if (event.target.name === 'kind') event.target.form.querySelector('[data-task-only]').hidden = event.target.value !== 'task';
 diff --git a/public/i18n.js b/public/i18n.js
-index a15ecc9..e5673e1 100644
+index a15ecc9..1727a52 100644
 --- a/public/i18n.js
 +++ b/public/i18n.js
 @@ -50,6 +50,9 @@ export const zh = {
    'Select a contact': '选择联系人',
    'No contacts found.': '没有找到联系人。',
    'Recent calls': '最近通话',
-+  'Leave group': '退出群聊', 'Leave {title}?': '退出“{title}”？', '{name} left': '{name} 退出了群聊', 'You left the group': '你已退出群聊', 'Could not leave the group': '无法退出群聊',
++  'Leave group': '退出群聊', 'Leave {title}?': '退出“{title}”？', '{name} left the group': '{name} 退出了群聊', 'You left the group': '你已退出群聊', 'Could not leave the group': '无法退出群聊',
 +  'You will no longer see this chat, nor what you saved from it.': '你将不再看到这个群聊，以及你从中收藏的内容。', '{names} leave with you.': '{names} 会随你一起退出。',
 +  'What is still open with you here ends.': '这里与你有关、还没谈定的事到此结束。', 'What you agreed to here still stands.': '你在这里达成的约定仍然有效。', 'Call off “{text}”?': '取消“{text}”？', 'The others see that you left. An invite link brings you back.': '其他人会看到你已退出。通过邀请链接可以重新加入。',
    'Call again': '再次呼叫', 'No call history': '暂无通话记录', 'Start a call from any direct message or group.': '可以从私聊或群聊中发起通话。',

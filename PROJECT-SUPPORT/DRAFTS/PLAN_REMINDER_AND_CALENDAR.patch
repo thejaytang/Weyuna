@@ -1,6 +1,6 @@
-From f97f277f43be97e0caed6b5e048d9665d9c60c57 Mon Sep 17 00:00:00 2001
+From 1f3da6176cf526f5f7059b8765c702a4f576ff8d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
-Date: Wed, 23 Dec 2026 06:54:20 +0000
+Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: A plan reminds an hour before, and goes into a
  calendar
 
@@ -14,7 +14,7 @@ Subject: [PATCH] draft: A plan reminds an hour before, and goes into a
  create mode 100644 tests/calendar.test.js
 
 diff --git a/public/app.js b/public/app.js
-index 4477eb7..09c1112 100644
+index 47f574c..cfb4c2b 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -589,7 +589,7 @@ const waitingTitle = (count) => t(count > 1 ? '{count} waiting for you to confir
@@ -55,7 +55,7 @@ index 4477eb7..09c1112 100644
    // A card's state adds nothing under its heading when it is just "Agreed"; one group needs no heading.
    // The shelf lists what its chip counts. A proposal still waiting is said where it is asked: its card in the chat, pinned for whoever must confirm.
 diff --git a/public/i18n.js b/public/i18n.js
-index e5673e1..5d06945 100644
+index 1727a52..d3b7874 100644
 --- a/public/i18n.js
 +++ b/public/i18n.js
 @@ -144,7 +144,7 @@ export const zh = {
