@@ -227,7 +227,7 @@ test('what an agent proposes its owner has first, and nobody else: sent, which i
   await f.mia('/conversations/chat-trip/ask', 'POST', { uid: 'leo/muse' });
   assert.deepEqual([(await mine(late.id)).may, (await answer('leo', late.id, { action: 'confirm' })).status], [['cancel'], 409]);
   const quiet = await others();
-  await f.store.remindDue(Date.parse('2098-01-11'));
+  await f.store.expireOutcomes(Date.parse('2098-01-11'));
   assert.deepEqual([(await mine(late.id)).status, (await mine(late.id)).may, await others() === quiet, quiet.includes('Baker')], ['expired', ['cancel'], true, false]);
 });
 

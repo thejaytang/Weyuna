@@ -35,8 +35,7 @@ export function mayDo(s, c, o, uid) {
     if (live && accessible(c, a) && !sentBack(s, source, a) && !o.required.some((v) => keptAway(s, v, a, c))) return ['confirm', 'decline', 'cancel'];
     return ['proposed', 'expired'].includes(o.status) ? ['cancel'] : [];
   }
-  return [...(live ? [!yes && 'confirm', 'decline', 'leave', (yes || mine) && 'cancel'] : []),
-    o.status === 'agreed' && o.kind === 'task' && (mine || o.assignee === uid) && 'done'].filter(Boolean);
+  return live ? [!yes && 'confirm', 'decline', 'leave', (yes || mine) && 'cancel'].filter(Boolean) : [];
 }
 // The agent that comes back with a new result once this person wants one otherwise: their own in the talk it came of, else the one that put it up.
 // A talk goes on only with everyone's agent as it was: none removed since, or taken out of the chat, or gone with its owner, or kept away from this person or by them.
@@ -62,7 +61,7 @@ export function awaited(s, n) {
 }
 // Owner-only messages (assist requests and agent notes) reach only that owner and the agent involved.
 export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft', 'ask'];
-export const OUTCOME_KINDS = ['decision', 'plan', 'task'];
+export const OUTCOME_KINDS = ['decision', 'plan'];
 // When a result happens. Each person reads it in their own local time, so it says its time zone: without one it would mean
 // the server's, and people elsewhere would confirm another hour than the one agreed.
 // More than a day ago is a slip, mostly last year's date; a day of slack leaves room for "today", written as its midnight.
@@ -141,6 +140,11 @@ export function upgrade(state) {
     // Channels were groups where nothing could be handed off. They are groups now, their first member's.
     if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0] }); delete c.subscribers; }
     delete c.allowDelegatedReplies;
+    // There were tasks, with somebody who does them, a tick and a reminder. What was agreed on one stands as a decision.
+    for (const o of c.outcomes ?? []) if (o.kind === 'task') {
+      Object.assign(o, { kind: 'decision' }, o.status === 'done' && { status: 'agreed' });
+      for (const k of ['assignee', 'doneBy', 'doneAt', 'remindedAt']) delete o[k];
+    }
   }
   state.calls = state.calls.filter((v) => !v.endedAt);
   state.invites = (state.invites ?? []).filter((v) => !v.ask);
@@ -153,7 +157,7 @@ export function upgrade(state) {
   for (const m of state.messages) {
     delete m.savedBy;
     // The server asked agents for these around calls, which nobody saw. What they answered stays, a note as any other.
-    if (['brief', 'recap'].includes(m.assist?.kind)) Object.assign(m, { text: '', deleted: true });
+    if (['brief', 'recap'].includes(m.assist?.kind) || m.reminder) Object.assign(m, { text: '', deleted: true });
     // What an agent proposed and its owner had yet to send was a note to them. It is a result now, and the goal it came of waits for no more.
     if (m.held?.proposes && !m.deleted) {
       const { people, ...rest } = m.held.proposes, goal = state.messages.find((v) => v.assist?.with && !v.assist.ended && v.assist.targetId === rest.sourceId && v.assist.agentUid === m.senderId);
@@ -793,7 +797,7 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     return { negotiation: standing(store.state, negotiationView(store.state, n), a), notice: 'The talk has ended, and your owner has your summary as a private note: send no other' };
   }
   const kind = input.kind ?? 'plan';
-  if (!['decision', 'plan'].includes(kind)) throw new HttpError(400, 'kind must be decision or plan');
+  if (!OUTCOME_KINDS.includes(kind)) throw new HttpError(400, 'kind must be decision or plan');
   const due = dueOf(input);
   // The result becomes a card every owner who joined reads, so it passes the same hold as a turn. The talk stays open
   // and waits for the owner: sending it concludes the talk with it, discarding it leaves the talk as it was.
@@ -961,7 +965,7 @@ export async function agentSend(store, a, c, input) {
   if (n && !aside) oneHeld(store.state, n, a);
   const target = store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(store.state, c, m, a) &&
     (!m.negotiationId || m.negotiationId === n?.id)); // a turn is answered inside its talk, never quoted to the whole chat
-  // A note only the owner sees (answering their assist request, or a reminder) is not speaking in the chat.
+  // A note only the owner sees, answering their assist request, is not speaking in the chat.
   const priv = input.private === true || !!target?.privateTo;
   if (n && target?.privateTo) throw new HttpError(400, 'An answer to your owner\'s private request goes without negotiationId: the others in a talk read its turns. Nothing was sent');
   // Its text lands in the owner's message box, so only where they asked for it.

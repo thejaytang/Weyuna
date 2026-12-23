@@ -105,7 +105,7 @@ async function personAttempts(f, client, ownAgent, { talks, turns, outcomes, wor
     }
   }
   for (const o of outcomes) {
-    for (const action of ['confirm', 'decline', 'cancel', 'done']) {
+    for (const action of ['confirm', 'decline', 'cancel']) {
       await tryIt(`${action} ${o}`, `/conversations/chat-trip/outcomes/${o}`, 'PATCH', { action });
     }
   }

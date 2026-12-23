@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from './world.js';
 import { createApp } from '../server.js';
-import { agentSend, concludeNegotiation, joined, readNegotiation, upgrade } from '../src/agents.js';
+import { agentSend, concludeNegotiation, joined, mayDo, readNegotiation, upgrade } from '../src/agents.js';
 
 // State files saved by older versions, made by each version's own code with tests/fixtures/generate.mjs.
 // Files with an agent journal keep their message numbers on load, gaps included; only a file without one is numbered.
@@ -297,4 +297,16 @@ test('state-with-data-urls.json: a start stopped before its save leaves the data
   await next.writeQueue;
   assert.ok(!(await readFile(dataFile, 'utf8')).includes('data:'));
   assert.equal((await readdir(join(dir, 'files'))).length, 3);
+});
+
+test('tasks of a state from before open as decisions: what was agreed or done stands, what waited waits, and no reminder is left', () => {
+  const task = (id, more) => ({ id, kind: 'task', text: `Send ${id}`, sourceId: 'm1', proposedBy: 'ava', assignee: 'mia', required: ['ava', 'mia'], confirmedBy: ['ava', 'mia'], ...more });
+  const state = { users: [{ id: 'ava' }, { id: 'mia' }], agents: [], calls: [], agentJournal: [], agentCursor: 0, settings: {}, conversations: [{ id: 'c', type: 'direct', memberIds: ['ava', 'mia'],
+    outcomes: [task('done', { status: 'done', doneBy: 'mia', doneAt: 'x', remindedAt: 'x' }), task('agreed', { status: 'agreed' }), task('asked', { status: 'proposed', confirmedBy: ['ava'] })] }],
+  messages: [{ id: 'm1', conversationId: 'c', senderId: 'ava', text: 'Who sends it?', seq: 1 }, { id: 'm2', conversationId: 'c', senderId: 'mia', privateTo: 'mia', reminder: 'done', text: 'Reminder: "Send done" was due x.', seq: 1 }] };
+  upgrade(state);
+  const [c] = state.conversations;
+  assert.deepEqual(c.outcomes.map((o) => [o.kind, o.status, Object.keys(o).length]), [['decision', 'agreed', 8], ['decision', 'agreed', 8], ['decision', 'proposed', 8]]);
+  assert.deepEqual(mayDo(state, c, c.outcomes[2], 'mia'), ['confirm', 'decline', 'leave']);
+  assert.deepEqual(state.messages.map((m) => [m.id, Boolean(m.deleted)]), [['m1', false], ['m2', true]]);
 });
