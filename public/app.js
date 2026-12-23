@@ -178,13 +178,10 @@ const profileLink = (uid, name = agentLabel(uid)) => `<button class="author-link
 // A mention as it is read, and a message's words with its mentions read so.
 const mentionName = (uid) => (uid.includes('/') ? agentLabel(uid) : personName(uid));
 const wordsOf = (message) => withNames(message.text, message.mentions, mentionName);
-// Everyone I can mention here, for what I write; an edit keeps the mentions it had and adds none.
-function mentionable(c, only) {
-  const all = c.type === 'channel' ? [] : [...c.memberIds.filter((uid) => uid !== app.data.currentUserId), ...(c.openAgents || [])];
-  return all.filter((uid) => !only || only.includes(uid)).map((uid) => [uid, mentionName(uid)]);
-}
-// How I write one: by name, or by ID where two here go by the same name.
-const typedMention = (uid, c) => (mentionsIn(`@${mentionName(uid)}`, mentionable(c)).mentions[0] === uid ? mentionName(uid) : uid);
+// Everyone I can mention here, for what I write. An edit keeps the mentions the message had, also of someone who has left, and adds none.
+const mentionable = (c, edited) => (edited ? edited.mentions || [] : c.type === 'channel' ? [] : [...c.memberIds.filter((uid) => uid !== app.data.currentUserId), ...(c.openAgents || [])]).map((uid) => [uid, mentionName(uid)]);
+// How I write one: by name, or by ID where two of them go by the same name.
+const typedMention = (uid, who) => (mentionsIn(`@${mentionName(uid)}`, who).mentions[0] === uid ? mentionName(uid) : uid);
 
 function speaker(message) {
   const sender = userById(message.senderId);
@@ -1528,7 +1525,7 @@ function renderNegotiation(c, n) {
         : n.status === 'open' || (n.status === 'pending' && starter) ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${leaves ? t('Leave') : t('Stop and take over')}</button>` : ''}
       ${exchange.length ? `<button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>` : ''}
     </div>
-    ${open ? `<ol class="negotiation-exchange">${exchange.map((m) => `<li id="message-${escapeHtml(m.id)}"${found(m) ? ' class="is-search-match"' : ''}><strong>${escapeHtml(agentLabel(m.senderId))}</strong> ${escapeHtml(m.deleted ? t('This message was deleted') : m.text)}
+    ${open ? `<ol class="negotiation-exchange">${exchange.map((m) => `<li id="message-${escapeHtml(m.id)}"${found(m) ? ' class="is-search-match"' : ''}><strong>${escapeHtml(agentLabel(m.senderId))}</strong> ${escapeHtml(m.deleted ? t('This message was deleted') : wordsOf(m))}
       <time>${escapeHtml(formatTime(m.createdAt))}</time></li>`).join('')}</ol>` : ''}
   </section>`;
 }
@@ -1813,6 +1810,7 @@ function renderDetails() {
   const members = conversation.type === 'group' ? conversation.memberIds.map(userById).filter(Boolean) : [];
   // Which agents read a chat is said above it only as far as there is room; here each stands with its owner.
   const readersOf = (owner) => { const own = (conversation.openAgents || []).filter((uid) => ownerOf(uid) === owner); return own.length && t('Agents: {names}', { names: listNames(own.map((uid) => profileLink(uid, uid.split('/')[1]))) }); };
+  const about = (member) => [member.id !== app.data.currentUserId && escapeHtml(t(member.online ? 'online' : 'offline')), readersOf(member.id)].filter(Boolean).join(' · ');
   const description = conversation.description || view.user?.bio;
   elements.details.hidden = false;
   draw(elements.details, `
@@ -1842,7 +1840,7 @@ function renderDetails() {
           ${avatarMarkup(member)}
           <span class="member-copy">
             <strong>${escapeHtml(member.name)}${member.id === app.data.currentUserId ? t(' (you)') : ''}</strong>
-            <small>${[member.id !== app.data.currentUserId && escapeHtml(t(member.online ? 'online' : 'offline')), readersOf(member.id)].filter(Boolean).join(' · ')}</small>
+            ${about(member) && `<small>${about(member)}</small>`}
           </span>
         </div>`).join('')}</div>
     </section>` : ''}`);
@@ -2811,7 +2809,7 @@ function startEdit(message) {
   if (message.senderId !== app.data.currentUserId || message.deleted) return;
   app.editingMessageId = message.id;
   app.replyToId = null;
-  elements.messageInput.value = withNames(message.text, message.mentions, (uid) => typedMention(uid, conversationById(message.conversationId)));
+  elements.messageInput.value = withNames(message.text, message.mentions, (uid) => typedMention(uid, mentionable(null, message)));
   hideMentionPicker();
   resizeComposer();
   renderComposerBanner();
@@ -2849,7 +2847,7 @@ async function submitMessage() {
 // Everything is read from the box first: by the time a slow file is up, the box may belong to another chat.
 async function sendBox(conversation) {
   const typed = elements.messageInput.value.trim(), { attachment, editingMessageId } = app;
-  const { text, mentions } = mentionsIn(typed, mentionable(conversation, editingMessageId && (messageById(editingMessageId)?.mentions || [])));
+  const { text, mentions } = mentionsIn(typed, mentionable(conversation, editingMessageId && messageById(editingMessageId)));
   const replyToId = app.replyToId, answers = replyToId || composerAnswers(conversation)?.id || null;
   if (!text && !attachment) return;
   const open = () => app.activeConversationId === conversation.id;
@@ -3114,7 +3112,7 @@ function pickMention(uid) {
   const start = token?.start ?? input.selectionStart;
   const end = token?.end ?? input.selectionEnd;
   const space = !token && start > 0 && !/\s$/.test(input.value.slice(0, start)) ? ' ' : '';
-  input.setRangeText(`${space}@${typedMention(uid, activeConversation())} `, start, end + (input.value[end] === ' ' ? 1 : 0), 'end');
+  input.setRangeText(`${space}@${typedMention(uid, mentionable(activeConversation()))} `, start, end + (input.value[end] === ' ' ? 1 : 0), 'end');
   input.focus();
   hideMentionPicker();
   resizeComposer();
