@@ -70,7 +70,7 @@ test('begun with --friends a server has them after every start, in the language 
   assert.deepEqual([title(later), later.messages.some((m) => m.text === '明天见'), server.store.state.friends.offset], ['摆摊小分队', true, SHANGHAI]);
   // Whoever opens a link and is not signed in reads at the door who is made up; so does everybody from then on.
   const { token } = await api('/invites', { conversationId: 'chat-stall' }), door = async (link) => (await fetch(`${at}/api/invites/${link}`)).json();
-  assert.deepEqual([(await door('no-such-link')).error, server.store.state.friends.marked], ['This invite link has expired or does not exist', undefined]);
+  assert.deepEqual([(await door('no-such-link')).error, server.store.state.friends.marked], ['This link no longer works', undefined]);
   assert.deepEqual((await door(token)).chat.readers, ['阿乐（编的）', '苏苏（编的）']);
   assert.deepEqual((await api('/bootstrap')).users.map((u) => u.name), ['米粒', '阿乐（编的）', '苏苏（编的）', '小雅（编的）', '娜娜（编的）', '方舟（编的）']);
   await new Promise((done) => server.close(done));
@@ -164,7 +164,7 @@ test('once a day, at an hour of the day that nobody announces, one of them start
   await as('mia', () => store.sendMessage('chat-stall', { text: '@leo 你呢？', mentions: ['leo'], clientMessageId: 'y2' }));
   await until('Leo answers', () => lastOf('chat-stall', 'leo') === '桌子我有 灯也拿上');
   await as('mia', () => store.sendMessage('chat-stall', { text: '@leo 那几点？', mentions: ['leo'], clientMessageId: 'y3' }));
-  await until('Leo leaves it to her', () => lastOf('chat-stall', 'leo') === '你定 我都行');
+  await until('Leo says when', () => lastOf('chat-stall', 'leo') === '九点到');
   // Every day another, until all have been told: on a Saturday nothing about the stall, which is that day.
   for (let i = 2; i < 12; i++) {
     for (const id of ['chat-stall', 'chat-ski']) await as('mia', () => store.updateConversation(id, { read: true }));
@@ -178,7 +178,7 @@ test('once a day, at an hour of the day that nobody announces, one of them start
 test('what an agent of the owner asks the whole chat each of them answers once, for that agent to hear, and nothing it only says', async () => {
   for (const [language, ask, each, day, no] of [
     ['zh-CN', '帮米粒问一下：大家哪天有空？', ['周三晚上或者周五', '周三六点以后 周五也行', '我只有周五上午'], '帮米粒问一下：周二晚上七点大家行吗？', ['周二我不行 周三晚上呢', '周二不行 周三六点以后呢', '那天不行 周五上午可以吗']],
-    ['en', 'Asking for Mia: when are you all free?', ['Wednesday evening or Friday', 'Wednesday after six, or Friday', 'only Friday morning for me'], 'Asking for Mia: would Friday at ten suit you?', ['sure!', 'sure!', 'sure!']],
+    ['en', 'Asking for Mia: when are you all free?', ['Wednesday evening or Friday', 'Wednesday after six, or Friday', 'only Friday morning for me'], 'Asking for Mia: would Friday at ten suit you?', ['fine with me', 'sure!', 'no objections']],
   ]) {
     const { store, said, speak, letIn, duet } = await friends(language);
     await letIn('chat-stall');

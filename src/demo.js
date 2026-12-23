@@ -3,8 +3,8 @@
 // lets a talk between agents start at once (requestTalk in store.js). The same friends live on a server of one's own that was begun with
 // `--friends` (`state.friends`), where Mia is its owner and nothing of hers is scripted.
 import { initials } from './store.js';
-import { accessible, actor, agentSend, concludeNegotiation, gave, outcomesFor, ownerOf, ownersOf, turnIn } from './agents.js';
-import { firstName, withNames } from '../public/chat-view.js';
+import { accessible, actor, agentSend, concludeNegotiation, gave, outcomesFor, ownerOf, ownersOf, questionOf, turnIn } from './agents.js';
+import { asksSomething, firstName, withNames } from '../public/chat-view.js';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 
@@ -151,6 +151,7 @@ export async function speakChinese(store) {
   const ours = s.users.filter((u) => u.demo || u.id === s.currentUserId); // whoever joined may be called Leo as well
   translate(ours, 'name', 'bio');
   translate(s.messages.filter((m) => !m.clientMessageId || scriptWrote(m)), 'text', 'demoGoal');
+  for (const m of s.messages.filter((v) => v.answers && scriptWrote(v))) m.answers = m.answers.map((v) => ZH[v] ?? v);
   translate(s.conversations, 'title');
   for (const c of s.conversations) { translate(c.negotiations, 'summary'); translate(c.outcomes, 'text'); }
   if (!any) return;
@@ -171,7 +172,12 @@ const STALL = { goal: both('Tuesday evening or Wednesday after five', '周二晚
   results: [18, 19, 20, 21].map((h) => both(`Wednesday ${h}:00, trying the stall out at Leo's`, `周三 ${h}:00 在阿乐家试摆一次`)),
   when: both('Wednesday 18:00', '周三 18:00'), what: both("trying the stall out at Leo's", '在阿乐家试摆一次'), elsewhere: both('trying the stall out', '试摆一次') };
 // The second: Mia answers a5 herself, with the sentence dots thought of. Ava takes one of its two times, and anything else as it comes.
-const STICKERS = { what: both('seeing the stickers', '看贴纸'), times: /周[四五]|[三十]点|1[05][:：]00|thursday|friday|\bthree\b|\bten\b/i, says: both("Friday at ten. I'll bring them over", '周五十点吧 我带过去') };
+const STICKERS = { what: both('seeing the stickers', '看贴纸'), times: /周[四五]|[三十]点|1[05][:：]00|thursday|friday|\bthree\b|\bten\b/i, says: both("Friday at ten. I'll bring them over", '周五十点吧 我带过去'),
+  worried: both("oh, everything ok? friday at ten, I'll bring them over", '没事吧？周五十点 我带过去'), result: both('Friday 10:00, Ava brings the stickers', '周五 10:00 小雅带贴纸过来') };
+// Or dots does it. Told to find a time and given none, it knows two, and why there is none on Wednesday: whether it may say that, it asks
+// Mia first. Unless she says so, it does not.
+const HOSPITAL = { text: both('You are at the hospital on Wednesday afternoon. May I tell Ava that?', '你周三下午要去医院，这个可以告诉小雅吗？'),
+  answers: [both("Don't say why, go on", '别说，接着约'), both('You may say it', '可以说')] };
 
 // What an agent tells its person alone about these messages; to catch up, for as long as they are the last. The times in a draft it knows from here:
 const CALENDAR = both('The times are from your calendar.', '时间是从你日历上看的。');
@@ -189,11 +195,43 @@ const TOLD = {
 };
 // What a friend writes back, in turn, to something no scene knows; and to an agent that asks.
 const CHAT = [both('haha', '哈哈哈'), both('ok!', '好呀'), both('really?', '真的吗'), both('sure', '行'), both('out right now, talk later', '在外面 晚点说')];
-const SURE = both('sure!', '行呀'), FRIDAY = both('Friday morning works', '周五上午可以');
+const SURE = both('sure!', '行呀'), FRIDAY = both('Friday morning works', '周五上午可以'), DECIDE = both('up to you, fine with me', '你定 我都行');
 // The goal the message box suggests, a time that suits everybody: the agent asks them all, each says when they can, and what suits all goes up.
 const TIME = /约.{0,12}时间|约一下|(哪天|周几|什么时候).{0,4}(有空|方便|可以|行)|\bfind (a|some) (time|day)\b|\bwhen\b.{0,30}\b(free|suits?|works?)\b/i, WHEN = /哪天|周几|什么时候|\b(which|what) day\b|\bwhen\b/i;
 const FREE = { leo: both('Wednesday evening or Friday', '周三晚上或者周五'), sora: both('Wednesday after six, or Friday', '周三六点以后 周五也行'), ava: both('only Friday morning for me', '我只有周五上午'), noah: both('any day', '都行') };
 const MEET = both('Friday 10:00, meeting up', '周五 10:00 碰个面'), MEETING = both('meeting up', '碰个面');
+
+// Who brings what, in the chats where it comes up: what each friend answers, and the same as a row of the list. What Mia brings stands in
+// the chat already. shortcut: elsewhere they leave it to the others.
+const BRINGS = /谁.{0,3}带|带(点|些)?(什么|啥)|(什么|啥).{0,3}带|\b(who|what)\b.{0,24}\bbring/i;
+const BRING = {
+  'chat-stall': { mia: [null, both('tablecloth', '桌布')], leo: [both("table yes, I'll bring the lamp too. nine", '桌子有 灯也拿上 九点到'), both('table, lamp, 9:00', '桌子、灯，9:00')],
+    sora: [both('30 candles, plenty 😂 and some change. nine', '蜡烛 30 个够了😂 再带点零钱 九点到'), both('candles, change, 9:00', '蜡烛、零钱，9:00')],
+    ava: [both('the stickers will be ready! chalkboard too. half past nine for me', '贴纸来得及 小黑板也带 我九点半'), both('stickers, chalkboard, 9:30', '贴纸、小黑板，9:30')] },
+  'chat-birthday': { leo: [both("the place is booked. I'll get flowers too, there at half past six", '位子订好了 花也我买 六点半到'), both('flowers, 18:30', '花，18:30')],
+    sora: [both('candles, obviously. seven', '蜡烛当然归我 七点到'), both('candles, 19:00', '蜡烛，19:00')], ava: [both('the cake, and a card you all have to sign. half past six', '蛋糕 还有卡片 你们都要签名 六点半'), both('cake, card, 18:30', '蛋糕、卡片，18:30')],
+    noah: [both('a speaker. half past six', '音箱 六点半'), both('speaker, 18:30', '音箱，18:30')] },
+  'chat-ski': { mia: [null, both('thermos', '保温杯')], leo: [both('snow chains and the big pan. we leave at seven', '防滑链和大锅 七点出发'), both('snow chains, big pan, 7:00', '防滑链、大锅，7:00')],
+    sora: [both('snacks for the whole way 😋 seven, ok', '一路的零食😋 七点就七点'), both('snacks, 7:00', '零食，7:00')], ava: [both('first-aid kit and cards. wake me at half past six', '药箱和扑克 六点半叫醒我'), both('first-aid kit, cards, 7:00', '药箱、扑克，7:00')] },
+};
+
+// Anything else they are asked, by its words, the first that fits: what each of them says. When they come is in what they bring, and what
+// no line fits they do not know.
+const HOURS = { '7:00': both('seven', '七点到'), '9:00': both('nine', '九点到'), '9:30': both('half past nine', '九点半到'), '18:30': both('half past six', '六点半到'), '19:00': both('seven', '七点到') };
+const AGREE = { leo: both('fine with me', '可以'), sora: both('sure!', '行呀'), ava: both('no objections', '没意见'), noah: both('ok', '好') };
+const QUESTIONS = [
+  [BRINGS, (c, uid) => BRING[c.id]?.[uid]?.[0]],
+  [/几点|什么时候(到|出发|集合|碰头|见面|走)|what time|\bwhen (do|does|shall|should|will|are) \w+ (meet|leave|arrive|start|get|be there|going)/i, (c, uid) => HOURS[BRING[c.id]?.[uid]?.[1].match(/\d+:\d+/)?.[0] ?? '19:00']],
+  [WHEN, (c, uid) => (c.type === 'direct' ? FRIDAY : FREE[uid])],
+  [/吃(什么|啥|点)|想吃|\b(eat|dinner|lunch|food)\b/i, { leo: both('hot pot. always hot pot', '火锅 永远是火锅'), sora: both('anything, not too spicy', '都行 别太辣'), ava: both('noodles?', '想吃面'), noah: both('barbecue', '烤肉'), nina: both('hot pot!!', '火锅！！') }],
+  [/去过|吃过|试过|用过|\bbeen (to|there)\b|\btried\b/i, { leo: both('once. stood in line forever', '去过一次 排队排到怀疑人生'), sora: both("not yet, I'd like to", '没去过 想去'), ava: both('walked past it, never went in', '路过好多次 没进去过'), noah: both('no', '没有'), nina: both('yes! so good', '去过！好吃') }],
+  [/开车|谁的车|有(没有)?车|\b(driv\w+|a car|whose car)\b/i, { leo: both('I can drive, there is room in the car', '我开 车上还有位置'), sora: both('I get sick in the back, let me sit in front', '我坐后面会晕 让我坐前面'), ava: both("I can't drive", '我不会开'), noah: both("I'll take the train", '我坐地铁') }],
+  [/在哪|哪里|哪儿|去哪|\bwhere\b/i, { leo: both('my place? the living room is big enough', '来我家？客厅够大'), sora: both('anywhere close to the metro', '离地铁近点就行'), ava: both('send me the address and I find it', '发个定位 我能找到'), noah: both('the usual place', '老地方') }],
+  [/谁(来|去|能|要|有空|在|一起)|来不来|去不去|\bwho('s| is| can| wants?)?\b.{0,16}\b(come|coming|go|going|in|join|free|help)\b/i, { leo: both('I can', '我可以'), sora: both('count me in', '算我一个'), ava: both('me too', '我也来'), noah: both('in', '我在') }],
+  [/哪(个|种|版|款|家|张|一)|选|\b(which|prefer|choose|pick)\b/i, { leo: DECIDE, sora: both('the first one', '第一个'), ava: both('I like them both', '都好看'), noah: DECIDE }],
+  [/(行|可以|好|成|怎么样|方便|有空)(吗|么|不)?\s*([?？]|$)|要不要|好不好|行不行|可不可以|\b(shall|should|can|could|would) (we|you|that|it)\b|\b(suits?|works?)\b|(what|how) about|\bok(ay)?\b/i, AGREE],
+];
+const UNSURE = { leo: both('let me think', '我想想'), sora: both('you got me there 😂', '问住我了😂'), ava: both('no idea', '不知道诶'), noah: both('not sure', '不清楚'), nina: both('why do you ask 😏', '怎么突然问这个😏') };
 
 // On a server of one's own one of the friends starts something for several of them once a day, at an hour nobody announces. `each`: what
 // a friend says about it when Mia, or her agent, turns to them. `not`: days of the week (Sunday is 0) on which it would come too late.
@@ -216,8 +254,6 @@ const DAILY = [
 // There a friend also says no to a result on a day that is no good for them, and what would be.
 const BUSY = { leo: [[2], both('not Tuesday. Wednesday evening?', '周二我不行 周三晚上呢')], sora: [[2], both("Tuesday's no good. Wednesday after six?", '周二不行 周三六点以后呢')],
   ava: [[1, 2, 3, 4], both("can't that day. Friday morning?", '那天不行 周五上午可以吗')] };
-const DECIDE = both('up to you, fine with me', '你定 我都行');
-
 // The days of the week a text names, Sunday being 0. `today` is which one it is.
 const NAMED = [...['sun', 'mon', 'tues?', 'wed(?:nes)?', 'thu(?:rs?)?', 'fri', 'sat(?:ur)?'].map((en, i) => [new RegExp(`(?:周|星期|礼拜)[${['日天', '一', '二', '三', '四', '五', '六'][i]}]|\\b${en}(?:days?)?\\b`, 'i'), () => i]),
   ...[/今天|今晚|\btoday\b|\btonight\b/i, /明天|明晚|\btomorrow\b/i, /后天/].map((words, n) => [words, (today) => (today + n) % 7])];
@@ -248,8 +284,8 @@ export function simulate(store) {
   // opens as Ava too), nor when its writer has written more: that gets the answer.
   const byHand = new Map(); // person and chat: when somebody last typed there as them
   let typing = false, turns = 0;
-  const answer = (c, uid, m, text, { after = 0, replyToId } = {}) => {
-    const s = store.state, seconds = 3 + m.text.length % 6 + after;
+  const answer = (c, uid, m, text, { seconds = 3 + m.text.length % 6, replyToId } = {}) => {
+    const s = store.state;
     const free = () => !m.deleted && Date.now() - (byHand.get(`${uid} ${c.id}`) ?? 0) > 5_000 &&
       !s.messages.some((v) => v.conversationId === c.id && v.seq > m.seq && [uid, m.senderId].includes(v.senderId) && !v.privateTo && !v.negotiationId);
     later(seconds - 2, async () => {
@@ -291,30 +327,35 @@ export function simulate(store) {
     }
     const all = s.messages.findLast((v) => v.conversationId === c.id && v.clientMessageId?.startsWith(ASKS) && !v.deleted);
     if (all?.mentions.includes(m.senderId)) later(2, () => bring(c, all), `${all.id} is answered`);
+    for (const goal of goals) if (goal.assist.asked?.includes(m.senderId)) later(2, () => collect(c, goal), `${goal.id} is answered`);
     // `played`: someone else speaks for the friends (PAGE/cast.js). A no is for the agent whose result it was.
     if (store.played || m.declines || (scriptWrote(m) && !m.senderId.includes('/'))) return;
     // An agent, scripted or not, is answered what it asks about a goal, and nothing else.
     const goal = goals.find((v) => v.assist.agentUid === m.senderId && (m.replyToId === v.assist.targetId || m.mentions.includes(v.assist.with)));
-    if (goal && store.madeUp(goal.assist.with)) {
-      const uid = goal.assist.with, times = s.friends && goal.assist.targetId === 'a5' && STICKERS.times.test(m.text); // a real agent asks in its own words
-      return answer(c, uid, m, has(c, uid) ?? (times ? STICKERS.says : suits(uid, m.text) ? matter(s, c, goal).says : BUSY[uid][1]));
+    if (goal?.assist.with && store.madeUp(goal.assist.with)) {
+      const uid = goal.assist.with, times = s.friends && goal.assist.targetId === 'a5' && STICKERS.times.test(m.text), { says } = matter(s, c, goal); // a real agent asks in its own words
+      return answer(c, uid, m, has(c, uid) ?? (times ? STICKERS.says : !suits(uid, m.text) ? BUSY[uid][1] : says === DECIDE ? saysTo(c, uid, m.text) : says));
     }
     if (m.senderId.includes('/')) {
       // What it asks the chat, everyone it names answers, or everyone if it names nobody. A connected one hears of it by a reply.
-      if (asks(m.text) || WHEN.test(m.text)) friends.filter((uid) => uid !== ownerOf(s, m.senderId) && (!m.mentions.length || m.mentions.includes(uid)))
-        .forEach((uid, i) => answer(c, uid, m, saysTo(c, uid, m.text), { after: 3 * i, replyToId: !scripted(m.senderId) && m.id }));
+      if (asks(m.text)) friends.filter((uid) => uid !== ownerOf(s, m.senderId) && (!m.mentions.length || m.mentions.includes(uid)) && uid !== quiet(c, m))
+        .forEach((uid, i) => answer(c, uid, m, saysTo(c, uid, m.text), { seconds: 3 + 3 * i, replyToId: !scripted(m.senderId) && m.id }));
       return;
     }
     const before = s.messages.filter((v) => v.conversationId === c.id && v.seq < m.seq && !v.privateTo && !v.negotiationId);
     const called = [...m.mentions, before.find((v) => v.id === m.replyToId)?.senderId].filter(Boolean).map((uid) => ownerOf(s, uid));
     const one = called.length ? friends.find((uid) => called.includes(uid)) : before.findLast((v) => friends.includes(v.senderId))?.senderId ?? friends[0];
-    if (one) answer(c, one, m, before.at(-1)?.id === 'a5' ? (STICKERS.times.test(m.text) ? STICKERS.says : SURE) : has(c, one) ?? (s.friends && asks(m.text) ? DECIDE : undefined));
+    // Whatever its writer adds to a question, it is the question that this friend has yet to answer.
+    const q = c.type === 'group' && questionOf(s, c, undefined, m.senderId), about = q?.missing?.includes(one) ? q.lines.map((v) => v.text).join('\n') : m.text;
+    if (one) answer(c, one, m, before.at(-1)?.id === 'a5' ? (STICKERS.times.test(m.text) ? STICKERS.says : SURE) : asks(about) ? saysTo(c, one, about) : has(c, one) ?? undefined);
   };
 
-  // To an agent that asks the whole chat: when they can, whether the day it names suits them, or what they think of what one of them started.
+  // What a friend says to a question, whoever asks it: whether the day it names suits them, what they think of what one of them started here,
+  // or what they know.
   const saysTo = (c, uid, text) => {
-    if (WHEN.test(text)) return c.type === 'direct' ? FRIDAY : FREE[uid];
-    return suits(uid, text) ? has(c, uid) ?? (daysIn(text, 0).length ? SURE : DECIDE) : BUSY[uid][1];
+    if (!suits(uid, text)) return BUSY[uid][1];
+    const [, says] = QUESTIONS.find(([v]) => v.test(text)) ?? [], known = typeof says === 'function' ? says(c, uid) : says?.[uid];
+    return (says !== AGREE && known) || has(c, uid) || known || UNSURE[uid];
   };
   // shortcut: at tier speak, until a goal without a message is leave enough to ask.
   const askAll = async (c, a, goal) => {
@@ -331,20 +372,44 @@ export function simulate(store) {
     return store.proposeOutcome(c.id, { kind: 'plan', text, sourceId: asked.id, people: asked.mentions }, { ...a, tier: 'speak' });
   };
 
+  // An owner's own question to the group: their agent asks whoever has yet to write, once, and then puts up what everybody said.
+  // shortcut: the demo's clock is quick, so the time its owner named is not waited for. With the later one of the two the box offers, the
+  // last one asked keeps quiet, and the list says so.
+  const LATER_ONE = 17 * HOUR;
+  const quiet = (c, question) => {
+    const goal = store.handOffsOf(null, c).find((v) => v.assist.asked && v.assist.agentUid === question.senderId && v.assist.targetId === question.replyToId);
+    return goal && scripted(question.senderId) && Date.parse(goal.assist.deadline) - Date.parse(question.createdAt) > LATER_ONE ? question.mentions.at(-1) : null;
+  };
+  const askMissing = async (c, a, goal) => {
+    const s = store.state, { targetId, asked: people, replaces } = goal.assist, q = questionOf(s, c, targetId, goal.privateTo, people);
+    if (replaces || !q.missing.length) return collect(c, goal, true);
+    later(6 + 3 * q.missing.length, () => collect(c, goal, true)); // whoever answers or not, and also where it may not ask
+    return agentSend(store, a, c, { text: gathering(s, c, goal, q).asks(q.missing.map((uid) => `@${uid}`).join(' ')), replyToId: targetId, mentions: q.missing, clientMessageId: `demo:${goal.id}` });
+  };
+  const collect = (c, { id }, now) => {
+    const s = store.state, goal = store.handOffsOf(null, c).find((v) => v.id === id), a = goal && scripted(goal.assist.agentUid);
+    if (!a) return;
+    const q = questionOf(s, c, goal.assist.targetId, goal.privateTo, goal.assist.asked);
+    if (q.missing.length && !now) return;
+    return store.proposeOutcome(c.id, { kind: 'plan', text: gathering(s, c, goal, q).list(), sourceId: goal.assist.targetId }, a);
+  };
+
   // An owner gave their agent a goal: it answers them in private, asks whoever wrote the message, or everyone.
   const asked = (c, m) => {
     if (off(m.senderId) || m.assist.negotiationId) return; // in a talk it speaks when its turn comes
     later(2, () => {
       const s = store.state, { agentUid, targetId, with: person, ended } = m.assist, a = scripted(agentUid);
       if (!a || ended || m.deleted) return;
+      if (m.assist.asked) return askMissing(c, a, m);
       if (kindOf(m) === 'time') return askAll(c, a, m);
-      return agentSend(store, a, c, kindOf(m) === 'settle' ? { text: matter(s, c, m).asks, replyToId: targetId, mentions: [person], clientMessageId: `demo:${m.id}:${m.assist.replaces ?? ''}` }
-        : { ...demoNote(s, c, m), replyToId: m.id, clientMessageId: `demo:${m.id}` });
+      const { question, asks: text } = kindOf(m) === 'settle' ? matter(s, c, m) : { question: demoNote(s, c, m) };
+      return agentSend(store, a, c, question ? { ...question, replyToId: m.id, clientMessageId: `demo:${m.id}` }
+        : { text, replyToId: targetId, mentions: [person], clientMessageId: `demo:${m.id}:${m.assist.replaces ?? ''}` });
     });
   };
 
-  // Made-up people say yes to what they are asked, one after the other, or no where the day does not suit them. What an agent proposes
-  // only its owner has yet.
+  // Made-up people say yes to what they are asked, one after the other, or no where the day does not suit them; to a list with what they
+  // typed themselves at once. What an agent proposes only its owner has yet.
   const confirm = (c, id) => {
     const s = store.state, o = c.outcomes?.find((v) => v.id === id);
     if (o?.status !== 'proposed' || o.required.some(off)) return;
@@ -352,7 +417,7 @@ export function simulate(store) {
     (o.heldFor ? [o.heldFor] : o.required).filter((uid) => store.madeUp(uid)).forEach((uid, i) => {
       const waits = () => o.status === 'proposed' && !o.confirmedBy.includes(uid);
       const says = () => (suits(uid, o.text, o.due) ? { action: 'confirm' } : { action: 'decline', text: voice(s, uid, o.text).say(BUSY[uid][1]) });
-      if (waits()) later(2 + 3 * i, () => waits() && as(uid, () => store.respondOutcome(c.id, o.id, says())), `${o.id} ${uid}`);
+      if (waits()) later(isList(o.text) ? (unsaid(s, uid, o.text) ? 5 : 0) : 2 + 3 * i, () => waits() && as(uid, () => store.respondOutcome(c.id, o.id, says())), `${o.id} ${uid}`);
     });
   };
 
@@ -444,7 +509,7 @@ const STARTS = 'demo:day:', ASKS = 'demo:all:';
 const scriptWrote = (m) => !!m.clientMessageId?.startsWith('demo:');
 export const isZh = (text) => /[㐀-鿿]/.test(text ?? '');
 const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
-const asks = (text) => /[?？]/.test(text);
+const asks = (text) => asksSomething(text) || QUESTIONS[0][0].test(text);
 const findsTime = (text) => TIME.test(text) && !daysIn(text, 0).length;
 const first = (s, uid) => firstName(actor(s, ownerOf(s, uid)).displayName);
 const wordsOf = (s, m) => withNames(m.text, m.mentions, (uid) => actor(s, uid).displayName);
@@ -455,7 +520,7 @@ function tidy(text, me, them = '') {
   const who = [them.replace(/\W/g, '\\$&'), '大家', '他们', '[他她]', 'everyone', 'them', 'her', 'him'].filter(Boolean).join('|');
   return text.trim().replace(new RegExp(`^(帮我)?([问跟和约]|告诉)(问|一下)?(${who})[说约]?[，,：:\\s]*|^(please )?(ask|tell) (${who})( if| whether| about| that)?\\s+`, 'i'), '')
     .replace(/^(帮我)?(问问|问一下)[，,：:\s]*|^(how|what) about\s+|^(can|could) we (do|meet|say)\s+|^would\s+(?=.*\bwork\b)|^(let's (do|say)|make it|maybe)\s+/i, '').replace(/^(能不能|可不可以|要不|不如)?(改到|改成|换到|换成)?/, '')
-    .replace(/[\s，,]*(行不行|[也都]行|行吗|[也都]?可以吗?|可不可以|好不好|好吗|怎么样|(?<!酒)吧|呢|((would|does) (that|it) work|works?|is that ok(ay)?|is (ok(ay)?|fine)|instead)( for (you|them|her|him))?)?[\s。.!！?？]*$/i, '')
+    .replace(/[\s，,]*(行不行|[也都]行|行吗|[也都]?可以吗?|可不可以|好不好|好吗|怎么样|(?<!酒)吧|[呢啊呀嘛]|((would|does) (that|it) work|works?|is that ok(ay)?|is (ok(ay)?|fine)|instead)( for (you|them|her|him))?)?[\s。.!！?？]*$/i, '')
     .replace(/我们|咱们/g, '大家').replaceAll('我', me).replace(/\bI('m| am)\b/g, `${me} is`).replace(/\b(I|me)\b/g, me).replace(/\bmy\b/gi, `${me}'s`) || text.trim();
 }
 const OPEN = /什么|谁|哪|几|多少|怎么|\b(what|who|where|which|how|when)\b/i, PLACED = /家|店|馆|吧|公园|\w's\b|\bhome\b/i, LATER = /^再?晚(一个?小时|一?点儿?)$|^(an hour|a bit|a little) later$/i;
@@ -470,14 +535,52 @@ function voice(s, uid, about = '') {
   return { ...WORDS[zh ? 'zh' : 'en'], say: (text) => (zh ? ZH[text] ?? text : text) };
 }
 
-// A goal about what a person wrote: what the agent asks them, what they say if they are made up, and the result of what they said.
+// A goal about what a person wrote: what the agent asks them, what they say if they are made up, and the result of what they said; or
+// what it asks its owner before (`question`).
 function matter(s, c, goal) {
   const { kind, targetId, with: person } = goal.assist, about = wordsOf(s, s.messages.find((m) => m.id === targetId));
   const L = voice(s, goal.privateTo, about), me = first(s, goal.privateTo), them = first(s, person), given = kind === 'goal' ? goal.text.trim() : ''; // a request handed on without a goal says what to do in the server's words
   const meets = findsTime(given), words = meets ? '' : given && tidy(given, me, them), question = OPEN.test(words);
-  const open = !words || results(c, targetId).at(-1)?.declinedBy === person; // or what my words led to did not suit them
+  const before = results(c, targetId).at(-1), open = !words || before?.declinedBy === person; // or what my words led to did not suit them
+  const wasAsked = (m) => Boolean(m) && (Boolean(m.answers) || wasAsked(s.messages.find((v) => v.id === m.replyToId))), told = wasAsked(goal);
+  if (targetId === 'a5' && !before && (told ? !timed(given) : meets)) {
+    const why = isText(given, HOSPITAL.answers[1]), says = why ? STICKERS.worried : STICKERS.says;
+    return { question: !told && { text: L.say(HOSPITAL.text), answers: HOSPITAL.answers.map(L.say) }, asks: L.offer(me, them, why), says,
+      result: (said) => (isText(said, says) ? L.say(STICKERS.result) : L.settled(them, said, clip(about))) };
+  }
   return { asks: open ? L.when(me, them) : question ? L.ask(me, words) : L.passOn(me, words), says: open ? FRIDAY : question ? DECIDE : SURE,
     result: (said) => (!open && isText(said, SURE) ? L.about(words, timed(words) && L.say(targetId === 'a5' ? STICKERS.what : MEETING)) : meets && isText(said, FRIDAY) ? L.say(MEET) : L.settled(them, said, clip(about))) };
+}
+
+// An owner's own question to the group (`q`), and what they told their agent besides: what it asks those who have yet to write, and the list
+// of what everybody said, a row for each; or the list it had put up before, as its owner wants it now.
+function gathering(s, c, goal, q) {
+  const text = q.lines.map((m) => m.text).join('\n'), more = goal.text.trim(), L = voice(s, goal.privateTo, text), me = first(s, goal.privateTo);
+  const day = text.match(isZh(text) ? /[这下]?(周|星期|礼拜)[一二三四五六日天]|今[天晚]|明[天晚]|后天|周末/ : /\b(mon|tues|wednes|thurs|fri|satur|sun)day\b|\btomorrow\b|\btonight\b/i)?.[0] ?? '';
+  const brings = BRINGS.test(text), when = /几点|什么时候|\bwhen\b|what time/i.test(text), own = q.lines.map((m) => tidy(m.text, me)).join(L.and);
+  const free = QUESTIONS.find(([words]) => words.test(text))?.[0] === WHEN;
+  const was = c.outcomes?.find((o) => o.id === goal.assist.replaces);
+  const saidBy = (uid) => s.messages.filter((m) => m.conversationId === c.id && m.senderId === uid && m.seq > q.lines.at(-1).seq && !m.deleted && !m.privateTo && !m.negotiationId);
+  const row = (uid) => {
+    const said = saidBy(uid), known = brings && BRING[c.id]?.[uid], typed = said.filter((m) => !scriptWrote(m)).map((m) => m.text).join(' ');
+    if (known && (!known[0] || said.some((m) => isText(m.text, known[0])))) return L.say(known[1]);
+    return (typed && clip(brings ? L.thing(typed) : typed, 80)) || (!brings && said[0]?.text) || (uid !== goal.privateTo && L.unsaid);
+  };
+  return {
+    asks: (all) => L.asksAll(me, all, [brings ? L.brings(day, when) : L.toThem(own), more && tidy(more, me)].filter(Boolean)),
+    list: () => (was ? changed(L, was.text, me, more) : free && goal.assist.asked.every((uid) => saidBy(uid).some((m) => isText(m.text, FREE[uid]))) ? L.say(MEET) : [brings ? L.broughtBy(day, when) : clip(own), ...[...goal.assist.asked, goal.privateTo].map((uid) => [uid, row(uid)]).filter(([, v]) => v).map(([uid, v]) => L.row(first(s, uid), v))].join('\n')),
+  };
+}
+const isList = (text) => text.includes('\n'), unsaid = (s, uid, text) => ['en', 'zh'].some((v) => text.includes(WORDS[v].row(first(s, uid), WORDS[v].unsaid)));
+
+// "I'll bring the table": it goes from whoever had it to my row. Anything else I want of the list is a row of its own.
+const MINE = /^那?(.+?)[就还是也]*[由归给]?我[来去]?[带拿管出搬借买]?[吧了]?[。.！!]?$|^那?我[来去再也]?[带拿管出搬借买](.+?)[吧了]?[。.！!]?$|^(?:i'll|i will|i can|let me) (?:bring|take|get|do) (?:the |my |an? |some )?(.+?)[.!]?$/i;
+function changed(L, text, me, words) {
+  const things = words.trim().replaceAll('’', "'").match(MINE)?.slice(1).find(Boolean)?.split(/、|和|，|, | and /), mine = L.row(me, ''), [title, ...rows] = text.split('\n');
+  if (!things) return [text, L.row(L.also, tidy(words, me))].join('\n');
+  const without = (row, thing) => { const v = thing.replace(/\W/g, '\\$&'); return row.replace(new RegExp(`(?<=[：:、,，] ?)${v}(?:[、，]|, |$)|(?:、|, )${v}(?=[、，]|, |$)`, 'i'), ''); };
+  const others = rows.filter((row) => !row.startsWith(mine)).map((row) => things.reduce(without, row)).filter((row) => !/[：:]\s*$/.test(row));
+  return [title, ...others, [...rows.filter((row) => row.startsWith(mine)), ...(rows.some((row) => row.startsWith(mine)) ? things : [mine + things.join(L.and)])].join(L.and)].join('\n');
 }
 
 // A talk: what each agent says, whose writes the result, and which. About the stall that is the agent that asked, else that of whoever wanted the talk.
@@ -512,9 +615,14 @@ function scriptOf(s, c, n, turns) {
 }
 
 // What scripted agents say with a name in it, and what they tell their owner.
+const on = (day) => day && (/day$/i.test(day) ? ` on ${day}` : ` ${day}`);
 const WORDS = {
   en: { when: (me, them) => `Asking for ${me}: when would suit you, ${them}?`, passOn: (me, words) => `Asking for ${me}: ${words}, would that work?`, ask: (me, words) => `Asking for ${me}: ${words}?`, about: (words, what) => `${words[0].toUpperCase()}${words.slice(1)}${what ? `, ${what}` : ''}`,
+    offer: (me, them, why) => `Asking for ${me}${why ? ', who is at the hospital on Wednesday' : ''}: Thursday at three or Friday at ten, which suits you, ${them}?`,
     says: (me, words) => `${me} says: "${words}".`, hourLater: (me) => `${me} would like it an hour later. Would that work?`,
+    asksAll: (me, all, what) => `Asking for ${me}: ${all} ${what.join('? ')}?`, toThem: (words) => words.replace(/^(?!I\b)[A-Z](?=[a-z])/, (v) => v.toLowerCase()), brings: (day, when) => `what are you bringing${on(day)}${when ? ', and when will you be there' : ''}`,
+    broughtBy: (day, when) => `Who brings what${on(day)}${when ? ', and when' : ''}`, row: (name, words) => `${name}: ${words}`, and: ', ', unsaid: 'not said yet', also: 'Also',
+    thing: (words) => words.replace(/^(ok(ay)?,? )?(i'll|i can|i will|i have|i've got) (bring |take |get )?(the |my |an? )?/i, ''),
     whenAll: (me, all) => `Asking for ${me}: which day suits you all? ${all}`, asked: (them) => `Asked. Now it is up to ${them || 'them'}.`,
     settled: (them, said, about) => `${them}: "${said}" (about "${about}")`, away: (me) => `${me} is not here right now, and will answer later.`,
     fine: (me, others) => `That works for ${me}. Does it for ${others.join(' and ')}?`, fineToo: (me) => `It works for ${me} too.`, asItIs: (about) => `As suggested: "${about}"`,
@@ -525,7 +633,10 @@ const WORDS = {
     script: (name) => `${name} follows a script in this demo and only knows the scenes of the guide. Your own agent would get to work on this now.`,
     noWords: (name) => `${name} follows a script in this demo and can only translate the demo's own lines. Your own agent can translate anything.` },
   zh: { when: (me, them) => `帮${me}问一下：${them}什么时候方便？`, passOn: (me, words) => `帮${me}问一下：${words}，行吗？`, ask: (me, words) => `帮${me}问一下：${words}？`, about: (words, what) => `${words}${what ? `，${what}` : ''}`,
+    offer: (me, them, why) => `帮${me}问一下：${why ? `周三下午${me}要去医院，` : ''}周四下午三点或者周五上午十点，${them}哪个方便？`,
     says: (me, words) => `${me}说：“${words}”。`, hourLater: (me) => `${me}想晚一小时，行吗？`,
+    asksAll: (me, all, what) => `帮${me}问一下：${all} ${what.join('？')}？`, toThem: (words) => words.replace(/^(大家|你们|各位)都?/, ''), brings: (day, when) => `${day}带什么${when ? '、几点到' : ''}`,
+    broughtBy: (day, when) => `${day}带什么${when ? '、几点到' : ''}`, row: (name, words) => `${name}：${words}`, and: '、', unsaid: '还没说', also: '另外', thing: (words) => words.replace(/^那?我[也来再去能]*(可以)?[带拿出买借有]?/, '') || words,
     whenAll: (me, all) => `帮${me}问一下：大家哪天有空？${all}`, asked: (them) => `问了，等${them || '他们'}回。`,
     settled: (them, said, about) => `${them}说“${said}”（关于“${about}”）`, away: (me) => `${me}现在不在，看到了会回。`,
     fine: (me, others) => `${me}可以。${others.join('、')}也行吗？`, fineToo: (me) => `${me}也行。`, asItIs: (about) => `就按这个来：“${about}”`,

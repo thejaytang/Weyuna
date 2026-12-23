@@ -1,12 +1,13 @@
 import { agentsWhoRead, agoText, bareName, calledAgent, escapeHtml, firstName, gistOf, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, richText, silentSince, speakerView, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
-import { PLATFORMS, browserOf, deviceName, installSteps, platformOf, shortcut } from './platform.js';
+import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
 const refreshShell = bindShell(document.body);
 
 // ?platform= previews another system's conventions (the devices page uses it).
 const askedPlatform = new URLSearchParams(location.search).get('platform');
 const platform = PLATFORMS.includes(askedPlatform) ? askedPlatform : platformOf(navigator.userAgent, navigator.maxTouchPoints);
+const onPhone = ['ios', 'android'].includes(platform);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 document.documentElement.dataset.platform = platform;
 
@@ -22,6 +23,7 @@ const iconPaths = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   'arrow-left': '<path d="m15 18-6-6 6-6"/>',
   video: '<path d="M15 10 21 6v12l-6-4"/><rect x="3" y="5" width="12" height="14" rx="2"/>',
+  plan: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M12 12.8v4.6M9.7 15.1h4.6"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5-5 3.5 3 3.5-3.5 5 4.5"/>',
   copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6A2.5 2.5 0 0 0 13 3.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/>',
@@ -35,7 +37,7 @@ const iconPaths = {
   'chevron-up': '<path d="m6 15 6-6 6 6"/>',
   reply: '<path d="m9 17-5-5 5-5"/><path d="M20 18a7 7 0 0 0-7-7H4"/>',
   forward: '<path d="m14 5 7 7-7 7v-4C8 15 5 17 3 20c0-8 5-12 11-11Z"/>',
-  undo: '<path d="M8.5 5 4 9.5 8.5 14M4 9.5h10.2a5.3 5.3 0 0 1 0 10.5H9"/>',
+  undo: '<path d="M3.4 4.2v5h5"/><path d="M4.3 14.8a8.2 8.2 0 1 0 1.9-8.6l-2.8 3"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   agent: '<rect x="2.6" y="3.6" width="18.8" height="16.8" rx="5"/><path stroke-width="1.9" d="m6.4 15.9 3.3-7.8 3.3 7.8M7.6 13.3h4.2M17 8.1v7.8"/>', // the letters AI
   'check-double': '<path d="m2.5 12.5 4 4 8.5-9.5M11 15.5l1 1 9-9.5"/>',
@@ -634,7 +636,7 @@ function agentAsks(c) {
     if (!m.privateTo || m.deleted) return false;
     if (m.held) return !m.negotiationId || c.negotiations.find((n) => n.id === m.negotiationId)?.status === 'open';
     const reply = messageById(m.replyToId), request = reply?.assist ? reply : null;
-    return /[?？]\s*$/.test(m.text) && !(request && wantsDraft(request)) && waitsForMe(m, request);
+    return asksHere(m, request);
   });
 }
 
@@ -935,7 +937,10 @@ function outcomeState(o) {
   const names = peopleIn(yes), others = missingFrom(o), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: firstName(personName(uid)) }));
   if (o.heldFor) {
     if (!o.may.includes('confirm')) return [t('This was not sent'), o.status === 'expired' ? t('Its day is over') : barred(chatOf(o), o.proposedBy, o.required, messageById(o.sourceId))].filter(Boolean).join(' · ');
-    return o.reason ? t('It has {reason} in it, so {names} did not get it yet', { reason: t(o.reason), names: peopleIn(o.required.filter((uid) => uid !== me)) }) : t('All in, and you see it first');
+    if (o.reason) return t('It has {reason} in it, so {names} did not get it yet', { reason: t(o.reason), names: peopleIn(o.required.filter((uid) => uid !== me)) });
+    // It asked for me, or I had: who has written nothing since then.
+    const silent = ownerOf(messageById(o.sourceId)?.senderId) === me ? missingFor(chatOf(o), { asked: o.required.filter((uid) => uid !== me), targetId: o.sourceId }) : [];
+    return silent.length ? t(silent.length > 1 ? '{names} have not answered' : '{names} has not answered', { names: peopleIn(silent) }) : t('All in, and you see it first');
   }
   if (o.status === 'proposed') {
     if (!o.confirmedBy.length) return t('Waiting for {names}', { names: others });
@@ -989,7 +994,7 @@ function drawCard(v, first) {
   const state = v.come?.spoken ?? v.state; // not again every minute
   announceCard(v.id, [v.body, state].filter(Boolean).join(' · '), [v.body, state, v.title].filter(Boolean).join(' · '));
   const found = v.turns.some((m) => matchesQuery(m, app.messageSearch.toLocaleLowerCase()));
-  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(v), first, ` is-card${found ? ' is-search-match' : ''}`);
+  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(v), first, found ? ' is-search-match' : '');
 }
 
 function resultCard(c, o) {
@@ -1068,10 +1073,12 @@ function goalCard(m) {
   const waits = question && !since.some((v) => ownerOf(v.senderId) === person && v.createdAt > question.createdAt), source = messageById(targetId), title = aboutOf(source, m.text || t('Catch me up')), names = person && calledBy(person);
   const aside = !ended && asideOn(c, (v) => v.held && !v.negotiationId && v.senderId === agentUid && v.createdAt > m.createdAt && v.replyToId === (targetId ?? v.replyToId)), held = aside && heldBack(aside);
   const was = c.outcomes.find((o) => o.id === m.assist.replaces);
-  const come = !held && !ended && reachable(mine) && !waits && notCome(m.id, agentUid, m.createdAt, { begun: since.some((v) => v.senderId === agentUid), alone: m.assist.alone });
-  return { c, id: m.id, own: true, by: agentUid, title, lines: [was && outcomeState(was), youSaid(m.text, title), ...(held?.lines ?? [])].filter(Boolean), body: aside?.text, turns: [], goal: m, source,
-    state: held ? held.state : ended ? nobodyCame({ ...m.assist, at: m.createdAt }, asked ? missingFor(c, m.assist) : [person]) : !reachable(mine) ? t('{agent} is disconnected', { agent }) : waits ? t('{agent} asked {names} and waits for an answer', { agent, names })
-      : come ? come.state : t('{agent} is on it…', { agent }),
+  const wrote = since.some((v) => v.senderId === agentUid), come = !held && !ended && reachable(mine) && !waits && notCome(m.id, agentUid, m.createdAt, { begun: wrote, alone: m.assist.alone });
+  const state = held ? held.state : ended ? nobodyCame({ ...m.assist, at: m.createdAt }, asked ? missingFor(c, m.assist) : [person]) : !reachable(mine) ? t('{agent} is disconnected', { agent }) : waits ? t('{agent} asked {names} and waits for an answer', { agent, names })
+    : come ? come.state : t('{agent} is on it…', { agent });
+  return { c, id: m.id, own: true, by: agentUid, title, lines: [was && outcomeState(was), youSaid(m.text, title), ...(held?.lines ?? [])].filter(Boolean), body: aside?.text, turns: [], goal: m, source, state,
+    // Under the question it answers: nothing once the chat shows what it wrote, or a slip of its own what it holds back.
+    brief: held || waits || (asked && wrote && !come) ? '' : reachable(mine) && !come && (person || asked) && !wrote ? t('about to write') : state,
     words: held ? held.words : ended ? (canAsk(c, agentUid) ? askAgain(m.id, agent) : '') : reachable(mine) ? come?.words ?? '' : `<button type="button" data-connect>${t('Connect again')}</button>`, come, again: goOn(m, agentUid, source),
     cells: [!ended && reachable(mine) && cellTo('data-message-action="tell" data-message-id', m.id, t('Tell {agent} more', { agent })),
       ended ? cellTo('data-stop', m.id, t('Close')) : cellTo('data-stop', m.id, t('Stop'), question ? t('What was sent stays') : '')] };
@@ -1256,18 +1263,23 @@ function wantsMe(m, agentUid) {
   return null;
 }
 
-// What More on a message holds; with nothing in it the button is not drawn.
-function moreOf(message) {
-  const who = speaker(message), id = escapeHtml(message.id);
-  const elsewhere = app.data.conversations.some((c) => !c.archived && c.id !== message.conversationId);
-  return [
-    message.text ? `<button class="menu-item" data-menu-action="copy" data-message-id="${id}">${icon('copy')}${t('Copy')}</button>` : '',
-    elsewhere ? `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>` : '',
-    // While agents talk about a message, one agent is settling it with me, or people are asked to confirm something about it,
-    // its words stay as asked (the server refuses an edit), so Edit steps aside until that ends.
-    who.canEdit && !liveTalkOn(message) && !message.handedTo && !conversationById(message.conversationId).outcomes.some((o) => o.sourceId === message.id && o.status === 'proposed') ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('compose')}${t('Edit')}</button>` : '',
-    who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('undo')}${t('Take back')}</button>` : '',
-  ].join('');
+const inColour = (emoji) => (emoji === '❤' ? '❤\uFE0F' : emoji); // by itself this one is drawn as a black sign
+// Everything one can do with a message: an emoji, and under them the rest.
+function messageMenu(message) {
+  const who = speaker(message), id = escapeHtml(message.id), elsewhere = app.data.conversations.some((c) => !c.archived && c.id !== message.conversationId);
+  // While agents talk about a message, one agent is settling it with me, or people are asked to confirm something about it,
+  // its words stay as asked (the server refuses an edit), so Edit steps aside until that ends.
+  const free = who.canEdit && !liveTalkOn(message) && !message.handedTo && !conversationById(message.conversationId).outcomes.some((o) => o.sourceId === message.id && o.status === 'proposed');
+  const item = (action, sign, words) => `<button class="menu-item" data-menu-action="${action}" data-message-id="${id}">${icon(sign)}${words}</button>`;
+  return `<div class="menu-emojis" role="group" aria-label="${t('Add an emoji')}">${['❤', '👍', '😂', '👏', '🔥', '🎉'].map((emoji) =>
+    `<button data-menu-action="react" data-message-id="${id}" data-emoji="${emoji}" aria-label="${t('React {emoji}', { emoji })}">${inColour(emoji)}</button>`).join('')}</div>
+    <div class="menu-message">${message.text ? item('copy', 'copy', t('Copy')) : ''}${item('reply', 'reply', t('Reply'))}${elsewhere ? item('forward', 'forward', t('Forward')) : ''}${
+    item('outcome', 'plan', t('Make a plan'))}${free ? item('edit', 'compose', t('Edit')) : ''}${who.canDelete ? item('delete', 'undo', t('Take back')) : ''}</div>`;
+}
+
+// On a phone it opens over the message, whichever way it was asked for.
+function openMessageMenu(more, where = phoneLayout() ? { by: more.parentElement.querySelector('.message-bubble, .message-attachment').getBoundingClientRect(), over: true } : {}) {
+  openPopover(more, messageMenu(messageById(more.dataset.messageId)), where);
 }
 
 // The words alone. An agent's say whose they are wherever they are pasted, there by name also when it is mine.
@@ -1303,18 +1315,28 @@ const isPicture = (a) => servedUrl(a.url) && /^(image\/(?!svg)|video\/)/.test(a.
 // Under a bubble, as in WeChat; whoever does not know it from there is told by the arrow.
 const quoteMarkup = (m) => `<button class="reply-quote" data-jump-message="${escapeHtml(m.id)}" type="button">${language === 'zh-CN' ? '' : icon('reply')}${escapeHtml(lineOf(m))}</button>`;
 
-// The last word between my agent and me, and it was the agent's: what I say to it belongs there and not into the chat. Not under a
-// sentence for my box or what else I asked for ready-made, which asks nothing, nor under a line the app keeps.
-const waitsForMe = (m, request) => !m.draft && !m.held && !m.expired && !m.negotiationId && ownedAgents().some((a) => a.uid === m.senderId) &&
-  !(request && !wantsDraft(request) && (request.assist.alone || request.assist.kind !== 'goal' || readyMade(request.text))) &&
+// The last word between my agent and me, and it was the agent's, a question: what I say to it belongs there and not into the chat. Not
+// under a sentence for my box or what else I asked for ready-made, which asks nothing unless it brought answers, nor under a line the app keeps.
+const waitsForMe = (m, request) => (m.answers || (/[?？]\s*$/.test(m.text) && !(request && !wantsDraft(request) && (request.assist.alone || request.assist.kind !== 'goal' || readyMade(request.text))))) &&
+  !m.draft && !m.held && !m.expired && !m.negotiationId && ownedAgents().some((a) => a.uid === m.senderId) &&
   conversationMessages(m.conversationId).findLast((v) => v.privateTo && !v.deleted && [v.senderId, v.assist?.agentUid].includes(m.senderId)) === m;
+// It asks me something, and I can do that myself instead: not where it may be the sentence I had asked it for.
+const asksHere = (m, request) => (m.answers || !(request && wantsDraft(request))) && waitsForMe(m, request);
+
+// The question a goal of mine answers, with what I added since. The two are one matter, so it goes on in the question's slip and has no
+// card of its own, until it comes round again: once a day is over, or somebody wants the result otherwise.
+function askedIn({ assist, replyToId }) {
+  const m = !assist.replaces && messageById(replyToId);
+  if (!m?.privateTo || m.deleted || m.held || onCard(m)) return null;
+  return !m.assist ? m : !m.assist.ended || m.assist.ended === 'continued' ? askedIn(m) : null;
+}
 
 // Words of my agent's to me that the card of their matter says: what it holds back or asks while that goes on, that nobody answered in
 // time, or why a talk came to nothing.
 function onCard(m) {
   const c = m.privateTo && conversationById(m.conversationId), talk = c && c.negotiations.find((n) => n.id === m.negotiationId);
   return Boolean(c) && (Boolean(m.expired) || c.negotiations.some((n) => n.status === 'unsettled' && n.startedBy === app.data.currentUserId && n.endedAt === m.createdAt) ||
-    (talk ? isLive(talk) : Boolean(m.held) && conversationMessages(c.id).some((v) => v.assist && !v.assist.ended && !v.deleted && goalCard(v)?.body === m.text)));
+    (talk ? isLive(talk) : Boolean(m.held) && conversationMessages(c.id).some((v) => v.assist && !v.assist.ended && !v.deleted && !askedIn(v) && goalCard(v)?.body === m.text)));
 }
 
 // What only I see: what my agent answers me, or holds back until I have read it.
@@ -1325,24 +1347,30 @@ function renderNote(m) {
   // Whoever asked wants me and not my agent: the matter is back with me. Asked for a sentence, it may have written one without saying
   // so, or a question back: then both are offered.
   const back = !request && reply && (indexed().byChat.get(m.conversationId) || []).some((v) => v.assist?.ended === 'returned' && v.assist.targetId === reply.id && v.assist.agentUid === m.senderId);
-  const act = (data, label) => `<button type="button" ${data}="${id}">${escapeHtml(label)}</button>`;
-  const words = held ? held.words : back && !reply.deleted ? `<button type="button" data-message-action="reply" data-message-id="${escapeHtml(reply.id)}">${escapeHtml(t('Reply to {name}', { name: calledBy(reply.senderId) }))}</button>`
-    : [waitsForMe(m, request) && act('data-message-action="tell" data-message-id', t('Answer {agent}', { agent: agentLabel(m.senderId) })), (m.draft || (request && wantsDraft(request))) && act('data-use-draft', t('Edit and send'))].filter(Boolean).join('');
+  const act = (data, label, of = id) => `<button type="button" ${data}="${of}">${escapeHtml(label)}</button>`, agent = agentLabel(m.senderId);
+  const said = conversationMessages(m.conversationId).filter((v) => v.assist && !v.deleted && askedIn(v) === m), last = said.at(-1), goes = !back && last && !last.assist.ended && goalCard(last), asks = !back && asksHere(m, request);
+  if (goes) announceCard(last.id, goes.brief && (goes.come?.spoken ?? goes.brief)); // it has no card to say so
+  const ready = asks && m.answers?.map((text, i) => act(`data-answer="${i}" data-message-id`, text)).join('');
+  const words = held ? held.words : asks || goes ? act('data-message-action="self" data-message-id', t("I'll do it")) +
+    (asks ? act('data-message-action="tell" data-message-id', t('Answer {agent}', { agent })) : (!goes.body && goes.words) || act('data-message-action="tell" data-message-id', t('Say more'), escapeHtml(last.id)))
+    : back && !reply.deleted ? `<button type="button" data-message-action="reply" data-message-id="${escapeHtml(reply.id)}">${escapeHtml(t('Reply to {name}', { name: calledBy(reply.senderId) }))}</button>`
+    : [waitsForMe(m, request) && act('data-message-action="tell" data-message-id', t('Answer {agent}', { agent })), (m.draft || (request && wantsDraft(request))) && act('data-use-draft', t('Edit and send'))].filter(Boolean).join('');
   return messageRow(m, `<div class="slip is-own is-note">
       <div class="slip-open">${(m.attachments || []).map(attachmentMarkup).join('')}
         ${m.text ? `<p class="message-text" dir="auto">${richText(m.text, m.mentions, true, nameInWords)}</p>` : ''}
         ${request?.text && !readyMade(request.text) ? `<small>${escapeHtml(t('You said: {text}', { text: request.text }))}</small>` : ''}
+        ${said.map((v) => `<small>${escapeHtml(t('You answered: {text}', { text: v.text }))}</small>`).join('')}
         ${cites.map(quoteMarkup).join('')}
         ${(held?.lines ?? []).map((line) => `<small>${escapeHtml(line)}</small>`).join('')}
-        <p class="slip-state"><span>${escapeHtml(held ? held.state : t('Only you see this'))}</span>${held ? '' : act('data-message-action="dismiss" data-message-id', t('Close'))}</p></div>
-      ${words && `<div class="slip-words">${words}</div>`}</div>`, true, ` is-card${matchesQuery(m, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : ''}`);
+        <p class="slip-state"><span>${escapeHtml(held ? held.state : [t('Only you see this'), goes?.brief].filter(Boolean).join(' · '))}</span>${held || asks || goes ? '' : act('data-message-action="dismiss" data-message-id', t('Close'))}</p></div>
+      ${ready ? `<div class="slip-ready">${ready}</div>` : ''}${words && `<div class="slip-words">${words}</div>`}</div>`, true, matchesQuery(m, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
 }
 
 // `previous` is what the same run may go on from: none after a pause, a line or a card.
 function renderMessage(message, previous) {
   // What came to nothing moves to the end, where my agent says so. A reminder is the card it is about, moved to its time.
   const goal = message.assist && !message.assist.ended ? message : message.expired && messageById(message.expired), card = goal?.assist && goalCard(goal);
-  if (card) return drawCard(card, true);
+  if (card && !(goal === message && askedIn(goal))) return drawCard(card, true);
   if (message.assist || message.reminder) return '';
   const first = previous?.senderId !== message.senderId;
   if (message.call) return renderCall(message, first);
@@ -1354,18 +1382,11 @@ function renderMessage(message, previous) {
   // An emoji on its own already means one person; the count starts at two.
   const reactions = (message.reactions || []).filter((reaction) => reaction.userIds.length).map((reaction) => `
         <button class="reaction-chip${reaction.userIds.includes(app.data.currentUserId) ? ' is-mine' : ''}" data-message-action="react" data-message-id="${id}" data-emoji="${escapeHtml(reaction.emoji)}" aria-label="${escapeHtml(t('React {emoji}', { emoji: reaction.emoji }))}">
-          <span>${escapeHtml(reaction.emoji)}</span>${reaction.userIds.length > 1 ? `<small>${reaction.userIds.length}</small>` : ''}</button>`).join('');
+          <span>${escapeHtml(inColour(reaction.emoji))}</span>${reaction.userIds.length > 1 ? `<small>${reaction.userIds.length}</small>` : ''}</button>`).join('');
   // Who first wrote it: a person, or an agent, which is named with its owner even if I never met it.
   const from = message.forwardedFrom?.senderId;
   const files = message.attachments || [], pictures = files.filter(isPicture), inside = files.filter((a) => !isPicture(a)).map(attachmentMarkup).join('') +
     (message.text ? `<p class="message-text" dir="auto">${richText(message.text, message.mentions, message.senderId.includes('/'), nameInWords)}</p>` : '');
-  const tools = `
-      <div class="message-tools" aria-label="${t("Message actions")}">
-        <button class="message-tool" data-message-action="reaction-picker" data-message-id="${id}" aria-label="${t("Add reaction")}" title="${t("Add reaction")}">${icon('smile')}</button>
-        <button class="message-tool" data-message-action="reply" data-message-id="${id}" aria-label="${t("Reply")}" title="${t("Reply")}">${icon('reply')}</button>
-        <button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>
-        ${moreOf(message) && `<button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>`}
-      </div>`;
   const parts = [...pictures.map(attachmentMarkup), inside && `<div class="message-bubble">${inside}${message.editedAt ? ` <small class="message-edited">${t("edited")}</small>` : ''}</div>`].filter(Boolean);
   if (ownerOf(message.senderId) === app.data.currentUserId && parts.length) parts.push(`<div class="sent">${parts.pop()}${readTicks(message)}</div>`);
   return messageRow(message, `
@@ -1373,7 +1394,7 @@ function renderMessage(message, previous) {
         ${parts.join('')}
         ${reply && !reply.deleted ? quoteMarkup(reply) : ''}
         ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
-        ${tools}`, first, matchesQuery(message, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
+        <button class="message-more" data-message-action="more" data-message-id="${id}" aria-haspopup="menu" aria-label="${t('More')}" title="${t('More')}">${icon('more')}</button>`, first, matchesQuery(message, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
 }
 
 // Whether whoever made this request keeps my agent away here, as far as I was told: by its note that they asked for me, which
@@ -1537,7 +1558,7 @@ function sayMessages(fresh) {
 }
 
 // The buttons that settle something for good, or for others too.
-const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-held], [data-request], [data-unblock]';
+const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-held], [data-request], [data-unblock], [data-answer], [data-message-action="self"]';
 
 const IN_PASSING = 350; // ms
 const decisionOf = (el) => Object.values(el.dataset).join();
@@ -1557,13 +1578,6 @@ function pressedInPassing(button, x, y) {
   return there ? there !== decisionOf(button) : !seen.has(decisionOf(button));
 }
 
-// What can be done with a message stands above it, or below where the chat's head would lie over it.
-function showTools(row) {
-  row.classList.remove('tools-below');
-  row.classList.add('is-touched');
-  row.classList.toggle('tools-below', row.querySelector('.message-tools')?.getBoundingClientRect().top < elements.messageScroller.getBoundingClientRect().top);
-}
-
 function renderMessages({ scroll = false } = {}) {
   const conversation = activeConversation();
   if (!conversation) {
@@ -1579,14 +1593,14 @@ function renderMessages({ scroll = false } = {}) {
       ${icon('chat')}
       <span>${t('Say hi')}</span>
     </div>`));
-  // What a tap or a jump put on a message stays: its tools must not go from under a finger because someone wrote.
+  // What a tap or a jump put on a message stays, whoever writes meanwhile.
   if (app.highlighted) element(app.highlighted)?.classList.add('is-highlighted');
-  if (touched && element(touched)) showTools(element(touched));
+  if (touched) element(touched)?.classList.add('is-touched');
   if (opened) app.drawn = { chat: conversation.id, from }; // set once it is drawn: until then its cards say nothing
   else sayMessages(all.slice(app.drawn.count));
   app.drawn.count = all.length;
   decisionsMoved(decisions);
-  if (!elements.menu.hidden && !app.menuAnchor.isConnected) closePopover(); // its message was deleted
+  if (!elements.menu.hidden) app.menuAnchor.isConnected ? app.menuAnchor.setAttribute('aria-expanded', 'true') : closePopover(); // its message was deleted
   // Agents' turns fold into their talk's card, so a long run of them can leave too little to scroll, and nothing would ask for
   // what came before.
   while (app.drawn.from && scroller.clientHeight && scroller.scrollHeight <= scroller.clientHeight) if (!drawEarlier()) break;
@@ -1811,7 +1825,9 @@ async function giveGoal(c, body) {
   const given = await safely(() => api(`/api/conversations/${encodeURIComponent(c.id)}/goals`, { method: 'POST', body }), 'Could not ask your agent');
   if (!given) return false;
   say(t('{uid} is on it', { uid: agentLabel(body.agentUid) }));
-  if (c.id === app.activeConversationId) requestAnimationFrame(scrollToLatest);
+  // An answer goes on where the question stands, which stays in view.
+  const asked = askedIn({ assist: {}, replyToId: body.messageId });
+  if (c.id === app.activeConversationId) requestAnimationFrame(asked ? () => element(`message-${asked.id}`)?.scrollIntoView({ block: 'nearest' }) : scrollToLatest);
   return true;
 }
 
@@ -1842,7 +1858,8 @@ async function startGoal(ready, until = boxAsks() && readyEnds()[0]) {
   goal.leaving = true;
   restoreBox(draft);
   boxChanged();
-  const given = await (ready === 'Catch me up' ? catchUp(agentUid) : giveGoal(c, { agentUid, text, messageId, alone: readyMade(text), ...(until && { until }) }));
+  // `alone` unsaid, it stays as it was between the two.
+  const given = await (ready === 'Catch me up' ? catchUp(agentUid) : giveGoal(c, { agentUid, text, messageId, alone: readyMade(text) || undefined, ...(until && { until }) }));
   delete goal.leaving;
   const now = draftsFor().get(c.id); // I may have turned the box back meanwhile, or be in another chat
   if (given && now?.goal === goal) delete now.goal;
@@ -2301,27 +2318,24 @@ function playTone() {
   }
 }
 
-function openPopover(anchor, markup) {
+// `by`: where it opens, if not at its button. `over`: above that and in its middle. `held`: by a finger.
+function openPopover(anchor, markup, { by = anchor.getBoundingClientRect(), over = false, held = false } = {}) {
   elements.menu.innerHTML = markup;
   if (phoneLayout() && elements.menu.hidden) openLayer('menu');
   elements.menu.hidden = false;
-  const bounds = anchor.getBoundingClientRect();
-  const menuBounds = elements.menu.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = elements.menu, under = by.bottom + 7, above = by.top - height - 7;
   // From its button to the right, over what the button is about, and to the left only where the page ends.
-  const wanted = bounds.left + menuBounds.width + 10 <= window.innerWidth ? bounds.left : bounds.right - menuBounds.width;
-  const left = Math.min(window.innerWidth - menuBounds.width - 10, Math.max(10, wanted));
-  const top =
-    bounds.bottom + menuBounds.height + 12 > window.innerHeight
-      ? Math.max(10, bounds.top - menuBounds.height - 7)
-      : bounds.bottom + 7;
-  elements.menu.style.left = `${left}px`;
-  elements.menu.style.top = `${top}px`;
+  const left = over ? by.left + (by.width - width) / 2 : by.left + width + 10 <= innerWidth ? by.left : by.right - width;
+  const top = (over ? above >= elements.messageScroller.getBoundingClientRect().top - 44 : under + height + 5 > innerHeight) ? above : under;
+  elements.menu.style.left = `${Math.max(10, Math.min(innerWidth - width - 10, left))}px`;
+  elements.menu.style.top = `${Math.max(10, Math.min(innerHeight - height - 10, top))}px`;
   hydrateIcons(elements.menu);
-  // The menu sits at the end of the page, so keyboard users are taken into it, and back to its button when it closes.
+  // The menu sits at the end of the page, so keyboard users are taken into it, and back to its button when it closes. A finger is
+  // not: with the focus the keyboard on the screen would go, and the message from under it.
   elements.menu.querySelectorAll('button').forEach((item) => item.setAttribute('role', 'menuitem'));
   anchor.setAttribute('aria-expanded', 'true');
   app.menuAnchor = anchor;
-  [...elements.menu.querySelectorAll('button')].find((b) => b.getClientRects().length)?.focus();
+  if (!held) [...elements.menu.querySelectorAll('button')].find((b) => b.getClientRects().length)?.focus();
 }
 
 function closePopover() {
@@ -2331,18 +2345,6 @@ function closePopover() {
   elements.menu.innerHTML = '';
   app.menuAnchor?.removeAttribute('aria-expanded');
   if (inside && !elements.dialog.open) keepFocus(app.menuAnchor); // its message may be gone
-}
-
-function openReactionPicker(anchor, messageId) {
-  openPopover(anchor, `
-    <div class="reaction-picker-menu">
-      ${['❤', '👍', '😂', '👏', '🔥', '🎉']
-        .map(
-          (emoji) =>
-            `<button data-menu-action="react" data-message-id="${escapeHtml(messageId)}" data-emoji="${emoji}" aria-label="${t('React {emoji}', { emoji })}">${emoji}</button>`,
-        )
-        .join('')}
-    </div>`);
 }
 
 async function updateActiveConversation(patch) {
@@ -2791,37 +2793,46 @@ function myNotices() {
 }
 
 function myLook() {
-  const way = app.installPrompt ? 'button type="button" data-install' : 'div', phone = ['ios', 'android'].includes(platform);
+  const way = app.installPrompt ? 'button type="button" data-install' : 'div';
   return `<h2 class="list-section-label">${t('Language')}</h2>${choices('language', 'Language', [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']], language)}
     <h2 class="list-section-label">${t('Look')}</h2>${choices('theme', 'Look', ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]), app.data.settings.theme)}
-    ${standalone() ? '' : `<div class="cells"><${way} class="cell">${cell(t(phone ? 'Put it on my phone' : 'Put it on my computer'))}</${way.split(' ')[0]}></div><p class="cells-note">${escapeHtml(t(installNote()))}</p>`}`;
+    ${standalone() ? '' : `<div class="cells"><${way} class="cell">${cell(t(onPhone ? 'Put it on my phone' : 'Put it on my computer'))}</${way.split(' ')[0]}></div><p class="cells-note">${escapeHtml(t(installNote()))}</p>`}`;
 }
 
 function myAccount() {
   return `<div class="cells">${toggle('data-setting="readReceipts"', 'Read receipts', app.data.settings.readReceipts !== false)}</div><p class="cells-note">${t('For me and my agents')}</p>
     <div class="cells"><button class="cell" type="button" data-other-device>${cell(t('Use on another phone or computer'))}</button>
-      ${otherDevices().map((d) => `<div class="cell">${cell(escapeHtml(nameOf(d)), escapeHtml(t('came in {ago}', { ago: agoText(d.at) })))}
-        <button class="text-button" type="button" data-end-device="${escapeHtml(d.id)}" aria-label="${escapeHtml(`${t('Sign it out')} · ${nameOf(d)}`)}">${t('Sign it out')}</button></div>`).join('')}</div>
-    <div class="cells"><button class="cell" type="button" data-save-key>${cell(t('Sign-in file'))}</button></div>
-    <p class="cells-note">${t('It brings you back if all your phones and computers are lost. When you save it again, the old one stops working.')}</p>
+      ${otherDevices().map((d) => `<div class="cell">${cell(escapeHtml(nameOf(d)), escapeHtml([t('came in {ago}', { ago: agoText(d.at) }), !isToday(d.at) && t(isToday(d.seen) ? 'there today' : 'last there {ago}', { ago: agoText(d.seen) })].filter(Boolean).join(' · ')))}
+        ${mayEnd(d) ? `<button class="text-button" type="button" data-end-device="${escapeHtml(d.id)}" aria-label="${escapeHtml(`${t('Sign it out')} · ${nameOf(d)}`)}">${t('Sign it out')}</button>` : ''}</div>`).join('')}</div>
+    ${elders().length ? `<p class="cells-note">${t('Whoever came in by a link can sign others out and save a sign-in file after a day.')}</p>` : `<div class="cells"><button class="cell" type="button" data-save-key>${cell(t('Sign-in file'))}</button></div>
+    <p class="cells-note">${t('It brings you back if all your phones and computers are lost. When you save it again, the old one stops working.')}</p>`}
     <div class="cells"><button class="cell is-act is-plain" type="button" data-dialog-action="logout">${t('Sign out')}</button></div>
     <p class="cells-note">${t('Chats are kept on the computer that runs Weyuna, without end-to-end encryption.')}</p>`;
 }
 
 const otherDevices = () => app.data.devices.filter((d) => d.id !== app.device);
-const nameOf = ({ name }) => name.replace('WeChat', t('WeChat')) || t('Another phone or computer');
+// For a day after this one came in by a link it cannot sign these out (the same rule in src/store.js, which says why).
+function elders() {
+  const mine = app.data.devices.find((d) => d.id === app.device);
+  return mine?.link && Date.parse(mine.at) > serverNow() - 86_400_000 ? otherDevices().filter((d) => !(d.link && d.at > mine.at)) : [];
+}
+const mayEnd = (d) => !elders().includes(d);
+const nameOf = ({ name }) => name.split(' · ').map((v) => t(v)).join(' · ') || t('Another phone or computer');
 
 // The link works for ten minutes: a sheet still open after nine gets the next one.
 async function openOtherDevice() {
-  const at = whereIAm(), r = await safely(() => api('/api/devices/link', { method: 'POST' }));
+  const at = whereIAm(), [r, { qrCode }] = await Promise.all([safely(() => api('/api/devices/link', { method: 'POST' })), onPhone ? {} : import('./qr.js').catch(() => ({}))]);
   if (!r || at !== whereIAm()) return;
   const link = linkSheet('device-link', t('Use on another phone or computer'),
     t('Send yourself this link and open it there; you stay in here too. Whoever opens it is you, so give it to nobody else. It works once, for 10 minutes.'), r.url);
+  const code = !onlyHere(r.url) && qrCode?.(r.url), size = code && code.length + 8; // with the white edge a camera needs
+  if (code) link.insertAdjacentHTML('beforebegin', `<svg class="qr" role="img" aria-label="${t('This link as a QR code')}" width="${size * 5}" viewBox="-4 -4 ${size} ${size}"><path d="${code.map((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('')}"/></svg>`);
   setTimeout(() => { if (link.isConnected) openOtherDevice(); }, 540_000);
 }
 
 // Asked for once more on this page it is the same file: the first of two that a double tap saved would be dead.
 async function saveKey() {
+  if (!app.data.devices.find((d) => d.id === app.device)?.file) app.key = null; // it ended, or one was saved elsewhere since
   app.key ??= (await api('/api/key', { method: 'POST' })).key;
   Object.assign(document.createElement('a'), { download: `weyuna-${app.data.currentUserId}.key`, href: `data:text/plain;charset=utf-8,${encodeURIComponent(app.key)}` }).click();
 }
@@ -2840,11 +2851,14 @@ async function openInvite(c = null) {
   if (!r || at !== whereIAm()) return;
   linkSheet('invite-link', t(c ? 'Invite people to this group' : 'Invite someone to chat with you'),
     `${t('Anyone with the link can join with just a name, no sign-up. It works for 7 days.')}${c ? `<br>${t('Whoever joins can read what was written before.')}` : ''}`,
-    `${location.origin}/?invite=${r.token}`, navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Share')}</button>` : '');
+    r.url, navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Share')}</button>` : '');
 }
 
+// Opened on the computer it runs on, with no other address known, Weyuna has none that a phone could open.
+const onlyHere = (url) => /^(localhost|127\.|\[::1\])/.test(new URL(url).hostname);
+
 function linkSheet(id, title, words, url, more = '') {
-  openDialog(`<h2>${title}</h2><p class="dialog-subtitle">${words}</p>
+  openDialog(`<h2>${title}</h2><p class="dialog-subtitle">${words}${onlyHere(url) ? `<br>${t('For now this link opens on this computer only; docs/DEPLOY.md says how a phone and friends get in.')}` : ''}</p>
     <input class="form-input" id="${id}" readonly aria-label="${t('Link')}">
     <div class="dialog-actions">${more}<button class="primary-button" type="button" data-copy="${id}">${t('Copy link')}</button></div>`);
   const link = element(id);
@@ -2929,7 +2943,7 @@ function connectSheet() {
         <button class="text-button" type="button" data-agent-action="${ends(a)}" data-agent-uid="${escapeHtml(a.uid)}" ${ends(a) === 'revoke' ? '' : 'data-sure'}>${t('Disconnect')}</button></div>`;
       const title = name[0].toUpperCase() + name.slice(1);
       if (!opens) return `<div class="setting-row is-off">${copy(title, t(where))}</div>`;
-      if (name === 'dots' && ['ios', 'android'].includes(platform)) return `<div class="setting-row">${copy(title, t('ChatGPT can only be connected on a computer. Open Weyuna there and tap Dots.'))}</div>`;
+      if (name === 'dots' && onPhone) return `<div class="setting-row">${copy(title, t('ChatGPT can only be connected on a computer. Open Weyuna there and tap Dots.'))}</div>`;
       if (tapped) return `<div class="setting-row">${copy(title, t(sheet.back ? missed : steps, { agent: name }), leaves('soft-button small', link, t(name === 'dots' ? 'Copy the address, open ChatGPT' : 'Open it again'))
         + (paste ? `<small>${t('Like a login code: it works once, and is for nobody else')}</small>` : '')
         + (sheet.back && name !== 'muse' ? `<small>${t('Your plan or country does not allow it? Try another one; Muse is free.')}</small>` : ''))}</div>`;
@@ -2992,7 +3006,7 @@ function showArrival() {
   const line = device ? t('You are in on {device} now too', { device: nameOf(device) })
     : one && t(count ? '{agent} is connected and sees {count} of your chats' : '{agent} is connected and sees none of your chats yet', { agent: agentLabel(one.uid), count });
   const uid = escapeHtml(one?.uid ?? ''), had = box.contains(document.activeElement);
-  draw(box, one ? `<button type="button" data-told>${escapeHtml(line)}</button>${device ? `<button type="button" data-end-device="${escapeHtml(device.id)}">${t('Sign it out')}</button>`
+  draw(box, one ? `<button type="button" data-told>${escapeHtml(line)}</button>${device ? mayEnd(device) ? `<button type="button" data-end-device="${escapeHtml(device.id)}">${t('Sign it out')}</button>` : ''
     : `<button type="button" data-not-me="${uid}">${t('Not you?')}</button><button type="button" data-agent-action="disconnect" data-agent-uid="${uid}" data-sure>${t('Disconnect')}</button>`}` : '');
   box.hidden = !one;
   if (device && element('device-link')) closeDialog(); // the link there is used up
@@ -4560,20 +4574,15 @@ function bindStaticEvents() {
     if (jumpButton) return void goToMessage(jumpButton.dataset.jumpMessage);
     // A mouse has hover; a browser that does not say what clicked is asked what its main pointer is.
     const byTouch = event.pointerType ? event.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches;
-    // A photo fills its bubble, so on touch the first tap on it shows the message's tools, as a tap anywhere else does;
-    // without this a photo with no words could not be replied to or forwarded. The next tap opens it.
-    // Enter on the link (a click with no detail) is not a tap, and opens it at once.
-    const photo = byTouch && event.detail !== 0 && !!event.target.closest('a.message-attachment')?.querySelector('img') && !event.target.closest('.message-row.is-touched');
-    if (photo) event.preventDefault();
-    const bubble = (photo || !event.target.closest('button, a, audio, video')) && event.target.closest('.message-row');
+    const bubble = elements.menu.hidden && !event.target.closest('button, .message-text a, audio, video') && event.target.closest('.message-row'); // with a menu open a tap only closes it
     if (bubble) {
       const open = bubble.classList.contains('is-touched') || !event.target.closest('.message-body'); // beside it is no tap on it
       elements.messageFlow.querySelectorAll('.is-touched').forEach((row) => row.classList.remove('is-touched'));
-      if (!open && byTouch) showTools(bubble);
+      if (!open && byTouch) bubble.classList.add('is-touched');
     }
     const again = event.target.closest('[data-call-again]');
     if (again) return void startCall(again.dataset.callAgain);
-    if (bubble && getSelection().isCollapsed) bubble.querySelector('[data-message-action="tell"]')?.click();
+    if (bubble && getSelection().isCollapsed) bubble.querySelector(`[data-message-action="tell"][data-message-id="${CSS.escape(bubble.dataset.messageId)}"]`)?.click();
     const wanted = event.target.closest('[data-use-draft]');
     if (wanted) {
       const note = messageById(wanted.dataset.useDraft);
@@ -4592,23 +4601,52 @@ function bindStaticEvents() {
     }, 'Could not update the message');
     if (event.target.closest('[data-connect]')) return openConnect();
     if (tapCard(event)) return;
+    const answer = event.target.closest('[data-answer]')?.dataset, asked = answer && messageById(answer.messageId);
+    if (asked) return void giveGoal(activeConversation(), { agentUid: asked.senderId, text: asked.answers[answer.answer], messageId: asked.id });
     const actionButton = event.target.closest('[data-message-action]');
     if (!actionButton) return;
     if (actionButton.dataset.messageAction === 'mark') return openMark(actionButton.dataset.messageId); // on a card too
     const message = messageById(actionButton.dataset.messageId);
     if (!message) return;
     const action = actionButton.dataset.messageAction;
-    // Once a tool is used the tools step aside, unless a menu opens from it; on touch nothing else puts them away.
-    if (!['reaction-picker', 'more'].includes(action)) actionButton.closest('.is-touched')?.classList.remove('is-touched');
     if (action === 'reply') startReply(message);
     if (action === 'tell') wake(message.assist?.agentUid ?? message.senderId, message.id);
-    if (action === 'outcome') openProposeOutcome(message);
+    if (action === 'self') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}/self`, { method: 'POST' }), 'That did not work. Try again');
     if (action === 'dismiss') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' }), 'Could not dismiss');
     if (action === 'readers') openReaders(message.id);
     if (action === 'react') toggleReaction(message.id, actionButton.dataset.emoji);
-    if (action === 'reaction-picker') openReactionPicker(actionButton, message.id);
-    if (action === 'more') openPopover(actionButton, moreOf(message));
+    if (action === 'more') openMessageMenu(actionButton);
   });
+  // Held for a moment, or with the right button, a message opens its menu. Words one has marked, a link and a player keep the browser's.
+  let held = false; // the finger that opened it is down, or was just now: what lifting it presses is no tap
+  const pressed = ({ target }) => !target.closest('button, .message-text a, audio, video') && target.closest('.message-row:has(.message-more) :is(.message-bubble, .message-attachment)');
+  const moreOf = (bubble) => bubble.closest('.message-row').querySelector('.message-more');
+  elements.messageFlow.addEventListener('pointerdown', (event) => {
+    held = false;
+    const bubble = event.pointerType !== 'mouse' && event.isPrimary && pressed(event);
+    if (!bubble) return;
+    const over = new AbortController(), { signal } = over, stop = () => { clearTimeout(timer); over.abort(); setTimeout(() => { held = false; }, 300); };
+    const timer = setTimeout(() => {
+      if (!bubble.isConnected) return;
+      held = true;
+      openMessageMenu(moreOf(bubble), { by: bubble.getBoundingClientRect(), over: true, held });
+    }, 420);
+    for (const end of ['pointerup', 'pointercancel']) addEventListener(end, stop, { signal });
+    addEventListener('pointermove', (move) => { if (Math.hypot(move.clientX - event.clientX, move.clientY - event.clientY) > 10) stop(); }, { signal });
+  });
+  elements.messageFlow.addEventListener('contextmenu', (event) => {
+    const bubble = !held && pressed(event), words = getSelection();
+    if (!held && (!bubble || (!words.isCollapsed && words.containsNode(event.target, true)))) return;
+    event.preventDefault();
+    if (bubble) openMessageMenu(moreOf(bubble), { by: new DOMRect(event.clientX, event.clientY - 5, 0, 0) });
+  });
+  elements.messageFlow.addEventListener('click', (event) => {
+    if (!held) return;
+    held = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+  for (const moves of ['wheel', 'touchmove']) elements.messageScroller.addEventListener(moves, () => { if (!held && !elements.menu.hidden) closePopover(); }, { passive: true });
 
   elements.details.addEventListener('click', (event) => {
     // A voice note or a video: the pane steps aside for its message, which it would cover.
@@ -4639,8 +4677,8 @@ function bindStaticEvents() {
     // Tab leaves the menu, as in the WAI-ARIA menu pattern: closing puts focus back on its button, and Tab moves on from there.
     if (event.key === 'Tab') return closePopover();
     const items = [...elements.menu.querySelectorAll('[role="menuitem"]')].filter((item) => item.getClientRects().length);
-    const at = items.indexOf(document.activeElement);
-    const to = { ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: -1 }[event.key];
+    const at = items.indexOf(document.activeElement), row = items.filter((item) => item.dataset.emoji).length; // these stand side by side: down leads past them, up back to the first
+    const to = { ArrowDown: at < row ? row : at + 1, ArrowRight: at + 1, ArrowUp: at < row ? -1 : row && at === row ? 0 : at - 1, ArrowLeft: at - 1, Home: 0, End: -1 }[event.key];
     if (to === undefined || !items.length) return;
     event.preventDefault();
     items.at(to % items.length).focus();
@@ -4649,10 +4687,11 @@ function bindStaticEvents() {
     const item = event.target.closest('[data-menu-action]');
     if (!item) return;
     const action = item.dataset.menuAction;
-    if (item.dataset.messageId) elements.messageFlow.querySelector('.is-touched')?.classList.remove('is-touched'); // a message's menu: its tools are done
+    if (item.dataset.messageId) elements.messageFlow.querySelector('.is-touched')?.classList.remove('is-touched');
     if (action === 'react') toggleReaction(item.dataset.messageId, item.dataset.emoji);
-    const message = ['copy', 'forward', 'edit', 'delete'].includes(action) && messageById(item.dataset.messageId);
-    if (message) ({ copy: () => void copyMessage(message), forward: () => openForwardDialog(message.id), edit: () => startEdit(message), delete: () => askToDeleteMessage(message.id) })[action]();
+    const message = ['copy', 'reply', 'forward', 'outcome', 'edit', 'delete'].includes(action) && messageById(item.dataset.messageId);
+    if (message) ({ copy: () => void copyMessage(message), reply: () => startReply(message), forward: () => openForwardDialog(message.id), outcome: () => openProposeOutcome(message), edit: () => startEdit(message),
+      delete: () => askToDeleteMessage(message.id) })[action]();
     if (action === 'wake') wake(item.dataset.uid);
     closePopover();
   });
@@ -4746,9 +4785,10 @@ function bindStaticEvents() {
     if (event.target.closest('[data-other-device]')) return void openOtherDevice();
     const device = event.target.closest('[data-end-device]')?.dataset.endDevice;
     if (device) return void safely(async () => {
+      const file = app.data.devices.find((d) => d.id === device)?.file;
       await api(`/api/devices/${encodeURIComponent(device)}`, { method: 'DELETE' });
       await refresh();
-      showToast('It is signed out');
+      showToast(file ? 'It is signed out. The sign-in file it had saved no longer works either: save a new one.' : 'It is signed out');
     });
     if (event.target.closest('[data-save-key]')) return void safely(saveKey, 'That did not work. Try again');
     const copy = event.target.closest('[data-copy]');
@@ -4916,7 +4956,7 @@ function bindStaticEvents() {
       !elements.menu.hidden &&
       !elements.menu.contains(event.target) &&
       !event.target.closest('#conversation-menu-button') &&
-      !event.target.closest('[data-message-action="reaction-picker"], [data-message-action="assist"], [data-message-action="more"], [data-goal-agent]')
+      !event.target.closest('[data-message-action="more"], [data-goal-agent]')
     ) {
       closePopover();
     }
@@ -4977,18 +5017,15 @@ function invitation({ by, chat }, h) {
 // Someone opened an invite link without being signed in: they join with a name, and a photo if they like, and this device keeps them
 // signed in. The link stays in the address until then: a phone may load the page again when they come back from its camera.
 async function showJoin(token) {
-  const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch(() => null);
-  if (!info) {
-    elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>${t('This invite link has expired')}</h1>
-      <span>${t('Ask the person who sent it for a new one.')}</span><a class="secondary-button" href="/">${t('Open Weyuna')}</a>`;
-    return;
-  }
-  elements.boot.innerHTML = `${invitation(info, 'h1')}
+  const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; });
+  if (!info) return deadLink('Ask the friend who sent it for another.');
+  elements.boot.innerHTML = `${notHere()}${invitation(info, 'h1')}
     <form class="join-form" id="join-form">
       <label class="form-field"><span>${t('Profile photo')}</span><input class="sr-only" type="file" accept="image/*"><span class="avatar" id="join-face">${icon('image')}</span></label>
-      <label class="form-field"><span>${t('What do friends call you')}</span><input class="form-input" name="name" required maxlength="40" autocomplete="nickname"></label>
+      <label class="form-field"><span>${t('What do friends call you')}</span><input class="form-input" name="name" required maxlength="40" autocomplete="nickname" aria-describedby="login-error"></label>
+      <p id="login-error" role="alert"></p>
       <button class="primary-button" type="submit">${t(info.chat ? 'Join the group' : 'Start chatting')}</button></form>
-    <small>${t('No sign-up')}</small><small id="login-error" role="alert"></small>`;
+    <small>${t('No sign-up')}</small>`;
   focusAt(elements.boot.querySelector('h1')); // a screen reader begins there
   const form = element('join-form'), told = element('login-error');
   let photo = null;
@@ -5012,12 +5049,10 @@ async function showJoin(token) {
       await begin(r.conversationId);
       if (lost) showToast('Your photo did not arrive. Choose it once more under Me', 'error');
     } catch (error) {
-      if (error.status !== 409) return void (told.textContent = t(reasonOf(error, 'Could not join')));
-      // Most likely they are here already, from another phone or browser: this one cannot know them.
-      told.textContent = t('Someone here is called {name} already. If that is not you, choose another name. If it is, open Me > Privacy and account where you are signed in, save your sign-in file, and choose it here.', { name });
-      if (element('login-key')) return;
-      told.insertAdjacentHTML('afterend', keyChoice('secondary-button'));
-      bindKeyChoice();
+      // A name that is taken is most likely their own, from another phone or computer: this one cannot know them.
+      told.textContent = error.status !== 409 ? t(reasonOf(error, 'Could not join'))
+        : t('There is a {name} here already. If that is not you, choose another name, so that friends can tell you apart. If it is you, tap Me > Privacy and account > Use on another phone or computer where you were before, and open that link here.', { name });
+      told.scrollIntoView({ block: 'nearest' }); // large text, or the keyboard over it
     }
   });
 }
@@ -5031,15 +5066,19 @@ function speakAsBrowser() {
   document.documentElement.lang = 'zh-CN';
 }
 
-const deadLink = () => { elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>${t('This link no longer works')}</h1>
-  <span>${t('Get another where you are in: Me > Privacy and account > Use on another phone or computer.')}</span>`; };
+// Said before anybody comes in: a link sent in WeChat opens in WeChat.
+const notHere = () => (inWeChat(navigator.userAgent) ? `<p class="not-here">${t('Tap ··· at the top and open this in your browser. If you come in inside WeChat, your browser will not know you.')}</p>` : '');
+
+const deadLink = (next = 'Get another where you are in: Me > Privacy and account > Use on another phone or computer.') => {
+  elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>${t('This link no longer works')}</h1><span>${t(next)}</span>`;
+};
 
 // A link somebody made to come in on another phone or computer. Only a tap here signs in: a friend it was sent to by mistake reads
 // that it is not for them, and whoever is in on this browser reads that they will be out.
 function showComeIn(token, { name, here, last, ...face }) {
   speakAsBrowser();
   const say = (...lines) => lines.filter(Boolean).map((line) => escapeHtml(t(line, { name, here }))).join('<br>');
-  elements.boot.innerHTML = `<div class="invitation">${avatarMarkup(face)}<h1>${escapeHtml(name)}</h1><p>${say('{name} made this link for their own use.', 'If you are not {name}, leave it.')}</p></div>
+  elements.boot.innerHTML = `${notHere()}<div class="invitation">${avatarMarkup(face)}<h1>${escapeHtml(name)}</h1><p>${say('{name} made this link for their own use.', 'If you are not {name}, leave it.')}</p></div>
     ${here ? `<span>${say('{here} is in here now.', 'When you come in, {here} is signed out.', last && 'Without a sign-in file there is no way back for {here}.')}</span>` : ''}
     <div class="join-form"><button class="primary-button" type="button" id="come-in">${t('Come in')}</button>
     ${here ? `<button class="secondary-button" type="button" id="stay-out">${t('Not now')}</button>` : ''}</div>
@@ -5066,9 +5105,22 @@ function showComeIn(token, { name, here, last, ...face }) {
   });
 }
 
-// Their sign-in file brings someone back on a device that does not know them.
-const keyChoice = (look) => `<label class="${look} login-key">${t('Choose sign-in file')}<input type="file" id="login-key" accept=".key"></label>`;
-function bindKeyChoice() {
+// This browser does not know who it is: a link from where they are still in brings them back, or the sign-in file where they are in
+// nowhere. An app on an iPhone's home screen has no address to open a link in, so it is pasted. The demo offers its people instead.
+function showSignIn(people, ended) {
+  elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>Weyuna</h1>${ended ? `<span>${t('You are signed out here.')}</span>` : ''}
+    ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
+    <span class="demo-people">${people.map((p) => `<a class="demo-person" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>`
+    : `<label class="form-field"><span>${t('Where you are still in, tap Me > Privacy and account > Use on another phone or computer, and paste the link here.')}</span>
+      <input class="form-input" id="login-link" inputmode="url" autocomplete="off" placeholder="https://" aria-describedby="login-error"></label>`}
+    <label class="secondary-button login-key">${t('Choose sign-in file')}<input type="file" id="login-key" accept=".key"></label>
+    <small id="login-error" role="alert"></small>`;
+  const told = element('login-error');
+  element('login-link')?.addEventListener('input', ({ target }) => {
+    const [, link] = /[?&](device=[\w-]{22}|invite=[\w-]{43})/.exec(target.value) ?? [];
+    if (link) location.search = link;
+  });
+  element('login-link')?.addEventListener('change', ({ target }) => { told.textContent = target.value ? t('That is not a link to come in with') : ''; });
   element('login-key').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -5077,14 +5129,14 @@ function bindKeyChoice() {
       const key = (await file.text()).trim();
       await signInWith({ key });
       location.reload();
-    } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not sign in')); e.target.value = ''; }
+    } catch (err) { told.textContent = t(reasonOf(err, 'Could not sign in')); e.target.value = ''; }
   });
 }
 
 // Signed in already: one tap joins the group, or opens the chat with the person who shared their link.
 async function acceptInvite(token) {
-  const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch(() => null);
-  if (!info) return showToast('This invite link has expired', 'error');
+  const info = await safely(() => api(`/api/invites/${encodeURIComponent(token)}`), 'Could not join');
+  if (!info) return;
   if (info.conversationId) return selectConversation(info.conversationId); // I am in that chat already
   openDialog(`${invitation(info, 'h2')}
     <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="close">${t('Not now')}</button>
@@ -5166,36 +5218,27 @@ async function begin(opened) {
     if (error.status === 401) {
       speakAsBrowser();
       if (own) return deadLink();
-      if (invite) return showJoin(invite);
+      if (invite) return showJoin(invite).catch(couldNotOpen);
       const people = await demo;
       // The demo opens as Mia without asking. Once only: where the browser keeps no sign-in it would do so for ever.
       if (people && !ended && !sessionStorage.getItem('weyuna.asked')) {
         sessionStorage.setItem('weyuna.asked', '1');
         return location.replace(`/api/demo-login?as=mia&lang=${language}`);
       }
-      elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>Weyuna · ${t('Human + Agent')}</h1>${ended ? `<span>${t('Your sign-in ended. Sign in again to go on.')}</span>` : ''}
-        ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
-        <span class="demo-people">${people.map((p) => `<a class="demo-person" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
-        ${keyChoice(people ? 'secondary-button' : 'primary-button')}
-        <small id="login-error" role="alert"></small>`;
-      return bindKeyChoice();
+      return showSignIn(people, ended);
     }
-    if (!navigator.onLine || error.offline) {
-      elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64" />
-        <h1>${t('You are offline')}</h1><span>${t('Weyuna opens when this device is back online.')}</span>
-        <button class="primary-button" id="retry-boot">${t('Try again')}</button>`;
-      element('retry-boot').addEventListener('click', () => location.reload());
-      addEventListener('online', () => location.reload(), { once: true });
-      return;
-    }
-    console.error('Weyuna could not start', error);
-    elements.boot.innerHTML = `
-      <img src="/assets/mark.svg" alt="" width="64" height="64" />
-      <h1>${t("Could not open Weyuna")}</h1>
-      <span>${escapeHtml(t(reasonOf(error, '')))}</span>
-      <button class="primary-button" id="retry-boot">${t("Try again")}</button>`;
-    element('retry-boot').addEventListener('click', () => location.reload());
+    couldNotOpen(error);
   }
+}
+
+function couldNotOpen(error) {
+  const offline = !navigator.onLine || error.offline;
+  if (!offline) console.error('Weyuna could not start', error);
+  elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64">
+    <h1>${t(offline ? 'You are offline' : 'Could not open Weyuna')}</h1><span>${escapeHtml(t(offline ? 'Weyuna opens when this device is back online.' : reasonOf(error, '')))}</span>
+    <button class="primary-button" id="retry-boot">${t('Try again')}</button>`;
+  element('retry-boot').addEventListener('click', () => location.reload());
+  if (offline) addEventListener('online', () => location.reload(), { once: true });
 }
 
 initialize();
