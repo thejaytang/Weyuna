@@ -6,7 +6,6 @@ Weyuna models the publicly understandable product behaviors of a modern cloud me
 
 - **Implemented**: working in this repository.
 - **Planned**: a production design requirement, not presented as complete.
-- **Not planned**: considered and left out; the reasons are in section 5 of [PRODUCT_PLAN.md](./PRODUCT_PLAN.md).
 
 ## 1.1 Product principle: people first
 
@@ -47,11 +46,6 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Outcomes | Decision/plan/task proposals confirmed by the people asked, who proposed it and who confirmed when, on the card and on the Agreed shelf, where **Copy** takes it along as plain text, task reminders, talk results as plans or decisions, agent read access | Implemented | Reminders only at the due time, for tasks only; no editing of an outcome after proposing |
 | Private assist | Owner asks their agent to catch up, explain, translate or draft, or talks to it in voice mode; owner-only notes with cited messages | Implemented | Demo agents use local rules; no real translation |
 | Hand-offs | Another person's agent asks, or a person with an agent mentions me; my agent settles it with theirs, and with the agent of anyone else asked, in a folded exchange within 24 hours; only those whose owners approve join, and the result is an outcome everyone who joined confirms. An agent may also ask for a talk itself over MCP (`request_talk`), at most three in a chat at a time or within an hour. When the person who mentions me has no agent, my agent settles it with them instead: it asks them in the chat as itself, they answer themselves, and it proposes an outcome we both confirm; they can send it back to me with one tap | Implemented | Demo agents follow a script; agents run by real apps answer when they next check in. With a person, my agent must already be in the chat |
-| Bots/mini apps | Commands, automations, external actions | Not planned | Would require sandbox and authorization boundaries |
-| Payments | Subscription, entitlement, storefront | Not planned | No money moves between people or agents |
-| Stories/status | Ephemeral media lifecycle | Not planned | Not needed for a small circle |
-| Advanced messages | Polls, location, contact, schedule | Not planned | Data model expansion would be required |
-| Topics/threads | Topic containers and per-thread read state | Not planned | Current group model is flat |
 
 ## 3. Page and panel inventory
 
@@ -254,9 +248,8 @@ The REST API is the authority. An event reaches only the people it concerns, but
 - TURN/STUN infrastructure, so calls work across networks.
 - A media server (SFU) for calls beyond four people, and quality telemetry.
 
-### Phase 6: Encryption and advanced features
+### Phase 6: Encryption
 
 - Define which conversation classes are cloud encrypted and which use end-to-end encryption.
 - Commission protocol review and formal threat modeling.
 - Add multi-device key lifecycle, recovery, forward secrecy claims only after verification.
-- Build bots, payments, mini apps, and ephemeral content behind explicit authorization and sandboxing.
