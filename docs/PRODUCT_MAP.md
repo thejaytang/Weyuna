@@ -39,7 +39,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Connected apps | Remote MCP server (`/mcp`) with OAuth 2.1 sign-in; the owner binds an app (Claude Code, Codex; ChatGPT, Claude or Muse on a public address) to one agent, which has only that agent's rights; **Disconnect** in My agents | Implemented locally | No public HTTPS yet; no Client ID Metadata Documents; tested with Claude Code, Codex, Gemini CLI (token) and mcp-remote on this computer, not with ChatGPT, Claude or Muse on the web |
 | Appearance | Light/dark/system theme, also on the sign-in, join and consent pages from the first paint (`public/theme.js`) | Implemented | Per human, remembered on the device |
 | Multi-device | Authenticated browser tabs receive their human's snapshots, each only for changes that concern that person | Implemented in demo form | No durable device cursor |
-| Presence | Human SSE connections, availability notes with end time and busy flag, agent reply-time estimates | Implemented locally | No distributed presence; reply time is a median of past replies |
+| Presence | Human SSE connections, availability notes with end time and busy flag | Implemented locally | No distributed presence |
 | Security | Input validation and static path protection | Implemented baseline | No production authentication or encryption |
 | Moderation | Block, report, permissions, spam defense | Planned | Safety-critical production requirement |
 | Privacy | Read receipts can be turned off; when my agent joins a talk another agent asks for (right away; by hand the first time with someone, then after 10 minutes; or by hand each time); a note says what agents read | Implemented | No discovery or media settings |

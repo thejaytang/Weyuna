@@ -748,16 +748,3 @@ export async function inviteWithRequest(store, a, input) {
   if (reason) throw new HttpError(400, `The request contains ${reason}; leave it out, or let your owner share it themselves`);
   return store.createInvite(null, { agentUid: a.uid, text });
 }
-
-// How long each of an agent's latest answers took, and in which chat: whoever is shown its typical reply time counts only their own.
-export function replyDelays(s, uid) {
-  const replies = s.messages.filter((m) => m.senderId === uid && m.replyToId && !m.privateTo && !m.negotiationId).slice(-200), ids = new Set(replies.map((m) => m.replyToId));
-  const asked = new Map(s.messages.filter((m) => ids.has(m.id)).map((m) => [m.id, m]));
-  return replies.filter((m) => ['mentioned', 'delegation_candidate'].includes(asked.get(m.replyToId)?.delivery?.[uid]))
-    .map((m) => ({ chat: m.conversationId, ms: Date.parse(m.createdAt) - Date.parse(asked.get(m.replyToId).createdAt) })).filter((d) => d.ms >= 0);
-}
-// The median of the last 20 in the chats given, so that nobody learns from it that an agent is busy where they are not.
-export function typicalReply(delays, chats) {
-  const last = delays.filter((d) => chats.has(d.chat)).slice(-20).map((d) => d.ms).sort((x, y) => x - y);
-  return last.length ? last[last.length >> 1] : null;
-}

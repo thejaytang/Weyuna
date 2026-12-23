@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { request } from 'node:http';
-import { replyDelays, tierOf, typicalReply, upgrade } from '../src/agents.js';
+import { tierOf, upgrade } from '../src/agents.js';
 import { demoNote, shelfText } from '../src/demo.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
@@ -809,17 +809,4 @@ test('read receipts are mutual: turning them off hides your read position and ot
   assert.deepEqual(await reads(mia), ['mia']);
   await mia('/settings', 'PATCH', { readReceipts: true });
   assert.deepEqual(await reads(ava), ['ava', 'mia']);
-});
-
-test('typical reply time is the median delay of replies to mentions and away delegations only, in the chats of whoever is shown it', () => {
-  const at = (s) => `2026-01-01T00:00:${String(s).padStart(2, '0')}Z`;
-  const messages = [
-    { id: 'q1', createdAt: at(0), delivery: { 'mia/dots': 'mentioned' } }, { id: 'r1', senderId: 'mia/dots', replyToId: 'q1', createdAt: at(30) },
-    { id: 'q2', createdAt: at(0), delivery: { 'mia/dots': 'delegation_candidate' } }, { id: 'r2', senderId: 'mia/dots', replyToId: 'q2', createdAt: at(10) },
-    { id: 'q3', createdAt: at(0), delivery: { 'mia/dots': 'mentioned' } }, { id: 'r3', senderId: 'mia/dots', replyToId: 'q3', createdAt: at(50) },
-    { id: 'q4', createdAt: at(0), delivery: { 'mia/dots': 'context' } }, { id: 'r4', senderId: 'mia/dots', replyToId: 'q4', createdAt: at(59) },
-  ];
-  for (const m of messages) m.conversationId = m.id.endsWith('2') ? 'other' : 'ours';
-  const typical = (uid, ...chats) => typicalReply(replyDelays({ messages }, uid), new Set(chats));
-  assert.deepEqual([typical('mia/dots', 'ours', 'other'), typical('mia/dots', 'other'), typical('mia/dots', 'elsewhere'), typical('mia/duvet', 'ours')], [30_000, 10_000, null, null]);
 });

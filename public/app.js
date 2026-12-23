@@ -222,14 +222,6 @@ function statusText(st) {
   return until ? t('{text} · until {time}', { text: st.text, time: until }) : st.text;
 }
 
-// Before its first reply there is no time to promise, so nothing is said.
-function replySpeed(a) {
-  const ms = a.typicalReplyMs;
-  const speed = ms == null ? '' : ms < 60_000 ? t('Usually replies within a minute')
-    : ms < 3_600_000 ? t('Usually replies within {count} min', { count: Math.ceil(ms / 60_000) }) : t('Usually replies within {count} h', { count: Math.ceil(ms / 3_600_000) });
-  return [!a.online && t('Not connected'), speed].filter(Boolean).join(' · ');
-}
-
 // For a direct chat: the other person's note, and who answers for them while they are away. Who answers comes first:
 // a narrow header cuts the end, and that is the part a person can act on.
 function presenceLine(c) {
@@ -239,7 +231,7 @@ function presenceLine(c) {
   const st = activeStatus(other);
   const base = st ? statusText(st) : t(other.online ? 'online' : 'offline');
   const delegate = app.data.agents.find((a) => a.ownerUid === other.id && a.delegate && a.online && c.openAgents?.includes(a.uid)); // one that is gone answers nobody
-  return delegate && (!other.online || st?.busy) ? [t('{name} answers for now', { name: agentLabel(delegate.uid) }), base, replySpeed(delegate)].filter(Boolean).join(' · ') : base;
+  return delegate && (!other.online || st?.busy) ? [t('{name} answers for now', { name: agentLabel(delegate.uid) }), base].join(' · ') : base;
 }
 
 // One wording per tier wherever it shows (My agents, the consent page, the profile), so it speaks of the owner, not of "you".
@@ -273,7 +265,7 @@ function openAgentProfile(uid) {
     a.delegate && (own ? t('Answers for you while you are away') : t('Answers for {name} while they are away', { name: owner }))].filter(Boolean);
   openDialog(`${own ? `<span class="dialog-kicker">${t('Your agent')}</span>` : ''}
     <h2>${escapeHtml(agentLabel(uid))}</h2>
-    <p class="dialog-subtitle">${escapeHtml([uid, a.revoked ? t('Removed') : replySpeed(a), a.demo && t('Scripted demo')].filter(Boolean).join(' · '))}</p>
+    <p class="dialog-subtitle">${escapeHtml([uid, a.revoked ? t('Removed') : !a.online && t('Not connected'), a.demo && t('Scripted demo')].filter(Boolean).join(' · '))}</p>
     ${a.revoked ? '' : `<h3>${t('What it can do')}</h3><ul class="agent-abilities">${abilities.map((v) => `<li>${escapeHtml(t(v))}</li>`).join('')}</ul>
     <h3>${t('Chats it is in with you')}</h3><p>${chatsRead(uid).map(escapeHtml).join(' · ') || t('None')}</p>`}
     ${own ? '' : person}`, () => openAgentProfile(uid));
@@ -2558,7 +2550,7 @@ function renderDirectory() {
     ${activeStatus(selected) ? `<p class="profile-status">${escapeHtml(statusText(activeStatus(selected)))}</p>` : ''}
     <p class="profile-bio">${escapeHtml(selected.bio)}</p>
     ${theirAgents.length ? `<section class="profile-agents"><h3>${t('Agents')}</h3>${theirAgents.map((a) => `<button class="agent-row" data-agent-profile="${escapeHtml(a.uid)}">
-      <strong>${escapeHtml(agentLabel(a.uid))}</strong>${a.delegate || replySpeed(a) ? `<small>${escapeHtml([a.delegate && t('Answers while away'), replySpeed(a)].filter(Boolean).join(' · '))}</small>` : ''}</button>`).join('')}</section>` : ''}
+      <strong>${escapeHtml(agentLabel(a.uid))}</strong>${a.delegate || !a.online ? `<small>${escapeHtml([a.delegate && t('Answers while away'), !a.online && t('Not connected')].filter(Boolean).join(' · '))}</small>` : ''}</button>`).join('')}</section>` : ''}
     <button class="primary-button" data-start-direct="${escapeHtml(selected.id)}">${icon('chat')} ${t("Send message")}</button></article>` :
     `<div class="conversation-empty">${icon('users')}<strong>${t("Select a contact")}</strong></div>`;
   for (const [id, markup] of [

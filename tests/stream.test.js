@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { replyDelays, typicalReply } from '../src/agents.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
 
@@ -72,18 +71,10 @@ test('an event sends each person their own snapshot, the same on every device th
   assert.ok(!forAva.messages.some((m) => m.id === 'm-trip-n1'));
 });
 
-// The snapshot is serialised straight from the store, and an agent's typical reply time is worked out once for everyone an
-// event reaches. Neither may change a byte of what a person receives: the reference here copies the snapshot first and
-// works out each agent's time on its own, as the server did before.
-test('an event carries, byte for byte, a deep copy of the snapshot with each reply time worked out on its own', async (t) => {
+// The snapshot is serialised straight from the store, which it shares objects with: the reference here copies it first.
+test('an event carries each person\'s own snapshot, byte for byte', async (t) => {
   const { server, post, listen, mia, ava } = await fixture(t);
   const store = server.store;
-  // dots answers a mention, so it has a typical reply time, which Mia and Ava both receive.
-  const { token } = await (await post('/api/agents', { action: 'rotate', uid: 'mia/dots' }, { cookie: mia })).json();
-  const { message: asked } = await (await post('/api/conversations/chat-mia/messages', { text: 'dots, is Mia free at 3?', mentions: ['mia/dots'] }, { cookie: ava })).json();
-  assert.equal((await post('/api/agent/v1/conversations/chat-mia/messages', { text: 'She is.', clientMessageId: 'r1', replyToId: asked.id },
-    { authorization: `Bearer ${token}` })).status, 201);
-
   const [toMia, toAva] = [listen(mia), listen(ava)];
   await wait(300);
   toMia.length = toAva.length = 0;
@@ -91,8 +82,6 @@ test('an event carries, byte for byte, a deep copy of the snapshot with each rep
   await wait(300);
   for (const [uid, events] of [['mia', toMia], ['ava', toAva]]) {
     const state = { ...structuredClone(store.snapshot(uid)), sync: { n: store.eventCount(uid) } }; // the count tells the page which of two answers is newer
-    for (const a of state.agents) a.typicalReplyMs = typicalReply(replyDelays(store.state, a.uid), new Set(state.conversations.map((c) => c.id)));
-    assert.equal(typeof state.agents.find((a) => a.uid === 'mia/dots').typicalReplyMs, 'number');
     assert.equal(events.length, 1);
     assert.equal(events[0], JSON.stringify({ type: 'message.created', state, payload: { id: message.id, conversationId: 'chat-mia', senderId: 'ava' } }), uid);
   }

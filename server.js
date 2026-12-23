@@ -172,13 +172,13 @@ async function serveStatic(response, pathname) {
 }
 
 // What one event works out once: each person's snapshot, however many devices they have open (it depends only on who it is
-// for), each agent's typical reply time, however many of those people can see the agent, and the rows it sends everyone.
+// for), and the rows it sends everyone.
 const perEvent = new WeakMap();
 
 // One person's snapshot as the stream sends it. It is labelled as a new message when the event holds one this person can
 // read, so the app sounds and notifies; when the timer made several at once, the newest of them. Anything else is a refresh.
-function stateEvent(store, uid, event, replyTimes) {
-  const state = { ...store.snapshot(uid, replyTimes), sync: { n: store.eventCount(uid) } };
+function stateEvent(store, uid, event) {
+  const state = { ...store.snapshot(uid), sync: { n: store.eventCount(uid) } };
   // The line a chat keeps when an agent starts or stops reading it is only a refresh: people see it there, and nothing rings.
   const created = (event?.type === 'batch' ? event.payload.changes : [event]).filter((v) => ['message.created', 'message.forwarded'].includes(v?.type) && !['reads', 'left'].includes(v.payload?.system?.kind))
     .map((v) => v.payload?.id);
@@ -229,10 +229,10 @@ function createEventStream(request, response, store, after) {
       if (event.payload.to.includes(uid)) send(`event: ${event.type}\ndata: ${JSON.stringify({ ...event.payload, to: undefined })}\n\n`);
       return;
     }
-    const once = perEvent.get(event) ?? perEvent.set(event, { states: new Map(), replyTimes: new Map(), rows: null }).get(event);
+    const once = perEvent.get(event) ?? perEvent.set(event, { states: new Map(), rows: null }).get(event);
     // Only the people an event concerns get their snapshot; nobody else learns that anything happened.
     if (!event.people || event.people.has(uid)) {
-      if (!once.states.has(uid)) once.states.set(uid, stateEvent(store, uid, event, once.replyTimes));
+      if (!once.states.has(uid)) once.states.set(uid, stateEvent(store, uid, event));
       send(once.states.get(uid));
     } else if (event.rows.length) {
       once.rows ??= event.rows.map((id) => store.state.users.find((u) => u.id === id)).filter(Boolean)

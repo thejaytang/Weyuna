@@ -186,8 +186,7 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
   const { result: link } = await step('another one', () => inviteWithRequest(store, agent('sora/kit'), { text: 'Can you bring skis?' }), { exactly: ['sora'] });
   await step('opened by someone here: a chat, the agent in it, its request', () => store.acceptInvite(link.token, 'nina'), { exactly: ['nina', 'sora'] });
 
-  // An agent's reply moves its typical reply time only for whoever is in that chat: dots is also open in Product Studio, and
-  // the people there are told nothing of what it does here.
+  // dots is also open in Product Studio, and the people there are told nothing of what it does here.
   const { result: asked } = await step('a mention of an agent', () => as('ava', () => store.sendMessage('chat-mia', { text: 'dots, is Mia free at 3?', mentions: ['mia/dots'] })), { exactly: ['ava', 'mia'] });
   await step('the agent\'s reply', () => say('mia/dots', 'chat-mia', { text: 'She is.', replyToId: asked.id }), { exactly: ['ava', 'mia'] });
 
