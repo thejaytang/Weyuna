@@ -981,17 +981,15 @@ const nobodyHas = (c, missing, id) => missing.length === thereAt(c, messageById(
 const notHeard = (c, missing, id) => (nobodyHas(c, missing, id) ? t('Nobody has answered yet') : missing.length > 3 ? t('{count} people have not answered', { count: missing.length })
   : t(missing.length > 1 ? '{names} have not answered' : '{names} has not answered', { names: peopleIn(missing) }));
 const timeIsUp = ({ deadline }) => Date.parse(deadline) <= serverNow();
-const overState = (c, { asked, targetId }, missing) => (nobodyHas(c, missing, targetId) ? t('Time is up, and nobody has answered')
-  : t('Time is up, and {what}', { what: missing.length ? notHeard(c, missing, targetId) : asked.length > 1 ? t('everyone has answered') : t('{name} has answered', { name: calledBy(asked[0]) }) }));
-// What comes of my goal I see first; the line says who has answered for it: those I asked myself, or my agent for me.
+const overState = (c, { targetId }, missing) => (nobodyHas(c, missing, targetId) ? t('Time is up, and nobody has answered') : t('Time is up, and {what}', { what: notHeard(c, missing, targetId) }));
+// What comes of my goal I see first; the line says whom it still misses of those I asked.
 function firstState(c, o) {
-  const me = app.data.currentUserId, { asked = ownerOf(messageById(o.sourceId)?.senderId) === me && o.required.filter((uid) => uid !== me), with: person, targetId = o.sourceId, ...goal } = goalBehind(c, o)?.assist ?? {};
+  const me = app.data.currentUserId, { asked = ownerOf(messageById(o.sourceId)?.senderId) === me && o.required.filter((uid) => uid !== me), targetId = o.sourceId, ...goal } = goalBehind(c, o)?.assist ?? {};
   const missing = asked ? missingFor(c, { asked, targetId }) : [];
   // Somebody has answered since it wrote this: the next one says so.
   if (!missing.length && asked && missingFor(c, { asked, targetId }, o.at).length) return notCome(o.id, o.proposedBy, o.at, { begun: true })?.state ?? t('{agent} is on it…', { agent: agentLabel(o.proposedBy) });
-  if (missing.length) return timeIsUp(goal) ? overState(c, { asked, targetId }, missing) : notHeard(c, missing, targetId);
-  const question = person && saidIn(c).find((m) => m.senderId === o.proposedBy && m.replyToId === targetId), heard = asked || (question && !silentSince(saidIn(c), question.id, [person]).length ? [person] : []);
-  return heard.length > 1 ? t('All in, and you see it first') : heard.length ? t('{name} has answered, and you see it first', { name: calledBy(heard[0]) }) : t('You see it first');
+  if (missing.length) return timeIsUp(goal) ? overState(c, { targetId }, missing) : notHeard(c, missing, targetId);
+  return t('You see it first');
 }
 // Its time has come with somebody missing: one friend I ask myself, several my agent asks once more. `last` is what else there is to do.
 function overWords(c, id, agentUid, missing, last) {
@@ -1137,7 +1135,7 @@ function goalCard(m) {
   const aside = !ended && asideOn(c, (v) => v.held && !v.negotiationId && v.senderId === agentUid && v.createdAt > m.createdAt && v.replyToId === (targetId ?? v.replyToId)), held = aside && heldBack(aside);
   const was = c.outcomes.find((o) => o.id === m.assist.replaces), turn = since.findLast((v) => (asked ?? [person]).includes(ownerOf(v.senderId)))?.createdAt ?? m.createdAt; // since when it is my agent's
   const wrote = since.some((v) => v.senderId === agentUid), come = !held && reachable(mine) && !waits && notCome(m.id, agentUid, turn, { begun: wrote, alone: m.assist.alone || asked });
-  const state = held ? held.state : ended ? person && nobodyCame({ ...m.assist, at: m.createdAt }, [person]) : !reachable(mine) ? t('{agent} is disconnected', { agent }) : waits ? t('{agent} asked {names} and waits for an answer', { agent, names })
+  const state = held ? held.state : ended && !asked ? person && nobodyCame({ ...m.assist, at: m.createdAt }, [person]) : !reachable(mine) ? t('{agent} is disconnected', { agent }) : waits ? t('{agent} asked {names} and waits for an answer', { agent, names })
     : come ? come.state : t('{agent} is on it…', { agent });
   const card = { c, id: m.id, own: true, by: agentUid, title, lines: [was && outcomeState(was), youSaid(m.text, title), ...(held?.lines ?? [])].filter(Boolean), body: aside?.text, after: held?.after, turns: [], goal: m, source, state,
     // Under the question it answers: nothing once the chat shows what it wrote, or a slip of its own what it holds back.
@@ -1148,13 +1146,13 @@ function goalCard(m) {
   return asked && !held ? questionCard(m, card, come, reachable(mine)) : card;
 }
 // One on my own question stands as those it asks answer it, which the app sees by itself, whether my agent has been here or not. Once they
-// all have, the agent is awaited; once my time has come without a result, what comes next is mine to say.
+// all have, the agent is awaited; once my time has come with somebody missing, what comes next is mine to say.
 function questionCard(m, card, come, connected) {
   const { agentUid, asked, ended, deadline, outcomeId, replaces } = m.assist, { c, id } = card, agent = agentLabel(agentUid), missing = replaces ? [] : missingFor(c, m.assist), list = c.outcomes.find((o) => o.id === outcomeId);
   if (list) Object.assign(card, { rows: list.text.split('\n').slice(1), cells: [cellTo('data-outcome-action="confirm" data-outcome-id', list.id, t('Send to everyone')), ...card.cells] });
   if (ended) {
     const last = (missing.length < asked.length && come?.words) || `<button type="button" data-stop="${escapeHtml(id)}">${t("I'll do it myself")}</button>`;
-    return { ...card, state: overState(c, m.assist, missing), words: overWords(c, id, agentUid, missing, last),
+    return { ...card, state: missing.length ? overState(c, m.assist, missing) : card.state, words: overWords(c, id, agentUid, missing, last),
       lines: [...card.lines, come && !(lastHere(agentUid).at > m.createdAt) && t('{agent} has not looked in yet', { agent })].filter(Boolean) };
   }
   // What it asks me about it meanwhile stands here too: the answers of the others go on coming in.
