@@ -783,10 +783,10 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 /* A minimised call, the word that the connection is down, and that an agent is in: lines across the top that move the app down by their height rather than covering it.
    Nothing is set where none is there. */
 :root { --call-bar: var(--over); }
-:root:has(#call-return:not([hidden])) { --over: calc(36px + env(safe-area-inset-top)); }
-.call-return { position: fixed; z-index: 75; top: 0; right: 0; left: 0; height: var(--over); padding: env(safe-area-inset-top) 16px 0; overflow: hidden; color: var(--on-accent); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; border: 0; background: var(--success); }
+:root:has(#call-return:not([hidden])) { --over: calc(max(36px, 22 * var(--px)) + env(safe-area-inset-top)); }
+.call-return { position: fixed; z-index: 75; top: 0; right: 0; left: 0; height: var(--over); padding: env(safe-area-inset-top) 16px 0; overflow: hidden; color: var(--on-accent); font-size: calc(14 * var(--px)); font-weight: 500; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; border: 0; background: var(--success); }
 .call-return:focus-visible { outline-color: var(--on-accent); outline-offset: -4px; }
-:root[data-offline]:not(:has(#call-return:not([hidden]))) { --over: calc(28px + env(safe-area-inset-top)); }
+:root[data-offline]:not(:has(#call-return:not([hidden]))) { --over: calc(max(28px, 21 * var(--px)) + env(safe-area-inset-top)); }
 :root[data-offline]:not(:has(#call-return:not([hidden]))) .app-shell::before {
   position: fixed; z-index: 90; top: 0; right: 0; left: 0; display: grid; place-items: center; height: var(--over); padding-top: env(safe-area-inset-top); color: var(--text-soft); font-size: var(--type-note); font-weight: 500;
   content: attr(data-offline-text); background: var(--fill-strong); pointer-events: none;
