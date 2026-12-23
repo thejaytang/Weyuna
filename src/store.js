@@ -610,6 +610,12 @@ export class Store {
   // Inside a change: this person is asked something that can be taken back and asked again (`what`: to let an agent in, to come
   // in person). It adds to their unread once until they have read the chat; repeating it would raise the count without end and
   // leave nothing there to read. Kept in memory, so after a restart it can count once more.
+  // A result someone had confirmed is settled or fell: until they read the chat, `news` says which one, so its row and the open
+  // chat can say so. The unread count alone stood beside the last message, which said nothing of it.
+  bumpResult(c, uid, o) {
+    this.bump(c, uid);
+    this.chatPrefs(c, uid).news = o.id;
+  }
   bumpOnce(c, uid, what, mentioned) {
     const key = `${c.id} ${uid} ${what}`;
     if (!this.askedOnce.has(key) || !this.chatPrefs(c, uid).unread) this.bump(c, uid, mentioned);
@@ -741,8 +747,8 @@ export class Store {
   humanConversation(c, uid = this.viewer) {
     // The marks of one person, whom an old state calls the current user, are kept on the chat itself (chatPrefs). They come off
     // before the rest is shared: their value is replaced below, but where they stand in it would still tell when they appeared.
-    const { preferences, negotiations, outcomes, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, reads: _reads, ...shared } = c;
-    const { pinned, muted, archived, unread, mentions = 0 } = this.chatPrefs(c, uid);
+    const { preferences, negotiations, outcomes, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, reads: _reads, ...shared } = c;
+    const { pinned, muted, archived, unread, mentions = 0, news } = this.chatPrefs(c, uid);
     const reads = Object.fromEntries(Object.entries(c.reads || {}).filter(([id]) => id === uid || (this.sharesReads(id) && this.sharesReads(uid))));
     // Whoever stepped out of a talk sees no more of it, so their own view names the requests concerned: the app then offers
     // them no second hand-off, on any device. Nobody else's view carries it.
@@ -755,7 +761,7 @@ export class Store {
     // heldFor: the owners an open talk waits for, while something their agent wrote is held for their approval.
     const waits = (n) => { const heldFor = awaited(this.state, n); return heldFor.length ? { ...n, heldFor } : n; };
     return { ...shared, negotiations: (negotiations || []).filter((n) => takesPart(this.state, n, uid)).map(waits), outcomes: outcomesFor(this.state, c, uid),
-      ...(left.length && { leftRequests: left }), ...(missed.length && { missed }), reads, pinned, muted, archived, unread, mentions };
+      ...(left.length && { leftRequests: left }), ...(missed.length && { missed }), reads, pinned, muted, archived, unread, mentions, ...(news && { news }) };
   }
 
   // Built to be serialised at once: it shares objects with the state, so a caller that keeps or changes what it gets copies
@@ -911,7 +917,7 @@ export class Store {
 
     const message = await this.commitWritten('message.created', conversation, () => {
       for (const id of conversation.memberIds) {
-        if (id === this.viewer) Object.assign(this.chatPrefs(conversation), { unread: 0, mentions: 0, archived: false });
+        if (id === this.viewer) Object.assign(this.chatPrefs(conversation), { unread: 0, mentions: 0, news: undefined, archived: false });
         else this.bump(conversation, id, mentions.includes(id));
       }
       // recordChange gives this message lastSeq + 1 right after this mutation.
@@ -1125,8 +1131,7 @@ export class Store {
     const prefs = this.chatPrefs(conversation);
     return this.commit('conversation.updated', () => {
       if (input.read === true) {
-        prefs.unread = 0;
-        prefs.mentions = 0;
+        Object.assign(prefs, { unread: 0, mentions: 0, news: undefined });
         (conversation.reads ||= {})[this.viewer] = conversation.lastSeq || 0;
       }
       for (const key of ['pinned', 'muted', 'archived']) {
@@ -1876,7 +1881,7 @@ export class Store {
         if (input.action === 'cancel') Object.assign(o, { status: 'cancelled', endedAt: now });
         if (input.action === 'done') Object.assign(o, { status: 'done', doneBy: me, doneAt: now });
         // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed.
-        if (['decline', 'cancel'].includes(input.action)) for (const uid of o.confirmedBy) if (uid !== me) this.bump(c, uid);
+        if (['decline', 'cancel'].includes(input.action)) for (const uid of o.confirmedBy) if (uid !== me) this.bumpResult(c, uid, o);
         return { ...o, conversationId: c.id };
       });
       if (input.action === 'decline') this.resumeHandOff(change, c, o);
@@ -1894,7 +1899,7 @@ export class Store {
     negotiationOf(c, o.negotiationId)?.confirmedBy.push(...people);
     if (!o.required.every((uid) => o.confirmedBy.includes(uid))) return;
     Object.assign(o, { status: 'agreed', agreedAt: now });
-    for (const uid of o.required) if (!people.includes(uid)) this.bump(c, uid);
+    for (const uid of o.required) if (!people.includes(uid)) this.bumpResult(c, uid, o);
   }
 
   // An agreed task past its due time gets one owner-only reminder for the person it is assigned to.

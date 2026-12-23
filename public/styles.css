@@ -679,6 +679,7 @@ button:disabled {
 }
 .date-separator span { padding: 3px 10px; color: var(--text-soft); font-size: 12px; font-weight: 550; border: 0; border-radius: 999px; background: var(--surface-hover); }
 :root[data-theme="dark"] .date-separator span { background: var(--surface-hover); }
+.new-line span { color: var(--accent-strong); }
 .message-row { display: flex; align-items: flex-end; gap: 8px; margin: 3px 0; }
 
 

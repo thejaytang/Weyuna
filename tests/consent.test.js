@@ -232,6 +232,11 @@ test('a hand-off includes the agent of everyone the request asks; it opens once 
   await sora(`/conversations/chat-trip/outcomes/${o.id}`, 'PATCH', { action: 'confirm' });
   // Sora settled it; Leo and Mia confirmed earlier and moved on, so the chat turns unread for them.
   assert.deepEqual([o.status, unread()], ['agreed', [before[0] + 1, before[1] + 1, before[2]]]);
+  // Their own view names the result until they read the chat; Sora, who settled it, and a chat read since have none.
+  const news = async (client) => (await (await client('/bootstrap')).json()).conversations.find((v) => v.id === 'chat-trip').news;
+  assert.deepEqual([await news(leo), await news(mia), await news(sora)], [o.id, o.id, undefined]);
+  await leo('/conversations/chat-trip', 'PATCH', { read: true });
+  assert.deepEqual([await news(leo), await news(mia)], [undefined, o.id]);
 });
 
 test('declining keeps only my agent out: the talk goes on with the others, and I see nothing more of it', async (t) => {

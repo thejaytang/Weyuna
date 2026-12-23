@@ -566,6 +566,10 @@ const matchesQuery = (message, q) => Boolean(q) && !message.deleted && (message.
 const waitingOnMe = (conversation) => conversation.outcomes.filter((o) =>
   o.status === 'proposed' && o.required.includes(app.data.currentUserId) && !o.confirmedBy.includes(app.data.currentUserId));
 const waitingTitle = (count) => t(count > 1 ? '{count} waiting for you to confirm' : 'Waiting for you to confirm', { count });
+// A result I had confirmed that was settled or fell while I was away (`news`, until I read the chat), as its row and notification say it.
+const newsIn = (conversation) => conversation.outcomes.find((o) => o.id === conversation.news);
+const newsLine = (o) => (o.status === 'agreed' ? t('Agreed: {text}', o) : o.status === 'declined' ? t('Declined by {name}: {text}', { name: personName(o.declinedBy), text: o.text })
+  : `${outcomeState(o)}: ${o.text}`);
 const isLive = (n) => ['pending', 'open'].includes(n.status);
 // Cards that need me to act: a result to confirm, or a talk I am invited to and have not joined.
 const asksMe = (conversation) => [...waitingOnMe(conversation).map((o) => o.id), ...conversation.negotiations
@@ -576,17 +580,21 @@ const talkWaitingOnMe = (conversation) => conversation.negotiations.find((n) => 
 // A search hit shows that message with its sender and time; the chat's own state (unread, pin, mute) stays on its list row.
 function renderConversationRow(conversation, hit) {
   const view = conversationView(conversation);
-  const message = hit || lastMessage(conversation.id);
+  // What my agent wrote for me alone since the last message is what made the chat unread, so the row shows that.
+  const last = lastMessage(conversation.id), note = !hit && conversation.unread && (indexed().byChat.get(conversation.id) || [])
+    .findLast((m) => m.privateTo && !m.held && !m.deleted && !m.negotiationId && m.senderId !== app.data.currentUserId);
+  const message = hit || (note && !(last?.createdAt > note.createdAt) ? note : last);
   // A phone shows the list only while no chat is open, so no row is the open one there.
   const active = conversation.id === app.activeConversationId && !phoneLayout();
   // A decision waiting on me takes the place of the last message, so the list says it without a second badge: a result to
   // confirm, else a talk I am asked to approve (the order notifications use). The chat open beside the list already says it.
   const waiting = hit || active ? 0 : waitingOnMe(conversation).length;
   // Then an agent that asks to join and waits for my approval; nobody else can let it in.
-  const joins = !hit && !active && !waiting && conversation.agentRequests?.find((r) => r.status === 'pending' && r.approver === app.data.currentUserId);
-  const talk = !hit && !active && !waiting && !joins && talkWaitingOnMe(conversation);
+  const news = !hit && !active && !waiting && newsIn(conversation);
+  const joins = !hit && !active && !waiting && !news && conversation.agentRequests?.find((r) => r.status === 'pending' && r.approver === app.data.currentUserId);
+  const talk = !hit && !active && !waiting && !news && !joins && talkWaitingOnMe(conversation);
   // A talk that started without me still waits on me to join late; the row says so, as its card does, not that it is only asked for.
-  const decision = waiting ? waitingTitle(waiting) : joins ? t('{name} wants to join', { name: agentLabel(joins.uid) }) : !talk ? '' : talk.status === 'open'
+  const decision = waiting ? waitingTitle(waiting) : news ? newsLine(news) : joins ? t('{name} wants to join', { name: agentLabel(joins.uid) }) : !talk ? '' : talk.status === 'open'
     ? t('{names} can still join', { names: andNames(talk.parties.filter((uid) => ownerOf(uid) === app.data.currentUserId).map(agentLabel)) })
     : talkRequest(talk);
   // Next, what I left unsent there, marked so it cannot be read as a message someone sent.
@@ -597,7 +605,7 @@ function renderConversationRow(conversation, hit) {
   const senderPrefix = message?.senderId && !mine && !message.system && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
     ? `${shortByline(message)}: ` : '';
   const preview = decision || `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
-  const metaTime = message ? formatListTime(message.createdAt) : '';
+  const metaTime = message || joins ? formatListTime((message || joins).createdAt ?? joins.at) : '';
   const live = joinableCall(conversation.id);
   const kindIcon = conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon')
     : live ? `<span class="is-call" role="img" aria-label="${t('Call in progress')}">${icon(live.type === 'video' ? 'video' : 'phone')}</span>` : '';
@@ -712,6 +720,8 @@ function renderConversationList() {
   tabs.hidden = app.data.conversations.filter((c) => !c.archived).length < 6;
   if (tabs.hidden && app.filter !== 'all') return void tabs.querySelector('[data-filter="all"]').click();
 
+  // A chat an agent opened to ask me in has no message yet: it stands where the request came.
+  const heardAt = (c) => new Date(lastMessage(c.id)?.createdAt || c.agentRequests?.at(-1)?.at || 0);
   const conversations = app.data.conversations
     .filter((conversation) => !conversation.archived)
     .filter((conversation) => {
@@ -721,7 +731,7 @@ function renderConversationList() {
     })
     .sort((a, b) => {
       if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
-      return new Date(lastMessage(b.id)?.createdAt || 0) - new Date(lastMessage(a.id)?.createdAt || 0);
+      return heardAt(b) - heardAt(a);
     });
 
   // Interrupt only for a decision: a message one of my agents is holding for my approval. Everything else waits in My agents.
@@ -774,7 +784,6 @@ function renderHeader() {
   document.title = `${view.title} · Weyuna`;
   syncBadge();
 
-  element('pinned-title').textContent = waitingTitle(waitingOnMe(conversation).length); // syncPinned says when the strip shows
   // A call I can join here: the call button reads Join (it joins as the call is) and the video button steps aside.
   voice.disabled = element('video-call-button').disabled = conversation.type === 'channel';
   element('video-call-button').hidden = Boolean(live);
@@ -1532,6 +1541,10 @@ function flowMarkup(conversation, all, from, to = all.length) {
       previousDay = day;
       previousMessage = null;
     }
+    if (message.id === app.newFrom) {
+      output.push(`<div class="date-separator new-line" id="new-line"><span>${t('New')}</span></div>`);
+      previousMessage = null;
+    }
     output.push(renderMessage(message, previousMessage));
     // A retry supersedes an earlier hand-off on the same request that ended unsettled; a concluded one keeps its card.
     const deals = conversation.negotiations.filter((v) => v.topicId === message.id);
@@ -1586,22 +1599,29 @@ function renderMessages({ scroll = false } = {}) {
   syncPinned();
   syncComposerHint();
   // A chat just opened is at its end at once, not after a ride through its history.
-  if (scroll) requestAnimationFrame(() => scrollToLatest(opened));
+  if (scroll) requestAnimationFrame(() => { scrollToLatest(opened); if (opened) showNew(); syncPinned(opened); });
 }
 
 // The banner stands in for Confirm buttons scrolled out of view; with all of them on screen it would only repeat the card.
-// It shows the latest card out of view, so with several waiting, View never leads to the one already on screen.
-function syncPinned() {
+// It shows the latest card out of view, so with several waiting, View never leads to the one already on screen. With none, it
+// says what became of a result I had confirmed, until its card has been on screen (`looked`: the chat stands where I left it or put it).
+function syncPinned(looked) {
   const box = elements.messageScroller.getBoundingClientRect(), c = activeConversation();
   const off = [...elements.messageFlow.querySelectorAll('[data-outcome-action="confirm"]')]
     .filter((b) => { const r = b.getBoundingClientRect(); return r.bottom <= box.top || r.top >= box.bottom; }).at(-1)?.dataset.outcomeId;
   // A card further up than what is drawn is out of view as well.
   const o = off ? c?.outcomes.find((v) => v.id === off)
     : c && waitingOnMe(c).findLast((v) => { const i = cardIndex(c, v.id); return i >= 0 && i < app.drawn?.from; });
-  elements.pinnedStrip.hidden = !o;
-  if (!o) return;
-  elements.pinnedStrip.dataset.outcomeId = o.id;
-  elements.pinnedPreview.textContent = o.text;
+  if (c?.news) app.news = c.news;
+  const news = c?.outcomes.find((v) => v.id === app.news), card = news && elements.messageFlow.querySelector(`[data-card="${CSS.escape(news.id)}"]`)?.getBoundingClientRect();
+  const seen = card && card.bottom > box.top && card.top < box.bottom;
+  if (looked && seen) app.news = null;
+  const said = o || (!seen && news);
+  elements.pinnedStrip.hidden = !said;
+  if (!said) return;
+  elements.pinnedStrip.dataset.outcomeId = said.id;
+  element('pinned-title').textContent = o ? waitingTitle(waitingOnMe(c).length) : outcomeState(said);
+  elements.pinnedPreview.textContent = said.text;
 }
 
 function scrollToLatest(atOnce = false) {
@@ -1824,6 +1844,40 @@ function renderAll({ scroll = false } = {}) {
   hydrateIcons();
 }
 
+// Before a chat counts as read: what others wrote since I last read is what Catch up offers, and a line stands where it begins.
+// A card that asks you or is settled marks the chat unread too, but it is already in view.
+function noticeNew(conversation) {
+  const me = app.data.currentUserId, since = conversation.reads?.[me] ?? 0, all = conversationMessages(conversation.id).filter((m) => !m.negotiationId);
+  const fresh = conversation.unread > 0 ? all.filter((m) => m.seq > since && !m.deleted && !m.privateTo && !m.call && !m.system && ownerOf(m.senderId) !== me) : [];
+  app.catchup = fresh.length && conversation.type !== 'channel' ? { conversationId: conversation.id, since, count: fresh.length } : null;
+  app.newFrom = fresh[0] === all[0] ? null : fresh[0]?.id;
+  conversation.unread = 0;
+}
+
+const markRead = (id, more) => api(`/api/conversations/${encodeURIComponent(id)}`, { method: 'PATCH', body: { read: true, ...more } });
+
+// A chat is read once someone looks at it: one left open in a hidden or covered window, or behind Contacts, stays unread, for me
+// and for whoever wrote, until I am back at it.
+const watching = () => !document.hidden && document.hasFocus() && !onContactsPage();
+function backAtChat() {
+  const conversation = app.data && activeConversation();
+  if (!conversation?.unread || !watching() || !chatOnScreen(conversation.id)) return;
+  const follow = app.atLatest;
+  noticeNew(conversation);
+  renderAll();
+  if (follow) requestAnimationFrame(showNew);
+  markRead(conversation.id).catch((error) => console.error('Could not acknowledge update', error));
+}
+
+// With more new than fits the screen, the chat stands at the first of it instead of at its end.
+// shortcut: only when that is among the messages drawn at first (100); after more than that it opens at its end.
+function showNew() {
+  const line = element('new-line'), scroller = elements.messageScroller;
+  if (!line || line.getBoundingClientRect().top >= scroller.getBoundingClientRect().top) return;
+  app.atLatest = false;
+  line.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
+
 async function selectConversation(conversationId, { messageId = null } = {}) {
   const conversation = conversationById(conversationId);
   if (!conversation) return;
@@ -1842,12 +1896,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   elements.app.classList.add('chat-open');
   if (phoneLayout() && !layers.includes('chat')) openLayer('chat');
   localStorage.setItem('weyuna.activeConversation', conversationId);
-  // Catch up offers what others wrote since you last read. A card that asks you or is settled marks the chat unread too, but it is already in view.
-  const me = app.data.currentUserId, since = conversation.reads?.[me] ?? 0;
-  const fresh = conversationMessages(conversationId).filter((m) => m.seq > since && !m.deleted && !m.privateTo && !m.negotiationId && !m.call && !m.system
-    && ownerOf(m.senderId) !== me).length;
-  app.catchup = conversation.unread > 0 && fresh && conversation.type !== 'channel' ? { conversationId, since, count: fresh } : null;
-  conversation.unread = 0;
+  noticeNew(conversation);
   conversation.archived = false;
   renderAll({ scroll: true });
   resizeComposer(); // now that the box is on screen, it can be measured
@@ -1857,14 +1906,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   if (messageId) {
     requestAnimationFrame(() => jumpToMessage(messageId));
   }
-  await safely(
-    () =>
-      api(`/api/conversations/${encodeURIComponent(conversationId)}`, {
-        method: 'PATCH',
-        body: { read: true, archived: false },
-      }),
-    'Could not mark the chat as read',
-  );
+  await safely(() => markRead(conversationId, { archived: false }), 'Could not mark the chat as read');
 }
 
 async function openDirectConversation(userId) {
@@ -1916,6 +1958,7 @@ async function loadState() {
   }
   if (app.activeConversationId !== before) restoreBox(draftsFor().get(app.activeConversationId));
   renderAll({ scroll: true });
+  backAtChat();
 }
 
 function connectEvents() {
@@ -1992,9 +2035,8 @@ function connectEvents() {
         if (app.data.settings.sound) playTone();
       }
       // Outcome cards and conclusions raise unread counts too; an open chat has seen them.
-      if (heard || (chatOnScreen(app.activeConversationId) && activeConversation()?.unread)) {
-        api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}`, { method: 'PATCH', body: { read: true } })
-          .catch((error) => console.error('Could not acknowledge update', error));
+      if (watching() && (heard || (chatOnScreen(app.activeConversationId) && activeConversation()?.unread))) {
+        markRead(app.activeConversationId).catch((error) => console.error('Could not acknowledge update', error));
       }
     } catch (error) {
       console.error('Could not process real-time update', error);
@@ -2160,7 +2202,7 @@ function openDialog(markup) {
   const title = elements.dialogContent.querySelector('h2');
   title?.setAttribute('id', 'dialog-title'); // the dialog's name
   // Words left in a region that comes back from under a dialog could be read a second time.
-  if (!elements.dialog.open) { elements.liveRegion.textContent = ''; elements.dialog.showModal(); openLayer('dialog'); }
+  if (!elements.dialog.open) { elements.liveRegion.textContent = ''; elements.dialog.showModal(); renderIncomingCall(); openLayer('dialog'); }
   else if (!elements.dialog.contains(document.activeElement)) {
     // New content replaced the focused control. The same dialog has another in its place (Undo after Ask for Mia, the choice just made).
     if (title?.textContent === was) controls()[at]?.focus({ preventScroll: true });
@@ -2530,7 +2572,7 @@ function notifyMessage(update) {
   const m = messageById(update.payload.id), c = m && conversationById(m.conversationId);
   // Agents' turns in a hand-off are not unread for the people; they hear once it is settled (notifyWaiting).
   if (!m || !c || c.muted || m.privateTo || m.negotiationId || !notifying() || speaker(m).mine) return;
-  if (!document.hidden && document.hasFocus() && chatOnScreen(c.id)) return;
+  if (watching() && chatOnScreen(c.id)) return;
   // In a direct chat the title is the person's name, so an agent's message says it is the agent's, as its row in the chat list does.
   showNotification(c, `${c.type === 'direct' && userById(m.senderId)?.type !== 'agent' ? '' : `${speaker(m).name}: `}${previewForMessage(m)}`);
 }
@@ -2541,14 +2583,14 @@ function notifyMessage(update) {
 function notifyWaiting(before, confirmed) {
   if (!notifying()) return;
   for (const c of app.data.conversations) {
-    if (c.muted || (!document.hidden && document.hasFocus() && chatOnScreen(c.id))) continue;
+    if (c.muted || (watching() && chatOnScreen(c.id))) continue;
     const waiting = waitingOnMe(c), settled = c.outcomes.filter((o) => o.status === 'agreed' && confirmed.has(o.id)),
       declined = c.outcomes.find((o) => o.status === 'declined' && confirmed.has(o.id));
     const talk = c.negotiations.find((n) => asksMe(c).includes(n.id) && !before.has(n.id));
     if (waiting.some((o) => !before.has(o.id))) showNotification(c, waitingTitle(waiting.length));
     else if (talk) showNotification(c, talkRequest(talk));
-    else if (declined) showNotification(c, t('Declined by {name}: {text}', { name: personName(declined.declinedBy), text: declined.text }));
-    else if (settled.length) showNotification(c, settled.length > 1 ? t('Agreed ({count})', { count: settled.length }) : t('Agreed: {text}', { text: settled[0].text }));
+    else if (declined) showNotification(c, newsLine(declined));
+    else if (settled.length) showNotification(c, settled.length > 1 ? t('Agreed ({count})', { count: settled.length }) : newsLine(settled[0]));
   }
 }
 
@@ -2790,6 +2832,8 @@ async function sendBox(conversation) {
         elements.typing.hidden = true;
       }, 1800);
     }
+    app.newFrom = null; // whoever answers has read them
+    element('new-line')?.remove();
     if (app.editingMessageId) return;
     restoreBox(draft);
     hideMentionPicker();
@@ -3502,8 +3546,11 @@ function joinableCall(conversationId) {
 
 function renderIncomingCall() {
   const sheet = element('incoming-call');
-  const call = !app.call && app.data.calls.find(ringsMe);
+  const call = !app.call && app.data?.calls.find(ringsMe);
   sheet.hidden = !call;
+  // Under an open dialog the sheet could be neither seen nor answered, so it rings inside it.
+  const place = elements.dialog.open ? elements.dialog : document.body;
+  if (sheet.parentNode !== place) place.append(sheet);
   clearTimeout(app.ringTimer);
   // When the window passes, the sheet goes and the chat list and header offer to join instead.
   if (call?.status === 'active') app.ringTimer = setTimeout(() => { renderIncomingCall(); renderConversationList(); if (!onContactsPage()) renderHeader(); },
@@ -3521,7 +3568,6 @@ function renderIncomingCall() {
     <button class="call-control end-call" data-call-decline="${escapeHtml(call.id)}" aria-label="${t("Decline")}">${icon('phone')}</button>
     <button class="call-control accept-call" data-call-accept="${escapeHtml(call.id)}" aria-label="${t("Accept")}">${icon(call.type === 'video' ? 'video' : 'phone')}</button>`);
   if (ringing && app.data.settings.sound) playTone();
-  if (ringing && elements.dialog.open) say(`${t('Incoming call')} · ${sheet.querySelector('.incoming-copy').innerText}`); // the sheet is out of reach under a dialog
 }
 
 // Follow the server's view of my call: others leaving, or the call ending, declined or missed.
@@ -3642,7 +3688,9 @@ function bindStaticEvents() {
   elements.messageInput.addEventListener('selectionchange', () => {
     if (!element('mention-picker').hidden) renderMentionPicker();
   });
-  window.addEventListener('hashchange', renderWorkspace);
+  window.addEventListener('hashchange', () => { renderWorkspace(); backAtChat(); });
+  window.addEventListener('focus', backAtChat);
+  document.addEventListener('visibilitychange', backAtChat);
   window.addEventListener('popstate', onPopState);
   element('contact-search').addEventListener('input', renderDirectory);
   element('contacts-page').addEventListener('click', (event) => {
@@ -3669,6 +3717,7 @@ function bindStaticEvents() {
       if (view === 'chats') {
         closeChat();
         navigateWorkspace('');
+        backAtChat();
         closeDialog();
         closePopover();
         return;
@@ -3700,8 +3749,14 @@ function bindStaticEvents() {
     if (userRow) return void openDirectConversation(userRow.dataset.userId);
     const row = event.target.closest('[data-conversation-id]');
     if (row) {
-      return void selectConversation(row.dataset.conversationId, { messageId: row.dataset.messageId });
+      selectConversation(row.dataset.conversationId, { messageId: row.dataset.messageId });
+      // Whoever clicks a chat goes on to type. From the keyboard (no click count) focus stays in the list, and a touch screen
+      // would bring up its keyboard.
+      if (event.detail && matchMedia('(pointer: fine)').matches && !phoneLayout()) elements.messageInput.focus({ preventScroll: true });
     }
+  });
+  elements.conversationSearch.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing && app.search) elements.conversationList.querySelector('[data-conversation-id], [data-user-id]')?.click();
   });
   elements.mobileBack.addEventListener('click', closeChat);
   element('chat-identity').addEventListener('click', () => {
@@ -3757,7 +3812,7 @@ function bindStaticEvents() {
     // Nor does scrolling up arrive at it: a jump from there to something far up starts within reach of it.
     if (moved < 0 && distance >= 120) app.atLatest = false;
     else if (moved > 0 && distance < 120) app.atLatest = true;
-    syncPinned();
+    syncPinned(true);
   });
   // The box growing (a chosen file, a reply bar, more lines, the keyboard) takes room from the messages: whoever was at the
   // latest one stays at it.
@@ -3996,6 +4051,7 @@ function bindStaticEvents() {
     if (elements.dialog.open) return;
     elements.dialogContent.replaceChildren();
     elements.dialogRegion.textContent = '';
+    renderIncomingCall();
     closedLayer('dialog');
     // Escape and Close both land here. When the control that opened the dialog is gone (a menu item), focus would be lost.
     const lost = document.activeElement === document.body || elements.dialog.contains(document.activeElement);
@@ -4003,6 +4059,7 @@ function bindStaticEvents() {
   });
   elements.dialogContent.addEventListener('click', (event) => {
     if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
+      if (localStorage.getItem('weyuna.key') && !window.confirm(t('Sign out? This device holds your only key. Without your saved sign-in file you cannot come back to this account.'))) return;
       await api('/api/logout', { method: 'POST' });
       localStorage.removeItem('weyuna.key');
       localStorage.removeItem('weyuna.theme');
@@ -4213,7 +4270,7 @@ function bindStaticEvents() {
   element('end-call').addEventListener('click', endCall);
   element('incoming-call').addEventListener('click', (event) => {
     const accept = event.target.closest('[data-call-accept]'), decline = event.target.closest('[data-call-decline]');
-    if (accept) acceptCall(accept.dataset.callAccept);
+    if (accept) { closeDialog(); acceptCall(accept.dataset.callAccept); }
     if (decline) {
       keepFocus(app.beforeIncoming);
       declineCall(decline.dataset.callDecline);
