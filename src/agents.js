@@ -117,6 +117,10 @@ const questionBehind = (s, { assist, conversationId, privateTo }) => (assist.ask
 // Its owner asked the group themselves, and was told at what hour whoever is still missing is reminded: until it comes (`calledAt`) the
 // agent has the goal only for what they added to it. Without an hour (`asksAt`) it asks at once; null is one that never comes.
 const called = ({ text, assist }) => assist.asksAt === undefined || !!text || !!assist.calledAt;
+// Its owner was told when it reminds: until then it says nothing on their question, in the chat or to the others' agents.
+export function notBefore(goal) {
+  if (goal && !called(goal)) throw new HttpError(409, `Your owner asked this themselves. Whoever is still missing is reminded once, ${goal.assist.asksAt ? `and you get this goal for that at ${goal.assist.asksAt}` : 'and not on this goal'}: say nothing on it before, in the chat or in a talk. Nothing was sent`);
+}
 // What it wrote about the question since it had the goal, or since `from`.
 const askedOn = (s, goal, from = '') => s.messages.slice(s.messages.indexOf(goal) + 1).filter((m) => m.senderId === goal.assist.agentUid && m.replyToId === goal.assist.targetId && !m.privateTo && m.createdAt >= from);
 // The hour has come and somebody is missing. What it asked for its owner meanwhile is an hour old by then.
@@ -1012,7 +1016,7 @@ export async function agentSend(store, a, c, input) {
       'Anything else goes to your owner, as a note (private: true)');
   }
   if (handed && waitsForAnswer(store.state, c, source, a)) {
-    if (!called(handed)) throw new HttpError(409, `Your owner asked this themselves. Whoever is still missing is reminded once, ${handed.assist.asksAt ? `and you get this goal for that at ${handed.assist.asksAt}` : 'and not on this goal'}: say nothing on it in the chat before. Nothing was sent`);
+    notBefore(handed);
     throw new HttpError(409, 'You asked about this request and the person has not written since. Wait for their answer: you say nothing more on it until then');
   }
   // The app told its owner in which words whoever is missing is reminded, before they gave the goal.

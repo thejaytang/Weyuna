@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, hearing, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, hearing, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -1203,6 +1203,7 @@ export class Store {
     const found = sensitive(subject);
     if (found) throw new HttpError(400, `The topic contains ${found}; leave it out, or let your owner share it themselves`);
     if (topic && this.liveTalkOn(c, topic, a.uid)) throw new HttpError(409, 'A negotiation is already open for this message');
+    if (topic) notBefore(handedOn(s, topic, a));
     // A talk's result is a proposal on its message, and this agent proposes nothing on a request that was sent back to its owner.
     if (topic && sentBack(s, topic, a)) throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: ask for no talk about it');
     // The same door for an agent: its owner stepped out of a talk about this message, so it asks for no other about it.
