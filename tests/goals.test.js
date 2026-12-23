@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 import { createApp } from '../server.js';
 
 // Mia wakes dots and says what it should get done; nobody else reads that. dots is at tier reply and in her chats with Ava

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 import { manageAgent } from '../src/agents.js';
 
 // A person's own request can be handed to an agent by whoever it mentions; the asker's agent then speaks for them.

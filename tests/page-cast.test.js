@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import test from 'node:test';
 import { createApp } from '../server.js';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 
 register(`data:text/javascript,${encodeURIComponent(`export const resolve = (s, c, next) => next(s.replace(/^weyuna\\//, '${new URL('..', import.meta.url)}'), c);`)}`);
 const { enter, KNOWN } = await import('../PROJECT-SUPPORT/PAGE/cast.js');

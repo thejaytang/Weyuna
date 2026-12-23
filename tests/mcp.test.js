@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createHash, randomBytes } from 'node:crypto';
 import { request } from 'node:http';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 import { authenticate, digest } from '../src/agents.js';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

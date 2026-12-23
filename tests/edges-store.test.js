@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { manageAgent } from '../src/agents.js';
 import { typeOf } from '../src/files.js';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 
 // As tests/edges.test.js, for src/store.js: each rule here could be taken out of the code and no other test noticed.
 async function world(t, { disk = false } = {}) {

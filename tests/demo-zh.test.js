@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { readFile, stat } from 'node:fs/promises';
 import { request } from 'node:http';
 import { createApp } from '../server.js';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 import { isZh, threeWay } from '../src/demo.js';
 
 test('a demo opened in Chinese speaks Chinese, its scripted agents too, keeps what people wrote, and stays so after a reset', async (t) => {

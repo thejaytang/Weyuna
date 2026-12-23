@@ -6,7 +6,7 @@ import { once } from 'node:events';
 import { lstat, mkdtemp, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store } from '../src/store.js';
+import { Store } from './world.js';
 import { createApp } from '../server.js';
 
 const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43) };
@@ -164,7 +164,7 @@ test('a server killed in the middle of a save leaves the last whole save, and th
   const disk = await folder(t), tmp = `${disk.dataFile}.tmp`;
   // Another process saves the same state over and over once told to, so it can be killed while it writes.
   const child = spawn(process.execPath, ['--input-type=module', '-e', `
-    import { Store } from ${JSON.stringify(new URL('../src/store.js', import.meta.url).href)};
+    import { Store } from ${JSON.stringify(new URL('./world.js', import.meta.url).href)};
     const store = new Store({ dataFile: ${JSON.stringify(disk.dataFile)}, demoReplies: false });
     await store.init();
     store.state.messages.push({ ...store.state.messages[0], id: 'm-filler', text: 'x'.repeat(30_000_000) });
