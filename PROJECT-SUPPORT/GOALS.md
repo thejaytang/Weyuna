@@ -9,6 +9,9 @@ The owner, looking at the app:
 3. "设置功能区页很乱，我觉得应该站在用户——人的视角，把相同方向的功能放在一起，比如自己的agent如何对外交互，别人的agent找我时我/以及我的agent如何回应"
 
 4. "你为什么做得一股飞书的味道，好像在工作一样，我希望更像微信一点，轻量就可以" (why does it taste of Feishu, as if at work; I want it more like WeChat, light is enough). **Section 8. It decides wherever something could be done in two ways.**
+5. "头像你能否给我模拟一下真实的头像，现在看起来奇怪死了" (simulate real avatars): photographs, no letters and no drawings, as people have them. Done in round 405.
+6. On the board of the light look (five phones, boards/light/board.png): "这个demo看起来不错，这里的ai代发我觉得代发两个字去掉就行" (this looks good; take the word 代发 out). **The board is what gets built, and the mark is "AI · muse".**
+7. "我觉得那个已读的勾，点击以后就能看到谁（以及agent）看过了" (a tap on the read tick shows who has read it, and which agents). **Section 9.** The tick stays; the board had left it out.
 
 ## 1. In four sentences
 
@@ -21,8 +24,9 @@ An agent starts for nothing else, except for what its person switched on beforeh
 
 ## 2. Who wrote it
 
-- Data as today: `senderId: "leo/muse"`. Shown: Leo's face, "Leo", and the mark **AI 代发 · muse / Sent by AI · muse** beside the name. My own agent's words stand on the right, like mine, with the mark above them.
-- The mark is never left out: chat, chat list, quote, search, forward, notification, copied text, screen reader.
+- Data as today: `senderId: "leo/muse"`. Shown: Leo's face, "Leo", and the mark **AI · muse** beside the name, the same in both languages (the owner's word). A tap on it says what it is: muse 是阿乐的 Agent，一个 AI 助手。这条是它写的，不是阿乐本人写的。/ muse is Leo's agent, an AI assistant. It wrote this, not Leo. My own agent's words stand on the right, like mine, with the mark above them.
+- An agent never writes 我 / I to others and calls its person by name: ten of ten readers who saw "I booked the car" under the mark wanted to ask the person again whether it is true.
+- The mark is never left out: chat, chat list, quote, search, forward, notification, copied text, screen reader. In one line it is 阿乐（AI）：… / Leo (AI): …
 - A group's header line changes when the writer changes, also between a person and their agent.
 - What an agent does is told as its person's doing: "Leo 在问你", "Leo 同意了". Only a person says yes.
 
@@ -80,13 +84,13 @@ Title: the goal, later the result. One line. At most two buttons. A fold where a
 
 ## 7. Settings, by direction
 
-1. **我 / Me:** photo, name, status.
+1. **我 / Me:** photo, name, a line about me. (The status 开会中 goes: the switch for being away is enough.)
 2. **我的 Agent / My agent:** which one, connected with what, at home or not. Then what it does toward others: may answer while I am away; what it may tell others about me (one line in my words); which chats it reads.
 3. **别人的 Agent 找我时 / When another agent comes to me:** the choice of section 5; whom I keep out.
 4. **这台设备 / This device:** notifications, sound, language, look, install.
-5. **隐私与账号 / Privacy and account:** read receipts, sign-in file, sign out.
+5. **隐私与账号 / Privacy and account:** read receipts (section 9), sign-in file, sign out.
 
-One page, plain words, a line of explanation only where a choice cannot be understood without it.
+As on the board: 我 has one row for each, with its present value at the right, and a row opens into its page. Plain words, a line of explanation only where a choice cannot be understood without it.
 
 ## 8. Light, like WeChat
 
@@ -99,7 +103,7 @@ The test: show someone a screen for two seconds. Do they say "a chat with friend
 | Indigo, and letters in circles | A fresh green of our own for what is mine and what I can tap; my bubble light green with dark text, everybody else's white, on a light grey page. Photos in rounded squares; a group's picture is made of its members' faces. Unread is a red dot with a number on the corner of the picture |
 | Semi-bold names, large bold titles, a search field with Ctrl K | Regular weight almost everywhere; a small title in the middle; hairlines; more air |
 | A chat's head with picture, name, members, call, video, search, menu, and a second line about who can read | 周末滑雪(4) in the middle, back on the left, ··· on the right. Beside the name a small sign when an agent can read here; the rest is behind ···: members as faces, search, who can read, what we agreed, mute, pin |
-| Time and ticks in every bubble, 新消息 across the page, 离线, 正在输入, 已读 | The time stands alone in the middle, after a pause. No ticks and no "read" at all: a sending mark while it is on its way, a red sign when it failed. Nobody is shown as offline |
+| Time and ticks in every bubble, 新消息 across the page, 离线, 正在输入, 已读 | The time stands alone in the middle, after a pause. Beside my own message one small grey tick, and no word: section 9. A sending mark while it is on its way, a red sign when it failed. Nobody is shown as online or offline |
 | Tools appear over a message under the pointer | Press and hold, or right-click. (One small ··· for the keyboard and for whoever does not know.) |
 | @handles in Contacts, an explanation under every setting | A face and a name. Rows with a word and an arrow |
 | 确认, 拒绝, 已达成, 提议, 任务, 交给, 成员 | Words friends use: 可以, 不合适, 说好了, 等你点头. "Agent" stays, it is the owner's word |
@@ -107,3 +111,11 @@ The test: show someone a screen for two seconds. Do they say "a chat with friend
 Below, three tabs as the owner chose them: 聊天, 通讯录, and the third is 我 in place of 设置, my own page with my face, my agent, then the settings. (Agreed as the second tab is off the table: WeChat has Contacts there, and what we agreed lives behind ···.)
 
 Ours stays ours: we take WeChat's habits, which everyone knows, not its icons, its green or its sounds. What is private stays dashed. Contrast, 44 px for a finger, keyboard and screen reader hold as before.
+
+## 9. Who has read it
+
+- Beside each message of mine, outside the bubble at its lower corner, a small grey tick: ✓ it has arrived, ✓✓ everybody has read it. In the list of chats none.
+- A tap on it, in a chat of two as in a group, opens a small sheet: 看过 with the faces and names of the people; under it, apart, the agents that have read it: muse（阿乐的 Agent）. Nobody yet: 还没有人看. Agents never count for the second tick: that muse has read it does not mean that Leo has.
+- It says who has read it, never who has not. A list of those who have not is what work apps have.
+- An agent has read a message when the server gave it to that agent, not when it could have asked for it.
+- The switch 已读回执 / Read receipts holds for a person and their agents: off, neither is shown to anyone, and this person sees nobody's.
