@@ -120,7 +120,7 @@ export function openQuestion(said, me, people, { id, now = Date.now(), since } =
 }
 
 // Who was in a chat already when this was written, and so can read it. `since`: the number of the line that says somebody came.
-export const thereAt = (chat, m) => chat.memberIds.filter((uid) => !(chat.since?.[uid] > m.seq));
+export const thereAt = (chat, m) => chat.memberIds.filter((uid) => !(chat.since?.[uid] > m?.seq));
 
 // The agents that have read a message, in a chat as the snapshot gives it: what each was given there is kept as runs of message numbers.
 export const agentsWhoRead = (chat, m) => Object.entries(chat.agentReads ?? {})
@@ -143,8 +143,9 @@ export const withoutForWhom = (text) => text.replace(FOR_WHOM, '') || text;
 // A message as the title of its matter: neither for whom it is asked nor whom it calls, and no more sentences than say what it is about. A
 // name that is part of what it says stays, without its "@".
 const CALLED = new RegExp(`(^|[，。；：！？,.;:!?\\n]\\s*)(?:@${UID}[\\s,，、]*(?:(?:和|and )\\s*(?=@))?)+`, 'giu');
+export const bareQuestion = (text, mentions = [], nameOf = (uid) => uid) => text.replace(FOR_WHOM, '').replace(CALLED, '$1').replace(MENTIONED, (all, uid) => (mentions.includes(uid) ? nameOf(uid) : all)).replace(/[,，、]\s*(?=[.。!！?？]|$)/gu, '').trim();
 export function gistOf(text, mentions = [], nameOf = (uid) => uid) {
-  const bare = text.replace(FOR_WHOM, '').replace(CALLED, '$1').replace(MENTIONED, (all, uid) => (mentions.includes(uid) ? nameOf(uid) : all)).replace(/[,，、]\s*(?=[.。!！?？]|$)/gu, '').trim();
+  const bare = bareQuestion(text, mentions, nameOf);
   let title = '';
   for (const sentence of bare.match(/.+?(?:[。！？]+|[.!?]+(?=\s|$|\p{sc=Han})|\n|$)/gsu) ?? []) if (title.length + (title.match(/\p{sc=Han}/gu)?.length ?? 0) < 16) title += sentence;
   title = title.trim().replace(/[。.]+$/u, '');

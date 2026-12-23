@@ -108,6 +108,7 @@ both('yes! thursday at three or friday at ten, which is better for you', '好呀
 
 - That is all: two friends, no card. If you changed the sentence so that neither time is in it, Ava answers 行呀 / sure.
 - If you write something into the goal's field and tap 开始 instead, dots asks Ava in the chat, with the mark: 帮米粒问一下：周四下午三点，行吗？ / Asking for Mia: Thursday at three, would that work? Ava answers 行呀 / sure, and the result is what you wrote and what it is about: 周四下午三点，看贴纸 / Thursday at three, seeing the stickers.
+- If you only tell it to find a time (和小雅约个时间 / find a time with Ava), it asks you something first, for you alone, with two answers to tap: 你周三下午要去医院，这个可以告诉小雅吗？ 别说，接着约 | 可以说 / You are at the hospital on Wednesday afternoon. May I tell Ava that? Don't say why, go on | You may say it. Either way it then offers Ava Thursday at three or Friday at ten, only after 可以说 with the reason (Ava: 没事吧？周五十点 我带过去), and you have 周五 10:00 小雅带贴纸过来 first. 我自己来 / I'll do it ends it, and nobody was asked.
 
 **3 While you slept (阿乐).** Nothing to do. l4 to l6 are there because Mia had switched on 我不在时，可以替我回 / May answer while I am away. Tap the mark AI · dots on l5: 撤回 / Take back.
 
