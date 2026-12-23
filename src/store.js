@@ -715,7 +715,7 @@ export class Store {
     // Asked twice, it is as gone as after the first time, and nobody is told again.
     if (message.deleted) return { id: message.id };
     // Dismissing an owner-only note also dismisses the assist request it answered, and a goal the ones it went on from.
-    const gone = [message], asked = (id) => this.state.messages.find((v) => v.id === id && v.assist && (!v.assist.with || ['answered', 'continued'].includes(v.assist.ended)));
+    const gone = [message], asked = (id) => this.state.messages.find((v) => v.id === id && v.assist && (!v.assist.with || ['answered', 'continued', 'expired'].includes(v.assist.ended)));
     for (let m = message; (m = m.privateTo && asked(m.replyToId));) gone.push(m);
     const files = gone.flatMap((m) => (m.attachments || []).filter((a) => a.stored).map((a) => a.id));
     const c = this.getConversation(message.conversationId);

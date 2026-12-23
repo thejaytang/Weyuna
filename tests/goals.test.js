@@ -133,6 +133,9 @@ test('a day without an answer, and my agent asks once more if I have it ask agai
   const { message: again } = await f.goal({ text, messageId: anew.id });
   assert.deepEqual([again.assist.with, await waiting()], ['ava', [again.id]]);
   assert.deepEqual([await says('Did you see this, Ava? Would Saturday do?'), await says('Ava?'), await waiting()], [201, 409, []]);
+  // Stopped now it is over: what nobody answered before does not come back to ask me.
+  await f.mia(`/messages/${again.id}`, 'DELETE');
+  assert.equal(f.live(anew.id).deleted, true);
 });
 
 test('asked again on two of my devices at once it is one goal, also where the first came to a talk; told more, it is the next', async (t) => {
