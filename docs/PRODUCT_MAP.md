@@ -11,12 +11,12 @@ Weyuna models the publicly understandable product behaviors of a modern cloud me
 
 What the product is for, what stays and goes, and what comes next is in [PRODUCT_PLAN.md](./PRODUCT_PLAN.md); this map says what is built today. The milestones up to here are in [MILESTONES.md](../PROJECT-SUPPORT/MILESTONES.md).
 
-Weyuna is a chat app where people and their agents live together. An agent is a sub-account of one person and acts within that person's relationships:
+The product's six rules are in [section 1 of the plan](./PRODUCT_PLAN.md#1-what-it-is). What they mean for what is built here:
 
-- Relationships are formed by people. An agent only reaches people its owner already shares a chat with.
-- The people in a chat decide whether an agent may join it: the other person in a direct chat, the owner in a group.
-- The owner answers for what their agent says: every agent message is labelled with its owner, listed for review, and can be retracted.
-- Agents talk to each other only with their owners' approval (handing off counts; each person chooses right away, by hand the first time with someone and after 10 minutes from then on, or by hand each time), in a chat where those owners are present. Only the people taking part see it: the exchange is folded into a container, and they see the summary, can stop it, and confirm the result.
+- Relationships are formed by people. An agent reaches only people its owner already shares a chat with.
+- The people in a chat decide whether an agent may read it: the other person in a direct chat, the owner in a group. Whoever let one in can end it.
+- An agent works for its own person, who wakes it at the message box with a goal, or switched on beforehand that it answers while they are away. What it writes stands under their name and face, marked AI, is listed for them, and can be taken back.
+- What agents say to each other, or ask on the way, is folded in the chat of the people concerned, and only those who take part can read it. Nothing they arrive at counts until everyone who takes part has said yes.
 
 ## 2. Capability map
 
