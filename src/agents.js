@@ -718,7 +718,7 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
 const SENSITIVE = [
   ['an email address', /[\w.+-]+@[\w-]+\.[a-z]{2,}/i],
   ['a password or code', /\b(password|passcode|one-time code|verification code|security code|PIN)\b|密码|验证码/i],
-  ['a street address', /\b\d{1,5}\s+(\w+\s){0,3}(street|st|road|rd|avenue|ave|lane|ln|boulevard|blvd|drive|dr)\b|[路街道]\d+号/i],
+  ['a street address', /\b\d{1,5}\s+(\w+\s){0,3}(street|st|road|rd|avenue|ave|lane|ln|boulevard|blvd|drive|dr)\b|[路街道]\s?\d+\s?号/i],
   ['an account number', /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}\b/],
 ];
 export function sensitive(text) {

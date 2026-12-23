@@ -30,7 +30,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test('personal details in what an agent would post are recognised; times, dates and money are not', () => {
   for (const text of ['Call me on +47 912 34 567', 'mia@example.com', 'The code is 4411, verification code', 'She lives at 12 Baker Street',
-    'Card 4111 1111 1111 1111', 'IBAN NO93 8601 1117 947', '她的地址是长安路18号', '密码是 1234']) assert.ok(sensitive(text), text);
+    'Card 4111 1111 1111 1111', 'IBAN NO93 8601 1117 947', '她的地址是长安路18号', '她住在长安路 18 号', '密码是 1234']) assert.ok(sensitive(text), text);
   for (const text of ['Train at 08:42, arrives 14:30', 'See you on 2026-12-12', '€480 for the weekend, €120 each', 'Room 12 on floor 3']) {
     assert.equal(sensitive(text), null, text);
   }
