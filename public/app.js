@@ -2231,9 +2231,8 @@ function playTone() {
   }
 }
 
-function openPopover(anchor, markup, width = 200) {
+function openPopover(anchor, markup) {
   elements.menu.innerHTML = markup;
-  elements.menu.style.width = `${width}px`;
   if (phoneLayout() && elements.menu.hidden) openLayer('menu');
   elements.menu.hidden = false;
   const bounds = anchor.getBoundingClientRect();
@@ -2273,7 +2272,7 @@ function openReactionPicker(anchor, messageId) {
             `<button data-menu-action="react" data-message-id="${escapeHtml(messageId)}" data-emoji="${emoji}" aria-label="${t('React {emoji}', { emoji })}">${emoji}</button>`,
         )
         .join('')}
-    </div>`, 232);
+    </div>`);
 }
 
 function openConversationMenu(anchor) {
