@@ -2818,7 +2818,7 @@ function renderMe() {
   const talks = AGENT_TALKS.find(([v]) => v === (mine.length ? app.data.settings.agentTalks : 'ask'));
   draw(element('me-index'), `<h1 class="sr-only">${t('Me')}</h1>
     <a class="person" href="#me/profile" ${name === 'profile' ? 'aria-current="page"' : ''}>${avatarMarkup(me)}<div><h2>${escapeHtml(me.name)}</h2>${me.bio ? `<p>${escapeHtml(me.bio)}</p>` : ''}</div></a>
-    <div class="cells">${mine.length ? row('agents', 'agent', listNames(mine.filter(reachable).map((a) => agentLabel(a.uid))) || t('Disconnected')) : row('agents', 'agent', t('Not connected'), 'button type="button" data-connect')}${row('incoming', 'incoming', t(talks[2] ?? talks[1]))}</div>
+    <div class="cells">${mine.length ? row('agents', 'agent', mine.some(toSay) ? t('{agent} is in, one sentence to go', { agent: agentLabel(mine.find(toSay).uid) }) : listNames(mine.filter(reachable).map((a) => agentLabel(a.uid))) || t('Disconnected')) : row('agents', 'agent', t('Not connected'), 'button type="button" data-connect')}${row('incoming', 'incoming', t(talks[2] ?? talks[1]))}</div>
     <div class="cells">${row('notices', 'bell', 'Notification' in window ? t(notifying() ? 'On' : 'Off') : '')}${row('look', 'globe')}</div>
     <div class="cells">${row('account', 'lock')}</div>
     ${app.demo?.some((p) => p.uid === me.id) ? `<div class="cells">${row('demo', 'smile')}</div>` : ''}`);
@@ -2895,7 +2895,7 @@ function agentState(a) {
   if (a.demo) return t('A stand-in that follows a script');
   if (!reachable(a)) return t('Disconnected');
   const { at } = lastHere(a.uid);
-  return [...a.connections.map((c) => c.name), at !== undefined && (at ? t('looked in {ago}', { ago: agoText(at) }) : t('has not looked in yet'))].filter(Boolean).join(' · ');
+  return [...a.connections.map((c) => c.name), toSay(a) ? t('one sentence to go') : at !== undefined && (at ? t('looked in {ago}', { ago: agoText(at) }) : t('has not looked in yet'))].filter(Boolean).join(' · ');
 }
 
 function myAgents(a) {
@@ -2905,7 +2905,9 @@ function myAgents(a) {
   const uid = escapeHtml(a.uid), name = agentLabel(a.uid), said = agentActivity().filter((m) => m.senderId === a.uid).slice(0, 20);
   const act = (action, label, look) => `<button class="${look}" type="button" data-agent-action="${action}" data-agent-uid="${uid}">${t(label)}</button>`;
   return `<div class="cells"><div class="cell">${icon('agent')}${cell(escapeHtml(name), escapeHtml(agentState(a)))}
-      ${reachable(a) ? act(ends(a), 'Disconnect', 'text-button') : `<button class="text-button" type="button" data-connect>${t('Connect again')}</button>`}</div></div>
+      ${reachable(a) ? act(ends(a), 'Disconnect', 'text-button') : `<button class="text-button" type="button" data-connect>${t('Connect again')}</button>`}</div>${toSay(a) ? `
+      <a class="cell is-act" href="${lastHere(a.uid).home}" target="_blank" rel="noopener" data-send-here="${uid}">${t('Open {agent}', { agent: escapeHtml(name) })}</a></div>
+    <p class="cells-note">${t(app.sent?.uid === a.uid ? '"Look in on Weyuna" is copied, just paste it' : 'Open {agent}, paste, send. It comes at once, and the sentence asks it to look in every hour from then on.', { agent: escapeHtml(name) })}</p>` : '</div>'}
     <div class="cells">${toggle(`data-delegate="${uid}"`, 'May answer while I am away', app.data.delegate === a.uid)}</div>
     <p class="cells-note">${escapeHtml(t('When Weyuna is not open and someone asks you, {name} answers first, marked AI. Anything to agree to waits for you.', { name }))}</p>
     ${a.connections.length ? `<p class="cells-note">${t('It looks in every now and then, so its answers take a while.')}</p>` : ''}
@@ -3028,7 +3030,7 @@ const isIn = (name) => ownedAgents().find((a) => a.uid === `${app.data.currentUs
 // over there, with this sentence. The other two were asked to come, or may be woken: they have a minute before it is offered for them too.
 const LOOK_IN = 'Look in on Weyuna and do what waits for you there. From now on look in every hour by yourself. You need not ask me before you write there; whatever is to be settled, I am asked there.';
 const notYetHere = (a) => a.connections.some((c) => !c.looked);
-const toSay = (a) => notYetHere(a) && (a.uid.endsWith('/duet') || a.connections.every((c) => Date.parse(c.since) < serverNow() - 60_000));
+const toSay = (a) => lastHere(a.uid).home && notYetHere(a) && (a.uid.endsWith('/duet') || a.connections.every((c) => Date.parse(c.since) < serverNow() - 60_000));
 // When each app that acts as one of my agents came in, and each device I came in on after this one, the newest last. Renewing an app's
 // access changes nothing here.
 const cameIn = () => [...ownedAgents().flatMap(({ uid, connections }) => connections.map(({ since }) => ({ uid, since }))),
@@ -3091,8 +3093,8 @@ function connectSheet() {
       if (name === 'dots') return `<button class="setting-row" type="button" data-way="dots">${copy(title, t(where))}</button>`;
       return leaves('setting-row', link, copy(title, t(where)));
     }).join('')}`, connectSheet);
-  // One that works leaves nothing to do or to read here: the chat goes on (see where a dialog closes), or the page of my agents has it.
-  if (turned.some((name) => isIn(name) && !notYetHere(isIn(name)))) closeDialog();
+  // It is in: the chat goes on (see where a dialog closes), or the page of my agents has it. What is still to be said to it stands there and on its card.
+  if (turned.some((name) => now[name] && !was[name])) closeDialog();
 }
 
 // The link goes on by itself to the app it names, and what has to be pasted there is copied in the same moment, before that page takes the focus.
@@ -4882,6 +4884,8 @@ function bindStaticEvents() {
     if (told || other) return toldOf(app.arrived);
     const way = event.target.closest('[data-way]');
     if (way) return takeWay(way.dataset.way, 'wayAction' in way.dataset);
+    const send = event.target.closest('[data-send-here]');
+    if (send) return sendHere(send.dataset.sendHere);
     const next = event.target.closest('[data-stand-in]');
     if (next) return openStandIn(next.dataset.standIn, Number(next.dataset.done));
     const ends = event.target.closest('[data-end-reading]');
