@@ -25,6 +25,7 @@ const LEFT_TALK = 'You declined, left or did not join the talk about this reques
 // A hand-off that would put an agent across from someone who keeps it away (see keptAway in src/agents.js): to that agent's
 // owner, and to the person who keeps it away.
 const ASKED_FOR_YOU = 'They asked for you in person, or blocked your agent, so it cannot take this. Answer it yourself.';
+export const JUST_IN = 'Whoever came in by a link can sign others out and save a sign-in file after a day.';
 const KEPT_AWAY = 'You asked for the owner of this agent in person, or blocked it, so it takes no talk with yours. Undo that on its profile first.';
 
 function clone(value) {
@@ -528,7 +529,7 @@ export class Store {
         ...(a.ownerUid === uid ? { mayShare: a.mayShare || '', connections: connectionsOf(s, a.uid), onDuty: this.homes.get(a.uid)?.about } : {}),
       })),
       delegate: s.delegates[uid] || null,
-      devices: s.devices.filter((d) => d.uid === uid).map(({ id, name, at, seen = at }) => ({ id, name, at, seen })),
+      devices: s.devices.filter((d) => d.uid === uid).map(({ id, name, at, seen = at, link, file }) => ({ id, name, at, seen, ...(link && { link }), ...(file && { file }) })),
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
       messages: messages.map((m) => this.humanMessage(m, uid, answers.get(m.id))),
       calls: s.calls.filter((v) => chats.has(v.conversationId)), settings: this.preferences(uid) };
@@ -1887,19 +1888,33 @@ export class Store {
   keyOwner(key) {
     return typeof key === 'string' && key ? this.state.users.find((u) => u.keyHash && u.keyHash === digest(key))?.id ?? null : null;
   }
-  async newKey(uid = this.viewer) {
+  // It ends together with the device that has it (dropDevice): the one it was saved on, or that came in with it.
+  async newKey(uid = this.viewer, device) {
+    if (this.elders(device).length) throw new HttpError(403, JUST_IN);
     const key = secret();
-    this.state.users.find((u) => u.id === uid).keyHash = digest(key);
-    await this.persist();
+    await this.commit('device.changed', (s) => {
+      s.users.find((u) => u.id === uid).keyHash = digest(key);
+      for (const d of s.devices) if (d.uid === uid) d.file = d.id === device;
+      return { by: uid };
+    });
     return { key };
   }
 
   // The browsers people are in on (server.js), each by the digest of a secret of its own, so one can be signed out without the others.
   // shortcut: one whose data was deleted stays until it is signed out by hand; let those go that have not been here for 400 days if the list grows.
-  deviceOf(key) { return key ? this.state.devices.find((d) => d.hash === digest(key)) : undefined; }
+  deviceOf(key) {
+    const hash = key && digest(key);
+    return hash ? this.state.devices.find((d) => d.hash === hash) : undefined;
+  }
+  // A program can come in again and again. Of a hundred the last to come goes, by a link before any other: nobody is pushed out by who
+  // came after them.
+  lastOfMany(uid) {
+    const mine = this.state.devices.filter((d) => d.uid === uid);
+    return mine.length > 99 ? mine.findLast((d) => d.link) ?? mine.at(-1) : null;
+  }
   // `name` is what the browser says it is, for that person alone to read.
-  async addDevice(uid, key, name) {
-    const device = { id: randomUUID(), uid, hash: digest(key), name: typeof name === 'string' ? inLine(name).slice(0, 40) : '', at: new Date().toISOString() };
+  async addDevice(uid, key, name, how) {
+    const device = { id: randomUUID(), uid, hash: digest(key), name: typeof name === 'string' ? inLine(name).slice(0, 40) : '', at: new Date().toISOString(), ...how };
     await this.commit('device.changed', (s) => { s.devices.push(device); return { by: uid }; });
     return device;
   }
@@ -1908,9 +1923,20 @@ export class Store {
     const device = this.state.devices.find((d) => d.id === id);
     if (device) device.seen = new Date().toISOString();
   }
-  async dropDevice(id) {
+  // Whoever opened a link that was not meant for them must not put its owner out for good before they read that somebody came in. So for
+  // a day what came in by a link cannot sign out these: all that did not come in by one after it. While there are any it saves no
+  // sign-in file either, which would end the one they have.
+  elders(id) {
+    const { devices } = this.state, mine = devices.find((d) => d.id === id);
+    return mine?.link && Date.parse(mine.at) > Date.now() - DAY ? devices.filter((d) => d.uid === mine.uid && d !== mine && !(d.link && d.at > mine.at)) : [];
+  }
+  async dropDevice(id, withFile) {
     const device = this.state.devices.find((d) => d.id === id);
-    if (device) await this.commit('device.changed', (s) => { s.devices = s.devices.filter((d) => d !== device); return { by: device.uid }; });
+    if (device) await this.commit('device.changed', (s) => {
+      s.devices = s.devices.filter((d) => d !== device);
+      if (withFile && device.file) s.users.find((u) => u.id === device.uid).keyHash = null;
+      return { by: device.uid };
+    });
   }
 
   async updateProfile(input) {
