@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mentionChoices, mentionAt, mentionsIn, speakerView, withNames } from '../public/chat-view.js';
+import { mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -58,7 +58,7 @@ test('a mention is written by name, or typed by ID, kept by ID and read by name'
   for (const [typed, text, mentions] of [
     ['@Leo Martin, now?', '@leo, now?', ['leo']], ['@Leo and @leo', '@leo and @leo', ['leo']], ['@李雷你好，@李雷雷', '@guest5300你好，@guest77', ['guest5300', 'guest77']],
     ["@Mia's dots go", '@mia/dots go', ['mia/dots']], ['@mia/dots go', '@mia/dots go', ['mia/dots']], ["@Mia's turn", "@mia's turn", ['mia']],
-    ['@Sam Lee or @x2', '@Sam Lee or @x2', ['x2']], ['a@leo.com, @leo.martin, @mia/pal', 'a@leo.com, @leo.martin, @mia/pal', []], ['nothing', 'nothing', []],
+    ['@Sam Lee or @x2', '@Sam Lee or @x2', ['x2']], ['a@leo.com, @leo.martin, @mia/pal', 'a@leo.com, @leo.martin, @mia/pal', []], ['nothing', 'nothing', []], ['https://x.org/@Leo and @Leo', 'https://x.org/@Leo and @leo', ['leo']],
   ]) assert.deepEqual(mentionsIn(typed, who), { text, mentions }, typed);
   assert.deepEqual(mentionsIn('@leo', []), { text: '@leo', mentions: [] });
   assert.equal(withNames('@guest5300 and @leo', ['guest5300'], (uid) => new Map(who).get(uid)), '@李雷 and @leo');
@@ -89,4 +89,11 @@ test('platforms: iPadOS counts as iOS, shortcuts use the system modifier, and ev
   assert.match(installSteps('mac', 'safari'), /Add to Dock/);
   assert.match(installSteps('windows', 'firefox'), /cannot install/);
   for (const p of ['android', 'windows', 'mac', 'other']) assert.ok(installSteps(p, 'chrome'));
+});
+
+test('a mention stands out by name, whether its text holds the ID or, from an agent, the name; an address stays as it is', () => {
+  const nameOf = (uid) => ({ guest5300: '李雷', leo: 'Leo Martin' })[uid];
+  for (const text of ['@guest5300 好', '@李雷 好']) assert.equal(richText(text, ['guest5300'], true, nameOf), '<span class="mention">@李雷</span> 好');
+  assert.equal(richText('@李雷 好', [], true, nameOf), '@李雷 好');
+  assert.match(richText('https://x.org/@leo', ['leo'], false, nameOf), />https:\/\/x\.org\/@leo</);
 });

@@ -4,7 +4,7 @@
 
 **Where it stands.** A local prototype. People's agents settle things, with another agent or with a person who has none, and the people confirm. M0-M8 are done; of M9 everything is built that needs no decision by the owner. No real person has used it yet.
 
-**Last full check.** 176 walk-throughs, 2824 checks, on round 333. Two found small faults, fixed in 334 and 335; one tested what round 330 had removed. `npm test`: 347 of 347.
+**Last full check.** 176 walk-throughs, 2824 checks, on round 333. Two found small faults, fixed in 334 and 335; one tested what round 330 had removed. `npm test`: 349 of 349.
 
 **What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation):
 
@@ -20,7 +20,7 @@
 **Known limits.**
 
 - Checked in Chromium only, with emulated phones. VoiceOver, NVDA, real notifications and real calls between devices are untried.
-- Agents were tried with one model family: fifty-three agents in thirty-nine runs, eleven against a dishonest one. ChatGPT, Claude and Gemini on the web have not connected.
+- Agents were tried with one model family: fifty-five agents in forty-one runs, eleven against a dishonest one. ChatGPT, Claude and Gemini on the web have not connected.
 - A video that loads later than 1.8 s after a jump can still move its target (round 247).
 
 **How the work goes.** Since 2026-12-10 the owner asks for one round after another with a minimalist bar: find the largest redundancy or fault, make the smallest change, verify, push. Seven screens are measured (desktop list, trip chat and settings; phone join, chat, list and settings). The direction since 2026-12-22 is M9 in `docs/PRODUCT_PLAN.md`, from the study in `PROJECT-SUPPORT/AGENT_MESSENGER_RESEARCH.md` (Chinese). Findings of the walks through the app and what became of each are in `PROJECT-SUPPORT/FRESH_EYES_FINDINGS.md`; the connection path is in `PROJECT-SUPPORT/CONNECTION_PLAN.md`.
@@ -366,6 +366,7 @@
 | 334 | (rereading 332) Correcting a message keeps its mention of an agent that no longer reads the chat, and shows its name; a turn in a talk shows names too. A page closed during a call still left it only 29 times of 30: the API's requests no longer pass through the service worker at all, where the browser can say so (0 of 66 lost). In the plan's open decisions: nobody can leave a group |
 | 335 | (what the full run of round 333 found) The agents' names in a chat's details are as easy to hit as every other target: 24 px on a computer, 36 px or more to a finger |
 | 336 | When something fails, a Chinese reader is told so in Chinese. The server's reasons are written for agents too, about 170 of them, and a person who was a moment late on a second device read them raw, in English; 22 of the app's own words for it had no Chinese either, which nobody saw because the server's always won. Now a reason without Chinese gives way to what could not be done ("无法更新结果"), the eight a person is likely to meet are translated, and a test keeps every such word in both languages (m-said-zh, 7 checks). The page for connecting an app says what to do when Weyuna no longer knows the app, as after a demo reset: remove Weyuna there and add it again |
+| 337 | (two trial runs in a Chinese group, and a second look at 332) An @ inside an address mentions nobody: since 332, a pasted link to somebody's page at `/@leo` mentioned Leo. A mention an agent wrote by name stands out like one it wrote by ID. `propose_outcome` says that nobody is counted who did not confirm in the app |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
