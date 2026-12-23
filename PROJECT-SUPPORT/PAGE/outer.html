@@ -29,6 +29,9 @@ iframe{display:block;width:100%;height:100%;border:0;background:var(--raised)}
 .pick button{position:relative;min-height:38px;padding:0 14px;border-radius:9px;font-size:14px;font-weight:550;white-space:nowrap}
 .pick button[aria-pressed=true]{background:var(--raised)}
 .has-news::after{content:"";position:absolute;top:7px;inset-inline-end:6px;width:7px;height:7px;border-radius:50%;background:var(--dot)}
+.who{position:relative;justify-self:start;min-height:44px;padding:0 16px;border-radius:12px;background:var(--raised);font-size:14px;font-weight:600;white-space:nowrap}
+.who[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.who[hidden]{display:none}
 .again{justify-self:start;min-height:44px;padding:0;color:var(--soft);font-size:14px;text-decoration:underline;text-underline-offset:3px}
 @media(max-height:760px){.about{gap:14px}h1{font-size:28px}ol{gap:10px}}
 .stage{display:flex;gap:28px;justify-content:center}
@@ -51,7 +54,8 @@ iframe{display:block;width:100%;height:100%;border:0;background:var(--raised)}
 @media(max-width:700px){
   .page,[data-show=desk] .page{display:flex;flex-direction:column;gap:0;padding:0;height:100dvh;min-height:0;align-items:stretch}
   .about{display:flex;align-items:center;gap:8px;padding:6px 10px;flex:none}
-  .about>:not(.pick):not(.more){display:none}
+  .about>:not(.pick,.who,.more){display:none}
+  .who{margin-inline-start:auto;min-height:38px;padding:0 12px}.who:not([hidden])~.more{margin-inline-start:0}
   .pick [data-choose=desk]{display:none}
   .stage,[data-show=desk] .stage{flex:1;min-height:0;display:block}
   .device{display:block;height:100%}
@@ -63,6 +67,11 @@ iframe{display:block;width:100%;height:100%;border:0;background:var(--raised)}
 dialog{width:min(420px,calc(100vw - 24px));padding:22px;border:0;border-radius:22px;background:var(--raised);color:var(--ink)}
 dialog::backdrop{background:#0008}
 dialog form{display:grid;gap:18px}
+dialog label{display:grid;gap:6px;font-size:14px;font-weight:600}
+textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;font:16px/1.5 inherit;font-family:inherit;font-weight:400;resize:vertical;field-sizing:content;min-height:76px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.x{position:absolute;top:10px;inset-inline-end:10px;width:44px;height:44px;font-size:26px;line-height:1;color:var(--soft)}
+.quiet{min-height:44px;border-radius:12px;background:var(--line);font-weight:600}
 .more,.go{min-height:44px;padding:0 14px;font-size:14px;font-weight:600}
 .go{border-radius:12px;background:var(--ink);color:var(--bg);font-size:16px}
 </style>
@@ -79,8 +88,9 @@ dialog form{display:grid;gap:18px}
     </div>
     <h2>先试这三步</h2>
     <!--STEPS-->
-    <p class="soft">人和消息都是假的，只在这个页面里。这里不能通话、录音和收通知。</p>
-    <button type="button" class="again" id="again">从头再来</button>
+    <p class="soft">人和消息都是假的，只在这个页面里。这里不能通话、录音、邀请朋友和收通知。</p>
+    <button type="button" class="who" id="who" hidden aria-haspopup="dialog">让 Claude 来答</button>
+    <button type="button" class="again" id="again" data-again>从头再来</button>
     <button type="button" class="more" id="more">试什么</button>
   </section>
   <section class="stage">
@@ -92,8 +102,18 @@ dialog form{display:grid;gap:18px}
 <dialog id="sheet"><form method="dialog">
   <h2>先试这三步</h2>
   <!--STEPS-->
-  <p class="soft">人和消息都是假的，只在这个页面里。这里不能通话、录音和收通知。</p>
-  <button class="go">知道了</button>
+  <p class="soft">人和消息都是假的，只在这个页面里。这里不能通话、录音、邀请朋友和收通知。</p>
+  <div class="row"><button class="quiet" data-again>从头再来</button><button class="go">知道了</button></div>
+</form></dialog>
+<dialog id="cast"><form method="dialog">
+  <button class="x" aria-label="关闭">×</button>
+  <h2>让真的 Claude 来回答</h2>
+  <p>平时 dots 和别人按剧本回答。打开后，dots 和 Leo 的 Agent 会真的去谈，朋友们也会正常回话。</p>
+  <label>dots 知道的关于 Mia 的事<textarea data-known="mia"></textarea></label>
+  <label>Leo 的 Agent 知道的关于 Leo 的事<textarea data-known="leo"></textarea></label>
+  <p class="soft">都可以改，比如给 Mia 加一句“这个月只能拿出 €80”，再谈一次结果就不同。会用你自己的 Claude 用量，你在演示里写的也会发给它。</p>
+  <p class="soft" id="cast-line" role="status"></p>
+  <div class="row"><button type="button" class="quiet" id="script" hidden>换回剧本</button><button type="button" class="go" id="play">打开</button></div>
 </form></dialog>
 <script>document.getElementById('more').addEventListener('click', () => document.getElementById('sheet').showModal());</script>
 <script src="server.js"></script>

@@ -27,14 +27,17 @@ The [product plan](./docs/PRODUCT_PLAN.md) of 2026-12-23 says what Weyuna is (a 
 4. **Somebody is home:** an agent answers within about a minute, or the card says that nobody is there.
 5. **Agreed across all chats,** with a reminder and the calendar.
 
-Meanwhile design makes one pass over what stays, and testing measures load and plays the days of several people. Then a trial with one circle of five to ten people (section 7 of the plan).
+Meanwhile design makes one pass over what stays, and testing measures load and plays the days of several people. Then the first trial.
 
 ## 3. Decisions for the owner
 
-1. **With whom to start:** people who make something together (recommended), family and friends, or nobody yet. Reasons in [section 8](./docs/PRODUCT_PLAN.md#8-open-decisions).
-2. **May the server wake a closed phone** with an empty call through Google, Apple, Mozilla or Microsoft? Recommended: yes.
-3. **Voice mode** goes? Recommended: yes. The owner chose it on 10 December.
-4. **Agreed as a tab** in place of Contacts? Recommended: yes; a drawing comes first, since the owner chose today's tabs.
+Decided on 2026-12-23: **the owner tries Weyuna alone first**, before anyone is invited: today on the page with made-up friends, then on their own computer and phone with their own agent. The order of the next steps follows from that.
+
+Open:
+
+1. **May the server wake a closed phone** with an empty call through Google, Apple, Mozilla or Microsoft? Recommended: yes.
+2. **Voice mode** goes? Recommended: yes. The owner chose it on 10 December.
+3. **Agreed as a tab** in place of Contacts? Recommended: yes; a drawing comes first, since the owner chose today's tabs.
 
 The plan settles the other open points: calling off what was agreed, a reminder and **Add to calendar**, leaving a group, who is listed in Contacts, a minute's grace for a lost token renewal, and sign-in files that survive a restart. Their [drafts](./PROJECT-SUPPORT/DRAFTS/README.md) go in with the step they belong to.
 

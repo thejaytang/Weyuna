@@ -1,5 +1,6 @@
 import { createApp } from 'weyuna/server.js';
 import { Store } from 'weyuna/src/store.js';
+import { KNOWN, enter } from './cast.js';
 import { ask } from './shims/node.js';
 
 // One server for the page, and people's devices around it: each has its own sign-in, its own storage and its own frame.
@@ -10,7 +11,7 @@ const devices = [
   { id: 'ava', as: 'ava', title: 'Ava 的手机' },
   { id: 'desk', as: 'mia', title: 'Mia 的电脑' },
 ];
-let server;
+let server, store, sample, leave;
 
 const slot = (device) => document.getElementById(`at-${device.id}`);
 const tell = (device, message) => device.frame?.contentWindow?.postMessage(message, '*');
@@ -107,18 +108,65 @@ function fit() {
 }
 
 async function start() {
+  await leave?.();
   for (const device of devices) hangUp(Object.assign(device, { streams: device.streams ?? new Map() }));
-  server = await createApp({ demo: true, store: new Store({}) });
+  store = new Store({});
+  server = await createApp({ demo: true, store });
   for (const device of devices) {
     Object.assign(device, { cookie: '', local: { 'weyuna.demoGuideSeen': '1' }, session: {} });
     await load(device, `/api/demo-login?as=${device.as}&lang=zh-CN`);
   }
+  if (leave) await play();
 }
+function again() {
+  cast.close();
+  choose('mia');
+  return start();
+}
+
+// Who answers for the others: the demo's script, or the viewer's own Claude where the page may ask it.
+const cast = document.getElementById('cast'), who = document.getElementById('who'), line = document.getElementById('cast-line'), turnOn = document.getElementById('play'), toScript = document.getElementById('script');
+const known = (uid) => cast.querySelector(`[data-known="${uid}"]`)?.value ?? KNOWN[uid] ?? '';
+const WHY = { not_granted: '你没有允许这个页面用 Claude，所以还是按剧本回答。', rate_limited: 'Claude 用得太频繁，或者你的用量到了。过一会儿再试。', session_expired: 'Claude 需要你重新登录。', enough: '它们来回太多次，先停了。' };
+let thinking = 0;
+function playing(error) {
+  who.textContent = thinking ? 'Claude 在想…' : leave ? 'Claude 在答' : '让 Claude 来答';
+  who.setAttribute('aria-pressed', !!leave);
+  turnOn.textContent = leave ? '从头再来' : '打开';
+  toScript.hidden = !leave;
+  line.textContent = error ? WHY[error] ?? '没连上 Claude，过一会儿再试。' : '';
+  who.classList.toggle('has-news', !!error && !cast.open);
+}
+async function play() {
+  leave = await enter(store, sample, { known, tell(v) { thinking = v.thinking ?? thinking; playing(v.error); } });
+  playing();
+}
+async function turn() {
+  if (leave) return again();
+  turnOn.disabled = true;
+  try {
+    line.textContent = '正在连 Claude…';
+    await sample('Reply with the one word: ready', { modelTier: 'quick', cache: false }); // the viewer is asked here, not in the middle of a talk
+    await play();
+    cast.close();
+  } catch (error) { playing(error.code ?? 'other'); } finally { turnOn.disabled = false; }
+}
+for (const box of cast.querySelectorAll('[data-known]')) box.value = KNOWN[box.dataset.known];
+who.addEventListener('click', () => { who.classList.remove('has-news'); cast.showModal(); turnOn.focus(); });
+turnOn.addEventListener('click', turn);
+toScript.addEventListener('click', async () => {
+  const stop = leave;
+  leave = null;
+  cast.close();
+  await stop();
+  playing();
+});
+window.claude?.use('sample').then((got) => { sample = got; who.hidden = !got; });
 
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (button?.dataset.choose) choose(button.dataset.choose);
-  if (button?.id === 'again') { start(); choose('mia'); document.getElementById('steps')?.removeAttribute('open'); }
+  if (button?.matches('[data-again]')) again();
 });
 const recolor = () => { for (const device of devices) tell(device, { type: 'theme', dark: isDark() }); };
 scheme.addEventListener('change', recolor);
