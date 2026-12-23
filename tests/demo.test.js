@@ -1,6 +1,7 @@
 // The demo's own world: what it looks like to Mia, whom it opens as, and what its script does. The scenes are in PROJECT-SUPPORT/BOARD/SCENES.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { speakChinese } from '../src/demo.js';
 import { Store } from '../src/store.js';
 import { agentsWhoRead } from '../public/chat-view.js';
@@ -34,6 +35,9 @@ test('Mia finds six chats among friends, with what waits for her, who has read w
   assert.deepEqual(['s4', 'a2', 'n4', 'b8'].map(readers), [[['leo', 'sora', 'ava'], ['mia/dots', 'leo/muse', 'sora/duet']], [['ava'], ['mia/dots']], [[], []], [['noah', 'leo', 'sora', 'ava'], []]]);
   // The three agents that can be connected, each its person's one.
   assert.deepEqual(mia.agents.map((a) => a.uid), ['mia/dots', 'leo/muse', 'sora/duet']);
+  // Each step of the guide leads whoever it is for into a chat of theirs.
+  const steps = [...(await readFile(new URL('../public/app.js', import.meta.url), 'utf8')).matchAll(/\{ as: '(\w+)', chat: '([\w-]+)', title: /g)];
+  assert.ok(steps.length >= 3 && steps.every(([, uid, chat]) => of(uid).conversations.some((c) => c.id === chat)));
   // What happened in the night was at night, and long enough ago.
   const night = mia.messages.filter((m) => ['l4', 'l5', 'l6'].includes(m.id)).map((m) => new Date(m.createdAt));
   assert.deepEqual(night.map((d) => [d.getHours(), d.getMinutes()]), [[23, 41], [23, 41], [23, 43]]);
