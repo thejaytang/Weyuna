@@ -83,6 +83,12 @@ test('an agent answers a message once: an edit, or one its owner was back for, a
   // A forwarded message is news like any other, and may ask the same.
   await as('ava', () => store.forwardMessage(id, 'chat-mia'));
   assert.deepEqual((await dots.next()).events.map((e) => [e.type, e.delivery]), [['message.created', 'delegation_candidate']]);
+  // What its owner wrote since answers for them, unless they deleted it.
+  for (const deleted of [false, true]) {
+    const asked = await as('ava', () => store.sendMessage('chat-mia', { text: 'Still on?' })), mine = await as('mia', () => store.sendMessage('chat-mia', { text: 'Wrong chat, sorry' }));
+    if (deleted) await as('mia', () => store.deleteMessage(mine.id));
+    assert.equal((await dots.next()).events.find((e) => e.message?.id === asked.id).delivery, deleted ? 'delegation_candidate' : 'context');
+  }
 });
 
 test('an agent that can read a chat no more gets nothing said there before, and nothing of a deleted message is kept for any', async () => {

@@ -518,10 +518,41 @@ test('what someone waited for, or was asked, leads to what became of it until th
   await read('noah');
   await as('ava', () => store.respondOutcome(id, o.id, { action: 'cancel' }));
   assert.deepEqual(news(), { mia: o.id });
+  // It ran out before Leo had read of it; Mia gets her note instead.
+  await read(...people);
+  for (const n of c.negotiations) n.at = new Date(0).toISOString(); // three an hour, and those were an hour ago
+  await start(await ask()); await read('mia');
+  await store.expireNegotiations(Date.now() + 26 * 3_600_000);
+  assert.deepEqual(news(), { leo: last().id });
   // Who has read nothing is there with 0; who shares no receipts is not there at all.
   const reads = (uid) => store.humanConversation(c, uid).reads;
   delete c.reads.leo;
   assert.equal(reads('ava').leo, 0);
   await as('leo', () => store.updateSettings({ readReceipts: false }));
   assert.deepEqual(['leo' in reads('ava'), 'leo' in reads('leo'), 'ava' in reads('leo')], [false, true, false]);
+});
+
+test('an agent that asks to come in counts once until they have read the chat, and no more once the request is gone', async (t) => {
+  const { store, as, s } = await world(t), prefs = (c, uid) => store.chatPrefs(c, uid);
+  await as('leo', () => manageAgent(store, 'leo', { action: 'create', name: 'helper' }));
+  for (const approver of ['mia', 'ava']) { // Ava's marks are kept on the chat itself
+    const { id } = await as(approver, () => store.createConversation({ type: 'group', title: 'Pots', memberIds: ['leo', 'noah'] })), c = s.conversations.find((v) => v.id === id);
+    const ask = (on) => as('leo', () => store.setAccess(id, { openAgents: on ? ['leo/helper'] : [] })), count = () => prefs(c, approver).unread;
+    await as(approver, () => store.updateConversation(id, { read: true }));
+    await ask(true); await ask(false); await ask(true);
+    assert.equal(count(), 1);
+    assert.equal('asked' in store.humanConversation(c, 'noah') || 'asked' in store.humanConversation(c, approver), false);
+    // Forwarding into the chat reads it, as writing in it does: what comes next is not taken for the request.
+    await as(approver, () => store.forwardMessage('m-mia-1', id)).catch(() => as(approver, () => store.forwardMessage('m-studio-1', id)));
+    assert.equal(count(), 0);
+    await as('noah', () => store.sendMessage(id, { text: 'Dinner at 7' }));
+    await ask(false);
+    assert.equal(count(), 1);
+    await ask(true);
+  }
+  // Revoked while it waits: its requests go, with their numbers.
+  const waiting = () => s.conversations.flatMap((c) => c.agentRequests || []).filter((r) => r.uid === 'leo/helper').length;
+  assert.equal(waiting(), 2);
+  await as('leo', () => manageAgent(store, 'leo', { action: 'revoke', uid: 'leo/helper' }));
+  assert.deepEqual([waiting(), ...s.conversations.filter((c) => c.title === 'Pots').map((c) => prefs(c, c.ownerUid).unread)], [0, 1, 1]);
 });

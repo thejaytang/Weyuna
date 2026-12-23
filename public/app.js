@@ -187,12 +187,13 @@ const wordsOf = (message) => withNames(message.text, message.negotiationId ? inT
 const inTalk = ({ conversationId, negotiationId }) => (conversationById(conversationId)?.negotiations.find((n) => n.id === negotiationId)?.parties ?? []).flatMap((uid) => [uid, ownerOf(uid)]);
 // Everyone I can mention here, for what I write. An edit keeps the mentions the message had, also of someone who has left, and adds none:
 // the others here still count for whether a name is one person's.
-// A name I picked goes on counting if its owner takes another while I write.
+// A name I picked goes on counting if its owner takes another while I write, unless someone else here goes by it now.
 const namesPicked = new Map();
 const mentionable = (c, edited) => [...new Set([...(edited?.mentions || []), ...(c.type === 'channel' ? [] : [...c.memberIds.filter((uid) => uid !== app.data.currentUserId), ...(c.openAgents || [])])])]
   .flatMap((uid) => {
     namesPicked.set(uid, (namesPicked.get(uid) ?? new Set()).add(mentionName(uid)));
-    return [...namesPicked.get(uid)].map((name) => [!edited || edited.mentions?.includes(uid) ? uid : null, name]);
+    const first = (name) => name.split(' ')[0], taken = (name) => c.memberIds.some((v) => v !== uid && first(mentionName(v)) === first(name));
+    return [...namesPicked.get(uid)].filter((name) => name === mentionName(uid) || !taken(name)).map((name) => [!edited || edited.mentions?.includes(uid) ? uid : null, name]);
   });
 // How I write one: by name, or by ID where another goes by the same name, or by one that begins with it and could go on in what I write.
 const typedMention = (uid, who) => (mentionsIn(`@${mentionName(uid)}`, who).mentions[0] === uid && !who.some(([, name]) => name.toLowerCase().startsWith(`${mentionName(uid).toLowerCase()} `)) ? mentionName(uid) : uid);
@@ -615,11 +616,13 @@ const waitingOnMe = (conversation) => conversation.outcomes.filter((o) =>
 const waitingTitle = (count) => t(count > 1 ? '{count} waiting for you to confirm' : 'Waiting for you to confirm', { count });
 // A result I had confirmed that was settled, fell or was done while I was away, or my task whose time has come (`news`, until I
 // read the chat), as its row and notification say it.
-// So is a talk that someone else declined, stopped or left.
+// So is a talk that someone else declined, stopped or left, or that nobody settled. One that was handed off again since speaks for itself.
 const leaverOf = (n) => (n.status === 'stopped' ? n.stoppedBy : n.status === 'declined' ? n.declinedBy : isLive(n) && n.leftBy?.at(-1));
-const tidings = (conversation) => [...conversation.outcomes, ...conversation.negotiations.filter((n) => ![undefined, null, false, app.data.currentUserId].includes(leaverOf(n)))];
+const unsettled = (n) => ['expired', 'unsettled'].includes(n.status);
+const tidings = ({ outcomes, negotiations }) => [...outcomes, ...negotiations.filter((n) => (unsettled(n) || ![undefined, null, false, app.data.currentUserId].includes(leaverOf(n))) &&
+  (!n.topicId || n === negotiations.findLast((v) => v.topicId === n.topicId)))];
 const newsIn = (conversation) => tidings(conversation).find((o) => o.id === conversation.news);
-const newsState = (o) => (o.parties ? t(o.status === 'stopped' ? 'Stopped by {name}' : leaverOf(o) === o.declinedBy ? 'Declined by {name}' : '{name} left', { name: personName(leaverOf(o)) }) : outcomeState(o));
+const newsState = (o) => (unsettled(o) && o.parties ? t('Not settled') : o.parties ? t(o.status === 'stopped' ? 'Stopped by {name}' : leaverOf(o) === o.declinedBy ? 'Declined by {name}' : '{name} left', { name: personName(leaverOf(o)) }) : outcomeState(o));
 const newsAbout = (o) => (o.parties ? (messageById(o.topicId) ? previewForMessage(messageById(o.topicId)) : talkRequest(o)) : o.text);
 const reminded = (o) => o.status === 'agreed' && o.assignee === app.data.currentUserId && o.remindedAt;
 const newsLine = (o) => (reminded(o) ? t('Reminder: {text}', o) : o.status === 'agreed' ? t('Agreed: {text}', o) : o.status === 'declined' ? t('Declined by {name}: {text}', { name: personName(o.declinedBy), text: newsAbout(o) })
@@ -1567,7 +1570,7 @@ function renderNegotiation(c, n) {
     : n.status === 'open' ? [n.heldFor?.includes(me) ? t('Waiting for your approval') : n.heldFor ? t('Waiting for {name}', { name: andNames(n.heldFor.map(personName)) })
         : !toJoin && [t('Waiting for {name}', { name: agentLabel(turn) }), gone(turn) && t('not connected')].filter(Boolean).join(' · '),
       invited.length && t('{names} not joined yet', { names: andNames(invited.map(agentLabel)) }), declined, soon && t('back to you {time} if not settled', { time: formatWhen(n.deadline) })].filter(Boolean).join(' · ')
-    : ['expired', 'unsettled'].includes(n.status) ? [t('Not settled'), invited.length && !n.absent && t('{names} did not join', { names: andNames(invited.map(agentLabel)) })].filter(Boolean).join(' · ') // the request's own buttons and the starter's private note say it is back
+    : unsettled(n) ? [t('Not settled'), invited.length && !n.absent && t('{names} did not join', { names: andNames(invited.map(agentLabel)) })].filter(Boolean).join(' · ') // the request's own buttons and the starter's private note say it is back
     : n.status === 'stopped' ? (n.stoppedBy === me ? t('Stopped by you') : t('Stopped by {name}', { name: personName(n.stoppedBy) }))
     : outcome ? ''
     : pending.length ? t('Waiting for {names} to confirm', { names: andNames(pending) }) : t('Agreed');
@@ -2436,7 +2439,7 @@ function openDialog(markup, again = null) {
 function followDialog() {
   if (!elements.dialog.open || !app.dialogAgain) return;
   // What I am writing or choosing in it stays: it follows once that is saved.
-  if (document.activeElement.matches('#app-dialog select') || [...elements.dialogContent.querySelectorAll('input:not([type="checkbox"]), textarea')].some((v) => v.value !== v.defaultValue)) return;
+  if (document.activeElement.matches('#app-dialog select:not(:disabled)') || [...elements.dialogContent.querySelectorAll('input:not([type="checkbox"]), textarea')].some((v) => v.value !== v.defaultValue)) return;
   app.following = true;
   try { app.dialogAgain(); } finally { app.following = false; }
 }
@@ -3419,10 +3422,14 @@ function openMyAgents(since = app.data.settings.agentsReviewedAt || '') {
       if (a) panel.querySelector('[data-connections]').textContent = reachedLine(a, use);
     }
   }).catch(() => {});
-  if (recent[0] && recent[0].createdAt > (app.data.settings.agentsReviewedAt || '')) {
-    api('/api/settings', { method: 'PATCH', body: { agentsReviewed: true } })
-      .then((r) => { app.data.settings = r.settings; renderConversationList(); }).catch(() => {});
-  }
+  agentsSeen();
+}
+
+// What my agents did is new until My agents shows it to someone who is looking.
+function agentsSeen() {
+  if (document.hidden || !element('bind-agent-form') || !(agentActivity()[0]?.createdAt > (app.data.settings.agentsReviewedAt || ''))) return;
+  api('/api/settings', { method: 'PATCH', body: { agentsReviewed: true } })
+    .then((r) => { app.data.settings = r.settings; renderConversationList(); }).catch(() => {});
 }
 
 async function applyAgentAction(body) {
@@ -4104,7 +4111,7 @@ function bindStaticEvents() {
   });
   window.addEventListener('pagehide', () => app.call?.id && navigator.sendBeacon(`/api/calls/${encodeURIComponent(app.call.id)}/end?page=${PAGE}`)); // closed or loaded again: the others need not wait
   matchMedia('(max-width: 820px)').addEventListener('change', () => { layersFollow(); backAtChat(); }); // a phone turned on its side shows the chat beside its details
-  document.addEventListener('visibilitychange', backAtChat);
+  document.addEventListener('visibilitychange', () => { backAtChat(); agentsSeen(); });
   window.addEventListener('popstate', onPopState);
   element('contact-search').addEventListener('input', renderDirectory);
   element('contacts-page').addEventListener('click', (event) => {
@@ -4636,6 +4643,7 @@ function bindStaticEvents() {
     const shareUid = event.target.dataset?.agentShare;
     if (shareUid) return void safely(async () => {
       await api('/api/agents', { method: 'POST', body: { uid: shareUid, action: 'share', mayShare: event.target.value } });
+      event.target.defaultValue = event.target.value; // saved: the window follows again
       await refresh();
       showToast('Saved');
     });

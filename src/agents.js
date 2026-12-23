@@ -188,7 +188,10 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
         a.revoked = true;
         delete a.hash;
         delete a.tokenUsedAt;
-        for (const c of s.conversations) c.openAgents = c.openAgents?.filter((v) => v !== a.uid) || [];
+        for (const c of s.conversations) {
+          c.openAgents = c.openAgents?.filter((v) => v !== a.uid) || [];
+          store.dropRequests(c, (r) => r.uid === a.uid);
+        }
       }
       if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
       // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
@@ -238,7 +241,7 @@ function delivery(store, c, m, a) {
   // in the chat themselves: a second answer after theirs could only repeat or contradict it.
   if ((!m.mentions?.length || m.mentions.includes(a.ownerUid)) && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
       store.isAway(a.ownerUid) && (c.type === 'direct' || c.allowDelegatedReplies) && !store.state.messages.some((x) => x.conversationId === c.id &&
-        x.seq > m.seq && x.senderId === a.ownerUid && !x.privateTo && !x.negotiationId && !x.call && !x.system)) return 'delegation_candidate';
+        x.seq > m.seq && x.senderId === a.ownerUid && !x.deleted && !x.privateTo && !x.negotiationId && !x.call && !x.system)) return 'delegation_candidate';
   return 'context';
 }
 

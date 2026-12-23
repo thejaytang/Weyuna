@@ -442,8 +442,6 @@ export class Store {
     this.arriving = new Map();
     // Held messages whose owner's answer is being carried out.
     this.deciding = new Set();
-    // What each person was asked and may be asked again (see bumpOnce).
-    this.askedOnce = new Set();
     this.demoReplies = demoReplies;
     this.replyDelay = replyDelay;
     this.state = makeSeed();
@@ -550,7 +548,6 @@ export class Store {
     for (const uid of this.demoGuests) this.humanAccounts.delete(uid);
     this.demoGuests.clear();
     this.pending.clear();
-    this.askedOnce.clear();
     await this.files.clear();
     await this.persist();
     this.emit('demo.reset');
@@ -617,24 +614,31 @@ export class Store {
 
   // Inside a change: this person is asked something that can be taken back and asked again (`what`: to let an agent in, to come
   // in person). It adds to their unread once until they have read the chat; repeating it would raise the count without end and
-  // leave nothing there to read. Kept in memory, so after a restart it can count once more.
+  // leave nothing there to read.
   bumpOnce(c, uid, what, mentioned) {
-    const key = `${c.id} ${uid} ${what}`;
-    if (!this.askedOnce.has(key) || !this.chatPrefs(c, uid).unread) this.bump(c, uid, mentioned);
-    this.askedOnce.add(key);
+    const prefs = this.chatPrefs(c, uid);
+    if (prefs.asked?.includes(what) && prefs.unread) return;
+    this.bump(c, uid, mentioned);
+    prefs.asked = [...(prefs.asked || []), what];
   }
   // Taken back before they read it: nothing of it is left to find, so it counts no more.
   unbump(c, uid, what, mentioned) {
     const prefs = this.chatPrefs(c, uid);
-    if (!this.askedOnce.delete(`${c.id} ${uid} ${what}`) || !prefs.unread) return;
+    if (!prefs.asked?.includes(what) || !prefs.unread) return;
+    prefs.asked = prefs.asked.filter((v) => v !== what);
     prefs.unread--;
     if (mentioned && prefs.mentions) prefs.mentions--;
   }
+  // Inside a change: these agents do not ask to come in any more.
+  dropRequests(c, dropped) {
+    if (!c.agentRequests?.some(dropped)) return;
+    for (const r of c.agentRequests) if (r.status === 'pending' && dropped(r)) this.unbump(c, r.approver, r.uid);
+    c.agentRequests = c.agentRequests.filter((r) => !dropped(r));
+  }
   // They have read the chat, or written in it.
   markRead(c, uid, upTo = c.lastSeq || 0) {
-    Object.assign(this.chatPrefs(c, uid), { unread: 0, mentions: 0, news: undefined });
+    Object.assign(this.chatPrefs(c, uid), { unread: 0, mentions: 0, news: undefined, asked: undefined });
     (c.reads ||= {})[uid] = upTo;
-    for (const key of this.askedOnce) if (key.startsWith(`${c.id} ${uid} `)) this.askedOnce.delete(key);
   }
 
   // Inside a change: a new message, with what every message has.
@@ -772,7 +776,7 @@ export class Store {
   humanConversation(c, uid = this.viewer) {
     // The marks of one person, whom an old state calls the current user, are kept on the chat itself (chatPrefs). They come off
     // before the rest is shared: their value is replaced below, but where they stand in it would still tell when they appeared.
-    const { preferences, negotiations, outcomes, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, reads: _reads, ...shared } = c;
+    const { preferences, negotiations, outcomes, pinned: _pinned, muted: _muted, archived: _archived, unread: _unread, mentions: _mentions, news: _news, asked: _asked, reads: _reads, ...shared } = c;
     const { pinned, muted, archived, unread, mentions = 0, news } = this.chatPrefs(c, uid);
     // Who shares no receipts, or everyone when this person shares none, has no entry: 0 is someone who has read nothing.
     const reads = Object.fromEntries(c.memberIds.filter((id) => id === uid || (this.sharesReads(id) && this.sharesReads(uid))).map((id) => [id, c.reads?.[id] ?? 0]));
@@ -1150,7 +1154,7 @@ export class Store {
 
     const words = this.wordsOf(original); // names can be longer than the IDs they stand for: too long to be edited, it goes on as it is kept
     return this.commitWritten('message.forwarded', conversation, () => {
-      this.chatPrefs(conversation).unread = 0;
+      this.markRead(conversation, this.viewer, (conversation.lastSeq || 0) + 1);
       this.chatPrefs(conversation).archived = false;
       for (const uid of conversation.memberIds) if (uid !== this.viewer) this.bump(conversation, uid);
       return this.post({ conversationId, senderId: this.viewer, text: words.length > 4000 ? original.text : words, attachments,
@@ -1651,7 +1655,10 @@ export class Store {
   // concludeNegotiation): it is back with that owner, told by their agent. Whoever declined their own agent's request is out of it.
   endUnsettled(change, c, n, status, note, now = Date.now()) {
     const at = new Date(now).toISOString();
-    change('negotiation.changed', () => ({ ...Object.assign(n, { status, endedAt: at }), conversationId: c.id }));
+    change('negotiation.changed', () => {
+      this.overUnread(c, ownersOf(this.state, n.parties).filter((uid) => uid !== n.startedBy), n);
+      return { ...Object.assign(n, { status, endedAt: at }), conversationId: c.id };
+    });
     if (note.senderId) change('message.created', () => this.note(c, n.startedBy, { replyToId: n.topicId ?? null, createdAt: at, ...note }));
   }
 
@@ -2002,8 +2009,7 @@ export class Store {
       result = change('access.changed', () => {
         c.openAgents = after.filter((uid) => before.includes(uid));
         if (Object.hasOwn(input, 'openAgents')) {
-          for (const r of c.agentRequests || []) if (r.status === 'pending' && !after.includes(r.uid) && own.some((a) => a.uid === r.uid)) this.unbump(c, r.approver, r.uid);
-          c.agentRequests = (c.agentRequests || []).filter((r) => after.includes(r.uid) || !own.some((a) => a.uid === r.uid));
+          this.dropRequests(c, (r) => !after.includes(r.uid) && own.some((a) => a.uid === r.uid));
         }
         // Whoever approves a request finds the chat unread, as anyone a talk waits for does; otherwise only the open chat says it.
         // Saving the same choice while it still waits asks nobody again.
