@@ -8,9 +8,10 @@ const showError = (message) => { root.querySelector('.consent-error')?.remove();
 const speak = (language) => { setLanguage(language); document.documentElement.lang = language; document.title = `${t('Connect your agent')} · Weyuna`; };
 speak(navigator.language?.startsWith('zh') ? 'zh-CN' : 'en');
 
+let owner; // whom this page was shown to
 async function decide(body) {
-  const response = await fetch('/api/oauth/decision', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query, ...body }) });
-  if (response.status === 401) return load(); // the sign-in ended meanwhile
+  const response = await fetch('/api/oauth/decision', { method: 'POST', headers: { 'content-type': 'application/json', 'x-weyuna-person': owner }, body: JSON.stringify({ query, ...body }) });
+  if (response.status === 401 || response.headers.has('x-weyuna-person')) return load(); // the sign-in ended meanwhile, or somebody else came in here
   const data = await response.json();
   if (!response.ok) return showError(t(data.error));
   location.replace(data.redirect);
@@ -31,6 +32,7 @@ async function load() {
     return showError(t(data.error));
   }
   if (data.redirect) return location.replace(data.redirect);
+  owner = data.owner;
   speak(data.language);
   // Weyuna knows one thing about an app: where the browser returns with the access. So that leads, and the name is only what
   // the app calls itself, in an element of its own, so no name can pass for a sentence of this page. On this device any program

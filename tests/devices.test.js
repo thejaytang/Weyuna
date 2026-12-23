@@ -130,3 +130,12 @@ test('a page left at the door makes no second person of whoever came in on that 
   assert.deepEqual((await phone(`/invites/${token}/accept`, 'POST', { name: 'Kai' })).body, { conversationId: 'chat-studio' });
   assert.deepEqual([(await phone('/session')).status, await phone.me(), state.users.length, state.devices.map((d) => d.uid)], [204, 'kailee', people, ['kailee']]);
 });
+
+test('a program that keeps no cookies does not pile up sign-ins without end, and puts nobody else out', async (t) => {
+  const f = await fixture(t), all = [], hers = f.browser(), came = async () => { const b = f.browser(); await b('/login', 'POST', { key: keys.mia }); all.push(b); };
+  await hers('/login', 'POST', { key: keys.ava });
+  for (let i = 0; i < 101; i++) await came();
+  const inside = async (b) => (await b('/session')).status;
+  assert.deepEqual([await inside(all[0]), await inside(all[1]), await inside(all[100]), await inside(hers)], [401, 204, 204, 204]);
+  assert.equal(await all[0].me(), 'mia', 'a browser that keeps its cookies comes back');
+});

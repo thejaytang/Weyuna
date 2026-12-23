@@ -660,6 +660,9 @@ export async function createApp(options = {}) {
       const now = sessions.get(cookie);
       if (now?.uid === uid) return void (now.device = device ?? now.device);
       endSession(cookie);
+      // What keeps no cookies, such as a program, gets one more each time: a hundred of one person's, then the first goes.
+      const mine = [...sessions].filter(([, v]) => v.uid === uid);
+      if (mine.length > 99) endSession(mine[0][0]);
       keep(response, cookie = secret(), { uid, device, streams: new Set() });
     };
     const known = () => store.deviceOf(cookieOf(deviceCookie()));
