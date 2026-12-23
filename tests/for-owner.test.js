@@ -220,9 +220,10 @@ test('only the person confirms: no tool, no agent route and no request with an a
 
   // Every agent route there is, read from the server so that a new one fails here until it is tried, and the people's own
   // addresses under the agents' prefix, with every method.
-  const source = /async function handleAgent[^]+?\n}\n/.exec(await readFile(new URL('../server.js', import.meta.url), 'utf8'))[0];
-  assert.deepEqual([...source.matchAll(/path === '([^']+)'|= \/\^(\S+)\$\/\.exec\(path\)/g)].map((m) => m[1] ?? m[2].replaceAll('\\', '')),
-    ['/sync', '/direct', '/conversations/([^/]+)/negotiations/([^/]+)(/conclude)?', '/conversations/([^/]+)/outcomes', '/conversations/([^/]+)/(messages|participants)']);
+  const source = /const AGENT_ROUTES = [^]+?\n\]\);\n/.exec(await readFile(new URL('../server.js', import.meta.url), 'utf8'))[0];
+  assert.deepEqual([...source.matchAll(/^  \['(\w+)', '([^']+)'/gm)].map(([, method, path]) => `${method} ${path}`),
+    ['GET /sync', 'POST /direct', 'GET /conversations/:id/messages', 'POST /conversations/:id/messages', 'GET /conversations/:id/participants', 'GET /conversations/:id/negotiations/:nid',
+      'POST /conversations/:id/negotiations/:nid/conclude', 'GET /conversations/:id/outcomes', 'POST /conversations/:id/outcomes']);
   const c = `/conversations/${TRIP}`, own = ['/sync', '/direct', `${c}/negotiations/${asked.id}`, `${c}/negotiations/n-trip`, `${c}/negotiations/${asked.id}/conclude`, `${c}/negotiations/${running.id}/conclude`,
     `${c}/negotiations/n-trip/conclude`, `${c}/outcomes`, `${c}/messages`, `${c}/participants`];
   const theirs = [`${c}/outcomes/${plan.id}`, `${c}/outcomes/o-trip`, `${c}/negotiations/${asked.id}`, `${c}/negotiations/n-trip`, `${c}/negotiations`,

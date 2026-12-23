@@ -102,9 +102,10 @@ test('a file is reached only through its own message: another message, another c
   assert.equal((await f.ava(`/messages/${mine.message.id}/files/${other.file.id}`)).status, 404);
   assert.equal((await f.mia(other.path)).status, 404);
   for (const id of ['../weyuna-state.json', '%2e%2e%2fweyuna-state.json', '..%2Fweyuna-state.json', '%2Fetc%2Fpasswd', `${mine.file.id}%00`,
-    `${mine.file.id}.png`, '%E0%A4%A', 'a-preview']) {
+    `${mine.file.id}.png`, 'a-preview']) {
     assert.equal((await f.mia(`/messages/${mine.message.id}/files/${id}`)).status, 404, id);
   }
+  assert.equal((await f.mia(`/messages/${mine.message.id}/files/%E0%A4%A`)).status, 400, 'percent signs that spell nothing');
   assert.equal((await f.mia(`/messages/..%2F..%2Fweyuna-state.json/files/${mine.file.id}`)).status, 404);
   // The store itself never turns anything but its own IDs into a path.
   const files = new Files(join(dir, 'files'));
