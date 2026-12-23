@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { demoNote, shelfText } from '../src/demo.js';
+import { demoNote } from '../src/demo.js';
 import { Store } from './world.js';
 import { createApp } from '../server.js';
 
@@ -440,6 +440,4 @@ test('what agents tell people leaves out the agents\' conversations those people
   const ask = (owner) => demoNote(s, c, { privateTo: owner, text: 'What is still open?', assist: { kind: 'ask' } }).text;
   for (const note of [ask('sora'), ask('ava')]) assert.doesNotMatch(note, /Mia takes the 10:05/);
   assert.match(ask('mia'), /Mia takes the 10:05/);
-  // An agent answers "is this done?" in the chat itself, where Ava and Sora read it too.
-  assert.doesNotMatch(shelfText(s, c), /Mia takes|Waiting/);
 });

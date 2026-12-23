@@ -111,8 +111,6 @@ export class Store {
     this.replyDelay = replyDelay;
     this.state = this.fresh();
     this.humanAccounts = new Set(['ava', 'mia']);
-    // Demo only: seeded people a demo step brought in to be played by the person running the demo (threeWay in src/demo.js).
-    this.demoGuests = new Set();
     this.requestUser = new AsyncLocalStorage();
     this.connections = new Map();
     this.known = new Map(); // person -> the people their last snapshot listed
@@ -216,8 +214,6 @@ export class Store {
     this.oauthCodes?.clear();
     this.ways?.clear();
     this.homes.clear();
-    for (const uid of this.demoGuests) this.humanAccounts.delete(uid);
-    this.demoGuests.clear();
     this.pending.clear();
     await this.files.clear();
     await this.persist();
@@ -441,9 +437,13 @@ export class Store {
   sharesReads(uid) { return this.setting(uid, 'readReceipts') !== false; }
 
   // A person's row as everyone gets it: never the digest of their key, and presence as it is now.
-  humanUser({ keyHash, ...u }) {
-    return { ...u, status: this.statusOf(u.id), simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id) };
+  humanUser({ keyHash, demo, ...u }) {
+    return { ...u, status: this.statusOf(u.id), online: this.isOnline(u.id) };
   }
+
+  // Whether the demo's script plays someone (src/demo.js): nobody has an account as them, or they are made up though whoever runs the
+  // demo can open it as them too.
+  madeUp(uid) { return !this.humanAccounts.has(uid) || !!this.state.users.find((u) => u.id === uid)?.demo; }
 
   humanConversation(c, uid = this.viewer) {
     // The marks of one person, whom an old state calls the current user, are kept on the chat itself (chatPrefs). They come off
@@ -1144,13 +1144,13 @@ export class Store {
     }
     const now = Date.now(), n = { id: randomUUID(), ...(topicId ? { topicId } : { subject }), parties, startedBy, askedBy, status: 'pending',
       approvedBy, approveAt: {}, turns: 0, summary: '', confirmedBy: [], at: new Date(now).toISOString(), deadline: new Date(now + within * HOUR).toISOString() };
-    // Demo only: simulated people approve at once. shortcut: real people go by their setting.
-    const simulated = (uid) => !this.humanAccounts.has(uid) && this.demoReplies && this.setting(startedBy, 'demoReplies') !== false;
+    // Demo only: made-up people approve at once. shortcut: real people go by their setting.
+    const atOnce = (uid) => this.madeUp(uid) && this.demoReplies && this.setting(startedBy, 'demoReplies') !== false;
     const owners = ownersOf(this.state, parties);
     for (const uid of owners) {
       const set = this.setting(uid, 'agentTalks') ?? '10m';
       // A timer is no consent from someone who never gave any: it runs only once their agent has talked with each of the others'.
-      const policy = simulated(uid) ? 'now' : byHand.has(uid) || (set === '10m' && !owners.every((v) => v === uid || this.haveTalked(uid, v))) ? 'ask' : set;
+      const policy = atOnce(uid) ? 'now' : byHand.has(uid) || (set === '10m' && !owners.every((v) => v === uid || this.haveTalked(uid, v))) ? 'ask' : set;
       if (approvedBy.includes(uid) || policy === 'ask') continue;
       if (policy === 'now') approvedBy.push(uid);
       else n.approveAt[uid] = new Date(now + 10 * MINUTE).toISOString();

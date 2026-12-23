@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-23, round 415. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
+Updated 2026-12-23, round 416. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
 
 ## 1. Where it stands
 
@@ -31,7 +31,7 @@ The owner chose a picture of the new Weyuna ("put this version into the product 
 | One light card for each goal, in eight states | Being built | Design draws it, development gives it its data |
 | A tap on the read tick shows who has read it and, apart from them, which agents; never who has not | The server knows it (408), the sheet is being built | Design |
 | 我 / Me: a page of one's own, and settings by direction: how my agent acts toward others, how I and my agent respond when another's comes | On the owner's page (414); 我的 Agent is being finished (when it last looked in, disconnect) | A helper |
-| The demo's people are friends (a stall at the market, a birthday, a ski weekend) and no work group | Being built | The second developer |
+| The demo's people are friends (a stall at the market, a birthday, a ski weekend) and no work group, with three scenes to try | On the owner's page (416); the fourth scene (who brings what) waits for a goal without a message that may ask people | The second developer |
 | Connecting one's own agent with a tap: OpenAI's Dots, Claude's Duet, Meta's Muse and at first no other (the owner's word) | The tap is the yes, nothing is asked afterwards (412), and one sheet leads to all three (415). A notice when one is in and a stand-in for the owner's page are being built ([words](./docs/CONNECT.md), [facts](./PROJECT-SUPPORT/CONNECT.md)) | A helper |
 
 Testing asks readers who have never seen it. On a scale from 0, "just like friends on WeChat", to 10, "just like Feishu", this morning's group chat got 6.3, the picture's 3.5, and a group with only people in it 1.1.
@@ -68,4 +68,4 @@ The plan settles the other open points: calling off what was agreed, a reminder 
 
 ## 5. Last full check
 
-213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. Of these, 169 ran again on round 390 (2799 checks): one fault, mended in round 392, and one that passes only when run alone. None since the new look began (404): each part is looked at and tried by itself, and the full check follows when the picture is built. `npm test`: 460 of 460 on round 415.
+213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. Of these, 169 ran again on round 390 (2799 checks): one fault, mended in round 392, and one that passes only when run alone. None since the new look began (404): each part is looked at and tried by itself, and the full check follows when the picture is built. `npm test`: 470 of 470 on round 416.

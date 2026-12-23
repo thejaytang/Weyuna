@@ -828,10 +828,10 @@ function renderHeader() {
 }
 
 // That the other person writes stands in the head of a chat of two for as long as they do; a group says nothing of it.
-function showTyping(conversationId, time = 4500) {
+function showTyping(conversationId) {
   clearTimeout(app.typingTimer);
   app.typing = conversationById(conversationId)?.type === 'direct' ? conversationId : null;
-  if (app.typing) app.typingTimer = setTimeout(showTyping, time);
+  if (app.typing) app.typingTimer = setTimeout(showTyping, 4500);
   renderHeader();
 }
 
@@ -1394,7 +1394,7 @@ function renderNegotiation(c, n) {
 // A card I just opened or made comes into view whole; one taller than the chat, from its top.
 function showCard(id) {
   requestAnimationFrame(() => {
-    const card = elements.messageFlow.querySelector(`[data-card="${CSS.escape(id)}"]`);
+    const at = elements.messageFlow.querySelector(`[data-card="${CSS.escape(id)}"]`), card = at?.closest('.negotiation') ?? at; // whole, with the talk it came from
     card?.scrollIntoView({ block: card.offsetHeight > elements.messageScroller.clientHeight ? 'start' : 'nearest' });
   });
 }
@@ -2766,13 +2766,11 @@ function bindApp() {
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch((error) => console.warn('Offline support is unavailable', error));
 }
 
-// Demo mode: each step names who to be and where to go. `open` opens a dialog there instead of a chat.
-// The guide starts with what only Weyuna does: agents settle things between people, and people confirm.
+// Demo mode: what there is to try, and as whom. The scenes are written in PROJECT-SUPPORT/BOARD/SCENES.md, and src/demo.js plays them.
 const DEMO_STEPS = [
-  { as: 'mia', chat: 'chat-trip', title: 'Confirm what two agents settled', body: "Leo's agent and dots settled Mia's train: confirm it. Then answer Leo's cabin question with dots: tap AI beside the message box, then Start. Do the same in {chat} for Nina, who has no agent: dots asks Nina. Nothing is agreed until you confirm." },
-  { as: 'mia', chat: 'chat-trip', open: 'three-way', title: 'Let three agents settle it', body: "Leo's agent asks Mia and Sora who brings what. Give it to dots at the message box, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline." },
-  { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent', body: 'Tap AI beside the message box, then Catch me up. Only you see the answer.' },
-  { as: 'ava', chat: 'chat-trip', title: 'Invite a friend', body: 'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.' },
+  { as: 'mia', chat: 'chat-stall', title: 'A time for three', body: 'Open {chat}, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap {yes}.' },
+  { as: 'mia', chat: 'chat-ava', title: 'A friend asks you', body: '{ava} wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it.' },
+  { as: 'mia', chat: 'chat-leo', title: 'While you slept', body: 'Last night {leo} asked about the price list and dots answered for you. If it was wrong, tap it, then {more}, and take it back.' },
 ];
 
 // The other loopback name has its own cookies, so a second window can be signed in as someone else.
@@ -2788,31 +2786,21 @@ function switchPerson(uid, step) {
 }
 
 function openDemoGuide() {
-  const me = app.data.currentUserId, people = new Map(app.demo.map((p) => [p.uid, p.name]));
-  const steps = DEMO_STEPS.map((step, i) => [step, i]).filter(([step]) => people.has(step.as));
+  const me = app.data.currentUserId, people = Object.fromEntries(app.data.users.map((u) => [u.id, u.name]));
   openDialog(`<h2>${t('Demo guide')}</h2>
-    <p class="dialog-subtitle">${escapeHtml(t('You are {name}. People stay in charge; agents act for them.', { name: people.get(me) || me }))}</p>
-    <ol class="demo-steps">${steps.map(([step, i]) => `<li class="demo-step">
-      <span class="setting-copy"><strong>${t(step.title)}</strong><small>${escapeHtml(t(step.body, { chat: conversationById('chat-studio')?.title ?? '' }))}</small></span>
-      <button class="${step.as === me ? 'soft-button' : 'secondary-button'} small" type="button" data-demo-step="${i}">${escapeHtml(step.as === me ? t('Go') : t('As {name}', { name: people.get(step.as) }))}</button>
+    <p class="dialog-subtitle">${escapeHtml(me === 'mia' ? t('You are {mia}. You have an AI assistant, called an agent here; yours is dots. {leo} and {sora} have one too, {ava} has none. They are all made up and follow a script.', people)
+      : t('You are {name}. People stay in charge; agents act for them.', { name: people[me] }))}</p>
+    <ol class="demo-steps">${DEMO_STEPS.map((step, i) => `<li class="demo-step">
+      <span class="setting-copy"><strong>${t(step.title)}</strong><small>${escapeHtml(t(step.body, { ...people, chat: conversationById(step.chat)?.title, yes: t('Confirm'), more: t('More') }))}</small></span>
+      <button class="${step.as === me ? 'soft-button' : 'secondary-button'} small" type="button" data-demo-step="${i}">${escapeHtml(step.as === me ? t('Go') : t('As {name}', { name: people[step.as] }))}</button>
     </li>`).join('')}</ol>
-    <p class="dialog-subtitle">${t('Settings > Demo has this guide, switching people and reset.')}</p>`);
+    <p class="dialog-subtitle">${t('Me > Demo has this guide, switching people and reset.')}</p>`);
 }
 
 function runDemoStep(step) {
   if (step.as !== app.data.currentUserId) return switchPerson(step.as, step);
   closeDialog();
-  if (step.chat) selectConversation(step.chat);
-  if (step.open === 'three-way') startThreeWay();
-}
-
-// Leo's agent asks Mia and Sora, and Sora becomes someone to switch to: the server says who the demo people are now.
-function startThreeWay() {
-  return void safely(async () => {
-    await api('/api/demo/three-way', { method: 'POST' });
-    [app.data, app.demo] = await Promise.all([api('/api/bootstrap'), api('/api/demo').then((v) => v.people)]);
-    selectConversation('chat-trip');
-  }, 'Could not start this step');
+  selectConversation(step.chat);
 }
 
 async function saveSettings(patch) {
@@ -2994,10 +2982,6 @@ function wentOut(id, message) {
   app.newFrom = null; // whoever answers has read them
   element('new-line')?.remove();
   renderComposerBanner();
-  const conversation = conversationById(id);
-  if (!app.data.settings.demoReplies || conversation.openAgents?.length || message.mentions.length ||
-      !conversation.memberIds.some((uid) => userById(uid)?.simulated)) return;
-  showTyping(id, 1800);
 }
 
 // Before what I have written since, and over an edit that is open only once that ends.
@@ -4291,6 +4275,7 @@ function bindStaticEvents() {
       await endCall();
       app.eventSource.close(); // its end would be taken for a sign-in that ran out
       await api('/api/logout', { method: 'POST' }).catch((error) => { connectEvents(); throw error; });
+      sessionStorage.setItem('weyuna.asked', '1'); // the demo asks who one is now, instead of opening as Mia again
       localStorage.removeItem('weyuna.key');
       localStorage.removeItem('weyuna.theme');
       localStorage.removeItem('weyuna.drafts');
@@ -4625,6 +4610,7 @@ async function begin(opened) {
       await api('/api/login', { method: 'POST', body: { key } }).catch((e) => { if (e.status === 401) localStorage.removeItem('weyuna.key'); throw e; });
       await loadState();
     });
+    sessionStorage.removeItem('weyuna.asked');
     app.demo = await demo;
     renderWorkspace();
     connectEvents();
@@ -4654,6 +4640,11 @@ async function begin(opened) {
       if (invite) { taken(); return showJoin(invite); }
       const people = await demo;
       if (navigator.language?.startsWith('zh')) { setLanguage('zh-CN'); document.documentElement.lang = 'zh-CN'; }
+      // The demo opens as Mia without asking. Once only: where the browser keeps no sign-in it would do so for ever.
+      if (people && !ended && !sessionStorage.getItem('weyuna.asked')) {
+        sessionStorage.setItem('weyuna.asked', '1');
+        return location.replace(`/api/demo-login?as=mia&lang=${language}`);
+      }
       elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>Weyuna · ${t('Human + Agent')}</h1>${ended ? `<span>${t('Your sign-in ended. Sign in again to go on.')}</span>` : ''}
         ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
         <span class="demo-people">${people.map((p) => `<a class="demo-person" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
