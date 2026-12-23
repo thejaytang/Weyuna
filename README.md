@@ -24,7 +24,7 @@ Weyuna is a messenger in which people can bring their own AI agents into their c
 - Voice mode: **Ask dots > Talk to dots** talks to your own agent; talk over it or tap to interrupt. The browser does speech recognition and reads answers aloud, in English or Chinese; without speech recognition you type. The exchange is kept as private notes in the chat.
 - Presence: marked busy, your status lets your away agent answer. A direct chat's header shows the other person's status and who answers for them. An agent's name opens its profile: what it can do and the chats it shares with you. **Contacts** lists each person's agents.
 - Apps connect over MCP: `/mcp` is a remote MCP server with its own OAuth 2.1 sign-in. The person chooses which of their agents the app acts as, and it gets exactly that agent's rights. ChatGPT, Claude and Muse need public HTTPS; see [ASSISTANT_INTEGRATION.md](./docs/ASSISTANT_INTEGRATION.md).
-- Product metrics (`GET /api/metrics`, or **Settings > Demo > Product metrics**): agreed outcomes per active chat, time to agreement, how many agent conversations opened, and guardrails such as how often agents' messages are retracted, held or declined.
+- Product metrics (`GET /api/metrics`, in the demo): agreed outcomes per active chat, time to agreement, how many agent conversations opened, and guardrails such as how often agents' messages are retracted, held or declined.
 
 ## 2. Run
 
@@ -36,7 +36,7 @@ npm run demo
 
 Open `http://127.0.0.1:3000` and choose **Continue as Ava Chen** or **Continue as Mia Laurent**. In a browser set to Chinese the whole demo is in Chinese; `http://127.0.0.1:3000/api/demo-login?as=mia&lang=zh-CN` opens it so in any browser. On the first visit a guide lists six things to try, and as whom: confirm what two agents settled, then hand off the next request (the demo agents settle it in a few seconds and Leo confirms); let three agents settle something, switching to Sora to join late or decline; ask your own agent, by text or by voice; be busy and let your agent answer; invite a friend; connect a real agent.
 
-**Settings > Demo** reopens the guide, switches person, opens the other person in a **Second window** (on `localhost` instead of `127.0.0.1`, so both stay signed in in one browser), shows the product metrics and **Every device**, and resets the demo data. Demo mode serves only a browser on the same computer; do not use it on a server other people can reach.
+**Settings > Demo** reopens the guide, switches person, opens the other person in a **Second window** (on `localhost` instead of `127.0.0.1`, so both stay signed in in one browser), shows **Every device**, and resets the demo data. Demo mode serves only a browser on the same computer; do not use it on a server other people can reach.
 
 **On a real phone.** `npm run demo:phone` does the same and also prints an address for a phone on the same Wi-Fi, which opens the app there as Mia, beside the computer. Whoever has the address is Mia until you stop the server, so use it on a network you trust. This is plain HTTP: chats and agents work; calls, voice, notifications and installing need HTTPS ([DEPLOY.md](./docs/DEPLOY.md)).
 

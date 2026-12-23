@@ -2612,31 +2612,9 @@ function openSettings() {
         <a class="secondary-button" target="_blank" href="${escapeHtml(secondWindow(p.uid))}">${t('Second window')}</a></div>`).join('')}
       ${toggle('data-setting="demoReplies"', 'Simulated replies', settings.demoReplies)}
       <div class="dialog-actions"><a class="text-button" href="/devices.html">${t('Every device')}</a>
-        <button class="text-button" type="button" data-metrics>${t('Product metrics')}</button>
         <button class="text-button danger" type="button" data-demo-reset>${t('Reset demo data')}</button></div>
     </section>` : ''}
     <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="logout">${t("Sign out")}</button></div>`, openSettings);
-}
-
-// The north star (agreed outcomes per active chat) and guardrails that rise when agents overstep.
-async function openMetrics() {
-  const at = whereIAm(), m = await safely(() => api('/api/metrics'), 'Could not load metrics');
-  if (!m || at !== whereIAm()) return;
-  const pct = (v) => (v == null ? '–' : `${v}%`), g = m.guardrails, k = m.talks;
-  const row = (label, value, hint) => `<div class="setting-row"><span class="setting-copy"><strong>${escapeHtml(t(label))}</strong><small>${escapeHtml(t(hint))}</small></span><span class="metric">${escapeHtml(String(value))}</span></div>`;
-  openDialog(`<span class="dialog-kicker">${t('Last 7 days')}</span><h2>${t('Product metrics')}</h2>
-    <section class="settings-section"><h3>${t('North star')}</h3>
-    ${row('Agreed outcomes per active chat', m.northStar.value, t('{agreed} agreed across {chats} chats where people talked', { agreed: m.northStar.agreed, chats: m.northStar.activeChats }))}
-    ${row('Time to agreement', m.timeToAgreementMinutes == null ? '–' : t('{n} min', { n: m.timeToAgreementMinutes }), 'Median, from the ask to everyone confirming')}</section>
-    <section class="settings-section"><h3>${t('Guardrails')}</h3>
-    ${row('Messages sent by agents', pct(g.agentSharePercent), 'Of all shared messages; people should stay the main voice')}
-    ${row('Agent messages retracted', pct(g.retractedPercent), 'A rising rate means agents overstep')}
-    ${row('Agent messages held for approval', pct(g.heldPercent), 'They carried personal details')}
-    ${row('Agent proposals declined', pct(g.agentOutcomesDeclinedPercent), 'Of agent proposals people answered')}
-    ${row('Agent talks opened', k.requested ? t('{n} of {total}', { n: k.opened, total: k.requested }) : '–',
-      [t('{n} declined', { n: k.declined }), k.timeToOpenMinutes == null ? '' : t('{n} min until they opened', { n: k.timeToOpenMinutes })].filter(Boolean).join(' · '))}
-    ${row('Agent talks settled', pct(g.negotiationsSettledPercent), 'Of those that opened; the rest were stopped or ran out of time')}
-    ${row('Muted chats that agents can read', pct(g.mutedWithAgentsPercent), 'People muting chats once agents joined')}</section>`);
 }
 
 // Invite links: a group link adds people to the group; a personal link starts a direct chat with me. Joining needs only a name.
@@ -4404,7 +4382,6 @@ function bindStaticEvents() {
     }, 'Could not update the outcome');
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
-    if (event.target.closest('[data-metrics]')) return void openMetrics();
     const copy = event.target.closest('[data-copy]');
     if (copy) return void navigator.clipboard?.writeText(element(copy.dataset.copy).value)
       .then(() => showToast('Copied'), () => element(copy.dataset.copy).select());
