@@ -282,7 +282,7 @@ export const zh = {
   'You are {mia}. You have an AI assistant, called an agent here; yours is dots. {leo} and {sora} have one too, {ava} has none. They are all made up and follow a script.': '你是{mia}。你有一个 AI 助手，在这里叫 Agent，它名叫 dots。{leo}和{sora}也各有一个，{ava}没有。他们都是编出来的，照着稿子说话。',
   'A time for three': '三个人约时间', 'Open {chat}, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap {yes}.': '打开“{chat}”，点输入框旁边的 AI，再点“开始”。等一会儿，合适就点“{yes}”。',
   'A friend asks you': '朋友来问你', '{ava} wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it.': '{ava}想给你看贴纸，问你哪天有空。点输入框旁边的 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。',
-  'While you slept': '你睡着的时候', 'Last night {leo} asked about the price list and dots answered for you. If it was wrong, tap it, then {more}, and take it back.': '昨晚{leo}问价目表，dots 替你答了。说得不对，点一下那句话，再点“{more}”，就能撤回。',
+  'While you slept': '你睡着的时候', 'Last night {leo} asked about the price list and dots answered for you. If it was wrong, tap “AI · dots” and take it back.': '昨晚{leo}问价目表，dots 替你答了。说得不对，点一下“AI · dots”，就能撤回。',
   'An agent of your own': '接上自己的 Agent', '{ava} has none yet. Open {chat}, tap AI beside the message box, then Duet. In real use that opens Claude; here a stand-in comes in.': '{ava}还没有。打开“{chat}”，点输入框旁边的 AI，再点 Duet。真用时会打开 Claude，这里来的是替身。',
   // The chat: its head, whose words they are, and what stands behind the three dots.
   'Chat info': '聊天信息', Mute: '消息免打扰', Pin: '置顶聊天', 'Hide this chat': '不显示该聊天', 'Our plans': '说好的事', 'Say hi': '打个招呼吧', 'typing…': '对方正在输入…', 'New messages from here': '以下是新消息',

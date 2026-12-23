@@ -3105,7 +3105,7 @@ function tellMadeUp() {
 const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-stall', title: 'A time for three', body: 'Open {chat}, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap {yes}.' },
   { as: 'mia', chat: 'chat-ava', title: 'A friend asks you', body: '{ava} wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it.' },
-  { as: 'mia', chat: 'chat-leo', title: 'While you slept', body: 'Last night {leo} asked about the price list and dots answered for you. If it was wrong, tap it, then {more}, and take it back.' },
+  { as: 'mia', chat: 'chat-leo', title: 'While you slept', body: 'Last night {leo} asked about the price list and dots answered for you. If it was wrong, tap “AI · dots” and take it back.' },
   { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. Open {chat}, tap AI beside the message box, then Duet. In real use that opens Claude; here a stand-in comes in.' },
 ];
 
@@ -3127,7 +3127,7 @@ function openDemoGuide() {
     <p class="dialog-subtitle">${escapeHtml(me === 'mia' ? t('You are {mia}. You have an AI assistant, called an agent here; yours is dots. {leo} and {sora} have one too, {ava} has none. They are all made up and follow a script.', people)
       : t('You are {name}. People stay in charge; agents act for them.', { name: people[me] }))}</p>
     <ol class="demo-steps">${DEMO_STEPS.map((step, i) => `<li class="demo-step">
-      <span class="setting-copy"><strong>${t(step.title)}</strong><small>${escapeHtml(t(step.body, { ...people, chat: conversationById(step.chat)?.title, yes: t('Works for me'), more: t('More') }))}</small></span>
+      <span class="setting-copy"><strong>${t(step.title)}</strong><small>${escapeHtml(t(step.body, { ...people, chat: conversationById(step.chat)?.title, yes: t('Works for me') }))}</small></span>
       <button class="${step.as === me ? 'soft-button' : 'secondary-button'} small" type="button" data-demo-step="${i}">${escapeHtml(step.as === me ? t('Go') : t('As {name}', { name: people[step.as] }))}</button>
     </li>`).join('')}</ol>
     <p class="dialog-subtitle">${t('Me > Demo has this guide, switching people and reset.')}</p>`);
