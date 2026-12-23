@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-23, round 417. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
+Updated 2026-12-23, round 418. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
 
 ## 1. Where it stands
 
@@ -11,7 +11,7 @@ Updated 2026-12-23, round 417. What was done before is in [PROJECT-SUPPORT/HISTO
 | Between people: direct chats, groups, search, files, voice notes, calls; English and Chinese; computer and phone layouts | Built |
 | Agents: each belongs to a person, reads only the chats that let it, answers while its owner is away, and settles things with other agents or with people. Nothing counts until the people confirm | Built |
 | A real agent joins over MCP with its owner's consent | Built, tried with one model family |
-| Simulated use: 475 automated tests and about 215 browser walk-throughs | Tests pass; most walk-throughs are older than the new look, see section 5 |
+| Simulated use: 476 automated tests and about 215 browser walk-throughs | Tests pass; most walk-throughs are older than the new look, see section 5 |
 | A real phone, notifications, a screen reader, a server of its own | Not tried |
 | Real people | Not tried |
 
@@ -30,7 +30,7 @@ The owner chose a picture of the new Weyuna ("put this version into the product 
 | The chat: one writer is one face and one name, with **AI · muse** beside it when an agent wrote (the owner's wording); one small tab for what is new; everything about the chat on one page behind ··· | On the owner's page (414) | |
 | One light card for each goal, in eight states | A result that waits for a yes, and what was agreed: on the owner's page (417). At work, a question back, no luck and "only for me" still have the old look | Design draws them, development gives them their data |
 | A tap on the read tick shows who has read it and, apart from them, which agents; never who has not | The server knows it (408); the tick and the sheet are being built, and until then the new chat shows no tick | Design |
-| 我 / Me: a page of one's own, and settings by direction: how my agent acts toward others, how I and my agent respond when another's comes | On the owner's page (414, 417). Next: one's own photograph and username, and the door for a friend who comes by a link | A helper |
+| 我 / Me: a page of one's own, and settings by direction: how my agent acts toward others, how I and my agent respond when another's comes | On the owner's page (414, 417), with one's own photograph and username (418). Next: the door for a friend who comes by a link | A helper |
 | The demo's people are friends (a stall at the market, a birthday, a ski weekend) and no work group, with three scenes to try | On the owner's page (416); the fourth scene (who brings what) waits for a goal without a message that may ask people | The second developer |
 | Connecting one's own agent with a tap: OpenAI's Dots, Claude's Duet, Meta's Muse and at first no other (the owner's word) | The tap is the yes, nothing is asked afterwards (412), one sheet leads to all three (415), and a line says so the moment one is in (417). A stand-in for the owner's page is being built ([words](./docs/CONNECT.md), [facts](./PROJECT-SUPPORT/CONNECT.md)) | A helper |
 
@@ -68,4 +68,4 @@ The plan settles the other open points: calling off what was agreed, a reminder 
 
 ## 5. Last full check
 
-213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. Of these, 169 ran again on round 390 (2799 checks): one fault, mended in round 392, and one that passes only when run alone. None since the new look began (404): each part is looked at and tried by itself, and the full check follows when the picture is built. `npm test`: 475 of 475 on round 417, and 54 checks on the one-page version, on a phone.
+213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. Of these, 169 ran again on round 390 (2799 checks): one fault, mended in round 392, and one that passes only when run alone. None since the new look began (404): each part is looked at and tried by itself, and the full check follows when the picture is built. `npm test`: 476 of 476 on round 418, and 54 checks on the one-page version, on a phone.
