@@ -45,11 +45,9 @@ const mine = () => (result) => only([result.by]);
 const RULES = {
   'message.created': message, 'message.forwarded': message, 'message.updated': message, 'message.deleted': message, 'reaction.updated': message,
   'access.changed': members, 'call.started': members, 'call.updated': members, 'call.ended': members,
-  // A link shows only in its maker's list of their agents' request links.
-  'invite.created': mine, 'invite.cancelled': mine,
+  // A link shows in nobody's view.
+  'invite.created': () => () => only([]),
   'conversation.created': () => (result) => only(result.memberIds),
-  // Saved is each person's own mark.
-  'message.saved': (store) => () => only([store.viewer]),
   // The agents a person keeps away (they asked for its owner, or blocked it) are theirs alone to see. The owner hears of
   // being asked for by a private note, which is a change of its own.
   'block.changed': mine,
@@ -77,7 +75,7 @@ const RULES = {
     const n = result.status === 'agreed' && negotiationOf(c, result.negotiationId), missed = n ? ownersOf(s, n.absent ?? []) : [];
     return only(c.memberIds.filter((uid) => mayRead(s, c, result, uid) || missed.includes(uid)));
   },
-  // Only the person's own row changes, and everyone lists everyone: each device gets that row, none a snapshot.
+  // Only the person's own row changes: each device that lists them gets that row, none a snapshot.
   'profile.updated': () => (result) => ({ people: new Set(), rows: [result.id] }),
   // Turning read receipts on or off shows or hides read positions for everyone I share a chat with.
   'settings.updated'(store) {
@@ -93,7 +91,7 @@ const RULES = {
 };
 
 // Call before the change is made; call what it returns with the commit's result right after. The answer is null for
-// everyone, or { people: who gets a snapshot, rows: whose own row every device gets }.
+// everyone, or { people: who gets a snapshot, rows: whose own row every device that lists them gets }.
 export function concerned(store, type) {
   const guarded = (work) => { try { return work(); } catch (error) { console.error(`Could not tell who ${type} concerns:`, error); return null; } };
   const after = Object.hasOwn(RULES, type) ? guarded(() => RULES[type](store, type)) : null;

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
-import { agentSend, concludeNegotiation, inviteWithRequest, manageAgent, openDirect } from '../src/agents.js';
+import { agentSend, concludeNegotiation, manageAgent, openDirect } from '../src/agents.js';
+import { threeWay } from '../src/demo.js';
 import { decide, register, token } from '../src/mcp.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
@@ -63,7 +64,12 @@ async function world(t, options = {}) {
     store.emit('typing', { mark, to: [...streams.keys()] });
     await until(() => [...streams.values()].every((device) => device.mark === mark));
   };
-  const views = () => new Map([...streams.keys()].map((uid) => [uid, JSON.stringify(store.snapshot(uid))]));
+  const views = () => new Map([...streams.keys()].map((uid) => {
+    const { users, currentUserId, ...rest } = store.snapshot(uid), view = JSON.stringify({ users, currentUserId, ...rest }), said = JSON.stringify(rest);
+    // Whoever is named in what someone gets has a row there, or the page would show an ID.
+    for (const { id } of store.state.users) if (said.includes(`"${id}"`) || said.includes(`"${id}/`)) assert.ok(users.some((u) => u.id === id), `${uid} reads of ${id} and has no name for them`);
+    return [uid, view];
+  }));
   const withRows = (view, rows) => {
     if (!rows.length) return view;
     const state = JSON.parse(view);
@@ -96,7 +102,7 @@ async function world(t, options = {}) {
       if (device.states.length || !before.has(uid)) continue;
       const held = withRows(before.get(uid), device.rows);
       assert.ok(held === after.get(uid), `${label}: ${uid} was sent no snapshot, so theirs must be as it was, but this changed: ${held === after.get(uid) || differs(held, after.get(uid))}`);
-      if (rows) assert.deepEqual(device.rows.map((row) => row.id), rows, `${label}: the rows ${uid} was sent`);
+      if (rows) assert.deepEqual(device.rows.map((row) => row.id), rows.filter((id) => store.holds(uid, id)), `${label}: the rows ${uid} was sent`);
     }
     if (exactly) assert.deepEqual(sent, [...exactly].sort(), `${label}: who is sent a snapshot`);
     // A step that changed nothing for anyone would prove nothing, unless that is what it is here to show.
@@ -110,13 +116,12 @@ async function world(t, options = {}) {
   return { store, base, streams, connect, flush, step, as, agent, chat, say, until };
 }
 
-test('messages, reads, saved marks and settings reach the chat, or only me', async (t) => {
+test('messages, reads and settings reach the chat, or only me', async (t) => {
   const { store, step, as } = await world(t);
   const { result: hello } = await step('a message in a group', () => as('ava', () => store.sendMessage('chat-trip', { text: 'Who brings the map?' })), { exactly: TRIP });
   await step('a message in a direct chat', () => as('noah', () => store.sendMessage('chat-noah', { text: 'Lunch?' })), { exactly: ['ava', 'noah'] });
   await step('an edit', () => as('ava', () => store.editMessage(hello.id, 'Who brings the paper map?')), { exactly: TRIP });
   await step('a reaction', () => as('sora', () => store.toggleReaction(hello.id, '👍')), { exactly: TRIP });
-  await step('a saved mark is mine alone', () => as('leo', () => store.toggleSaved(hello.id)), { exactly: ['leo'] });
   await step('a forward reaches the chat it lands in', () => as('ava', () => store.forwardMessage(hello.id, 'chat-sora')), { exactly: ['ava', 'sora'] });
 
   await step('reading moves my position for everyone who shares theirs', () => as('mia', () => store.updateConversation('chat-trip', { read: true })), { exactly: TRIP });
@@ -137,15 +142,15 @@ test('messages, reads, saved marks and settings reach the chat, or only me', asy
   await step('a new group', () => as('noah', () => store.createConversation({ type: 'group', title: 'Climbing', memberIds: ['nina', 'leo'] })), { exactly: ['leo', 'nina', 'noah'] });
 });
 
-test('a profile, a status and coming or going send everyone one row and nobody a snapshot', async (t) => {
+test('a profile, a status and coming or going send whoever knows them one row and nobody a snapshot', async (t) => {
   const { store, streams, connect, step, as } = await world(t);
   await step('a profile', () => as('nina', () => store.updateProfile({ bio: 'Frontend, and bread.' })), { exactly: [], rows: ['nina'] });
   await step('a status', () => as('mia', () => store.updateProfile({ status: { text: 'In calls', busy: true } })), { exactly: [], rows: ['mia'] });
 
-  // Someone new joins the group by its link: the group gets the line, everyone gets the new person's row.
+  // Someone new joins the group by its link: the group gets the line, and nobody else hears of the new person.
   const { token: link } = await as('ava', () => store.createInvite('chat-trip'));
   const { result: casey } = await step('a new person joins by a group link', () => store.acceptInvite(link, null, 'Casey Lin'), { exactly: TRIP, rows: ['caseylin'] });
-  // Their first device: everyone, Casey included, gets the row that says they are online. Nobody gets a snapshot, the new
+  // Their first device: the group, Casey included, gets the row that says they are online. Nobody gets a snapshot, the new
   // device neither: its page has just loaded.
   const controller = new AbortController();
   await step('someone comes online', async () => { streams.set('caseylin', await connect('caseylin', casey.key, controller.signal)); }, { exactly: [], rows: ['caseylin'] });
@@ -160,7 +165,7 @@ test('a profile, a status and coming or going send everyone one row and nobody a
   }, { exactly: ['noah', 'sora'], rows: [] });
 });
 
-test('agents: letting them in reaches the chat, managing one reaches the chats its owner is in, a link only its owner', async (t) => {
+test('agents: letting them in reaches the chat, managing one reaches the chats its owner is in, a link nobody', async (t) => {
   const { store, step, as, agent, say } = await world(t);
   // Sora shares chats with everyone but Noah.
   const aroundSora = ['ava', 'leo', 'mia', 'nina', 'sora'];
@@ -171,7 +176,6 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
   await step('a request to join a group', () => as('sora', () => store.setAccess('chat-trip', { openAgents: ['sora/kit'] })), { exactly: TRIP });
   const { types: came } = await step('the group\'s owner lets it in', () => as('ava', () => store.answerRequest('chat-trip', { uid: 'sora/kit', decision: 'accept' })), { exactly: TRIP });
   assert.deepEqual([store.state.messages.at(-1).system, came.ava, came.sora], [{ kind: 'reads', uid: 'sora/kit' }, ['refresh'], ['refresh']]);
-  await step('who may be answered for', () => as('ava', () => store.setAccess('chat-studio', { allowDelegatedReplies: true })), { exactly: STUDIO });
   // An owner takes an agent out: the chat gets the change and the line it leaves in one event, and nothing rings for it.
   const { types: gone } = await step('an agent taken out of a chat leaves a line there', () => as('mia', () => store.setAccess('chat-studio', { openAgents: ['mia/dots'] })), { exactly: STUDIO });
   assert.deepEqual([store.state.messages.at(-1).system, gone.ava, gone.mia], [{ kind: 'left', uid: 'mia/duvet' }, ['refresh'], ['refresh']]);
@@ -179,15 +183,9 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
   const direct = store.state.conversations.find((c) => c.type === 'direct' && c.memberIds.includes('sora') && c.memberIds.includes('mia'));
   await step('and is turned away', () => as('mia', () => store.answerRequest(direct.id, { uid: 'sora/kit', decision: 'block' })), { exactly: ['mia', 'sora'] });
 
-  // A request link shows only to the owner of the agent that made it; a plain link shows to nobody.
-  await step('a plain invite link', () => as('ava', () => store.createInvite('chat-trip')), { exactly: ['ava'], nothing: true });
-  await step('an agent\'s request link', () => inviteWithRequest(store, agent('sora/kit'), { text: 'Can you bring skis?' }), { exactly: ['sora'] });
-  await step('cancelled by its owner', () => as('sora', () => store.cancelInvite(store.state.invites.find((v) => v.ask).hash)), { exactly: ['sora'] });
-  const { result: link } = await step('another one', () => inviteWithRequest(store, agent('sora/kit'), { text: 'Can you bring skis?' }), { exactly: ['sora'] });
-  await step('opened by someone here: a chat, the agent in it, its request', () => store.acceptInvite(link.token, 'nina'), { exactly: ['nina', 'sora'] });
+  await step('an invite link', () => as('ava', () => store.createInvite('chat-trip')), { exactly: [], nothing: true });
 
-  // An agent's reply moves its typical reply time only for whoever is in that chat: dots is also open in Product Studio, and
-  // the people there are told nothing of what it does here.
+  // dots is also open in Product Studio, and the people there are told nothing of what it does here.
   const { result: asked } = await step('a mention of an agent', () => as('ava', () => store.sendMessage('chat-mia', { text: 'dots, is Mia free at 3?', mentions: ['mia/dots'] })), { exactly: ['ava', 'mia'] });
   await step('the agent\'s reply', () => say('mia/dots', 'chat-mia', { text: 'She is.', replyToId: asked.id }), { exactly: ['ava', 'mia'] });
 
@@ -444,16 +442,13 @@ test('a request handed to my agent with a person reaches everyone who reads that
   assert.equal(handedTo(seventh.id), undefined);
 });
 
-test('calls reach the chat they ring in; a brief before one reaches only its owner', async (t) => {
+test('calls reach the chat they ring in', async (t) => {
   const { store, step, as } = await world(t);
   const { result: call } = await step('a call rings', () => as('ava', () => store.startCall('chat-noah', 'voice')), { exactly: ['ava', 'noah'] });
   await step('is joined', () => as('noah', () => store.joinCall(call.id)), { exactly: ['ava', 'noah'] });
   await step('and ends, leaving a line', () => as('noah', () => store.endCall(call.id)), { exactly: ['ava', 'noah'] });
   const { result: second } = await step('another rings', () => as('ava', () => store.startCall('chat-sora', 'video')), { exactly: ['ava', 'sora'] });
   await step('and is declined', () => as('sora', () => store.declineCall(second.id)), { exactly: ['ava', 'sora'] });
-  // Mia's agent is in this chat and briefs her, privately; Ava has none there.
-  await step('a call where an agent briefs its owner', () => as('ava', () => store.startCall('chat-mia', 'voice')), { exactly: ['ava', 'mia'] });
-  assert.equal(store.state.messages.at(-1).privateTo, 'mia');
 });
 
 test('a change the rules do not know, and a reset, reach everyone', async (t) => {
@@ -476,7 +471,7 @@ test('scripted replies, talks and confirmations reach the same people as real on
   await step('a hand-off the scripted agents settle and a simulated person confirms',
     () => as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })), { exactly: ['leo', 'mia'], settle: () => settled('m-trip-pay') });
   // The guide's three-way step: Sora is played by the person at the demo from here on, which her row says to everyone.
-  await step('the three-way step', () => store.demoThreeWay(), { exactly: TRIP, rows: ['sora'] });
+  await step('the three-way step', () => threeWay(store), { exactly: TRIP, rows: ['sora'] });
   const { result: talk } = await step('handed off to three agents', () => as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-chores', agentUid: 'mia/dots' })),
     { exactly: ['leo', 'mia', 'sora'], settle: () => chat('chat-trip').negotiations.at(-1).turns === 2 });
   await step('the third declines and the two conclude', () => as('sora', () => store.updateNegotiation('chat-trip', talk.id, { action: 'decline' })),
@@ -493,6 +488,6 @@ test('every kind of change the server can make was made above', async () => {
     const source = await readFile(new URL(`../src/${file}`, import.meta.url), 'utf8');
     for (const [, kind] of source.matchAll(/\b(?:commit|change)\('([a-z.]+)'/g)) kinds.add(kind);
   }
-  assert.ok(kinds.size >= 19, `found ${kinds.size} kinds`);
+  assert.ok(kinds.size >= 18, `found ${kinds.size} kinds`);
   assert.deepEqual([...kinds].filter((kind) => !made.has(kind)), []);
 });

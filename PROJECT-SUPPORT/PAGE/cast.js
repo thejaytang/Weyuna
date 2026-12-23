@@ -29,7 +29,7 @@ const WAYS = {
 };
 
 export async function enter(store, sample, { known, tell }) {
-  const end = new AbortController(), s = store.state, scripted = store.scheduleDemoReply;
+  const end = new AbortController(), s = store.state;
   const agents = s.agents.filter((a) => a.demo && !a.revoked).map((a) => ({ a, tier: a.tier }));
   const busy = new Map();
   let calls = 0, thinking = 0;
@@ -174,7 +174,7 @@ Answer with one JSON object and nothing else: {"text":"..."}`);
   // Who is meant by a message: whom it mentions or answers; the other one in a chat of two; else whoever of them wrote last.
   function meant(m) {
     const c = chatOf(m.conversationId), played = c.memberIds.filter((uid) => !store.humanAccounts.has(uid) && uid !== m.senderId);
-    if (c.type === 'channel' || !played.length) return [];
+    if (!played.length) return [];
     const called = [...(m.mentions ?? []), s.messages.find((v) => v.id === m.replyToId)?.senderId].filter((uid) => played.includes(uid));
     if (called.length || m.mentions?.length || m.replyToId || m.senderId.includes('/')) return [...new Set(called)];
     return c.type === 'direct' ? played : [s.messages.findLast((v) => v.conversationId === c.id && played.includes(v.senderId))?.senderId ?? played[0]];
@@ -200,14 +200,14 @@ Answer with one JSON object and nothing else: {"text":"..."}`);
     store.lastAgentSeen.set(a.uid, Infinity);
     soon(a.uid, () => look(a, true));
   }
-  store.scheduleDemoReply = () => {};
+  store.played = true;
   const deaf = store.subscribe(hear);
 
-  // Back to the script. shortcut: a talk that is going on waits for whoever stops it.
+  // Back to the script, which also goes on with a talk that is still open.
   return async function leave() {
     end.abort();
     deaf();
-    store.scheduleDemoReply = scripted;
+    store.played = false;
     for (const { a, tier } of agents) {
       store.lastAgentSeen.delete(a.uid);
       await store.commit('agent.changed', () => { Object.assign(a, { demo: !a.revoked, tier }); delete a.hash; return { uid: a.uid }; });

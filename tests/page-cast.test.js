@@ -9,14 +9,14 @@ register(`data:text/javascript,${encodeURIComponent(`export const resolve = (s, 
 const { enter, KNOWN } = await import('../PROJECT-SUPPORT/PAGE/cast.js');
 
 async function stage(t, answer) {
-  const store = new Store({}), prompts = [], told = [], script = store.scheduleDemoReply;
+  const store = new Store({}), prompts = [], told = [];
   await createApp({ demo: true, store });
   const leave = await enter(store, { json: async (prompt) => { prompts.push(prompt); return answer(prompt); } }, { known: (uid) => KNOWN[uid], tell: (v) => told.push(v) });
   t.after(leave);
   await store.requestUser.run('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' }));
   const talk = () => store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.find((n) => n.topicId === 'm-trip-pay');
   for (let i = 0; i < 100 && talk().status === 'open'; i += 1) await new Promise((r) => setTimeout(r, 20));
-  return { store, prompts, told, talk: talk(), leave, script };
+  return { store, prompts, told, talk: talk(), leave };
 }
 
 test('two agents settle what was handed over, and neither is told what the other knows', async (t) => {
@@ -30,11 +30,11 @@ test('two agents settle what was handed over, and neither is told what the other
 });
 
 test('without an answer from Claude the request comes back, and leaving brings the script back', async (t) => {
-  const { store, told, talk, leave, script } = await stage(t, () => { throw { code: 'rate_limited' }; });
+  const { store, told, talk, leave } = await stage(t, () => { throw { code: 'rate_limited' }; });
   assert.notEqual(talk.status, 'open');
   assert.ok(told.some((v) => v.error === 'rate_limited'));
   await leave();
-  assert.equal(store.scheduleDemoReply, script);
+  assert.equal(store.played, false);
   assert.ok(store.state.agents.filter((a) => !a.revoked).every((a) => a.demo));
 });
 

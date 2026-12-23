@@ -87,7 +87,6 @@ async function personAttempts(f, client, ownAgent, { talks, turns, outcomes, wor
   };
   for (const m of turns) {
     await tryIt(`react ${m}`, `/messages/${m}/reactions`, 'POST', { emoji: '👍' });
-    await tryIt(`save ${m}`, `/messages/${m}/save`, 'POST');
     await tryIt(`edit ${m}`, `/messages/${m}`, 'PATCH', { text: 'Changed' });
     await tryIt(`delete ${m}`, `/messages/${m}`, 'DELETE');
     await tryIt(`forward ${m}`, `/messages/${m}/forward`, 'POST', { conversationId: 'chat-trip' });
@@ -196,10 +195,10 @@ test('nobody outside a talk reaches it through a route or tool that takes an ID:
   assert.equal((await f.agent(null)('/conversations/chat-trip/negotiations/n-trip', 'GET')).status, 401);
   assert.equal((await f.mcp(null, 'read_negotiation', { chatId: 'chat-trip', negotiationId: 'n-trip' })).status, 401);
 
-  // Nothing was changed by any of it: no reaction, save, edit or deletion on a hidden turn, no talk or outcome built on one.
+  // Nothing was changed by any of it: no reaction, edit or deletion on a hidden turn, no talk or outcome built on one.
   const c = f.chat(), hidden = new Set(left.turns);
   for (const m of f.store.state.messages.filter((v) => hidden.has(v.id))) {
-    assert.ok(!m.deleted && !m.editedAt && !m.reactions?.length && !m.savedBy?.length, m.id);
+    assert.ok(!m.deleted && !m.editedAt && !m.reactions?.length, m.id);
   }
   assert.ok(!c.negotiations.some((n) => hidden.has(n.topicId)) && !c.outcomes.some((o) => hidden.has(o.sourceId)));
   assert.ok(!f.store.state.messages.some((m) => m.forwardedFrom && hidden.has(m.forwardedFrom.messageId)));
@@ -648,19 +647,6 @@ test('nobody is asked for a person whose only agent is revoked, and an agent rev
   assert.equal((await f.sora(path, 'PATCH', { action: 'stop' })).status, 409);
 });
 
-test('nothing is handed off in a channel: a mention there asks a person, and agents and what they agree stay in direct chats and groups', async (t) => {
-  const f = await fixture(t);
-  await f.create('ava', 'pip');
-  // Design Dispatch is a channel with Ava, Mia, Sora and Nina. Mia, who has agents, asks Ava there in her own words.
-  const ask = await say(f, 'mia', 'Ava, can you review the next issue?', ['ava'], 'channel-design');
-  assert.equal((await handOff(f, 'ava', ask.id, 'ava/pip', 'channel-design')).status, 400);
-  const channel = f.store.state.conversations.find((c) => c.id === 'channel-design');
-  assert.ok(!channel.negotiations?.length && !channel.outcomes?.length);
-  // The same request in the chat the two share is handed off as before.
-  const direct = await say(f, 'mia', 'Ava, can you review the next issue?', ['ava'], 'chat-mia');
-  assert.equal((await handOff(f, 'ava', direct.id, 'ava/pip', 'chat-mia')).status, 201);
-});
-
 test("whether a person has an agent is not told to someone their request does not ask: the refusal is the same before and after they connect one", async (t) => {
   const f = await fixture(t);
   await f.create('sora', 'kit');
@@ -683,8 +669,8 @@ test("whether a person has an agent is not told to someone their request does no
   assert.ok(!seen.agents.some((v) => v.uid === 'ava/pip') && !f.chat().negotiations.some((n) => n.topicId === ask.id));
 });
 
-// Calls: the line a call leaves and the recap drafts after it come from the server's own record of who joined and when.
-test("a call's times and people are the server's own: no request sets them, nobody outside the chat or after its end joins, and only those who were on it are asked for a recap", async (t) => {
+// Calls: the line a call leaves comes from the server's own record of who joined and when.
+test("a call's times and people are the server's own: no request sets them, and nobody outside the chat or after its end joins", async (t) => {
   const f = await fixture(t), a = await cast(f);
   const forged = { connectedAt: '2000-01-01T00:00:00.000Z', startedAt: '2000-01-01T00:00:00.000Z', endedAt: '2099-01-01T00:00:00.000Z',
     participants: ['ava', 'sora', 'noah'], joined: ['ava', 'sora'], status: 'active', seconds: 7200 };
@@ -701,32 +687,12 @@ test("a call's times and people are the server's own: no request sets them, nobo
   const answered = (await post(f.leo, `/calls/${started.id}/join`)).call;
   assert.deepEqual([answered.status, answered.participants, recent(answered.connectedAt)], ['active', ['ava', 'leo'], true]);
   assert.equal((await post(f.sora, `/calls/${started.id}/decline`)).status, 200);
-  // A recap is asked for by the server alone, never by hand.
-  for (const kind of ['recap', 'brief']) {
-    assert.equal((await f.sora('/conversations/chat-trip/assist', 'POST', { agentUid: 'sora/kit', kind, callId: started.id, with: ['ava', 'leo'] })).status, 400, kind);
-  }
-  // Ended after a moment, whatever the request says: the line counts the server's own seconds and nobody gets a recap.
+  // Ended after a moment, whatever the request says: the line counts the server's own seconds.
   const ended = (await post(f.ava, `/calls/${started.id}/end`)).call;
   const line = (id) => f.store.state.messages.find((m) => m.call?.id === id);
-  const recaps = (id) => f.store.state.messages.filter((m) => m.assist?.kind === 'recap' && m.assist.callId === id).map((m) => m.privateTo).sort();
-  assert.deepEqual([ended.status, recent(ended.endedAt), line(started.id).call.seconds < 60, recaps(started.id)], ['ended', true, true, []]);
+  assert.deepEqual([ended.status, recent(ended.endedAt), line(started.id).call.seconds < 60], ['ended', true, true]);
   // Editing the line changes nothing it records, and nobody joins a call that is over.
   await f.ava(`/messages/${line(started.id).id}`, 'PATCH', { text: 'We talked for two hours', call: { ...line(started.id).call, seconds: 7200 } });
-  assert.deepEqual([line(started.id).call.seconds < 60, line(started.id).call.participants, recaps(started.id)], [true, ['ava', 'leo'], []]);
+  assert.deepEqual([line(started.id).call.seconds < 60, line(started.id).call.participants], [true, ['ava', 'leo']]);
   assert.equal((await post(f.sora, `/calls/${started.id}/join`)).status, 409);
-
-  // A call of two minutes (its connection time is moved back in the state, which no request can do): drafts go to Ava and
-  // Leo, who were on it. Sora declined and Mia never answered, so nothing is asked for them and nothing of the drafts reaches them.
-  const long = (await post(f.ava, '/calls', { conversationId: 'chat-trip', type: 'voice' })).call;
-  await post(f.leo, `/calls/${long.id}/join`);
-  await post(f.sora, `/calls/${long.id}/decline`);
-  f.store.state.calls.find((v) => v.id === long.id).connectedAt = new Date(Date.now() - 120_000).toISOString();
-  assert.equal((await post(f.leo, `/calls/${long.id}/end`)).call.status, 'ended');
-  assert.deepEqual([line(long.id).call.participants, recaps(long.id)], [['ava', 'leo'], ['ava', 'leo']]);
-  assert.equal((await post(f.sora, `/calls/${long.id}/join`)).status, 409);
-  for (const [client, secret] of [[f.sora, a.kit], [f.mia, a.dots]]) {
-    const seen = JSON.stringify([await (await client('/bootstrap')).json(), await synced(f, secret),
-      await (await f.agent(secret)('/conversations/chat-trip/messages?limit=100')).text()]);
-    assert.ok(!seen.includes('Draft a recap') && !seen.includes('recap'), 'a recap draft reached someone who was not on the call');
-  }
 });

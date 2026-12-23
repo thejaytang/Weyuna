@@ -10,7 +10,7 @@ import { agentSend, concludeNegotiation, joined, readNegotiation, upgrade } from
 
 // State files saved by older versions, made by each version's own code with tests/fixtures/generate.mjs.
 // Files with an agent journal keep their message numbers on load, gaps included; only a file without one is numbered.
-const JOURNAL_FILES = ['state-before-consent.json', 'state-before-join.json', 'state-before-numbering.json'];
+const JOURNAL_FILES = ['state-before-consent.json', 'state-before-join.json', 'state-before-numbering.json', 'state-before-removals.json'];
 
 async function load(t, name) {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-upgrade-'));
@@ -41,13 +41,15 @@ for (const name of JOURNAL_FILES) {
     for (const m of raw.messages) {
       const now = s.messages.find((v) => v.id === m.id);
       assert.equal(now.seq, m.seq, m.id);
-      assert.equal(now.text, m.text, m.id);
+      assert.equal(now.text, m.assist?.kind === 'recap' ? '' : m.text, m.id);
     }
     for (const old of raw.conversations) {
       const c = chatOf(s, old.id), numbers = s.messages.filter((m) => m.conversationId === c.id).map((m) => m.seq);
       assert.equal(c.lastSeq, old.lastSeq, c.id);
       assert.equal(c.lastSeq, Math.max(0, ...numbers), c.id);
       assert.deepEqual(c.reads, old.reads, c.id);
+      // A channel is a group now, with everyone who was in it, and its first member lets agents in.
+      if (old.type === 'channel') assert.deepEqual([c.type, c.ownerUid, c.memberIds, 'subscribers' in c], ['group', old.memberIds[0], old.memberIds, false]);
       for (const uid of c.memberIds) assert.equal(unreadOf(s, c, uid), unreadOf(raw, old, uid), `${c.id} ${uid}`);
     }
   });
@@ -129,7 +131,7 @@ for (const name of JOURNAL_FILES) {
     const { store, dataFile } = await load(t, name);
     for (const uid of ['ava', 'mia', 'leo']) {
       const p = store.preferences(uid);
-      assert.deepEqual([p.agentTalks, p.readReceipts, p.callBriefs, p.language], ['10m', true, true, 'en'], uid);
+      assert.deepEqual([p.agentTalks, p.readReceipts, p.language], ['10m', true, 'en'], uid);
     }
     const again = structuredClone(store.state);
     upgrade(again);
@@ -145,6 +147,23 @@ for (const name of JOURNAL_FILES) {
     assert.equal(third.state.messages.find((m) => m.id === sent.id)?.seq, sent.seq);
   });
 }
+
+test('state-before-removals.json: an invite link shared before still works', async (t) => {
+  const { store } = await load(t, 'state-before-removals.json');
+  assert.equal(store.inviteInfo('link-0').chat.title, 'Product Studio');
+  assert.throws(() => store.inviteInfo('link-1'), { status: 404 }); // an agent's request to someone outside: nothing answers it now
+});
+
+test('state-before-removals.json: what an agent wrote about a call stays its owner\'s note; what nothing reads any more goes', async (t) => {
+  const { raw, store, s } = await load(t, 'state-before-removals.json');
+  const recaps = raw.messages.filter((m) => m.assist?.kind === 'recap').map((m) => m.id), note = raw.messages.find((m) => recaps.includes(m.replyToId));
+  assert.equal(recaps.length, 2);
+  const mine = store.snapshot('mia').messages;
+  assert.deepEqual(mine.filter((m) => recaps.includes(m.id)), []);
+  assert.deepEqual([mine.find((m) => m.id === note.id).text, mine.filter((m) => m.call).length], [note.text, 2]);
+  assert.deepEqual([raw.calls.length > 0, s.calls], [true, []]);
+  for (const gone of ['callBriefs', 'savedBy', 'allowDelegatedReplies']) assert.deepEqual([JSON.stringify(raw).includes(gone), JSON.stringify(s).includes(gone)], [true, false], gone);
+});
 
 test('state-before-join.json: an old request still starts on its approval time, and a declined one stays declined', async (t) => {
   const { store, s } = await load(t, 'state-before-join.json');

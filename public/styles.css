@@ -657,8 +657,6 @@ button.read-ticks { cursor: pointer; }
 .agent-panel.is-new > strong::before { display: inline-block; width: 8px; height: 8px; margin: 0 8px 1px 0; content: ''; border-radius: 50%; background: var(--accent); }
 .agent-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 4px; }
 .agent-controls > .text-button { padding-inline: 0; font-size: 14px; }
-.agent-link { padding: 12px 0; }
-.agent-link p { white-space: pre-wrap; }
 .agent-abilities { margin: 0; padding-left: 20px; }
 .connect-way { display: flex; align-items: end; gap: 8px; margin: 12px 0; }
 .connect-way .form-field { flex: 1; min-width: 0; margin: 0; }
@@ -784,9 +782,6 @@ button.read-ticks { cursor: pointer; }
 .join-form { display: grid; gap: 12px; width: min(340px, 100%); margin-top: 12px; text-align: left; }
 .join-form .form-field { margin: 0; }
 .join-form .primary-button { min-height: 48px; }
-.join-ask { width: min(420px, 100%); margin: 8px 0; padding: 0; text-align: left; }
-.join-ask span { color: var(--text-soft); font-size: var(--type-note); }
-.join-ask p { margin: 4px 0 0; font-size: 17px; white-space: pre-wrap; }
 
 .consent-page { display: grid; place-items: center; height: auto; min-height: 100%; padding: 24px; overflow: auto; background: var(--surface); }
 .consent-card { width: min(480px, 100%); min-width: 0; padding: 28px; border-radius: var(--radius-xl); background: var(--surface-raised); box-shadow: var(--shadow-float); } /* min-width: this and the fieldset are else as wide as their content, which pushed Allow off a phone */
@@ -918,7 +913,7 @@ button.read-ticks { cursor: pointer; }
   .pair > button, .handoff > button, .agent-strip [data-request], .menu-item, .agent-choice, #mention-list button { min-height: 44px; }
   :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .cite-chip, .reaction-chip, .search-box, .send-button) { position: relative; }
   :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .cite-chip, .reaction-chip, .search-box, .send-button, .jump-latest)::after { position: absolute; inset: -4px 0; content: ''; }
-  :is(.text-button, .soft-button, .filter-tab, .cite-chip, .reaction-chip)::after { inset: -8px -2px; } /* a label of two Chinese characters is 40px wide */
+  :is(.text-button, .soft-button, .cite-chip, .reaction-chip)::after { inset: -8px -2px; } /* a label of two Chinese characters is 40px wide */
   .send-button::after { inset: -4px; }
   .small::after { inset: -5px 0; }
   /* Above the chat the room to aim at goes down, away from the header's buttons. */
@@ -972,28 +967,3 @@ button.read-ticks { cursor: pointer; }
   .switch-control input:checked + .switch::after { background: HighlightText; }
   :is(.is-active, .is-selected, [aria-selected="true"], .contact-card[aria-pressed="true"]):not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
 }
-
-/* ---- Leaves with what development takes out: filters, metrics, calls and messages kept, briefs ---- */
-
-.filter-tabs { display: flex; gap: 4px; margin-top: 10px; }
-.filter-tab { min-height: 30px; padding: 0 12px; color: var(--text-soft); font-size: var(--type-note); font-weight: 500; border: 0; border-radius: 999px; background: none; }
-.filter-tab.is-active { color: var(--text); background: var(--fill-strong); }
-.metric { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.call-log-row { display: flex; align-items: center; gap: 12px; min-height: 60px; }
-.call-log-row .avatar { --size: 38px; }
-.call-log-copy { display: grid; flex: 1; min-width: 0; }
-.call-log-copy strong { font-weight: 500; }
-.call-log-copy small { color: var(--text-soft); font-size: var(--type-note); }
-.saved-message-list { margin: 8px -10px 0; }
-.saved-message { display: block; width: 100%; padding: 10px; text-align: start; border: 0; border-radius: var(--radius-m); background: none; }
-.saved-message p { margin: 0 0 2px; }
-.saved-message small { color: var(--text-soft); font-size: var(--type-note); }
-.call-brief { max-width: min(340px, 100vw - 80px); margin-top: 16px; padding: 12px 16px; text-align: left; border-radius: var(--radius-l); background: rgb(255 255 255 / 10%); }
-.call-brief summary { display: flex; align-items: center; gap: 6px; color: rgb(255 255 255 / 76%); font-size: var(--type-note); list-style: none; cursor: pointer; }
-.call-brief summary::-webkit-details-marker { display: none; }
-.call-brief summary svg { width: 12px; height: 12px; }
-.call-brief p { margin: 6px 0 0; white-space: pre-line; }
-.incoming-brief { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.incoming-brief svg { width: 11px; height: 11px; margin-right: 4px; vertical-align: -1px; }
-.saved-message:hover { background: var(--fill); }
-.call-log-row + .call-log-row { border-top: 1px solid var(--line); }

@@ -5,6 +5,8 @@
 // state-pre-agents.json: 01b2e94 with `seed` (first export makeSeed in <dir>/src/store.js; that version's upgrade() exists to
 // bring such files forward). state-before-consent.json: 15b2dea. state-before-join.json: d30eb86 with `declined`.
 // state-before-numbering.json: fbc5c0c with `threeway`. state-with-data-urls.json: f4dde19 with `files`.
+// state-before-removals.json: dc0fe63 with `removals`, for what step 1 of docs/PRODUCT_PLAN.md took out.
+import { createHash } from 'node:crypto';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 
 const [dir, out, extra] = process.argv.slice(2);
@@ -13,7 +15,9 @@ const save = (state) => {
   for (const a of state.agents || []) delete a.hash;
   for (const u of state.users) delete u.keyHash;
   delete state.oauth;
-  delete state.invites;
+  // The links of tests/upgrade.test.js, which knows their tokens: link-0, link-1...
+  if (extra === 'removals') state.invites.forEach((v, i) => Object.assign(v, { hash: createHash('sha256').update(`link-${i}`).digest('hex'), expiresAt: '2999-01-01T00:00:00.000Z' }));
+  else delete state.invites;
   return writeFile(out, `${JSON.stringify(state, null, 2)}\n`);
 };
 
@@ -25,7 +29,7 @@ if (extra === 'seed') {
 
 await rm(out, { force: true });
 const { Store } = await import(`${dir}/src/store.js`);
-const { agentSend, manageAgent } = await import(`${dir}/src/agents.js`);
+const { agentSend, inviteWithRequest, manageAgent } = await import(`${dir}/src/agents.js`);
 const store = new Store({ dataFile: out, demoReplies: false });
 await store.init();
 const s = store.state, as = (uid, fn) => store.requestUser.run(uid, fn);
@@ -72,6 +76,25 @@ if (extra === 'files') {
   await as('mia', () => store.forwardMessage(photo.id, 'chat-trip'));
   const gone = await send('old.png', `data:image/png;base64,${png}`);
   await as('mia', () => store.deleteMessage(gone.id));
+}
+if (extra === 'removals') {
+  await as('sora', () => store.sendMessage('channel-design', { text: 'Issue 12 is out.' }));
+  await as('mia', () => store.toggleSaved('m-trip-1'));
+  await as('ava', () => store.setAccess('chat-studio', { allowDelegatedReplies: true }));
+  await as('sora', () => store.updateSettings({ callBriefs: false }));
+  // A link to the group, and one with a request of Mia's agent.
+  await as('ava', () => store.createInvite('chat-studio'));
+  await manageAgent(store, 'mia', { action: 'tier', uid: 'mia/dots', tier: 'contact' });
+  await inviteWithRequest(store, agent('mia/dots'), { text: 'Which day suits you for the walk?' });
+  // Two calls of two minutes; Mia's agent has written a recap of the first.
+  for (const recap of ['Call with Ava, 2 min. She sends the launch date tonight.', null]) {
+    const call = await as('ava', () => store.startCall('chat-mia', 'voice'));
+    await as('mia', () => store.joinCall(call.id));
+    s.calls.find((v) => v.id === call.id).connectedAt = new Date(Date.now() - 120_000).toISOString();
+    await as('ava', () => store.endCall(call.id));
+    const asked = s.messages.findLast((m) => m.assist?.kind === 'recap');
+    if (recap) await agentSend(store, agent('mia/dots'), s.conversations.find((c) => c.id === 'chat-mia'), { text: recap, replyToId: asked.id, clientMessageId: 'fx-4' });
+  }
 }
 await store.writeQueue;
 await save(JSON.parse(await readFile(out, 'utf8')));

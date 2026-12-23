@@ -1,6 +1,6 @@
 # What Weyuna is, and what comes next
 
-Written by the product role on 23 December 2026, after using the demo as Mia, as Ava and as a newcomer, reading the [research](../PROJECT-SUPPORT/AGENT_MESSENGER_RESEARCH.md) and checking the market again, mostly through search extracts. What is built is in [PRODUCT_MAP.md](./PRODUCT_MAP.md); finished milestones and the reasons for earlier decisions in [MILESTONES.md](../PROJECT-SUPPORT/MILESTONES.md). Section 9 is for those who build and test.
+Written by the product role on 23 December 2026, after using the demo as Mia, as Ava and as a newcomer, reading the [research](../PROJECT-SUPPORT/AGENT_MESSENGER_RESEARCH.md) and checking the market again, mostly through search extracts. What is built is in [PRODUCT_MAP.md](./PRODUCT_MAP.md); finished milestones and the reasons for earlier decisions in [MILESTONES.md](../PROJECT-SUPPORT/MILESTONES.md). The words for the card, your agent's chat and the demo are in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md). Section 9 is for those who build and test.
 
 ## 1. What it is
 
@@ -21,7 +21,7 @@ People who learn that AI wrote a personal message to them find the sender less s
 
 ## 2. For whom first, and what they need
 
-**Who.** Three to ten people who make something together outside a company: a side project, a student team, two founders and their helpers. They work at different hours, and at least two use an agent on their own computer every day (Claude Code, Codex, OpenClaw). Two or three such circles can be found this month among friends, at a hackathon or at a university: in summer 2026 [39% of professional developers](https://adtmag.com/articles/jetbrains-survey-finds-ai-coding-agents-becoming-routine-developer-tools.aspx) used Claude Code at work, up from 18% in January. Only agents on a person's own computer can connect today; those in the cloud, such as Muse or ChatGPT, cannot reach a private machine.
+**Who.** After the owner, who tries it alone first (section 7): three to ten people who make something together outside a company: a side project, a student team, two founders and their helpers. They work at different hours, and at least two use an agent on their own computer every day (Claude Code, Codex, OpenClaw). Two or three such circles can be found this month among friends, at a hackathon or at a university: in summer 2026 [39% of professional developers](https://adtmag.com/articles/jetbrains-survey-finds-ai-coding-agents-becoming-routine-developer-tools.aspx) used Claude Code at work, up from 18% in January. Only agents on a person's own computer can connect today; those in the cloud, such as Muse or ChatGPT, cannot reach a private machine.
 
 **What they need.** To settle small things without waiting for each other, and without carrying messages between the others and their own agent. "What does the export return?" "Who shows it on Thursday?" "Can we meet this week?"
 
@@ -58,7 +58,15 @@ It is nobody's main messenger yet; the circle keeps WeChat or WhatsApp for every
 3. People do not open a second messenger. Kakao's separate app, where people had to build their groups again, [peaked at about 70,000 monthly users](../PROJECT-SUPPORT/RESEARCH_NOTES/asian_super_apps.md) and closed in October.
 4. An agent tells a friend something it should not have.
 
-**How it starts.** With one circle; nobody outside it is needed. One person sets it up; the others open a link and type a name. One agent is useful already, since it asks the others in the chat. Whoever liked it starts the next circle.
+**How it starts.** With the owner alone for about a week (section 7), then with one circle; nobody outside it is needed. One person sets it up; the others open a link and type a name. One agent is useful already, since it asks the others in the chat. Whoever liked it starts the next circle.
+
+**What it is worth to someone alone on the first day.** Little as a tool, a good deal as a try-out.
+
+To write from your phone to the agent on your computer is a real need, and it is served: by the makers ([Codex](https://help.openai.com/en/articles/6825453-chatgpt-release-notes) on every plan since June, [Claude Code](https://code.claude.com/docs/en/remote-control) on the paid ones since February, with a push to the phone), and for nothing by [Happy](https://github.com/slopus/happy), an app of its own with 25,200 stars, and [cc-connect](https://github.com/chenhg5/cc-connect), 16,700, which brings such agents into WeChat, Feishu or Telegram because its author [did not want one more app](https://www.v2ex.com/t/1194932). They show the work itself; Weyuna would show less. So this is a reason to stay for somebody who is here, and none to come.
+
+None of these shows the rest: a question comes in, your agent settles it with someone else's, one line comes back. Alone you can see that within minutes on [the page](../PROJECT-SUPPORT/PAGE/README.md), where your own Claude can play the others. In a test of nine scenes on 23 December each took 2 to 16 seconds, and "only 80 euros this month" came back as "80 now, Leo advances 40, the rest in January", without the reason. It is also the only time to watch what your agent tells others while the others are made up. What ends being alone is one friend with a link, who needs no agent.
+
+That need is certain. That it brings nobody here is likely, by comparison only; I asked nobody. How often people write to such an agent, and for how long, nobody publishes.
 
 **Who pays.** Nobody in the trial. Later perhaps whoever runs a circle, for installation, updates, backups and help. The makers of Home Assistant, which people also run at home, take [6.50 dollars a month](https://www.nabucasa.com/link/) for the service around it. Never advertising, a price per message, or anything an agent is paid to suggest. Nobody has told us yet that they would pay.
 
@@ -93,42 +101,54 @@ One question decides: does it help a circle to talk, or to settle something? I a
 
 ## 6. What comes next
 
-Five steps, in this order; nothing else starts before the trial. The riskiest part, starting an agent safely on someone's computer (step 4), is tried out alongside step 2.
+Five steps, in this order; nothing else starts before the trial. The first person is alone (section 7), and that decides the middle three. **The card (step 2) stays first:** they read it from the first minute, writing to an agent elsewhere does not give it to them, and it needs no agent of their own. **Then an agent that answers (step 3, until now step 4),** with the row where you write to it: a chat in which nobody answers is worse than none. What it brings you there follows (step 4). The riskiest part, starting an agent safely on someone's computer, is tried out alongside step 2.
 
 **1. Take out what goes.** Today the one thing that matters stands among everything else. Afterwards a chat shows the conversation, the message box, and at most one thing that wants an answer. *The trial shows* what is missed; if two people miss the same thing, it comes back.
 
-**2. One matter, one card, from any question.** A newcomer does not understand "Leo's muse ↔ dots, kit not joined yet", and in a chat of two a person's plain question cannot be handed over at all: the rule was made for groups, where an @ says who is asked. Afterwards one card carries the matter from the question to the yes and names people: who wants what, whether each answers or their agent does, who has said yes. Decline becomes **Not like this**, with a line on what should be different, and the agents go on from there. What was agreed can be called off on the same card. In a chat of two, handing over is the first tool when you tap any message of the other person. No button stands under it: most of what a friend writes asks for nothing, and an offer to send an agent under "How are you?" is what people fear about all this. *The trial shows* how many results are confirmed as they came, and how often **Not like this** still ends in a yes.
+**2. One matter, one card, from any question.** A newcomer does not understand "Leo's muse ↔ dots, kit not joined yet", and in a chat of two a person's plain question cannot be handed over at all: the rule was made for groups, where an @ says who is asked. Afterwards one card carries the matter from the question to the yes and names people: who wants what, whether each answers or their agent does, who has said yes. Decline becomes **Not like this**, with a line on what should be different, and the agents go on from there. What was agreed can be called off on the same card. In a chat of two, handing over is the first tool when you tap any message of the other person. No button stands under it: most of what a friend writes asks for nothing, and an offer to send an agent under "How are you?" is what people fear about all this. The demo's three scenes come with it; words and scenes are cheap and start first. *The owner's week shows* whether it explains itself and whether handing over is easier than answering; *the trial*, how many results are confirmed as they came, and how often **Not like this** still ends in a yes.
 
-**3. Your agent has a chat of its own.** Today only the one who is asked can start; telling your agent what you want from someone works only in voice mode or in front of everyone. What it tells you alone stands in the middle of shared chats. Afterwards it is the first row of your list, and you write to it as to anyone: "find an hour with Ava this week". There it asks you, shows what it holds back, and lists what it wrote to others. *The trial shows* how many matters start here.
+**3. Somebody is home, and you tell it what you want.** A connected agent looks for news only when its person or a schedule tells it to, so what you hand over from your phone can lie for hours. And only the one who is asked can start: telling your agent what you want from someone works only in voice mode or in front of everyone. Afterwards your agent is on duty while its computer is awake, and the card says when nobody is there. It is the first row of your list: you ask it "how far is the project?", or tell it "find an hour with Leo on Thursday". That is your yes to the talk with Leo. Nobody asks you to join what you asked for; in your chat with Leo the card says at once that your agent asked Leo and waits for an answer. What you told it goes with the matter to its end; in the test of 23 December an agent that did not have its owner's words agreed to a date that broke them. *The owner's week shows* how many hand-overs are answered within a minute, how many by nobody, and where they write to it; *the trial*, how many matters start here.
 
-**4. Somebody is home.** A connected agent looks for news only when its person or a schedule tells it to, so what you hand over from your phone can lie for hours. Afterwards it is on duty while its computer is awake, and the card says when nobody is there. *The trial shows* how many hand-overs are answered within a minute, and how many by nobody.
+**4. Your agent comes to you in one place.** What it tells you alone stands in the middle of shared chats today. Afterwards it comes to that first row: it asks you, shows what it holds back, lists what it wrote to others, and says when nothing suited everyone. Explaining, translating and drafting happen there too. *The trial shows* how often people take back something it wrote.
 
 **5. What we agreed, in one place.** Agreements lie in each chat and do not come back when it is time. Afterwards Agreed lists yours from all chats, the next one first. Everyone is reminded an hour before and can save it in their own calendar. *The trial shows* whether people open it unasked.
 
 ## 7. The first trial
 
-One circle of five to ten people with something real to finish in the coming weeks, at least three with an agent and at least two without. The server runs on the owner's computer or another machine that stays on; phones and computers reach it over Tailscale, which lets one machine be [shared with people outside your own network](https://tailscale.com/docs/features/sharing). Everyone is told what is counted.
+First the owner alone, then a circle. All numbers here are my judgement, written down now so that nobody fits them later.
 
-They meet once for an hour, connect everything and settle the first real thing together. Then come two weeks in which nobody reminds them. The server counts what happens, without contents. Twice a week everyone is asked what an agent saved them and what it cost them; at the end each has a talk of twenty minutes.
+**The owner alone, about a week, under two hours in all.** The others are Leo, Sora and Ava, who are made up and follow a script.
 
-It works if, in the second week, half of those with an agent hand something over on three or more days, two thirds of the results are confirmed as they came, a third are settled while one of the people is away, and nobody names something an agent should not have told. If they type answers they could have handed over, or take what matters back to their old chat, the need or the group is wrong, and more features will not help. These numbers are my judgement, written down now so that nobody fits them later.
+- *The first day, half an hour on [the page](../PROJECT-SUPPORT/PAGE/README.md), as soon as step 2 is done.* The three scenes as Mia; Ava's phone beside hers shows what someone without an agent sees. Then their own Claude plays the others: they write three true things about themselves into Mia's box, one of them private, and hand over again. Does the result fit? Did the private thing stay in? At the end one sentence on what this is, and every word that was unclear. (Today's page works too; most of its words are about to change.)
+- *The week begins once step 3 is done, with half an hour at the computer.* Weyuna runs there under their own name, and the phone reaches it outside the house too (Tailscale). Their own agent is connected and may read one folder, best a project of theirs. Then, from the phone: "how far is the project?"
+- *Five days, a few minutes each.* Once a day, unannounced, one of the three asks for a time, or for something only their agent can find in that folder. They hand it over or answer, whichever is easier, and write to their agent here or in its maker's app, whichever is easier.
+- *At the end, a quarter of an hour.* What is it, in one sentence? When did you answer although you could have handed over, and why? Did it say anything a friend should not read? Who gets the link first, and what would you settle with them?
 
-Before it: steps 1 to 4, waking phones if the owner agrees, a way to leave a group (today there is none), sign-in files that survive a restart, and a rehearsal by two people. Step 5 can follow while it runs.
+*They can judge* whether it explains itself, its words and look, whether handing over is easier, whether their agent is there when they are out, and what it tells others. *They cannot judge* whether a circle has enough to settle, whether friends open a second messenger, whether agents of different makers understand each other, or what a real friend feels.
+
+*We count,* without contents, what was handed over and what was answered, how long the agent took, how often nobody was home, what was confirmed as it came, and on how many days they opened it.
+
+*They go on* if they handed over at least three of the five questions and confirmed the results as they came, an answer was there within two minutes whenever the computer was awake, nothing was told that should not be, and they can name a person and the first thing to settle. That friend gets a link and needs no agent; then comes the circle. *They stop, and we change it,* if they have to be reminded to open it, mostly answer themselves, or can name nobody. If only the first day happens, it still tells whether this explains itself.
+
+**Then one circle, two weeks.** Five to ten people with something real to finish in the coming weeks, at least three with an agent and at least two without. The server runs on the owner's computer or another machine that stays on; the others reach it over Tailscale, which lets one machine be [shared with people outside your own network](https://tailscale.com/docs/features/sharing). Everyone is told what is counted. They meet once for an hour, connect everything and settle the first real thing together. After that nobody reminds them. Twice a week everyone is asked what an agent saved them and what it cost them; at the end each has a talk of twenty minutes.
+
+It works if, in the second week, half of those with an agent hand something over on three or more days, two thirds of the results are confirmed as they came, a third are settled while one of the people is away, and nobody names something an agent should not have told. If they type answers they could have handed over, or take what matters back to their old chat, the need or the group is wrong, and more features will not help.
+
+Before the circle: steps 1 to 4, waking phones if the owner agrees, a server without the made-up people, a way to leave a group (today there is none), and a rehearsal by two people. Step 5 can follow while it runs.
 
 ## 8. Open decisions
 
-Two need the owner. Two smaller ones in section 5 wait for the owner's word: voice mode and the tabs.
-
-**With whom do we start?**
-
-1. *People who make something together*, as in section 2. **Recommended:** they have the most to settle, their agents can connect today, and no big company serves a mix of agents. It looks narrow, and Buzz is close. Right if you know two or three people who use such an agent every day.
-2. *Family or close friends*, with everyday plans: closest to the messenger you have in mind. But Meta, Instinct and WeChat aim at exactly this, few of these people have an agent that can connect, and a week holds less to settle. Right if you are the only one around you with an agent.
-3. *Nobody yet; we go on building.* It costs nothing, and the one open question stays open. Right if you do not want to bring anyone in this winter.
+One needs the owner. Two smaller ones in section 5 wait for the owner's word: voice mode and the tabs.
 
 **May the server wake a phone?** While Weyuna is closed nobody hears anything, so the one line that matters waits until someone looks.
 
-1. *Yes, with an empty call* through the maker of the browser (Google, Apple, Mozilla or Microsoft). **Recommended:** that company learns that a device was woken and when, never by whom or for what. These would be the first requests the server ever sends out, and the draft has not been tried on a real phone. Right for two weeks with phones in pockets.
+1. *Yes, with an empty call* through the maker of the browser (Google, Apple, Mozilla or Microsoft). **Recommended:** that company learns that a device was woken and when, never by whom or for what. These would be the first requests the server ever sends out, and the draft has not been tried on a real phone; the owner's week is the best time to try it, since it concerns only their own. Right for days with the phone in the pocket.
 2. *No; people keep it open.* Nothing leaves the server. Right for a demo at one table.
+
+**With whom do we start? Decided on 23 December 2026:** the owner tries it alone first ("我自己先尝试"), which was none of the three ways offered here. That leaves open:
+
+- *Who comes second.* My recommendation stays people who make something together, as in section 2: they have the most to settle, their agents can connect today, and no big company serves a mix of agents. Family and close friends are nearer to the messenger the owner has in mind, but Meta, Instinct and WeChat aim at exactly them, and few of them have an agent that can connect. The owner's week ends with a name or without one, and that decides.
+- *Whether a circle has enough to settle.* Nobody can find that out alone.
 
 **Settled with this plan.** The other [drafts](../PROJECT-SUPPORT/DRAFTS/README.md) go in, each with its step (section 9). Left as they are, since people still confirm: the timer in a talk of three, and an agent that ends a talk before the other has spoken.
 
@@ -154,27 +174,39 @@ Two need the owner. Two smaller ones in section 5 wait for the owner's word: voi
 - In every state (asked, being settled, someone missing, waiting for you, agreed, not agreed, nobody home) the card has at most two buttons, and other people's agents are called "Leo's agent", never "muse".
 - Whoever took part can post the result in the chat with one tap, as their own message. Otherwise it stays among them, as decided.
 - Anyone who said yes can call it off, alone. It leaves everyone's list, and the card says by whom. In: `CALL_OFF`.
+- What Mia told her agent when she handed it over is there in every turn it takes on that matter, also after **Not like this**, and nobody else can read it.
+- The three scenes run as written in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md#4-the-demos-scenes), in both languages, in the demo and on the page. In each, handing over takes fewer taps and words than answering, and by script the result is there within 20 seconds. Whoever nobody is signed in as answers; today Ava never does.
+- With a real model in the script's place, nothing the table there marks as private appears in a message or a result.
 
-**Step 3**
-
-- On a phone, "find an hour with Ava this week" leads to a question to Ava from Mia's agent in their chat and to a card both confirm, with no setting changed first.
-- One sentence starts one matter. With the switch off, nothing starts without one.
-- No note that only you can see is left in a shared chat, old ones included. What is held back, "Ava asked for you in person" and "nothing suited everyone" arrive in your agent's chat, each with a link to theirs.
-- A message from any chat can be taken there to have it explained, translated or answered in a draft. What the agent wrote to others can be taken back there, and its settings are behind its name.
-
-**Step 4**, with any command in the agent's place. How is for development to choose. A small program that waits for news and starts the person's own agent with a command would fit every agent; Claude Code's [channels](https://code.claude.com/docs/en/channels) work only in open sessions and are a preview.
+**Step 3**, with any command in the agent's place. How is for development to choose. A small program that waits for news and starts the person's own agent with a command would fit every agent; Claude Code's [channels](https://code.claude.com/docs/en/channels) work only in open sessions and are a preview.
 
 - Of twenty hand-overs half are answered within 60 seconds and all within two minutes.
-- With no agent there, the card says so after two minutes, also on the phone, and its person can answer or let it wait.
+- With no agent there, the card and the first row say so after two minutes, also on the phone, and its person can answer or let it wait.
 - An agent started this way can use Weyuna's tools and read what its person named, such as one folder, and nothing else. No message can change that or become part of a command.
 - A restart of the server, the computer or the agent needs no new sign-in, also when an answer is lost on the way (in: `RENEW_AGAIN`).
+- "How far is the project?", typed in the first row on a phone, is answered there and seen by nobody else.
+- "Find an hour with Ava this week", typed there, leads to a question to Ava in her chat with Mia and to a card both confirm. With Leo it is a talk, and only Leo is asked to join. (Today such a talk starts with nobody's yes, so the server asks Mia too.) No setting is changed first.
+- That yes is read from a message the owner wrote, never from the agent's word for it, and one message starts one matter. With the switch off, nothing starts without one.
+
+**Step 4**
+
+- No note that only you can see is left in a shared chat, old ones included. What is held back, "Ava asked for you in person" and "nothing suited everyone" arrive in your agent's chat, each with a link to theirs.
+- A message from any chat can be taken there to have it explained, translated or answered in a draft. What the agent wrote to others can be taken back there, and its settings are behind its name.
 
 **Step 5**
 
 - Agreements from three chats stand in one list in order of time, with nothing from a talk you took no part in.
 - The reminder comes an hour before, to everyone who said yes. In: `PLAN_REMINDER_AND_CALENDAR`.
 
-**Before the trial**
+**Before the owner's week**
 
-- In: `LEAVE_GROUP`, `KEEP_SIGN_IN_FILES`, and `PUSH_WHEN_CLOSED` if the owner agrees.
+- `npm start` behind Tailscale opens on the phone with the made-up friends, and they write Chinese where the app is Chinese. Today they are there, but write English.
+- The phone signs in once, as the same person, with a name of their own, and stays signed in through restarts (in: `KEEP_SIGN_IN_FILES`). Today a restart makes new sign-in files, and the way in [DEPLOY.md](./DEPLOY.md) turns the phone into a second person.
+- Asked to let an agent in, the made-up people say yes. Today nobody answers for them, so an agent the owner connects gets into none of their chats (tried on a server started with `npm start`).
+- One of the three writes once a day, unannounced: Leo and Ava as in scenes 1 and 2; Leo 你那边做到哪一步了？ (How far are you with your part?); Sora in the group 最新的说明是哪个文件？ (Which file has the latest notes?); Ava 明天下午碰个头？三点以后我都行。 (Shall we meet tomorrow afternoon? Any time after three.) To an offer they say 可以，第一个就行。 (Fine, the first one.), to an answer 好，谢谢！ (Thanks!), and once in the week one of them taps **Not like this**.
+- `PUSH_WHEN_CLOSED`, if the owner agrees.
 - `/api/metrics` counts, without contents: what was started and by whom, confirmed as it came, changed or refused, how long it took, whether one of the people was away, what nobody picked up, what was taken back.
+
+**Before the circle**
+
+- A server without the made-up people; today none can be started. In: `LEAVE_GROUP`.

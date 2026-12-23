@@ -113,7 +113,7 @@ for (const kind of ['disk', 'memory']) {
     const sent = await f.file(PHOTO), size = PHOTO.length;
     // What the message says its size is counts for nothing: the answer states the file's own.
     sent.message.attachments[0].size = 4;
-    const whole = t.mock.method(f.store.files, 'get'), opened = t.mock.method(f.store.files, 'read');
+    const opened = t.mock.method(f.store.files, 'read');
     const always = { 'content-disposition': "inline; filename*=UTF-8''cabin.png", 'x-content-type-options': 'nosniff', 'content-security-policy': SANDBOX,
       'cache-control': 'private, no-cache', etag: `"${sent.id}"`, 'accept-ranges': 'bytes' };
 
@@ -149,7 +149,7 @@ for (const kind of ['disk', 'memory']) {
     const text = { ...sent.message, id: randomUUID(), attachments: [] };
     f.store.state.messages.push(text);
     assert.equal((await f.ava(`/api/messages/${text.id}/files/${sent.id}`)).status, 404, 'a file its message does not list');
-    assert.deepEqual([looked.mock.callCount(), opened.mock.callCount(), whole.mock.callCount()], [0, 9, 0]);
+    assert.deepEqual([looked.mock.callCount(), opened.mock.callCount()], [0, 9]);
     await idle(f);
   });
 
@@ -293,12 +293,12 @@ test('an upload holds one of its person\'s ten places from the moment its body s
 test('a forward copies each file without reading it into memory, makes a file of its own, and copies nothing through a link or a folder', async (t) => {
   const f = await fixture(t, 'disk');
   const sent = await f.file(PHOTO), files = join(f.dir, 'files'), outside = join(f.dir, 'outside.txt');
-  const whole = t.mock.method(f.store.files, 'get'), forward = async (message) => {
+  const read = t.mock.method(f.store.files, 'read'), forward = async (message) => {
     const r = await f.mia(`/api/messages/${message.id}/forward`, {}, 'POST', { conversationId: 'chat-trip' });
     return { status: r.status, attachments: (await r.json()).message?.attachments };
   };
   const copy = await forward(sent.message);
-  assert.deepEqual([copy.status, copy.attachments.length, whole.mock.callCount()], [201, 1, 0]);
+  assert.deepEqual([copy.status, copy.attachments.length, read.mock.callCount()], [201, 1, 0]);
   const copied = copy.attachments[0].id;
   assert.notEqual(copied, sent.id);
   assert.deepEqual((await readdir(files)).sort(), [sent.id, copied].sort());
