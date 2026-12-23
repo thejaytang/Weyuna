@@ -257,7 +257,7 @@ function createEventStream(request, response, store, after) {
   // person since it loaded, which is always so for a stream that reconnects: its own first arrival was an event.
   if (Number(after) !== store.eventCount(uid)) send(stateEvent(store, uid));
   store.announce(uid);
-  const heartbeat = setInterval(() => send(': heartbeat\n\n'), 20_000);
+  const heartbeat = setInterval(() => send('event: beat\ndata: 1\n\n'), 20_000); // so that the page knows this computer has not gone to sleep
   heartbeat.unref();
   request.on('close', () => {
     clearInterval(heartbeat);

@@ -418,12 +418,16 @@ async function request(path, options = {}) {
   // Whom this page belongs to: after someone else signs in in another tab, nothing it still sends goes out under their name.
   if (app.data) headers.set('x-weyuna-person', app.data.currentUserId);
   // The browser's own words for a lost connection ("Failed to fetch", "Load failed") never reach the person.
+  const lost = () => { throw Object.assign(new Error('Could not reach Weyuna. Check the connection and try again.'), { offline: true }); };
+  if (!raw) expectWord(15_000);
   const response = await fetch(path, {
     ...options,
     headers,
     body: options.body && !raw ? JSON.stringify(options.body) : options.body,
-  }).catch(() => { throw Object.assign(new Error('Could not reach Weyuna. Check the connection and try again.'), { offline: true }); });
+  }).catch(lost);
   const isJson = response.headers.get('content-type')?.includes('application/json');
+  if (!isJson && [502, 503, 504].includes(response.status)) lost(); // what a proxy says for a server that does not answer it
+  expectWord();
   const data = isJson ? await response.json() : null;
   if (!response.ok) {
     const error = new Error(data?.error || `Request failed with status ${response.status}`);
@@ -567,7 +571,7 @@ async function safely(action, fallbackMessage = 'The action could not be complet
   } catch (error) {
     console.error(fallbackMessage, error);
     // Offline, the connection line already says so; whatever was being sent stays where it was (a message stays in the box).
-    if (!(error.offline && !navigator.onLine)) showToast(reasonOf(error, fallbackMessage), 'error');
+    if (!(error.offline && !navigator.onLine)) showToast((error.offline && noAnswer()?.[0]) || reasonOf(error, fallbackMessage), 'error');
     return null;
   }
 }
@@ -1994,8 +1998,8 @@ async function startGoal(ready, until = boxAsks() && elements.messageInput.value
   boxChanged();
 }
 
-// Offline, what I wrote stays in its field, and the line under the field says so until I am online again.
-const notSent = () => t('Not sent. Send it once you are online again.');
+// Offline, what I wrote stays in its field, and the line under the field says so until I am connected again.
+const notSent = () => t('Not sent. Send it once you are connected again.');
 function stays(goalOrEdit) {
   app.unsent = goalOrEdit;
   if (!navigator.onLine) say(notSent());
@@ -2143,6 +2147,7 @@ function applyPreferences() {
   followDialog();
   showArrival();
   localStorage.setItem('weyuna.theme', app.data.settings.theme || 'system');
+  localStorage.setItem('weyuna.host', JSON.stringify({ name: app.data.host, language }));
   window.applyTheme();
 }
 
@@ -2320,9 +2325,34 @@ async function loadState() {
   dropArrived();
 }
 
+// A computer that falls asleep refuses nothing: its answers and its stream only stop, and a browser waits for minutes. So where no word
+// comes from it in time, this page gives the line up and opens another: the stream has a beat every 20 seconds, and what is asked has
+// 15 for its answer. That also mends a stream that a proxy's 502 has ended for good.
+let wordBy = 0;
+function expectWord(within) {
+  if (!app.eventSource || (within && wordBy < Date.now() + within)) return; // what is asked never puts it off
+  wordBy = Date.now() + (within ?? 65_000);
+  clearTimeout(app.silence);
+  app.silence = setTimeout(() => {
+    app.eventSource.close();
+    app.line.abort(); // what is on its way waits as not sent, and goes once more when the line is back
+    lineLost();
+    connectEvents();
+  }, wordBy - Date.now());
+}
+
+function lineLost() {
+  app.reconnecting ||= Date.now();
+  showConnection();
+}
+
 function connectEvents() {
+  app.line = new AbortController();
   // The count this device loaded with: the stream sends everything again only if something reached me since.
   app.eventSource = new EventSource(`/api/events?after=${encodeURIComponent(app.data.sync?.n ?? '')}`);
+  wordBy = Infinity;
+  expectWord(15_000);
+  app.eventSource.addEventListener('beat', () => expectWord());
   app.eventSource.addEventListener('typing', (event) => {
     const { conversationId } = JSON.parse(event.data);
     if (conversationId === app.activeConversationId) showTyping(conversationId);
@@ -2330,6 +2360,7 @@ function connectEvents() {
   // The server's clock when the stream opened, so a call's ring window does not depend on this device's clock; and an open
   // stream means live updates are back.
   app.eventSource.addEventListener('ready', (event) => {
+    expectWord();
     app.clockSkew = Date.parse(JSON.parse(event.data).connectedAt) - Date.now();
     // An offer or an answer sent meanwhile reached nobody; and what comes next knows of my joining, if that was answered.
     if (app.reconnecting && app.call) Object.assign(app.call, { again: true, seen: app.call.seen || app.call.letIn });
@@ -2421,8 +2452,7 @@ function connectEvents() {
       sessionStorage.setItem('weyuna.ended', app.attachment || [...draftsFor().values(), ...[...app.outbox.values()].flat()].some((d) => d.attachment) ? 'file' : 'yes');
       location.reload();
     });
-    app.reconnecting = true;
-    showConnection();
+    lineLost();
   };
 }
 
@@ -3195,10 +3225,20 @@ function syncBadge() {
   else navigator.clearAppBadge?.().catch(() => {});
 }
 
+// Weyuna runs on somebody's computer: what to say when that does not answer, first in a line, then what to do. Whose it is and in
+// which language, this browser was told while it did.
+const keptHost = () => JSON.parse(localStorage.getItem('weyuna.host')) ?? {};
+function noAnswer() {
+  const { name } = keptHost(), tailnet = location.hostname.endsWith('.ts.net');
+  if (name === undefined || onlyHere(location.href)) return null;
+  if (!name) return [t('Cannot reach your computer'), t(tailnet ? 'First see whether Tailscale is on. If it is, that computer is asleep: wake it.' : 'It is probably asleep: wake it.')];
+  return [t("Cannot reach {name}'s computer", { name }), t(tailnet ? 'First see whether Tailscale is on. If it is, that computer is asleep: tell {name}.' : 'Weyuna runs on that computer. It is probably asleep: tell {name}.', { name })];
+}
+
 // One line at the top says the connection is down, for as long as it is, on every device: offline while the device is, else
-// reconnecting while live updates are. It is announced once when it appears.
+// reconnecting while live updates are, and after half a minute whose computer it is. It is announced once when it appears.
 function showConnection() {
-  const down = !navigator.onLine ? t('You are offline') : app.reconnecting ? t('Reconnecting…') : '';
+  const down = !navigator.onLine ? t('You are offline') : !app.reconnecting ? '' : (Date.now() - app.reconnecting > 30_000 && noAnswer()?.[0]) || t('Reconnecting…');
   if (down && down !== elements.app.dataset.offlineText) say(down);
   elements.app.dataset.offlineText = down;
   document.documentElement.toggleAttribute('data-offline', !!down);
@@ -3452,6 +3492,7 @@ async function sendOut(id) {
       renderComposerBanner();
       error = await api(`/api/conversations/${encodeURIComponent(id)}/messages`, {
         method: 'POST',
+        signal: app.line.signal,
         body: { text: message.text, replyToId: message.answers, mentions: message.mentions, attachments: file ? [{ id: file.id }] : [], clientMessageId: message.key },
       }).then(() => null, (e) => e);
       message.leaving = false;
@@ -5151,7 +5192,7 @@ async function showJoin(token, first) {
 }
 
 // What this browser keeps for whoever is in, once they are not.
-const forget = () => ['theme', 'drafts', 'told'].forEach((name) => localStorage.removeItem(`weyuna.${name}`));
+const forget = () => ['theme', 'drafts', 'told', 'host'].forEach((name) => localStorage.removeItem(`weyuna.${name}`));
 
 function speakAsBrowser() {
   if (!navigator.language?.startsWith('zh')) return;
@@ -5270,6 +5311,10 @@ async function begin(opened) {
   const ended = sessionStorage.getItem('weyuna.ended');
   // Present only when the server runs with --demo and this browser is on the same computer.
   const demo = api('/api/demo').then((v) => v.people, () => null);
+  // No answer at all, not even a no: a computer that is asleep. Should one come after all, the page begins again.
+  let late = false;
+  const slow = setTimeout(() => { late = true; couldNotOpen({ offline: true }); }, 5000);
+  demo.then(() => clearTimeout(slow));
   try {
     const link = own && await api(`/api/devices/link/${encodeURIComponent(own)}`).catch((error) => { if (error.status !== 404) throw error; });
     if (link?.first) return showJoin(own, link);
@@ -5282,6 +5327,7 @@ async function begin(opened) {
       localStorage.removeItem('weyuna.key');
       await loadState();
     });
+    if (late) return location.reload();
     sessionStorage.removeItem('weyuna.asked');
     app.demo = await demo;
     renderWorkspace();
@@ -5311,6 +5357,7 @@ async function begin(opened) {
     // On a computer the field has no frame: the cursor in it says where to write.
     if (matchMedia('(pointer: fine)').matches && !phoneLayout() && !elements.dialog.open && document.activeElement === document.body) elements.messageInput.focus({ preventScroll: true });
   } catch (error) {
+    if (late && !error.offline) return location.reload();
     if (error.status === 401) {
       speakAsBrowser();
       if (own) return deadLink();
@@ -5328,13 +5375,17 @@ async function begin(opened) {
 }
 
 function couldNotOpen(error) {
-  const offline = !navigator.onLine || error.offline;
-  if (!offline) console.error('Weyuna could not start', error);
+  const offline = !navigator.onLine, spoken = keptHost().language, again = () => location.reload();
+  if (!offline && !error.offline) console.error('Weyuna could not start', error);
+  if (spoken) setLanguage(document.documentElement.lang = spoken);
+  else speakAsBrowser();
+  const [head, more] = offline ? [t('You are offline'), t('Weyuna opens when this device is back online.')] : (error.offline && noAnswer()) || [t('Could not open Weyuna'), t(reasonOf(error, ''))];
   elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64">
-    <h1>${t(offline ? 'You are offline' : 'Could not open Weyuna')}</h1><span>${escapeHtml(t(offline ? 'Weyuna opens when this device is back online.' : reasonOf(error, '')))}</span>
+    <h1>${escapeHtml(head)}</h1><span>${escapeHtml(more)}</span>
     <button class="primary-button" id="retry-boot">${t('Try again')}</button>`;
-  element('retry-boot').addEventListener('click', () => location.reload());
-  if (offline) addEventListener('online', () => location.reload(), { once: true });
+  element('retry-boot').addEventListener('click', again);
+  if (offline) addEventListener('online', again, { once: true });
+  else if (error.offline) app.asking ??= setInterval(() => document.hidden || api('/api/health', { signal: AbortSignal.timeout(4000) }).then(again, () => {}), 5000); // it opens by itself once that computer is awake
 }
 
 initialize();

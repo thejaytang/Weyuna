@@ -124,3 +124,18 @@ test('a page that has just loaded is sent nothing again; one that missed somethi
   await caughtUp();
   assert.equal(tablet.length, 0);
 });
+
+// A page cannot see a comment, and a computer that falls asleep closes nothing: only the beat that is missing tells it.
+test('the stream beats every 20 seconds, as an event a page can hear', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const { base, mia } = await fixture(t), stream = new AbortController();
+  t.after(() => stream.abort());
+  const reader = (await fetch(`${base}/api/events`, { headers: { cookie: mia }, signal: stream.signal })).body.getReader();
+  let heard = '';
+  const hear = async (what) => { while (!what.test(heard)) heard += new TextDecoder().decode((await reader.read()).value); };
+  await hear(/event: ready/);
+  t.mock.timers.tick(19_999);
+  assert.doesNotMatch(heard, /beat/);
+  t.mock.timers.tick(1);
+  await hear(/event: beat\ndata: 1\n\n/);
+});
