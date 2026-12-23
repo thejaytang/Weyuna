@@ -528,7 +528,7 @@ export class Store {
         ...(a.ownerUid === uid ? { mayShare: a.mayShare || '', connections: connectionsOf(s, a.uid), onDuty: this.homes.get(a.uid)?.about } : {}),
       })),
       delegate: s.delegates[uid] || null,
-      devices: s.devices.filter((d) => d.uid === uid).map(({ id, name, at }) => ({ id, name, at })),
+      devices: s.devices.filter((d) => d.uid === uid).map(({ id, name, at, seen = at }) => ({ id, name, at, seen })),
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
       messages: messages.map((m) => this.humanMessage(m, uid, answers.get(m.id))),
       calls: s.calls.filter((v) => chats.has(v.conversationId)), settings: this.preferences(uid) };
@@ -1859,13 +1859,18 @@ export class Store {
   }
 
   // The browsers people are in on (server.js), each by the digest of a secret of its own, so one can be signed out without the others.
-  // shortcut: one whose data was deleted stays until it is signed out by hand; note when each was last here if people have many.
+  // shortcut: one whose data was deleted stays until it is signed out by hand; let those go that have not been here for 400 days if the list grows.
   deviceOf(key) { return key ? this.state.devices.find((d) => d.hash === digest(key)) : undefined; }
   // `name` is what the browser says it is, for that person alone to read.
   async addDevice(uid, key, name) {
     const device = { id: randomUUID(), uid, hash: digest(key), name: typeof name === 'string' ? inLine(name).slice(0, 40) : '', at: new Date().toISOString() };
     await this.commit('device.changed', (s) => { s.devices.push(device); return { by: uid }; });
     return device;
+  }
+  // Noted when a sign-in begins or goes on (at most once an hour). shortcut: written down with the next save, so a restart can forget the last visit.
+  deviceSeen(id) {
+    const device = this.state.devices.find((d) => d.id === id);
+    if (device) device.seen = new Date().toISOString();
   }
   async dropDevice(id) {
     const device = this.state.devices.find((d) => d.id === id);

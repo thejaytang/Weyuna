@@ -162,7 +162,7 @@ test('platforms: iPadOS counts as iOS, shortcuts use the system modifier, and ev
   assert.equal(platformOf('Mozilla/5.0 (X11; Linux x86_64)'), 'other');
   const wechat = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.50(0x18003233) NetType/WIFI Language/zh_CN';
   assert.deepEqual([deviceName(ua.iphone, 5), deviceName(ua.ipad, 5), deviceName(ua.ipad, 0), deviceName(ua.windows), deviceName(wechat, 5), deviceName('curl/8')],
-    ['iPhone · Safari', 'iPad · Safari', 'Mac · Safari', 'Windows · Edge', 'iPhone · WeChat', '']);
+    ['iPhone', 'iPad', 'Mac', 'Windows computer', 'iPhone · WeChat', '']);
 });
 
 test('a mention stands out by name, whether its text holds the ID or, from an agent, the name; an address stays as it is', () => {

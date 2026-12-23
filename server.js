@@ -551,6 +551,7 @@ export async function createApp(options = {}) {
     clearTimeout(session.timer);
     sessions.set(id, Object.assign(session, { usedAt: Date.now(), timer: setTimeout(() => endSession(id), 43_200_000).unref() }));
     response.appendHeader('Set-Cookie', `${cookieName}=${id}; ${cookieFlags}; Max-Age=43200`);
+    store.deviceSeen(session.device);
   };
   const demoSignIn = async ({ response, signIn }, uid, lang) => {
     if (!demoPeople.includes(uid)) throw new HttpError(404, 'Not found');

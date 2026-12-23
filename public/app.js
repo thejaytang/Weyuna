@@ -2766,7 +2766,7 @@ function myLook() {
 function myAccount() {
   return `<div class="cells">${toggle('data-setting="readReceipts"', 'Read receipts', app.data.settings.readReceipts !== false)}</div><p class="cells-note">${t('For me and my agents')}</p>
     <div class="cells"><button class="cell" type="button" data-other-device>${cell(t('Use on another phone or computer'))}</button>
-      ${otherDevices().map((d) => `<div class="cell">${cell(escapeHtml(nameOf(d)), escapeHtml(t('came in {ago}', { ago: agoText(d.at) })))}
+      ${otherDevices().map((d) => `<div class="cell">${cell(escapeHtml(nameOf(d)), escapeHtml([t('came in {ago}', { ago: agoText(d.at) }), !isToday(d.at) && t(isToday(d.seen) ? 'there today' : 'last there {ago}', { ago: agoText(d.seen) })].filter(Boolean).join(' · ')))}
         <button class="text-button" type="button" data-end-device="${escapeHtml(d.id)}" aria-label="${escapeHtml(`${t('Sign it out')} · ${nameOf(d)}`)}">${t('Sign it out')}</button></div>`).join('')}</div>
     <div class="cells"><button class="cell" type="button" data-save-key>${cell(t('Sign-in file'))}</button></div>
     <p class="cells-note">${t('It brings you back if all your phones and computers are lost. When you save it again, the old one stops working.')}</p>
@@ -2775,7 +2775,7 @@ function myAccount() {
 }
 
 const otherDevices = () => app.data.devices.filter((d) => d.id !== app.device);
-const nameOf = ({ name }) => name.replace('WeChat', t('WeChat')) || t('Another phone or computer');
+const nameOf = ({ name }) => name.split(' · ').map((v) => t(v)).join(' · ') || t('Another phone or computer');
 
 // The link works for ten minutes: a sheet still open after nine gets the next one.
 async function openOtherDevice() {
