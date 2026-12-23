@@ -464,8 +464,9 @@ function showToast(message, type = 'success') {
 
 const shown = (el) => el?.isConnected && el.getClientRects().length && !el.closest('[inert]');
 // The control that stands where this one stood before its part of the page was redrawn: the one with the same data, or link.
+const named = (el) => [...(el?.attributes || [])].filter((a) => a.name.startsWith('data-') || a.name === 'href');
 function redrawn(el, root = document) {
-  const key = [...(el?.attributes || [])].filter((a) => a.name.startsWith('data-') || a.name === 'href').map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
+  const key = named(el).map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
   return key ? root.querySelector(key) : null;
 }
 // Moves focus there without moving the page. A message or a card can hold it once something led to it, but is no Tab stop.
@@ -479,6 +480,49 @@ const followTo = (el) => document.activeElement !== elements.messageInput && foc
 // Focus that would land on something gone or hidden (a menu item, a phone's chat list behind the open chat) goes to what was
 // redrawn in its place, else to the open chat's name, instead of being lost to the page.
 const keepFocus = (target) => focusAt([target, redrawn(target), element('chat-identity')].find(shown));
+
+// Makes what is on screen read as `markup`, touching only what differs: a voice note plays on, chosen words stay chosen, a press
+// still down counts, and a screen reader keeps its place while others write. A message is known by its id, and a card, a row or a
+// button by what it is for (its data attributes), so a press never lands on a button that became another; the rest by its place.
+function draw(box, markup) {
+  const fresh = document.createElement('template');
+  fresh.innerHTML = markup;
+  redrawIn(box, fresh.content);
+}
+function redrawIn(old, fresh) {
+  const key = (node) => node.id || named(node).map((a) => `${a.name}=${a.value}`).join(' ');
+  const names = new Set([...fresh.children].map(key));
+  let at = old.firstChild;
+  const drop = () => {
+    const gone = at;
+    at = at.nextSibling;
+    gone.remove();
+  };
+  for (const next of [...fresh.childNodes]) {
+    const alike = (node) => node.nodeName === next.nodeName && key(node) === key(next);
+    // What is gone goes first, so that nothing after it has to move: moving a player stops it.
+    while (at && (key(at) ? !names.has(key(at)) : at.nodeType !== 1 && next.nodeType === 1)) drop();
+    let found = at;
+    if (next.nodeType === 1) while (found && !alike(found)) found = found.nextSibling;
+    if (!found || !alike(found)) {
+      old.insertBefore(next, at);
+      continue;
+    }
+    while (at !== found && !key(at)) drop();
+    if (at === found) at = at.nextSibling;
+    else old.insertBefore(found, at);
+    if (found.isEqualNode(next)) continue;
+    if (next.nodeType !== 1) {
+      found.data = next.data;
+      continue;
+    }
+    // A message or a card that was led to can hold focus (see focusAt); without its tabindex it would lose it.
+    for (const { name } of [...found.attributes]) if (!next.hasAttribute(name) && name !== 'tabindex') found.removeAttribute(name);
+    for (const { name, value } of next.attributes) if (found.getAttribute(name) !== value) found.setAttribute(name, value);
+    redrawIn(found, next);
+  }
+  while (at) drop();
+}
 
 async function safely(action, fallbackMessage = 'The action could not be completed') {
   try {
@@ -659,7 +703,7 @@ function renderSearchResults() {
 
 function renderConversationList() {
   if (app.search.trim() && app.searchResults) {
-    elements.conversationList.innerHTML = renderSearchResults();
+    draw(elements.conversationList, renderSearchResults());
     return;
   }
 
@@ -686,7 +730,7 @@ function renderConversationList() {
   const held = app.data.messages.filter((m) => m.held && !m.deleted && ownerOf(m.senderId) === app.data.currentUserId &&
     (!m.negotiationId || conversationById(m.conversationId)?.negotiations.find((n) => n.id === m.negotiationId)?.status === 'open') &&
     (phoneLayout() || m.conversationId !== app.activeConversationId));
-  elements.conversationList.innerHTML = (held.length ? `<button class="agent-review" data-review-held="${escapeHtml(held[0].id)}">
+  draw(elements.conversationList, (held.length ? `<button class="agent-review" data-review-held="${escapeHtml(held[0].id)}">
       ${escapeHtml(t(held.length === 1 ? '{count} message from your agent needs your approval' : '{count} messages from your agents need your approval', { count: held.length }))}</button>` : '') +
     (conversations.length
     ? conversations.map((conversation) => renderConversationRow(conversation)).join('')
@@ -694,7 +738,7 @@ function renderConversationList() {
       <div class="conversation-empty">
         ${icon('chat')}
         <strong>${t("Nothing here yet")}</strong>
-      </div>`);
+      </div>`));
   // The badge counts only chats the list shows; an archived chat stays out of sight until I open it again.
   const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.archived ? 0 : conversation.unread || 0), 0);
   elements.navUnread.textContent = unread ? (unread > 99 ? '99+' : String(unread)) : '';
@@ -1508,41 +1552,6 @@ function sayMessages(fresh) {
     : [m.privateTo && t(m.held ? 'Waiting for your approval' : 'Only you can see this'), `${shortByline(m)}: ${previewForMessage(m)}`]).filter(Boolean).join(' · '), true);
 }
 
-// Makes what is on screen read as `fresh`, touching only what differs: a voice note plays on, chosen words stay chosen, and
-// focus stays where it is, while others write. A message is known by its id and a card by its talk; what has neither, by its place.
-function redrawIn(old, fresh) {
-  const key = (el) => el.id || el.dataset?.card || '';
-  let at = old.firstChild;
-  for (const next of [...fresh.childNodes]) {
-    const alike = (el) => el.nodeName === next.nodeName && key(el) === key(next);
-    let found = at;
-    if (next.nodeType === 1) while (found && !alike(found)) found = found.nextSibling;
-    if (!found || !alike(found)) {
-      old.insertBefore(next, at);
-      continue;
-    }
-    while (at !== found) {
-      at = at.nextSibling;
-      at.previousSibling.remove();
-    }
-    at = at.nextSibling;
-    if (found.isEqualNode(next)) continue;
-    if (next.nodeType !== 1) {
-      found.data = next.data;
-      continue;
-    }
-    // A message or a card that was led to can hold focus (see focusAt); without its tabindex it would lose it.
-    for (const { name } of [...found.attributes]) if (!next.hasAttribute(name) && name !== 'tabindex') found.removeAttribute(name);
-    for (const { name, value } of next.attributes) if (found.getAttribute(name) !== value) found.setAttribute(name, value);
-    redrawIn(found, next);
-  }
-  while (at) {
-    const gone = at;
-    at = at.nextSibling;
-    gone.remove();
-  }
-}
-
 function renderMessages({ scroll = false } = {}) {
   const conversation = activeConversation();
   if (!conversation) {
@@ -1551,16 +1560,14 @@ function renderMessages({ scroll = false } = {}) {
   }
   const all = conversationMessages(conversation.id), scroller = elements.messageScroller, opened = app.drawn?.chat !== conversation.id;
   const from = opened ? Math.max(0, all.length - DRAWN) : app.drawn.from;
-  const fresh = document.createElement('template');
-  fresh.innerHTML = flowMarkup(conversation, all, from) || (from ? '' : `
+  const touched = elements.messageFlow.querySelector('.is-touched')?.id;
+  if (opened) elements.messageFlow.innerHTML = '';
+  draw(elements.messageFlow, flowMarkup(conversation, all, from) || (from ? '' : `
     <div class="conversation-empty">
       ${icon('chat')}
       <strong>${t("Start the chat")}</strong>
       <span>${t("Messages you send will appear here.")}</span>
-    </div>`);
-  const touched = elements.messageFlow.querySelector('.is-touched')?.id;
-  if (opened) elements.messageFlow.replaceChildren(fresh.content);
-  else redrawIn(elements.messageFlow, fresh.content);
+    </div>`));
   // What a tap or a jump put on a message stays: its tools must not go from under a finger because someone wrote.
   if (app.highlighted) element(app.highlighted)?.classList.add('is-highlighted');
   if (touched) element(touched)?.classList.add('is-touched');
@@ -1740,7 +1747,7 @@ function renderDetails() {
   const members = conversation.type === 'group' ? conversation.memberIds.map(userById).filter(Boolean) : [];
   const description = conversation.description || view.user?.bio;
   elements.details.hidden = false;
-  elements.details.innerHTML = `
+  draw(elements.details, `
     <header class="details-header">
       <h2>${t("Chat details")}</h2>
       <button class="icon-button small" data-details-action="close" aria-label="${t("Close details")}">${icon('x')}</button>
@@ -1770,7 +1777,7 @@ function renderDetails() {
             ${member.id === app.data.currentUserId ? '' : `<small>${escapeHtml(t(member.lastSeen))}</small>`}
           </span>
         </div>`).join('')}</div>
-    </section>` : ''}`;
+    </section>` : ''}`);
 }
 
 function applyPreferences() {
@@ -2901,12 +2908,12 @@ function renderAgentStrip(c) {
   if (incoming) {
     const [uid, name] = incoming.uid.split('/'), owner = personName(uid), wants = t('{owner} wants their agent {name} to join', { owner, name });
     announceCard(`${incoming.uid} ${incoming.at}`, wants);
-    strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
+    draw(strip, `<span class="agent-strip-icon" aria-hidden="true">@</span>
       <span class="agent-strip-copy"><strong>${escapeHtml(wants)}</strong>
       <small>${escapeHtml(incoming.note || t('It could read this chat\'s full history and reply here.'))}</small></span>
       ${c.type === 'direct' ? `<button class="text-button" data-request="block" data-request-uid="${escapeHtml(incoming.uid)}">${escapeHtml(t('Block {name}', { name }))}</button>` : ''}
       <button class="text-button" data-request="decline" data-request-uid="${escapeHtml(incoming.uid)}">${t("Decline")}</button>
-      <button class="primary-button" data-request="accept" data-request-uid="${escapeHtml(incoming.uid)}">${t("Accept")}</button>`;
+      <button class="primary-button" data-request="accept" data-request-uid="${escapeHtml(incoming.uid)}">${t("Accept")}</button>`);
     return;
   }
   const outgoing = requests.filter((r) => r.uid.startsWith(`${me}/`)).map((r) => {
@@ -2930,12 +2937,12 @@ function renderAgentStrip(c) {
   // A chat no agent reads, with nothing agreed or to change, needs no strip; its absence says only people are here.
   strip.hidden = !ids.length && !agreed && !canChange && !paused.length;
   if (strip.hidden) return;
-  strip.innerHTML = `<span class="agent-strip-icon" aria-hidden="true">@</span>
+  draw(strip, `<span class="agent-strip-icon" aria-hidden="true">@</span>
     <span class="agent-strip-copy"><strong>${ids.length ? t('{names} can read this chat', { names: listNames(readers) + (ids.length > 2 ? ` +${ids.length - 2}` : '') }) : t('Only people here')}</strong>
     ${outgoing.length || paused.length ? `<small>${[...outgoing, ...paused].join(' · ')}</small>` : ''}</span>
     ${mine ? `<button class="${behind ? 'primary-button' : 'text-button'}" data-ask-agent aria-haspopup="menu">${icon('sparkles')}${escapeHtml(behind ? t('Catch up on {count} new', { count: app.catchup.count }) : t('Ask {name}', { name: agentLabel(mine) }))}</button>` : ''}
     ${agreed ? `<button class="text-button" data-shelf>${icon('check-circle')}${escapeHtml(t('Agreed ({count})', { count: agreed }))}</button>` : ''}
-    ${canChange ? `<button class="secondary-button" data-room-agents aria-label="${t('Change')} · ${t('Agents in this chat')}">${t('Change')}</button>` : ''}`;
+    ${canChange ? `<button class="secondary-button" data-room-agents aria-label="${t('Change')} · ${t('Agents in this chat')}">${t('Change')}</button>` : ''}`);
 }
 
 function hideMentionPicker() {
