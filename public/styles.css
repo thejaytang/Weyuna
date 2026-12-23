@@ -27,6 +27,12 @@
   --danger: #c4332a;
   --alert: #d8372e;
   --on-alert: #ffffff;
+  /* What the lines of an icon on the page Me are drawn in. Nothing but its icon says it, and no word is read by it. */
+  --tone-agent: #0a8a5c;
+  --tone-incoming: #c9761a;
+  --tone-bell: #cf4a3f;
+  --tone-globe: #3474b8;
+  --tone-lock: #5d6f8f;
   --tint: 24%; /* a face without a photo: its colour mixed into white, its letters the same colour mixed into black. 4.5:1 for any colour */
   --tint-end: #ffffff;
   --ink: 58%;
@@ -75,6 +81,11 @@
   --success: #55cc99;
   --danger: #ff8b82;
   --alert: #d8372e;
+  --tone-agent: #4fc494;
+  --tone-incoming: #e3a05a;
+  --tone-bell: #f08a80;
+  --tone-globe: #7fb2ea;
+  --tone-lock: #a3b1cb;
   --tint: 38%;
   --tint-end: #101114;
   --ink: 50%;
@@ -208,7 +219,8 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
   transition: color var(--quick), background var(--quick);
 }
 .rail-button.is-active { color: var(--accent); }
-.rail-button.is-active svg { fill: currentColor; }
+.rail-button.is-active svg > :first-child { fill: currentColor; }
+.rail-button.is-active .profile-button { outline: 2px solid var(--accent); outline-offset: 2px; }
 .rail-button svg { width: 25px; height: 25px; }
 .rail-button small { font-size: 11px; line-height: 1.1; }
 .rail-button .profile-button { --size: 36px; }
@@ -298,13 +310,40 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 
 /* Cells: a word, what it is set to, an arrow where it opens something. Groups of them lie on the page with a gap between. */
 .cells { margin-top: 8px; background: var(--row); }
-.cell { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 0 16px; color: inherit; font-size: var(--type-name); text-align: left; text-decoration: none; border: 0; background: none; }
+.cell { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 0 16px; color: inherit; font-size: var(--type-name); text-align: left; text-decoration: none; border: 0; background: none; overflow-wrap: anywhere; }
 .cell > :is(svg, .avatar) { flex: none; }
+.cell > svg { width: 24px; height: 24px; color: var(--tone, var(--text-soft)); }
+/* A word and what it is set to: side by side, or one under the other where there is no room. */
+.cell-copy { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; min-width: 0; padding: 8px 0; line-height: 1.4; }
+.cell-copy small { color: var(--text-soft); font-size: var(--type-note); }
+.cells-note { margin: 8px 16px 0; color: var(--text-soft); font-size: var(--type-note); }
 .cell > small { flex: 1; min-width: 0; overflow: hidden; color: var(--text-soft); font-size: var(--type-note); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
-.cell + .cell { box-shadow: inset 0 .5px var(--line); }
+.cell + .cell::before { position: absolute; top: 0; right: 0; left: 16px; content: ''; border-top: .5px solid var(--line); }
+.cell:has(> svg:first-child) + .cell:has(> svg:first-child)::before { left: 52px; } /* it starts where the words do */
 .cell:is(button, a):not(.is-act)::after { flex: none; width: 7px; height: 7px; margin: 0 3px 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .cell > small + ::after, .cell:has(> small)::after { margin-left: 0; }
 .cell.is-act { justify-content: center; gap: 8px; color: var(--accent); }
+.cell.is-plain { color: var(--text); }
+.cell.is-danger { color: var(--danger); }
+/* What one writes stands in the row itself, without an edge of its own; the words before it say what it is. */
+.cell > span:first-child:not(.cell-copy):has(+ :is(input, textarea)) { flex: none; min-width: 4em; }
+.cell > :is(input:not([type="radio"]), textarea), textarea.cell { flex: 1; min-width: 0; min-height: 44px; padding: 10px 0; line-height: 1.4; border: 0; border-radius: var(--radius-s); background: none; resize: none; field-sizing: content; }
+textarea.cell { display: block; padding: 14px 16px; }
+textarea.cell:focus-visible, .cell:is(a, button):focus-visible, .cell:has(> input[type="radio"]:focus-visible), .said > button:first-child:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+/* One of several: the whole row is the choice, a tick stands on the one it is. */
+.cell > input[type="radio"] { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.cell > input[type="radio"] ~ svg { --tone: var(--accent); }
+.cell > input[type="radio"]:not(:checked) ~ svg { visibility: hidden; }
+.said > button:first-child { flex: 1; min-width: 0; padding: 10px 0; text-align: left; border: 0; background: none; }
+.said > button:first-child > * { display: block; }
+.said small { color: var(--text-soft); font-size: var(--type-note); }
+.said.is-new small::before { display: inline-block; width: 8px; height: 8px; margin-right: 6px; content: ''; border-radius: 50%; background: var(--accent); }
+
+/* Me: the board's page. My face and name on white, then the rows; on a computer the page of a row stands at their right. */
+#me-index { overflow-y: auto; }
+#me-index > * { flex: none; }
+#me-index .person { color: inherit; text-decoration: none; }
+#me-index .person::after { flex: none; width: 7px; height: 7px; margin: 0 3px 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .cell.is-act svg { width: 20px; height: 20px; }
 
 /* ---- The top of a chat: its name and one line ---- */
@@ -838,7 +877,17 @@ button.read-ticks { cursor: pointer; }
 /* ---- Widths ---- */
 
 @media (min-width: 821px) {
-  .contact-profile .page-head { display: none; } /* the list it came from stands beside it */
+  .contact-profile .page-head:not(:has(h1)), .page-head [data-first] { display: none; } /* the list it came from stands beside it */
+  #me-index { padding: 14px 8px; }
+  #me-index :is(.person, .cells) { background: none; }
+  #me-index :is(.person, .cell) { border-radius: var(--radius-m); }
+  #me-index .person { padding: 12px; }
+  #me-index .person > .avatar { --size: 52px; }
+  #me-index .person h2 { font-size: var(--type-title); }
+  #me-index .cell { min-height: 48px; padding-inline: 12px; font-size: var(--type-body); }
+  #me-index .cell::before, #me-index :is(.person, .cell)::after { content: none; }
+  #me-index [aria-current="page"] { background: var(--fill-strong); }
+  #me-open article { padding-top: 8px; }
   :is(.person, .cells) { border-radius: var(--radius-l); }
   .conversation-header h1 { position: absolute; clip-path: inset(50%); } /* beside its rail a list needs no title of its own */
   .conversation-topline strong, .contact-card-copy strong { font-size: var(--type-body); }
@@ -869,8 +918,8 @@ button.read-ticks { cursor: pointer; }
   .chat-pane, .app-shell.chat-open .conversation-pane { display: none; }
   .app-shell.chat-open .chat-pane { display: flex; }
   /* In a chat the tab bar steps aside, as in native messengers; back returns to the list. */
-  .app-shell.chat-open:not(:has(#contacts-page:not([hidden]))) { --tabbar: 0px; }
-  .app-shell.chat-open:not(:has(#contacts-page:not([hidden]))) .nav-rail { display: none; }
+  .app-shell.chat-open:not(:has(.directory:not([hidden]))) { --tabbar: 0px; }
+  .app-shell.chat-open:not(:has(.directory:not([hidden]))) .nav-rail { display: none; }
 
   /* The title small in the middle, the way to someone new at its right, the search across under them. */
   .conversation-header { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 0; padding: 2px 10px 10px; }
@@ -890,6 +939,13 @@ button.read-ticks { cursor: pointer; }
   .directory-index, .contact-profile { height: 100%; }
   .directory:not(.has-profile) .contact-profile, .directory.has-profile .directory-index { display: none; }
   .contact-profile article { width: 100%; padding: 0; }
+  #me-open article { padding-bottom: 24px; }
+  .app-shell:has(#me-page:not([hidden], .has-profile)) { background: var(--row); } /* white to the top edge of the screen */
+  #me-index .person { padding: 26px 16px 30px 24px; }
+  #me-index .person h2 { font-size: calc(22 * var(--px)); }
+  #me-index .person p, .cell-copy small { font-size: calc(15 * var(--px)); }
+  #me-index .cell { gap: 14px; padding-left: 18px; }
+  #me-index .cell::before { left: 56px !important; }
 
   .chat-header { min-height: 52px; padding: 4px 8px 4px 2px; }
   .mobile-back { display: inline-grid; }
@@ -936,7 +992,7 @@ button.read-ticks { cursor: pointer; }
   .call-avatar { --size: 104px; }
 }
 /* A phone, held either way, has no room for a second window beside the first, nor for the page that shows every device. */
-@media (max-width: 430px), (max-height: 430px) { .setting-row a[target], a[href="/devices.html"] { display: none; } }
+@media (max-width: 430px), (max-height: 430px) { .cell a[target], a[href="/devices.html"] { display: none; } }
 
 /* ---- With a mouse. A touch screen keeps :hover after a tap, so there nothing of this shows, and the tools of a message come with .is-touched ---- */
 
