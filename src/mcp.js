@@ -120,7 +120,7 @@ export async function register(store, body) {
 function authorizeRequest(store, query, origin) {
   const p = new URLSearchParams(typeof query === 'string' ? query : '');
   const client = store.state.oauth?.clients.find((c) => c.client_id === p.get('client_id'));
-  if (!client) throw new HttpError(400, 'Unknown client; the assistant must register first');
+  if (!client) throw new HttpError(400, 'Weyuna does not know this app any more. In the app, remove Weyuna and add it again.');
   const redirectUri = p.get('redirect_uri') ?? (client.redirect_uris.length === 1 ? client.redirect_uris[0] : null);
   if (!client.redirect_uris.includes(redirectUri)) throw new HttpError(400, 'redirect_uri is not registered for this client');
   const back = (params) => {

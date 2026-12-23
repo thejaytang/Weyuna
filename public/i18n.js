@@ -105,7 +105,7 @@ export const zh = {
   'Could not create an invite link': '无法创建邀请链接', 'Could not edit the message': '无法编辑消息', 'Could not send the message': '消息未能发送', 'Could not update saved messages': '无法更新收藏',
   'Could not update the reaction': '无法更新表情回应', 'Could not delete the message': '无法删除消息', 'Could not forward the message': '无法转发消息', 'Could not start the call': '无法发起通话',
   'Could not join the call': '无法加入通话', 'Could not decline the call': '无法拒绝通话', 'Could not update the call history': '无法更新通话记录', 'Could not update the message': '无法更新消息',
-  'Could not update the profile': '无法更新个人资料', 'Could not join': '无法加入', 'Could not sign in': '无法登录', 'Search is temporarily unavailable': '搜索暂时不可用', 'This invite link has expired or does not exist': '这个邀请链接已过期或不存在', 'Could not attach the file': '无法添加文件',
+  'Could not update the profile': '无法更新个人资料', 'Could not join': '无法加入', 'Weyuna does not know this app any more. In the app, remove Weyuna and add it again.': 'Weyuna 已经不认识这个应用。请在应用里移除 Weyuna，再重新添加。', 'Could not sign in': '无法登录', 'Search is temporarily unavailable': '搜索暂时不可用', 'This invite link has expired or does not exist': '这个邀请链接已过期或不存在', 'Could not attach the file': '无法添加文件',
   'This result does not wait for that any more': '这项结果已经处理过了', 'Nothing is held here': '这条内容已经处理过了', 'This talk is no longer open': '这次对话已经结束', 'This call is full': '通话人数已满', 'Call not found': '通话已经结束',
   'People are asked to confirm something about this message. You can edit it once they have answered.': '有人正在确认与这条消息有关的结果，等他们答复后才能编辑。',
   'This message is already with an agent; it can be handed off again once that ends': '这条消息已经交给 Agent，结束后才能再次交出',
