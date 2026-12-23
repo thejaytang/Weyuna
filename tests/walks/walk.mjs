@@ -79,8 +79,8 @@ async function friendOf(server, uid) {
 function agentOf(server, uid) {
   const agent = { uid };
   agent.call = async (name, args = {}) => { const r = await (await fetch(`${server.base}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${tokenOf(uid)}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })).json(), text = r.result?.content?.[0]?.text ?? JSON.stringify(r.error); if (r.error || r.result.isError) throw new Error(`${uid} ${name}: ${text}`); try { return JSON.parse(text); } catch { return text; } };
-  // What waits for it: the goal its owner gave (a message to it alone), or whatever else it was sent.
-  agent.goal = async (within = 4000) => { for (const until = Date.now() + within; ;) { const inbox = await agent.call('check_inbox'), found = (inbox.waiting ?? []).find((w) => (w.message ?? w).fromOwner && (w.message ?? w).assist); if (found) return found.message ?? found; if (Date.now() > until) throw new Error(`${uid} was given nothing to do`); await sleep(100); } };
+  // No agent answers within the same moment. What waits for it: the goal its owner gave (a message to it alone), or whatever else it was sent.
+  agent.goal = async (within = 4000) => { for (const until = Date.now() + within; ;) { const inbox = await agent.call('check_inbox'), found = (inbox.waiting ?? []).findLast((w) => (w.message ?? w).fromOwner && (w.message ?? w).assist); if (found) { await sleep(600); return found.message ?? found; } if (Date.now() > until) throw new Error(`${uid} was given nothing to do`); await sleep(100); } };
   agent.inbox = () => agent.call('check_inbox');
   return agent;
 }
@@ -100,7 +100,9 @@ class Me {
   async say(text) { await this.write(text); await this.tap('send'); }
   async home() { const back = this.page.getByRole('button', { name: this.word('back'), exact: true }); if (this.phone && await back.isVisible()) { this.taps += 1; await back.tap(); } }
   async open(chat) { await this.home(); this.taps += 1; const row = this.page.getByRole('button').filter({ hasText: this.word(chat) }).first(); await (this.phone ? row.tap() : row.click()); await this.sees(this.word(chat)); }
-// A message's menu: a long press on a phone, the right button on a computer. Then the word in it.
+  // A tap on something that is no button: a card opens.
+  async press(text) { await this.sees(text); await sleep(LOOK); this.taps += 1; const it = await this.inView(text); await (this.phone ? it.tap() : it.click()); }
+  // A message's menu: a long press on a phone, the right button on a computer. Then the word in it.
   async menu(text, key) {
     await this.sees(text); this.taps += 1; const it = await this.inView(text);
     if (!this.phone) await it.click({ button: 'right' });
