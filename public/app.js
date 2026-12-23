@@ -961,8 +961,8 @@ function announceCard(id, state, fresh = state) {
 }
 
 // `own`: mine alone, which its dashed edge says. `body` is what my agent asks me, or would send, about it.
-const slipMarkup = ({ id, title, lines, body, state, words = '', own = false, source, invited }) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
-    <button class="slip-open" type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"><span class="slip-title${own && source && !invited ? ' is-brief' : ''}" dir="auto">${titleMarkup(title)}</span>
+const slipMarkup = ({ id, title, lines, body, state, words = '', own = false }) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
+    <button class="slip-open" type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"><span class="slip-title" dir="auto">${titleMarkup(title)}</span>
       ${lines.map((line) => `<small>${escapeHtml(line)}</small>`).join('')}<span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${escapeHtml(state)}</span></button>
     ${words && `<div class="slip-words">${words}</div>`}</div>`;
 // The left one opens a field and says nothing yet; the right one is my yes.
@@ -1003,7 +1003,7 @@ const goalBehind = (c, { id, negotiationId = id }) => (indexed().byChat.get(c.id
 // All I told it about the matter, first to last: what I add later answers what I said before.
 const toldIn = (goal) => { const before = messageById(goal.replyToId); return [...(before?.assist ? toldIn(before) : []), goal.text].filter((text, i, all) => text && text !== all[i - 1]); };
 const goOn = (goal, agentUid, source) => ({ agentUid, messageId: goal?.text ? goal.id : source?.id, text: goal?.text });
-const aboutOf = (topic, words) => (!topic || topic.deleted ? words || t('This message was taken back') : topic.text ? gistOf(topic.text, topic.mentions, mentionName) : previewForMessage(topic));
+const aboutOf = (topic, words) => (!topic || topic.deleted ? words || t('This message was taken back') : topic.text ? gistOf(topic.text, topic.mentions, nameInWords) : previewForMessage(topic));
 const youSaid = (words, title) => words && words !== title && t('You said: {text}', { text: words });
 // Asked once more what nobody answered: the same goal again.
 const askAgain = (id, agent) => `<button type="button" data-again="${escapeHtml(id)}">${escapeHtml(t('Let {agent} ask again', { agent }))}</button>`;

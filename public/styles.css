@@ -493,7 +493,6 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 /* Mine alone, what my agent has in hand, holds back or tells me: a dashed edge, and no ground. */
 .slip.is-own { border: 1px dashed var(--field-edge); background: none; }
 .is-own .slip-title { -webkit-line-clamp: 2; }
-.is-own .slip-title.is-brief { -webkit-line-clamp: 1; word-break: break-all; }
 .slip-body { display: block; margin-bottom: 4px; color: var(--text); font-size: var(--type-body); line-height: 1.38; overflow-wrap: anywhere; }
 .slip.is-note { width: fit-content; min-width: min(100%, calc(200 * var(--px))); }
 .is-note .slip-open { gap: 4px; }
