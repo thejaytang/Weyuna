@@ -135,24 +135,3 @@ test('a page that has just loaded is sent nothing again; one that missed somethi
   await caughtUp();
   assert.equal(tablet.length, 0);
 });
-
-// A cached copy of the app from before this change opens the stream without a count and knows only `state` events.
-test('an app from before is sent a snapshot when it connects and wherever a row would do, and never a row', async (t) => {
-  const { base, post, listen, caughtUp, loaded, mia, ava } = await fixture(t);
-  const old = listen(mia);
-  await caughtUp();
-  assert.deepEqual([old.length, JSON.parse(old[0]).type, old.users], [1, 'refresh', []]);
-  // Ava arrives in a current app: the old app is sent a snapshot that says she is online, the current one a row.
-  const current = listen(ava, await loaded(ava));
-  await caughtUp();
-  assert.deepEqual([old.length, current.length, old.users.length, current.users.map((u) => u.id)], [2, 0, 0, ['ava']]);
-  assert.equal(JSON.parse(old[1]).state.users.find((u) => u.id === 'ava').online, true);
-  await fetch(`${base}/api/profile`, { method: 'PATCH', headers: { 'content-type': 'application/json', cookie: ava }, body: JSON.stringify({ status: { text: 'In calls' } }) });
-  await caughtUp();
-  assert.deepEqual([old.length, JSON.parse(old[2]).state.users.find((u) => u.id === 'ava').status.text, current.length, current.users.at(-1).status.text],
-    [3, 'In calls', 0, 'In calls']);
-  // What does not concern it sends it nothing, as for everyone else.
-  await post('/api/conversations/chat-noah/messages', { text: 'Not for Mia.' }, { cookie: ava });
-  await caughtUp();
-  assert.deepEqual([old.length, current.length], [3, 1]);
-});

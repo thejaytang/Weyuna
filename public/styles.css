@@ -30,8 +30,7 @@
   border-radius: 12px;
   box-shadow: var(--shadow-sm);
 }
-.mention-heading, #mention-hint { padding: 5px 8px; font-size: 13px; color: var(--text-soft); }
-.mention-heading { font-weight: 700; }
+#mention-hint { padding: 5px 8px; font-size: 13px; color: var(--text-soft); }
 #mention-list { overflow-y: auto; min-height: 0; }
 #mention-list button {
   width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px;

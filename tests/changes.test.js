@@ -272,7 +272,7 @@ test('asking for an agent\'s owner reaches the two of them and nobody else in th
 test('a talk between agents reaches exactly the people taking part: its request, turns, held turns, result and end', async (t) => {
   const { store, step, as, say, agent } = await world(t);
   const PAIR = ['leo', 'mia'];
-  await step('the seeded result is confirmed', () => as('mia', () => store.updateNegotiation('chat-trip', 'n-trip', { action: 'confirm' })), { exactly: PAIR });
+  await step('the seeded result is confirmed', () => as('mia', () => store.respondOutcome('chat-trip', 'o-trip', { action: 'confirm' })), { exactly: PAIR });
   const { result: talk } = await step('a hand-off', () => as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })), { exactly: PAIR });
   await step('the other owner joins', () => as('leo', () => store.updateNegotiation('chat-trip', talk.id, { action: 'approve' })), { exactly: PAIR });
   const { result: turn } = await step('a turn', () => say('mia/dots', 'chat-trip', { negotiationId: talk.id, text: 'Mia can pay on Thursday.' }), { exactly: PAIR });

@@ -171,7 +171,7 @@ function stateEvent(store, uid, event, replyTimes) {
 // `after` is the count the device loaded with (`sync.n` of /api/bootstrap). An app from before events were narrowed sends
 // none, and cannot apply one person's row: it gets a snapshot wherever a row would do, so also when it connects, as before.
 function createEventStream(request, response, store, after) {
-  const uid = store.viewer, appliesRows = after !== null;
+  const uid = store.viewer;
   store.connections.set(uid, (store.connections.get(uid) || 0) + 1);
   response.writeHead(200, {
     'content-type': 'text/event-stream',
@@ -188,7 +188,7 @@ function createEventStream(request, response, store, after) {
     }
     const once = perEvent.get(event) ?? perEvent.set(event, { states: new Map(), replyTimes: new Map(), rows: null }).get(event);
     // Only the people an event concerns get their snapshot; nobody else learns that anything happened.
-    if (!event.people || event.people.has(uid) || (!appliesRows && event.rows.length)) {
+    if (!event.people || event.people.has(uid)) {
       if (!once.states.has(uid)) once.states.set(uid, stateEvent(store, uid, event, once.replyTimes));
       response.write(once.states.get(uid));
     } else if (event.rows.length) {
@@ -199,7 +199,7 @@ function createEventStream(request, response, store, after) {
   });
   // A page that has just loaded holds everything already. A snapshot goes to this device alone when something reached the
   // person since it loaded, which is always so for a stream that reconnects: its own first arrival was an event.
-  if (appliesRows && Number(after) !== store.eventCount(uid)) response.write(stateEvent(store, uid));
+  if (Number(after) !== store.eventCount(uid)) response.write(stateEvent(store, uid));
   store.announce(uid);
   const heartbeat = setInterval(() => response.write(': heartbeat\n\n'), 20_000);
   heartbeat.unref?.();

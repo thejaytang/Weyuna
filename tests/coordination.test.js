@@ -100,7 +100,7 @@ test('demo: two scripted agents settle a hand-off and the simulated person confi
   assert.deepEqual([outcome.kind, outcome.status, outcome.confirmedBy], ['decision', 'proposed', ['leo']]);
   const leoUnread = () => store.chatPrefs(store.state.conversations.find((v) => v.id === 'chat-trip'), 'leo').unread;
   const before = [leoUnread(), c.unread];
-  await mia(`/conversations/chat-trip/negotiations/${n.id}`, 'PATCH', { action: 'confirm' });
+  await mia(`/conversations/chat-trip/outcomes/${outcome.id}`, 'PATCH', { action: 'confirm' });
   assert.equal((await settled()).outcomes.find((o) => o.id === outcome.id).status, 'agreed');
   // Leo confirmed first and moved on, so the chat turns unread for him when it is settled; Mia settled it herself.
   assert.deepEqual([leoUnread(), (await settled()).unread], [before[0] + 1, before[1]]);

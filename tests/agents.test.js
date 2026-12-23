@@ -411,9 +411,9 @@ test('a person delegates a negotiation to their agent; it stays scoped, capped, 
   assert.equal((await conclude(helper, 'again')).status, 409);
   const patch = (client, action) => client(`/conversations/${id}/negotiations/${nid}`, 'PATCH', { action });
   assert.equal((await patch(noah, 'stop')).status, 409);
-  assert.equal((await patch(noah, 'confirm')).status, 200);
-  assert.equal((await patch(noah, 'confirm')).status, 409);
-  assert.equal((await patch(mia, 'confirm')).status, 200);
+  assert.equal((await patch(noah, 'confirm')).status, 400); // the result is what people confirm
+  const { outcomeId } = (await (await dots(`/conversations/${id}/negotiations/${nid}`)).json()).negotiation;
+  for (const [who, status] of [[noah, 200], [noah, 409], [mia, 200]]) assert.equal((await who(`/conversations/${id}/outcomes/${outcomeId}`, 'PATCH', { action: 'confirm' })).status, status);
   const done = (await (await mia('/bootstrap')).json()).conversations.find((c) => c.id === id).negotiations[0];
   assert.deepEqual([done.status, done.summary, done.confirmedBy], ['concluded', 'Thursday 16:30, video call.', ['noah', 'mia']]);
   const agreed = (await (await mia('/bootstrap')).json()).conversations.find((c) => c.id === id).outcomes[0];

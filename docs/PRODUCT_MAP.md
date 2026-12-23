@@ -52,7 +52,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Bots/mini apps | Commands, automations, external actions | Planned | Requires sandbox and authorization boundaries |
 | Payments | Subscription, entitlement, storefront | Planned | Not relevant until a real product model exists |
 | Stories/status | Ephemeral media lifecycle | Planned | Optional, not needed for the chat MVP |
-| Advanced messages | Polls, location, contact, schedule, draft, forwarding | Planned | Data model expansion required |
+| Advanced messages | Polls, location, contact, schedule | Planned | Data model expansion required |
 | Topics/threads | Topic containers and per-thread read state | Planned | Current group model is flat |
 
 ## 3. Page and panel inventory
@@ -85,8 +85,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 - A chat counts as read once someone looks at it: left open in a hidden or covered window, or behind Contacts, a call, voice mode or a phone's details or dialog, it stays unread for its reader and for whoever wrote. A chat with news has a line, **New** (新消息), where it begins; when that is more than a screen, the chat opens there. The line goes with my answer.
 - Above the messages one line stands in for what is out of view: a result that waits for me to confirm, or else what became of one I had confirmed, until I have seen its card. **View** leads there.
 - A chat opens with its latest 100 messages drawn. Earlier ones are drawn as I scroll up, a screen ahead, and whatever points at an earlier message (a reply quote, a search hit, a saved message, an Agreed entry, a file in the details, View on the strip below) draws it first.
-- "Waiting for you to confirm" strip: shown while that card is scrolled out of view, or further up than what is drawn; View jumps to it.
-- Day separators and incoming/outgoing bubbles.
+- Day separators and incoming/outgoing bubbles. A name stands above a run of messages only where the side does not say who wrote it: other people in a group, and every agent. Screen readers hear it everywhere.
 - Reply preview with jump to source.
 - Forwarded-source attribution ("Forwarded from you" to me; an agent's message stays "Forwarded from Mia's dots", also for someone who never met that agent) and destination picker; forwarding opens the target chat on the copy.
 - What wrote a message is said wherever it shows: an agent's message is headed by its name and **Agent** in the chat, and named in the chat list and in a notification, in a direct chat too (the notification's title there is the person's name).

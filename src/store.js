@@ -43,7 +43,6 @@ function makeSeed() {
         avatar: 'AC',
         color: '#5f76e8',
         online: true,
-        lastSeen: 'online',
       },
       {
         id: 'mia',
@@ -53,7 +52,6 @@ function makeSeed() {
         avatar: 'ML',
         color: '#e36a8d',
         online: true,
-        lastSeen: 'online',
       },
       {
         id: 'noah',
@@ -63,7 +61,6 @@ function makeSeed() {
         avatar: 'NW',
         color: '#52a77e',
         online: false,
-        lastSeen: 'last seen 12 min ago',
       },
       {
         id: 'sora',
@@ -73,7 +70,6 @@ function makeSeed() {
         avatar: 'SK',
         color: '#9b6cc1',
         online: false,
-        lastSeen: 'last seen yesterday',
       },
       {
         id: 'leo',
@@ -83,7 +79,6 @@ function makeSeed() {
         avatar: 'LM',
         color: '#d88b48',
         online: true,
-        lastSeen: 'online',
       },
       {
         id: 'nina',
@@ -93,7 +88,6 @@ function makeSeed() {
         avatar: 'NP',
         color: '#4e93b8',
         online: false,
-        lastSeen: 'last seen 1 hour ago',
       },
     ],
     conversations: [
@@ -191,7 +185,6 @@ function makeSeed() {
         senderId: 'mia',
         text: 'Morning! I finished the new onboarding flow.',
         createdAt: at(1, 28),
-        status: 'read',
       },
       {
         id: 'm-mia-2',
@@ -199,7 +192,6 @@ function makeSeed() {
         senderId: 'mia',
         text: 'It now has a much calmer first screen. Sending you a preview.',
         createdAt: at(1, 27),
-        status: 'read',
         attachments: [
           {
             id: 'a-preview',
@@ -217,7 +209,6 @@ function makeSeed() {
         senderId: 'ava',
         text: 'Love this direction. The hierarchy feels clearer already.',
         createdAt: at(1, 16),
-        status: 'read',
         reactions: [{ emoji: '👏', userIds: ['mia'] }],
       },
       {
@@ -226,7 +217,6 @@ function makeSeed() {
         senderId: 'mia',
         text: 'Want to review the final interaction at 14:30?',
         createdAt: at(0, 19),
-        status: 'delivered',
       },
       {
         id: 'm-mia-5',
@@ -234,7 +224,6 @@ function makeSeed() {
         senderId: 'mia',
         text: 'I added notes directly to the prototype as well.',
         createdAt: at(0, 17),
-        status: 'delivered',
       },
       {
         id: 'm-studio-1',
@@ -242,7 +231,6 @@ function makeSeed() {
         senderId: 'noah',
         text: 'Ship room is open. Drop your release blockers here.',
         createdAt: at(3, 42),
-        status: 'read',
       },
       {
         id: 'm-studio-2',
@@ -250,7 +238,6 @@ function makeSeed() {
         senderId: 'nina',
         text: 'The responsive shell is merged. Keyboard navigation needs one more pass.',
         createdAt: at(3, 14),
-        status: 'read',
         reactions: [{ emoji: '🚀', userIds: ['ava', 'leo'] }],
       },
       {
@@ -259,7 +246,6 @@ function makeSeed() {
         senderId: 'ava',
         text: 'I can take the navigation pass after lunch.',
         createdAt: at(2, 55),
-        status: 'read',
         savedBy: ['ava'],
       },
       {
@@ -268,7 +254,6 @@ function makeSeed() {
         senderId: 'leo',
         text: 'Preview build is live. The compact mode is especially nice.',
         createdAt: at(0, 38),
-        status: 'delivered',
         replyToId: 'm-studio-2',
       },
       // Nina has no agent, as most people: handed to dots, it asks Nina itself.
@@ -279,7 +264,6 @@ function makeSeed() {
         text: 'Mia, the keyboard test needs a second pair of eyes. When could you look at it with me?',
         mentions: ['mia'],
         createdAt: at(0, 34),
-        status: 'delivered',
       },
       // Leo asks Mia himself, and he has an agent to speak for him, so Mia can hand this to dots: the demo's person-to-person request.
       {
@@ -289,7 +273,6 @@ function makeSeed() {
         text: 'Mia, can we go over the release notes together before we ship? When suits you?',
         mentions: ['mia'],
         createdAt: at(0, 30),
-        status: 'delivered',
       },
       {
         id: 'm-design-1',
@@ -297,7 +280,6 @@ function makeSeed() {
         senderId: 'sora',
         text: 'THE QUIET INTERFACE',
         createdAt: at(5),
-        status: 'read',
       },
       {
         id: 'm-design-2',
@@ -305,7 +287,6 @@ function makeSeed() {
         senderId: 'sora',
         text: 'Good interfaces do not compete with the work. They keep the next step obvious, preserve context, and get out of the way.',
         createdAt: at(5),
-        status: 'read',
         reactions: [
           { emoji: '❤', userIds: ['ava', 'mia', 'nina'] },
           { emoji: '🔥', userIds: ['leo'] },
@@ -318,7 +299,6 @@ function makeSeed() {
         senderId: 'noah',
         text: 'I pushed a small performance fix. The timeline loads much faster now.',
         createdAt: at(24),
-        status: 'read',
       },
       {
         id: 'm-noah-2',
@@ -326,7 +306,6 @@ function makeSeed() {
         senderId: 'ava',
         text: 'Excellent. I will test it against the large account fixture.',
         createdAt: at(23),
-        status: 'read',
       },
       {
         id: 'm-trip-1',
@@ -334,7 +313,6 @@ function makeSeed() {
         senderId: 'leo',
         text: 'Cabin is booked! Train leaves Central at 08:42.',
         createdAt: at(28),
-        status: 'read',
         reactions: [{ emoji: '🎉', userIds: ['ava', 'sora', 'mia'] }],
       },
       {
@@ -343,7 +321,6 @@ function makeSeed() {
         senderId: 'sora',
         text: 'I can bring a thermos and the folding map.',
         createdAt: at(27),
-        status: 'read',
       },
       {
         id: 'm-sora-1',
@@ -351,7 +328,6 @@ function makeSeed() {
         senderId: 'sora',
         text: 'Sending you the interview synthesis when I get back.',
         createdAt: at(49),
-        status: 'read',
       },
       {
         id: 'm-sora-2',
@@ -359,15 +335,13 @@ function makeSeed() {
         senderId: 'ava',
         text: 'Perfect, no rush. Thank you!',
         createdAt: at(48),
-        status: 'read',
       },
       {
         id: 'm-updates-1',
         conversationId: 'channel-updates',
         senderId: 'noah',
-        text: 'Weyuna 0.1 ships with conversations, search, groups, channels, reactions, attachments, settings, and simulated calls.',
+        text: 'Weyuna 0.1 ships with conversations, search, groups, channels, reactions, attachments, settings, and calls.',
         createdAt: at(72),
-        status: 'read',
       },
     ],
     settings: {
@@ -624,7 +598,7 @@ export class Store {
 
   // Inside a change: a new message, with what every message has.
   post(fields) {
-    const m = { id: randomUUID(), replyToId: null, mentions: [], attachments: [], reactions: [], createdAt: new Date().toISOString(), status: 'delivered', ...fields };
+    const m = { id: randomUUID(), replyToId: null, mentions: [], attachments: [], reactions: [], createdAt: new Date().toISOString(), ...fields };
     this.state.messages.push(m);
     return m;
   }
@@ -741,7 +715,7 @@ export class Store {
 
   // A person's row as everyone gets it: never the digest of their key, and presence as it is now.
   humanUser({ keyHash, ...u }) {
-    return { ...u, status: this.statusOf(u.id), simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id), lastSeen: this.isOnline(u.id) ? 'online' : 'offline' };
+    return { ...u, status: this.statusOf(u.id), simulated: !this.humanAccounts.has(u.id), online: this.isOnline(u.id) };
   }
 
   humanConversation(c, uid = this.viewer) {
@@ -780,7 +754,7 @@ export class Store {
     const kept = keptBy(s, uid).map(({ uid, chatId, stopped }) => ({ uid, ...(chatId && { chatId }), ...(stopped && { stopped }) }));
     const used = new Set([...messages.map((m) => m.senderId), ...kept.map((h) => h.uid), ...conversations.flatMap((c) => [...(c.openAgents || []),
       ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties)])]);
-    return { version: s.version, currentUserId: uid, users: s.users.map((u) => this.humanUser(u)), agentBlocks: kept,
+    return { currentUserId: uid, users: s.users.map((u) => this.humanUser(u)), agentBlocks: kept,
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
         ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typical(a.uid),
@@ -1640,14 +1614,13 @@ export class Store {
   async updateNegotiation(id, nid, input) {
     const c = this.getConversation(id), n = negotiationOf(c, nid);
     if (!takesPart(this.state, n, this.viewer)) throw new HttpError(404, 'Negotiation not found');
-    if (!['stop', 'confirm', 'approve', 'decline'].includes(input.action)) throw new HttpError(400, 'Action must be approve, decline, stop or confirm');
+    if (!['stop', 'approve', 'decline'].includes(input.action)) throw new HttpError(400, 'Action must be approve, decline or stop');
     // Those who joined can stop the talk; anyone only invited approves to join it or declines to stay out, even once it is open.
     const inTalk = ownersOf(this.state, joined(this.state, n)).includes(this.viewer);
     // Whoever started a request can also take it back while it waits, so one nobody answers never leaves them stuck.
     if (input.action === 'stop' && !(n.status === 'open' ? inTalk : n.status === 'pending' && this.viewer === n.startedBy)) {
       throw new HttpError(409, 'Negotiation is not open');
     }
-    if (input.action === 'confirm' && (n.status !== 'concluded' || n.confirmedBy.includes(this.viewer))) throw new HttpError(409, 'Nothing to confirm');
     if (['approve', 'decline'].includes(input.action) && (!LIVE.includes(n.status) || inTalk)) {
       throw new HttpError(409, 'Nothing to approve');
     }
@@ -1656,13 +1629,8 @@ export class Store {
       if (was === 'pending') this.demoTalk(c, n);
       return result;
     }
-    if (input.action === 'confirm' && n.outcomeId) {
-      await this.respondOutcome(id, n.outcomeId, { action: 'confirm' });
-      return { ...n, conversationId: c.id };
-    }
     return this.commit('negotiation.changed', () => {
-      if (['stop', 'decline'].includes(input.action)) this.stepOut(c, n, this.viewer, input.action);
-      else n.confirmedBy.push(this.viewer);
+      this.stepOut(c, n, this.viewer, input.action);
       return { ...n, conversationId: c.id };
     });
   }

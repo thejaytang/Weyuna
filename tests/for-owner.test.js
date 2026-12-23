@@ -243,7 +243,7 @@ test('only the person confirms: no tool, no agent route and no request with an a
   // All of it was hers to give: with her session alone each one goes through.
   const press = async (path, method, body) => assert.equal((await f.mia(path, method, body)).status, 200, path);
   await press(`${c}/outcomes/${plan.id}`, 'PATCH', { action: 'confirm' });
-  await press(`${c}/negotiations/n-trip`, 'PATCH', { action: 'confirm' });
+  await press(`${c}/outcomes/o-trip`, 'PATCH', { action: 'confirm' });
   await press(`${c}/negotiations/${asked.id}`, 'PATCH', { action: 'approve' });
   for (const m of [held, proposal]) await press(`/messages/${m.id}/held`, 'POST', { action: 'send' });
   await press('/conversations/chat-mia/request', 'PATCH', { uid: 'ava/pip', decision: 'accept' });

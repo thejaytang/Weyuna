@@ -97,10 +97,11 @@ The tests start isolated servers. They cover the human API, agent clients over B
 ├── src/
 │   ├── store.js         # Domain rules, validation, seeding and persistence
 │   ├── agents.js        # Agent identities, grants, journal, cursors and reply rules
+│   ├── changes.js       # Whom an event concerns, so only they are sent one
 │   ├── files.js         # Attachment bytes on disk, and their type read from the first bytes
 │   └── mcp.js           # Remote MCP server and OAuth for connected apps
 ├── tests/               # node --test: server, agents, coordination, MCP, files, chat view, i18n
-├── examples/               # Standalone agent clients: reply-once.js answers a mention, take-part.js takes part in a talk
+├── examples/            # Standalone agent clients: reply-once.js answers a mention, take-part.js takes part in a talk
 ├── deploy/install.sh    # Service install on a Linux VM (Tailscale or Caddy in front)
 ├── docs/
 │   ├── PRODUCT_PLAN.md  # Thesis, principles, roadmap, open decisions

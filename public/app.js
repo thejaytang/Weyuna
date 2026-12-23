@@ -36,7 +36,6 @@ const iconPaths = {
   'chevron-down': '<path d="m6 9 6 6 6-6"/>',
   reply: '<path d="m9 17-5-5 5-5"/><path d="M20 18a7 7 0 0 0-7-7H4"/>',
   forward: '<path d="m14 5 7 7-7 7v-4C8 15 5 17 3 20c0-8 5-12 11-11Z"/>',
-  edit: '<path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   sparkles: '<path d="m12 3 1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8Z"/><path d="m19 15 .8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8Z"/>',
@@ -195,7 +194,7 @@ function activeStatus(user) {
 
 function statusText(st) {
   if (!st) return '';
-  const until = st.until && (new Date(st.until).toDateString() === new Date().toDateString() ? formatTime(st.until) : formatFullDate(st.until));
+  const until = st.until && formatMoment(st.until);
   return until ? t('{text} · until {time}', { text: st.text, time: until }) : st.text;
 }
 
@@ -247,8 +246,7 @@ function openAgentProfile(uid) {
       ${here && !a.revoked ? `<div class="dialog-actions"><button class="secondary-button" type="button" data-ask-owner="${escapeHtml(uid)}" data-chat="${escapeHtml(here.id)}">${escapeHtml(t('Ask for {name}', { name: first }))}</button></div>` : ''}`;
   // My own agent speaks of me as "you"; who answers for an agent is news only to other people.
   const abilities = [TIER_ABILITIES[a.tier],
-    a.delegate && (own ? t('Answers for you while you are away') : t('Answers for {name} while they are away', { name: owner })),
-    own ? t('Helps you privately: catch-up, explain, translate, draft') : t('Helps {name} privately: catch-up, explain, translate, draft', { name: owner })].filter(Boolean);
+    a.delegate && (own ? t('Answers for you while you are away') : t('Answers for {name} while they are away', { name: owner }))].filter(Boolean);
   openDialog(`${own ? `<span class="dialog-kicker">${t('Your agent')}</span>` : ''}
     <h2>${escapeHtml(agentLabel(uid))}</h2>
     <p class="dialog-subtitle">${escapeHtml([uid, replySpeed(a), a.demo && t('Scripted demo')].filter(Boolean).join(' · '))}</p>
@@ -320,7 +318,7 @@ function conversationView(conversation) {
       color: other?.color || conversation.color,
       online: Boolean(other?.online),
       round: true,
-      status: t(other?.lastSeen || 'offline'),
+      status: t(other?.online ? 'online' : 'offline'),
       user: other,
     };
   }
@@ -1349,7 +1347,7 @@ function renderMessage(message, previousMessage) {
           : `<span class="message-author-avatar" style="background:${safeColor(sender?.color)};color:${avatarInk(safeColor(sender?.color))}" aria-hidden="true">${escapeHtml(sender?.avatar || '?')}</span>`
       }
       <div class="message-body-wrap">
-        ${isNewGroup || who.role ? `<div class="message-author">${sender?.type === 'agent' ? `<button class="author-link" data-agent-profile="${escapeHtml(sender.id)}">${escapeHtml(who.name)}</button>` : `<strong>${escapeHtml(who.name)}</strong>`}
+        ${isNewGroup || who.role ? `<div class="message-author${!who.role && (outgoing || c.type === 'direct') ? ' sr-only' : ''}">${sender?.type === 'agent' ? `<button class="author-link" data-agent-profile="${escapeHtml(sender.id)}">${escapeHtml(who.name)}</button>` : `<strong>${escapeHtml(who.name)}</strong>`}
           ${who.role ? `<span class="agent-tag">${escapeHtml(who.role)}</span>` : ''}
           ${who.delegated ? `<small>${t('Answers while away')}</small>` : ''}</div>` : ''}
         <div class="message-bubble${message.deleted ? ' is-deleted' : ''}">
@@ -1515,7 +1513,6 @@ function renderNegotiation(c, n) {
       ${isLive(n) && missing.includes(me) ? `<button class="text-button" data-negotiation-action="decline" data-negotiation-id="${escapeHtml(n.id)}">${t("Decline")}</button>
         <button class="primary-button" data-negotiation-action="approve" data-negotiation-id="${escapeHtml(n.id)}">${t("Join")}</button>`
         : n.status === 'open' || (n.status === 'pending' && starter) ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${leaves ? t('Leave') : t('Stop and take over')}</button>` : ''}
-      ${n.status === 'concluded' && !outcome && !n.confirmedBy.includes(me) ? `<button class="primary-button" data-negotiation-action="confirm" data-negotiation-id="${escapeHtml(n.id)}">${t("Confirm")}</button>` : ''}
       ${exchange.length ? `<button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>` : ''}
     </div>
     ${open ? `<ol class="negotiation-exchange">${exchange.map((m) => `<li id="message-${escapeHtml(m.id)}"${found(m) ? ' class="is-search-match"' : ''}><strong>${escapeHtml(agentLabel(m.senderId))}</strong> ${escapeHtml(m.deleted ? t('This message was deleted') : m.text)}
@@ -1830,7 +1827,7 @@ function renderDetails() {
           ${avatarMarkup(member)}
           <span class="member-copy">
             <strong>${escapeHtml(member.name)}${member.id === app.data.currentUserId ? t(' (you)') : ''}</strong>
-            ${member.id === app.data.currentUserId ? '' : `<small>${escapeHtml(t(member.lastSeen))}</small>`}
+            ${member.id === app.data.currentUserId ? '' : `<small>${escapeHtml(t(member.online ? 'online' : 'offline'))}</small>`}
           </span>
         </div>`).join('')}</div>
     </section>` : ''}`);
@@ -2424,7 +2421,7 @@ function renderDirectory() {
   const letters = !long ? '' : [...byInitial.keys()].map((letter, i) => `<button data-initial="${i}" aria-label="${escapeHtml(t('Jump to {letter}', { letter }))}">${escapeHtml(letter)}</button>`).join('');
   const profile = selected ? `<article>
     ${avatarMarkup({ ...selected, round: true })}<h2>${escapeHtml(selected.name)}</h2>
-    <p>@${escapeHtml(selected.username)} · ${escapeHtml(t(selected.lastSeen))}</p>
+    <p>@${escapeHtml(selected.username)} · ${escapeHtml(t(selected.online ? 'online' : 'offline'))}</p>
     ${activeStatus(selected) ? `<p class="profile-status">${escapeHtml(statusText(activeStatus(selected)))}</p>` : ''}
     <p class="profile-bio">${escapeHtml(selected.bio)}</p>
     ${theirAgents.length ? `<section class="profile-agents"><h3>${t('Agents')}</h3>${theirAgents.map((a) => `<button class="agent-row" data-agent-profile="${escapeHtml(a.uid)}">
@@ -2578,7 +2575,7 @@ async function openMetrics() {
 async function openInvite(c = null) {
   const r = await safely(() => api('/api/invites', { method: 'POST', body: { conversationId: c?.id ?? null } }), 'Could not create an invite link');
   if (!r) return;
-  openDialog(`<span class="dialog-kicker">${escapeHtml(c ? conversationView(c).title : t('Invite a friend'))}</span>
+  openDialog(`${c ? `<span class="dialog-kicker">${escapeHtml(conversationView(c).title)}</span>` : ''}
     <h2>${t(c ? 'Invite people to this group' : 'Invite someone to chat with you')}</h2>
     <p class="dialog-subtitle">${t('Anyone with the link can join with just a name, no sign-up. It works for 7 days.')}</p>
     <input class="form-input" id="invite-link" readonly aria-label="${t('Invite link')}">
@@ -4062,7 +4059,7 @@ function bindStaticEvents() {
         `<button class="menu-item" data-menu-action="save" data-message-id="${id}">${icon('bookmark')}${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}</button>`,
         // While agents talk about a message, one agent is settling it with me, or people are asked to confirm something about it,
         // its words stay as asked (the server refuses an edit), so Edit steps aside until that ends.
-        who.canEdit && !liveTalkOn(message) && !message.handedTo && !conversationById(message.conversationId).outcomes.some((o) => o.sourceId === message.id && o.status === 'proposed') ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('edit')}${t('Edit')}</button>` : '',
+        who.canEdit && !liveTalkOn(message) && !message.handedTo && !conversationById(message.conversationId).outcomes.some((o) => o.sourceId === message.id && o.status === 'proposed') ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('compose')}${t('Edit')}</button>` : '',
         who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('trash')}${t(who.role ? 'Retract' : 'Delete')}</button>` : '',
       ].join(''));
     }

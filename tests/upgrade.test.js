@@ -114,8 +114,7 @@ for (const name of JOURNAL_FILES) {
     await concludeNegotiation(store, agent('mia/dots'), 'chat-trip', n.id, { summary: 'Mia pays her share on Thursday.' });
     const o = trip.outcomes.find((v) => v.id === n.outcomeId);
     assert.deepEqual([...o.required].sort(), ['leo', 'mia']);
-    await as('leo', () => store.respondOutcome('chat-trip', o.id, { action: 'confirm' }));
-    await as('mia', () => store.updateNegotiation('chat-trip', n.id, { action: 'confirm' }));
+    for (const uid of ['leo', 'mia']) await as(uid, () => store.respondOutcome('chat-trip', o.id, { action: 'confirm' }));
     assert.equal(o.status, 'agreed');
   });
 

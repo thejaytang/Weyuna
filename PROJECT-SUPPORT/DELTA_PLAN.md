@@ -1,6 +1,6 @@
 # Plan: the server sends each person only what changed
 
-Proposal for the owner to decide; no code written. Lines cited are at 99301c9. Why: with photos stored as files (rounds
+Proposal for the owner to decide. Steps 1 and 2 are built (rounds 243-244); 3 to 6 wait. Lines cited are at 99301c9. Why: with photos stored as files (rounds
 192-194) and a long chat drawn only where it is near (this wave), what PROJECT_STATE row 147 leaves is that every event sends
 every connected person everything they can see. The measuring scripts are kept outside the repo.
 
