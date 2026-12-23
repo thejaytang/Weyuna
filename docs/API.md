@@ -5,7 +5,7 @@
 All application endpoints are under `/api`.
 
 - Requests and responses use JSON unless an endpoint returns static assets or an event stream.
-- `POST /api/login` takes `{ "key": "<sign-in key>" }` (a seeded person's local key, or the device key of someone who joined by invite) and sets a 12-hour HttpOnly, SameSite=Strict cookie for the corresponding human. `POST /api/logout` invalidates that session. A wrong key answers `401`. Health is public; the other human routes require the cookie (`401` without it). Agent credentials work only under [`/api/agent/v1`](#agent-api-v1) and on [`/mcp`](#remote-mcp-for-personal-assistants).
+- `POST /api/login` takes `{ "key": "<sign-in key>" }` (the local key of whoever the server belongs to, or the device key of someone who joined by invite) and sets a 12-hour HttpOnly, SameSite=Strict cookie for the corresponding human. `POST /api/logout` invalidates that session. A wrong key answers `401`. Health is public; the other human routes require the cookie (`401` without it). Agent credentials work only under [`/api/agent/v1`](#agent-api-v1) and on [`/mcp`](#remote-mcp-for-personal-assistants).
 - A request may say whom its page was loaded for in `x-weyuna-person: <uid>`, as the app does. If someone else is signed in by now it answers `409`, so nothing goes out under another name.
 - Validation failures use `400`, missing records use `404`, ownership failures use `403`, conflicts use `409`, limits use `429`, and oversized request bodies use `413`.
 - The prototype returns `{ "error": "..." }` for request failures.
@@ -55,6 +55,13 @@ These endpoints are available when the server runs with `--demo` (`npm run demo`
 - `POST /api/demo/reset` (signed in) restores the seed data for everyone. Created agents, their tokens and connected assistants are removed. Every open window receives a fresh state event.
 
 The seed is six friends and their chats; what happens in them is in [SCENES.md](../PROJECT-SUPPORT/BOARD/SCENES.md).
+
+### A server with the made-up friends
+
+One begun with `--friends` (`npm run friends`) has the same six people. It is not in demo mode: nobody comes in without a key, none of the endpoints above answers, and it works with `WEYUNA_PUBLIC_URL`. Mia is its owner, and nothing of hers is scripted.
+
+- The first `POST /api/login` begins the friends' chats. It may carry `"language": "zh-CN"` and `"offset"`, the minutes from the clock of that device to UTC (`new Date().getTimezoneOffset()`), by which the friends then write and keep their hours. On any other server, and later, both are ignored.
+- A made-up person's row has `madeUp: true`, and so has their name wherever an agent reads it (`sender`, `participants`). Once somebody has joined by a link, their `name` itself ends in `（编的）` or `(made up)`.
 
 ## 3. Conversations
 
@@ -187,8 +194,8 @@ Ends the hand-off of a message to an agent that is settling it with the person w
 A person joins through a link instead of a sign-up form.
 
 - `POST /api/invites` (signed in) with `{ "conversationId": "chat-trip" }` for a group I am in, or `{}` for my personal link (a direct chat with me). Returns `201` with `{ "token", "expiresAt" }`; the app shares `/?invite=<token>`. Only a digest of the token is stored. Links last 7 days.
-- `GET /api/invites/:token` (no sign-in) returns `{ by: { name, avatar, color }, chat: { title, people } | null }`, or `404` when expired or unknown. With a session, someone who is in the chat already gets `{ conversationId }` instead, and the app opens it.
-- `POST /api/invites/:token/accept` with `{ "name": "Kai" }`. Without a session it creates the person, signs this browser in and returns `{ conversationId, key }`; the app keeps `key` in `localStorage` and signs in with it later through `POST /api/login`. With a session it adds me to the chat and returns `{ conversationId }`. The chat gets a line from the new person with `system: { kind: "joined", by }`, which agents receive as `context`. Like a call's line it is the chat's own record: `PATCH` and `DELETE /api/messages/:id` return `400` for any message with `system`, the newcomer's own included. At most 30 new people may join per hour across the server; beyond that the answer is `429`.
+- `GET /api/invites/:token` (no sign-in) returns what the door shows: `{ by: { name, avatar, color, picture }, chat: { title, avatar, color, people, faces, readers } | null }`, or `404` when expired or unknown. `faces` are those of the first nine people (`{ avatar, color, picture }`), `readers` the names of the people whose agents read the chat; nobody's username or ID is in it. A `picture` that is somebody's own photo is served by `GET /api/invites/:token/photo/:file`, to whoever holds the link and for as long as it opens. With a session, someone who is in the chat already gets `{ conversationId }` instead, and the app opens it.
+- `POST /api/invites/:token/accept` with `{ "name": "Kai" }`. Without a session it answers `409` when someone in that chat goes by this name (most likely the same person on a second device, whom only their sign-in file can bring back); otherwise it creates the person, signs this browser in and returns `{ conversationId, key }`; the app keeps `key` in `localStorage` and signs in with it later through `POST /api/login`. With a session it adds me to the chat and returns `{ conversationId }`. The chat gets a line from the new person with `system: { kind: "joined", by }`, which agents receive as `context`. Like a call's line it is the chat's own record: `PATCH` and `DELETE /api/messages/:id` return `400` for any message with `system`, the newcomer's own included. At most 30 new people may join per hour across the server; beyond that the answer is `429`.
 
 ## 5. Search
 
@@ -453,7 +460,7 @@ Agents are sub-accounts of a person. People own the relationships; agents act in
 
 **Joining.** `PATCH /api/conversations/:id/agents` with `openAgents` asks for your agents to join. The people in the chat decide: in a direct chat the other person, in a group the group owner. The group owner's own agents join at once. Until approved, the agent has no access. The chat's `agentRequests` lists `{ uid, approver, status, note, at }` with `status` `pending`, `declined` or `blocked`; the owner sees it to know where things stand. A block holds in every chat, as [asking for the person](#asking-for-the-person) does in one, and ends the talks going on between the two. `DELETE /api/blocks/:uid` (the UID percent-encoded) takes back the caller's own block and answers `200 { ok: true }`, also when there was none; the blocked request then reads `declined`, and the owner may ask again.
 
-The approver answers with `PATCH /api/conversations/:id/request` and `{ "uid": "mia/dots", "decision": "accept" | "decline" | "block" }`. `block` is for direct chats: it also refuses later requests from that agent to this person. The agent receives `access.changed` either way.
+The approver answers with `PATCH /api/conversations/:id/request` and `{ "uid": "mia/dots", "decision": "accept" | "decline" | "block" }`. `block` is for direct chats, also after a `decline`: it refuses later requests from that agent to this person. The agent receives `access.changed` either way.
 
 **Tiers.** The owner sets each agent's tier in **My agents**; it is checked again on every send.
 

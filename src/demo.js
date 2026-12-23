@@ -1,9 +1,12 @@
 // The demo: six friends and their chats in English and Chinese, and what the made-up ones and the scripted agents do. They act on what
 // happens in the chats and through the same functions as anyone else; the one thing the app grants them is that a made-up person
-// lets a talk between agents start at once (requestTalk in store.js).
+// lets a talk between agents start at once (requestTalk in store.js). The same friends live on a server of one's own that was begun with
+// `--friends` (`state.friends`), where Mia is its owner and nothing of hers is scripted.
 import { initials } from './store.js';
 import { accessible, actor, agentSend, concludeNegotiation, gave, outcomesFor, ownerOf, ownersOf, turnIn } from './agents.js';
 import { firstName, withNames } from '../public/chat-view.js';
+
+const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 
 // A text of the demo in both languages: the English one, whose Chinese is found by it.
 const ZH = {};
@@ -36,7 +39,7 @@ const CHATS = [
     preferences: { ava: { ...UNMARKED, unread: 3 } } }, // so that the agent she connects has something to do for her at once
 ];
 
-// Chat, ID, who wrote it, how many minutes ago (`night`: since the last 23:41 at which Mia slept), the text, and what else the
+// Chat, ID, who wrote it, how many minutes ago (`night`: since Mia slept, 23:41 or so), the text, and what else the
 // message has. People leave out full stops; an agent writes whole sentences, names its person and never says "I".
 // What belongs together lies less than five minutes apart: from there on the chat puts the time between two lines.
 const MESSAGES = [
@@ -85,15 +88,19 @@ const MESSAGES = [
 ];
 const HOT_POT = both('Friday 19:00, hot pot at the usual place. Leo books, Ava brings the cake', '周五 19:00 老地方火锅，阿乐订位，小雅带蛋糕');
 
+const BY_HAND = both('done! only the candles are missing, Sora still has to name a price', '写好了 就差蜡烛 等苏苏定价');
+
 const agent = (ownerUid, name, more) => ({ uid: `${ownerUid}/${name}`, ownerUid, name, demo: true, revoked: false, ...more });
 
-// The state a new server starts with.
-export function seed() {
-  const now = Date.now(), slept = new Date(), ago = (minutes) => new Date(now - minutes * 60_000).toISOString();
-  slept.setHours(23, 41, 0, 0);
-  while (now - slept < 6 * 3_600_000) slept.setDate(slept.getDate() - 1);
-  const night = (now - slept) / 60_000, party = CHATS.find((c) => c.id === 'chat-birthday').memberIds;
-  return {
+// The state a new server starts with. `offset`: minutes from the clock of whoever it is for to UTC. `friends`: it is the owner's own, and
+// what the script keeps there: when one of them starts something next, and what they have started.
+export function seed({ now = Date.now(), offset = new Date(now).getTimezoneOffset(), friends } = {}) {
+  const ago = (minutes) => new Date(now - minutes * MINUTE).toISOString(), clock = now - offset * MINUTE, day = (at) => Math.floor(at / DAY);
+  let slept = day(clock) * DAY + (23 * 60 + 41) * MINUTE;
+  while (clock - slept < 6 * HOUR) slept -= DAY;
+  if (day(clock) - day(slept) > 1) slept += HOUR; // before the morning that is two dates ago: an hour later it was yesterday, as one says
+  const night = (clock - slept) / MINUTE, party = CHATS.find((c) => c.id === 'chat-birthday').memberIds;
+  const state = {
     version: 1, currentUserId: 'mia', updatedAt: ago(0),
     users: PEOPLE.map(([id, name, color, bio]) => ({ id, name, username: id, bio, avatar: initials(name), picture: `${PHOTOS}${id}.jpg`, color, ...(id !== 'mia' && { demo: true }) })),
     // Muse asks without being asked, so it has the tier that allows that.
@@ -109,6 +116,28 @@ export function seed() {
     settings: { theme: 'system', sound: true, demoReplies: true, agentTalks: '10m' },
     calls: [],
   };
+  if (!friends) return state;
+  // Until the owner connects their own, Mia has no agent, and what dots did for her she did herself.
+  const message = (id) => state.messages.find((m) => m.id === id);
+  Object.assign(state, { friends, delegates: {}, agents: state.agents.filter((a) => a.ownerUid !== 'mia') });
+  for (const c of state.conversations) {
+    c.openAgents = c.openAgents?.filter((uid) => uid !== 'mia/dots');
+    delete c.agentReads?.['mia/dots'];
+  }
+  Object.assign(state.conversations.find((c) => c.id === 'chat-leo'), { unread: 1, reads: { mia: 5, leo: 6 } });
+  Object.assign(message('l5'), { senderId: 'mia', text: BY_HAND });
+  delete message('l4').delivery;
+  delete message('s8').demoGoal;
+  return state;
+}
+
+// The first time the owner of such a server signs in: only now does anybody know in which language and by which clock, so the friends
+// begin here, as if they had just written.
+export async function meetFriends(store, { language, offset } = {}) {
+  offset = Number.isInteger(offset) && Math.abs(offset) <= 14 * 60 ? offset : new Date().getTimezoneOffset();
+  store.seed = () => seed({ offset, friends: { offset, next: tomorrow(offset), told: [] } });
+  await store.reset();
+  if (language === 'zh-CN') await speakChinese(store);
 }
 
 // Whoever opens the demo in Chinese finds it in Chinese, names too: every text that is still word for word the demo's, while what
@@ -119,12 +148,13 @@ export async function speakChinese(store) {
   const translate = (list = [], ...keys) => {
     for (const v of list) for (const k of keys) if (Object.hasOwn(ZH, v[k])) { v[k] = ZH[v[k]]; any = true; }
   };
-  translate(s.users, 'name', 'bio');
+  const ours = s.users.filter((u) => u.demo || u.id === s.currentUserId); // whoever joined may be called Leo as well
+  translate(ours, 'name', 'bio');
   translate(s.messages.filter((m) => !m.clientMessageId || scriptWrote(m)), 'text', 'demoGoal');
   translate(s.conversations, 'title');
   for (const c of s.conversations) { translate(c.negotiations, 'summary'); translate(c.outcomes, 'text'); }
   if (!any) return;
-  for (const u of s.users) { store.preferences(u.id).language = 'zh-CN'; u.avatar = initials(u.name); }
+  for (const u of ours) { store.preferences(u.id).language = 'zh-CN'; u.avatar = initials(u.name); }
   for (const c of s.conversations) if (c.avatar) c.avatar = initials(c.title);
   await store.persist();
   store.emit('demo.reset');
@@ -159,6 +189,37 @@ const TOLD = {
 // What a friend writes back, in turn, to something no scene knows; and to an agent that asks.
 const CHAT = [both('haha', '哈哈哈'), both('ok!', '好呀'), both('really?', '真的吗'), both('sure', '行'), both('out right now, talk later', '在外面 晚点说')];
 const SURE = both('sure!', '行呀'), FRIDAY = both('Friday morning works', '周五上午可以');
+
+// On a server of one's own one of the friends starts something for several of them once a day, at an hour nobody announces. `each`: what
+// a friend says about it when Mia, or her agent, turns to them. `not`: days of the week (Sunday is 0) on which it would come too late.
+const DAILY = [
+  { id: 'tables', chat: 'chat-stall', not: [6], says: [['sora', both('who borrows the table and the lamp?', '桌子和灯谁去借？')], ['ava', both('takes a car, no? I only have a bike', '得有车吧 我骑车的')]],
+    each: { leo: both("got a folding table, I'll bring the lamp too", '桌子我有 灯也拿上'), sora: both('I can carry, but somebody has to drive', '我能搬 但得有人开车'), ava: both('I have a small lamp at home, not very bright', '我家有盏小灯 不太亮') } },
+  { id: 'sticker', chat: 'chat-stall', not: [5, 6], says: [['leo', both('which sticker do we print?', '贴纸印哪一版？')], ['ava', both('the flower and the cat are both done, you pick', '花的和猫的都画好了 你们挑')]],
+    each: { leo: both("the cat. who doesn't like cats", '猫 谁不喜欢猫'), sora: both('the flower, it goes with the candles', '花的 跟蜡烛配'), ava: both('either. just tell me by Thursday', '我都行 周四前告诉我就好') } },
+  { id: 'meet', chat: 'chat-stall', not: [5, 6], says: [['ava', both('shall we meet once before Saturday?', '周六前要不要先碰一次？')], ['leo', both('yes, all four of us', '要 四个人都来')]],
+    each: { leo: both('Wednesday evening or Friday', '周三晚上或者周五'), sora: both('Wednesday after six, or Friday', '周三六点以后 周五也行'), ava: both('only Friday morning for me', '我只有周五上午') } },
+  { id: 'price', chat: 'chat-stall', not: [6], says: [['leo', both("what do the candles cost? it's the last thing missing on the price list", '蜡烛到底卖多少？价目表就差这个了')], ['sora', both('25? 30? been going back and forth all day', '25？30？我纠结一天了')]],
+    each: { leo: both('30, easier with the change', '30 好找钱'), sora: both('28 then, nobody pays more', '那就 28 再高没人买'), ava: both("I'd pay 30", '换我 30 也买') } },
+  { id: 'drive', chat: 'chat-ski', not: [], says: [['sora', both('whose car are we taking to the cabin? I get sick in the back', '去木屋坐谁的车呀 我坐后面会晕')], ['ava', both("I can't drive", '我不会开')]],
+    each: { leo: both('mine, if we leave at seven', '坐我的 早上七点出发就行'), sora: both('seven is cruel. fine if I get the front seat', '七点太狠了 让我坐前面就行'), ava: both('any time, just wake me up', '几点都行 叫醒我就好') } },
+  { id: 'start', chat: 'chat-stall', not: [6], says: [['leo', both('when do we meet on Saturday? they let us in from eight', '周六几点碰头？八点就能进场')], ['sora', both("I'm asleep at eight 😴", '八点我还没醒😴')]],
+    each: { leo: both('half past eight at the latest', '最晚八点半 再晚摆不完'), sora: both('nine would be nice. half past eight if I must', '九点最好 八点半也不是不行'), ava: both("any time, I'm up early", '几点都行 我起得早') } },
+  { id: 'food', chat: 'chat-ski', not: [], says: [['ava', both('who cooks at the cabin? last year it was instant noodles for three days', '木屋里谁做饭？去年吃了三天泡面')], ['leo', both("what's wrong with noodles", '泡面怎么了')]],
+    each: { leo: both("I'll do the dishes", '我洗碗'), sora: both('curry from me the first night, then you', '第一晚我做咖喱 后面你们来'), ava: both("I'll chop. keep me away from the fire", '我切菜 别让我碰火') } },
+];
+// There a friend also says no to a result on a day that is no good for them, and what would be.
+const BUSY = { leo: [[2], both('not Tuesday. Wednesday evening?', '周二我不行 周三晚上呢')], sora: [[2], both("Tuesday's no good. Wednesday after six?", '周二不行 周三六点以后呢')],
+  ava: [[1, 2, 3, 4], both("can't that day. Friday morning?", '那天不行 周五上午可以吗')] };
+const DECIDE = both('up to you, fine with me', '你定 我都行');
+
+// The days of the week a text names, Sunday being 0. `today` is which one it is.
+const NAMED = [...['sun', 'mon', 'tues?', 'wed(?:nes)?', 'thu(?:rs?)?', 'fri', 'sat(?:ur)?'].map((en, i) => [new RegExp(`(?:周|星期|礼拜)[${['日天', '一', '二', '三', '四', '五', '六'][i]}]|\\b${en}(?:days?)?\\b`, 'i'), () => i]),
+  ...[/今天|今晚|\btoday\b|\btonight\b/i, /明天|明晚|\btomorrow\b/i, /后天/].map((words, n) => [words, (today) => (today + n) % 7])];
+const daysIn = (text, today) => NAMED.filter(([words]) => words.test(text)).map(([, day]) => day(today));
+const weekday = (offset, at = Date.now()) => new Date(at - offset * MINUTE).getUTCDay();
+// Some minute between ten in the morning and nine in the evening of the day after, by the owner's clock.
+const tomorrow = (offset, now = Date.now()) => new Date((Math.floor((now - offset * MINUTE) / DAY) + 1) * DAY + (10 + 11 * Math.random()) * HOUR + offset * MINUTE).toISOString();
 
 // The made-up people and scripted agents, for as long as the store has `demoReplies` on; each person can turn them off for what they
 // do themselves (Me > Demo). shortcut: instant consent and stock answers; real people decide in their own time.
@@ -195,6 +256,18 @@ export function simulate(store) {
     later(seconds, () => free() && as(uid, () => store.sendMessage(c.id, { text: voice(s, uid, m.text).say(text ?? CHAT[turns++ % CHAT.length]), clientMessageId: `demo:${m.id}` })));
   };
 
+  // Where the friends live on: whether what a text or a result names is a day that suits one of them, and what they still have to say
+  // about what one of them started here last.
+  const suits = (uid, text, due) => {
+    const { friends } = store.state, days = friends?.told ? (due ? [weekday(friends.offset, Date.parse(due))] : daysIn(text, weekday(friends.offset))) : [];
+    return !days.length || !BUSY[uid] || days.some((day) => !BUSY[uid][0].includes(day));
+  };
+  const has = (c, uid) => {
+    const said = store.state.messages.filter((m) => m.conversationId === c.id && !m.deleted), at = said.findLastIndex((m) => m.clientMessageId?.startsWith(STARTS));
+    const text = DAILY.find((d) => `${STARTS}${d.id}` === said[at]?.clientMessageId)?.each[uid];
+    return text && !said.slice(at).some((m) => m.senderId === uid && isText(m.text, text)) ? text : null;
+  };
+
   // Something was written in a chat, and the others read it, except friends whose app somebody has open. An agent that asked about its
   // owner's goal proposes what it was told, an absent owner's agent takes up a question, and of the friends whoever was meant answers.
   const heard = (c, m) => {
@@ -211,15 +284,19 @@ export function simulate(store) {
         later(2, () => scripted(a.uid) && agentSend(store, a, c, { text: voice(s, a.ownerUid, m.text).away(first(s, a.ownerUid)), replyToId: m.id, clientMessageId: `demo:${m.id}` }));
       }
     }
-    if (store.played || (scriptWrote(m) && !m.senderId.includes('/'))) return; // `played`: someone else speaks for the friends (PAGE/cast.js)
+    // `played`: someone else speaks for the friends (PAGE/cast.js). A no is for the agent whose result it was.
+    if (store.played || m.declines || (scriptWrote(m) && !m.senderId.includes('/'))) return;
     // An agent, scripted or not, is answered what it asks about a goal, and nothing else.
     const goal = goals.find((v) => v.assist.agentUid === m.senderId && (m.replyToId === v.assist.targetId || m.mentions.includes(v.assist.with)));
-    if (goal && store.madeUp(goal.assist.with)) return answer(c, goal.assist.with, m, matter(s, c, goal).says);
+    if (goal && store.madeUp(goal.assist.with)) {
+      const uid = goal.assist.with, times = s.friends && goal.assist.targetId === 'a5' && STICKERS.times.test(m.text); // a real agent asks in its own words
+      return answer(c, uid, m, has(c, uid) ?? (times ? STICKERS.says : suits(uid, m.text) ? matter(s, c, goal).says : BUSY[uid][1]));
+    }
     if (m.senderId.includes('/')) return;
     const before = s.messages.filter((v) => v.conversationId === c.id && v.seq < m.seq && !v.privateTo && !v.negotiationId);
     const called = [...m.mentions, before.find((v) => v.id === m.replyToId)?.senderId].filter(Boolean).map((uid) => ownerOf(s, uid));
     const one = called.length ? friends.find((uid) => called.includes(uid)) : before.findLast((v) => friends.includes(v.senderId))?.senderId ?? friends[0];
-    if (one) answer(c, one, m, before.at(-1)?.id === 'a5' ? (STICKERS.times.test(m.text) ? STICKERS.says : SURE) : undefined);
+    if (one) answer(c, one, m, before.at(-1)?.id === 'a5' ? (STICKERS.times.test(m.text) ? STICKERS.says : SURE) : has(c, one) ?? (s.friends && asks(m.text) ? DECIDE : undefined));
   };
 
   // An owner gave their agent a goal: it answers them in private, or asks whoever wrote the message.
@@ -233,14 +310,15 @@ export function simulate(store) {
     });
   };
 
-  // Made-up people say yes to what they are asked, one after the other.
+  // Made-up people say yes to what they are asked, one after the other, or no where the day does not suit them.
   const confirm = (c, id) => {
     const s = store.state, o = c.outcomes?.find((v) => v.id === id);
     if (o?.status !== 'proposed' || o.required.some(off)) return;
-    if (o.sourceId === 's8') s.messages.find((m) => m.id === 's8').demoGoal = voice(s, s.currentUserId).say(HOUR_LATER); // for when it does not suit; saved with the first yes
+    if (o.sourceId === 's8' && !s.friends) s.messages.find((m) => m.id === 's8').demoGoal = voice(s, s.currentUserId).say(HOUR_LATER); // for when it does not suit; saved with the first yes
     o.required.filter((uid) => store.madeUp(uid)).forEach((uid, i) => {
       const waits = () => o.status === 'proposed' && !o.confirmedBy.includes(uid);
-      if (waits()) later(2 + 3 * i, () => waits() && as(uid, () => store.respondOutcome(c.id, o.id, { action: 'confirm' })), `${o.id} ${uid}`);
+      const says = () => (suits(uid, o.text, o.due) ? { action: 'confirm' } : { action: 'decline', text: voice(s, uid, o.text).say(BUSY[uid][1]) });
+      if (waits()) later(2 + 3 * i, () => waits() && as(uid, () => store.respondOutcome(c.id, o.id, says())), `${o.id} ${uid}`);
     });
   };
 
@@ -252,7 +330,7 @@ export function simulate(store) {
     const all = s.messages.filter((m) => m.negotiationId === n.id && !m.deleted && (m.held || !m.privateTo));
     if (all.some((m) => m.held)) return null;
     const said = all.slice(all.length - n.turns), spoke = (uid) => said.some((m) => m.senderId === uid); // since it opened, or opened again
-    const script = scriptOf(s, c, n), last = n.parties.every(spoke) && scripted(script.ends);
+    const script = scriptOf(s, c, n, said), last = n.parties.every(spoke) && scripted(script.ends);
     if (last) return { a: last, conclude: { kind: 'plan', summary: script.result(said) } };
     const a = scripted(turnIn(s, n));
     return a ? { a, text: script.line(a, spoke(a.uid)) } : null;
@@ -281,8 +359,35 @@ export function simulate(store) {
     }
   };
 
+  // Someone has joined who is not made up. From here on the friends' names say that they are: to everybody, wherever they stand, and to
+  // agents too. No plain space in it, or it would be left off where only a first name stands (firstName).
+  const mark = () => {
+    const { state: s } = store, says = s.settings.language === 'zh-CN' ? '（编的）' : '\u00a0(made\u00a0up)';
+    s.friends.marked = true;
+    return store.commitAll((change) => { for (const u of s.users) if (u.demo) change('profile.updated', () => { u.name += says; return { id: u.id }; }); });
+  };
+
+  // Once a minute (store.js): whether one of them starts something now. Not while Mia has yet to read what was started last.
+  const daily = async (now = Date.now()) => {
+    const { state: s } = store, f = s.friends;
+    if (!store.demoReplies || !f?.next || now < Date.parse(f.next) || off(s.currentUserId)) return;
+    const hour = new Date(now - f.offset * MINUTE).getUTCHours(), last = s.messages.findLast((m) => m.clientMessageId?.startsWith(STARTS));
+    if (hour < 10) return; // the server was off at the hour it had drawn
+    const unread = last && s.conversations.find((c) => c.id === last.conversationId)?.reads[s.currentUserId] < last.seq;
+    const one = hour < 22 && !unread && DAILY.find((d) => !f.told.includes(d.id) && !d.not.includes(weekday(f.offset, now)));
+    f.next = tomorrow(f.offset, now);
+    if (!one) return store.persist();
+    f.told.push(one.id);
+    const says = ([uid, text], id) => as(uid, () => store.sendMessage(one.chat, { text: voice(s, uid).say(text), clientMessageId: id }));
+    await says(one.says[0], STARTS + one.id);
+    later(40, () => says(one.says[1], `demo:${one.id}`));
+  };
+
   store.subscribe(({ type, payload }) => {
     if (type === 'demo.reset') planned = new Set();
+    const { friends, currentUserId } = store.state, joined = !friends?.marked && payload?.system?.kind === 'joined';
+    const chinese = type === 'settings.updated' && payload.language === 'zh-CN' && store.viewer === currentUserId; // its owner has turned the app to it
+    if (friends && (joined || chinese)) (joined ? mark() : speakChinese(store)).catch((error) => console.error('Demo:', error));
     if (type === 'typing' && !typing) byHand.set(`${payload.uid} ${payload.conversationId}`, Date.now());
     if (!store.demoReplies || type === 'typing') return;
     for (const { type: what, payload: v } of type === 'batch' ? payload.changes : [{ type, payload }]) {
@@ -296,8 +401,10 @@ export function simulate(store) {
     talks();
     letIn();
   });
+  return daily;
 }
 
+const STARTS = 'demo:day:'; // the first line of what one of them starts, by the ID its sender gave it
 const scriptWrote = (m) => !!m.clientMessageId?.startsWith('demo:');
 export const isZh = (text) => /[㐀-鿿]/.test(text ?? '');
 const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
@@ -325,24 +432,29 @@ function matter(s, c, goal) {
 }
 
 // A talk: what each agent says, whose writes the result, and which. About the stall that is the agent that asked, else that of whoever wanted the talk.
-function scriptOf(s, c, n) {
-  const topic = s.messages.find((m) => m.id === n.topicId), scene = n.topicId === 's8', again = scene && results(c, 's8').length;
-  const starter = n.parties.find((uid) => ownerOf(s, uid) === n.startedBy), ends = scene ? topic.senderId : starter;
-  const words = s.messages.findLast((m) => m.assist?.negotiationId === n.id && m.privateTo === n.startedBy)?.text, own = words && !(scene && isText(words, STALL.goal));
+function scriptOf(s, c, n, turns) {
+  const topic = s.messages.find((m) => m.id === n.topicId), starter = n.parties.find((uid) => ownerOf(s, uid) === n.startedBy);
+  // The scene is about Tuesday and Wednesday. An agent nobody wrote lines for may name other days, or somebody comes back to it: then the
+  // others agree, and that agent writes the result.
+  const own = s.friends && n.parties.find((uid) => !s.agents.find((a) => a.uid === uid).demo);
+  const named = s.friends ? daysIn(turns.find((m) => m.senderId === starter)?.text ?? '', weekday(s.friends.offset)) : [];
+  const scene = n.topicId === 's8' && (!s.friends || (!results(c, 's8').length && (!named.length || named.some((day) => day === 2 || day === 3))));
+  const again = scene && results(c, 's8').length, ends = scene ? topic.senderId : own || starter;
+  const words = s.messages.findLast((m) => m.assist?.negotiationId === n.id && m.privateTo === n.startedBy)?.text, other = words && !(scene && isText(words, STALL.goal));
   const about = topic ? wordsOf(s, topic) : n.subject ?? '', L = voice(s, n.startedBy, about);
   return {
     ends,
     line({ uid, ownerUid }, spoke) {
       const me = first(s, uid);
       if (spoke) return L.goAhead(me);
-      if (uid === starter && own) return isText(words, HOUR_LATER) ? L.hourLater(me) : L.says(me, words);
+      if (uid === starter && other) return isText(words, HOUR_LATER) ? L.hourLater(me) : L.says(me, words);
       if (scene) return L.say((again && STALL.again[ownerUid]) || STALL.says[ownerUid]);
       return uid === starter ? L.fine(me, n.parties.filter((v) => v !== uid).map((v) => first(s, v))) : L.fineToo(me);
     },
     result(said) {
-      if (scene) return L.say(!again || !own ? STALL.results[0] : isText(words, HOUR_LATER) ? STALL.results[Math.min(again, 3)] : words);
-      const other = said.findLast((m) => m.senderId !== starter);
-      return scriptWrote(other) ? L.asItIs(clip(about, 140)) : L.settled(first(s, other.senderId), clip(other.text, 140), clip(about));
+      if (scene) return L.say(!again || !other ? STALL.results[0] : isText(words, HOUR_LATER) ? STALL.results[Math.min(again, 3)] : words);
+      const last = said.findLast((m) => m.senderId !== starter);
+      return scriptWrote(last) ? L.asItIs(clip(about, 140)) : L.settled(first(s, last.senderId), clip(last.text, 140), clip(about));
     },
   };
 }

@@ -119,16 +119,17 @@ export class Store {
     this.ringMs = 30_000; // how long a call nobody answers rings
     this.homes = new Map(); // the agents that wait for news now (arrive in src/agents.js)
     this.listeners = new Set();
-    simulate(this);
+    this.daily = simulate(this); // whether one of the made-up friends on a server of one's own starts something now
     // How many events have reached everyone, and each person alone, since this server started (see emit).
     this.reached = { all: 0, own: new Map() };
-    this.writeQueue = this.telling = Promise.resolve();
+    this.writeQueue = Promise.resolve();
     this.unsaved = false;
     this.initialized = false;
     // An agent that a program was on duty for when the server stopped has a minute to come back; then its script goes on.
     setTimeout(() => { for (const a of this.state.agents) if (a.script === 'duty' && !isHome(this, a.uid)) noOneBack(this, a); }, MINUTE).unref();
     setInterval(() => this.prunePending(), 60_000).unref();
     setInterval(() => this.saveUnsaved().catch((e) => console.error('Save:', e)), 30_000).unref();
+    setInterval(() => this.daily().catch((e) => console.error('Demo:', e)), MINUTE).unref();
     setInterval(() => this.remindDue().then(() => this.expireNegotiations()).catch((e) => console.error('Reminders:', e)), 30_000).unref();
   }
 
@@ -437,14 +438,15 @@ export class Store {
   sharesReads(uid) { return this.setting(uid, 'readReceipts') !== false; }
 
   // A person's row as `uid` gets it: never the digest of their key, presence as it is now, and their own photo where the two share a chat.
+  // Who is made up is said where the friends live beside real people; in the demo everybody is.
   humanUser({ keyHash, demo, photo, ...u }, uid = this.viewer) {
-    return { ...u, ...(photo && this.together(uid, u.id) && { photo, picture: `/api/people/${u.id}/photo/${photo}` }), status: this.statusOf(u.id), online: this.isOnline(u.id) };
+    return { ...u, ...(demo && this.state.friends && { madeUp: true }), ...(photo && this.together(uid, u.id) && { photo, picture: `/api/people/${u.id}/photo/${photo}` }), status: this.statusOf(u.id), online: this.isOnline(u.id) };
   }
   together(uid, id) { return uid === id || this.state.conversations.some((c) => c.memberIds.includes(uid) && c.memberIds.includes(id)); }
 
   // The same rule on every use; anything else is the same 404 as a photo that has been taken back.
-  async photoFor(uid, id) {
-    const size = this.state.users.some((u) => u.id === uid && u.photo === id) && this.together(this.viewer, uid) ? await this.files.size(id) : null;
+  async photoFor(uid, id, sees = this.together(this.viewer, uid)) {
+    const size = sees && this.state.users.some((u) => u.id === uid && u.photo === id) ? await this.files.size(id) : null;
     if (size === null) throw new HttpError(404, 'File not found');
     return { attachment: { id, name: 'photo.jpg', type: 'image/jpeg' }, size, read: (start, end) => this.files.read(id, size, start, end) };
   }
@@ -585,9 +587,10 @@ export class Store {
     try {
       await this.persist();
     } finally {
-      // Telling makes a snapshot for each person concerned. Changes that shared a save are told one by one, with a look in between
-      // at what else came in, so that nobody else waits for all of them.
-      await (this.telling = this.telling.then(() => new Promise((next) => setImmediate(next))));
+      // Telling makes a snapshot for each person concerned. One change is told at once; of those that shared a save each further one
+      // in a turn of its own, after a look at what else came in, so that nobody else waits for all of them.
+      while (this.told) await this.told;
+      this.told = new Promise((next) => setImmediate(() => { this.told = null; next(); }));
       if (changes.length === 1) this.emit(changes[0].type, changes[0].payload, to);
       else this.emit('batch', { changes }, to);
     }
@@ -806,7 +809,8 @@ export class Store {
 
   async answerRequest(id, input) {
     const c = this.getConversation(id);
-    const req = c.agentRequests?.find((r) => r.uid === input.uid && r.status === 'pending' && r.approver === this.viewer);
+    // Never again is said after a no as well.
+    const req = c.agentRequests?.find((r) => r.uid === input.uid && r.approver === this.viewer && ['pending', input.decision === 'block' && 'declined'].includes(r.status));
     if (!req) throw new HttpError(404, 'No pending agent request');
     if (!['accept', 'decline', 'block'].includes(input.decision) || (input.decision === 'block' && c.type !== 'direct')) {
       throw new HttpError(400, 'Decision must be accept or decline, or block in a direct chat');
@@ -1723,10 +1727,20 @@ export class Store {
     return c ?? this.state.conversations.find((x) => x.type === 'direct' && uid !== v.by && x.memberIds.length === 2 && x.memberIds.includes(uid) && x.memberIds.includes(v.by));
   }
 
+  // What the door shows to whoever holds the link: faces and a few names, never a username or an ID. `readers`: the people whose
+  // agents read along. shortcut: all of them by name; give a number once a group is larger than a circle of friends.
   inviteInfo(token, uid) {
-    const { v, c } = this.invite(token), by = this.state.users.find((u) => u.id === v.by), chat = this.inviteChat(v, c, uid);
+    const { v, c } = this.invite(token), chat = this.inviteChat(v, c, uid), user = (id) => this.state.users.find((u) => u.id === id);
     if (chat?.memberIds.includes(uid)) return { conversationId: chat.id };
-    return { by: { name: by.name, avatar: by.avatar, color: by.color }, chat: c ? { title: c.title, people: c.memberIds.length } : null };
+    const face = ({ avatar, color, picture, photo }) => ({ avatar, color, picture: photo ? `/api/invites/${token}/photo/${photo}` : picture });
+    return { by: { name: user(v.by).name, ...face(user(v.by)) }, chat: c ? { title: c.title, avatar: c.avatar, color: c.color, people: c.memberIds.length,
+      faces: c.memberIds.slice(0, 9).map((id) => face(user(id))), readers: ownersOf(this.state, c.openAgents ?? []).map((id) => user(id).name) } : null };
+  }
+
+  // The photos on the door: of those in the chat behind the link, or of whoever sent it, for as long as it opens.
+  doorPhoto(token, id) {
+    const { v, c } = this.invite(token), people = c?.memberIds ?? [v.by];
+    return this.photoFor(this.state.users.find((u) => people.includes(u.id) && u.photo === id)?.id, id, true);
   }
 
   // uid is the signed-in person accepting, or null for someone new: they get an account and a key that keeps this device signed in.
@@ -1735,6 +1749,9 @@ export class Store {
     let key = null;
     if (!uid) {
       const name = assertText(inLine(nameInput), 'Name', 40);
+      // On a second device they would stand in the chat beside themselves, and anyone else beside someone of the same name.
+      // Made-up friends give way: once somebody real is there, their names say what they are (src/demo.js).
+      if (s.users.some((u) => (c?.memberIds ?? [v.by]).includes(u.id) && !(u.demo && s.friends) && u.name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, 'Someone in this chat has this name already');
       const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16), stem = base.length >= 3 ? base : 'guest';
       // A session acts as this ID, so it is nobody else's: every name in Chinese gives "guest" and a number, which was once drawn
       // without looking whether someone had it. Nor is it a word every object already knows ("constructor"), since lists are kept

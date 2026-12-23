@@ -52,7 +52,10 @@ The product's six rules are in [section 1 of the plan](./PRODUCT_PLAN.md#1-what-
 ### 3.1 Boot and empty states
 
 - Sign-in: one button per demo person in demo mode, and a sign-in file otherwise.
-- Invite page: who invited me, and a name field.
+- **The door** (what an invite link opens for someone new, [section 8 of the words](./CARD_AND_CHAT.md#8-coming-in-by-a-friends-link)): the group's picture made of its members' faces, its name and how many are in it, who invites me; behind a personal link that person's photo. Where agents read the chat it says once whose. Then a place for my photo, a field for my name, and one button. No sign, no slogan. The link stays in the address until I am in, so a page that is loaded again after the camera is still the door.
+- The same link again opens the chat for whoever is in it. On a device that does not know me it asks for a name; one that is there already is not taken a second time, and the door offers my sign-in file instead.
+- Someone who is signed in gets the same invitation as a sheet, with **Join the group** and **Not now**.
+- The sheet with the link says that whoever joins a group can read what was written before.
 - Offline and startup-failure states with retry. While the app runs, one line at the top says "You are offline" or "Reconnecting…", and moves the app down rather than covering it; a message sent then waits in the box.
 - Empty chat canvas (the logo and **New chat**); empty list ("Nothing here yet"), search ("No results"), and contact states.
 
