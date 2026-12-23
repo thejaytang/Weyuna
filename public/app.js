@@ -1,4 +1,4 @@
-import { escapeHtml, firstName, mentionAt, mentionChoices, mentionsIn, richText, speakerView, withNames } from './chat-view.js';
+import { calledAgent, escapeHtml, firstName, madeFrom, mentionAt, mentionChoices, mentionsIn, richText, speakerView, withNames } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -123,6 +123,7 @@ const app = {
   editingMessageId: null,
   attachment: null,
   goal: null,
+  writesTo: '',
   drafts: null,
   outbox: new Map(),
   returned: null,
@@ -911,10 +912,11 @@ function renderAssistRequest(m) {
   const { kind, agentUid, ended, negotiationId } = m.assist, goal = kind === 'goal', own = goal ? m.text && !readyMade(m.text) : kind === 'ask';
   const about = m.assist.targetId ?? m.assist.sourceId, target = about && messageById(about), answered = indexed().answered.has(m.id), agent = ownedAgents().find((a) => a.uid === agentUid);
   if (negotiationId || (goal && ended && !answered) || (answered ? !own : !agent)) return ''; // a revoked agent answers nothing more
-  const state = !reachable(agent ?? {}) ? 'not connected' : !goal ? 'waiting' : gone(agentUid) && 'offline';
+  const state = !reachable(agent ?? {}) ? 'not connected' : !goal ? 'waiting' : gone(agentUid) && 'offline', name = agentLabel(agentUid);
+  const said = `<span>${escapeHtml(t(goal && !answered ? '{uid} is on it' : ASSIST_ASKED[kind], { uid: name }))}${answered || !state ? '' : ` · ${t(state)}`}</span>
+    ${own || (goal && m.text) ? `<span class="assist-question" title="${escapeHtml(m.text)}">${escapeHtml(m.text)}</span>` : ''}`;
   return `<div class="assist-request" id="message-${escapeHtml(m.id)}">${icon('lock')}
-    <span>${escapeHtml(t(goal && !answered ? '{uid} is on it' : ASSIST_ASKED[kind], { uid: agentLabel(agentUid) }))}${answered || !state ? '' : ` · ${t(state)}`}</span>
-    ${own || (goal && m.text) ? `<span class="assist-question" title="${escapeHtml(m.text)}">${escapeHtml(m.text)}</span>` : ''}
+    ${goal && !answered ? `<button class="assist-more" type="button" data-message-action="tell" data-message-id="${escapeHtml(m.id)}" title="${escapeHtml(t('What else should {agent} know?', { agent: name }))}">${said}</button>` : said}
     ${target && !(goal && m.text) ? `<button class="assist-target" data-jump-message="${escapeHtml(target.id)}">${escapeHtml(previewForMessage(target))}</button>` : ''}
     ${answered ? '' : goal ? `<button class="text-button" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}">${t('Stop')}</button>`
       : `<button class="icon-button small" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button>`}
@@ -1158,12 +1160,19 @@ const lineMarkup = (m, words) => `<p class="moment" id="message-${escapeHtml(m.i
 const isPicture = (a) => servedUrl(a.url) && /^(image\/(?!svg)|video\/)/.test(a.type || '');
 const quoteMarkup = (m) => `<button class="reply-quote" data-jump-message="${escapeHtml(m.id)}" type="button">${escapeHtml(lineOf(m))}</button>`;
 
+// The last word between my agent and me, and it was the agent's: what I say to it belongs there and not into the chat. Not under what
+// I asked for ready-made, which asks nothing, nor under a line the app keeps.
+const waitsForMe = (m, request) => !m.held && !m.expired && !m.negotiationId && ownedAgents().some((a) => a.uid === m.senderId) &&
+  !(request && (request.assist.alone || request.assist.kind !== 'goal' || readyMade(request.text))) &&
+  conversationMessages(m.conversationId).findLast((v) => v.privateTo && !v.deleted && [v.senderId, v.assist?.agentUid].includes(m.senderId)) === m;
+
 // What only I see: what my agent answers me, or holds back until I have read it. Nobody said it in the chat, so it has no face.
 function renderNote(m) {
   if (m.deleted) return '';
   const who = speaker(m), id = escapeHtml(m.id), reply = m.replyToId && messageById(m.replyToId), request = reply?.assist ? reply : null;
   const cites = [...new Set([request?.assist.targetId, ...(m.cites || [])])].map(messageById).filter(Boolean);
-  const use = request && wantsDraft(request) ? `<button class="soft-button small" data-use-draft="${id}">${t('Edit and send')}</button>` : '';
+  const use = request && wantsDraft(request) ? `<button class="soft-button small" data-use-draft="${id}">${t('Edit and send')}</button>`
+    : waitsForMe(m, request) ? `<button class="soft-button small" data-message-action="tell" data-message-id="${id}">${t('Answer')}</button>` : '';
   return `
     <article class="message-row is-private${matchesQuery(m, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : ''}" id="message-${id}" data-message-id="${id}">
       <div class="message-bubble">
@@ -1291,8 +1300,10 @@ function syncComposerHint() {
   box.maxLength = goal ? 500 : 4000;
   box.setAttribute('aria-label', goal ? t('For my agent {name}', { name: agentLabel(goal.agentUid) }) : t('Message'));
   if (goal) {
-    const c = activeConversation(), other = c.type === 'direct' && firstName(personName(decides(c)));
-    return void (box.placeholder = goal.messageId ? t('What should it say? (optional)')
+    const c = activeConversation(), other = c.type === 'direct' && firstName(personName(decides(c))), about = messageById(goal.messageId), agent = agentLabel(goal.agentUid);
+    return void (box.placeholder = goal.leaving ? t('Sending…')
+      : about?.privateTo ? t(about.assist ? 'What else should {agent} know?' : 'Answer {agent}, nobody else sees your words', { agent })
+      : goal.messageId ? t('What should it say? (optional)')
       : other ? t('What should it do? Such as: find a time with {name}', { name: other }) : t('What should it do? Such as: find a time that suits us all'));
   }
   const ask = !app.replyToId && !app.editingMessageId && composerAnswers();
@@ -1602,7 +1613,8 @@ function goToMessage(messageId) {
 }
 
 // --- A goal: at the box I wake one of my agents and say what it should get done; only then does it work. While `app.goal`
-// ({ agentUid, messageId, box }) is set the box writes to that agent alone, and `box` is what it held for the chat.
+// ({ agentUid, messageId, text }) is set the box writes to that agent alone. It stands in the chat's draft, beside what the box held
+// for the chat, and there it waits (`aside`) when I turn the box back.
 
 // What comes along unless I am replying to something: the newest message that asks me, by name or as the last word of the other
 // in a chat of two, as long as nothing came from my side since.
@@ -1618,23 +1630,37 @@ function unanswered(c) {
 const foreign = (text) => (language === 'zh-CN' ? /\p{L}/u.test(text) && !/\p{sc=Han}/u.test(text) : /(?!\p{sc=Latin})\p{L}/u.test(text));
 function readyGoals() {
   const about = messageById(app.goal.messageId);
-  return !about ? (app.catchup?.conversationId === app.activeConversationId ? ['Catch me up'] : []) : ['Help me reply', about.text && 'What does this mean?', about.text && foreign(wordsOf(about)) && 'Translate'].filter(Boolean);
+  return !about ? (app.catchup?.conversationId === app.activeConversationId ? ['Catch me up'] : []) : about.privateTo ? [] : ['Help me reply', about.text && 'What does this mean?', about.text && foreign(wordsOf(about)) && 'Translate'].filter(Boolean);
 }
 
 // One of my agents is wanted: something has to be connected as it, then it has to be let into this chat, then the box is its.
-function wake(uid) {
+// `words` I said to it by name, so they are its alone; what I had only typed goes along as a copy. `about` is what stands
+// between the two of us, a question of its or a goal it has.
+function wake(uid, { words, about } = {}) {
   const c = activeConversation(), a = ownedAgents().find((v) => v.uid === uid);
   if (!a || !reachable(a)) return openConnect(true);
   if (!c.openAgents?.includes(uid)) return askToLetIn(c, uid);
   if (app.editingMessageId) cancelComposerContext();
-  const { replyToId, answering, attachment, goal } = app, text = elements.messageInput.value, messageId = goal ? goal.messageId : replyToId ?? unanswered(c)?.id ?? null;
-  restoreBox({ ...(goal ? goal.box : { text, replyToId, answering, attachment }), goal: { agentUid: uid, messageId, text: text || messageById(messageId)?.demoGoal || '' } });
+  syncDraft();
+  const draft = { text: '', ...draftsFor().get(c.id) }, was = draft.goal;
+  if (was?.leaving) delete was.aside;
+  else {
+    const messageId = about ?? (was ? was.messageId : draft.replyToId ?? unanswered(c)?.id ?? null);
+    draft.goal = { agentUid: uid, messageId, text: [was?.text, words ?? (was ? '' : draft.text)].filter(Boolean).join(' ') || messageById(messageId)?.demoGoal || '' };
+    if (words !== undefined) draft.text = '';
+  }
+  draftsFor().set(c.id, draft);
+  restoreBox(draft);
   boxChanged();
+  elements.messageInput.focus();
 }
 
-// Another mind, or done: the box is the chat's again, with what it held.
-function closeGoal(box = app.goal.box) {
-  restoreBox(box);
+// Another mind: the box is the chat's again, with what it held, and what I had written for my agent waits for the next time.
+function closeGoal() {
+  const draft = draftsFor().get(app.activeConversationId), { goal } = app;
+  if (goal.text.trim() && goal.text !== draft.text) goal.aside = true;
+  else delete draft.goal; // nothing in it, or only the copy of what I had typed for the chat
+  restoreBox(draft);
   boxChanged();
 }
 
@@ -1642,8 +1668,10 @@ function boxChanged() {
   hideMentionPicker();
   renderComposerBanner();
   resizeComposer(); // the empty box asks something else now, in more or fewer lines
-  elements.messageInput.focus();
 }
+
+// With a message of the chat it may go without a word; what I say to my agent on what stands between us needs one.
+const wordless = (goal) => Boolean(goal?.messageId && !messageById(goal.messageId)?.privateTo);
 
 // Who decides whether an agent, mine or another's, reads a chat, and can end it again: the other one of two, or a group's owner.
 const decides = (c, uid = app.data.currentUserId) => (c.type === 'direct' ? c.memberIds.find((id) => id !== ownerOf(uid)) : c.ownerUid);
@@ -1687,18 +1715,29 @@ async function catchUp(agentUid = assistAgent(activeConversation())) {
   return given;
 }
 
-// The words and the message that came along are gone with it; a file I had chosen for the chat stays.
+// The field is empty and locked until the answer is there; without one the words come back. Then the box is the chat's, with what I
+// had begun for it: words, their message and a file. What of it I told my agent is gone with the goal.
 async function startGoal(ready) {
   const c = activeConversation(), { goal } = app, { agentUid, messageId } = goal, text = ready ? t(ready) : elements.messageInput.value.trim();
-  if (goal.leaving || (!text && !messageId)) return;
+  if (goal.leaving || (!text && !wordless(goal))) return;
   if (text.length > 500) return showToast('Say it in 500 characters');
+  if (!ownedAgents().some((a) => a.uid === agentUid && c.openAgents?.includes(a.uid))) { // I removed it, or somebody took it out
+    closeGoal();
+    return showToast(t('{agent} can no longer read this chat, so it did not get this. Your words are kept.', { agent: agentLabel(agentUid) }));
+  }
+  const draft = draftsFor().get(c.id);
+  if (madeFrom(draft.text ?? '', text)) Object.assign(draft, { text: '', replyToId: null });
   goal.leaving = true;
+  restoreBox(draft);
+  boxChanged();
   const given = await (ready === 'Catch me up' ? catchUp(agentUid) : giveGoal(c, { agentUid, text, messageId, alone: readyMade(text) }));
-  goal.leaving = false;
-  if (!given) return;
-  if (app.goal === goal) return closeGoal({ attachment: goal.box.attachment });
-  draftsFor().delete(c.id); // I am in another chat by now
-  saveDrafts();
+  delete goal.leaving;
+  const now = draftsFor().get(c.id); // I may have turned the box back meanwhile, or be in another chat
+  if (given && now?.goal === goal) delete now.goal;
+  if (app.goal !== goal) return saveDrafts();
+  if (given) app.sentAt = Date.now();
+  restoreBox(now);
+  boxChanged();
 }
 
 // What else the box can do, under it: with a finger where the keyboard was.
@@ -1759,7 +1798,7 @@ function syncSendSlot() {
   syncDraft(); // every change to the box passes here
   const { goal } = app, typed = Boolean(elements.messageInput.value.trim()), sends = Boolean(goal || app.editingMessageId || typed || app.attachment);
   elements.sendButton.hidden = !sends;
-  elements.sendButton.disabled = !typed && !app.attachment && !goal?.messageId;
+  elements.sendButton.disabled = !typed && !app.attachment && !wordless(goal) && !goal?.leaving; // disabled under my finger, it would drop the focus
   elements.sendButton.textContent = t(goal ? 'Start' : 'Send');
   element('plus-button').hidden = sends;
   element('voice-button').hidden = Boolean(goal || app.editingMessageId); // a voice note is for the chat, and cannot take the place of the message being edited
@@ -1934,7 +1973,9 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   app.activeConversationId = conversationId;
   app.editingMessageId = null;
   hideMentionPicker();
-  restoreBox(draftsFor().get(conversationId));
+  const draft = draftsFor().get(conversationId);
+  if (draft?.goal && !draft.goal.text.trim() && !draft.goal.leaving) delete draft.goal; // I had written nothing for my agent: the next words may be for the chat
+  restoreBox(draft);
   app.messageSearch = '';
   elements.messageSearch.value = '';
   elements.chatSearchBar.hidden = true;
@@ -2817,7 +2858,7 @@ async function saveSettings(patch) {
 function startEdit(message) {
   if (message.senderId !== app.data.currentUserId || message.deleted) return;
   app.editingMessageId = message.id;
-  app.replyToId = app.goal = null; // both are in my draft, which comes back
+  restoreBox(); // what it held is in my draft, which comes back
   elements.messageInput.value = withNames(message.text, message.mentions, (uid) => typedMention(uid, mentionable(conversationById(message.conversationId), message)));
   hideMentionPicker();
   resizeComposer();
@@ -2850,8 +2891,8 @@ function addToBox(text) {
 function startReply(message) {
   if (message.deleted) return;
   if (app.editingMessageId) cancelComposerContext(); // my draft comes back, and is the reply
-  if (app.goal) app.goal.messageId = message.id;
-  else app.replyToId = message.id;
+  if (app.goal) closeGoal(); // an answer is for the chat
+  app.replyToId = message.id;
   renderComposerBanner();
   elements.messageInput.focus();
 }
@@ -2876,6 +2917,8 @@ async function submitMessage() {
   if (app.editingMessageId) return submitEdit(conversation);
   const typed = elements.messageInput.value.trim(), { attachment, replyToId } = app;
   if (!typed && !attachment) return;
+  const called = calledAgent(typed, ownedAgents().map((a) => a.uid));
+  if (called) return wake(called.uid, called);
   const message = { typed, attachment, replyToId, ...mentionsIn(typed, mentionable(conversation)), answers: replyToId || boxAnswers(conversation), at: Date.now(),
     // Sent again, it carries the same name: if only the answer was lost, the server has it and does not take it twice.
     key: `${PAGE}${app.sentCount++}` };
@@ -3140,7 +3183,7 @@ function pickMention(uid) {
   // My own agent is not spoken to in front of everyone: the box turns to it, with what I have typed so far.
   if (ownerOf(uid) === app.data.currentUserId) {
     input.setRangeText('', start, end + (input.value[end] === ' ' ? 1 : 0), 'end');
-    return wake(uid);
+    return wake(uid, { words: input.value });
   }
   const space = !token && start > 0 && !/\s$/.test(input.value.slice(0, start)) ? ' ' : '';
   input.setRangeText(`${space}@${typedMention(uid, mentionable(activeConversation()))} `, start, end + (input.value[end] === ' ' ? 1 : 0), 'end');
@@ -3306,7 +3349,7 @@ function saveDrafts() {
   const chats = draftsFor(), words = [...new Set([...chats.keys(), ...app.outbox.keys()])].map((id) => {
     const draft = chats.get(id);
     return [id, { text: [...outboxOf(id).filter((m) => m.attachment).map((m) => m.typed), draft?.text ?? ''].filter((v) => v.trim()).join('\n'), replyToId: draft?.replyToId, answering: draft?.answering,
-      goal: draft?.goal?.text ? draft.goal : undefined }];
+      goal: draft?.goal && { ...draft.goal, leaving: undefined } }];
   }).filter(([, d]) => d.text || d.goal);
   const waiting = Object.fromEntries([...app.outbox].map(([id, messages]) => [id, messages.filter((m) => !m.attachment).map(({ typed, text, mentions, replyToId, answers, at, key }) => ({ typed, text, mentions, replyToId, answers, at, key }))])
     .filter(([, messages]) => messages.length));
@@ -3328,22 +3371,31 @@ function saveDrafts() {
 function syncDraft() {
   const id = app.activeConversationId, { goal } = app;
   if (!app.data || !id || app.editingMessageId) return;
-  const text = elements.messageInput.value;
-  const draft = goal ? { ...goal.box, goal: { agentUid: goal.agentUid, messageId: goal.messageId, text } }
-    : { text, replyToId: app.replyToId, answering: app.answering, attachment: app.attachment };
-  if (goal || text.trim() || draft.attachment || draft.replyToId) draftsFor().set(id, draft);
+  const text = elements.messageInput.value, draft = { text, replyToId: app.replyToId, answering: app.answering, attachment: app.attachment, goal: draftsFor().get(id)?.goal };
+  if (goal) {
+    if (!goal.leaving) goal.text = text; // the rest of the draft is the chat's, as I left it
+  } else if (text.trim() || draft.attachment || draft.replyToId || draft.goal) draftsFor().set(id, draft);
   else if (!draftsFor().delete(id)) return;
   saveDrafts();
 }
 
+// Whatever changes whom the box writes to passes here. My fingers may still be busy with what was for my agent, or for the chat I was
+// in: the cursor leaves the field, and typing goes on only once I have looked and tapped it.
 function restoreBox(draft) {
-  const { goal, ...box } = draft ?? {}, shown = goal ? { text: goal.text } : box, reply = messageById(shown.replyToId);
-  app.goal = goal ? { ...goal, box } : null;
-  elements.messageInput.value = shown.text || '';
-  app.answering = shown.answering ?? null;
+  const goal = draft?.goal && !draft.goal.aside ? draft.goal : null, held = goal ? { text: goal.leaving ? '' : goal.text } : draft ?? {}, reply = messageById(held.replyToId);
+  const to = `${app.activeConversationId} ${goal?.agentUid ?? ''}`;
+  app.goal = goal;
+  elements.messageInput.value = held.text || '';
+  elements.messageInput.readOnly = Boolean(goal?.leaving);
+  app.answering = held.answering ?? null;
   app.replyToId = reply && !reply.deleted ? reply.id : null;
-  app.attachment = shown.attachment || null;
+  app.attachment = held.attachment || null;
   elements.fileInput.value = '';
+  if (to !== app.writesTo && elements.messageForm.contains(document.activeElement)) {
+    focusAt(elements.messageForm);
+    getSelection().removeAllRanges(); // an input method or an emoji window writes where the caret was, wherever the focus is
+  }
+  app.writesTo = to;
 }
 
 function handleAttachment(files) {
@@ -4051,9 +4103,14 @@ function bindStaticEvents() {
     if (!app.goal) return cancelComposerContext();
     app.goal.messageId = null;
     boxChanged();
+    elements.messageInput.focus();
   });
+  // They take the place of Send, where the second tap of a double tap lands. No longer than that: who means the sign and is not heard
+  // would write to everybody what is for the agent.
+  const justSent = () => Date.now() - app.sentAt < IN_PASSING;
   element('agent-button').addEventListener('click', () => {
     if (app.goal) return closeGoal();
+    if (justSent()) return;
     const own = ownedAgents().filter(reachable).map((a) => a.uid);
     wake(assistAgent(activeConversation()) ?? (own.includes(app.data.delegate) ? app.data.delegate : own[0]));
   });
@@ -4065,8 +4122,7 @@ function bindStaticEvents() {
     const ready = event.target.closest('[data-ready]')?.dataset.ready;
     if (ready) startGoal(ready);
   });
-  // It takes the place of Send, where the second tap of a double tap lands.
-  element('plus-button').addEventListener('click', () => { if (!(Date.now() - app.sentAt < 1000)) togglePlus(); });
+  element('plus-button').addEventListener('click', () => { if (!justSent()) togglePlus(); });
   elements.plusPanel.addEventListener('click', (event) => {
     const what = event.target.closest('[data-plus]')?.dataset.plus;
     if (!what) return;
@@ -4141,11 +4197,13 @@ function bindStaticEvents() {
     }
     const again = event.target.closest('[data-call-again]');
     if (again) return void startCall(again.dataset.callAgain);
+    if (bubble && getSelection().isCollapsed) bubble.querySelector('[data-message-action="tell"]')?.click();
     const useDraft = event.target.closest('[data-use-draft]');
     if (useDraft) {
       const note = messageById(useDraft.dataset.useDraft), target = messageById(messageById(note?.replyToId)?.assist.targetId);
       if (!note) return;
       if (app.editingMessageId) cancelComposerContext();
+      if (app.goal) closeGoal(); // it is for the chat
       app.replyToId = target && !target.deleted ? target.id : null;
       if (!elements.messageInput.value.includes(note.text)) addToBox(note.text);
       renderComposerBanner();
@@ -4183,6 +4241,7 @@ function bindStaticEvents() {
     // Once a tool is used the tools step aside, unless a menu opens from it; on touch nothing else puts them away.
     if (!['reaction-picker', 'more'].includes(action)) actionButton.closest('.is-touched')?.classList.remove('is-touched');
     if (action === 'reply') startReply(message);
+    if (action === 'tell') wake(message.assist?.agentUid ?? message.senderId, { about: message.id });
     if (action === 'take-back') safely(async () => {
       const owner = ownerOf(message.handedTo);
       await api(`/api/messages/${encodeURIComponent(message.id)}/handoff`, { method: 'DELETE' });

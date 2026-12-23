@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { firstName, mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames } from '../public/chat-view.js';
+import { calledAgent, firstName, madeFrom, mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -14,6 +14,18 @@ test('names and UIDs that match a label of the interface are not translated', ()
     const rows = mentionChoices({ memberIds: ['you'], openAgents: ['you/dots'] }, [owner], 'me', '').rows;
     assert.deepEqual(rows.map(({ label, note }) => [label, note]), [['Settings', '@you'], ['Settings 的 dots', '@you/dots']]);
   } finally { setLanguage('en'); }
+});
+
+test('what begins with the name of my own agent is said to it, what only speaks of it is not', () => {
+  const called = (text) => { const v = calledAgent(text, ['mia/dot', 'mia/dots']); return v && [v.uid.slice(4), v.words]; };
+  for (const text of ['@dots ask her', '@dots, ask her', '＠Dots，ask her', 'dots, ask her', 'Dots : ask her', '@mia/dots ask her']) assert.deepEqual(called(text), ['dots', 'ask her'], text);
+  assert.deepEqual([called('@dots帮我问问谁有桌子'), called('dots：帮我问问'), called('@dots')], [['dots', '帮我问问谁有桌子'], ['dots', '帮我问问'], ['dots', '']]);
+  for (const text of ['dots 说周六可以', 'dots asks for Friday', '@dotsy hi', 'dotsy, hi', 'Ask @dots', 'polka dots, please', '@ava ask dots']) assert.equal(called(text), null, text);
+});
+
+test('what I had typed went with a goal I made of it, and stays for the chat when I wiped it and wrote another', () => {
+  for (const [was, now] of [['', 'ask her'], ['ask hre whether Friday suits', 'ask her whether Friday suits'], ['周六可以吗', '问问她周六可以吗，要几点'], ['Friday at ten ', 'tell her Friday at ten, please'], ['好', '好的，问她几点']]) assert.equal(madeFrom(was, now), true, now);
+  for (const [was, now] of [['I may be late, because', 'what does she mean'], ['我可能晚到，因为', '我该怎么回她'], ['Which day?', 'Help me reply']]) assert.equal(madeFrom(was, now), false, now);
 });
 
 test('someone whose name starts with an emoji is called by the word after it, in a sentence and in a mention', () => {
