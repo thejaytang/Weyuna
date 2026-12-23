@@ -528,7 +528,7 @@ export class Store {
         ...(a.ownerUid === uid ? { mayShare: a.mayShare || '', connections: connectionsOf(s, a.uid), onDuty: this.homes.get(a.uid)?.about } : {}),
       })),
       delegate: s.delegates[uid] || null,
-      devices: s.devices.filter((d) => d.uid === uid).map(({ id, name, at, seen = at }) => ({ id, name, at, seen })),
+      devices: s.devices.filter((d) => d.uid === uid).map(({ id, name, at, seen = at, file }) => ({ id, name, at, seen, ...(file && { file }) })),
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
       messages: messages.map((m) => this.humanMessage(m, uid, answers.get(m.id))),
       calls: s.calls.filter((v) => chats.has(v.conversationId)), settings: this.preferences(uid) };
@@ -1857,10 +1857,14 @@ export class Store {
   keyOwner(key) {
     return typeof key === 'string' && key ? this.state.users.find((u) => u.keyHash && u.keyHash === digest(key))?.id ?? null : null;
   }
-  async newKey(uid = this.viewer) {
+  // It ends together with the device that has it (dropDevice): the one it was saved on, or that came in with it.
+  async newKey(uid = this.viewer, device) {
     const key = secret();
-    this.state.users.find((u) => u.id === uid).keyHash = digest(key);
-    await this.persist();
+    await this.commit('device.changed', (s) => {
+      s.users.find((u) => u.id === uid).keyHash = digest(key);
+      for (const d of s.devices) if (d.uid === uid) d.file = d.id === device;
+      return { by: uid };
+    });
     return { key };
   }
 
@@ -1868,8 +1872,8 @@ export class Store {
   // shortcut: one whose data was deleted stays until it is signed out by hand; let those go that have not been here for 400 days if the list grows.
   deviceOf(key) { return key ? this.state.devices.find((d) => d.hash === digest(key)) : undefined; }
   // `name` is what the browser says it is, for that person alone to read.
-  async addDevice(uid, key, name) {
-    const device = { id: randomUUID(), uid, hash: digest(key), name: typeof name === 'string' ? inLine(name).slice(0, 40) : '', at: new Date().toISOString() };
+  async addDevice(uid, key, name, how) {
+    const device = { id: randomUUID(), uid, hash: digest(key), name: typeof name === 'string' ? inLine(name).slice(0, 40) : '', at: new Date().toISOString(), ...how };
     await this.commit('device.changed', (s) => { s.devices.push(device); return { by: uid }; });
     return device;
   }
@@ -1878,9 +1882,13 @@ export class Store {
     const device = this.state.devices.find((d) => d.id === id);
     if (device) device.seen = new Date().toISOString();
   }
-  async dropDevice(id) {
+  async dropDevice(id, withFile) {
     const device = this.state.devices.find((d) => d.id === id);
-    if (device) await this.commit('device.changed', (s) => { s.devices = s.devices.filter((d) => d !== device); return { by: device.uid }; });
+    if (device) await this.commit('device.changed', (s) => {
+      s.devices = s.devices.filter((d) => d !== device);
+      if (withFile && device.file) s.users.find((u) => u.id === device.uid).keyHash = null;
+      return { by: device.uid };
+    });
   }
 
   async updateProfile(input) {

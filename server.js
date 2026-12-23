@@ -413,7 +413,7 @@ const said = async (store, message) => ({ message: store.humanMessage(await mess
 // What a signed-in person asks for.
 const PERSON_ROUTES = routes([
   ['GET', '/api/bootstrap', 200, 0, ({ store, session }) => ({ ...store.snapshot(), device: session.device, sync: { n: store.eventCount(store.viewer) } })],
-  ['POST', '/api/key', 200, 0, ({ store }) => store.newKey()],
+  ['POST', '/api/key', 200, 0, ({ store, session }) => store.newKey(session.uid, session.device)],
   // Carries nothing: a device that lost its stream asks here whether it is still signed in (401 when it is not).
   ['GET', '/api/session', 204, 0, () => {}],
   ['GET', '/api/events', null, 0, ({ store, request, response, session, url }) => {
@@ -577,11 +577,11 @@ export async function createApp(options = {}) {
     // A phone on the same Wi-Fi is not this computer: it signs in with the address `npm run demo:phone` prints, and nothing else of the demo is open to it.
     ...(demo && options.phoneCode ? [['GET', `/api/phone/${options.phoneCode}`, null, 0, (given) => demoSignIn(given, 'mia', /^zh/i.test(given.request.headers['accept-language'] ?? '') && 'zh-CN')]] : []),
     ['POST', '/api/login', 200, 512, async ({ body, comeIn }) => {
-      const uid = body.link ? madeBy(body.link).id : Object.entries(loginKeys).find(([, v]) => v === body.key)?.[0] ?? store.keyOwner(body.key);
+      const saved = !body.link && store.keyOwner(body.key), uid = body.link ? madeBy(body.link).id : Object.entries(loginKeys).find(([, v]) => v === body.key)?.[0] ?? saved;
       if (!uid) throw new HttpError(401, 'Invalid local sign-in key');
       links.delete(body.link);
       if (store.state.friends && !store.state.friends.told) await meetFriends(store, body);
-      await comeIn(uid, body.device);
+      await comeIn(uid, body.device, saved && { file: true });
       return { uid };
     }],
     // Whose link it is, and who is in on this browser until they tap there: `last` says that it is the only one that person is in on.
@@ -626,10 +626,14 @@ export async function createApp(options = {}) {
       links.set(token, { uid: session.uid, until: Date.now() + 600_000 });
       return { url: `${origin}/?device=${token}` };
     }],
-    ['DELETE', '/api/devices/:id', 200, 0, async ({ id, session }) => {
-      if (!store.state.devices.some((d) => d.id === id && d.uid === session.uid)) throw new HttpError(404, 'Not found');
+    // From afar, since it may be in wrong hands. So it comes back with nothing that was made there: not with a link, nor with an address
+    // for an app or a yes to one that is still open, nor with the sign-in file. Signing out on the spot (logout) leaves them all: one may
+    // just have made the link for the other phone.
+    ['DELETE', '/api/devices/:id', 200, 0, async ({ id, session: { uid } }) => {
+      if (!store.state.devices.some((d) => d.id === id && d.uid === uid)) throw new HttpError(404, 'Not found');
       endDevice(id);
-      await store.dropDevice(id);
+      for (const made of [links, store.ways, store.oauthCodes]) for (const [key, v] of made ?? []) if ((v.uid ?? v.agentUid).split('/')[0] === uid) made.delete(key);
+      await store.dropDevice(id, true);
     }],
     ['GET', '/api/metrics', 200, 0, here(() => store.metrics())],
     // Also from the phone: it changes nothing but what the person who is signed in there has.
@@ -670,10 +674,10 @@ export async function createApp(options = {}) {
       response.appendHeader('Set-Cookie', `${deviceCookie()}=${key}; ${cookieFlags}; Max-Age=${DEVICE_AGE}`);
     };
     // By a key, a link or a name of their own. Whoever was in on this browser before is not any more.
-    const comeIn = async (uid, name) => {
+    const comeIn = async (uid, name, how) => {
       const before = known(), key = before?.uid === uid ? cookieOf(deviceCookie()) : secret();
       if (before && before.uid !== uid) { endDevice(before.id); await store.dropDevice(before.id); }
-      stay(before?.uid === uid ? before : await store.addDevice(uid, key, name), key);
+      stay(before?.uid === uid ? Object.assign(before, how) : await store.addDevice(uid, key, name, how), key);
     };
     // A page says whom it was loaded for: someone else may have signed in in another tab since.
     const who = () => {

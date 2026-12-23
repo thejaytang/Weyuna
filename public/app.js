@@ -2825,6 +2825,7 @@ async function openOtherDevice() {
 
 // Asked for once more on this page it is the same file: the first of two that a double tap saved would be dead.
 async function saveKey() {
+  if (!app.data.devices.find((d) => d.id === app.device)?.file) app.key = null; // it ended, or one was saved elsewhere since
   app.key ??= (await api('/api/key', { method: 'POST' })).key;
   Object.assign(document.createElement('a'), { download: `weyuna-${app.data.currentUserId}.key`, href: `data:text/plain;charset=utf-8,${encodeURIComponent(app.key)}` }).click();
 }
@@ -4749,9 +4750,10 @@ function bindStaticEvents() {
     if (event.target.closest('[data-other-device]')) return void openOtherDevice();
     const device = event.target.closest('[data-end-device]')?.dataset.endDevice;
     if (device) return void safely(async () => {
+      const file = app.data.devices.find((d) => d.id === device)?.file;
       await api(`/api/devices/${encodeURIComponent(device)}`, { method: 'DELETE' });
       await refresh();
-      showToast('It is signed out');
+      showToast(file ? 'It is signed out. The sign-in file it had saved no longer works either: save a new one.' : 'It is signed out');
     });
     if (event.target.closest('[data-save-key]')) return void safely(saveKey, 'That did not work. Try again');
     const copy = event.target.closest('[data-copy]');
