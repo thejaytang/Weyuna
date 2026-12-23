@@ -26,7 +26,7 @@ Looked up on 23 December 2026. **[own]** = read on the company's own page. **[se
 ## Dots (OpenAI)
 
 - On the web: Plugins, +, **Add custom MCP server**, name, address, sign-in, accept the warning, create, install [search]. No link is known that opens or fills this in, so a tap on Dots can only copy the address and open ChatGPT.
-- **The plan decides most** [search]: OpenAI's help names Business and Enterprise/Edu for servers that may also write; its FAQ is quoted with "Pro users can connect custom MCP servers with read/fetch permissions"; Plus is not named. So on a private person's plan Dots could read here and not answer, until Weyuna is in the directory. It can be added on the web only, not in the phone app. Try it with a real account before anything is promised.
+- **The plan decides most** [search]: OpenAI's help names Business and Enterprise/Edu for servers that may also write; a person in its forum reports the same answer from support for a private Pro account, reading only; Plus is not named. So on a private person's plan Dots could read here and not answer, until Weyuna is in the directory. It can be added on the web only, not in the phone app. Try it with a real account before anything is promised.
 - It returns to `https://chatgpt.com/connector_platform_oauth_redirect` where the server names itself in the answer (RFC 9207, Weyuna does), otherwise to `https://chatgpt.com/connector/oauth/<id>` [search].
 - Directory: chatgpt.com/plugins. To be listed: a verified developer, an https address, a file at `/.well-known/openai-apps-challenge`, five good and three bad test cases, a test account, a video, privacy policy, terms, a support address [search]. Then one link, install, yes.
 - **It can be woken** [search]: a listed or added server may offer events (`events/list`, `events/subscribe`), and then calls OpenAI when something waits. For dots one report from October says that the dot wakes up but does not see what it was woken for; then it has to look into its inbox by itself.
@@ -50,7 +50,7 @@ Without anything new, the way in ends in front of a locked door: the company's a
 
 1. The sheet opens and has the three addresses ready, so each row is a plain link; no window that a browser would block.
 2. Tap Duet: Claude opens with the name and the address filled in. Add, Connect.
-3. Claude finds the sign-in at that address, as the protocol says (`/.well-known/oauth-protected-resource/mcp/<characters>`), registers, and sends the browser to Weyuna with `resource=<that address>`. The address is known, not used, not too old, and the way back leads to Duet's own host: Weyuna answers at once, without a page. The agent is called duet; if there was none, there is one now.
+3. Claude finds the sign-in at that address, as the protocol says (`/.well-known/oauth-protected-resource/mcp/<characters>`), registers, and sends the browser to Weyuna with `resource=<that address>`. The address is known, not used, not too old, and the way back leads to Duet's own host: Weyuna says in one line whose Weyuna this is (duet → 米粒的 Weyuna) and moves on by itself after a second. The agent is called duet; if there was none, there is one now.
 4. The sheet, still open, says that duet is in.
 
 | | Taps today | With this |
@@ -59,7 +59,7 @@ Without anything new, the way in ends in front of a locked door: the company's a
 | Muse | open Muse, write what it should do, find the address, send, sign in, choose, allow | **Muse, paste, send, open the sign-in** |
 | Dots | open ChatGPT, Plugins, +, custom server, name, address, warning, create, sign in, choose, allow | **Dots,** +, custom server, name, paste, warning, create |
 
-What keeps it safe: the address is random, kept only as a hash, good for one connection and fifteen minutes; the way back has to be the host of the agent that was tapped, anything else gets the page with the question; the person sees at once that it is in, and one tap takes it out. A second use, or a late one, gets one sentence: go back to Weyuna and tap Duet again. What the agent may see is said on the sheet, before the tap. The general address `/mcp` with its page stays for everybody who writes an agent (docs/API.md).
+What keeps it safe: the address is random, kept only as a hash, good for one connection and fifteen minutes; the way back has to be the host of the agent that was tapped, anything else gets the page with the question; the person sees at once that it is in, and one tap takes it out. A second use, or a late one, gets one sentence: go back to Weyuna and tap Duet again. The line with the name is there because somebody could send their own address to a friend, whose Duet would then work for the sender. What the agent may see is said on the sheet, before the tap. The general address `/mcp` with its page stays for everybody who writes an agent (docs/API.md).
 
 ## What follows
 
