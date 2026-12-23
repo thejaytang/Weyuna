@@ -2591,7 +2591,7 @@ function openSettings() {
       <span class="setting-copy"><strong>${t('My agents')}</strong></span></button>
     ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
       href="data:text/plain;charset=utf-8,${encodeURIComponent(localStorage.getItem('weyuna.key'))}">${icon('download')}
-      <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('This device holds your only key. Keep the file to sign in on another device.')}</small></span></a>` : ''}
+      <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('Keep it to sign in on another device.')}</small></span></a>` : ''}
     <section class="settings-section">
       ${choose('interface-language', 'Language', language, [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']])}
       ${choose('interface-theme', 'Theme', settings.theme, ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]), 'theme')}
@@ -4355,7 +4355,7 @@ function bindStaticEvents() {
   });
   elements.dialogContent.addEventListener('click', (event) => {
     if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
-      if (localStorage.getItem('weyuna.key') && !window.confirm(t('Sign out? This device holds your only key. Without your saved sign-in file you cannot come back to this account.'))) return;
+      if (localStorage.getItem('weyuna.key') && !window.confirm(t('Sign out? Without your sign-in file you cannot come back to this account.'))) return;
       if ([...app.outbox.values()].flat().length && !window.confirm(t('Sign out? What says "Not sent" will be lost.'))) return;
       await endCall();
       app.eventSource.close(); // its end would be taken for a sign-in that ran out
@@ -4751,7 +4751,9 @@ async function initialize() {
         if (!file) return;
         try {
           if (file.size > 256) throw new Error('Choose a Weyuna .key file');
-          await api('/api/login', { method: 'POST', body: { key: (await file.text()).trim() } });
+          const key = (await file.text()).trim();
+          await api('/api/login', { method: 'POST', body: { key } });
+          if (!people) localStorage.setItem('weyuna.key', key); // signs this device in again after a restart of the server, as for someone who joined by a link
           location.reload();
         } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not sign in')); e.target.value = ''; }
       });

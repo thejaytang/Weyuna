@@ -618,7 +618,10 @@ if (isMain) {
   const phoneCode = process.argv.includes('--phone') && randomBytes(5).toString('hex'); // short enough to type
   const host = process.env.HOST || (phoneCode ? '0.0.0.0' : '127.0.0.1');
   const directory = resolve(process.env.WEYUNA_DATA_DIR || join(root, 'data'));
-  const server = await createApp({ dataFile: join(directory, 'weyuna-state.json'),
+  // The sign-in files stay the same from one start to the next: a restart would end every sign-in made with one for good.
+  const loginKeys = Object.fromEntries(await Promise.all(['ava', 'mia'].map(async (uid) =>
+    [uid, (await readFile(join(directory, `${uid}-${port}.key`), 'utf8').catch(() => '')).trim() || secret()])));
+  const server = await createApp({ loginKeys, dataFile: join(directory, 'weyuna-state.json'),
     demo: process.argv.includes('--demo'), phoneCode, demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL, log: console.log });
   server.listen(port, host, async () => {
     await mkdir(directory, { recursive: true, mode: 0o700 });
