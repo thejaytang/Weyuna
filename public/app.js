@@ -260,17 +260,19 @@ let messageIndex = { list: null, size: -1 };
 function indexed() {
   const list = app.data.messages;
   if (messageIndex.list === list && messageIndex.size === list.length) return messageIndex;
-  const byId = new Map(), byChat = new Map(), answered = new Set(), handed = new Map();
+  const byId = new Map(), byChat = new Map(), answered = new Set(), handed = new Map(), wrote = new Map();
   // The same order as sorting each chat on its own: a stable sort by time.
   for (const [, m] of list.map((v) => [Date.parse(v.createdAt), v]).sort((a, b) => a[0] - b[0])) {
     byId.set(m.id, m);
     if (!byChat.has(m.conversationId)) byChat.set(m.conversationId, []);
     byChat.get(m.conversationId).push(m);
     if (m.replyToId) answered.add(m.replyToId);
+    // When each last wrote to others itself. Its notes to me are partly the server's, and what I sent of it came when I sent it.
+    if (!m.privateTo && !m.releasedBy) wrote.set(m.senderId, m.createdAt);
     // My requests to my agent to settle a message with whoever asked (only I am sent them): the latest for each message.
     if (m.assist?.kind === 'settle') handed.set(m.assist.targetId, m.assist);
   }
-  return (messageIndex = { list, size: list.length, byId, byChat, answered, handed, asks: new Map() });
+  return (messageIndex = { list, size: list.length, byId, byChat, answered, handed, wrote, asks: new Map() });
 }
 
 function messageById(id) {
@@ -2856,10 +2858,11 @@ function myProfile() {
 
 // When one of my agents was last here (`at`: null for never, undefined until the server has said so) and where it lives, for whatever
 // shows that it waits for one. That time moves with every request an agent makes, so the server does not send it along: it is asked for
-// at once and then every minute, as long as what is drawn again with the answer asks here once more.
+// at once and then every minute, as long as what is drawn again with the answer asks here once more. What it wrote shows it sooner.
 function lastHere(uid) {
   app.hereTimer ??= setTimeout(askHere, Math.max(0, (app.hereAsked ?? 0) + 60_000 - Date.now())); // a browser takes 32 bits of it: far below 0 could be weeks
-  return { at: app.agentUse?.find((v) => v.uid === uid)?.lookedAt, home: OVER_THERE[uid.split('/')[1]]?.home };
+  const at = app.agentUse?.find((v) => v.uid === uid)?.lookedAt, wrote = indexed().wrote.get(uid);
+  return { at: wrote > (at ?? '') ? wrote : at, home: OVER_THERE[uid.split('/')[1]]?.home };
 }
 async function askHere() {
   if (document.hidden) return; // it is asked once I am back
