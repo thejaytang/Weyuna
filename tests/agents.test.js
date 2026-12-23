@@ -286,13 +286,13 @@ test('tiers: reply-only by default, speak posts unprompted, contact only reaches
   assert.equal((await agent(own.token)('/direct', 'POST', { peerUid: 'sora' })).status, 403);
 });
 
-test('refusals tell an agent client what to do: which tier it needs, and which cursor or wait to send', async (t) => {
+test('refusals tell an agent client what to do: what is left to it, and which cursor or wait to send', async (t) => {
   const { agent, credential } = await fixture(t);
   const dots = agent(await credential('mia/dots'));
   const error = async (response, status) => { assert.equal(response.status, status); return (await response.json()).error; };
-  assert.match(await error(await dots('/conversations/chat-mia/messages', 'POST', { text: 'Hi', clientMessageId: 'x' }), 403), /needs tier speak, which your owner sets in Settings > My agents/);
-  assert.match(await error(await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'x', sourceId: 'm-mia-1' }), 403), /needs tier speak/);
-  assert.match(await error(await dots('/direct', 'POST', { peerUid: 'noah' }), 403), /needs tier contact/);
+  assert.match(await error(await dots('/conversations/chat-mia/messages', 'POST', { text: 'Hi', clientMessageId: 'x' }), 403), /Anything else goes to your owner, as a note/);
+  assert.match(await error(await dots('/conversations/chat-mia/outcomes', 'POST', { kind: 'plan', text: 'x', sourceId: 'm-mia-1' }), 403), /only the result of a request your owner handed to you/);
+  assert.match(await error(await dots('/direct', 'POST', { peerUid: 'noah' }), 403), /You may not start conversations/);
   for (const cursor of ['nope', 'u99999']) assert.match(await error(await dots(`/sync?cursor=${cursor}`), 400), /pass the nextCursor of your last sync, or sync without a cursor/);
   assert.equal(await error(await dots('/sync?wait=99'), 400), 'Invalid wait: a whole number from 0 to 30');
   assert.equal(await error(await dots('/conversations/chat-mia/messages?before=0'), 400), 'Invalid before: a whole number of at least 1');
@@ -556,8 +556,8 @@ test('private assist: requests and notes reach only the owner and the agent aske
 
   // A draft is a note; the person sends it in their own name. Dismissing a note also removes its request.
   const draftRequest = (await (await assist(mia, { agentUid: 'mia/dots', kind: 'draft', targetId: question.id })).json()).message;
-  const draft = (await (await dots(`${path}/messages`, 'POST', { text: 'Friday works.', replyToId: draftRequest.id, clientMessageId: 'd1' })).json()).message;
-  assert.equal(draft.private, true);
+  const draft = (await (await dots(`${path}/messages`, 'POST', { text: 'Friday works.', replyToId: draftRequest.id, clientMessageId: 'd1', draft: true, knownFrom: 'Friday is free in your calendar.' })).json()).message;
+  assert.deepEqual([draft.private, draft.draft, draft.knownFrom], [true, true, 'Friday is free in your calendar.']);
   const sent = (await (await mia(`${path}/messages`, 'POST', { text: draft.content.text, replyToId: question.id })).json()).message;
   assert.equal(sent.senderId, 'mia');
   assert.equal((await mia(`/messages/${draft.id}`, 'DELETE')).status, 200);

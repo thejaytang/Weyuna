@@ -60,6 +60,7 @@ const MESSAGES = [
 ];
 const SETTLED = "Mia takes the 10:05 train on Saturday (arrives 14:30). Leo moves Mia's seat on the group booking; Mia meets everyone at the cabin.";
 
+const CHOSEN = { theme: 'system', sound: true, demoReplies: true, agentTalks: '10m' };
 const agent = (ownerUid, name, more) => ({ uid: `${ownerUid}/${name}`, ownerUid, name, demo: true, revoked: false, ...more });
 
 export function seed() {
@@ -78,7 +79,9 @@ export function seed() {
         outcomes: [{ id: 'o-trip', kind: 'plan', text: SETTLED, sourceId: 'm-trip-ask', negotiationId: 'n-trip', proposedBy: 'mia/dots',
           required: ['leo', 'mia'], confirmedBy: ['leo'], confirmedAt: { leo: ago(86) }, status: 'proposed', at: ago(88) }] }) })),
     messages: MESSAGES.map(([conversationId, id, senderId, minutes, text, more]) => ({ id, conversationId, senderId, text, createdAt: ago(minutes), ...structuredClone(more) })),
-    settings: { theme: 'system', sound: true, demoReplies: true },
+    // Everyone here has chosen the ten minutes, so that a test sees what the timer does.
+    settings: { ...CHOSEN },
+    preferences: Object.fromEntries(PEOPLE.slice(1).map(([id]) => [id, { ...CHOSEN }])),
     calls: [],
   };
 }

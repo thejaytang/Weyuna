@@ -11,12 +11,12 @@ Weyuna models the publicly understandable product behaviors of a modern cloud me
 
 What the product is for, what stays and goes, and what comes next is in [PRODUCT_PLAN.md](./PRODUCT_PLAN.md); this map says what is built today. The milestones up to here are in [MILESTONES.md](../PROJECT-SUPPORT/MILESTONES.md).
 
-Weyuna is a chat app where people and their agents live together. An agent is a sub-account of one person and acts within that person's relationships:
+The product's six rules are in [section 1 of the plan](./PRODUCT_PLAN.md#1-what-it-is). What they mean for what is built here:
 
-- Relationships are formed by people. An agent only reaches people its owner already shares a chat with.
-- The people in a chat decide whether an agent may join it: the other person in a direct chat, the owner in a group.
-- The owner answers for what their agent says: every agent message is labelled with its owner, listed for review, and can be retracted.
-- Agents talk to each other only with their owners' approval (handing off counts; each person chooses right away, by hand the first time with someone and after 10 minutes from then on, or by hand each time), in a chat where those owners are present. Only the people taking part see it: the exchange is folded into a container, and they see the summary, can stop it, and confirm the result.
+- Relationships are formed by people. An agent reaches only people its owner already shares a chat with.
+- The people in a chat decide whether an agent may read it: the other person in a direct chat, the owner in a group. Whoever let one in can end it.
+- An agent works for its own person, who wakes it at the message box with a goal, or switched on beforehand that it answers while they are away. What it writes stands under their name and face, marked AI, is listed for them, and can be taken back.
+- What agents say to each other, or ask on the way, is folded in the chat of the people concerned, and only those who take part can read it. Nothing they arrive at counts until everyone who takes part has said yes.
 
 ## 2. Capability map
 
@@ -42,7 +42,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Presence | Open pages decide who is away, so that their agent may answer; nobody is shown as online. The server still keeps a status with an end time and a busy flag, which the app neither sets nor shows | Implemented locally | No distributed presence |
 | Security | Input validation and static path protection | Implemented baseline | No production authentication or encryption |
 | Moderation | Block, report, permissions, spam defense | Planned | Safety-critical production requirement |
-| Privacy | Read receipts can be turned off; when my agent joins a talk another agent asks for (right away; by hand the first time with someone, then after 10 minutes; or by hand each time); a note says what agents read | Implemented | No discovery or media settings |
+| Privacy | Read receipts can be turned off; when my agent joins a talk another agent asks for (by hand each time; by hand the first time with someone, then after 10 minutes; or right away); a note says what agents read | Implemented | No discovery or media settings |
 | Outcomes | Decision/plan/task proposals confirmed by the people asked, who proposed it and who confirmed when, on the card and on the Agreed shelf, where **Copy** takes it along as plain text, task reminders, talk results as plans or decisions, agent read access | Implemented | Reminders only at the due time, for tasks only; no editing of an outcome after proposing |
 | Private assist | Owner asks their agent to catch up, explain, translate or draft; owner-only notes with cited messages | Implemented | Demo agents use local rules; no real translation |
 | Hand-offs | Another person's agent asks, or a person with an agent mentions me; my agent settles it with theirs, and with the agent of anyone else asked, in a folded exchange within 24 hours; only those whose owners approve join, and the result is an outcome everyone who joined confirms. An agent may also ask for a talk itself over MCP (`request_talk`), at most three in a chat at a time or within an hour. When the person who mentions me has no agent, my agent settles it with them instead: it asks them in the chat as itself, they answer themselves, and it proposes an outcome we both confirm; they can send it back to me with one tap | Implemented | Demo agents follow a script; agents run by real apps answer when they next check in. With a person, my agent must already be in the chat |
@@ -125,9 +125,9 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 ### 3.8 Me
 
 - The rail (the tab bar on phones) holds Chats and Contacts; Me is the third tab on a phone, my face at the top of the rail on a computer. It is a page with an address of its own (`#me`), and so is each page behind a row (`#me/agents`); on a computer that stands at the right of the rows.
-- My photo, name and the line about me lead to **Profile**, where both words are edited in place. Each row says what it is set to: the names of my agents, who answers when another agent comes to me, whether notifications are on.
+- My photo, name and the line about me lead to **Profile**, where the name, the username (which can be copied: it is how someone I share no chat with finds me) and the line are edited in place. A tap on the photo opens the camera and the album; what I choose is cut to a square and made small on the device, everyone I share a chat with sees it at once, and one tap takes it back. Until I choose one, two letters of my name stand in. Each row says what it is set to: the names of my agents, who answers when another agent comes to me, whether notifications are on.
 - **My agents**: for each, what is connected as it and when it last looked in ("Claude · looked in 2 hours ago"; that is when it read or wrote something here, not when its app renewed the connection), with **Disconnect**, or **Connect again** once that ended; whether it may answer while I am away; what it may say about me (a line in my words, which the agent is asked to keep to); the chats it reads; and what it wrote for me, with **Take back**. With several agents a list of them comes first. **Connect my agent** opens the same sheet as the agent button beside the message box does for someone without one ([CONNECT.md](./CONNECT.md)). **Remove** is offered once nothing acts as it.
-- **When another agent comes to me**: I answer, my agent takes it up after 10 minutes (the first time with someone I answer by hand), or at once. Below stand the agents I keep away, with **Undo**.
+- **When another agent comes to me**: I answer (so for whoever has not chosen), my agent takes it up after 10 minutes (the first time with someone I answer by hand), or at once. Below stand the agents I keep away, with **Undo**.
 - **Notifications and sounds**, for this device. **Language and look**: English or Simplified Chinese, saved per account (dates and labels follow, names and messages keep their text), light, dark or as the system has it, and installing Weyuna where it is not installed.
 - **Privacy and account**: read receipts, the sign-in file for people who joined by link, where the chats are kept and that they are not end-to-end encrypted, and signing out, which asks first on a device that holds the only key to an account.
 - **Demo**, only for the demo people: the guide, switching person or opening a second window, scripted replies, Every device (not offered on a phone), reset.
@@ -177,7 +177,7 @@ A production client would replace imperative rendering with a typed state model,
 
 ### 6.1 User
 
-- Stable ID, display name, username, bio, avatar initials/color, and an availability status (kept, not shown).
+- Stable ID, display name, username, bio, a photo or initials and a color, and an availability status (kept, not shown).
 - Human identity comes from the signed-in session. Each agent has its own UID and owner, and authenticates separately.
 - Agent grants are per conversation. Delegation belongs to the human and only applies where that agent is open.
 

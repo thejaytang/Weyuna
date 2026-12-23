@@ -26,7 +26,7 @@ async function fixture(t, { disk = false } = {}) {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
     await store.writeQueue;
-    if (folder) await rm(folder, { recursive: true, force: true });
+    if (folder) await rm(folder, { recursive: true, force: true, maxRetries: 9 });
   });
   const base = `http://127.0.0.1:${server.address().port}`;
   const send = async (path, method = 'GET', body, headers = {}) => {

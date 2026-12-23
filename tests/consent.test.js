@@ -46,26 +46,28 @@ async function fixture(t, store = new Store({ demoReplies: false }), demo = fals
   return { store, call, ava, mia, leo, sora, token, agent, mcp, handOff, talk, decide, ask };
 }
 
-test('each person sets when agent conversations start; it is 10 minutes after the request unless they choose otherwise', async (t) => {
-  const { leo } = await fixture(t);
+test('each person sets when agent conversations start; whoever has not chosen answers themselves, and no timer runs', async (t) => {
+  const { store, leo, handOff } = await fixture(t);
+  delete store.state.preferences.leo;
   const settings = async () => (await (await leo('/bootstrap')).json()).settings;
-  assert.equal((await settings()).agentTalks, '10m');
+  assert.equal((await settings()).agentTalks, 'ask');
+  assert.deepEqual((await (await handOff()).json()).negotiation.approveAt, {});
   for (const agentTalks of ['later', '5m', null, true]) assert.equal((await leo('/settings', 'PATCH', { agentTalks })).status, 400);
   for (const agentTalks of ['ask', 'now', '10m']) {
     assert.equal((await (await leo('/settings', 'PATCH', { agentTalks })).json()).settings.agentTalks, agentTalks);
   }
 });
 
-test('a hand-off is a request: it opens when the other owner approves, by default 10 minutes later, and the timer survives a restart', async (t) => {
+test('a hand-off is a request: it opens when the other owner approves, or 10 minutes later if they chose that, and the timer survives a restart', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-consent-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const dataFile = join(dir, 'state.json');
   const store = new Store({ demoReplies: false, dataFile });
   const { mia, token, agent, handOff, talk } = await fixture(t, store);
   const started = await handOff();
   assert.equal(started.status, 201);
   const { negotiation: n } = await started.json();
-  // Mia's tap is her approval; Leo has not chosen, so his side starts 10 minutes after the request.
+  // Mia's tap is her approval; Leo has chosen the ten minutes, so his side starts that long after the request.
   assert.deepEqual([n.status, n.approvedBy, Object.keys(n.approveAt)], ['pending', ['mia'], ['leo']]);
   assert.ok(Math.abs(Date.parse(n.approveAt.leo) - Date.now() - 10 * MINUTE) < MINUTE);
   assert.equal((await handOff()).status, 409);

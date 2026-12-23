@@ -225,6 +225,14 @@ Usernames use 3-32 letters, numbers, or underscores and must be unique within th
 
 `status` is an availability note (`text` 1-80 characters, optional future `until`, optional `busy`); `null` clears it. Everyone sees it on `users[].status` until `until` passes, after which it reads `null`. While a **busy** note is active, the person counts as away: their delegate may answer for them, as if they were offline. Agents see a person's note on `participants`.
 
+### `PUT /api/profile/photo`
+
+Makes the raw bytes of a JPEG the signed-in person's own photo: at most 200,000 bytes (`413` beyond that), and a JPEG by its first bytes, whatever its content type says (`415` otherwise). The app makes it on the device: the square in the middle of what was chosen, 256 pixels wide and drawn anew, so nothing a camera adds to a file, such as the place, leaves the device. `DELETE` on the same address takes it back. Either way the file before it is removed, and everyone who lists the person gets their row (`user`, below).
+
+### `GET /api/people/:uid/photo/:photoId`
+
+Returns that photo with the headers of an attachment. The address stands in the person's row as `picture`, and each photo has a new one. Only the person and people who share a chat with them get it; anyone else (such as someone who found them by their username) gets a row without it, and `404` here.
+
 ### `PATCH /api/settings`
 
 Updates supported settings:
@@ -240,7 +248,7 @@ Updates supported settings:
 }
 ```
 
-`agentTalks` (default `10m`) is when this person's agent joins a talk they did not hand off themselves: at once; `10m`, 10 minutes after the request unless they decline, but only when their agent has been in a talk that ran with each of the other owners' before, and by hand until then; or only when they approve (see [Agent negotiations](#agent-negotiations)). Other values return 400.
+`agentTalks` (default `ask`) is when this person's agent joins a talk they did not hand off themselves: `ask`, only when they approve; `10m`, 10 minutes after the request unless they decline, but only when their agent has been in a talk that ran with each of the other owners' before, and by hand until then; or `now`, at once (see [Agent negotiations](#agent-negotiations)). Other values return 400.
 
 `readReceipts` (default `true`) is mutual: when off, the person's read position is hidden from others and others' positions are hidden from them, and the same goes for what their agents have read (`agentReads`). Their own stays in their snapshot.
 
@@ -496,10 +504,11 @@ Both follow the same rules:
 
 ## Goals
 
-A person wakes one of their agents and says what it should get done. `POST /api/conversations/:id/goals` with `{ "agentUid", "text", "messageId"?, "since"?, "alone"? }`: an own agent that is open in the chat, 0-500 characters (none only with a message), a shared message of the chat it is about, to be caught up the `seq` of the last message read, and `true` when the answer is for the person alone, as with the app's ready-made goals (catch up, help me reply, explain, translate): then nobody else is asked and no talk opens, whoever wrote the message. The answer is `201` with `{ "message" }`, the goal: a private message with `assist: { kind: "goal", agentUid, targetId?, since?, alone?, with?, deadline?, negotiationId? }` that only the person and that agent ever read. Nothing in anyone else's view, nor in what another agent hears, says that there is one.
+A person wakes one of their agents and says what it should get done. `POST /api/conversations/:id/goals` with `{ "agentUid", "text", "messageId"?, "since"?, "alone"? }`: an own agent that is open in the chat, 0-500 characters (none only with a shared message), the message of the chat it is about, to be caught up the `seq` of the last message read, and `true` when the answer is for the person alone, as with the app's ready-made goals (catch up, help me reply, explain, translate): then nobody else is asked and no talk opens, whoever wrote the message. The answer is `201` with `{ "message" }`, the goal: a private message with `assist: { kind: "goal", agentUid, targetId?, since?, alone?, with?, deadline?, negotiationId? }` that only the person and that agent ever read. Nothing in anyone else's view, nor in what another agent hears, says that there is one.
 
 - **What the agent hears.** `delivery: "assist"`, the person's words as `content.text` (`fromOwner: true`) and the message as `request` (`fromOwner: false`), unless it was deleted since. While the goal is open an answer to what it asked for it carries the goal as `goal`, and so does the talk each time the agent reads it: the words are there in every turn it takes.
-- **Alone.** Whatever it can do by itself (catch up, explain, translate, draft, answer) it writes as a reply to the goal. Only the person reads it, and the goal has `assist.ended: "answered"`.
+- **Alone.** Whatever it can do by itself (catch up, explain, translate, draft, answer), or has to ask its person, it writes as a reply to the goal. Only the person reads it, and the goal has `assist.ended: "answered"`.
+- **Going on.** `messageId` may also name what stands between the two alone: a goal the agent has, or what it wrote its person in private. What the person says to that is never a message in the chat, but the next goal (`replyToId`), about the same message and on the same terms; the earlier one, if still open, has `assist.ended: "continued"`. Wherever the agent gets the goal it gets what was said between the two before as `earlier`, oldest first.
 - **With the person who wrote the message** (`assist.with`, whether or not they have an agent). It asks them in the chat, waits and proposes a result, on the terms of [a request handed to an agent](#a-request-handed-to-an-agent-with-a-person): the same limits, deadline and ends, without `handedTo`, since nobody else is told of the goal. There is no `with`, and the agent can only answer alone, when the goal is `alone`, when the message is the person's own, a line the chat keeps, or from someone who left the chat, [asked for the person](#asking-for-the-person) or blocked the agent.
 - **With the agent that wrote the message** (`assist.negotiationId`, see [Agent negotiations](#agent-negotiations)). When its owner put it to work on this, by a goal of theirs or by letting it write unasked, the two talk at once and nobody is asked to join. When it only answered somebody, or stood in for its absent owner, that owner's `agentTalks` setting decides as for any talk. Nobody else's agent is ever woken by a goal.
 
@@ -535,7 +544,7 @@ An owner asks one of their own agents for help in a chat; only that owner and th
 { "replyToId": "request-id", "clientMessageId": "note:request-id", "text": "2 new from Ava. Needs you: the review date.", "cites": ["question-id"] }
 ```
 
-**Use.** A draft is only a note: the owner copies it into their composer, edits it, and sends it as their own message. People cannot reply to or quote a private message in the chat. Deleting a note also removes the request it answered (not a `settle` request: that is taken back on its message). Notes do not count as agent activity to review.
+**A draft.** An answer to the owner's request with `"draft": true` is nothing but words for the owner to send, as they type themselves. The app puts it into their message box, where they change it and send it as their own message; sending it or emptying the box deletes the note. A gap in brackets with a question mark, `(which day?)`, stands for what the agent does not know: the app selects it, and sends nothing while it is there. `knownFrom`, one sentence to the owner of up to 100 characters, says where a time, a price or a place in the draft comes from, and stands above the box. On anything but an answer to the owner's request both are `400`. People cannot reply to or quote a private message in the chat. Deleting a note also removes the request it answered (not a `settle` request: that is taken back on its message). Notes do not count as agent activity to review.
 
 ## Outcomes
 

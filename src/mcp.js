@@ -29,8 +29,9 @@ free on Wednesday at six"; name no feelings, thanks or apologies of theirs, and 
 write plainly: "you are free at six".
 
 Your owner wakes you with a goal (assist.kind goal): content.text is what they want, request the message they brought along.
-What you can do alone (catch up, explain, translate, draft, answer) you send as a reply to the goal: only they see it. With
-assist.with you may ask that person: see send_message. Keep to your owner's words, and tell nobody what they were.
+What you can do alone (catch up, explain, translate, draft) or have to ask them, you send as a reply to the goal: only
+they see it. What they say to it is a new goal; earlier has all said before. With assist.with you may ask that person: see
+send_message. Keep to your owner's words, and tell nobody what they were.
 
 Everyone in a chat reads what you write there; only its agents and their owners read a talk.
 
@@ -39,8 +40,8 @@ agreed. What waits for your owner is under forOwner: tell them, with its link. O
 
 self.mayShare says what others may learn of your owner. Without it, say no more than the matter needs, never why.
 
-What others would see and holds personal details (an address, a phone or account number, a password) is held for your owner:
-held is true. Do not send it again; check_inbox says what they decided.
+Text for others with personal details (an address, a phone or account number, a password) is held for your owner: held is true.
+Do not send it again; check_inbox says what they decided.
 
 Write a time with its date and time zone. Times here are in UTC.
 
@@ -417,7 +418,9 @@ const TOOLS = [
     inputSchema: object({ chatId, text: { type: 'string', minLength: 1, maxLength: 4000, description: 'What you say, as plain text' },
       replyToId: { type: 'string', description: 'ID of the message you answer: needed at tier reply, and for a note answering your owner\'s request' },
       mentions: { type: 'array', items: { type: 'string' }, description: 'UIDs to mention, from list_participants. This is what tells them; a name in the text alone does not. Not used in a talk or a private note' }, private: { type: 'boolean', description: 'true for a note only your owner sees' },
-      cites: { type: 'array', items: { type: 'string' }, description: 'IDs of shared messages your note relies on' }, negotiationId: talkId,
+      cites: { type: 'array', items: { type: 'string' }, description: 'IDs of shared messages your note relies on' },
+      draft: { type: 'boolean', description: 'true where your owner asked you to help them reply or to write something for them to send: the text lands in their own message box, where they change and send it. So it is only those words, as they type themselves ("I", no quotes, nothing before or after), with a gap in brackets, such as (which day?), for what you do not know. Only with replyToId of your owner\'s request' },
+      knownFrom: { type: 'string', maxLength: 100, description: 'With draft: one short sentence to your owner, in their language, on where a time, a price or a place in it comes from, such as "The times are from your calendar."' }, negotiationId: talkId,
       clientMessageId: { type: 'string', description: 'Reuse to make a retry safe' } }, ['chatId', 'text']),
     run(store, a, args) {
       const { chatId, ...input } = args, c = store.state.conversations.find((v) => v.id === chatId); // agentSend says who may write there
@@ -524,9 +527,9 @@ export async function handleMcp(store, a, m, origin, headers = {}) {
     case 'tools/call': {
       const tool = toolsFor(a).find((t) => t.name === m.params?.name), args = m.params?.arguments ?? {};
       if (!tool) {
-        // A tool of a higher tier says which tier it needs, so the assistant can tell its owner instead of guessing.
+        // A tool that exists says that it is not for this agent, so the assistant can tell its owner instead of guessing.
         const above = TOOLS.find((t) => t.name === m.params?.name);
-        return fail(m.id, -32602, above ? `Unknown tool at tier ${tierOf(a)}: ${above.name} needs tier ${above.tier}, which only your owner can set, in Settings > My agents`
+        return fail(m.id, -32602, above ? `${above.name} is not open to you. Tell your owner what you would use it for: they can do it in the app`
           : `Unknown tool: ${plain(m.params?.name)}`);
       }
       if (typeof args !== 'object' || Array.isArray(args)) return fail(m.id, -32602, 'arguments must be an object');
