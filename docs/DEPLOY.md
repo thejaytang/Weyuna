@@ -65,7 +65,9 @@ You sign in with a file that the server writes when it starts: `mia-3000.key`, a
 sudo ls /var/lib/weyuna/
 ```
 
-Copy it to your computer, for example with `scp`, and choose it on the sign-in screen. On your phone choose the same file: send it there with AirDrop or a cable, save it in Files, and open the address. You are then the same person on both, and stay signed in when the server restarts. Delete the copies afterwards. (Choosing the file has been tried in phone-sized browsers, not on a real phone.)
+Copy it to your computer, for example with `scp`, and choose it on the sign-in screen. You stay signed in when the server restarts. Delete the copy afterwards.
+
+For your phone, open **Me > Privacy and account > Use on another phone or computer** on the computer and send yourself the link, for example in a messenger. Open it in the phone's own browser within 10 minutes and tap **Come in**: you are the same person on both. (Tried in phone-sized browsers, not on a real phone.)
 
 A link from **Contacts > Invite a friend** is for somebody else: whoever opens it becomes a person of their own, and stays signed in on that device.
 

@@ -535,6 +535,14 @@ export async function createApp(options = {}) {
     sessions.delete(id);
     for (const stream of session.streams) stream.end();
   };
+  // The links people make to come in on another phone or computer. Whoever has one and taps there is them, so it works once and for ten
+  // minutes; opening it uses nothing up, since a messenger looks at a link before anybody does. shortcut: a restart ends them.
+  const links = new Map();
+  const madeBy = (token) => {
+    const link = links.get(token), user = link?.until > Date.now() && store.state.users.find((u) => u.id === link.uid);
+    if (!user) throw new HttpError(404, 'This link no longer works');
+    return user;
+  };
   // Of every tab there, also one whose cookie another tab has replaced since.
   const endDevice = (device) => { for (const [id, session] of sessions) if (session.device === device) endSession(id); };
 
@@ -568,12 +576,20 @@ export async function createApp(options = {}) {
     // A phone on the same Wi-Fi is not this computer: it signs in with the address `npm run demo:phone` prints, and nothing else of the demo is open to it.
     ...(demo && options.phoneCode ? [['GET', `/api/phone/${options.phoneCode}`, null, 0, (given) => demoSignIn(given, 'mia', /^zh/i.test(given.request.headers['accept-language'] ?? '') && 'zh-CN')]] : []),
     ['POST', '/api/login', 200, 512, async ({ body, comeIn }) => {
-      const uid = Object.entries(loginKeys).find(([, v]) => v === body.key)?.[0] ?? store.keyOwner(body.key);
+      const uid = body.link ? madeBy(body.link).id : Object.entries(loginKeys).find(([, v]) => v === body.key)?.[0] ?? store.keyOwner(body.key);
       if (!uid) throw new HttpError(401, 'Invalid local sign-in key');
+      links.delete(body.link);
       if (store.state.friends && !store.state.friends.told) await meetFriends(store, body);
       await comeIn(uid);
       return { uid };
     }],
+    // Whose link it is, and who is in on this browser until they tap there: `last` says that it is the only one that person is in on.
+    ['GET', '/api/devices/link/:token', 200, 0, ({ token, who, known }) => {
+      const { id, name, avatar, color, picture, photo } = madeBy(token), device = known(), uid = who() ?? device?.uid;
+      return { name, avatar, color, picture: photo ? `/api/devices/link/${token}/photo/${photo}` : picture, mine: uid === id,
+        ...(uid && uid !== id ? { here: store.state.users.find((u) => u.id === uid).name, last: device?.uid === uid && !store.state.devices.some((d) => d.uid === uid && d !== device) } : {}) };
+    }],
+    ['GET', '/api/devices/link/:token/photo/:file', null, 0, async ({ token, file, request, response }) => serveFile(request, response, await store.photoFor(madeBy(token).id, file, true))],
     // Invite links work before sign-in: someone new joins with just a name.
     ['GET', '/api/invites/:token', 200, 0, async ({ token, who }) => {
       const uid = who();
@@ -599,6 +615,12 @@ export async function createApp(options = {}) {
       endSession(cookie);
       const device = known();
       if (device) { endDevice(device.id); await store.dropDevice(device.id); }
+    }],
+    ['POST', '/api/devices/link', 201, 0, ({ session, origin }) => {
+      for (const [token, { until }] of links) if (until < Date.now()) links.delete(token);
+      const token = randomBytes(16).toString('base64url'); // 128 bits: nobody guesses one, and a code to scan stays coarse
+      links.set(token, { uid: session.uid, until: Date.now() + 600_000 });
+      return { url: `${origin}/?device=${token}` };
     }],
     ['GET', '/api/metrics', 200, 0, here(() => store.metrics())],
     // Also from the phone: it changes nothing but what the person who is signed in there has.
