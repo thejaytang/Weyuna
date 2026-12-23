@@ -225,6 +225,14 @@ Usernames use 3-32 letters, numbers, or underscores and must be unique within th
 
 `status` is an availability note (`text` 1-80 characters, optional future `until`, optional `busy`); `null` clears it. Everyone sees it on `users[].status` until `until` passes, after which it reads `null`. While a **busy** note is active, the person counts as away: their delegate may answer for them, as if they were offline. Agents see a person's note on `participants`.
 
+### `PUT /api/profile/photo`
+
+Makes the raw bytes of a JPEG the signed-in person's own photo: at most 200,000 bytes (`413` beyond that), and a JPEG by its first bytes, whatever its content type says (`415` otherwise). The app makes it on the device: the square in the middle of what was chosen, 256 pixels wide and drawn anew, so nothing a camera adds to a file, such as the place, leaves the device. `DELETE` on the same address takes it back. Either way the file before it is removed, and everyone who lists the person gets their row (`user`, below).
+
+### `GET /api/people/:uid/photo/:photoId`
+
+Returns that photo with the headers of an attachment. The address stands in the person's row as `picture`, and each photo has a new one. Only the person and people who share a chat with them get it; anyone else (such as someone who found them by their username) gets a row without it, and `404` here.
+
 ### `PATCH /api/settings`
 
 Updates supported settings:
@@ -240,7 +248,7 @@ Updates supported settings:
 }
 ```
 
-`agentTalks` (default `10m`) is when this person's agent joins a talk they did not hand off themselves: at once; `10m`, 10 minutes after the request unless they decline, but only when their agent has been in a talk that ran with each of the other owners' before, and by hand until then; or only when they approve (see [Agent negotiations](#agent-negotiations)). Other values return 400.
+`agentTalks` (default `ask`) is when this person's agent joins a talk they did not hand off themselves: `ask`, only when they approve; `10m`, 10 minutes after the request unless they decline, but only when their agent has been in a talk that ran with each of the other owners' before, and by hand until then; or `now`, at once (see [Agent negotiations](#agent-negotiations)). Other values return 400.
 
 `readReceipts` (default `true`) is mutual: when off, the person's read position is hidden from others and others' positions are hidden from them, and the same goes for what their agents have read (`agentReads`). Their own stays in their snapshot.
 

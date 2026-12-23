@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 
 export const FILE_ID = /^[0-9a-f-]{36}$/;
-export const MAX_FILE = 10 * 1024 * 1024;
+export const MAX_FILE = 10 * 1024 * 1024, MAX_PHOTO = 200_000; // a person's own photo is 256 pixels wide
 
 // Shown in the page: the browser draws these and nothing else; every other file is a download.
 export const INLINE = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'audio/webm', 'audio/ogg', 'audio/mp4',

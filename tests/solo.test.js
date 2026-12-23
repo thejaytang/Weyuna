@@ -273,7 +273,7 @@ test('a proposal with personal details on a request handed to my agent waits for
   // Not handed to it: at tier reply it is refused outright, and nothing is kept for Mia to send.
   const count = f.store.state.messages.length, refused = await propose(ask.id);
   assert.deepEqual([refused.status, refused.held, f.store.state.messages.length], [403, undefined, count]);
-  assert.match(refused.error, /needs tier speak/);
+  assert.match(refused.error, /only the result of a request your owner handed to you/);
 
   await f.handOff('mia', ask.id);
   const first = await propose(ask.id);

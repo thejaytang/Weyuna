@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
 import { Store, HttpError } from './src/store.js';
 import { speakChinese } from './src/demo.js';
-import { INLINE, MAX_FILE } from './src/files.js';
+import { INLINE, MAX_FILE, MAX_PHOTO } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
 import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, through, token, waysIn } from './src/mcp.js';
 import { setLanguage, t } from './public/i18n.js';
@@ -68,6 +68,16 @@ function readBytes(request, maxBytes) {
     request.on('end', () => resolve(Buffer.concat(chunks)));
     request.on('error', reject);
   });
+}
+
+// A file as it is. The rest of one too large to keep is not read either: the connection closes after the answer.
+async function readFileBytes(request, response, maxBytes) {
+  try {
+    return await readBytes(request, maxBytes);
+  } catch (error) {
+    response.setHeader('connection', 'close');
+    throw error;
+  }
 }
 
 async function readBody(request, maxBytes) {
@@ -239,7 +249,7 @@ function createEventStream(request, response, store, after) {
     } else {
       for (const id of event.rows) {
         const user = store.holds(uid, id) && store.state.users.find((u) => u.id === id); // none after a reset of the demo
-        if (user) send(`event: user\ndata: ${JSON.stringify(store.humanUser(user))}\n\n`);
+        if (user) send(`event: user\ndata: ${JSON.stringify(store.humanUser(user, uid))}\n\n`);
       }
     }
   });
@@ -415,6 +425,9 @@ const PERSON_ROUTES = routes([
   }],
   ['GET', '/api/search', 200, 0, ({ store, url }) => store.search(url.searchParams.get('q'))],
   ['PATCH', '/api/profile', 200, MAX_BODY, async ({ store, body }) => ({ user: await store.updateProfile(body) })],
+  ['PUT', '/api/profile/photo', 200, 0, async ({ store, request, response }) => { await store.setPhoto(await readFileBytes(request, response, MAX_PHOTO)); }],
+  ['DELETE', '/api/profile/photo', 200, 0, ({ store }) => store.setPhoto(null)],
+  ['GET', '/api/people/:uid/photo/:file', null, 0, async ({ store, uid, file, request, response }) => serveFile(request, response, await store.photoFor(uid, file))],
   ['PATCH', '/api/settings', 200, MAX_BODY, async ({ store, body }) => ({ settings: await store.updateSettings(body) })],
 
   ['POST', '/api/conversations', 201, MAX_BODY, async ({ store, body }) => ({ conversation: await store.createConversation(body) })],
@@ -433,11 +446,7 @@ const PERSON_ROUTES = routes([
     const arrived = store.startUpload(id);
     let bytes;
     try {
-      bytes = await readBytes(request, MAX_FILE);
-    } catch (error) {
-      // The rest of a body too large to keep is not read either: the connection closes after the answer.
-      response.setHeader('connection', 'close');
-      throw error;
+      bytes = await readFileBytes(request, response, MAX_FILE);
     } finally {
       arrived();
     }
