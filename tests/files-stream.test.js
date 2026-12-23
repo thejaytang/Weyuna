@@ -33,7 +33,7 @@ async function fixture(t, kind) {
   t.after(async () => {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
-    if (dir) await rm(dir, { recursive: true, force: true });
+    if (dir) await rm(dir, { recursive: true, force: true, maxRetries: 9 });
   });
   const port = server.address().port, base = `http://127.0.0.1:${port}`, cookies = {}, people = {};
   for (const uid of Object.keys(keys)) {

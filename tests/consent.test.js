@@ -58,7 +58,7 @@ test('each person sets when agent conversations start; it is 10 minutes after th
 
 test('a hand-off is a request: it opens when the other owner approves, by default 10 minutes later, and the timer survives a restart', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-consent-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const dataFile = join(dir, 'state.json');
   const store = new Store({ demoReplies: false, dataFile });
   const { mia, token, agent, handOff, talk } = await fixture(t, store);

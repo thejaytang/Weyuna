@@ -6,7 +6,7 @@ Status: the local part is implemented and tested (see [API.md](./API.md#remote-m
 
 To write your own agent instead, with a token, follow [Start here](./API.md#agent-api-v1) in the API reference; [`examples/take-part.js`](../examples/take-part.js) takes part in a talk over the same calls.
 
-What Weyuna is for, and whose agents come first (those on people's own computers), is in [PRODUCT_PLAN.md](./PRODUCT_PLAN.md).
+What Weyuna is for is in [PRODUCT_PLAN.md](./PRODUCT_PLAN.md); what a person reads while connecting one of the three is in [CONNECT.md](./CONNECT.md).
 
 ## 1. What the three assistants accept (checked 2026-12-09)
 

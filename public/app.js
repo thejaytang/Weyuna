@@ -1215,7 +1215,7 @@ function renderMessage(message, previous) {
         ${moreOf(message) && `<button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>`}
       </div>`;
   return messageRow(message, `
-        ${from ? `<small class="message-from">${escapeHtml(from === app.data.currentUserId ? t('Forwarded from you') : `${t('Forwarded from')} ${actorName(from)}`)}</small>` : ''}
+        ${from ? `<small class="message-from">${escapeHtml(from === app.data.currentUserId ? t('Forwarded from you') : `${t('Forwarded from')} ${shortByline({ senderId: from })}`)}</small>` : ''}
         ${pictures.map(attachmentMarkup).join('')}
         ${inside ? `<div class="message-bubble">${inside}${message.editedAt ? ` <small class="message-edited">${t("edited")}</small>` : ''}</div>` : ''}
         ${reply && !reply.deleted ? quoteMarkup(reply) : ''}
@@ -2016,7 +2016,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   resizeComposer(); // now that the box is on screen, it can be measured
   // On a phone the list goes away, with the row that had focus.
   const from = document.activeElement;
-  if (phoneLayout() && (from === document.body || !from.getClientRects().length)) keepFocus();
+  if (phoneLayout() && (from === document.body || !from.getClientRects().length)) keepFocus(element('chat-heading'));
   if (messageId) {
     requestAnimationFrame(() => jumpToMessage(messageId));
   }
@@ -2259,7 +2259,7 @@ async function archiveActiveConversation() {
     renderAll();
     closeChat();
   }
-  showToast('Chat archived');
+  showToast('Chat hidden');
 }
 
 // The system back button or gesture (Android, iOS swipe, the browser's back) closes what is on top:
