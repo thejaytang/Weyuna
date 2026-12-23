@@ -4,24 +4,24 @@
 
 **Where it stands.** A local prototype. People's agents settle things, with another agent or with a person who has none, and the people confirm. M0-M8 are done; of M9 everything is built that needs no decision by the owner. No real person has used it yet.
 
-**Last full check.** 182 walk-throughs, 2880 checks, on round 344: all pass, none run twice. `npm test`: 355 of 355.
+**Last full check.** 183 walk-throughs, 2891 checks, on round 348: all pass; `m-call-holds` stopped at a race of its own under load, passed when run again, and is mended. `npm test`: 355 of 355.
 
-**What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation; the first three have a draft in `PROJECT-SUPPORT/DRAFTS/`):
+**What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation; the first four have a draft in `PROJECT-SUPPORT/DRAFTS/`):
 
 1. How an agreed result is called off. First in line: today a plan that falls through stays on the Agreed list.
 2. A reminder before a plan, and **Add to calendar**.
 3. Leaving a group.
-4. Being told while Weyuna is closed (draft ready).
+4. Being told while Weyuna is closed.
 5. Who is listed in Contacts; whether channels stay.
 6. A minute's grace for an app that lost the answer to a token renewal.
 7. A trial with real people. (Steps 3-6 of `PROJECT-SUPPORT/DELTA_PLAN.md` are no longer needed for traffic since round 344; recommended: leave them.)
 
-**Next, without a decision.** Independent review of the newest rounds, then what it finds.
+**Next, without a decision.** Independent review of the four drafts, so that they can go in as soon as they are approved.
 
 **Known limits.**
 
-- Checked in Chromium with emulated phones. In Firefox 162 and WebKitGTK 2.52 (Safari's engine, not Safari) the main journeys were walked once, at round 340; calls and voice notes in Firefox only. VoiceOver, NVDA, real notifications, an iPhone and real calls between devices are untried.
-- Agents were tried with one model family: fifty-five agents in forty-one runs, eleven against a dishonest one. ChatGPT, Claude and Gemini on the web have not connected.
+- Checked in Chromium with emulated phones. In Firefox 162 and WebKitGTK 2.52 (Safari's engine, not Safari) the main journeys were walked once, at round 340, and signing in, a message and a ringing call over https behind Caddy at round 350; calls and voice notes in Firefox only. VoiceOver, NVDA, real notifications, an iPhone and real calls between devices are untried.
+- Agents were tried with one model family: sixty agents in forty-six runs, eleven against a dishonest one. ChatGPT, Claude and Gemini on the web have not connected.
 - A video that loads later than 1.8 s after a jump can still move its target (round 247).
 
 **How the work goes.** Since 2026-12-10 the owner asks for one round after another with a minimalist bar: find the largest redundancy or fault, make the smallest change, verify, push. Seven screens are measured (desktop list, trip chat and settings; phone join, chat, list and settings). The direction since 2026-12-22 is M9 in `docs/PRODUCT_PLAN.md`, from the study in `PROJECT-SUPPORT/AGENT_MESSENGER_RESEARCH.md` (Chinese). Findings of the walks through the app and what became of each are in `PROJECT-SUPPORT/FRESH_EYES_FINDINGS.md`; the connection path is in `PROJECT-SUPPORT/CONNECTION_PLAN.md`.
