@@ -187,17 +187,18 @@ const THREE = {
 const WAY_TTL = 15 * 60_000, WAYS_EACH = 60; // twenty times the three
 const LATE = 'This way in has expired. Go back to Weyuna and tap again.', LATE_FOR = 'This way in has expired. Go back to Weyuna and tap {agent} again.';
 
-// Whether the three can open this server: they want https, and to them neither a private name nor a bare number leads anywhere.
+// Whether the three can open this server: they want https, and to them neither a private name nor a bare number leads anywhere. A name in
+// a tailnet does where it is the address for agents alone (WEYUNA_AGENT_URL), which whoever runs the server has opened for them.
 // shortcut: a public server that has only a number counts as closed; tell its range apart when somebody runs one.
-const fromOutside = (origin) => {
+const fromOutside = (origin, forAgents) => {
   const { protocol, hostname } = new URL(origin);
-  return protocol === 'https:' && /\.[a-z][a-z\d-]*$/.test(hostname) && !/\.(localhost|local|lan|internal|home\.arpa|ts\.net)$/.test(hostname);
+  return protocol === 'https:' && /\.[a-z][a-z\d-]*$/.test(hostname) && !/\.(localhost|local|lan|internal|home\.arpa)$/.test(hostname) && (forAgents || !hostname.endsWith('.ts.net'));
 };
 
 // An address of its own for each of the three, for the person who asks. Whoever signs in with it comes in as that agent of theirs,
 // so it is a key until it is used, a quarter of an hour at most: only its digest is kept, in memory. From then on it is one more
 // name of /mcp, which the app that came in goes on using.
-export function waysIn(store, owner, origin) {
+export function waysIn(store, owner, origin, forAgents = false) {
   const ways = (store.ways ||= new Map()), now = Date.now();
   for (const [key, v] of ways) if (v.ends + CODE_TTL < now) ways.delete(key); // a code may still stand for one that has just ended
   const mine = [...ways.values()].filter((v) => v.owner === owner);
@@ -209,7 +210,7 @@ export function waysIn(store, owner, origin) {
     ways.set(digest(way), { owner, name, uid: `${owner}/${name}`, ends: now + WAY_TTL });
     return { name, address, link: opens(address) };
   });
-  return { agents, seconds: WAY_TTL / 1000, reachable: fromOutside(origin) };
+  return { agents, seconds: WAY_TTL / 1000, reachable: fromOutside(origin, forAgents) };
 }
 
 // In the demo nobody's own agent can come in. One that follows its script does instead, by the same tap and with the same seat.
@@ -234,7 +235,7 @@ function wayOf(store, owner, query, origin) {
 // A browser that comes with such an address: where it goes on to, and as which agent of whom. Null when the question has to be
 // asked after all: it came with no such address, or would go on to somewhere else than the agent that was tapped. One that was used
 // or is late names what to tap again, as long as it is remembered. Nothing changes here yet, since browsers open pages before anybody does.
-export function through(store, query, origin) {
+export function through(store, query, origin, log) {
   const p = new URLSearchParams(query), key = wayKey(p, origin);
   if (!key) return null;
   const r = authorizeRequest(store, query, origin), way = openWay(store, key);
@@ -243,7 +244,10 @@ export function through(store, query, origin) {
     throw Object.assign(new HttpError(410, name ? LATE_FOR : LATE), name && { agent: name[0].toUpperCase() + name.slice(1) });
   }
   const { protocol, host } = new URL(r.redirectUri);
-  if (protocol !== 'https:' || !THREE[way.name].hosts.includes(host)) return null;
+  if (protocol !== 'https:' || !THREE[way.name].hosts.includes(host)) {
+    log?.(`${way.uid} was tapped, but the app that came would go on to ${host}, which is not on its list`); // a company may move its sign-in
+    return null;
+  }
   return { agent: way.name, owner: store.state.users.find((u) => u.id === way.owner).name,
     to: r.error ?? withCode(store, r, { agentUid: way.uid, way: key, resource: resourceForm(p, origin) }) };
 }
