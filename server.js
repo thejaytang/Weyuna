@@ -431,7 +431,10 @@ const PERSON_ROUTES = routes([
   ['POST', '/api/conversations', 201, MAX_BODY, async ({ store, body }) => ({ conversation: await store.createConversation(body) })],
   ['PATCH', '/api/conversations/:id', 200, MAX_BODY, async ({ store, id, body }) => ({ conversation: await store.updateConversation(id, body) })],
   ['POST', '/api/conversations/:id/typing', 202, 0, ({ store, id }) => store.typing(id)],
-  ['POST', '/api/invites', 201, 256, ({ store, body }) => store.createInvite(body.conversationId)],
+  ['POST', '/api/invites', 201, 256, async ({ store, body, origin }) => {
+    const made = await store.createInvite(body.conversationId);
+    return { ...made, url: `${origin}/?invite=${made.token}` };
+  }],
 
   ['POST', '/api/conversations/:id/messages', 201, MAX_BODY, ({ store, id, body }) => said(store, store.sendMessage(id, body))],
   ['PATCH', '/api/messages/:id', 200, MAX_BODY, ({ store, id, body }) => said(store, store.editMessage(id, body.text, body.mentions))],
@@ -472,6 +475,7 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/conversations/:id/negotiations/:nid', 200, 1024, async ({ store, id, nid, body }) => ({ negotiation: await store.updateNegotiation(id, nid, body) })],
   ['DELETE', '/api/messages/:id/handoff', 200, 0, ({ store, id }) => store.takeBack(id)],
   ['POST', '/api/messages/:id/held', 200, 256, ({ store, id, body }) => store.releaseHeld(id, body.action)],
+  ['POST', '/api/messages/:id/self', 200, 0, ({ store, id }) => store.doMyself(id)],
   ['POST', '/api/conversations/:id/goals', 201, 4096, ({ store, id, body }) => said(store, store.giveGoal(id, body))],
   ['POST', '/api/conversations/:id/assist', 201, 4096, ({ store, id, body }) => said(store, store.assist(id, body))],
   ['POST', '/api/conversations/:id/outcomes', 201, 4096, async ({ store, id, body }) => ({ outcome: await store.proposeOutcome(id, body) })],
@@ -659,6 +663,9 @@ export async function createApp(options = {}) {
       const now = sessions.get(cookie);
       if (now?.uid === uid) return void (now.device = device ?? now.device);
       endSession(cookie);
+      // What keeps no cookies, such as a program, gets one more each time: a hundred of one person's, then the first goes.
+      const mine = [...sessions].filter(([, v]) => v.uid === uid);
+      if (mine.length > 99) endSession(mine[0][0]);
       keep(response, cookie = secret(), { uid, device, streams: new Set() });
     };
     const known = () => store.deviceOf(cookieOf(deviceCookie()));

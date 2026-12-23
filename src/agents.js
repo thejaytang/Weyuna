@@ -340,7 +340,7 @@ function messageView(state, m) {
     content: m.deleted ? null : { type: attachments.length ? 'media' : 'text', text: m.text, ...(attachments.length ? { attachments } : {}) },
     mentions: (m.mentions || []).map((uid) => actor(state, uid)), replyToId: m.replyToId ?? null,
     ...(m.negotiationId ? { negotiationId: m.negotiationId } : {}),
-    ...(m.privateTo ? { private: true } : {}), ...(m.assist ? { assist: m.assist } : {}), ...(m.cites ? { cites: m.cites } : {}), ...(m.draft ? { draft: true } : {}), ...(m.knownFrom ? { knownFrom: m.knownFrom } : {}),
+    ...(m.privateTo ? { private: true } : {}), ...(m.assist ? { assist: m.assist } : {}), ...(m.cites ? { cites: m.cites } : {}), ...(m.draft ? { draft: true } : {}), ...(m.knownFrom ? { knownFrom: m.knownFrom } : {}), ...(m.answers ? { answers: m.answers } : {}), ...(m.ended ? { ended: m.ended } : {}),
     ...(m.call ? { call: m.call } : {}), ...(m.held ? { held: m.held } : {}), ...(m.system ? { system: m.system } : {}),
     ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deletedAt: m.deletedAt } : {}),
     // What wrote it, beyond its sender: an agent's text its owner approved before it went out, text first written by someone
@@ -863,6 +863,17 @@ function oneHeld(s, n, a) {
   }
 }
 
+// The answers a question to its owner can have, one tap each: a row of the card, so a few words on one line. What is written in Chinese
+// takes twice the room of a Latin letter.
+const roomOf = (text) => [...text].reduce((n, letter) => n + (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\u3000-\u303f\uff01-\uff60]/u.test(letter) ? 2 : 1), 0);
+function readyAnswers(list) {
+  const answers = Array.isArray(list) ? list.map((v) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '')) : [];
+  if (answers.length < 2 || answers.length > 3 || new Set(answers).size < answers.length || !answers.every((v) => v && roomOf(v) <= 24)) {
+    throw new HttpError(400, 'answers must be two or three different ones, each a few words: at most 24 letters, or 12 characters in Chinese. Nothing was sent');
+  }
+  return answers;
+}
+
 export async function agentSend(store, a, c, input) {
   // A note on a talk stands on its card, for this agent's owner alone. It is no turn, so it needs none: an agent only invited may
   // write it, and one whose talk another agent ended with a result, for as long as its owner has not answered that.
@@ -880,7 +891,8 @@ export async function agentSend(store, a, c, input) {
   if (!Array.isArray(cites) || cites.length > 20 || !cites.every((id) => store.sharedMessage(c, id))) throw new HttpError(400, 'cites must list up to 20 messages from this chat');
   if (draft != null && typeof draft !== 'boolean') throw new HttpError(400, 'draft must be true or false. Nothing was sent');
   if (knownFrom != null && (!draft || typeof knownFrom !== 'string' || !knownFrom.trim() || knownFrom.length > 100)) throw new HttpError(400, 'knownFrom goes with a draft and is one sentence, up to 100 characters. Nothing was sent');
-  const signature = digest(JSON.stringify([text.trim(), replyToId, input.mentions ?? [], n?.id ?? null, input.private === true, cites, ...(draft ? [true, knownFrom] : [])]));
+  const answers = input.answers != null && readyAnswers(input.answers);
+  const signature = digest(JSON.stringify([text.trim(), replyToId, input.mentions ?? [], n?.id ?? null, input.private === true, cites, ...(draft ? [true, knownFrom] : []), ...(answers ? [answers] : [])]));
   const existing = store.state.messages.find((m) => m.senderId === a.uid && m.conversationId === c.id && m.clientMessageId === clientMessageId);
   if (existing) {
     if (existing.signature !== signature) throw new HttpError(409, 'clientMessageId already used for a different message');
@@ -897,6 +909,7 @@ export async function agentSend(store, a, c, input) {
   if (n && target?.privateTo) throw new HttpError(400, 'An answer to your owner\'s private request goes without negotiationId: the others in a talk read its turns. Nothing was sent');
   // Its text lands in the owner's message box, so only where they asked for it.
   if (draft && !target?.assist) throw new HttpError(400, 'A draft answers what your owner asked of you: pass replyToId of their request. Nothing was sent');
+  if (answers && (!priv || draft || input.negotiationId != null)) throw new HttpError(400, 'answers go with a question to your owner alone, outside a talk: private: true, or a reply to what they asked of you. Nothing was sent');
   // A person delegated the negotiation, so it is not limited by the agent's tier.
   const free = !!n || priv || tierOf(a) !== 'reply';
   const source = replyToId == null
@@ -939,7 +952,7 @@ export async function agentSend(store, a, c, input) {
     const m = store.post({ conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source?.id ?? null,
       ...(n ? { negotiationId: n.id } : {}),
       ...(priv || heldFor ? { privateTo: a.ownerUid } : {}), ...(heldFor ? { held: { reason: heldFor } } : {}), ...(cites.length ? { cites } : {}),
-      ...(draft ? { draft } : {}), ...(knownFrom ? { knownFrom: knownFrom.trim() } : {}), mentions, clientMessageId, signature });
+      ...(draft ? { draft } : {}), ...(knownFrom ? { knownFrom: knownFrom.trim() } : {}), ...(answers && { answers }), mentions, clientMessageId, signature });
     if (n && !aside) n.turns++;
     // An answer to its owner's goal is what they wanted: the goal is done, also when it could have asked someone.
     // Not one that asks around: what its agent says or asks them meanwhile leaves the answers, and the time they named, as they are.
