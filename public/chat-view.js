@@ -2,7 +2,8 @@ import { t, language } from './i18n.js';
 
 // Only open accounts in this room are candidates, even when searching for an exact UID. People first, then agents: whoever
 // picks a person mentions them, and a name brings up that person's agents with them.
-export function mentionChoices(chat, users, viewer, query) {
+// `offline`: my agents nothing is connected to.
+export function mentionChoices(chat, users, viewer, query, offline = []) {
   const q = query.toLowerCase(), members = new Set(chat.memberIds), rows = [];
   for (const u of users) {
     if (!members.has(u.id)) continue;
@@ -14,17 +15,19 @@ export function mentionChoices(chat, users, viewer, query) {
     for (const uid of chat.openAgents || []) {
       const [owner, short] = uid.split('/');
       if (owner !== u.id || !(match || (q.includes('/') ? uid.startsWith(q) : short.includes(q)))) continue;
-      rows.push({ uid, label: uid, note: self ? t('Your agent') : t("{owner}'s agent", { owner: u.name }), rank: short === q || uid === q ? 0 : 3 });
+      rows.push({ uid, label: uid, note: self ? [t('Your agent'), offline.includes(uid) && t('not connected')].filter(Boolean).join(' · ') : t("{owner}'s agent", { owner: u.name }), rank: short === q || uid === q ? 0 : 3 });
     }
   }
   rows.sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, language));
   return { rows: rows.slice(0, 6), total: rows.length };
 }
 
+// The mention the caret is in. What follows the caret belongs to it only as far as a UID goes, and not right after the "@": put in
+// front of words already there, it took them along.
 export function mentionAt(value, caret) {
   const match = /(?<![a-zA-Z0-9._%+@-])@([\p{L}\p{M}\p{N}_/-]*)$/u.exec(value.slice(0, caret));
   if (!match) return null;
-  return { start: caret - match[1].length - 1, end: caret + /^[\p{L}\p{M}\p{N}_/-]*/u.exec(value.slice(caret))[0].length, query: match[1] };
+  return { start: caret - match[1].length - 1, end: caret + (match[1] ? /^[a-z0-9_/-]*/.exec(value.slice(caret))[0].length : 0), query: match[1] };
 }
 
 export function speakerView(sender, viewer, owner, delivery) {

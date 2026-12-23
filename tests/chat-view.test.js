@@ -47,6 +47,10 @@ test('mention replacement covers one token at the caret and leaves adjacent text
   assert.equal(mentionAt('请@mia', 5).query, 'mia');
   assert.equal(mentionAt('请@mia', 1), null);
   assert.equal(mentionAt('hello @明', 8).query, '明');
+  // Put in front of words, in any script, it leaves them alone.
+  assert.equal(mentionAt('@明天开会', 1).end, 1);
+  assert.equal(mentionAt('@an明天开会', 3).end, 3);
+  assert.equal(mentionAt('@hello', 1).end, 1);
 });
 
 test('my side, actual author and editing rights are independent', () => {

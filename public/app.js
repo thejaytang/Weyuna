@@ -987,6 +987,7 @@ function closeVoice() {
   screen.innerHTML = '';
   closedLayer('voice');
   renderMessages({ scroll: true });
+  backAtChat();
 }
 
 function bindVoice() {
@@ -1864,13 +1865,14 @@ function noticeNew(conversation) {
 
 const markRead = (id, more) => api(`/api/conversations/${encodeURIComponent(id)}`, { method: 'PATCH', body: { read: true, ...more } });
 
-// A chat is read once someone looks at it: one left open in a hidden or covered window, or behind Contacts, stays unread, for me
-// and for whoever wrote, until I am back at it.
-const watching = () => !document.hidden && document.hasFocus() && !onContactsPage();
+// A chat is read once someone looks at it: one left open in a hidden or covered window, or behind Contacts, a call, voice mode or,
+// on a phone, a dialog or its details, stays unread, for me and for whoever wrote, until I am back at it.
+const watching = () => !document.hidden && document.hasFocus() && !onContactsPage() && elements.callScreen.hidden && !app.voice &&
+  !(phoneLayout() && (elements.dialog.open || app.detailsOpen));
 function backAtChat() {
   const conversation = app.data && activeConversation();
   if (!conversation?.unread || !watching() || !chatOnScreen(conversation.id)) return;
-  const follow = app.atLatest;
+  const follow = app.atLatest ?? true; // at start-up it is being put there
   noticeNew(conversation);
   renderAll();
   if (follow) requestAnimationFrame(showNew);
@@ -1890,7 +1892,8 @@ function showNew() {
 async function selectConversation(conversationId, { messageId = null } = {}) {
   const conversation = conversationById(conversationId);
   if (!conversation) return;
-  if (onContactsPage()) navigateWorkspace('');
+  const onContacts = onContactsPage();
+  if (onContacts) navigateWorkspace('');
   // A voice note belongs to the chat it was started in, so leaving cancels it; an edit in progress is dropped, as Cancel would.
   if (conversationId !== app.activeConversationId && app.recording) stopRecording();
   syncDraft();
@@ -1902,12 +1905,15 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   elements.messageSearch.value = '';
   elements.chatSearchBar.hidden = true;
   elements.emojiTray.hidden = true;
+  // Chosen again while it is on screen and read: its New line, if it has one, and my place stay.
+  const here = app.drawn?.chat === conversationId && chatOnScreen(conversationId) && !conversation.unread && !onContacts;
   elements.app.classList.add('chat-open');
   if (phoneLayout() && !layers.includes('chat')) openLayer('chat');
   localStorage.setItem('weyuna.activeConversation', conversationId);
-  noticeNew(conversation);
+  if (!here) noticeNew(conversation);
   conversation.archived = false;
-  renderAll({ scroll: true });
+  renderAll({ scroll: !(here && element('new-line')) });
+  if (!here) requestAnimationFrame(showNew);
   resizeComposer(); // now that the box is on screen, it can be measured
   // On a phone the list goes away, with the row that had focus.
   const from = document.activeElement;
@@ -1984,6 +1990,7 @@ function connectEvents() {
   // stream means live updates are back.
   app.eventSource.addEventListener('ready', (event) => {
     app.clockSkew = Date.parse(JSON.parse(event.data).connectedAt) - Date.now();
+    app.cameBack = app.reconnecting; // what the server sends next holds all that this device missed
     app.reconnecting = false;
     showConnection();
   });
@@ -2005,15 +2012,22 @@ function connectEvents() {
       const update = JSON.parse(event.data);
       if (update.state.currentUserId !== app.data.currentUserId) return location.reload();
       const oldCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
+      const { cameBack } = app;
+      app.cameBack = false;
       const waitingBefore = new Set(app.data.conversations.flatMap(asksMe));
       const confirmedBefore = new Set(app.data.conversations.flatMap((c) => c.outcomes
         .filter((o) => o.status === 'proposed' && o.confirmedBy.includes(app.data.currentUserId)).map((o) => o.id)));
-      const scroller = elements.messageScroller, nearBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
+      const scroller = elements.messageScroller, nearBottom = app.atLatest || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120; // or on the way there
       app.data = update.state;
       const newCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
       applyPreferences();
       renderConversationList();
-      if (onContactsPage()) { renderDirectory(); return; }
+      if (onContactsPage()) { // no chat to draw, but a call rings and a notification shows here too
+        renderDirectory();
+        syncCall();
+        if (update.type === 'message.created') notifyMessage(update);
+        return notifyWaiting(waitingBefore, confirmedBefore);
+      }
       renderHeader();
       if (!element('mention-picker').hidden) renderMentionPicker();
       // A new message brings the chat to its end for whoever is at it, or wrote it. Whoever reads further up stays there, and
@@ -2022,7 +2036,11 @@ function connectEvents() {
       const fresh = newCount > oldCount ? conversationMessages(app.activeConversationId).slice(oldCount)
         .filter((m) => !m.negotiationId && !(m.assist && !ASSIST_ASKED[m.assist.kind])) : [];
       const follow = newCount > oldCount && (nearBottom || fresh.some((m) => m.senderId === app.data.currentUserId));
+      // What was written while the connection was gone comes at once: a line stands where it begins, as when I come back to a chat.
+      const missed = cameBack && newCount > oldCount && watching() && chatOnScreen(app.activeConversationId) && activeConversation().unread;
+      if (missed) noticeNew(activeConversation());
       renderMessages({ scroll: follow });
+      if (missed && follow) requestAnimationFrame(showNew);
       if (!follow && fresh.length) newBelow(app.newBelow + fresh.length);
       // A card that newly needs me comes into view the way a new message does, unless I had scrolled up to read.
       const open = activeConversation(), asked = nearBottom && open && asksMe(open).find((id) => !waitingBefore.has(id));
@@ -2043,7 +2061,7 @@ function connectEvents() {
         if (app.data.settings.sound) playTone();
       }
       // Outcome cards and conclusions raise unread counts too; an open chat has seen them.
-      if (watching() && (heard || (chatOnScreen(app.activeConversationId) && activeConversation()?.unread))) {
+      if (watching() && (heard || missed || (chatOnScreen(app.activeConversationId) && activeConversation()?.unread))) {
         markRead(app.activeConversationId).catch((error) => console.error('Could not acknowledge update', error));
       }
     } catch (error) {
@@ -3019,7 +3037,7 @@ function renderMentionPicker() {
   const token = mentionAt(input.value, input.selectionStart);
   if (app.editingMessageId || !c || c.type === 'channel' || !token || input.selectionStart !== input.selectionEnd) return hideMentionPicker();
   const picker = element('mention-picker');
-  const { rows, total } = mentionChoices(c, app.data.users, app.data.currentUserId, token.query);
+  const { rows, total } = mentionChoices(c, app.data.users, app.data.currentUserId, token.query, ownedAgents().filter((a) => !reachable(a)).map((a) => a.uid));
   const list = element('mention-list');
   const last = !picker.hidden && picker.dataset.query === token.query && list.querySelector('[aria-selected="true"]')?.dataset.uid;
   draw(list, rows.map((r, i) => `<button type="button" role="option" tabindex="-1" aria-selected="false"
@@ -3340,6 +3358,7 @@ function toggleCallScreen(open) {
     if (from !== elements.callReturn) app.callOpener = element('incoming-call').contains(from) ? app.beforeIncoming : from;
     element('toggle-microphone').focus();
   } else if (!open && (was || from === elements.callReturn)) keepFocus(app.call ? elements.callReturn : app.callOpener);
+  if (was && !open) backAtChat();
 }
 
 function showCallScreen(call, label) {
@@ -3766,7 +3785,9 @@ function bindStaticEvents() {
     }
   });
   elements.conversationSearch.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.isComposing && app.search) elements.conversationList.querySelector('[data-conversation-id], [data-user-id]')?.click();
+    if (event.key !== 'Enter' || event.isComposing || !app.search) return;
+    event.preventDefault(); // or the same press would go on to the button a dialog opens on, Close
+    elements.conversationList.querySelector('.conversation-row')?.click();
   });
   elements.mobileBack.addEventListener('click', closeChat);
   element('chat-identity').addEventListener('click', () => {
@@ -3827,7 +3848,11 @@ function bindStaticEvents() {
   });
   // The box growing (a chosen file, a reply bar, more lines, the keyboard) takes room from the messages: whoever was at the
   // latest one stays at it. Not whoever has begun to scroll up from it: the pinned line coming or going on their way pulled them back.
-  new ResizeObserver(() => { if (app.atEnd) scrollToLatest(true); }).observe(elements.messageScroller);
+  new ResizeObserver(() => {
+    const strip = elements.pinnedStrip.offsetHeight, byStrip = strip !== app.stripHeight;
+    app.stripHeight = strip;
+    if (byStrip ? app.atEnd : app.atLatest) scrollToLatest(true);
+  }).observe(elements.messageScroller);
   elements.messageInput.addEventListener('input', resizeComposer);
   elements.messageInput.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229) return;
@@ -4018,6 +4043,7 @@ function bindStaticEvents() {
       app.detailsOpen = false;
       renderDetails();
       keepFocus();
+      backAtChat();
     }
   });
 
@@ -4069,6 +4095,7 @@ function bindStaticEvents() {
     // Escape and Close both land here. When the control that opened the dialog is gone (a menu item), focus would be lost.
     const lost = document.activeElement === document.body || elements.dialog.contains(document.activeElement);
     if (lost) keepFocus(app.dialogOpener);
+    backAtChat();
   });
   elements.dialogContent.addEventListener('click', (event) => {
     if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
@@ -4426,8 +4453,8 @@ async function initialize() {
     query.delete('open');
     history.replaceState(history.state, '', `${location.pathname}${query.size ? `?${query}` : ''}${location.hash}`);
   }
-  const invite = new URLSearchParams(location.search).get('invite');
-  if (invite) history.replaceState(history.state, '', location.pathname);
+  // It stays in the address until it is used, so Try again still has it.
+  const invite = new URLSearchParams(location.search).get('invite'), taken = () => history.replaceState(history.state, '', location.pathname);
   bindStaticEvents();
   // Present only when the server runs with --demo and this browser is on the same computer.
   const demo = api('/api/demo').then((v) => v.people, () => null);
@@ -4450,7 +4477,7 @@ async function initialize() {
     // Arriving for one chat (a join or a notification) opens it, on phones too, instead of the list or the demo guide.
     if (opened && conversationById(opened)) selectConversation(opened);
     else backAtChat();
-    if (invite) acceptInvite(invite);
+    if (invite) { taken(); acceptInvite(invite); }
     // The guide is for the demo's own people; someone who joined by link sees just their chats.
     else if (app.demo?.some((p) => p.uid === app.data.currentUserId) && !opened) {
       const next = sessionStorage.getItem('weyuna.demoNext');
@@ -4462,7 +4489,7 @@ async function initialize() {
     }
   } catch (error) {
     if (error.status === 401) {
-      if (invite) return showJoin(invite);
+      if (invite) { taken(); return showJoin(invite); }
       const people = await demo;
       if (navigator.language?.startsWith('zh')) { setLanguage('zh-CN'); document.documentElement.lang = 'zh-CN'; }
       elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><strong>Weyuna · ${t('Human + Agent')}</strong>

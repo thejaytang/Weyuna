@@ -624,7 +624,7 @@ export async function createApp(options = {}) {
           const { key } = await readJson(request, 512);
           const uid = Object.entries(loginKeys).find(([, v]) => v === key)?.[0] ?? store.keyOwner(key);
           if (!uid) throw new HttpError(401, 'Invalid local sign-in key');
-          signIn(uid);
+          if (sessions.get(id)?.uid !== uid) signIn(uid); // several tabs sign in at once after a restart: one must not end what another just got
           return sendJson(response, 200, { uid });
         }
         // Invite links work before sign-in: someone new joins with just a name.
