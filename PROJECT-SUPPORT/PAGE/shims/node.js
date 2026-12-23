@@ -37,6 +37,7 @@ class Timer {
   ref() { return this; }
 }
 export const setTimeout = (fn, ms, ...args) => new Timer(globalThis.setTimeout(carried(fn), Math.min(ms ?? 0, 2 ** 31 - 1), ...args), globalThis.clearTimeout.bind(globalThis));
+export const setImmediate = (fn, ...args) => setTimeout(fn, 0, ...args);
 export const setInterval = (fn, ms, ...args) => new Timer(globalThis.setInterval(carried(fn), ms, ...args), globalThis.clearInterval.bind(globalThis));
 export const clearTimeout = (timer) => timer?.clear?.(timer.id);
 export const clearInterval = clearTimeout;
