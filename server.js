@@ -622,6 +622,8 @@ export async function createApp(options = {}) {
     }],
     ['POST', '/api/devices/link', 201, 0, ({ session, origin }) => {
       for (const [token, { until }] of links) if (until < Date.now()) links.delete(token);
+      const mine = [...links].filter(([, v]) => v.uid === session.uid);
+      if (mine.length > 19) links.delete(mine[0][0]);
       const token = randomBytes(16).toString('base64url'); // 128 bits: nobody guesses one, and a code to scan stays coarse
       links.set(token, { uid: session.uid, until: Date.now() + 600_000 });
       return { url: `${origin}/?device=${token}` };
@@ -664,9 +666,9 @@ export async function createApp(options = {}) {
       const now = sessions.get(cookie);
       if (now?.uid === uid) return void (now.device = device ?? now.device);
       endSession(cookie);
-      // What keeps no cookies, such as a program, gets one more each time: a hundred of one person's, then the first goes.
-      const mine = [...sessions].filter(([, v]) => v.uid === uid);
-      if (mine.length > 99) endSession(mine[0][0]);
+      // What keeps no cookies, such as a program, gets one more each time: of thirty on one browser the first goes.
+      const mine = [...sessions].filter(([, v]) => v.uid === uid && v.device === device);
+      if (mine.length > 29) endSession(mine[0][0]);
       keep(response, cookie = secret(), { uid, device, streams: new Set() });
     };
     const known = () => store.deviceOf(cookieOf(deviceCookie()));
@@ -676,9 +678,10 @@ export async function createApp(options = {}) {
     };
     // By a key, a link or a name of their own. Whoever was in on this browser before is not any more.
     const comeIn = async (uid, name, how) => {
-      const before = known(), key = before?.uid === uid ? cookieOf(deviceCookie()) : secret();
-      if (before && before.uid !== uid) { endDevice(before.id); await store.dropDevice(before.id); }
-      stay(before?.uid === uid ? Object.assign(before, how) : await store.addDevice(uid, key, name, how), key);
+      const before = known(), key = secret();
+      if (before?.uid === uid) return stay(Object.assign(before, how), cookieOf(deviceCookie()));
+      for (const device of [before, store.lastOfMany(uid)]) if (device) { endDevice(device.id); await store.dropDevice(device.id); }
+      stay(await store.addDevice(uid, key, name, how), key);
     };
     // A page says whom it was loaded for: someone else may have signed in in another tab since.
     const who = () => {

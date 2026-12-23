@@ -131,13 +131,26 @@ test('a page left at the door makes no second person of whoever came in on that 
   assert.deepEqual([(await phone('/session')).status, await phone.me(), state.users.length, state.devices.map((d) => d.uid)], [204, 'kailee', people, ['kailee']]);
 });
 
-test('a program that keeps no cookies does not pile up sign-ins without end, and puts nobody else out', async (t) => {
-  const f = await fixture(t), all = [], hers = f.browser(), came = async () => { const b = f.browser(); await b('/login', 'POST', { key: keys.mia }); all.push(b); };
+test('a program that comes in again and again piles up nothing without end, and puts out nobody who was there before', async (t) => {
+  const f = await fixture(t), hers = f.browser(), laptop = f.browser(), first = f.browser(), { state } = f.server.store;
+  const inside = async (b) => (await b('/session')).status, link = async (b) => (await b('/devices/link', 'POST')).body.url.split('=')[1], open = async (token) => (await first(`/devices/link/${token}`)).status;
   await hers('/login', 'POST', { key: keys.ava });
-  for (let i = 0; i < 101; i++) await came();
-  const inside = async (b) => (await b('/session')).status;
-  assert.deepEqual([await inside(all[0]), await inside(all[1]), await inside(all[100]), await inside(hers)], [401, 204, 204, 204]);
-  assert.equal(await all[0].me(), 'mia', 'a browser that keeps its cookies comes back');
+  await laptop('/login', 'POST', { key: keys.mia });
+  // Pages opened with nothing but the cookie that lasts, as when it keeps no other.
+  const pages = [], [name, key] = [...laptop.jar].find(([v]) => v.startsWith('weyuna_in_'));
+  for (let i = 0; i < 30; i++) { const b = f.browser(); b.jar.set(name, key); await b.me(); pages.push(b); }
+  assert.deepEqual([await inside(laptop), await inside(pages[0]), await inside(pages[29]), await laptop.me()], [401, 204, 204, 'mia']);
+  // Links: the twenty newest of each person open.
+  const avas = await link(hers), links = [];
+  for (let i = 0; i < 21; i++) links.push(await link(laptop));
+  assert.deepEqual([await open(links[0]), await open(links[1]), await open(links[20]), await open(avas)], [404, 200, 200, 200]);
+  // Browsers: the last to come goes, one that a link brought before any other.
+  await f.browser()('/login', 'POST', { link: links[20], device: 'by a link' });
+  for (let i = 0; i < 99; i++) await f.browser()('/login', 'POST', { key: keys.mia, device: `${i}` });
+  const mine = state.devices.filter((d) => d.uid === 'mia').map((d) => d.name);
+  assert.deepEqual([mine.length, mine.includes('by a link'), mine[0], mine.at(-1), await inside(hers)], [100, false, '', '98', 204]);
+  await f.browser()('/login', 'POST', { key: keys.mia, device: 'one more' });
+  assert.deepEqual(state.devices.filter((d) => d.uid === 'mia').map((d) => d.name).slice(-2), ['97', 'one more']);
 });
 
 test('a device signed out from afar comes back with nothing that was made or saved there', async (t) => {

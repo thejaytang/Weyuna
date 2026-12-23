@@ -1872,7 +1872,16 @@ export class Store {
 
   // The browsers people are in on (server.js), each by the digest of a secret of its own, so one can be signed out without the others.
   // shortcut: one whose data was deleted stays until it is signed out by hand; let those go that have not been here for 400 days if the list grows.
-  deviceOf(key) { return key ? this.state.devices.find((d) => d.hash === digest(key)) : undefined; }
+  deviceOf(key) {
+    const hash = key && digest(key);
+    return hash ? this.state.devices.find((d) => d.hash === hash) : undefined;
+  }
+  // A program can come in again and again. Of a hundred the last to come goes, by a link before any other: nobody is pushed out by who
+  // came after them.
+  lastOfMany(uid) {
+    const mine = this.state.devices.filter((d) => d.uid === uid);
+    return mine.length > 99 ? mine.findLast((d) => d.link) ?? mine.at(-1) : null;
+  }
   // `name` is what the browser says it is, for that person alone to read.
   async addDevice(uid, key, name, how) {
     const device = { id: randomUUID(), uid, hash: digest(key), name: typeof name === 'string' ? inLine(name).slice(0, 40) : '', at: new Date().toISOString(), ...how };
