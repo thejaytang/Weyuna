@@ -7,9 +7,9 @@ import { ask } from './shims/node.js';
 const root = document.documentElement, scheme = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : scheme.matches);
 const devices = [
-  { id: 'mia', as: 'mia', title: 'Mia 的手机' },
-  { id: 'ava', as: 'ava', title: 'Ava 的手机' },
-  { id: 'desk', as: 'mia', title: 'Mia 的电脑' },
+  { id: 'mia', as: 'mia', title: '米粒的手机' },
+  { id: 'ava', as: 'ava', title: '小雅的手机' },
+  { id: 'desk', as: 'mia', title: '米粒的电脑' },
 ];
 let server, store, sample, leave;
 
@@ -127,7 +127,7 @@ function again() {
 // Who answers for the others: the demo's script, or the viewer's own Claude where the page may ask it.
 const cast = document.getElementById('cast'), who = document.getElementById('who'), line = document.getElementById('cast-line'), turnOn = document.getElementById('play'), toScript = document.getElementById('script');
 const known = (uid) => cast.querySelector(`[data-known="${uid}"]`)?.value ?? KNOWN[uid] ?? '';
-const WHY = { not_granted: '你没有允许这个页面用 Claude，所以还是按剧本回答。', rate_limited: 'Claude 用得太频繁，或者你的用量到了。过一会儿再试。', session_expired: 'Claude 需要你重新登录。', enough: '它们来回太多次，先停了。' };
+const WHY = { not_granted: '你没有允许这个页面用 Claude，所以还是照着稿子说话。', rate_limited: 'Claude 用得太频繁，或者你的用量到了。过一会儿再试。', session_expired: 'Claude 需要你重新登录。', enough: '它们来回太多次，先停了。' };
 let thinking = 0;
 function playing(error) {
   who.textContent = thinking ? 'Claude 在想…' : leave ? 'Claude 在答' : '让 Claude 来答';

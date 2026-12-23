@@ -4,10 +4,10 @@ import { once } from 'node:events';
 import { readFile, stat } from 'node:fs/promises';
 import { request } from 'node:http';
 import { createApp } from '../server.js';
-import { Store } from './world.js';
-import { isZh, threeWay } from '../src/demo.js';
+import { Store } from '../src/store.js';
+import { isZh } from '../src/demo.js';
 
-test('a demo opened in Chinese speaks Chinese, its scripted agents too, keeps what people wrote, and stays so after a reset', async (t) => {
+test('a demo opened in Chinese speaks Chinese, names and scripted agents too, keeps what people wrote, and stays so after a reset', async (t) => {
   const store = new Store({ replyDelay: 1 }), app = await createApp({ store, demo: true });
   app.listen(0, '127.0.0.1');
   await once(app, 'listening');
@@ -15,37 +15,44 @@ test('a demo opened in Chinese speaks Chinese, its scripted agents too, keeps wh
   const base = `http://127.0.0.1:${app.address().port}/api`;
   const open = async (query) => (await fetch(`${base}/demo-login?${query}`, { redirect: 'manual' })).headers.get('set-cookie').split(';')[0];
   // Everything the demo itself says; a change of the seed without its Chinese shows here. What asks an agent for something is for it alone.
-  const english = () => [...store.state.users.map((u) => u.bio), ...store.state.messages.filter((m) => !m.assist).map((m) => m.text),
-    ...store.state.conversations.flatMap((c) => [c.type === 'direct' ? '' : c.title, c.description, ...(c.negotiations || []).map((n) => n.summary), ...(c.outcomes || []).map((o) => o.text)])]
-    .filter((v) => v && !isZh(v));
+  const english = () => [...store.state.users.flatMap((u) => [u.name, u.bio]), ...store.state.messages.filter((m) => !m.assist).flatMap((m) => [m.text, m.demoGoal]),
+    ...store.state.conversations.flatMap((c) => [c.type === 'direct' ? '' : c.title, ...(c.negotiations || []).map((n) => n.summary), ...(c.outcomes || []).map((o) => o.text)])]
+    .filter((v) => /\p{L}/u.test((v ?? '').replace(/@[\w/]+/g, '')) && !isZh(v));
 
-  await open('as=ava&lang=en');
-  assert.ok(english().length > 20, 'an English window leaves it in English');
-  await store.requestUser.run('ava', () => store.sendMessage('chat-mia', { text: 'My own words', clientMessageId: 'own-1' }));
+  await open('as=mia&lang=en');
+  assert.ok(english().length > 40, 'an English window leaves it in English');
+  await store.requestUser.run('ava', () => store.sendMessage('chat-ava', { text: 'My own words', clientMessageId: 'own-1' }));
   const cookie = await open('as=mia&lang=zh-CN');
   assert.deepEqual(english(), ['My own words']);
+  assert.deepEqual(store.state.users.map((u) => u.name), ['米粒', '阿乐', '苏苏', '小雅', '娜娜', '方舟']);
 
-  // Leo's cabin question and Nina's, handed off (she has no agent and answers dots herself), and the three-way step.
-  await store.requestUser.run('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' }));
-  await store.requestUser.run('mia', () => store.startNegotiation('chat-studio', { messageId: 'm-studio-nina', agentUid: 'mia/dots' }));
-  await threeWay(store);
-  const settled = (said) => store.state.conversations.some((c) => c.outcomes?.some((o) => said.test(o.text)));
-  for (const said of [/公共账/, /明天三点/]) {
-    for (let i = 0; i < 200 && !settled(said); i += 1) await new Promise((r) => setTimeout(r, 5));
-    assert.ok(settled(said), `a result in Chinese: ${said}`);
-  }
+  // A goal about Leo's question, one about Ava's and a question of Nina's: agents and people answer in Chinese.
+  const mia = (work) => store.requestUser.run('mia', work), agentUid = 'mia/dots';
+  await mia(() => store.giveGoal('chat-stall', { agentUid, messageId: 's8', text: '周二晚上或周三五点后' }));
+  await mia(() => store.giveGoal('chat-ava', { agentUid, messageId: 'a5', text: '' }));
+  await mia(() => store.sendMessage('chat-leo', { text: '箱子要还吗' }));
+  const done = () => ['chat-stall', 'chat-ava'].every((id) => store.state.conversations.find((c) => c.id === id).outcomes?.length) && store.state.messages.at(-1).senderId !== 'mia';
+  for (let i = 0; i < 400 && !done(); i += 1) await new Promise((r) => setTimeout(r, 5));
+  assert.ok(done());
   assert.deepEqual(english(), ['My own words']);
 
   await fetch(`${base}/demo/reset`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{}' });
   assert.deepEqual([english(), store.setting('mia', 'language')], [[], 'zh-CN']);
 });
 
-test('everyone in the demo has a photograph for a face, and each says whose it is', async () => {
-  const people = new URL('../public/assets/people/', import.meta.url), credits = await readFile(new URL('CREDITS.md', people), 'utf8');
-  for (const { id, picture } of new Store().state.users) {
+test('everyone in the demo has a photograph for a face, some send one, and each says whose it is', async () => {
+  const people = new URL('../public/assets/people/', import.meta.url), credits = await readFile(new URL('CREDITS.md', people), 'utf8'), s = new Store({ demoReplies: false }).state;
+  const credited = (name) => assert.match(credits, new RegExp(`^\\| \`${name}\` \\| \\[.+\\]\\(https://.+\\) \\| .+ \\|$`, 'm'));
+  for (const { id, picture } of s.users) {
     assert.equal(picture, `/assets/people/${id}.jpg`);
     assert.ok((await stat(new URL(`${id}.jpg`, people))).size < 40_000, `${id}: small enough for a list`);
-    assert.match(credits, new RegExp(`^\\| \`${id}\\.jpg\` \\| \\[.+\\]\\(https://.+\\) \\| .+ \\|$`, 'm'));
+    credited(`${id}.jpg`);
+  }
+  const sent = s.messages.flatMap((m) => m.attachments ?? []);
+  assert.deepEqual(sent.map((f) => f.url), ['candles', 'sticker', 'snow'].map((name) => `/assets/people/${name}.jpg`));
+  for (const { name, size } of sent) {
+    assert.equal((await stat(new URL(name, people))).size, size);
+    credited(name);
   }
 });
 
