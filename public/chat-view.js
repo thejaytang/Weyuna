@@ -24,8 +24,9 @@ export function mentionChoices(chat, users, viewer, query, offline = []) {
 }
 
 // A web address goes to the first space, or to punctuation as Chinese writes it, which follows without one. An @ in one mentions nobody, nor
-// does one after a host written without its "https://", or in an e-mail address.
-const ADDRESS = 'https?://[^\\s\\u3000-\\u303f\\uff01\\uff08\\uff09\\uff0c\\uff1a\\uff1b\\uff1f\\u201c\\u201d]+', AT = '(?<![a-z0-9._%+@-]|\\.[a-z]{2,}/)@';
+// does one in the path after a host written without its "https://", or in an e-mail address.
+const PART = '[^\\s\\u3000-\\u303f\\uff01\\uff08\\uff09\\uff0c\\uff1a\\uff1b\\uff1f\\u201c\\u201d]';
+const ADDRESS = `https?://${PART}+`, AT = `(?<![a-z0-9._%+@-]|\\.[a-z]{2,}(?::\\d+)?/${PART}{0,200})@`;
 const UID = '[a-z0-9_]+(?:/[a-z0-9_-]+)?', ENDS_IN_ADDRESS = new RegExp(`${ADDRESS}$`, 'i'), TYPED = new RegExp(`${AT}([\\p{L}\\p{M}\\p{N}_/-]*)$`, 'iu');
 
 // The mention the caret is in. What follows the caret belongs to it only as far as a UID goes, and not right after the "@": put in
@@ -43,26 +44,27 @@ export const withNames = (text, mentions = [], nameOf) => text.replace(MENTIONED
 
 // Where a name ends: words of these scripts follow it without a space. After any other name a letter or a digit means a longer one.
 const UNSPACED = '[\\p{sc=Han}\\p{sc=Hira}\\p{sc=Kana}\\p{sc=Hang}\\p{sc=Thai}\\p{sc=Laoo}\\p{sc=Khmr}\\p{sc=Mymr}]';
-const NAME_ENDS = `(?!(?!${UNSPACED})[\\p{L}\\p{M}\\p{N}_@]|[/-](?!${UNSPACED})[\\p{L}\\p{N}]|\\.[a-z0-9])`, ENDS_UNSPACED = new RegExp(`${UNSPACED}$`, 'u');
+const NAME_ENDS = `(?!(?!${UNSPACED})[\\p{L}\\p{M}\\p{N}_@]|[/-](?!${UNSPACED})[\\p{L}\\p{N}]|\\.[a-z0-9])`;
 
 // What was written, by ID, and whom it mentions, picked from the list or typed: `who` holds [uid, name] of everyone here who can be
-// mentioned. A person's first name will do. A name two of them share mentions nobody, and an ID is never someone else's name.
+// mentioned, and [null, name] of those who are here but cannot be. A person's first name will do. A name two of them share mentions nobody,
+// and an ID is never someone else's name.
 export function mentionsIn(text, who) {
   const keys = new Map(), mentions = new Set(), key = (v) => v.toLowerCase().replaceAll('’', "'"); // a phone types ’
   for (const [uid, name] of who) {
-    const names = uid.includes('/') ? [name] : [name, name.split(' ')[0]];
+    const names = uid?.includes('/') ? [name] : [name, name.split(' ')[0]];
     for (const k of new Set(names.map(key))) keys.set(k, keys.has(k) ? null : uid);
   }
-  for (const [uid] of who) keys.set(uid, uid);
-  if (!keys.size) return { text, mentions: [] };
+  for (const [uid] of who) if (uid) keys.set(uid, uid);
+  if (!keys.size || !text.includes('@')) return { text, mentions: [] };
   const any = [...keys.keys()].sort((a, b) => b.length - a.length)
-    .map((v) => v.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&').replaceAll("'", "['’]") + (ENDS_UNSPACED.test(v) ? '' : NAME_ENDS)).join('|');
-  const words = text.replace(new RegExp(`${ADDRESS}|${AT}(${any})`, 'giu'), (all, name, at) => {
+    .map((v) => v.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&').replaceAll("'", "['’]")).join('|');
+  const words = text.replace(new RegExp(`${ADDRESS}|${AT}(${any})(?:(?<=${UNSPACED})|${NAME_ENDS})`, 'giu'), (all, name, at) => {
     const uid = name && keys.get(key(name));
     if (!uid || (mentions.size === 32 && !mentions.has(uid))) return all; // as many as the server takes
     mentions.add(uid);
-    // What follows must not read as more of the ID.
-    return `@${uid}${(uid.includes('/') ? /^[\w-]/ : /^\w|^\/[\w-]/).test(text.slice(at + all.length)) ? ' ' : ''}`;
+    // What follows must not read as more of the ID, nor a mention after it as part of an e-mail address.
+    return `@${uid}${(uid.includes('/') ? /^[\w@-]/ : /^[\w@]|^\/[\w-]/).test(text.slice(at + all.length)) ? ' ' : ''}`;
   });
   return { text: words, mentions: [...mentions] };
 }
@@ -87,8 +89,9 @@ export function escapeHtml(value) {
 // What an agent wrote may repeat an address someone else gave it, so there an address is a link only when the host it shows
 // is the host it opens: not with a name and password before the host, nor a host written in look-alike letters or as a number.
 export function richText(text, mentions = [], byAgent = false, nameOf = (uid) => uid) {
-  // An agent may write a name where it was to write the ID.
-  const value = mentions.length ? mentionsIn(text, mentions.map((uid) => [uid, nameOf(uid)])).text : String(text || '');
+  // An agent may write a name where it was to write the ID. What a person wrote has the IDs already, and any other @ in it is as they left it.
+  const byName = byAgent ? mentions.filter((uid) => !text.includes(`@${uid}`)) : [];
+  const value = byName.length ? mentionsIn(text, byName.map((uid) => [uid, nameOf(uid)])).text : String(text || '');
   let output = '';
   let cursor = 0;
   for (const match of value.matchAll(MENTIONED)) {

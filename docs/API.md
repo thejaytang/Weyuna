@@ -284,7 +284,7 @@ Leaves the call. An active call with at most one person left ends as `ended`; a 
 
 ### `POST /api/calls/:id/signal`
 
-Body `{ "to": "uid", "data": { ... } }`, up to 64 KB. Both people must have joined (`409` otherwise); `data` must be an object (`400`). Returns `202` and sends `call.signal` `{ callId, from, data }` only to `to`. The joiner sends offers to everyone already in the call. A client whose stream was gone for a moment may have missed one; it sends `{ again: true }` to everyone it has no connection with, and each of them offers anew. The client also sends `{ camera: true|false }` with each description and whenever a camera is turned on or off, so the others show an avatar instead of black frames.
+Body `{ "to": "uid", "data": { ... } }`, up to 64 KB. Both people must have joined (`409` otherwise); `data` must be an object (`400`). Returns `202` and sends `call.signal` `{ callId, from, data }` only to `to`. The joiner sends offers to everyone already in the call. A client whose stream was gone for a moment may have missed one; it sends `{ again: true, page }` to everyone it has no connection with, and each of them offers anew. An offer carries the `page` it comes from and an `offer` name, which its answer repeats: of two offers that cross, the one of the person whose ID sorts first stands, unless the other comes from a page the first never went to, and an answer to an offer given up since is dropped. The client also sends `{ camera: true|false }` with each description and whenever a camera is turned on or off, so the others show an avatar instead of black frames.
 
 A call also has `participants`: everyone who joined at some point, in join order.
 

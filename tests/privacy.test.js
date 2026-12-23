@@ -421,6 +421,10 @@ test('a turn stays in its talk: people and agents taking part cannot quote it to
   }
   assert.equal((await muse('/conversations/chat-trip/messages', 'POST', { text: 'As I said', clientMessageId: 'q1', replyToId: 'm-trip-n2' })).status, 400);
   assert.ok(!(await f.state(f.sora)).messages.some((m) => ['Agreed', 'As I said'].includes(m.text) || m.forwardedFrom));
+  // One is found by the name it is read by, and only by those in the talk.
+  f.store.state.messages.find((m) => m.id === 'm-trip-n1').text = '@leo/muse, can Leo move her seat?';
+  const found = async (client, q) => (await (await client(`/search?q=${encodeURIComponent(q)}`)).json()).messages.map((m) => m.id);
+  assert.deepEqual([await found(f.mia, "leo's muse, can"), await found(f.leo, '@muse, can'), await found(f.ava, 'muse, can')], [['m-trip-n1'], ['m-trip-n1'], []]);
   // Shared messages are quoted and forwarded as before.
   assert.equal((await f.mia('/conversations/chat-trip/messages', 'POST', { text: 'Agreed', replyToId: 'm-trip-ask' })).status, 201);
   assert.equal((await f.mia('/messages/m-trip-ask/forward', 'POST', { conversationId: 'chat-mia' })).status, 201);

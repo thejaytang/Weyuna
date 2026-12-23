@@ -176,9 +176,13 @@ function agentLabel(uid) {
 const profileLink = (uid, name = agentLabel(uid)) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(name)}</button>`;
 // A mention as it is read, and a message's words with its mentions read so.
 const mentionName = (uid) => (uid.includes('/') ? agentLabel(uid) : personName(uid));
-const wordsOf = (message) => withNames(message.text, message.mentions, mentionName);
-// Everyone I can mention here, for what I write. An edit keeps the mentions the message had, also of someone who has left, and adds none.
-const mentionable = (c, edited) => (edited ? edited.mentions || [] : c.type === 'channel' ? [] : [...c.memberIds.filter((uid) => uid !== app.data.currentUserId), ...(c.openAgents || [])]).map((uid) => [uid, mentionName(uid)]);
+const wordsOf = (message) => withNames(message.text, message.negotiationId ? inTalk(message) : message.mentions, mentionName);
+// A turn in a talk names anyone of that talk, without mentioning them to the chat.
+const inTalk = ({ conversationId, negotiationId }) => (conversationById(conversationId)?.negotiations.find((n) => n.id === negotiationId)?.parties ?? []).flatMap((uid) => [uid, ownerOf(uid)]);
+// Everyone I can mention here, for what I write. An edit keeps the mentions the message had, also of someone who has left, and adds none:
+// the others here still count for whether a name is one person's.
+const mentionable = (c, edited) => [...new Set([...(edited?.mentions || []), ...(c.type === 'channel' ? [] : [...c.memberIds.filter((uid) => uid !== app.data.currentUserId), ...(c.openAgents || [])])])]
+  .map((uid) => [!edited || edited.mentions?.includes(uid) ? uid : null, mentionName(uid)]);
 // How I write one: by name, or by ID where another goes by the same name, or by one that begins with it and could go on in what I write.
 const typedMention = (uid, who) => (mentionsIn(`@${mentionName(uid)}`, who).mentions[0] === uid && !who.some(([, name]) => name.toLowerCase().startsWith(`${mentionName(uid).toLowerCase()} `)) ? mentionName(uid) : uid);
 
@@ -1528,7 +1532,7 @@ function renderNegotiation(c, n) {
         : n.status === 'open' || (n.status === 'pending' && starter) ? `<button class="text-button" data-negotiation-action="stop" data-negotiation-id="${escapeHtml(n.id)}">${leaves ? t('Leave') : t('Stop and take over')}</button>` : ''}
       ${exchange.length ? `<button class="text-button" data-negotiation-toggle="${escapeHtml(n.id)}" aria-expanded="${open}">${escapeHtml(t(open ? 'Hide exchange' : 'Show exchange ({count})', { count: exchange.length }))}</button>` : ''}
     </div>
-    ${open ? `<ol class="negotiation-exchange">${exchange.map((m) => `<li id="message-${escapeHtml(m.id)}"${found(m) ? ' class="is-search-match"' : ''}><strong>${escapeHtml(agentLabel(m.senderId))}</strong> ${escapeHtml(m.deleted ? t('This message was deleted') : withNames(m.text, [...n.parties, ...owners], mentionName))}
+    ${open ? `<ol class="negotiation-exchange">${exchange.map((m) => `<li id="message-${escapeHtml(m.id)}"${found(m) ? ' class="is-search-match"' : ''}><strong>${escapeHtml(agentLabel(m.senderId))}</strong> ${escapeHtml(m.deleted ? t('This message was deleted') : wordsOf(m))}
       <time>${escapeHtml(formatTime(m.createdAt))}</time></li>`).join('')}</ol>` : ''}
   </section>`;
 }
@@ -2042,7 +2046,8 @@ function connectEvents() {
   // stream means live updates are back.
   app.eventSource.addEventListener('ready', (event) => {
     app.clockSkew = Date.parse(JSON.parse(event.data).connectedAt) - Date.now();
-    if (app.reconnecting && app.call) app.call.again = true; // an offer or an answer sent meanwhile reached nobody
+    // An offer or an answer sent meanwhile reached nobody; and what comes next knows of my joining, if that was answered.
+    if (app.reconnecting && app.call) Object.assign(app.call, { again: true, seen: app.call.seen || app.call.letIn });
     app.cameBack = app.reconnecting; // what the server sends next holds all that this device missed
     app.reconnecting = false;
     showConnection();
@@ -2818,7 +2823,7 @@ function startEdit(message) {
   if (message.senderId !== app.data.currentUserId || message.deleted) return;
   app.editingMessageId = message.id;
   app.replyToId = null;
-  elements.messageInput.value = withNames(message.text, message.mentions, (uid) => typedMention(uid, mentionable(null, message)));
+  elements.messageInput.value = withNames(message.text, message.mentions, (uid) => typedMention(uid, mentionable(conversationById(message.conversationId), message)));
   hideMentionPicker();
   resizeComposer();
   renderComposerBanner();
@@ -3522,10 +3527,12 @@ function peerFor(uid) {
   return pc;
 }
 
-async function offerTo(uid) {
-  const pc = peerFor(uid);
+// `page` is the page of theirs that is to hear it: an offer to one that is gone is answered by nobody.
+async function offerTo(uid, page = null) {
+  const pc = peerFor(uid), offer = Math.random().toString(36).slice(2);
+  pc.offered = { page, offer };
   await pc.setLocalDescription(await pc.createOffer());
-  sendSignal(uid, { description: pc.localDescription.toJSON(), camera: app.call.camera });
+  if (app.call?.peers.get(uid) === pc) sendSignal(uid, { description: pc.localDescription.toJSON(), camera: app.call.camera, page: PAGE, offer });
 }
 
 // A camera turned off sends black frames and no event, so each side tells the others with the signalling it already uses,
@@ -3541,21 +3548,24 @@ function showCamera(uid) {
 async function onCallSignal({ callId, from, data }) {
   if (!app.call || app.call.id !== callId) return;
   const anew = () => { app.call.peers.get(from)?.close(); app.call.peers.delete(from); };
-  if (data.again) { anew(); return void offerTo(from); }
-  // An offer where there was one already: they joined again, or both asked at once, and then one of the two stands on both sides.
-  const had = data.description?.type === 'offer' && app.call.peers.get(from);
-  if (had?.localDescription) {
-    if (had.signalingState === 'have-local-offer' && app.data.currentUserId < from) return;
-    anew();
+  if (data.again) { anew(); return offerTo(from, data.page).catch((error) => console.error('Call signalling failed', error)); }
+  // An offer where there was one already: they joined again, or on another page, or both asked at once. Then, if theirs comes from the
+  // page mine went to, one of the two stands on both sides.
+  const had = app.call.peers.get(from), kind = data.description?.type;
+  if (kind === 'offer' && had) {
+    if (had.offered && had.offered.page === (data.page ?? null) && app.data.currentUserId < from) return;
+    if (had.offered || had.localDescription) anew();
   }
+  if (kind === 'answer' && data.offer && data.offer !== had?.offered?.offer) return; // to an offer given up since
   const pc = peerFor(from);
   try {
     if (data.description) {
+      pc.offered = null;
       await pc.setRemoteDescription(data.description);
       for (const candidate of pc.pendingCandidates.splice(0)) await pc.addIceCandidate(candidate).catch(() => {}); // one of an offer given up
       if (data.description.type === 'offer') {
         await pc.setLocalDescription(await pc.createAnswer());
-        sendSignal(from, { description: pc.localDescription.toJSON(), camera: app.call.camera });
+        sendSignal(from, { description: pc.localDescription.toJSON(), camera: app.call.camera, offer: data.offer });
       }
     } else if (data.candidate) {
       if (pc.remoteDescription) await pc.addIceCandidate(data.candidate);
@@ -3572,7 +3582,7 @@ async function onCallSignal({ callId, from, data }) {
 
 // Whoever joins offers to everyone already in the call, so two people never offer to each other at once.
 function connectTo(call) {
-  for (const uid of call.joined) if (uid !== app.data.currentUserId) offerTo(uid);
+  for (const uid of call.joined) if (uid !== app.data.currentUserId) offerTo(uid, call.pages?.[uid]).catch((error) => console.error('Call signalling failed', error));
 }
 
 // How long a group call rings those who have not answered once someone has; the server ends a call nobody answers after the same time.
@@ -3598,7 +3608,7 @@ async function startCall(type = 'voice') {
   const result = await safely(() => api(`/api/calls?page=${PAGE}`, { method: 'POST', body: { conversationId: conversation.id, type } }), 'Could not start the call');
   if (!result) return notInCall();
   if (!app.call) return endCall(result.call.id); // hung up before the server knew of it
-  app.call.id = result.call.id;
+  Object.assign(app.call, { id: result.call.id, letIn: true });
   app.call.seen = isHere(currentCall());
   showCallScreen(result.call, t(result.call.status === 'ringing' ? 'Ringing...' : 'Connecting...'));
   connectTo(result.call);
@@ -3611,6 +3621,7 @@ async function acceptCall(callId) {
   const result = await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/join?page=${PAGE}`, { method: 'POST' }), 'Could not join the call');
   if (!result) return notInCall();
   if (!app.call) return endCall(callId);
+  app.call.letIn = true;
   showCallScreen(result.call, t('Connecting...'));
   connectTo(result.call);
 }
@@ -3705,7 +3716,7 @@ function syncCall() {
   for (const uid of call.joined) if (uid !== app.data.currentUserId && app.call.peers.get(uid)?.connectionState !== 'connected') {
     app.call.peers.get(uid)?.close();
     app.call.peers.delete(uid);
-    sendSignal(uid, { again: true });
+    sendSignal(uid, { again: true, page: PAGE });
   }
 }
 

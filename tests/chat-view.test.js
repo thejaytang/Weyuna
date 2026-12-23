@@ -66,8 +66,14 @@ test('a mention is written by name, or typed by ID, kept by ID and read by name'
     ['medium.com/@leo https://medium.com/@leo @leo@mastodon.social', 'medium.com/@leo https://medium.com/@leo @leo@mastodon.social', []],
     ['看 https://x.org/a，@李雷 好', '看 https://x.org/a，@guest5300 好', ['guest5300']], ['@李雷3点开会，@李雷OK吗', '@guest5300 3点开会，@guest5300 OK吗', ['guest5300']],
     ['@Leo Martin/@Sinéad O’Connor', '@leo/@sin', ['leo', 'sin']], ['@Leo’s muse- go', '@leo/muse - go', ['leo/muse']], ['@Leo- go, @Leo/-, @Leo-Ann', '@leo- go, @leo /-, @Leo-Ann', ['leo']],
-    ['@Аннабель, @Анна', '@Аннабель, @ann', ['ann']],
+    ['@Аннабель, @Анна', '@Аннабель, @ann', ['ann']], ['youtube.com/c/@leo, www.npmjs.com/package/@mia/dots', 'youtube.com/c/@leo, www.npmjs.com/package/@mia/dots', []],
+    ['@李雷@李雷雷 三点', '@guest5300 @guest77 三点', ['guest5300', 'guest77']],
   ]) assert.deepEqual(mentionsIn(typed, more), { text, mentions }, typed);
+  // An edit adds no mention, and a name still belongs to nobody while two here share it.
+  assert.deepEqual(mentionsIn('@Sam, ask @Sam Fox', [['x1', 'Sam Fox'], [null, 'Sam Lee']]), { text: '@Sam, ask @x1', mentions: ['x1'] });
+  const began = performance.now();
+  mentionsIn('hello @all', Array.from({ length: 300 }, (_, i) => [`q${i}`, `Person${i} Name${i}`]));
+  assert.ok(performance.now() - began < 300, 'a large group is as quick to write to: 5 ms, not a second');
   const crowd = Array.from({ length: 40 }, (_, i) => [`p${i}`, `P${i} Q`]);
   assert.equal(mentionsIn(crowd.map(([uid]) => `@${uid}`).join(' '), crowd).mentions.length, 32);
   assert.equal(mentionAt('https://medium.com/@al', 22), null);
@@ -107,5 +113,6 @@ test('a mention stands out by name, whether its text holds the ID or, from an ag
   const nameOf = (uid) => ({ guest5300: '李雷', leo: 'Leo Martin' })[uid];
   for (const text of ['@guest5300 好', '@李雷 好']) assert.equal(richText(text, ['guest5300'], true, nameOf), '<bdi class="mention">@李雷</bdi> 好');
   assert.equal(richText('@李雷 好', [], true, nameOf), '@李雷 好');
+  assert.equal(richText('@Leo, ask @leo', ['leo'], false, nameOf), '@Leo, ask <bdi class="mention">@Leo Martin</bdi>'); // a person meant another Leo, or nobody
   assert.match(richText('https://x.org/@leo', ['leo'], false, nameOf), />https:\/\/x\.org\/@leo</);
 });

@@ -655,7 +655,8 @@ export class Store {
 
   // A message as the viewer reads it, with its mentions by name (mentionName in public/app.js).
   wordsOf(m) {
-    return withNames(m.text, m.mentions, (uid) => {
+    const talk = m.negotiationId && negotiationOf(this.state.conversations.find((c) => c.id === m.conversationId), m.negotiationId);
+    return withNames(m.text, talk ? talk.parties.flatMap((uid) => [uid, ownerOf(this.state, uid)]) : m.mentions, (uid) => {
       const [owner, agent] = uid.split('/'), name = actor(this.state, owner).displayName;
       return !agent ? name : owner === this.viewer ? agent : `${name.split(' ')[0]}${this.setting(this.viewer, 'language') === 'zh-CN' ? ' 的 ' : "'s "}${agent}`;
     });
@@ -1112,11 +1113,12 @@ export class Store {
       throw new HttpError(409, 'Deleted messages cannot be forwarded');
     }
 
+    const words = this.wordsOf(original); // names can be longer than the IDs they stand for: too long to be edited, it goes on as it is kept
     return this.commitWritten('message.forwarded', conversation, () => {
       this.chatPrefs(conversation).unread = 0;
       this.chatPrefs(conversation).archived = false;
       for (const uid of conversation.memberIds) if (uid !== this.viewer) this.bump(conversation, uid);
-      return this.post({ conversationId, senderId: this.viewer, text: this.wordsOf(original), attachments,
+      return this.post({ conversationId, senderId: this.viewer, text: words.length > 4000 ? original.text : words, attachments,
         forwardedFrom: { messageId: original.id, conversationId: original.conversationId, senderId: original.senderId } });
     });
   }
