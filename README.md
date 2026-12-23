@@ -39,11 +39,14 @@ Open `http://127.0.0.1:3000` and choose **Continue as Ava Chen** or **Continue a
 
 **On a real phone.** `npm run demo:phone` does the same and also prints an address for a phone on the same Wi-Fi, which opens the app there as Mia, beside the computer. Whoever has the address is Mia until you stop the server, so use it on a network you trust. This is plain HTTP: chats and agents work; calls, voice, notifications and installing need HTTPS ([DEPLOY.md](./docs/DEPLOY.md)).
 
-Without demo mode, `npm start` writes `ava-3000.key` and `mia-3000.key` to the directory it prints; choose one on the sign-in screen. The files stay the same when the server restarts; delete one to get a new key at the next start. `WEYUNA_DEMO_AUTO_LOGIN=ava` also turns on demo mode, and `/api/demo-login` then signs in as that person.
+**A server of your own, with the made-up friends.** `npm run friends` starts one to keep. It asks who you are, goes on where it was after a restart, and can stand behind Tailscale, for your phone ([DEPLOY.md](./docs/DEPLOY.md)). Choose the file it names, `mia-3000.key`, on the sign-in screen: you are Mia, and **Me** changes that name. At the first sign-in the friends begin, in Chinese if your browser is. They follow a script, and the app says so: they answer you, let your agent in and answer it, say no to a day that does not suit them, and once a day, at no fixed hour, one of them starts something for several of you. When somebody real joins by your link, the friends carry it in their names from then on. All this is kept in `data/friends`, apart from the demo.
+
+`npm start` has the people of the demo behind a sign-in: it writes `ava-3000.key` and `mia-3000.key` to the directory it prints. Such a file stays the same when the server restarts; delete it to get a new key at the next start. `WEYUNA_DEMO_AUTO_LOGIN=ava` also turns on demo mode, and `/api/demo-login` then signs in as that person.
 
 ```bash
 npm run dev                                   # restart on file changes
 npm run demo:phone                            # the demo, and a phone on the same Wi-Fi
+npm run friends                               # a server of your own, with the made-up friends
 PORT=3091 WEYUNA_DATA_DIR=data/preview npm start
 sudo deploy/install.sh https://<vm-name>.<tailnet>.ts.net   # a Linux VM, see docs/DEPLOY.md
 ```

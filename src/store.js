@@ -119,7 +119,7 @@ export class Store {
     this.ringMs = 30_000; // how long a call nobody answers rings
     this.homes = new Map(); // the agents that wait for news now (arrive in src/agents.js)
     this.listeners = new Set();
-    simulate(this);
+    this.daily = simulate(this); // whether one of the made-up friends on a server of one's own starts something now
     // How many events have reached everyone, and each person alone, since this server started (see emit).
     this.reached = { all: 0, own: new Map() };
     this.writeQueue = Promise.resolve();
@@ -129,6 +129,7 @@ export class Store {
     setTimeout(() => { for (const a of this.state.agents) if (a.script === 'duty' && !isHome(this, a.uid)) noOneBack(this, a); }, MINUTE).unref();
     setInterval(() => this.prunePending(), 60_000).unref();
     setInterval(() => this.saveUnsaved().catch((e) => console.error('Save:', e)), 30_000).unref();
+    setInterval(() => this.daily().catch((e) => console.error('Demo:', e)), MINUTE).unref();
     setInterval(() => this.remindDue().then(() => this.expireNegotiations()).catch((e) => console.error('Reminders:', e)), 30_000).unref();
   }
 
@@ -436,9 +437,10 @@ export class Store {
   // Read receipts are mutual: people who turn them off neither share nor see others' read positions.
   sharesReads(uid) { return this.setting(uid, 'readReceipts') !== false; }
 
-  // A person's row as everyone gets it: never the digest of their key, and presence as it is now.
+  // A person's row as everyone gets it: never the digest of their key, and presence as it is now. Who is made up is said where the
+  // friends live beside real people; in the demo everybody is.
   humanUser({ keyHash, demo, ...u }) {
-    return { ...u, status: this.statusOf(u.id), online: this.isOnline(u.id) };
+    return { ...u, ...(demo && this.state.friends && { madeUp: true }), status: this.statusOf(u.id), online: this.isOnline(u.id) };
   }
 
   // Whether the demo's script plays someone (src/demo.js): nobody has an account as them, or they are made up though whoever runs the

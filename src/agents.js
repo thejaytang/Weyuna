@@ -111,7 +111,8 @@ export function upgrade(state) {
 export function actor(state, uid) {
   const a = state.agents.find((v) => v.uid === uid);
   if (a) return { uid, type: 'agent', ownerUid: a.ownerUid, displayName: a.name };
-  return { uid, type: 'human', displayName: state.users.find((u) => u.id === uid)?.name || uid };
+  const u = state.users.find((v) => v.id === uid);
+  return { uid, type: 'human', displayName: u?.name || uid, ...(u?.demo && state.friends && { madeUp: true }) };
 }
 
 // What an agent is told about itself, with what its owner lets it tell others about them, in the owner's words.

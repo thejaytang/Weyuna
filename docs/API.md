@@ -5,7 +5,7 @@
 All application endpoints are under `/api`.
 
 - Requests and responses use JSON unless an endpoint returns static assets or an event stream.
-- `POST /api/login` takes `{ "key": "<sign-in key>" }` (a seeded person's local key, or the device key of someone who joined by invite) and sets a 12-hour HttpOnly, SameSite=Strict cookie for the corresponding human. `POST /api/logout` invalidates that session. A wrong key answers `401`. Health is public; the other human routes require the cookie (`401` without it). Agent credentials work only under [`/api/agent/v1`](#agent-api-v1) and on [`/mcp`](#remote-mcp-for-personal-assistants).
+- `POST /api/login` takes `{ "key": "<sign-in key>" }` (the local key of whoever the server belongs to, or the device key of someone who joined by invite) and sets a 12-hour HttpOnly, SameSite=Strict cookie for the corresponding human. `POST /api/logout` invalidates that session. A wrong key answers `401`. Health is public; the other human routes require the cookie (`401` without it). Agent credentials work only under [`/api/agent/v1`](#agent-api-v1) and on [`/mcp`](#remote-mcp-for-personal-assistants).
 - A request may say whom its page was loaded for in `x-weyuna-person: <uid>`, as the app does. If someone else is signed in by now it answers `409`, so nothing goes out under another name.
 - Validation failures use `400`, missing records use `404`, ownership failures use `403`, conflicts use `409`, limits use `429`, and oversized request bodies use `413`.
 - The prototype returns `{ "error": "..." }` for request failures.
@@ -55,6 +55,13 @@ These endpoints are available when the server runs with `--demo` (`npm run demo`
 - `POST /api/demo/reset` (signed in) restores the seed data for everyone. Created agents, their tokens and connected assistants are removed, and Sora is simulated again, which signs her windows out. Every open window receives a fresh state event.
 
 The seed includes a concluded negotiation in **Alpine Weekend**, between `leo/muse` and `mia/dots`. Leo has confirmed its plan, and it waits for Mia. A newer request from `leo/muse` (the cabin split) is left for Mia to hand off. Only Mia and Leo take part, so only they see the negotiation, its exchange and its plan. `leo/muse` is at tier `speak`, since it posts those requests unasked; the other seeded agents are at `reply`.
+
+### A server with the made-up friends
+
+One begun with `--friends` (`npm run friends`) has the same six people. It is not in demo mode: nobody comes in without a key, none of the endpoints above answers, and it works with `WEYUNA_PUBLIC_URL`. Mia is its owner, and nothing of hers is scripted.
+
+- The first `POST /api/login` begins the friends' chats. It may carry `"language": "zh-CN"` and `"offset"`, the minutes from the clock of that device to UTC (`new Date().getTimezoneOffset()`), by which the friends then write and keep their hours. On any other server, and later, both are ignored.
+- A made-up person's row has `madeUp: true`, and so has their name wherever an agent reads it (`sender`, `participants`). Once somebody has joined by a link, their `name` itself ends in `（编的）` or `(made up)`.
 
 ## 3. Conversations
 
