@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-23, round 424. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
+Updated 2026-12-23, round 425. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
 
 ## 1. Where it stands
 
@@ -11,7 +11,7 @@ Updated 2026-12-23, round 424. What was done before is in [PROJECT-SUPPORT/HISTO
 | Between people: direct chats, groups, search, files, voice notes, calls; English and Chinese; computer and phone layouts | Built |
 | Agents: each belongs to a person, reads only the chats that let it, answers while its owner is away, and settles things with other agents or with people. Nothing counts until the people confirm | Built |
 | A real agent joins over MCP with its owner's consent | Built, tried with one model family |
-| Simulated use: 486 automated tests and about 215 browser walk-throughs | Tests pass; most walk-throughs are older than the new look, see section 5 |
+| Simulated use: 493 automated tests and about 215 browser walk-throughs | Tests pass; most walk-throughs are older than the new look, see section 5 |
 | A real phone, notifications, a screen reader, a server of its own | Not tried |
 | Real people | Not tried |
 
@@ -38,7 +38,7 @@ Testing asks readers who have never seen it. On a scale from 0, "just like frien
 
 Behind these, as planned: one card for each goal (development), the words and the rules on trust (product), and people who have never seen it (testing). A program that starts Claude Code or Codex on the person's computer when something waits was built and is parked (`f553bdb`), since only the three connect at first. Voice mode is gone, on the owner's word (406); voice messages and calls stay. Then the owner's first half hour, and their week with an agent of their own ([section 7 of the plan](./docs/PRODUCT_PLAN.md#7-the-first-trial)).
 
-Known to stand in the way of that week: on a server started with `npm start` the made-up friends let no agent in and write English (being mended). And one that no code settles: in three evenings played by language models, friends who have an agent wished 97 times that somebody would do something for them and never woke theirs; only the friend who always organises would have. Five ways to remind them at the message box moved nothing. Put into a moment of their own they did hand over: asked three times already (19 of 20), about to drive (16), going to sleep (12), nothing else to do (0). So the app teaches that moment in two places and offers nothing more; four slow days, with the friends apart, are being played now.
+For that week there is now a server to keep with the made-up friends on it, `npm run friends` (425). One thing stands in the way that no code settles: in three evenings played by language models, friends who have an agent wished 97 times that somebody would do something for them and never woke theirs; only the friend who always organises would have. Five ways to remind them at the message box moved nothing. Put into a moment of their own they did hand over: asked three times already (19 of 20), about to drive (16), going to sleep (12), nothing else to do (0). So the app teaches that moment in two places and offers nothing more; four slow days, with the friends apart, are being played now.
 
 ## 3. Decisions for the owner
 
@@ -68,4 +68,4 @@ The plan settles the other open points: calling off what was agreed, a reminder 
 
 ## 5. Last full check
 
-213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. Of these, 169 ran again on round 390 (2799 checks): one fault, mended in round 392, and one that passes only when run alone. None since the new look began (404): each part is looked at and tried by itself, and the full check follows when the picture is built. `npm test`: 486 of 486 on round 424, and 56 checks on the one-page version, on a phone.
+213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. Of these, 169 ran again on round 390 (2799 checks): one fault, mended in round 392, and one that passes only when run alone. None since the new look began (404): each part is looked at and tried by itself, and the full check follows when the picture is built. `npm test`: 493 of 493 on round 425, and 56 checks on the one-page version, on a phone.
