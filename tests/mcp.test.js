@@ -273,6 +273,8 @@ test('the consent and the list of connected apps say where the access goes, whet
   const f = await fixture(t), page = await f.http(`/oauth/authorize?${query}`), html = await page.text(), script = await readFile(new URL('../public/authorize.js', import.meta.url), 'utf8');
   assert.equal(page.headers.get('content-security-policy'), "default-src 'self'; frame-ancestors 'none'");
   assert.ok(!/<script(?![^>]* src="\/)|\son\w+=|\sstyle=|(src|href)="(?!\/)/.test(html + script));
+  // Its yes says whom it was shown to, so it is not taken for that of somebody who came in on this browser meanwhile.
+  assert.match(script, /fetch\('\/api\/oauth\/decision', .*'x-weyuna-person': owner.*\n.*headers\.has\('x-weyuna-person'\)/);
 });
 
 test('the consent can create a new agent for the assistant; it starts at L1 with access to no chat', async (t) => {
