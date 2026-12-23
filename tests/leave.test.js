@@ -51,6 +51,15 @@ test('what waited for them goes on among the others, or ends with too few; what 
   assert.equal(sees('sora').conversations.find((v) => v.id === CHAT).news, three);
 });
 
+test('an agent that was to ask them asks nobody any more, or only the others', async () => {
+  const { store, s, as } = await world(), hers = await as('mia', () => store.sendMessage(CHAT, { text: 'When do we go?' })), all = await as('leo', () => store.sendMessage(CHAT, { text: '@all who drives?' }));
+  const goals = [];
+  for (const { id } of [hers, all]) goals.push(await as('leo', () => store.giveGoal(CHAT, { messageId: id, goal: 'Find out', agentUid: 'leo/muse' })));
+  assert.deepEqual(goals.map((m) => [m.assist.with, m.assist.asked]), [['mia', undefined], [undefined, ['ava', 'sora', 'mia']]]);
+  await as('mia', () => store.leaveConversation(CHAT));
+  assert.deepEqual(goals.map(({ id }) => { const { ended, asked } = s.messages.find((m) => m.id === id).assist; return [ended, asked]; }), [['stopped', undefined], [undefined, ['ava', 'sora']]]);
+});
+
 test('a talk goes on without them, and their agent reads none of it, over or not, then or after they are back', async () => {
   const { store, s, c, as, agent } = await world(), dots = agent('mia/dots'), muse = agent('leo/muse');
   await manageAgent(store, 'sora', { action: 'create', name: 'kit' });

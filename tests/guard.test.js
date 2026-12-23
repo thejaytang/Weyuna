@@ -62,6 +62,32 @@ test('what an agent may not give away is called what it is: a phone number with 
   assert.equal(sensitive('2026-12-24 19:00 老地方见'), null);
 });
 
+// Where somebody lives waits for their owner, in the forms people write it in; where friends meet does not.
+const HOMES = `我家在望京西园三区 312 楼，按门铃就行|小雅住在幸福路 12 号 3 单元 501，你直接过来|地址是朝阳区建国路88号院2号楼1203|住址：上海市静安区南京西路 1266 号|愚园路 1015 弄 3 号 502 室
+她住愚园路1015弄|寄到幸福小区 5 栋 302|阳光小区3号楼，到了打电话|翠湖花园 7 幢 1 单元 202 室|我在劲松东里 312 楼 2 单元|和平里五区 18 号楼|梧桐苑 2 座 1804|东棉花胡同 39 号|帽儿胡同12号院|乌衣巷 12 号
+深南大道 2001 号|王府井大街 5 号，门口有灯|3 单元 501，按门铃|门牌是 2 号楼 1203|5 栋 2 单元 601|幸福路十二号|他家是B座1203|碧桂园 12 号，按门铃|四季青家园 6 号楼 4 单元|幸福路 12 号门口等你
+Mia lives at 24 Garden Street, flat 5, come by at six|Her address is 221B Baker Street|221b baker street|It's 12 Abbey Road|Send it to 350 5th Avenue|7 Old Mill Lane, ring twice|45 St. Mary's Road|18 Park Ave|9 Elm St.
+3 Kings Court|88 Sunset Dr|Flat 5, third bell|Apt 4B, second floor|apartment 12|Drop it at 10 King's Cross Road|62 West 14th St|5 Martin Luther King Blvd|he moved to 101 Rosemary Drive|flat no. 7`.split(/[|\n]/);
+const PLACES = `十二号摊位见|三楼那家咖啡店|坐 2 号线到南京西路|5 路车到头|12 月 24 号晚上|老地方，三点|大悦城 8 楼火锅|公园 2 号门见|动物园 3 号门，10 点|我知道 12 号他要来|这里 2 号，开始放假|家里 5 号来人
+南京西路站 5 号口|南京西路 2 号口见|北京路 2 号店|逛街 12 号去？|3 号楼下见|3 号楼 302 教室|5 栋楼下集合|幼儿园 12 号，放假|5 路 12 号改线|路上堵，晚 10 分钟|5 楼 12 桌|3 排 12 座，1930 开演|第三单元 120 页
+三里屯 3 号见|小区 12 号停水|群里 12 号，前报名|城里 5 号，有灯会|一共 320 块，每人 80|中关村 5 号见|这条路一号通车|蓝瓶咖啡 2 楼，靠窗|科技园 3 号楼下的面馆
+Saturday 9 at Baker Street station|See you at 9 Baker Street station|table 12|It's a 3 hour drive|a 45-minute drive from Oslo|12 people on Garden Street|5 min from Abbey Road|9 pm Baker Street|Thursday at 7, Garden Street
+2 stops from Oxford Street|the 24 to Garden Street|5th Avenue at noon|We have court 5 at seven|2 tennis court slots left|the café on Garden Street|8 Google Drive links|a 4 lane road|3 day road trip|500 GB drive
+flat 20% off|10 minutes flat|the flat 5 minutes away|24 December Garden Street|Blue Bottle at 10|9 St Mary's bells|the 3 of us, Friday 19:00|7 Eleven on Garden Street`.split(/[|\n]/);
+test('a home address waits for its owner in the forms people write, and nothing friends say about where to meet does', () => {
+  assert.deepEqual(HOMES.filter((text) => sensitive(text) !== 'a street address'), []);
+  assert.deepEqual(PLACES.filter((text) => sensitive(text)), []);
+});
+
+test('the look for personal details takes no longer for an odd text than for a plain one', () => {
+  const bits = ['1', '12 ', '路', '路 1', '号', '12 号 ', '小区 ', '园 3 ', '栋', '3 单元 ', '十', ' ', 'a', 'a ', '1 a ', '9 Elm ', 'Street ', '1 Street ', 'flat ', 'flat 1', '@', 'a@', 'a.', '-', '(', '+', '1-', '1 (', 'AB12', "'", '.', '\n', '，'];
+  for (const one of bits) for (const other of bits) {
+    const text = `${(one + other).repeat(4000 / (one + other).length)}!`; // about 1 ms; the best of three, since the computer may be busy
+    const ms = Math.min(...[1, 2, 3].map(() => { const start = performance.now(); sensitive(text); return performance.now() - start; }));
+    assert.ok(ms < 8, `${JSON.stringify(one + other)} takes ${Math.round(ms)} ms`);
+  }
+});
+
 test('a turn with personal details waits for its owner inside the talk: the other side sees none of it, the talk waits for that owner, and the agent adds nothing until they decide', async (t) => {
   const f = await fixture(t), { muse, dots } = f, n = await f.talk();
   assert.equal((await dots.turn(n.id, 'Mia can share a taxi from the station.')).status, 201);

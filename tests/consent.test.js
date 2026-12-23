@@ -315,7 +315,7 @@ test('a talk an agent asks for never runs without its owner: it waits for them, 
   assert.deepEqual([talk(again.id).status, talk(again.id).declinedBy, store.chatPrefs(c, 'leo').unread], ['declined', 'leo', before]);
 });
 
-test('whoever asked for a talk hears of a decline as unread, whether the others go on or it ends; nobody else does', async (t) => {
+test('whoever asked for a talk hears of a decline as unread once it ends, not while the others go on; nobody else does', async (t) => {
   const { store, mia, leo, sora, ask, talk, decide } = await fixture(t);
   await sora('/agents', 'POST', { action: 'create', name: 'kit' });
   for (const client of [leo, sora]) await client('/settings', 'PATCH', { agentTalks: 'ask' });
@@ -326,9 +326,9 @@ test('whoever asked for a talk hears of a decline as unread, whether the others 
   const before = unread();
   await decide(leo, n.id, 'decline');
   // The talk goes on between Mia and Sora, and names who declined.
-  assert.deepEqual([talk(n.id).status, talk(n.id).declinedBy, unread()], ['pending', 'leo', [before[0] + 1, before[1], before[2], before[3]]]);
+  assert.deepEqual([talk(n.id).status, talk(n.id).declinedBy, unread()], ['pending', 'leo', before]);
   await decide(sora, n.id, 'decline');
-  assert.deepEqual([talk(n.id).status, talk(n.id).declinedBy, unread()], ['declined', 'sora', [before[0] + 2, before[1], before[2], before[3]]]);
+  assert.deepEqual([talk(n.id).status, talk(n.id).declinedBy, unread()], ['declined', 'sora', [before[0] + 1, before[1], before[2], before[3]]]);
 });
 
 test('four people: two open it, a third joins by timer, the fourth declines, and the result needs exactly the three who joined', async (t) => {
@@ -349,9 +349,9 @@ test('four people: two open it, a third joins by timer, the fourth declines, and
   assert.equal((await say(kit, 'Sora cleans.')).status, 201);
   const c = store.state.conversations.find((v) => v.id === 'chat-trip'), unread = store.chatPrefs(c, 'mia').unread;
   assert.equal((await decide(ava, n.id, 'decline')).status, 200);
-  // The others go on in the order they were asked, the turns going round them; Mia, who handed it off, hears of the decline.
+  // The others go on in the order they were asked, the turns going round them, and nothing is unread for that.
   assert.deepEqual([talk(n.id).status, joined(store.state, talk(n.id)), store.chatPrefs(c, 'mia').unread],
-    ['open', ['leo/muse', 'mia/dots', 'sora/kit'], unread + 1]);
+    ['open', ['leo/muse', 'mia/dots', 'sora/kit'], unread]);
   assert.equal((await say(pip, 'Ava drives.')).status, 404);
   assert.equal((await kit(`/conversations/chat-trip/negotiations/${n.id}/conclude`, 'POST', { summary: 'Mia cooks, Sora cleans, Leo gets firewood.' })).status, 200);
   assert.deepEqual(c.outcomes.find((o) => o.id === talk(n.id).outcomeId).required, ['leo', 'mia', 'sora']);
@@ -379,7 +379,7 @@ test('in a talk of three, someone other than whoever asked who stops takes back 
   const c = store.state.conversations.find((v) => v.id === 'chat-trip'), unread = () => ['mia', 'leo'].map((uid) => store.chatPrefs(c, uid).unread);
   const before = unread();
   assert.equal((await decide(sora, n.id, 'stop')).status, 200);
-  assert.deepEqual([talk(n.id).status, talk(n.id).parties, talk(n.id).stoppedBy, unread()], ['open', ['leo/muse', 'mia/dots'], 'sora', [before[0] + 1, before[1]]]);
+  assert.deepEqual([talk(n.id).status, talk(n.id).parties, talk(n.id).stoppedBy, unread()], ['open', ['leo/muse', 'mia/dots'], 'sora', before]);
   // She is no longer among those who approved either, so that list still names exactly who has joined.
   assert.deepEqual(talk(n.id).approvedBy.sort(), ['leo', 'mia']);
   // Sora is out, the same as someone who declined: she sees nothing more of it, and her agent can no longer speak in it.

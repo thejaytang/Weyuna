@@ -159,7 +159,7 @@ ${lines(said)}${silent.length ? `\nNothing yet from ${silent.join(', ')}.` : ''}
     const me = name(a.ownerUid), asked = s.messages.find((v) => v.id === goal.assist.targetId), { missing, question } = goal;
     if (goal.assist.replaces || !missing.length) return bring(a, c, goal, asked);
     try {
-      const r = await choose(a, await chatFor(a, c.id, goal.id), `${me} asked in the chat: "${question}"${goal.content.text ? `\n${me} adds, for you alone: "${goal.content.text}"` : ''}
+      const r = goal.remind ? { text: goal.remind } : await choose(a, await chatFor(a, c.id, goal.id), `${me} asked in the chat: "${question}"${goal.content.text ? `\n${me} adds, for you alone: "${goal.content.text}"` : ''}
 Nothing yet from ${missing.map(name).join(', ')}. Ask them for ${me}, and nobody else: whoever has answered is not asked again.`, ['ask']);
       await askAll(a, c, goal, r.text, asked);
     } catch (error) {

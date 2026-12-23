@@ -1,0 +1,27 @@
+// Every word a walk taps or looks for, once, in both languages: [中文, English]. They are the words of docs/CARD_AND_CHAT.md;
+// when one changes there, it changes here. {name} and the like are filled in by say().
+export const WORDS = {
+  // people, chats and agents of the evening
+  mia: ['米粒', 'Mia'], leo: ['阿乐', 'Leo'], sora: ['苏苏', 'Sora'], ava: ['小雅', 'Ava'],
+  stall: ['摆摊小分队', 'Stall crew'],
+  // the message box: mine, and the same box while it is for my agent
+  box: ['消息', 'Message'], forAgent: ['交给我的 Agent {name}', 'For my agent {name}'], send: ['发送', 'Send'], start: ['开始', 'Start'], agent: ['让我的 Agent 来办', 'Let my agent do it'],
+  helpReply: ['帮我想想怎么回', 'Help me reply'], tellIt: ['告诉它', 'Tell it'],
+  tonight: ['今晚 10 点告诉我', 'Tell me at 10 tonight'], noon: ['明天中午告诉我', 'Tell me tomorrow at noon'],
+  // a message
+  reply: ['回复', 'Reply'], forward: ['转发', 'Forward'], edit: ['编辑', 'Edit'], takeBack: ['撤回', 'Take back'], more: ['更多', 'More'], copy: ['复制', 'Copy'], edited: ['已编辑', 'edited'],
+  // moving about
+  back: ['返回聊天列表', 'Back to chats'], close: ['关闭', 'Close'],
+  // the card
+  works: ['可以', 'Works for me'], another: ['换个时间', 'Another time'], when: ['换到什么时候？', 'When instead?'], change: ['改一下', 'Change it'], toAll: ['发给大家', 'Send to everyone'], toOne: ['发给{name}', 'Send to {name}'],
+  allIn: ['问齐了，先给你看', 'All in, and you see it first'], agreed: ['说好了', 'Agreed'], again: ['再问一次', 'Ask again'], myself: ['我自己来', "I'll do it myself"], stop: ['停下', 'Stop'], stopped: ['你停下了', 'You stopped it'],
+  nobodyYet: ['到点了，还没人回', 'Time is up, and nobody has answered'], oneMissing: ['到点了，{name}还没回', 'Time is up, and {name}'], askAlone: ['单独问{name}', 'Ask {name} alone'],
+  callOff: ['不约了', 'Call it off'], calledOff: ['{name}说不约了', '{name} called it off'], youCalledOff: ['你说不约了', 'You called it off'],
+  heldNumber: ['这句话里有你的电话号码，还没发给大家', 'It has a phone number in it'], onlyYou: ['只有你看得到', 'Only you see this'], sendIt: ['发出去', 'Send it'], dontSend: ['不发', "Don't send"],
+  letIt: ['让 {agent} 去商量', 'Let {agent} do it'],
+  offline: ['你已离线', 'You are offline'],
+};
+export const say = (lang, key, fill = {}) => {
+  if (!WORDS[key]) throw new Error(`No word "${key}" in words.mjs`);
+  return Object.entries(fill).reduce((text, [name, value]) => text.replace(`{${name}}`, value), WORDS[key][lang === 'zh' ? 0 : 1]);
+};

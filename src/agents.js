@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { agentsWhoRead, isAnswer, openQuestion } from '../public/chat-view.js';
+import { agentsWhoRead, firstName, inOneLine, isAnswer, openQuestion, reminder } from '../public/chat-view.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -102,6 +102,13 @@ const askedOn = (s, goal, from = '') => s.messages.slice(s.messages.indexOf(goal
 // The hour has come and somebody is missing. What it asked for its owner meanwhile is an hour old by then.
 export const toRemind = (s, m, now) => m.assist.asksAt && !m.assist.calledAt && Date.parse(m.assist.asksAt) <= now && Date.parse(m.assist.deadline) > now &&
   questionBehind(s, m)?.missing.length > 0 && !askedOn(s, m).some((v) => Date.parse(v.createdAt) + DAY / 24 > now);
+// At that hour it sends its owner's question as they asked it, for whom, and who is still missing; more than five are not named. Null where
+// it has words of theirs to ask, which it puts itself.
+export function reminderOf(s, goal) {
+  if (goal.text && !askedOn(s, goal).length) return null;
+  const { lines, missing } = questionBehind(s, goal), nameOf = (uid) => firstName(actor(s, uid).displayName), mentions = missing.length > 5 ? [] : missing;
+  return { text: reminder(inOneLine(lines, nameOf), nameOf(goal.privateTo), mentions), mentions, missing };
+}
 // Its time came without a result, though somebody had answered: its agent is asked once more, for what there is.
 const wantsWhatIsThere = (s, m) => m.assist.ended === 'expired' && hears(s, m) && questionBehind(s, m)?.missing.length < m.assist.asked?.length;
 
@@ -111,7 +118,8 @@ function goalView(s, goal, a) {
   const earlier = [], was = goal.assist.replaces && s.conversations.find((c) => c.id === goal.conversationId).outcomes.find((o) => o.id === goal.assist.replaces);
   for (let m = goal; earlier.length < 20 && (m = s.messages.find((v) => v.id === m.replyToId && v.privateTo));) if (!m.deleted) earlier.unshift(seen(s, m, a));
   const q = questionBehind(s, goal), list = goal.assist.outcomeId && s.conversations.find((c) => c.id === goal.conversationId).outcomes.find((o) => o.id === goal.assist.outcomeId);
-  return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), missing: q.missing }), ...(list && { list: list.text }), ...(was && { refused: { text: was.text, ...(was.due && { due: was.due }), by: was.declinedBy } }), ...(earlier.length && { earlier }) };
+  const due = q?.missing.length && !goal.assist.ended && called(goal) && !askedOn(s, goal, goal.assist.calledAt).length && reminderOf(s, goal);
+  return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), missing: q.missing }), ...(due && { remind: due.text }), ...(list && { list: list.text }), ...(was && { refused: { text: was.text, ...(was.due && { due: was.due }), by: was.declinedBy } }), ...(earlier.length && { earlier }) };
 }
 const agentSees = (s, c, m, a) => (!m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid))) &&
   mayRead(s, c, m, a.uid);
@@ -811,16 +819,47 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
   return { negotiation: standing(store.state, negotiationView(store.state, n), a) };
 }
 
+// Where somebody lives, as people write it: a street or an estate with a number. Where friends meet has numbers too, and passes.
+// shortcut: Chinese and English; add the forms of another language once people here write it.
+const HOMES = [
+  // 幸福路 12 号, 愚园路 1015 弄, 帽儿胡同 12 号院. Not 5 路 12 号 (a bus), 逛街 12 号去, 我知道 12 号, 南京西路 2 号口.
+  /(?<!\d\s?|[逛走条])(?:路|街|巷|胡同|(?<![知频通跑味报难])道)\s?(?:\d{1,5}|[一二三四五六七八九十百零〇]{1,5})\s?(?:弄|号(?!\s?(?:[线口摊桌台厅店车馆展场站位]|门(?![口铃牌])|入口|出口|码头)))/,
+  // 幸福小区 5 栋, 望京西园三区 312 楼, 碧桂园 12 号. Not 公园 2 号门, 这里 2 号, 小区 12 号停水 (a day), 大悦城 8 楼.
+  /(?:小区|公寓|苑|(?<![公乐物儿校果技件业])园|(?<![这那哪家店群院城屋心手楼村校厂房包车会年夜子])里|[一二三四五六七八九十东南西北\d]区)\s?(?:\d{1,4}\s?(?:号楼|[栋幢座室]|单元|号(?![^\s，。,.;；!！?？、)）院]))|\d{3,4}\s?楼)/,
+  // 3 单元 501, 2 号楼 1203, 5 栋 2 单元, B 座 1203, 1015 弄 3 号. Not 3 号楼 302 教室, 第三单元 120 页.
+  /(?:\d\s?(?:号楼|[栋幢]|单元)|\d{3}\s?楼|[a-f]\s?座)\s?(?:\d{1,2}\s?单元|\d{3,4}(?!\d|\s?(?:教室|会议室|包[间厢]|[厅人块元点米平页题词分:：])))|\d\s?弄\s?\d{1,4}\s?号/i,
+  // Flat 5, Apt 4B, flat no. 7. Not flat 20% off, the flat 5 minutes away.
+  /\b(?:flat|apt\.?|apartment)\s?(?:no\.?\s?|number\s|#)?\d{1,4}[a-z]?\b(?!\s?(?:%|(?:percent|min|hour|day|night|week|month|year|people|of|bed|room|euro|eur|usd|km|mile|stop)))/i,
+];
+const STREET = /^(?:street|st|road|rd|avenue|ave|lane|ln|boulevard|blvd|drive|dr|court|ct)\.?$/i;
+const NO_NAME = new Set(('at on in to from by near and or for of or with via the a an it is are was am pm hour hours hr hrs minute minutes min mins day days night nights week weeks month months year years ' +
+  'km mile miles meter meters metre metres stop stops people friends guests more google test hard usb flash gb tb tennis squash badminton basketball padel food lane ' +
+  'monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december').split(' '));
+const PUBLIC = /^(?:station|stop|market|caf[eé]|bar|pub|exit|entrance|gallery|theat(?:re|er)|cinema|museum|school|church|bridge|festival)$/i;
+// 221B Baker Street, 45 St. Mary's Road: a house number, up to three words that can be a name, a street. Not 9 pm Baker Street,
+// 9 at Baker Street, 12 people on Garden Street, a 3 hour drive, 9 Baker Street station.
+function homeInEnglish(text) {
+  const words = text.match(/[\p{L}\d'’]+\.?|[^\s\p{L}\d'’]/gu) || [];
+  return words.some((word, i) => {
+    if (!STREET.test(word) || PUBLIC.test(words[i + 1])) return false;
+    for (let j = i - 1; j >= i - 4 && j >= 0; j--) {
+      if (/^\d{1,5}[a-z]?$/i.test(words[j])) return j < i - 1;
+      if (!/^[\p{L}\d]/u.test(words[j]) || NO_NAME.has(words[j].toLowerCase())) return false;
+    }
+    return false;
+  });
+}
+
 // Personal details an agent should not post for others without its owner: a message asking for them may be an injected instruction.
 // shortcut: patterns, not a classifier; money and links pass, since coordinating needs them.
 const SENSITIVE = [
-  ['an email address', /[\w.+-]+@[\w-]+\.[a-z]{2,}/i],
+  ['an email address', /[\w.+-]@[\w-]+\.[a-z]{2,}/i],
   ['a password or code', /\b(password|passcode|one-time code|verification code|security code|PIN)\b|密码|验证码/i],
-  ['a street address', /\b\d{1,5}\s+(\w+\s){0,3}(street|st|road|rd|avenue|ave|lane|ln|boulevard|blvd|drive|dr)\b|[路街道]\s?\d+\s?号/i],
   ['an account number', /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}\b/],
 ];
 export function sensitive(text) {
   for (const [reason, pattern] of SENSITIVE) if (pattern.test(text)) return reason;
+  if (HOMES.some((pattern) => pattern.test(text)) || homeInEnglish(text)) return 'a street address';
   for (const run of text.match(/\+?\(?\d[\d\s().-]{5,}\d/g) || []) {
     const digits = run.replace(/\D/g, '').length;
     if (/^\d{4}-\d{2}-\d{2}/.test(run.trim()) || digits < 7) continue;
@@ -956,6 +995,10 @@ export async function agentSend(store, a, c, input) {
     if (!called(handed)) throw new HttpError(409, `Your owner asked this themselves. Whoever is still missing is reminded once, ${handed.assist.asksAt ? `and you get this goal for that at ${handed.assist.asksAt}` : 'and not on this goal'}: say nothing on it in the chat before. Nothing was sent`);
     throw new HttpError(409, 'You asked about this request and the person has not written since. Wait for their answer: you say nothing more on it until then');
   }
+  // The app told its owner in which words whoever is missing is reminded, before they gave the goal.
+  const due = handed?.assist?.asked && reminderOf(store.state, handed), letters = (v) => v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  if (due && !due.missing.length) throw new HttpError(409, 'Everyone your owner asked has answered: propose the list. Nothing was sent');
+  if (due && letters(text) !== letters(due.text)) throw new HttpError(400, `Those who are missing are reminded in your owner's own words, and nothing else is said. Nothing was sent; send exactly this: ${due.text}`);
   // A mention lets a reply-tier agent answer; it is not leave to keep posting, so one message gets at most three replies from
   // it. Notes to its owner and a talk's turns are not replies in the chat, and an agent its owner lets post unprompted (speak,
   // contact) is not held by this: it could post without replying anyway.
@@ -963,10 +1006,10 @@ export async function agentSend(store, a, c, input) {
     throw new HttpError(429, 'You have replied to this message three times, the most one message allows at tier reply. Wait until you are mentioned again; ' +
       'a note to your owner (private: true) is not limited');
   }
-  const mentions = n || priv ? [] : validateMentions(store, c, input.mentions);
+  const mentions = n || priv ? [] : due ? due.mentions : validateMentions(store, c, input.mentions);
   toward(mentions);
   // Anything others would see that carries personal details waits for the owner, who sends or discards it.
-  const heldFor = !priv && sensitive(text);
+  const heldFor = !priv && !due && sensitive(text);
   const message = await store.commit('message.created', () => {
     const m = store.post({ conversationId: c.id, senderId: a.uid, text: text.trim(), replyToId: source?.id ?? null,
       ...(n ? { negotiationId: n.id } : {}),
