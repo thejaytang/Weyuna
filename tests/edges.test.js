@@ -194,6 +194,12 @@ test('what an agent posts names itself once, cites its own chat, and answers a m
   for (const cites of [id, [elsewhere], [id, 'none'], Array(21).fill(id), {}]) await assert.rejects(post({ cites }), refused(400), JSON.stringify(cites).slice(0, 60));
   assert.deepEqual((await post({ cites: Array(20).fill(id) })).message.cites.length, 20);
   for (const replyToId of [elsewhere, 'none']) await assert.rejects(post({ replyToId }), refused(400));
+  // A draft lands in its owner's message box: only where they asked for one, and with one sentence on where a time in it comes from.
+  const asked = await as('mia', () => store.giveGoal('chat-mia', { agentUid: 'mia/dots', messageId: id, text: 'Help me reply', alone: true })), answer = { replyToId: asked.id, draft: true };
+  for (const more of [{ draft: true }, { draft: true, private: true }, { draft: true, replyToId: id }, { knownFrom: 'From your calendar.', replyToId: asked.id }, { ...answer, draft: 'yes' },
+    ...['', 5, 'x'.repeat(101)].map((knownFrom) => ({ ...answer, knownFrom }))]) await assert.rejects(post(more), refused(400), JSON.stringify(more).slice(0, 60));
+  const { message } = await post({ ...answer, knownFrom: 'From your calendar.' });
+  assert.deepEqual([message.private, message.draft, message.knownFrom], [true, true, 'From your calendar.']);
   // The same clientMessageId is a message of its own from another agent, or in another chat.
   await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/dots', 'mia/duvet'] }));
   await as('mia', () => manageAgent(store, 'mia', { action: 'tier', uid: 'mia/duvet', tier: 'speak' }));
