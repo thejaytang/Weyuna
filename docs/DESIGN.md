@@ -23,6 +23,8 @@ This page settles arguments about the interface. If a change goes against it, ch
 
 A face beside every message; the name once in a run, and only in groups. The time stands alone in the middle, after a pause of five minutes. ✓ has arrived, ✓✓ everyone has read; a tap says who has, and which agents. Who has not, and who is online, is said nowhere.
 
+A mark beside a person's name says something about that person: with **AI** beside it, readers took a friend for a bot. So above an agent's line **AI · muse** is right, beside a group's name **AI** says that agents read there, and in a chat of two the same sign stands at the right edge.
+
 ## The card
 
 A title, what was said about it in grey, a hairline, how things stand, the words to tap. If the result is a list, its rows are in ink: they are the content. What my yes sets going is said under the hairline, unless its own word says it (*Send to everyone*). A tap opens the rest as a sheet.

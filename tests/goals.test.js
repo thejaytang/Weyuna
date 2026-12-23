@@ -327,7 +327,9 @@ test('a talk goes on only with everyone\'s agent as it was: one removed, taken o
     assert.equal(first.goesTo, 'mia/dots');
     assert.equal((await f[who](path, method, body)).status, 200);
     assert.equal((await result()).goesTo, undefined, what);
-    assert.equal((await f.mia(`${chat}/outcomes/${first.id}`, 'PATCH', { action: 'decline', text: 'Rather Friday' })).status, 200);
+    // What she wrote while it was for dots alone goes to nobody else in its place: she sees who gets it now, and sends it or not.
+    const wish = (goesTo) => f.mia(`${chat}/outcomes/${first.id}`, 'PATCH', { action: 'decline', text: 'Rather Friday', goesTo }), written = f.store.state.messages.length;
+    assert.deepEqual([(await wish('mia/dots')).status, f.store.state.messages.length, (await wish(null)).status], [409, written, 200], what);
     for (const agent of [dots, muse]) assert.ok((await agent.write('chat-studio', { text: 'Friday at seven?', negotiationId })).status >= 400, what);
     // Hers for all to read. That there was a result only the two know.
     const words = f.store.state.messages.at(-1);
@@ -650,16 +652,21 @@ test('my own question waits for the hour I was told: only then has my agent the 
   assert.deepEqual([await asks(), await duty()], [[], []]);
   const early = await write(q);
   assert.deepEqual([early.status, early.error.includes(goal.assist.asksAt)], [409, true]);
+  // Nor does it take the question to Leo's agent before.
+  const { state } = f.store, talk = f.store.agentRequestTalk(state.agents.find((a) => a.uid === 'mia/dots'), state.conversations.find((c) => c.id === 'chat-trip'), { people: ['leo'], messageId: q.id });
+  await assert.rejects(talk, (e) => e.status === 409 && e.message.includes(goal.assist.asksAt));
   await f.store.expireNegotiations(); // the hour has not come
   assert.deepEqual([await asks(), await duty()], [[], []]);
   await hourComes(goal.id);
   const [call] = await asks();
   assert.deepEqual([call.type, call.delivery, call.message.id, call.message.missing, call.request.id, await duty()], ['message.updated', 'assist', goal.id, ['ava', 'sora'], q.id, [goal.id]]);
+  // Leo has answered: it asks for no talk with him about it.
+  await assert.rejects(f.store.agentRequestTalk(state.agents.find((a) => a.uid === 'mia/dots'), state.conversations.find((c) => c.id === 'chat-trip'), { people: ['leo'], messageId: q.id }), (e) => e.status === 409 && e.message.includes('Still missing: ava, sora'));
   // It says what the app told me it would, and nothing else.
   const words = 'Asking for Mia: @ava @sora, who brings what on Saturday?', other = await write(q, 'Asking for Mia: @ava @sora, still nothing?');
   assert.deepEqual([call.message.remind, other.status, other.error.endsWith(words)], [words, 400, true]);
-  const { status, message: sent } = await write(q, words, []);
-  assert.deepEqual([status, sent.mentions.map((v) => v.uid), await duty()], [201, ['ava', 'sora'], []]);
+  const { status, message: sent } = await write(q, `${words} \u{1f621}\u{e0041}`, []);
+  assert.deepEqual([status, sent.content.text, sent.mentions.map((v) => v.uid), await duty()], [201, words, ['ava', 'sora'], []]);
   await f.say('ava', 'chat-trip', { text: 'Stickers' });
   assert.deepEqual([(await asks()).map((e) => [e.delivery, e.goal.missing]), (await write(q, 'Asking for Mia: @sora, who brings what on Saturday?')).status], [[['mentioned', ['sora']]], 409]); // no third message
   await f.store.expireNegotiations();

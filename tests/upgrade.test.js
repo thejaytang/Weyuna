@@ -299,14 +299,14 @@ test('state-with-data-urls.json: a start stopped before its save leaves the data
   assert.equal((await readdir(join(dir, 'files'))).length, 3);
 });
 
-test('tasks of a state from before open as decisions: what was agreed or done stands, what waited waits, and no reminder is left', () => {
+test('tasks of a state from before open as decisions: what was agreed or done stands, what waited waits, and nothing of them is lost', () => {
   const task = (id, more) => ({ id, kind: 'task', text: `Send ${id}`, sourceId: 'm1', proposedBy: 'ava', assignee: 'mia', required: ['ava', 'mia'], confirmedBy: ['ava', 'mia'], ...more });
   const state = { users: [{ id: 'ava' }, { id: 'mia' }], agents: [], calls: [], agentJournal: [], agentCursor: 0, settings: {}, conversations: [{ id: 'c', type: 'direct', memberIds: ['ava', 'mia'],
     outcomes: [task('done', { status: 'done', doneBy: 'mia', doneAt: 'x', remindedAt: 'x' }), task('agreed', { status: 'agreed' }), task('asked', { status: 'proposed', confirmedBy: ['ava'] })] }],
   messages: [{ id: 'm1', conversationId: 'c', senderId: 'ava', text: 'Who sends it?', seq: 1 }, { id: 'm2', conversationId: 'c', senderId: 'mia', privateTo: 'mia', reminder: 'done', text: 'Reminder: "Send done" was due x.', seq: 1 }] };
   upgrade(state);
   const [c] = state.conversations;
-  assert.deepEqual(c.outcomes.map((o) => [o.kind, o.status, Object.keys(o).length]), [['decision', 'agreed', 8], ['decision', 'agreed', 8], ['decision', 'proposed', 8]]);
+  assert.deepEqual(c.outcomes.map((o) => [o.kind, o.status, o.was, o.assignee, o.doneBy]), [['decision', 'agreed', 'task done', 'mia', 'mia'], ['decision', 'agreed', 'task', 'mia', undefined], ['decision', 'proposed', 'task', 'mia', undefined]]);
   assert.deepEqual(mayDo(state, c, c.outcomes[2], 'mia'), ['confirm', 'decline', 'leave']);
-  assert.deepEqual(state.messages.map((m) => [m.id, Boolean(m.deleted)]), [['m1', false], ['m2', true]]);
+  assert.equal(state.messages[1].text, 'Reminder: "Send done" was due x.');
 });

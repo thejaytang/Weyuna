@@ -72,7 +72,7 @@ Their apps also ask again. What Duet could not ask at once [it brings back later
 2. Of Muse and Dots, promise nothing for the night.
 3. The one push that ends in an answer is Claude Code's: Weyuna would start that task the moment something waits. It needs a key to the owner's Claude account kept here and a call from here to Anthropic, so their yes first. Not built. Events for Dots are not worth it before a private plan may write.
 4. "Always allow" over there makes Weyuna's own check the last one. In October a Muse with that setting [gave its owner's home address to a buyer](https://fortune.com/2026/10/19/meta-muse-ai-agent-facebook-marketplace-home-address-privacy/) (told). Weyuna holds back phone numbers, cards, codes and home addresses, in Chinese and English forms; an address in another language, or a place by its name alone, passes.
-5. A tool whose text changes may ask again: Claude ties "Always allow" to [its name, title, description and fields](https://claude.com/docs/connectors/building/mcp-apps/app-tools) (said of tools inside an app of theirs). Ours change almost daily; they have to stand still once real agents are in.
+5. A tool whose text changes may ask again: Claude ties "Always allow" to [its name, title, description and fields](https://claude.com/docs/connectors/building/mcp-apps/app-tools) (said of tools inside an app of theirs). Ours changed almost daily; from now on a test names their hash (`tests/talks-mcp.test.js`), so nobody changes one by accident.
 
 ## How the taps go away
 
