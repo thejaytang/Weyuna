@@ -15,6 +15,7 @@ if (navigator.language?.startsWith('zh')) document.querySelector('#boot-screen s
 const iconPaths = {
   chat: '<path d="M12 4a8.5 8 0 0 0-7.3 12.1L3.5 20l4.1-1.15A8.5 8 0 1 0 12 4Z"/>',
   contacts: '<circle cx="9.5" cy="8" r="4"/><path d="M2.5 20c.5-4 3-6 7-6s6.5 2 7 6M18 8h3.5M18 12h3.5M19 16h2.5"/>',
+  invite: '<circle cx="10" cy="8" r="4"/><path d="M3 20c.5-4 3-6 7-6 1.6 0 3 .3 4 .9M18 14v6M15 17h6"/>',
   me: '<circle cx="12" cy="8" r="4.2"/><path d="M4 20c.6-4 3.6-6 8-6s7.4 2 8 6"/>',
   add: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v9M7.5 12h9"/>',
   phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.7 19.7 0 0 1-8.59-3.05 19.4 19.4 0 0 1-6-6A19.7 19.7 0 0 1 2.18 4.3 2 2 0 0 1 4.17 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.69 2.8a2 2 0 0 1-.45 2.11L8.14 9.9a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.33 1.84.56 2.8.69A2 2 0 0 1 22 16.92Z"/>',
@@ -2549,22 +2550,21 @@ function renderDirectory() {
   element('contact-search').closest('label').hidden = !long;
   const list = [...byInitial].map(([letter, rows], i) => `<section id="initial-${i}">${long ? `<h2>${escapeHtml(letter)}</h2>` : ''}${rows.map((u) =>
     `<button class="contact-card" data-contact-profile="${escapeHtml(u.id)}" aria-pressed="${selected?.id === u.id}">
-      ${avatarMarkup(u)}<span class="contact-card-copy"><strong>${escapeHtml(u.name)}</strong>
-      <small>${escapeHtml(activeStatus(u)?.text || `@${u.username}`)}</small></span></button>`).join('')}</section>`).join('');
+      ${avatarMarkup({ ...u, online: false })}<span class="contact-card-copy"><strong>${escapeHtml(u.name)}</strong></span></button>`).join('')}</section>`).join('');
+  const way = (does, label, name) => `<button class="contact-card" ${does}><span class="avatar is-way">${icon(name)}</span><span class="contact-card-copy"><strong>${t(label)}</strong></span></button>`;
+  const ways = q ? '' : `<section>${way('data-invite-friend', 'Invite a friend', 'invite')}${way('data-directory-group', 'New group', 'chat')}</section>`;
   const theirAgents = selected ? app.data.agents.filter((a) => a.ownerUid === selected.id && !a.revoked) : [];
   const letters = !long ? '' : [...byInitial.keys()].map((letter, i) => `<button data-initial="${i}" aria-label="${escapeHtml(t('Jump to {letter}', { letter }))}">${escapeHtml(letter)}</button>`).join('');
   const profile = selected ? `<article>
-    ${avatarMarkup(selected)}<h2>${escapeHtml(selected.name)}</h2>
-    <p>@${escapeHtml(selected.username)} · ${escapeHtml(t(selected.online ? 'online' : 'offline'))}</p>
-    ${activeStatus(selected) ? `<p class="profile-status">${escapeHtml(statusText(activeStatus(selected)))}</p>` : ''}
-    <p class="profile-bio">${escapeHtml(selected.bio)}</p>
-    ${theirAgents.length ? `<section class="profile-agents"><h3>${t('Agents')}</h3>${theirAgents.map((a) => `<button class="agent-row" data-agent-profile="${escapeHtml(a.uid)}">
-      ${avatarMarkup(userById(a.uid))}<strong>${escapeHtml(agentLabel(a.uid))}</strong>${a.delegate || !a.online ? `<small>${escapeHtml([a.delegate && t('Answers while away'), !a.online && t('Not connected')].filter(Boolean).join(' · '))}</small>` : ''}</button>`).join('')}</section>` : ''}
-    <button class="primary-button" data-start-direct="${escapeHtml(selected.id)}">${t("Send message")}</button></article>` :
-    `<div class="conversation-empty">${icon('contacts')}<strong>${t("Select a contact")}</strong></div>`;
+    <div class="person">${avatarMarkup({ ...selected, online: false })}<div><h2>${escapeHtml(selected.name)}</h2>
+      <p>${escapeHtml(t('Username: {name}', { name: selected.username }))}</p>${selected.bio ? `<p>${escapeHtml(selected.bio)}</p>` : ''}</div></div>
+    ${theirAgents.length ? `<div class="cells">${theirAgents.map((a) => `<button class="cell" data-agent-profile="${escapeHtml(a.uid)}">
+      <span>${escapeHtml(t("{name}'s agent", { name: selected.name }))}</span><small>${escapeHtml(userById(a.uid).name)}</small></button>`).join('')}</div>` : ''}
+    <div class="cells"><button class="cell is-act" data-start-direct="${escapeHtml(selected.id)}">${icon('chat')}${t('Send message')}</button></div></article>` :
+    `<div class="conversation-empty">${icon('contacts')}<span>${t('Select a contact')}</span></div>`;
   for (const [id, markup] of [
-    ['directory-list', list || `<p class="conversation-empty">${t("No contacts found.")}</p>`], ['directory-letters', letters],
-    ['contact-profile', selected ? `<button class="text-button profile-back" data-contact-back>${icon('arrow-left')}${t("Contacts")}</button>${profile}` : profile],
+    ['directory-list', ways + (list || (q ? `<p class="conversation-empty">${t("No contacts found.")}</p>` : ''))], ['directory-letters', letters],
+    ['contact-profile', selected ? `<header class="page-head"><button class="icon-button" data-contact-back aria-label="${t('Contacts')}">${icon('arrow-left')}</button></header>${profile}` : profile],
   ]) draw(element(id), markup);
   element('contacts-page').classList.toggle('has-profile', !!selected);
   document.title = `${selected?.name ? `${selected.name} · ` : ''}${t('Contacts')} · Weyuna`;

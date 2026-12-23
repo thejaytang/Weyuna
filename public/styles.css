@@ -257,7 +257,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 :is(.conversation-row, .contact-card) > .avatar { grid-area: 1 / 1; }
 .unread-badge { z-index: 1; grid-area: 1 / 1; justify-self: end; translate: 8px calc(var(--size) / -2 + 2px); }
 .unread-badge.is-quiet { min-width: 10px; height: 10px; padding: 0; translate: 5px calc(var(--size) / -2 + 1px); }
-.list-section-label, .directory-scroll h2, .settings-section h3, .profile-agents h3, .dialog-content h3, .details-section h4 { color: var(--text-soft); font-size: var(--type-note); font-weight: 500; letter-spacing: 0; }
+.list-section-label, .directory-scroll h2, .settings-section h3, .dialog-content h3, .details-section h4 { color: var(--text-soft); font-size: var(--type-note); font-weight: 500; letter-spacing: 0; }
 .list-section-label { padding: 14px 12px 4px; }
 .conversation-empty { display: grid; align-content: center; justify-items: center; gap: 8px; padding: 64px 24px; color: var(--text-soft); text-align: center; }
 .conversation-empty svg { width: 32px; height: 32px; margin-bottom: 4px; color: var(--text-faint); }
@@ -266,7 +266,6 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .agent-review { display: block; width: 100%; padding: 12px; color: var(--accent); font-size: var(--type-note); text-align: left; border: 0; background: var(--fill); }
 
 .directory { display: grid; grid-column: 2 / -1; grid-template-columns: var(--side) minmax(0, 1fr); min-height: 0; }
-.directory-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .directory-scroll h2 { position: sticky; z-index: 1; top: 0; padding: 12px 12px 4px; background: var(--ground); }
 .contact-card-copy { display: grid; align-content: center; min-width: 0; min-height: 60px; padding-right: 14px; }
 .contact-card-copy > * { overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
@@ -274,18 +273,37 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 #directory-letters { display: flex; flex-wrap: wrap; gap: 2px; max-height: 22%; padding: 8px 12px; overflow: auto; border-top: 1px solid var(--line); }
 #directory-letters:empty { display: none; }
 #directory-letters button { min-width: 28px; min-height: 30px; color: var(--accent-strong); border: 0; background: none; }
-.contact-profile { position: relative; display: grid; min-width: 0; padding: 32px 24px; overflow-y: auto; text-align: center; }
-.contact-profile article { width: min(100%, 420px); margin: auto; overflow-wrap: anywhere; }
-.contact-profile article > .avatar { --size: 88px; margin: 0 auto 16px; }
-.contact-profile h2 { font-size: 22px; }
-.contact-profile p { margin: 4px 0 0; color: var(--text-soft); }
-.contact-profile .profile-bio { margin: 16px 0 24px; color: var(--text); }
-.contact-profile .profile-back { display: none; }
-.profile-agents { display: grid; margin: 0 0 24px; text-align: left; }
-.agent-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: 52px; padding: 8px 0; text-align: left; border: 0; background: none; }
-.agent-row .avatar { --size: 32px; grid-row: span 2; }
-.agent-row small { grid-column: 2; color: var(--text-soft); font-size: var(--type-note); }
-.agent-row strong:last-child { grid-row: span 2; }
+.is-way { color: var(--on-accent); background: var(--accent); }
+[data-invite-friend] .is-way { color: #ffffff; background: #c2701a; }
+.is-way svg { width: 60%; height: 60%; }
+.contact-profile { display: flex; flex-direction: column; min-width: 0; overflow-y: auto; }
+.contact-profile article { width: min(100%, 440px); margin: 0 auto; padding: 64px 16px 24px; }
+.contact-profile .conversation-empty { margin: auto; }
+
+/* A page's bar: the way back on the left, a small title in the middle, at most one thing on the right. */
+.page-head { position: sticky; z-index: 3; top: 0; display: grid; flex: none; grid-template-columns: minmax(44px, 1fr) auto minmax(44px, 1fr); align-items: center; min-height: 44px; padding: 0 4px; background: var(--bg); }
+.page-head h1 { grid-column: 2; font-size: var(--type-title); }
+.page-head > .icon-button { width: 44px; height: 44px; color: var(--text); }
+.page-head > .icon-button svg { width: 25px; height: 25px; }
+.page-head > .icon-button:last-child:not(:first-child) { grid-column: 3; justify-self: end; }
+
+/* Who it is: a face, a name, a line or two. */
+.person { display: flex; align-items: center; gap: 16px; padding: 20px; background: var(--row); overflow-wrap: anywhere; }
+.person > .avatar { --size: 64px; }
+.person > div { flex: 1; min-width: 0; }
+.person h2 { font-size: calc(21 * var(--px)); }
+.person p { margin: 2px 0 0; color: var(--text-soft); font-size: var(--type-note); line-height: 1.4; }
+
+/* Cells: a word, what it is set to, an arrow where it opens something. Groups of them lie on the page with a gap between. */
+.cells { margin-top: 8px; background: var(--row); }
+.cell { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 0 16px; color: inherit; font-size: var(--type-name); text-align: left; text-decoration: none; border: 0; background: none; }
+.cell > :is(svg, .avatar) { flex: none; }
+.cell > small { flex: 1; min-width: 0; overflow: hidden; color: var(--text-soft); font-size: var(--type-note); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.cell + .cell { box-shadow: inset 0 .5px var(--line); }
+.cell:is(button, a):not(.is-act)::after { flex: none; width: 7px; height: 7px; margin: 0 3px 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.cell > small + ::after, .cell:has(> small)::after { margin-left: 0; }
+.cell.is-act { justify-content: center; gap: 8px; color: var(--accent); }
+.cell.is-act svg { width: 20px; height: 20px; }
 
 /* ---- The top of a chat: its name and one line ---- */
 
@@ -807,6 +825,8 @@ button.read-ticks { cursor: pointer; }
 /* ---- Widths ---- */
 
 @media (min-width: 821px) {
+  .contact-profile .page-head { display: none; } /* the list it came from stands beside it */
+  :is(.person, .cells) { border-radius: var(--radius-l); }
   .conversation-header h1 { position: absolute; clip-path: inset(50%); } /* beside its rail a list needs no title of its own */
   .conversation-topline strong, .contact-card-copy strong { font-size: var(--type-body); }
 }
@@ -856,8 +876,7 @@ button.read-ticks { cursor: pointer; }
   .directory { display: block; }
   .directory-index, .contact-profile { height: 100%; }
   .directory:not(.has-profile) .contact-profile, .directory.has-profile .directory-index { display: none; }
-  .contact-profile .profile-back { position: absolute; top: 12px; left: 10px; display: inline-flex; }
-  .contact-profile article { margin-top: 32px; } /* as in a chat's details */
+  .contact-profile article { width: 100%; padding: 0; }
 
   .chat-header { min-height: 52px; padding: 4px 8px 4px 2px; }
   .mobile-back { display: inline-grid; }
