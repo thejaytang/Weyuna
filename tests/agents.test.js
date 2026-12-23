@@ -135,7 +135,7 @@ test('binding, per-chat grants, access changes, rotation and revocation also cov
   assert.equal((await agent(rotated.token)('/sync')).status, 401);
 });
 
-test('direct delegation needs no room switch; only group owner can enable it; recheck presence and policy on send', async (t) => {
+test('an away agent answers what is for its owner: anything in a direct chat, a mention of them in a group; presence is checked again on send', async (t) => {
   const { mia, ava, agent, credential } = await fixture(t);
   const dots = agent(await credential('mia/dots'));
   const dm = '/conversations/chat-mia/messages', group = '/conversations/chat-studio/messages';
@@ -143,14 +143,9 @@ test('direct delegation needs no room switch; only group owner can enable it; re
   const reply = (path, m) => dots(path, 'POST', { replyToId: m.id, clientMessageId: m.id, text: 'Can help' });
   assert.equal((await reply(dm, await send(dm))).status, 201);
   assert.equal((await reply(group, await send(group))).status, 403);
+  assert.equal((await reply(group, await send(group, ['leo']))).status, 403);
+  assert.equal((await reply(group, await send(group, ['mia']))).status, 201);
   assert.equal((await reply(group, await send(group, ['mia/dots']))).status, 201);
-  const policy = '/conversations/chat-studio/agents';
-  assert.equal((await mia(policy, 'PATCH', { allowDelegatedReplies: true })).status, 403);
-  await ava(policy, 'PATCH', { allowDelegatedReplies: true });
-  assert.equal((await reply(group, await send(group))).status, 201);
-  const late = await send(group);
-  await ava(policy, 'PATCH', { allowDelegatedReplies: false });
-  assert.equal((await reply(group, late)).status, 403);
   // Mentioning the absent owner reaches the person later and makes their delegate eligible now.
   const asked = await ava(dm, 'POST', { text: '@mia when?', mentions: ['mia'] });
   assert.equal(asked.status, 201);
@@ -340,9 +335,6 @@ test('the group owner approves other members\' agents; their own agents join at 
   assert.equal((await ava('/conversations/chat-studio/request', 'PATCH', { uid: scout.uid, decision: 'block' })).status, 400);
   assert.equal((await ava('/conversations/chat-studio/request', 'PATCH', { uid: scout.uid, decision: 'decline' })).status, 200);
   assert.equal((await pendingFor(mia, 'chat-studio'))[0].status, 'declined');
-  // Changing only the delegation policy leaves requests as they are.
-  await ava('/conversations/chat-studio/agents', 'PATCH', { allowDelegatedReplies: true });
-  assert.equal((await pendingFor(mia, 'chat-studio')).length, 1);
 
   const relay = await (await ava('/agents', 'POST', { action: 'create', name: 'relay' })).json();
   await ava('/conversations/chat-studio/agents', 'PATCH', { openAgents: [relay.uid] });

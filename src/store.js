@@ -1445,19 +1445,11 @@ export class Store {
 
   async setAccess(id, input) {
     const c = this.getConversation(id);
-    const before = c.openAgents || [];
-    let after = before;
-    if (Object.hasOwn(input, 'allowDelegatedReplies')) {
-      if (c.type !== 'group' || c.ownerUid !== this.viewer) throw new HttpError(403, 'Only the group owner can set delegation policy');
-      if (typeof input.allowDelegatedReplies !== 'boolean') throw new HttpError(400, 'Boolean policy required');
+    const before = c.openAgents || [], own = this.state.agents.filter((a) => a.ownerUid === this.viewer && !a.revoked);
+    if (!Array.isArray(input.openAgents) || input.openAgents.some((uid) => !own.some((a) => a.uid === uid))) {
+      throw new HttpError(403, 'Choose only your own active agents');
     }
-    const own = this.state.agents.filter((a) => a.ownerUid === this.viewer && !a.revoked);
-    if (Object.hasOwn(input, 'openAgents')) {
-      if (!Array.isArray(input.openAgents) || input.openAgents.some((uid) => !own.some((a) => a.uid === uid))) {
-        throw new HttpError(403, 'Choose only your own active agents');
-      }
-      after = [...new Set([...before.filter((id) => !own.some((a) => a.uid === id)), ...input.openAgents])];
-    }
+    const after = [...new Set([...before.filter((id) => !own.some((a) => a.uid === id)), ...input.openAgents])];
     const added = after.filter((uid) => !before.includes(uid)).map((uid) => this.state.agents.find((a) => a.uid === uid));
     if (c.type === 'direct' && added.some((a) => keptAway(this.state, approverOf(c, a.ownerUid), a))) {
       throw new HttpError(403, 'This person has blocked this agent');
@@ -1467,18 +1459,15 @@ export class Store {
     await this.commitAll((change) => {
       result = change('access.changed', () => {
         c.openAgents = after.filter((uid) => before.includes(uid));
-        if (Object.hasOwn(input, 'openAgents')) {
-          this.dropRequests(c, (r) => !after.includes(r.uid) && own.some((a) => a.uid === r.uid));
-        }
+        this.dropRequests(c, (r) => !after.includes(r.uid) && own.some((a) => a.uid === r.uid));
         // Whoever approves a request finds the chat unread, as anyone a talk waits for does; otherwise only the open chat says it.
         // Saving the same choice while it still waits asks nobody again.
         for (const a of added) {
           const waits = c.agentRequests?.some((r) => r.uid === a.uid && r.status === 'pending');
           if (requestJoin(c, a) === 'pending' && !waits) this.bumpOnce(c, approverOf(c, a.ownerUid), a.uid);
         }
-        if (Object.hasOwn(input, 'allowDelegatedReplies')) c.allowDelegatedReplies = input.allowDelegatedReplies;
-        // News for the agents let in, asked for or taken out; who may answer while away concerns every agent here.
-        return { conversationId: id, audience: Object.hasOwn(input, 'allowDelegatedReplies') ? [...new Set([...before, ...after])] : [...added, ...gone].map((a) => a.uid) };
+        // News for the agents let in, asked for or taken out.
+        return { conversationId: id, audience: [...added, ...gone].map((a) => a.uid) };
       });
       for (const a of gone) {
         change('message.created', () => this.accessLine(c, a, 'left'));
@@ -1530,7 +1519,7 @@ export class Store {
         title,
         memberIds: uniqueMembers,
         openAgents: [],
-        ...(type === 'group' ? { ownerUid: this.viewer, allowDelegatedReplies: false } : {}),
+        ...(type === 'group' ? { ownerUid: this.viewer } : {}),
         description:
           typeof input.description === 'string' ? input.description.trim().slice(0, 280) : '',
         avatar: initials(title),

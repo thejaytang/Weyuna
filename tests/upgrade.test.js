@@ -162,7 +162,7 @@ test('state-before-removals.json: what an agent wrote about a call stays its own
   assert.deepEqual(mine.filter((m) => recaps.includes(m.id)), []);
   assert.deepEqual([mine.find((m) => m.id === note.id).text, mine.filter((m) => m.call).length], [note.text, 2]);
   assert.deepEqual([raw.calls.length > 0, s.calls], [true, []]);
-  for (const gone of ['callBriefs', 'savedBy']) assert.deepEqual([JSON.stringify(raw).includes(gone), JSON.stringify(s).includes(gone)], [true, false], gone);
+  for (const gone of ['callBriefs', 'savedBy', 'allowDelegatedReplies']) assert.deepEqual([JSON.stringify(raw).includes(gone), JSON.stringify(s).includes(gone)], [true, false], gone);
 });
 
 test('state-before-join.json: an old request still starts on its approval time, and a declined one stays declined', async (t) => {

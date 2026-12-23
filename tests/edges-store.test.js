@@ -390,17 +390,14 @@ test('only an agreed task with a time reminds, and only what nobody settled runs
 });
 
 test('opening a chat to an agent asks once, and changes nothing else about it', async (t) => {
-  const { store, as, chat } = await world(t), c = chat('chat-noah'), unread = () => store.chatPrefs(c, 'noah').unread, studio = chat('chat-studio');
+  const { store, as, chat } = await world(t), c = chat('chat-noah'), unread = () => store.chatPrefs(c, 'noah').unread;
   for (const name of ['pip', 'pop']) await as('ava', () => manageAgent(store, 'ava', { action: 'create', name }));
   const before = unread(), open = (...openAgents) => as('ava', () => store.setAccess('chat-noah', { openAgents }));
   await open('ava/pip');
   await open('ava/pip'); // the same choice, still waiting
-  assert.deepEqual([c.openAgents, unread() - before, 'allowDelegatedReplies' in c], [[], 1, false]);
+  assert.deepEqual([c.openAgents, unread() - before], [[], 1]);
   await open('ava/pip', 'ava/pop'); // a second agent is a second question
   assert.deepEqual([c.agentRequests.map((r) => r.uid), unread() - before], [['ava/pip', 'ava/pop'], 2]);
-  studio.allowDelegatedReplies = true;
-  await as('mia', () => store.setAccess('chat-studio', { openAgents: ['mia/dots'] }));
-  assert.equal(studio.allowDelegatedReplies, true);
 });
 
 test('a personal link leads its own maker nowhere', async (t) => {

@@ -2821,7 +2821,7 @@ function openStatusEditor() {
       <label>${t('Status')}<input class="form-input" name="text" maxlength="80" required value="${escapeHtml(st?.text || '')}" placeholder="${escapeHtml(t('In calls'))}"></label>
       <label>${t('Clear after')}<select class="form-input" name="clear">
         ${[['', 'Do not clear'], ['60', '1 hour'], ['240', '4 hours'], ['today', 'Today']].map(([v, label]) => `<option value="${v}"${v === (st && !st.until ? '' : 'today') ? ' selected' : ''}>${t(label)}</option>`).join('')}</select></label>
-      ${delegate ? `<label class="agent-choice"><input type="checkbox" name="busy" ${st?.busy ?? true ? 'checked' : ''}> ${escapeHtml(t('Busy: {uid} answers direct chats while this is set', { uid: agentLabel(delegate.uid) }))}</label>` : ''}
+      ${delegate ? `<label class="agent-choice"><input type="checkbox" name="busy" ${st?.busy ?? true ? 'checked' : ''}> ${escapeHtml(t('Busy: {uid} answers for you while this is set', { uid: agentLabel(delegate.uid) }))}</label>` : ''}
       <div class="dialog-actions">${st ? `<button type="button" class="secondary-button" data-dialog-action="clear-status">${t('Clear status')}</button>` : ''}
       <button class="primary-button" type="submit">${t('Save')}</button></div>
     </form>`);
@@ -3169,8 +3169,7 @@ function renderAgentStrip(c) {
   const mine = assistAgent(c), behind = app.catchup?.conversationId === c.id;
   // Proposals waiting on me are pinned above the chat and sit in it as cards, so the shelf counts only what was agreed.
   const agreed = c.outcomes.filter((o) => ['agreed', 'done'].includes(o.status)).length;
-  // Agents is for choosing my own agents, or offline delegates as the group's owner; without either there is nothing to change.
-  const canChange = ownedAgents().length || (c.type === 'group' && c.ownerUid === me);
+  const canChange = ownedAgents().length > 0;
   // A chat no agent reads, with nothing agreed or to change, needs no strip; its absence says only people are here.
   strip.hidden = !ids.length && !agreed && !canChange && !paused.length;
   if (strip.hidden) return;
@@ -3266,7 +3265,6 @@ function openRoomAgents() {
     <form id="room-agents-form" data-chat="${escapeHtml(c.id)}">${own.map((a) => `<label class="agent-choice">
       <input type="checkbox" name="open" value="${escapeHtml(a.uid)}" ${active.includes(a.uid) || requests.some((r) => r.uid === a.uid && r.status === 'pending') ? 'checked' : ''}> ${escapeHtml(agentLabel(a.uid))}${status(a.uid)}</label>`).join('')}
     ${approver !== app.data.currentUserId ? `<p class="dialog-subtitle">${escapeHtml(t('{name} approves agents joining this chat.', { name: personName(approver) }))}</p>` : ''}
-    ${c.type === 'group' && c.ownerUid === app.data.currentUserId ? `<label class="agent-choice"><input type="checkbox" name="delegation" ${c.allowDelegatedReplies ? 'checked' : ''}>${t("Allow away delegates to reply without a mention")}</label>` : ''}
     <div class="dialog-actions"><button type="button" class="secondary-button" data-my-agents>${t("My agents")}</button>
     <button class="primary-button" type="submit">${t("Save access")}</button></div></form>`);
 }
@@ -4538,17 +4536,13 @@ function bindStaticEvents() {
       const form = event.target, c = conversationById(form.dataset.chat), at = whereIAm(), changed = [...form.querySelectorAll('input')].filter((box) => box.checked !== box.defaultChecked);
       if (!changed.length) return closeDialog();
       const own = ownedAgents().map((a) => a.uid).filter((uid) => c.openAgents?.includes(uid) || c.agentRequests?.some((r) => r.uid === uid && r.status === 'pending'));
-      const agents = changed.filter((box) => box.name === 'open'), delegation = changed.find((box) => box.name === 'delegation'), body = {};
-      if (agents.length) body.openAgents = [...own.filter((uid) => !agents.some((box) => box.value === uid)), ...agents.filter((box) => box.checked).map((box) => box.value)];
-      if (delegation) body.allowDelegatedReplies = delegation.checked;
+      const openAgents = [...own.filter((uid) => !changed.some((box) => box.value === uid)), ...changed.filter((box) => box.checked).map((box) => box.value)];
       return void safely(async () => {
-        await api(`/api/conversations/${encodeURIComponent(c.id)}/agents`, { method: 'PATCH', body });
+        await api(`/api/conversations/${encodeURIComponent(c.id)}/agents`, { method: 'PATCH', body: { openAgents } });
         await load();
-        // The strip (asked, and by whom it is decided) and a line in the chat (let in, or taken out) show what came of it and are
-        // spoken; the setting for away replies shows nowhere, so it gets a toast.
+        // The strip (asked, and by whom it is decided) and a line in the chat (let in, or taken out) show what came of it and are spoken.
         if (at === whereIAm()) closeDialog();
         renderAll();
-        if (delegation) showToast('Agent access updated');
       });
     }
     if (event.target.id === 'new-conversation-form') return void createConversationFromDialog();

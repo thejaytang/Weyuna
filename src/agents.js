@@ -66,8 +66,11 @@ function integer(value, min, max, field) {
 
 export function upgrade(state) {
   // A state from an older version opens with every message; what it holds that nothing reads any more goes.
-  // Channels were groups where nothing could be handed off. They are groups now, their first member's.
-  for (const c of state.conversations) if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0], allowDelegatedReplies: false }); delete c.subscribers; }
+  for (const c of state.conversations) {
+    // Channels were groups where nothing could be handed off. They are groups now, their first member's.
+    if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0] }); delete c.subscribers; }
+    delete c.allowDelegatedReplies;
+  }
   state.calls = state.calls.filter((v) => !v.endedAt);
   state.invites = (state.invites ?? []).filter((v) => !v.ask);
   for (const p of [state.settings, ...Object.values(state.preferences ?? {})]) delete p.callBriefs;
@@ -89,7 +92,7 @@ export function upgrade(state) {
   Object.assign(state, { agentJournal: [], agentCursor: 0 });
   for (const c of state.conversations) {
     c.openAgents ??= [];
-    if (c.type === 'group') Object.assign(c, { ownerUid: c.memberIds[0], allowDelegatedReplies: false });
+    if (c.type === 'group') c.ownerUid = c.memberIds[0];
     let seq = 0;
     for (const m of state.messages.filter((m) => m.conversationId === c.id)
       .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) m.seq = m.negotiationId || m.privateTo ? seq : ++seq;
@@ -216,10 +219,10 @@ function delivery(store, c, m, a) {
   if (keptAway(store.state, m.senderId, a, c)) return 'context';
   // Replying to an agent's message speaks to it, like a mention.
   if (m.mentions?.includes(a.uid) || (m.replyToId && store.state.messages.find((x) => x.id === m.replyToId)?.senderId === a.uid)) return 'mentioned';
-  // A message nobody was mentioned in, or one that mentions the absent owner, may go to their delegate, until the owner has written
+  // What is for the absent owner (it mentions them, or nobody in a chat of two) may go to their delegate, until the owner has written
   // in the chat themselves: a second answer after theirs could only repeat or contradict it.
-  if ((!m.mentions?.length || m.mentions.includes(a.ownerUid)) && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
-      store.isAway(a.ownerUid) && (c.type === 'direct' || c.allowDelegatedReplies) && !store.state.messages.some((x) => x.conversationId === c.id &&
+  if ((m.mentions?.includes(a.ownerUid) || (c.type === 'direct' && !m.mentions?.length)) && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
+      store.isAway(a.ownerUid) && !store.state.messages.some((x) => x.conversationId === c.id &&
         x.seq > m.seq && x.senderId === a.ownerUid && !x.deleted && !x.privateTo && !x.negotiationId && !x.call && !x.system)) return 'delegation_candidate';
   return 'context';
 }
@@ -244,7 +247,7 @@ function messageView(state, m) {
 export function summary(state, c, a) {
   return c.type === 'direct'
     ? { id: c.id, type: c.type, peer: actor(state, c.memberIds.find((id) => id !== a.ownerUid)) }
-    : { id: c.id, type: c.type, title: c.title, ownerUid: c.ownerUid, allowDelegatedReplies: !!c.allowDelegatedReplies };
+    : { id: c.id, type: c.type, title: c.title, ownerUid: c.ownerUid };
 }
 
 export function recordChange(store, type, result) {
