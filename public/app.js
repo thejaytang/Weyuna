@@ -14,9 +14,10 @@ if (navigator.language?.startsWith('zh')) document.querySelector('#boot-screen s
 
 const iconPaths = {
   chat: '<path d="M12 4a8.5 8 0 0 0-7.3 12.1L3.5 20l4.1-1.15A8.5 8 0 1 0 12 4Z"/>',
-  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  contacts: '<circle cx="9.5" cy="8" r="4"/><path d="M2.5 20c.5-4 3-6 7-6s6.5 2 7 6M18 8h3.5M18 12h3.5M19 16h2.5"/>',
+  me: '<circle cx="12" cy="8" r="4.2"/><path d="M4 20c.6-4 3.6-6 8-6s7.4 2 8 6"/>',
+  add: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v9M7.5 12h9"/>',
   phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.7 19.7 0 0 1-8.59-3.05 19.4 19.4 0 0 1-6-6A19.7 19.7 0 0 1 2.18 4.3 2 2 0 0 1 4.17 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.69 2.8a2 2 0 0 1-.45 2.11L8.14 9.9a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.33 1.84.56 2.8.69A2 2 0 0 1 22 16.92Z"/>',
-  settings: '<circle cx="12" cy="12" r="3"/><path d="M10.6 4.9L10.8 2.5L13.2 2.5L13.4 4.9L16 6L17.9 4.4L19.6 6.1L18 8L19.1 10.6L21.5 10.8L21.5 13.2L19.1 13.4L18 16L19.6 17.9L17.9 19.6L16 18L13.4 19.1L13.2 21.5L10.8 21.5L10.6 19.1L8 18L6.1 19.6L4.4 17.9L6 16L4.9 13.4L2.5 13.2L2.5 10.8L4.9 10.6L6 8L4.4 6.1L6.1 4.4L8 6z"/>',
   compose: '<path d="M20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5"/><path d="M18.4 3.6a2 2 0 0 1 2.9 2.9L13 14.8l-3.8.9.9-3.8Z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -376,8 +377,8 @@ function formatListTime(iso) {
   const today = new Date();
   const startOf = (day) => new Date(today.getFullYear(), today.getMonth(), day);
   if (date >= startOf(today.getDate())) return formatTime(iso);
-  if (date >= startOf(today.getDate() - 1)) return t('Yesterday');
-  return new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', ...yearOf(iso) }).format(date);
+  if (date >= startOf(today.getDate() - 1)) return `${t('Yesterday')} ${formatTime(iso)}`;
+  return new Intl.DateTimeFormat(language, date >= startOf(today.getDate() - 6) ? { weekday: 'long' } : { month: 'short', day: 'numeric', ...yearOf(iso) }).format(date);
 }
 
 function formatFullDate(iso, more) {
@@ -608,7 +609,7 @@ const matchesQuery = (message, q) => Boolean(q) && !message.deleted && !message.
 // What a chat is waiting on me to confirm, and how the list row and the open chat say it.
 const waitingOnMe = (conversation) => conversation.outcomes.filter((o) =>
   o.status === 'proposed' && o.required.includes(app.data.currentUserId) && !o.confirmedBy.includes(app.data.currentUserId));
-const waitingTitle = (count) => t(count > 1 ? '{count} waiting for you to confirm' : 'Waiting for you to confirm', { count });
+const waitingTitle = (count) => t(count > 1 ? '{count} waiting for your yes' : 'Waiting for your yes', { count });
 // A result I had confirmed that was settled, fell or was done while I was away, or my task whose time has come (`news`, until I
 // read the chat), as its row and notification say it.
 // So is a talk that someone else declined, stopped or left, or that nobody settled. One that was handed off again since speaks for itself.
@@ -657,30 +658,27 @@ function renderConversationRow(conversation, hit) {
   const joins = !active && !waiting && !news && latest.joins;
   const talk = !active && !waiting && !news && !joins && latest.talk;
   // A talk that started without me still waits on me to join late; the row says so, as its card does, not that it is only asked for.
-  const decision = waiting ? waitingTitle(waiting) : news ? newsLine(news) : joins ? t('{name} wants to join', { name: agentLabel(joins.uid) }) : !talk ? '' : talk.status === 'open'
+  const decision = waiting ? asked.at(-1).text : news ? newsLine(news) : joins ? t('{name} wants to join', { name: agentLabel(joins.uid) }) : !talk ? '' : talk.status === 'open'
     ? t('{names} can still join', { names: andNames(talk.parties.filter((uid) => ownerOf(uid) === app.data.currentUserId).map(agentLabel)) })
     : talkRequest(talk);
   // Next, once I have read what is new, what I left unsent there, marked so it cannot be read as a message someone sent.
   const stuck = outboxOf(conversation.id).find((m) => m.stuck), draft = !hit && !active && !decision && !conversation.unread && (stuck ?? draftsFor().get(conversation.id));
   const unsent = draft && ((stuck?.typed ?? draft.text).trim() || (draft.attachment && (draft.attachment.type.startsWith('image/') ? t('Photo') : draft.attachment.name)));
-  // My own message is marked by its read tick, so it needs no "You:" as well.
-  const mine = !decision && !unsent && !latest.result && !message?.system && message?.senderId === app.data.currentUserId;
+  // Who wrote it stands before it only where that was somebody else.
+  const mine = message?.senderId === app.data.currentUserId;
   const senderPrefix = message?.senderId && !mine && !message.system && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
     ? `${shortByline(message)}: ` : '';
-  const preview = decision || (latest.result ? newsLine(latest.result) : '') || `${senderPrefix}${message ? previewForMessage(message)
+  const preview = decision || (latest.result ? newsLine(latest.result) : '') || unsent || `${senderPrefix}${message ? previewForMessage(message)
     : conversation.type !== 'direct' && conversation.createdAt && conversation.ownerUid !== app.data.currentUserId ? t('{name} added you', { name: personName(conversation.ownerUid) }) : t('No messages yet')}`;
-  const about = asked.at(-1) ?? (news || (!decision && !unsent && latest.result));
-  const metaTime = formatListTime(latest.at);
+  // What calls me stands before it, in red: that it waits for my yes, that somebody named me, that I have not sent it.
+  const calls = waiting || joins || (talk && talk.status !== 'open') ? waitingTitle(waiting || 1) : hit ? '' : unsent ? t(stuck ? 'Not sent' : 'Draft') : conversation.mentions ? t('You were mentioned') : '';
+  // A muted chat does not count aloud: a plain dot on its picture, and the number before the words.
+  const unread = !hit && conversation.unread, quiet = unread && conversation.muted;
   const live = joinableCall(conversation.id);
-  const kindIcon = live ? `<span class="is-call" role="img" aria-label="${t('Call in progress')}">${icon(live.type === 'video' ? 'video' : 'phone')}</span>` : '';
-  const muted = !hit && conversation.muted ? `<span role="img" aria-label="${t('Muted')}">${icon('volume-off')}</span>` : '';
-  const pin = !hit && conversation.pinned ? `<span role="img" aria-label="${t('Pinned')}">${icon('pin')}</span>` : '';
-  const read = mine && readState(message).all;
-  const outgoingCheck = mine && !message.call ? `<span role="img" aria-label="${t(read ? 'Read' : 'Sent')}">${icon(read ? 'check-double' : 'check')}</span>` : '';
 
   return `
     <button
-      class="conversation-row${active ? ' is-active' : ''}"
+      class="conversation-row${active ? ' is-active' : ''}${!hit && conversation.pinned ? ' is-pinned' : ''}"
       data-conversation-id="${escapeHtml(conversation.id)}"
       ${hit ? `data-message-id="${escapeHtml(hit.id)}"` : ''}
       aria-pressed="${active}"
@@ -689,19 +687,16 @@ function renderConversationRow(conversation, hit) {
       <span class="conversation-copy">
         <span class="conversation-topline">
           <strong>${escapeHtml(view.title)}</strong>
-          <span class="conversation-kind">${kindIcon}</span>
-          <time>${escapeHtml(metaTime)}</time>
+          ${live ? `<span class="is-call" role="img" aria-label="${t('Call in progress')}">${icon(live.type === 'video' ? 'video' : 'phone')}</span>` : ''}
+          <time>${escapeHtml(formatListTime(latest.at))}</time>
         </span>
         <span class="conversation-previewline">
-          ${outgoingCheck}${about ? ringMarkup(about) : ''}${unsent ? `<small><b class="is-draft">${t(stuck ? 'Not sent:' : 'Draft:')}</b> ${escapeHtml(unsent)}</small>`
-            : `<small${decision ? ' class="is-waiting"' : ''}>${escapeHtml(preview)}</small>`}
-          <span class="conversation-indicators">
-            ${muted}${pin}
-            ${!hit && conversation.mentions ? `<span class="mention-badge" role="img" aria-label="${t("You were mentioned")}">@</span>` : ''}
-            ${!hit && conversation.unread ? `<span class="unread-badge" role="img" aria-label="${t('{count} unread', { count: conversation.unread })}">${conversation.unread > 99 ? '99+' : conversation.unread}</span>` : ''}
-          </span>
+          <small>${calls ? `<b>[${escapeHtml(calls)}]</b> ` : quiet && unread > 1 ? `[${t('{count} messages', { count: unread })}] ` : ''}${escapeHtml(preview)}</small>
+          ${!hit && conversation.pinned ? `<span class="sr-only">${t('Pinned')}</span>` : ''}
+          ${!hit && conversation.muted ? `<span role="img" aria-label="${t('Muted')}">${icon('volume-off')}</span>` : ''}
         </span>
       </span>
+      ${unread ? `<span class="unread-badge${quiet ? ' is-quiet' : ''}" role="img" aria-label="${t('{count} unread', { count: unread })}">${quiet ? '' : unread > 99 ? '99+' : unread}</span>` : ''}
     </button>`;
 }
 
@@ -980,7 +975,7 @@ function outcomeState(o, { me } = toMe) {
   const left = o.required.filter((uid) => !o.confirmedBy.includes(uid));
   // Only me left: the pinned strip's words, which read naturally in Chinese; "you" in a name slot does not.
   // With others, "you" comes first ("you and Leo Martin", "你和Leo Martin"), joined the way the interface language joins a list.
-  if (o.status === 'proposed') return left.length === 1 && left[0] === app.data.currentUserId ? t('Waiting for you to confirm')
+  if (o.status === 'proposed') return left.length === 1 && left[0] === app.data.currentUserId ? waitingTitle(1)
     : t('Waiting for {names} to confirm', { names: andNames(left.sort((a, b) => (b === app.data.currentUserId) - (a === app.data.currentUserId))
       .map((uid) => (uid === app.data.currentUserId ? t('you') : personName(uid)))) });
   // Who declined it or did it is "you" for that person, as on the talk card.
@@ -2566,7 +2561,7 @@ function renderDirectory() {
     ${theirAgents.length ? `<section class="profile-agents"><h3>${t('Agents')}</h3>${theirAgents.map((a) => `<button class="agent-row" data-agent-profile="${escapeHtml(a.uid)}">
       ${avatarMarkup(userById(a.uid))}<strong>${escapeHtml(agentLabel(a.uid))}</strong>${a.delegate || !a.online ? `<small>${escapeHtml([a.delegate && t('Answers while away'), !a.online && t('Not connected')].filter(Boolean).join(' · '))}</small>` : ''}</button>`).join('')}</section>` : ''}
     <button class="primary-button" data-start-direct="${escapeHtml(selected.id)}">${t("Send message")}</button></article>` :
-    `<div class="conversation-empty">${icon('users')}<strong>${t("Select a contact")}</strong></div>`;
+    `<div class="conversation-empty">${icon('contacts')}<strong>${t("Select a contact")}</strong></div>`;
   for (const [id, markup] of [
     ['directory-list', list || `<p class="conversation-empty">${t("No contacts found.")}</p>`], ['directory-letters', letters],
     ['contact-profile', selected ? `<button class="text-button profile-back" data-contact-back>${icon('arrow-left')}${t("Contacts")}</button>${profile}` : profile],
@@ -4705,9 +4700,9 @@ async function acceptInvite(token) {
 
 async function initialize() {
   hydrateIcons();
-  element('search-shortcut').textContent = shortcut(platform, 'K');
   fitKeyboard();
   bindApp();
+  element('conversation-search').title = shortcut(platform, 'K');
   const opened = new URLSearchParams(location.search).get('open');
   if (opened) {
     localStorage.setItem('weyuna.activeConversation', opened);
