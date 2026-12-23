@@ -31,20 +31,19 @@
     <button class="call-return" id="call-return" type="button" hidden><span>Return to call</span> · <span id="call-return-name"></span><span aria-hidden="true"> · <span id="call-return-time"></span></span></button>
     <div class="app-shell" id="app-shell" hidden>
       <aside class="nav-rail" aria-label="Primary navigation">
-        <img class="brand-mark" src="/assets/mark.svg" alt="" />
         <nav class="rail-nav">
           <button class="rail-button is-active" data-view="chats" title="Chats" aria-label="Chats">
             <span data-icon="chat"></span><small>Chats</small>
             <span class="rail-badge" id="nav-unread"></span>
           </button>
           <button class="rail-button" data-view="contacts" title="Contacts" aria-label="Contacts">
-            <span data-icon="users"></span><small>Contacts</small>
+            <span data-icon="contacts"></span><small>Contacts</small>
           </button>
         </nav>
         <div class="rail-bottom">
-          <!-- One way in: my avatar on computers, a gear in the phone tab bar. -->
-          <button class="rail-button" data-view="settings" title="Settings" aria-label="Settings">
-            <span data-icon="settings"></span><span class="profile-button" id="profile-button"></span><small>Settings</small>
+          <!-- One way in: my face at the top of the rail on computers, the third tab on a phone. -->
+          <button class="rail-button" data-view="settings" title="Me" aria-label="Me">
+            <span data-icon="me"></span><span class="profile-button" id="profile-button"></span><small>Me</small>
           </button>
         </div>
       </aside>
@@ -52,7 +51,7 @@
       <main class="directory" id="contacts-page" aria-label="Contacts" hidden>
         <section class="directory-index" aria-label="Contact directory">
           <header class="conversation-header">
-            <div class="pane-title-row"><h1>Contacts</h1></div>
+            <h1>Contacts</h1>
             <label class="search-box"><span data-icon="search"></span>
               <input id="contact-search" type="search" placeholder="Find a name or username" aria-label="Search contacts" autocomplete="off"></label>
             <span class="directory-actions"><button type="button" class="soft-button small" data-invite-friend>Invite a friend</button>
@@ -65,25 +64,20 @@
       </main>
       <aside class="conversation-pane" id="chats-index" aria-label="Chats">
         <header class="conversation-header">
-          <div class="pane-title-row">
-            <div>
-              <h1>Messages</h1>
-            </div>
-            <button class="icon-button new-chat-button" id="new-chat-button" aria-label="Start a chat" title="New chat">
-              <span data-icon="compose"></span>
-            </button>
-          </div>
+          <h1>Chats</h1>
           <label class="search-box" for="conversation-search">
             <span data-icon="search"></span>
             <input
               id="conversation-search"
               type="search"
               autocomplete="off"
-              placeholder="Search chats and messages"
+              placeholder="Search"
               aria-label="Search chats and messages"
             />
-            <kbd id="search-shortcut">Ctrl K</kbd>
           </label>
+          <button class="icon-button new-chat-button" id="new-chat-button" aria-label="Start a chat" title="New chat">
+            <span data-icon="add"></span>
+          </button>
         </header>
         <div class="conversation-list" id="conversation-list"></div>
       </aside>
