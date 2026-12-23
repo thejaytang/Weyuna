@@ -45,8 +45,8 @@ const mine = () => (result) => only([result.by]);
 const RULES = {
   'message.created': message, 'message.forwarded': message, 'message.updated': message, 'message.deleted': message, 'reaction.updated': message,
   'access.changed': members, 'call.started': members, 'call.updated': members, 'call.ended': members,
-  // A link shows only in its maker's list of their agents' request links.
-  'invite.created': mine, 'invite.cancelled': mine,
+  // A link shows in nobody's view.
+  'invite.created': () => () => only([]),
   'conversation.created': () => (result) => only(result.memberIds),
   // The agents a person keeps away (they asked for its owner, or blocked it) are theirs alone to see. The owner hears of
   // being asked for by a private note, which is a change of its own.

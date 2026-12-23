@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
-import { agentSend, concludeNegotiation, inviteWithRequest, manageAgent, openDirect } from '../src/agents.js';
+import { agentSend, concludeNegotiation, manageAgent, openDirect } from '../src/agents.js';
 import { threeWay } from '../src/demo.js';
 import { decide, register, token } from '../src/mcp.js';
 import { Store } from '../src/store.js';
@@ -160,7 +160,7 @@ test('a profile, a status and coming or going send everyone one row and nobody a
   }, { exactly: ['noah', 'sora'], rows: [] });
 });
 
-test('agents: letting them in reaches the chat, managing one reaches the chats its owner is in, a link only its owner', async (t) => {
+test('agents: letting them in reaches the chat, managing one reaches the chats its owner is in, a link nobody', async (t) => {
   const { store, step, as, agent, say } = await world(t);
   // Sora shares chats with everyone but Noah.
   const aroundSora = ['ava', 'leo', 'mia', 'nina', 'sora'];
@@ -179,12 +179,7 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
   const direct = store.state.conversations.find((c) => c.type === 'direct' && c.memberIds.includes('sora') && c.memberIds.includes('mia'));
   await step('and is turned away', () => as('mia', () => store.answerRequest(direct.id, { uid: 'sora/kit', decision: 'block' })), { exactly: ['mia', 'sora'] });
 
-  // A request link shows only to the owner of the agent that made it; a plain link shows to nobody.
-  await step('a plain invite link', () => as('ava', () => store.createInvite('chat-trip')), { exactly: ['ava'], nothing: true });
-  await step('an agent\'s request link', () => inviteWithRequest(store, agent('sora/kit'), { text: 'Can you bring skis?' }), { exactly: ['sora'] });
-  await step('cancelled by its owner', () => as('sora', () => store.cancelInvite(store.state.invites.find((v) => v.ask).hash)), { exactly: ['sora'] });
-  const { result: link } = await step('another one', () => inviteWithRequest(store, agent('sora/kit'), { text: 'Can you bring skis?' }), { exactly: ['sora'] });
-  await step('opened by someone here: a chat, the agent in it, its request', () => store.acceptInvite(link.token, 'nina'), { exactly: ['nina', 'sora'] });
+  await step('an invite link', () => as('ava', () => store.createInvite('chat-trip')), { exactly: [], nothing: true });
 
   // dots is also open in Product Studio, and the people there are told nothing of what it does here.
   const { result: asked } = await step('a mention of an agent', () => as('ava', () => store.sendMessage('chat-mia', { text: 'dots, is Mia free at 3?', mentions: ['mia/dots'] })), { exactly: ['ava', 'mia'] });
@@ -489,6 +484,6 @@ test('every kind of change the server can make was made above', async () => {
     const source = await readFile(new URL(`../src/${file}`, import.meta.url), 'utf8');
     for (const [, kind] of source.matchAll(/\b(?:commit|change)\('([a-z.]+)'/g)) kinds.add(kind);
   }
-  assert.ok(kinds.size >= 19, `found ${kinds.size} kinds`);
+  assert.ok(kinds.size >= 18, `found ${kinds.size} kinds`);
   assert.deepEqual([...kinds].filter((kind) => !made.has(kind)), []);
 });

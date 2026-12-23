@@ -479,8 +479,7 @@ export class Store {
         delegate: s.delegates[a.ownerUid] === a.uid,
         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
         ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),
-        ...(a.ownerUid === uid ? { mayShare: a.mayShare || '', connections: connectionsOf(s, a.uid), links: (s.invites || []).filter((v) => v.ask?.agentUid === a.uid && !v.usedBy && Date.parse(v.expiresAt) > Date.now())
-          .map((v) => ({ id: v.hash, text: v.ask.text, expiresAt: v.expiresAt })) } : {}),
+        ...(a.ownerUid === uid ? { mayShare: a.mayShare || '', connections: connectionsOf(s, a.uid) } : {}),
       })),
       delegate: s.delegates[uid] || null,
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
@@ -1054,7 +1053,7 @@ export class Store {
     if (input.messageId != null && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat');
     const subject = !topic && typeof input.topic === 'string' ? input.topic.trim() : '';
     if (!topic && (!subject || subject.length > 200)) throw new HttpError(400, 'Give messageId or a topic (1-200)');
-    // A topic is shown to the others before any owner approved the talk, so it carries no personal details (as a request link).
+    // A topic is shown to the others before any owner approved the talk, so it carries no personal details.
     const found = sensitive(subject);
     if (found) throw new HttpError(400, `The topic contains ${found}; leave it out, or let your owner share it themselves`);
     if (topic && this.liveTalkOn(c, topic, a.uid)) throw new HttpError(409, 'A negotiation is already open for this message');
@@ -1570,34 +1569,24 @@ export class Store {
   }
 
   // Invite links are how new people arrive: a group link adds them to that group, a personal link opens a direct chat with the
-  // person who shared it. Joining needs only a name. shortcut: plain links last 7 days for any number of people and only an agent's
-  // request link (used once) can be cancelled, by the owner in My agents; add a list of plain links if people need to revoke them.
-  // ask: { agentUid, text } when an agent makes the link for its owner (see inviteWithRequest).
-  async createInvite(conversationId, ask = null) {
+  // person who shared it. Joining needs only a name. shortcut: a link lasts 7 days for any number of people and cannot be taken
+  // back; list them in the app if people need to revoke one.
+  async createInvite(conversationId) {
     const c = conversationId == null ? null : this.getConversation(conversationId);
     if (c && c.type !== 'group') throw new HttpError(400, 'Only groups have invite links; share your personal link instead');
     const token = secret(), now = Date.now(), expiresAt = new Date(now + 7 * 24 * HOUR).toISOString();
-    const by = ask ? ownerOf(this.state, ask.agentUid) : this.viewer;
     await this.commit('invite.created', (s) => {
-      s.invites = (s.invites || []).filter((v) => Date.parse(v.expiresAt) > now);
-      s.invites.push({ hash: digest(token), conversationId: c?.id ?? null, by, at: new Date(now).toISOString(), expiresAt, ...(ask ? { ask } : {}) });
-      return { by };
+      s.invites = s.invites.filter((v) => Date.parse(v.expiresAt) > now);
+      s.invites.push({ hash: digest(token), conversationId: c?.id ?? null, by: this.viewer, at: new Date(now).toISOString(), expiresAt });
+      return {};
     });
     return { token, expiresAt };
   }
 
-  // The owner withdraws a request link their agent made, before anyone uses it. id is the stored hash, never the token.
-  async cancelInvite(id) {
-    const v = this.state.invites?.find((i) => i.hash === id && i.by === this.viewer && !i.usedBy);
-    if (!v) throw new HttpError(404, 'This link was already used, cancelled or never existed');
-    await this.commit('invite.cancelled', (s) => { s.invites = s.invites.filter((i) => i !== v); return { by: v.by }; });
-  }
-
-  // A request link works once: afterwards only whoever used it finds it, to be taken back to the chat it opened.
-  invite(token, uid) {
-    const v = typeof token === 'string' && this.state.invites?.find((i) => i.hash === digest(token) && Date.parse(i.expiresAt) > Date.now());
+  invite(token) {
+    const v = typeof token === 'string' && this.state.invites.find((i) => i.hash === digest(token) && Date.parse(i.expiresAt) > Date.now());
     const c = v && v.conversationId && this.state.conversations.find((x) => x.id === v.conversationId);
-    if (!v || (v.usedBy && v.usedBy !== uid) || (v.conversationId && !c?.memberIds.includes(v.by))) throw new HttpError(404, 'This invite link has expired or does not exist');
+    if (!v || (v.conversationId && !c?.memberIds.includes(v.by))) throw new HttpError(404, 'This invite link has expired or does not exist');
     return { v, c };
   }
 
@@ -1607,10 +1596,9 @@ export class Store {
   }
 
   inviteInfo(token, uid) {
-    const { v, c } = this.invite(token, uid), by = this.state.users.find((u) => u.id === v.by), chat = this.inviteChat(v, c, uid);
-    if (chat?.memberIds.includes(uid) && (!v.ask || v.usedBy)) return { conversationId: chat.id };
-    return { by: { name: by.name, avatar: by.avatar, color: by.color }, chat: c ? { title: c.title, people: c.memberIds.length } : null,
-      ...(v.ask ? { ask: { agent: this.state.agents.find((a) => a.uid === v.ask.agentUid)?.name ?? v.ask.agentUid, text: v.ask.text } } : {}) };
+    const { v, c } = this.invite(token), by = this.state.users.find((u) => u.id === v.by), chat = this.inviteChat(v, c, uid);
+    if (chat?.memberIds.includes(uid)) return { conversationId: chat.id };
+    return { by: { name: by.name, avatar: by.avatar, color: by.color }, chat: c ? { title: c.title, people: c.memberIds.length } : null };
   }
 
   // uid is the signed-in person accepting, or null for someone new: they get an account and a key that keeps this device signed in.
@@ -1635,9 +1623,6 @@ export class Store {
       this.announce(uid);
     }
     if (uid === v.by && !c) throw new HttpError(400, 'This is your own link');
-    // A link that shows an agent's request works once: used up here, before anything is saved, so of two people who open it at
-    // the same moment one is told it is gone.
-    if (v.ask) v.usedBy = uid;
     const inviter = s.users.find((u) => u.id === v.by), who = s.users.find((u) => u.id === uid);
     let chat = this.inviteChat(v, c, uid);
     if (!chat || !chat.memberIds.includes(uid)) {
@@ -1651,19 +1636,6 @@ export class Store {
         return this.post({ conversationId: chat.id, senderId: uid, system: { kind: 'joined', by: v.by }, text: `${who.name} joined with ${inviter.name}'s invite link.` });
       });
     } else if (key) await this.persist();
-    // Opening a link that showed the agent's request is the approval: the agent joins this chat and asks.
-    const asker = v.ask && s.agents.find((a) => a.uid === v.ask.agentUid && !a.revoked);
-    if (asker && !keptAway(s, uid, asker)) {
-      await this.commit('access.changed', () => {
-        chat.openAgents = [...new Set([...(chat.openAgents || []), asker.uid])];
-        chat.agentRequests = (chat.agentRequests || []).filter((r) => r.uid !== asker.uid);
-        return { conversationId: chat.id, audience: [asker.uid] };
-      });
-      await this.commit('message.created', () => {
-        this.bump(chat, uid);
-        return this.post({ conversationId: chat.id, senderId: asker.uid, text: v.ask.text });
-      });
-    } else if (v.ask) await this.persist();
     return { uid, conversationId: chat.id, key };
   }
 

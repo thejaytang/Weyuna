@@ -1469,8 +1469,8 @@ function handedQuestion(c) {
   return asks.get(c.id);
 }
 
-// In a direct chat the box answers the latest such request from an agent. Someone who just joined from a request link types
-// straight in, and without this the agent got the answer only as background, so the request could stall. Groups keep Answer myself.
+// In a direct chat the box answers the latest such request from an agent: people type straight in, and without this the agent got
+// the answer only as background, so the request could stall. Groups keep Answer myself.
 const composerAnswers = (c = activeConversation()) =>
   (c?.type === 'direct' && (handedQuestion(c)?.ask ?? conversationMessages(c.id).findLast((m) => userById(m.senderId)?.type === 'agent' && awaitsMe(m)))) || null;
 
@@ -3301,8 +3301,6 @@ function openMyAgents(since = app.data.settings.agentsReviewedAt || '') {
     ${ownedAgents().map((a) => `<section class="agent-panel" role="group" aria-label="${escapeHtml(agentLabel(a.uid))}" data-agent-panel="${escapeHtml(a.uid)}"><strong>${escapeHtml(agentLabel(a.uid))}</strong>
     <small data-connections>${escapeHtml(reachedLine(a))}</small>
     <small>${escapeHtml(t('Chats it can read: {list}', { list: listNames(chatsRead(a.uid)) || t('None') }))}</small>
-    ${a.links.map((l) => `<div class="agent-link"><small>${escapeHtml(t('Request link, not used yet · until {time}', { time: formatFullDate(l.expiresAt) }))}</small><p>${escapeHtml(l.text)}</p>
-      <button class="text-button danger" data-cancel-link="${escapeHtml(l.id)}">${t('Cancel link')}</button></div>`).join('')}
     <label class="form-field"><span>${t("What it may do without asking you")}</span><select class="form-input" data-agent-tier="${escapeHtml(a.uid)}">${['reply', 'speak', 'contact'].map((v) =>
       `<option value="${v}" ${a.tier === v ? 'selected' : ''}>${t(TIER_ABILITIES[v])}</option>`).join('')}</select></label>
     <label class="form-field"><span>${t('What it may tell others about you')}</span><textarea class="form-input" data-agent-share="${escapeHtml(a.uid)}" maxlength="300" rows="2" placeholder="${t('For example: when I am free, but not why or where I am')}">${escapeHtml(a.mayShare)}</textarea></label>
@@ -4437,13 +4435,6 @@ function bindStaticEvents() {
     }
     const retract = event.target.closest('[data-retract]');
     if (retract) return askToDeleteMessage(retract.dataset.retract);
-    const cancelLink = event.target.closest('[data-cancel-link]');
-    if (cancelLink) return void safely(async () => {
-      const at = whereIAm();
-      await api(`/api/invites/${cancelLink.dataset.cancelLink}`, { method: 'DELETE' });
-      await load();
-      if (at === whereIAm()) openMyAgents();
-    }, 'Could not cancel the link');
     const jump = event.target.closest('[data-open-message]');
     if (jump) {
       const target = messageById(jump.dataset.openMessage);
@@ -4675,9 +4666,6 @@ function fitKeyboard() {
 }
 
 // Someone opened an invite link without being signed in: they join with a name and this device keeps them signed in.
-// The request an agent's link carries, shown before the person decides to join.
-const askMarkup = (info) => info.ask ? `<blockquote class="join-ask"><span>${escapeHtml(t('{name} asks:', { name: t("{owner}'s {name}", { owner: firstName(info.by.name), name: info.ask.agent }) }))}</span><p>${escapeHtml(info.ask.text)}</p></blockquote>` : '';
-
 async function showJoin(token) {
   const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch(() => null);
   if (navigator.language?.startsWith('zh')) setLanguage('zh-CN');
@@ -4688,7 +4676,6 @@ async function showJoin(token) {
   }
   elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64">
     <h1>${escapeHtml(info.chat ? t('{name} invited you to {chat}', { name: info.by.name, chat: info.chat.title }) : t('{name} invited you to chat on Weyuna', { name: info.by.name }))}</h1>
-    ${askMarkup(info)}
     <span>${escapeHtml(t('A messenger where agents help settle plans, and people confirm.'))}</span>
     <form class="join-form" id="join-form"><label class="form-field"><span>${t('Your name')}</span>
       <input class="form-input" name="name" required maxlength="40" autocomplete="name" autofocus></label>
@@ -4712,7 +4699,6 @@ async function acceptInvite(token) {
   if (!info) return showToast('This invite link has expired', 'error');
   if (info.conversationId) return selectConversation(info.conversationId); // I am in that chat already
   openDialog(`<h2>${escapeHtml(info.chat ? t('{name} invited you to {chat}', { name: info.by.name, chat: info.chat.title }) : t('{name} invited you to chat on Weyuna', { name: info.by.name }))}</h2>
-    ${askMarkup(info)}
     <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="close">${t('Not now')}</button>
     <button class="primary-button" type="button" id="accept-invite">${t(info.chat ? 'Join the group' : 'Start chatting')}</button></div>`);
   element('accept-invite').addEventListener('click', () => safely(async () => {

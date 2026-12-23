@@ -3,7 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { HttpError } from './store.js';
 import { accessible, agentConversation, agentSend, concludeNegotiation, delta, digest, forOwner, history, liveTalks, manageAgent, openDirect,
-  outcomesFor, participants, readNegotiation, secret, selfOf, summary, tierOf, inviteWithRequest, tokenEnded } from './agents.js';
+  outcomesFor, participants, readNegotiation, secret, selfOf, summary, tierOf, tokenEnded } from './agents.js';
 
 const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
 // 2026-07-28 has no handshake: each request names its version, in a header and in its _meta. The revisions before it open
@@ -360,13 +360,6 @@ const TOOLS = [
     inputSchema: object({ peerUid: { type: 'string', description: 'UID of a person your owner already shares a chat with' },
       note: { type: 'string', maxLength: 280, description: 'Why you ask, shown to that person' } }, ['peerUid']),
     run: (store, a, args) => openDirect(store, a, args) },
-  { name: 'create_request_link', tier: 'contact', annotations: write,
-    description: 'Make a link for your owner to send to someone, who may not use Weyuna. Opening it starts a direct chat with your owner, with you in it and your request as its first message; the person can answer, or hand it to their own assistant. Give the link to your owner to share; never send it to anyone yourself. It works once, for 7 days. Their answer reaches you as a reply to your request.',
-    inputSchema: object({ text: { type: 'string', minLength: 1, maxLength: 500, description: 'Your request, as the person will first see it. No personal details.' } }, ['text']),
-    run: async (store, a, args, origin) => {
-      const { token, expiresAt } = await inviteWithRequest(store, a, args);
-      return { link: `${origin}/?invite=${token}`, expiresAt };
-    } },
 ];
 const RANK = { reply: 0, speak: 1, contact: 2 };
 const toolsFor = (a) => TOOLS.filter((t) => RANK[t.tier] <= RANK[tierOf(a)]);

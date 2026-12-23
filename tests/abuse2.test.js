@@ -170,15 +170,6 @@ test('only the owner\'s own words reach their agent as the owner\'s: a name some
   assert.deepEqual([line.content.text.includes('door code'), line.sender.uid, line.fromOwner], [true, me, false]);
 });
 
-test('a link that carries an agent\'s request works once, also for two people who open it at the same moment: the other gets no account, chat or request', async (t) => {
-  const f = await fixture(t, { disk: true }), dots = await f.token('mia', 'dots', 'contact');
-  const token = (await f.tool(dots, 'create_request_link', { text: 'Which day suits you for the viewing?' })).structuredContent.link.split('invite=')[1];
-  const people = f.store.state.users.length, chats = f.store.state.conversations.length;
-  const opened = await Promise.all(['Ann Bell', 'Bo Cole', 'Cy Dunn'].map((name) => f.send(`/api/invites/${token}/accept`, 'POST', { name })));
-  assert.deepEqual(opened.map((r) => r.status).sort(), [200, 404, 404]);
-  assert.deepEqual([f.store.state.users.length - people, f.store.state.conversations.length - chats, f.store.state.messages.filter((m) => m.text.includes('the viewing')).length], [1, 1, 1]);
-});
-
 test('a request sent back to the person stays with them: the agent takes it into no talk, with anyone, and it is not handed off again once its asker has an agent', async (t) => {
   const f = await fixture(t), dots = await f.token('mia', 'dots', 'speak');
   await f.token('leo', 'muse');

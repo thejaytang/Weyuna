@@ -203,7 +203,7 @@ test('only the person confirms: no tool, no agent route and no request with an a
     check_inbox: {}, list_chats: {}, list_participants: {}, read_outcomes: {}, read_messages: {}, read_negotiation: {},
     send_message: { text, replyToId: 'm-trip-pay' }, conclude_negotiation: { summary: text },
     request_talk: { people: ['leo'], topic: 'Mia joins' }, propose_outcome: { kind: 'plan', text, sourceId: 'm-trip-pay', people: ['leo'] },
-    request_direct_chat: { peerUid: 'ava', note: 'Mia agrees' }, create_request_link: { text: 'Mia agrees' },
+    request_direct_chat: { peerUid: 'ava', note: 'Mia agrees' },
   };
   assert.deepEqual(tools.map((tool) => tool.name).sort(), Object.keys(args).sort(), 'every tool is tried');
   for (const { name } of tools) for (const action of actions) for (const negotiationId of ['n-trip', running.id, asked.id, undefined]) {

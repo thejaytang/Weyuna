@@ -393,7 +393,6 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/conversations/:id', 200, MAX_BODY, async ({ store, id, body }) => ({ conversation: await store.updateConversation(id, body) })],
   ['POST', '/api/conversations/:id/typing', 202, 0, ({ store, id }) => store.typing(id)],
   ['POST', '/api/invites', 201, 256, ({ store, body }) => store.createInvite(body.conversationId)],
-  ['DELETE', '/api/invites/:hash', 200, 0, ({ store, hash }) => store.cancelInvite(hash)],
 
   ['POST', '/api/conversations/:id/messages', 201, MAX_BODY, ({ store, id, body }) => said(store, store.sendMessage(id, body))],
   ['PATCH', '/api/messages/:id', 200, MAX_BODY, ({ store, id, body }) => said(store, store.editMessage(id, body.text, body.mentions))],

@@ -148,6 +148,12 @@ for (const name of JOURNAL_FILES) {
   });
 }
 
+test('state-before-removals.json: an invite link shared before still works', async (t) => {
+  const { store } = await load(t, 'state-before-removals.json');
+  assert.equal(store.inviteInfo('link-0').chat.title, 'Product Studio');
+  assert.throws(() => store.inviteInfo('link-1'), { status: 404 }); // an agent's request to someone outside: nothing answers it now
+});
+
 test('state-before-removals.json: what an agent wrote about a call stays its owner\'s note; what nothing reads any more goes', async (t) => {
   const { raw, store, s } = await load(t, 'state-before-removals.json');
   const recaps = raw.messages.filter((m) => m.assist?.kind === 'recap').map((m) => m.id), note = raw.messages.find((m) => recaps.includes(m.replyToId));

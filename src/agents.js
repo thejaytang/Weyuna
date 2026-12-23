@@ -69,6 +69,7 @@ export function upgrade(state) {
   // Channels were groups where nothing could be handed off. They are groups now, their first member's.
   for (const c of state.conversations) if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0], allowDelegatedReplies: false }); delete c.subscribers; }
   state.calls = state.calls.filter((v) => !v.endedAt);
+  state.invites = (state.invites ?? []).filter((v) => !v.ask);
   for (const p of [state.settings, ...Object.values(state.preferences ?? {})]) delete p.callBriefs;
   for (const m of state.messages) {
     delete m.savedBy;
@@ -702,15 +703,13 @@ export function requestJoin(c, a, note = '') {
   return 'pending';
 }
 
-const CONTACT_ONLY = 'The owner has not allowed this agent to start conversations: that needs tier contact, which the owner sets in Settings > My agents';
-
 export async function openDirect(store, a, input) {
-  if (tierOf(a) !== 'contact') throw new HttpError(403, CONTACT_ONLY);
+  if (tierOf(a) !== 'contact') throw new HttpError(403, 'The owner has not allowed this agent to start conversations: that needs tier contact, which the owner sets in Settings > My agents');
   const s = store.state, peer = s.users.find((u) => u.id === input.peerUid);
   if (!peer || peer.id === a.ownerUid) throw new HttpError(400, 'Choose another person by peerUid');
   const note = input.note ?? '';
   if (typeof note !== 'string' || note.length > 280) throw new HttpError(400, 'note must be text up to 280 characters');
-  // The note is shown to that person before anyone approved anything, so it carries no personal details (as a request link).
+  // The note is shown to that person before anyone approved anything, so it carries no personal details.
   const found = sensitive(note);
   if (found) throw new HttpError(400, `The note contains ${found}; leave it out, or let your owner share it themselves`);
   // Relationships belong to people: an agent only reaches someone its owner already shares a chat with.
@@ -735,16 +734,4 @@ export async function openDirect(store, a, input) {
     return { conversationId: c.id, audience: [a.uid] };
   });
   return { conversationId: c.id, status };
-}
-
-// A link for the owner to share with someone, who may not be on Weyuna yet. Opening it starts a direct chat with the owner,
-// with this agent in it and its request as the first message. The person who opens it decides; until then the agent sees nothing.
-export async function inviteWithRequest(store, a, input) {
-  if (tierOf(a) !== 'contact') throw new HttpError(403, CONTACT_ONLY);
-  const text = typeof input.text === 'string' ? input.text.trim() : '';
-  if (!text || text.length > 500) throw new HttpError(400, 'text must be 1-500 characters');
-  // Shown to whoever has the link, before they join: no personal details.
-  const reason = sensitive(text);
-  if (reason) throw new HttpError(400, `The request contains ${reason}; leave it out, or let your owner share it themselves`);
-  return store.createInvite(null, { agentUid: a.uid, text });
 }

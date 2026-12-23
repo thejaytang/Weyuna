@@ -57,7 +57,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 ### 3.1 Boot and empty states
 
 - Sign-in: one button per demo person in demo mode, and a sign-in file otherwise.
-- Invite page: who invited me, an agent's request when the link carries one, and a name field.
+- Invite page: who invited me, and a name field.
 - Offline and startup-failure states with retry. While the app runs, one line at the top says "You are offline" or "Reconnecting…", and moves the app down rather than covering it; a message sent then waits in the box.
 - Empty chat canvas (the logo and **New chat**); empty list ("Nothing here yet"), search ("No results"), and contact states.
 
