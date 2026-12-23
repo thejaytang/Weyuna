@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { request } from 'node:http';
 import { createApp } from '../server.js';
 import { Store } from '../src/store.js';
-import { isZh } from '../src/demo-zh.js';
+import { isZh, threeWay } from '../src/demo.js';
 
 test('a demo opened in Chinese speaks Chinese, its scripted agents too, keeps what people wrote, and stays so after a reset', async (t) => {
   const store = new Store({ replyDelay: 1 }), app = await createApp({ store, demo: true });
@@ -13,8 +13,8 @@ test('a demo opened in Chinese speaks Chinese, its scripted agents too, keeps wh
   t.after(() => { app.closeAllConnections(); return new Promise((resolve) => app.close(resolve)); });
   const base = `http://127.0.0.1:${app.address().port}/api`;
   const open = async (query) => (await fetch(`${base}/demo-login?${query}`, { redirect: 'manual' })).headers.get('set-cookie').split(';')[0];
-  // Everything the demo itself says; a change of the seed without its Chinese shows here.
-  const english = () => [...store.state.users.map((u) => u.bio), ...store.state.messages.map((m) => m.text),
+  // Everything the demo itself says; a change of the seed without its Chinese shows here. What asks an agent for something is for it alone.
+  const english = () => [...store.state.users.map((u) => u.bio), ...store.state.messages.filter((m) => !m.assist).map((m) => m.text),
     ...store.state.conversations.flatMap((c) => [c.type === 'direct' ? '' : c.title, c.description, ...(c.negotiations || []).map((n) => n.summary), ...(c.outcomes || []).map((o) => o.text)])]
     .filter((v) => v && !isZh(v));
 
@@ -24,12 +24,15 @@ test('a demo opened in Chinese speaks Chinese, its scripted agents too, keeps wh
   const cookie = await open('as=mia&lang=zh-CN');
   assert.deepEqual(english(), ['My own words']);
 
-  // Leo's cabin question, handed off, and the three-way step.
+  // Leo's cabin question and Nina's, handed off (she has no agent and answers dots herself), and the three-way step.
   await store.requestUser.run('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' }));
-  await store.demoThreeWay();
-  const trip = store.state.conversations.find((c) => c.id === 'chat-trip');
-  for (let i = 0; i < 200 && !trip.outcomes.some((o) => /公共账/.test(o.text)); i += 1) await new Promise((r) => setTimeout(r, 5));
-  assert.ok(trip.outcomes.some((o) => /公共账/.test(o.text)), 'the talk ends with a result in Chinese');
+  await store.requestUser.run('mia', () => store.startNegotiation('chat-studio', { messageId: 'm-studio-nina', agentUid: 'mia/dots' }));
+  await threeWay(store);
+  const settled = (said) => store.state.conversations.some((c) => c.outcomes?.some((o) => said.test(o.text)));
+  for (const said of [/公共账/, /明天三点/]) {
+    for (let i = 0; i < 200 && !settled(said); i += 1) await new Promise((r) => setTimeout(r, 5));
+    assert.ok(settled(said), `a result in Chinese: ${said}`);
+  }
   assert.deepEqual(english(), ['My own words']);
 
   await fetch(`${base}/demo/reset`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{}' });

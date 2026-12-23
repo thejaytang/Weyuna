@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { demoNote, shelfText } from '../src/agents.js';
+import { demoNote, shelfText } from '../src/demo.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
 
@@ -96,8 +96,8 @@ test('people who take no part in an agents\' conversation get nothing of it; the
     assert.ok(!s.messages.some((m) => m.negotiationId));
     for (const trace of ['n-trip', 'o-trip', ...TURNS, 'move her seat', 'Mia takes the 10:05']) assert.ok(!text.includes(trace), trace);
     assert.ok(!(await (await outsider('/search?q=10:05')).json()).messages.some((m) => m.negotiationId));
-    // A turn is not found by its id either: not to react to, save, forward or reply to.
-    for (const [path, body] of [['/messages/m-trip-n1/reactions', { emoji: '👍' }], ['/messages/m-trip-n1/save'],
+    // A turn is not found by its id either: not to react to, forward or reply to.
+    for (const [path, body] of [['/messages/m-trip-n1/reactions', { emoji: '👍' }],
       ['/messages/m-trip-n1/forward', { conversationId: 'chat-trip' }], ['/conversations/chat-trip/messages', { text: 'Re', replyToId: 'm-trip-n1' }]]) {
       assert.equal((await outsider(path, 'POST', body)).status, 404, path);
     }
@@ -110,7 +110,7 @@ test('people who take no part in an agents\' conversation get nothing of it; the
     assert.deepEqual(s.messages.filter((m) => m.negotiationId === 'n-trip').map((m) => m.id), TURNS);
     assert.ok((await (await member('/search?q=10:05')).json()).messages.some((m) => m.id === 'm-trip-n1'));
   }
-  assert.equal((await f.mia('/messages/m-trip-n1/save', 'POST')).status, 200);
+  assert.equal((await f.mia('/messages/m-trip-n1/reactions', 'POST', { emoji: '👍' })).status, 200);
 
   // Any number of agents may talk; each one's owner takes part. Ava's agent joins a three-way talk, so Ava sees that one.
   await f.ava('/agents', 'POST', { action: 'create', name: 'pip' });
@@ -438,9 +438,8 @@ test('a turn stays in its talk: people and agents taking part cannot quote it to
 test('what agents tell people leaves out the agents\' conversations those people take no part in', () => {
   const s = new Store({ demoReplies: false }).state, c = s.conversations.find((v) => v.id === 'chat-trip');
   const ask = (owner) => demoNote(s, c, { privateTo: owner, text: 'What is still open?', assist: { kind: 'ask' } }).text;
-  const brief = (owner) => demoNote(s, c, { privateTo: owner, assist: { kind: 'brief', with: ['leo'] } }).text;
-  for (const note of [ask('sora'), brief('sora'), ask('ava')]) assert.doesNotMatch(note, /Mia takes the 10:05/);
-  for (const note of [ask('mia'), brief('mia')]) assert.match(note, /Mia takes the 10:05/);
+  for (const note of [ask('sora'), ask('ava')]) assert.doesNotMatch(note, /Mia takes the 10:05/);
+  assert.match(ask('mia'), /Mia takes the 10:05/);
   // An agent answers "is this done?" in the chat itself, where Ava and Sora read it too.
   assert.doesNotMatch(shelfText(s, c), /Mia takes|Waiting/);
 });

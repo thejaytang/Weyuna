@@ -127,7 +127,7 @@ test('the owner chooses the agent; codes are single-use and need the PKCE verifi
   const unprompted = await call(token, 'send_message', { chatId: 'chat-mia', text: 'Hello all' });
   assert.equal(unprompted.isError, true);
   assert.match(unprompted.content[0].text, /current mention/);
-  assert.equal((await call(token, 'read_messages', { chatId: 'channel-design' })).isError, true);
+  assert.equal((await call(token, 'read_messages', { chatId: 'chat-design' })).isError, true);
 
   // One permission model: the same token works on Agent API v1, and a higher tier adds tools.
   assert.equal((await http('/api/agent/v1/sync', { headers: { authorization: `Bearer ${token}` } })).status, 200);
@@ -305,7 +305,7 @@ test('a request that names 2026-07-28 is answered as that revision writes', asyn
     [200, 'complete', 60_000, 'private', 'check_inbox', server]);
   const called = await say('tools/call', { name: 'list_chats', arguments: {} });
   assert.deepEqual([called.status, called.result.resultType, called.result.isError, called.result.structuredContent.self.uid, 'ttlMs' in called.result], [200, 'complete', false, 'mia/dots', false]);
-  const refusedByTool = await say('tools/call', { name: 'read_messages', arguments: { chatId: 'channel-design' } });
+  const refusedByTool = await say('tools/call', { name: 'read_messages', arguments: { chatId: 'chat-design' } });
   assert.deepEqual([refusedByTool.status, refusedByTool.result.resultType, refusedByTool.result.isError], [200, 'complete', true]);
   // A name that does not fit a header travels in base64 and is compared decoded.
   const encoded = `=?base64?${Buffer.from('list_chats').toString('base64')}?=`;
@@ -423,8 +423,8 @@ test('the server writes one line for each new connection, with no token and noth
 
 test('a refusal for lack of tier names the tier needed and where the owner sets it', async (t) => {
   const f = await fixture(t), { tokens } = await connect(f), token = tokens.access_token;
-  const above = await f.rpc(token, 'tools/call', { name: 'create_request_link', arguments: { text: 'Hi' } });
-  assert.match(above.error.message, /^Unknown tool at tier reply: create_request_link needs tier contact, .*Settings > My agents/);
+  const above = await f.rpc(token, 'tools/call', { name: 'request_direct_chat', arguments: { peerUid: 'ava' } });
+  assert.match(above.error.message, /^Unknown tool at tier reply: request_direct_chat needs tier contact, .*Settings > My agents/);
   assert.equal((await f.rpc(token, 'tools/call', { name: 'no_such_tool', arguments: {} })).error.message, 'Unknown tool: no_such_tool');
   const unprompted = await f.call(token, 'send_message', { chatId: 'chat-mia', text: 'Hello' });
   assert.equal(unprompted.isError, true);
@@ -435,7 +435,7 @@ test('every tool input is described, so a model can fill it without the docs', a
   const f = await fixture(t);
   await f.mia('/api/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'contact' });
   const { tokens } = await connect(f), { tools } = (await f.rpc(tokens.access_token, 'tools/list', {})).result;
-  assert.equal(tools.length, 12);
+  assert.equal(tools.length, 11);
   const bare = tools.flatMap((tool) => Object.entries(tool.inputSchema.properties).filter(([, p]) => !p.description).map(([name]) => `${tool.name}.${name}`));
   assert.deepEqual(bare, []);
 });

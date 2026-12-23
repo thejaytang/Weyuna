@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { accessible, agentSend, authenticate, concludeNegotiation, digest, history, inviteWithRequest, manageAgent, openDirect, participants, recordChange, sync, turnIn, validateMentions } from '../src/agents.js';
+import { accessible, agentSend, authenticate, concludeNegotiation, digest, history, manageAgent, openDirect, participants, recordChange, sync, turnIn, validateMentions } from '../src/agents.js';
 import { connectionsOf, decide, handleMcp, lastUse, register, token } from '../src/mcp.js';
 import { Store } from '../src/store.js';
 
@@ -270,9 +270,6 @@ test('an agent asks into a direct chat once, with a short note, and never someon
   assert.equal((await ask()).status, 'open');
   store.state.agentBlocks = { ava: [{ uid: 'mia/duvet' }] };
   await assert.rejects(ask(), refused(403));
-  // A link's request is some words, at most 500 characters.
-  for (const text of ['', '  ', 'x'.repeat(501), 7, undefined]) await assert.rejects(inviteWithRequest(store, duvet, { text }), refused(400), String(text).slice(0, 9));
-  assert.ok(await inviteWithRequest(store, duvet, { text: 'x'.repeat(500) }));
 });
 
 const ORIGIN = 'http://127.0.0.1:4173', VERIFIER = 'v'.repeat(43), CALLBACK = 'https://app.example/cb';

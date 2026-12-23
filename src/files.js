@@ -1,7 +1,7 @@
 // Attachment bytes, kept outside the state file so a photo is not rewritten on every save nor sent in every snapshot.
 // A file is named only by its attachment's server-made ID, never by anything a request carries.
 import { constants } from 'node:fs';
-import { copyFile, lstat, mkdir, open, readFile, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, open, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 
@@ -65,12 +65,6 @@ export class Files {
     await rm(this.path(id, '.tmp'), { force: true, recursive: true });
     await writeFile(this.path(id, '.tmp'), bytes, { mode: 0o600, flag: 'wx' });
     await rename(this.path(id, '.tmp'), this.path(id));
-  }
-
-  async get(id) {
-    if (typeof id !== 'string' || !FILE_ID.test(id)) return null;
-    if (this.memory) return this.memory.get(id) ?? null;
-    return await readFile(this.path(id)).catch(missing) ?? null;
   }
 
   // A second file with the same bytes, copied by the system without passing through this process's memory; false when

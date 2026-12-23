@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { request } from 'node:http';
-import { demoNote, replyDelays, shelfText, tierOf, typicalReply, upgrade } from '../src/agents.js';
+import { tierOf, upgrade } from '../src/agents.js';
+import { demoNote, shelfText } from '../src/demo.js';
 import { Store } from '../src/store.js';
 import { createApp } from '../server.js';
 
@@ -83,10 +84,8 @@ test('one mention, two independent deliveries, scoped full history and idempoten
   assert.equal((await dots(path, 'POST', { ...body, replyToId: message.id, clientMessageId: 'loop' })).status, 403);
   assert.equal((await (await dots(path, 'POST', body)).json()).message.id, message.id);
   assert.equal((await dots(path, 'POST', { ...body, text: 'different' })).status, 409);
-  await ava(`/messages/${message.id}/save`, 'POST');
-  const saved = await (await mia(`/messages/${message.id}/save`, 'POST')).json();
-  assert.deepEqual(saved.message.savedBy, ['mia']);
-  assert.ok(!('signature' in saved.message || 'clientMessageId' in saved.message));
+  const reacted = await (await mia(`/messages/${message.id}/reactions`, 'POST', { emoji: '👍' })).json();
+  assert.ok(!('signature' in reacted.message || 'clientMessageId' in reacted.message));
   const humanView = await (await ava('/bootstrap')).json();
   assert.equal(humanView.messages.filter((m) => m.id === message.id).length, 1);
   assert.ok(!JSON.stringify(humanView).includes('"hash"'));
@@ -136,7 +135,7 @@ test('binding, per-chat grants, access changes, rotation and revocation also cov
   assert.equal((await agent(rotated.token)('/sync')).status, 401);
 });
 
-test('direct delegation needs no room switch; only group owner can enable it; recheck presence and policy on send', async (t) => {
+test('an away agent answers what is for its owner: anything in a direct chat, a mention of them in a group; presence is checked again on send', async (t) => {
   const { mia, ava, agent, credential } = await fixture(t);
   const dots = agent(await credential('mia/dots'));
   const dm = '/conversations/chat-mia/messages', group = '/conversations/chat-studio/messages';
@@ -144,14 +143,9 @@ test('direct delegation needs no room switch; only group owner can enable it; re
   const reply = (path, m) => dots(path, 'POST', { replyToId: m.id, clientMessageId: m.id, text: 'Can help' });
   assert.equal((await reply(dm, await send(dm))).status, 201);
   assert.equal((await reply(group, await send(group))).status, 403);
+  assert.equal((await reply(group, await send(group, ['leo']))).status, 403);
+  assert.equal((await reply(group, await send(group, ['mia']))).status, 201);
   assert.equal((await reply(group, await send(group, ['mia/dots']))).status, 201);
-  const policy = '/conversations/chat-studio/agents';
-  assert.equal((await mia(policy, 'PATCH', { allowDelegatedReplies: true })).status, 403);
-  await ava(policy, 'PATCH', { allowDelegatedReplies: true });
-  assert.equal((await reply(group, await send(group))).status, 201);
-  const late = await send(group);
-  await ava(policy, 'PATCH', { allowDelegatedReplies: false });
-  assert.equal((await reply(group, late)).status, 403);
   // Mentioning the absent owner reaches the person later and makes their delegate eligible now.
   const asked = await ava(dm, 'POST', { text: '@mia when?', mentions: ['mia'] });
   assert.equal(asked.status, 201);
@@ -173,7 +167,7 @@ test('direct delegation needs no room switch; only group owner can enable it; re
 });
 
 test('upgrading an existing history never grants an agent access implicitly', () => {
-  const old = { conversations: [{ id: 'chat-mia', type: 'direct', memberIds: ['ava','mia'] }],
+  const old = { settings: {}, calls: [], conversations: [{ id: 'chat-mia', type: 'direct', memberIds: ['ava','mia'] }],
     messages: [{ id: 'existing', conversationId: 'chat-mia', createdAt: '2025-01-03T00:00:00Z', text: 'Keep this' }] };
   upgrade(old);
   upgrade(old);
@@ -285,9 +279,10 @@ test('tiers: reply-only by default, speak posts unprompted, contact only reaches
   assert.equal((await dots('/direct', 'POST', { peerUid: 'mia' })).status, 400);
   assert.deepEqual(await (await dots('/direct', 'POST', { peerUid: 'ava' })).json(), { conversationId: 'chat-mia', status: 'open' });
 
-  const nina = await human('nina');
-  const own = await (await nina('/agents', 'POST', { action: 'create', name: 'scout' })).json();
-  await nina('/agents', 'POST', { action: 'tier', uid: own.uid, tier: 'contact' });
+  // Noah and Sora share no chat.
+  const noah = await human('noah');
+  const own = await (await noah('/agents', 'POST', { action: 'create', name: 'scout' })).json();
+  await noah('/agents', 'POST', { action: 'tier', uid: own.uid, tier: 'contact' });
   assert.equal((await agent(own.token)('/direct', 'POST', { peerUid: 'sora' })).status, 403);
 });
 
@@ -340,9 +335,6 @@ test('the group owner approves other members\' agents; their own agents join at 
   assert.equal((await ava('/conversations/chat-studio/request', 'PATCH', { uid: scout.uid, decision: 'block' })).status, 400);
   assert.equal((await ava('/conversations/chat-studio/request', 'PATCH', { uid: scout.uid, decision: 'decline' })).status, 200);
   assert.equal((await pendingFor(mia, 'chat-studio'))[0].status, 'declined');
-  // Changing only the delegation policy leaves requests as they are.
-  await ava('/conversations/chat-studio/agents', 'PATCH', { allowDelegatedReplies: true });
-  assert.equal((await pendingFor(mia, 'chat-studio')).length, 1);
 
   const relay = await (await ava('/agents', 'POST', { action: 'create', name: 'relay' })).json();
   await ava('/conversations/chat-studio/agents', 'PATCH', { openAgents: [relay.uid] });
@@ -494,7 +486,6 @@ test('calls ring the other people, connect on join, end as declined or missed, a
   assert.equal((await (await act(mia, declined.id, 'decline')).json()).call.status, 'declined');
   const missed = await start(ava, 'chat-mia', 'voice');
   assert.equal((await (await act(ava, missed.id, 'end')).json()).call.status, 'missed');
-  assert.equal((await ava('/calls', 'POST', { conversationId: 'channel-design' })).status, 409);
 });
 
 test('a group call keeps ringing after someone joins: the others can decline it while active, or join from the chat', async (t) => {
@@ -594,61 +585,32 @@ test('demo assist notes cite only shared messages that exist in the chat', () =>
   assert.ok(zhTranslate.startsWith('翻译成中文') && !zhTranslate.includes('zh-CN'), zhTranslate);
 });
 
-test('calls with agents: each brief is its owner\'s alone; a connected call leaves a line and recap requests; the recap counts once everyone on the call confirms', async (t) => {
+test('a call leaves one line for everyone in the chat, with who was on it and for how long; a missed one counts as unread', async (t) => {
   const { ava, mia, agent, credential, human, store } = await fixture(t, people);
-  const noah = await human('noah');
-  const dots = agent(await credential('mia/dots')), duvet = agent(await credential('mia/duvet'));
-  const [dc, uc] = await Promise.all([dots('/sync'), duvet('/sync')].map(async (r) => (await (await r).json()).nextCursor));
+  const noah = await human('noah'), dots = agent(await credential('mia/dots'));
+  const cursor = (await (await dots('/sync')).json()).nextCursor;
   const act = async (client, id, action) => (await (await client(`/calls/${id}/${action}`, 'POST')).json()).call;
-  const mine = async (client) => (await (await client('/bootstrap')).json()).messages;
+  const ring = async (conversationId, type) => (await (await ava('/calls', 'POST', { conversationId, type })).json()).call;
+  const lines = async (client, ...ids) => (await (await client('/bootstrap')).json()).messages.filter((m) => ids.includes(m.call?.id));
 
-  // Ava rings the group; Mia's delegate is asked for Mia's brief. Ava has no agent, so she gets none.
-  const call = (await (await ava('/calls', 'POST', { conversationId: 'chat-studio', type: 'voice' })).json()).call;
-  const brief = (await mine(mia)).find((m) => m.assist?.callId === call.id);
-  assert.deepEqual([brief.privateTo, brief.assist.kind, brief.assist.agentUid, brief.assist.with.includes('ava')], ['mia', 'brief', 'mia/dots', true]);
-  assert.ok(!(await mine(ava)).some((m) => m.assist) && !(await mine(noah)).some((m) => m.assist));
-  const [dEvents, uEvents] = await Promise.all([dots(`/sync?cursor=${dc}`), duvet(`/sync?cursor=${uc}`)].map(async (r) => (await (await r).json()).events));
-  assert.equal(dEvents.find((e) => e.message.id === brief.id).delivery, 'assist');
-  assert.ok(!uEvents.some((e) => e.message.id === brief.id));
-  const note = await dots('/conversations/chat-studio/messages', 'POST', { text: 'Ava wants the launch date.', replyToId: brief.id, clientMessageId: 'b1' });
-  assert.equal((await note.json()).message.private, true);
-
+  const call = await ring('chat-studio', 'voice');
   await act(mia, call.id, 'join');
   assert.deepEqual((await act(noah, call.id, 'join')).participants, ['ava', 'mia', 'noah']);
-  store.state.calls.find((v) => v.id === call.id).connectedAt = new Date(Date.now() - 120_000).toISOString(); // long enough for a recap
+  store.state.calls.find((v) => v.id === call.id).connectedAt = new Date(Date.now() - 120_000).toISOString();
   await act(ava, call.id, 'end');
   assert.equal((await act(mia, call.id, 'end')).status, 'ended');
-
-  // Everyone sees one line for the call; only Mia gets a recap request, from her own agent.
-  const line = (await mine(noah)).find((m) => m.call?.id === call.id);
-  assert.deepEqual([line.call.status, line.call.type, line.call.participants, line.text], ['ended', 'voice', ['ava', 'mia', 'noah'], '']);
-  const recap = (await mine(mia)).find((m) => m.assist?.kind === 'recap');
-  assert.deepEqual([recap.assist.sourceId, recap.assist.agentUid, recap.privateTo], [line.id, 'mia/dots', 'mia']);
-  assert.ok(!(await mine(ava)).some((m) => m.assist));
-  const seen = (await (await dots(`/sync?cursor=${dc}`)).json()).events.find((e) => e.message?.id === line.id);
+  const [line] = await lines(noah, call.id);
+  assert.deepEqual([line.call.status, line.call.type, line.call.seconds, line.call.participants, line.text], ['ended', 'voice', 120, ['ava', 'mia', 'noah'], '']);
+  const seen = (await (await dots(`/sync?cursor=${cursor}`)).json()).events.find((e) => e.message?.id === line.id);
   assert.deepEqual([seen.delivery, seen.message.call.status], ['context', 'ended']);
 
-  // A recap proposed from the call line asks everyone who was on the call, and only them.
-  const path = '/conversations/chat-studio/outcomes';
-  const proposed = (await (await mia(path, 'POST', { kind: 'decision', text: 'Launch on 14 December', sourceId: line.id })).json()).outcome;
-  assert.deepEqual([proposed.status, proposed.required], ['proposed', ['mia', 'ava', 'noah']]);
-  assert.equal((await (await human('nina'))(`${path}/${proposed.id}`, 'PATCH', { action: 'confirm' })).status, 403);
-  await ava(`${path}/${proposed.id}`, 'PATCH', { action: 'confirm' });
-  assert.equal((await (await noah(`${path}/${proposed.id}`, 'PATCH', { action: 'confirm' })).json()).outcome.status, 'agreed');
-
-  // With call briefs off, Mia gets neither a brief nor a recap; a missed call counts as unread for her.
-  assert.equal((await (await mia('/settings', 'PATCH', { callBriefs: false })).json()).settings.callBriefs, false);
-  const count = async () => (await mine(mia)).filter((m) => m.assist).length, before = await count();
   const unread = async () => (await (await mia('/bootstrap')).json()).conversations.find((c) => c.id === 'chat-mia').unread;
-  const declined = (await (await ava('/calls', 'POST', { conversationId: 'chat-mia', type: 'video' })).json()).call;
+  const declined = await ring('chat-mia', 'video');
   await act(mia, declined.id, 'decline');
-  const unreadBefore = await unread();
-  const missed = (await (await ava('/calls', 'POST', { conversationId: 'chat-mia', type: 'voice' })).json()).call;
+  const before = await unread(), missed = await ring('chat-mia', 'voice');
   await act(ava, missed.id, 'end');
-  assert.equal(await count(), before);
-  assert.equal(await unread(), unreadBefore + 1);
-  const lines = (await mine(ava)).filter((m) => [declined.id, missed.id].includes(m.call?.id)).map((m) => m.call.status);
-  assert.deepEqual(lines, ['declined', 'missed']);
+  assert.equal(await unread(), before + 1);
+  assert.deepEqual((await lines(ava, declined.id, missed.id)).map((m) => m.call.status), ['declined', 'missed']);
 });
 
 test('voice mode: a question in the owner\'s own words is validated, owner-only, and reaches only the agent asked', async (t) => {
@@ -683,23 +645,17 @@ test('demo voice answers match a few intents, answer in the question\'s language
   assert.match(zhOpen, /^待处理：.*（等待确认）/);
 });
 
-test('demo call briefs and recaps list what is open in the chat and cite only shared messages', () => {
+test('asked what is open, a demo agent lists what waits and what was agreed to be done, by whom and when, and cites the messages', () => {
   const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-mia');
   const source = s.messages.findLast((m) => m.conversationId === c.id && !m.privateTo && m.senderId === 'ava');
   c.outcomes = [{ id: 'o1', kind: 'task', text: 'Book the venue', sourceId: source.id, assignee: 'ava', due: '2026-12-12T10:00:00.000Z', status: 'agreed' },
     { id: 'o2', kind: 'decision', text: 'Old idea', sourceId: source.id, status: 'declined' }];
-  const brief = demoNote(s, c, { privateTo: 'mia', assist: { kind: 'brief', with: ['ava'] } });
-  assert.match(brief.text, /^Call with Ava[^\n]*\.\nOpen here: "Book the venue" \(Ava[^)]*, due 2026-12-12 \d\d:\d\d UTC\)\.\nLast from Ava/);
-  assert.doesNotMatch(brief.text, /Old idea/);
-  assert.deepEqual(brief.cites, [source.id]);
-  s.messages.push({ id: 'line', conversationId: c.id, senderId: 'ava', text: '', call: { seconds: 250, participants: ['ava', 'mia'] } });
-  const recap = demoNote(s, c, { privateTo: 'mia', assist: { kind: 'recap', with: ['ava'], sourceId: 'line' } });
-  assert.match(recap.text, /^Call with Ava [^,]+ and Mia [^,]+, 4 min\. Open going in: "Book the venue"/);
-  store.preferences('mia').language = 'zh-CN';
-  assert.match(demoNote(s, c, { privateTo: 'mia', assist: { kind: 'brief', with: ['ava'] } }).text, /^即将与 Ava[^\n]*通话。\n待处理：“Book the venue”（Ava[^）]*，截止 2026-12-12 \d\d:\d\d UTC）。\n/);
-  store.preferences('mia').language = 'en';
+  const ask = (text) => demoNote(s, c, { privateTo: 'mia', text, assist: { kind: 'ask' } });
+  assert.match(ask('What is still open?').text, /^Open here: "Book the venue" \(Ava[^)]*, due 2026-12-12 \d\d:\d\d UTC\)\.$/);
+  assert.deepEqual(ask('What is still open?').cites, [source.id]);
+  assert.match(ask('还有什么待确认的').text, /^待处理：“Book the venue”（Ava[^）]*，截止 2026-12-12 \d\d:\d\d UTC）。$/);
   c.outcomes = [];
-  assert.match(demoNote(s, c, { privateTo: 'mia', assist: { kind: 'brief', with: ['ava'] } }).text, /Nothing is open/);
+  assert.match(ask('What is still open?').text, /^Nothing is open here/);
 });
 
 test('outcomes are agreed only when every required person confirms; tasks have who and when; reminders reach only the assignee', async (t) => {
@@ -845,17 +801,4 @@ test('read receipts are mutual: turning them off hides your read position and ot
   assert.deepEqual(await reads(mia), ['mia']);
   await mia('/settings', 'PATCH', { readReceipts: true });
   assert.deepEqual(await reads(ava), ['ava', 'mia']);
-});
-
-test('typical reply time is the median delay of replies to mentions and away delegations only, in the chats of whoever is shown it', () => {
-  const at = (s) => `2026-01-01T00:00:${String(s).padStart(2, '0')}Z`;
-  const messages = [
-    { id: 'q1', createdAt: at(0), delivery: { 'mia/dots': 'mentioned' } }, { id: 'r1', senderId: 'mia/dots', replyToId: 'q1', createdAt: at(30) },
-    { id: 'q2', createdAt: at(0), delivery: { 'mia/dots': 'delegation_candidate' } }, { id: 'r2', senderId: 'mia/dots', replyToId: 'q2', createdAt: at(10) },
-    { id: 'q3', createdAt: at(0), delivery: { 'mia/dots': 'mentioned' } }, { id: 'r3', senderId: 'mia/dots', replyToId: 'q3', createdAt: at(50) },
-    { id: 'q4', createdAt: at(0), delivery: { 'mia/dots': 'context' } }, { id: 'r4', senderId: 'mia/dots', replyToId: 'q4', createdAt: at(59) },
-  ];
-  for (const m of messages) m.conversationId = m.id.endsWith('2') ? 'other' : 'ours';
-  const typical = (uid, ...chats) => typicalReply(replyDelays({ messages }, uid), new Set(chats));
-  assert.deepEqual([typical('mia/dots', 'ours', 'other'), typical('mia/dots', 'other'), typical('mia/dots', 'elsewhere'), typical('mia/duvet', 'ours')], [30_000, 10_000, null, null]);
 });

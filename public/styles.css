@@ -340,15 +340,6 @@ button:disabled {
 
 @media (pointer: coarse) { .search-box kbd { display: none; } }
 .search-box kbd { flex: 0 0 auto; padding: 1px 6px; color: var(--text-faint); font-family: inherit; font-size: 11px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-raised); }
-.filter-tabs { display: flex; gap: 6px; margin-top: 12px; padding: 0; }
-.filter-tab { position: relative; padding: 5px 12px; cursor: pointer; color: var(--text-soft); font-size: 13px; font-weight: 550; border: 0; border-radius: 999px; background: none; }
-.filter-tab::after { content: none; }
-.filter-tab.is-active { color: var(--surface); background: var(--text); font-weight: 600; }
-
-
-.filter-tab.is-active::after {
-  transform: scaleX(1);
-}
 .conversation-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px 10px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 .conversation-row { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; min-height: 68px; margin: 1px 0; padding: 10px 12px; text-align: left; cursor: pointer; border: 0; border-radius: 12px; background: transparent; transition: background 140ms ease; }
 .conversation-row:hover, .contact-card:hover { background: color-mix(in srgb, var(--surface-hover) 60%, transparent); }
@@ -1491,47 +1482,6 @@ button:disabled {
 .contact-card-copy small { overflow: hidden; color: var(--text-soft); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 
 
-.call-log {
-  display: grid;
-  gap: 5px;
-}
-
-.call-log-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 5px;
-  border-bottom: 1px solid var(--border);
-}
-
-.call-log-row .avatar {
-  width: 39px;
-  height: 39px;
-  font-size: 13px;
-  border-radius: 13px;
-}
-
-.call-log-copy {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-}
-.call-log-copy strong { font-size: 15px; font-weight: 600; }
-.call-log-copy small { color: var(--text-soft); font-size: 13px; }
-
-
-.saved-message-list {
-  display: grid;
-  gap: 9px;
-}
-.saved-message { padding: 12px 14px; text-align: start; cursor: pointer; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-raised); }
-.saved-message p { margin: 0 0 6px; font-size: 15px; line-height: 1.5; }
-.saved-message small { color: var(--text-faint); font-size: 12.5px; }
-
-
-
 .call-screen {
   position: fixed;
   z-index: 100;
@@ -2008,15 +1958,6 @@ button.read-ticks { cursor:pointer; }
 .call-line.is-missed > svg, .call-line.is-declined > svg { color:var(--danger); }
 .call-line .text-button { font-size:13px; }
 
-.call-brief { max-width:min(340px, calc(100vw - 100px)); margin-top:14px; padding:10px 14px; border-radius:14px; background:rgb(255 255 255 / 10%); color:white; font-size:15px; text-align:left; backdrop-filter:blur(8px); }
-.call-brief[hidden] { display:none; }
-.call-brief summary { display:flex; align-items:center; gap:6px; color:rgb(255 255 255 / 75%); font-size:13px; cursor:pointer; list-style:none; }
-.call-brief summary::-webkit-details-marker { display:none; }
-.call-brief summary svg { width:12px; height:12px; }
-.call-brief p { margin:6px 0 0; line-height:1.45; white-space:pre-line; }
-.incoming-brief { display:block; max-width:260px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.incoming-brief svg { width:11px; height:11px; margin-right:4px; vertical-align:-1px; }
-
 .consent-page { display:grid; place-items:center; height:auto; min-height:100%; overflow:auto; padding:24px; box-sizing:border-box; }
 /* min-width:0 on the card and fieldset: both default to their content's width, which pushed Allow off a phone screen. */
 .consent-card { width:min(520px, 100%); min-width:0; padding:28px; border:1px solid var(--border); border-radius:20px; background:var(--surface-raised); box-shadow:var(--shadow-md); }
@@ -2042,8 +1983,8 @@ a.secondary-button { color:var(--text); }
 .message-tools { border-radius:12px; background:var(--surface-raised); box-shadow:var(--shadow-md); }
 .setting-row > strong.setting-copy { font-size: 14.5px; font-weight: 600; }
 .details-pane { background: var(--surface-raised); }
-/* People are round, groups and channels are rounded squares, agents are small squares. */
-.avatar.round, :is(.chat-identity, .contact-card, .member-row, .member-option, .call-log-row, .settings-profile-card, .details-hero, .contact-profile) .avatar.round { border-radius: 50%; }
+/* People are round, groups are rounded squares, agents are small squares. */
+.avatar.round, :is(.chat-identity, .contact-card, .member-row, .member-option, .settings-profile-card, .details-hero, .contact-profile) .avatar.round { border-radius: 50%; }
 
 /* Voice mode: talking to my own agent. The orb follows my voice while listening, breathes while thinking, pulses while speaking. */
 .voice-screen { --level:0; position:fixed; z-index:100; inset:0; display:flex; flex-direction:column; align-items:center; gap:18px; padding:22px 22px 26px; overflow:hidden; color:#fff;
@@ -2135,9 +2076,7 @@ a.setting-row { color: inherit; text-decoration: none; }
 @keyframes sheet-in { from { opacity: 0.6; transform: translateY(32px); } }
 @media (prefers-reduced-motion: reduce) { .app-dialog[open] { animation: none; } }
 
-/* Coordination loop: hand-off on an agent's request, held messages, invites, metrics. */
-.agent-link { margin-top:8px; padding:8px 10px; border-left:3px solid var(--agent-line); background:var(--agent-soft); border-radius:6px; }
-.agent-link > p { margin:2px 0; white-space:pre-wrap; }
+/* Coordination loop: hand-off on an agent's request, held messages, invites. */
 .settings-note { margin:8px 0 0; color:var(--text-soft); font-size:13px; line-height:1.5; }
 .handoff { display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:fit-content; max-width:560px; margin-top:6px; padding:10px 12px; border:1px solid var(--agent-line); border-radius:var(--radius-md); background:var(--agent-soft); font-size:14px; }
 .handoff:not(:has(> span)) { padding:0; border:0; background:none; } /* one button alone needs no box */
@@ -2151,12 +2090,8 @@ a.setting-row { color: inherit; text-decoration: none; }
 .negotiation-held p { margin:0; }
 .directory-actions { display:flex; align-items:center; gap:8px; }
 .join-form { display:grid; gap:10px; width:min(340px, 90vw); margin-top:8px; text-align:left; }
-.join-ask { width:min(440px, 90vw); margin:4px 0; padding:10px 14px; border-left:3px solid var(--agent); border-radius:var(--radius-md); background:var(--agent-soft); color:var(--text); text-align:left; }
-.join-ask > p { margin:4px 0 0; white-space:pre-wrap; }
-.join-ask > span, .boot-screen .join-ask > span { display:block; color:var(--agent); font-size:13px; font-weight:600; }
 .boot-screen small { color:var(--text-faint); font-size:13px; }
 .boot-screen span { max-width:440px; }
-.metric { font-size:20px; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; }
 
 /* Touch screens: 44px tap targets (WCAG 2.5.5). Buttons whose box shows only while pressed grow to 44px; the others keep
    their look and get an invisible band, where no other control is that close. */

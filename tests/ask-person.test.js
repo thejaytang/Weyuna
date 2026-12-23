@@ -191,7 +191,7 @@ test('only an agent the person meets in the chat can be asked about, and the ans
   const f = await fixture(t);
   const refusals = [];
   // Leo's muse does not read Product Studio, a made-up agent is nowhere, and my own agent is mine to manage.
-  for (const [who, chat, uid] of [['ava', 'chat-studio', 'leo/muse'], ['ava', 'chat-studio', 'leo/ghost'], ['mia', 'chat-studio', 'mia/dots'], ['sora', 'chat-studio', 'mia/dots'], ['ava', 'channel-design', 'mia/dots']]) {
+  for (const [who, chat, uid] of [['ava', 'chat-studio', 'leo/muse'], ['ava', 'chat-studio', 'leo/ghost'], ['mia', 'chat-studio', 'mia/dots'], ['sora', 'chat-studio', 'mia/dots'], ['ava', 'chat-design', 'mia/dots']]) {
     const response = await ask(f, who, chat, uid);
     refusals.push(response.status === 404 && (await response.json()).error);
   }

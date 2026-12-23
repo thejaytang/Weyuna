@@ -102,13 +102,14 @@ test('a file is reached only through its own message: another message, another c
   assert.equal((await f.ava(`/messages/${mine.message.id}/files/${other.file.id}`)).status, 404);
   assert.equal((await f.mia(other.path)).status, 404);
   for (const id of ['../weyuna-state.json', '%2e%2e%2fweyuna-state.json', '..%2Fweyuna-state.json', '%2Fetc%2Fpasswd', `${mine.file.id}%00`,
-    `${mine.file.id}.png`, '%E0%A4%A', 'a-preview']) {
+    `${mine.file.id}.png`, 'a-preview']) {
     assert.equal((await f.mia(`/messages/${mine.message.id}/files/${id}`)).status, 404, id);
   }
+  assert.equal((await f.mia(`/messages/${mine.message.id}/files/%E0%A4%A`)).status, 400, 'percent signs that spell nothing');
   assert.equal((await f.mia(`/messages/..%2F..%2Fweyuna-state.json/files/${mine.file.id}`)).status, 404);
   // The store itself never turns anything but its own IDs into a path.
   const files = new Files(join(dir, 'files'));
-  assert.equal(await files.get('../weyuna-state.json'), null);
+  assert.equal(await files.size('../weyuna-state.json'), null);
   await assert.rejects(files.put('../escape', PNG));
   assert.deepEqual((await readdir(dir)).sort(), ['files', 'weyuna-state.json']);
 });
@@ -221,10 +222,10 @@ test('deleting a message removes its file; a forwarded copy has its own and outl
   const copy = (await (await f.mia(`/messages/${message.id}/forward`, 'POST', { conversationId: 'chat-trip' })).json()).message;
   const copied = copy.attachments[0];
   assert.notEqual(copied.id, file.id);
-  assert.deepEqual(await f.store.files.get(copied.id), PNG);
+  assert.equal(await f.store.files.size(copied.id), PNG.length);
   assert.equal((await f.mia(`/messages/${message.id}`, 'DELETE')).status, 200);
   assert.equal((await f.mia(path)).status, 404);
-  assert.equal(await f.store.files.get(file.id), null);
+  assert.equal(await f.store.files.size(file.id), null);
   const r = await f.leo(copied.url.slice(4));
   assert.equal(r.status, 200);
   assert.deepEqual(Buffer.from(await r.arrayBuffer()), PNG);
@@ -234,7 +235,7 @@ test('deleting a message removes its file; a forwarded copy has its own and outl
   const id = (await inject(f.store, byDots)).split('/').pop();
   assert.equal((await f.mia(`/messages/${said.id}`, 'DELETE')).status, 200);
   assert.equal(byDots.retractedBy, 'mia');
-  assert.equal(await f.store.files.get(id), null);
+  assert.equal(await f.store.files.size(id), null);
 });
 
 test('a demo reset removes every file', async (t) => {
@@ -245,7 +246,7 @@ test('a demo reset removes every file', async (t) => {
   assert.deepEqual(await readdir(join(dir, 'files')), [file.id]);
   await f.store.reset();
   assert.ok(!(await readdir(dir)).includes('files'));
-  assert.equal(await f.store.files.get(file.id), null);
+  assert.equal(await f.store.files.size(file.id), null);
 });
 
 test('an upload is raw bytes typed by the server, sent once by its uploader in its chat, and served to the chat', async (t) => {
@@ -324,7 +325,7 @@ test('a person has at most 10 uploads waiting; each waits an hour, then it is go
   f.store.prunePending(Date.now() + 60 * 60_000 + 1);
   assert.equal(f.store.pending.size, 0);
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(await f.store.files.get(ids[1]), null);
+  assert.equal(await f.store.files.size(ids[1]), null);
   assert.equal((await f.sendIds('mia', 'chat-mia', [ids[1]])).status, 400);
 });
 
@@ -345,7 +346,7 @@ test('an upload taken back before it is sent frees its place at once; nobody dro
   const gone = await drop('mia', 'chat-mia', ids[0]);
   assert.equal(gone.status, 204);
   assert.equal(await gone.text(), '');
-  assert.equal(await f.store.files.get(ids[0]), null);
+  assert.equal(await f.store.files.size(ids[0]), null);
   assert.equal((await f.sendIds('mia', 'chat-mia', [ids[0]])).status, 400);
   assert.equal((await f.upload('mia', 'chat-mia', PNG)).status, 201);
   assert.equal((await drop('mia', 'chat-mia', ids[0])).status, 204, 'dropping it twice is the same answer');
