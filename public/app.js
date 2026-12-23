@@ -1680,11 +1680,7 @@ function renderMessages({ scroll = false } = {}) {
   const from = opened ? Math.max(0, all.length - DRAWN) : app.drawn.from;
   const touched = elements.messageFlow.querySelector('.is-touched')?.id, decisions = decisionsShown();
   if (opened) elements.messageFlow.innerHTML = '';
-  draw(elements.messageFlow, flowMarkup(conversation, all, from) || (from ? '' : `
-    <div class="conversation-empty">
-      ${icon('chat')}
-      <span>${t('Say hi')}</span>
-    </div>`));
+  draw(elements.messageFlow, flowMarkup(conversation, all, from));
   // What a tap or a jump put on a message stays, whoever writes meanwhile.
   if (app.highlighted) element(app.highlighted)?.classList.add('is-highlighted');
   if (touched) element(touched)?.classList.add('is-touched');
