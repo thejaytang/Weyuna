@@ -274,9 +274,19 @@ export function setLanguage(value) {
 // Chinese lists names with 、 rather than a comma.
 export const listNames = (items) => items.join(language === 'zh-CN' ? '、' : ', ');
 
+// Where a name or a number comes into a Chinese text, a space stands between a Han letter and a Latin letter or digit, and none
+// between two Han letters: Ava 的 dots, 小雅的 dots. What is inside the name, or inside the markup around it, stays as it is.
+function meet(left, right) {
+  const bare = (part) => part.replace(/<[^>]*>/g, '').trim(), a = bare(left), b = bare(right);
+  const first = /\p{Script=Han}$/u.test(a), second = /^\p{Script=Han}/u.test(b);
+  if (first && second) return left.trimEnd() + right.trimStart();
+  return first !== second && /[\p{L}\p{N}]$/u.test(a) && /^[\p{L}\p{N}]/u.test(b) ? `${left.trimEnd()} ${right.trimStart()}` : left + right;
+}
+
 export function t(key, values) {
-  const text = language === 'zh-CN' && Object.hasOwn(zh, key) ? zh[key] : key;
-  return values ? text.replace(/\{(\w+)\}/g, (_, name) => values[name]) : text;
+  const chinese = language === 'zh-CN', text = chinese && Object.hasOwn(zh, key) ? zh[key] : key;
+  if (!values) return text;
+  return text.split(/\{(\w+)\}/).map((part, i) => (i % 2 ? String(values[part]) : part)).reduce((said, part) => (chinese ? meet(said, part) : said + part));
 }
 
 // Capture the original shell once, before any user or message data is rendered.
