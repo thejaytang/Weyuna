@@ -107,7 +107,7 @@ Six steps, in this order. Nothing else starts before the owner has been through 
 3. **The way in.** Three taps, a plain word when something fails, and an agent that knows what to do when it comes. *Shows:* how long a goal waits. That needs the real ones, and an address they can open (section 8).
 4. **The owner's half hour** on the page (section 7). What they say comes before everything below.
 5. **The owner's own agent, and a week with it** (section 7).
-6. **The circle,** for two weeks (section 7), with a page for the friend who organises it and one for us on what has to be ready.
+6. **The circle,** for two weeks (section 7), with [a page for the friend who organises it](./FIRST_CIRCLE.zh.md) and [one for us](./FIRST_CIRCLE.md) on what has to be ready.
 
 ## 7. The first trial
 

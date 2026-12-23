@@ -109,6 +109,7 @@ The tests start isolated servers. They cover the human API, agent clients over B
 │   ├── CARD_AND_CHAT.md  # The message box, the card and the settings, word for word
 │   ├── CONNECT.md       # Connecting Duet, Muse or Dots, word for word
 │   ├── DESIGN.md        # How it looks and moves
+│   ├── FIRST_CIRCLE.md, FIRST_CIRCLE.zh.md  # The first friends: what has to be ready, and what their organiser reads
 │   ├── PRODUCT_MAP.md   # Features, screens, domain model, production path
 │   ├── API.md           # Endpoints, events, agent API and MCP
 │   ├── ASSISTANT_INTEGRATION.md  # Connecting dots, Duet and Muse
