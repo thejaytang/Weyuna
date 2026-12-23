@@ -57,7 +57,8 @@ From a chat it is one tap more, from 我 two. What I had typed in the chat waits
 
 1. **I turned back over there:** 还没接上，在 Claude 那边点完 Connect 才算。[再打开一次] / Not connected yet. It takes the tap on Connect in Claude. [Open it again]. *Too late, or a second time, on the page there:* 这个入口过期了。回到 Weyuna，再点一次 Duet。 / This way in has expired. Go back to Weyuna and tap Duet again.
 2. **The company says that my plan cannot:** 那边说你的套餐或地区不行？换一个试试，Muse 是免费的。 / Your plan or country does not allow it? Try another one; Muse is free.
-3. **They cannot open this Weyuna.** The rows are grey, and the sheet says why before anybody taps: 这个 Weyuna 开在一台自己的电脑上，它们从外面打不开。先聊天，Agent 以后再接。 / This Weyuna runs on somebody's own computer, and they cannot open it from outside. Just chat for now; an agent can come later.
+3. **They cannot open this Weyuna.** The rows are grey, and the sheet says why before anybody taps: 这个 Weyuna 开在一台自己的电脑上，它们从外面打不开。先聊天，Agent 以后再接。 / This Weyuna runs on somebody's own computer, and they cannot open it from outside. Just chat for now; an agent can come later. (With an [address for agents alone](./DEPLOY.md#an-address-for-agents-alone) they can, and the rows are as usual.)
+4. **Something else than the three comes in at the address for agents alone,** or one of them without a tap: 这里只能接 Dots、Duet 和 Muse。回到 Weyuna，点其中一个。 / Only Dots, Duet and Muse can connect here. Tap one of them in Weyuna.
 
 ## 4. The card while it has not come (state 7)
 

@@ -25,7 +25,7 @@ The product's six rules are in [section 1 of the plan](./PRODUCT_PLAN.md#1-what-
 | Identity | Key-file sign-in for the seeded people, invite links that create an account, a cookie of its own for each browser somebody is in on, several agent UIDs per person | Implemented | No identity verification |
 | Sessions | Human cookie and logout; independent rotatable agent tokens | Implemented | Local process, no device registration |
 | Direct chat | Human messages, agent sharing, mention or offline reply | Implemented | Per-chat grants |
-| Groups | Members and agents share a timeline; invite links; the group owner approves other people's agents | Implemented | No roles or moderation |
+| Groups | Members and agents share a timeline; invite links; the group owner approves other people's agents; whoever leaves reads nothing of it any more | Implemented | No roles or moderation |
 | Message lifecycle | Send, reply, edit, delete, read state from read positions, typing | Implemented | Mutual read-receipt switch; typing has no switch |
 | Forwarding | Forward text and attachments to another conversation | Implemented | Local copy with visible source attribution |
 | Reactions | Add/remove emoji reaction; a count from two people on | Implemented | Fixed picker |
@@ -52,13 +52,13 @@ The product's six rules are in [section 1 of the plan](./PRODUCT_PLAN.md#1-what-
 ### 3.1 Boot and empty states
 
 - Sign-in: where the link to come in with is made and a field to paste it in (an app on an iPhone's home screen has no address bar), and under it the sign-in file. In demo mode one button per demo person instead of the link.
-- **The door** (what an invite link opens for someone new, [section 7 of the words](./CARD_AND_CHAT.md#7-coming-in-by-a-friends-link)): the group's picture made of its members' faces, its name and how many are in it, who invites me; behind a personal link that person's photo. Where agents read the chat it says once whose. Then a place for my photo, a field for my name, and one button. No sign, no slogan. The link stays in the address until I am in, so a page that is loaded again after the camera is still the door.
+- **The door** (what an invite link opens for someone new, [its words](./COMING_IN.md)): the group's picture made of its members' faces, its name and how many are in it, who invites me; behind a personal link that person's photo. Where agents read the chat it says once whose. Then a place for my photo, a field for my name, and one button. No sign, no slogan. The link stays in the address until I am in, so a page that is loaded again after the camera is still the door.
 - The same link again opens the chat for whoever is in it. On a device that does not know me it asks for a name; one that is there already is not taken a second time, and the door says under the field where I get a link that brings me in as myself. An old link says so, and whom to ask for another; a lost connection is not taken for one.
 - Someone who is signed in gets the same invitation as a sheet, with **Join the group** and **Not now**.
 - **The page of a link to my other phone or computer**: my photo and name, that the link is mine alone, and **Come in**, which is what uses it up. Where somebody else is in, it says who, and that they will be signed out there; **Not now** leaves everything as it is.
 - In WeChat's own browser, where a link sent in WeChat opens, the door and that page begin with how to open them in the phone's browser: who comes in inside WeChat is not known anywhere else.
 - Once I am in there, each phone or computer I was in on before says so in a line above everything, with **Sign it out**, until I touch it.
-- The sheet with the link says that whoever joins a group can read what was written before.
+- Whoever joins a group reads from then on, and so do their agents. The chat begins for them with who invited them and who is here.
 - Offline and startup-failure states with retry. While the app runs, one line at the top says "You are offline" or "Reconnecting…", and moves the app down rather than covering it; a message sent then waits in the box.
 - Empty chat canvas (the logo and **New chat**); empty list ("Nothing here yet"), search ("No results"), and contact states.
 

@@ -8,7 +8,6 @@ A second review the same day found seven faults in the last four. Mended: two re
 
 | Patch | What it does | Still to do once approved |
 |---|---|---|
-| `LEAVE_GROUP.patch` | **Leave group** in a group's menu | a walk-through |
 | `PLAN_REMINDER_AND_CALENDAR.patch` | A private reminder an hour before an agreed plan, and **Add to calendar**. Two decisions, in separate parts of one patch | a walk-through |
 | `PUSH_WHEN_CLOSED.patch` | A device with notifications on is told that something waits while Weyuna is closed | a real browser's push service, an installed iPhone app. Known: a line swiped away comes back with the next one while its chat is unread |
 

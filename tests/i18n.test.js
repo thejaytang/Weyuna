@@ -42,10 +42,10 @@ test('what is said when something fails has a Chinese string', () => {
 
 test('a name or a number in a Chinese text gets a space beside it only where Han letters meet Latin ones or digits', () => {
   const said = (key, values) => { setLanguage('zh-CN'); try { return t(key, values); } finally { setLanguage('en'); } };
-  const of = "{owner}'s {name}", asks = 'What should it do? Such as: find a time with {name}'; // written with spaces, and without
+  const of = "{owner}'s {name}", waits = 'Only {name} has not answered yet'; // written with spaces, and without
   assert.deepEqual([said(of, { owner: 'Ava', name: 'dots' }), said(of, { owner: '小雅', name: 'dots' }), said(of, { owner: '小雅', name: '小助' })],
     ['Ava 的 dots', '小雅的 dots', '小雅的小助']);
-  assert.deepEqual([said(asks, { name: 'Ava' }), said(asks, { name: '小雅' })], ['想让它办什么？比如：和 Ava 约个时间', '想让它办什么？比如：和小雅约个时间']);
+  assert.deepEqual([said(waits, { name: 'Ava' }), said(waits, { name: '小雅' })], ['就差 Ava 还没回', '就差小雅还没回']);
   assert.equal(said(of, { owner: '<b class="x">小雅</b>', name: '<i>dots</i>' }), '<b class="x">小雅</b>的 <i>dots</i>');
   assert.equal(said('{name}: {text}', { name: '小雅', text: '周五 去吗 ok吗' }), '小雅：周五 去吗 ok吗'); // what a person wrote is theirs
   assert.equal(said('Catch up on {count} new', { count: 3 }), '跟上 3 条新消息');
@@ -55,6 +55,8 @@ test('a name or a number in a Chinese text gets a space beside it only where Han
 // Owner's decision: the interface says Agent, in both languages. What connects from outside is named (ChatGPT, Claude) or called an app.
 // "AI assistant" stands only where someone meets an agent for the first time, to say what that is.
 const EXPLAINED = ["People's own AI assistants. They see every message here, earlier ones too.",
+  "People's own AI assistants. Each sees every message here that its person sees, earlier ones too.",
+  "It is {owner}'s AI assistant and sees every message here from when {owner} came. What it writes is marked AI, and you can end this at any time.",
   "It is {owner}'s AI assistant and sees every message here, earlier ones too. What it writes is marked AI, and you can end this at any time.",
   "{agent} is {name}'s agent, an AI assistant that {other} let into this chat.",
   'For my AI assistant {name}', 'An agent is your own AI assistant. It can find times and ask around for you. It sees only the chats you let it see, what it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in.',
