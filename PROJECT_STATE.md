@@ -6,13 +6,13 @@
 
 **Last full check.** 183 walk-throughs, 2891 checks, on round 348: all pass; `m-call-holds` stopped at a race of its own under load, passed when run again, and is mended. `npm test`: 355 of 355.
 
-**What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation; the first four have a draft in `PROJECT-SUPPORT/DRAFTS/`):
+**What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation; the first five have a draft in `PROJECT-SUPPORT/DRAFTS/`):
 
 1. How an agreed result is called off. First in line: today a plan that falls through stays on the Agreed list.
 2. A reminder before a plan, and **Add to calendar**.
 3. Leaving a group.
 4. Being told while Weyuna is closed.
-5. Who is listed in Contacts; whether channels stay.
+5. Who is listed in Contacts (today everyone reads everyone's name). Whether channels stay.
 6. A minute's grace for an app that lost the answer to a token renewal.
 7. A trial with real people. (Steps 3-6 of `PROJECT-SUPPORT/DELTA_PLAN.md` are no longer needed for traffic since round 344; recommended: leave them.)
 
@@ -384,6 +384,7 @@
 | 351 | A screen reader is told what only the eye was told: how many messages wait ("Chats, 2 unread"), which kind of new chat is chosen, and a heading on the sign-in, join and error pages; the call screen goes by the chat's name; talks no longer fill the list of landmarks. Found by the first pass of `axe-core` over 60 screen states (WCAG 2.2 A and AA). Left: a phone's open chat has no level-one heading, the open menu is outside the landmarks, and the avatar's initials on **Settings** are a picture. Times, day names and day lines were compared with the clock in five time zones, over clock changes and a night with the page open: 174 of 174 right. |
 | 352 | A chat archived with the keyboard leaves the keyboard on the first chat of the list, instead of on nothing. |
 | 353 | (drafts only) The four drafts that wait for the owner were reviewed independently before anyone approves them: twelve faults, all mended in `PROJECT-SUPPORT/DRAFTS/`, with tests that fail when the code is broken on purpose. |
+| 354 | (a draft only) **Contacts** as recommended: whoever joins by one person's link sees that person, not everyone on the server. Walked once on a phone in Chinese. |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
