@@ -1794,11 +1794,11 @@ function goToMessage(messageId) {
 // What everyone in a chat reads there, but for the lines the chat keeps itself.
 const saidIn = (c) => conversationMessages(c.id).filter((m) => !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted);
 // What comes along unless I am replying to something: the newest message that asks me, by name or as the last word of the other
-// in a chat of two, as long as nothing came from my side since.
+// in a chat of two, as long as nothing came from my side since, nor my yes to a result on it.
 function unanswered(c) {
   const me = app.data.currentUserId, mine = (m) => ownerOf(m.senderId) === me, said = saidIn(c);
   const at = said.findLastIndex((m) => !mine(m) && (c.type === 'direct' || m.mentions?.includes(me)));
-  return at >= 0 && !said.slice(at + 1).some(mine) ? said[at] : null;
+  return at >= 0 && !said.slice(at + 1).some(mine) && !c.outcomes.some((o) => o.sourceId === said[at].id && o.confirmedBy.includes(me)) ? said[at] : null;
 }
 
 // Else what I asked this group myself and somebody has yet to answer: the latest, or the line with this ID. Not once an agent of mine is
