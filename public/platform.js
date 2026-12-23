@@ -19,6 +19,13 @@ export function browserOf(ua) {
   return 'other';
 }
 
+// What somebody knows the thing they hold by, with the browser on it: each browser on it is in, or out, by itself.
+export function deviceName(ua, touchPoints) {
+  const system = { ios: /iPhone|iPod/.test(ua) ? 'iPhone' : 'iPad', android: 'Android', mac: 'Mac', windows: 'Windows', other: /Linux/.test(ua) && 'Linux' }[platformOf(ua, touchPoints)];
+  const browser = /MicroMessenger/.test(ua) ? 'WeChat' : { edge: 'Edge', firefox: 'Firefox', chrome: 'Chrome', safari: 'Safari' }[browserOf(ua)];
+  return [system, browser].filter(Boolean).join(' · ');
+}
+
 export const shortcut = (platform, key) => (['mac', 'ios'].includes(platform) ? `⌘ ${key}` : `Ctrl ${key}`);
 
 // How to install when the browser shows no install prompt (Chrome and Edge do, on Windows, Mac and Android).
