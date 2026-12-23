@@ -1,10 +1,11 @@
-From 4bbc95f17002f36c98e09f4a1084740833d6296d Mon Sep 17 00:00:00 2001
+From 9bc1ea5903c9ad421260ef3fa98a9818d190dc4c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: Contacts lists whom I share a chat with
 
 Anyone else is found by their whole username.
 ---
+ docs/API.md           |  8 ++++----
  public/app.js         | 16 ++++++++++------
  public/i18n.js        |  1 +
  server.js             | 11 ++++++-----
@@ -12,14 +13,54 @@ Anyone else is found by their whole username.
  src/store.js          | 21 ++++++++++++++++-----
  tests/changes.test.js | 15 ++++++++++-----
  tests/known.test.js   | 23 +++++++++++++++++++++++
- 7 files changed, 68 insertions(+), 23 deletions(-)
+ 8 files changed, 72 insertions(+), 27 deletions(-)
  create mode 100644 tests/known.test.js
 
+diff --git a/docs/API.md b/docs/API.md
+index 40b7fbf..8469d68 100644
+--- a/docs/API.md
++++ b/docs/API.md
+@@ -38,7 +38,7 @@ Returns the signed-in human's browser state:
+ }
+ ```
+ 
+-`sync.n` counts the events that have reached this person since the server started; the app passes it when it opens the stream (below). Each row in `conversations` always carries `negotiations` and `outcomes`, with only the talks and results this person takes part in, so an empty list says nothing about what others in the chat are doing. `agentBlocks` lists the agents this person keeps away, and nobody else is sent it: `{ uid, chatId }` where they [asked for its owner in person](#asking-for-the-person) in that chat. `agents` holds a row for each of them, so its profile can always be opened.
++`sync.n` counts the events that have reached this person since the server started; the app passes it when it opens the stream (below). Each row in `conversations` always carries `negotiations` and `outcomes`, with only the talks and results this person takes part in, so an empty list says nothing about what others in the chat are doing. `agentBlocks` lists the agents this person keeps away, and nobody else is sent it: `{ uid, chatId }` where they [asked for its owner in person](#asking-for-the-person) in that chat. `agents` holds a row for each of them, so its profile can always be opened. `users` lists the people this person shares a chat with, and whoever is named in one of those chats: somebody who left it, or whose message was forwarded there.
+ 
+ ### `GET /api/session`
+ 
+@@ -209,7 +209,7 @@ Returns case-insensitive matches: `conversations` are groups and channels, by na
+ }
+ ```
+ 
+-Conversation and message searches are restricted to the human's memberships, and to the messages the snapshot gives them (no one else's private notes, no talk they are outside of). A message matches by its text, with mentions by name as the person reads them, or by the name of one of its attachments; a recorded voice note's name, which the app makes, is not searched. Contacts are a shared local directory. The app also matches agents and agreed results itself, from the snapshot, so search shows only what the person already receives.
++Conversation and message searches are restricted to the human's memberships, and to the messages the snapshot gives them (no one else's private notes, no talk they are outside of). A message matches by its text, with mentions by name as the person reads them, or by the name of one of its attachments; a recorded voice note's name, which the app makes, is not searched. Of the people, `users` holds those the snapshot lists, by any part of their name, and one more: whoever's whole username was typed (an `@` before it is ignored), so nobody can leaf through who is here. The app also matches agents and agreed results itself, from the snapshot, so search shows only what the person already receives.
+ 
+ ## 6. Profile and settings
+ 
+@@ -305,7 +305,7 @@ Opens an SSE stream with:
+ 
+ - `ready`: connection confirmation, `{ connectedAt }` in the server's time (the app measures a call's ring window by it, not by the device clock).
+ - `state`: a mutation envelope with the person's whole snapshot, sent only to the people the change concerns.
+-- `user`: one person's row, as in the snapshot's `users`, sent to every device when that person comes online or goes, changes their profile or status, or is new. The app replaces the row it holds.
++- `user`: one person's row, as in the snapshot's `users`, sent to every device that lists that person when they come online or go, change their profile or status, or are new. The app replaces the row it holds.
+ - `typing` and `call.signal`: short-lived events sent only to the people they concern; they do not change state.
+ - Heartbeat comments every 20 seconds.
+ 
+@@ -334,7 +334,7 @@ The `state` (the snapshot of `/api/bootstrap`, with its `sync.n`: of two, the on
+ | A message handed to an agent with a person, and each end of that | everyone who reads the message, though the request itself is its owner's alone |
+ | An agent created, changed, connected or revoked | everyone in a chat with its owner |
+ | An agent's reply in a chat | the chat's members, and everyone else who can see that agent (its typical reply time moved) |
+-| A profile, a status, coming online or going, a new person | nobody: every device gets that person's `user` row |
++| A profile, a status, coming online or going, a new person | nobody: every device that lists that person gets their `user` row |
+ | A demo reset, or a change the server has no rule for | everyone |
+ 
+ **Opening the stream.** The app passes the `sync.n` it loaded with as `after`. If nothing has reached the person since, the stream sends no snapshot: the page already holds it. Otherwise that device alone is sent one `state` (`refresh`). A stream that reconnects uses the same address, and its own first arrival counted, so it is always sent one.
 diff --git a/public/app.js b/public/app.js
-index 67c5c0f..3fa54a4 100644
+index 2fe6fa1..bdd74b2 100644
 --- a/public/app.js
 +++ b/public/app.js
-@@ -1991,7 +1991,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
+@@ -2082,7 +2082,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
  }
  
  async function openDirectConversation(userId) {
@@ -28,7 +69,7 @@ index 67c5c0f..3fa54a4 100644
    if (!user || user.id === app.data.currentUserId) return;
    const existing = app.data.conversations.find(
      (conversation) =>
-@@ -2332,7 +2332,7 @@ function openNewConversation(type = 'direct') {
+@@ -2457,7 +2457,7 @@ function openNewConversation(type = 'direct') {
  
  function renderNewConversationDialog() {
    const draft = app.dialogDraft;
@@ -37,7 +78,7 @@ index 67c5c0f..3fa54a4 100644
    const groupLike = draft.type !== 'direct';
    // Picking people needs a face, a name and the @handle that tells two of the same name apart; presence is in the chat once it opens.
    openDialog(`
-@@ -2368,6 +2368,7 @@ function renderNewConversationDialog() {
+@@ -2493,6 +2493,7 @@ function renderNewConversationDialog() {
            )
            .join('')}
        </div>
@@ -45,7 +86,7 @@ index 67c5c0f..3fa54a4 100644
        ${groupLike ? `<div class="dialog-actions">
          <button class="primary-button" type="submit" ${draft.type !== 'channel' && !draft.memberIds.size ? 'disabled' : ''}>${t(draft.type === 'channel' ? 'Create channel' : 'Create group')}</button>
        </div>` : ''}
-@@ -2434,11 +2435,14 @@ function renderWorkspace() {
+@@ -2545,11 +2546,14 @@ function renderWorkspace() {
    } else renderAll();
  }
  
@@ -63,7 +104,7 @@ index 67c5c0f..3fa54a4 100644
      .sort((a, b) => a.name.localeCompare(b.name, language) || a.id.localeCompare(b.id));
    const byInitial = new Map();
    for (const u of visible) {
-@@ -2447,7 +2451,7 @@ function renderDirectory() {
+@@ -2558,7 +2562,7 @@ function renderDirectory() {
      byInitial.get(letter).push(u);
    }
    // Letters (headings and the jump bar) and search help only in a long address book; a short one fits on screen.
@@ -73,7 +114,7 @@ index 67c5c0f..3fa54a4 100644
    const list = [...byInitial].map(([letter, rows], i) => `<section id="initial-${i}">${long ? `<h2>${escapeHtml(letter)}</h2>` : ''}${rows.map((u) =>
      `<button class="contact-card" data-contact-profile="${escapeHtml(u.id)}" aria-pressed="${selected?.id === u.id}">
 diff --git a/public/i18n.js b/public/i18n.js
-index a3cecdd..dcab6bd 100644
+index 258dd3b..c2868bf 100644
 --- a/public/i18n.js
 +++ b/public/i18n.js
 @@ -52,6 +52,7 @@ export const zh = {
@@ -85,7 +126,7 @@ index a3cecdd..dcab6bd 100644
    'Edit profile': '编辑资料', 
    'Display name': '显示名称', Bio: '个人简介', 'Profile updated': '资料已更新', 'Message saved': '已收藏消息',
 diff --git a/server.js b/server.js
-index 2762564..a31c7a6 100644
+index 6eb8d17..4810fc0 100644
 --- a/server.js
 +++ b/server.js
 @@ -226,15 +226,16 @@ function createEventStream(request, response, store, after) {
@@ -133,7 +174,7 @@ index 98e5490..65495b4 100644
    const guarded = (work) => { try { return work(); } catch (error) { console.error(`Could not tell who ${type} concerns:`, error); return null; } };
    const after = Object.hasOwn(RULES, type) ? guarded(() => RULES[type](store, type)) : null;
 diff --git a/src/store.js b/src/store.js
-index d1656b9..d6ce010 100644
+index 6fab98c..4846626 100644
 --- a/src/store.js
 +++ b/src/store.js
 @@ -454,6 +454,7 @@ export class Store {
@@ -153,7 +194,7 @@ index d1656b9..d6ce010 100644
    announce(uid) { this.emit('presence', null, { people: new Set(), rows: [uid] }); }
  
    get viewer() { return this.requestUser.getStore() ?? this.state.currentUserId; }
-@@ -785,7 +788,12 @@ export class Store {
+@@ -805,7 +808,12 @@ export class Store {
      const kept = keptBy(s, uid).map(({ uid, chatId, stopped }) => ({ uid, ...(chatId && { chatId }), ...(stopped && { stopped }) }));
      const used = new Set([...messages.map((m) => m.senderId), ...kept.map((h) => h.uid), ...conversations.flatMap((c) => [...(c.openAgents || []),
        ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties)])]);
@@ -167,7 +208,7 @@ index d1656b9..d6ce010 100644
        agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
          ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
          delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typical(a.uid),
-@@ -2064,6 +2072,9 @@ export class Store {
+@@ -2095,6 +2103,9 @@ export class Store {
      const users = snapshot.users.filter((user) => // snapshot: no key digests, live presence
        `${user.name} @${user.username} ${user.bio || ''}`.toLowerCase().includes(query),
      );
@@ -177,7 +218,7 @@ index d1656b9..d6ce010 100644
      // A message is found by its words or by the name of a file it carries. Not a voice note's: the app names those
      // ("Voice message 00:03.webm", in the sender's language), so "message" would find every one.
      // Nor a reminder: its task is found by itself.
-@@ -2125,16 +2136,16 @@ export class Store {
+@@ -2156,16 +2167,16 @@ export class Store {
        const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16), stem = base.length >= 3 ? base : 'guest';
        // A session acts as this ID, so it is nobody else's: every name in Chinese gives "guest" and a number, which was once drawn
        // without looking whether someone had it. Nor is it a word every object already knows ("constructor"), since lists are kept

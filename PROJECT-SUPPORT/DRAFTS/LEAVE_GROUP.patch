@@ -1,33 +1,49 @@
-From 7329276d524b1a9b2e05eb88ea834b4a791a1e69 Mon Sep 17 00:00:00 2001
+From 46052c4ca79c1f3ce475bd0702a04650570ceaaf Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: Leave group
 
 ---
+ docs/API.md           |  4 +++
  public/app.js         | 37 +++++++++++++++++++++--
  public/i18n.js        |  3 ++
  server.js             |  6 ++++
  src/agents.js         | 17 ++++++-----
  src/changes.js        |  1 +
- src/store.js          | 64 +++++++++++++++++++++++++++++++---------
+ src/store.js          | 66 ++++++++++++++++++++++++++++++++---------
  tests/changes.test.js |  5 ++++
  tests/leave.test.js   | 68 +++++++++++++++++++++++++++++++++++++++++++
- 8 files changed, 178 insertions(+), 23 deletions(-)
+ 9 files changed, 183 insertions(+), 24 deletions(-)
  create mode 100644 tests/leave.test.js
 
+diff --git a/docs/API.md b/docs/API.md
+index 28cb688..c4887ec 100644
+--- a/docs/API.md
++++ b/docs/API.md
+@@ -89,6 +89,10 @@ Only `read: true` clears the unread and mention counters and moves the caller's
+ 
+ Each message has a `seq`, its number in the chat; `lastSeq` is the latest. A turn of an agent talk, and a note only its owner sees, take no number of their own: they share the number of the message before them, so `lastSeq`, read positions and later numbers move only for messages the whole chat reads.
+ 
++### `POST /api/conversations/:id/leave`
++
++Takes the caller and their agents out of a group; a direct chat or a channel answers `409`. What they had proposed and is not agreed yet is withdrawn, and what waits for them is declined, also where they had said yes; what was agreed stands. A talk goes on without them, as when they step out of it, and a request handed to their agent stops. The group passes to whoever has been in it longest, a line in the chat says that they left (`system: { "kind": "gone", "uid" }`), and everything written stays with those who stay. An invite link brings them back.
++
+ ### `POST /api/conversations/:id/typing`
+ 
+ Returns `202` and sends a `typing` event `{ conversationId, uid }` to the other people in the chat. Clients send it at most every few seconds while typing and hide the indicator after a short silence.
 diff --git a/public/app.js b/public/app.js
-index c8d1f67..66f2da3 100644
+index fa06639..cef04e9 100644
 --- a/public/app.js
 +++ b/public/app.js
-@@ -555,6 +555,7 @@ async function safely(action, fallbackMessage = 'The action could not be complet
+@@ -582,6 +582,7 @@ async function safely(action, fallbackMessage = 'The action could not be complet
  
  // A line the chat itself keeps, in the reader's language.
  function systemLine(message) {
 +  if (message.system.kind === 'gone') return t('{name} left the group', { name: personName(message.senderId) });
    if (message.system.kind !== 'joined') return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} no longer reads this chat', { name: agentLabel(message.system.uid) });
+   if (message.senderId === app.data.currentUserId) return t("You joined with {inviter}'s invite link", { inviter: personName(message.system.by) }); // in the list only
    return message.system.by === app.data.currentUserId ? t('{name} joined with your invite link', { name: personName(message.senderId) })
-     : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) });
-@@ -2088,6 +2089,13 @@ function connectEvents() {
+@@ -2172,6 +2173,13 @@ function connectEvents() {
        const newsBefore = new Set(app.data.conversations.map(newsMark));
        const scroller = elements.messageScroller, nearBottom = app.atLatest || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120; // or on the way there
        app.data = update.state;
@@ -41,15 +57,15 @@ index c8d1f67..66f2da3 100644
        const newCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
        applyPreferences();
        renderConversationList();
-@@ -2225,6 +2233,7 @@ function openConversationMenu(anchor) {
-       <button class="menu-item" data-menu-action="mute">${icon('volume-off')}${t(conversation.muted ? 'Unmute notifications' : 'Mute notifications')}</button>
+@@ -2313,6 +2321,7 @@ function openConversationMenu(anchor) {
+       <button class="menu-item" data-menu-action="mute" data-on="${!conversation.muted}">${icon('volume-off')}${t(conversation.muted ? 'Unmute notifications' : 'Mute notifications')}</button>
        <div class="menu-divider"></div>
        <button class="menu-item" data-menu-action="archive">${icon('archive')}${t("Archive chat")}</button>
 +      ${conversation.type === 'group' ? `<button class="menu-item danger" data-menu-action="leave">${icon('x')}${t('Leave group')}</button>` : ''}
      `,
    );
  }
-@@ -2961,6 +2970,27 @@ async function toggleReaction(messageId, emoji) {
+@@ -3130,6 +3139,27 @@ async function toggleReaction(messageId, emoji) {
    );
  }
  
@@ -77,7 +93,7 @@ index c8d1f67..66f2da3 100644
  function askToDeleteMessage(messageId) {
    // Deleting a request ends the talk about it for everyone in it, or takes it back from the agent settling it, so the question
    // says so before it is answered.
-@@ -4088,8 +4118,8 @@ function bindStaticEvents() {
+@@ -4347,8 +4377,8 @@ function bindStaticEvents() {
      }
      const answer = event.target.closest('[data-outcome-action]');
      if (answer?.dataset.outcomeAction === 'callOff') {
@@ -88,15 +104,15 @@ index c8d1f67..66f2da3 100644
      }
      if (answer) return void safely(() => api(`/api/conversations/${encodeURIComponent(activeConversation().id)}/outcomes/${encodeURIComponent(answer.dataset.outcomeId)}`,
        { method: 'PATCH', body: { action: answer.dataset.outcomeAction } }), 'Could not update the outcome');
-@@ -4190,6 +4220,7 @@ function bindStaticEvents() {
-     if (action === 'pin') updateActiveConversation({ pinned: !activeConversation().pinned });
-     if (action === 'mute') updateActiveConversation({ muted: !activeConversation().muted });
+@@ -4438,6 +4468,7 @@ function bindStaticEvents() {
+     if (action === 'pin') updateActiveConversation({ pinned: on });
+     if (action === 'mute') updateActiveConversation({ muted: on });
      if (action === 'archive') archiveActiveConversation();
 +    if (action === 'leave') askToLeave(activeConversation());
      if (action === 'react') toggleReaction(item.dataset.messageId, item.dataset.emoji);
      if (action === 'assist') requestAssist(item.dataset.kind, item.dataset.messageId);
      const message = ['forward', 'save', 'edit', 'delete'].includes(action) && messageById(item.dataset.messageId);
-@@ -4352,6 +4383,8 @@ function bindStaticEvents() {
+@@ -4592,6 +4623,8 @@ function bindStaticEvents() {
      }
      const deleteButton = event.target.closest('[data-delete-message]');
      if (deleteButton) deleteMessage(deleteButton.dataset.deleteMessage);
@@ -106,7 +122,7 @@ index c8d1f67..66f2da3 100644
    elements.dialogContent.addEventListener('change', (event) => {
      if (event.target.name === 'kind') event.target.form.querySelector('[data-task-only]').hidden = event.target.value !== 'task';
 diff --git a/public/i18n.js b/public/i18n.js
-index a15ecc9..1727a52 100644
+index 77b02e9..2c39b3c 100644
 --- a/public/i18n.js
 +++ b/public/i18n.js
 @@ -50,6 +50,9 @@ export const zh = {
@@ -120,7 +136,7 @@ index a15ecc9..1727a52 100644
    Chat: '聊天',
    'No saved messages yet': '暂无收藏', 'Save a message from its More menu.': '在消息的“更多”菜单里收藏。',
 diff --git a/server.js b/server.js
-index 2762564..9fb4b47 100644
+index 6eb8d17..60edffe 100644
 --- a/server.js
 +++ b/server.js
 @@ -383,6 +383,12 @@ async function handleApi(request, response, url, store, session, origin) {
@@ -137,7 +153,7 @@ index 2762564..9fb4b47 100644
    if (negotiations && method === 'POST' && !negotiations[2]) {
      // A talk between agents; or, when the person who asked has none, the caller's request to their own agent to settle it with them.
 diff --git a/src/agents.js b/src/agents.js
-index 885c208..9d3c5c1 100644
+index 84ec600..e5e8b13 100644
 --- a/src/agents.js
 +++ b/src/agents.js
 @@ -13,7 +13,8 @@ const TURN_LIMIT = 20;
@@ -159,7 +175,7 @@ index 885c208..9d3c5c1 100644
          change('negotiation.changed', () => {
            store.stepOut(c, n, owner);
            return { ...n, conversationId: c.id };
-@@ -266,7 +267,7 @@ export function summary(state, c, a) {
+@@ -268,7 +269,7 @@ export function summary(state, c, a) {
  export function recordChange(store, type, result) {
    const s = store.state;
    // The agents in a chat, and those party to a talk: one its owner delegated may not be in the chat.
@@ -168,7 +184,7 @@ index 885c208..9d3c5c1 100644
    let event;
    if (['message.created', 'message.forwarded', 'message.updated', 'message.deleted'].includes(type)) {
      const m = s.messages.find((v) => v.id === result.id);
-@@ -317,7 +318,7 @@ export function delta(store, a, cursor) {
+@@ -319,7 +320,7 @@ export function delta(store, a, cursor) {
      const out = !!e.left?.includes(a.uid);
      // An audience is fixed when the event is recorded; a talk loses whoever declines or never joined, so check again on delivery.
      if (talk && !out && !takesPart(s, negotiationOf(c, talk), a.uid)) continue;
@@ -177,7 +193,7 @@ index 885c208..9d3c5c1 100644
      if (e.type === 'access.changed') {
        events.push({ type: e.type, conversationId: c.id, accessible: !!allowed });
      } else if (e.type === 'negotiation.changed') {
-@@ -446,7 +447,7 @@ const standing = (s, view, a) => {
+@@ -448,7 +449,7 @@ const standing = (s, view, a) => {
  
  // The talks an agent is in now and where it stands in each, named as the talk tools take them. An assistant keeps nothing
  // between sessions, so this is where it finds its talks again.
@@ -186,7 +202,7 @@ index 885c208..9d3c5c1 100644
    .map((n) => {
      const { id, status, you, maySpeak, waitingFor } = standing(s, negotiationView(s, n), a);
      return { chatId: c.id, negotiationId: id, status, you, maySpeak, waitingFor };
-@@ -458,8 +459,8 @@ export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiation
+@@ -460,8 +461,8 @@ export const liveTalks = (s, a) => s.conversations.flatMap((c) => (c.negotiation
  export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
    const chat = { chatId: c.id, link: `${origin}/?open=${encodeURIComponent(c.id)}` }, me = a.ownerUid;
    const results = outcomesFor(s, c, a.uid).filter((o) => o.status === 'proposed' && o.required.includes(me) && !o.confirmedBy.includes(me) &&
@@ -197,7 +213,7 @@ index 885c208..9d3c5c1 100644
    return [
      ...results.map((o) => ({ kind: 'confirm', ...chat, id: o.id, ...(o.negotiationId ? { negotiationId: o.negotiationId } : {}), text: o.text, ...(o.due ? { due: o.due } : {}), proposedBy: o.proposedBy, confirmedBy: o.confirmedBy, since: o.at })),
      // `joinsAt`: their setting joins them then, unless they decline first.
-@@ -471,7 +472,7 @@ export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
+@@ -473,7 +474,7 @@ export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
  // The talk an agent asks for by ID, if it is a party. Whoever is not learns nothing, not even whether it exists.
  function talkOf(c, nid, a) {
    const n = negotiationOf(c, nid);
@@ -219,10 +235,10 @@ index 98e5490..3d4076f 100644
    // Saved is each person's own mark.
    'message.saved': (store) => () => only([store.viewer]),
 diff --git a/src/store.js b/src/store.js
-index 1eddf12..6a72b07 100644
+index 95e90da..cae7105 100644
 --- a/src/store.js
 +++ b/src/store.js
-@@ -1892,24 +1892,30 @@ export class Store {
+@@ -1917,25 +1917,31 @@ export class Store {
      }
      let result;
      await this.commitAll((change) => {
@@ -236,6 +252,7 @@ index 1eddf12..6a72b07 100644
 -        // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed. A task
 -        // done is told the same way to everyone who agreed on it: whoever asked for it waits for that.
 -        if (input.action !== 'confirm') for (const uid of o.confirmedBy) if (uid !== me) this.bumpResult(c, uid, o);
+-        if (['decline', 'cancel'].includes(input.action)) this.overUnread(c, o.required.filter((uid) => uid !== me && !o.confirmedBy.includes(uid)), o);
 -        return { ...o, conversationId: c.id };
 -      });
 -      if (input.action === 'decline') this.resumeHandOff(change, c, o);
@@ -257,6 +274,7 @@ index 1eddf12..6a72b07 100644
 +      // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed. A task
 +      // done is told the same way to everyone who agreed on it: whoever asked for it waits for that.
 +      if (action !== 'confirm') for (const uid of o.confirmedBy) if (uid !== me) this.bumpResult(c, uid, o);
++      if (['decline', 'cancel'].includes(action)) this.overUnread(c, o.required.filter((uid) => uid !== me && !o.confirmedBy.includes(uid)), o);
 +      return { ...o, conversationId: c.id };
 +    });
 +    if (action === 'decline') this.resumeHandOff(change, c, o);
@@ -266,7 +284,7 @@ index 1eddf12..6a72b07 100644
    // `confirmedAt` says when each person confirmed; results stored before it have none for whoever confirmed until then.
    // The last confirm settles it. Everyone who confirmed before it has moved on, so the chat is marked unread for them,
    // the same way a proposal reached them: otherwise nobody tells them it is settled.
-@@ -2008,6 +2014,38 @@ export class Store {
+@@ -2036,6 +2042,38 @@ export class Store {
        text: `${actor(this.state, a.ownerUid).displayName}'s ${a.name} ${kind === 'reads' ? 'can now read' : 'no longer reads'} this chat.` });
    }
  

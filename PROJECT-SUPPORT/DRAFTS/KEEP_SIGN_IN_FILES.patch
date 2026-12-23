@@ -1,4 +1,4 @@
-From 173a03a056e2557f35b0159357500954c5c3e8b0 Mon Sep 17 00:00:00 2001
+From f5a91a6cfef688c458cbd06a0b72a1c7e0948ed6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 07:09:10 +0000
 Subject: [PATCH] draft: Sign-in files stay the same from one start to the next
@@ -49,10 +49,10 @@ index 79452f3..bf2cc1e 100644
  ```bash
  sudo ls /var/lib/weyuna/
 diff --git a/public/app.js b/public/app.js
-index 67c5c0f..cd0283a 100644
+index 2fe6fa1..e43e8a2 100644
 --- a/public/app.js
 +++ b/public/app.js
-@@ -2554,7 +2554,7 @@ function openSettings() {
+@@ -2665,7 +2665,7 @@ function openSettings() {
      <button class="setting-row status-row" type="button" data-dialog-action="saved">${icon('bookmark')}<span class="setting-copy"><strong>${t('Saved messages')}</strong></span></button>
      ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
        href="data:text/plain;charset=utf-8,${encodeURIComponent(localStorage.getItem('weyuna.key'))}">${icon('download')}
@@ -61,7 +61,7 @@ index 67c5c0f..cd0283a 100644
      <section class="settings-section">
        ${choose('interface-language', 'Language', language, [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']])}
        ${choose('interface-theme', 'Theme', settings.theme, ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]), 'theme')}
-@@ -4214,7 +4214,7 @@ function bindStaticEvents() {
+@@ -4462,7 +4462,7 @@ function bindStaticEvents() {
    });
    elements.dialogContent.addEventListener('click', (event) => {
      if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
@@ -70,7 +70,7 @@ index 67c5c0f..cd0283a 100644
        await endCall();
        app.eventSource.close(); // its end would be taken for a sign-in that ran out
        await api('/api/logout', { method: 'POST' }).catch((error) => { connectEvents(); throw error; });
-@@ -4632,7 +4632,9 @@ async function initialize() {
+@@ -4883,7 +4883,9 @@ async function initialize() {
          if (!file) return;
          try {
            if (file.size > 256) throw new Error('Choose a Weyuna .key file');
@@ -82,10 +82,10 @@ index 67c5c0f..cd0283a 100644
          } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not sign in')); e.target.value = ''; }
        });
 diff --git a/public/i18n.js b/public/i18n.js
-index a3cecdd..5ded214 100644
+index 258dd3b..faccc6c 100644
 --- a/public/i18n.js
 +++ b/public/i18n.js
-@@ -251,9 +251,8 @@ export const zh = {
+@@ -255,9 +255,8 @@ export const zh = {
    'Run one of these in a terminal on your computer, then allow it in the browser.': '在电脑的终端里运行其中一条，再到浏览器里点“允许”。', 'Then come back and tap Hand off.': '然后回到这里，把请求交给它。',
    'This invite link has expired': '这个邀请链接已失效', 'Your sign-in ended. Sign in again to go on.': '登录已失效，请重新登录后继续。', 'This is your own link': '这是你自己的链接', 'Too many people joined in the last hour; try again later': '最近一小时加入的人太多，请稍后再试', 'Ask the person who sent it for a new one.': '请向发链接的人要一个新的。',
    '{name} invited you to {chat}': '{name} 邀请你加入 {chat}', '{name} invited you to chat on Weyuna': '{name} 邀请你在 Weyuna 上聊天',
@@ -98,10 +98,10 @@ index a3cecdd..5ded214 100644
    'Last 7 days': '最近 7 天', 'North star': '北极星指标', 'Guardrails': '护栏指标', '{n} min': '{n} 分钟',
    'Agreed outcomes per active chat': '每个活跃聊天达成的约定数', '{agreed} agreed across {chats} chats where people talked': '在 {chats} 个有人说话的聊天里达成 {agreed} 项约定',
 diff --git a/server.js b/server.js
-index 2762564..1cac5f0 100644
+index 6eb8d17..aa1ad3d 100644
 --- a/server.js
 +++ b/server.js
-@@ -741,7 +741,10 @@ if (isMain) {
+@@ -747,7 +747,10 @@ if (isMain) {
    const port = Number(process.env.PORT || 3000);
    const host = process.env.HOST || '127.0.0.1';
    const directory = resolve(process.env.WEYUNA_DATA_DIR || join(root, 'data'));

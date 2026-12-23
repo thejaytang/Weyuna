@@ -1,32 +1,57 @@
-From 323634b98b74cd548ea26697044d7d9a5dc5bd32 Mon Sep 17 00:00:00 2001
+From cbef38b40b2ba5c54ca23b5f82876fd0cb375638 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: A plan reminds an hour before, and goes into a
  calendar
 
 ---
+ docs/API.md            |  6 ++++--
  public/app.js          | 11 ++++++-----
  public/i18n.js         |  2 +-
  server.js              |  7 +++++++
  src/store.js           | 22 +++++++++++++++++-----
  tests/calendar.test.js | 34 ++++++++++++++++++++++++++++++++++
- 5 files changed, 65 insertions(+), 11 deletions(-)
+ 6 files changed, 69 insertions(+), 13 deletions(-)
  create mode 100644 tests/calendar.test.js
 
+diff --git a/docs/API.md b/docs/API.md
+index 40b7fbf..f598e14 100644
+--- a/docs/API.md
++++ b/docs/API.md
+@@ -319,7 +319,7 @@ A state event is shaped as:
+ }
+ ```
+ 
+-The `state` (the snapshot of `/api/bootstrap`, with its `sync.n`: of two, the one with the higher count is newer) is the connected person's own. Events other than a visible new message are labeled `refresh`. Some changes are saved and sent together: what the server does on its 30-second timer (a talk starting on its approval time or expiring, a task reminder) when more than one thing is due, a request taken back with the talks it ends, an agent taken out of a chat with the line it leaves there, a revoked agent with those lines and the talks it leaves, and each end of a request handed to an agent with a person (the hand-off ending together with the note to its owner, with the proposal, with the deleted message, or with the agent taken out or revoked). Everyone any of those changes concerns gets one event for all of it, labeled `message.created` for whoever can read a new note in it (the newest, if several) and `refresh` for the others, while agents still get each change as its own event. The last open SSE connection closing takes that human offline. Agent reads do not mark a chat read on behalf of the human.
++The `state` (the snapshot of `/api/bootstrap`, with its `sync.n`: of two, the one with the higher count is newer) is the connected person's own. Events other than a visible new message are labeled `refresh`. Some changes are saved and sent together: what the server does on its 30-second timer (a talk starting on its approval time or expiring, a reminder) when more than one thing is due, a request taken back with the talks it ends, an agent taken out of a chat with the line it leaves there, a revoked agent with those lines and the talks it leaves, and each end of a request handed to an agent with a person (the hand-off ending together with the note to its owner, with the proposal, with the deleted message, or with the agent taken out or revoked). Everyone any of those changes concerns gets one event for all of it, labeled `message.created` for whoever can read a new note in it (the newest, if several) and `refresh` for the others, while agents still get each change as its own event. The last open SSE connection closing takes that human offline. Agent reads do not mark a chat read on behalf of the human.
+ 
+ **Who is sent what.** A change is sent to the people whose snapshot it alters and to nobody else, so a stream says nothing about chats, talks or private notes its person cannot see:
+ 
+@@ -546,7 +546,9 @@ A proposal still waiting a day after its `due` ends by itself: `status: "expired
+ 
+ **Record.** Every view of an outcome, for people and for agents that may see it, says who proposed it (`proposedBy`, and `negotiationId` for a talk's result), who confirmed, in order (`confirmedBy`), and when each did: `"confirmedAt": { "leo": "2026-12-22T13:05:00.000Z", "mia": "2026-12-22T13:11:00.000Z" }`. Whoever proposes by hand is confirmed from then on. `agreedAt` is the last of these times. A confirmation stored before these times were kept has none in `confirmedAt`, which may be missing.
+ 
+-**Reminders.** When an agreed task passes `due`, its assignee gets one owner-only message with `reminder` set to the outcome ID, and their unread count rises. Nobody else sees it, and search leaves it out: it finds the task.
++**Reminders.** When an agreed task passes `due`, its assignee gets one owner-only message with `reminder` set to the outcome ID, and their unread count rises. Nobody else sees it, and search leaves it out: it finds the task. An agreed plan reminds everyone who confirmed it the same way, an hour before `due`; one agreed later than that reminds nobody.
++
++**Calendar.** `GET /api/conversations/:id/outcomes/:oid/calendar` returns an agreed result that has a `due` as an `.ics` file: its text, an hour long from `due` on. Anyone who sees the result may ask; anything else is `404`.
+ 
+ **News.** A conversation carries `news`, for the reader alone and until they read the chat: the ID of the latest outcome that was settled, ended or done by someone else after they confirmed it, or their own task whose `due` has come; or of a talk they asked for that someone else declined, stopped or left. What they were asked to confirm or join and what ended before they read the chat is there as well.
+ 
 diff --git a/public/app.js b/public/app.js
-index 67c5c0f..b3ad5dd 100644
+index 2fe6fa1..2889d2b 100644
 --- a/public/app.js
 +++ b/public/app.js
-@@ -587,7 +587,7 @@ const waitingTitle = (count) => t(count > 1 ? '{count} waiting for you to confir
- // A result I had confirmed that was settled, fell or was done while I was away, or my task whose time has come (`news`, until I
- // read the chat), as its row and notification say it.
- const newsIn = (conversation) => conversation.outcomes.find((o) => o.id === conversation.news);
+@@ -620,7 +620,7 @@ const tidings = (conversation) => [...conversation.outcomes, ...conversation.neg
+ const newsIn = (conversation) => tidings(conversation).find((o) => o.id === conversation.news);
+ const newsState = (o) => (o.parties ? t(o.status === 'stopped' ? 'Stopped by {name}' : leaverOf(o) === o.declinedBy ? 'Declined by {name}' : '{name} left', { name: personName(leaverOf(o)) }) : outcomeState(o));
+ const newsAbout = (o) => (o.parties ? (messageById(o.topicId) ? previewForMessage(messageById(o.topicId)) : talkRequest(o)) : o.text);
 -const reminded = (o) => o.status === 'agreed' && o.assignee === app.data.currentUserId && o.remindedAt;
 +const reminded = (o) => o.status === 'agreed' && (o.kind === 'task' ? o.assignee === app.data.currentUserId : o.confirmedBy.includes(app.data.currentUserId)) && o.remindedAt;
- const newsLine = (o) => (reminded(o) ? t('Reminder: {text}', o) : o.status === 'agreed' ? t('Agreed: {text}', o) : o.status === 'declined' ? t('Declined by {name}: {text}', { name: personName(o.declinedBy), text: o.text })
-   : `${outcomeState(o)}: ${o.text}`);
+ const newsLine = (o) => (reminded(o) ? t('Reminder: {text}', o) : o.status === 'agreed' ? t('Agreed: {text}', o) : o.status === 'declined' ? t('Declined by {name}: {text}', { name: personName(o.declinedBy), text: newsAbout(o) })
+   : `${newsState(o)}: ${newsAbout(o)}`);
  const isLive = (n) => ['pending', 'open'].includes(n.status);
-@@ -1135,14 +1135,14 @@ function renderOutcome(o) {
+@@ -1182,14 +1182,14 @@ function renderOutcome(o) {
  }
  
  const remindedOf = (m) => conversationById(m.conversationId)?.outcomes.find((v) => v.id === m.reminder);
@@ -44,7 +69,7 @@ index 67c5c0f..b3ad5dd 100644
      <button class="icon-button small" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button>
    </div>`;
  }
-@@ -1206,7 +1206,8 @@ function openShelf(c) {
+@@ -1253,7 +1253,8 @@ function openShelf(c) {
    const item = (o, kind) => `<li><button class="shelf-item" data-open-message="${escapeHtml(o.sourceId)}">${kind ? `<span class="outcome-kind">${t(OUTCOME_LABELS[o.kind])}</span>` : ''}
      <span>${escapeHtml(o.text)}</span>${[[outcomeMeta(o), o.status === 'done' && `${outcomeState(o)} ${formatMoment(o.doneAt)}`,
        proposedBy(o, talkOf(c, o))], confirmedLines(o)]
@@ -55,7 +80,7 @@ index 67c5c0f..b3ad5dd 100644
    // A card's state adds nothing under its heading when it is just "Agreed"; one group needs no heading.
    // The shelf lists what its chip counts. A proposal still waiting is said where it is asked: its card in the chat, pinned for whoever must confirm.
 diff --git a/public/i18n.js b/public/i18n.js
-index a3cecdd..379e11b 100644
+index 258dd3b..7abb024 100644
 --- a/public/i18n.js
 +++ b/public/i18n.js
 @@ -140,7 +140,7 @@ export const zh = {
@@ -68,7 +93,7 @@ index a3cecdd..379e11b 100644
    'Usually replies within {count} min': '通常 {count} 分钟内回复', 'Usually replies within {count} h': '通常 {count} 小时内回复', '{name} answers for now': '{name} 暂时代答',
    'Answers only when someone asks it': '只在有人问它时回答', 'Answers, and speaks up on its own': '回答提问，也会主动发言',
 diff --git a/server.js b/server.js
-index 2762564..fa097da 100644
+index 6eb8d17..5548d8d 100644
 --- a/server.js
 +++ b/server.js
 @@ -392,6 +392,13 @@ async function handleApi(request, response, url, store, session, origin) {
@@ -86,10 +111,10 @@ index 2762564..fa097da 100644
    if (outcomeRoute && method === 'POST' && !outcomeRoute[2]) {
      return sendJson(response, 201, { outcome: await store.proposeOutcome(decodeURIComponent(outcomeRoute[1]), await readJson(request, 4096)) });
 diff --git a/src/store.js b/src/store.js
-index d1656b9..3588453 100644
+index 6fab98c..0859f76 100644
 --- a/src/store.js
 +++ b/src/store.js
-@@ -1920,7 +1920,8 @@ export class Store {
+@@ -1946,7 +1946,8 @@ export class Store {
      for (const uid of o.required) if (!people.includes(uid)) this.bumpResult(c, uid, o);
    }
  
@@ -99,8 +124,8 @@ index d1656b9..3588453 100644
    // for no more answers a day after its time: it ends as expired, and whoever had confirmed is told.
    async remindDue(now = Date.now()) {
      await this.commitAll((change) => {
-@@ -1931,17 +1932,28 @@ export class Store {
-             for (const uid of o.confirmedBy) this.bumpResult(c, uid, o);
+@@ -1958,17 +1959,28 @@ export class Store {
+             this.overUnread(c, o.required.filter((uid) => !o.confirmedBy.includes(uid)), o);
              return { ...o, conversationId: c.id };
            });
 -          if (o.kind !== 'task' || o.status !== 'agreed' || !o.due || o.remindedAt || Date.parse(o.due) > now) continue;

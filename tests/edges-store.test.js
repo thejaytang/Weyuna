@@ -495,3 +495,33 @@ test('a new group is unread for whoever was added, and knows when it was made; a
   const direct = await as('nina', () => store.createConversation({ type: 'direct', title: 'Leo', memberIds: ['leo'] }));
   assert.deepEqual([unread('leo', direct.id), direct.createdAt], [0, undefined]);
 });
+
+test('what someone waited for, or was asked, leads to what became of it until they have read the chat', async (t) => {
+  const { store, as, chat } = await world(t), c = chat('chat-studio'), id = c.id, people = ['ava', 'mia', 'noah', 'leo'];
+  const news = () => Object.fromEntries(people.map((uid) => [uid, store.chatPrefs(c, uid).news]).filter(([, v]) => v)), read = async (...who) => { for (const uid of who) await as(uid, () => store.updateConversation(id, { read: true })); };
+  const ask = () => as('leo', () => store.sendMessage(id, { text: 'Mia, when can we ship?', mentions: ['mia'] })), start = (m) => as('mia', () => store.startNegotiation(id, { messageId: m.id, agentUid: 'mia/dots' })), last = () => c.negotiations.at(-1);
+  await as('leo', () => store.updateSettings({ agentTalks: 'ask' }));
+  // Declined by whoever was asked: the one who asked for it is told which.
+  await start(await ask()); await read(...people);
+  await as('leo', () => store.updateNegotiation(id, last().id, { action: 'decline' }));
+  assert.deepEqual(news(), { mia: last().id });
+  // Taken back before Leo has read of it, and with the message it was about.
+  await read(...people); await start(await ask()); await read('mia');
+  await as('mia', () => store.updateNegotiation(id, last().id, { action: 'stop' }));
+  assert.deepEqual(news(), { leo: last().id });
+  await read(...people); const about = await ask(); await start(about); await read(...people);
+  await as('leo', () => store.deleteMessage(about.id));
+  assert.deepEqual(news(), { mia: last().id });
+  // A proposal withdrawn: whoever has read it since hears nothing.
+  await read(...people);
+  const o = await as('ava', () => store.proposeOutcome(id, { kind: 'plan', text: 'Dinner', sourceId: 'm-studio-1', people: ['mia', 'noah'] }));
+  await read('noah');
+  await as('ava', () => store.respondOutcome(id, o.id, { action: 'cancel' }));
+  assert.deepEqual(news(), { mia: o.id });
+  // Who has read nothing is there with 0; who shares no receipts is not there at all.
+  const reads = (uid) => store.humanConversation(c, uid).reads;
+  delete c.reads.leo;
+  assert.equal(reads('ava').leo, 0);
+  await as('leo', () => store.updateSettings({ readReceipts: false }));
+  assert.deepEqual(['leo' in reads('ava'), 'leo' in reads('leo'), 'ava' in reads('leo')], [false, true, false]);
+});
