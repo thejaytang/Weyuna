@@ -6,7 +6,7 @@
 
 **Last full check.** 183 walk-throughs, 2891 checks, on round 348: all pass; `m-call-holds` stopped at a race of its own under load, passed when run again, and is mended. `npm test`: 355 of 355.
 
-**What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation; the first five have drafts in `PROJECT-SUPPORT/DRAFTS/`):
+**What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation; the first six have drafts in `PROJECT-SUPPORT/DRAFTS/`):
 
 1. How an agreed result is called off. First in line: today a plan that falls through stays on the Agreed list.
 2. A reminder before a plan, and **Add to calendar**.
@@ -16,7 +16,7 @@
 6. A minute's grace for an app that lost the answer to a token renewal.
 7. A trial with real people. (Steps 3-6 of `PROJECT-SUPPORT/DELTA_PLAN.md` are no longer needed for traffic since round 344; recommended: leave them.)
 
-**Next, without a decision.** The four drafts are reviewed and can go in as soon as they are approved.
+**Next, without a decision.** The drafts can go in as soon as they are approved; the first four had an independent review.
 
 **Known limits.**
 
@@ -387,6 +387,7 @@
 | 354 | (a draft only) **Contacts** as recommended: whoever joins by one person's link sees that person, not everyone on the server. Walked once on a phone in Chinese. |
 | 355 | (a draft only) Without channels, as recommended: about 70 lines fewer, and data files saved by older versions open with their channels as groups. |
 | 356 | The unit tests refuse a Chinese string written twice: the second hides the first without a word. The **Leave group** draft had one, so its line in the chat read wrong. |
+| 357 | (drafts only) An app that lost the answer to a renewal asks again and gets the same answer, instead of a minute in which two lines of tokens could live side by side; sign-in files that outlast a restart. Every open row with a recommendation to build now has a draft. |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.

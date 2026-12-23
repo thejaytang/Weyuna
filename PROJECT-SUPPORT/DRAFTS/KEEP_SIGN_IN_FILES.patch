@@ -1,0 +1,83 @@
+From bfcc677b37ef82f5746ed6f0c6abd3490a0c5e63 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 07:09:10 +0000
+Subject: [PATCH] draft: Sign-in files stay the same from one start to the next
+
+---
+ README.md         | 2 +-
+ deploy/install.sh | 2 +-
+ docs/DEPLOY.md    | 2 +-
+ public/app.js     | 4 +++-
+ server.js         | 5 ++++-
+ 5 files changed, 10 insertions(+), 5 deletions(-)
+
+diff --git a/README.md b/README.md
+index 14c71f5..067f725 100644
+--- a/README.md
++++ b/README.md
+@@ -39,7 +39,7 @@ Open `http://127.0.0.1:3000` and choose **Continue as Ava Chen** or **Continue a
+ 
+ **Settings > Demo** reopens the guide, switches person, opens the other person in a **Second window** (on `localhost` instead of `127.0.0.1`, so both stay signed in in one browser), shows the product metrics and **Every device**, and resets the demo data. Demo mode serves only a browser on the same computer; do not use it on a server other people can reach.
+ 
+-Without demo mode, `npm start` writes `ava-3000.key` and `mia-3000.key` to the directory it prints; choose one on the sign-in screen. The keys change when the server restarts. `WEYUNA_DEMO_AUTO_LOGIN=ava` also turns on demo mode, and `/api/demo-login` then signs in as that person.
++Without demo mode, `npm start` writes `ava-3000.key` and `mia-3000.key` to the directory it prints; choose one on the sign-in screen. The files stay the same when the server restarts; delete one to get a new key at the next start. `WEYUNA_DEMO_AUTO_LOGIN=ava` also turns on demo mode, and `/api/demo-login` then signs in as that person.
+ 
+ ```bash
+ npm run dev                                   # restart on file changes
+diff --git a/deploy/install.sh b/deploy/install.sh
+index b6d5621..569d56e 100755
+--- a/deploy/install.sh
++++ b/deploy/install.sh
+@@ -66,4 +66,4 @@ else
+ fi
+ 
+ echo "Weyuna runs at $url"
+-echo "Sign-in files (new on every restart): sudo ls /var/lib/weyuna/*.key"
++echo "Sign-in files: sudo ls /var/lib/weyuna/*.key"
+diff --git a/docs/DEPLOY.md b/docs/DEPLOY.md
+index 79452f3..bf2cc1e 100644
+--- a/docs/DEPLOY.md
++++ b/docs/DEPLOY.md
+@@ -51,7 +51,7 @@ To close the public door, delete `/etc/caddy/weyuna.caddy`, remove its `import`
+ 
+ ## 4. Signing in
+ 
+-The seeded people sign in with files the server writes when it starts. The files change on every restart.
++The seeded people sign in with files the server writes when it starts. They stay the same when it restarts; delete one and restart to get a new key.
+ 
+ ```bash
+ sudo ls /var/lib/weyuna/
+diff --git a/public/app.js b/public/app.js
+index c2de473..3239aa2 100644
+--- a/public/app.js
++++ b/public/app.js
+@@ -4675,7 +4675,9 @@ async function initialize() {
+         if (!file) return;
+         try {
+           if (file.size > 256) throw new Error('Choose a Weyuna .key file');
+-          await api('/api/login', { method: 'POST', body: { key: (await file.text()).trim() } });
++          const key = (await file.text()).trim();
++          await api('/api/login', { method: 'POST', body: { key } });
++          localStorage.setItem('weyuna.key', key); // signs this device in again after a restart of the server, as for someone who joined by a link
+           location.reload();
+         } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not sign in')); e.target.value = ''; }
+       });
+diff --git a/server.js b/server.js
+index d2469db..a79724d 100644
+--- a/server.js
++++ b/server.js
+@@ -761,7 +761,10 @@ if (isMain) {
+   const port = Number(process.env.PORT || 3000);
+   const host = process.env.HOST || '127.0.0.1';
+   const directory = resolve(process.env.WEYUNA_DATA_DIR || join(root, 'data'));
+-  const server = await createApp({ dataFile: join(directory, 'weyuna-state.json'),
++  // The sign-in files stay the same from one start to the next: a restart would end every sign-in made with one for good.
++  const loginKeys = Object.fromEntries(await Promise.all(['ava', 'mia'].map(async (uid) =>
++    [uid, (await readFile(join(directory, `${uid}-${port}.key`), 'utf8').catch(() => '')).trim() || secret()])));
++  const server = await createApp({ loginKeys, dataFile: join(directory, 'weyuna-state.json'),
+     demo: process.argv.includes('--demo'), demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL, log: console.log });
+   server.listen(port, host, async () => {
+     await mkdir(directory, { recursive: true, mode: 0o700 });
+-- 
+2.43.0
+

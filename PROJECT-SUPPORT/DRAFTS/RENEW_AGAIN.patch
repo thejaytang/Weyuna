@@ -1,0 +1,192 @@
+From 27ced8e8fc125d2e4a87deab1fb5cf90be3ee54e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 07:09:01 +0000
+Subject: [PATCH] draft: A renewal can be asked for again within a minute
+
+The answer may have been lost, or two windows asked at once. The same token gets the same answer, so nothing new is
+issued; a token that comes back later still ends the connection, and My agents then says so.
+---
+ public/app.js         |  1 +
+ public/i18n.js        |  1 +
+ src/agents.js         |  5 ++++-
+ src/mcp.js            | 22 +++++++++++++++++-----
+ src/store.js          |  2 +-
+ tests/changes.test.js |  1 +
+ tests/mcp.test.js     | 12 +++++++++++-
+ 7 files changed, 36 insertions(+), 8 deletions(-)
+
+diff --git a/public/app.js b/public/app.js
+index 061a575..c2de473 100644
+--- a/public/app.js
++++ b/public/app.js
+@@ -3220,6 +3220,7 @@ const connectedLine = (a, used = {}) => t('Connected: {list}', { list: listNames
+ // How my agent is reached and when that was last used, in one line. `use` is what /api/agents says of it, once read.
+ const reachedLine = (a, use) => [
+   a.connections.length && connectedLine(a, use && Object.fromEntries(use.connections.map((c) => [c.clientId, c.usedAt]))),
++  a.ended && t('{name} lost its connection {time}: connect it again', { name: a.ended.name, time: formatFullDate(a.ended.at) }),
+   use?.tokenEnded ? t('Token ended: not used for 30 days') : use && a.hasToken && (use.tokenUsedAt ? t('Token last used {time}', { time: formatFullDate(use.tokenUsedAt) }) : t('Token not used yet')),
+ ].filter(Boolean).join(' · ') || (a.hasToken ? '' : t(a.demo ? 'Scripted demo' : 'Not connected'));
+ 
+diff --git a/public/i18n.js b/public/i18n.js
+index d7ce33e..e3bec2d 100644
+--- a/public/i18n.js
++++ b/public/i18n.js
+@@ -218,6 +218,7 @@ export const zh = {
+   'a card or account number': '卡号或账号', 'a phone number': '电话号码',
+   'Waiting for {name}': '等待 {name}', 'back to you {time} if not settled': '若未谈妥，{time} 交还给你',
+   '{names} not joined yet': '{names} 尚未加入', '{names} can still join': '{names} 还可以加入', '{names} did not join': '{names} 没有参与', '{names} would confirm it.': '由 {names} 确认。', 'Settled without {name}': '已谈妥，{name} 没有参与', 'The agents finished without {name}': '几位 Agent 已经谈完，{name} 没有参与',
++  '{name} lost its connection {time}: connect it again': '{name} 的连接已在 {time} 中断，请重新连接',
+   'Token ended: not used for 30 days': '令牌已失效：30 天没有使用',
+   'Not settled': '没有谈妥',
+   'Waiting for you to confirm': '等你确认', '{count} waiting for you to confirm': '{count} 项等你确认',
+diff --git a/src/agents.js b/src/agents.js
+index 3813d06..ccac365 100644
+--- a/src/agents.js
++++ b/src/agents.js
+@@ -192,7 +192,10 @@ export async function manageAgent(store, owner, body, { token: withToken = true
+       }
+       if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
+       // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
+-      if (['disconnect', 'revoke'].includes(body.action) && s.oauth) s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
++      if (['disconnect', 'revoke'].includes(body.action) && s.oauth) {
++        s.oauth.tokens = s.oauth.tokens.filter((t) => t.agentUid !== a.uid);
++        delete s.oauth.ended?.[a.uid];
++      }
+       return { uid: a.uid };
+     });
+     for (const c of open) change('message.created', () => store.accessLine(c, a, 'left'));
+diff --git a/src/mcp.js b/src/mcp.js
+index 43c6010..7656b84 100644
+--- a/src/mcp.js
++++ b/src/mcp.js
+@@ -11,7 +11,7 @@ const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
+ const MODERN = VERSIONS[0], HANDSHAKE = VERSIONS.slice(1), META = 'io.modelcontextprotocol/';
+ const SERVER_INFO = { name: 'weyuna', title: 'Weyuna', version: '0.6.0' };
+ const SCOPE = 'agent';
+-const ACCESS_TTL = 3_600_000, REFRESH_TTL = 30 * 86_400_000, CODE_TTL = 60_000, CLIENT_LIMIT = 200;
++const ACCESS_TTL = 3_600_000, REFRESH_TTL = 30 * 86_400_000, RENEW_AGAIN = 60_000, CODE_TTL = 60_000, CLIENT_LIMIT = 200;
+ // shortcut: one cap for the whole server, as for new people (server.js): behind a proxy every caller has the same address.
+ // Anyone can use it up for the hour; per-caller limits need X-Forwarded-For.
+ const REGISTRATIONS_PER_HOUR = 30, HOUR = 3_600_000;
+@@ -176,7 +176,7 @@ export async function token(store, body, authorization, origin) {
+   const g = grants(store), client = g.clients.find((c) => c.client_id === clientId);
+   if (!client || (client.secretHash && digest(given || '') !== client.secretHash)) throw oauthError(401, 'invalid_client', 'Unknown client or wrong secret');
+   if (otherResource(p, origin)) throw oauthError(400, 'invalid_target', `resource must be ${origin}/mcp`);
+-  const now = Date.now(), presented = p.get('refresh_token') || '';
++  const now = Date.now(), presented = p.get('refresh_token') || '', renewals = store.renewals ||= new Map();
+   let agentUid, used = null, asked, host;
+   if (p.get('grant_type') === 'authorization_code') {
+     const key = digest(p.get('code') || ''), c = store.oauthCodes?.get(key);
+@@ -190,6 +190,10 @@ export async function token(store, body, authorization, origin) {
+     asked = `${c.resource}/${resourceForm(p, origin)}`;
+   } else if (p.get('grant_type') === 'refresh_token') {
+     const hash = digest(presented), live = (t) => t.clientId === client.client_id && Date.parse(t.expiresAt) > now;
++    // The answer to a renewal may get lost, or two windows of an app renew at once: for a minute the same token gets the same
++    // answer again. Nothing new is issued, so a copied token still shows as soon as its two holders go on from there.
++    const again = renewals.get(hash);
++    if (again?.clientId === client.client_id && again.until > now && g.tokens.some((t) => t.grant === again.grant && live(t))) return again.answer;
+     const known = g.tokens.find((t) => t.hash === hash && t.kind === 'refresh');
+     used = known && live(known) ? known : null;
+     // A refresh token is replaced each time it is used, so one that comes back afterwards was copied: by the app itself or by
+@@ -197,7 +201,12 @@ export async function token(store, body, authorization, origin) {
+     // app again. Their list of connected apps loses it, so this is an event.
+     const grant = !known && grantPart(presented) && digest(grantPart(presented));
+     if (grant && g.tokens.some((t) => t.grant === grant && live(t))) {
+-      await store.commit('oauth.changed', () => { g.tokens = g.tokens.filter((t) => t.grant !== grant); return {}; });
++      const { agentUid: uid } = g.tokens.find((t) => t.grant === grant);
++      await store.commit('oauth.changed', () => {
++        g.tokens = g.tokens.filter((t) => t.grant !== grant);
++        (g.ended ||= {})[uid] = { name: client.client_name, at: new Date(now).toISOString() };
++        return {};
++      });
+       throw oauthError(400, 'invalid_grant', 'The refresh token was already used, so the connection has ended; connect again');
+     }
+     if (!used) throw oauthError(400, 'invalid_grant', 'The refresh token is invalid or expired');
+@@ -220,10 +229,13 @@ export async function token(store, body, authorization, origin) {
+     issue();
+     await store.persist();
+   } else {
+-    await store.commit('oauth.changed', issue);
++    await store.commit('oauth.changed', () => { delete g.ended?.[agentUid]; return issue(); });
+     (store.resourceAsked ||= new Map()).set(digest(part), asked);
+   }
+-  return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL / 1000, refresh_token: refresh, scope: SCOPE };
++  const answer = { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL / 1000, refresh_token: refresh, scope: SCOPE };
++  for (const [key, v] of renewals) if (v.until <= now) renewals.delete(key);
++  if (used) renewals.set(used.hash, { clientId: client.client_id, grant: digest(part), until: now + RENEW_AGAIN, answer });
++  return answer;
+ }
+ 
+ // The assistants connected to each agent, for its owner: the name each gave itself, and where its access went. A connection made
+diff --git a/src/store.js b/src/store.js
+index df6caf6..12b2240 100644
+--- a/src/store.js
++++ b/src/store.js
+@@ -770,7 +770,7 @@ export class Store {
+         delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typical(a.uid),
+         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
+         ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),
+-        ...(a.ownerUid === uid ? { mayShare: a.mayShare || '', connections: connectionsOf(s, a.uid), links: (s.invites || []).filter((v) => v.ask?.agentUid === a.uid && !v.usedBy && Date.parse(v.expiresAt) > Date.now())
++        ...(a.ownerUid === uid ? { mayShare: a.mayShare || '', connections: connectionsOf(s, a.uid), ended: s.oauth?.ended?.[a.uid], links: (s.invites || []).filter((v) => v.ask?.agentUid === a.uid && !v.usedBy && Date.parse(v.expiresAt) > Date.now())
+           .map((v) => ({ id: v.hash, text: v.ask.text, expiresAt: v.expiresAt })) } : {}),
+       })),
+       delegate: s.delegates[uid] || null,
+diff --git a/tests/changes.test.js b/tests/changes.test.js
+index 41ba421..dbaa79b 100644
+--- a/tests/changes.test.js
++++ b/tests/changes.test.js
+@@ -211,6 +211,7 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
+   // A refresh token that comes back after it was replaced ends its connection, which only its owner lists.
+   const first = await exchange({ grant_type: 'authorization_code', code: duvetCode, code_verifier: verifier });
+   await exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token });
++  store.renewals.clear(); // a minute later
+   await step('a used refresh token comes back', () => exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token }).catch((error) => error), { exactly: ['mia'] });
+   await step('disconnecting', () => manageAgent(store, 'sora', { uid: 'sora/kit', action: 'disconnect' }), { exactly: aroundSora });
+   await step('revoking takes it out of its chats', () => manageAgent(store, 'sora', { uid: 'sora/kit', action: 'revoke' }), { exactly: aroundSora });
+diff --git a/tests/mcp.test.js b/tests/mcp.test.js
+index 6a76f48..2517178 100644
+--- a/tests/mcp.test.js
++++ b/tests/mcp.test.js
+@@ -31,7 +31,7 @@ async function fixture(t, options = {}) {
+     return response.status === 200 ? response.json() : response;
+   };
+   const call = async (token, name, args = {}) => (await rpc(token, 'tools/call', { name, arguments: args })).result;
+-  return { base, http, human, form, rpc, call, ava: await human('ava'), mia: await human('mia') };
++  return { base, store: server.store, http, human, form, rpc, call, ava: await human('ava'), mia: await human('mia') };
+ }
+ 
+ const pkce = () => {
+@@ -159,6 +159,11 @@ test('a refresh token that comes back after it was replaced ends its connection,
+   }
+   assert.deepEqual([await connections('mia/dots'), await connections('mia/duvet')], [1, 1]);
+ 
++  // Within a minute the token just replaced gets the same answer again, for an answer that was lost or a second window.
++  assert.deepEqual(await (await renew(second.refresh_token)).json(), third);
++  assert.equal(f.store.state.oauth.ended, undefined);
++  f.store.renewals.clear(); // a minute later
++
+   // The first token, two renewals old, comes back: whoever holds the newest ones is cut off, the app and a thief alike.
+   const replay = await renew(tokens.refresh_token), { error, error_description: why } = await replay.json();
+   assert.deepEqual([replay.status, error], [400, 'invalid_grant']);
+@@ -167,6 +172,10 @@ test('a refresh token that comes back after it was replaced ends its connection,
+   assert.equal((await renew(third.refresh_token)).status, 400);
+   // The owner's list loses that app and keeps the other, which still renews.
+   assert.deepEqual([await connections('mia/dots'), await connections('mia/duvet')], [0, 1]);
++  const ended = async () => (await (await mia('/api/bootstrap')).json()).agents.find((a) => a.uid === 'mia/dots').ended;
++  assert.equal((await ended()).name, 'Test Assistant');
++  await connect(f);
++  assert.equal(await ended(), undefined);
+   assert.equal((await renew(other.tokens.refresh_token, other.client.client_id)).status, 200);
+ });
+ 
+@@ -178,6 +187,7 @@ test('a refresh token stored before grants were told apart still renews once, an
+   const renew = (refresh_token) => token(store, new URLSearchParams({ grant_type: 'refresh_token', refresh_token, client_id: clientId }).toString(), undefined, origin);
+   const first = await renew(old), second = await renew(first.refresh_token);
+   assert.equal(connectionsOf(store.state, 'mia/dots').length, 1);
++  store.renewals.clear(); // a minute later
+   await assert.rejects(renew(first.refresh_token), /already used/);
+   await assert.rejects(renew(second.refresh_token), /invalid or expired/);
+   assert.equal(connectionsOf(store.state, 'mia/dots').length, 0);
+-- 
+2.43.0
+
