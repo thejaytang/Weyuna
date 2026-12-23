@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { agentsWhoRead, firstName, inOneLine, isAnswer, openQuestion, reminder } from '../public/chat-view.js';
+import { agentsWhoRead, asksSomething, firstName, inOneLine, isAnswer, openQuestion, reminder } from '../public/chat-view.js';
+import { sameTime, yesTo } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -37,6 +38,25 @@ export function mayDo(s, c, o, uid) {
   }
   return [...(live ? [!yes && 'confirm', 'decline', 'leave', (yes || mine) && 'cancel'] : []),
     o.status === 'agreed' && o.kind === 'task' && (mine || o.assignee === uid) && 'done'].filter(Boolean);
+}
+// What each of those asked has typed that can only mean yes to this result: { uid: message }. Read under the last question its agent put to
+// them, or under the card itself once it waits for them. It has to be all they sent since; where somebody else asked something in between,
+// all they sent as a reply to it. shortcut: only a result with its time as `due`, read by the server's clock; a yes it misses costs a tap.
+export function typedYeses(s, c, o) {
+  if (o.status !== 'proposed' || o.kind === 'task' || o.negotiationId || !(Date.parse(o.due) > Date.now())) return {};
+  const all = s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.deleted), nameOf = (uid) => actor(s, uid).displayName;
+  const by = [o.proposedBy, ownerOf(s, o.proposedBy)].flatMap((uid) => [nameOf(uid), firstName(nameOf(uid))]), names = [...by, ...c.memberIds.flatMap((uid) => [nameOf(uid), firstName(nameOf(uid))])];
+  const typed = (uid) => {
+    const q = o.heldFor && all.findLast((m) => m.senderId === o.proposedBy && (c.type === 'direct' || m.mentions?.includes(uid) || all.some((v) => v.id === m.replyToId && v.senderId === uid)));
+    const question = o.heldFor ? q?.text : o.text, at = o.heldFor ? q?.createdAt : o.at, hers = [nameOf(uid), firstName(nameOf(uid))];
+    if (!question || (o.heldFor && hers.some((name) => o.text.includes(name)) && ![...hers, `@${uid}`].some((name) => question.includes(name)))) return null; // the card says no more than the question
+    const since = q ? all.slice(all.indexOf(q) + 1) : all.filter((m) => m.createdAt >= at), from = since.findIndex((m) => ownerOf(s, m.senderId) === uid);
+    const between = since.slice(0, Math.max(from, 0)).some((m) => m.call || asksSomething(m.text)), said = since.filter((m) => ownerOf(s, m.senderId) === uid && (!between || m.replyToId === q?.id));
+    if (!said.length || said.some((m) => m.senderId !== uid || m.call || m.forwardedFrom || m.attachments?.length)) return null;
+    const about = { names, asker: by, asked: at, typed: said.at(-1).createdAt, due: o.due };
+    return yesTo(question, said.map((m) => m.text).join('\n'), about) && (!o.heldFor || sameTime(question, o.text, about)) ? said.at(-1) : null;
+  };
+  return Object.fromEntries(o.required.filter((uid) => !o.confirmedBy.includes(uid) && uid !== ownerOf(s, o.proposedBy)).map((uid) => [uid, typed(uid)]).filter(([, m]) => m));
 }
 // The agent that comes back with a new result once this person wants one otherwise: their own in the talk it came of, else the one that put it up.
 // A talk goes on only with everyone's agent as it was: none removed since, or taken out of the chat, or gone with its owner, or kept away from this person or by them.

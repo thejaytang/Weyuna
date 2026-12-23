@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, hearing, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, toRemind, tokenEnded, turnIn, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, hearing, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -97,7 +97,9 @@ export class HttpError extends Error {
 
 export class Store {
   // `seed` makes the state a new store starts with: the demo's, or the one the tests are written about (tests/world.js).
-  constructor({ dataFile, demoReplies = true, replyDelay = 900, seed: start = seed } = {}) {
+  // `typedYes`: what somebody typed counts as their yes where it can mean nothing else (typedYeses in src/agents.js, `said` in proposeOutcome).
+  constructor({ dataFile, demoReplies = true, replyDelay = 900, seed: start = seed, typedYes = false } = {}) {
+    this.typedYes = typedYes;
     this.seed = start;
     this.dataFile = dataFile;
     this.files = new Files(dataFile ? join(dirname(dataFile), 'files') : null);
@@ -495,7 +497,7 @@ export class Store {
     // `may`: what I can do about a result, and `goesTo`: the agent that takes what I want otherwise. One that another took the place of is
     // gone, and so is one that I alone had and did not send.
     const results = outcomesFor(this.state, c, uid).filter((o, _, all) => !all.some((v) => v.replaces === o.id) && !(o.heldFor && ['declined', 'cancelled'].includes(o.status)))
-      .map((o) => { const may = mayDo(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); return { ...o, may, ...(a && { goesTo: a.uid }) }; });
+      .map((o) => { const may = mayDo(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o); return { ...o, may, ...(a && { goesTo: a.uid }), ...(typed && { typed }) }; });
     return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid)).map(waits), outcomes: results,
       ...(left.length && { leftRequests: left }), ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(news && { news }) };
   }
@@ -982,6 +984,12 @@ export class Store {
       return this.post({ conversationId: c.id, senderId: me, ...fields });
     });
     for (const h of asked) this.dropAskNote(change, h);
+    // 可以 typed under a card that waits for me is my yes: the card is the question.
+    const card = this.typedYes && c.outcomes?.findLast((o) => !o.heldFor && typedYeses(this.state, c, o)[me]);
+    if (card) {
+      card.typed = { ...card.typed, [me]: message.id };
+      this.answer(change, c, card, 'confirm');
+    }
     return message;
   }
 
@@ -1544,8 +1552,11 @@ export class Store {
     const people = input.people ?? (was ? was.required.filter((uid) => humans.includes(uid)) : handed?.assist.asked ? handed.assist.asked.filter((uid) => humans.includes(uid) && !keptAway(s, uid, agent, c))
       : c.type === 'direct' ? humans : [ownerOf(s, source.senderId)]);
     if (!Array.isArray(people) || people.some((uid) => !humans.includes(uid))) throw new HttpError(400, 'people must be members of this chat');
+    // Whose own words a list holds have said yes to it by typing them here, after they were asked.
+    const said = agent && this.typedYes ? input.said ?? {} : {}, theirs = (uid, id) => s.messages.some((m) => m.id === id && m.senderId === uid && m.conversationId === c.id && m.seq > source.seq && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted && !m.forwardedFrom);
+    if (typeof said !== 'object' || Object.entries(said).some(([uid, id]) => !humans.includes(uid) || uid === proposer || !theirs(uid, id))) throw new HttpError(400, 'said names for each person a message they typed themselves in this chat, after they were asked. Nothing was proposed');
     // Whoever asked confirms what an agent proposes on the request handed to it, whoever else it names.
-    const required = [...new Set([proposer, ...people, assignee, handed?.assist.with].filter(Boolean))];
+    const required = [...new Set([proposer, ...people, ...Object.keys(said), assignee, handed?.assist.with].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
     // A proposal asks each of them to answer, so an agent proposes nothing to someone who keeps it away.
     if (agent) for (const uid of required) turnedAway(s, c, uid, agent);
@@ -1562,7 +1573,7 @@ export class Store {
       made = change('outcome.changed', () => {
         const at = new Date().toISOString();
         const o = { id: randomUUID(), kind: input.kind, text, sourceId: source.id, proposedBy: by, required,
-          confirmedBy: agent ? [] : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, status: 'proposed', at, seq: c.lastSeq || 0,
+          confirmedBy: agent ? Object.keys(said) : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, ...(Object.keys(said).length && { typed: said }), status: 'proposed', at, seq: c.lastSeq || 0,
           ...(assignee ? { assignee } : {}), ...(before && { replaces: before }), ...(agent && { heldFor: proposer }), ...(reason && { reason }), ...due };
         c.outcomes = [...(c.outcomes ?? []).filter((v) => !(v === was && v.heldFor)), o];
         for (const uid of agent ? [proposer] : required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);
@@ -1593,16 +1604,33 @@ export class Store {
     return result;
   }
 
+  // The words that stand for a yes, given or about to count once its owner sends it: { uid: text }.
+  typed(c, o) {
+    const said = !this.typedYes ? [] : o.heldFor ? Object.entries({ ...o.typed, ...typedYeses(this.state, c, o) }) : Object.entries(o.typed ?? {});
+    const texts = said.map(([uid, m]) => [uid, (m.id ? m : this.state.messages.find((v) => v.id === m && !v.deleted))?.text]).filter(([, text]) => text);
+    return texts.length ? Object.fromEntries(texts) : null;
+  }
+
+  // Inside commitAll: whoever typed their yes gives it, at the time they typed it.
+  takeTyped(c, o) {
+    const typed = this.typedYes ? typedYeses(this.state, c, o) : {}, uids = Object.keys(typed);
+    if (!uids.length) return uids;
+    o.confirmedBy.push(...uids);
+    for (const uid of uids) Object.assign(o, { confirmedAt: { ...o.confirmedAt, [uid]: typed[uid].createdAt }, typed: { ...o.typed, [uid]: typed[uid].id } });
+    return uids;
+  }
+
   // Inside commitAll: my answer to a result, once it is known to be mine to give.
   answer(change, c, o, action, me = this.viewer) {
     return change('outcome.changed', () => {
       const now = new Date().toISOString();
       // My agent showed it to me first: with my yes it goes out, and the others are asked from now on.
       if (action === 'confirm' && o.heldFor) {
+        this.takeTyped(c, o);
         delete o.heldFor;
         delete o.reason;
         Object.assign(o, { at: now, seq: c.lastSeq || 0, releasedBy: me });
-        for (const uid of o.required) if (uid !== me) this.bump(c, uid);
+        for (const uid of o.required) if (uid !== me && !o.confirmedBy.includes(uid)) this.bump(c, uid);
       }
       if (action === 'confirm') this.confirm(c, o, [me], now);
       if (action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
