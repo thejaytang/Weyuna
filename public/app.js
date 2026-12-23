@@ -119,7 +119,6 @@ const app = {
   declinedCalls: new Set(),
   data: null,
   activeConversationId: null,
-  filter: 'all',
   search: '',
   searchResults: { conversations: [], messages: [], users: [] },
   messageSearch: '',
@@ -780,19 +779,9 @@ function renderConversationList() {
     return;
   }
 
-  // Filters help only once the list is long; a short list shows everything.
-  const tabs = document.querySelector('.filter-tabs');
-  tabs.hidden = app.data.conversations.filter((c) => !c.archived).length < 6;
-  if (tabs.hidden && app.filter !== 'all') return void tabs.querySelector('[data-filter="all"]').click();
-
   const heardAt = new Map(app.data.conversations.map((c) => [c, latestIn(c).at ?? '']));
   const conversations = app.data.conversations
     .filter((conversation) => !conversation.archived)
-    .filter((conversation) => {
-      if (app.filter === 'unread') return conversation.unread > 0;
-      if (app.filter === 'groups') return conversation.type === 'group';
-      return true;
-    })
     .sort((a, b) => {
       if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
       return heardAt.get(b).localeCompare(heardAt.get(a));
@@ -4061,17 +4050,6 @@ function bindStaticEvents() {
   document.querySelectorAll('[data-open-new-chat]').forEach((button) =>
     button.addEventListener('click', openNewConversation),
   );
-  document.querySelectorAll('.filter-tab').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      app.filter = tab.dataset.filter;
-      document.querySelectorAll('.filter-tab').forEach((item) => {
-        const active = item === tab;
-        item.classList.toggle('is-active', active);
-        item.setAttribute('aria-selected', String(active));
-      });
-      renderConversationList();
-    });
-  });
   elements.conversationSearch.addEventListener('input', handleSearchInput);
   elements.conversationList.addEventListener('click', (event) => {
     const review = event.target.closest('[data-review-held]');

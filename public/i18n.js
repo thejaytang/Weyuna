@@ -4,7 +4,7 @@ export const zh = {
   'Contact directory': '联系人列表', 'Find a name or username': '搜索姓名或用户名', 'Search contacts': '搜索联系人',
   'New group': '新建群聊', 'Jump to initial': '按首字查找', 'Jump to {letter}': '跳到 {letter}', 'Contact profile': '联系人资料',
   Messages: '消息', 'Start a chat': '发起聊天', 'New chat': '发起聊天',
-  'Search chats and messages': '搜索聊天和消息', 'Chat filters': '聊天筛选', All: '全部', Unread: '未读', Groups: '群聊',
+  'Search chats and messages': '搜索聊天和消息',
   'Back to chats': '返回聊天列表', 'Back to chats, {count} unread': '返回聊天列表，{count} 条未读', 'Open chat details': '打开聊天详情', 'Search this chat': '搜索聊天记录',
   'Search chat': '搜索聊天记录', 'Start voice call': '发起语音通话', 'Voice call': '语音通话', 'Start video call': '发起视频通话',
   'Video call': '视频通话', 'Chat options': '聊天选项', 'Find in this chat': '搜索聊天记录', 'Find in chat': '搜索聊天记录',
