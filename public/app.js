@@ -1173,7 +1173,7 @@ function openRecap(lineId) {
 }
 
 function openProposeOutcome(message, draft = wordsOf(message)) {
-  const c = conversationById(message.conversationId), me = app.data.currentUserId, people = message.call?.participants ?? [ownerOf(message.senderId)];
+  const c = conversationById(message.conversationId), me = app.data.currentUserId, people = message.call?.participants ?? [message.senderId, ...(message.mentions || [])].map(ownerOf);
   openDialog(`<h2>${t(message.call ? 'Propose a recap' : 'Propose an outcome')}</h2>
     <p class="dialog-subtitle">${t(!message.call ? 'It becomes agreed when everyone asked confirms.'
       : draft ? 'Agents were not on the call; check the draft. It counts once everyone on the call confirms.' : 'It counts once everyone on the call confirms.')}</p>
@@ -1644,7 +1644,10 @@ function renderMessages({ scroll = false } = {}) {
   syncPinned();
   syncComposerHint();
   // A chat just opened is at its end at once, not after a ride through its history.
-  if (scroll) requestAnimationFrame(() => { scrollToLatest(opened); if (opened) showNew(); syncPinned(opened); });
+  if (!scroll) return;
+  app.atLatest = true;
+  // Unless I scroll up before the next frame: while messages come one on another, each would pull me down again.
+  requestAnimationFrame(() => { if (opened || app.atLatest) scrollToLatest(opened); if (opened) showNew(); syncPinned(opened); });
 }
 
 // The banner stands in for Confirm buttons scrolled out of view; with all of them on screen it would only repeat the card.
@@ -1671,6 +1674,7 @@ function syncPinned(looked) {
 
 function scrollToLatest(atOnce = false) {
   app.atLatest = app.atEnd = true;
+  app.glideTo = elements.messageScroller.scrollHeight - elements.messageScroller.clientHeight;
   elements.messageScroller.scrollTo({ top: elements.messageScroller.scrollHeight, behavior: atOnce === true ? 'instant' : 'auto' });
   element('jump-latest').hidden = true;
   newBelow(0);
@@ -3367,7 +3371,7 @@ function stopRecording({ send = false } = {}) {
     if (!send) return;
     const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
     dropAttachment();
-    app.attachment = stageAttachment(blob, `${t('Voice message')} ${formatDuration(elapsed)}.webm`, blob.type.split(';')[0]);
+    app.attachment = stageAttachment(blob, `${t('Voice message')} ${formatDuration(elapsed)}.${blob.type.split(/[/;]/)[1]}`, blob.type.split(';')[0]);
     submitMessage();
   };
   recorder.stop();
@@ -3867,7 +3871,7 @@ function bindStaticEvents() {
     }
   });
   elements.conversationSearch.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' || event.isComposing || !app.search) return;
+    if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229 || !app.search) return;
     event.preventDefault(); // or the same press would go on to the button a dialog opens on, Close
     elements.conversationList.querySelector('.conversation-row')?.click();
   });
@@ -3929,6 +3933,11 @@ function bindStaticEvents() {
     // Still at the end on the glide down to it. A box that just changed its size says nothing of where I was: that is settled below.
     if (scroller.clientHeight === app.boxHeight) Object.assign(app, { atEnd: distance < 2 || (moved > 0 && app.atEnd), fromEnd });
     syncPinned(true);
+  });
+  // A glide to the latest message that somebody stopped on its way leaves them where it stopped. One that went all the way,
+  // while more was written below, goes on to that.
+  elements.messageScroller.addEventListener('scrollend', () => {
+    if (elements.messageScroller.scrollTop < app.glideTo - 120) app.atLatest = app.atEnd = false;
   });
   // The box growing (a chosen file, a reply bar, more lines, the keyboard) takes room from the messages: whoever was at the
   // end stays at it, and whoever was a little way up from it stays that far up. The pinned line coming or going moves nobody else.

@@ -4,7 +4,7 @@
 
 **Where it stands.** A local prototype. People's agents settle things, with another agent or with a person who has none, and the people confirm. M0-M8 are done; of M9 everything is built that needs no decision by the owner. No real person has used it yet.
 
-**Last full check.** 176 walk-throughs, 2824 checks, on round 333. Two found small faults, fixed in 334 and 335; one tested what round 330 had removed. `npm test`: 351 of 351.
+**Last full check.** 178 walk-throughs, 2854 checks, on round 338: all pass. `npm test`: 351 of 351.
 
 **What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation; the first three have a draft in `PROJECT-SUPPORT/DRAFTS/`):
 
@@ -19,7 +19,7 @@
 
 **Known limits.**
 
-- Checked in Chromium only, with emulated phones. VoiceOver, NVDA, real notifications and real calls between devices are untried.
+- Checked in Chromium with emulated phones. In Firefox 162 and WebKitGTK 2.52 (Safari's engine, not Safari) the main journeys were walked once, at round 340; calls and voice notes in Firefox only. VoiceOver, NVDA, real notifications, an iPhone and real calls between devices are untried.
 - Agents were tried with one model family: fifty-five agents in forty-one runs, eleven against a dishonest one. ChatGPT, Claude and Gemini on the web have not connected.
 - A video that loads later than 1.8 s after a jump can still move its target (round 247).
 
@@ -369,6 +369,7 @@
 | 337 | (two trial runs in a Chinese group, and a second look at 332) An @ inside an address mentions nobody: since 332, a pasted link to somebody's page at `/@leo` mentioned Leo. A mention an agent wrote by name stands out like one it wrote by ID. `propose_outcome` says that nobody is counted who did not confirm in the app |
 | 338 | (the nine findings of an independent review of 331-334; `m-review-338`, 15 checks) **Calls.** A call is on one page of a person: its call button on another device or window moves it there, where it used to say "in another window" and leave no way in after a crash or a dead laptop. A hang-up that arrives late ends nothing elsewhere, and an answer that was lost leaves nobody in a call their page does not show. A line that drops just as someone answers no longer leaves both waiting for good. Whoever joined with the call button and was gone too long is told so too. **Names.** A link such as `medium.com/@alex` is sent as it was written and mentions nobody. Another person's longer name cannot take a mention, and a name holds no line break or direction mark. A phone's apostrophe, two names with a stroke between them and Chinese without a space all mention whom they name. Search, Find in chat and forwarding go by the names people read, not by IDs. **Rest.** The details of a direct chat name its agents when more than two read it, and two more connect errors have Chinese |
 | 339 | **Archive chat** is no longer red in a chat's menu: it can be undone at once, and red is for what cannot. Four of the open decisions have a working draft in `PROJECT-SUPPORT/DRAFTS/` (call off, leave a group, a reminder before a plan, add to calendar). None of them is in the product. |
+| 340 | (the first walk in other engines than Chromium: Firefox and WebKitGTK, at computer and phone width, 27 checks each; a voice and a video call and a voice note between Firefox and Chromium) Nothing in the main journeys was broken. Fixed: hints in empty fields were too pale to read in Safari's engine; in Safari, the Enter that picks a word in a Chinese keyboard opened the first search result; a voice note is named after the format it was recorded in. **Found on the way, in every engine:** somebody who scrolled up while messages came one on another, or stopped the glide to the latest message, was pulled down by the next one (`m-burst`, 4 checks; `msolo-person` failed on it when the machine was busy). Noting a result from a message ticks the people it names, not only who wrote it (`m-propose-who`, 5 checks). |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.
