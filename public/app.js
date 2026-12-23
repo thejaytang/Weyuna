@@ -555,8 +555,9 @@ function redrawIn(old, fresh) {
 const reasonOf = (error, fallback) => (error.message && (language !== 'zh-CN' || Object.hasOwn(zh, error.message)) ? error.message : fallback);
 
 // Over plain http, as on a phone that opened the demo over Wi-Fi, a page is offered no clipboard; the old way still copies there.
-async function copyText(text) {
-  if (navigator.clipboard) return navigator.clipboard.writeText(text);
+// It also copies at once (`now`), which a tap that opens another page needs.
+async function copyText(text, now = false) {
+  if (navigator.clipboard && !now) return navigator.clipboard.writeText(text);
   const box = document.createElement('textarea'), back = document.activeElement;
   box.value = text;
   (elements.dialog.open ? elements.dialog : document.body).append(box);
@@ -1669,7 +1670,7 @@ function readyGoals() {
 // One of my agents is wanted: something has to be connected as it, then it has to be let into this chat, then the box is its.
 function wake(uid) {
   const c = activeConversation(), a = ownedAgents().find((v) => v.uid === uid);
-  if (!a || !reachable(a)) return offerAgent();
+  if (!a || !reachable(a)) return openConnect(true);
   if (!c.openAgents?.includes(uid)) return askToLetIn(c, uid);
   if (app.editingMessageId) cancelComposerContext();
   const { replyToId, answering, attachment, goal } = app, text = elements.messageInput.value, messageId = goal ? goal.messageId : replyToId ?? unanswered(c)?.id ?? null;
@@ -2599,29 +2600,80 @@ async function openInvite(c = null) {
   element('invite-link').select();
 }
 
-// For someone asked by another person's agent: what to paste into their own assistant so it can answer for them.
-// How an app connects. ChatGPT or Claude on the web cannot reach an address of this computer or a private network, so there it is a
-// command for what runs on the person's own computer; both sign in on Weyuna's consent page.
-function connectWays() {
-  const url = `${location.origin}/mcp`, near = /^(localhost|127\.0\.0\.1|\[::1\])$|\.ts\.net$/.test(location.hostname);
-  return `<p class="dialog-subtitle">${t(near ? 'Run one of these in a terminal on your computer, then allow it in the browser.' : 'In ChatGPT, Claude or Muse, add a connector with this address.')}</p>
-    ${(near ? [['Claude Code', `claude mcp add -s user -t http weyuna ${url}; claude mcp login weyuna`], ['Codex', `codex mcp add weyuna --url ${url}`]] : [[t('Connector address'), url]])
-      .map(([name, value], i) => `<div class="connect-way"><label class="form-field"><span>${name}</span><input class="form-input" id="connect-${i}" readonly value="${escapeHtml(value)}"></label>
-    <button class="secondary-button" type="button" data-copy="connect-${i}" aria-label="${escapeHtml(`${t('Copy')} · ${name}`)}">${t('Copy')}</button></div>`).join('')}`;
+// --- My agent comes in from the app it lives in: one sheet with those that can, and nothing to choose or to type here
+// (docs/CONNECT.md). The tap on a row is the yes, so what that means stands above them.
+const OVER_THERE = {
+  duet: { where: 'in Claude, two more taps over there', steps: 'In Claude tap Add, then Connect. This changes by itself once it is in.',
+    missed: 'Not connected yet. It takes the tap on Connect in Claude.', home: 'https://claude.ai/duet' },
+};
+const isIn = (name) => ownedAgents().some((a) => a.uid === `${app.data.currentUserId}/${name}` && a.connections.length);
+const atConnect = () => elements.dialog.open && app.dialogAgain === connectSheet;
+
+// Each row needs its address before it is tapped: a browser blocks a page that opens after a wait. `fromChat`: the sign at the
+// message box led here, and leads on to the box once one is in.
+async function openConnect(fromChat = false) {
+  const at = whereIAm(), made = await safely(() => api('/api/connect', { method: 'POST' }));
+  if (!made || at !== whereIAm()) return;
+  clearTimeout(app.connect?.renewal);
+  app.connect = { fromChat, before: Object.keys(OVER_THERE).filter(isIn) };
+  keepWays(made);
+  connectSheet();
 }
 
-// No agent yet: what one is, before any command. A phone has no place to run one.
-function offerAgent() {
-  const phone = ['ios', 'android'].includes(platform);
-  openDialog(`<h2>${t('Your agent')}</h2>
-    <p class="dialog-subtitle">${t('An agent is your own AI assistant. Once it is connected, it can do things for you in any chat, such as finding a time. Nothing counts until you say yes.')}</p>
-    ${phone ? `<p>${t('This takes a computer: open Weyuna there. Under Me > My agent there is one command.')}</p>` : ''}
-    <div class="dialog-actions"><button class="secondary-button" data-dialog-action="close">${t('Later')}</button>
-      ${phone ? '' : `<button class="primary-button" data-connect>${t('Connect my agent')}</button>`}</div>`);
+// They end after a quarter of an hour, so a sheet that is still open gets new ones a minute before.
+function keepWays(made) {
+  clearTimeout(app.connect.renewal);
+  Object.assign(app.connect, made, { at: Date.now(), renewal: setTimeout(renewWays, (made.seconds - 60) * 1000) });
+}
+async function renewWays() {
+  const sheet = app.connect, made = atConnect() && await api('/api/connect', { method: 'POST' }).catch(() => null); // without new ones the old have to do
+  if (!made || app.connect !== sheet) return;
+  keepWays(made);
+  if (atConnect()) followDialog();
 }
 
-function openConnect() {
-  openDialog(`<h2>${t('Connect your agent')}</h2>${connectWays()}<p class="dialog-subtitle">${t('Then come back and tap the agent button beside the message box.')}</p>`);
+function connectSheet() {
+  const sheet = app.connect, { agents, reachable } = sheet, names = Object.keys(OVER_THERE), now = names.filter(isIn), was = sheet.now ?? now;
+  const turned = names.filter((name) => now.includes(name) !== was.includes(name));
+  sheet.now = now;
+  if (turned.length) renewWays(); // what came in has used its address up
+  if (turned.includes(sheet.tapped)) sheet.tapped = null;
+  for (const name of turned) if (now.includes(name)) say(t('{agent} is connected', { agent: name }));
+  openDialog(`<h2>${t('Connect my agent')}</h2>
+    <p class="dialog-subtitle">${t(reachable ? 'An agent is your own AI assistant. It can find times and ask around for you. It sees only the chats you let it see, what it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in.'
+      : "This Weyuna runs on somebody's own computer, and they cannot open it from outside. Just chat for now; an agent can come later.")}</p>
+    ${names.map((name) => {
+      const { where, steps, missed, home } = OVER_THERE[name];
+      const tapped = sheet.tapped === name, { link } = agents.find((v) => v.name === name);
+      const copy = (head, line, more = '') => `<span class="setting-copy"><strong>${head}</strong><small>${line}</small>${more}</span>`;
+      const opens = (href, label) => `<a class="soft-button small" href="${escapeHtml(href)}" target="_blank" rel="noopener" data-way="${name}">${label}</a>`;
+      if (now.includes(name)) return `<div class="setting-row">${copy(t('{agent} is connected', { agent: name }),
+        t(tapped ? '“Look in on Weyuna” is copied, just paste it' : 'It looks in every few hours. To have it now, open it and paste “look in on Weyuna”.'), opens(home, t('Open {agent}', { agent: name })))}
+        <button class="text-button" type="button" data-agent-action="disconnect" data-agent-uid="${escapeHtml(`${app.data.currentUserId}/${name}`)}" data-sure>${t('Disconnect')}</button></div>`;
+      const title = name[0].toUpperCase() + name.slice(1);
+      if (!reachable) return `<div class="setting-row is-off">${copy(title, t(where))}</div>`;
+      if (tapped) return `<div class="setting-row">${copy(title, t(sheet.back ? missed : steps), opens(link, t('Open it again')))}</div>`;
+      return `<a class="setting-row" href="${escapeHtml(link)}" target="_blank" rel="noopener" data-way="${name}">${copy(title, t(where))}</a>`;
+    }).join('')}`, connectSheet);
+}
+
+// The link goes on by itself to the app it names, and what has to be pasted there is copied in the same moment, before that page takes the focus.
+function takeWay(name) {
+  if (isIn(name)) copyText(t('look in on Weyuna'), true).catch(() => showToast('Could not copy', 'error'));
+  Object.assign(app.connect, { tapped: name, back: false });
+  setTimeout(followDialog); // the link has to stand until this tap has opened it
+}
+
+// Back from over there. An address may have ended meanwhile, with its time or with the server, and would lead to the same closed
+// door again; and once the news of a connection has had its time, the row says that there is none yet.
+function backAtConnect() {
+  if (document.hidden || !atConnect()) return;
+  const sheet = app.connect;
+  if (Date.now() - sheet.at > 60_000) renewWays();
+  if (sheet.tapped && !sheet.back) setTimeout(() => {
+    sheet.back = true;
+    if (atConnect() && app.connect === sheet) followDialog();
+  }, 3000);
 }
 
 // --- Installed app, notifications and the unread badge: the same web app on iOS, Android, Windows and Mac.
@@ -2725,7 +2777,6 @@ const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent', body: 'Tap AI beside the message box, then Catch me up. Only you see the answer.' },
   { as: 'mia', chat: 'chat-mia', open: 'status', title: 'Be busy and let your agent answer', body: 'Set a busy status, then switch to Ava in Settings > Demo and ask Mia a question. dots answers for Mia, and Mia reviews it later.' },
   { as: 'ava', chat: 'chat-trip', title: 'Invite a friend', body: 'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.' },
-  { as: 'mia', open: 'agents', title: 'Connect a real agent', body: 'My agents shows the command that connects Claude Code or Codex. You choose which agent it acts as.' },
 ];
 
 // The other loopback name has its own cookies, so a second window can be signed in as someone else.
@@ -2757,7 +2808,6 @@ function runDemoStep(step) {
   closeDialog();
   if (step.chat) selectConversation(step.chat);
   if (step.open === 'status') openStatusEditor();
-  if (step.open === 'agents') openMyAgents();
   if (step.open === 'three-way') startThreeWay();
 }
 
@@ -3248,11 +3298,7 @@ function openMyAgents(since = app.data.settings.agentsReviewedAt || '') {
     <label class="agent-choice"><input type="checkbox" data-agent-action="${app.data.delegate === a.uid ? 'undelegate' : 'delegate'}" data-agent-uid="${escapeHtml(a.uid)}" ${app.data.delegate === a.uid ? 'checked' : ''}> ${t('Use when away')}</label>
     <div class="agent-controls">${['rotate', ...(a.connections.length ? ['disconnect'] : []), 'revoke'].map((action) =>
     `<button class="text-button" data-agent-action="${action}" data-agent-uid="${escapeHtml(a.uid)}">${t(({ rotate: a.hasToken ? 'Rotate token' : 'Make a token', disconnect:'Disconnect', revoke:'Revoke' })[action])}</button>`).join('')}</div></section>`).join('')}
-    <h3>${t('Add an agent')}</h3>
-    ${connectWays()}
-    <form id="bind-agent-form"><label class="form-field"><span>${escapeHtml(t('Or with a token, for a client of your own: {prefix}', { prefix: `${app.data.currentUserId}/` }))}</span>
-    <input class="form-input" name="name" required maxlength="32" pattern="[a-z0-9][a-z0-9_\\-]{0,31}" title="${t('Lowercase letters a to z, digits, - and _')}" autocapitalize="none" placeholder="dots"></label>
-    <button class="primary-button" type="submit">${t("Add agent")}</button></form>
+    <div class="dialog-actions"><button class="soft-button" type="button" data-connect>${t('Connect my agent')}</button></div>
     ${recent.length ? `<h3>${t("Recent activity")}</h3>` : ''}${recent.map((m, i) => `<section class="agent-panel${m.createdAt > since ? ' is-new' : ''}" role="group" aria-labelledby="activity-${i}">
       <strong id="activity-${i}">${escapeHtml(agentLabel(m.senderId))} → ${escapeHtml(conversationView(conversationById(m.conversationId)).title)}</strong>
       <small>${escapeHtml(formatFullDate(m.createdAt))}${messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' ? ' · ' + t('Answers while away') : ''}${m.negotiationId ? ' · ' + t('In an agent talk') : ''}</small>
@@ -3273,7 +3319,7 @@ function openMyAgents(since = app.data.settings.agentsReviewedAt || '') {
 
 // What my agents did is new until My agents shows it to someone who is looking.
 function agentsSeen() {
-  if (document.hidden || !element('bind-agent-form') || !(agentActivity()[0]?.createdAt > (app.data.settings.agentsReviewedAt || ''))) return;
+  if (document.hidden || !element('activity-0') || !(agentActivity()[0]?.createdAt > (app.data.settings.agentsReviewedAt || ''))) return;
   api('/api/settings', { method: 'PATCH', body: { agentsReviewed: true } })
     .then((r) => { app.data.settings = r.settings; renderConversationList(); }).catch(() => {});
 }
@@ -3281,7 +3327,7 @@ function agentsSeen() {
 async function applyAgentAction(body) {
   const at = whereIAm(), result = await api('/api/agents', { method: 'POST', body });
   await refresh();
-  if (!result.token) return at === whereIAm() && openMyAgents();
+  if (!result.token) return at === whereIAm() && !atConnect() && openMyAgents(); // the sheet follows by itself
   // The token is shown once: Copy puts it on the clipboard only, and closing the dialog clears it (the API docs say where it goes).
   openDialog(`<span class="dialog-kicker">${t("Shown once")}</span><h2>${escapeHtml(t('Connect {uid}', { uid: agentLabel(result.uid) }))}</h2>
     <p class="dialog-subtitle">${t("Copy this private token into your own client. It works until you rotate or revoke it, or do not use it for 30 days. Then, in a chat, tap Change to let it in.")}</p>
@@ -3940,7 +3986,7 @@ function bindStaticEvents() {
   });
   window.addEventListener('pagehide', () => app.call?.id && navigator.sendBeacon(`/api/calls/${encodeURIComponent(app.call.id)}/end?page=${PAGE}`)); // closed or loaded again: the others need not wait
   matchMedia('(max-width: 820px)').addEventListener('change', () => { layersFollow(); backAtChat(); }); // a phone turned on its side shows the chat beside its details
-  document.addEventListener('visibilitychange', () => { backAtChat(); agentsSeen(); });
+  document.addEventListener('visibilitychange', () => { backAtChat(); agentsSeen(); backAtConnect(); });
   window.addEventListener('popstate', onPopState);
   element('contact-search').addEventListener('input', renderDirectory);
   element('contacts-page').addEventListener('click', (event) => {
@@ -4317,6 +4363,8 @@ function bindStaticEvents() {
     const lost = document.activeElement === document.body || elements.dialog.contains(document.activeElement);
     if (lost) keepFocus(app.dialogOpener);
     backAtChat();
+    const { fromChat, before } = app.dialogAgain === connectSheet ? app.connect : {}, came = fromChat && Object.keys(OVER_THERE).find((name) => isIn(name) && !before.includes(name));
+    if (came) wake(`${app.data.currentUserId}/${came}`); // the sign that led to the sheet leads on to the box
   });
   elements.dialogContent.addEventListener('click', (event) => {
     const sure = event.target.closest('[data-sure]');
@@ -4334,6 +4382,8 @@ function bindStaticEvents() {
     });
     if (event.target.closest('[data-my-agents]')) return openMyAgents();
     if (event.target.closest('[data-connect]')) return openConnect();
+    const way = event.target.closest('[data-way]')?.dataset.way;
+    if (way) return takeWay(way);
     const letIn = event.target.closest('[data-let-in]')?.dataset.letIn;
     if (letIn) return void safely(async () => {
       const { id } = activeConversation();
@@ -4471,7 +4521,6 @@ function bindStaticEvents() {
   });
   elements.dialogContent.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (event.target.id === 'bind-agent-form') return void safely(() => applyAgentAction({ action: 'create', name: new FormData(event.target).get('name') }));
     if (event.target.id === 'status-form') {
       const form = new FormData(event.target), clear = form.get('clear');
       const until = clear === 'today' ? new Date(new Date().setHours(23, 59, 0, 0)) : clear ? new Date(Date.now() + Number(clear) * 60_000) : null;
