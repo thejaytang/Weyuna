@@ -239,6 +239,32 @@ test('a question Mia asked the group herself: dots asks whoever has yet to write
   assert.deepEqual([more.asks.text, more.plan.text.split('\n').at(-1)], ['帮米粒问一下：@ava @leo 带什么？有没有车？', '米粒：保温杯']);
 });
 
+test('whoever stayed silent and is asked alone says so there and answers in the group, and the list Mia has yet to send takes it in', async () => {
+  for (const [chinese, text, alone, forgot, says, unsaid, row, change, kept] of [
+    [true, '周六谁带什么？', '周六带什么？', '忘了回😂 群里说', '贴纸来得及 小黑板也带 我九点半', '小雅：还没说', '小雅：贴纸、小黑板，9:30', '桌子我来带吧', '米粒：桌布、桌子'],
+    [true, '大家几点到啊？', '几点到？', '忘了回😂 群里说', '九点半到', '小雅：还没说', '小雅：九点半到'],
+    [false, 'Who brings what on Saturday?', 'what are you bringing on Saturday?', "oh, forgot! I'll say it in the group", 'the stickers will be ready! chalkboard too. half past nine for me', 'Ava: not said yet', 'Ava: stickers, chalkboard, 9:30', "I'll bring the table", 'Mia: tablecloth, table'],
+  ]) {
+    const d = await demo({ chinese }), { store, as, said, until } = d, { plan, c } = await own(d, text, 20), open = () => c.outcomes.find((o) => o.status === 'proposed'), before = plan.text;
+    assert.ok(before.includes(unsaid));
+    if (change) await as('mia', () => store.respondOutcome('chat-stall', plan.id, { action: 'decline', text: change })).then(() => until('the changed list', () => open()?.text.includes(kept)));
+    await as('mia', () => store.sendMessage('chat-ava', { text: alone }));
+    const list = await until('her row', () => open()?.text.includes(row) && open());
+    assert.deepEqual([said('chat-ava').at(-1), said('chat-stall').at(-1)], [['ava', forgot], ['ava', says]]);
+    assert.deepEqual([list.heldFor, list.text.split('\n').length, !kept || list.text.includes(kept)], ['mia', before.split('\n').length, true]);
+  }
+  // Something else she is asked there is none of that; and once the list is out she still answers in the group, and it stays as it is.
+  const d = await demo({ chinese: true }), { store, as, said, until } = d, { plan, c } = await own(d, '周六谁带什么？', 20);
+  await as('mia', () => store.respondOutcome('chat-stall', plan.id, { action: 'confirm' }));
+  await until('it is agreed', () => plan.status === 'agreed');
+  await as('mia', () => store.sendMessage('chat-ava', { text: '周四下午三点行吗' }));
+  await until('her answer', () => said('chat-ava').at(-1)[1] === '周五十点吧 我带过去');
+  await as('mia', () => store.sendMessage('chat-ava', { text: '周六带什么？' }));
+  await until('her answer in the group', () => said('chat-stall').at(-1)[1] === '贴纸来得及 小黑板也带 我九点半');
+  await wait(40);
+  assert.deepEqual(c.outcomes.map((o) => [o.id, o.status]), [[plan.id, 'agreed']]);
+});
+
 test('and to a question of another kind each of them says something of their own; none of it is about a script', async () => {
   for (const [chinese, text, asks, list] of [
     [true, '大家几点到啊？', '帮米粒问一下：@sora @ava 几点到？', '大家几点到\n阿乐：九点到\n苏苏：九点到\n小雅：九点半到'],
