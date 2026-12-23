@@ -3,7 +3,7 @@
 // lets a talk between agents start at once (requestTalk in store.js). The same friends live on a server of one's own that was begun with
 // `--friends` (`state.friends`), where Mia is its owner and nothing of hers is scripted.
 import { initials } from './store.js';
-import { accessible, actor, agentSend, concludeNegotiation, gave, outcomesFor, ownerOf, ownersOf, questionOf, turnIn } from './agents.js';
+import { accessible, actor, agentSend, concludeNegotiation, gave, hearing, outcomesFor, ownerOf, ownersOf, questionOf, turnIn } from './agents.js';
 import { asksSomething, firstName, withNames } from '../public/chat-view.js';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
@@ -234,6 +234,9 @@ const QUESTIONS = [
   [/哪(个|种|版|款|家|张|一)|选|\b(which|prefer|choose|pick)\b/i, { leo: DECIDE, sora: both('the first one', '第一个'), ava: both('I like them both', '都好看'), noah: DECIDE }],
   [/(行|可以|好|成|怎么样|方便|有空)(吗|么|不)?\s*([?？]|$)|要不要|好不好|行不行|可不可以|\b(shall|should|can|could|would) (we|you|that|it)\b|\b(suits?|works?)\b|(what|how) about|\bok(ay)?\b/i, AGREE],
 ];
+const FORGOT = both("oh, forgot! I'll say it in the group", '忘了回😂 群里说');
+const kindOfQuestion = (text) => QUESTIONS.findIndex(([words]) => words.test(text));
+const sameQuestion = (one, other) => (kindOfQuestion(other) < 0 ? tidy(one, '').includes(tidy(other, '')) : kindOfQuestion(one) === kindOfQuestion(other));
 const UNSURE = { leo: both('let me think', '我想想'), sora: both('you got me there 😂', '问住我了😂'), ava: both('no idea', '不知道诶'), noah: both('not sure', '不清楚'), nina: both('why do you ask 😏', '怎么突然问这个😏') };
 
 // On a server of one's own one of the friends starts something for several of them once a day, at an hour nobody announces. `each`: what
@@ -336,7 +339,7 @@ export function simulate(store) {
     }
     const all = s.messages.findLast((v) => v.conversationId === c.id && v.clientMessageId?.startsWith(ASKS) && !v.deleted);
     if (all?.mentions.includes(m.senderId)) later(2, () => bring(c, all), `${all.id} is answered`);
-    for (const goal of goals) if (goal.assist.asked?.includes(m.senderId)) later(2, () => collect(c, goal), `${goal.id} is answered`);
+    for (const goal of agents.flatMap((a) => hearing(s, c, a))) if (goal.assist.asked?.includes(m.senderId)) later(2, () => collect(c, goal), `${goal.id} is answered`);
     // `played`: someone else speaks for the friends (PAGE/cast.js). A no is for the agent whose result it was.
     if (store.played || (scriptWrote(m) && !m.senderId.includes('/'))) return;
     const muse = scripted('leo/muse'), day = muse && dayTyped(s, c, m);
@@ -362,6 +365,14 @@ export function simulate(store) {
     const before = s.messages.filter((v) => v.conversationId === c.id && v.seq < m.seq && !v.privateTo && !v.negotiationId);
     const called = [...m.mentions, before.find((v) => v.id === m.replyToId)?.senderId].filter(Boolean).map((uid) => ownerOf(s, uid));
     const one = called.length ? friends.find((uid) => called.includes(uid)) : before.map((v) => ownerOf(s, v.senderId)).findLast((uid) => friends.includes(uid)) ?? friends[0];
+    // Asked alone what they left unanswered in a group, they say it there, for everybody to read.
+    const owed = c.type === 'direct' && one && s.conversations.filter((g) => g.type === 'group' && g.memberIds.includes(one)).map((g) => ({ g, q: questionOf(s, g, undefined, m.senderId) }))
+      .find(({ q }) => q?.missing.includes(one) && sameQuestion(q.lines.map((v) => v.text).join('\n'), m.text));
+    if (owed) {
+      answer(c, one, m, FORGOT, { seconds: 3 });
+      return later(7, () => questionOf(s, owed.g, undefined, m.senderId)?.missing.includes(one) &&
+        as(one, () => store.sendMessage(owed.g.id, { text: voice(s, one, m.text).say(saysTo(owed.g, one, owed.q.lines.map((v) => v.text).join('\n'))), clientMessageId: `demo:${m.id}` })));
+    }
     // Whatever its writer adds to a question, it is the question that this friend has yet to answer.
     const q = c.type === 'group' && questionOf(s, c, undefined, m.senderId), about = q?.missing?.includes(one) ? q.lines.map((v) => v.text).join('\n') : m.text;
     if (one) answer(c, one, m, before.at(-1)?.id === 'a5' ? (STICKERS.times.test(m.text) ? STICKERS.says : SURE) : asks(about) ? saysTo(c, one, about) : has(c, one) ?? undefined);
@@ -403,11 +414,11 @@ export function simulate(store) {
     later(6 + 3 * q.missing.length, () => collect(c, goal, true)); // whoever answers or not, and also where it may not ask
     return agentSend(store, a, c, { text: gathering(s, c, goal, q).asks(q.missing.map((uid) => `@${uid}`).join(' ')), replyToId: targetId, mentions: q.missing, clientMessageId: `demo:${goal.id}` });
   };
-  const collect = (c, { id }, now) => {
-    const s = store.state, goal = store.handOffsOf(null, c).find((v) => v.id === id), a = goal && scripted(goal.assist.agentUid);
-    if (!a) return;
+  const collect = (c, { id, assist }, now) => {
+    const s = store.state, a = scripted(assist.agentUid), goal = a && hearing(s, c, a).find((v) => v.id === id);
+    if (!goal) return;
     const q = questionOf(s, c, goal.assist.targetId, goal.privateTo, goal.assist.asked);
-    if (q.missing.length && !now) return;
+    if (q.missing.length && !now && !goal.assist.ended) return; // a list its owner has yet to send takes in whatever comes
     if (q.missing.some((uid) => typed.has(`${uid} ${c.id}`))) return later(1, () => collect(c, goal, now));
     return store.proposeOutcome(c.id, { kind: 'plan', text: gathering(s, c, goal, q).list(), sourceId: goal.assist.targetId }, a);
   };
@@ -619,7 +630,14 @@ function gathering(s, c, goal, q) {
   };
   return {
     asks: (all) => L.asksAll(me, all, [brings ? L.brings(day, when) : L.toThem(own), more && tidy(more, me)].filter(Boolean)),
-    list: () => (was ? changed(L, was.text, me, more) : free && goal.assist.asked.every((uid) => saidBy(uid).some((m) => isText(m.text, FREE[uid]))) ? L.say(MEET) : [brings ? L.broughtBy(day, when) : clip(own), ...[...goal.assist.asked, goal.privateTo].map((uid) => [uid, row(uid)]).filter(([, v]) => v).map(([uid, v]) => L.row(first(s, uid), v))].join('\n')),
+    list() {
+      const all = [...goal.assist.asked, goal.privateTo], told = c.outcomes?.find((o) => o.id === goal.assist.outcomeId); // its owner has the list already, and somebody answers late
+      const filled = (list) => list.split('\n').map((v) => { const uid = all.find((u) => v === L.row(first(s, u), L.unsaid)); return uid ? L.row(first(s, uid), row(uid)) : v; }).join('\n');
+      if (free && !was && goal.assist.asked.every((uid) => saidBy(uid).some((m) => isText(m.text, FREE[uid])))) return L.say(MEET);
+      if (told) return filled(told.text);
+      if (was) return isList(was.text) ? changed(L, filled(was.text), me, more) : L.about(tidy(more, me), timed(more) && L.say(MEETING));
+      return [brings ? L.broughtBy(day, when) : clip(own), ...all.map((uid) => [uid, row(uid)]).filter(([, v]) => v).map(([uid, v]) => L.row(first(s, uid), v))].join('\n');
+    },
   };
 }
 const isList = (text) => text.includes('\n'), unsaid = (s, uid, text) => ['en', 'zh'].some((v) => text.includes(WORDS[v].row(first(s, uid), WORDS[v].unsaid)));
