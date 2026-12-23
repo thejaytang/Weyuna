@@ -173,6 +173,7 @@ function stateEvent(store, uid, event, replyTimes) {
 function createEventStream(request, response, store, after) {
   const uid = store.viewer;
   store.connections.set(uid, (store.connections.get(uid) || 0) + 1);
+  clearTimeout(store.leaving.get(uid));
   response.writeHead(200, {
     'content-type': 'text/event-stream',
     'cache-control': 'no-cache, no-transform',
@@ -207,7 +208,7 @@ function createEventStream(request, response, store, after) {
     clearInterval(heartbeat);
     unsubscribe();
     store.connections.set(uid, store.connections.get(uid) - 1);
-    if (!store.connections.get(uid)) store.leaveCalls(uid).catch((error) => console.error('Could not leave calls:', error));
+    if (!store.connections.get(uid)) store.leaveSoon(uid, response.writableEnded ? 0 : store.graceMs); // ended here: the sign-in is over
     store.announce(uid);
   });
 }

@@ -278,7 +278,7 @@ Declines, for an invited person who has not been in the call, while it is `ringi
 
 ### `POST /api/calls/:id/end`
 
-Leaves the call. An active call with at most one person left ends as `ended`; a ringing call the caller leaves ends as `missed` (the browser does this after 30 seconds without an answer). Closing a person's last SSE connection leaves their calls.
+Leaves the call. An active call with at most one person left ends as `ended`; a ringing call the caller leaves ends as `missed`, and so does one nobody answers within 30 seconds, which the server ends. A page that closes or loads again leaves its call. When a person's last SSE connection drops, they stay in for 15 seconds, so a phone that changes networks goes on talking; after that, or when their sign-in ends, they have left. A call that was going on when the server stopped is over when it starts again, counted until the last save.
 
 ### `POST /api/calls/:id/signal`
 

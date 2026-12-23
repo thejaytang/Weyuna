@@ -84,6 +84,7 @@ export const zh = {
   'The microphone or camera is blocked. Allow them in your browser, then call again.': '麦克风或摄像头被阻止了。请在浏览器里允许，然后再次呼叫。',
   'Ringing...': '正在响铃…', 'Connecting...': '正在连接…', 'Could not connect media with {name}': '无法与 {name} 建立音视频连接',
   '{name} is calling': '{name} 来电', '{name} is video calling': '{name} 发起视频通话', 'Call declined': '对方已拒接', 'No answer': '无人接听', 'Call ended': '通话已结束', 'This call has ended': '通话已结束',
+  'You are in this call in another window': '你正在另一个窗口里参加这个通话', 'Your connection was lost, so you left the call. You can join it again.': '连接中断，你已离开通话。可以重新加入。',
   'Nothing is recorded': '不会录制', 'Incoming call': '来电',
   'Rotate token': '更换令牌', 'Make a token': '生成令牌', Revoke: '删除', 
   'Revoke {name}? It leaves every chat and talk, and can no longer act for you.': '删除 {name}？它会退出所有聊天和对话，不能再替你做事。',

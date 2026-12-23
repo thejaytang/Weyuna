@@ -136,6 +136,8 @@ const app = {
   eventSource: null,
   reconnecting: false,
   call: null,
+  enteringCall: false,
+  hungUp: null, // a call I left while the server could not be reached
   callTimer: null,
   recording: null,
   recordingTimer: null,
@@ -3436,12 +3438,16 @@ function renderCallBrief() {
 }
 
 async function enterCall(call) {
+  if (app.enteringCall) return false; // a second click while the devices open
+  app.enteringCall = true;
   let local;
   try {
     local = await navigator.mediaDevices.getUserMedia({ audio: true, video: call.type === 'video' });
   } catch {
     showToast('The microphone or camera is blocked. Allow them in your browser, then call again.', 'error');
     return false;
+  } finally {
+    app.enteringCall = false;
   }
   app.call = { id: call.id, type: call.type, conversationId: call.conversationId, local, peers: new Map(), muted: false, camera: call.type === 'video' };
   element('call-videos').innerHTML = call.type === 'video' ? '<video class="call-local" autoplay playsinline muted></video>' : '';
@@ -3452,7 +3458,6 @@ async function enterCall(call) {
 
 function leaveCallLocally() {
   if (!app.call) return;
-  clearTimeout(app.call.ringTimeout);
   clearInterval(app.callTimer);
   app.call.peers.forEach((pc) => pc.close());
   app.call.local.getTracks().forEach((track) => track.stop());
@@ -3469,7 +3474,6 @@ function sendSignal(uid, data) {
 function markConnected() {
   if (app.call.connectedAt) return;
   app.call.connectedAt = Date.now();
-  clearTimeout(app.call.ringTimeout);
   setCallStatus(formatDuration(0));
   say(t('Call started'));
   app.callTimer = setInterval(() => {
@@ -3552,8 +3556,9 @@ function connectTo(call) {
   for (const uid of call.joined) if (uid !== app.data.currentUserId) offerTo(uid);
 }
 
-// How long a call rings: the caller gives up after it, and an invited person's sheet goes away after it.
+// How long a group call rings those who have not answered once someone has; the server ends a call nobody answers after the same time.
 const RING_MS = 30_000;
+const CALL_MAX = 4; // as in joinCall on the server
 const serverNow = () => Date.now() + (app.clockSkew || 0);
 
 async function startCall(type = 'voice') {
@@ -3565,15 +3570,17 @@ async function startCall(type = 'voice') {
   if (app.call) return void toggleCallScreen(true);
   closeDialog();
   // A call already going on here is joined as it is: voice or video.
-  type = app.data.calls.find((v) => v.conversationId === conversation.id && ['ringing', 'active'].includes(v.status))?.type || type;
+  const live = app.data.calls.find((v) => v.conversationId === conversation.id && ['ringing', 'active'].includes(v.status));
+  if (live?.joined.includes(app.data.currentUserId)) return showToast('You are in this call in another window', 'error');
+  type = live?.type || type;
   // Ask for the devices first, so a refused permission never rings anyone.
   if (!(await enterCall({ conversationId: conversation.id, type }))) return;
   const result = await safely(() => api('/api/calls', { method: 'POST', body: { conversationId: conversation.id, type } }), 'Could not start the call');
-  if (!result || !app.call) return leaveCallLocally();
+  if (!result) return leaveCallLocally();
+  if (!app.call) return endCall(result.call.id); // hung up before the server knew of it
   app.call.id = result.call.id;
   showCallScreen(result.call, t(result.call.status === 'ringing' ? 'Ringing...' : 'Connecting...'));
   connectTo(result.call);
-  app.call.ringTimeout = setTimeout(() => { if (currentCall()?.status === 'ringing') endCall(); }, RING_MS);
 }
 
 async function acceptCall(callId) {
@@ -3581,7 +3588,8 @@ async function acceptCall(callId) {
   if (!call || app.call || !(await enterCall(call))) return;
   renderIncomingCall();
   const result = await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/join`, { method: 'POST' }), 'Could not join the call');
-  if (!result || !app.call) return leaveCallLocally();
+  if (!result) return leaveCallLocally();
+  if (!app.call) return endCall(callId);
   showCallScreen(result.call, t('Connecting...'));
   connectTo(result.call);
 }
@@ -3593,17 +3601,17 @@ async function declineCall(callId) {
 }
 
 // A call rings me until I join or decline it. A group call keeps ringing after others join, until its ring window passes;
-// the caller ends a call nobody answered, so a ringing call needs no clock.
+// the server ends a call nobody answered, so a ringing call needs no clock. A full one rings nobody: they could not join.
 function ringsMe(v) {
   const me = app.data.currentUserId;
-  return v.invited?.includes(me) && !(v.participants || v.joined).includes(me) && !v.declined.includes(me) && !app.declinedCalls.has(v.id) &&
+  return v.invited?.includes(me) && v.joined.length < CALL_MAX && !(v.participants || v.joined).includes(me) && !v.declined.includes(me) && !app.declinedCalls.has(v.id) &&
     (v.status === 'ringing' || (v.status === 'active' && serverNow() - Date.parse(v.startedAt) < RING_MS));
 }
 
-// A call going on in this chat that I am not in and that no longer rings me: the chat's call button joins it.
+// A call with room going on in this chat that I am not in (here or in another window) and that no longer rings me: the chat's call button joins it.
 function joinableCall(conversationId) {
   const call = !app.call && app.data.calls.find((v) => v.conversationId === conversationId && ['ringing', 'active'].includes(v.status));
-  return call && !ringsMe(call) ? call : null;
+  return call && call.joined.length < CALL_MAX && !call.joined.includes(app.data.currentUserId) && !ringsMe(call) ? call : null;
 }
 
 function renderIncomingCall() {
@@ -3636,8 +3644,20 @@ function renderIncomingCall() {
 function syncCall() {
   renderIncomingCall();
   renderCallBrief();
+  if (app.hungUp && !app.call) { // hanging up did not reach the server
+    const callId = app.hungUp;
+    app.hungUp = null;
+    if (app.data.calls.find((v) => v.id === callId)?.joined.includes(app.data.currentUserId)) return void endCall(callId);
+  }
   if (!app.call?.id) return;
   const call = currentCall();
+  if (call?.joined.includes(app.data.currentUserId)) app.call.seen = true;
+  // Gone for longer than the server waits: the others lost me, though this page still shows the call.
+  else if (app.call.seen && call?.status === 'active') {
+    leaveCallLocally();
+    renderHeader();
+    return showToast('Your connection was lost, so you left the call. You can join it again.', 'error');
+  }
   if (!call || !['ringing', 'active'].includes(call.status)) {
     leaveCallLocally();
     // The new call line says it ("Missed voice call", a call with its length) in the chat on screen; anywhere else a toast says why
@@ -3656,12 +3676,11 @@ function syncCall() {
   renderCallPeople(call);
 }
 
-async function endCall() {
-  const callId = app.call?.id;
+async function endCall(callId = app.call?.id) {
   leaveCallLocally();
   if (!callId) return;
   // The new call line in the chat says it ended; a screen reader still hears it once.
-  await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/end`, { method: 'POST' }), 'Could not update the call history');
+  if (!(await safely(() => api(`/api/calls/${encodeURIComponent(callId)}/end`, { method: 'POST' }), 'Could not update the call history'))) app.hungUp = callId;
   say(t('Call ended'));
 }
 
@@ -3752,6 +3771,7 @@ function bindStaticEvents() {
   });
   window.addEventListener('hashchange', () => { renderWorkspace(); backAtChat(); });
   window.addEventListener('focus', backAtChat);
+  window.addEventListener('pagehide', () => app.call?.id && navigator.sendBeacon(`/api/calls/${encodeURIComponent(app.call.id)}/end`)); // closed or loaded again: the others need not wait
   matchMedia('(max-width: 820px)').addEventListener('change', backAtChat); // a phone turned on its side shows the chat beside its details
   document.addEventListener('visibilitychange', backAtChat);
   window.addEventListener('popstate', onPopState);
@@ -4137,6 +4157,7 @@ function bindStaticEvents() {
   elements.dialogContent.addEventListener('click', (event) => {
     if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
       if (localStorage.getItem('weyuna.key') && !window.confirm(t('Sign out? This device holds your only key. Without your saved sign-in file you cannot come back to this account.'))) return;
+      await endCall();
       app.eventSource.close(); // its end would be taken for a sign-in that ran out
       await api('/api/logout', { method: 'POST' }).catch((error) => { connectEvents(); throw error; });
       localStorage.removeItem('weyuna.key');
@@ -4352,7 +4373,7 @@ function bindStaticEvents() {
 
   element('call-minimize').addEventListener('click', () => toggleCallScreen(false));
   elements.callReturn.addEventListener('click', () => toggleCallScreen(true));
-  element('end-call').addEventListener('click', endCall);
+  element('end-call').addEventListener('click', () => endCall());
   element('incoming-call').addEventListener('click', (event) => {
     const accept = event.target.closest('[data-call-accept]'), decline = event.target.closest('[data-call-decline]');
     if (accept) { closeDialog(); acceptCall(accept.dataset.callAccept); }

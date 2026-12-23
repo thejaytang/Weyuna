@@ -444,6 +444,9 @@ export class Store {
     this.demoGuests = new Set();
     this.requestUser = new AsyncLocalStorage();
     this.connections = new Map();
+    this.leaving = new Map(); // people whose last connection closed a moment ago: uid -> the timer that takes them out of their calls
+    this.graceMs = 15_000; // how long a dropped line may be gone before that happens
+    this.ringMs = 30_000; // how long a call nobody answers rings
     this.lastAgentSeen = new Map();
     this.listeners = new Set();
     // How many events have reached everyone, and each person alone, since this server started (see emit).
@@ -496,6 +499,12 @@ export class Store {
     seedReads(this.state);
     await this.storeDataUrls();
     await this.files.sweep(storedIds(this.state));
+    // No browser is in a call the server stopped in the middle of. It counts until the last save: nobody knows when it broke off.
+    const saved = this.state.updatedAt || new Date().toISOString();
+    for (const call of this.state.calls.filter((v) => ['ringing', 'active'].includes(v.status))) {
+      Object.assign(call, { status: call.status === 'ringing' ? 'missed' : 'ended', endedAt: saved, joined: [] });
+      await this.logCall(call);
+    }
   }
 
   // Older versions kept each attachment inside its message as a data URL. All files are written before the one save that
@@ -2258,6 +2267,10 @@ export class Store {
       state.calls.unshift(call);
       return call;
     });
+    setTimeout(async () => {
+      const live = this.liveCall(conversationId);
+      try { if (live?.id === call.id && live.status === 'ringing') await this.endCall(call.id, call.startedBy); } catch (error) { console.error('Could not end a call nobody answered:', error); }
+    }, this.ringMs).unref();
     // Each brief is asked for with a save of its own; when the caller hangs up meanwhile, the rest are not asked for any more.
     for (const uid of [call.startedBy, ...call.invited]) {
       if (this.liveCall(conversationId)?.id === call.id) await this.askAboutCall(conversation, call, uid, 'brief', [call.startedBy, ...call.invited]);
@@ -2340,9 +2353,16 @@ export class Store {
     return result;
   }
 
-  // A person whose last tab closed has left every call.
-  async leaveCalls(uid) {
-    for (const call of this.state.calls.filter((v) => v.joined?.includes(uid))) await this.endCall(call.id, uid);
+  // A person whose last connection closed has left every call, unless they are back in a moment: a phone changing networks
+  // goes on talking meanwhile. A page that closes says so itself, so nobody waits for this.
+  // shortcut: a call is a person's, not a tab's, so a tab that crashes in a call while another is open stays in it until its
+  // person hangs up there; tie calls to connections if that happens to anyone.
+  leaveSoon(uid, ms) {
+    clearTimeout(this.leaving.get(uid));
+    this.leaving.set(uid, setTimeout(async () => {
+      this.leaving.delete(uid);
+      try { for (const call of this.state.calls.filter((v) => v.joined?.includes(uid))) await this.endCall(call.id, uid); } catch (error) { console.error('Could not leave calls:', error); }
+    }, ms).unref());
   }
 
   signal(callId, input) {
