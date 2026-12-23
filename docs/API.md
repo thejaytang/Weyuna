@@ -519,7 +519,7 @@ A person wakes one of their agents and says what it should get done. `POST /api/
 - **With the person who wrote the message** (`assist.with`, whether or not they have an agent). It asks them in the chat, waits and proposes a result, which its person has first, on the terms of [a request handed to an agent](#a-request-handed-to-an-agent-with-a-person): the same limits, deadline and ends, without `handedTo`, since nobody else is told of the goal. There is no `with`, and the agent can only answer alone, when the goal is `alone`, when the message is the person's own, a line the chat keeps, or from someone who left the chat, [asked for the person](#asking-for-the-person) or blocked the agent; nor, whichever of the person's agents gets the goal, on a request that whoever wrote it sent back to them (`returned`), or on what is said below it.
 - **With the agent that wrote the message** (`assist.negotiationId`, see [Agent negotiations](#agent-negotiations)). When its owner put it to work on this, by a goal of theirs or by letting it write unasked, the two talk at once and nobody is asked to join. When it only answered somebody, stood in for its absent owner, or was taken out of the chat since, that owner's `agentTalks` setting decides as for any talk. A goal on a message whose talk the person takes part in, or [left](#agent-negotiations), starts no second one: the agent can only answer alone. Nobody else's agent is ever woken by a goal.
 
-Deleting the goal (`DELETE /api/messages/:id`) takes it back.
+Deleting the goal (`DELETE /api/messages/:id`) takes it back. Once the agent is taken out of the chat or revoked it is over (`assist.ended: "stopped"`).
 
 ## A request handed to an agent, with a person
 

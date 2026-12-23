@@ -341,6 +341,12 @@ test('a goal that is for me alone asks nobody and opens no talk, whoever wrote t
   }
   assert.deepEqual(await muse.news(), []);
   assert.equal((await f.goal({ text: 'x', alone: 'yes' })).status, 400);
+  // Taken out of the chat it will never see to it, so nothing waits for it there any more; what I asked it elsewhere stays.
+  const [here, there] = [(await f.goal({ text: 'Catch me up' }, 'chat-studio')).message, (await f.goal({ text: 'Catch me up' })).message];
+  await f.mia('/conversations/chat-studio/agents', 'PATCH', { openAgents: [] });
+  assert.deepEqual([here, there].map((m) => f.live(m.id).assist.ended), ['stopped', undefined]);
+  await f.mia('/agents', 'POST', { action: 'revoke', uid: 'mia/dots' });
+  assert.equal(f.live(there.id).assist.ended, 'stopped');
 });
 
 test('an agent\'s message is its owner\'s word to talk only on their goal or unasked; what it answered leaves it to their setting', async (t) => {
