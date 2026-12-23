@@ -3,7 +3,7 @@
 // Every call to Claude follows from something the viewer just did, and one such thing leads to at most LIMIT calls.
 import { manageAgent } from 'weyuna/src/agents.js';
 import { handleMcp } from 'weyuna/src/mcp.js';
-import { mentionsIn, withNames } from 'weyuna/public/chat-view.js';
+import { asksSomething, mentionsIn, withNames } from 'weyuna/public/chat-view.js';
 
 const LIMIT = 14, TURNS = 6;
 const sorry = (error) => (error.code === 'enough' ? '来回太多次了，先停在这里。' : error.code ? '这会儿连不上 Claude。' : '这件事没办成。');
@@ -119,7 +119,10 @@ ${lines(said) || '(nothing said yet)'}
     const others = goal.missing?.length ? goal.missing : goal.assist.asked ?? c.memberIds.filter((uid) => uid !== a.ownerUid), said = mentionsIn(text, others.map((uid) => [uid, name(uid)]));
     const { message, held } = await use(a, 'send_message', { chatId: c.id, text: said.text, mentions: said.mentions.length && !goal.missing?.length ? said.mentions : others, ...(goal.assist.asked && { replyToId: goal.assist.targetId }) });
     if (held) return; // its owner has it, and nobody was asked yet
-    const asked = s.messages.find((v) => v.id === message.id);
+    whenAnswered(a, c, goal, s.messages.find((v) => v.id === message.id), first);
+  }
+  // Once everybody an agent asked has written, or could not.
+  function whenAnswered(a, c, goal, asked, first) {
     asking.set(c.id, asked);
     Promise.all(asked.mentions.map((uid) => busy.get(uid))).then(() => {
       asking.delete(c.id);
@@ -127,25 +130,26 @@ ${lines(said) || '(nothing said yet)'}
     });
   }
 
-  // `goal`: what its owner wants, the first time or, once they wanted what it had put up otherwise, now. `asked`: its first question on it,
-  // or its owner's own.
+  // `goal`: what its owner wants, the first time or, once they wanted what it had put up otherwise, now; without an ID it asked unprompted.
+  // `asked`: its first question on it, or its owner's own.
   async function bring(a, c, goal, asked, again) {
     const me = name(a.ownerUid), was = c.outcomes?.find((o) => o.id === goal.assist.replaces), people = goal.assist.asked ?? asked.mentions;
     const said = s.messages.filter((v) => v.conversationId === c.id && v.seq > asked.seq && people.includes(v.senderId) && !v.deleted && !v.privateTo && !v.negotiationId && !v.system);
     const silent = people.filter((uid) => !said.some((v) => v.senderId === uid)).map(name);
     const note = (text) => use(a, 'send_message', { chatId: c.id, text, replyToId: goal.id });
-    if (!said.length) return goal.question ? undefined : note('还没有人回。'); // its card says so, and when it will be told
+    if (!said.length) return goal.question || !goal.id ? undefined : note('还没有人回。'); // its card says so, and when it will be told
     try {
       const r = await choose(a, await chatFor(a, c.id, goal.id), `${goal.question ? `${me} asked in the chat: "${goal.question}"` : `For ${me} you asked in the chat: "${words(asked)}"`}${goal.content.text ? `
 What ${me} wants, for you alone: "${goal.content.text}"` : ''}${was ? `\nThat is about what you had put up, which ${me} wants otherwise: "${was.text}"` : ''}
 What they answered:
-${lines(said)}${silent.length ? `\nNothing yet from ${silent.join(', ')}.` : ''}`, ['list', was && !again && 'ask', !goal.question && 'note']);
+${lines(said)}${silent.length ? `\nNothing yet from ${silent.join(', ')}.` : ''}`, ['list', was && !again && 'ask', goal.id ? !goal.question && 'note' : 'pass']);
+      if (r.do === 'pass') return;
       if (r.do === 'note') return await note(r.text);
       if (r.do === 'list') return await use(a, 'propose_outcome', { chatId: c.id, kind: 'plan', text: r.text, sourceId: asked.id, people });
       await askAll(a, c, goal, r.text, asked);
       await note(r.note || '好，这就去问。');
     } catch (error) {
-      if (!end.signal.aborted) await note(sorry(error)).catch(() => {});
+      if (!end.signal.aborted && goal.id) await note(sorry(error)).catch(() => {});
       throw error;
     }
   }
@@ -273,6 +277,11 @@ Answer with one JSON object and nothing else: {"text":"..."}`);
         const wait = before;
         before = soon(uid, () => Promise.resolve(wait).then(() => friend(uid, m)));
       }
+      // The viewer answers what a friend's agent asked the chat unprompted: it puts up what comes of that, while nothing has. A question
+      // of their own is no answer, unless it says what suits them as well.
+      const c = before && typed(m) && (!asksSomething(m.text) || /可以|有空|方便|\b(works?|free|suits?)\b/i.test(m.text)) && chatOf(m.conversationId), q = c?.type === 'group' && !asking.has(c.id) && s.messages.findLast((v) => v.conversationId === c.id && v.seq < m.seq && !v.privateTo && !v.negotiationId && (v.senderId === m.senderId || v.mentions?.includes(m.senderId)));
+      const by = q && agents.find(({ a }) => a.uid === q.senderId && a.ownerUid !== m.senderId)?.a;
+      if (by && !c.outcomes?.some((o) => o.sourceId === q.id) && !c.negotiations?.some((n) => n.topicId === q.id)) whenAnswered(by, c, { assist: {}, content: {} }, q);
     }
     for (const { a } of agents) if (!a.demo) soon(a.uid, () => look(a)); // one that came back as a stand-in has its script again
   };
