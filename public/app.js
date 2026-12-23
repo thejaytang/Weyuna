@@ -831,6 +831,8 @@ function renderHeader() {
   // A call I can join here: the call button reads Join (it joins as the call is) and the video button steps aside.
   voice.disabled = element('video-call-button').disabled = conversation.type === 'channel';
   element('video-call-button').hidden = Boolean(live);
+  // The call ended under a finger on its way to Join: that press is not a wish to ring everyone.
+  if (!live && voice.classList.contains('is-join')) app.joinEnded = Date.now();
   voice.classList.toggle('is-join', Boolean(live));
   voice.setAttribute('aria-label', t(live ? 'Join the call in progress' : 'Start voice call'));
 }
@@ -1968,9 +1970,13 @@ function showNew() {
   line.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
 
+// What waited for the server moves me on only if I am still where I asked for it.
+const whereIAm = () => [elements.dialogContent.querySelector('h2')?.textContent, app.activeConversationId, location.hash].join('\n');
+
 async function selectConversation(conversationId, { messageId = null } = {}) {
   const conversation = conversationById(conversationId);
   if (!conversation) return;
+  closeDialog();
   const onContacts = onContactsPage();
   if (onContacts) navigateWorkspace('');
   // A voice note belongs to the chat it was started in, so leaving cancels it; an edit in progress is dropped, as Cancel would.
@@ -2012,24 +2018,16 @@ async function openDirectConversation(userId) {
       conversation.memberIds.includes(userId) &&
       conversation.memberIds.includes(app.data.currentUserId),
   );
-  if (existing) {
-    closeDialog();
-    await selectConversation(existing.id);
-    return;
-  }
-  const result = await safely(
-    () =>
-      api('/api/conversations', {
-        method: 'POST',
-        body: { type: 'direct', title: user.name, memberIds: [userId] },
-      }),
-    'Could not create the chat',
-  );
-  if (!result) return;
-  closeDialog();
-  await loadState();
-  await selectConversation(result.conversation.id);
+  if (existing) return selectConversation(existing.id);
+  const at = whereIAm(), id = await createConversation({ type: 'direct', title: user.name, memberIds: [userId] });
+  if (id && at === whereIAm()) await selectConversation(id);
 }
+
+const createConversation = (body) => safely(async () => {
+  const { conversation } = await api('/api/conversations', { method: 'POST', body });
+  await refresh();
+  return conversation.id;
+}, 'Could not create the chat');
 
 // Shows what I just did at once, before its event arrives.
 async function refresh() {
@@ -2234,8 +2232,8 @@ function openConversationMenu(anchor) {
       ${conversation.type !== 'channel' && !joinableCall(conversation.id) ? `<button class="menu-item" data-menu-action="video">${icon('video')}${t("Video call")}</button>` : ''}
       <button class="menu-item" data-menu-action="search">${icon('search')}${t("Search chat")}</button>
       ${conversation.type === 'group' ? `<button class="menu-item" data-menu-action="invite">${icon('link')}${t("Invite people")}</button>` : ''}
-      <button class="menu-item" data-menu-action="pin">${icon('pin')}${t(conversation.pinned ? 'Unpin chat' : 'Pin chat')}</button>
-      <button class="menu-item" data-menu-action="mute">${icon('volume-off')}${t(conversation.muted ? 'Unmute notifications' : 'Mute notifications')}</button>
+      <button class="menu-item" data-menu-action="pin" data-on="${!conversation.pinned}">${icon('pin')}${t(conversation.pinned ? 'Unpin chat' : 'Pin chat')}</button>
+      <button class="menu-item" data-menu-action="mute" data-on="${!conversation.muted}">${icon('volume-off')}${t(conversation.muted ? 'Unmute notifications' : 'Mute notifications')}</button>
       <div class="menu-divider"></div>
       <button class="menu-item" data-menu-action="archive">${icon('archive')}${t("Archive chat")}</button>
     `,
@@ -2260,11 +2258,14 @@ async function updateActiveConversation(patch) {
 }
 
 async function archiveActiveConversation() {
-  const archived = await updateActiveConversation({ archived: true });
-  if (!archived) return;
-  app.activeConversationId = null;
-  renderAll();
-  closeChat();
+  const id = app.activeConversationId;
+  if (!await updateActiveConversation({ archived: true })) return;
+  if (id === app.activeConversationId) {
+    app.activeConversationId = null;
+    localStorage.removeItem('weyuna.activeConversation');
+    renderAll();
+    closeChat();
+  }
   showToast('Chat archived');
 }
 
@@ -2398,25 +2399,10 @@ function captureNewChatDraft() {
 async function createConversationFromDialog() {
   const draft = app.dialogDraft;
   captureNewChatDraft();
-  const memberIds = [...draft.memberIds];
-  const title = draft.title.trim();
-  const result = await safely(
-    () =>
-      api('/api/conversations', {
-        method: 'POST',
-        body: {
-          type: draft.type,
-          title,
-          description: draft.description.trim(),
-          memberIds,
-        },
-      }),
-    'Could not create the chat',
-  );
-  if (!result) return;
-  closeDialog();
-  await loadState();
-  await selectConversation(result.conversation.id);
+  const at = whereIAm();
+  const id = await createConversation({ type: draft.type, title: draft.title.trim(), description: draft.description.trim(), memberIds: [...draft.memberIds] });
+  if (!id) return;
+  if (at === whereIAm()) await selectConversation(id);
   showToast(draft.type === 'channel' ? 'Channel created' : 'Group created');
 }
 
@@ -2811,8 +2797,9 @@ function openStatusEditor() {
 }
 
 async function saveStatus(status) {
+  const at = whereIAm();
   if (await safely(() => api('/api/profile', { method: 'PATCH', body: { status } }), 'Could not save your status')) {
-    closeDialog();
+    if (at === whereIAm()) closeDialog();
     showToast(status ? 'Status saved' : 'Status cleared');
   }
 }
@@ -2976,13 +2963,8 @@ function takeBack(id, messages) {
   renderComposerBanner();
 }
 
-async function toggleSaved(messageId) {
-  const result = await safely(
-    () => api(`/api/messages/${encodeURIComponent(messageId)}/save`, { method: 'POST' }),
-    'Could not update saved messages',
-  );
-  if (result) {
-    const saved = result.message.savedBy?.includes(app.data.currentUserId);
+async function saveMessage(messageId, saved) {
+  if (await safely(() => api(`/api/messages/${encodeURIComponent(messageId)}/save`, { method: 'POST', body: { saved } }), 'Could not update saved messages')) {
     showToast(saved ? 'Message saved' : 'Removed from saved messages');
   }
 }
@@ -3012,6 +2994,7 @@ function askToDeleteMessage(messageId) {
 }
 
 async function deleteMessage(messageId) {
+  const at = whereIAm();
   const result = await safely(
     () =>
       api(`/api/messages/${encodeURIComponent(messageId)}`, {
@@ -3020,7 +3003,7 @@ async function deleteMessage(messageId) {
     'Could not delete the message',
   );
   if (!result) return;
-  closeDialog();
+  if (at === whereIAm()) closeDialog();
   // The placeholder in the chat says it; a toast over it would only repeat it.
   say(t('Message deleted'));
 }
@@ -3050,6 +3033,7 @@ function openForwardDialog(messageId) {
 }
 
 async function forwardMessage(messageId, conversationId) {
+  const at = whereIAm();
   const result = await safely(
     () =>
       api(`/api/messages/${encodeURIComponent(messageId)}/forward`, {
@@ -3059,7 +3043,7 @@ async function forwardMessage(messageId, conversationId) {
     'Could not forward the message',
   );
   if (!result) return;
-  closeDialog();
+  if (at !== whereIAm()) return showToast('Message forwarded');
   await selectConversation(conversationId, { messageId: result.message.id });
   say(t('Message forwarded'));
 }
@@ -3198,7 +3182,7 @@ function openRoomAgents() {
   openDialog(`<h2>${t("Agents in this chat")}</h2>
     <p class="dialog-subtitle">${t('They can read its full history and new messages.')}</p>
     ${others.length ? `<p class="dialog-subtitle">${escapeHtml(own.length ? t('Also here: {names}', { names }) : names)}</p>` : ''}
-    <form id="room-agents-form">${own.map((a) => `<label class="agent-choice">
+    <form id="room-agents-form" data-chat="${escapeHtml(c.id)}">${own.map((a) => `<label class="agent-choice">
       <input type="checkbox" name="open" value="${escapeHtml(a.uid)}" ${active.includes(a.uid) || requests.some((r) => r.uid === a.uid && r.status === 'pending') ? 'checked' : ''}> ${escapeHtml(agentLabel(a.uid))}${status(a.uid)}</label>`).join('')}
     ${approver !== app.data.currentUserId ? `<p class="dialog-subtitle">${escapeHtml(t('{name} approves agents joining this chat.', { name: personName(approver) }))}</p>` : ''}
     ${c.type === 'group' && c.ownerUid === app.data.currentUserId ? `<label class="agent-choice"><input type="checkbox" name="delegation" ${c.allowDelegatedReplies ? 'checked' : ''}>${t("Allow away delegates to reply without a mention")}</label>` : ''}
@@ -3270,9 +3254,9 @@ function openMyAgents() {
 }
 
 async function applyAgentAction(body) {
-  const result = await api('/api/agents', { method: 'POST', body });
+  const at = whereIAm(), result = await api('/api/agents', { method: 'POST', body });
   await refresh();
-  if (!result.token) return openMyAgents();
+  if (!result.token) return at === whereIAm() && openMyAgents();
   // The token is shown once: Copy puts it on the clipboard only, and closing the dialog clears it (the API docs say where it goes).
   openDialog(`<span class="dialog-kicker">${t("Shown once")}</span><h2>${escapeHtml(t('Connect {uid}', { uid: agentLabel(result.uid) }))}</h2>
     <p class="dialog-subtitle">${t("Copy this private token into your own client. It works until you rotate or revoke it, or do not use it for 30 days. Then, in a chat, tap Change to let it in.")}</p>
@@ -3643,8 +3627,7 @@ const PAGE = Math.random().toString(36).slice(2); // a call is on one of my page
 const isHere = (call) => ['ringing', 'active'].includes(call?.status) && call.joined.includes(app.data.currentUserId) && call.pages?.[app.data.currentUserId] === PAGE;
 const serverNow = () => Date.now() + (app.clockSkew || 0);
 
-async function startCall(type = 'voice') {
-  const conversation = activeConversation();
+async function startCall(type, conversation = activeConversation()) {
   if (!conversation || conversation.type === 'channel') {
     showToast('Calls are available in direct messages and groups', 'error');
     return;
@@ -3953,9 +3936,8 @@ function bindStaticEvents() {
   element('conversation-menu-button').addEventListener('click', (event) =>
     openConversationMenu(event.currentTarget),
   );
-  element('voice-call-button').addEventListener('click', () => startCall('voice'));
+  for (const type of ['voice', 'video']) element(`${type}-call-button`).addEventListener('click', () => { if (!(Date.now() - app.joinEnded < 1000)) startCall(type); });
   bindVoice();
-  element('video-call-button').addEventListener('click', () => startCall('video'));
   element('jump-pinned').addEventListener('click', () => {
     drawBack(cardIndex(activeConversation(), elements.pinnedStrip.dataset.outcomeId));
     const card = elements.messageFlow.querySelector(`[data-card="${CSS.escape(elements.pinnedStrip.dataset.outcomeId)}"]`);
@@ -4183,7 +4165,7 @@ function bindStaticEvents() {
       const elsewhere = app.data.conversations.some((c) => !c.archived && c.id !== message.conversationId);
       openPopover(actionButton, [
         elsewhere ? `<button class="menu-item" data-menu-action="forward" data-message-id="${id}">${icon('forward')}${t('Forward')}</button>` : '',
-        `<button class="menu-item" data-menu-action="save" data-message-id="${id}">${icon('bookmark')}${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}</button>`,
+        `<button class="menu-item" data-menu-action="save" data-on="${!message.savedBy?.includes(app.data.currentUserId)}" data-message-id="${id}">${icon('bookmark')}${t(message.savedBy?.includes(app.data.currentUserId) ? 'Remove from saved' : 'Save message')}</button>`,
         // While agents talk about a message, one agent is settling it with me, or people are asked to confirm something about it,
         // its words stay as asked (the server refuses an edit), so Edit steps aside until that ends.
         who.canEdit && !liveTalkOn(message) && !message.handedTo && !conversationById(message.conversationId).outcomes.some((o) => o.sourceId === message.id && o.status === 'proposed') ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('compose')}${t('Edit')}</button>` : '',
@@ -4230,13 +4212,15 @@ function bindStaticEvents() {
     if (action === 'video') startCall('video');
     if (action === 'search') openChatSearch();
     if (action === 'invite') openInvite(activeConversation());
-    if (action === 'pin') updateActiveConversation({ pinned: !activeConversation().pinned });
-    if (action === 'mute') updateActiveConversation({ muted: !activeConversation().muted });
+    // What the item says, though the chat may have changed on another device since the menu opened.
+    const on = item.dataset.on === 'true';
+    if (action === 'pin') updateActiveConversation({ pinned: on });
+    if (action === 'mute') updateActiveConversation({ muted: on });
     if (action === 'archive') archiveActiveConversation();
     if (action === 'react') toggleReaction(item.dataset.messageId, item.dataset.emoji);
     if (action === 'assist') requestAssist(item.dataset.kind, item.dataset.messageId);
     const message = ['forward', 'save', 'edit', 'delete'].includes(action) && messageById(item.dataset.messageId);
-    if (message) ({ forward: () => openForwardDialog(message.id), save: () => toggleSaved(message.id), edit: () => startEdit(message),
+    if (message) ({ forward: () => openForwardDialog(message.id), save: () => saveMessage(message.id, on), edit: () => startEdit(message),
       delete: () => askToDeleteMessage(message.id) })[action]();
     if (action === 'catchup') requestAssist('catchup');
     if (action === 'talk') openVoice();
@@ -4335,8 +4319,10 @@ function bindStaticEvents() {
     const jump = event.target.closest('[data-open-message]');
     if (jump) {
       const target = messageById(jump.dataset.openMessage);
-      closeDialog();
-      if (target?.conversationId === app.activeConversationId) return void goToMessage(target.id);
+      if (target?.conversationId === app.activeConversationId) {
+        closeDialog();
+        return void goToMessage(target.id);
+      }
       return void selectConversation(target.conversationId, { messageId: target.id });
     }
     const control = event.target.closest('[data-agent-action]');
@@ -4374,12 +4360,7 @@ function bindStaticEvents() {
       return void renderNewConversationDialog();
     }
     const saved = event.target.closest('[data-saved-conversation]');
-    if (saved) {
-      closeDialog();
-      return void selectConversation(saved.dataset.savedConversation, {
-        messageId: saved.dataset.savedMessage,
-      });
-    }
+    if (saved) return void selectConversation(saved.dataset.savedConversation, { messageId: saved.dataset.savedMessage });
     const forward = event.target.closest('[data-forward-target]');
     if (forward) {
       forwardMessage(forward.dataset.forwardMessage, forward.dataset.forwardTarget);
@@ -4387,11 +4368,9 @@ function bindStaticEvents() {
     }
     const callAgain = event.target.closest('[data-call-conversation]');
     if (callAgain) {
-      closeDialog();
-      selectConversation(callAgain.dataset.callConversation).then(() =>
-        startCall(callAgain.dataset.callType),
-      );
-      return;
+      const { callConversation: id, callType } = callAgain.dataset;
+      selectConversation(id);
+      return void startCall(callType, conversationById(id));
     }
     const deleteButton = event.target.closest('[data-delete-message]');
     if (deleteButton) deleteMessage(deleteButton.dataset.deleteMessage);
@@ -4435,27 +4414,33 @@ function bindStaticEvents() {
       const body = { kind, text: form.get('text'), sourceId: event.target.dataset.messageId,
         ...(kind === 'task' ? { assignee: form.get('assignee') } : {}), ...(form.get('due') ? { due: new Date(form.get('due')).toISOString() } : {}),
         ...(c.type === 'group' ? { people: form.getAll('people') } : {}) };
+      const at = whereIAm();
       return void safely(async () => {
         await api(`/api/conversations/${encodeURIComponent(c.id)}/outcomes`, { method: 'POST', body });
-        closeDialog();
+        if (at === whereIAm()) closeDialog();
       }, 'Could not propose the outcome');
     }
     if (event.target.id === 'room-agents-form') {
-      const form = new FormData(event.target), c = activeConversation();
-      const body = { openAgents: form.getAll('open') };
-      if (c.type === 'group' && c.ownerUid === app.data.currentUserId) body.allowDelegatedReplies = form.has('delegation');
+      // Only what I changed here: the rest may have changed since this opened, on another device or by who approves.
+      const form = event.target, c = conversationById(form.dataset.chat), at = whereIAm(), changed = [...form.querySelectorAll('input')].filter((box) => box.checked !== box.defaultChecked);
+      if (!changed.length) return closeDialog();
+      const own = ownedAgents().map((a) => a.uid).filter((uid) => c.openAgents?.includes(uid) || c.agentRequests?.some((r) => r.uid === uid && r.status === 'pending'));
+      const agents = changed.filter((box) => box.name === 'open'), delegation = changed.find((box) => box.name === 'delegation'), body = {};
+      if (agents.length) body.openAgents = [...own.filter((uid) => !agents.some((box) => box.value === uid)), ...agents.filter((box) => box.checked).map((box) => box.value)];
+      if (delegation) body.allowDelegatedReplies = delegation.checked;
       return void safely(async () => {
         await api(`/api/conversations/${encodeURIComponent(c.id)}/agents`, { method: 'PATCH', body });
         app.data = await api('/api/bootstrap');
         // The strip (asked, and by whom it is decided) and a line in the chat (let in, or taken out) show what came of it and are
         // spoken; the setting for away replies shows nowhere, so it gets a toast.
-        closeDialog(); renderAll();
-        if ((body.allowDelegatedReplies ?? !!c.allowDelegatedReplies) !== !!c.allowDelegatedReplies) showToast('Agent access updated');
+        if (at === whereIAm()) closeDialog();
+        renderAll();
+        if (delegation) showToast('Agent access updated');
       });
     }
     if (event.target.id === 'new-conversation-form') return void createConversationFromDialog();
     if (event.target.id === 'profile-form') {
-      const form = new FormData(event.target);
+      const form = new FormData(event.target), at = whereIAm();
       safely(
         () =>
           api('/api/profile', {
@@ -4470,7 +4455,7 @@ function bindStaticEvents() {
       ).then((result) => {
         if (!result) return;
         Object.assign(currentUser(), result.user);
-        closeDialog();
+        if (at === whereIAm()) closeDialog();
         renderAll();
         showToast('Profile updated');
       });
@@ -4610,7 +4595,6 @@ async function acceptInvite(token) {
   element('accept-invite').addEventListener('click', () => safely(async () => {
     const r = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: {} });
     app.data = await api('/api/bootstrap');
-    closeDialog();
     selectConversation(r.conversationId);
   }, 'Could not join'));
 }

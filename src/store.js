@@ -1096,14 +1096,14 @@ export class Store {
     });
   }
 
-  async toggleSaved(messageId) {
+  async toggleSaved(messageId, saved) {
     const message = this.getMessage(messageId);
+    if (saved !== undefined && typeof saved !== 'boolean') throw new HttpError(400, 'saved must be true or false');
     if (message.deleted) throw new HttpError(409, 'Deleted messages cannot be saved');
     return this.commit('message.saved', () => {
       message.savedBy ||= [];
-      const currentIndex = message.savedBy.indexOf(this.viewer);
-      if (currentIndex >= 0) message.savedBy.splice(currentIndex, 1);
-      else message.savedBy.push(this.viewer);
+      const others = message.savedBy.filter((uid) => uid !== this.viewer);
+      message.savedBy = saved ?? others.length === message.savedBy.length ? [...others, this.viewer] : others;
       return message;
     });
   }

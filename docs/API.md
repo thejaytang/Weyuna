@@ -175,7 +175,7 @@ Toggles the current user's reaction:
 
 ### `POST /api/messages/:id/save`
 
-Toggles whether the current user saved the message.
+`{ "saved": true }` saves the message for the current user, `{ "saved": false }` takes it back; an empty body toggles it.
 
 ### `POST /api/messages/:id/held`
 

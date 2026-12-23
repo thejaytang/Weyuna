@@ -92,6 +92,11 @@ test('a reaction and a saved mark come off when given twice, and nothing is done
   assert.deepEqual(said().savedBy, ['mia']);
   await as('mia', () => store.toggleSaved(id));
   assert.deepEqual(said().savedBy, []);
+  for (const [saved, by] of [[true, ['mia']], [true, ['mia']], [false, []], [false, []]]) {
+    await as('mia', () => store.toggleSaved(id, saved));
+    assert.deepEqual(said().savedBy, by);
+  }
+  await assert.rejects(as('mia', () => store.toggleSaved(id, 'yes')), refused(400));
   await as('ava', () => store.deleteMessage(id));
   for (const f of [() => store.toggleReaction(id, '👍'), () => store.toggleSaved(id), () => store.forwardMessage(id, 'chat-mia'), () => store.editMessage(id, 'Back')]) await assert.rejects(as('ava', f), refused(409), String(f));
   await assert.rejects(as('mia', async () => store.editMessage((await store.sendMessage('chat-mia', { text: 'Hi', mentions: ['ava'] })).id, 'Hi you', 'ava')), refused(400));

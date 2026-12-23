@@ -546,7 +546,7 @@ async function handleApi(request, response, url, store, session, origin) {
   }
   const savedRoute = pathname.match(/^\/api\/messages\/([^/]+)\/save$/);
   if (savedRoute && method === 'POST') {
-    const message = await store.toggleSaved(decodeURIComponent(savedRoute[1]));
+    const message = await store.toggleSaved(decodeURIComponent(savedRoute[1]), (await readJson(request, 256)).saved);
     return sendJson(response, 200, { message: store.humanMessage(message) });
   }
 
