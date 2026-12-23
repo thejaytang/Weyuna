@@ -127,7 +127,7 @@ test('the owner chooses the agent; codes are single-use and need the PKCE verifi
   const unprompted = await call(token, 'send_message', { chatId: 'chat-mia', text: 'Hello all' });
   assert.equal(unprompted.isError, true);
   assert.match(unprompted.content[0].text, /current mention/);
-  assert.equal((await call(token, 'read_messages', { chatId: 'channel-design' })).isError, true);
+  assert.equal((await call(token, 'read_messages', { chatId: 'chat-design' })).isError, true);
 
   // One permission model: the same token works on Agent API v1, and a higher tier adds tools.
   assert.equal((await http('/api/agent/v1/sync', { headers: { authorization: `Bearer ${token}` } })).status, 200);
@@ -305,7 +305,7 @@ test('a request that names 2026-07-28 is answered as that revision writes', asyn
     [200, 'complete', 60_000, 'private', 'check_inbox', server]);
   const called = await say('tools/call', { name: 'list_chats', arguments: {} });
   assert.deepEqual([called.status, called.result.resultType, called.result.isError, called.result.structuredContent.self.uid, 'ttlMs' in called.result], [200, 'complete', false, 'mia/dots', false]);
-  const refusedByTool = await say('tools/call', { name: 'read_messages', arguments: { chatId: 'channel-design' } });
+  const refusedByTool = await say('tools/call', { name: 'read_messages', arguments: { chatId: 'chat-design' } });
   assert.deepEqual([refusedByTool.status, refusedByTool.result.resultType, refusedByTool.result.isError], [200, 'complete', true]);
   // A name that does not fit a header travels in base64 and is compared decoded.
   const encoded = `=?base64?${Buffer.from('list_chats').toString('base64')}?=`;

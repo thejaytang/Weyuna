@@ -180,7 +180,6 @@ test('demo agents answer once, those spoken to, and only while the demo setting 
   // In a chat with no agent the seeded person is played, and has read what was said; not somebody who came themselves.
   assert.deepEqual(await send('chat-sora', 'Thanks', [], 'ava'), ['sora']);
   assert.equal(s.conversations.find((c) => c.id === 'chat-sora').reads.sora, s.messages.at(-1).seq);
-  assert.deepEqual(await send('channel-updates', 'Thanks', [], 'ava').catch(() => []), []);
   await as('ava', () => store.updateSettings({ demoReplies: false }));
   assert.deepEqual(await send('chat-sora', 'Thanks', [], 'ava'), []);
   await as('ava', () => store.updateSettings({ demoReplies: true }));
@@ -334,9 +333,6 @@ test('a result is proposed by someone in the chat, to people in it, and only a t
   for (const o of [plan, task]) await as('ava', () => store.respondOutcome('chat-studio', o.id, { action: 'confirm' }));
   await assert.rejects(as('mia', () => store.respondOutcome('chat-studio', plan.id, { action: 'done' })), refused(403));
   assert.equal((await as('mia', () => store.respondOutcome('chat-studio', task.id, { action: 'done' }))).status, 'done');
-  // In a channel nothing is agreed.
-  const news = s.messages.find((m) => m.conversationId === 'channel-design').id;
-  await assert.rejects(as('mia', () => store.proposeOutcome('channel-design', { kind: 'plan', text: 'x', sourceId: news, people: ['ava'] })), refused(400));
   // At tier reply an agent proposes nothing of its own, not even on a request another agent has.
   c.openAgents = ['mia/dots', 'mia/duvet'];
   agent('mia/dots').tier = 'reply';

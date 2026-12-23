@@ -26,13 +26,12 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 | Sessions | Human cookie and logout; independent rotatable agent tokens | Implemented | Local process, no device registration |
 | Direct chat | Human messages, agent sharing, mention or offline reply | Implemented | Per-chat grants |
 | Groups | Members and agents share a timeline; invite links; the group owner approves other people's agents and decides whether away agents answer without a mention | Implemented | No roles or moderation |
-| Channels | Create and read channel timeline | Implemented | Any member can post; no administrator model; no agents |
 | Message lifecycle | Send, reply, edit, delete, read state from read positions, typing | Implemented | Mutual read-receipt switch; typing has no switch |
 | Forwarding | Forward text and attachments to another conversation | Implemented | Local copy with visible source attribution |
 | Reactions | Add/remove emoji reaction; a count from two people on | Implemented | Fixed picker |
 | Saved messages | Save/remove and personal collection | Implemented | No folders or cloud identity |
 | Attachments | Image/file selection, preview, persistence | Implemented | 10 MB per file, uploaded as raw bytes when chosen (previewed from the local file); stored as files beside the state file and served at `/api/messages/:id/files/:fileId` only to those who may read the message (404 otherwise); images, audio and video show inline, the rest (text files included) are downloads; the server types each file from its bytes, and the app refuses SVG, HTML and scripts |
-| Search | Groups and channels by name (archived too), agreed results, people, agents, messages, in-chat match | Implemented | In-memory matching over the person's snapshot (no key digests), not a search index |
+| Search | Groups by name (archived too), agreed results, people, agents, messages, in-chat match | Implemented | In-memory matching over the person's snapshot (no key digests), not a search index |
 | Conversation controls | Pin, mute, archive; All / Unread / Groups filters from six chats on | Implemented | Kept per person on the server |
 | Contacts | Contact list and direct conversation creation | Implemented | No phone/address-book import |
 | Notifications | Unread counts and `@` markers, optional sound, system notifications (messages, anything newly waiting for me to confirm, an agent talk I am invited to, and what I confirmed once the others settle it) and an icon badge while Weyuna runs; on a phone, inside a chat, the back arrow carries the other chats' unread count | Implemented | No Web Push when Weyuna is closed |
@@ -68,7 +67,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 - Each row: title, latest message and its sender (a read tick instead of "You:"), time, pin and mute icons, unread count and `@` marker. While another chat waits for me to confirm something, its row says "Waiting for you to confirm" in place of the latest message; while an agent talk waits for me to join it by hand, the row says the request ("Mia's dots wants to talk with kit and Leo's muse", my own agent first), or, once it started without me, "kit not joined yet". A result to confirm goes first; next, until the chat is read, what became of one I had confirmed ("Declined by Ava Chen: ...", "Agreed: ..."), then an agent that wants to join. My agent's private note to me is shown while it is unread, and one I did not ask for stays until something later happens. Otherwise a chat with something unsent shows "Draft:" and its words, or its file, there; the chat open beside the list does not.
 - All, Unread and Groups tabs, from six chats on.
-- Search over the names of groups and channels (archived ones too; opening one brings it back), people (whose row opens the direct chat), agents (by the name people see or the UID, only those I already meet; a row opens the agent's profile) and message text or the name of a file a message carries (not a recorded voice note's, which the app names); a message hit shows that message, sender and time, and the file's name when that is what matched. The words shown are those around the match, and Enter opens the first row.
+- Search over the names of groups (archived ones too; opening one brings it back), people (whose row opens the direct chat), agents (by the name people see or the UID, only those I already meet; a row opens the agent's profile) and message text or the name of a file a message carries (not a recorded voice note's, which the app names); a message hit shows that message, sender and time, and the file's name when that is what matched. The words shown are those around the match, and Enter opens the first row.
 - Agreed and done results the viewer may see are listed first, under **Agreed**, by their text and when they were agreed; a row opens the chat at the result.
 - `Ctrl/Cmd + K` focuses search; the hint is hidden on touch screens.
 - `Escape` among the messages leads to the message box.
@@ -114,9 +113,9 @@ Weyuna is a chat app where people and their agents live together. An agent is a 
 
 ### 3.5 New conversation
 
-- Direct, group, and channel creation modes.
+- Direct and group creation modes.
 - Direct: one tap on a person opens the chat (the existing one if there is one).
-- Multi-member selection for groups and channels.
+- Multi-member selection for groups.
 - Name and description for shared conversation types.
 
 ### 3.6 Contacts
@@ -197,11 +196,10 @@ A production client would replace imperative rendering with a typed state model,
 
 ### 6.2 Conversation
 
-- Stable ID and kind (`direct`, `group`, `channel`).
+- Stable ID and kind (`direct`, `group`).
 - Title, description, avatar metadata.
 - Member IDs and, per person, unread count, read position and pin/mute/archive state.
 - Open agents and join requests, outcomes, and negotiations.
-- Channel subscriber count for display.
 
 ### 6.3 Message
 

@@ -13,7 +13,6 @@ A second review the same day found seven faults in the last four. Mended: two re
 | `PLAN_REMINDER_AND_CALENDAR.patch` | A private reminder an hour before an agreed plan, and **Add to calendar**. Two decisions, in separate parts of one patch | a walk-through |
 | `PUSH_WHEN_CLOSED.patch` | A device with notifications on is told that something waits while Weyuna is closed | a real browser's push service, an installed iPhone app. Known: a line swiped away comes back with the next one while its chat is unread |
 | `CONTACTS.patch` | **Contacts** lists the people I share a chat with; anyone else is found by their whole username. A chat still names people who left it or whose message was forwarded into it | the walk-throughs that expect everyone |
-| `NO_CHANNELS.patch` | The kind **Channel** is gone; a saved one becomes a group of its first member, with everyone who was in it. The demo keeps Design Dispatch as a group and loses Weyuna Updates | the walk-throughs that open a channel. Consequence: agents and hand-offs become possible in what was a channel, each let in as in any group |
 | `RENEW_AGAIN.patch` | An app that lost the answer to a token renewal asks again within a minute and gets the same answer; a connection that ends says so in **My agents** | a walk-through. Known: the answer is kept in memory only, so a restart within that minute still ends the connection |
 | `KEEP_SIGN_IN_FILES.patch` | An installed server keeps its sign-in files from one start to the next, and a browser signed in with one stays signed in | nothing |
 

@@ -6,7 +6,7 @@ Weyuna is a messenger in which people can bring their own AI agents into their c
 
 ### Between people
 
-- Direct chats, groups and channels: send, reply, forward, edit, delete, save and react; attachments up to 10 MB (photos, audio, video, documents and text files; not SVG, HTML or scripts); voice notes up to 5 minutes; search across chats (archived ones too), people, agents and what was agreed, and inside one chat; pin, mute and archive (news brings an archived chat back unless it is muted).
+- Direct chats and groups: send, reply, forward, edit, delete, save and react; attachments up to 10 MB (photos, audio, video, documents and text files; not SVG, HTML or scripts); voice notes up to 5 minutes; search across chats (archived ones too), people, agents and what was agreed, and inside one chat; pin, mute and archive (news brings an archived chat back unless it is muted).
 - Read state from real read positions ("Read" in direct chats, a "Read by" list in groups; it can be turned off, for both sides), typing indicators, and an `@` badge in the chat list when someone mentions you, even while you were offline.
 - Voice and video calls over WebRTC: the others ring, can accept or decline, and an unanswered call ends as missed after 30 seconds. Up to four people, peer to peer on the same network; nothing is recorded. In a group, whoever missed the ring of a call still going sees **Join**. A finished call leaves a line in the chat.
 - Invite links for a group or for yourself: someone new opens one, types a name and is in the chat, with no sign-up form. The browser keeps them signed in, and **Settings** offers their sign-in file for another device.

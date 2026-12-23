@@ -83,9 +83,6 @@ test('a request from someone with no agent is handed to mine, which is asked to 
   const next = await f.say('ava', 'Mia, lunch on Friday?', ['mia']);
   for (const agentUid of ['leo/muse', 'mia/nobody', null]) assert.equal((await f.handOff('mia', next.id, agentUid)).status, 403, String(agentUid));
   assert.equal((await f.handOff('mia', next.id, 'mia/dots', 'chat-mia', { within: 0 })).status, 400);
-  // Nothing in a channel, as for a talk.
-  const channel = await f.say('ava', 'Mia, thoughts on the header?', ['mia'], 'channel-design');
-  assert.equal((await f.handOff('mia', channel.id, 'mia/dots', 'channel-design')).status, 400);
 });
 
 test('my agent asks in the chat only where the people already let it in: elsewhere the refusal says what to do', async (t) => {

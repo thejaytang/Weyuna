@@ -831,7 +831,7 @@ export class Store {
     const c = this.getConversation(id), s = this.state, me = this.viewer;
     // Only an agent this person meets in this chat (it reads the chat, wrote something they can read here, or is in a talk
     // of theirs here), so the answer never tells them whether an agent they cannot see exists.
-    const a = c.type !== 'channel' && s.agents.find((v) => v.uid === input.uid && v.ownerUid !== me && c.memberIds.includes(v.ownerUid));
+    const a = s.agents.find((v) => v.uid === input.uid && v.ownerUid !== me && c.memberIds.includes(v.ownerUid));
     const met = a && (c.openAgents?.includes(a.uid) || c.negotiations?.some((n) => n.parties.includes(a.uid) && takesPart(s, n, me))
       || s.messages.some((m) => m.conversationId === c.id && m.senderId === a.uid && !m.privateTo && mayRead(s, c, m, me)));
     const asked = met && keptBy(s, me).find((h) => h.chatId === c.id && ownerOf(s, h.uid) === a.ownerUid);
@@ -909,8 +909,6 @@ export class Store {
 
   async startNegotiation(id, input) {
     const c = this.getConversation(id), s = this.state;
-    // A person can mention someone in a channel, where no agent is ever opened and nothing is agreed; nothing there is handed off.
-    if (c.type === 'channel') throw new HttpError(400, 'Agents are supported in direct chats and groups');
     const topic = this.sharedMessage(c, input.messageId);
     // Someone a person's request does not ask is refused before the asker's agent is looked for, so the answer does not tell
     // them whether the asker has one.
@@ -1325,7 +1323,6 @@ export class Store {
   async proposeOutcome(id, input, agent = null, approved = false) {
     const s = this.state, c = agent ? s.conversations.find((v) => v.id === id) : this.getConversation(id);
     const proposer = agent ? agent.ownerUid : this.viewer, humans = c.memberIds;
-    if (c.type === 'channel') throw new HttpError(400, 'Outcomes belong to direct chats and groups');
     if (!OUTCOME_KINDS.includes(input.kind)) throw new HttpError(400, 'kind must be decision, plan or task');
     const text = typeof input.text === 'string' ? input.text.trim() : '';
     if (!text || text.length > 500) throw new HttpError(400, 'text (1-500) is required');
@@ -1464,7 +1461,6 @@ export class Store {
 
   async setAccess(id, input) {
     const c = this.getConversation(id);
-    if (c.type === 'channel') throw new HttpError(400, 'Agents are supported in direct chats and groups');
     const before = c.openAgents || [];
     let after = before;
     if (Object.hasOwn(input, 'allowDelegatedReplies')) {
@@ -1521,13 +1517,13 @@ export class Store {
   }
 
   async createConversation(input) {
-    const type = ['direct', 'group', 'channel'].includes(input.type) ? input.type : 'group';
+    const type = input.type === 'direct' ? 'direct' : 'group';
     const title = assertText(inLine(input.title), 'Title', 120);
     const members = Array.isArray(input.memberIds)
       ? input.memberIds.filter((id) => this.state.users.some((user) => user.id === id))
       : [];
     const uniqueMembers = [...new Set([this.viewer, ...members])];
-    if (type !== 'channel' && uniqueMembers.length < 2) {
+    if (uniqueMembers.length < 2) {
       throw new HttpError(400, 'Choose at least one member');
     }
     if (type === 'direct' && uniqueMembers.length !== 2) {
@@ -1554,12 +1550,11 @@ export class Store {
         description:
           typeof input.description === 'string' ? input.description.trim().slice(0, 280) : '',
         avatar: initials(title),
-        color: type === 'channel' ? '#dca24a' : '#6b79d8',
+        color: '#6b79d8',
         pinned: false,
         muted: false,
         archived: false,
         unread: 0,
-        subscribers: type === 'channel' ? 1 : undefined,
         // Its place in the lists until someone writes. Whoever only opens a direct chat has not said anything yet.
         createdAt: type === 'direct' ? undefined : new Date().toISOString(),
       };
@@ -1691,8 +1686,8 @@ export class Store {
   // overstep. shortcut: computed from local data on request; production needs event logging and cohorts.
   metrics(now = Date.now()) {
     const s = this.state, since = now - 7 * 24 * HOUR, recent = (iso) => Date.parse(iso) >= since;
-    const agentIds = new Set(s.agents.map((a) => a.uid)), chats = s.conversations.filter((c) => c.type !== 'channel'), ids = new Set(chats.map((c) => c.id));
-    const shared = s.messages.filter((m) => ids.has(m.conversationId) && recent(m.createdAt) && !m.privateTo && !m.negotiationId && !m.system && !m.call);
+    const agentIds = new Set(s.agents.map((a) => a.uid)), chats = s.conversations;
+    const shared = s.messages.filter((m) => recent(m.createdAt) && !m.privateTo && !m.negotiationId && !m.system && !m.call);
     const byAgents = shared.filter((m) => agentIds.has(m.senderId));
     const active = new Set(shared.filter((m) => !agentIds.has(m.senderId)).map((m) => m.conversationId));
     const outcomes = chats.flatMap((c) => (c.outcomes || []).map((o) => ({ ...o, c })));
@@ -1706,11 +1701,11 @@ export class Store {
     // Talks that ran and ended: not ones still live, nor requests that never opened (declined, or expired while waiting).
     const deals = opened.filter((n) => !LIVE.includes(n.status));
     // Requests handed to an agent with a person who has none. `returned`: they asked for the person instead of the agent.
-    const alone = s.messages.filter((m) => m.assist?.kind === 'settle' && ids.has(m.conversationId) && recent(m.createdAt)), ended = (how) => alone.filter((m) => m.assist.ended === how).length;
+    const alone = s.messages.filter((m) => m.assist?.kind === 'settle' && recent(m.createdAt)), ended = (how) => alone.filter((m) => m.assist.ended === how).length;
     const waits = opened.filter((n) => n.openedAt).map((n) => (Date.parse(n.openedAt) - Date.parse(n.at)) / 60_000).sort((x, y) => x - y);
     // Held messages and the agent messages they are compared with come from the same chats; talk turns count on both sides.
-    const turns = s.messages.filter((m) => ids.has(m.conversationId) && recent(m.createdAt) && m.negotiationId && !m.privateTo && agentIds.has(m.senderId));
-    const held = s.messages.filter((m) => m.held && ids.has(m.conversationId) && recent(m.createdAt));
+    const turns = s.messages.filter((m) => recent(m.createdAt) && m.negotiationId && !m.privateTo && agentIds.has(m.senderId));
+    const held = s.messages.filter((m) => m.held && recent(m.createdAt));
     const withAgents = chats.filter((c) => c.openAgents?.length).flatMap((c) => c.memberIds.map((uid) => this.chatPrefs(c, uid).muted));
     const rate = (n, d) => (d ? Math.round((n / d) * 100) : null), median = (v) => (v.length ? Math.round(v[v.length >> 1]) : null);
     return {
@@ -1805,9 +1800,6 @@ export class Store {
 
   async startCall(conversationId, type, page) {
     const conversation = this.getConversation(conversationId);
-    if (conversation.type === 'channel') {
-      throw new HttpError(409, 'Calls are available in direct chats and groups');
-    }
     const live = this.liveCall(conversationId);
     if (live) return this.joinCall(live.id, page);
     const call = await this.commit('call.started', (state) => {

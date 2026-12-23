@@ -26,14 +26,12 @@ const CHATS = [
   { id: 'chat-studio', type: 'group', title: both('Product Studio', '产品小组'), description: both('Weekly product critique, notes, and release coordination.', '每周产品评审、笔记和发布安排。'),
     memberIds: ['ava', 'mia', 'noah', 'nina', 'leo'], color: '#7665d8', pinned: true, unread: 4, openAgents: ['mia/dots', 'mia/duvet'],
     preferences: { mia: { ...UNMARKED, unread: 1, mentions: 1 } } }, // Leo's question mentions her
-  { id: 'channel-design', type: 'channel', title: both('Design Dispatch', '设计快报'), description: both('Curated notes on product craft and interface design.', '关于产品打磨和界面设计的笔记。'),
-    memberIds: ['ava', 'mia', 'sora', 'nina'], color: '#e1a74b', unread: 1, subscribers: 2840 },
+  { id: 'chat-design', type: 'group', title: both('Design Dispatch', '设计快报'), description: both('Curated notes on product craft and interface design.', '关于产品打磨和界面设计的笔记。'),
+    memberIds: ['ava', 'mia', 'sora', 'nina'], color: '#e1a74b', unread: 1 },
   { id: 'chat-noah', type: 'direct', title: 'Noah Williams', memberIds: ['ava', 'noah'] },
   { id: 'chat-trip', type: 'group', title: both('Alpine Weekend', '周末滑雪'), description: both('Train times, cabins, and the all-important packing list.', '车次、木屋，还有最重要的行李清单。'),
     memberIds: ['ava', 'leo', 'sora', 'mia'], color: '#439b8b', unread: 2, openAgents: ['leo/muse'], preferences: { mia: { ...UNMARKED, unread: 2, mentions: 0 } } },
   { id: 'chat-sora', type: 'direct', title: 'Sora Kim', memberIds: ['ava', 'sora'] },
-  { id: 'channel-updates', type: 'channel', title: both('Weyuna Updates', 'Weyuna 动态'), description: both('A simulated product update channel.', '模拟的产品更新频道。'),
-    memberIds: ['ava', 'noah', 'nina'], color: '#4e7fd5', muted: true, subscribers: 12400 },
 ];
 
 // Chat, ID, who wrote it, how many minutes ago, the text, and what else the message has.
@@ -52,8 +50,8 @@ const MESSAGES = [
   ['chat-studio', 'm-studio-nina', 'nina', 34, both('Mia, the keyboard test needs a second pair of eyes. When could you look at it with me?', 'Mia，键盘测试需要再有个人看一眼，你什么时候能和我一起看？'), { mentions: ['mia'] }],
   // Leo asks Mia himself, and he has an agent to speak for him, so Mia can hand this to dots: the demo's person-to-person request.
   ['chat-studio', 'm-studio-ask', 'leo', 30, both('Mia, can we go over the release notes together before we ship? When suits you?', 'Mia，发布前我们一起过一遍更新说明吧？你什么时候方便？'), { mentions: ['mia'] }],
-  ['channel-design', 'm-design-1', 'sora', 300, both('THE QUIET INTERFACE', '安静的界面')],
-  ['channel-design', 'm-design-2', 'sora', 300, both('Good interfaces do not compete with the work. They keep the next step obvious, preserve context, and get out of the way.', '好的界面不和手头的事抢注意力：下一步一目了然，上下文不丢，然后让到一边。'),
+  ['chat-design', 'm-design-1', 'sora', 300, both('THE QUIET INTERFACE', '安静的界面')],
+  ['chat-design', 'm-design-2', 'sora', 300, both('Good interfaces do not compete with the work. They keep the next step obvious, preserve context, and get out of the way.', '好的界面不和手头的事抢注意力：下一步一目了然，上下文不丢，然后让到一边。'),
     { reactions: [{ emoji: '❤', userIds: ['ava', 'mia', 'nina'] }, { emoji: '🔥', userIds: ['leo'] }], savedBy: ['ava'] }],
   ['chat-noah', 'm-noah-1', 'noah', 1440, both('I pushed a small performance fix. The timeline loads much faster now.', '我提交了一个小的性能修复，时间线加载快多了。')],
   ['chat-noah', 'm-noah-2', 'ava', 1380, both('Excellent. I will test it against the large account fixture.', '太好了，我拿大账号的数据测一下。')],
@@ -61,7 +59,6 @@ const MESSAGES = [
   ['chat-trip', 'm-trip-2', 'sora', 1620, both('I can bring a thermos and the folding map.', '我可以带保温壶和折叠地图。')],
   ['chat-sora', 'm-sora-1', 'sora', 2940, both('Sending you the interview synthesis when I get back.', '我回来就把访谈总结发你。')],
   ['chat-sora', 'm-sora-2', 'ava', 2880, both('Perfect, no rush. Thank you!', '好的，不急，谢谢！')],
-  ['channel-updates', 'm-updates-1', 'noah', 4320, both('Weyuna 0.1 ships with conversations, search, groups, channels, reactions, attachments, settings, and calls.', 'Weyuna 0.1 上线：聊天、搜索、群聊、频道、表情回应、附件、设置和通话。')],
   // Leo's agent asks, naming Mia alone; Mia handed it to dots, and the two agents settled it (the talk in `seed`).
   ['chat-trip', 'm-trip-ask', 'leo/muse', 95, both('Mia cannot make the 08:42. Leo asked me to find Mia a later train: the 10:05 arrives 14:30, the 12:10 arrives 16:35. Which one suits Mia?', 'Mia 赶不上 08:42 那班。Leo 让我帮 Mia 找晚一点的车：10:05 那班 14:30 到，12:10 那班 16:35 到。Mia 坐哪班合适？'), { mentions: ['mia'] }],
   ['chat-trip', 'm-trip-n1', 'mia/dots', 92, both('Mia has a call until 09:30, so the 10:05 works. Can Leo move her seat on his booking?', 'Mia 09:30 前有个电话，10:05 那班可以。Leo 能在订单里把 Mia 的座位改过去吗？'), { negotiationId: 'n-trip' }],
@@ -158,7 +155,7 @@ export function simulate(store) {
       const why = m.delivery?.[a.uid];
       if (why === 'mentioned' || (why === 'delegation_candidate' && asks(m.text))) later(1, () => scripted(a.uid) && answer(c, m, a, why));
     }
-    if (c.openAgents?.length || m.mentions.length || c.type === 'channel' || simulated(m.senderId)) return;
+    if (c.openAgents?.length || m.mentions.length || simulated(m.senderId)) return;
     const member = c.memberIds.find((uid) => uid !== m.senderId && simulated(uid));
     if (member) later(1, () => store.commit('message.created', () => {
       store.bump(c, m.senderId);

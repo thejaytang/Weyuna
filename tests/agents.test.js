@@ -286,9 +286,10 @@ test('tiers: reply-only by default, speak posts unprompted, contact only reaches
   assert.equal((await dots('/direct', 'POST', { peerUid: 'mia' })).status, 400);
   assert.deepEqual(await (await dots('/direct', 'POST', { peerUid: 'ava' })).json(), { conversationId: 'chat-mia', status: 'open' });
 
-  const nina = await human('nina');
-  const own = await (await nina('/agents', 'POST', { action: 'create', name: 'scout' })).json();
-  await nina('/agents', 'POST', { action: 'tier', uid: own.uid, tier: 'contact' });
+  // Noah and Sora share no chat.
+  const noah = await human('noah');
+  const own = await (await noah('/agents', 'POST', { action: 'create', name: 'scout' })).json();
+  await noah('/agents', 'POST', { action: 'tier', uid: own.uid, tier: 'contact' });
   assert.equal((await agent(own.token)('/direct', 'POST', { peerUid: 'sora' })).status, 403);
 });
 
@@ -495,7 +496,6 @@ test('calls ring the other people, connect on join, end as declined or missed, a
   assert.equal((await (await act(mia, declined.id, 'decline')).json()).call.status, 'declined');
   const missed = await start(ava, 'chat-mia', 'voice');
   assert.equal((await (await act(ava, missed.id, 'end')).json()).call.status, 'missed');
-  assert.equal((await ava('/calls', 'POST', { conversationId: 'channel-design' })).status, 409);
 });
 
 test('a group call keeps ringing after someone joins: the others can decline it while active, or join from the chat', async (t) => {

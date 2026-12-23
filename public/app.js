@@ -49,7 +49,6 @@ const iconPaths = {
   alert: '<path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
   download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
   waves: '<path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>',
-  channel: '<path d="M4 10a8 8 0 0 1 13.66-5.66L20 6.68M20 14a8 8 0 0 1-13.66 5.66L4 17.32"/><path d="M20 3v4h-4M4 21v-4h4"/><circle cx="12" cy="12" r="3"/>',
 };
 
 function icon(name, className = '') {
@@ -189,7 +188,7 @@ const inTalk = ({ conversationId, negotiationId }) => (conversationById(conversa
 // the others here still count for whether a name is one person's.
 // A name I picked goes on counting if its owner takes another while I write, unless someone else here goes by it now.
 const namesPicked = new Map();
-const mentionable = (c, edited) => [...new Set([...(edited?.mentions || []), ...(c.type === 'channel' ? [] : [...c.memberIds.filter((uid) => uid !== app.data.currentUserId), ...(c.openAgents || [])])])]
+const mentionable = (c, edited) => [...new Set([...(edited?.mentions || []), ...c.memberIds.filter((uid) => uid !== app.data.currentUserId), ...(c.openAgents || [])])]
   .flatMap((uid) => {
     namesPicked.set(uid, (namesPicked.get(uid) ?? new Set()).add(mentionName(uid)));
     const first = (name) => name.split(' ')[0], taken = (name) => c.memberIds.some((v) => v !== uid && first(mentionName(v)) === first(name));
@@ -260,7 +259,7 @@ function openAgentProfile(uid) {
   // Someone else's agent that I meet in the chat on screen (it reads the chat, wrote in it, or is in a talk of mine there):
   // I can ask for its owner instead, here, where every mention of the agent leads; and take that back in the same place.
   const c = !own && !onContactsPage() && activeConversation();
-  const here = c && chatOnScreen(c.id) && c.type !== 'channel' && c.memberIds.includes(a.ownerUid) && (c.openAgents?.includes(uid)
+  const here = c && chatOnScreen(c.id) && c.memberIds.includes(a.ownerUid) && (c.openAgents?.includes(uid)
     || c.negotiations.some((n) => n.parties.includes(uid)) || conversationMessages(c.id).some((m) => m.senderId === uid && !m.privateTo)) ? c : null;
   const first = firstName(owner), blocked = app.data.agentBlocks.find((h) => h.uid === uid && !h.chatId),
     asked = here && app.data.agentBlocks.find((h) => h.chatId === here.id && ownerOf(h.uid) === a.ownerUid);
@@ -355,10 +354,7 @@ function conversationView(conversation) {
     color: conversation.color || '#6877df',
     online: false,
     round: false,
-    status:
-      conversation.type === 'channel'
-        ? t('{count} subscribers', { count: formatNumber(conversation.subscribers || conversation.memberIds.length) })
-        : t('{count} members', { count: conversation.memberIds.length }),
+    status: t('{count} members', { count: conversation.memberIds.length }),
   };
 }
 
@@ -369,10 +365,6 @@ function avatarMarkup(view) {
   const round = view.round ? ' round' : '';
   // Initials only repeat the name beside them, so screen readers skip them.
   return `<span class="avatar${round}" style="--avatar-color:${color};color:${avatarInk(color)}" aria-hidden="true">${initials}${online}</span>`;
-}
-
-function formatNumber(value) {
-  return new Intl.NumberFormat(language, { notation: value >= 10_000 ? 'compact' : 'standard' }).format(value);
 }
 
 // One formatter per language: making one costs far more than using it, and a long chat shows a time on every message. It is
@@ -676,8 +668,7 @@ function renderConversationRow(conversation, hit) {
     : conversation.type !== 'direct' && conversation.createdAt && conversation.ownerUid !== app.data.currentUserId ? t('{name} added you', { name: personName(conversation.ownerUid) }) : t('No messages yet')}`;
   const metaTime = formatListTime(latest.at);
   const live = joinableCall(conversation.id);
-  const kindIcon = conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon')
-    : live ? `<span class="is-call" role="img" aria-label="${t('Call in progress')}">${icon(live.type === 'video' ? 'video' : 'phone')}</span>` : '';
+  const kindIcon = live ? `<span class="is-call" role="img" aria-label="${t('Call in progress')}">${icon(live.type === 'video' ? 'video' : 'phone')}</span>` : '';
   const muted = !hit && conversation.muted ? `<span role="img" aria-label="${t('Muted')}">${icon('volume-off')}</span>` : '';
   const pin = !hit && conversation.pinned ? `<span role="img" aria-label="${t('Pinned')}">${icon('pin')}</span>` : '';
   const read = mine && readState(message).all;
@@ -800,7 +791,7 @@ function renderConversationList() {
     .filter((conversation) => !conversation.archived)
     .filter((conversation) => {
       if (app.filter === 'unread') return conversation.unread > 0;
-      if (app.filter === 'groups') return ['group', 'channel'].includes(conversation.type);
+      if (app.filter === 'groups') return conversation.type === 'group';
       return true;
     })
     .sort((a, b) => {
@@ -862,7 +853,6 @@ function renderHeader() {
   syncBadge();
 
   // A call I can join here: the call button reads Join (it joins as the call is) and the video button steps aside.
-  voice.disabled = element('video-call-button').disabled = conversation.type === 'channel';
   element('video-call-button').hidden = Boolean(live);
   // The call ended under a finger on its way to Join: that press is not a wish to ring everyone.
   if (!live && voice.classList.contains('is-join')) app.joinEnded = Date.now();
@@ -1377,7 +1367,7 @@ function renderMessage(message, previousMessage) {
         <button class="message-tool" data-message-action="reaction-picker" data-message-id="${id}" aria-label="${t("Add reaction")}" title="${t("Add reaction")}">${icon('smile')}</button>
         <button class="message-tool" data-message-action="reply" data-message-id="${id}" aria-label="${t("Reply")}" title="${t("Reply")}">${icon('reply')}</button>
         ${!who.mine && mineAgent ? `<button class="message-tool" data-message-action="assist" data-message-id="${id}" aria-label="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}" title="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}">${icon('sparkles')}</button>` : ''}
-        ${c.type !== 'channel' ? `<button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>` : ''}
+        <button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>
         <button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>
       </div>`;
   // Where the box already answers the request ("Answer Mia's dots..."), "is asking you" and Answer myself would only repeat it,
@@ -1463,8 +1453,7 @@ const hasAgent = (uid) => app.data.agents.some((a) => a.ownerUid === uid && !a.r
 // when they have none, my agent asks them itself, so it must already be in this chat.
 function canNegotiate(message) {
   const c = conversationById(message.conversationId), me = app.data.currentUserId, asker = ownerOf(message.senderId), agent = asker !== message.senderId;
-  // Not in a channel: no agent is opened there and nothing is agreed, and the server refuses a talk in one.
-  return !message.deleted && c.type !== 'channel' && asker !== me && c.memberIds.includes(asker) && !message.replyToId && !message.handedTo &&
+  return !message.deleted && asker !== me && c.memberIds.includes(asker) && !message.replyToId && !message.handedTo &&
     !keptIn(c).some((h) => ownerOf(h.uid) === asker) &&
     (agent ? app.data.agents.some((a) => a.uid === message.senderId && !a.revoked) && (message.mentions?.includes(me) || (c.type === 'direct' && !message.mentions?.length))
       : message.mentions?.includes(me) && (hasAgent(asker) || !!assistAgent(c))) &&
@@ -1916,7 +1905,6 @@ function renderDetails() {
   };
   // Only what the header, the agent strip and the chat menu do not already show: who this is, shared images, and a group's members.
   // No count beside Members (the header says how many) or beside images that are all on screen.
-  // A channel's readers are its subscribers, counted in the header; listing the few people known here would contradict that.
   const members = conversation.type === 'group' ? conversation.memberIds.map(userById).filter(Boolean) : [];
   // Which agents read a chat is said above it only as far as there is room; here each stands with its owner.
   const readersOf = (owner) => { const own = (conversation.openAgents || []).filter((uid) => ownerOf(uid) === owner); return own.length && t('Agents: {names}', { names: listNames(own.map((uid) => profileLink(uid, uid.split('/')[1]))) }); };
@@ -2012,7 +2000,7 @@ function followClock() {
 function noticeNew(conversation) {
   const me = app.data.currentUserId, since = conversation.reads?.[me] ?? 0, all = conversationMessages(conversation.id).filter((m) => !m.negotiationId);
   const fresh = conversation.unread > 0 ? all.filter((m) => m.seq > since && !m.deleted && !m.privateTo && !m.call && !m.system && ownerOf(m.senderId) !== me) : [];
-  app.catchup = fresh.length && conversation.type !== 'channel' ? { conversationId: conversation.id, since, count: fresh.length } : null;
+  app.catchup = fresh.length ? { conversationId: conversation.id, since, count: fresh.length } : null;
   app.newFrom = fresh[0] === all[0] ? null : fresh[0]?.id;
   conversation.unread = 0;
 }
@@ -2313,7 +2301,7 @@ function openConversationMenu(anchor) {
   openPopover(
     anchor,
     `
-      ${conversation.type !== 'channel' && !joinableCall(conversation.id) ? `<button class="menu-item" data-menu-action="video">${icon('video')}${t("Video call")}</button>` : ''}
+      ${!joinableCall(conversation.id) ? `<button class="menu-item" data-menu-action="video">${icon('video')}${t("Video call")}</button>` : ''}
       <button class="menu-item" data-menu-action="search">${icon('search')}${t("Search chat")}</button>
       ${conversation.type === 'group' ? `<button class="menu-item" data-menu-action="invite">${icon('link')}${t("Invite people")}</button>` : ''}
       <button class="menu-item" data-menu-action="pin" data-on="${!conversation.pinned}">${icon('pin')}${t(conversation.pinned ? 'Unpin chat' : 'Pin chat')}</button>
@@ -2475,21 +2463,21 @@ function renderNewConversationDialog() {
   openDialog(`
     <h2>${t("Start a chat")}</h2>
     <div class="dialog-tabs">
-      ${['direct', 'group', 'channel']
+      ${['direct', 'group']
         .map(
           (type) =>
-            `<button type="button" class="dialog-tab${draft.type === type ? ' is-active' : ''}" data-new-chat-type="${type}" aria-pressed="${draft.type === type}">${t(type === 'direct' ? 'Direct' : type === 'group' ? 'Group' : 'Channel')}</button>`,
+            `<button type="button" class="dialog-tab${draft.type === type ? ' is-active' : ''}" data-new-chat-type="${type}" aria-pressed="${draft.type === type}">${t(type === 'direct' ? 'Direct' : 'Group')}</button>`,
         )
         .join('')}
     </div>
     <form id="new-conversation-form">
       ${
         groupLike
-          ? `<label class="form-field"><span>${t("Name")}</span><input class="form-input" id="new-chat-title" maxlength="120" value="${escapeHtml(draft.title)}" placeholder="${t(draft.type === 'channel' ? 'Channel name' : 'Group name')}" required /></label>
+          ? `<label class="form-field"><span>${t("Name")}</span><input class="form-input" id="new-chat-title" maxlength="120" value="${escapeHtml(draft.title)}" placeholder="${t("Group name")}" required /></label>
              <label class="form-field"><span>${t("Description")}</span><textarea class="form-textarea" id="new-chat-description" maxlength="280" placeholder="${t("What is this chat for?")}">${escapeHtml(draft.description)}</textarea></label>`
           : ''
       }
-      ${groupLike ? `<span class="form-label">${t(draft.type === 'channel' ? 'Add initial subscribers (optional)' : 'Choose people')}</span>` : ''}
+      ${groupLike ? `<span class="form-label">${t("Choose people")}</span>` : ''}
       <div class="member-picker">
         ${users
           .map(
@@ -2506,7 +2494,7 @@ function renderNewConversationDialog() {
           .join('')}
       </div>
       ${groupLike ? `<div class="dialog-actions">
-        <button class="primary-button" type="submit" ${draft.type !== 'channel' && !draft.memberIds.size ? 'disabled' : ''}>${t(draft.type === 'channel' ? 'Create channel' : 'Create group')}</button>
+        <button class="primary-button" type="submit" ${draft.memberIds.size ? '' : 'disabled'}>${t("Create group")}</button>
       </div>` : ''}
     </form>`);
 }
@@ -2524,7 +2512,7 @@ async function createConversationFromDialog() {
   const id = await createConversation({ type: draft.type, title: draft.title.trim(), description: draft.description.trim(), memberIds: [...draft.memberIds] });
   if (!id) return;
   if (at === whereIAm()) await selectConversation(id);
-  showToast(draft.type === 'channel' ? 'Channel created' : 'Group created');
+  showToast('Group created');
 }
 
 function onContactsPage() {
@@ -3116,7 +3104,7 @@ function wentOut(id, message) {
   element('new-line')?.remove();
   renderComposerBanner();
   const conversation = conversationById(id);
-  if (!app.data.settings.demoReplies || conversation.openAgents?.length || conversation.type === 'channel' || message.mentions.length ||
+  if (!app.data.settings.demoReplies || conversation.openAgents?.length || message.mentions.length ||
       !conversation.memberIds.some((uid) => userById(uid)?.simulated)) return;
   elements.typingName.textContent = t('{name} is typing', { name: conversationView(conversation).user?.name || t('Someone') });
   elements.typing.hidden = false;
@@ -3232,7 +3220,7 @@ function resizeComposer() {
 
 function renderAgentStrip(c) {
   const strip = element('agent-strip');
-  strip.hidden = !c || c.type === 'channel';
+  strip.hidden = !c;
   element('mention-button').hidden = strip.hidden;
   if (strip.hidden) return;
   const ids = c.openAgents || [];
@@ -3301,7 +3289,7 @@ function renderMentionPicker() {
   const c = activeConversation();
   const input = elements.messageInput;
   const token = mentionAt(input.value, input.selectionStart);
-  if (app.editingMessageId || !c || c.type === 'channel' || !token || input.selectionStart !== input.selectionEnd) return hideMentionPicker();
+  if (app.editingMessageId || !c || !token || input.selectionStart !== input.selectionEnd) return hideMentionPicker();
   const picker = element('mention-picker');
   const { rows, total } = mentionChoices(c, app.data.users, app.data.currentUserId, token.query, ownedAgents().filter((a) => !reachable(a)).map((a) => a.uid));
   const list = element('mention-list');
@@ -3845,10 +3833,7 @@ const isHere = (call) => ['ringing', 'active'].includes(call?.status) && call.jo
 const serverNow = () => Date.now() + (app.clockSkew || 0);
 
 async function startCall(type, conversation = activeConversation()) {
-  if (!conversation || conversation.type === 'channel') {
-    showToast('Calls are available in direct messages and groups', 'error');
-    return;
-  }
+  if (!conversation) return;
   if (app.call) return void toggleCallScreen(true);
   closeDialog();
   // A call already going on here is joined as it is: voice or video.
@@ -4094,7 +4079,7 @@ function bindStaticEvents() {
   elements.messageInput.addEventListener('input', () => {
     renderMentionPicker();
     const c = activeConversation();
-    if (c && c.type !== 'channel' && elements.messageInput.value.trim() && Date.now() - (app.typingSentAt || 0) > 3000) {
+    if (c && elements.messageInput.value.trim() && Date.now() - (app.typingSentAt || 0) > 3000) {
       app.typingSentAt = Date.now();
       api(`/api/conversations/${encodeURIComponent(c.id)}/typing`, { method: 'POST' }).catch(() => {});
     }

@@ -2042,7 +2042,7 @@ a.secondary-button { color:var(--text); }
 .message-tools { border-radius:12px; background:var(--surface-raised); box-shadow:var(--shadow-md); }
 .setting-row > strong.setting-copy { font-size: 14.5px; font-weight: 600; }
 .details-pane { background: var(--surface-raised); }
-/* People are round, groups and channels are rounded squares, agents are small squares. */
+/* People are round, groups are rounded squares, agents are small squares. */
 .avatar.round, :is(.chat-identity, .contact-card, .member-row, .member-option, .call-log-row, .settings-profile-card, .details-hero, .contact-profile) .avatar.round { border-radius: 50%; }
 
 /* Voice mode: talking to my own agent. The orb follows my voice while listening, breathes while thinking, pulses while speaking. */

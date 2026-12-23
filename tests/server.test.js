@@ -58,7 +58,7 @@ test('serves the app shell and complete demo bootstrap data', async () => {
   const state = await response.json();
   assert.equal(state.currentUserId, 'ava');
   assert.ok(state.users.length >= 5);
-  assert.ok(state.conversations.some((conversation) => conversation.type === 'channel'));
+  assert.deepEqual([...new Set(state.conversations.map((conversation) => conversation.type))].sort(), ['direct', 'group']);
   assert.ok(state.messages.length >= 15);
 });
 
@@ -236,7 +236,7 @@ test('forwards live messages while rejecting deleted sources', async () => {
   assert.equal(rejected.status, 409);
 });
 
-test('creates group and channel conversations and supports global search', async () => {
+test('creates a group and supports global search', async () => {
   const groupResponse = await request('/api/conversations', {
     method: 'POST',
     body: {
@@ -250,16 +250,10 @@ test('creates group and channel conversations and supports global search', async
   const group = (await groupResponse.json()).conversation;
   assert.deepEqual(group.memberIds, ['ava', 'mia', 'noah']);
 
-  const channelResponse = await request('/api/conversations', {
-    method: 'POST',
-    body: { type: 'channel', title: 'API Test Channel', memberIds: [] },
-  });
-  assert.equal(channelResponse.status, 201);
-
   const searchResponse = await request('/api/search?q=API%20Test');
   assert.equal(searchResponse.status, 200);
   const results = await searchResponse.json();
-  assert.equal(results.conversations.length, 2);
+  assert.equal(results.conversations.length, 1);
 });
 
 test('updates profile, settings, and conversation state', async () => {
@@ -287,7 +281,7 @@ test('updates profile, settings, and conversation state', async () => {
   assert.equal(conversation.muted, true);
 });
 
-test('rejects invalid usernames, JSON, and channel calls', async () => {
+test('rejects invalid usernames and JSON', async () => {
   const duplicate = await request('/api/profile', {
     method: 'PATCH',
     body: { username: 'mialaurent' },
@@ -300,12 +294,6 @@ test('rejects invalid usernames, JSON, and channel calls', async () => {
     body: '{"name":',
   });
   assert.equal(invalidJson.status, 400);
-
-  const call = await request('/api/calls', {
-    method: 'POST',
-    body: { conversationId: 'channel-design', type: 'voice' },
-  });
-  assert.equal(call.status, 409);
 });
 
 test('a call nobody answers ends as missed', async () => {

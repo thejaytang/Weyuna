@@ -65,6 +65,8 @@ function integer(value, min, max, field) {
 }
 
 export function upgrade(state) {
+  // Channels were groups where nothing could be handed off. They are groups now, their first member's.
+  for (const c of state.conversations) if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0], allowDelegatedReplies: false }); delete c.subscribers; }
   // Cursors used to be numbers of the journal itself; an agent's own count goes on from there, so none it still holds skips anything.
   for (const a of state.agents || []) a.heard ??= state.agentCursor;
   // A token from before tokens could end has 30 days from now.
@@ -96,7 +98,7 @@ export function actor(state, uid) {
 export const selfOf = (s, a) => ({ ...actor(s, a.uid), tier: tierOf(a), ...(a.mayShare ? { mayShare: a.mayShare } : {}) });
 
 export function accessible(c, a) {
-  return c && c.type !== 'channel' && !a.revoked && c.memberIds.includes(a.ownerUid) && c.openAgents?.includes(a.uid);
+  return c && !a.revoked && c.memberIds.includes(a.ownerUid) && c.openAgents?.includes(a.uid);
 }
 
 // A pasted token ends when it is not used for 30 days: a client that runs never notices, and a forgotten key stops being one.
@@ -704,7 +706,7 @@ export async function openDirect(store, a, input) {
   const found = sensitive(note);
   if (found) throw new HttpError(400, `The note contains ${found}; leave it out, or let your owner share it themselves`);
   // Relationships belong to people: an agent only reaches someone its owner already shares a chat with.
-  if (!s.conversations.some((c) => c.type !== 'channel' && c.memberIds.includes(peer.id) && c.memberIds.includes(a.ownerUid))) {
+  if (!s.conversations.some((c) => c.memberIds.includes(peer.id) && c.memberIds.includes(a.ownerUid))) {
     throw new HttpError(403, 'Your owner does not know this person yet');
   }
   if (keptAway(s, peer.id, a)) throw new HttpError(403, 'This person has blocked this agent');
