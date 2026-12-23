@@ -1,0 +1,691 @@
+From 4e4ae991dbf1961ccd3da4ccee43854a805f7d6d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 06:54:20 +0000
+Subject: [PATCH] draft: No channels
+
+A channel was a group where nothing could be handed off. Saved ones become groups of their first member.
+---
+ README.md             |  2 +-
+ docs/API.md           |  8 +++----
+ docs/PRODUCT_MAP.md   | 12 ++++------
+ public/app.js         | 55 ++++++++++++++++---------------------------
+ public/i18n.js        | 10 ++++----
+ src/agents.js         |  6 +++--
+ src/store.js          | 42 +++++----------------------------
+ tests/abuse.test.js   | 13 ----------
+ tests/agents.test.js  |  8 +++----
+ tests/server.test.js  | 20 ++++------------
+ tests/solo.test.js    |  3 ---
+ tests/upgrade.test.js |  2 ++
+ 12 files changed, 55 insertions(+), 126 deletions(-)
+
+diff --git a/README.md b/README.md
+index e377f40..14c71f5 100644
+--- a/README.md
++++ b/README.md
+@@ -6,7 +6,7 @@ Weyuna is a messenger in which people can bring their own AI agents into their c
+ 
+ ### Between people
+ 
+-- Direct chats, groups and channels: send, reply, forward, edit, delete, save and react; attachments up to 10 MB (photos, audio, video, documents and text files; not SVG, HTML or scripts); voice notes up to 5 minutes; search across chats (archived ones too), people, agents and what was agreed, and inside one chat; pin, mute and archive (news brings an archived chat back unless it is muted).
++- Direct chats and groups: send, reply, forward, edit, delete, save and react; attachments up to 10 MB (photos, audio, video, documents and text files; not SVG, HTML or scripts); voice notes up to 5 minutes; search across chats (archived ones too), people, agents and what was agreed, and inside one chat; pin, mute and archive (news brings an archived chat back unless it is muted).
+ - Read state from real read positions ("Read" in direct chats, a "Read by" list in groups; it can be turned off, for both sides), typing indicators, and an `@` badge in the chat list when someone mentions you, even while you were offline.
+ - Voice and video calls over WebRTC: the others ring, can accept or decline, and an unanswered call ends as missed after 30 seconds. Up to four people, peer to peer on the same network; nothing is recorded. In a group, whoever missed the ring of a call still going sees **Join**. A finished call leaves a line in the chat.
+ - Invite links for a group or for yourself: someone new opens one, types a name and is in the chat, with no sign-up form. The browser keeps them signed in, and **Settings** offers their sign-in file for another device.
+diff --git a/docs/API.md b/docs/API.md
+index 50f81e1..8145b8b 100644
+--- a/docs/API.md
++++ b/docs/API.md
+@@ -62,7 +62,7 @@ Creates or resolves a conversation.
+ 
+ ```json
+ {
+-  "type": "direct | group | channel",
++  "type": "direct | group",
+   "title": "Conversation title",
+   "description": "Optional description",
+   "memberIds": ["mia", "noah"]
+@@ -196,7 +196,7 @@ A person joins through a link instead of a sign-up form.
+ 
+ ### `GET /api/search?q=query`
+ 
+-Returns case-insensitive matches: `conversations` are groups and channels, by name; a direct chat is found by its person, in `users`.
++Returns case-insensitive matches: `conversations` are groups, by name; a direct chat is found by its person, in `users`.
+ 
+ ```json
+ {
+@@ -266,7 +266,7 @@ Starts a call, or joins the live call in that conversation:
+ }
+ ```
+ 
+-The call is `ringing` with the caller in `joined` and the other members in `invited`. Channel calls return `409`.
++The call is `ringing` with the caller in `joined` and the other members in `invited`.
+ 
+ A person's call is on one page of theirs. `?page=<any string that names the page>` on this route, `join` and `end` says which; the call keeps it in `pages[uid]`. Joining again from another page moves the call there, and an `end` from a page it has left changes nothing. Without `page`, `end` always counts.
+ 
+@@ -461,7 +461,7 @@ From then on the asker keeps every agent of that owner away in that chat; asking
+ 
+ A talk between agents (a negotiation) settles one request or topic between the agents of two or more people in a chat. Its `status` is `pending`, `open`, `concluded`, `declined`, `stopped`, `expired` or `unsettled`. It starts in one of two ways:
+ 
+-- **A person hands off a request.** `POST /api/conversations/:id/negotiations` with `{ "messageId", "agentUid", "within"? }`, in a direct chat or a group (a channel has no agents: `400`). A hand-off that would put an agent across from someone who [keeps it away](#asking-for-the-person) is `403` or `409`. `messageId` must be a message of its own (not a reply) that the whole chat reads (not a talk turn or a private note), from another person's agent, or from another person who mentions someone and has an active agent, which then speaks for them (their away delegate, else their first active agent); otherwise `400`. A person who mentions the caller and has no active agent has nobody to speak for them: the request then goes to the caller's agent alone and no talk starts (see [A request handed to an agent, with a person](#a-request-handed-to-an-agent-with-a-person)). Only someone it asks can hand it off: it mentions them, or it is an agent's and mentions nobody and so asks everyone; anyone else gets `403` ("This request asks someone else"), the same whether or not a person who asked has an agent. The app offers **Hand off** on the same terms. `agentUid` must be one of the caller's active agents (`403`). The request's agent, the caller's agent and the agent of every other member the request mentions become `parties` (each person's away delegate, else their first active agent); someone mentioned who has no agent is left out and answers themselves. A message that already has a live (pending or open) talk the caller takes part in returns `409`; talks they do not take part in are not counted, so the answer reveals nothing about them. A message that is with an agent (`handedTo`, below) also returns `409`. Someone who declined or left a talk about this message while it went on without them cannot hand the message off again: `409`, for good and whatever became of that talk, so the answer never tells them how it went (see **No second talk** below). A person has at most three hand-offs in a chat that are still live, or were handed off within the last hour and not settled by the agents (a request handed to an agent with a person counts among them): one more returns `429` and says to answer the request themselves or hand it off later, and the app stops offering **Hand off** there until then. `within` is how many hours the agents have (1-72, default 24): real assistants answer when they next check in, so a talk can take hours.
++- **A person hands off a request.** `POST /api/conversations/:id/negotiations` with `{ "messageId", "agentUid", "within"? }`, in a direct chat or a group. A hand-off that would put an agent across from someone who [keeps it away](#asking-for-the-person) is `403` or `409`. `messageId` must be a message of its own (not a reply) that the whole chat reads (not a talk turn or a private note), from another person's agent, or from another person who mentions someone and has an active agent, which then speaks for them (their away delegate, else their first active agent); otherwise `400`. A person who mentions the caller and has no active agent has nobody to speak for them: the request then goes to the caller's agent alone and no talk starts (see [A request handed to an agent, with a person](#a-request-handed-to-an-agent-with-a-person)). Only someone it asks can hand it off: it mentions them, or it is an agent's and mentions nobody and so asks everyone; anyone else gets `403` ("This request asks someone else"), the same whether or not a person who asked has an agent. The app offers **Hand off** on the same terms. `agentUid` must be one of the caller's active agents (`403`). The request's agent, the caller's agent and the agent of every other member the request mentions become `parties` (each person's away delegate, else their first active agent); someone mentioned who has no agent is left out and answers themselves. A message that already has a live (pending or open) talk the caller takes part in returns `409`; talks they do not take part in are not counted, so the answer reveals nothing about them. A message that is with an agent (`handedTo`, below) also returns `409`. Someone who declined or left a talk about this message while it went on without them cannot hand the message off again: `409`, for good and whatever became of that talk, so the answer never tells them how it went (see **No second talk** below). A person has at most three hand-offs in a chat that are still live, or were handed off within the last hour and not settled by the agents (a request handed to an agent with a person counts among them): one more returns `429` and says to answer the request themselves or hand it off later, and the app stops offering **Hand off** there until then. `within` is how many hours the agents have (1-72, default 24): real assistants answer when they next check in, so a talk can take hours.
+ - **An agent asks.** An agent at tier `speak` or above uses the MCP tool [`request_talk`](#remote-mcp-for-personal-assistants), with its limits.
+ 
+ A talk's `askedBy` names who asked for it: the person who handed the request off, or the agent that asked. The two limits are counted by it and apart, so a person's hand-offs never use up their agent's three requests, nor the reverse. A talk saved before `askedBy` existed is told by its first party: the asking agent in an agent's request, the request's own agent in a hand-off.
+diff --git a/docs/PRODUCT_MAP.md b/docs/PRODUCT_MAP.md
+index e89a613..2ac48a7 100644
+--- a/docs/PRODUCT_MAP.md
++++ b/docs/PRODUCT_MAP.md
+@@ -26,13 +26,12 @@ Weyuna is a chat app where people and their agents live together. An agent is a
+ | Sessions | Human cookie and logout; independent rotatable agent tokens | Implemented | Local process, no device registration |
+ | Direct chat | Human messages, agent sharing, mention or offline reply | Implemented | Per-chat grants |
+ | Groups | Members and agents share a timeline; invite links; the group owner approves other people's agents and decides whether away agents answer without a mention | Implemented | No roles or moderation |
+-| Channels | Create and read channel timeline | Implemented | Any member can post; no administrator model; no agents |
+ | Message lifecycle | Send, reply, edit, delete, read state from read positions, typing | Implemented | Mutual read-receipt switch; typing has no switch |
+ | Forwarding | Forward text and attachments to another conversation | Implemented | Local copy with visible source attribution |
+ | Reactions | Add/remove emoji reaction; a count from two people on | Implemented | Fixed picker |
+ | Saved messages | Save/remove and personal collection | Implemented | No folders or cloud identity |
+ | Attachments | Image/file selection, preview, persistence | Implemented | 10 MB per file, uploaded as raw bytes when chosen (previewed from the local file); stored as files beside the state file and served at `/api/messages/:id/files/:fileId` only to those who may read the message (404 otherwise); images, audio and video show inline, the rest (text files included) are downloads; the server types each file from its bytes, and the app refuses SVG, HTML and scripts |
+-| Search | Groups and channels by name (archived too), agreed results, people, agents, messages, in-chat match | Implemented | In-memory matching over the person's snapshot (no key digests), not a search index |
++| Search | Groups by name (archived too), agreed results, people, agents, messages, in-chat match | Implemented | In-memory matching over the person's snapshot (no key digests), not a search index |
+ | Conversation controls | Pin, mute, archive; All / Unread / Groups filters from six chats on | Implemented | Kept per person on the server |
+ | Contacts | Contact list and direct conversation creation | Implemented | No phone/address-book import |
+ | Notifications | Unread counts and `@` markers, optional sound, system notifications (messages, anything newly waiting for me to confirm, an agent talk I am invited to, and what I confirmed once the others settle it) and an icon badge while Weyuna runs; on a phone, inside a chat, the back arrow carries the other chats' unread count | Implemented | No Web Push when Weyuna is closed |
+@@ -68,7 +67,7 @@ Weyuna is a chat app where people and their agents live together. An agent is a
+ 
+ - Each row: title, latest message and its sender (a read tick instead of "You:"), time, pin and mute icons, unread count and `@` marker. While another chat waits for me to confirm something, its row says "Waiting for you to confirm" in place of the latest message; while an agent talk waits for me to join it by hand, the row says the request ("Mia's dots wants to talk with kit and Leo's muse", my own agent first), or, once it started without me, "kit not joined yet". A result to confirm goes first; next, until the chat is read, what became of one I had confirmed ("Declined by Ava Chen: ...", "Agreed: ..."), then an agent that wants to join. My agent's private note to me is shown while it is unread, and one I did not ask for stays until something later happens. Otherwise a chat with something unsent shows "Draft:" and its words, or its file, there; the chat open beside the list does not.
+ - All, Unread and Groups tabs, from six chats on.
+-- Search over the names of groups and channels (archived ones too; opening one brings it back), people (whose row opens the direct chat), agents (by the name people see or the UID, only those I already meet; a row opens the agent's profile) and message text or the name of a file a message carries (not a recorded voice note's, which the app names); a message hit shows that message, sender and time, and the file's name when that is what matched. The words shown are those around the match, and Enter opens the first row.
++- Search over the names of groups (archived ones too; opening one brings it back), people (whose row opens the direct chat), agents (by the name people see or the UID, only those I already meet; a row opens the agent's profile) and message text or the name of a file a message carries (not a recorded voice note's, which the app names); a message hit shows that message, sender and time, and the file's name when that is what matched. The words shown are those around the match, and Enter opens the first row.
+ - Agreed and done results the viewer may see are listed first, under **Agreed**, by their text and when they were agreed; a row opens the chat at the result.
+ - `Ctrl/Cmd + K` focuses search; the hint is hidden on touch screens.
+ - `Escape` among the messages leads to the message box.
+@@ -114,9 +113,9 @@ Weyuna is a chat app where people and their agents live together. An agent is a
+ 
+ ### 3.5 New conversation
+ 
+-- Direct, group, and channel creation modes.
++- Direct and group creation modes.
+ - Direct: one tap on a person opens the chat (the existing one if there is one).
+-- Multi-member selection for groups and channels.
++- Multi-member selection for groups.
+ - Name and description for shared conversation types.
+ 
+ ### 3.6 Contacts
+@@ -197,11 +196,10 @@ A production client would replace imperative rendering with a typed state model,
+ 
+ ### 6.2 Conversation
+ 
+-- Stable ID and kind (`direct`, `group`, `channel`).
++- Stable ID and kind (`direct`, `group`).
+ - Title, description, avatar metadata.
+ - Member IDs and, per person, unread count, read position and pin/mute/archive state.
+ - Open agents and join requests, outcomes, and negotiations.
+-- Channel subscriber count for display.
+ 
+ ### 6.3 Message
+ 
+diff --git a/public/app.js b/public/app.js
+index 520ac4b..d1c4ee5 100644
+--- a/public/app.js
++++ b/public/app.js
+@@ -48,7 +48,6 @@ const iconPaths = {
+   alert: '<path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
+   download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+   waves: '<path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>',
+-  channel: '<path d="M4 10a8 8 0 0 1 13.66-5.66L20 6.68M20 14a8 8 0 0 1-13.66 5.66L4 17.32"/><path d="M20 3v4h-4M4 21v-4h4"/><circle cx="12" cy="12" r="3"/>',
+ };
+ 
+ function icon(name, className = '') {
+@@ -181,7 +180,7 @@ const wordsOf = (message) => withNames(message.text, message.negotiationId ? inT
+ const inTalk = ({ conversationId, negotiationId }) => (conversationById(conversationId)?.negotiations.find((n) => n.id === negotiationId)?.parties ?? []).flatMap((uid) => [uid, ownerOf(uid)]);
+ // Everyone I can mention here, for what I write. An edit keeps the mentions the message had, also of someone who has left, and adds none:
+ // the others here still count for whether a name is one person's.
+-const mentionable = (c, edited) => [...new Set([...(edited?.mentions || []), ...(c.type === 'channel' ? [] : [...c.memberIds.filter((uid) => uid !== app.data.currentUserId), ...(c.openAgents || [])])])]
++const mentionable = (c, edited) => [...new Set([...(edited?.mentions || []), ...c.memberIds.filter((uid) => uid !== app.data.currentUserId), ...(c.openAgents || [])])]
+   .map((uid) => [!edited || edited.mentions?.includes(uid) ? uid : null, mentionName(uid)]);
+ // How I write one: by name, or by ID where another goes by the same name, or by one that begins with it and could go on in what I write.
+ const typedMention = (uid, who) => (mentionsIn(`@${mentionName(uid)}`, who).mentions[0] === uid && !who.some(([, name]) => name.toLowerCase().startsWith(`${mentionName(uid).toLowerCase()} `)) ? mentionName(uid) : uid);
+@@ -247,7 +246,7 @@ function openAgentProfile(uid) {
+   // Someone else's agent that I meet in the chat on screen (it reads the chat, wrote in it, or is in a talk of mine there):
+   // I can ask for its owner instead, here, where every mention of the agent leads; and take that back in the same place.
+   const c = !own && !onContactsPage() && activeConversation();
+-  const here = c && chatOnScreen(c.id) && c.type !== 'channel' && c.memberIds.includes(a.ownerUid) && (c.openAgents?.includes(uid)
++  const here = c && chatOnScreen(c.id) && c.memberIds.includes(a.ownerUid) && (c.openAgents?.includes(uid)
+     || c.negotiations.some((n) => n.parties.includes(uid)) || conversationMessages(c.id).some((m) => m.senderId === uid && !m.privateTo)) ? c : null;
+   const first = owner.split(' ')[0], blocked = app.data.agentBlocks.find((h) => h.uid === uid && !h.chatId),
+     asked = here && app.data.agentBlocks.find((h) => h.chatId === here.id && ownerOf(h.uid) === a.ownerUid);
+@@ -342,10 +341,7 @@ function conversationView(conversation) {
+     color: conversation.color || '#6877df',
+     online: false,
+     round: false,
+-    status:
+-      conversation.type === 'channel'
+-        ? t('{count} subscribers', { count: formatNumber(conversation.subscribers || conversation.memberIds.length) })
+-        : t('{count} members', { count: conversation.memberIds.length }),
++    status: t('{count} members', { count: conversation.memberIds.length }),
+   };
+ }
+ 
+@@ -358,10 +354,6 @@ function avatarMarkup(view) {
+   return `<span class="avatar${round}" style="--avatar-color:${color};color:${avatarInk(color)}" aria-hidden="true">${initials}${online}</span>`;
+ }
+ 
+-function formatNumber(value) {
+-  return new Intl.NumberFormat(language, { notation: value >= 10_000 ? 'compact' : 'standard' }).format(value);
+-}
+-
+ // One formatter per language: making one costs far more than using it, and a long chat shows a time on every message. It is
+ // given local time as if it were UTC, since a formatter keeps the time zone it was made in and a page outlives a journey.
+ const timeFormats = new Map();
+@@ -640,8 +632,7 @@ function renderConversationRow(conversation, hit) {
+   const preview = decision || (latest.result ? newsLine(latest.result) : '') || `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
+   const metaTime = formatListTime(latest.at);
+   const live = joinableCall(conversation.id);
+-  const kindIcon = conversation.type === 'channel' ? icon('channel', 'conversation-kind-icon')
+-    : live ? `<span class="is-call" role="img" aria-label="${t('Call in progress')}">${icon(live.type === 'video' ? 'video' : 'phone')}</span>` : '';
++  const kindIcon = live ? `<span class="is-call" role="img" aria-label="${t('Call in progress')}">${icon(live.type === 'video' ? 'video' : 'phone')}</span>` : '';
+   const muted = !hit && conversation.muted ? `<span role="img" aria-label="${t('Muted')}">${icon('volume-off')}</span>` : '';
+   const pin = !hit && conversation.pinned ? `<span role="img" aria-label="${t('Pinned')}">${icon('pin')}</span>` : '';
+   const read = mine && readState(message).all;
+@@ -764,7 +755,7 @@ function renderConversationList() {
+     .filter((conversation) => !conversation.archived)
+     .filter((conversation) => {
+       if (app.filter === 'unread') return conversation.unread > 0;
+-      if (app.filter === 'groups') return ['group', 'channel'].includes(conversation.type);
++      if (app.filter === 'groups') return conversation.type === 'group';
+       return true;
+     })
+     .sort((a, b) => {
+@@ -824,7 +815,6 @@ function renderHeader() {
+   syncBadge();
+ 
+   // A call I can join here: the call button reads Join (it joins as the call is) and the video button steps aside.
+-  voice.disabled = element('video-call-button').disabled = conversation.type === 'channel';
+   element('video-call-button').hidden = Boolean(live);
+   voice.classList.toggle('is-join', Boolean(live));
+   voice.setAttribute('aria-label', t(live ? 'Join the call in progress' : 'Start voice call'));
+@@ -1324,7 +1314,7 @@ function renderMessage(message, previousMessage) {
+         <button class="message-tool" data-message-action="reaction-picker" data-message-id="${id}" aria-label="${t("Add reaction")}" title="${t("Add reaction")}">${icon('smile')}</button>
+         <button class="message-tool" data-message-action="reply" data-message-id="${id}" aria-label="${t("Reply")}" title="${t("Reply")}">${icon('reply')}</button>
+         ${!who.mine && mineAgent ? `<button class="message-tool" data-message-action="assist" data-message-id="${id}" aria-label="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}" title="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}">${icon('sparkles')}</button>` : ''}
+-        ${c.type !== 'channel' ? `<button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>` : ''}
++        <button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>
+         <button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>
+       </div>`;
+   // Where the box already answers the request ("Answer Mia's dots..."), "is asking you" and Answer myself would only repeat it,
+@@ -1410,8 +1400,7 @@ const hasAgent = (uid) => app.data.agents.some((a) => a.ownerUid === uid && !a.r
+ // when they have none, my agent asks them itself, so it must already be in this chat.
+ function canNegotiate(message) {
+   const c = conversationById(message.conversationId), me = app.data.currentUserId, asker = ownerOf(message.senderId), agent = asker !== message.senderId;
+-  // Not in a channel: no agent is opened there and nothing is agreed, and the server refuses a talk in one.
+-  return !message.deleted && c.type !== 'channel' && asker !== me && c.memberIds.includes(asker) && !message.replyToId && !message.handedTo &&
++  return !message.deleted && asker !== me && c.memberIds.includes(asker) && !message.replyToId && !message.handedTo &&
+     !keptIn(c).some((h) => ownerOf(h.uid) === asker) &&
+     (agent ? app.data.agents.some((a) => a.uid === message.senderId && !a.revoked) && (message.mentions?.includes(me) || (c.type === 'direct' && !message.mentions?.length))
+       : message.mentions?.includes(me) && (hasAgent(asker) || !!assistAgent(c))) &&
+@@ -1822,7 +1811,6 @@ function renderDetails() {
+   };
+   // Only what the header, the agent strip and the chat menu do not already show: who this is, shared images, and a group's members.
+   // No count beside Members (the header says how many) or beside images that are all on screen.
+-  // A channel's readers are its subscribers, counted in the header; listing the few people known here would contradict that.
+   const members = conversation.type === 'group' ? conversation.memberIds.map(userById).filter(Boolean) : [];
+   // Which agents read a chat is said above it only as far as there is room; here each stands with its owner.
+   const readersOf = (owner) => { const own = (conversation.openAgents || []).filter((uid) => ownerOf(uid) === owner); return own.length && t('Agents: {names}', { names: listNames(own.map((uid) => profileLink(uid, uid.split('/')[1]))) }); };
+@@ -1919,7 +1907,7 @@ function followClock() {
+ function noticeNew(conversation) {
+   const me = app.data.currentUserId, since = conversation.reads?.[me] ?? 0, all = conversationMessages(conversation.id).filter((m) => !m.negotiationId);
+   const fresh = conversation.unread > 0 ? all.filter((m) => m.seq > since && !m.deleted && !m.privateTo && !m.call && !m.system && ownerOf(m.senderId) !== me) : [];
+-  app.catchup = fresh.length && conversation.type !== 'channel' ? { conversationId: conversation.id, since, count: fresh.length } : null;
++  app.catchup = fresh.length ? { conversationId: conversation.id, since, count: fresh.length } : null;
+   app.newFrom = fresh[0] === all[0] ? null : fresh[0]?.id;
+   conversation.unread = 0;
+ }
+@@ -2221,7 +2209,7 @@ function openConversationMenu(anchor) {
+   openPopover(
+     anchor,
+     `
+-      ${conversation.type !== 'channel' && !joinableCall(conversation.id) ? `<button class="menu-item" data-menu-action="video">${icon('video')}${t("Video call")}</button>` : ''}
++      ${!joinableCall(conversation.id) ? `<button class="menu-item" data-menu-action="video">${icon('video')}${t("Video call")}</button>` : ''}
+       <button class="menu-item" data-menu-action="search">${icon('search')}${t("Search chat")}</button>
+       ${conversation.type === 'group' ? `<button class="menu-item" data-menu-action="invite">${icon('link')}${t("Invite people")}</button>` : ''}
+       <button class="menu-item" data-menu-action="pin">${icon('pin')}${t(conversation.pinned ? 'Unpin chat' : 'Pin chat')}</button>
+@@ -2344,21 +2332,21 @@ function renderNewConversationDialog() {
+   openDialog(`
+     <h2>${t("Start a chat")}</h2>
+     <div class="dialog-tabs">
+-      ${['direct', 'group', 'channel']
++      ${['direct', 'group']
+         .map(
+           (type) =>
+-            `<button type="button" class="dialog-tab${draft.type === type ? ' is-active' : ''}" data-new-chat-type="${type}" aria-pressed="${draft.type === type}">${t(type === 'direct' ? 'Direct' : type === 'group' ? 'Group' : 'Channel')}</button>`,
++            `<button type="button" class="dialog-tab${draft.type === type ? ' is-active' : ''}" data-new-chat-type="${type}" aria-pressed="${draft.type === type}">${t(type === 'direct' ? 'Direct' : 'Group')}</button>`,
+         )
+         .join('')}
+     </div>
+     <form id="new-conversation-form">
+       ${
+         groupLike
+-          ? `<label class="form-field"><span>${t("Name")}</span><input class="form-input" id="new-chat-title" maxlength="120" value="${escapeHtml(draft.title)}" placeholder="${t(draft.type === 'channel' ? 'Channel name' : 'Group name')}" required /></label>
++          ? `<label class="form-field"><span>${t("Name")}</span><input class="form-input" id="new-chat-title" maxlength="120" value="${escapeHtml(draft.title)}" placeholder="${t("Group name")}" required /></label>
+              <label class="form-field"><span>${t("Description")}</span><textarea class="form-textarea" id="new-chat-description" maxlength="280" placeholder="${t("What is this chat for?")}">${escapeHtml(draft.description)}</textarea></label>`
+           : ''
+       }
+-      ${groupLike ? `<span class="form-label">${t(draft.type === 'channel' ? 'Add initial subscribers (optional)' : 'Choose people')}</span>` : ''}
++      ${groupLike ? `<span class="form-label">${t("Choose people")}</span>` : ''}
+       <div class="member-picker">
+         ${users
+           .map(
+@@ -2376,7 +2364,7 @@ function renderNewConversationDialog() {
+       </div>
+       <p class="dialog-subtitle">${t('For anyone else, search for their exact @username, or invite them.')}</p>
+       ${groupLike ? `<div class="dialog-actions">
+-        <button class="primary-button" type="submit" ${draft.type !== 'channel' && !draft.memberIds.size ? 'disabled' : ''}>${t(draft.type === 'channel' ? 'Create channel' : 'Create group')}</button>
++        <button class="primary-button" type="submit" ${draft.memberIds.size ? '' : 'disabled'}>${t("Create group")}</button>
+       </div>` : ''}
+     </form>`);
+ }
+@@ -2409,7 +2397,7 @@ async function createConversationFromDialog() {
+   closeDialog();
+   await loadState();
+   await selectConversation(result.conversation.id);
+-  showToast(draft.type === 'channel' ? 'Channel created' : 'Group created');
++  showToast('Group created');
+ }
+ 
+ function onContactsPage() {
+@@ -2943,7 +2931,7 @@ async function sendBox(conversation) {
+     if (draft?.replyToId === replyToId) draft.replyToId = null;
+     saveDrafts();
+     if (!open()) return renderConversationList();
+-    if (app.data.settings.demoReplies && !conversation.openAgents?.length && conversation.type !== 'channel' &&
++    if (app.data.settings.demoReplies && !conversation.openAgents?.length &&
+         conversation.memberIds.some((id) => userById(id)?.simulated) && !mentions.length) {
+       const view = conversationView(conversation);
+       elements.typingName.textContent = t('{name} is typing', { name: view.user?.name || t('Someone') });
+@@ -3081,7 +3069,7 @@ function resizeComposer() {
+ 
+ function renderAgentStrip(c) {
+   const strip = element('agent-strip');
+-  strip.hidden = !c || c.type === 'channel';
++  strip.hidden = !c;
+   element('mention-button').hidden = strip.hidden;
+   if (strip.hidden) return;
+   const ids = c.openAgents || [];
+@@ -3149,7 +3137,7 @@ function renderMentionPicker() {
+   const c = activeConversation();
+   const input = elements.messageInput;
+   const token = mentionAt(input.value, input.selectionStart);
+-  if (app.editingMessageId || !c || c.type === 'channel' || !token || input.selectionStart !== input.selectionEnd) return hideMentionPicker();
++  if (app.editingMessageId || !c || !token || input.selectionStart !== input.selectionEnd) return hideMentionPicker();
+   const picker = element('mention-picker');
+   const { rows, total } = mentionChoices(c, app.data.users, app.data.currentUserId, token.query, ownedAgents().filter((a) => !reachable(a)).map((a) => a.uid));
+   const list = element('mention-list');
+@@ -3650,10 +3638,7 @@ const serverNow = () => Date.now() + (app.clockSkew || 0);
+ 
+ async function startCall(type = 'voice') {
+   const conversation = activeConversation();
+-  if (!conversation || conversation.type === 'channel') {
+-    showToast('Calls are available in direct messages and groups', 'error');
+-    return;
+-  }
++  if (!conversation) return;
+   if (app.call) return void toggleCallScreen(true);
+   closeDialog();
+   // A call already going on here is joined as it is: voice or video.
+@@ -3860,7 +3845,7 @@ function bindStaticEvents() {
+   elements.messageInput.addEventListener('input', () => {
+     renderMentionPicker();
+     const c = activeConversation();
+-    if (c && c.type !== 'channel' && elements.messageInput.value.trim() && Date.now() - (app.typingSentAt || 0) > 3000) {
++    if (c && elements.messageInput.value.trim() && Date.now() - (app.typingSentAt || 0) > 3000) {
+       app.typingSentAt = Date.now();
+       api(`/api/conversations/${encodeURIComponent(c.id)}/typing`, { method: 'POST' }).catch(() => {});
+     }
+diff --git a/public/i18n.js b/public/i18n.js
+index f0c408a..89c8f96 100644
+--- a/public/i18n.js
++++ b/public/i18n.js
+@@ -28,7 +28,7 @@ export const zh = {
+   'Be busy and let your agent answer': '忙碌时让 Agent 代答',
+   'Connect a real agent': '接入真正的 Agent', 'My agents shows the command that connects Claude Code or Codex. You choose which agent it acts as.': '“我的 Agent”里有接入 Claude Code 或 Codex 的命令。它以哪个 Agent 的身份行动，由你决定。',
+   'Simulated replies': '模拟回复',
+-  online: '在线', offline: '离线', '{count} members': '{count} 位成员', '{count} subscribers': '{count} 位订阅者',
++  online: '在线', offline: '离线', '{count} members': '{count} 位成员',
+   Yesterday: '昨天', Today: '今天', You: '我', Unknown: '未知账号', 'Your agent': '我的 Agent',
+   Demo: '演示', 'Message deleted': '消息已删除', Photo: '图片', 'New message': '新消息', 'No messages yet': '暂无消息', 'Draft:': '[草稿]',
+   People: '联系人', 'No results': '没有找到结果', 
+@@ -44,9 +44,9 @@ export const zh = {
+   'Shared media': '聊天中的图片', Files: '文件', ' (you)': '（我）',
+   'Mute notifications': '消息免打扰', 'Unmute notifications': '恢复消息通知', 'Pin chat': '置顶聊天', 'Unpin chat': '取消置顶', Pinned: '已置顶', Muted: '已静音', '{count} unread': '{count} 条未读',
+   'Archive chat': '归档聊天', 'Chat archived': '聊天已归档',
+-  Direct: '私聊', Group: '群聊', Channel: '频道', 'Create group': '创建群聊', 'Create channel': '创建频道', 'Group created': '群聊已创建', 'Channel created': '频道已创建',
+-  Name: '名称', 'Channel name': '频道名称', 'Group name': '群聊名称', Description: '简介', 'What is this chat for?': '简单介绍一下',
+-  'Add initial subscribers (optional)': '添加首批订阅者（可选）', 'Choose people': '选择联系人',
++  Direct: '私聊', Group: '群聊', 'Create group': '创建群聊', 'Group created': '群聊已创建',
++  Name: '名称', 'Group name': '群聊名称', Description: '简介', 'What is this chat for?': '简单介绍一下',
++  'Choose people': '选择联系人',
+   'Select a contact': '选择联系人',
+   'No contacts found.': '没有找到联系人。',
+   'Recent calls': '最近通话',
+@@ -98,7 +98,7 @@ export const zh = {
+   '{name} is typing': '{name} 正在输入', Someone: '对方',
+   'Choose a file smaller than 10 MB': '请选择小于 10 MB 的文件', 'A message carries one file. Only {name} was added': '一条消息只能带一个文件，只添加了 {name}', 'That file expired. Choose it again.': '这个文件已过期，请重新选择。', 'The file is empty': '文件是空的',
+   'Too many files are waiting to be sent. Send them first, or try again in an hour.': '等待发送的文件太多。请先发送，或一小时后再试。',
+-  'You can send photos (PNG, JPEG, WebP, GIF), audio, video, documents and text files': '可以发送照片（PNG、JPEG、WebP、GIF）、音频、视频、文档和文本文件', 'Calls are available in direct messages and groups': '仅支持在私聊和群聊中发起通话',
++  'You can send photos (PNG, JPEG, WebP, GIF), audio, video, documents and text files': '可以发送照片（PNG、JPEG、WebP、GIF）、音频、视频、文档和文本文件',
+   'Call started': '通话已开始', 'Return to call': '返回通话',
+   'Join': '加入', 'Join the call in progress': '加入正在进行的通话', 'Call in progress': '通话进行中',
+   'In the call: {names}': '通话中：{names}', '{name} joined the call': '{name} 加入了通话', '{name} left the call': '{name} 离开了通话',
+diff --git a/src/agents.js b/src/agents.js
+index 3403c06..3813d06 100644
+--- a/src/agents.js
++++ b/src/agents.js
+@@ -68,6 +68,8 @@ function integer(value, min, max, field) {
+ export function upgrade(state, seedDemo = false) {
+   // Cursors used to be numbers of the journal itself; an agent's own count goes on from there, so none it still holds skips anything.
+   for (const a of state.agents || []) a.heard ??= state.agentCursor;
++  // Channels were groups where nothing could be handed off. They are groups now, their first member's.
++  for (const c of state.conversations) if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0], allowDelegatedReplies: false }); delete c.subscribers; }
+   // A token from before tokens could end has 30 days from now.
+   for (const a of state.agents || []) if (a.hash) a.tokenMadeAt ??= new Date().toISOString();
+   if (state.agentJournal) return;
+@@ -126,7 +128,7 @@ export function actor(state, uid) {
+ export const selfOf = (s, a) => ({ ...actor(s, a.uid), tier: tierOf(a), ...(a.mayShare ? { mayShare: a.mayShare } : {}) });
+ 
+ export function accessible(c, a) {
+-  return c && c.type !== 'channel' && !a.revoked && c.memberIds.includes(a.ownerUid) && c.openAgents?.includes(a.uid);
++  return c && !a.revoked && c.memberIds.includes(a.ownerUid) && c.openAgents?.includes(a.uid);
+ }
+ 
+ // A pasted token ends when it is not used for 30 days: a client that runs never notices, and a forgotten key stops being one.
+@@ -731,7 +733,7 @@ export async function openDirect(store, a, input) {
+   const found = sensitive(note);
+   if (found) throw new HttpError(400, `The note contains ${found}; leave it out, or let your owner share it themselves`);
+   // Relationships belong to people: an agent only reaches someone its owner already shares a chat with.
+-  if (!s.conversations.some((c) => c.type !== 'channel' && c.memberIds.includes(peer.id) && c.memberIds.includes(a.ownerUid))) {
++  if (!s.conversations.some((c) => c.memberIds.includes(peer.id) && c.memberIds.includes(a.ownerUid))) {
+     throw new HttpError(403, 'Your owner does not know this person yet');
+   }
+   if (keptAway(s, peer.id, a)) throw new HttpError(403, 'This person has blocked this agent');
+diff --git a/src/store.js b/src/store.js
+index 8769c60..df6caf6 100644
+--- a/src/store.js
++++ b/src/store.js
+@@ -119,7 +119,7 @@ function makeSeed() {
+       },
+       {
+         id: 'channel-design',
+-        type: 'channel',
++        type: 'group',
+         title: 'Design Dispatch',
+         description: 'Curated notes on product craft and interface design.',
+         memberIds: ['ava', 'mia', 'sora', 'nina'],
+@@ -129,7 +129,6 @@ function makeSeed() {
+         muted: false,
+         archived: false,
+         unread: 1,
+-        subscribers: 2840,
+       },
+       {
+         id: 'chat-noah',
+@@ -164,20 +163,6 @@ function makeSeed() {
+         archived: false,
+         unread: 0,
+       },
+-      {
+-        id: 'channel-updates',
+-        type: 'channel',
+-        title: 'Weyuna Updates',
+-        description: 'A simulated product update channel.',
+-        memberIds: ['ava', 'noah', 'nina'],
+-        avatar: 'WU',
+-        color: '#4e7fd5',
+-        pinned: false,
+-        muted: true,
+-        archived: false,
+-        unread: 0,
+-        subscribers: 12400,
+-      },
+     ],
+     messages: [
+       {
+@@ -337,13 +322,6 @@ function makeSeed() {
+         text: 'Perfect, no rush. Thank you!',
+         createdAt: at(48),
+       },
+-      {
+-        id: 'm-updates-1',
+-        conversationId: 'channel-updates',
+-        senderId: 'noah',
+-        text: 'Weyuna 0.1 ships with conversations, search, groups, channels, reactions, attachments, settings, and calls.',
+-        createdAt: at(72),
+-      },
+     ],
+     settings: {
+       theme: 'light',
+@@ -1200,7 +1178,7 @@ export class Store {
+     const c = this.getConversation(id), s = this.state, me = this.viewer;
+     // Only an agent this person meets in this chat (it reads the chat, wrote something they can read here, or is in a talk
+     // of theirs here), so the answer never tells them whether an agent they cannot see exists.
+-    const a = c.type !== 'channel' && s.agents.find((v) => v.uid === input.uid && v.ownerUid !== me && c.memberIds.includes(v.ownerUid));
++    const a = s.agents.find((v) => v.uid === input.uid && v.ownerUid !== me && c.memberIds.includes(v.ownerUid));
+     const met = a && (c.openAgents?.includes(a.uid) || c.negotiations?.some((n) => n.parties.includes(a.uid) && takesPart(s, n, me))
+       || s.messages.some((m) => m.conversationId === c.id && m.senderId === a.uid && !m.privateTo && mayRead(s, c, m, me)));
+     const asked = met && keptBy(s, me).find((h) => h.chatId === c.id && ownerOf(s, h.uid) === a.ownerUid);
+@@ -1277,8 +1255,6 @@ export class Store {
+ 
+   async startNegotiation(id, input) {
+     const c = this.getConversation(id), s = this.state;
+-    // A person can mention someone in a channel, where no agent is ever opened and nothing is agreed; nothing there is handed off.
+-    if (c.type === 'channel') throw new HttpError(400, 'Agents are supported in direct chats and groups');
+     const topic = this.sharedMessage(c, input.messageId);
+     // Someone a person's request does not ask is refused before the asker's agent is looked for, so the answer does not tell
+     // them whether the asker has one.
+@@ -1814,7 +1790,6 @@ export class Store {
+   async proposeOutcome(id, input, agent = null, approved = false) {
+     const s = this.state, c = agent ? s.conversations.find((v) => v.id === id) : this.getConversation(id);
+     const proposer = agent ? agent.ownerUid : this.viewer, humans = c.memberIds;
+-    if (c.type === 'channel') throw new HttpError(400, 'Outcomes belong to direct chats and groups');
+     if (!OUTCOME_KINDS.includes(input.kind)) throw new HttpError(400, 'kind must be decision, plan or task');
+     const text = typeof input.text === 'string' ? input.text.trim() : '';
+     if (!text || text.length > 500) throw new HttpError(400, 'text (1-500) is required');
+@@ -1972,7 +1947,6 @@ export class Store {
+ 
+   async setAccess(id, input) {
+     const c = this.getConversation(id);
+-    if (c.type === 'channel') throw new HttpError(400, 'Agents are supported in direct chats and groups');
+     const before = c.openAgents || [];
+     let after = before;
+     if (Object.hasOwn(input, 'allowDelegatedReplies')) {
+@@ -2060,13 +2034,13 @@ export class Store {
+   }
+ 
+   async createConversation(input) {
+-    const type = ['direct', 'group', 'channel'].includes(input.type) ? input.type : 'group';
++    const type = input.type === 'direct' ? 'direct' : 'group';
+     const title = assertText(inLine(input.title), 'Title', 120);
+     const members = Array.isArray(input.memberIds)
+       ? input.memberIds.filter((id) => this.state.users.some((user) => user.id === id))
+       : [];
+     const uniqueMembers = [...new Set([this.viewer, ...members])];
+-    if (type !== 'channel' && uniqueMembers.length < 2) {
++    if (uniqueMembers.length < 2) {
+       throw new HttpError(400, 'Choose at least one member');
+     }
+     if (type === 'direct' && uniqueMembers.length !== 2) {
+@@ -2098,12 +2072,11 @@ export class Store {
+           .join('')
+           .slice(0, 2)
+           .toUpperCase(),
+-        color: type === 'channel' ? '#dca24a' : '#6b79d8',
++        color: '#6b79d8',
+         pinned: false,
+         muted: false,
+         archived: false,
+         unread: 0,
+-        subscribers: type === 'channel' ? 1 : undefined,
+       };
+       state.conversations.unshift(conversation);
+       return conversation;
+@@ -2236,7 +2209,7 @@ export class Store {
+   // overstep. shortcut: computed from local data on request; production needs event logging and cohorts.
+   metrics(now = Date.now()) {
+     const s = this.state, since = now - 7 * 24 * HOUR, recent = (iso) => Date.parse(iso) >= since;
+-    const agentIds = new Set(s.agents.map((a) => a.uid)), chats = s.conversations.filter((c) => c.type !== 'channel'), ids = new Set(chats.map((c) => c.id));
++    const agentIds = new Set(s.agents.map((a) => a.uid)), chats = s.conversations, ids = new Set(chats.map((c) => c.id));
+     const shared = s.messages.filter((m) => ids.has(m.conversationId) && recent(m.createdAt) && !m.privateTo && !m.negotiationId && !m.system && !m.call);
+     const byAgents = shared.filter((m) => agentIds.has(m.senderId));
+     const active = new Set(shared.filter((m) => !agentIds.has(m.senderId)).map((m) => m.conversationId));
+@@ -2350,9 +2323,6 @@ export class Store {
+ 
+   async startCall(conversationId, type, page) {
+     const conversation = this.getConversation(conversationId);
+-    if (conversation.type === 'channel') {
+-      throw new HttpError(409, 'Calls are available in direct chats and groups');
+-    }
+     const live = this.liveCall(conversationId);
+     if (live) return this.joinCall(live.id, page);
+     const call = await this.commit('call.started', (state) => {
+diff --git a/tests/abuse.test.js b/tests/abuse.test.js
+index 43eff31..0e97cc9 100644
+--- a/tests/abuse.test.js
++++ b/tests/abuse.test.js
+@@ -648,19 +648,6 @@ test('nobody is asked for a person whose only agent is revoked, and an agent rev
+   assert.equal((await f.sora(path, 'PATCH', { action: 'stop' })).status, 409);
+ });
+ 
+-test('nothing is handed off in a channel: a mention there asks a person, and agents and what they agree stay in direct chats and groups', async (t) => {
+-  const f = await fixture(t);
+-  await f.create('ava', 'pip');
+-  // Design Dispatch is a channel with Ava, Mia, Sora and Nina. Mia, who has agents, asks Ava there in her own words.
+-  const ask = await say(f, 'mia', 'Ava, can you review the next issue?', ['ava'], 'channel-design');
+-  assert.equal((await handOff(f, 'ava', ask.id, 'ava/pip', 'channel-design')).status, 400);
+-  const channel = f.store.state.conversations.find((c) => c.id === 'channel-design');
+-  assert.ok(!channel.negotiations?.length && !channel.outcomes?.length);
+-  // The same request in the chat the two share is handed off as before.
+-  const direct = await say(f, 'mia', 'Ava, can you review the next issue?', ['ava'], 'chat-mia');
+-  assert.equal((await handOff(f, 'ava', direct.id, 'ava/pip', 'chat-mia')).status, 201);
+-});
+-
+ test("whether a person has an agent is not told to someone their request does not ask: the refusal is the same before and after they connect one", async (t) => {
+   const f = await fixture(t);
+   await f.create('sora', 'kit');
+diff --git a/tests/agents.test.js b/tests/agents.test.js
+index d597b16..2f5feda 100644
+--- a/tests/agents.test.js
++++ b/tests/agents.test.js
+@@ -281,9 +281,10 @@ test('tiers: reply-only by default, speak posts unprompted, contact only reaches
+   assert.equal((await dots('/direct', 'POST', { peerUid: 'mia' })).status, 400);
+   assert.deepEqual(await (await dots('/direct', 'POST', { peerUid: 'ava' })).json(), { conversationId: 'chat-mia', status: 'open' });
+ 
+-  const nina = await human('nina');
+-  const own = await (await nina('/agents', 'POST', { action: 'create', name: 'scout' })).json();
+-  await nina('/agents', 'POST', { action: 'tier', uid: own.uid, tier: 'contact' });
++  // Noah and Sora share no chat.
++  const noah = await human('noah');
++  const own = await (await noah('/agents', 'POST', { action: 'create', name: 'scout' })).json();
++  await noah('/agents', 'POST', { action: 'tier', uid: own.uid, tier: 'contact' });
+   assert.equal((await agent(own.token)('/direct', 'POST', { peerUid: 'sora' })).status, 403);
+ });
+ 
+@@ -490,7 +491,6 @@ test('calls ring the other people, connect on join, end as declined or missed, a
+   assert.equal((await (await act(mia, declined.id, 'decline')).json()).call.status, 'declined');
+   const missed = await start(ava, 'chat-mia', 'voice');
+   assert.equal((await (await act(ava, missed.id, 'end')).json()).call.status, 'missed');
+-  assert.equal((await ava('/calls', 'POST', { conversationId: 'channel-design' })).status, 409);
+ });
+ 
+ test('a group call keeps ringing after someone joins: the others can decline it while active, or join from the chat', async (t) => {
+diff --git a/tests/server.test.js b/tests/server.test.js
+index 4515d07..5355bf1 100644
+--- a/tests/server.test.js
++++ b/tests/server.test.js
+@@ -58,7 +58,7 @@ test('serves the app shell and complete demo bootstrap data', async () => {
+   const state = await response.json();
+   assert.equal(state.currentUserId, 'ava');
+   assert.ok(state.users.length >= 5);
+-  assert.ok(state.conversations.some((conversation) => conversation.type === 'channel'));
++  assert.deepEqual([...new Set(state.conversations.map((conversation) => conversation.type))].sort(), ['direct', 'group']);
+   assert.ok(state.messages.length >= 15);
+ });
+ 
+@@ -236,7 +236,7 @@ test('forwards live messages while rejecting deleted sources', async () => {
+   assert.equal(rejected.status, 409);
+ });
+ 
+-test('creates group and channel conversations and supports global search', async () => {
++test('creates a group and supports global search', async () => {
+   const groupResponse = await request('/api/conversations', {
+     method: 'POST',
+     body: {
+@@ -250,16 +250,10 @@ test('creates group and channel conversations and supports global search', async
+   const group = (await groupResponse.json()).conversation;
+   assert.deepEqual(group.memberIds, ['ava', 'mia', 'noah']);
+ 
+-  const channelResponse = await request('/api/conversations', {
+-    method: 'POST',
+-    body: { type: 'channel', title: 'API Test Channel', memberIds: [] },
+-  });
+-  assert.equal(channelResponse.status, 201);
+-
+   const searchResponse = await request('/api/search?q=API%20Test');
+   assert.equal(searchResponse.status, 200);
+   const results = await searchResponse.json();
+-  assert.equal(results.conversations.length, 2);
++  assert.equal(results.conversations.length, 1);
+ });
+ 
+ test('updates profile, settings, and conversation state', async () => {
+@@ -287,7 +281,7 @@ test('updates profile, settings, and conversation state', async () => {
+   assert.equal(conversation.muted, true);
+ });
+ 
+-test('rejects invalid usernames, JSON, and channel calls', async () => {
++test('rejects invalid usernames and JSON', async () => {
+   const duplicate = await request('/api/profile', {
+     method: 'PATCH',
+     body: { username: 'mialaurent' },
+@@ -300,12 +294,6 @@ test('rejects invalid usernames, JSON, and channel calls', async () => {
+     body: '{"name":',
+   });
+   assert.equal(invalidJson.status, 400);
+-
+-  const call = await request('/api/calls', {
+-    method: 'POST',
+-    body: { conversationId: 'channel-design', type: 'voice' },
+-  });
+-  assert.equal(call.status, 409);
+ });
+ 
+ test('a call nobody answers ends as missed', async () => {
+diff --git a/tests/solo.test.js b/tests/solo.test.js
+index a255394..d063fdf 100644
+--- a/tests/solo.test.js
++++ b/tests/solo.test.js
+@@ -83,9 +83,6 @@ test('a request from someone with no agent is handed to mine, which is asked to
+   const next = await f.say('ava', 'Mia, lunch on Friday?', ['mia']);
+   for (const agentUid of ['leo/muse', 'mia/nobody', null]) assert.equal((await f.handOff('mia', next.id, agentUid)).status, 403, String(agentUid));
+   assert.equal((await f.handOff('mia', next.id, 'mia/dots', 'chat-mia', { within: 0 })).status, 400);
+-  // Nothing in a channel, as for a talk.
+-  const channel = await f.say('ava', 'Mia, thoughts on the header?', ['mia'], 'channel-design');
+-  assert.equal((await f.handOff('mia', channel.id, 'mia/dots', 'channel-design')).status, 400);
+ });
+ 
+ test('my agent asks in the chat only where the people already let it in: elsewhere the refusal says what to do', async (t) => {
+diff --git a/tests/upgrade.test.js b/tests/upgrade.test.js
+index 42d7cd0..78d36d7 100644
+--- a/tests/upgrade.test.js
++++ b/tests/upgrade.test.js
+@@ -48,6 +48,8 @@ for (const name of JOURNAL_FILES) {
+       assert.equal(c.lastSeq, old.lastSeq, c.id);
+       assert.equal(c.lastSeq, Math.max(0, ...numbers), c.id);
+       assert.deepEqual(c.reads, old.reads, c.id);
++      // A channel is a group now, with everyone who was in it, and its first member lets agents in.
++      if (old.type === 'channel') assert.deepEqual([c.type, c.ownerUid, c.memberIds, 'subscribers' in c], ['group', old.memberIds[0], old.memberIds, false]);
+       for (const uid of c.memberIds) assert.equal(unreadOf(s, c, uid), unreadOf(raw, old, uid), `${c.id} ${uid}`);
+     }
+   });
+-- 
+2.43.0
+

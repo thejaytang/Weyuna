@@ -1,6 +1,6 @@
-From a4f88ce641de7ab7e74488a0207e4778387c1031 Mon Sep 17 00:00:00 2001
+From 0e28b77171466e2da4f559aa88e965359a832947 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
-Date: Wed, 23 Dec 2026 05:42:13 +0000
+Date: Wed, 23 Dec 2026 06:54:20 +0000
 Subject: [PATCH] draft: tell a closed device that something waits
 
 ---

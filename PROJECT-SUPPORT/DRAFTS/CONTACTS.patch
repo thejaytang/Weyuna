@@ -1,6 +1,6 @@
-From 510dcf2495178e71476e03c8150b360c8d0a4eac Mon Sep 17 00:00:00 2001
+From d1d0958a4a2c3b1156eb7d9ed9e554d9dcfc2927 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
-Date: Wed, 23 Dec 2026 06:48:26 +0000
+Date: Wed, 23 Dec 2026 06:54:20 +0000
 Subject: [PATCH] draft: Contacts lists whom I share a chat with
 
 Anyone else is found by their whole username.
@@ -73,17 +73,17 @@ index 2c099cb..520ac4b 100644
    const list = [...byInitial].map(([letter, rows], i) => `<section id="initial-${i}">${long ? `<h2>${escapeHtml(letter)}</h2>` : ''}${rows.map((u) =>
      `<button class="contact-card" data-contact-profile="${escapeHtml(u.id)}" aria-pressed="${selected?.id === u.id}">
 diff --git a/public/i18n.js b/public/i18n.js
-index e20443f..a274fb9 100644
+index 5d06945..f0c408a 100644
 --- a/public/i18n.js
 +++ b/public/i18n.js
-@@ -49,6 +49,7 @@ export const zh = {
+@@ -55,6 +55,7 @@ export const zh = {
    'What is still open with you here ends.': '这里与你有关、还没谈定的事到此结束。', 'What you agreed to here still stands.': '你在这里达成的约定仍然有效。', 'Call off “{text}”?': '取消“{text}”？', 'The others see that you left. An invite link brings you back.': '其他人会看到你已退出。通过邀请链接可以重新加入。',
-   Direct: '私聊', Group: '群聊', Channel: '频道', 'Create group': '创建群聊', 'Create channel': '创建频道', 'Group created': '群聊已创建', 'Channel created': '频道已创建',
-   Name: '名称', 'Channel name': '频道名称', 'Group name': '群聊名称', Description: '简介', 'What is this chat for?': '简单介绍一下',
+   'Call again': '再次呼叫', 'No call history': '暂无通话记录', 'Start a call from any direct message or group.': '可以从私聊或群聊中发起通话。',
+   Chat: '聊天',
 +  'For anyone else, search for their exact @username, or invite them.': '找其他人：搜索对方完整的 @用户名，或发邀请链接。',
-   'Add initial subscribers (optional)': '添加首批订阅者（可选）', 'Choose people': '选择联系人',
-   'Select a contact': '选择联系人',
-   'No contacts found.': '没有找到联系人。',
+   'No saved messages yet': '暂无收藏', 'Save a message from its More menu.': '在消息的“更多”菜单里收藏。',
+   'Edit profile': '编辑资料', 
+   'Display name': '显示名称', Bio: '个人简介', 'Profile updated': '资料已更新', 'Message saved': '已收藏消息',
 diff --git a/server.js b/server.js
 index 9cf7d27..d2469db 100644
 --- a/server.js
