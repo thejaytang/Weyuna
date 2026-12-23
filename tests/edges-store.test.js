@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { manageAgent } from '../src/agents.js';
 import { Store } from '../src/store.js';
 
 // As tests/edges.test.js, for src/store.js: each rule here could be taken out of the code and no other test noticed.
@@ -52,4 +53,195 @@ test('an agent shows as here for a minute after it was heard', async (t) => {
   store.lastAgentSeen.set('mia/dots', Date.now());
   agent('mia/dots').revoked = true;
   assert.equal(store.isOnline('mia/dots'), false);
+});
+
+test('a message quotes only what its chat shares, and carries at most five files that are files', async (t) => {
+  const { store, s, as } = await world(t), send = (body, uid = 'ava') => as(uid, () => store.sendMessage('chat-mia', { text: 'Hi', ...body }));
+  const elsewhere = s.messages.find((m) => m.conversationId === 'chat-trip' && !m.privateTo && !m.negotiationId).id;
+  await assert.rejects(send({ replyToId: elsewhere }), refused(400));
+  const file = (i) => ({ name: `${i}.txt`, url: 'data:text/plain;base64,aGk=' });
+  await assert.rejects(send({ attachments: Array.from({ length: 6 }, (_, i) => file(i)) }), refused(400));
+  for (const url of ['', 7, null]) await assert.rejects(send({ attachments: [{ name: 'a.txt', url }] }), refused(400), String(url));
+  assert.equal((await send({ attachments: Array.from({ length: 5 }, (_, i) => file(i)) })).attachments.length, 5);
+});
+
+test('writing in a chat counts as having read it, and is nothing new to whoever wrote', async (t) => {
+  const { store, as, chat } = await world(t), mine = (uid) => { const { unread, mentions = 0 } = store.chatPrefs(chat('chat-mia'), uid); return [unread, mentions]; };
+  await as('ava', () => store.updateConversation('chat-mia', { read: true }));
+  await as('mia', () => store.sendMessage('chat-mia', { text: 'Coming?', mentions: ['ava'] }));
+  assert.deepEqual(mine('ava'), [1, 1]);
+  await as('ava', () => store.sendMessage('chat-mia', { text: 'Yes' }));
+  assert.deepEqual([mine('ava'), mine('mia')[0] > 0], [[0, 0], true]);
+  // Only a yes or a no changes a chat's marks.
+  const before = store.chatPrefs(chat('chat-mia'), 'ava'), kept = [before.muted, before.pinned, before.archived];
+  await as('ava', () => store.updateConversation('chat-mia', { muted: 'yes', pinned: 0, archived: null }));
+  const { muted, pinned, archived } = as('ava', () => store.humanConversation(chat('chat-mia')));
+  assert.deepEqual([muted, pinned, archived], kept);
+});
+
+test('a reaction and a saved mark come off when given twice, and nothing is done to what is gone', async (t) => {
+  const { store, s, as } = await world(t), { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Look' })), said = () => s.messages.find((m) => m.id === id);
+  for (const uid of ['ava', 'mia']) await as(uid, () => store.toggleReaction(id, '👍'));
+  assert.deepEqual(said().reactions, [{ emoji: '👍', userIds: ['ava', 'mia'] }]);
+  await as('ava', () => store.toggleReaction(id, '👍'));
+  assert.deepEqual(said().reactions, [{ emoji: '👍', userIds: ['mia'] }]);
+  await as('mia', () => store.toggleReaction(id, '👍'));
+  assert.deepEqual(said().reactions, []);
+  await as('mia', () => store.toggleSaved(id));
+  assert.deepEqual(said().savedBy, ['mia']);
+  await as('mia', () => store.toggleSaved(id));
+  assert.deepEqual(said().savedBy, []);
+  await as('ava', () => store.deleteMessage(id));
+  for (const f of [() => store.toggleReaction(id, '👍'), () => store.toggleSaved(id), () => store.forwardMessage(id, 'chat-mia'), () => store.editMessage(id, 'Back')]) await assert.rejects(as('ava', f), refused(409), String(f));
+  await assert.rejects(as('mia', async () => store.editMessage((await store.sendMessage('chat-mia', { text: 'Hi', mentions: ['ava'] })).id, 'Hi you', 'ava')), refused(400));
+  // A line the chat keeps for itself has no words to pass on.
+  const line = await store.commit('message.created', () => store.post({ conversationId: 'chat-mia', senderId: 'ava', text: 'Ava Chen joined.', system: { kind: 'joined', by: 'mia' } }));
+  await assert.rejects(as('ava', () => store.forwardMessage(line.id, 'chat-mia')), refused(400));
+});
+
+test('someone with an agent deletes what they and it wrote, nobody else\'s; dismissing its note takes only what asked for it', async (t) => {
+  const { store, s, as } = await world(t), get = (id) => s.messages.find((m) => m.id === id), { id: theirs } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Mine' }));
+  await assert.rejects(as('mia', () => store.deleteMessage(theirs)), refused(403));
+  const c = s.conversations.find((v) => v.id === 'chat-mia'), note = (replyToId) => store.commit('message.created', () => store.note(c, 'mia', { senderId: 'mia/dots', replyToId, text: 'For you' }));
+  const { id: plain } = await as('mia', () => store.sendMessage('chat-mia', { text: 'Friday at six' })), about = await note(plain);
+  await as('mia', () => store.deleteMessage(about.id));
+  assert.deepEqual([get(plain).text, get(plain).deleted, get(about.id).retractedBy], ['Friday at six', undefined, 'mia']);
+  const { id: asked } = await as('mia', () => store.assist('chat-mia', { agentUid: 'mia/dots', kind: 'ask', text: 'When?' })), answer = await note(asked);
+  await as('mia', () => store.deleteMessage(answer.id));
+  assert.deepEqual([get(asked).deleted, get(asked).retractedBy, get(answer.id).retractedBy], [true, undefined, 'mia']);
+});
+
+test('an answer about one agent answers for that one', async (t) => {
+  const { store, s, as, chat } = await world(t), c = chat('chat-mia');
+  c.openAgents = [];
+  c.agentRequests = ['mia/dots', 'mia/duvet'].map((uid) => ({ uid, by: 'mia', approver: 'ava', status: 'pending' }));
+  await as('ava', () => store.answerRequest('chat-mia', { uid: 'mia/duvet', decision: 'accept' }));
+  assert.deepEqual([c.openAgents, c.agentRequests.map((r) => [r.uid, r.status])], [['mia/duvet'], [['mia/dots', 'pending']]]);
+  await as('ava', () => store.answerRequest('chat-mia', { uid: 'mia/dots', decision: 'block' }));
+  assert.deepEqual(s.agentBlocks.ava.map((h) => h.uid), ['mia/dots']);
+  // Taking a block back leaves the others, and what was asked of someone for one chat, as they are.
+  s.agentBlocks.ava.push({ uid: 'mia/duvet' }, { uid: 'mia/dots', chatId: 'chat-trip', noteId: 'x' });
+  await as('ava', () => store.unblock('mia/dots'));
+  assert.deepEqual([s.agentBlocks.ava.map((h) => [h.uid, h.chatId]), c.agentRequests[0].status], [[['mia/duvet', undefined], ['mia/dots', 'chat-trip']], 'declined']);
+  c.agentRequests.push({ uid: 'mia/duvet', by: 'mia', approver: 'leo', status: 'blocked' });
+  await as('ava', () => store.unblock('mia/duvet'));
+  assert.equal(c.agentRequests[1].status, 'blocked'); // someone else's answer
+});
+
+test('only an agent someone meets in a chat is asked aside for its owner', async (t) => {
+  const { store, s, as, chat } = await world(t), c = chat('chat-mia'), ask = (uid, extra) => as('ava', () => store.askForOwner('chat-mia', { uid, ...extra })), away = () => (s.agentBlocks?.ava ?? []).map((h) => [h.uid, h.chatId]);
+  c.openAgents = [];
+  s.messages = s.messages.filter((m) => m.conversationId !== 'chat-mia');
+  c.negotiations = [];
+  // Its private notes to its owner, what it wrote in other chats and other agents' words here tell nothing of it.
+  await store.commit('message.created', () => store.note(c, 'mia', { senderId: 'mia/duvet', text: 'For Mia only' }));
+  await store.commit('message.created', () => store.post({ conversationId: 'chat-mia', senderId: 'mia/dots', text: 'Hello' }));
+  await assert.rejects(ask('mia/duvet'), refused(404));
+  for (const uid of ['leo/muse', 'mia', 'nobody/x']) await assert.rejects(ask(uid), refused(404), uid);
+  await as('mia', () => store.setAccess('chat-mia', { openAgents: ['mia/duvet'] })).catch(() => {});
+  await ask('mia/dots');
+  assert.deepEqual(away(), [['mia/dots', 'chat-mia']]);
+  // Taken back, it leaves what was asked of them in another chat.
+  s.agentBlocks.ava.push({ uid: 'mia/dots', chatId: 'chat-trip', noteId: 'x' }, { uid: 'mia/duvet', chatId: 'chat-mia', noteId: 'y' });
+  await ask('mia/dots', { undo: true });
+  assert.deepEqual(away(), [['mia/dots', 'chat-trip'], ['mia/duvet', 'chat-mia']]);
+  // An agent that is gone cannot be asked aside, but what was asked of it can still be taken back.
+  s.agentBlocks.ava = [];
+  s.agents.find((a) => a.uid === 'mia/dots').revoked = true;
+  await assert.rejects(ask('mia/dots'), refused(404));
+  s.agentBlocks.ava = [{ uid: 'mia/dots', chatId: 'chat-mia', noteId: 'x' }];
+  await ask('mia/dots', { undo: true });
+  assert.deepEqual(away(), []);
+});
+
+test('demo agents answer once, those spoken to, and only while the demo setting is on', async (t) => {
+  const store = new Store({ demoReplies: true, replyDelay: 3 });
+  await store.init();
+  const s = store.state, as = (uid, f) => store.requestUser.run(uid, f), wait = () => new Promise((r) => setTimeout(r, 25));
+  const send = async (chatId, text, mentions = [], uid = 'mia') => { const from = s.messages.length; await as(uid, () => store.sendMessage(chatId, { text, mentions })); await wait(); return s.messages.slice(from + 1).map((m) => m.senderId); };
+  Object.assign(s.conversations.find((c) => c.id === 'chat-mia'), { openAgents: ['mia/dots', 'mia/duvet'], negotiations: [] });
+  assert.deepEqual(await send('chat-mia', 'Thanks', ['mia/dots']), ['mia/dots']);
+  assert.deepEqual(await send('chat-mia', 'Thanks'), []); // agents read here: nobody is played, and none was spoken to
+  s.agents.find((a) => a.uid === 'mia/dots').demo = false;
+  assert.deepEqual(await send('chat-mia', 'Thanks', ['mia/dots']), []);
+  s.agents.find((a) => a.uid === 'mia/dots').demo = true;
+  const later = send('chat-mia', 'Thanks', ['mia/dots']);
+  s.agents.find((a) => a.uid === 'mia/dots').revoked = true;
+  assert.deepEqual(await later, []); // gone before its turn came
+  s.agents.find((a) => a.uid === 'mia/dots').revoked = false;
+  await as('mia', () => store.updateSettings({ demoReplies: false }));
+  assert.deepEqual(await send('chat-mia', 'Thanks', ['mia/dots']), []);
+  // In a chat with no agent the seeded person is played, and has read what was said; not somebody who came themselves.
+  assert.deepEqual(await send('chat-sora', 'Thanks', [], 'ava'), ['sora']);
+  assert.equal(s.conversations.find((c) => c.id === 'chat-sora').reads.sora, s.messages.at(-1).seq);
+  assert.deepEqual(await send('channel-updates', 'Thanks', [], 'ava').catch(() => []), []);
+  await as('ava', () => store.updateSettings({ demoReplies: false }));
+  assert.deepEqual(await send('chat-sora', 'Thanks', [], 'ava'), []);
+  await as('ava', () => store.updateSettings({ demoReplies: true }));
+  store.humanAccounts.add('sora');
+  assert.deepEqual(await send('chat-sora', 'Thanks', [], 'ava'), []);
+  assert.deepEqual(await send('chat-noah', 'Thanks', [], 'noah'), []); // and nobody is made to answer themselves
+  // While Mia is away her delegate takes up a question, not a remark; it answers in her language.
+  Object.assign(s.conversations.find((c) => c.id === 'chat-mia'), { openAgents: ['mia/dots'] });
+  await as('mia', () => store.updateSettings({ language: 'zh-CN' }));
+  assert.deepEqual(await send('chat-mia', 'Are you in?', [], 'ava'), ['mia/dots']);
+  assert.match(s.messages.at(-1).text, /现在不方便回复/);
+  assert.deepEqual(await send('chat-mia', 'See you.', [], 'ava'), []);
+  assert.deepEqual(await send('chat-mia', 'What is the status', ['mia/dots'], 'ava'), ['mia/dots']);
+  assert.doesNotMatch(s.messages.at(-1).text, /你提到了我/); // asked how things stand, it says what is open here
+  assert.deepEqual(await send('chat-mia', 'Thanks!', ['mia/dots'], 'ava'), ['mia/dots']);
+  assert.match(s.messages.at(-1).text, /你提到了我/);
+});
+
+test('a talk or a turn someone cannot see tells them of no agent, and leaving one talk leaves the others', async (t) => {
+  const { store, s, as, chat, agent } = await world(t), c = chat('chat-trip'), away = (uid) => (s.agentBlocks?.[uid] ?? []).map((h) => [h.uid, h.chatId]);
+  // muse is open in the chat; dots only talks with it (n-trip), which Sora is no part of. Mia is, and meets muse there.
+  const ask = (by, uid, extra) => as(by, () => store.askForOwner('chat-trip', { uid, ...extra }));
+  await assert.rejects(ask('sora', 'mia/dots'), refused(404));
+  c.openAgents = [];
+  s.messages = s.messages.filter((m) => m.negotiationId || m.senderId !== 'leo/muse');
+  await assert.rejects(ask('sora', 'leo/muse'), refused(404));
+  await ask('mia', 'leo/muse');
+  assert.deepEqual(away('mia'), [['leo/muse', 'chat-trip']]);
+  // Taking back what was never asked, of another person's agent, changes nothing.
+  c.openAgents = ['mia/dots'];
+  await ask('ava', 'mia/dots');
+  s.agentBlocks.ava.push({ uid: 'leo/muse', chatId: 'chat-studio', noteId: 'x' });
+  c.openAgents = ['mia/dots', 'leo/muse'];
+  await ask('ava', 'leo/muse', { undo: true });
+  assert.deepEqual(away('ava'), [['mia/dots', 'chat-trip'], ['leo/muse', 'chat-studio']]);
+  // Ava's own agent talks with each of the two; she keeps muse away, and only that talk goes.
+  await as('ava', () => manageAgent(store, 'ava', { action: 'create', name: 'pip' }));
+  s.agentBlocks = {};
+  const talk = (id, other) => ({ id, topicId: 'm-trip-pay', parties: ['ava/pip', other], startedBy: 'ava', status: 'open', turns: 0, summary: '', confirmedBy: [], at: new Date().toISOString(), deadline: new Date(Date.now() + 3_600_000).toISOString() });
+  c.negotiations.push(talk('n-1', 'leo/muse'), talk('n-2', 'mia/dots'));
+  await ask('ava', 'leo/muse');
+  assert.deepEqual(['n-1', 'n-2'].map((id) => c.negotiations.find((n) => n.id === id).status), ['stopped', 'open']);
+  // Turning an agent's request to read a chat down is no block: the talks with it go on. Nor does lifting one touch what is still asked.
+  c.negotiations.push(talk('n-3', 'leo/muse'));
+  s.agentBlocks = {};
+  c.agentRequests = [{ uid: 'leo/muse', by: 'leo', approver: 'ava', status: 'pending' }];
+  await as('ava', () => store.answerRequest('chat-trip', { uid: 'leo/muse', decision: 'decline' }));
+  assert.equal(c.negotiations.at(-1).status, 'open');
+  c.agentRequests[0].status = 'pending';
+  s.agentBlocks = { ava: [{ uid: 'leo/muse' }] };
+  await as('ava', () => store.unblock('leo/muse'));
+  assert.equal(c.agentRequests[0].status, 'pending');
+  // An agent that is gone asks nothing any more, so its old request starts no talk.
+  agent('leo/muse').revoked = true;
+  s.messages.push({ id: 'm-old', conversationId: 'chat-trip', senderId: 'leo/muse', text: 'Shall we?', mentions: ['mia'], createdAt: new Date().toISOString() });
+  await assert.rejects(as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-old', agentUid: 'mia/dots' })), refused(400));
+});
+
+test('words are passed on by name in the reader\'s language, unless that made them too long; a request link that was used or ran out is gone from its agent', async (t) => {
+  const { store, s, as } = await world(t);
+  await as('ava', () => store.updateSettings({ language: 'zh-CN' }));
+  const forward = async (text) => { const { id } = await as('ava', () => store.sendMessage('chat-mia', { text, mentions: ['mia/dots'] })); return (await as('ava', () => store.forwardMessage(id, 'chat-studio'))).text; };
+  assert.equal(await forward('Ask @mia/dots'), 'Ask @Mia 的 dots');
+  const long = `@mia/dots ${'x'.repeat(3990)}`;
+  assert.equal(long.length, 4000);
+  assert.equal(await forward(long), long);
+  const link = (used) => ({ hash: used ? 'used' : 'open', by: 'mia', conversationId: null, at: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(), ask: { agentUid: 'mia/dots', text: 'Lunch?' }, ...(used && { usedBy: 'ava' }) });
+  s.invites = [link(false), link(true), { ...link(false), hash: 'old', expiresAt: new Date(Date.now() - 1).toISOString() }];
+  assert.deepEqual(store.snapshot('mia').agents.find((a) => a.uid === 'mia/dots').links.map((l) => l.id), ['open']);
 });

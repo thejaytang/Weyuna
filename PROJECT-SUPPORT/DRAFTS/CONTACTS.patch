@@ -1,4 +1,4 @@
-From 6f6a7082c4e09d9dbd090286a1f58f2bed1b28c0 Mon Sep 17 00:00:00 2001
+From e30bf9112da5be514f28b06ae133bcaf9cfa97e9 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: Contacts lists whom I share a chat with
@@ -16,10 +16,10 @@ Anyone else is found by their whole username.
  create mode 100644 tests/known.test.js
 
 diff --git a/public/app.js b/public/app.js
-index 7286c07..098d8ec 100644
+index 3a44a33..3baafad 100644
 --- a/public/app.js
 +++ b/public/app.js
-@@ -1986,7 +1986,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
+@@ -1985,7 +1985,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
  }
  
  async function openDirectConversation(userId) {
@@ -28,7 +28,7 @@ index 7286c07..098d8ec 100644
    if (!user || user.id === app.data.currentUserId) return;
    const existing = app.data.conversations.find(
      (conversation) =>
-@@ -2338,7 +2338,7 @@ function openNewConversation(type = 'direct') {
+@@ -2334,7 +2334,7 @@ function openNewConversation(type = 'direct') {
  
  function renderNewConversationDialog() {
    const draft = app.dialogDraft;
@@ -37,7 +37,7 @@ index 7286c07..098d8ec 100644
    const groupLike = draft.type !== 'direct';
    // Picking people needs a face, a name and the @handle that tells two of the same name apart; presence is in the chat once it opens.
    openDialog(`
-@@ -2374,6 +2374,7 @@ function renderNewConversationDialog() {
+@@ -2370,6 +2370,7 @@ function renderNewConversationDialog() {
            )
            .join('')}
        </div>
@@ -45,7 +45,7 @@ index 7286c07..098d8ec 100644
        ${groupLike ? `<div class="dialog-actions">
          <button class="primary-button" type="submit" ${draft.type !== 'channel' && !draft.memberIds.size ? 'disabled' : ''}>${t(draft.type === 'channel' ? 'Create channel' : 'Create group')}</button>
        </div>` : ''}
-@@ -2440,11 +2441,14 @@ function renderWorkspace() {
+@@ -2436,11 +2437,14 @@ function renderWorkspace() {
    } else renderAll();
  }
  
@@ -63,7 +63,7 @@ index 7286c07..098d8ec 100644
      .sort((a, b) => a.name.localeCompare(b.name, language) || a.id.localeCompare(b.id));
    const byInitial = new Map();
    for (const u of visible) {
-@@ -2453,7 +2457,7 @@ function renderDirectory() {
+@@ -2449,7 +2453,7 @@ function renderDirectory() {
      byInitial.get(letter).push(u);
    }
    // Letters (headings and the jump bar) and search help only in a long address book; a short one fits on screen.

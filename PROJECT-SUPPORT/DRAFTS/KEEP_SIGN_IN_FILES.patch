@@ -1,4 +1,4 @@
-From 51fd1c09b928cc32e65c5c8d2571133cb24de5b9 Mon Sep 17 00:00:00 2001
+From 963be21d4a129c1b17b94dd17ff1a1e374e4783d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 07:09:10 +0000
 Subject: [PATCH] draft: Sign-in files stay the same from one start to the next
@@ -49,10 +49,10 @@ index 79452f3..bf2cc1e 100644
  ```bash
  sudo ls /var/lib/weyuna/
 diff --git a/public/app.js b/public/app.js
-index c2de473..4cd6326 100644
+index f54b1cf..9cf135b 100644
 --- a/public/app.js
 +++ b/public/app.js
-@@ -2552,7 +2552,7 @@ function openSettings() {
+@@ -2548,7 +2548,7 @@ function openSettings() {
      <button class="setting-row status-row" type="button" data-dialog-action="saved">${icon('bookmark')}<span class="setting-copy"><strong>${t('Saved messages')}</strong></span></button>
      ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
        href="data:text/plain;charset=utf-8,${encodeURIComponent(localStorage.getItem('weyuna.key'))}">${icon('download')}
@@ -60,8 +60,8 @@ index c2de473..4cd6326 100644
 +      <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('Keep it to sign in on another device.')}</small></span></a>` : ''}
      <section class="settings-section">
        ${choose('interface-language', 'Language', language, [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']])}
-       ${choose('interface-theme', 'Theme', settings.theme, ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]))}
-@@ -4253,7 +4253,7 @@ function bindStaticEvents() {
+       ${choose('interface-theme', 'Theme', settings.theme, ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]), 'theme')}
+@@ -4249,7 +4249,7 @@ function bindStaticEvents() {
    });
    elements.dialogContent.addEventListener('click', (event) => {
      if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
@@ -70,7 +70,7 @@ index c2de473..4cd6326 100644
        await endCall();
        await wakeThisDevice(false);
        app.eventSource.close(); // its end would be taken for a sign-in that ran out
-@@ -4675,7 +4675,9 @@ async function initialize() {
+@@ -4670,7 +4670,9 @@ async function initialize() {
          if (!file) return;
          try {
            if (file.size > 256) throw new Error('Choose a Weyuna .key file');

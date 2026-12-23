@@ -1,4 +1,4 @@
-From aa2c11be97f932fb46b8ed81614c09256a1f8bbe Mon Sep 17 00:00:00 2001
+From abb5980c8ae836f15ad34ea478c61f05dc8f2e08 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: tell a closed device that something waits
@@ -28,10 +28,10 @@ index c1259a4..5c91b2a 100644
    },
    "engines": {
 diff --git a/public/app.js b/public/app.js
-index cfb4c2b..7286c07 100644
+index 5c8aa23..3a44a33 100644
 --- a/public/app.js
 +++ b/public/app.js
-@@ -2667,9 +2667,25 @@ async function setNotifications(on) {
+@@ -2663,9 +2663,25 @@ async function setNotifications(on) {
    }
    localStorage.setItem('weyuna.notify', on ? '1' : '0');
    if (elements.dialog.open) openSettings();
@@ -58,7 +58,7 @@ index cfb4c2b..7286c07 100644
  function notifyMessage(update) {
    const m = messageById(update.payload.id), c = m && conversationById(m.conversationId);
    // Agents' turns in a hand-off are not unread for the people; they hear once it is settled (notifyWaiting).
-@@ -2689,15 +2705,16 @@ function notifyWaiting(before, newsBefore) {
+@@ -2685,15 +2701,16 @@ function notifyWaiting(before, newsBefore) {
      if (c.muted || (watching() && chatOnScreen(c.id))) continue;
      const waiting = waitingOnMe(c);
      const talk = c.negotiations.find((n) => asksMe(c).includes(n.id) && !before.has(n.id));
@@ -80,7 +80,7 @@ index cfb4c2b..7286c07 100644
    navigator.serviceWorker?.getRegistration().then((reg) => {
      if (reg) return reg.showNotification(view.title, options);
      const n = new Notification(view.title, options);
-@@ -2732,7 +2749,7 @@ function bindApp() {
+@@ -2728,7 +2745,7 @@ function bindApp() {
    navigator.serviceWorker?.addEventListener('message', (event) => {
      if (event.data?.openConversation && conversationById(event.data.openConversation)) selectConversation(event.data.openConversation);
    });
@@ -89,7 +89,7 @@ index cfb4c2b..7286c07 100644
  }
  
  // Demo mode: each step names who to be and where to go. `open` opens a dialog there instead of a chat.
-@@ -4248,6 +4265,7 @@ function bindStaticEvents() {
+@@ -4244,6 +4261,7 @@ function bindStaticEvents() {
      if (event.target.closest('[data-dialog-action="logout"]')) return void safely(async () => {
        if (localStorage.getItem('weyuna.key') && !window.confirm(t('Sign out? This device holds your only key. Without your saved sign-in file you cannot come back to this account.'))) return;
        await endCall();

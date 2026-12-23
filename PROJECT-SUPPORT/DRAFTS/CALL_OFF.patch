@@ -1,4 +1,4 @@
-From a53ac1c0325eb355b828f915b421319a9efa6223 Mon Sep 17 00:00:00 2001
+From fc1d0a2786f1349030b45d7c96e99a045d6af279 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: Call off an agreed result
@@ -26,10 +26,10 @@ index aa66f8e..50f81e1 100644
  
  Others get `403`; an action that does not fit the current status gets `409`.
 diff --git a/public/app.js b/public/app.js
-index 0b65bc0..df9cbd7 100644
+index 7fc9991..9743565 100644
 --- a/public/app.js
 +++ b/public/app.js
-@@ -1087,7 +1087,7 @@ function outcomeState(o, { me } = toMe) {
+@@ -1086,7 +1086,7 @@ function outcomeState(o, { me } = toMe) {
        .map((uid) => (uid === app.data.currentUserId ? t('you') : personName(uid)))) });
    // Who declined it or did it is "you" for that person, as on the talk card.
    return { agreed: t('Agreed'), declined: o.declinedBy === me ? t('Declined by you') : t('Declined by {name}', { name: personName(o.declinedBy) }),
@@ -38,7 +38,7 @@ index 0b65bc0..df9cbd7 100644
  }
  
  // On screen a time that has gone by says so; a copy is read at any time.
-@@ -1123,6 +1123,8 @@ function renderOutcome(o) {
+@@ -1122,6 +1122,8 @@ function renderOutcome(o) {
    const actions = [
      asked ? button('decline', 'Decline') + button('confirm', 'Confirm', true) : '',
      o.status === 'proposed' && me === o.proposedBy ? button('cancel', 'Withdraw') : '',
@@ -47,7 +47,7 @@ index 0b65bc0..df9cbd7 100644
      canFinish(o) ? button('done', 'Mark done', true) : '',
    ].join('');
    if (!o.negotiationId) announceCard(o.id, spokenOutcome(o), `${spokenOutcome(o)} · ${o.text}`);
-@@ -4079,6 +4081,10 @@ function bindStaticEvents() {
+@@ -4075,6 +4077,10 @@ function bindStaticEvents() {
        return opens ? showCard(id) : undefined;
      }
      const answer = event.target.closest('[data-outcome-action]');

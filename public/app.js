@@ -1333,7 +1333,7 @@ function renderMessage(message, previousMessage) {
   const waits = awaitsMe(message);
   // I was asked into the talk about it and never joined: it is over, and once everyone who took part confirmed, settled.
   const missed = c.missed?.find((v) => v.topicId === message.id);
-  const without = missed && t(missed.settled ? 'Settled without {name}' : 'The agents finished without {name}', { name: agentLabel(missed.uid) });
+  const without = missed && withoutMine(missed);
   if (missed) announceCard(`missed ${message.id}`, without);
   const asked = handedQuestion(c), open = waits && !c.leftRequests?.includes(message.id), own = ownedAgents().some(reachable);
   const handing = open && own && asked?.ask !== message && handoffsUsed(c) < 3 && !keepsMineAway(ownerOf(message.senderId), c.id, handoffAgent(message));
@@ -1464,6 +1464,14 @@ function talkRequest(n) {
     names: andNames(n.parties.filter((uid) => uid !== requester).sort((x, y) => mine(y) - mine(x)).map(agentLabel)) });
 }
 
+const withoutMine = (v) => t(v.settled ? 'Settled without {name}' : 'The agents finished without {name}', { name: agentLabel(v.uid) });
+
+// A talk about a topic of its own that went on without me: my view has no card for it, only that it is over.
+function renderMissed(v) {
+  announceCard(`missed ${v.at}`, withoutMine(v));
+  return `<section class="negotiation" role="group" aria-label="${t('Agent negotiation')}"><header><strong>${escapeHtml(withoutMine(v))}</strong></header><p class="negotiation-summary">${escapeHtml(v.subject)}</p></section>`;
+}
+
 function renderNegotiation(c, n) {
   const me = app.data.currentUserId, owners = n.parties.map(ownerOf);
   const mine = conversationMessages(c.id).filter((m) => m.negotiationId === n.id), exchange = mine.filter((m) => !m.privateTo);
@@ -1580,10 +1588,12 @@ function flowMarkup(conversation, all, from, to = all.length) {
   let previousDay = previousMessage ? new Date(previousMessage.createdAt).toDateString() : '';
   const output = [];
   // A talk an agent asked for about a topic rather than a message sits where it was asked.
-  const loose = conversation.negotiations.filter((n) => !n.topicId && !(n.at <= all[from - 1]?.createdAt) && (to === all.length || n.at <= all[to - 1].createdAt));
+  const loose = [...conversation.negotiations, ...(conversation.missed ?? [])].filter((n) => !n.topicId && !(n.at <= all[from - 1]?.createdAt) && (to === all.length || n.at <= all[to - 1].createdAt))
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const looseCard = (n) => (n.uid ? renderMissed(n) : renderNegotiation(conversation, n));
   for (const message of all.slice(from, to)) {
     if (message.negotiationId) continue;
-    while (loose[0]?.at <= message.createdAt) output.push(renderNegotiation(conversation, loose.shift()));
+    while (loose[0]?.at <= message.createdAt) output.push(looseCard(loose.shift()));
     const day = new Date(message.createdAt).toDateString();
     if (day !== previousDay) {
       output.push(`<div class="date-separator"><span>${escapeHtml(formatDay(message.createdAt))}</span></div>`);
@@ -1601,7 +1611,7 @@ function flowMarkup(conversation, all, from, to = all.length) {
     for (const o of conversation.outcomes.filter((v) => v.sourceId === message.id && !v.negotiationId)) output.push(renderOutcome(o));
     previousMessage = message;
   }
-  output.push(...loose.map((n) => renderNegotiation(conversation, n)));
+  output.push(...loose.map(looseCard));
   return output.join('');
 }
 

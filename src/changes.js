@@ -74,7 +74,7 @@ const RULES = {
   'outcome.changed': (store) => (result) => {
     const s = store.state, c = chatOf(s, result.conversationId);
     // Whoever was asked into that talk and never joined sees that it is settled, not what; nor hears of a confirm or a decline.
-    const n = result.status === 'agreed' && negotiationOf(c, result.negotiationId), missed = n?.topicId ? ownersOf(s, n.absent ?? []) : [];
+    const n = result.status === 'agreed' && negotiationOf(c, result.negotiationId), missed = n ? ownersOf(s, n.absent ?? []) : [];
     return only(c.memberIds.filter((uid) => mayRead(s, c, result, uid) || missed.includes(uid)));
   },
   // Only the person's own row changes, and everyone lists everyone: each device gets that row, none a snapshot.

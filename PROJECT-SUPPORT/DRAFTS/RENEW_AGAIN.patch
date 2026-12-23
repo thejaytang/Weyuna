@@ -1,4 +1,4 @@
-From 6621efb272e960083735301bf7eecc99e17591f2 Mon Sep 17 00:00:00 2001
+From ee4f38025f5505e9e0ba72e5760ce16be3e827a9 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 07:09:01 +0000
 Subject: [PATCH] draft: A renewal can be asked for again within a minute
@@ -31,10 +31,10 @@ index 8145b8b..9234eee 100644
  - Errors follow RFC 6749 (`{ "error", "error_description" }`).
  
 diff --git a/public/app.js b/public/app.js
-index 061a575..c2de473 100644
+index 1fa4735..f54b1cf 100644
 --- a/public/app.js
 +++ b/public/app.js
-@@ -3220,6 +3220,7 @@ const connectedLine = (a, used = {}) => t('Connected: {list}', { list: listNames
+@@ -3216,6 +3216,7 @@ const connectedLine = (a, used = {}) => t('Connected: {list}', { list: listNames
  // How my agent is reached and when that was last used, in one line. `use` is what /api/agents says of it, once read.
  const reachedLine = (a, use) => [
    a.connections.length && connectedLine(a, use && Object.fromEntries(use.connections.map((c) => [c.clientId, c.usedAt]))),

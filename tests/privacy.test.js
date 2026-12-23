@@ -335,7 +335,9 @@ test('someone who declines or never joins gets nothing further, and their agent 
   assert.equal((await muse(`/conversations/chat-trip/negotiations/${firewood.id}/conclude`, 'POST', { summary: 'Leo brings the firewood.' })).status, 200);
 
   const s = await f.state(f.sora), text = JSON.stringify(s);
-  for (const trace of [sauna.id, firewood.id, turn, late, 'Sauna rota', 'Firewood', 'Leo takes Friday', 'Leo brings', 'declinedBy']) assert.ok(!text.includes(trace), trace);
+  for (const trace of [sauna.id, firewood.id, turn, late, 'Sauna rota', 'Leo takes Friday', 'Leo brings', 'declinedBy']) assert.ok(!text.includes(trace), trace);
+  // Only that the talk she was asked into, and did not decline, is over.
+  assert.deepEqual((await f.trip(f.sora)).missed.map((v) => [v.subject, v.settled]), [['Firewood', false]]);
   assert.ok(!s.agents.some((a) => a.uid === 'mia/quill'));
   // The one thing her agent is told of the talk she declined, and of the one that ended before she joined: that it is out of
   // each, by the talk's ID and nothing else.

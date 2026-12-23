@@ -1,4 +1,4 @@
-From ae3e6ee4e1d1cbba72c6e36ffc29ced14b87d590 Mon Sep 17 00:00:00 2001
+From 79ba7cdd2cb2da986bc268387ba883cba906ffa6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: No channels
@@ -126,7 +126,7 @@ index e89a613..2ac48a7 100644
  ### 6.3 Message
  
 diff --git a/public/app.js b/public/app.js
-index 098d8ec..061a575 100644
+index 3baafad..1fa4735 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -48,7 +48,6 @@ const iconPaths = {
@@ -178,7 +178,7 @@ index 098d8ec..061a575 100644
  // One formatter per language: making one costs far more than using it, and a long chat shows a time on every message. It is
  // given local time as if it were UTC, since a formatter keeps the time zone it was made in and a page outlives a journey.
  const timeFormats = new Map();
-@@ -640,8 +632,7 @@ function renderConversationRow(conversation, hit) {
+@@ -639,8 +631,7 @@ function renderConversationRow(conversation, hit) {
    const preview = decision || (latest.result ? newsLine(latest.result) : '') || `${senderPrefix}${message ? previewForMessage(message) : t('No messages yet')}`;
    const metaTime = formatListTime(latest.at);
    const live = joinableCall(conversation.id);
@@ -188,7 +188,7 @@ index 098d8ec..061a575 100644
    const muted = !hit && conversation.muted ? `<span role="img" aria-label="${t('Muted')}">${icon('volume-off')}</span>` : '';
    const pin = !hit && conversation.pinned ? `<span role="img" aria-label="${t('Pinned')}">${icon('pin')}</span>` : '';
    const read = mine && readState(message).all;
-@@ -764,7 +755,7 @@ function renderConversationList() {
+@@ -763,7 +754,7 @@ function renderConversationList() {
      .filter((conversation) => !conversation.archived)
      .filter((conversation) => {
        if (app.filter === 'unread') return conversation.unread > 0;
@@ -197,7 +197,7 @@ index 098d8ec..061a575 100644
        return true;
      })
      .sort((a, b) => {
-@@ -824,7 +815,6 @@ function renderHeader() {
+@@ -823,7 +814,6 @@ function renderHeader() {
    syncBadge();
  
    // A call I can join here: the call button reads Join (it joins as the call is) and the video button steps aside.
@@ -205,7 +205,7 @@ index 098d8ec..061a575 100644
    element('video-call-button').hidden = Boolean(live);
    voice.classList.toggle('is-join', Boolean(live));
    voice.setAttribute('aria-label', t(live ? 'Join the call in progress' : 'Start voice call'));
-@@ -1324,7 +1314,7 @@ function renderMessage(message, previousMessage) {
+@@ -1323,7 +1313,7 @@ function renderMessage(message, previousMessage) {
          <button class="message-tool" data-message-action="reaction-picker" data-message-id="${id}" aria-label="${t("Add reaction")}" title="${t("Add reaction")}">${icon('smile')}</button>
          <button class="message-tool" data-message-action="reply" data-message-id="${id}" aria-label="${t("Reply")}" title="${t("Reply")}">${icon('reply')}</button>
          ${!who.mine && mineAgent ? `<button class="message-tool" data-message-action="assist" data-message-id="${id}" aria-label="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}" title="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}">${icon('sparkles')}</button>` : ''}
@@ -214,7 +214,7 @@ index 098d8ec..061a575 100644
          <button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>
        </div>`;
    // Where the box already answers the request ("Answer Mia's dots..."), "is asking you" and Answer myself would only repeat it,
-@@ -1410,8 +1400,7 @@ const hasAgent = (uid) => app.data.agents.some((a) => a.ownerUid === uid && !a.r
+@@ -1409,8 +1399,7 @@ const hasAgent = (uid) => app.data.agents.some((a) => a.ownerUid === uid && !a.r
  // when they have none, my agent asks them itself, so it must already be in this chat.
  function canNegotiate(message) {
    const c = conversationById(message.conversationId), me = app.data.currentUserId, asker = ownerOf(message.senderId), agent = asker !== message.senderId;
@@ -224,7 +224,7 @@ index 098d8ec..061a575 100644
      !keptIn(c).some((h) => ownerOf(h.uid) === asker) &&
      (agent ? app.data.agents.some((a) => a.uid === message.senderId && !a.revoked) && (message.mentions?.includes(me) || (c.type === 'direct' && !message.mentions?.length))
        : message.mentions?.includes(me) && (hasAgent(asker) || !!assistAgent(c))) &&
-@@ -1822,7 +1811,6 @@ function renderDetails() {
+@@ -1821,7 +1810,6 @@ function renderDetails() {
    };
    // Only what the header, the agent strip and the chat menu do not already show: who this is, shared images, and a group's members.
    // No count beside Members (the header says how many) or beside images that are all on screen.
@@ -232,7 +232,7 @@ index 098d8ec..061a575 100644
    const members = conversation.type === 'group' ? conversation.memberIds.map(userById).filter(Boolean) : [];
    // Which agents read a chat is said above it only as far as there is room; here each stands with its owner.
    const readersOf = (owner) => { const own = (conversation.openAgents || []).filter((uid) => ownerOf(uid) === owner); return own.length && t('Agents: {names}', { names: listNames(own.map((uid) => profileLink(uid, uid.split('/')[1]))) }); };
-@@ -1919,7 +1907,7 @@ function followClock() {
+@@ -1918,7 +1906,7 @@ function followClock() {
  function noticeNew(conversation) {
    const me = app.data.currentUserId, since = conversation.reads?.[me] ?? 0, all = conversationMessages(conversation.id).filter((m) => !m.negotiationId);
    const fresh = conversation.unread > 0 ? all.filter((m) => m.seq > since && !m.deleted && !m.privateTo && !m.call && !m.system && ownerOf(m.senderId) !== me) : [];
@@ -241,7 +241,7 @@ index 098d8ec..061a575 100644
    app.newFrom = fresh[0] === all[0] ? null : fresh[0]?.id;
    conversation.unread = 0;
  }
-@@ -2221,7 +2209,7 @@ function openConversationMenu(anchor) {
+@@ -2217,7 +2205,7 @@ function openConversationMenu(anchor) {
    openPopover(
      anchor,
      `
@@ -250,7 +250,7 @@ index 098d8ec..061a575 100644
        <button class="menu-item" data-menu-action="search">${icon('search')}${t("Search chat")}</button>
        ${conversation.type === 'group' ? `<button class="menu-item" data-menu-action="invite">${icon('link')}${t("Invite people")}</button>` : ''}
        <button class="menu-item" data-menu-action="pin">${icon('pin')}${t(conversation.pinned ? 'Unpin chat' : 'Pin chat')}</button>
-@@ -2344,21 +2332,21 @@ function renderNewConversationDialog() {
+@@ -2340,21 +2328,21 @@ function renderNewConversationDialog() {
    openDialog(`
      <h2>${t("Start a chat")}</h2>
      <div class="dialog-tabs">
@@ -276,7 +276,7 @@ index 098d8ec..061a575 100644
        <div class="member-picker">
          ${users
            .map(
-@@ -2376,7 +2364,7 @@ function renderNewConversationDialog() {
+@@ -2372,7 +2360,7 @@ function renderNewConversationDialog() {
        </div>
        <p class="dialog-subtitle">${t('For anyone else, search for their exact @username, or invite them.')}</p>
        ${groupLike ? `<div class="dialog-actions">
@@ -285,7 +285,7 @@ index 098d8ec..061a575 100644
        </div>` : ''}
      </form>`);
  }
-@@ -2409,7 +2397,7 @@ async function createConversationFromDialog() {
+@@ -2405,7 +2393,7 @@ async function createConversationFromDialog() {
    closeDialog();
    await loadState();
    await selectConversation(result.conversation.id);
@@ -294,7 +294,7 @@ index 098d8ec..061a575 100644
  }
  
  function onContactsPage() {
-@@ -2943,7 +2931,7 @@ async function sendBox(conversation) {
+@@ -2939,7 +2927,7 @@ async function sendBox(conversation) {
      if (draft?.replyToId === replyToId) draft.replyToId = null;
      saveDrafts();
      if (!open()) return renderConversationList();
@@ -303,7 +303,7 @@ index 098d8ec..061a575 100644
          conversation.memberIds.some((id) => userById(id)?.simulated) && !mentions.length) {
        const view = conversationView(conversation);
        elements.typingName.textContent = t('{name} is typing', { name: view.user?.name || t('Someone') });
-@@ -3081,7 +3069,7 @@ function resizeComposer() {
+@@ -3077,7 +3065,7 @@ function resizeComposer() {
  
  function renderAgentStrip(c) {
    const strip = element('agent-strip');
@@ -312,7 +312,7 @@ index 098d8ec..061a575 100644
    element('mention-button').hidden = strip.hidden;
    if (strip.hidden) return;
    const ids = c.openAgents || [];
-@@ -3149,7 +3137,7 @@ function renderMentionPicker() {
+@@ -3145,7 +3133,7 @@ function renderMentionPicker() {
    const c = activeConversation();
    const input = elements.messageInput;
    const token = mentionAt(input.value, input.selectionStart);
@@ -321,7 +321,7 @@ index 098d8ec..061a575 100644
    const picker = element('mention-picker');
    const { rows, total } = mentionChoices(c, app.data.users, app.data.currentUserId, token.query, ownedAgents().filter((a) => !reachable(a)).map((a) => a.uid));
    const list = element('mention-list');
-@@ -3650,10 +3638,7 @@ const serverNow = () => Date.now() + (app.clockSkew || 0);
+@@ -3646,10 +3634,7 @@ const serverNow = () => Date.now() + (app.clockSkew || 0);
  
  async function startCall(type = 'voice') {
    const conversation = activeConversation();
@@ -333,7 +333,7 @@ index 098d8ec..061a575 100644
    if (app.call) return void toggleCallScreen(true);
    closeDialog();
    // A call already going on here is joined as it is: voice or video.
-@@ -3860,7 +3845,7 @@ function bindStaticEvents() {
+@@ -3856,7 +3841,7 @@ function bindStaticEvents() {
    elements.messageInput.addEventListener('input', () => {
      renderMentionPicker();
      const c = activeConversation();

@@ -67,6 +67,12 @@ test('someone asked into a talk that is settled without them is named to those w
   assert.deepEqual(missed(), [{ topicId: message.id, uid: 'sora/kit', settled: true }]);
   // Someone in the group who was never asked is told nothing at all.
   assert.equal(store.snapshot('ava').conversations.find((c) => c.id === 'chat-trip').missed, undefined);
+  // The same for a talk about a topic, which hangs under no message: she sees the topic she was asked about, and that it is over.
+  const talked = await store.agentRequestTalk(agent('mia/dots'), chat(), { topic: 'The sauna on Saturday', people: ['leo', 'sora'] }), asked = () => chat().negotiations.find((n) => n.id === talked.id);
+  await as('mia', () => store.updateNegotiation('chat-trip', talked.id, { action: 'approve' }));
+  await concludeNegotiation(store, agent('leo/muse'), 'chat-trip', talked.id, { summary: 'Mia books the sauna for six.' });
+  assert.deepEqual(missed()[1], { subject: 'The sauna on Saturday', at: asked().at, uid: 'sora/kit', settled: false });
+  assert.equal(JSON.stringify(store.snapshot('sora')).includes('for six'), false);
 });
 
 test('the first talk with someone is joined by hand, whatever the timer; once their agents have talked, the timer runs', async () => {

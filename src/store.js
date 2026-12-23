@@ -752,7 +752,7 @@ export class Store {
     // them no second hand-off, on any device. Nobody else's view carries it.
     const left = this.leftRequests(c, uid);
     // Someone asked into a talk that went on without them is told that it is over and, once everyone confirmed, settled: never what.
-    const missed = (negotiations || []).filter((n) => n.topicId && ownersOf(this.state, n.absent ?? []).includes(uid)).map((n) => ({ topicId: n.topicId,
+    const missed = (negotiations || []).filter((n) => ownersOf(this.state, n.absent ?? []).includes(uid)).map((n) => ({ ...(n.topicId ? { topicId: n.topicId } : { subject: n.subject, at: n.at }),
       uid: n.absent.find((v) => ownerOf(this.state, v) === uid), settled: ['agreed', 'done'].includes(outcomes?.find((o) => o.id === n.outcomeId)?.status) }));
     // The two lists are always there, empty or not: a list that appeared with a chat's first talk, or with its result, would
     // tell someone outside the talk that it began.
@@ -1028,7 +1028,7 @@ export class Store {
     // Asked twice, it is as gone as after the first time, and nobody is told again.
     if (message.deleted) return { id: message.id };
     // Dismissing an owner-only note also dismisses the assist request it answered.
-    const request = message.privateTo && this.state.messages.find((m) => m.id === message.replyToId && m.assist && m.assist.kind !== 'settle' && m.senderId === this.viewer);
+    const request = message.privateTo && this.state.messages.find((m) => m.id === message.replyToId && m.assist && m.assist.kind !== 'settle');
     const files = [message, request].filter(Boolean).flatMap((m) => (m.attachments || []).filter((a) => a.stored).map((a) => a.id));
     const c = this.getConversation(message.conversationId);
     // A request an agent is settling with whoever asked is with nobody once it is gone, and deleting the hand-off itself takes it back.
@@ -1056,7 +1056,7 @@ export class Store {
       }
       // The same for the one agent asking its sender about it: its owner hears of it as unread, and the agent that it ended.
       if (handed && handed !== message) change('message.updated', () => {
-        if (this.viewer !== handed.privateTo) this.bump(c, handed.privateTo);
+        this.bump(c, handed.privateTo);
         return this.endHandOff(handed, 'stopped');
       });
     });
@@ -1098,7 +1098,6 @@ export class Store {
   async forwardMessage(messageId, conversationId) {
     const original = this.getMessage(messageId);
     const conversation = this.getConversation(conversationId);
-    if (original.deleted) throw new HttpError(409, 'Deleted messages cannot be forwarded');
     // It has no words of its own, so what arrived elsewhere would be an empty message.
     if (original.call || original.system) throw new HttpError(400, 'This line is a record of its chat; it cannot be forwarded');
     if (original.negotiationId) throw new HttpError(400, 'A turn in an agent talk stays in the talk; it cannot be forwarded');
@@ -1109,7 +1108,7 @@ export class Store {
       if (attachment.stored && !(await this.files.copy(attachment.id, copy.id))) continue;
       attachments.push(copy);
     }
-    // Copying takes a moment, in which its author may have deleted it: what is gone is not passed on, nor a message with nothing in it.
+    // Asked here, not before: copying takes a moment, in which its author may have deleted it. What is gone is not passed on.
     if (original.deleted) {
       for (const a of attachments) await this.files.remove(a.id);
       throw new HttpError(409, 'Deleted messages cannot be forwarded');
