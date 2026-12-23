@@ -3073,12 +3073,10 @@ function connectSheet() {
       const copy = (head, line, more = '') => `<span class="setting-copy"><strong>${head}</strong>${line && `<small>${line}</small>`}${more}</span>`;
       const leaves = (look, href, inner) => (standIn ? `<button class="${look}" type="button" data-way="${name}" data-way-action="leave">${inner}</button>`
         : `<a class="${look}" href="${escapeHtml(href)}" target="_blank" rel="noopener" data-way="${name}" data-way-action="leave">${inner}</a>`);
-      const left = a && toSay(a), ready = a && !notYetHere(a) && !sheet.before.includes(name); // since this sheet is open
+      const left = a && toSay(a);
       if (a) return `<div class="setting-row">${copy(now[name], left ? t(tapped ? 'Copied, just paste it to {agent}'
-        : 'Open {agent}, paste, send. It comes at once, and the sentence asks it to look in every hour from then on.', { agent: name })
-          : ready ? t('Off to bed, or asked three times already? Tap AI beside the message box and let it carry on') : '',
-        left ? leaves('soft-button small', home, t('Open {agent}', { agent: name }))
-          : ready && a.demo ? `<small>${t('I am a stand-in and follow a script. Once yours is connected, it speaks here itself.', { agent: name })}</small>` : '')}
+        : 'Open {agent}, paste, send. It comes at once, and the sentence asks it to look in every hour from then on.', { agent: name }) : '',
+        left ? leaves('soft-button small', home, t('Open {agent}', { agent: name })) : '')}
         <button class="text-button" type="button" data-agent-action="${ends(a)}" data-agent-uid="${escapeHtml(a.uid)}" ${ends(a) === 'revoke' ? '' : 'data-sure'}>${t('Disconnect')}</button></div>`;
       const title = name[0].toUpperCase() + name.slice(1);
       if (!opens) return `<div class="setting-row is-off">${copy(title, t(where))}</div>`;
@@ -3090,6 +3088,8 @@ function connectSheet() {
       if (name === 'dots') return `<button class="setting-row" type="button" data-way="dots">${copy(title, t(where))}</button>`;
       return leaves('setting-row', link, copy(title, t(where)));
     }).join('')}`, connectSheet);
+  // One that works leaves nothing to do or to read here: the chat goes on (see where a dialog closes), or the page of my agents has it.
+  if (turned.some((name) => isIn(name) && !notYetHere(isIn(name)))) closeDialog();
 }
 
 // The link goes on by itself to the app it names, and what has to be pasted there is copied in the same moment, before that page takes the focus.
