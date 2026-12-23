@@ -168,6 +168,8 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
   color: color-mix(in oklab, var(--face) var(--ink), var(--ink-end)); border-radius: 14%; background: color-mix(in oklab, var(--face) var(--tint), var(--tint-end));
 }
 :is(.avatar, .message-author-avatar, .profile-button, .call-avatar) img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.avatar:has(> svg) { color: var(--text-soft); background: var(--fill-strong); }
+.avatar > svg { width: 60%; height: 60%; }
 /* Two in a row, or three from five people on; a row that is not full stands on top. */
 :is(.avatar, .call-avatar):has(> .faces) { background: none; }
 .faces { display: flex; flex-wrap: wrap-reverse; place-content: center; gap: 4%; width: 100%; height: 100%; padding: 4%; overflow: hidden; border-radius: inherit; background: var(--fill-strong); }
@@ -555,22 +557,33 @@ button.read-ticks { cursor: pointer; }
 
 /* ---- The box ---- */
 
-.composer-wrap { position: relative; z-index: 5; flex: none; width: min(100%, var(--column)); margin: 0 auto; padding: 4px 24px 16px; }
-.composer { display: flex; align-items: flex-end; gap: 4px; }
-.composer textarea { flex: 1; min-width: 0; min-height: 40px; max-height: 160px; padding: 8px 12px; line-height: 1.5; resize: none; border: 1px solid transparent; border-radius: var(--radius-m); outline: 0; background: var(--surface-raised); }
-.composer-button { display: grid; flex: none; place-items: center; width: 40px; height: 40px; padding: 0; color: var(--text); border: 0; border-radius: 50%; background: none; transition: background var(--quick); }
-.composer-button svg { width: 24px; height: 24px; }
-.composer .primary-button, .recording-bar .primary-button { flex: none; min-height: 36px; margin: 2px 0; padding: 0 16px; border-radius: var(--radius-m); }
+/* The box lies on a bar of its own, down to the edge of the screen. What stands under the field starts where the field does without its buttons. */
+.composer-wrap { --in: 8px; --below: 6px; position: relative; z-index: 5; flex: none; padding: 6px max(10px, calc((100% - var(--column)) / 2 + 16px)) var(--below); border-top: 1px solid var(--line); background: var(--surface); }
+.composer { display: flex; align-items: flex-end; }
+.composer textarea { flex: 1; min-width: 0; min-height: 40px; max-height: 160px; margin: 2px 0; padding: 7px 12px; line-height: 1.5; resize: none; border: 1px solid transparent; border-radius: var(--radius-m); outline: 0; background: var(--surface-raised); }
+.composer-button { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; color: var(--text); border: 0; border-radius: 50%; background: none; transition: background var(--quick); }
+.composer-button svg { width: 26px; height: 26px; stroke-width: 1.6; }
+.composer .primary-button, .recording-bar .primary-button { flex: none; min-height: 36px; margin: 4px var(--in) 4px 4px; padding: 0 16px; font-weight: 500; border-radius: var(--radius-m); }
+.recording-bar .primary-button { margin: 2px; }
+.composer > [hidden] + textarea { margin-left: var(--in); }
 .primary-button:disabled { color: var(--text-faint); background: var(--fill); }
 /* To my agent alone: dashed, as everything is that only I see. */
-.composer.is-private textarea { field-sizing: content; border: 1px dashed var(--field-edge); box-shadow: none; background: var(--bg); }
-.composer-button[aria-pressed="true"] { color: var(--accent); }
-.goal-ready { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding-left: 44px; }
-.goal-ready .secondary-button { font-weight: 400; }
-.plus-panel { display: grid; grid-template-columns: repeat(auto-fill, 76px); justify-content: center; gap: 16px 20px; padding: 16px 0 4px; }
-.plus-panel button { display: grid; justify-items: center; gap: 6px; padding: 0; color: var(--text-soft); font-size: var(--type-small); border: 0; background: none; }
-.plus-panel button > span { display: grid; place-items: center; width: 56px; height: 56px; color: var(--text); border-radius: var(--radius-xl); background: var(--surface-raised); }
-.plus-panel svg { width: 26px; height: 26px; }
+.composer-wrap:has(> .is-private) { --below: 12px; }
+.composer.is-private { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 10px; margin: 0 var(--in); }
+.composer.is-private > #agent-button { grid-area: 1 / 2; justify-self: end; margin-right: -10px; }
+.composer.is-private > textarea { field-sizing: content; grid-area: 2 / 1; min-height: 44px; margin: 0; padding-block: 9px; border: 1px dashed var(--field-edge); box-shadow: none; }
+.composer.is-private > textarea:focus { border-color: var(--text-soft); }
+.composer.is-private > .primary-button { grid-area: 2 / 2; min-height: 44px; margin: 0; }
+.goal-to { grid-area: 1 / 1; align-self: center; margin: 0; color: var(--text-soft); font-size: var(--type-note); }
+.goal-to :is(b, .text-button) { min-width: 0; min-height: 36px; padding: 0; gap: 2px; color: var(--text); font-weight: 400; font-size: inherit; }
+.goal-note { margin: 8px var(--in) 0; color: var(--text-soft); font-size: var(--type-note); line-height: 1.45; }
+.goal-ready { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px var(--in) 0; }
+.goal-ready .secondary-button { min-height: 36px; padding: 0 12px; font-weight: 400; font-size: var(--type-note); border-radius: 18px; background: var(--surface-raised); }
+.plus-panel { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 0; max-width: 400px; margin-top: 6px; padding: 20px 4px 12px; }
+.plus-panel::before { position: absolute; right: 0; left: 0; height: 1px; margin-top: -21px; content: ''; background: var(--line); }
+.plus-panel button { display: grid; align-content: start; justify-items: center; gap: 7px; padding: 0; color: var(--text-soft); font-size: var(--type-small); border: 0; background: none; }
+.plus-panel button > span { display: grid; place-items: center; width: 60px; height: 60px; color: var(--text); border-radius: 14px; background: var(--surface-raised); }
+.plus-panel svg { width: 28px; height: 28px; stroke-width: 1.6; }
 .reaction-picker-menu { display: grid; grid-template-columns: repeat(6, auto); }
 .reaction-picker-menu button { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; font-size: 20px; border: 0; border-radius: 50%; background: none; }
 :is(.mention-picker, .menu-popover) { padding: 6px; border-radius: 16px; background: var(--surface-raised); box-shadow: var(--shadow-float); }
@@ -581,17 +594,16 @@ button.read-ticks { cursor: pointer; }
 #mention-list strong { font-weight: 500; }
 #mention-list small { color: var(--text-soft); font-size: var(--type-note); }
 #mention-list button[aria-selected="true"] { background: var(--fill); }
-.reply-banner, .attachment-preview { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 4px; padding: 0 4px 0 12px; }
-.reply-banner.is-private { margin-left: 32px; }
-.reply-banner.is-private .reply-accent { display: none; }
-.reply-banner.is-private strong { display: flex; align-items: center; gap: 5px; font-weight: 500; }
-.reply-banner.is-private strong > svg { flex: none; width: 13px; height: 13px; }
-.reply-banner.is-private strong small { color: var(--text-soft); font-weight: 400; }
-.reply-banner.is-private strong .text-button { min-width: 0; padding: 0; gap: 2px; color: inherit; font-size: inherit; }
-.reply-accent { flex: none; align-self: stretch; width: 2px; margin: 4px 0; border-radius: 2px; background: var(--field-edge); }
-:is(.reply-banner-copy, .attachment-preview-copy) { display: grid; flex: 1; min-width: 0; font-size: var(--type-note); }
-:is(.reply-banner-copy, .attachment-preview-copy) > * { overflow: hidden; font-size: inherit; text-overflow: ellipsis; white-space: nowrap; }
-:is(.reply-banner-copy small, .attachment-preview-copy span) { color: var(--text-soft); }
+/* The message my words belong to: one line under the field, as everyone knows it from WeChat. */
+.reply-banner { display: flex; align-items: center; min-height: 30px; margin: 8px var(--in) 0; padding-left: 10px; color: var(--text-soft); font-size: var(--type-note); border-radius: var(--radius-s); background: var(--fill); }
+.reply-banner small { flex: 1; min-width: 0; overflow: hidden; font-size: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.reply-banner .icon-button { position: relative; width: 34px; min-height: 30px; }
+.reply-banner .icon-button::after { position: absolute; inset: -7px -5px; content: ''; }
+.reply-banner svg { width: 14px; height: 14px; }
+.attachment-preview { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 var(--in) 4px; }
+.attachment-preview-copy { display: grid; flex: 1; min-width: 0; font-size: var(--type-note); }
+.attachment-preview-copy > * { overflow: hidden; font-size: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-preview-copy span { color: var(--text-soft); }
 .attachment-preview > :is(img, .file-icon) { display: grid; flex: none; place-items: center; width: 40px; height: 40px; object-fit: cover; border-radius: 10px; background: var(--fill); }
 .attachment-preview .file-icon svg { width: 20px; height: 20px; }
 /* On its way. Seen only when that takes a moment: most messages are in the chat before it would show. */
@@ -602,7 +614,7 @@ button.read-ticks { cursor: pointer; }
 .outbox .is-stuck small { color: var(--danger); }
 .outbox .text-button { flex: none; font-size: 14px; }
 @keyframes appear { from { visibility: hidden; } }
-.recording-bar { display: flex; align-items: center; gap: 12px; min-height: 40px; padding-left: 12px; border-radius: var(--radius-m); background: var(--surface-raised); }
+.recording-bar { display: flex; align-items: center; gap: 12px; min-height: 40px; margin: 2px var(--in); padding-left: 12px; border-radius: var(--radius-m); background: var(--surface-raised); }
 .recording-pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: typing 1.2s ease infinite; }
 #recording-time { font-weight: 500; font-variant-numeric: tabular-nums; }
 .recording-line { flex: 1; height: 2px; border-radius: 2px; background: var(--fill-strong); }
@@ -896,8 +908,10 @@ button.read-ticks { cursor: pointer; }
   .handoff > span { flex-basis: 100%; margin: 0; }
   .handoff > button { flex: 1 1 0; min-height: 40px; font-size: 15px; }
   .typing-indicator { padding: 0 20px 4px; }
-  .composer-wrap { padding: 4px 10px calc(8px + env(safe-area-inset-bottom)); }
-  .keyboard-open .composer-wrap { padding-bottom: 8px; }
+  .composer-wrap { padding: 6px 2px calc(var(--below) + env(safe-area-inset-bottom)); }
+  .keyboard-open .composer-wrap { padding-bottom: var(--below); }
+  .plus-panel { max-width: none; }
+  .composer-button svg { width: 28px; height: 28px; }
   .details-pane { top: var(--call-bar, env(safe-area-inset-top)); bottom: var(--tabbar); width: min(360px, 94vw); }
   .incoming-call { right: 12px; left: 12px; min-width: 0; }
 }
@@ -939,11 +953,9 @@ button.read-ticks { cursor: pointer; }
 /* ---- Touch: 44px to aim at (WCAG 2.5.5). What looks smaller has an invisible band around it, where nothing else is that close ---- */
 
 @media (pointer: coarse) {
-  .chat-header .icon-button, .composer-button, .message-tool { width: 44px; min-height: 44px; }
-  .composer { gap: 0; }
-  .composer .primary-button, .recording-bar .primary-button { margin: 4px 0 4px 4px; }
+  .chat-header .icon-button, .message-tool { width: 44px; min-height: 44px; }
+  .composer:not(.is-private) textarea:focus { box-shadow: none; } /* the caret says it, and the keyboard is up */
   .reaction-picker-menu button { width: 44px; height: 44px; }
-  .composer textarea { min-height: 44px; padding-block: 9px; }
   .pair > button, .handoff > button, .agent-strip [data-request], .menu-item, .agent-choice, #mention-list button { min-height: 44px; }
   :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .cite-chip, .reaction-chip, .search-box) { position: relative; }
   :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .cite-chip, .reaction-chip, .search-box, .jump-latest)::after { position: absolute; inset: -4px 0; content: ''; }

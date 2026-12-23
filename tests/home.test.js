@@ -82,8 +82,8 @@ test('everyone in a talk hears whether an agent in it is home', async (t) => {
 
 test('a program on duty says what it starts and what that may read, for its owner alone, and a second one takes over from the first', async (t) => {
   const f = await fixture(t), dots = await f.client('mia/dots');
-  const { nextCursor, owner } = await dots.duty('&folder=map-app');
-  assert.deepEqual(owner, { displayName: f.store.state.users.find((u) => u.id === 'mia').name, language: 'en' });
+  const { nextCursor, language } = await dots.duty('&folder=map-app');
+  assert.equal(language, 'en');
   assert.deepEqual([(await f.row('mia', 'mia/dots')).onDuty, (await f.row('ava', 'mia/dots')).onDuty], [{ app: 'Test', folder: 'map-app' }, undefined]);
   const first = dots.api(`/sync?duty=Test&wait=30&cursor=${nextCursor}`);
   await pause(30);
@@ -91,16 +91,6 @@ test('a program on duty says what it starts and what that may read, for its owne
   const { status, body } = await first;
   assert.deepEqual([status, body.error], [409, 'Another program is on duty for this agent now']);
   assert.equal((await second).status, 200);
-});
-
-test('a program whose agent cannot work at the moment hears what waits, and nobody is home', async (t) => {
-  const f = await fixture(t), dots = await f.client('mia/dots');
-  await f.mia('/conversations/chat-mia/assist', 'POST', { agentUid: 'mia/dots', kind: 'ask', text: 'What is open?' });
-  const { nextCursor, waiting } = await dots.duty('&away=1');
-  assert.equal(waiting.length, 1);
-  await dots.duty(`&away=1&wait=0&cursor=${nextCursor}`);
-  const { online, onDuty } = await f.row('mia', 'mia/dots');
-  assert.deepEqual([online, onDuty, f.told], [false, undefined, []]);
 });
 
 test('what waits is what needs an answer from the agent now and is new to its inbox', async (t) => {

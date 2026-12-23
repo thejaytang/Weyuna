@@ -15,12 +15,10 @@ import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, reso
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicDirectory = join(root, 'public');
-const onDuty = join(root, 'src', 'on-duty.mjs'); // runs on the computer of an agent's owner, who fetches it from here
 const contentTypes = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
@@ -141,9 +139,9 @@ async function serveStatic(response, pathname) {
   } catch {
     throw new HttpError(400, 'Invalid URL encoding');
   }
-  const filePath = pathname === '/on-duty.mjs' ? onDuty : resolve(publicDirectory, requestedPath);
+  const filePath = resolve(publicDirectory, requestedPath);
   const relativePath = relative(resolve(publicDirectory), filePath);
-  if (filePath !== onDuty && (relativePath.startsWith('..') || isAbsolute(relativePath))) {
+  if (relativePath.startsWith('..') || isAbsolute(relativePath)) {
     throw new HttpError(403, 'Invalid path');
   }
   let fileStat;
@@ -157,7 +155,7 @@ async function serveStatic(response, pathname) {
   if (!fileStat.isFile()) throw new HttpError(404, 'Not found');
   const type = contentTypes[extname(filePath).toLowerCase()] || 'application/octet-stream';
   // Asked for at every start, and sent again only when it has changed: the page also when the policy it is sent with has.
-  const etag = `W/"${fileStat.mtimeMs}-${fileStat.size}-${POLICY_MARK}"`, cache = { etag, vary: 'accept-encoding', 'cache-control': ['.html', '.js', '.mjs', '.css'].includes(extname(filePath)) ? 'no-cache' : 'public, max-age=3600' };
+  const etag = `W/"${fileStat.mtimeMs}-${fileStat.size}-${POLICY_MARK}"`, cache = { etag, vary: 'accept-encoding', 'cache-control': ['.html', '.js', '.css'].includes(extname(filePath)) ? 'no-cache' : 'public, max-age=3600' };
   if (response.req.headers['if-none-match'] === etag) return void response.writeHead(304, cache).end();
   const zip = /^text|json|svg/.test(type) && takes(response.req, 'gzip');
   if (zip && zipped.get(filePath)?.etag !== etag) zipped.set(filePath, { etag, body: gzipSync(await readFile(filePath)) });

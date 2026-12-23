@@ -401,11 +401,9 @@ function placeOf(s, a, cursor) {
 export async function sync(store, authorization, params, signal) {
   const a = authenticate(store, authorization);
   const wait = integer(params.get('wait') ?? '0', 0, 30, 'wait');
-  // away: the program is there, but what it starts cannot work now (signed out, out of usage), so nobody is home.
-  const s = store.state, home = (wait || params.has('duty')) && !params.has('away') ? arrive(store, a, params) : null, duty = home?.duty;
+  const s = store.state, home = wait || params.has('duty') ? arrive(store, a, params) : null, duty = home?.duty;
   // A program on duty starts the agent when something needs it: it is told what does, and how far the agent has read its inbox.
-  const answer = (batch) => ({ ...batch, ...(params.has('duty') && { waiting: needs(store, a), inbox: inboxAt(s, a),
-    owner: { displayName: actor(s, a.ownerUid).displayName, language: store.setting(a.ownerUid, 'language') ?? 'en' } }) });
+  const answer = (batch) => ({ ...batch, ...(duty && { waiting: needs(store, a), inbox: inboxAt(s, a), language: store.setting(a.ownerUid, 'language') ?? 'en' }) });
   try {
     if (!params.has('cursor')) {
       return answer({ self: selfOf(s, a), conversations: s.conversations.filter((c) => accessible(c, a)).map((c) => summary(s, c, a)),
