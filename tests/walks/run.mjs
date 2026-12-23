@@ -1,0 +1,20 @@
+// npm run walks [-- numbers] [--en|--zh] [--phone|--computer] [--pictures folder]
+import { readdirSync } from 'node:fs';
+import { browsers, play } from './walk.mjs';
+
+const args = process.argv.slice(2), has = (flag) => args.includes(flag), pictures = has('--pictures') ? args[args.indexOf('--pictures') + 1] : null;
+const wanted = args.filter((a) => /^\d+$/.test(a)).map(Number);
+const files = readdirSync(new URL('.', import.meta.url)).filter((f) => /^\d\d-.*\.mjs$/.test(f)).sort();
+const walks = (await Promise.all(files.map(async (f) => (await import(`./${f}`)).default))).filter((w) => !wanted.length || wanted.includes(w.n));
+const { chromium, devices } = await browsers(), browser = await chromium.launch();
+let wrong = 0;
+for (const walk of walks) {
+  const [homeLang, homeDevice] = walk.home ?? ['zh', 'phone'], lang = has('--en') ? 'en' : has('--zh') ? 'zh' : homeLang, phone = has('--phone') ? true : has('--computer') ? false : homeDevice === 'phone';
+  const began = Date.now(), { trouble, notes, taps } = await play(walk, { browser, devices, lang, phone, pictures });
+  console.log(`${trouble ? 'WRONG' : 'ok   '} ${String(walk.n).padStart(2)} ${walk.title} (${lang}, ${phone ? 'phone' : 'computer'}; ${taps} taps, ${((Date.now() - began) / 1000).toFixed(0)} s)`);
+  if (trouble) { wrong += 1; console.log(`         ${trouble}`); }
+  if (has('--steps')) for (const s of notes) console.log(`         ${s.what}: ${s.taps} taps, ${s.seconds.toFixed(1)} s`);
+}
+await browser.close();
+console.log(wrong ? `${wrong} of ${walks.length} went wrong` : `all ${walks.length} went well`);
+process.exit(wrong ? 1 : 0);

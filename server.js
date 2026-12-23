@@ -735,6 +735,7 @@ export async function createApp(options = {}) {
   const server = createServer(listener(false));
   if (agentOrigin) {
     server.agents = createServer(listener(true));
+    server.agents.maxConnections = 500; // strangers may reach it: what they hold open must leave room for people at the other port
     server.once('close', () => server.agents.close());
   }
 

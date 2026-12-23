@@ -298,6 +298,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .cell.is-act > span { text-align: center; }
 .cell.is-act small { display: block; color: var(--text-soft); font-size: var(--type-small); }
 .cell.is-plain { color: var(--text); }
+.cell.is-left { justify-content: flex-start; } /* one of a group of rows, and not the word a page ends with */
 .cell.is-danger { color: var(--danger); }
 /* What one writes stands in the row itself, without an edge of its own; the words before it say what it is. */
 .cell > :is(span, label):first-child:not(.cell-copy):has(+ :is(input, textarea)) { flex: none; min-width: 4.8em; }
@@ -331,7 +332,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .empty-chat { align-items: center; justify-content: center; gap: 24px; }
 .empty-chat img { width: 64px; height: 64px; }
 .chat-header { position: relative; z-index: 5; display: flex; flex: none; align-items: center; justify-content: center; height: 44px; padding: 0 56px; }
-.chat-header h1 { display: flex; min-width: 0; font-size: var(--type-title); outline: 0; }
+.chat-header h1 { display: flex; min-width: 0; font-size: var(--type-title); }
 #chat-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-header .icon-button { width: 44px; height: 44px; color: var(--text); }
 .chat-header .icon-button svg { width: 24px; height: 24px; }
@@ -513,6 +514,8 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 /* To my agent alone: dashed, as everything is that only I see. */
 .composer:focus { outline: 0; } /* where the cursor goes when it leaves the field: nothing to see there, and nothing it does */
 .composer-wrap:has(> .is-private) { --below: 12px; }
+/* With large text over a phone's keyboard all of it can be taller than the room there is: then it scrolls. */
+.composer-wrap:has(> .is-private) { flex-shrink: 1; min-height: 0; overflow-y: auto; }
 .composer.is-private { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 10px; margin: 0 var(--in); }
 .composer.is-private > #agent-button { grid-area: 1 / 2; justify-self: end; margin-right: -10px; }
 .composer.is-private > textarea { field-sizing: content; grid-area: 2 / 1; min-height: 44px; margin: 0; padding-block: 9px; border: 1px dashed var(--field-edge); box-shadow: none; }
@@ -696,7 +699,6 @@ summary.face-row { cursor: pointer; }
 .dialog-content > .slip-ready { margin: 0; }
 .dialog-content > .slip-ready + .slip-words { margin-top: 0; border-top: 0; }
 .dialog-content > .cells { margin: 8px 0 0; background: none; }
-.change-of { margin: 0 0 12px; color: var(--text-soft); font-size: var(--type-note); text-align: center; overflow-wrap: anywhere; }
 .change-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .change-end > :only-child { margin-inline-start: auto; }
 .plans .cell { padding: 10px 0; }
@@ -792,7 +794,7 @@ summary.face-row { cursor: pointer; }
 .invitation > * { margin: 0; }
 .invitation > .avatar { --size: 72px; margin-bottom: 6px; }
 .invitation > :is(h1, h2) { min-height: 0; padding: 0; font-size: calc(20 * var(--px)); letter-spacing: 0; }
-.invitation > h1:focus-visible { outline: 0; } /* it is where a screen reader begins, nothing to tap */
+:is(.chat-header, .invitation) h1:focus-visible { outline: 0; } /* it is where a screen reader begins, nothing to tap */
 .invitation > p { max-width: 340px; color: var(--text-soft); }
 .dialog-content > .invitation { padding-top: 28px; }
 .invitation > p + p { margin-top: 8px; font-size: var(--type-note); }

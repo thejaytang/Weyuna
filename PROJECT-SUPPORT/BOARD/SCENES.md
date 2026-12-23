@@ -135,9 +135,8 @@ What the guide says:
 |---|---|
 | **你是米粒。** 你有一个 AI 助手，在这里叫 Agent，它名叫 dots。阿乐和苏苏也各有一个，小雅没有。他们都是编出来的，照着稿子说话。 | **You are Mia.** You have an AI assistant, called an agent here; yours is dots. Leo and Sora have one too, Ava has none. They are all made up and follow a script. |
 | **三个人约时间。** 打开“摆摊小分队”，点输入框旁边的 AI，再点“开始”。等一会儿，合适就点“可以”。 | **A time for three.** Open Stall crew, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap Works for me. |
+| **你自己问大家。** 在“摆摊小分队”里发一句“周六谁带什么？”，点 AI，再点一个时间。过几秒它把大家的回答凑齐，先给你看。 | **You ask everyone yourself.** In Stall crew, send “Who brings what on Saturday?”, tap AI, then either of the two times. A few seconds later it has all their answers in one list and shows you first. |
 | **朋友来问你。** 小雅想给你看贴纸，问你哪天有空。点输入框旁边的 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。 | **A friend asks you.** Ava wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it. |
-| **你睡着的时候。** 昨晚阿乐问价目表，dots 替你答了。说得不对，点一下“AI · dots”，就能撤回。 | **While you slept.** Last night Leo asked about the price list and dots answered for you. If it was wrong, tap “AI · dots” and take it back. |
-| **谁带什么。** 回到“摆摊小分队”，点 AI，写“我先睡了，周六谁带什么、几点到，帮我问齐”，再点“开始”。阿乐、苏苏、小雅都是自己打字回的。 | **Who brings what.** Back in Stall crew, tap AI, write “I'm off to bed, ask who brings what and when we meet”, then Start. Leo, Sora and Ava all type their answers themselves. |
 
 ## 4. Who knows what
 

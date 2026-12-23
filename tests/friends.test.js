@@ -173,6 +173,11 @@ test('once a day, at an hour of the day that nobody announces, one of them start
   assert.deepEqual(s.friends.told, ['tables', 'sticker', 'meet', 'price', 'drive', 'start', 'food']);
   assert.deepEqual(started().map((m) => m.text).slice(1, 3), ['贴纸印哪一版？', '周六前要不要先碰一次？']);
   assert.equal(said('chat-nina').length, 4);
+  // Nor in a group she has left, whatever stands there unread.
+  Object.assign(s.friends, { told: [], next: new Date(monday).toISOString() });
+  await as('mia', () => store.leaveConversation('chat-stall'));
+  await store.script.daily(monday + 14 * DAY);
+  assert.deepEqual([s.friends.told, started().at(-1).conversationId], [['drive'], 'chat-ski']);
 });
 
 test('what an agent of the owner asks the whole chat each of them answers once, for that agent to hear, and nothing it only says', async () => {

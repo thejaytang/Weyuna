@@ -16,14 +16,14 @@ Two doors, one sheet: the sign AI at the message box while I have no agent, and 
 | After it, where something was copied (Muse; Dots, beside its button) | 已复制，贴给 muse 就行 *grey* 和验证码一样：只能用一次，别发给别人 | Copied, just paste it to muse *grey* Like a login code: it works once, and is for nobody else |
 | On the sheet: in, but it has not looked in since | duet 接上了，还差一句话 *grey* 打开 duet，粘贴，发出去。它马上就来，这句话也请它以后每小时自己来看。 [打开 duet] [断开] | duet is in, one sentence to go *grey* Open duet, paste, send. It comes at once, and the sentence asks it to look in every hour from then on. [Open duet] [Disconnect] |
 | The same where no sentence is left (Muse, Dots), for a minute | muse 接上了，等它来看一眼 [断开] | muse is in, it still has to look in once [Disconnect] |
-| On the sheet: it has looked in | duet 可以用了 *grey, the first time* 要睡了，或者问了几遍还没凑齐，就点输入框旁边的 AI，让它接着问 [断开] | duet is ready *grey* Off to bed, or asked three times already? Tap AI beside the message box and let it carry on [Disconnect] |
+| It has looked in, or is a stand-in | *The sheet closes by itself. From a chat* 让 duet 看这个聊天吗？ *follows at once, and* 让它看 *opens the goal box with what waited; from 我 the page 我的 Agent has it. Opened again, the sheet says* duet 可以用了 [断开] | *The sheet closes by itself. From a chat* Let duet read this chat? *follows, and* Let it *opens the goal box; from Me the page My agents has it. Opened again, the sheet says* duet is ready [Disconnect] |
 | It is in: one line wherever else I am | duet 接上了，还看不到你的聊天 *or* 看得到你的 3 个聊天 *grey* 不是你接的？ [断开] | duet is connected and sees none of your chats yet *or* sees 3 of your chats *grey* Not you? [Disconnect] |
 | A tap on 不是你接的？ | 这是一个 AI 助手，用你这边给的地址接进来的。不是你接的，就是有人拿到了那个地址，或者用过你的手机、电脑。断开就行，那个地址已经作废了。 [断开] | This is an AI assistant that came in with an address from your Weyuna. If it was not you, somebody had that address, or used your phone or computer. Disconnect it, and that is all: the address no longer works. [Disconnect] |
 | After 断开 | 断开了，它什么都看不到，也写不了了。聊天都还在，想用再接上 | Disconnected. It sees nothing now and cannot write. Your chats are all still here; connect it again whenever you like |
 
 **可以用了 is said once it has really been here,** never before. Of ten readers who saw 接上了 or 连上了 none took it to mean that it works; of ten who saw 可以用了 nine did. If Muse or Dots has not come within a minute, its row says 还差一句话 too, with the same sentence to paste. A stand-in is ready at once: duet 可以用了（替身） / duet is ready (a stand-in). Twelve of the twenty did not know whether their chats survive 断开, so the line after it says so.
 
-**The grey line teaches the moment, not the button.** On an evening with nothing else to do none of twenty handed anything over; after asking three times 19 did, before driving 16, before going to sleep 12. The line leaves out driving, because an agent that looks in once an hour has not even begun after forty minutes. The example in the goal box says the same ([section 2 of the words](./CARD_AND_CHAT.md#2-the-message-box)).
+**The goal box teaches the moment, not the button** ([section 2 of the words](./CARD_AND_CHAT.md#2-the-message-box)). On an evening with nothing else to do none of twenty handed anything over; after asking three times 19 did, before driving 16, before going to sleep 12. Its example leaves out driving, because an agent that looks in once an hour has not even begun after forty minutes.
 
 **The line "it is in"** keeps 接上了, since it asks 不是你接的？ and not whether it works. It stands above everything on every device where I am signed in, as WeChat has it for a second device, until I touch it there; a connection that only renews itself brings none. Its question is for a kind slip more than for a thief: a friend asks how it goes, I forward my sentence, and their Muse comes in as mine.
 
@@ -32,7 +32,7 @@ Two doors, one sheet: the sign AI at the message box while I have no agent, and 
 - **Dots, 7 or 8 taps and a name to type:** Dots, +, Add custom MCP server, the name, paste, the warning, Create, perhaps Install *(search)*. Who: from 18, on Plus, Pro, Business or Enterprise, [in Europe too since 2 December](https://9to5google.com/2026/12/02/openai-expands-chatgpt-dots-to-europe-as-new-capabilities-arrive/) *(search)*. Nobody could guess these taps, so the row first shows the steps, with [复制地址，打开 ChatGPT]. On a phone it cannot be added, and the row says so: ChatGPT 只能在电脑上接。在电脑上打开 Weyuna，再点 Dots。
 - A place in their directories would make it 2 or 3 taps, but a directory wants one address for everybody, and every Weyuna has its own.
 
-From a chat it is one tap more, from 我 two. What I had typed in the chat waits, and the goal box opens by itself.
+From a chat AI comes before that and 让它看 after it, and the goal box opens by itself with what I had typed: with a stand-in 6 taps from the chat to a goal that is sent. From 我 two come before. **Nothing has to be closed afterwards:** once it is in, the sheet goes by itself, and from 我 I am back on 我的 Agent, with duet in it.
 
 **The sentence for Muse:** 帮我接上 Weyuna，我和朋友聊天用的应用。请用这个地址建一个自定义连接器（Custom Connector，MCP，用 OAuth 登录）：*address* 接好以后，马上去看看有什么在等你，再在那边告诉我一声。以后每小时自己去看一次。 / Please connect Weyuna, the app I chat with my friends in. Make a custom connector for this address (MCP, sign-in with OAuth): *address* Once it is in, look at what is waiting for you there and tell me there. After that, look in by yourself every hour.
 
@@ -77,7 +77,7 @@ What has asked somebody has begun, so its card never says 还没动手. The goal
 
 ## 5. The demo and the owner's page, where nothing can be connected
 
-The same sheet and the same number of taps, with a plain stand-in in our own look; no sign, colour or page of the three. **演示：这里本来会打开 Claude** 那边要点 2 下： [1 Add] [2 Connect] [返回] / **Demo: this would open Claude** 2 taps over there: [1 Add] [2 Connect] [Back]. Then duet 可以用了（替身）, what to do now, and its word: 我是替身，照着稿子说话。真接上以后，在这里说话的是你自己的 duet。 / I am a stand-in and follow a script. Once yours is connected, it speaks here itself. Ava has none and three new messages in 周末滑雪, so there the box offers 跟上新消息 at once, and the first thing the stand-in does is a real one.
+The same sheet and the same number of taps, with a plain stand-in in our own look; no sign, colour or page of the three. **演示：这里本来会打开 Claude** 那边要点 2 下： [1 Add] [2 Connect] [返回] / **Demo: this would open Claude** 2 taps over there: [1 Add] [2 Connect] [Back]. Then the sheet closes and the chat goes on; that it is a stand-in stands in its row, duet 可以用了（替身）, on its page and in the guide. Ava has none and three new messages in 周末滑雪, so there the box offers 跟上新消息 at once, and the first thing the stand-in does is a real one.
 
 ## 6. What leaves the interface
 
