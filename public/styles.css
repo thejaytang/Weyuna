@@ -403,6 +403,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .is-outgoing.from-agent .message-bubble::before { border-width: 1px 1px 0 0; }
 .message-text { display: inline; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .message-text a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.mention:not(.is-long) { white-space: nowrap; }
 .message-text .mention { color: var(--accent); }
 .is-outgoing:not(.from-agent) .mention { color: inherit; font-weight: 500; }
 .message-edited { color: color-mix(in srgb, currentColor 72%, transparent); font-size: var(--type-small); white-space: nowrap; }
