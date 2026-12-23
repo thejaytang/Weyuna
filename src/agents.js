@@ -681,6 +681,14 @@ export function sensitive(text) {
 // The open request in which its owner gave this agent a message, to settle with whoever wrote it.
 export const handedOn = (s, topic, a) => s.messages.find((m) => m.assist?.with && !m.assist.ended && m.assist.targetId === topic.id && m.assist.agentUid === a.uid);
 
+// Whether an agent wrote this for its owner: on a goal of theirs, or unasked, since they let it start things. What it answered
+// to someone who asked it, or its absent owner, says nothing of what its owner wants.
+export function onOwnersWord(s, m, a) {
+  const asked = s.messages.find((v) => v.id === m.replyToId);
+  return !['mentioned', 'delegation_candidate'].includes(asked?.delivery?.[a.uid]) || asked.senderId === a.ownerUid ||
+    s.messages.some((v) => v.assist?.with === asked.senderId && v.assist.agentUid === a.uid && (v.assist.targetId === asked.id || !v.assist.ended));
+}
+
 // A request handed to an agent with a person: the agent asks, then waits. It says nothing more on that message until the
 // person has written in the chat. Counted from the first time the message was handed off, so stopping and handing it off
 // again gets no second question in; but afresh once the agent gave it back, as it told the person why. A call they made or a line the chat keeps about them is stored as theirs, but is no answer.
