@@ -234,9 +234,11 @@ function delivery(store, c, m, a) {
   if (keptAway(store.state, m.senderId, a, c)) return 'context';
   // Replying to an agent's message speaks to it, like a mention.
   if (m.mentions?.includes(a.uid) || (m.replyToId && store.state.messages.find((x) => x.id === m.replyToId)?.senderId === a.uid)) return 'mentioned';
-  // A message nobody was mentioned in, or one that mentions the absent owner, may go to their delegate.
+  // A message nobody was mentioned in, or one that mentions the absent owner, may go to their delegate, until the owner has written
+  // in the chat themselves: a second answer after theirs could only repeat or contradict it.
   if ((!m.mentions?.length || m.mentions.includes(a.ownerUid)) && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
-      store.isAway(a.ownerUid) && (c.type === 'direct' || c.allowDelegatedReplies)) return 'delegation_candidate';
+      store.isAway(a.ownerUid) && (c.type === 'direct' || c.allowDelegatedReplies) && !store.state.messages.some((x) => x.conversationId === c.id &&
+        x.seq > m.seq && x.senderId === a.ownerUid && !x.privateTo && !x.negotiationId && !x.call && !x.system)) return 'delegation_candidate';
   return 'context';
 }
 

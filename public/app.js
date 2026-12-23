@@ -434,7 +434,7 @@ function formatSize(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-async function api(path, options = {}) {
+async function request(path, options = {}) {
   const headers = new Headers(options.headers || {});
   // A file goes as its own bytes; anything else as JSON.
   const raw = options.body instanceof Blob;
@@ -458,6 +458,16 @@ async function api(path, options = {}) {
     throw error;
   }
   return data;
+}
+
+// The same thing made again while the first is on its way, as by a double click on a slow line, is made once.
+let lastAsked;
+function api(path, options = {}) {
+  const asked = options.method === 'POST' && !(options.body instanceof Blob) && JSON.stringify([path, options.body]);
+  if (!asked) return request(path, options);
+  if (lastAsked?.asked === asked) return lastAsked.answer;
+  const now = lastAsked = { asked, answer: request(path, options).finally(() => { if (lastAsked === now) lastAsked = null; }) };
+  return now.answer;
 }
 
 // Says something once to a screen reader, together with whatever else is said in the same moment; of many messages (`written`),
@@ -1252,9 +1262,10 @@ function heldActions(m) {
   const asks = p && !gone ? [t('{names} would confirm it.', { names: andNames([...p.people.filter((uid) => uid !== me).map(personName), t('you')]) }), meta].filter(Boolean).join(' ') : meta;
   // Someone it would reach has since asked for me in person: it is still my agent speaking, so I can only discard it.
   const to = talk ? [] : [messageById(m.replyToId)?.senderId, ...m.mentions, ...(p?.people || []), ...people].filter(Boolean).map(ownerOf);
-  const stays = gone || wantsMe(m) || to.some((uid) => uid !== me && keepsMineAway(uid, c.id, m.senderId));
+  const why = p && messageById(p.sourceId)?.deleted ? t('The message it answers was deleted.') : !talk && !c.openAgents?.includes(m.senderId) ? t('This agent no longer reads the chat.') : '';
+  const stays = why || gone || wantsMe(m) || to.some((uid) => uid !== me && keepsMineAway(uid, c.id, m.senderId));
   const line = stays ? t('It contains {reason}.', { reason }) : names ? t('It contains {reason}. {names} would read it.', { reason, names }) : t('It contains {reason}. Everyone in this chat would read it.', { reason });
-  return `<div class="held-actions"><span>${escapeHtml([line, (gone || !stays) && asks].filter(Boolean).join(' '))}</span>
+  return `<div class="held-actions"><span>${escapeHtml([line, why || ((gone || !stays) && asks)].filter(Boolean).join(' '))}</span>
   <button class="text-button" data-held="discard" data-message-id="${escapeHtml(m.id)}">${t('Discard')}</button>
   ${stays ? '' : `<button class="primary-button small" data-held="send" data-message-id="${escapeHtml(m.id)}">${t('Send it')}</button>`}</div>`;
 }
@@ -1647,6 +1658,9 @@ function sayMessages(fresh) {
     : [m.privateTo && t(m.held ? 'Waiting for your approval' : 'Only you can see this'), `${shortByline(m)}: ${previewForMessage(m)}`]).filter(Boolean).join(' · '), true);
 }
 
+// The buttons that settle something for good, or for others too.
+const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-held], [data-request], [data-message-action="negotiate"], [data-message-action="take-back"]';
+
 function renderMessages({ scroll = false } = {}) {
   const conversation = activeConversation();
   if (!conversation) {
@@ -1655,7 +1669,7 @@ function renderMessages({ scroll = false } = {}) {
   }
   const all = conversationMessages(conversation.id), scroller = elements.messageScroller, opened = app.drawn?.chat !== conversation.id;
   const from = opened ? Math.max(0, all.length - DRAWN) : app.drawn.from;
-  const touched = elements.messageFlow.querySelector('.is-touched')?.id;
+  const touched = elements.messageFlow.querySelector('.is-touched')?.id, decisions = () => [...elements.messageFlow.querySelectorAll(DECIDES)].map((el) => Object.values(el.dataset)).join(), before = decisions();
   if (opened) elements.messageFlow.innerHTML = '';
   draw(elements.messageFlow, flowMarkup(conversation, all, from) || (from ? '' : `
     <div class="conversation-empty">
@@ -1669,6 +1683,7 @@ function renderMessages({ scroll = false } = {}) {
   if (opened) app.drawn = { chat: conversation.id, from }; // set once it is drawn: until then its cards say nothing
   else sayMessages(all.slice(app.drawn.count));
   app.drawn.count = all.length;
+  if (scroll || decisions() !== before) app.movedAt = performance.now();
   // Agents' turns fold into their talk's card, so a long run of them can leave too little to scroll, and nothing would ask for
   // what came before.
   while (app.drawn.from && scroller.clientHeight && scroller.scrollHeight <= scroller.clientHeight) if (!drawEarlier()) break;
@@ -2148,6 +2163,7 @@ function connectEvents() {
       if (asked) {
         drawBack(cardIndex(open, asked));
         showCard(asked);
+        app.movedAt = performance.now();
       }
       renderDetails();
       syncCall();
@@ -2339,6 +2355,7 @@ function closeChat() {
 // `again` opens a dialog that only shows something once more: it is asked at each update, so the dialog says what one opened now would.
 function openDialog(markup, again = null) {
   if (app.following && markup === app.dialogMarkup) return;
+  if (app.following) app.movedAt = performance.now();
   Object.assign(app, { dialogMarkup: markup, dialogAgain: again });
   // A dialog opened from a menu goes back to the menu's button on close; the menu item is gone by then.
   if (!elements.dialog.open) app.dialogOpener = elements.menu.contains(document.activeElement) ? app.menuAnchor : document.activeElement;
@@ -4213,6 +4230,13 @@ function bindStaticEvents() {
     if (!audio.matches?.('audio[data-voice-note]') || !Number.isFinite(audio.duration)) return;
     voiceLengths.set(audio.getAttribute('src'), formatDuration(audio.duration));
     audio.setAttribute('aria-label', `${t('Voice message')} · ${formatDuration(audio.duration)}`);
+  }, true);
+  // The second tap of a double one, or a press that lands where something else stood a moment ago, decides nothing. Pressed by
+  // keyboard (no detail) a button is the one that has the focus.
+  document.addEventListener('click', (event) => {
+    if (!event.detail || !event.target.closest(DECIDES) || (event.detail === 1 && !(performance.now() - app.movedAt < 500))) return;
+    event.preventDefault();
+    event.stopPropagation();
   }, true);
   elements.messageFlow.addEventListener('click', (event) => {
     const jumpButton = event.target.closest('[data-jump-message]');

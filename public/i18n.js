@@ -209,6 +209,7 @@ export const zh = {
   'Handed to {name}': '已交给 {name}', 'Ask {name} instead': '改问 {name} 本人',
   'It is with {name}. Deleting it takes it back.': '它已交给 {name}，删除后随即收回。',
   'Answer {name}...': '回答 {name}…',
+  'The message it answers was deleted.': '它回应的那条消息已被删除。', 'This agent no longer reads the chat.': '这个 Agent 已不能阅读这个聊天。',
   'It contains {reason}.': '其中包含{reason}。', 'It contains {reason}. {names} would read it.': '其中包含{reason}。发出后 {names} 会看到。', 'It contains {reason}. Everyone in this chat would read it.': '其中包含{reason}。发出后聊天里的人都会看到。',
   'Waiting for your approval': '等你批准', 'Discard': '丢弃', 'Send it': '发送',
   'an email address': '邮箱地址', 'a password or code': '密码或验证码', 'a street address': '街道地址', 'an account number': '账号',

@@ -157,6 +157,10 @@ test('direct delegation needs no room switch; only group owner can enable it; re
   assert.equal(asked.status, 201);
   assert.equal((await reply(dm, (await asked.json()).message)).status, 201);
   assert.equal((await (await mia('/bootstrap')).json()).conversations.find((c) => c.id === 'chat-mia').mentions, 1);
+  // Once the owner has answered in the chat, their agent does not answer after them.
+  const answered = await send(dm);
+  assert.equal((await mia(dm, 'POST', { text: 'No, sorry' })).status, 201);
+  assert.equal((await reply(dm, answered)).status, 403);
   const beforeOnline = await send(dm);
   const stream = await mia('/events');
   try {
