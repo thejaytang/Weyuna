@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { manageAgent } from '../src/agents.js';
+import { typeOf } from '../src/files.js';
 import { Store } from '../src/store.js';
 
 // As tests/edges.test.js, for src/store.js: each rule here could be taken out of the code and no other test noticed.
@@ -388,4 +389,94 @@ test('an avatar shows whole letters of the name someone has now', async (t) => {
   const next = new Store({ demoReplies: false, dataFile });
   await next.init();
   assert.deepEqual([next.state.users.find((u) => u.id === uid).avatar, next.state.conversations.find((c) => c.title === '🏔️ Alpine trip').avatar], ['王小', '🏔️A']);
+});
+
+test('only an agreed task with a time reminds, and only what nobody settled runs out', async (t) => {
+  const { store, s, as, chat } = await world(t), c = chat('chat-studio'), source = s.messages.find((m) => m.conversationId === 'chat-studio' && !m.privateTo).id, HOUR = 3_600_000;
+  const due = new Date(Date.now() + HOUR).toISOString(), make = async (input, agree = true) => {
+    const o = await as('mia', () => store.proposeOutcome('chat-studio', { text: 'Slides', sourceId: source, people: ['ava'], ...input }));
+    if (agree) await as('ava', () => store.respondOutcome('chat-studio', o.id, { action: 'confirm' }));
+    return c.outcomes.find((v) => v.id === o.id);
+  };
+  const task = await make({ kind: 'task', assignee: 'ava', due }), waiting = await make({ kind: 'task', assignee: 'ava', due }, false), plan = await make({ kind: 'plan', due }), open = await make({ kind: 'task', assignee: 'ava' });
+  const reminders = () => s.messages.filter((m) => m.reminder).map((m) => m.reminder);
+  await store.remindDue(Date.now() + 2 * HOUR);
+  assert.deepEqual([reminders(), waiting.status], [[task.id], 'proposed']);
+  await store.remindDue(Date.now() + 26 * HOUR);
+  assert.deepEqual([reminders(), task.status, waiting.status, plan.status, open.status], [[task.id], 'agreed', 'expired', 'agreed', 'agreed']);
+});
+
+test('opening a chat to an agent asks once, and changes nothing else about it', async (t) => {
+  const { store, as, chat } = await world(t), c = chat('chat-noah'), unread = () => store.chatPrefs(c, 'noah').unread, studio = chat('chat-studio');
+  for (const name of ['pip', 'pop']) await as('ava', () => manageAgent(store, 'ava', { action: 'create', name }));
+  const before = unread(), open = (...openAgents) => as('ava', () => store.setAccess('chat-noah', { openAgents }));
+  await open('ava/pip');
+  await open('ava/pip'); // the same choice, still waiting
+  assert.deepEqual([c.openAgents, unread() - before, 'allowDelegatedReplies' in c], [[], 1, false]);
+  await open('ava/pip', 'ava/pop'); // a second agent is a second question
+  assert.deepEqual([c.agentRequests.map((r) => r.uid), unread() - before], [['ava/pip', 'ava/pop'], 2]);
+  studio.allowDelegatedReplies = true;
+  await as('mia', () => store.setAccess('chat-studio', { openAgents: ['mia/dots'] }));
+  assert.equal(studio.allowDelegatedReplies, true);
+});
+
+test('a personal link leads its own maker nowhere, and no request goes out from an agent that is gone', async (t) => {
+  const { store, s, as, agent } = await world(t), { token } = await as('ava', () => store.createInvite(null));
+  assert.equal(store.inviteInfo(token, 'ava').by.name, 'Ava Chen'); // not a chat of hers with somebody else
+  await assert.rejects(store.acceptInvite(token, 'ava'), refused(400));
+  assert.deepEqual(store.inviteInfo(token, 'mia'), { conversationId: 'chat-mia' });
+  const asked = await as('mia', () => store.createInvite(null, { agentUid: 'mia/dots', text: 'Lunch?' }));
+  agent('mia/dots').revoked = true;
+  const { conversationId } = await store.acceptInvite(asked.token, 'leo');
+  assert.ok(!s.messages.some((m) => m.conversationId === conversationId && m.senderId === 'mia/dots'));
+  assert.throws(() => store.inviteInfo(asked.token, 'nina'), refused(404)); // used
+  assert.deepEqual(store.inviteInfo(asked.token, 'leo'), { conversationId });
+});
+
+test('a profile change touches what it names, and a status says only what a status has', async (t) => {
+  const { store, s, as } = await world(t), me = s.users.find((u) => u.id === 'mia'), change = (body) => as('mia', () => store.updateProfile(body)), until = new Date(Date.now() + 60_000).toISOString();
+  await change({ status: { text: ' At lunch ', until, busy: true, extra: 1 } });
+  assert.deepEqual(me.status, { text: 'At lunch', until, busy: true });
+  await change({ bio: 'Hi' });
+  assert.deepEqual([me.bio, me.status.text], ['Hi', 'At lunch']);
+  for (const body of [{ status: 'Away' }, { status: { text: 7 } }, { status: {} }, { status: { text: 'x'.repeat(81) } }, { status: { text: 'x', until: 'soon' } }, { status: { text: 'x', busy: 1 } }, { bio: 7 }, { bio: 'x'.repeat(141) }, { name: ' ' }, { username: 'é' }]) {
+    await assert.rejects(change(body), refused(400), JSON.stringify(body));
+  }
+  await change({ status: { text: 'Here' } });
+  assert.deepEqual(me.status, { text: 'Here', until: null, busy: false });
+  await change({ status: null });
+  assert.equal(me.status, null);
+  await as('mia', () => store.updateSettings({ theme: 'dark', sound: false }));
+  await as('mia', () => store.updateSettings({ theme: 'pink', agentsReviewed: 1, sound: 'on' }));
+  assert.deepEqual(['theme', 'agentsReviewedAt', 'sound'].map((key) => store.setting('mia', key)), ['dark', undefined, false]);
+});
+
+test('a call counts from its first answer, is declined once by those it rings, and signals go between the people on it', async (t) => {
+  const { store, s, as } = await world(t), { id } = await as('ava', () => store.startCall('chat-studio', 'voice', 'p1')), call = () => s.calls.find((v) => v.id === id), on = (uid, f) => as(uid, f);
+  for (let i = 0; i < 2; i++) await on('noah', () => store.declineCall(id));
+  assert.deepEqual(call().declined, ['noah']);
+  await on('mia', () => store.joinCall(id, 'p2'));
+  const since = call().connectedAt = new Date(Date.now() - 30_000).toISOString();
+  await on('leo', () => store.joinCall(id, 'p3'));
+  assert.deepEqual([call().connectedAt, call().status], [since, 'active']);
+  await assert.rejects(on('leo', () => store.declineCall(id)), refused(409));
+  await assert.rejects(on('ava', () => store.declineCall(id)), refused(409));
+  const heard = [], stop = store.subscribe((e) => e.type === 'call.signal' && heard.push(e.payload));
+  for (const [from, to, data] of [['nina', 'mia', {}], ['mia', 'nina', {}], ['mia', 'mia', {}]]) assert.throws(() => on(from, () => store.signal(id, { to, data })), refused(409), `${from} ${to}`);
+  for (const data of [undefined, null, 'x', 7]) assert.throws(() => on('mia', () => store.signal(id, { to: 'leo', data })), refused(400), String(data));
+  assert.equal(heard.length, 0);
+  on('mia', () => store.signal(id, { to: 'leo', data: { ice: 1 } }));
+  assert.equal(heard.length, 1);
+  stop();
+  // A page the call has left ends nothing; the one it is on does.
+  await on('leo', () => store.endCall(id, 'old'));
+  assert.ok(call().joined.includes('leo'));
+  await on('leo', () => store.endCall(id, 'p3'));
+  assert.deepEqual(call().joined, ['ava', 'mia']);
+});
+
+test('a file is what its first bytes say, whatever its sender called it', () => {
+  const type = (hex, claimed) => typeOf(Buffer.from(hex.padEnd(32, '0'), 'hex'), claimed), text = (v) => Buffer.from(v, 'latin1').toString('hex');
+  assert.deepEqual([type('ffd8ffe0', 'text/plain'), type(text('%PDF-1.7'), 'image/png'), type(text('GIF89a'), ''), type('ffd8ffe0'), type(text('<html>'), 'text/html'), type(text('<svg>'), 'image/svg+xml'), type(text('hello'), 'text/plain')],
+    ['image/jpeg', 'application/pdf', 'image/gif', 'image/jpeg', 'application/octet-stream', 'application/octet-stream', 'text/plain']);
 });

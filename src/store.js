@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
-import { withNames } from '../public/chat-view.js';
+import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, agentSend, awaited, digest, secret, approverOf, concludeNegotiation, hold, sensitive, demoNegotiation, demoNote, demoPartnerTurn, demoSettled, dueOf, joined, mayRead, negotiationOf, outcomesFor, ownerOf, ownersOf, recordChange, replyDelays, requestJoin, sentBack, shelfText, takesPart, tierOf, tokenEnded, turnIn, typicalReply, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
@@ -667,7 +667,7 @@ export class Store {
     const talk = m.negotiationId && negotiationOf(this.state.conversations.find((c) => c.id === m.conversationId), m.negotiationId);
     return withNames(m.text, talk ? talk.parties.flatMap((uid) => [uid, ownerOf(this.state, uid)]) : m.mentions, (uid) => {
       const [owner, agent] = uid.split('/'), name = actor(this.state, owner).displayName;
-      return !agent ? name : owner === this.viewer ? agent : `${name.split(' ')[0]}${this.setting(this.viewer, 'language') === 'zh-CN' ? ' 的 ' : "'s "}${agent}`;
+      return !agent ? name : owner === this.viewer ? agent : `${firstName(name)}${this.setting(this.viewer, 'language') === 'zh-CN' ? ' 的 ' : "'s "}${agent}`;
     });
   }
 
@@ -1402,7 +1402,7 @@ export class Store {
   // their language. Called inside commitAll.
   sendBack(change, request) {
     const c = this.state.conversations.find((v) => v.id === request.conversationId), { agentUid, targetId, with: by } = request.assist, owner = request.privateTo;
-    const asker = actor(this.state, by).displayName.split(' ')[0];
+    const asker = firstName(actor(this.state, by).displayName);
     change('message.updated', () => this.endHandOff(request, 'returned'));
     change('message.created', () => this.note(c, owner, { senderId: agentUid, replyToId: targetId,
       text: this.setting(owner, 'language') === 'zh-CN' ? `${asker} 想直接问你，这件事现在交还给你。` : `${asker} would rather ask you, so this is back with you.` }));

@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
+import { firstName } from '../public/chat-view.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -787,7 +788,7 @@ const SCRIPTS = {
     } }),
 };
 export function demoNegotiation(s, c, n, mine, others) {
-  const first = (a) => actor(s, a.ownerUid).displayName.split(' ')[0], all = [mine, ...others];
+  const first = (a) => firstName(actor(s, a.ownerUid).displayName), all = [mine, ...others];
   const me = first(mine), them = and(others.map(first)), topic = s.messages.find((m) => m.id === n.topicId);
   const script = SCRIPTS[n.topicId]?.(me);
   if (script) return { ...script, turns: script.turns.map(([who, text]) => [who === 'mine' ? mine : all.find((a) => a.ownerUid === who), text]).filter(([a]) => a) };
@@ -844,7 +845,7 @@ export function demoNote(s, c, request) {
   };
 }
 
-const first = (s, uid) => actor(s, uid).displayName.split(' ')[0];
+const first = (s, uid) => firstName(actor(s, uid).displayName);
 const wordsFor = (s, owner) => ASK[(owner === s.currentUserId ? s.settings : s.preferences?.[owner])?.language === 'zh-CN' ? 'zh' : 'en'];
 
 // Demo only: the person answered what the scripted agent asked about their request, so it proposes what they said, for both to confirm.
@@ -856,7 +857,7 @@ export function demoSettled(s, request, answer) {
 
 // A question in English or Chinese, as the delegate reply reads one.
 const asks = (text) => /[?？]/.test(text);
-const draftFor = (m, name, L) => (asks(m.text) ? L.yes : L.thanks)(name.split(' ')[0]);
+const draftFor = (m, name, L) => (asks(m.text) ? L.yes : L.thanks)(firstName(name));
 
 const ASK = {
   en: { draft: (n, d) => `You could reply to ${n}: "${d}"`, quiet: 'Nobody else has written here yet.', latest: (n, t) => `Latest from ${n}: "${t}"`,
@@ -904,7 +905,7 @@ function askNote(s, c, request, visible) {
   const others = visible.filter((m) => m.senderId !== owner && actor(s, m.senderId).ownerUid !== owner), last = others.at(-1);
   if (/draft|reply|respond|answer|回复|回覆|怎么回|草拟/.test(q)) {
     const m = others.findLast((v) => !actor(s, v.senderId).ownerUid); // a reply goes to a person, not to their agent
-    return m ? { text: L.draft(name(m).split(' ')[0], draftFor(m, name(m), L)), cites: [m.id] } : { text: L.quiet };
+    return m ? { text: L.draft(firstName(name(m)), draftFor(m, name(m), L)), cites: [m.id] } : { text: L.quiet };
   }
   const outcomes = outcomesFor(s, c, owner), open = outcomes.filter((o) => o.status === 'proposed' || (o.kind === 'task' && o.status === 'agreed'));
   const shared = new Set(visible.map((m) => m.id)), openCites = open.map((o) => o.sourceId).filter((id) => shared.has(id));

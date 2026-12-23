@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames } from '../public/chat-view.js';
+import { firstName, mentionChoices, mentionAt, mentionsIn, richText, speakerView, withNames } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -15,6 +15,12 @@ test('Chinese localizes agent roles without translating names or UIDs matching i
     const rows = mentionChoices({ memberIds: ['you'], openAgents: ['you/dots'] }, [owner], 'me', '').rows;
     assert.deepEqual(rows.map(({ label, note }) => [label, note]), [['Settings', '@you'], ['Settings 的 dots', '@you/dots']]);
   } finally { setLanguage('en'); }
+});
+
+test('someone whose name starts with an emoji is called by the word after it, in a sentence and in a mention', () => {
+  assert.deepEqual(['Ava Chen', '🌿 Ava', '🌸 小雨', '🌸小雨', '✨ ✨', '李雷', "O'Neil B."].map(firstName), ['Ava', 'Ava', '小雨', '🌸小雨', '✨ ✨', '李雷', "O'Neil"]);
+  assert.equal(speakerView({ id: 'ava/pip', name: 'pip', ownerUid: 'ava', type: 'agent' }, 'me', { name: '🌿 Ava' }).name, "Ava's pip");
+  assert.deepEqual(mentionsIn('@ava and @🌿 Ava', [['ava', '🌿 Ava']]).mentions, ['ava']);
 });
 
 test('100 people with 300 open accounts: bounded suggestions, people first, a name brings up its agents, and exact UID', () => {

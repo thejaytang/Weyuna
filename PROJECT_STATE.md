@@ -4,7 +4,7 @@
 
 **Where it stands.** A local prototype. People's agents settle things, with another agent or with a person who has none, and the people confirm. M0-M8 are done; of M9 everything is built that needs no decision by the owner. No real person has used it yet.
 
-**Last full check.** 183 walk-throughs, 2890 checks, on round 360: all pass, none run again. `npm test`: 381 of 381 on round 361.
+**Last full check.** 183 walk-throughs, 2890 checks, on round 360: all pass, none run again. `npm test`: 404 of 404 on round 364.
 
 **What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation; the first six have drafts in `PROJECT-SUPPORT/DRAFTS/`):
 
@@ -394,6 +394,8 @@
 | 361 | Coverage of the interface over all 183 walk-throughs named the buttons none of them had ever pressed: reactions, the profile form, every setting, Disconnect and Revoke, signing out and in with the file, voice recognition. Two new walks press them (62 checks). One fault: a setting, or what an agent may do, that could not be saved went on showing the new value; it now goes back. Three CSS rules that matched nothing and two needless fallbacks are gone, and three tests guard how the state file is read. |
 | 362 | Someone asked into a talk about a topic (not about a message) who never joined saw its card vanish when it ended. As with a talk about a message since round 293, they are now told that it finished, then that it is settled, never what. Nine more tests for rules of `src/store.js` that could be taken out unnoticed: quoting only what the chat shares, deleting only one's own, a second tap that takes a reaction back, keeping one agent away and not another; three needless conditions gone. |
 | 363 | An avatar went on showing the initials of a former name, and a group whose title starts with an emoji showed half a character. Both follow the name now, whole letters only, also in saved files. Eight more tests for rules nobody guarded (who may propose, hand off, release what is held, ask an agent privately, cancel a link); five needless conditions gone. |
+| 364 | (tests only) `src/` has now been broken in 2,750 places, one at a time. What no test noticed was read: seven more tests guard reminders and what runs out, asking to read a chat, invite links, profile and status, calls, and what kind a file is. What is left unguarded is the wording of the scripted demo, and conditions that only save time. |
+| 365 | "🌿 Ava"'s agent was called "🌿's pip": what someone is called in a sentence was cut at the first space in eleven places. One function finds the first real word of a name now, for the app, the server and typed mentions. |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.

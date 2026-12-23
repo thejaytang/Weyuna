@@ -1,5 +1,8 @@
 import { t, language } from './i18n.js';
 
+// What someone is called in a sentence: the first word of their name that is one, so "🌿 Ava" is Ava.
+export const firstName = (name) => name.split(' ').find((word) => /[\p{L}\p{N}]/u.test(word)) ?? name;
+
 // Only open accounts in this room are candidates, even when searching for an exact UID. People first, then agents: whoever
 // picks a person mentions them, and a name brings up that person's agents with them.
 // `offline`: my agents nothing is connected to.
@@ -15,7 +18,7 @@ export function mentionChoices(chat, users, viewer, query, offline = []) {
     for (const uid of chat.openAgents || []) {
       const [owner, short] = uid.split('/');
       if (owner !== u.id || !(match || (q.includes('/') ? uid.startsWith(q) : short.includes(q)))) continue;
-      rows.push({ uid, label: self ? short : t("{owner}'s {name}", { owner: u.name.split(' ')[0], name: short }),
+      rows.push({ uid, label: self ? short : t("{owner}'s {name}", { owner: firstName(u.name), name: short }),
         note: [`@${uid}`, self && t('Your agent'), self && offline.includes(uid) && t('not connected')].filter(Boolean).join(' · '), rank: short === q || uid === q ? 0 : 3 });
     }
   }
@@ -52,7 +55,7 @@ const NAME_ENDS = `(?!(?!${UNSPACED})[\\p{L}\\p{M}\\p{N}_@]|[/-](?!${UNSPACED})[
 export function mentionsIn(text, who) {
   const keys = new Map(), mentions = new Set(), key = (v) => v.toLowerCase().replaceAll('’', "'"); // a phone types ’
   for (const [uid, name] of who) {
-    const names = uid?.includes('/') ? [name] : [name, name.split(' ')[0]];
+    const names = uid?.includes('/') ? [name] : [name, firstName(name)];
     for (const k of new Set(names.map(key))) keys.set(k, keys.has(k) ? null : uid);
   }
   for (const [uid] of who) if (uid) keys.set(uid, uid);
@@ -73,7 +76,7 @@ export function speakerView(sender, viewer, owner, delivery) {
   const agent = sender?.type === 'agent';
   const mine = agent ? sender.ownerUid === viewer : sender?.id === viewer;
   // Another person's agent goes by its owner's first name ("Leo's muse"), as it does everywhere else in the app.
-  const name = agent && !mine ? t("{owner}'s {name}", { owner: (owner?.name || sender.ownerUid).split(' ')[0], name: sender.name })
+  const name = agent && !mine ? t("{owner}'s {name}", { owner: firstName(owner?.name || sender.ownerUid), name: sender.name })
     : !agent && mine ? t('You') : sender?.name || t('Unknown');
   const role = agent ? t(mine ? 'Your agent' : 'Agent') : '';
   return { name, role, mine, delegated: agent && delivery === 'delegation_candidate', canEdit: !agent && mine, canDelete: mine };

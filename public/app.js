@@ -1,4 +1,4 @@
-import { escapeHtml, mentionAt, mentionChoices, mentionsIn, richText, speakerView, withNames } from './chat-view.js';
+import { escapeHtml, firstName, mentionAt, mentionChoices, mentionsIn, richText, speakerView, withNames } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, installSteps, platformOf, shortcut } from './platform.js';
 import { Voice } from './voice.js';
@@ -169,7 +169,7 @@ const ownerOf = (uid) => uid.split('/')[0];
 // (one whose message someone forwarded here, or that left my chats) is named too.
 function agentLabel(uid) {
   const [owner, name] = uid.split('/');
-  return !name ? uid : owner === app.data.currentUserId ? name : t("{owner}'s {name}", { owner: personName(owner).split(' ')[0], name });
+  return !name ? uid : owner === app.data.currentUserId ? name : t("{owner}'s {name}", { owner: firstName(personName(owner)), name });
 }
 
 // An agent's name, which opens its profile.
@@ -249,7 +249,7 @@ function openAgentProfile(uid) {
   const c = !own && !onContactsPage() && activeConversation();
   const here = c && chatOnScreen(c.id) && c.type !== 'channel' && c.memberIds.includes(a.ownerUid) && (c.openAgents?.includes(uid)
     || c.negotiations.some((n) => n.parties.includes(uid)) || conversationMessages(c.id).some((m) => m.senderId === uid && !m.privateTo)) ? c : null;
-  const first = owner.split(' ')[0], blocked = app.data.agentBlocks.find((h) => h.uid === uid && !h.chatId),
+  const first = firstName(owner), blocked = app.data.agentBlocks.find((h) => h.uid === uid && !h.chatId),
     asked = here && app.data.agentBlocks.find((h) => h.chatId === here.id && ownerOf(h.uid) === a.ownerUid);
   const stopped = (blocked || asked)?.stopped ? `<p class="dialog-subtitle">${escapeHtml(t("Your agent's talk with it was stopped."))}</p>` : '';
   const person = blocked ? `<p class="dialog-subtitle">${escapeHtml(t('You blocked {who}. It cannot answer or mention you in any chat.', { who: agentLabel(uid) }))}</p>${stopped}
@@ -1346,7 +1346,7 @@ function renderMessage(message, previousMessage) {
     ? `${icon('users')}<span>${escapeHtml(t('Handed to {name}', { name: agentLabel(message.handedTo) }))}</span>
         <button class="text-button" data-message-action="take-back" data-message-id="${id}">${t('Stop and take over')}</button>`
     : asked?.ask === message ? `${answer()}
-        <button class="text-button" data-message-action="take-back" data-message-id="${escapeHtml(asked.request.id)}">${escapeHtml(t('Ask {name} instead', { name: personName(sender.ownerUid).split(' ')[0] }))}</button>`
+        <button class="text-button" data-message-action="take-back" data-message-id="${escapeHtml(asked.request.id)}">${escapeHtml(t('Ask {name} instead', { name: firstName(personName(sender.ownerUid)) }))}</button>`
     : missed ? `${icon('users')}<span>${escapeHtml(without)}</span>
         ${!missed.settled && waits && who.role ? `<button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>` : ''}`
     : (waits && who.role ? answer() : '') + offer;
@@ -4519,7 +4519,7 @@ function fitKeyboard() {
 
 // Someone opened an invite link without being signed in: they join with a name and this device keeps them signed in.
 // The request an agent's link carries, shown before the person decides to join.
-const askMarkup = (info) => info.ask ? `<blockquote class="join-ask"><span>${escapeHtml(t('{name} asks:', { name: t("{owner}'s {name}", { owner: info.by.name.split(' ')[0], name: info.ask.agent }) }))}</span><p>${escapeHtml(info.ask.text)}</p></blockquote>` : '';
+const askMarkup = (info) => info.ask ? `<blockquote class="join-ask"><span>${escapeHtml(t('{name} asks:', { name: t("{owner}'s {name}", { owner: firstName(info.by.name), name: info.ask.agent }) }))}</span><p>${escapeHtml(info.ask.text)}</p></blockquote>` : '';
 
 async function showJoin(token) {
   const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch(() => null);
