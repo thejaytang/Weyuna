@@ -4,14 +4,13 @@ import { agoText, firstName, mentionChoices, mentionAt, mentionsIn, richText, sp
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, installSteps, platformOf, shortcut } from '../public/platform.js';
 
-test('Chinese localizes agent roles without translating names or UIDs matching interface labels', () => {
+test('names and UIDs that match a label of the interface are not translated', () => {
   setLanguage('zh-CN');
   try {
     const owner = { id: 'you', name: 'Settings', username: 'settings', online: true };
     const agent = { id: 'you/dots', name: 'you/dots', ownerUid: 'you', type: 'agent' };
     const view = speakerView(agent, 'me', owner);
-    assert.equal(view.name, 'Settings 的 you/dots');
-    assert.equal(view.role, 'Agent');
+    assert.deepEqual([view.name, view.via], ['Settings', 'you/dots']);
     const rows = mentionChoices({ memberIds: ['you'], openAgents: ['you/dots'] }, [owner], 'me', '').rows;
     assert.deepEqual(rows.map(({ label, note }) => [label, note]), [['Settings', '@you'], ['Settings 的 dots', '@you/dots']]);
   } finally { setLanguage('en'); }
@@ -19,7 +18,7 @@ test('Chinese localizes agent roles without translating names or UIDs matching i
 
 test('someone whose name starts with an emoji is called by the word after it, in a sentence and in a mention', () => {
   assert.deepEqual(['Ava Chen', '🌿 Ava', '🌸 小雨', '🌸小雨', '✨ ✨', '李雷', "O'Neil B."].map(firstName), ['Ava', 'Ava', '小雨', '🌸小雨', '✨ ✨', '李雷', "O'Neil"]);
-  assert.equal(speakerView({ id: 'ava/pip', name: 'pip', ownerUid: 'ava', type: 'agent' }, 'me', { name: '🌿 Ava' }).name, "Ava's pip");
+  assert.equal(speakerView({ id: 'ava/pip', name: 'pip', ownerUid: 'ava', type: 'agent' }, 'me', { name: '🌿 Ava' }).name, '🌿 Ava');
   assert.deepEqual(mentionsIn('@ava and @🌿 Ava', [['ava', '🌿 Ava']]).mentions, ['ava']);
 });
 
@@ -43,12 +42,13 @@ test('how long ago my agent looked in is said in the largest unit that fits, and
   try { assert.deepEqual(said(), ['刚刚', '刚刚', '1 分钟前', '59 分钟前', '1 小时前', '1 天前', '90 天前']); } finally { setLanguage('en'); }
 });
 
-test('what a message says of who speaks, and what may be done with it', () => {
-  const say = (sender, owner, delivery) => { const v = speakerView(sender, 'me', owner, delivery); return [v.name, v.role, v.mine, v.delegated, v.canEdit, v.canDelete]; };
+test('a message is always a person\'s, and says which of their agents wrote it, and what may be done with it', () => {
+  const say = (sender, owner, delivery) => { const v = speakerView(sender, 'me', owner, delivery); return [v.name, v.via, v.mine, v.delegated, v.canEdit, v.canDelete]; };
   assert.deepEqual(say({ id: 'me', name: 'Zoe' }), ['You', '', true, false, true, true]);
   assert.deepEqual(say({ id: 'ann', name: 'Ann' }, null, 'delegation_candidate'), ['Ann', '', false, false, false, false]);
-  assert.deepEqual(say({ id: 'me/pip', name: 'pip', ownerUid: 'me', type: 'agent' }, { name: 'Zoe' }), ['pip', 'Your agent', true, false, false, true]);
-  assert.deepEqual(say({ id: 'ann/kit', name: 'kit', ownerUid: 'ann', type: 'agent' }, null, 'delegation_candidate'), ["ann's kit", 'Agent', false, true, false, false]);
+  assert.deepEqual(say({ id: 'me/pip', name: 'pip', ownerUid: 'me', type: 'agent' }, { name: 'Zoe' }), ['You', 'pip', true, false, false, true]);
+  assert.deepEqual(say({ id: 'ann/kit', name: 'kit', ownerUid: 'ann', type: 'agent' }, null, 'delegation_candidate'), ['ann', 'kit', false, true, false, false]);
+  assert.deepEqual(say({ id: 'ann/kit', name: 'kit', ownerUid: 'ann', type: 'agent' }, { name: 'Ann' }, 'mentioned'), ['Ann', 'kit', false, false, false, false]);
   assert.equal(speakerView(undefined, 'me').name, 'Unknown');
 });
 
@@ -120,9 +120,9 @@ test('a mention is written by name, or typed by ID, kept by ID and read by name'
 test('my side, actual author and editing rights are independent', () => {
   const ava = { id: 'ava', name: 'Ava' }, dots = { id: 'ava/dots', name: 'ava/dots', type: 'agent', ownerUid: 'ava' };
   assert.deepEqual(speakerView(dots, 'ava', ava, 'delegation_candidate'),
-    { name: 'ava/dots', role: 'Your agent', mine: true, delegated: true, canEdit: false, canDelete: true });
+    { name: 'You', via: 'ava/dots', mine: true, delegated: true, canEdit: false, canDelete: true });
   assert.deepEqual(speakerView(dots, 'mia', ava, 'mentioned'),
-    { name: "Ava's ava/dots", role: 'Agent', mine: false, delegated: false, canEdit: false, canDelete: false });
+    { name: 'Ava', via: 'ava/dots', mine: false, delegated: false, canEdit: false, canDelete: false });
   assert.equal(speakerView(ava, 'ava').canEdit, true);
   assert.equal(speakerView(ava, 'ava').name, 'You');
   assert.equal(speakerView(ava, 'mia').mine, false);
