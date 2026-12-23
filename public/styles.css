@@ -465,7 +465,9 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .message-tool { display: grid; place-items: center; width: 32px; height: 30px; padding: 0; color: var(--text-soft); border: 0; border-radius: var(--radius-m); background: none; }
 .message-tool svg { width: 17px; height: 17px; }
 :is(.message-row.is-touched .message-tools, .message-tools:focus-within) { opacity: 1; transform: none; pointer-events: auto; }
-@media (hover: hover) and (max-width: 1080px) { /* above their message, where they must not cover the words of a card before it */
+@media (hover: none), (max-width: 1080px) { .tools-below .message-tools { top: calc(100% - 2px); bottom: auto; } }
+@media (hover: hover) and (max-width: 1080px) { /* above their message, where they must not cover the words of a card before it; below the first, over which the head lies */
+  .message-flow > :is(.message-row:first-child, .moment:first-child + .message-row) .message-tools { top: calc(100% - 2px); bottom: auto; }
   :is(.is-card, .negotiation) + .message-row:has(.message-tools) { margin-top: 40px; }
 }
 @media (hover: hover) and (min-width: 1081px) { /* beside it */
