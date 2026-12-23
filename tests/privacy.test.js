@@ -178,7 +178,7 @@ test('the agent of someone taking no part gets nothing of it: history, outcomes,
   assert.ok(!events.some((e) => e.message?.negotiationId || e.outcome || e.negotiation));
 
   const read = (await f.mcp(kitToken, 'read_messages', { chatId: 'chat-trip', limit: 100 })).structuredContent;
-  assert.ok(read.messages.length && !read.messages.some((m) => m.negotiationId));
+  assert.ok(read.messages.length && !read.messages.some((m) => m.negotiationId || m.outcomes));
   assert.deepEqual((await f.mcp(kitToken, 'read_outcomes', { chatId: 'chat-trip' })).structuredContent.outcomes, []);
   assert.equal((await f.mcp(kitToken, 'read_negotiation', { chatId: 'chat-trip', negotiationId: 'n-trip' })).isError, true);
   const inbox = JSON.stringify(await f.mcp(kitToken, 'check_inbox'));
@@ -188,7 +188,10 @@ test('the agent of someone taking no part gets nothing of it: history, outcomes,
   assert.ok((await (await muse('/conversations/chat-trip/messages?limit=100')).json()).messages.some((m) => m.id === turn));
   assert.deepEqual((await (await muse('/conversations/chat-trip/outcomes')).json()).outcomes.map((o) => o.id), ['o-trip']);
   assert.ok((await (await muse(`/sync?cursor=${cursors[1]}`)).json()).events.some((e) => e.outcome?.id === 'o-trip'));
-  assert.ok((await f.mcp(museToken, 'read_messages', { chatId: 'chat-trip', limit: 100 })).structuredContent.messages.some((m) => m.id === turn));
+  const { messages } = (await f.mcp(museToken, 'read_messages', { chatId: 'chat-trip', limit: 100 })).structuredContent;
+  assert.ok(messages.some((m) => m.id === turn));
+  // What came of a message stands on it, with its status now.
+  assert.deepEqual(messages.flatMap((m) => (m.outcomes || []).map((o) => [m.id, o.id, o.status])), [['m-trip-ask', 'o-trip', 'agreed']]);
 });
 
 test('a talk an agent asks for is hidden from those taking no part while it is pending, and after it is declined', async (t) => {

@@ -404,8 +404,11 @@ export function history(store, a, c, params) {
   // Turns and private notes share the number of the message before them, so a page never splits one number (it can run over the limit).
   let start = Math.max(0, rows.length - size);
   while (start > 0 && rows[start - 1].seq === rows[start].seq) start--;
-  const page = rows.slice(start);
-  return { conversation: summary(store.state, c, a), messages: page.map((m) => seen(store.state, m, a)),
+  const page = rows.slice(start), results = outcomesFor(store.state, c, a.uid);
+  // What came of a message stands on it, as its card does for people: asked whether a plan was still on, agents read the chat,
+  // found no word of it and told everyone that nothing was agreed.
+  const cameOf = (m) => results.filter((o) => o.sourceId === m.id).map(({ id, kind, text, due, status }) => ({ id, kind, text, due, status }));
+  return { conversation: summary(store.state, c, a), messages: page.map((m) => { const outcomes = cameOf(m); return { ...seen(store.state, m, a), ...(outcomes.length && { outcomes }) }; }),
     nextCursor: start > 0 ? String(page[0].seq) : null, hasMore: start > 0 };
 }
 
