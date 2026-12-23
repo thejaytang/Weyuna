@@ -76,14 +76,11 @@ export function mentionsIn(text, who) {
 export const agentsWhoRead = (chat, m) => Object.entries(chat.agentReads ?? {})
   .filter(([uid, runs]) => uid !== m.senderId && runs.some(([from, to]) => from <= m.seq && m.seq <= to)).map(([uid]) => uid);
 
+// Whose a message is: always a person's. What one of their agents wrote is theirs too, and `via` is that agent's name.
 export function speakerView(sender, viewer, owner, delivery) {
-  const agent = sender?.type === 'agent';
-  const mine = agent ? sender.ownerUid === viewer : sender?.id === viewer;
-  // Another person's agent goes by its owner's first name ("Leo's muse"), as it does everywhere else in the app.
-  const name = agent && !mine ? t("{owner}'s {name}", { owner: firstName(owner?.name || sender.ownerUid), name: sender.name })
-    : !agent && mine ? t('You') : sender?.name || t('Unknown');
-  const role = agent ? t(mine ? 'Your agent' : 'Agent') : '';
-  return { name, role, mine, delegated: agent && delivery === 'delegation_candidate', canEdit: !agent && mine, canDelete: mine };
+  const agent = sender?.type === 'agent', mine = (agent ? sender.ownerUid : sender?.id) === viewer;
+  return { name: mine ? t('You') : (agent ? owner?.name || sender.ownerUid : sender?.name) || t('Unknown'), via: agent ? sender.name : '', mine,
+    delegated: agent && delivery === 'delegation_candidate', canEdit: !agent && mine, canDelete: mine };
 }
 
 export function escapeHtml(value) {
