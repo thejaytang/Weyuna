@@ -159,6 +159,28 @@ test('a question Mia asked the group herself: dots reads it, asks only whoever h
   assert.ok(!said().some((m) => m.senderId === 'mia/dots' && m.seq > other.seq));
 });
 
+test('before it tells anybody why, dots asks Mia alone, with answers to tap, and goes on with the one she taps', async (t) => {
+  const store = new Friends({ replyDelay: 2 }), prompts = [], s = store.state, as = (uid, work) => store.requestUser.run(uid, work);
+  const until = async (what, done) => { for (let i = 0; i < 500; i++) { const v = done(); if (v) return v; await new Promise((r) => setTimeout(r, 5)); } assert.fail(`Waited in vain: ${what}`); };
+  await createApp({ demo: true, store });
+  await speakChinese(store);
+  store.connections.set('mia', 1);
+  t.after(await enter(store, { json: async (prompt) => {
+    prompts.push(prompt);
+    if (prompt.startsWith('You play')) return { text: '没事吧' };
+    if (prompt.includes('answered you about')) return { do: 'propose', text: '周五 10:00 看贴纸' };
+    return prompt.includes('"别说，接着约"') ? { do: 'say', text: '帮米粒问一下：周四下午三点，行吗？' } : { do: 'check', text: '周三去医院，可以告诉小雅吗？', answers: ['别说，接着约', '可以说', 7] };
+  } }, { known: (uid) => KNOWN[uid], tell() {} }));
+  const start = s.messages.length, written = (of) => s.messages.slice(start).filter((m) => m.conversationId === 'chat-ava' && of(m)), give = (messageId, text) => as('mia', () => store.giveGoal('chat-ava', { agentUid: 'mia/dots', messageId, text }));
+  await give('a5', '跟她说我周三来不了，解释一下为什么');
+  const note = await until('its question', () => written((m) => m.answers)[0]);
+  assert.deepEqual([note.privateTo, note.answers, written((m) => !m.privateTo).length], ['mia', ['别说，接着约', '可以说'], 0]);
+  await give(note.id, note.answers[0]);
+  await until('the result', () => s.conversations.find((c) => c.id === 'chat-ava').outcomes?.length);
+  assert.deepEqual(written((m) => !m.privateTo).map((m) => m.text), ['帮米粒问一下：周四下午三点，行吗？', '没事吧']);
+  assert.equal(prompts.length, 4);
+});
+
 test('an agent that was removed and comes back as a stand-in has its script again, while Claude plays the others', async (t) => {
   const store = new Friends({ replyDelay: 2 }), prompts = [], as = (work) => store.requestUser.run('mia', work);
   await createApp({ demo: true, store });

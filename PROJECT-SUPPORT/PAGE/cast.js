@@ -23,6 +23,7 @@ export const KNOWN = {
 // What someone may do with what they were asked. Claude answers with one of them.
 const WAYS = {
   note: (me) => `{"do":"note","text":"..."} answers ${me} privately; nobody else sees it.`,
+  check: (me) => `{"do":"check","text":"...","answers":["...","..."]} asks ${me} alone one thing before you go on, only when you cannot do it well without: which of two or three things ${me} means, or whether you may say something ${me} has not said here. The answers are what ${me} taps, two or three, each at most 12 characters in Chinese or 24 letters, and each says what you do then, such as 别说，接着约 and 可以说.`,
   draft: (me) => `{"do":"draft","text":"...","from":"..."} puts the text into the message box of ${me}, who changes and sends it. It is nothing but what ${me} will send: in ${me}'s own voice, so here I and 我 are right, short, without a full stop at the end. What you do not know is a gap in brackets, such as （哪天？）, never a guess. Name a time and "from" says to ${me} in one short sentence where it comes from, such as “时间是你告诉过 dots 的。”`,
   say: () => '{"do":"say","text":"..."} writes in the chat, where everyone in it reads you.',
   turn: () => '{"do":"turn","text":"..."} is your next turn in the talk: an offer, an answer or a question. The others answer it.',
@@ -82,7 +83,8 @@ Answer with one JSON object and nothing else, one of these:
 ${Object.values(given).join('\n')}
 Write every text in the language of the chat: one or two short plain sentences with full stops, no greeting, ${given.list ? 'a list only as said above' : 'no list'}. Call people by name, ${me} too, never he or she, and never write I or 我. In Chinese an agent is called Agent, never 助理 or 助手.`);
     if (!Object.hasOwn(given, answer?.do) || (answer.do !== 'pass' && !(typeof answer.text === 'string' && answer.text.trim()))) throw { code: 'invalid_json' };
-    return { ...answer, text: String(answer.text ?? '').trim().slice(0, 500) };
+    const answers = answer.do === 'check' && Array.isArray(answer.answers) ? answer.answers.filter((v) => typeof v === 'string' && v.trim()).slice(0, 3) : [];
+    return { ...answer, text: String(answer.text ?? '').trim().slice(0, 500), answers: answers.length > 1 ? answers : undefined };
   }
 
   // The chat as the agent reads it, and what it and its owner said to each other there: Claude remembers nothing between calls.
@@ -172,9 +174,9 @@ Nothing yet from ${missing.map(name).join(', ')}. Ask them for ${me}, and nobody
       const { kind, targetId, with: person } = m.assist, asked = s.messages.find((v) => v.id === targetId);
       if (asked.senderId === a.uid) return bring(a, c, m, asked);
       try {
-        const { do: way, text } = await choose(a, about, `${me} gave you this message from ${name(person)}: "${asked.text}"${wants({ assist: m.assist, text: m.content.text })}
-${kind === 'goal' ? `If ${me} only wants something explained, translated, drafted or found, answer ${me}. Otherwise ask` : 'Ask'} ${name(person)} what you still need to know, or offer what suits ${me}. A question begins with whom you ask for: 帮${me}问一下：…, in English Asking for ${me}: …`, ['say', kind === 'goal' && 'note']);
-        return await use(a, 'send_message', way === 'note' ? { chatId, text, replyToId: m.id } : { chatId, text, replyToId: targetId, mentions: [person] });
+        const { do: way, text, answers } = await choose(a, about, `${me} gave you this message from ${name(person)}: "${asked.text}"${wants({ assist: m.assist, text: m.content.text })}
+${kind === 'goal' ? `If ${me} only wants something explained, translated, drafted or found, answer ${me}. Otherwise ask` : 'Ask'} ${name(person)} what you still need to know, or offer what suits ${me}. A question begins with whom you ask for: 帮${me}问一下：…, in English Asking for ${me}: …`, ['say', kind === 'goal' && 'note', kind === 'goal' && 'check']);
+        return await use(a, 'send_message', way !== 'say' ? { chatId, text, replyToId: m.id, ...(answers && { answers }) } : { chatId, text, replyToId: targetId, mentions: [person] });
       } catch (error) {
         if (!end.signal.aborted) await use(a, 'conclude_negotiation', { chatId, negotiationId: targetId, summary: sorry(error), settled: false }).catch(() => {});
         throw error;
@@ -186,7 +188,7 @@ ${kind === 'goal' ? `If ${me} only wants something explained, translated, drafte
       const { kind, alone } = m.assist, draft = kind === 'draft' || (alone && /reply|怎么回/i.test(m.content.text)); // a ready-made goal is for its owner alone
       const note = (text, more) => use(a, 'send_message', { chatId, text, replyToId: m.id, ...more });
       try {
-        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}`, draft ? ['draft'] : ['ask', 'goal'].includes(kind) && !alone ? ['note', 'ask', 'tell', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
+        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}`, draft ? ['draft'] : ['ask', 'goal'].includes(kind) && !alone ? ['note', 'check', 'ask', 'tell', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
         if (r.do === 'talk') {
           const { negotiation: n } = await use(a, 'request_talk', { chatId, people: r.people, topic: r.text.slice(0, 200) });
           // shortcut: in the app the owner still presses Join on the talk they just asked for; until the plan's step 3 takes that away, it is pressed here.
@@ -195,6 +197,7 @@ ${kind === 'goal' ? `If ${me} only wants something explained, translated, drafte
         if (r.do === 'ask') await askAll(a, c, m, r.text);
         if (r.do === 'tell') await use(a, 'send_message', { chatId, text: r.text });
         if (r.do === 'draft') return await note(r.text, { draft: true, ...(typeof r.from === 'string' && r.from.trim() && { knownFrom: r.from.trim().slice(0, 100) }) });
+        if (r.do === 'check') return await note(r.text, r.answers && { answers: r.answers });
         return await note(r.do === 'note' ? r.text : r.note || '好，这就去问。');
       } catch (error) {
         if (!end.signal.aborted) await note(sorry(error)).catch(() => {});
