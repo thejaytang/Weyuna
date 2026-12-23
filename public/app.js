@@ -211,32 +211,6 @@ const keptIn = (c) => app.data.agentBlocks.filter((h) => !h.chatId || h.chatId =
 
 const chatsRead = (uid) => app.data.conversations.filter((c) => c.openAgents?.includes(uid)).map((c) => conversationView(c).title);
 
-function openAgentProfile(uid) {
-  const a = app.data.agents.find((v) => v.uid === uid);
-  if (!a) return;
-  if (a.ownerUid === app.data.currentUserId) return void openMine(ownedAgents().length > 1 ? `agents/${encodeURIComponent(uid)}` : 'agents');
-  const owner = personName(a.ownerUid);
-  // An agent that I meet in the chat on screen (it reads the chat, wrote in it, or is in a talk of mine there):
-  // I can ask for its owner instead, here, where every mention of the agent leads; and take that back in the same place.
-  const c = onChats() && activeConversation();
-  const here = c && chatOnScreen(c.id) && c.memberIds.includes(a.ownerUid) && (c.openAgents?.includes(uid)
-    || c.negotiations.some((n) => n.parties.includes(uid)) || conversationMessages(c.id).some((m) => m.senderId === uid && !m.privateTo)) ? c : null;
-  const first = firstName(owner), blocked = app.data.agentBlocks.find((h) => h.uid === uid && !h.chatId),
-    asked = here && app.data.agentBlocks.find((h) => h.chatId === here.id && ownerOf(h.uid) === a.ownerUid);
-  const stopped = (blocked || asked)?.stopped ? `<p class="dialog-subtitle">${escapeHtml(t("Your agent's talk with it was stopped."))}</p>` : '';
-  const person = blocked ? `<p class="dialog-subtitle">${escapeHtml(keptOut(uid))}</p>${stopped}
-      <div class="dialog-actions"><button class="secondary-button" type="button" data-unblock="${escapeHtml(uid)}">${t('Undo')}</button></div>`
-    : asked ? `<p class="dialog-subtitle">${escapeHtml(t('You asked for {name}, who has been told. Until {name} writes in this chat, no agent of theirs can answer or mention you here.', { name: first }))}</p>${stopped}
-      <div class="dialog-actions"><button class="secondary-button" type="button" data-ask-owner="${escapeHtml(uid)}" data-chat="${escapeHtml(here.id)}" data-undo>${t('Undo')}</button></div>`
-    : `<p class="dialog-subtitle">${escapeHtml(t('{name} answers for what it says and can retract it.', { name: owner }))}</p>
-      ${here && !a.revoked ? `<div class="dialog-actions"><button class="secondary-button" type="button" data-ask-owner="${escapeHtml(uid)}" data-chat="${escapeHtml(here.id)}">${escapeHtml(t('Ask for {name}', { name: first }))}</button></div>` : ''}`;
-  openDialog(`<h2>${escapeHtml(agentLabel(uid))}</h2>
-    <p class="dialog-subtitle">${escapeHtml([uid, a.revoked && t('Removed'), a.demo && t('A stand-in that follows a script'),
-      a.delegate && t('Answers for {name} while they are away', { name: owner })].filter(Boolean).join(' · '))}</p>
-    ${a.revoked ? '' : `<h3>${t('Chats it is in with you')}</h3><p>${chatsRead(uid).map(escapeHtml).join(' · ') || t('None')}</p>`}
-    ${person}`, () => openAgentProfile(uid));
-}
-
 // Whose words they are, where one line has to say it (the list, a quote, a notification): an agent's are never taken for its person's.
 function shortByline(message) {
   const who = speaker(message);
@@ -749,19 +723,6 @@ function renderSearchResults() {
             </button>`,
         ),
     );
-  }
-  // Agents the viewer already meets (their own, and those in their chats), by the name people see or by UID; a row opens the profile.
-  const agents = app.data.agents.filter((a) => !a.revoked && `${agentLabel(a.uid)} ${a.uid}`.toLowerCase().includes(q));
-  if (agents.length) {
-    resultMarkup.push(`<div class="list-section-label">${t("Agents")}</div>`);
-    resultMarkup.push(...agents.map((a) => `
-      <button class="conversation-row" data-agent-profile="${escapeHtml(a.uid)}">
-        ${avatarMarkup(userById(a.uid))}
-        <span class="conversation-copy">
-          <span class="conversation-topline"><strong>${escapeHtml(agentLabel(a.uid))}</strong></span>
-          <span class="conversation-previewline"><small>${escapeHtml(a.uid)}</small></span>
-        </span>
-      </button>`));
   }
   if (app.searchResults.messages.length) {
     resultMarkup.push(`<div class="list-section-label">${t("Messages")}</div>`);
@@ -2759,12 +2720,9 @@ function renderDirectory() {
       ${avatarMarkup(u)}<span class="contact-card-copy"><strong>${escapeHtml(u.name)}</strong></span></button>`).join('')}</section>`).join('');
   const way = (does, label, name) => `<button class="contact-card" ${does}><span class="avatar is-way">${icon(name)}</span><span class="contact-card-copy"><strong>${t(label)}</strong></span></button>`;
   const ways = q ? '' : `<section>${way('data-invite-friend', 'Invite a friend', 'invite')}${way('data-directory-group', 'New group', 'chat')}</section>`;
-  const theirAgents = selected ? app.data.agents.filter((a) => a.ownerUid === selected.id && !a.revoked) : [];
   const letters = !long ? '' : [...byInitial.keys()].map((letter, i) => `<button data-initial="${i}" aria-label="${escapeHtml(t('Jump to {letter}', { letter }))}">${escapeHtml(letter)}</button>`).join('');
   const profile = selected ? `<article>
     <div class="person">${avatarMarkup(selected)}<div><h2>${escapeHtml(selected.name)}</h2>${aboutPerson(selected, t('Username: {name}', { name: selected.username }))}</div></div>
-    ${theirAgents.length ? `<div class="cells">${theirAgents.map((a) => `<button class="cell" data-agent-profile="${escapeHtml(a.uid)}">
-      <span>${escapeHtml(t("{name}'s agent", { name: selected.name }))}</span><small>${escapeHtml(userById(a.uid).name)}</small></button>`).join('')}</div>` : ''}
     <div class="cells"><button class="cell is-act" data-start-direct="${escapeHtml(selected.id)}">${icon('chat')}${t('Send message')}</button></div></article>` :
     `<div class="conversation-empty">${icon('contacts')}<span>${t('Select a contact')}</span></div>`;
   for (const [id, markup] of [
@@ -3725,7 +3683,7 @@ function openRoomAgents(id = app.activeConversationId) {
         : by !== me && t('{agent} cannot read this chat yet. That is up to {name}.', { agent, name });
     const words = `${avatarMarkup(userById(owner))}<span><strong>${escapeHtml(agentOf(uid))}</strong>${note ? `<small>${escapeHtml(note)}</small>` : ''}</span>`;
     return owner === me ? `<label class="face-row switch-control">${words}<input type="checkbox" role="switch" data-reads="${escapeHtml(uid)}" ${reads || asked === 'pending' ? 'checked' : ''}><span class="switch"></span></label>`
-      : `<div class="face-row"><button class="face-link" type="button" data-agent-profile="${escapeHtml(uid)}">${words}</button>${by === me ? `<button class="text-button" type="button" data-end-reading="${escapeHtml(uid)}">${t('Stop it')}</button>` : ''}</div>`;
+      : `<div class="face-row">${words}${by === me ? `<button class="text-button" type="button" data-end-reading="${escapeHtml(uid)}">${t('Stop it')}</button>` : ''}</div>`;
   });
   openDialog(`<h2>${t('Agents here')}</h2>
     <p class="dialog-subtitle">${t(!rows.length ? 'No agents here' : c.since ? "People's own AI assistants. Each sees every message here that its person sees, earlier ones too." : "People's own AI assistants. They see every message here, earlier ones too.")}</p>
@@ -4391,10 +4349,6 @@ function askSearch() {
 }
 
 function bindStaticEvents() {
-  document.addEventListener('click', (e) => {
-    const profile = e.target.closest('[data-agent-profile]');
-    if (profile) openAgentProfile(profile.dataset.agentProfile);
-  });
   element('chat-notice').addEventListener('click', (e) => {
     if (e.target.closest('[data-join-call]')) return void startCall();
     const control = e.target.closest('[data-request]');

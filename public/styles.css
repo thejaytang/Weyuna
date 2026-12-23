@@ -600,9 +600,8 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 .face-rows { margin: 0 -8px; }
 :is(.face-row, details) { position: relative; }
 .face-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px; color: inherit; text-align: left; border: 0; background: none; }
-.face-link { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 44px; padding: 0; text-align: left; border: 0; background: none; }
 .face-row .avatar { --size: 40px; }
-:is(.face-row, .face-link) > span:not(.avatar, .switch) { display: grid; flex: 1; min-width: 0; }
+.face-row > span:not(.avatar, .switch) { display: grid; flex: 1; min-width: 0; }
 .face-row > .text-button { flex: none; font-weight: 400; }
 .face-row strong { font-weight: 400; overflow-wrap: anywhere; }
 .face-row small { color: var(--text-soft); font-size: var(--type-note); }
