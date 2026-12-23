@@ -613,23 +613,23 @@ test('a call leaves one line for everyone in the chat, with who was on it and fo
   assert.deepEqual((await lines(ava, declined.id, missed.id)).map((m) => m.call.status), ['declined', 'missed']);
 });
 
-test('voice mode: a question in the owner\'s own words is validated, owner-only, and reaches only the agent asked', async (t) => {
+test('a question in the owner\'s own words is validated, owner-only, and reaches only the agent asked', async (t) => {
   const { ava, mia, agent, credential } = await fixture(t, people);
   const dots = agent(await credential('mia/dots'));
   const cursor = (await (await dots('/sync')).json()).nextCursor;
   const ask = (client, body) => client('/conversations/chat-mia/assist', 'POST', { agentUid: 'mia/dots', kind: 'ask', ...body });
   for (const text of [undefined, '  ', 'x'.repeat(501)]) assert.equal((await ask(mia, { text })).status, 400);
   assert.equal((await ask(ava, { text: 'hi' })).status, 400);
-  const asked = await ask(mia, { text: ' 我错过了什么？ ', voice: true });
+  const asked = await ask(mia, { text: ' 我错过了什么？ ' });
   assert.equal(asked.status, 201);
   const request = (await asked.json()).message;
-  assert.deepEqual([request.privateTo, request.text, request.assist], ['mia', '我错过了什么？', { kind: 'ask', voice: true, agentUid: 'mia/dots' }]);
+  assert.deepEqual([request.privateTo, request.text, request.assist], ['mia', '我错过了什么？', { kind: 'ask', agentUid: 'mia/dots' }]);
   const got = (await (await dots(`/sync?cursor=${cursor}`)).json()).events.find((e) => e.message.id === request.id);
   assert.deepEqual([got.delivery, got.message.assist.kind, got.message.content.text], ['assist', 'ask', '我错过了什么？']);
   assert.ok(!(await (await ava('/bootstrap')).json()).messages.some((m) => m.assist));
 });
 
-test('demo voice answers match a few intents, answer in the question\'s language, and cite only shared messages', () => {
+test('demo answers match a few intents, answer in the question\'s language, and cite only shared messages', () => {
   const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-trip');
   const shared = new Set(s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.deleted && !m.negotiationId).map((m) => m.id));
   const answer = (text) => demoNote(s, c, { privateTo: 'mia', text, assist: { kind: 'ask' } });
