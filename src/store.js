@@ -885,11 +885,11 @@ export class Store {
   // An agent that is revoked, or taken out of a chat, leaves what it was doing there. Its talks, as its owner stepping out would:
   // they would wait until their deadline for a turn that never comes, or it would go on settling things its owner took it off.
   // And a request it was settling with a person, which is with nobody then. Called inside commitAll.
-  dropWork(change, a, chats) {
+  dropWork(change, a, chats, by = a.ownerUid) {
     for (const c of chats) {
       for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && v.parties.includes(a.uid))) {
         change('negotiation.changed', () => {
-          this.stepOut(c, n, a.ownerUid);
+          this.stepOut(c, n, a.ownerUid, undefined, by);
           return { ...n, conversationId: c.id };
         });
       }
@@ -1252,17 +1252,17 @@ export class Store {
   // back; either way the others go on without them while at least two people could still take part, and they see nothing more
   // of it. It waits again until the one who asked and one other have joined. Whoever asked ends it for everyone, so it never
   // runs without them; they hear of anyone else as unread, and the card names who declined or stopped.
-  stepOut(c, n, uid, action = ownersOf(this.state, joined(this.state, n)).includes(uid) ? 'stop' : 'decline') {
-    const by = action === 'stop' ? 'stoppedBy' : 'declinedBy';
+  stepOut(c, n, uid, action = ownersOf(this.state, joined(this.state, n)).includes(uid) ? 'stop' : 'decline', by = uid) {
+    const field = action === 'stop' ? 'stoppedBy' : 'declinedBy';
     const rest = n.parties.filter((party) => ownerOf(this.state, party) !== uid);
     if (uid !== n.startedBy && ownersOf(this.state, rest).length >= 2) {
       // Whoever leaves is no longer among those who approved, so `approvedBy` keeps meaning "joined". A talk from before
       // requests has no such list (everyone in it joined) and gets none here.
       // `leftBy` keeps everyone who stepped out this way: `declinedBy` and `stoppedBy` name only the latest.
-      Object.assign(n, { leftBy: [...this.leftTalk(n), uid], parties: rest, [by]: uid, ...(n.approvedBy && { approvedBy: n.approvedBy.filter((v) => v !== uid) }) });
+      Object.assign(n, { leftBy: [...this.leftTalk(n), uid], parties: rest, [field]: uid, ...(n.approvedBy && { approvedBy: n.approvedBy.filter((v) => v !== uid) }) });
       delete n.approveAt?.[uid];
       if (ownersOf(this.state, joined(this.state, n)).length < 2) n.status = 'pending';
-    } else Object.assign(n, { status: action === 'stop' ? 'stopped' : 'declined', [by]: uid, endedAt: new Date().toISOString() });
+    } else Object.assign(n, { status: action === 'stop' ? 'stopped' : 'declined', [field]: by, endedAt: new Date().toISOString() });
     if (uid !== n.startedBy) this.bumpResult(c, n.startedBy, n);
     else this.overUnread(c, ownersOf(this.state, n.parties).filter((v) => v !== uid), n);
   }
@@ -1508,13 +1508,17 @@ export class Store {
     this.emit('typing', { conversationId: c.id, uid: this.viewer, to: c.memberIds.filter((uid) => uid !== this.viewer) });
   }
 
+  // `openAgents`: which of my own agents read this chat. `remove`: other people's, for whoever decides who comes in here:
+  // what they let in they can end, and only they or the agent's owner.
   async setAccess(id, input) {
-    const c = this.getConversation(id);
-    const before = c.openAgents || [], own = this.state.agents.filter((a) => a.ownerUid === this.viewer && !a.revoked);
-    if (!Array.isArray(input.openAgents) || input.openAgents.some((uid) => !own.some((a) => a.uid === uid))) {
-      throw new HttpError(403, 'Choose only your own active agents');
+    const c = this.getConversation(id), me = this.viewer;
+    const before = c.openAgents || [], own = this.state.agents.filter((a) => a.ownerUid === me && !a.revoked), mine = (uid) => own.some((a) => a.uid === uid);
+    const { openAgents = before.filter(mine), remove = [] } = input;
+    if (!Array.isArray(openAgents) || !openAgents.every(mine)) throw new HttpError(403, 'Choose only your own active agents');
+    if (!Array.isArray(remove) || remove.some((uid) => mine(uid) || approverOf(c, ownerOf(this.state, uid)) !== me)) {
+      throw new HttpError(403, 'Only its owner or whoever let it in can take an agent out');
     }
-    const after = [...new Set([...before.filter((id) => !own.some((a) => a.uid === id)), ...input.openAgents])];
+    const after = [...new Set([...before.filter((uid) => !mine(uid) && !remove.includes(uid)), ...openAgents])];
     const added = after.filter((uid) => !before.includes(uid)).map((uid) => this.state.agents.find((a) => a.uid === uid));
     if (c.type === 'direct' && added.some((a) => keptAway(this.state, approverOf(c, a.ownerUid), a))) {
       throw new HttpError(403, 'This person has blocked this agent');
@@ -1524,7 +1528,7 @@ export class Store {
     await this.commitAll((change) => {
       result = change('access.changed', () => {
         c.openAgents = after.filter((uid) => before.includes(uid));
-        this.dropRequests(c, (r) => !after.includes(r.uid) && own.some((a) => a.uid === r.uid));
+        this.dropRequests(c, (r) => !after.includes(r.uid) && mine(r.uid));
         // Whoever approves a request finds the chat unread, as anyone a talk waits for does; otherwise only the open chat says it.
         // Saving the same choice while it still waits asks nobody again.
         for (const a of added) {
@@ -1535,8 +1539,11 @@ export class Store {
         return { conversationId: id, audience: [...added, ...gone].map((a) => a.uid) };
       });
       for (const a of gone) {
-        change('message.created', () => this.accessLine(c, a, 'left'));
-        this.dropWork(change, a, [c]);
+        change('message.created', () => {
+          if (a.ownerUid !== me) this.bump(c, a.ownerUid); // news to them; what they do themself is not
+          return this.accessLine(c, a, 'left', me);
+        });
+        this.dropWork(change, a, [c], me);
       }
       for (const a of added) if (c.openAgents.includes(a.uid)) change('message.created', () => this.accessLine(c, a, 'reads'));
     });
@@ -1548,9 +1555,10 @@ export class Store {
   // turns nothing unread. Stored as a message of the owner, whose doing it is: as the agent's own it would read as a request
   // someone could hand off. Someone who joins by a link that carries an agent's request gets none: that request, which they
   // just let in, is the next thing they read.
-  accessLine(c, a, kind) {
-    return this.post({ conversationId: c.id, senderId: a.ownerUid, system: { kind, uid: a.uid },
-      text: `${actor(this.state, a.ownerUid).displayName}'s ${a.name} ${kind === 'reads' ? 'can now read' : 'no longer reads'} this chat.` });
+  accessLine(c, a, kind, by = a.ownerUid) {
+    const name = (uid) => actor(this.state, uid).displayName, agent = `${name(a.ownerUid)}'s ${a.name}`;
+    return this.post({ conversationId: c.id, senderId: by, system: { kind, uid: a.uid }, text: by !== a.ownerUid ? `${name(by)} no longer lets ${agent} read this chat.`
+      : `${agent} ${kind === 'reads' ? 'can now read' : 'no longer reads'} this chat.` });
   }
 
   async createConversation(input) {
