@@ -18,6 +18,7 @@ const iconPaths = {
   invite: '<circle cx="10" cy="8" r="4"/><path d="M3 20c.5-4 3-6 7-6 1.6 0 3 .3 4 .9M18 14v6M15 17h6"/>',
   me: '<circle cx="12" cy="8" r="4.2"/><path d="M4 20c.6-4 3.6-6 8-6s7.4 2 8 6"/>',
   add: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v9M7.5 12h9"/>',
+  new: '<path d="M12 5v14M5 12h14"/>',
   phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.7 19.7 0 0 1-8.59-3.05 19.4 19.4 0 0 1-6-6A19.7 19.7 0 0 1 2.18 4.3 2 2 0 0 1 4.17 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.69 2.8a2 2 0 0 1-.45 2.11L8.14 9.9a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.33 1.84.56 2.8.69A2 2 0 0 1 22 16.92Z"/>',
   compose: '<path d="M20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5"/><path d="M18.4 3.6a2 2 0 0 1 2.9 2.9L13 14.8l-3.8.9.9-3.8Z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
@@ -35,7 +36,7 @@ const iconPaths = {
   'chevron-up': '<path d="m6 15 6-6 6 6"/>',
   reply: '<path d="m9 17-5-5 5-5"/><path d="M20 18a7 7 0 0 0-7-7H4"/>',
   forward: '<path d="m14 5 7 7-7 7v-4C8 15 5 17 3 20c0-8 5-12 11-11Z"/>',
-  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/>',
+  undo: '<path d="M8.5 5 4 9.5 8.5 14M4 9.5h10.2a5.3 5.3 0 0 1 0 10.5H9"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   agent: '<rect x="2.6" y="3.6" width="18.8" height="16.8" rx="5"/><path stroke-width="1.9" d="m6.4 15.9 3.3-7.8 3.3 7.8M7.6 13.3h4.2M17 8.1v7.8"/>', // the letters AI
   'check-double': '<path d="m3 12 4 4L17 6M9 12l4 4 8-10"/>',
@@ -73,18 +74,13 @@ const elements = {
   conversationSearch: element('conversation-search'),
   emptyChat: element('empty-chat'),
   activeChat: element('active-chat'),
-  chatAvatar: element('chat-avatar'),
   chatTitle: element('chat-title'),
-  chatStatus: element('chat-status'),
   messageFlow: element('message-flow'),
   messageScroller: element('message-scroller'),
   messageInput: element('message-input'),
   messageForm: element('message-form'),
   sendButton: element('send-button'),
-  pinnedStrip: element('pinned-strip'),
-  pinnedPreview: element('pinned-preview'),
-  typing: element('typing-indicator'),
-  typingName: element('typing-name'),
+  chatTab: element('chat-tab'),
   replyBanner: element('reply-banner'),
   replyText: element('reply-text'),
   attachmentPreview: element('attachment-preview'),
@@ -170,7 +166,9 @@ function agentLabel(uid) {
 }
 
 // An agent's name, which opens its profile.
-const profileLink = (uid, name = agentLabel(uid)) => `<button class="author-link" data-agent-profile="${escapeHtml(uid)}">${escapeHtml(name)}</button>`;
+// An agent by its own name, and with its person's: muse, muse (Leo's agent).
+const agentName = (uid) => userById(uid)?.name ?? uid.split('/')[1];
+const agentOf = (uid) => (ownerOf(uid) === app.data.currentUserId ? t('{agent} (my agent)', { agent: agentName(uid) }) : t("{agent} ({name}'s agent)", { agent: agentName(uid), name: firstName(personName(ownerOf(uid))) }));
 // A mention as it is read, and a message's words with its mentions read so.
 const mentionName = (uid) => (uid.includes('/') ? agentLabel(uid) : personName(uid));
 const wordsOf = (message) => withNames(message.text, message.negotiationId ? inTalk(message) : message.mentions, mentionName);
@@ -216,18 +214,6 @@ function statusText(st) {
   return until ? t('{text} · until {time}', { text: st.text, time: until }) : st.text;
 }
 
-// For a direct chat: the other person's note, and who answers for them while they are away. Who answers comes first:
-// a narrow header cuts the end, and that is the part a person can act on.
-function presenceLine(c) {
-  if (c.type !== 'direct') return null;
-  const other = userById(c.memberIds.find((uid) => uid !== app.data.currentUserId));
-  if (!other) return null;
-  const st = activeStatus(other);
-  const base = st ? statusText(st) : t(other.online ? 'online' : 'offline');
-  const delegate = app.data.agents.find((a) => a.ownerUid === other.id && a.delegate && a.online && c.openAgents?.includes(a.uid)); // one that is gone answers nobody
-  return delegate && (!other.online || st?.busy) ? [t('{name} answers for now', { name: agentLabel(delegate.uid) }), base].join(' · ') : base;
-}
-
 // One wording per tier wherever it shows (My agents, the consent page, the profile), so it speaks of the owner, not of "you".
 const TIER_ABILITIES = { reply: 'Answers only when someone asks it', speak: 'Answers, and speaks up on its own', contact: 'Speaks up, and contacts people its owner knows' };
 
@@ -265,10 +251,14 @@ function openAgentProfile(uid) {
     ${own ? '' : person}`, () => openAgentProfile(uid));
 }
 
+// Whose words they are, where one line has to say it (the list, a quote, a notification): an agent's are never taken for its person's.
 function shortByline(message) {
   const who = speaker(message);
-  return who.role && who.mine ? `${who.role} ${who.name}` : who.name;
+  return !who.via ? who.name : who.mine ? t('Your AI') : t("{name}'s AI", { name: firstName(who.name) });
 }
+const lineOf = (message) => t('{name}: {text}', { name: shortByline(message), text: previewForMessage(message) });
+// A message that was taken back leaves this in its place. An agent's is taken back by its person.
+const takenBack = (message) => (ownerOf(message.senderId) === app.data.currentUserId ? t('You took back a message') : t('{name} took back a message', { name: personName(ownerOf(message.senderId)) }));
 
 // In a list of people, "offline" on every row tells nobody anything; only someone online is called out.
 function handleLine(user) {
@@ -381,6 +371,15 @@ function formatListTime(iso) {
   return new Intl.DateTimeFormat(language, date >= startOf(today.getDate() - 6) ? { weekday: 'long' } : { month: 'short', day: 'numeric', ...yearOf(iso) }).format(date);
 }
 
+// A day, as a date.
+const formatDate = (iso) => new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', ...yearOf(iso) }).format(new Date(iso));
+
+// When it was, as it stands between messages: the time, before today with its day.
+function formatPause(iso) {
+  const day = formatListTime(iso), time = formatTime(iso);
+  return day.endsWith(time) ? day : `${day} ${time}`;
+}
+
 function formatFullDate(iso, more) {
   return new Intl.DateTimeFormat(language, {
     month: 'short',
@@ -396,16 +395,6 @@ function formatFullDate(iso, more) {
 const isToday = (iso) => new Date(iso).toDateString() === new Date().toDateString();
 const formatMoment = (iso) => (isToday(iso) ? formatTime(iso) : formatFullDate(iso));
 const formatWhen = (iso) => (isToday(iso) ? t('at {time}', { time: formatTime(iso) }) : formatFullDate(iso));
-
-function formatDay(iso) {
-  const date = new Date(iso);
-  const today = new Date();
-  if (date.toDateString() === today.toDateString()) return t('Today');
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-  if (date.toDateString() === yesterday.toDateString()) return t('Yesterday');
-  return new Intl.DateTimeFormat(language, { weekday: 'long', month: 'long', day: 'numeric', ...yearOf(iso) }).format(date);
-}
 
 function formatDuration(seconds) {
   const minutes = Math.floor(seconds / 60);
@@ -502,8 +491,8 @@ function focusAt(el) {
 // still in the message box (a tap on a phone) stays there, with the keyboard up.
 const followTo = (el) => document.activeElement !== elements.messageInput && focusAt(el);
 // Focus that would land on something gone or hidden (a menu item, a phone's chat list behind the open chat) goes to what was
-// redrawn in its place, else to the open chat's name, instead of being lost to the page.
-const keepFocus = (target) => focusAt([target, redrawn(target), element('chat-identity')].find(shown));
+// redrawn in its place, else to the open chat's three dots, instead of being lost to the page.
+const keepFocus = (target) => focusAt([target, redrawn(target), element('conversation-menu-button')].find(shown));
 
 // Makes what is on screen read as `markup`, touching only what differs: a voice note plays on, chosen words stay chosen, a press
 // still down counts, and a screen reader keeps its place while others write. A message, a card, a row or a button is known
@@ -588,7 +577,7 @@ function systemLine(message) {
 
 function previewForMessage(message) {
   if (message.system) return systemLine(message);
-  if (message.deleted) return message.retractedBy ? t('Retracted by {name}', { name: personName(message.retractedBy) }) : t('Message deleted');
+  if (message.deleted) return takenBack(message);
   if (message.call) return callLabel(message.call, message.senderId);
   if (message.text) return wordsOf(message);
   const attachment = message.attachments?.[0];
@@ -666,10 +655,9 @@ function renderConversationRow(conversation, hit) {
   const unsent = draft && ((stuck?.typed ?? draft.text).trim() || (draft.attachment && (draft.attachment.type.startsWith('image/') ? t('Photo') : draft.attachment.name)));
   // Who wrote it stands before it only where that was somebody else.
   const mine = message?.senderId === app.data.currentUserId;
-  const senderPrefix = message?.senderId && !mine && !message.system && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent')
-    ? `${shortByline(message)}: ` : '';
-  const preview = decision || (latest.result ? newsLine(latest.result) : '') || unsent || `${senderPrefix}${message ? previewForMessage(message)
-    : conversation.type !== 'direct' && conversation.createdAt && conversation.ownerUid !== app.data.currentUserId ? t('{name} added you', { name: personName(conversation.ownerUid) }) : t('No messages yet')}`;
+  const named = message?.senderId && !mine && !message.system && !message.deleted && (conversation.type === 'group' || userById(message.senderId)?.type === 'agent');
+  const preview = decision || (latest.result ? newsLine(latest.result) : '') || unsent || (message ? (named ? lineOf : previewForMessage)(message)
+    : conversation.type !== 'direct' && conversation.createdAt && conversation.ownerUid !== app.data.currentUserId ? t('{name} added you', { name: personName(conversation.ownerUid) }) : t('No messages yet'));
   // What calls me stands before it, in red: that it waits for my yes, that somebody named me, that I have not sent it.
   const calls = waiting || joins || (talk && talk.status !== 'open') ? waitingTitle(waiting || 1) : hit ? '' : unsent ? t(stuck ? 'Not sent' : 'Draft') : conversation.mentions ? t('You were mentioned') : '';
   // A muted chat does not count aloud: a plain dot on its picture, and the number before the words.
@@ -819,26 +807,25 @@ function renderConversationList() {
 
 function renderHeader() {
   const conversation = activeConversation();
-  renderAgentStrip(conversation);
+  renderNotice(conversation);
   elements.emptyChat.hidden = Boolean(conversation);
   elements.activeChat.hidden = !conversation;
   if (!conversation) return;
-  const view = conversationView(conversation);
+  const { title } = conversationView(conversation);
   elements.activeChat.dataset.chatType = conversation.type;
-  showFace(elements.chatAvatar, view);
-  elements.chatTitle.textContent = view.title;
-  const live = joinableCall(conversation.id), voice = element('voice-call-button');
-  // A group call I could join says who is in it, where the member count was.
-  elements.chatStatus.textContent = presenceLine(conversation) ?? (live ? t('In the call: {names}', { names: andNames(live.joined.map(personName)) }) : view.status);
-  document.title = `${view.title} · Weyuna`;
+  elements.chatTitle.textContent = app.typing === conversation.id ? t('typing…') : title;
+  element('chat-count').textContent = conversation.type === 'group' ? `(${conversation.memberIds.length})` : '';
+  element('chat-agents').hidden = !conversation.openAgents?.length;
+  document.title = `${title} · Weyuna`;
   syncBadge();
+}
 
-  // A call I can join here: the call button reads Join (it joins as the call is) and the video button steps aside.
-  element('video-call-button').hidden = Boolean(live);
-  // The call ended under a finger on its way to Join: that press is not a wish to ring everyone.
-  if (!live && voice.classList.contains('is-join')) app.joinEnded = Date.now();
-  voice.classList.toggle('is-join', Boolean(live));
-  voice.setAttribute('aria-label', t(live ? 'Join the call in progress' : 'Start voice call'));
+// That the other person writes stands in the head of a chat of two for as long as they do; a group says nothing of it.
+function showTyping(conversationId, time = 4500) {
+  clearTimeout(app.typingTimer);
+  app.typing = conversationById(conversationId)?.type === 'direct' ? conversationId : null;
+  if (app.typing) app.typingTimer = setTimeout(showTyping, time);
+  renderHeader();
 }
 
 const servedUrl = (url) => /^\/(assets|api\/messages)\//.test(url || '');
@@ -1052,11 +1039,10 @@ function callLabel(call, caller) {
   return t(kind === 'video' ? 'Video call · {duration}' : 'Voice call · {duration}', { duration: formatDuration(call.seconds || 0) });
 }
 
-function renderCallLine(m) {
-  return `<div class="call-line is-${m.call.status}" id="message-${escapeHtml(m.id)}">${icon(m.call.type === 'video' ? 'video' : 'phone')}
-    <span>${escapeHtml(callLabel(m.call, m.senderId))}</span><time>${escapeHtml(formatTime(m.createdAt))}</time>
-    <button class="text-button" data-call-again="${m.call.type}" aria-label="${t('Call again')} · ${t(m.call.type === 'video' ? 'Video call' : 'Voice call')}">${t('Call again')}</button>
-  </div>`;
+// A call stands where its caller would have written, and a tap calls again.
+function renderCall(m, first) {
+  const label = callLabel(m.call, m.senderId);
+  return messageRow(m, `<button class="message-bubble is-call" data-call-again="${m.call.type}" aria-label="${escapeHtml(`${label} · ${t('Call again')}`)}">${icon(m.call.type === 'video' ? 'video' : 'phone')}${escapeHtml(label)}</button>`, first);
 }
 
 function openProposeOutcome(message) {
@@ -1140,76 +1126,72 @@ function moreOf(message) {
     // While agents talk about a message, one agent is settling it with me, or people are asked to confirm something about it,
     // its words stay as asked (the server refuses an edit), so Edit steps aside until that ends.
     who.canEdit && !liveTalkOn(message) && !message.handedTo && !conversationById(message.conversationId).outcomes.some((o) => o.sourceId === message.id && o.status === 'proposed') ? `<button class="menu-item" data-menu-action="edit" data-message-id="${id}">${icon('compose')}${t('Edit')}</button>` : '',
-    who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('trash')}${t(who.role ? 'Retract' : 'Delete')}</button>` : '',
+    who.canDelete ? `<button class="menu-item danger" data-menu-action="delete" data-message-id="${id}">${icon('undo')}${t('Take back')}</button>` : '',
   ].join('');
 }
 
-function renderMessage(message, previousMessage) {
+// A row of the stream: the face of the person it is from, on their side, and what stands beside it. Where a run of theirs begins, a
+// group says who it is, and an agent's words say that they are: a tap on that says whose agent it is.
+function messageRow(m, inside, first, look = '') {
+  const who = speaker(m), sender = userById(m.senderId), id = escapeHtml(m.id);
+  const named = !who.mine && conversationById(m.conversationId).type === 'group';
+  return `
+    <article class="message-row${who.mine ? ' is-outgoing' : ''}${who.via ? ' from-agent' : ''}${look}" id="message-${id}" data-message-id="${id}">
+      ${avatarMarkup({ ...(userById(sender?.ownerUid) ?? sender), online: false }, 'message-author-avatar')}
+      <div class="message-body">
+        ${first ? `<div class="message-author${named || who.via ? '' : ' sr-only'}"><strong${named ? '' : ' class="sr-only"'}>${escapeHtml(who.name)}</strong>
+          ${who.via ? `<button class="mark" data-message-action="mark" data-message-id="${id}">AI · ${escapeHtml(who.via)}</button>` : ''}</div>` : ''}
+        ${inside}
+      </div>
+    </article>`;
+}
+
+// What happened, and what was taken back: a small line in the middle.
+const lineMarkup = (m, words) => `<p class="moment" id="message-${escapeHtml(m.id)}">${escapeHtml(words)}</p>`;
+const isPicture = (a) => servedUrl(a.url) && /^(image\/(?!svg)|video\/)/.test(a.type || '');
+const quoteMarkup = (m) => `<button class="reply-quote" data-jump-message="${escapeHtml(m.id)}" type="button">${escapeHtml(lineOf(m))}</button>`;
+
+// What only I see: what my agent answers me, or holds back until I have read it. Nobody said it in the chat, so it has no face.
+function renderNote(m) {
+  if (m.deleted) return '';
+  const who = speaker(m), id = escapeHtml(m.id), reply = m.replyToId && messageById(m.replyToId), request = reply?.assist ? reply : null;
+  const cites = [...new Set([request?.assist.targetId, ...(m.cites || [])])].map(messageById).filter(Boolean);
+  const use = request && wantsDraft(request) ? `<button class="soft-button small" data-use-draft="${id}">${t('Edit and send')}</button>` : '';
+  return `
+    <article class="message-row is-private${matchesQuery(m, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : ''}" id="message-${id}" data-message-id="${id}">
+      <div class="message-bubble">
+        <div class="private-label">${icon('lock')}<span>${escapeHtml(`${who.via || who.name} · ${t(m.held ? 'Waiting for your approval' : 'Only you can see this')}`)}</span>
+          ${m.held ? '' : `<button class="icon-button small" data-message-action="dismiss" data-message-id="${id}" aria-label="${t('Dismiss')}">${icon('x')}</button>`}</div>
+        ${(m.attachments || []).map(attachmentMarkup).join('')}
+        ${m.text ? `<p class="message-text" dir="auto">${richText(m.text, m.mentions, Boolean(who.via), mentionName)}</p>` : ''}
+        ${reply && !reply.deleted && !request ? quoteMarkup(reply) : ''}
+        ${cites.length || use ? `<div class="note-extras">${cites.map((v) => `<button class="cite-chip" data-jump-message="${escapeHtml(v.id)}">${escapeHtml(lineOf(v))}</button>`).join('')}${use}</div>` : ''}
+        ${m.held ? heldActions(m) : ''}
+      </div>
+    </article>`;
+}
+
+// `previous` is what the same run may go on from: none after a pause, a line or a card.
+function renderMessage(message, previous) {
   // A request handed to my agent shows on the message it is about.
   if (message.assist) return ASSIST_ASKED[message.assist.kind] ? renderAssistRequest(message) : '';
   if (message.reminder) return renderReminder(message);
-  if (message.call) return renderCallLine(message);
+  const first = previous?.senderId !== message.senderId;
+  if (message.call) return renderCall(message, first);
   // The newcomer knows they joined; the line is for everyone else. An agent that came or left is said to all, its owner too.
-  if (message.system) return message.system.kind === 'joined' && message.senderId === app.data.currentUserId ? '' : `<div class="call-line" id="message-${escapeHtml(message.id)}"><span>${escapeHtml(systemLine(message))}</span>
-    <time>${escapeHtml(formatTime(message.createdAt))}</time></div>`;
-  const sender = userById(message.senderId);
-  const who = speaker(message);
-  const outgoing = who.mine;
-  const sameSender = previousMessage?.senderId === message.senderId;
-  const closeInTime =
-    previousMessage &&
-    new Date(message.createdAt) - new Date(previousMessage.createdAt) < 5 * 60_000;
-  const isNewGroup = !sameSender || !closeInTime;
-  const reply = message.replyToId ? messageById(message.replyToId) : null;
-  const priv = Boolean(message.privateTo), request = priv && reply?.assist ? reply : null;
-  const held = priv && message.held && !message.deleted;
-  const noteExtras = priv && !message.deleted ? [
-    ...[...new Set([request?.assist.targetId, ...(message.cites || [])])].map(messageById).filter(Boolean).map((m) => `<button class="cite-chip" data-jump-message="${escapeHtml(m.id)}">${escapeHtml(`${shortByline(m)}: ${previewForMessage(m)}`)}</button>`),
-    request && wantsDraft(request) ? `<button class="soft-button small" data-use-draft="${escapeHtml(message.id)}">${t('Edit and send')}</button>` : '',
-  ].join('') : '';
-  // A deleted message keeps only its placeholder and time: no reactions, quote, forwarded label or edited mark.
+  if (message.system) return message.system.kind === 'joined' && message.senderId === app.data.currentUserId ? '' : lineMarkup(message, systemLine(message));
+  if (message.privateTo) return renderNote(message);
+  if (message.deleted) return lineMarkup(message, takenBack(message));
+  const c = conversationById(message.conversationId), id = escapeHtml(message.id), reply = message.replyToId && messageById(message.replyToId);
   // An emoji on its own already means one person; the count starts at two.
-  const reactions = (message.deleted ? [] : message.reactions || [])
-    .filter((reaction) => reaction.userIds.length)
-    .map(
-      (reaction) => `
-        <button
-          class="reaction-chip${reaction.userIds.includes(app.data.currentUserId) ? ' is-mine' : ''}"
-          data-message-action="react"
-          data-message-id="${escapeHtml(message.id)}"
-          data-emoji="${escapeHtml(reaction.emoji)}"
-          aria-label="${escapeHtml(t('React {emoji}', { emoji: reaction.emoji }))}"
-        >
-          <span>${escapeHtml(reaction.emoji)}</span>${reaction.userIds.length > 1 ? `<small>${reaction.userIds.length}</small>` : ''}
-        </button>`,
-    )
-    .join('');
-  const replyMarkup =
-    reply && !reply.deleted && !request && !message.deleted
-      ? `
-        <button class="reply-quote" data-jump-message="${escapeHtml(reply.id)}" type="button">
-          <div>
-            <strong>${escapeHtml(shortByline(reply))}</strong>
-            <span>${escapeHtml(previewForMessage(reply))}</span>
-          </div>
-        </button>`
-      : '';
+  const reactions = (message.reactions || []).filter((reaction) => reaction.userIds.length).map((reaction) => `
+        <button class="reaction-chip${reaction.userIds.includes(app.data.currentUserId) ? ' is-mine' : ''}" data-message-action="react" data-message-id="${id}" data-emoji="${escapeHtml(reaction.emoji)}" aria-label="${escapeHtml(t('React {emoji}', { emoji: reaction.emoji }))}">
+          <span>${escapeHtml(reaction.emoji)}</span>${reaction.userIds.length > 1 ? `<small>${reaction.userIds.length}</small>` : ''}</button>`).join('');
   // Who first wrote it: a person, or an agent, which is named with its owner even if I never met it.
-  const from = !message.deleted && message.forwardedFrom?.senderId;
-  const forwardedMarkup = from ? `<span class="forwarded-label">${icon('forward')}${escapeHtml(from === app.data.currentUserId ? t('Forwarded from you') : `${t('Forwarded from')} ${actorName(from)}`)}</span>` : '';
-  const textMarkup = message.deleted
-    ? `<p class="message-text">${message.retractedBy ? escapeHtml(t('Retracted by {name}', { name: personName(message.retractedBy) })) : t("This message was deleted")}</p>`
-    : message.text
-      ? `<p class="message-text" dir="auto">${held && message.held.proposes ? `<span class="outcome-kind">${t(OUTCOME_LABELS[message.held.proposes.kind])}</span> ` : ''}${richText(message.text, message.mentions, sender?.type === 'agent', mentionName)}</p>`
-      : '';
-  const attachments = message.deleted
-    ? ''
-    : (message.attachments || []).map(attachmentMarkup).join('');
-  const c = conversationById(message.conversationId), id = escapeHtml(message.id);
-  const tools = message.deleted || held
-    ? ''
-    : priv ? `<div class="message-tools"><button class="message-tool" data-message-action="dismiss" data-message-id="${id}" aria-label="${t('Dismiss')}">${icon('x')}</button></div>`
-    : `
+  const from = message.forwardedFrom?.senderId;
+  const files = message.attachments || [], pictures = files.filter(isPicture), inside = files.filter((a) => !isPicture(a)).map(attachmentMarkup).join('') +
+    (message.text ? `<p class="message-text" dir="auto">${richText(message.text, message.mentions, message.senderId.includes('/'), mentionName)}</p>` : '');
+  const tools = `
       <div class="message-tools" aria-label="${t("Message actions")}">
         <button class="message-tool" data-message-action="reaction-picker" data-message-id="${id}" aria-label="${t("Add reaction")}" title="${t("Add reaction")}">${icon('smile')}</button>
         <button class="message-tool" data-message-action="reply" data-message-id="${id}" aria-label="${t("Reply")}" title="${t("Reply")}">${icon('reply')}</button>
@@ -1225,42 +1207,14 @@ function renderMessage(message, previousMessage) {
     ? `<span>${escapeHtml(t('Handed to {name}', { name: agentLabel(message.handedTo) }))}</span>
         <button class="text-button" data-message-action="take-back" data-message-id="${id}">${t('Stop and take over')}</button>`
     : missed ? `<span>${escapeHtml(without)}</span>` : '';
-  const heldMarkup = held ? heldActions(message) : '';
-  const matchesSearch = matchesQuery(message, app.messageSearch.toLocaleLowerCase());
-  return `
-    <article
-      class="message-row${outgoing ? ' is-outgoing' : ''}${who.role ? ' from-agent' : ''}${priv ? ' is-private' : ''}${isNewGroup ? ' is-new-group' : ''}${matchesSearch ? ' is-search-match' : ''}"
-      id="message-${escapeHtml(message.id)}"
-      data-message-id="${escapeHtml(message.id)}"
-    >
-      ${
-        !who.role && (outgoing || c.type === 'direct')
-          ? ''
-          : avatarMarkup({ ...(userById(sender?.ownerUid) ?? sender), online: false }, 'message-author-avatar') // an agent has its person's
-      }
-      <div class="message-body-wrap">
-        ${isNewGroup || who.role ? `<div class="message-author${!who.role && (outgoing || c.type === 'direct') ? ' sr-only' : ''}">${sender?.type === 'agent' ? `<button class="author-link" data-agent-profile="${escapeHtml(sender.id)}">${escapeHtml(who.name)}</button>` : `<strong>${escapeHtml(who.name)}</strong>`}
-          ${who.role ? `<span class="agent-tag">${escapeHtml(who.role)}</span>` : ''}
-          ${who.delegated ? `<small>${t('Answers while away')}</small>` : ''}</div>` : ''}
-        <div class="message-bubble${message.deleted ? ' is-deleted' : ''}">
-          ${priv ? `<span class="private-label">${icon('lock')}${t(held ? 'Waiting for your approval' : 'Only you can see this')}</span>` : ''}
-          ${forwardedMarkup}
-          ${replyMarkup}
-          ${attachments}
-          ${textMarkup}
-          ${noteExtras ? `<div class="note-extras">${noteExtras}</div>` : ''}
-          ${heldMarkup}
-          <div class="message-meta">
-            ${message.editedAt && !message.deleted ? `<span class="message-edited">${t("edited")}</span>` : ''}
-            <time datetime="${escapeHtml(message.createdAt)}">${escapeHtml(formatTime(message.createdAt))}</time>
-            ${outgoing && !message.deleted && !priv ? readTicks(message) : ''}
-          </div>
-          ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
-        </div>
+  return messageRow(message, `
+        ${from ? `<small class="message-from">${escapeHtml(from === app.data.currentUserId ? t('Forwarded from you') : `${t('Forwarded from')} ${actorName(from)}`)}</small>` : ''}
+        ${pictures.map(attachmentMarkup).join('')}
+        ${inside ? `<div class="message-bubble">${inside}${message.editedAt ? ` <small class="message-edited">${t("edited")}</small>` : ''}</div>` : ''}
+        ${reply && !reply.deleted ? quoteMarkup(reply) : ''}
+        ${reactions ? `<div class="message-reactions">${reactions}</div>` : ''}
         ${tools}
-        ${handoff ? `<div class="handoff pair">${handoff}</div>` : ''}
-      </div>
-    </article>`;
+        ${handoff ? `<div class="handoff">${handoff}</div>` : ''}`, first, matchesQuery(message, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
 }
 
 // Whether whoever made this request keeps my agent away here, as far as I was told: by its note that they asked for me, which
@@ -1444,37 +1398,36 @@ function showCard(id) {
 // a span around the place being read if people do that often.
 const DRAWN = 100;
 
+// Two messages this far apart have the time between them, and the later one says again who wrote it.
+const PAUSE = 5 * 6e4;
+
 // The messages of a chat from one place to another (oldest first), with the cards that hang under them. Each is drawn knowing
 // what came before it, so a stretch drawn later joins what is already in the page.
 function flowMarkup(conversation, all, from, to = all.length) {
   let before = from - 1;
   while (all[before]?.negotiationId) before--;
-  let previousMessage = all[before] ?? null;
-  let previousDay = previousMessage ? new Date(previousMessage.createdAt).toDateString() : '';
-  const output = [];
+  let last = all[before]?.createdAt, run = all[before] ?? null;
+  const output = [], put = (card) => { output.push(card); run = null; };
   // A talk an agent asked for about a topic rather than a message sits where it was asked.
   const loose = [...conversation.negotiations, ...(conversation.missed ?? [])].filter((n) => !n.topicId && !(n.at <= all[from - 1]?.createdAt) && (to === all.length || n.at <= all[to - 1].createdAt))
     .sort((a, b) => a.at.localeCompare(b.at));
   const looseCard = (n) => (n.uid ? renderMissed(n) : renderNegotiation(conversation, n));
   for (const message of all.slice(from, to)) {
     if (message.negotiationId) continue;
-    while (loose[0]?.at <= message.createdAt) output.push(looseCard(loose.shift()));
-    const day = new Date(message.createdAt).toDateString();
-    if (day !== previousDay) {
-      output.push(`<div class="date-separator"><span>${escapeHtml(formatDay(message.createdAt))}</span></div>`);
-      previousDay = day;
-      previousMessage = null;
+    while (loose[0]?.at <= message.createdAt) put(looseCard(loose.shift()));
+    // Where the new ones begin is said only when they fill more than the screen, so that I stand at it (see showNew).
+    if (message.id === app.newFrom) put(`<p class="moment${app.newShown ? '' : ' sr-only'}" id="new-line">${t('New messages from here')}</p>`);
+    const pause = !last || Date.parse(message.createdAt) - Date.parse(last) >= PAUSE, drawn = renderMessage(message, pause ? null : run);
+    if (drawn) {
+      if (pause) output.push(`<p class="moment"><time datetime="${escapeHtml(message.createdAt)}">${escapeHtml(formatPause(message.createdAt))}</time></p>`);
+      output.push(drawn);
+      last = message.createdAt;
+      run = message.system || message.deleted || message.privateTo || message.assist || message.reminder ? null : message;
     }
-    if (message.id === app.newFrom) {
-      output.push(`<div class="date-separator new-line" id="new-line"><span>${t('New')}</span></div>`);
-      previousMessage = null;
-    }
-    output.push(renderMessage(message, previousMessage));
     // A retry supersedes an earlier hand-off on the same request that ended unsettled; a concluded one keeps its card.
     const deals = conversation.negotiations.filter((v) => v.topicId === message.id);
-    for (const n of deals) if (n.status === 'concluded' || n === deals.at(-1)) output.push(renderNegotiation(conversation, n));
-    for (const o of conversation.outcomes.filter((v) => v.sourceId === message.id && !v.negotiationId)) output.push(renderOutcome(o));
-    previousMessage = message;
+    for (const n of deals) if (n.status === 'concluded' || n === deals.at(-1)) put(renderNegotiation(conversation, n));
+    for (const o of conversation.outcomes.filter((v) => v.sourceId === message.id && !v.negotiationId)) put(renderOutcome(o));
   }
   output.push(...loose.map(looseCard));
   return output.join('');
@@ -1486,17 +1439,17 @@ function sayMessages(fresh) {
   if (!chatOnScreen(app.activeConversationId)) return;
   const heard = fresh.filter((m) => (m.senderId !== app.data.currentUserId || m.system?.uid || m.reminder) && (!m.negotiationId || (m.privateTo && !m.held)) && !m.deleted && (!m.call || m.call.status === 'missed'));
   for (const m of heard) say((m.system ? [systemLine(m)] : m.reminder ? [reminderTitle(remindedOf(m)), remindedOf(m)?.text]
-    : [m.privateTo && t(m.held ? 'Waiting for your approval' : 'Only you can see this'), `${shortByline(m)}: ${previewForMessage(m)}`]).filter(Boolean).join(' · '), true);
+    : [m.privateTo && t(m.held ? 'Waiting for your approval' : 'Only you can see this'), lineOf(m)]).filter(Boolean).join(' · '), true);
 }
 
 // The buttons that settle something for good, or for others too.
-const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-held], [data-request], [data-message-action="negotiate"], [data-message-action="take-back"]';
+const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-held], [data-request], [data-message-action="take-back"]';
 
 const IN_PASSING = 350; // ms
 const decisionOf = (el) => Object.values(el.dataset).join();
 const decisionsShown = () => new Map([...document.querySelectorAll(DECIDES)].map((el) => [decisionOf(el), el.getBoundingClientRect()]));
 
-// The chat, the strip above it or a window over it is drawn anew by itself: `before` is what whoever presses now may still have seen.
+// The chat, what it asks above it or a window over it is drawn anew by itself: `before` is what whoever presses now may still have seen.
 function decisionsMoved(before) {
   const now = performance.now();
   app.moved = [...(app.moved ?? []).filter((m) => now - m.at < IN_PASSING), { at: now, before }];
@@ -1523,8 +1476,7 @@ function renderMessages({ scroll = false } = {}) {
   draw(elements.messageFlow, flowMarkup(conversation, all, from) || (from ? '' : `
     <div class="conversation-empty">
       ${icon('chat')}
-      <strong>${t("Start the chat")}</strong>
-      <span>${t("Messages you send will appear here.")}</span>
+      <span>${t('Say hi')}</span>
     </div>`));
   // What a tap or a jump put on a message stays: its tools must not go from under a finger because someone wrote.
   if (app.highlighted) element(app.highlighted)?.classList.add('is-highlighted');
@@ -1539,20 +1491,19 @@ function renderMessages({ scroll = false } = {}) {
   while (app.drawn.from && scroller.clientHeight && scroller.scrollHeight <= scroller.clientHeight) if (!drawEarlier()) break;
   renderMatches();
 
-  syncPinned();
+  syncTab();
   syncComposerHint();
   // A chat just opened is at its end at once, not after a ride through its history.
   if (!scroll) return;
   app.atLatest = true;
   // Unless I scroll up before the next frame: while messages come one on another, each would pull me down again.
-  requestAnimationFrame(() => { if (opened || app.atLatest) scrollToLatest(opened); if (opened) showNew(); syncPinned(opened); });
+  requestAnimationFrame(() => { if (opened || app.atLatest) scrollToLatest(opened); if (opened) showNew(); syncTab(opened); });
 }
 
-// The banner stands in for Confirm buttons scrolled out of view; with all of them on screen it would only repeat the card.
-// It shows the latest card out of view, so with several waiting, View never leads to the one already on screen. With none, it
-// says what became of a result I had confirmed, until its card has been on screen (`looked`: the chat stands where I left it or put it).
-function syncPinned(looked) {
-  const box = elements.messageScroller.getBoundingClientRect(), c = activeConversation();
+// One small tab at the edge says what else is here: the card that waits for me when it is out of view; else what became of a
+// result I had said yes to, until its card has been on screen (`looked`: the chat stands where I left it or put it); else what I missed.
+function syncTab(looked) {
+  const box = elements.messageScroller.getBoundingClientRect(), c = activeConversation(), tab = elements.chatTab;
   const off = [...elements.messageFlow.querySelectorAll('[data-outcome-action="confirm"]')]
     .filter((b) => { const r = b.getBoundingClientRect(); return r.bottom <= box.top || r.top >= box.bottom; }).at(-1)?.dataset.outcomeId;
   // A card further up than what is drawn is out of view as well.
@@ -1562,14 +1513,11 @@ function syncPinned(looked) {
   const news = c && tidings(c).find((v) => v.id === app.news && !reminded(v) && v.doneBy !== app.data.currentUserId), card = news && elements.messageFlow.querySelector(`[data-card="${CSS.escape(news.id)}"]`)?.getBoundingClientRect();
   const seen = card && card.bottom > box.top && card.top < box.bottom;
   if (looked && seen) app.news = null;
-  const said = o || (!seen && news);
-  elements.pinnedStrip.hidden = !said;
-  if (!said) return;
-  elements.pinnedStrip.dataset.outcomeId = said.id;
-  elements.pinnedStrip.classList.toggle('is-waiting', Boolean(o));
-  draw(element('pinned-ring'), ringMarkup(said));
-  element('pinned-title').textContent = o ? waitingTitle(waitingOnMe(c).length) : newsState(said);
-  elements.pinnedPreview.textContent = newsAbout(said);
+  const said = o || (!seen && news), behind = !said && c && app.catchup?.conversationId === c.id && assistAgent(c);
+  tab.hidden = !said && !behind;
+  if (tab.hidden) return;
+  tab.dataset.outcomeId = said?.id ?? '';
+  tab.textContent = o ? waitingTitle(waitingOnMe(c).length) : said ? newsLine(said) : t('Catch up on {count} new', { count: app.catchup.count });
 }
 
 function scrollToLatest(atOnce = false) {
@@ -1580,12 +1528,12 @@ function scrollToLatest(atOnce = false) {
   newBelow(0);
 }
 
-// How many messages arrived below while I read further up: the button that leads to the latest one says so.
+// How many messages arrived below while I read further up: the button that leads to the latest one counts them.
 function newBelow(count) {
   app.newBelow = count;
-  const label = t('Jump to latest message'), words = count ? t('{count} new', { count }) : t('Latest');
-  element('jump-latest-count').textContent = words;
-  element('jump-latest').setAttribute('aria-label', count ? `${words} · ${label}` : label);
+  const label = t('Jump to latest message');
+  element('jump-latest-count').textContent = count ? (count > 99 ? '99+' : count) : '';
+  element('jump-latest').setAttribute('aria-label', count ? `${t('{count} new', { count })} · ${label}` : label);
 }
 
 // Where a card sits among its chat's messages: under its message, or where a talk asked for without one was asked.
@@ -1726,7 +1674,7 @@ async function catchUp(agentUid = assistAgent(activeConversation())) {
   const given = await giveGoal(c, { agentUid, text: t('Catch me up'), alone: true, ...(behind && { since: app.catchup.since }) });
   if (given && behind) {
     app.catchup = null;
-    renderAgentStrip(activeConversation());
+    syncTab();
   }
   return given;
 }
@@ -1815,6 +1763,7 @@ function syncSendSlot() {
 
 function renderDetails() {
   const conversation = activeConversation();
+  element('conversation-menu-button').setAttribute('aria-expanded', String(Boolean(app.detailsOpen && conversation)));
   if (!app.detailsOpen || !conversation) {
     closedLayer('details');
     elements.details.hidden = true;
@@ -1839,46 +1788,30 @@ function renderDetails() {
     }
     return fileChip(`href="${escapeHtml(a.url)}" download="${escapeHtml(a.name)}"`, 'file', a.name, `${formatSize(a.size)} · ${line}`);
   };
-  // Only what the header, the agent strip and the chat menu do not already show: who this is, shared images, and a group's members.
-  // No count beside Members (the header says how many) or beside images that are all on screen.
-  const members = conversation.type === 'group' ? conversation.memberIds.map(userById).filter(Boolean) : [];
-  // Which agents read a chat is said above it only as far as there is room; here each stands with its owner.
-  const readersOf = (owner) => { const own = (conversation.openAgents || []).filter((uid) => ownerOf(uid) === owner); return own.length && t('Agents: {names}', { names: listNames(own.map((uid) => profileLink(uid, uid.split('/')[1]))) }); };
-  const about = (member) => [member.id !== app.data.currentUserId && escapeHtml(t(member.online ? 'online' : 'offline')), readersOf(member.id)].filter(Boolean).join(' · ');
-  const description = conversation.description || view.user?.bio;
+  const c = conversation, group = c.type === 'group', people = group ? c.memberIds.map(userById).filter(Boolean) : [];
+  const agreed = c.outcomes.filter((o) => ['agreed', 'done'].includes(o.status)).length, live = joinableCall(c.id);
+  const cell = (action, label, value = '') => `<button class="cell" type="button" data-details-action="${action}"><span>${t(label)}</span>${value ? `<small>${escapeHtml(value)}</small>` : ''}</button>`;
+  const choice = (name, label, on) => `<label class="cell switch-control"><span>${t(label)}</span><input type="checkbox" role="switch" name="${name}" ${on ? 'checked' : ''}><span class="switch"></span></label>`;
   elements.details.hidden = false;
   draw(elements.details, `
-    <header class="details-header">
-      <h2>${t("Chat details")}</h2>
-      <button class="icon-button small" data-details-action="close" aria-label="${t("Close details")}">${icon('x')}</button>
-    </header>
-    <div class="details-hero">
-      ${avatarMarkup(view)}
-      <h3>${escapeHtml(view.title)}</h3>
-      ${view.user ? `<small>@${escapeHtml(view.user.username)}</small>` : ''}
-      ${view.user && conversation.openAgents?.length > 2 ? `<small>${t('Agents: {names}', { names: listNames(conversation.openAgents.map((uid) => profileLink(uid))) })}</small>` : ''}
-      ${description ? `<p>${escapeHtml(description)}</p>` : ''}
-    </div>
-    ${sharedImages.length ? `<section class="details-section">
-      <div class="details-section-title"><h4>${t("Shared media")}</h4>${sharedImages.length > 6 ? `<span>${sharedImages.length}</span>` : ''}</div>
-      <div class="shared-media">${sharedImages.slice(0, 6).map((attachment) =>
+    <header class="page-head">${phoneLayout() ? `<button class="icon-button" data-details-action="close" aria-label="${t('Back')}">${icon('arrow-left')}</button><h1>${t('Chat info')}</h1>`
+      : `<h1>${t('Chat info')}</h1><button class="icon-button" data-details-action="close" aria-label="${t('Dismiss')}">${icon('x')}</button>`}</header>
+    ${group ? `<div class="people">${people.map((v) => `<span>${avatarMarkup({ ...v, online: false })}<small>${escapeHtml(v.name)}</small></span>`).join('')}
+      <button type="button" data-details-action="invite" aria-label="${t('Invite people')}"><span class="avatar">${icon('new')}</span></button>
+      ${c.description ? `<p>${escapeHtml(c.description)}</p>` : ''}</div>`
+    : `<div class="person">${avatarMarkup({ ...view.user, online: false })}<div><h2>${escapeHtml(view.title)}</h2>
+      ${view.user ? `<p>${escapeHtml(t('Username: {name}', { name: view.user.username }))}</p>` : ''}${view.user?.bio ? `<p>${escapeHtml(view.user.bio)}</p>` : ''}</div></div>`}
+    <div class="cells">${cell('search', 'Search this chat')}${cell('agents', 'Agents here', listNames((c.openAgents || []).map(agentName)))}${agreed ? cell('agreed', 'Our plans', agreed) : ''}</div>
+    ${live ? '' : `<div class="cells">${cell('voice', 'Voice call')}${cell('video', 'Video call')}</div>`}
+    <div class="cells">${choice('muted', 'Mute', c.muted)}${choice('pinned', 'Pin', c.pinned)}</div>
+    ${sharedImages.length ? `<section class="details-section"><h4>${t('Photos')}</h4>
+      <div class="shared-media">${sharedImages.slice(0, 8).map((attachment) =>
         `<a class="shared-media-item" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" /></a>`).join('')}</div>
     </section>` : ''}
-    ${files.length ? `<section class="details-section">
-      ${sharedImages.length ? `<div class="details-section-title"><h4>${t('Files')}</h4></div>` : ''}
+    ${files.length ? `<section class="details-section"><h4>${t('Files')}</h4>
       <div class="details-files">${files.map(fileRow).join('')}</div>
     </section>` : ''}
-    ${members.length ? `<section class="details-section">
-      <div class="details-section-title"><h4>${t("Members")}</h4></div>
-      <div class="member-list">${members.map((member) => `
-        <div class="member-row">
-          ${avatarMarkup(member)}
-          <span class="member-copy">
-            <strong>${escapeHtml(member.name)}${member.id === app.data.currentUserId ? t(' (you)') : ''}</strong>
-            ${about(member) && `<small>${about(member)}</small>`}
-          </span>
-        </div>`).join('')}</div>
-    </section>` : ''}`);
+    <div class="cells"><button class="cell is-act" type="button" data-details-action="archive">${t('Hide this chat')}</button></div>`);
 }
 
 function applyPreferences() {
@@ -1894,15 +1827,15 @@ function applyPreferences() {
   window.applyTheme();
 }
 
-// Re-rendering the list, the messages, the agent strip or the details replaces the focused control, or hides it with its strip.
+// Re-rendering the list, the messages, what a chat asks or the details replaces the focused control, or hides it.
 // Put focus back on its replacement, or on the composer when it is gone (an answered card), so keyboard users keep their place;
 // by touch on the chat's name, since the composer would bring the keyboard up over what was just agreed.
 function keepFocusAcrossRenders() {
   let last = null, region = null;
-  document.addEventListener('focusin', (event) => { last = event.target; region = last.closest?.('#conversation-list, #message-flow, #agent-strip, #details-pane'); });
+  document.addEventListener('focusin', (event) => { last = event.target; region = last.closest?.('#conversation-list, #message-flow, #chat-notice, #details-pane'); });
   new MutationObserver(() => {
     if (!region || shown(last) || ![document.body, last].includes(document.activeElement)) return;
-    const rest = matchMedia('(pointer: coarse)').matches ? element('chat-identity') : elements.messageInput;
+    const rest = matchMedia('(pointer: coarse)').matches ? element('chat-heading') : elements.messageInput;
     const next = [redrawn(last, region), region !== elements.conversationList && rest].find(shown);
     region = null;
     focusAt(next);
@@ -1938,6 +1871,7 @@ function noticeNew(conversation) {
   const fresh = conversation.unread > 0 ? all.filter((m) => m.seq > since && !m.deleted && !m.privateTo && !m.call && !m.system && ownerOf(m.senderId) !== me) : [];
   app.catchup = fresh.length ? { conversationId: conversation.id, since, count: fresh.length } : null;
   app.newFrom = fresh[0] === all[0] ? null : fresh[0]?.id;
+  app.newShown = false;
   conversation.unread = 0;
 }
 
@@ -1964,6 +1898,8 @@ function showNew() {
   // Measured from the end, which a glide to the latest message may not have reached yet.
   if (!line || scroller.scrollHeight - scroller.scrollTop - (line.getBoundingClientRect().top - scroller.getBoundingClientRect().top) <= scroller.clientHeight) return;
   app.atLatest = app.atEnd = false;
+  app.newShown = true;
+  line.classList.remove('sr-only');
   line.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
 
@@ -1985,7 +1921,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   // A voice note belongs to the chat it was started in, so leaving cancels it; an edit in progress is dropped, as Cancel would.
   if (conversationId !== app.activeConversationId) {
     stopRecording();
-    elements.typing.hidden = true; // someone was, in the other chat
+    app.typing = null; // someone was, in the other chat
   }
   syncDraft();
   app.activeConversationId = conversationId;
@@ -2062,12 +1998,8 @@ function connectEvents() {
   // The count this device loaded with: the stream sends everything again only if something reached me since.
   app.eventSource = new EventSource(`/api/events?after=${encodeURIComponent(app.data.sync?.n ?? '')}`);
   app.eventSource.addEventListener('typing', (event) => {
-    const { conversationId, uid } = JSON.parse(event.data);
-    if (conversationId !== app.activeConversationId) return;
-    elements.typingName.textContent = t('{name} is typing', { name: personName(uid) });
-    elements.typing.hidden = false;
-    clearTimeout(app.typingTimer);
-    app.typingTimer = setTimeout(() => { elements.typing.hidden = true; }, 4500);
+    const { conversationId } = JSON.parse(event.data);
+    if (conversationId === app.activeConversationId) showTyping(conversationId);
   });
   // The server's clock when the stream opened, so a call's ring window does not depend on this device's clock; and an open
   // stream means live updates are back.
@@ -2142,7 +2074,7 @@ function connectEvents() {
 
       const theirs = update.type === 'message.created' && update.payload.conversationId === app.activeConversationId && update.payload.senderId !== app.data.currentUserId;
       const heard = theirs && chatOnScreen(app.activeConversationId);
-      if (theirs) elements.typing.hidden = true;
+      if (theirs) showTyping(null);
       if (heard && app.data.settings.sound) playTone();
       // Outcome cards and conclusions raise unread counts too; an open chat has seen them.
       if (watching() && (heard || missed || (chatOnScreen(app.activeConversationId) && activeConversation()?.unread))) {
@@ -2225,23 +2157,6 @@ function openReactionPicker(anchor, messageId) {
         )
         .join('')}
     </div>`);
-}
-
-function openConversationMenu(anchor) {
-  const conversation = activeConversation();
-  if (!conversation) return;
-  openPopover(
-    anchor,
-    `
-      ${!joinableCall(conversation.id) ? `<button class="menu-item" data-menu-action="video">${icon('video')}${t("Video call")}</button>` : ''}
-      <button class="menu-item" data-menu-action="search">${icon('search')}${t("Search chat")}</button>
-      ${conversation.type === 'group' ? `<button class="menu-item" data-menu-action="invite">${icon('link')}${t("Invite people")}</button>` : ''}
-      <button class="menu-item" data-menu-action="pin" data-on="${!conversation.pinned}">${icon('pin')}${t(conversation.pinned ? 'Unpin chat' : 'Pin chat')}</button>
-      <button class="menu-item" data-menu-action="mute" data-on="${!conversation.muted}">${icon('volume-off')}${t(conversation.muted ? 'Unmute notifications' : 'Mute notifications')}</button>
-      <div class="menu-divider"></div>
-      <button class="menu-item" data-menu-action="archive">${icon('archive')}${t("Archive chat")}</button>
-    `,
-  );
 }
 
 async function updateActiveConversation(patch) {
@@ -2658,7 +2573,7 @@ function notifyMessage(update) {
   if (!m || !c || c.muted || m.privateTo || m.negotiationId || !notifying() || speaker(m).mine) return;
   if (watching() && chatOnScreen(c.id)) return;
   // In a direct chat the title is the person's name, so an agent's message says it is the agent's, as its row in the chat list does.
-  showNotification(c, `${c.type === 'direct' && userById(m.senderId)?.type !== 'agent' ? '' : `${speaker(m).name}: `}${previewForMessage(m)}`);
+  showNotification(c, c.type === 'direct' && !speaker(m).via ? previewForMessage(m) : lineOf(m));
 }
 
 // A decision newly waiting on me notifies the way a message does, with the same words as its list row; so does a talk I am
@@ -2987,9 +2902,7 @@ function wentOut(id, message) {
   const conversation = conversationById(id);
   if (!app.data.settings.demoReplies || conversation.openAgents?.length || message.mentions.length ||
       !conversation.memberIds.some((uid) => userById(uid)?.simulated)) return;
-  elements.typingName.textContent = t('{name} is typing', { name: conversationView(conversation).user?.name || t('Someone') });
-  elements.typing.hidden = false;
-  setTimeout(() => { elements.typing.hidden = true; }, 1800);
+  showTyping(id, 1800);
 }
 
 // Before what I have written since, and over an edit that is open only once that ends.
@@ -3020,11 +2933,11 @@ async function toggleReaction(messageId, emoji) {
 }
 
 function askToDeleteMessage(messageId) {
-  // Deleting a request ends the talk about it for everyone in it, or takes it back from the agent settling it, so the question
-  // says so before it is answered.
+  // Taking a request back ends the talk about it for everyone in it, or takes it from the agent settling it, so the question says
+  // so before it is answered.
   const m = messageById(messageId);
-  ask(t('Delete this message?'), [liveTalkOn(m) && t('Agents are talking about it. Deleting it stops their talk.'),
-    m?.handedTo && escapeHtml(t('It is with {name}. Deleting it takes it back.', { name: agentLabel(m.handedTo) }))], t('Delete message'), `data-delete-message="${escapeHtml(messageId)}"`);
+  ask(t('Take back this message?'), [t('Nobody will see it any more.'), liveTalkOn(m) && t('Agents are talking about it. Deleting it stops their talk.'),
+    m?.handedTo && escapeHtml(t('It is with {name}. Deleting it takes it back.', { name: agentLabel(m.handedTo) }))], t('Take back'), `data-delete-message="${escapeHtml(messageId)}"`);
 }
 
 async function deleteMessage(messageId) {
@@ -3088,49 +3001,20 @@ function resizeComposer() {
   syncSendSlot();
 }
 
-function renderAgentStrip(c) {
-  const strip = element('agent-strip');
-  strip.hidden = !c;
-  if (strip.hidden) return;
-  const ids = c.openAgents || [];
-  const me = app.data.currentUserId, requests = c.agentRequests || [];
-  const incoming = requests.find((r) => r.status === 'pending' && r.approver === me);
+// What a chat asks before one reads on: a call that goes on without me, else someone's agent that waits to be let in.
+function renderNotice(c) {
+  const box = element('chat-notice'), live = c && joinableCall(c.id);
+  const asks = c?.agentRequests?.find((r) => r.status === 'pending' && r.approver === app.data.currentUserId);
+  box.hidden = !live && !asks;
+  if (box.hidden) return;
   decisionsMoved(decisionsShown());
-  if (incoming) {
-    const [uid, name] = incoming.uid.split('/'), owner = personName(uid), wants = t('{owner} wants their agent {name} to join', { owner, name });
-    announceCard(`${incoming.uid} ${incoming.at}`, wants);
-    draw(strip, `<span class="agent-strip-copy"><strong>${escapeHtml(wants)}</strong>
-      <small>${escapeHtml(incoming.note || t('It could read this chat\'s full history and reply here.'))}</small></span>
-      ${c.type === 'direct' ? `<button class="text-button" data-request="block" data-request-uid="${escapeHtml(incoming.uid)}">${escapeHtml(t('Block {name}', { name }))}</button>` : ''}
-      <button class="text-button" data-request="decline" data-request-uid="${escapeHtml(incoming.uid)}">${t("Decline")}</button>
-      <button class="soft-button" data-request="accept" data-request-uid="${escapeHtml(incoming.uid)}">${t("Accept")}</button>`);
-    return;
-  }
-  const outgoing = requests.filter((r) => r.uid.startsWith(`${me}/`)).map((r) => {
-    const line = t(r.status === 'pending' ? 'Waiting for {name} to approve {uid}' : '{name} declined {uid}', { name: personName(r.approver), uid: agentLabel(r.uid) });
-    announceCard(r.uid, line);
-    return escapeHtml(line);
-  });
-  // An agent whose owner I asked for here, or that I blocked, stays quiet toward me: that stands beside its name where it reads
-  // this chat (such agents first), else on a line of its own. Its name opens its profile, where I can take that back.
-  const kept = keptIn(c), quiet = (uid) => kept.some((h) => (h.chatId ? ownerOf(h.uid) === ownerOf(uid) : h.uid === uid)), blocked = (uid) => kept.some((h) => h.uid === uid && !h.chatId);
-  const off = (uid) => ownedAgents().some((a) => a.uid === uid && !reachable(a));
-  const readers = [...ids].sort((a, b) => (quiet(b) || off(b)) - (quiet(a) || off(a))).slice(0, 2)
-    .map((uid) => (quiet(uid) ? t(blocked(uid) ? '{name} (blocked by you)' : '{name} (paused for you)', { name: profileLink(uid) }) : off(uid) ? t('{name} (not connected)', { name: profileLink(uid) }) : profileLink(uid)));
-  const paused = kept.filter((h) => !blocked(h.uid) && !ids.includes(h.uid)).map((h) => t('{name} is paused for you', { name: profileLink(h.uid) }));
-  // One place to be caught up while I am behind, one for what this chat agreed, one for who may join. All else I ask of my agent at the box.
-  const behind = app.catchup?.conversationId === c.id && assistAgent(c);
-  // Proposals waiting on me are pinned above the chat and sit in it as cards, so the shelf counts only what was agreed.
-  const agreed = c.outcomes.filter((o) => ['agreed', 'done'].includes(o.status)).length;
-  const canChange = ownedAgents().length > 0;
-  // A chat no agent reads, with nothing agreed or to change, needs no strip; its absence says only people are here.
-  strip.hidden = !ids.length && !agreed && !canChange && !paused.length;
-  if (strip.hidden) return;
-  draw(strip, `<span class="agent-strip-copy"><strong>${ids.length ? t('{names} can read this chat', { names: listNames(readers) + (ids.length > 2 ? ` +${ids.length - 2}` : '') }) : t('Only people here')}</strong>
-    ${outgoing.length || paused.length ? `<small>${[...outgoing, ...paused].join(' · ')}</small>` : ''}</span>
-    ${behind ? `<button class="soft-button" data-catch-up>${t('Catch up on {count} new', { count: app.catchup.count })}</button>` : ''}
-    ${agreed ? `<button class="text-button" data-shelf>${ringMarkup({ status: 'agreed' })}${escapeHtml(t('Agreed ({count})', { count: agreed }))}</button>` : ''}
-    ${canChange ? `<button class="text-button" data-room-agents aria-label="${t('Change')} · ${t('Agents in this chat')}">${t('Change')}</button>` : ''}`);
+  if (live) return void draw(box, `<p>${icon(live.type === 'video' ? 'video' : 'phone')}${escapeHtml(t('In the call: {names}', { names: andNames(live.joined.map(personName)) }))}</p>
+    <button class="text-button" data-join-call>${t('Join')}</button>`);
+  const [uid, name] = asks.uid.split('/'), owner = personName(uid), wants = t('{owner} wants their agent {name} to join', { owner, name });
+  announceCard(`${asks.uid} ${asks.at}`, wants);
+  const answer = (decision, label) => `<button class="text-button" data-request="${decision}" data-request-uid="${escapeHtml(asks.uid)}">${escapeHtml(label)}</button>`;
+  draw(box, `<p><strong>${escapeHtml(wants)}</strong><small>${escapeHtml(asks.note || t('It could read this chat\'s full history and reply here.'))}</small></p>
+    ${c.type === 'direct' ? answer('block', t('Block {name}', { name })) : ''}${answer('decline', t('Decline'))}${answer('accept', t('Accept'))}`);
 }
 
 function hideMentionPicker() {
@@ -3190,26 +3074,53 @@ const gone = (uid) => { const a = app.data.agents.find((v) => v.uid === uid); re
 const reachable = (a) => a.demo || a.hasToken || a.connections.length > 0;
 function ownedAgents() { return app.data.agents.filter((a) => a.ownerUid === app.data.currentUserId && !a.revoked); }
 
+// Whose agents read this chat, since when, and who let them in: what the sign in the head stands for. Mine come and go here.
 function openRoomAgents() {
-  const c = activeConversation(), own = ownedAgents();
-  const active = c.openAgents || [], requests = c.agentRequests || [];
-  const approver = decides(c);
-  const status = (uid) => {
-    const r = requests.find((v) => v.uid === uid);
-    return r ? ` <small>${t(r.status === 'pending' ? 'Waiting for approval' : r.status === 'blocked' ? 'Blocked' : 'Declined')}</small>` : '';
+  const c = activeConversation(), here = c.openAgents || [], requests = c.agentRequests || [], lines = conversationMessages(c.id), kept = keptIn(c);
+  // In a chat of two the other person decides, in a group whoever made it; nobody lets in their own.
+  const letIn = (uid) => (c.type === 'direct' ? c.memberIds.find((id) => id !== ownerOf(uid)) : c.ownerUid);
+  const about = (uid) => {
+    const since = lines.findLast((m) => m.system?.kind === 'reads' && m.system.uid === uid)?.createdAt, by = letIn(uid), date = since && formatDate(since);
+    return since && by && by !== ownerOf(uid) ? t('since {date}, let in by {name}', { date, name: by === app.data.currentUserId ? t('you') : firstName(personName(by)) }) : since ? t('since {date}', { date }) : '';
   };
-  const others = active.filter((uid) => !own.some((a) => a.uid === uid));
-  // Only my own agents are checkboxes, so they need no heading; with none, the My agents button below is where to add one,
-  // and the others are simply the agents in this chat, not "also" here.
-  const names = listNames(others.map(agentLabel));
-  openDialog(`<h2>${t("Agents in this chat")}</h2>
-    <p class="dialog-subtitle">${t('They can read its full history and new messages.')}</p>
-    ${others.length ? `<p class="dialog-subtitle">${escapeHtml(own.length ? t('Also here: {names}', { names }) : names)}</p>` : ''}
-    <form id="room-agents-form" data-chat="${escapeHtml(c.id)}">${own.map((a) => `<label class="agent-choice">
-      <input type="checkbox" name="open" value="${escapeHtml(a.uid)}" ${active.includes(a.uid) || requests.some((r) => r.uid === a.uid && r.status === 'pending') ? 'checked' : ''}> ${escapeHtml(agentLabel(a.uid))}${status(a.uid)}</label>`).join('')}
-    ${approver !== app.data.currentUserId ? `<p class="dialog-subtitle">${escapeHtml(t('{name} approves agents joining this chat.', { name: personName(approver) }))}</p>` : ''}
-    <div class="dialog-actions"><button type="button" class="secondary-button" data-my-agents>${t("My agents")}</button>
-    <button class="primary-button" type="submit">${t("Save access")}</button></div></form>`);
+  const row = (uid, line, more = '') => `${avatarMarkup({ ...userById(ownerOf(uid)), online: false })}<span><strong>${escapeHtml(agentOf(uid))}</strong>${line ? `<small>${escapeHtml(line)}</small>` : ''}</span>${more}`;
+  const others = here.filter((uid) => ownerOf(uid) !== app.data.currentUserId).map((uid) => {
+    const quiet = kept.find((h) => (h.chatId ? ownerOf(h.uid) === ownerOf(uid) : h.uid === uid));
+    return `<button class="face-row" data-agent-profile="${escapeHtml(uid)}">${row(uid, quiet ? t(quiet.chatId ? 'paused for you' : 'blocked by you') : about(uid))}</button>`;
+  });
+  const mine = ownedAgents().map((a) => {
+    const asked = requests.find((r) => r.uid === a.uid), waits = asked?.status === 'pending', on = here.includes(a.uid), name = asked && firstName(personName(asked.approver));
+    return `<label class="face-row switch-control">${row(a.uid, waits ? t('Waiting for {name} to agree', { name }) : on ? about(a.uid) : asked ? t('{name} did not let {agent} in', { name, agent: agentName(a.uid) }) : '',
+      `<input type="checkbox" role="switch" data-agent-here="${escapeHtml(a.uid)}" ${on || waits ? 'checked' : ''}><span class="switch"></span>`)}</label>`;
+  });
+  openDialog(`<h2>${t('Agents here')}</h2>
+    <p class="dialog-subtitle">${t("People's own AI assistants. They see every message here, earlier ones too.")}</p>
+    <div class="face-rows">${[...others, ...mine].join('')}</div>
+    ${mine.length ? '' : `<button class="cell is-act" type="button" data-my-agents>${t('Connect my agent')}</button>`}`, openRoomAgents);
+}
+
+// An agent of mine comes into the chat, or leaves it: whoever decides there is asked, or it is done.
+function setAgentHere(uid, on) {
+  const c = activeConversation(), openAgents = [...mineIn(c).filter((v) => v !== uid), ...(on ? [uid] : [])];
+  return void safely(async () => {
+    await api(`/api/conversations/${encodeURIComponent(c.id)}/agents`, { method: 'PATCH', body: { openAgents } });
+    await refresh();
+  }).then(() => followDialog());
+}
+
+// What the mark on a message stands for: whose agent wrote it, and whether that person had seen it.
+function openMark(id) {
+  const m = messageById(id), who = m && speaker(m), uid = m?.senderId;
+  if (!who?.via) return;
+  const agent = who.via, title = `<h2>AI · ${escapeHtml(agent)}</h2>`;
+  if (who.mine) return openDialog(`${title}<p>${escapeHtml(t('{agent} wrote this. The others see the AI mark too.', { agent }))}</p>
+    <button class="cell is-act" type="button" data-take-back="${escapeHtml(id)}">${t('Take back')}</button>`);
+  const name = firstName(personName(ownerOf(uid))), chat = escapeHtml(m.conversationId);
+  const asked = app.data.agentBlocks.find((h) => h.chatId === m.conversationId && ownerOf(h.uid) === ownerOf(uid));
+  const seen = m.releasedBy ? 'It wrote this, and {name} read it before it was sent.' : who.delegated ? '{name} lets it answer while away, and did not see this first.' : 'It wrote this, and {name} did not see it first.';
+  openDialog(`${title}<p>${escapeHtml(asked ? t("{name} knows that you want to talk in person. Until {name} writes here, no agent of {name}'s speaks to you.", { name })
+    : [t("{agent} is {name}'s agent, an AI assistant.", { agent, name }), t(seen, { name })].join(language === 'zh-CN' ? '' : ' '))}</p>
+    <button class="cell is-act" type="button" data-ask-owner="${escapeHtml(uid)}" data-chat="${chat}"${asked ? ' data-undo' : ''}>${escapeHtml(asked ? t('Undo') : t('Ask for {name}', { name }))}</button>`, () => openMark(id));
 }
 
 // Messages my agents sent, newest first: the owner's review queue.
@@ -3845,7 +3756,7 @@ function closeChatSearch() {
   elements.messageSearch.value = '';
   app.messageSearch = '';
   renderMessages();
-  focusAt([element('chat-search-button'), element('conversation-menu-button')].find(shown)); // what opened it
+  focusAt(element('conversation-menu-button')); // what led to it
 }
 
 function handleSearchInput() {
@@ -3894,10 +3805,8 @@ function bindStaticEvents() {
     const profile = e.target.closest('[data-agent-profile]');
     if (profile) openAgentProfile(profile.dataset.agentProfile);
   });
-  element('agent-strip').addEventListener('click', (e) => {
-    if (e.target.closest('[data-room-agents]')) return openRoomAgents();
-    if (e.target.closest('[data-catch-up]')) return void catchUp();
-    if (e.target.closest('[data-shelf]')) return openShelf(activeConversation());
+  element('chat-notice').addEventListener('click', (e) => {
+    if (e.target.closest('[data-join-call]')) return void startCall();
     const control = e.target.closest('[data-request]');
     if (control) return void safely(async () => {
       const { request: decision, requestUid: uid } = control.dataset, at = whereIAm();
@@ -4003,13 +3912,14 @@ function bindStaticEvents() {
     else row?.click(); // an agent
   });
   elements.mobileBack.addEventListener('click', closeChat);
-  element('chat-identity').addEventListener('click', () => {
+  element('conversation-menu-button').addEventListener('click', () => {
+    if (app.detailsOpen) return closeDetails();
     app.detailsOpen = true;
     if (phoneLayout()) openLayer('details');
     renderDetails();
     elements.details.querySelector('[data-details-action="close"]').focus(); // the pane is the last thing on the page
   });
-  element('chat-search-button').addEventListener('click', openChatSearch);
+  element('chat-agents').addEventListener('click', openRoomAgents);
   element('close-message-search').addEventListener('click', closeChatSearch);
   elements.messageSearch.addEventListener('input', () => {
     app.messageSearch = elements.messageSearch.value.trim();
@@ -4022,15 +3932,13 @@ function bindStaticEvents() {
     if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) showMatch(event.shiftKey ? -1 : 1);
   });
   element('previous-match').addEventListener('click', () => showMatch(1));
-  element('conversation-menu-button').addEventListener('click', (event) =>
-    openConversationMenu(event.currentTarget),
-  );
-  for (const type of ['voice', 'video']) element(`${type}-call-button`).addEventListener('click', () => { if (!(Date.now() - app.joinEnded < 1000)) startCall(type); });
-  element('jump-pinned').addEventListener('click', () => {
-    drawBack(cardIndex(activeConversation(), elements.pinnedStrip.dataset.outcomeId));
-    const card = elements.messageFlow.querySelector(`[data-card="${CSS.escape(elements.pinnedStrip.dataset.outcomeId)}"]`);
+  elements.chatTab.addEventListener('click', () => {
+    const id = elements.chatTab.dataset.outcomeId;
+    if (!id) return void catchUp();
+    drawBack(cardIndex(activeConversation(), id));
+    const card = elements.messageFlow.querySelector(`[data-card="${CSS.escape(id)}"]`);
     card?.scrollIntoView({ block: 'center' });
-    followTo(card); // the strip goes once its card is in view
+    followTo(card); // the tab goes once its card is in view
   });
   element('jump-latest').addEventListener('click', () => {
     scrollToLatest();
@@ -4065,7 +3973,7 @@ function bindStaticEvents() {
     else if (moved > 0 && distance < 120) app.atLatest = true;
     // Still at the end on the glide down to it. A box that just changed its size says nothing of where I was: that is settled below.
     if (scroller.clientHeight === app.boxHeight) Object.assign(app, { atEnd: distance < 2 || (moved > 0 && app.atEnd), fromEnd });
-    syncPinned(true);
+    syncTab(true);
   });
   // A glide to the latest message that somebody stopped on its way leaves them where it stopped. One that went all the way,
   // while more was written below, goes on to that.
@@ -4073,12 +3981,12 @@ function bindStaticEvents() {
     if (elements.messageScroller.scrollTop < app.glideTo - 120) app.atLatest = app.atEnd = false;
   });
   // The box growing (a chosen file, a reply bar, more lines, the keyboard) takes room from the messages: whoever was at the
-  // end stays at it, and whoever was a little way up from it stays that far up. The pinned line coming or going moves nobody else.
+  // end stays at it, and whoever was a little way up from it stays that far up.
   new ResizeObserver(() => {
-    const strip = elements.pinnedStrip.offsetHeight, byStrip = strip !== app.stripHeight, scroller = elements.messageScroller;
-    Object.assign(app, { stripHeight: strip, boxHeight: scroller.clientHeight });
+    const scroller = elements.messageScroller;
+    app.boxHeight = scroller.clientHeight;
     if (app.atEnd) scrollToLatest(true);
-    else if (!byStrip && app.atLatest) scroller.scrollTo({ top: scroller.scrollHeight - scroller.clientHeight - app.fromEnd, behavior: 'instant' });
+    else if (app.atLatest) scroller.scrollTo({ top: scroller.scrollHeight - scroller.clientHeight - app.fromEnd, behavior: 'instant' });
     else app.fromEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
   }).observe(elements.messageScroller);
   elements.messageInput.addEventListener('input', resizeComposer);
@@ -4250,6 +4158,7 @@ function bindStaticEvents() {
     if (action === 'outcome') openProposeOutcome(message);
     if (action === 'dismiss') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' }), 'Could not dismiss');
     if (action === 'readers') openReaders(message.id);
+    if (action === 'mark') openMark(message.id);
     if (action === 'react') toggleReaction(message.id, actionButton.dataset.emoji);
     if (action === 'reaction-picker') openReactionPicker(actionButton, message.id);
     if (action === 'more') openPopover(actionButton, moreOf(message));
@@ -4264,10 +4173,20 @@ function bindStaticEvents() {
       goToMessage(jump.dataset.jumpMessage);
       return backAtChat();
     }
-    const actionButton = event.target.closest('[data-details-action]');
-    if (!actionButton) return;
-    if (actionButton.dataset.detailsAction === 'close') closeDetails();
+    const action = event.target.closest('[data-details-action]')?.dataset.detailsAction;
+    if (action === 'close') closeDetails();
+    if (action === 'agents') openRoomAgents();
+    if (action === 'agreed') openShelf(activeConversation());
+    if (action === 'invite') openInvite(activeConversation());
+    // What happens in the chat itself happens where the page about it stood.
+    if (['search', 'voice', 'video', 'archive'].includes(action)) {
+      if (phoneLayout()) closeDetails();
+      if (action === 'search') openChatSearch();
+      else if (action === 'archive') archiveActiveConversation();
+      else startCall(action);
+    }
   });
+  elements.details.addEventListener('change', ({ target }) => updateActiveConversation({ [target.name]: target.checked }));
 
   // Arrow keys, Home and End move between the items of a menu; Escape closes it (see the keydown handler below).
   elements.menu.addEventListener('keydown', (event) => {
@@ -4285,14 +4204,6 @@ function bindStaticEvents() {
     if (!item) return;
     const action = item.dataset.menuAction;
     if (item.dataset.messageId) elements.messageFlow.querySelector('.is-touched')?.classList.remove('is-touched'); // a message's menu: its tools are done
-    if (action === 'video') startCall('video');
-    if (action === 'search') openChatSearch();
-    if (action === 'invite') openInvite(activeConversation());
-    // What the item says, though the chat may have changed on another device since the menu opened.
-    const on = item.dataset.on === 'true';
-    if (action === 'pin') updateActiveConversation({ pinned: on });
-    if (action === 'mute') updateActiveConversation({ muted: on });
-    if (action === 'archive') archiveActiveConversation();
     if (action === 'react') toggleReaction(item.dataset.messageId, item.dataset.emoji);
     const message = ['forward', 'edit', 'delete'].includes(action) && messageById(item.dataset.messageId);
     if (message) ({ forward: () => openForwardDialog(message.id), edit: () => startEdit(message), delete: () => askToDeleteMessage(message.id) })[action]();
@@ -4349,6 +4260,8 @@ function bindStaticEvents() {
       await refresh();
       say(t('{name} is not blocked any more', { name: agentLabel(unblock) }));
     });
+    const back = event.target.closest('[data-take-back]');
+    if (back) return askToDeleteMessage(back.dataset.takeBack);
     const askOwner = event.target.closest('[data-ask-owner]');
     if (askOwner) return void safely(async () => {
       const { askOwner: uid, chat } = askOwner.dataset, undo = askOwner.hasAttribute('data-undo');
@@ -4443,6 +4356,7 @@ function bindStaticEvents() {
     if (deleteButton) deleteMessage(deleteButton.dataset.deleteMessage);
   });
   elements.dialogContent.addEventListener('change', (event) => {
+    if (event.target.dataset.agentHere) return setAgentHere(event.target.dataset.agentHere, event.target.checked);
     if (event.target.name === 'kind') event.target.form.querySelector('[data-task-only]').hidden = event.target.value !== 'task';
     const tierUid = event.target.dataset?.agentTier;
     if (tierUid) return void safely(() => applyAgentAction({ uid: tierUid, action: 'tier', tier: event.target.value })).then((r) => { if (r === null) openMyAgents(); }); // not saved: as it is
@@ -4490,19 +4404,6 @@ function bindStaticEvents() {
         closeDialog();
         showCard(outcome.id);
       }, 'Could not propose the outcome');
-    }
-    if (event.target.id === 'room-agents-form') {
-      // Only what I changed here: the rest may have changed since this opened, on another device or by who approves.
-      const form = event.target, c = conversationById(form.dataset.chat), at = whereIAm(), changed = [...form.querySelectorAll('input')].filter((box) => box.checked !== box.defaultChecked);
-      if (!changed.length) return closeDialog();
-      const openAgents = [...mineIn(c).filter((uid) => !changed.some((box) => box.value === uid)), ...changed.filter((box) => box.checked).map((box) => box.value)];
-      return void safely(async () => {
-        await api(`/api/conversations/${encodeURIComponent(c.id)}/agents`, { method: 'PATCH', body: { openAgents } });
-        await load();
-        // The strip (asked, and by whom it is decided) and a line in the chat (let in, or taken out) show what came of it and are spoken.
-        if (at === whereIAm()) closeDialog();
-        renderAll();
-      });
     }
     if (event.target.id === 'new-conversation-form') return void createConversationFromDialog();
     if (event.target.id === 'profile-form') {
