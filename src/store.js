@@ -212,6 +212,7 @@ export class Store {
   async reset() {
     this.state = this.fresh();
     this.oauthCodes?.clear();
+    this.ways?.clear();
     this.homes.clear();
     this.pending.clear();
     await this.files.clear();

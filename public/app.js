@@ -285,20 +285,17 @@ let messageIndex = { list: null, size: -1 };
 function indexed() {
   const list = app.data.messages;
   if (messageIndex.list === list && messageIndex.size === list.length) return messageIndex;
-  const byId = new Map(), byChat = new Map(), answered = new Set(), handed = new Map(), settles = new Map();
+  const byId = new Map(), byChat = new Map(), answered = new Set(), handed = new Map();
   // The same order as sorting each chat on its own: a stable sort by time.
   for (const [, m] of list.map((v) => [Date.parse(v.createdAt), v]).sort((a, b) => a[0] - b[0])) {
     byId.set(m.id, m);
     if (!byChat.has(m.conversationId)) byChat.set(m.conversationId, []);
     byChat.get(m.conversationId).push(m);
     if (m.replyToId) answered.add(m.replyToId);
-    // My requests to my agent to settle a message with whoever asked (only I am sent them): the latest for each message, and all in a chat.
-    if (m.assist?.kind === 'settle') {
-      handed.set(m.assist.targetId, m.assist);
-      settles.set(m.conversationId, [...(settles.get(m.conversationId) || []), m]);
-    }
+    // My requests to my agent to settle a message with whoever asked (only I am sent them): the latest for each message.
+    if (m.assist?.kind === 'settle') handed.set(m.assist.targetId, m.assist);
   }
-  return (messageIndex = { list, size: list.length, byId, byChat, answered, handed, settles, asks: new Map() });
+  return (messageIndex = { list, size: list.length, byId, byChat, answered, handed, asks: new Map() });
 }
 
 function messageById(id) {
@@ -907,7 +904,6 @@ const readyMade = (text) => READY.some((key) => [key, zh[key]].includes(text));
 const wantsDraft = ({ assist, text }) => assist.kind === 'draft' || (assist.kind === 'goal' && /draft|reply|起草|草拟|回复|怎么回/i.test(text));
 
 const ASSIST_ASKED = { ask: 'You asked {uid}', goal: 'You asked {uid}', catchup: 'You asked {uid} to catch you up', explain: 'You asked {uid} to explain', translate: 'You asked {uid} to translate', draft: 'You asked {uid} to draft a reply' };
-const ASSIST_ACTIONS = { explain: 'Explain', translate: 'Translate', draft: 'Draft a reply' };
 
 // Mine that can work here: my delegate, else the first.
 function assistAgent(c) {
@@ -929,12 +925,6 @@ function renderAssistRequest(m) {
     ${answered ? '' : goal ? `<button class="text-button" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}">${t('Stop')}</button>`
       : `<button class="icon-button small" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button>`}
   </div>`;
-}
-
-async function requestAssist(kind, targetId) {
-  const c = activeConversation();
-  await safely(() => api(`/api/conversations/${encodeURIComponent(c.id)}/assist`,
-    { method: 'POST', body: { agentUid: assistAgent(c), kind, targetId } }), 'Could not ask your agent');
 }
 
 // Over plain http, as on a phone that opened the demo over Wi-Fi, no browser gives a microphone and there is nothing to allow.
@@ -1215,8 +1205,7 @@ function renderMessage(message, previousMessage) {
   const attachments = message.deleted
     ? ''
     : (message.attachments || []).map(attachmentMarkup).join('');
-  // Three things to do with a message besides talking: ask my agent about it, hand it off, or note what was agreed. The rest is under More.
-  const c = conversationById(message.conversationId), id = escapeHtml(message.id), mineAgent = assistAgent(c);
+  const c = conversationById(message.conversationId), id = escapeHtml(message.id);
   const tools = message.deleted || held
     ? ''
     : priv ? `<div class="message-tools"><button class="message-tool" data-message-action="dismiss" data-message-id="${id}" aria-label="${t('Dismiss')}">${icon('x')}</button></div>`
@@ -1224,38 +1213,18 @@ function renderMessage(message, previousMessage) {
       <div class="message-tools" aria-label="${t("Message actions")}">
         <button class="message-tool" data-message-action="reaction-picker" data-message-id="${id}" aria-label="${t("Add reaction")}" title="${t("Add reaction")}">${icon('smile')}</button>
         <button class="message-tool" data-message-action="reply" data-message-id="${id}" aria-label="${t("Reply")}" title="${t("Reply")}">${icon('reply')}</button>
-        ${!who.mine && mineAgent ? `<button class="message-tool" data-message-action="assist" data-message-id="${id}" aria-label="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}" title="${escapeHtml(t('Ask {name}', { name: agentLabel(mineAgent) }))}">${icon('agent')}</button>` : ''}
         <button class="message-tool" data-message-action="outcome" data-message-id="${id}" aria-label="${t("Note what was agreed")}" title="${t("Note what was agreed")}">${icon('check-circle')}</button>
         ${moreOf(message) && `<button class="message-tool" data-message-action="more" data-message-id="${id}" aria-label="${t("More")}" title="${t("More")}">${icon('more')}</button>`}
       </div>`;
-  // Where the box already answers the request ("Answer Mia's dots..."), "is asking you" and Answer myself would only repeat it,
-  // so the row keeps just the other way out. Only beside the offer to hand it off is an answer "myself"; to anyone else it is a
-  // reply. Connecting an assistant is offered, never pushed.
-  const answer = () => (composerAnswers(c) === message ? '' : `<span>${escapeHtml(t('{name} is asking you', { name: agentLabel(message.senderId) }))}</span>
-        <button class="text-button" data-message-action="reply" data-message-id="${id}">${t(handing ? 'Answer myself' : 'Reply')}</button>`);
-  // A person's own request gets only the way to my agent: answering it myself is just replying. Past my three hand-offs in
-  // this chat the server would refuse one more, so the offer steps aside and answering myself stays. The same for a request
-  // whose talk I declined or left: that talk may still go on unseen by me, and the server names such requests in my view of the chat.
-  const waits = awaitsMe(message);
   // I was asked into the talk about it and never joined: it is over, and once everyone who took part confirmed, settled.
   const missed = c.missed?.find((v) => v.topicId === message.id);
   const without = missed && withoutMine(missed);
   if (missed) announceCard(`missed ${message.id}`, without);
-  const asked = handedQuestion(c), open = waits && !c.leftRequests?.includes(message.id), own = ownedAgents().some(reachable);
-  const handing = open && own && asked?.ask !== message && handoffsUsed(c) < 3 && !keepsMineAway(ownerOf(message.senderId), c.id, handoffAgent(message));
-  const offer = handing ? `<button class="soft-button" data-message-action="negotiate" data-message-id="${id}">${escapeHtml(t('Hand off to {name}', { name: agentLabel(handoffAgent(message)) }))}</button>`
-    : open && !own && who.role ? `<button class="text-button" data-message-action="connect" data-message-id="${id}">${t('Connect your agent')}</button>` : '';
   // Handed to my agent with a person who has none: the request says who has it and offers the way back, as a talk's card does.
-  // What the agent then asks reaches that person as any agent's request does (the box in a direct chat, Reply in a
-  // group); their other way out is the person who handed it off, since nobody has to connect an agent to be asked.
   const handoff = message.handedTo && ownerOf(message.handedTo) === app.data.currentUserId
     ? `<span>${escapeHtml(t('Handed to {name}', { name: agentLabel(message.handedTo) }))}</span>
         <button class="text-button" data-message-action="take-back" data-message-id="${id}">${t('Stop and take over')}</button>`
-    : asked?.ask === message ? `${answer()}
-        <button class="text-button" data-message-action="take-back" data-message-id="${escapeHtml(asked.request.id)}">${escapeHtml(t('Ask {name} instead', { name: firstName(personName(sender.ownerUid)) }))}</button>`
-    : missed ? `<span>${escapeHtml(without)}</span>
-        ${!missed.settled && waits && who.role ? `<button class="text-button" data-message-action="reply" data-message-id="${id}">${t('Answer myself')}</button>` : ''}`
-    : (waits && who.role ? answer() : '') + offer;
+    : missed ? `<span>${escapeHtml(without)}</span>` : '';
   const heldMarkup = held ? heldActions(message) : '';
   const matchesSearch = matchesQuery(message, app.messageSearch.toLocaleLowerCase());
   return `
@@ -1351,7 +1320,7 @@ function handedQuestion(c) {
 }
 
 // In a direct chat the box answers the latest such request from an agent: people type straight in, and without this the agent got
-// the answer only as background, so the request could stall. Groups keep Answer myself.
+// the answer only as background, so the request could stall.
 const composerAnswers = (c = activeConversation()) =>
   (c?.type === 'direct' && (handedQuestion(c)?.ask ?? conversationMessages(c.id).findLast((m) => userById(m.senderId)?.type === 'agent' && awaitsMe(m)))) || null;
 
@@ -1461,32 +1430,12 @@ function renderNegotiation(c, n) {
   </section>`;
 }
 
-// One tap hands a request to my agent. The card that appears says whose turn it is and when it comes back, and offers Stop.
-// shortcut: always the away delegate (or first agent) and 24 hours; bring back a choice if people ask for other agents or deadlines.
-// A person with no agent is asked in the chat itself, so their request goes to the agent that helps me here.
-const handoffAgent = (message) => (hasAgent(ownerOf(message.senderId)) ? (ownedAgents().filter(reachable).sort((a, b) => (b.uid === app.data.delegate) - (a.uid === app.data.delegate))[0] ?? ownedAgents()[0]).uid
-  : assistAgent(conversationById(message.conversationId)));
-// My hand-offs in a chat that count against the server's three: still going on, or handed off within the hour and not settled. A talk names who
-// asked for it; one saved before it did tells by its first party (see talksAskedBy in src/store.js). A request my agent is
-// settling with a person counts the same way.
-const handoffsUsed = (c) => c.negotiations.filter((n) => (n.askedBy ?? (ownerOf(n.parties[0]) === n.startedBy ? n.parties[0] : n.startedBy)) === app.data.currentUserId &&
-  (isLive(n) || (n.status !== 'concluded' && Date.parse(n.at) > Date.now() - 36e5))).length +
-  (indexed().settles.get(c.id) || []).filter((m) => !m.assist.ended || (m.assist.ended !== 'proposed' && Date.parse(m.createdAt) > Date.now() - 36e5)).length;
 // A card I just opened or made comes into view whole; one taller than the chat, from its top.
 function showCard(id) {
   requestAnimationFrame(() => {
     const card = elements.messageFlow.querySelector(`[data-card="${CSS.escape(id)}"]`);
     card?.scrollIntoView({ block: card.offsetHeight > elements.messageScroller.clientHeight ? 'start' : 'nearest' });
   });
-}
-
-function startHandoff(message) {
-  return void safely(async () => {
-    const { negotiation, message: request } = await api(`/api/conversations/${encodeURIComponent(message.conversationId)}/negotiations`, { method: 'POST', body: { messageId: message.id, agentUid: handoffAgent(message) } });
-    await refresh();
-    if (negotiation) showCard(negotiation.id); // and it says itself
-    else say(t('Handed to {name}', { name: agentLabel(request.assist.agentUid) }));
-  }, 'Could not hand this off');
 }
 
 // The open chat draws its latest messages, 100 being several screens: on a slow phone each further hundred adds about a quarter
@@ -2771,9 +2720,9 @@ function bindApp() {
 // Demo mode: each step names who to be and where to go. `open` opens a dialog there instead of a chat.
 // The guide starts with what only Weyuna does: agents settle things between people, and people confirm.
 const DEMO_STEPS = [
-  { as: 'mia', chat: 'chat-trip', title: 'Confirm what two agents settled', body: "Leo's agent and dots settled Mia's train: confirm it. Then tap Hand off to dots on Leo's cabin question: the agents take turns. Do the same in {chat} for Nina, who has no agent: dots asks Nina. Nothing is agreed until you confirm." },
-  { as: 'mia', chat: 'chat-trip', open: 'three-way', title: 'Let three agents settle it', body: "Leo's agent asks Mia and Sora who brings what. Hand it off to dots, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline." },
-  { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent', body: 'Above the chat, tap Ask dots, then Catch me up, or Talk to dots and ask "What did I miss?" aloud. Only you see or hear the answer.' },
+  { as: 'mia', chat: 'chat-trip', title: 'Confirm what two agents settled', body: "Leo's agent and dots settled Mia's train: confirm it. Then answer Leo's cabin question with dots: tap AI beside the message box, then Start. Do the same in {chat} for Nina, who has no agent: dots asks Nina. Nothing is agreed until you confirm." },
+  { as: 'mia', chat: 'chat-trip', open: 'three-way', title: 'Let three agents settle it', body: "Leo's agent asks Mia and Sora who brings what. Give it to dots at the message box, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline." },
+  { as: 'mia', chat: 'chat-mia', title: 'Ask your own agent', body: 'Tap AI beside the message box, then Catch me up. Only you see the answer.' },
   { as: 'mia', chat: 'chat-mia', open: 'status', title: 'Be busy and let your agent answer', body: 'Set a busy status, then switch to Ava in Settings > Demo and ask Mia a question. dots answers for Mia, and Mia reviews it later.' },
   { as: 'ava', chat: 'chat-trip', title: 'Invite a friend', body: 'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.' },
   { as: 'mia', open: 'agents', title: 'Connect a real agent', body: 'My agents shows the command that connects Claude Code or Codex. You choose which agent it acts as.' },
@@ -4289,9 +4238,8 @@ function bindStaticEvents() {
     if (!message) return;
     const action = actionButton.dataset.messageAction;
     // Once a tool is used the tools step aside, unless a menu opens from it; on touch nothing else puts them away.
-    if (!['reaction-picker', 'assist', 'more'].includes(action)) actionButton.closest('.is-touched')?.classList.remove('is-touched');
+    if (!['reaction-picker', 'more'].includes(action)) actionButton.closest('.is-touched')?.classList.remove('is-touched');
     if (action === 'reply') startReply(message);
-    if (action === 'negotiate') startHandoff(message);
     if (action === 'take-back') safely(async () => {
       const owner = ownerOf(message.handedTo);
       await api(`/api/messages/${encodeURIComponent(message.id)}/handoff`, { method: 'DELETE' });
@@ -4299,14 +4247,8 @@ function bindStaticEvents() {
       if (owner === app.data.currentUserId) say(t('Stopped by you'));
       else showToast(t('Waiting for {name}', { name: personName(owner) }));
     }, 'Could not update the message');
-    if (action === 'connect') openConnect();
     if (action === 'outcome') openProposeOutcome(message);
     if (action === 'dismiss') safely(() => api(`/api/messages/${encodeURIComponent(message.id)}`, { method: 'DELETE' }), 'Could not dismiss');
-    if (action === 'assist') {
-      // An agent gets a file's name, type and size, not its content: with no words there is nothing to explain or translate.
-      openPopover(actionButton, Object.entries(ASSIST_ACTIONS).filter(([kind]) => message.text || kind === 'draft').map(([kind, label]) =>
-        `<button class="menu-item" data-menu-action="assist" data-kind="${kind}" data-message-id="${escapeHtml(message.id)}">${icon('agent')}${t(label)}</button>`).join(''));
-    }
     if (action === 'readers') openReaders(message.id);
     if (action === 'react') toggleReaction(message.id, actionButton.dataset.emoji);
     if (action === 'reaction-picker') openReactionPicker(actionButton, message.id);
@@ -4352,7 +4294,6 @@ function bindStaticEvents() {
     if (action === 'mute') updateActiveConversation({ muted: on });
     if (action === 'archive') archiveActiveConversation();
     if (action === 'react') toggleReaction(item.dataset.messageId, item.dataset.emoji);
-    if (action === 'assist') requestAssist(item.dataset.kind, item.dataset.messageId);
     const message = ['forward', 'edit', 'delete'].includes(action) && messageById(item.dataset.messageId);
     if (message) ({ forward: () => openForwardDialog(message.id), edit: () => startEdit(message), delete: () => askToDeleteMessage(message.id) })[action]();
     if (action === 'wake') wake(item.dataset.uid);

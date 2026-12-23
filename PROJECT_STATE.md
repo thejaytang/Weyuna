@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-23, round 409. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
+Updated 2026-12-23, round 411. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
 
 ## 1. Where it stands
 
@@ -25,16 +25,17 @@ The owner chose a picture of the new Weyuna ("put this version into the product 
 
 | Part of the picture | State | Who |
 |---|---|---|
-| Colours, faces as photographs, the chat list, Contacts, **+** for photo, file and calls | On the owner's page (rounds 404 to 409) | |
+| Colours, faces as photographs, the chat list, Contacts | On the owner's page (rounds 404 to 409) | |
+| The message box: **+** for photo, file and calls; **AI**, where a person wakes one of their agents with a goal. Nothing under the messages offers an agent any more | On the owner's page (411); taking the old offers out of the server follows | Development |
 | The chat: one writer is one face and one name, with **AI · muse** beside it when an agent wrote (the owner's wording); one light card; one small tab for what is new | Being built | Design |
 | A tap on the read tick shows who has read it and, apart from them, which agents; never who has not | The server knows it (408), the sheet is being built | Design |
-| The message box, where a person wakes one of their agents with a goal. Nothing under the messages offers an agent any more | Works (406); its look and words, and taking the old offers away, are under way | Development |
 | 我 / Me: a page of one's own, and settings by direction: how my agent acts toward others, how I and my agent respond when another's comes | Being built | A helper |
 | The demo's people are friends (a stall at the market, a birthday, a ski weekend) and no work group | Being built | The second developer |
+| Connecting one's own agent with a tap: OpenAI's Dots, Claude's Duet, Meta's Muse and at first no other (the owner's word) | Being built against stand-ins ([CONNECT.md](./PROJECT-SUPPORT/CONNECT.md)) | A helper |
 
 Testing asks readers who have never seen it. On a scale from 0, "just like friends on WeChat", to 10, "just like Feishu", this morning's group chat got 6.3, the picture's 3.5, and a group with only people in it 1.1.
 
-Behind these, as planned: one card for each goal (development), an agent that is home while its computer is awake (a second developer; the server's part is in, round 402), the words and the rules on trust (product), and people who have never seen it (testing). Voice mode is gone, on the owner's word (406); voice messages and calls stay. Then the owner's first half hour, and their week with an agent of their own ([section 7 of the plan](./docs/PRODUCT_PLAN.md#7-the-first-trial)).
+Behind these, as planned: one card for each goal (development), the words and the rules on trust (product), and people who have never seen it (testing). A program that starts Claude Code or Codex on the person's computer when something waits was built and is parked (`f553bdb`), since only the three connect at first. Voice mode is gone, on the owner's word (406); voice messages and calls stay. Then the owner's first half hour, and their week with an agent of their own ([section 7 of the plan](./docs/PRODUCT_PLAN.md#7-the-first-trial)).
 
 Known to stand in the way of that week: on a server started with `npm start` the made-up friends let no agent in and write English.
 
@@ -49,7 +50,8 @@ Decided on 2026-12-23:
 
 Open:
 
-1. **May the server wake a closed phone** with an empty call through Google, Apple, Mozilla or Microsoft? Recommended: yes.
+1. **A door for agents.** Dots, Duet and Muse live in their companies' clouds and can only open an https address on the internet. The chats can stay in the private network: agents need `/mcp`, `/oauth/` and `/.well-known/`, nothing else. Until the owner decides, connecting is built and tried against stand-ins.
+2. **May the server wake a closed phone** with an empty call through Google, Apple, Mozilla or Microsoft? Recommended: yes.
 
 The plan settles the other open points: calling off what was agreed, a reminder and **Add to calendar**, leaving a group. Their [drafts](./PROJECT-SUPPORT/DRAFTS/README.md) go in with the step they belong to.
 
@@ -63,4 +65,4 @@ The plan settles the other open points: calling off what was agreed, a reminder 
 
 ## 5. Last full check
 
-213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. Of these, 169 ran again on round 390 (2799 checks): one fault, mended in round 392, and one that passes only when run alone. None since the new look began (404): each part is looked at and tried by itself, and the full check follows when the picture is built. `npm test`: 448 of 448 on round 409.
+213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. Of these, 169 ran again on round 390 (2799 checks): one fault, mended in round 392, and one that passes only when run alone. None since the new look began (404): each part is looked at and tried by itself, and the full check follows when the picture is built. `npm test`: 449 of 449 on round 411.

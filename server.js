@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { connect, createServer as createLock } from 'node:net';
@@ -11,7 +11,8 @@ import { Store, HttpError } from './src/store.js';
 import { speakChinese } from './src/demo.js';
 import { INLINE, MAX_FILE } from './src/files.js';
 import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
-import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
+import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, through, token, waysIn } from './src/mcp.js';
+import { setLanguage, t } from './public/i18n.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicDirectory = join(root, 'public');
@@ -312,14 +313,36 @@ async function handleAgent(request, response, url, store) {
   if (!await answer(AGENT_ROUTES, url.pathname.slice('/api/agent/v1'.length), { store, request, response, url, a }, () => authenticate(store, auth))) throw new HttpError(404, 'Unknown agent endpoint');
 }
 
+const sendPage = (response, status, policy, page) => response.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
+  'x-frame-options': 'DENY', 'content-security-policy': `${policy}; frame-ancestors 'none'`, 'referrer-policy': 'no-referrer' }).end(page);
+
+// What a browser sees that comes with an address made for one tap (waysIn in src/mcp.js): whose Weyuna this is, and after a second
+// it goes on by itself, without a tap or a script; or why it goes no further. The page needs nothing but this answer.
+const WAY_STYLE = `body{display:grid;place-content:center;box-sizing:border-box;min-height:100vh;margin:0;padding:24px;color:#181a19;background:#efefef;font:17px/1.5 system-ui,sans-serif;text-align:center}
+h1{margin:0;font-size:20px;font-weight:500;overflow-wrap:anywhere}a{display:inline-block;padding:12px 24px;color:#0a7b52}
+@media (prefers-color-scheme:dark){body{color:#e6e8e7;background:#111312}a{color:#55cc99}}`;
+const WAY_POLICY = `default-src 'none'; style-src 'sha256-${createHash('sha256').update(WAY_STYLE).digest('base64')}'`;
+function sendWay(request, response, { agent, owner, to }, error) {
+  const language = /^zh/i.test(request.headers['accept-language'] ?? '') ? 'zh-CN' : 'en', safe = (v) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  setLanguage(language); // nothing waits between here and the last t() below, so no other request changes it on the way
+  const line = safe(error ? t(error.message) : `${agent} → ${t("{name}'s Weyuna", { name: owner })}`);
+  sendPage(response, error?.status ?? 200, WAY_POLICY, `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+${to ? `<meta http-equiv="refresh" content="1;url=${safe(to)}">` : ''}<title>${line}</title><style>${WAY_STYLE}</style></head>
+<body><h1>${line}</h1>${to ? `<p><a href="${safe(to)}">${t('Continue')}</a></p>` : ''}</body></html>`);
+}
+
 // The remote MCP endpoint for assistants and the OAuth 2.1 authorization server in front of it (see src/mcp.js).
 async function handleRemote(request, response, url, store, origin, hostAllowed, log) {
   const path = url.pathname, method = request.method;
   if (path === '/oauth/authorize' && method === 'GET') {
-    const page = await readFile(join(publicDirectory, 'authorize.html'));
-    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY',
-      'content-security-policy': "default-src 'self'; frame-ancestors 'none'", 'referrer-policy': 'no-referrer' });
-    return response.end(page);
+    try {
+      const way = through(store, url.search.slice(1), origin);
+      if (way) return sendWay(request, response, way);
+    } catch (error) {
+      if (!(error instanceof HttpError)) throw error;
+      return sendWay(request, response, {}, error);
+    }
+    return sendPage(response, 200, "default-src 'self'", await readFile(join(publicDirectory, 'authorize.html')));
   }
   // Assistants and browser-based test clients call these from other origins; none of them carries cookies.
   response.setHeader('access-control-allow-origin', '*');
@@ -329,15 +352,15 @@ async function handleRemote(request, response, url, store, origin, hostAllowed, 
       'access-control-allow-headers': 'authorization, content-type, mcp-protocol-version, mcp-method, mcp-name' });
     return response.end();
   }
-  if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path) && method === 'GET') {
-    return sendJson(response, 200, resourceMetadata(origin));
-  }
+  // The endpoint is /mcp for everybody, and /mcp/<characters> for whoever was given an address made for one tap: its metadata names it the same way.
+  const [, described, endpoint] = /^(\/\.well-known\/oauth-protected-resource)?(\/mcp(?:\/[\w-]{22})?)?$/.exec(path) ?? [];
+  if (described && method === 'GET') return sendJson(response, 200, resourceMetadata(origin, endpoint));
   if (path === '/.well-known/oauth-authorization-server' && method === 'GET') return sendJson(response, 200, serverMetadata(origin));
   if (path === '/oauth/register' && method === 'POST') return sendJson(response, 201, await register(store, await readJson(request, 8192)));
   if (path === '/oauth/token' && method === 'POST') {
     return sendJson(response, 200, await token(store, await readBody(request, 8192), request.headers.authorization, origin));
   }
-  if (path !== '/mcp') throw new HttpError(404, 'Not found');
+  if (described || !endpoint) throw new HttpError(404, 'Not found');
   // DNS rebinding: a page on another site must not reach a local server through the browser.
   if (!hostAllowed(request.headers.host) || (request.headers.origin && !hostAllowed(request.headers.origin))) throw new HttpError(403, 'Host or Origin not allowed');
   if (method !== 'POST') {
@@ -348,7 +371,7 @@ async function handleRemote(request, response, url, store, origin, hostAllowed, 
   try {
     a = authenticate(store, request.headers.authorization);
   } catch (error) {
-    response.setHeader('www-authenticate', `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp", scope="agent"${request.headers.authorization ? ', error="invalid_token"' : ''}`);
+    response.setHeader('www-authenticate', `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource${endpoint}", scope="agent"${request.headers.authorization ? ', error="invalid_token"' : ''}`);
     throw error;
   }
   let message;
@@ -430,6 +453,7 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/conversations/:id/request', 200, 1024, async ({ store, id, body }) => { await store.answerRequest(id, body); }],
   ['POST', '/api/conversations/:id/ask', 200, 1024, ({ store, id, body }) => store.askForOwner(id, body)],
   ['DELETE', '/api/blocks/:uid', 200, 0, ({ store, uid }) => store.unblock(uid)],
+  ['POST', '/api/connect', 201, 0, ({ store, origin }) => waysIn(store, store.viewer, origin)],
   ['GET', '/api/oauth/request', 200, 0, ({ store, url, origin }) => consentInfo(store, store.viewer, url.search.slice(1), origin)],
   ['POST', '/api/oauth/decision', 200, 8192, ({ store, body, origin }) => decide(store, store.viewer, body, origin)],
 
@@ -561,7 +585,7 @@ export async function createApp(options = {}) {
   const serve = async (request, response) => {
     if (!URL.canParse(request.url, 'http://localhost')) throw new HttpError(400, 'Invalid URL');
     const url = new URL(request.url, 'http://localhost'), path = url.pathname, origin = originOf(request);
-    if (path === '/mcp' || path.startsWith('/oauth/') || path.startsWith('/.well-known/oauth-')) return handleRemote(request, response, url, store, origin, hostAllowed, options.log);
+    if (path === '/mcp' || path.startsWith('/mcp/') || path.startsWith('/oauth/') || path.startsWith('/.well-known/oauth-')) return handleRemote(request, response, url, store, origin, hostAllowed, options.log);
     if (!path.startsWith('/api/')) return serveStatic(response, path);
     if (path === '/api/health' && request.method === 'GET') return sendJson(response, store.unsaved ? 503 : 200, { ok: !store.unsaved, mode: demo ? 'demo' : 'standard', agentApi: 'v1' });
     if (path.startsWith('/api/agent/v1/')) return handleAgent(request, response, url, store);

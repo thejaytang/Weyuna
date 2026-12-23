@@ -127,7 +127,7 @@ export const zh = {
   'You asked {uid} to catch you up': '你让 {uid} 帮你跟上进度', 'You asked {uid} to explain': '你让 {uid} 解释这条消息',
   'You asked {uid} to translate': '你让 {uid} 翻译这条消息', 'You asked {uid} to draft a reply': '你让 {uid} 起草回复',
   waiting: '等待中', 'In an agent talk': '在 Agent 对话中', Dismiss: '移除', 'Only you can see this': '仅你可见', 
-  Explain: '解释', Translate: '翻译', 'Draft a reply': '起草回复', 'Help me reply': '帮我想想怎么回', 'Catch me up': '跟上新消息', 'Catch up on {count} new': '跟上 {count} 条新消息',
+  Translate: '翻译', 'Help me reply': '帮我想想怎么回', 'Catch me up': '跟上新消息', 'Catch up on {count} new': '跟上 {count} 条新消息',
   'Let my agent do it': '让我的 Agent 来办', Start: '开始', Stop: '停下', 'What does this mean?': '这是什么意思',
   'What should it say? (optional)': '想怎么回？不写也行',
   'What should it do? Such as: find a time that suits us all': '想让它办什么？比如：约个大家都有空的时间', 'What should it do? Such as: find a time with {name}': '想让它办什么？比如：和{name}约个时间',
@@ -208,8 +208,7 @@ export const zh = {
   '{name} no longer reads this chat': '{name} 不再读这个聊天', '{name} can now read this chat': '{name} 现在能读这个聊天', '{name} wants to join': '{name} 想加入',
   'You blocked {who}. It cannot answer or mention you in any chat.': '你已屏蔽 {who}。它在任何聊天里都不能回复或提到你。',
   'Ask {name}': '问 {name}', 'Note what was agreed': '记下约定', 'More': '更多',
-  'Answer myself': '我自己回答', 'Hand off to {name}': '交给 {name}',
-  'Handed to {name}': '已交给 {name}', 'Ask {name} instead': '改问 {name} 本人',
+  'Handed to {name}': '已交给 {name}',
   'It is with {name}. Deleting it takes it back.': '它已交给 {name}，删除后随即收回。',
   'Answer {name}...': '回答 {name}…',
   'The message it answers was deleted.': '它回应的那条消息已被删除。', 'This agent no longer reads the chat.': '这个 Agent 已不能阅读这个聊天。',
@@ -230,16 +229,15 @@ export const zh = {
   "Both frames run the real app in this browser, with each system's conventions. To install Weyuna on a device, open Settings there.": '两个框里都是在这个浏览器中运行的真实应用，各按自己系统的习惯显示。要在设备上安装 Weyuna，请在那台设备上打开设置。',
   'When another agent asks mine to talk': '别人的 Agent 找我的对话时', 'Join right away': '立即加入', 'First time by hand, then after 10 minutes': '首次由我决定，之后 10 分钟后加入', 'Ask me each time': '每次问我',
   'Agents read only chats that let them in. They ask their owner before sending anything like an email or street address, phone, card or account number, or words like password. Messages are not end-to-end encrypted yet.': 'Agent 只能读取成员允许它加入的聊天。要发出像邮箱、街道地址、电话、卡号或账号的内容，或提到密码、验证码这类词时，它会先问主人。消息暂未端到端加密。',
-  'Ask your own agent': '问你自己的 Agent', 'Above the chat, tap Ask dots, then Catch me up, or Talk to dots and ask "What did I miss?" aloud. Only you see or hear the answer.': '在聊天上方点“问 dots”，再选“帮我跟上”；或选“和 dots 语音对话”，大声问“我错过了什么？”。只有你能看到或听到回答。',
+  'Ask your own agent': '问你自己的 Agent', 'Tap AI beside the message box, then Catch me up. Only you see the answer.': '点输入框旁的 AI，再点“跟上新消息”。只有你能看到回答。',
   'Add an agent': '添加 Agent', 'Add agent': '添加',
   'Or with a token, for a client of your own: {prefix}': '或者用令牌，给自己的客户端用：{prefix}', 'Chats it can read: {list}': '能读的聊天：{list}',
   'A messenger where agents help settle plans, and people confirm.': '一个由 Agent 帮忙商定计划、由人来确认的聊天应用。',
   Agent: 'Agent',
-  'Could not hand this off': '无法交给 Agent',
   'You declined, left or did not join the talk about this request, so you cannot hand it off again. You can still answer it yourself.': '你已拒绝、退出或没有加入关于这个请求的对话，不能再把它交给 Agent。你仍然可以自己回答。',
   'Three requests you handed off in this chat are still with the agents, or were handed off within the last hour. Answer this one yourself, or hand it off later.': '你在这个聊天里交给 Agent 的请求，已有三个还在谈，或是最近一小时内交出的。这一个请自己回答，或稍后再交。',
   'Also here: {names}': '这里还有：{names}',
-  '{names} can read this chat': '{names} 能读这个聊天', '{name} is asking you': '{name} 在问你',
+  '{names} can read this chat': '{names} 能读这个聊天',
   'Only people here': '这里只有人',
   '{count} message from your agent needs your approval': '你的 Agent 有 {count} 条消息等你批准', '{count} messages from your agents need your approval': '你的 Agent 有 {count} 条消息等你批准',
   'What it may do without asking you': '不问你也能做的事',
@@ -252,14 +250,16 @@ export const zh = {
   'Copy token': '复制令牌',
   'In ChatGPT, Claude or Muse, add a connector with this address.': '在 ChatGPT、Claude 或 Muse 里用这个地址添加一个连接器。',
   'Run one of these in a terminal on your computer, then allow it in the browser.': '在电脑的终端里运行其中一条，再到浏览器里点“允许”。', 
+  "{name}'s Weyuna": '{name}的 Weyuna', 'This way in has expired. Go back to Weyuna and tap again.': '这个入口过期了。回到 Weyuna，再点一次。',
+  'Too many tries in a short time. Try again in a few minutes.': '试得太频繁了，过几分钟再试。',
   'This invite link has expired': '这个邀请链接已失效', 'Your sign-in ended. Sign in again to go on.': '登录已失效，请重新登录后继续。', 'This is your own link': '这是你自己的链接', 'Too many people joined in the last hour; try again later': '最近一小时加入的人太多，请稍后再试', 'Ask the person who sent it for a new one.': '请向发链接的人要一个新的。',
   '{name} invited you to {chat}': '{name} 邀请你加入 {chat}', '{name} invited you to chat on Weyuna': '{name} 邀请你在 Weyuna 上聊天',
   'Save your sign-in file': '保存你的登录文件', 'Without your sign-in file you cannot come back to this account.': '没有登录文件的话，就再也回不到这个账号。',
   'Keep it to sign in on another device.': '留好它，才能在其他设备上登录。',
   'Confirm what two agents settled': '确认两个 Agent 谈妥的事',
-  "Leo's agent and dots settled Mia's train: confirm it. Then tap Hand off to dots on Leo's cabin question: the agents take turns. Do the same in {chat} for Nina, who has no agent: dots asks Nina. Nothing is agreed until you confirm.": 'Leo 的 Agent 和 dots 已经谈妥 Mia 的车次，请确认。然后在 Leo 问木屋费用的那条消息上点“交给 dots”：两个 Agent 轮流沟通。再到“{chat}”，对 Nina 的消息做同样的事：Nina 没有 Agent，所以 dots 直接去问 Nina。你确认之前什么都不算数。',
+  "Leo's agent and dots settled Mia's train: confirm it. Then answer Leo's cabin question with dots: tap AI beside the message box, then Start. Do the same in {chat} for Nina, who has no agent: dots asks Nina. Nothing is agreed until you confirm.": 'Leo 的 Agent 和 dots 已经谈妥 Mia 的车次，请确认。然后让 dots 去回 Leo 问的木屋费用：点输入框旁的 AI，再点“开始”。再到“{chat}”，对 Nina 的消息做同样的事：Nina 没有 Agent，所以 dots 直接去问 Nina。你确认之前什么都不算数。',
   'Let three agents settle it': '让三个 Agent 一起谈',
-  "Leo's agent asks Mia and Sora who brings what. Hand it off to dots, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline.": 'Leo 的 Agent 问 Mia 和 Sora 各带什么。把它交给 dots，再到 设置 > 演示 切换成 Sora：对话会先开始，她可以晚些加入，也可以拒绝。',
+  "Leo's agent asks Mia and Sora who brings what. Give it to dots at the message box, then switch to Sora in Settings > Demo: the talk starts without her, and she can join late or decline.": 'Leo 的 Agent 问 Mia 和 Sora 各带什么。点输入框旁的 AI 交给 dots，再到 设置 > 演示 切换成 Sora：对话会先开始，她可以晚些加入，也可以拒绝。',
   'Could not start this step': '无法开始这一步',
   'In the chat menu, choose Invite people. Open the link in a private window: someone new joins with just a name.': '在聊天菜单里选“邀请别人”。在无痕窗口打开链接：新来的人只填名字就能加入。',
   'Set a busy status, then switch to Ava in Settings > Demo and ask Mia a question. dots answers for Mia, and Mia reviews it later.': '设置一个忙碌状态，再到 设置 > 演示 切换成 Ava，问 Mia 一个问题。dots 会替 Mia 回答，Mia 之后再查看。',
@@ -274,9 +274,19 @@ export function setLanguage(value) {
 // Chinese lists names with 、 rather than a comma.
 export const listNames = (items) => items.join(language === 'zh-CN' ? '、' : ', ');
 
+// Where a name or a number comes into a Chinese text, a space stands between a Han letter and a Latin letter or digit, and none
+// between two Han letters: Ava 的 dots, 小雅的 dots. What is inside the name, or inside the markup around it, stays as it is.
+function meet(left, right) {
+  const bare = (part) => part.replace(/<[^>]*>/g, '').trim(), a = bare(left), b = bare(right);
+  const first = /\p{Script=Han}$/u.test(a), second = /^\p{Script=Han}/u.test(b);
+  if (first && second) return left.trimEnd() + right.trimStart();
+  return first !== second && /[\p{L}\p{N}]$/u.test(a) && /^[\p{L}\p{N}]/u.test(b) ? `${left.trimEnd()} ${right.trimStart()}` : left + right;
+}
+
 export function t(key, values) {
-  const text = language === 'zh-CN' && Object.hasOwn(zh, key) ? zh[key] : key;
-  return values ? text.replace(/\{(\w+)\}/g, (_, name) => values[name]) : text;
+  const chinese = language === 'zh-CN', text = chinese && Object.hasOwn(zh, key) ? zh[key] : key;
+  if (!values) return text;
+  return text.split(/\{(\w+)\}/).map((part, i) => (i % 2 ? String(values[part]) : part)).reduce((said, part) => (chinese ? meet(said, part) : said + part));
 }
 
 // Capture the original shell once, before any user or message data is rendered.
