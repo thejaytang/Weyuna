@@ -175,16 +175,16 @@ test('a goal as the message box suggests it: everybody is asked and answers once
   assert.equal(s.messages.find((m) => m.negotiationId === chat('chat-stall').negotiations[0].id).text, '米粒周二晚上，或者周三五点以后有空。');
 });
 
-// "Who brings what?", asked by Mia herself: the box brings it along with the two times it offers.
+// A question Mia asked the group herself: the box brings it along, with the two times it offers.
+const own = async ({ store, as, chat, until }, text, hours, more = '', id = 'chat-stall') => {
+  const c = chat(id), q = await as('mia', () => store.sendMessage(id, { text }));
+  if (!c.openAgents?.includes('mia/dots')) (c.openAgents ??= []).push('mia/dots');
+  const first = await until('a friend to answer', () => store.state.messages.find((m) => m.conversationId === id && m.seq > q.seq && !m.privateTo));
+  const goal = await as('mia', () => store.giveGoal(id, { agentUid: 'mia/dots', messageId: q.id, text: more, until: new Date(Date.now() + hours * 36e5).toISOString() }));
+  const plan = await until('the list', () => c.outcomes?.find((o) => o.sourceId === q.id && o.status === 'proposed'));
+  return { q, first, goal, plan, c, asks: store.state.messages.find((m) => m.replyToId === q.id && m.senderId === 'mia/dots') };
+};
 test('a question Mia asked the group herself: dots asks whoever has yet to write, and a list with a row for each is hers first', async () => {
-  const own = async ({ store, as, chat, until }, text, hours, more = '', id = 'chat-stall') => {
-    const c = chat(id), q = await as('mia', () => store.sendMessage(id, { text }));
-    if (!c.openAgents?.includes('mia/dots')) (c.openAgents ??= []).push('mia/dots');
-    const first = await until('a friend to answer', () => store.state.messages.find((m) => m.conversationId === id && m.seq > q.seq && !m.privateTo));
-    const goal = await as('mia', () => store.giveGoal(id, { agentUid: 'mia/dots', messageId: q.id, text: more, until: new Date(Date.now() + hours * 36e5).toISOString() }));
-    const plan = await until('the list', () => c.outcomes?.find((o) => o.sourceId === q.id && o.status === 'proposed'));
-    return { q, first, goal, plan, c, asks: store.state.messages.find((m) => m.replyToId === q.id && m.senderId === 'mia/dots') };
-  };
   for (const [chinese, text, asks, list, change, changed] of [
     [true, '周六谁带什么？', '帮米粒问一下：@leo @ava 周六带什么？', '周六带什么\n阿乐：桌子、灯，9:00\n苏苏：蜡烛、零钱，9:00\n小雅：贴纸、小黑板，9:30\n米粒：桌布', '桌子我来带吧', ['阿乐：灯，9:00', '米粒：桌布、桌子']],
     [false, 'Who brings what on Saturday?', 'Asking for Mia: @leo @ava what are you bringing on Saturday?', 'Who brings what on Saturday\nLeo: table, lamp, 9:00\nSora: candles, change, 9:00\nAva: stickers, chalkboard, 9:30\nMia: tablecloth', "I'll bring the table.", ['Leo: lamp, 9:00', 'Mia: tablecloth, table']],
@@ -231,6 +231,27 @@ test('told to find a time and given none, dots asks Mia first what it may say, a
   await as('mia', () => store.doMyself(note.id));
   await wait(60);
   assert.deepEqual([said('chat-ava'), store.state.conversations.find((c) => c.id === 'chat-ava').outcomes], [before, undefined]);
+});
+
+test('and to a question of another kind each of them says something of their own; none of it is about a script', async () => {
+  for (const [chinese, text, asks, list] of [
+    [true, '大家几点到啊？', '帮米粒问一下：@leo @ava 几点到？', '大家几点到\n阿乐：九点到\n苏苏：九点到\n小雅：九点半到'],
+    [true, '谁去过那家店', '帮米粒问一下：@leo @ava 谁去过那家店？', '谁去过那家店\n阿乐：去过一次 排队排到怀疑人生\n苏苏：没去过 想去\n小雅：路过好多次 没进去过'],
+    [true, '周六中午吃什么？', '帮米粒问一下：@leo @ava 周六中午吃什么？', '周六中午吃什么\n阿乐：火锅 永远是火锅\n苏苏：都行 别太辣\n小雅：想吃面'],
+    [true, '周六会下雨吗？', '帮米粒问一下：@leo @ava 周六会下雨吗？', '周六会下雨吗\n阿乐：我想想\n苏苏：问住我了😂\n小雅：不知道诶'],
+    [false, 'Should we bring chairs?', 'Asking for Mia: @leo @ava should we bring chairs?', 'Should we bring chairs\nLeo: fine with me\nSora: sure!\nAva: no objections'],
+    // When everybody is free there is one time that suits them all.
+    [true, '你们哪天有空？', '帮米粒问一下：@leo @ava 哪天有空？', '周五 10:00 碰个面'],
+  ]) {
+    const d = await demo({ chinese }), made = await own(d, text, 5);
+    assert.deepEqual([made.asks.text, made.plan.text, made.plan.heldFor], [asks, list, 'mia']);
+    assert.ok(!d.store.state.messages.some((m) => m.privateTo && m.senderId === 'mia/dots' && m.replyToId === made.goal.id), 'and nothing else is said to her');
+  }
+  // One friend asked for her, in a chat of two.
+  const { goal, said, until, store } = await demo({ chinese: true });
+  await goal('chat-ava', 'a5', '问问小雅想吃什么');
+  await until('her answer', () => said('chat-ava').at(-1)[1] === '想吃面');
+  await until('the result', () => store.state.conversations.find((c) => c.id === 'chat-ava').outcomes?.some((o) => o.text.includes('想吃面')));
 });
 
 test('scene 3: what dots answered in the night can be taken back, and caught up on', async () => {

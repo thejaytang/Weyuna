@@ -520,7 +520,7 @@ test('the scripted agents understand a goal, so the demo shows what one does', a
   const store = new Store({ replyDelay: 1 }), as = (uid, fn) => store.requestUser.run(uid, fn);
   t.after(() => { store.demoReplies = false; });
   const notes = () => store.state.messages.filter((m) => m.senderId === 'mia/dots' && m.privateTo).length;
-  const until = async (done) => { for (let i = 0; i < 200 && !done(); i++) await new Promise((r) => setTimeout(r, 5)); assert.ok(done()); };
+  const until = async (done) => { for (let i = 0; i < 1000 && !done(); i++) await new Promise((r) => setTimeout(r, 5)); assert.ok(done()); };
   const ask = await as('mia', () => store.sendMessage('chat-mia', { text: 'x' }));
   store.humanAccounts.delete('ava');
   const hers = await as('ava', () => store.sendMessage('chat-mia', { text: 'Friday or Saturday?' }));

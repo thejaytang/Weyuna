@@ -89,6 +89,7 @@ The tests start isolated servers. They cover the human API, agent clients over B
 │   ├── chat-view.js     # Mention choices and who-said-what labels
 │   ├── i18n.js          # English and Simplified Chinese strings
 │   ├── platform.js      # Which system this is: shortcut labels, install steps
+│   ├── qr.js            # A link as a QR code, on a computer for the phone beside it
 │   ├── theme.js         # Light or dark from the first paint, shared with the pages outside the app
 │   ├── authorize.html, authorize.js  # Consent page for connecting an app as an agent
 │   ├── devices.html, devices.js      # One account in a phone frame and a computer window

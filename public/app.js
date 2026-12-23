@@ -7,6 +7,7 @@ const refreshShell = bindShell(document.body);
 // ?platform= previews another system's conventions (the devices page uses it).
 const askedPlatform = new URLSearchParams(location.search).get('platform');
 const platform = PLATFORMS.includes(askedPlatform) ? askedPlatform : platformOf(navigator.userAgent, navigator.maxTouchPoints);
+const onPhone = ['ios', 'android'].includes(platform);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 document.documentElement.dataset.platform = platform;
 
@@ -2859,34 +2860,43 @@ function myLook() {
   const way = app.installPrompt ? 'button type="button" data-install' : 'div';
   return `<h2 class="list-section-label">${t('Language')}</h2>${choices('language', 'Language', [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']], language)}
     <h2 class="list-section-label">${t('Look')}</h2>${choices('theme', 'Look', ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]), app.data.settings.theme)}
-    ${standalone() ? '' : `<div class="cells"><${way} class="cell">${cell(t(['ios', 'android'].includes(platform) ? 'Put it on my phone' : 'Put it on my computer'))}</${way.split(' ')[0]}></div><p class="cells-note">${escapeHtml(t(installNote()))}</p>`}`;
+    ${standalone() ? '' : `<div class="cells"><${way} class="cell">${cell(t(onPhone ? 'Put it on my phone' : 'Put it on my computer'))}</${way.split(' ')[0]}></div><p class="cells-note">${escapeHtml(t(installNote()))}</p>`}`;
 }
 
 function myAccount() {
   return `<div class="cells">${toggle('data-setting="readReceipts"', 'Read receipts', app.data.settings.readReceipts !== false)}</div><p class="cells-note">${t('For me and my agents')}</p>
     <div class="cells"><button class="cell" type="button" data-other-device>${cell(t('Use on another phone or computer'))}</button>
       ${otherDevices().map((d) => `<div class="cell">${cell(escapeHtml(nameOf(d)), escapeHtml([t('came in {ago}', { ago: agoText(d.at) }), !isToday(d.at) && t(isToday(d.seen) ? 'there today' : 'last there {ago}', { ago: agoText(d.seen) })].filter(Boolean).join(' · ')))}
-        <button class="text-button" type="button" data-end-device="${escapeHtml(d.id)}" aria-label="${escapeHtml(`${t('Sign it out')} · ${nameOf(d)}`)}">${t('Sign it out')}</button></div>`).join('')}</div>
-    <div class="cells"><button class="cell" type="button" data-save-key>${cell(t('Sign-in file'))}</button></div>
-    <p class="cells-note">${t('It brings you back if all your phones and computers are lost. When you save it again, the old one stops working.')}</p>
+        ${mayEnd(d) ? `<button class="text-button" type="button" data-end-device="${escapeHtml(d.id)}" aria-label="${escapeHtml(`${t('Sign it out')} · ${nameOf(d)}`)}">${t('Sign it out')}</button>` : ''}</div>`).join('')}</div>
+    ${elders().length ? `<p class="cells-note">${t('Whoever came in by a link can sign others out and save a sign-in file after a day.')}</p>` : `<div class="cells"><button class="cell" type="button" data-save-key>${cell(t('Sign-in file'))}</button></div>
+    <p class="cells-note">${t('It brings you back if all your phones and computers are lost. When you save it again, the old one stops working.')}</p>`}
     <div class="cells"><button class="cell is-act is-plain" type="button" data-dialog-action="logout">${t('Sign out')}</button></div>
     <p class="cells-note">${t('Chats are kept on the computer that runs Weyuna, without end-to-end encryption.')}</p>`;
 }
 
 const otherDevices = () => app.data.devices.filter((d) => d.id !== app.device);
+// For a day after this one came in by a link it cannot sign these out (the same rule in src/store.js, which says why).
+function elders() {
+  const mine = app.data.devices.find((d) => d.id === app.device);
+  return mine?.link && Date.parse(mine.at) > serverNow() - 86_400_000 ? otherDevices().filter((d) => !(d.link && d.at > mine.at)) : [];
+}
+const mayEnd = (d) => !elders().includes(d);
 const nameOf = ({ name }) => name.split(' · ').map((v) => t(v)).join(' · ') || t('Another phone or computer');
 
 // The link works for ten minutes: a sheet still open after nine gets the next one.
 async function openOtherDevice() {
-  const at = whereIAm(), r = await safely(() => api('/api/devices/link', { method: 'POST' }));
+  const at = whereIAm(), [r, { qrCode }] = await Promise.all([safely(() => api('/api/devices/link', { method: 'POST' })), onPhone ? {} : import('./qr.js').catch(() => ({}))]);
   if (!r || at !== whereIAm()) return;
   const link = linkSheet('device-link', t('Use on another phone or computer'),
     t('Send yourself this link and open it there; you stay in here too. Whoever opens it is you, so give it to nobody else. It works once, for 10 minutes.'), r.url);
+  const code = !onlyHere(r.url) && qrCode?.(r.url), size = code && code.length + 8; // with the white edge a camera needs
+  if (code) link.insertAdjacentHTML('beforebegin', `<svg class="qr" role="img" aria-label="${t('This link as a QR code')}" width="${size * 5}" viewBox="-4 -4 ${size} ${size}"><path d="${code.map((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('')}"/></svg>`);
   setTimeout(() => { if (link.isConnected) openOtherDevice(); }, 540_000);
 }
 
 // Asked for once more on this page it is the same file: the first of two that a double tap saved would be dead.
 async function saveKey() {
+  if (!app.data.devices.find((d) => d.id === app.device)?.file) app.key = null; // it ended, or one was saved elsewhere since
   app.key ??= (await api('/api/key', { method: 'POST' })).key;
   Object.assign(document.createElement('a'), { download: `weyuna-${app.data.currentUserId}.key`, href: `data:text/plain;charset=utf-8,${encodeURIComponent(app.key)}` }).click();
 }
@@ -2997,7 +3007,7 @@ function connectSheet() {
         <button class="text-button" type="button" data-agent-action="${ends(a)}" data-agent-uid="${escapeHtml(a.uid)}" ${ends(a) === 'revoke' ? '' : 'data-sure'}>${t('Disconnect')}</button></div>`;
       const title = name[0].toUpperCase() + name.slice(1);
       if (!opens) return `<div class="setting-row is-off">${copy(title, t(where))}</div>`;
-      if (name === 'dots' && ['ios', 'android'].includes(platform)) return `<div class="setting-row">${copy(title, t('ChatGPT can only be connected on a computer. Open Weyuna there and tap Dots.'))}</div>`;
+      if (name === 'dots' && onPhone) return `<div class="setting-row">${copy(title, t('ChatGPT can only be connected on a computer. Open Weyuna there and tap Dots.'))}</div>`;
       if (tapped) return `<div class="setting-row">${copy(title, t(sheet.back ? missed : steps, { agent: name }), leaves('soft-button small', link, t(name === 'dots' ? 'Copy the address, open ChatGPT' : 'Open it again'))
         + (paste ? `<small>${t('Like a login code: it works once, and is for nobody else')}</small>` : '')
         + (sheet.back && name !== 'muse' ? `<small>${t('Your plan or country does not allow it? Try another one; Muse is free.')}</small>` : ''))}</div>`;
@@ -3060,7 +3070,7 @@ function showArrival() {
   const line = device ? t('You are in on {device} now too', { device: nameOf(device) })
     : one && t(count ? '{agent} is connected and sees {count} of your chats' : '{agent} is connected and sees none of your chats yet', { agent: agentLabel(one.uid), count });
   const uid = escapeHtml(one?.uid ?? ''), had = box.contains(document.activeElement);
-  draw(box, one ? `<button type="button" data-told>${escapeHtml(line)}</button>${device ? `<button type="button" data-end-device="${escapeHtml(device.id)}">${t('Sign it out')}</button>`
+  draw(box, one ? `<button type="button" data-told>${escapeHtml(line)}</button>${device ? mayEnd(device) ? `<button type="button" data-end-device="${escapeHtml(device.id)}">${t('Sign it out')}</button>` : ''
     : `<button type="button" data-not-me="${uid}">${t('Not you?')}</button><button type="button" data-agent-action="disconnect" data-agent-uid="${uid}" data-sure>${t('Disconnect')}</button>`}` : '');
   box.hidden = !one;
   if (device && element('device-link')) closeDialog(); // the link there is used up
@@ -4830,9 +4840,10 @@ function bindStaticEvents() {
     if (event.target.closest('[data-other-device]')) return void openOtherDevice();
     const device = event.target.closest('[data-end-device]')?.dataset.endDevice;
     if (device) return void safely(async () => {
+      const file = app.data.devices.find((d) => d.id === device)?.file;
       await api(`/api/devices/${encodeURIComponent(device)}`, { method: 'DELETE' });
       await refresh();
-      showToast('It is signed out');
+      showToast(file ? 'It is signed out. The sign-in file it had saved no longer works either: save a new one.' : 'It is signed out');
     });
     if (event.target.closest('[data-save-key]')) return void safely(saveKey, 'That did not work. Try again');
     const copy = event.target.closest('[data-copy]');
