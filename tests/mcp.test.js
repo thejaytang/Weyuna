@@ -4,8 +4,10 @@ import { once } from 'node:events';
 import { createHash, randomBytes } from 'node:crypto';
 import { request } from 'node:http';
 import { Store } from '../src/store.js';
-import { digest } from '../src/agents.js';
-import { readFile } from 'node:fs/promises';
+import { authenticate, digest } from '../src/agents.js';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { connectionsOf, consentInfo, decide, register, token } from '../src/mcp.js';
 import { createApp } from '../server.js';
 
@@ -170,6 +172,35 @@ test('a refresh token that comes back after it was replaced ends its connection,
   assert.equal((await renew(other.tokens.refresh_token, other.client.client_id)).status, 200);
 });
 
+test('a renewal whose answer was lost gets the same answer again, a week and a restart later too, until the app has used it', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'weyuna-renew-')), dataFile = join(dir, 'state.json'), origin = 'http://127.0.0.1';
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const start = async () => { const store = new Store({ demoReplies: false, dataFile }); await store.init(); return store; };
+  let store = await start();
+  const { client_id: clientId } = await register(store, { redirect_uris: ['http://127.0.0.1/cb'] }), { verifier, challenge } = pkce();
+  const query = new URLSearchParams({ response_type: 'code', client_id: clientId, code_challenge: challenge, code_challenge_method: 'S256' }).toString();
+  const code = new URL((await decide(store, 'mia', { query, approve: true, agentUid: 'mia/dots' }, origin)).redirect).searchParams.get('code');
+  const ask = (fields) => token(store, new URLSearchParams({ client_id: clientId, ...fields }).toString(), undefined, origin);
+  const renew = (refresh_token) => ask({ grant_type: 'refresh_token', refresh_token });
+  const later = (ms) => { for (const v of store.state.oauth.tokens) if (v.replacedAt) v.replacedAt = new Date(Date.parse(v.replacedAt) - ms).toISOString(); };
+  const first = await ask({ grant_type: 'authorization_code', code, code_verifier: verifier }), lost = await renew(first.refresh_token);
+  later(7 * 86_400_000);
+  await store.persist();
+  store = await start();
+  const second = await renew(first.refresh_token);
+  assert.deepEqual(second, lost);
+  assert.equal(connectionsOf(store.state, 'mia/dots').length, 1);
+  assert.doesNotMatch(await readFile(dataFile, 'utf8'), new RegExp(`${second.access_token}|${second.refresh_token}`));
+
+  // The app has it: for a minute two of its windows may still ask at once, and after that the old token is a copy.
+  authenticate(store, `Bearer ${second.access_token}`);
+  assert.deepEqual(await renew(first.refresh_token), second);
+  authenticate(store, `Bearer ${second.access_token}`);
+  later(61_000);
+  await assert.rejects(renew(first.refresh_token), /already used/);
+  await assert.rejects(renew(second.refresh_token), /invalid or expired/);
+});
+
 test('a refresh token stored before grants were told apart still renews once, and is covered from then on', async () => {
   const store = new Store({ demoReplies: false }), origin = 'http://127.0.0.1', old = 'o'.repeat(43);
   const { client_id: clientId } = await register(store, { redirect_uris: ['http://127.0.0.1/cb'] });
@@ -178,6 +209,8 @@ test('a refresh token stored before grants were told apart still renews once, an
   const renew = (refresh_token) => token(store, new URLSearchParams({ grant_type: 'refresh_token', refresh_token, client_id: clientId }).toString(), undefined, origin);
   const first = await renew(old), second = await renew(first.refresh_token);
   assert.equal(connectionsOf(store.state, 'mia/dots').length, 1);
+  authenticate(store, `Bearer ${second.access_token}`);
+  for (const v of store.state.oauth.tokens) if (v.replacedAt) v.replacedAt = new Date(Date.now() - 61_000).toISOString();
   await assert.rejects(renew(first.refresh_token), /already used/);
   await assert.rejects(renew(second.refresh_token), /invalid or expired/);
   assert.equal(connectionsOf(store.state, 'mia/dots').length, 0);

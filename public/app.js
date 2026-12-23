@@ -544,6 +544,19 @@ function redrawIn(old, fresh) {
 // what could not be done has to do.
 const reasonOf = (error, fallback) => (error.message && (language !== 'zh-CN' || Object.hasOwn(zh, error.message)) ? error.message : fallback);
 
+// Over plain http, as on a phone that opened the demo over Wi-Fi, a page is offered no clipboard; the old way still copies there.
+async function copyText(text) {
+  if (navigator.clipboard) return navigator.clipboard.writeText(text);
+  const box = document.createElement('textarea'), back = document.activeElement;
+  box.value = text;
+  (elements.dialog.open ? elements.dialog : document.body).append(box);
+  box.select();
+  const copied = document.execCommand('copy');
+  box.remove();
+  back?.focus({ preventScroll: true });
+  if (!copied) throw new Error('Could not copy');
+}
+
 async function safely(action, fallbackMessage = 'The action could not be completed') {
   try {
     return await action();
@@ -1331,7 +1344,7 @@ function renderMessage(message, previousMessage) {
   const textMarkup = message.deleted
     ? `<p class="message-text">${message.retractedBy ? escapeHtml(t('Retracted by {name}', { name: personName(message.retractedBy) })) : t("This message was deleted")}</p>`
     : message.text
-      ? `<p class="message-text">${held && message.held.proposes ? `<span class="outcome-kind">${t(OUTCOME_LABELS[message.held.proposes.kind])}</span> ` : ''}${richText(message.text, message.mentions, sender?.type === 'agent', mentionName)}</p>`
+      ? `<p class="message-text" dir="auto">${held && message.held.proposes ? `<span class="outcome-kind">${t(OUTCOME_LABELS[message.held.proposes.kind])}</span> ` : ''}${richText(message.text, message.mentions, sender?.type === 'agent', mentionName)}</p>`
       : '';
   const attachments = message.deleted
     ? ''
@@ -1426,13 +1439,14 @@ function keepsMineAway(asker, chatId, uid) {
 // Whether I have met an agent that speaks for this person. Most people have none.
 const hasAgent = (uid) => app.data.agents.some((a) => a.ownerUid === uid && !a.revoked);
 
-// A request one of my agents can take up, from someone else in this chat, in a message of its own (a reply answers someone):
+// A request one of my agents can take up, from someone else in this chat, in a message of its own (a reply answers someone, and
+// a turn of a talk its other agents):
 // their agent's, or their own, mentioning me; in a direct chat an agent need not, as nobody else is there to be asked. Not of
 // an agent that was revoked, nor anything from the side of one I keep away: nobody there would act on what I answer. When they have an agent I have met, it speaks for them;
 // when they have none, my agent asks them itself, so it must already be in this chat.
 function canNegotiate(message) {
   const c = conversationById(message.conversationId), me = app.data.currentUserId, asker = ownerOf(message.senderId), agent = asker !== message.senderId;
-  return !message.deleted && asker !== me && c.memberIds.includes(asker) && !message.replyToId && !message.handedTo &&
+  return !message.deleted && !message.negotiationId && asker !== me && c.memberIds.includes(asker) && !message.replyToId && !message.handedTo &&
     !keptIn(c).some((h) => ownerOf(h.uid) === asker) &&
     (agent ? app.data.agents.some((a) => a.uid === message.senderId && !a.revoked) && (message.mentions?.includes(me) || (c.type === 'direct' && !message.mentions?.length))
       : message.mentions?.includes(me) && (hasAgent(asker) || !!assistAgent(c))) &&
@@ -2187,11 +2201,10 @@ function connectEvents() {
       if (update.type === 'message.created') notifyMessage(update);
       notifyWaiting(waitingBefore, newsBefore);
 
-      const heard = update.type === 'message.created' && chatOnScreen(update.payload.conversationId) && update.payload.senderId !== app.data.currentUserId;
-      if (heard) {
-        elements.typing.hidden = true;
-        if (app.data.settings.sound) playTone();
-      }
+      const theirs = update.type === 'message.created' && update.payload.conversationId === app.activeConversationId && update.payload.senderId !== app.data.currentUserId;
+      const heard = theirs && chatOnScreen(app.activeConversationId);
+      if (theirs) elements.typing.hidden = true;
+      if (heard && app.data.settings.sound) playTone();
       // Outcome cards and conclusions raise unread counts too; an open chat has seen them.
       if (watching() && (heard || missed || (chatOnScreen(app.activeConversationId) && activeConversation()?.unread))) {
         markRead(app.activeConversationId).catch((error) => console.error('Could not acknowledge update', error));
@@ -2604,7 +2617,7 @@ function openSettings() {
       <span class="setting-copy"><strong>${t('My agents')}</strong></span></button>
     ${localStorage.getItem('weyuna.key') ? `<a class="setting-row status-row" download="weyuna-${escapeHtml(user.id)}.key"
       href="data:text/plain;charset=utf-8,${encodeURIComponent(localStorage.getItem('weyuna.key'))}">${icon('download')}
-      <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('This device holds your only key. Keep the file to sign in on another device.')}</small></span></a>` : ''}
+      <span class="setting-copy"><strong>${t('Save your sign-in file')}</strong><small>${t('Keep it to sign in on another device.')}</small></span></a>` : ''}
     <section class="settings-section">
       ${choose('interface-language', 'Language', language, [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']])}
       ${choose('interface-theme', 'Theme', settings.theme, ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]), 'theme')}
@@ -2921,6 +2934,7 @@ async function submitMessage() {
   const { taken } = app;
   if (taken?.to === conversation.id && ['typed', 'attachment', 'answers'].every((k) => taken[k] === message[k])) message.key = taken.key;
   app.taken = null;
+  app.sentAt = Date.now();
   message.taken = new Promise((resolve) => { message.take = resolve; });
   app.outbox.set(conversation.id, [...outboxOf(conversation.id), message]);
   restoreBox();
@@ -4029,20 +4043,23 @@ function bindStaticEvents() {
   elements.conversationList.addEventListener('click', (event) => {
     const review = event.target.closest('[data-review-held]');
     if (review) return void selectConversation(messageById(review.dataset.reviewHeld).conversationId, { messageId: review.dataset.reviewHeld });
-    const userRow = event.target.closest('[data-user-id]');
-    if (userRow) return void openDirectConversation(userRow.dataset.userId);
-    const row = event.target.closest('[data-conversation-id]');
-    if (row) {
-      selectConversation(row.dataset.conversationId, { messageId: row.dataset.messageId });
-      // Whoever clicks a chat goes on to type. From the keyboard (no click count) focus stays in the list, and a touch screen
-      // would bring up its keyboard.
-      if (event.detail && matchMedia('(pointer: fine)').matches && !phoneLayout()) elements.messageInput.focus({ preventScroll: true });
-    }
+    const row = event.target.closest('[data-user-id], [data-conversation-id]');
+    if (row) openRow(row, event.detail && matchMedia('(pointer: fine)').matches);
   });
+  // Whoever clicks a chat, or looks one up, goes on to type (`write`). From the keyboard (no click count) focus stays in the list,
+  // and a touch screen would bring up its keyboard.
+  const openRow = async (row, write) => {
+    const { userId, conversationId, messageId } = row.dataset, was = app.activeConversationId;
+    const opening = userId ? openDirectConversation(userId) : selectConversation(conversationId, { messageId });
+    if (userId && app.activeConversationId === was) await opening; // someone I have no chat with yet: it is made first
+    if (write && !phoneLayout() && !elements.dialog.open) elements.messageInput.focus({ preventScroll: true });
+  };
   elements.conversationSearch.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229 || !app.search) return;
     event.preventDefault(); // or the same press would go on to the button a dialog opens on, Close
-    elements.conversationList.querySelector('.conversation-row')?.click();
+    const row = elements.conversationList.querySelector('.conversation-row');
+    if (row?.matches('[data-user-id], [data-conversation-id]')) openRow(row, true);
+    else row?.click(); // an agent
   });
   elements.mobileBack.addEventListener('click', closeChat);
   element('chat-identity').addEventListener('click', () => {
@@ -4159,8 +4176,9 @@ function bindStaticEvents() {
   });
   // A pasted image (a screenshot) is attached; words, even with a picture of them, paste as words.
   elements.messageInput.addEventListener('paste', (event) => {
-    const files = event.clipboardData?.files;
-    if (!files?.length || event.clipboardData.getData('text/plain')) return;
+    const files = event.clipboardData?.files, words = event.clipboardData?.getData('text/plain'), box = elements.messageInput;
+    if (words?.length > box.maxLength - box.value.length + box.selectionEnd - box.selectionStart) showToast('A message holds 4,000 characters. The rest was left out.');
+    if (!files?.length || words) return;
     event.preventDefault();
     handleAttachment(files);
   });
@@ -4192,7 +4210,8 @@ function bindStaticEvents() {
     elements.messageInput.focus();
     resizeComposer();
   });
-  element('voice-button').addEventListener('click', startRecording);
+  // It takes the place of Send, where the second tap of a double tap lands.
+  element('voice-button').addEventListener('click', () => { if (!(Date.now() - app.sentAt < 1000)) startRecording(); });
   element('cancel-recording').addEventListener('click', () => stopRecording());
   element('send-recording').addEventListener('click', () => stopRecording({ send: true }));
 
@@ -4360,7 +4379,7 @@ function bindStaticEvents() {
   });
   elements.dialogContent.addEventListener('click', (event) => {
     const sure = event.target.closest('[data-sure]');
-    const leaving = event.target.closest('[data-dialog-action="logout"]'), lost = [localStorage.getItem('weyuna.key') && t('This device holds your only key. Without your saved sign-in file you cannot come back to this account.'),
+    const leaving = event.target.closest('[data-dialog-action="logout"]'), lost = [localStorage.getItem('weyuna.key') && t('Without your sign-in file you cannot come back to this account.'),
       [...app.outbox.values()].flat().length && t('What says "Not sent" will be lost.')].filter(Boolean);
     if (leaving && lost.length && !sure) return ask(t('Sign out?'), lost, t('Sign out'), 'data-dialog-action="logout"');
     if (leaving) return void safely(async () => {
@@ -4394,13 +4413,12 @@ function bindStaticEvents() {
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
     const copy = event.target.closest('[data-copy]');
-    if (copy) return void navigator.clipboard?.writeText(element(copy.dataset.copy).value)
-      .then(() => showToast('Copied'), () => element(copy.dataset.copy).select());
+    if (copy) return void copyText(element(copy.dataset.copy).value).then(() => showToast('Copied'), () => element(copy.dataset.copy).select());
     const record = event.target.closest('[data-copy-record]')?.dataset.copyRecord;
     if (record) return void (async () => {
       const c = app.data.conversations.find((v) => v.outcomes.some((o) => o.id === record));
       try {
-        await navigator.clipboard.writeText(recordText(c, c.outcomes.find((o) => o.id === record)));
+        await copyText(recordText(c, c.outcomes.find((o) => o.id === record)));
         showToast('Copied');
       } catch {
         showToast('Could not copy', 'error');
@@ -4673,7 +4691,10 @@ async function showJoin(token) {
       if (r.key) localStorage.setItem('weyuna.key', r.key);
       // A new account keeps the language its join page was in, so the chat does not switch to English once they have joined.
       if (r.key && language !== 'en') await api('/api/settings', { method: 'PATCH', body: { language } }).catch(() => {});
-      location.replace(`/?open=${encodeURIComponent(r.conversationId)}`);
+      // The chat opens in this page, which was tapped: Safari's Back passes over what a page put into history by itself, so after a
+      // reload it left Weyuna instead of closing the chat. The language is put on from the start, as in a page just loaded.
+      setLanguage('en');
+      await begin(r.conversationId);
     } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not join')); }
   });
 }
@@ -4705,11 +4726,16 @@ async function initialize() {
     query.delete('open');
     history.replaceState(history.state, '', `${location.pathname}${query.size ? `?${query}` : ''}${location.hash}`);
   }
-  // It stays in the address until it is used, so Try again still has it.
-  const invite = new URLSearchParams(location.search).get('invite'), taken = () => history.replaceState(history.state, '', location.pathname);
   bindStaticEvents();
   // Loaded again with a chat or a dialog open: neither is now, so the first Back would do nothing.
   if (history.state?.depth) { app.skipPops = 1; history.go(-history.state.depth); }
+  await begin(opened);
+}
+
+// Shows the app to whoever is signed in, or asks who this is. `opened`: the chat they came for.
+async function begin(opened) {
+  // It stays in the address until it is used, so Try again still has it.
+  const invite = new URLSearchParams(location.search).get('invite'), taken = () => history.replaceState(history.state, '', location.pathname);
   const ended = sessionStorage.getItem('weyuna.ended');
   // Present only when the server runs with --demo and this browser is on the same computer.
   const demo = api('/api/demo').then((v) => v.people, () => null);
@@ -4761,7 +4787,9 @@ async function initialize() {
         if (!file) return;
         try {
           if (file.size > 256) throw new Error('Choose a Weyuna .key file');
-          await api('/api/login', { method: 'POST', body: { key: (await file.text()).trim() } });
+          const key = (await file.text()).trim();
+          await api('/api/login', { method: 'POST', body: { key } });
+          if (!people) localStorage.setItem('weyuna.key', key); // signs this device in again after a restart of the server, as for someone who joined by a link
           location.reload();
         } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not sign in')); e.target.value = ''; }
       });

@@ -183,7 +183,7 @@ One needs the owner. Two smaller ones in section 5 wait for the owner's word: vo
 - Of twenty hand-overs half are answered within 60 seconds and all within two minutes.
 - With no agent there, the card and the first row say so after two minutes, also on the phone, and its person can answer or let it wait.
 - An agent started this way can use Weyuna's tools and read what its person named, such as one folder, and nothing else. No message can change that or become part of a command.
-- A restart of the server, the computer or the agent needs no new sign-in, also when an answer is lost on the way (in: `RENEW_AGAIN`).
+- A restart of the server, the computer or the agent needs no new sign-in, also when an answer is lost on the way (done, round 402).
 - "How far is the project?", typed in the first row on a phone, is answered there and seen by nobody else.
 - "Find an hour with Ava this week", typed there, leads to a question to Ava in her chat with Mia and to a card both confirm. With Leo it is a talk, and only Leo is asked to join. (Today such a talk starts with nobody's yes, so the server asks Mia too.) No setting is changed first.
 - That yes is read from a message the owner wrote, never from the agent's word for it, and one message starts one matter. With the switch off, nothing starts without one.
@@ -201,7 +201,7 @@ One needs the owner. Two smaller ones in section 5 wait for the owner's word: vo
 **Before the owner's week**
 
 - `npm start` behind Tailscale opens on the phone with the made-up friends, and they write Chinese where the app is Chinese. Today they are there, but write English.
-- The phone signs in once, as the same person, with a name of their own, and stays signed in through restarts (in: `KEEP_SIGN_IN_FILES`). Today a restart makes new sign-in files, and the way in [DEPLOY.md](./DEPLOY.md) turns the phone into a second person.
+- The phone signs in once, as the same person, with a name of their own, and stays signed in through restarts (files that stay the same: done, round 402). The way in [DEPLOY.md](./DEPLOY.md) still turns the phone into a second person.
 - Asked to let an agent in, the made-up people say yes. Today nobody answers for them, so an agent the owner connects gets into none of their chats (tried on a server started with `npm start`).
 - One of the three writes once a day, unannounced: Leo and Ava as in scenes 1 and 2; Leo 你那边做到哪一步了？ (How far are you with your part?); Sora in the group 最新的说明是哪个文件？ (Which file has the latest notes?); Ava 明天下午碰个头？三点以后我都行。 (Shall we meet tomorrow afternoon? Any time after three.) To an offer they say 可以，第一个就行。 (Fine, the first one.), to an answer 好，谢谢！ (Thanks!), and once in the week one of them taps **Not like this**.
 - `PUSH_WHEN_CLOSED`, if the owner agrees.

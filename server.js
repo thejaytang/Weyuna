@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { connect, createServer as createLock } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { Readable, pipeline } from 'node:stream';
@@ -9,7 +10,7 @@ import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
 import { Store, HttpError } from './src/store.js';
 import { speakChinese, threeWay } from './src/demo.js';
 import { INLINE, MAX_FILE } from './src/files.js';
-import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, history, manageAgent, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
+import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, history, manageAgent, moveInbox, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
 import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, token } from './src/mcp.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -285,6 +286,7 @@ const AGENT_ROUTES = routes([
     const batch = await sync(store, request.headers.authorization, url.searchParams, controller.signal);
     if (!response.destroyed) sendJson(response, 200, batch);
   }],
+  ['POST', '/inbox', 200, 256, ({ store, a, body }) => moveInbox(store, a, body)],
   ['POST', '/direct', 200, 4096, ({ store, a, body }) => openDirect(store, a, body)],
   ['GET', '/conversations/:id/messages', 200, 0, ({ store, a, id, url }) => history(store, a, agentConversation(store, a, id), url.searchParams)],
   ['POST', '/conversations/:id/messages', (sent) => (sent.replay ? 200 : 201), 32_000, ({ store, a, id, body }) =>
@@ -302,7 +304,6 @@ const AGENT_ROUTES = routes([
 
 async function handleAgent(request, response, url, store) {
   const auth = request.headers.authorization, a = authenticate(store, auth);
-  store.lastAgentSeen.set(a.uid, Date.now());
   // Asked again once the body is here: its token may have ended meanwhile.
   if (!await answer(AGENT_ROUTES, url.pathname.slice('/api/agent/v1'.length), { store, request, response, url, a }, () => authenticate(store, auth))) throw new HttpError(404, 'Unknown agent endpoint');
 }
@@ -346,7 +347,6 @@ async function handleRemote(request, response, url, store, origin, hostAllowed, 
     response.setHeader('www-authenticate', `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp", scope="agent"${request.headers.authorization ? ', error="invalid_token"' : ''}`);
     throw error;
   }
-  store.lastAgentSeen.set(a.uid, Date.now());
   let message;
   try {
     message = JSON.parse(await readBody(request, 64_000));
@@ -562,7 +562,7 @@ export async function createApp(options = {}) {
     const url = new URL(request.url, 'http://localhost'), path = url.pathname, origin = originOf(request);
     if (path === '/mcp' || path.startsWith('/oauth/') || path.startsWith('/.well-known/oauth-')) return handleRemote(request, response, url, store, origin, hostAllowed, options.log);
     if (!path.startsWith('/api/')) return serveStatic(response, path);
-    if (path === '/api/health' && request.method === 'GET') return sendJson(response, 200, { ok: true, mode: demo ? 'demo' : 'standard', agentApi: 'v1' });
+    if (path === '/api/health' && request.method === 'GET') return sendJson(response, store.unsaved ? 503 : 200, { ok: !store.unsaved, mode: demo ? 'demo' : 'standard', agentApi: 'v1' });
     if (path.startsWith('/api/agent/v1/')) return handleAgent(request, response, url, store);
     if (request.headers.authorization) throw new HttpError(403, 'Use the agent API with agent credentials');
     if (request.method !== 'GET' && request.headers.origin && ![`http://${request.headers.host}`, publicOrigin].includes(request.headers.origin)) {
@@ -612,16 +612,36 @@ export async function createApp(options = {}) {
   return server;
 }
 
+// One server for each data folder: each writes the whole state from its own memory, so two would undo each other's messages.
+// The lock is a socket, which the system lets go of together with the process, so a crash leaves nothing in the way. Where none
+// can be made (some network drives) the server runs without.
+// shortcut: two servers started in the same instant after a crash can both pass; a lock from the system once Node offers one.
+async function holdFolder(directory) {
+  const path = process.platform === 'win32' ? `\\\\.\\pipe\\weyuna-${digest(directory)}` : join(directory, 'weyuna.lock');
+  const hold = () => new Promise((done, fail) => createLock((s) => s.destroy()).once('error', fail).listen(path, done).unref());
+  const held = () => new Promise((done) => { const s = connect(path, () => { s.destroy(); done(true); }).once('error', () => done(false)); });
+  await hold().catch(async (error) => {
+    if (error.code !== 'EADDRINUSE') return;
+    if (await held()) throw new Error(`Another Weyuna server is using ${directory}. Stop it first, or give this one a folder of its own with WEYUNA_DATA_DIR.`);
+    await rm(path, { force: true });
+    await hold();
+  });
+}
+
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 if (isMain) {
   const port = Number(process.env.PORT || 3000);
   const phoneCode = process.argv.includes('--phone') && randomBytes(5).toString('hex'); // short enough to type
   const host = process.env.HOST || (phoneCode ? '0.0.0.0' : '127.0.0.1');
   const directory = resolve(process.env.WEYUNA_DATA_DIR || join(root, 'data'));
-  const server = await createApp({ dataFile: join(directory, 'weyuna-state.json'),
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  await holdFolder(directory).catch((error) => { console.error(error.message); process.exit(1); });
+  // The sign-in files stay the same from one start to the next: a restart would end every sign-in made with one for good.
+  const loginKeys = Object.fromEntries(await Promise.all(['ava', 'mia'].map(async (uid) =>
+    [uid, (await readFile(join(directory, `${uid}-${port}.key`), 'utf8').catch(() => '')).trim() || secret()])));
+  const server = await createApp({ loginKeys, dataFile: join(directory, 'weyuna-state.json'),
     demo: process.argv.includes('--demo'), phoneCode, demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL, log: console.log });
   server.listen(port, host, async () => {
-    await mkdir(directory, { recursive: true, mode: 0o700 });
     for (const [uid, key] of Object.entries(server.loginKeys)) {
       await writeFile(join(directory, `${uid}-${server.address().port}.key`), key, { mode: 0o600 });
     }

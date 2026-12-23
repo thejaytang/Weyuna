@@ -66,4 +66,4 @@ else
 fi
 
 echo "Weyuna runs at $url"
-echo "Sign-in files (new on every restart): sudo ls /var/lib/weyuna/*.key"
+echo "Sign-in files: sudo ls /var/lib/weyuna/*.key"

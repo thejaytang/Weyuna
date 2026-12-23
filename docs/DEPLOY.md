@@ -51,7 +51,7 @@ To close the public door, delete `/etc/caddy/weyuna.caddy`, remove its `import` 
 
 ## 4. Signing in
 
-The seeded people sign in with files the server writes when it starts. The files change on every restart.
+The seeded people sign in with files the server writes when it starts. They stay the same when it restarts; delete one and restart to get a new key.
 
 ```bash
 sudo ls /var/lib/weyuna/

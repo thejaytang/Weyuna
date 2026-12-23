@@ -71,6 +71,26 @@ test('a failed save is answered to the request that caused it and logged once; t
   assert.ok(saved.includes('Sent while the disk took nothing') && saved.includes('Sent once it was mended'));
 });
 
+// The app sends a message again under the same name when the answer said no: only what is on disk may then be called sent.
+test('a message sent again after a failed save is answered as sent once it is on disk, and health says how saving goes', async (t) => {
+  const disk = await folder(t), store = new Store({ dataFile: disk.dataFile, demoReplies: false });
+  const { call, human, tool } = await serve(t, store);
+  const mia = await human('mia'), health = async () => { const r = await call('/api/health'); return [r.status, (await r.json()).ok]; };
+  const { token } = await (await mia('/agents', 'POST', { action: 'rotate', uid: 'mia/dots' })).json();
+  const send = async () => (await mia('/conversations/chat-mia/messages', 'POST', { text: 'Meet at eight', clientMessageId: 'page-1' })).status;
+  const post = async () => (await (await tool(token, 'send_message', { chatId: 'chat-mia', text: 'Noted for eight', private: true, clientMessageId: 'dots-1' })).json());
+  t.mock.method(console, 'error', () => {});
+  assert.deepEqual(await health(), [200, true]);
+  await disk.fail();
+  assert.deepEqual([await send(), await send(), await health()], [500, 500, [503, false]]);
+  assert.ok(!(await post()).result?.structuredContent && !(await post()).result?.structuredContent);
+  await disk.mend();
+  assert.deepEqual([await send(), await health()], [201, [200, true]]);
+  const again = await post(); assert.ok(again.result?.structuredContent, JSON.stringify(again));
+  const saved = texts(await reload(disk.dataFile));
+  for (const text of ['Meet at eight', 'Noted for eight']) assert.equal(saved.filter((v) => v === text).length, 1, text);
+});
+
 test('what a failed save left unsaved is written by the timer when nothing else changes', async (t) => {
   const disk = await folder(t), store = new Store({ dataFile: disk.dataFile, demoReplies: false });
   await store.init();
@@ -121,6 +141,23 @@ test('a reader during saves always finds a whole state file', async (t) => {
   saving = false;
   assert.equal(await reader, null);
   assert.ok(reads > 0);
+});
+
+test('a second server on the same data folder does not start; after a crash the next one does', { skip: process.platform === 'win32' }, async (t) => {
+  const { dir } = await folder(t);
+  const run = () => {
+    const child = spawn(process.execPath, [new URL('../server.js', import.meta.url).pathname], { env: { ...process.env, PORT: '0', WEYUNA_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe'] });
+    t.after(() => child.kill('SIGKILL'));
+    let said = '';
+    for (const from of [child.stdout, child.stderr]) from.on('data', (d) => { said += d; });
+    return { child, up: Promise.race([once(child.stdout, 'data').then(() => 'up'), once(child, 'exit').then(([code]) => `${code} ${said}`)]) };
+  };
+  const first = run();
+  assert.equal(await first.up, 'up');
+  assert.match(await run().up, /^1 Another Weyuna server is using .+ WEYUNA_DATA_DIR\.\n$/);
+  first.child.kill('SIGKILL');
+  await once(first.child, 'exit');
+  assert.equal(await run().up, 'up');
 });
 
 test('a server killed in the middle of a save leaves the last whole save, and the next start loads it', async (t) => {

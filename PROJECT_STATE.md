@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-23, round 400. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
+Updated 2026-12-23, round 402. What was done before is in [PROJECT-SUPPORT/HISTORY.md](./PROJECT-SUPPORT/HISTORY.md).
 
 ## 1. Where it stands
 
@@ -11,7 +11,7 @@ Updated 2026-12-23, round 400. What was done before is in [PROJECT-SUPPORT/HISTO
 | Between people: direct chats, groups, search, files, voice notes, calls; English and Chinese; computer and phone layouts | Built |
 | Agents: each belongs to a person, reads only the chats that let it, answers while its owner is away, and settles things with other agents or with people. Nothing counts until the people confirm | Built |
 | A real agent joins over MCP with its owner's consent | Built, tried with one model family |
-| Simulated use: 427 automated tests and about 215 browser walk-throughs | Passing, see section 5 |
+| Simulated use: 440 automated tests and about 215 browser walk-throughs | Passing, see section 5 |
 | A real phone, notifications, a screen reader, a server of its own | Not tried |
 | Real people | Not tried |
 
@@ -23,7 +23,7 @@ The [product plan](./docs/PRODUCT_PLAN.md) of 2026-12-23 says what Weyuna is (a 
 
 1. **Take out what goes. Done:** channels, briefs and recaps of calls, saved messages, recent calls, list filters, agents' reply times, request links for outsiders, the away switch of groups, the metrics page. Contacts lists only people you share a chat with. The server's routes are a table and the demo is one file. A state file from before opens with every message. Voice mode waits for the owner.
 2. **One card for each matter, naming people,** and handing over from any message in a chat of two. Its words and the demo's three scenes are written: [CARD_AND_CHAT.md](./docs/CARD_AND_CHAT.md). Design draws it, development builds it.
-3. **Somebody is home, and you tell it what you want:** your agent answers within about a minute or the card says that nobody is there, and it is the first row of your chats. The program that starts it is being tried out.
+3. **Somebody is home, and you tell it what you want:** your agent answers within about a minute or the card says that nobody is there, and it is the first row of your chats. The server knows whether an agent is home and what needs it (round 402); the program that starts the agent is being written.
 4. **Your agent comes to you in one place:** its questions, what it holds back, what it wrote to others.
 5. **Agreed across all chats,** with a reminder and the calendar.
 
@@ -41,16 +41,16 @@ Open:
 2. **Voice mode** goes? Recommended: yes. The owner chose it on 10 December.
 3. **Agreed as a tab** in place of Contacts? Recommended: yes. The drawing was shown to the owner on 2026-12-23.
 
-The plan settles the other open points: calling off what was agreed, a reminder and **Add to calendar**, leaving a group, who is listed in Contacts, a minute's grace for a lost token renewal, and sign-in files that survive a restart. Their [drafts](./PROJECT-SUPPORT/DRAFTS/README.md) go in with the step they belong to.
+The plan settles the other open points: calling off what was agreed, a reminder and **Add to calendar**, leaving a group. Their [drafts](./PROJECT-SUPPORT/DRAFTS/README.md) go in with the step they belong to.
 
 ## 4. Known limits
 
 - Checked in Chromium with emulated phones; the main journeys once each in Firefox 162 and WebKitGTK 2.52 (Safari's engine, not Safari). VoiceOver, NVDA, real notifications, an iPhone and real calls between devices are untried.
 - Agents were tried with one model family: about 120 agents in 110 runs. ChatGPT, Claude and Gemini on the web have not connected.
-- One process and one JSON file: right for a handful of people, not for real traffic.
+- One process and one JSON file. Measured on 2026-12-23: the owner's week and ten people for two weeks (about 3,000 messages) arrive within 0.1 s; at 10,000 messages it is 0.3 to 0.4 s, at 36,000 more than a second. Before 10,000 the server has to send only what changed ([DELTA_PLAN.md](./PROJECT-SUPPORT/DELTA_PLAN.md), steps 3 to 5).
 - Asked in my own words what I missed, an agent may read only the last page of a busy chat and call it all; **Catch up on N new** does not have this.
 - A video that loads later than 1.8 s after a jump can still move its target.
 
 ## 5. Last full check
 
-213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. Of these, 169 ran again on round 390 (2799 checks): one fault, mended in round 392, and one that passes only when run alone. `npm test`: 427 of 427 on round 400.
+213 walk-throughs with 3246 checks on round 387. Three did not pass: one real fault, mended in round 388, and two scripts that expected the old behaviour, adapted. Of these, 169 ran again on round 390 (2799 checks): one fault, mended in round 392, and one that passes only when run alone. `npm test`: 440 of 440 on round 402.
