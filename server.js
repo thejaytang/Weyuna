@@ -431,7 +431,10 @@ const PERSON_ROUTES = routes([
   ['POST', '/api/conversations', 201, MAX_BODY, async ({ store, body }) => ({ conversation: await store.createConversation(body) })],
   ['PATCH', '/api/conversations/:id', 200, MAX_BODY, async ({ store, id, body }) => ({ conversation: await store.updateConversation(id, body) })],
   ['POST', '/api/conversations/:id/typing', 202, 0, ({ store, id }) => store.typing(id)],
-  ['POST', '/api/invites', 201, 256, ({ store, body }) => store.createInvite(body.conversationId)],
+  ['POST', '/api/invites', 201, 256, async ({ store, body, origin }) => {
+    const made = await store.createInvite(body.conversationId);
+    return { ...made, url: `${origin}/?invite=${made.token}` };
+  }],
 
   ['POST', '/api/conversations/:id/messages', 201, MAX_BODY, ({ store, id, body }) => said(store, store.sendMessage(id, body))],
   ['PATCH', '/api/messages/:id', 200, MAX_BODY, ({ store, id, body }) => said(store, store.editMessage(id, body.text, body.mentions))],

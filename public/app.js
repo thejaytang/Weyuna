@@ -2757,10 +2757,10 @@ function myNotices() {
 }
 
 function myLook() {
-  const way = app.installPrompt ? 'button type="button" data-install' : 'div', phone = ['ios', 'android'].includes(platform);
+  const way = app.installPrompt ? 'button type="button" data-install' : 'div';
   return `<h2 class="list-section-label">${t('Language')}</h2>${choices('language', 'Language', [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']], language)}
     <h2 class="list-section-label">${t('Look')}</h2>${choices('theme', 'Look', ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]), app.data.settings.theme)}
-    ${standalone() ? '' : `<div class="cells"><${way} class="cell">${cell(t(phone ? 'Put it on my phone' : 'Put it on my computer'))}</${way.split(' ')[0]}></div><p class="cells-note">${escapeHtml(t(installNote()))}</p>`}`;
+    ${standalone() ? '' : `<div class="cells"><${way} class="cell">${cell(t(['ios', 'android'].includes(platform) ? 'Put it on my phone' : 'Put it on my computer'))}</${way.split(' ')[0]}></div><p class="cells-note">${escapeHtml(t(installNote()))}</p>`}`;
 }
 
 function myAccount() {
@@ -2806,11 +2806,14 @@ async function openInvite(c = null) {
   if (!r || at !== whereIAm()) return;
   linkSheet('invite-link', t(c ? 'Invite people to this group' : 'Invite someone to chat with you'),
     `${t('Anyone with the link can join with just a name, no sign-up. It works for 7 days.')}${c ? `<br>${t('Whoever joins can read what was written before.')}` : ''}`,
-    `${location.origin}/?invite=${r.token}`, navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Share')}</button>` : '');
+    r.url, navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Share')}</button>` : '');
 }
 
+// Opened on the computer it runs on, with no other address known, Weyuna has none that a phone could open.
+const onlyHere = (url) => /^(localhost|127\.|\[::1\])/.test(new URL(url).hostname);
+
 function linkSheet(id, title, words, url, more = '') {
-  openDialog(`<h2>${title}</h2><p class="dialog-subtitle">${words}</p>
+  openDialog(`<h2>${title}</h2><p class="dialog-subtitle">${words}${onlyHere(url) ? `<br>${t('For now this link opens on this computer only; docs/DEPLOY.md says how a phone and friends get in.')}` : ''}</p>
     <input class="form-input" id="${id}" readonly aria-label="${t('Link')}">
     <div class="dialog-actions">${more}<button class="primary-button" type="button" data-copy="${id}">${t('Copy link')}</button></div>`);
   const link = element(id);
