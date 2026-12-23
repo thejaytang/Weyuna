@@ -298,7 +298,7 @@ test('and to a question of another kind each of them says something of their own
     [true, '周六会下雨吗？', '帮米粒问一下：@sora @ava 周六会下雨吗？', '周六会下雨吗\n阿乐：我想想\n苏苏：问住我了😂\n小雅：不知道诶'],
     [false, 'Should we bring chairs?', 'Asking for Mia: @sora @ava, should we bring chairs?', 'Should we bring chairs\nLeo: fine with me\nSora: sure!\nAva: no objections'],
     // When everybody is free there is one time that suits them all.
-    [true, '你们哪天有空？', '帮米粒问一下：@sora @ava 哪天有空？', '周五 10:00 碰个面'],
+    [true, '你们哪天有空？', '帮米粒问一下：@sora @ava 你们哪天有空？', '周五 10:00 碰个面'],
   ]) {
     const d = await demo({ chinese }), made = await own(d, text, 5);
     assert.deepEqual([made.asks.text, made.plan.text, made.plan.heldFor], [asks, list, 'mia']);
