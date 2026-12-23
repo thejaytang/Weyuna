@@ -1566,11 +1566,11 @@ function syncComposerHint() {
   box.maxLength = goal ? 500 : 4000;
   box.setAttribute('aria-label', goal ? t('For my agent {name}', { name: agentLabel(goal.agentUid) }) : t('Message'));
   if (goal) {
-    const c = activeConversation(), other = c.type === 'direct' && firstName(personName(decides(c))), about = messageById(goal.messageId), agent = agentLabel(goal.agentUid);
+    const c = activeConversation(), about = messageById(goal.messageId), agent = agentLabel(goal.agentUid);
     return void (box.placeholder = goal.leaving ? t('Sending…')
       : about?.draft ? t('What should change?') : about?.privateTo ? t(about.assist ? 'What else should {agent} know?' : 'Answer {agent}, nobody else sees your words', { agent })
       : boxAsks() ? t('Anything else to ask? (optional)') : goal.messageId ? t('What should it say? (optional)')
-      : other ? t('What should it do? Such as: find a time with {name}', { name: other }) : t('What should it do? Such as: find a time that suits us all'));
+      : c.type === 'direct' ? t('What should it do? Such as: find that bakery we talked about') : t("What should it do? Such as: I'm off to bed, ask who brings what and when we meet"));
   }
   const ask = !app.replyToId && !app.editingMessageId && composerAnswers();
   // What it says as I begin to write is what I answer: a question that comes meanwhile is not what my words are about.
@@ -3266,6 +3266,7 @@ const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-stall', title: 'A time for three', body: 'Open {chat}, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap {yes}.' },
   { as: 'mia', chat: 'chat-ava', title: 'A friend asks you', body: '{ava} wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it.' },
   { as: 'mia', chat: 'chat-leo', title: 'While you slept', body: 'Last night {leo} asked about the price list and dots answered for you. If it was wrong, tap “AI · dots” and take it back.' },
+  { as: 'mia', chat: 'chat-stall', title: 'Who brings what', body: 'Back in {chat}, tap AI, write “I\'m off to bed, ask who brings what and when we meet”, then Start. {leo}, {sora} and {ava} all type their answers themselves.' },
   { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. Open {chat}, tap AI beside the message box, then Duet. In real use that opens Claude; here a stand-in comes in.' },
 ];
 
