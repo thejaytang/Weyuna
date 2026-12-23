@@ -1,6 +1,6 @@
 # The first ten minutes, with nobody there yet
 
-A server for friends holds nobody made up. This is what the one who comes first sees until the first friend has written: 小周 comes first and makes the group, 大伟 is the first friend. **°** has to be built; the rest stands in the app (walked on a phone-sized screen, round 431). The friends' door and the link for a second phone are in [section 7 of the words](./CARD_AND_CHAT.md#7-coming-in-by-a-friends-link).
+A server for friends holds nobody made up. This is what the one who comes first sees until the first friend has written: 小周 comes first and makes the group, 大伟 is the first friend. **°** has to be built; the rest stands in the app (walked on a phone-sized screen, round 431). The friends' door and the link for a second phone are in [COMING_IN.md](./COMING_IN.md).
 
 **The way:** the link the server prints, my name, the group's name, one message into WeChat, and 大伟 comes in. Four taps, two names. Nothing has to be explained on the way, and no 账号 or 设置 stands in it.
 
@@ -37,11 +37,11 @@ A server for friends holds nobody made up. This is what the one who comes first 
 | **The group's name°** | 群聊名称 *in the chat* 小周把群名改成了“周六出摊” | Group name *in the chat* 小周 renamed the group "Saturday market" |
 | **The link°** | 发错地方了？[换个新链接] *then* 旧链接不能用了，发这个新的 | Sent it to the wrong place? [New link] *then* The old link no longer works. Send this one |
 | **Somebody in it°** | 把大伟移出群聊？旧链接也不能用了。已经看过的，收不回来。[取消] [移出] *then, for me alone* 你把大伟移出了群聊 | Take 大伟 out of the group? The old link stops working too. What was read stays read. [Cancel] [Take out] *then* You took 大伟 out of the group |
-| **A phone I am not in on°** | 用朋友发给你的链接进来 *grey* 来过的话，在原来那台手机或电脑上拿一个：我 > 隐私与账号 > 在另一台手机或电脑上用。 [选择登录文件] | Come in by the link a friend sent you *grey* If you have been here, get one where you are still in: Me > Privacy and account > Use on another phone or computer. [Choose sign-in file] |
+| **A phone I am not in on** | 第一次来？点开朋友发给你的链接。° 来过的话°，在还登录着的那台上点“我 > 隐私与账号 > 在另一台手机或电脑上用”，把链接粘贴到这里。 [选择登录文件] | First time here? Open the link a friend sent you. If you have been here, tap Me > Privacy and account > Use on another phone or computer where you are still in, and paste the link here. [Choose sign-in file] |
 
 - **The name** is a row behind ···, for everybody in the group. The door reads it when it is opened, so a link that is out shows the new one. 换个新链接 stands on the link's sheet while an older one works.
 - **Taking somebody out** is [−] beside [+] behind ···, then the face, for whoever made the group. For 大伟 the chat is gone, with their agent, and the old link says 这个链接不能用了. The others are told nothing, as in WeChat.
-- **A new phone** comes in by the link under 我. *All phones lost:* the server prints a link for whoever came first at every start°; a friend comes in anew under another name, and 小周 takes the old one out. An iPhone's home screen probably counts as another phone *(search)*.
+- **A new phone** comes in by the link under 我. *All phones lost:* the server prints a link for whoever came first at every start°; a friend comes in anew under another name, and 小周 takes the old one out. An iPhone's home screen probably counts as another phone *(search)*, and has no address to open a link in, hence the field to paste it.
 
 ## 4. When the computer sleeps
 
@@ -51,7 +51,7 @@ A server for friends holds nobody made up. This is what the one who comes first 
 | **It is opened°** | 连不上小周的电脑 *grey* Weyuna 开在那台电脑上，它多半睡着了，跟小周说一声。 *with .ts.net* 先看看 Tailscale 开着没有。开着的话，就是那台电脑睡着了，跟小周说一声。 *for 小周* 连不上你的电脑 *grey* 它多半睡着了，去叫醒它。 [重试] | Cannot reach 小周's computer *grey* Weyuna runs on that computer. It is probably asleep: tell 小周. *with .ts.net* First see whether Tailscale is on. If it is, that computer is asleep: tell 小周. *for 小周* Cannot reach your computer *grey* It is probably asleep: wake it. [Try again] |
 
 - Today the second says You are offline, in English on a Chinese phone, and it is untrue. The name is that of whoever came first, kept on each phone. What I write meanwhile waits over the box as 未发送 and goes out by itself.
-- Whoever opens the link for the first time then meets the browser's own error, where nothing of ours can stand. So the computer must not sleep: on a Mac the server keeps it awake while it runs (`caffeinate`)°, and everywhere the terminal asks for it.
+- Whoever opens the link for the first time then meets the browser's own error, where nothing of ours can stand. So the computer must not sleep. The server starts no other program; the terminal asks for it, on a Mac with the words to type: `caffeinate -is npm start`°.
 
 ## 5. The server°
 
