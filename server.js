@@ -672,9 +672,15 @@ export async function createApp(options = {}) {
           if (sessions.get(id)?.uid !== uid) signIn(uid); // several tabs sign in at once after a restart: one must not end what another just got
           return sendJson(response, 200, { uid });
         }
+        // A page says whom it was loaded for: someone else may have signed in in another tab since.
+        const who = sessions.get(id)?.uid;
+        if (who && (request.headers['x-weyuna-person'] ?? who) !== who) {
+          response.setHeader('x-weyuna-person', who);
+          throw new HttpError(409, 'Someone else is signed in here now');
+        }
         // Invite links work before sign-in: someone new joins with just a name.
         const inviteRoute = url.pathname.match(/^\/api\/invites\/([\w-]{43})(\/accept)?$/);
-        if (inviteRoute && request.method === 'GET' && !inviteRoute[2]) return sendJson(response, 200, store.inviteInfo(inviteRoute[1], sessions.get(id)?.uid));
+        if (inviteRoute && request.method === 'GET' && !inviteRoute[2]) return sendJson(response, 200, store.inviteInfo(inviteRoute[1], who));
         if (inviteRoute && request.method === 'POST' && inviteRoute[2]) {
           const { name } = await readJson(request, 512), current = sessions.get(id)?.uid ?? null;
           if (!current) {
@@ -711,11 +717,6 @@ export async function createApp(options = {}) {
           // Whoever a demo step brought in is simulated again, so their sign-in ends and the sign-in screen offers the demo's people.
           for (const [token, s] of sessions) if (guests.includes(s.uid)) endSession(token);
           return sendJson(response, 200, { ok: true });
-        }
-        // A page says whom it was loaded for: someone else may have signed in in another tab since.
-        if ((request.headers['x-weyuna-person'] ?? session.uid) !== session.uid) {
-          response.setHeader('x-weyuna-person', session.uid);
-          throw new HttpError(409, 'Someone else is signed in here now');
         }
         await store.requestUser.run(session.uid, () => handleApi(request, response, url, store, session, originOf(request)));
         return;

@@ -1054,10 +1054,11 @@ button:disabled {
 }
 
 /* On its way. Seen only when that takes a moment: most messages are in the chat before it would show. */
-.outbox { margin: 0 0 8px; animation: appear 0s .4s both; }
+.outbox { max-height: 30vh; overflow-y: auto; margin: 0 0 8px; animation: appear 0s .4s both; }
 .outbox p { display: flex; align-items: center; gap: 8px; min-height: 32px; margin: 0; padding: 0 10px; font-size: 14px; }
 .outbox span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .outbox small { flex: none; margin-left: auto; color: var(--text-soft); }
+.outbox .is-stuck small { color: var(--danger); }
 @keyframes appear { from { visibility: hidden; } }
 
 .attachment-preview img {

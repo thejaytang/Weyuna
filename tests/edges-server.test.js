@@ -123,4 +123,9 @@ test('a message the app sends again after a lost answer is there once, and a pag
   assert.deepEqual(told.find(([who]) => who === 'ava'), ['ava', undefined]);
   live.destroy();
   assert.deepEqual([(await say({ text: 'Hi' }, { 'x-weyuna-person': 'ava' }))[0], (await say({ text: 'Hi' }, { 'x-weyuna-person': 'mia' }))[0], count()], [409, 201, before + 7]);
+  // Nor does whoever is signed in join a group from a page that was loaded for someone else.
+  const { id, memberIds } = await store.requestUser.run('ava', () => store.createConversation({ type: 'group', title: 'Mine', memberIds: ['noah'] }));
+  const { token } = await store.requestUser.run('ava', () => store.createInvite(id));
+  const join = await mia(`/api/invites/${token}/accept`, { method: 'POST', body: '{}', headers: { 'x-weyuna-person': 'ava' } });
+  assert.deepEqual([join.status, store.state.conversations.find((c) => c.id === id).memberIds], [409, memberIds]);
 });

@@ -56,7 +56,7 @@ export function mentionsIn(text, who) {
   const keys = new Map(), mentions = new Set(), key = (v) => v.toLowerCase().replaceAll('’', "'"); // a phone types ’
   for (const [uid, name] of who) {
     const names = uid?.includes('/') ? [name] : [name, firstName(name)];
-    for (const k of new Set(names.map(key))) keys.set(k, keys.has(k) ? null : uid);
+    for (const k of new Set(names.map(key))) keys.set(k, keys.has(k) && keys.get(k) !== uid ? null : uid);
   }
   for (const [uid] of who) if (uid) keys.set(uid, uid);
   if (!keys.size || !text.includes('@')) return { text, mentions: [] };
