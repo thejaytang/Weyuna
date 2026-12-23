@@ -53,6 +53,10 @@ export function mentionsIn(text, who) {
     const names = uid?.includes('/') ? [name] : [name, firstName(name)];
     for (const k of new Set(names.map(key))) keys.set(k, keys.has(k) && keys.get(k) !== uid ? null : uid);
   }
+  for (const [uid, name] of who) { // what stands before a remark in brackets, where nobody is called that
+    const k = key(name.replace(/\s*[(（][^()（）]*[)）]$/, ''));
+    if (k && !keys.has(k)) keys.set(k, uid);
+  }
   for (const [uid] of who) if (uid) keys.set(uid, uid);
   if (!keys.size || !text.includes('@')) return { text, mentions: [] };
   const any = [...keys.keys()].sort((a, b) => b.length - a.length)

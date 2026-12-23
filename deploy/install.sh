@@ -3,15 +3,17 @@
 # HTTPS in front of it comes from Tailscale (private: only your own devices) or Caddy (public). Run from the repository:
 #   sudo deploy/install.sh https://vm-name.your-tailnet.ts.net    # private
 #   sudo deploy/install.sh https://chat.example.com               # public: needs a DNS record and ports 80 and 443
+# With --friends after the address the server begins with the made-up friends. Later runs need not repeat it.
 # See docs/DEPLOY.md.
 set -euo pipefail
 
-url="${1:-}"
-[[ "$url" =~ ^https://[a-z0-9.-]+$ ]] || { echo "Usage: sudo $0 https://<address>   (lowercase, no path, no trailing slash)"; exit 1; }
+url="${1:-}" friends="${2:-}" state=/var/lib/weyuna/weyuna-state.json
+[[ "$url" =~ ^https://[a-z0-9.-]+$ && ( -z "$friends" || "$friends" == --friends ) ]] || { echo "Usage: sudo $0 https://<address> [--friends]   (lowercase, no path, no trailing slash)"; exit 1; }
 [[ $EUID -eq 0 ]] || { echo "Run it with sudo."; exit 1; }
 node="$(command -v node || true)"
 [[ -n "$node" ]] && "$node" -e 'process.exit(parseInt(process.versions.node) < 20 ? 1 : 0)' \
   || { echo "Weyuna needs Node.js 20 or newer: https://nodejs.org/en/download"; exit 1; }
+[[ -z "$friends" || ! -e $state ]] || grep -q '"friends":' $state || { echo "The server here was begun without the made-up friends. To begin anew with them, move /var/lib/weyuna away first."; exit 1; }
 host="${url#https://}"
 private=false; [[ "$host" == *.ts.net ]] && private=true
 if $private; then command -v tailscale >/dev/null || { echo "Install Tailscale first: https://tailscale.com/download/linux"; exit 1; }
@@ -40,7 +42,7 @@ Wants=network-online.target
 User=weyuna
 WorkingDirectory=/opt/weyuna
 EnvironmentFile=/etc/weyuna.env
-ExecStart=$node server.js
+ExecStart=$node server.js $friends
 Restart=on-failure
 NoNewPrivileges=true
 ProtectSystem=strict

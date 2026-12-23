@@ -25,6 +25,10 @@ export const zh = {
   'Toggle camera': '开关摄像头', 'Camera off': '摄像头已关闭', 'End call': '挂断',
   Edit: '编辑', 'My agents': '我的 Agent', 'Sign out': '退出登录', Language: '语言',
   Light: '浅色', Dark: '深色', System: '跟随系统',
+  'These friends are made up': '这几个朋友是编出来的', 'Made up, and follows a script': '编出来的朋友，照着稿子说话', 'Got it': '知道了',
+  '{names} follow a script. They answer what you write and what your agent asks, and say so when something does not suit them. Once a day, at no fixed hour, one of them brings up something for all of you.':
+    '{names}照着稿子说话。你写的他们会回，你的 Agent 来问也会回，不合适会直说。每天还会有一个人来找大家商量件事，几点不一定。',
+  'You are called {name} here. Your name and photo can be changed under Me.': '你在这里叫{name}，名字和头像点“我”可以改。',
   'Demo guide': '演示指南',
   Switch: '切换', 'Second window': '第二个窗口',
   'Reset demo data': '重置演示数据',

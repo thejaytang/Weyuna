@@ -1827,6 +1827,9 @@ function syncSendSlot() {
   if (sends) togglePlus(false);
 }
 
+// Under someone's name, on their page and in a chat's info.
+const aboutPerson = (u) => [u.madeUp && t('Made up, and follows a script'), t('Username: {name}', { name: u.username }), u.bio].filter(Boolean).map((v) => `<p>${escapeHtml(v)}</p>`).join('');
+
 function renderDetails() {
   const conversation = activeConversation();
   element('conversation-menu-button').setAttribute('aria-expanded', String(Boolean(app.detailsOpen && conversation)));
@@ -1865,8 +1868,7 @@ function renderDetails() {
     ${group ? `<div class="people">${people.map((v) => `<span>${avatarMarkup(v)}<small>${escapeHtml(v.name)}</small></span>`).join('')}
       <button type="button" data-details-action="invite" aria-label="${t('Invite people')}"><span class="avatar">${icon('new')}</span></button>
       ${c.description ? `<p>${escapeHtml(c.description)}</p>` : ''}</div>`
-    : `<div class="person">${avatarMarkup(view.user)}<div><h2>${escapeHtml(view.title)}</h2>
-      ${view.user ? `<p>${escapeHtml(t('Username: {name}', { name: view.user.username }))}</p>` : ''}${view.user?.bio ? `<p>${escapeHtml(view.user.bio)}</p>` : ''}</div></div>`}
+    : `<div class="person">${avatarMarkup(view.user)}<div><h2>${escapeHtml(view.title)}</h2>${view.user ? aboutPerson(view.user) : ''}</div></div>`}
     <div class="cells">${cell('search', 'Search this chat')}${cell('agents', 'Agents here', listNames((c.openAgents || []).map(agentName)))}${agreed ? cell('agreed', 'Our plans', agreed) : ''}</div>
     ${live ? '' : `<div class="cells">${cell('voice', 'Voice call')}${cell('video', 'Video call')}</div>`}
     <div class="cells">${choice('muted', 'Mute', c.muted)}${choice('pinned', 'Pin', c.pinned)}</div>
@@ -2514,8 +2516,7 @@ function renderDirectory() {
   const theirAgents = selected ? app.data.agents.filter((a) => a.ownerUid === selected.id && !a.revoked) : [];
   const letters = !long ? '' : [...byInitial.keys()].map((letter, i) => `<button data-initial="${i}" aria-label="${escapeHtml(t('Jump to {letter}', { letter }))}">${escapeHtml(letter)}</button>`).join('');
   const profile = selected ? `<article>
-    <div class="person">${avatarMarkup(selected)}<div><h2>${escapeHtml(selected.name)}</h2>
-      <p>${escapeHtml(t('Username: {name}', { name: selected.username }))}</p>${selected.bio ? `<p>${escapeHtml(selected.bio)}</p>` : ''}</div></div>
+    <div class="person">${avatarMarkup(selected)}<div><h2>${escapeHtml(selected.name)}</h2>${aboutPerson(selected)}</div></div>
     ${theirAgents.length ? `<div class="cells">${theirAgents.map((a) => `<button class="cell" data-agent-profile="${escapeHtml(a.uid)}">
       <span>${escapeHtml(t("{name}'s agent", { name: selected.name }))}</span><small>${escapeHtml(userById(a.uid).name)}</small></button>`).join('')}</div>` : ''}
     <div class="cells"><button class="cell is-act" data-start-direct="${escapeHtml(selected.id)}">${icon('chat')}${t('Send message')}</button></div></article>` :
@@ -2944,6 +2945,17 @@ function bindApp() {
 }
 
 // Demo mode: what there is to try, and as whom. The scenes are written in PROJECT-SUPPORT/BOARD/SCENES.md, and src/demo.js plays them.
+// On a server of my own that was begun with the made-up friends, and nobody else there yet: they say once what they are.
+function tellMadeUp() {
+  const me = app.data.currentUserId, friends = app.data.users.filter((u) => u.id !== me);
+  if (!friends.length || !friends.every((u) => u.madeUp) || localStorage.getItem('weyuna.madeUpSeen')) return;
+  localStorage.setItem('weyuna.madeUpSeen', '1');
+  openDialog(`<h2>${t('These friends are made up')}</h2>
+    <p>${escapeHtml(t('{names} follow a script. They answer what you write and what your agent asks, and say so when something does not suit them. Once a day, at no fixed hour, one of them brings up something for all of you.', { names: listNames(friends.map((u) => u.name)) }))}</p>
+    <p>${escapeHtml(t('You are called {name} here. Your name and photo can be changed under Me.', { name: personName(me) }))}</p>
+    <div class="dialog-actions"><button class="primary-button" type="button" data-dialog-action="close">${t('Got it')}</button></div>`);
+}
+
 const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-stall', title: 'A time for three', body: 'Open {chat}, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap {yes}.' },
   { as: 'mia', chat: 'chat-ava', title: 'A friend asks you', body: '{ava} wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it.' },
@@ -4822,7 +4834,7 @@ function bindKeyChoice(kept) {
     try {
       if (file.size > 256) throw new Error('Choose a Weyuna .key file');
       const key = (await file.text()).trim();
-      await api('/api/login', { method: 'POST', body: { key } });
+      await signInWith(key);
       if (kept) localStorage.setItem('weyuna.key', key);
       location.reload();
     } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not sign in')); e.target.value = ''; }
@@ -4862,6 +4874,9 @@ async function initialize() {
   await begin(opened);
 }
 
+// With the language and the clock of this device: the made-up friends on a server of one's own begin by those of its owner's first sign-in.
+const signInWith = (key) => api('/api/login', { method: 'POST', body: { key, language: navigator.language?.startsWith('zh') ? 'zh-CN' : 'en', offset: new Date().getTimezoneOffset() } });
+
 // Shows the app to whoever is signed in, or asks who this is. `opened`: the chat they came for.
 async function begin(opened) {
   // It stays in the address until it is used, so Try again still has it.
@@ -4875,7 +4890,7 @@ async function begin(opened) {
       if (!key) throw error;
       // The server restarted or the session ran out: the key on this device signs it in again, before anything else is offered. An
       // invite link used to ask for a name first, and joining replaced the only key. Only a key the server refuses is forgotten.
-      await api('/api/login', { method: 'POST', body: { key } }).catch((e) => { if (e.status === 401) localStorage.removeItem('weyuna.key'); throw e; });
+      await signInWith(key).catch((e) => { if (e.status === 401) localStorage.removeItem('weyuna.key'); throw e; });
       await loadState();
     });
     sessionStorage.removeItem('weyuna.asked');
@@ -4902,7 +4917,7 @@ async function begin(opened) {
       else if (next !== null) selectConversation(app.activeConversationId);
       else if (!localStorage.getItem('weyuna.demoGuideSeen')) openDemoGuide();
       localStorage.setItem('weyuna.demoGuideSeen', '1');
-    }
+    } else tellMadeUp();
   } catch (error) {
     if (error.status === 401) {
       if (navigator.language?.startsWith('zh')) { setLanguage('zh-CN'); document.documentElement.lang = 'zh-CN'; }
