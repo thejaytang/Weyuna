@@ -153,8 +153,8 @@ test('whoever let an agent into a chat can take it out again: it reads nothing m
 test("a line the chat keeps is a record: nobody edits or deletes it, not the newcomer it names nor the owner of the agent that left", async (t) => {
   const f = await fixture(t);
   const { token } = await (await f.ava('/invites', 'POST', { conversationId: 'chat-trip' })).json();
-  const joined = await (await f.send(`/api/invites/${token}/accept`, 'POST', { name: 'Casey Lin' })).json();
-  const casey = await f.login(joined.key);
+  await f.send(`/api/invites/${token}/accept`, 'POST', { name: 'Casey Lin' });
+  const casey = await f.login((await f.store.newKey('caseylin')).key);
   const line = (await f.view('ava')).messages.find((m) => m.system?.kind === 'joined');
   assert.equal(line.senderId, 'caseylin');
   assert.match(await text(await casey(`/messages/${line.id}`, 'PATCH', { text: 'Casey was here all along.' }), 400), /chat's own record/);

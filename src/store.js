@@ -716,7 +716,7 @@ export class Store {
     // Asked twice, it is as gone as after the first time, and nobody is told again.
     if (message.deleted) return { id: message.id };
     // Dismissing an owner-only note also dismisses the assist request it answered, and a goal the ones it went on from.
-    const gone = [message], asked = (id) => this.state.messages.find((v) => v.id === id && v.assist && (!v.assist.with || ['answered', 'continued'].includes(v.assist.ended)));
+    const gone = [message], asked = (id) => this.state.messages.find((v) => v.id === id && v.assist && (!v.assist.with || ['answered', 'continued', 'expired'].includes(v.assist.ended)));
     for (let m = message; (m = m.privateTo && asked(m.replyToId));) gone.push(m);
     const files = gone.flatMap((m) => (m.attachments || []).filter((a) => a.stored).map((a) => a.id));
     const c = this.getConversation(message.conversationId);
@@ -920,7 +920,9 @@ export class Store {
           return { ...n, conversationId: c.id };
         });
       }
-      for (const m of this.handOffsOf(a, c)) change('message.updated', () => this.endHandOff(m, 'stopped'));
+      // What I asked it for myself alone as well: its card would wait for ever for one that sees nothing here.
+      const alone = this.state.messages.filter((m) => m.conversationId === c.id && m.assist?.agentUid === a.uid && m.assist.kind === 'goal' && !m.assist.with && !m.assist.negotiationId && !m.assist.ended && !m.deleted);
+      for (const m of [...this.handOffsOf(a, c), ...alone]) change('message.updated', () => this.endHandOff(m, 'stopped'));
     }
   }
 
@@ -1084,6 +1086,8 @@ export class Store {
     }
     change('message.created', () => this.request(c, a, { kind: 'goal', ...(source && { targetId: source }), replaces: o.id, deadline,
       ...(n ? { negotiationId: n.id } : { with: goal?.assist.with ?? o.required.find((uid) => uid !== me) }) }, text, goal?.id));
+    // What an agent had held for its owner before the result would have the talk wait for that person.
+    for (const m of n ? s.messages.filter((v) => v.negotiationId === n.id && v.held && !v.deleted) : []) change('message.deleted', () => this.dropHeld(m, 'discarded'));
     if (n) change('negotiation.changed', () => {
       for (const key of ['endedAt', 'concludedBy', 'outcomeId']) delete n[key];
       const agents = s.agents.filter((v) => n.parties.includes(v.uid) && o.required.includes(v.ownerUid));
@@ -1357,13 +1361,16 @@ export class Store {
         return this.post({ conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId, mentions: held.mentions,
           ...(n ? { negotiationId: n.id } : {}), releasedBy: this.viewer });
       });
-      await this.commit('message.deleted', () => {
-        Object.assign(held, { text: '', deleted: true, deletedAt: new Date().toISOString(), held: { ...held.held, decision: send ? 'sent' : 'discarded' } });
-        return { id: held.id };
-      });
+      await this.commit('message.deleted', () => this.dropHeld(held, send ? 'sent' : 'discarded'));
     } finally {
       this.deciding.delete(held.id);
     }
+  }
+
+  // Inside a commit: nothing waits for its owner here any more.
+  dropHeld(held, decision) {
+    Object.assign(held, { text: '', deleted: true, deletedAt: new Date().toISOString(), held: { ...held.held, decision } });
+    return { id: held.id };
   }
 
   // A goal: I wake one of my agents and say what it should get done, about a message here or none. Only that agent and I read it.
@@ -1379,6 +1386,13 @@ export class Store {
     const topic = this.sharedMessage(c, before ? first?.assist.targetId ?? before.replyToId : input.messageId), text = typeof input.text === 'string' ? input.text.trim() : '';
     if (input.messageId != null && !before && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat, or one that stands between you and this agent alone');
     if (text.length > 500 || (!text && (before || !topic))) throw new HttpError(400, 'text (1-500) is required, or messageId of a message to work on');
+    // Asked again on two of my devices at once it is one goal, or the agent would have two of them, and I two cards.
+    const goesOn = ({ assist }) => !assist.ended && (!assist.negotiationId || LIVE.includes(negotiationOf(c, assist.negotiationId).status));
+    const again = before?.assist && !goesOn(before) && s.messages.find((m) => m.replyToId === before.id && m.text === text && m.assist?.agentUid === a.uid && !m.deleted && goesOn(m));
+    if (again) {
+      await this.saveUnsaved(); // as for a message (sendMessage)
+      return clone(again);
+    }
     const { since, alone = first?.assist.alone } = input;
     if (since != null && !(Number.isSafeInteger(since) && since >= 0 && since <= (c.lastSeq || 0))) throw new HttpError(400, 'Invalid since');
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
@@ -1518,12 +1532,13 @@ export class Store {
         if (action === 'cancel') Object.assign(o, { status: 'cancelled', cancelledBy: me, endedAt: now });
         if (action === 'done') Object.assign(o, { status: 'done', doneBy: me, doneAt: now });
         if (action === 'leave') {
-          // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least.
+          // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least, and a task
+          // needs whoever would do it.
           const rest = (uids) => uids.filter((uid) => uid !== me);
           Object.assign(o, { required: rest(o.required), confirmedBy: rest(o.confirmedBy), without: [...(o.without ?? []), me] });
           const talk = negotiationOf(c, o.negotiationId);
           if (talk) talk.confirmedBy = rest(talk.confirmedBy);
-          if (o.required.length < 2) Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
+          if (o.required.length < 2 || o.assignee === me) Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
           else if (o.status === 'proposed') this.confirm(c, o, [], now);
         }
         // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed. A task
@@ -1747,10 +1762,9 @@ export class Store {
     return this.photoFor(this.state.users.find((u) => people.includes(u.id) && u.photo === id)?.id, id, true);
   }
 
-  // uid is the signed-in person accepting, or null for someone new: they get an account and a key that keeps this device signed in.
+  // uid is the signed-in person accepting, or null for someone new, who gets an account.
   async acceptInvite(token, uid, nameInput) {
     const { v, c } = this.invite(token), s = this.state;
-    let key = null;
     if (!uid) {
       await this.script.mark(); // made-up friends give way to someone of their name
       const name = assertText(inLine(nameInput), 'Name', 40);
@@ -1764,9 +1778,8 @@ export class Store {
       const taken = (id) => id in {} || s.users.some((u) => u.id === id || u.username === id), numbered = () => `${stem}${Math.floor(1e6 + Math.random() * 9e6)}`;
       uid = stem === base ? base : numbered();
       while (taken(uid)) uid = numbered();
-      key = secret();
       s.users.push({ id: uid, name, username: uid, bio: '', avatar: initials(name),
-        color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][s.users.length % 6], keyHash: digest(key) });
+        color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][s.users.length % 6], keyHash: null });
       this.humanAccounts.add(uid);
       // Whoever they share a chat with gets their row; so far that is nobody but themselves, and the chat they join gets more.
       this.announce(uid);
@@ -1784,8 +1797,8 @@ export class Store {
         (chat.reads ||= {})[uid] = chat.lastSeq || 0;
         return this.post({ conversationId: chat.id, senderId: uid, system: { kind: 'joined', by: v.by }, text: `${who.name} joined with ${inviter.name}'s invite link.` });
       });
-    } else if (key) await this.persist();
-    return { uid, conversationId: chat.id, key };
+    }
+    return { uid, conversationId: chat.id };
   }
 
   // Product metrics over the last 7 days: one north star (agreed outcomes per active chat) and guardrails that rise when agents
@@ -1832,9 +1845,30 @@ export class Store {
     };
   }
 
-  // The key a person who joined by invite keeps on their device.
+  // The key in the sign-in file somebody saved. Nobody has one until they save it (null: they joined by a link), and saving another
+  // ends the one before, which may be in wrong hands.
   keyOwner(key) {
     return typeof key === 'string' && key ? this.state.users.find((u) => u.keyHash && u.keyHash === digest(key))?.id ?? null : null;
+  }
+  async newKey(uid = this.viewer) {
+    const key = secret();
+    this.state.users.find((u) => u.id === uid).keyHash = digest(key);
+    await this.persist();
+    return { key };
+  }
+
+  // The browsers people are in on (server.js), each by the digest of a secret of its own, so one can be signed out without the others.
+  // shortcut: one whose data was deleted stays until it is signed out by hand; note when each was last here if people have many.
+  deviceOf(key) { return key ? this.state.devices.find((d) => d.hash === digest(key)) : undefined; }
+  async addDevice(uid, key) {
+    const device = { id: randomUUID(), uid, hash: digest(key), at: new Date().toISOString() };
+    this.state.devices.push(device);
+    await this.persist();
+    return device;
+  }
+  async dropDevice(id) {
+    this.state.devices = this.state.devices.filter((d) => d.id !== id);
+    await this.persist();
   }
 
   async updateProfile(input) {
