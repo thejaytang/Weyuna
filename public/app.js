@@ -426,7 +426,7 @@ function formatSize(bytes) {
 async function api(path, options = {}) {
   const headers = new Headers(options.headers || {});
   // A file goes as its own bytes; anything else as JSON.
-  const raw = options.body instanceof FormData || options.body instanceof Blob;
+  const raw = options.body instanceof Blob;
   if (options.body && !raw) {
     headers.set('content-type', 'application/json');
   }

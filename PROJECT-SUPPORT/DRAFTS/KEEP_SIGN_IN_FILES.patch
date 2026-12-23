@@ -1,4 +1,4 @@
-From aba46063f7e5510836bf31508ac2d35646c3d0ac Mon Sep 17 00:00:00 2001
+From cd5fbce9dd034258e8afe04c7755657374e4456b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 07:09:10 +0000
 Subject: [PATCH] draft: Sign-in files stay the same from one start to the next
@@ -49,7 +49,7 @@ index 79452f3..bf2cc1e 100644
  ```bash
  sudo ls /var/lib/weyuna/
 diff --git a/public/app.js b/public/app.js
-index 1bbbc26..00ca94b 100644
+index 6d3a3c7..a17f047 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -2558,7 +2558,7 @@ function openSettings() {

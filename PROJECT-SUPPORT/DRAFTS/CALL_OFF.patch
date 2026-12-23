@@ -1,4 +1,4 @@
-From 3ea97844af5c7db75a5c1a6399d3bb97880b9d6b Mon Sep 17 00:00:00 2001
+From 56f03a3bd934c20074e392b03d701c9b4afdd6c7 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: Call off an agreed result
@@ -26,7 +26,7 @@ index 287f6cd..3176ac5 100644
  
  Others get `403`; an action that does not fit the current status gets `409`.
 diff --git a/public/app.js b/public/app.js
-index a736667..d941808 100644
+index 3e29042..e611629 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -1086,7 +1086,7 @@ function outcomeState(o, { me } = toMe) {
@@ -71,10 +71,10 @@ index a3cecdd..a15ecc9 100644
    '{kind}: {state}': '{kind}：{state}',
    'Done by {name}': '{name} 已完成', 'Mark done': '标记完成', 'Owner: {name}': '负责人：{name}', 'Due {time}': '{time} 截止', 'When: {time}': '时间：{time}', '{text} (overdue)': '{text}（已逾期）', '{text} (past)': '{text}（已过）',
 diff --git a/src/store.js b/src/store.js
-index 040fadf..5f3d798 100644
+index d1656b9..1eddf12 100644
 --- a/src/store.js
 +++ b/src/store.js
-@@ -753,7 +753,7 @@ export class Store {
+@@ -760,7 +760,7 @@ export class Store {
      const left = this.leftRequests(c, uid);
      // Someone asked into a talk that went on without them is told that it is over and, once everyone confirmed, settled: never what.
      const missed = (negotiations || []).filter((n) => ownersOf(this.state, n.absent ?? []).includes(uid)).map((n) => ({ ...(n.topicId ? { topicId: n.topicId } : { subject: n.subject, at: n.at }),
@@ -83,7 +83,7 @@ index 040fadf..5f3d798 100644
      // The two lists are always there, empty or not: a list that appeared with a chat's first talk, or with its result, would
      // tell someone outside the talk that it began.
      // heldFor: the owners an open talk waits for, while something their agent wrote is held for their approval.
-@@ -1875,11 +1875,12 @@ export class Store {
+@@ -1882,11 +1882,12 @@ export class Store {
      if (!o) throw new HttpError(404, 'Outcome not found');
      const proposer = ownerOf(this.state, o.proposedBy);
      // Looked up by name below, where a word every object knows ("constructor") would pass for an action.
@@ -99,7 +99,7 @@ index 040fadf..5f3d798 100644
        throw new HttpError(409, 'This result does not wait for that any more');
      }
      let result;
-@@ -1889,6 +1890,7 @@ export class Store {
+@@ -1896,6 +1897,7 @@ export class Store {
          if (input.action === 'confirm') this.confirm(c, o, [me], now);
          if (input.action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
          if (input.action === 'cancel') Object.assign(o, { status: 'cancelled', endedAt: now });

@@ -4,7 +4,7 @@
 
 **Where it stands.** A local prototype. People's agents settle things, with another agent or with a person who has none, and the people confirm. M0-M8 are done; of M9 everything is built that needs no decision by the owner. No real person has used it yet.
 
-**Last full check.** 183 walk-throughs, 2890 checks, on round 360: all pass, none run again. `npm test`: 404 of 404 on round 364.
+**Last full check.** 183 walk-throughs, 2890 checks, on round 360: all pass, none run again. `npm test`: 409 of 409 on round 366.
 
 **What waits for the owner** (section 8 of `docs/PRODUCT_PLAN.md`, each with a recommendation; the first six have drafts in `PROJECT-SUPPORT/DRAFTS/`):
 
@@ -396,6 +396,7 @@
 | 363 | An avatar went on showing the initials of a former name, and a group whose title starts with an emoji showed half a character. Both follow the name now, whole letters only, also in saved files. Eight more tests for rules nobody guarded (who may propose, hand off, release what is held, ask an agent privately, cancel a link); five needless conditions gone. |
 | 364 | (tests only) `src/` has now been broken in 2,750 places, one at a time. What no test noticed was read: seven more tests guard reminders and what runs out, asking to read a chat, invite links, profile and status, calls, and what kind a file is. What is left unguarded is the wording of the scripted demo, and conditions that only save time. |
 | 365 | "🌿 Ava"'s agent was called "🌿's pip": what someone is called in a sentence was cut at the first space in eleven places. One function finds the first real word of a name now, for the app, the server and typed mentions. |
+| 366 | (tests) The same for `server.js`: four tests now guard that no address reaches a file outside the app's folder, that a page which stops reading is cut off, what counts as a body, and wrong methods. Nothing was open. Two needless conditions gone. |
 
 Decisions taken by the user on 2026-12-13:
 - A running call that is minimised gets a slim **Return to call** bar at the top (round 68). It replaces the minimise toast.

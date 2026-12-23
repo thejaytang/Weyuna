@@ -1,4 +1,4 @@
-From 75d2eb285b1e09ffd29218aaa1f022b9554a2761 Mon Sep 17 00:00:00 2001
+From 7632c1c047b16670131f3ec54c4d044d713f12c0 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 07:09:01 +0000
 Subject: [PATCH] draft: A renewal can be asked for again within a minute
@@ -31,7 +31,7 @@ index 4b67d56..3344b15 100644
  - Errors follow RFC 6749 (`{ "error", "error_description" }`).
  
 diff --git a/public/app.js b/public/app.js
-index 7213b97..1bbbc26 100644
+index 00ff500..6d3a3c7 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -3226,6 +3226,7 @@ const connectedLine = (a, used = {}) => t('Connected: {list}', { list: listNames
@@ -55,10 +55,10 @@ index d7ce33e..e3bec2d 100644
    'Not settled': '没有谈妥',
    'Waiting for you to confirm': '等你确认', '{count} waiting for you to confirm': '{count} 项等你确认',
 diff --git a/src/agents.js b/src/agents.js
-index 0317cdb..b4f9bc6 100644
+index 25cb5d1..790fe01 100644
 --- a/src/agents.js
 +++ b/src/agents.js
-@@ -194,7 +194,10 @@ export async function manageAgent(store, owner, body, { token: withToken = true
+@@ -195,7 +195,10 @@ export async function manageAgent(store, owner, body, { token: withToken = true
        }
        if (['undelegate', 'revoke'].includes(body.action) && s.delegates[owner] === a.uid) delete s.delegates[owner];
        // Disconnecting ends every assistant connected to this agent over OAuth; the agent and its own token stay.
@@ -141,10 +141,10 @@ index 2c909fe..8a41848 100644
  
  // The assistants connected to each agent, for its owner: the name each gave itself, and where its access went. A connection made
 diff --git a/src/store.js b/src/store.js
-index 8924fff..815af65 100644
+index f2684b3..14cb7cc 100644
 --- a/src/store.js
 +++ b/src/store.js
-@@ -770,7 +770,7 @@ export class Store {
+@@ -777,7 +777,7 @@ export class Store {
          delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typical(a.uid),
          // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
          ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),

@@ -1,4 +1,4 @@
-From 633cf53672baf7f87a6771c8602ce5977cf06c1e Mon Sep 17 00:00:00 2001
+From b7c222940cd2b4dcd946401115b3cac22c9b3c15 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: Contacts lists whom I share a chat with
@@ -16,7 +16,7 @@ Anyone else is found by their whole username.
  create mode 100644 tests/known.test.js
 
 diff --git a/public/app.js b/public/app.js
-index b7b289f..fd1fb6f 100644
+index a3b4631..f206231 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -1995,7 +1995,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
@@ -133,10 +133,10 @@ index 3d4076f..65bfc93 100644
    const guarded = (work) => { try { return work(); } catch (error) { console.error(`Could not tell who ${type} concerns:`, error); return null; } };
    const after = Object.hasOwn(RULES, type) ? guarded(() => RULES[type](store, type)) : null;
 diff --git a/src/store.js b/src/store.js
-index d3aee6c..c6cc7bd 100644
+index d53f523..cf1b102 100644
 --- a/src/store.js
 +++ b/src/store.js
-@@ -448,6 +448,7 @@ export class Store {
+@@ -454,6 +454,7 @@ export class Store {
      this.demoGuests = new Set();
      this.requestUser = new AsyncLocalStorage();
      this.connections = new Map();
@@ -144,7 +144,7 @@ index d3aee6c..c6cc7bd 100644
      this.leaving = new Map(); // people whose last connection closed a moment ago: uid -> the timer that takes them out of their calls
      this.graceMs = 15_000; // how long a dropped line may be gone before that happens
      this.ringMs = 30_000; // how long a call nobody answers rings
-@@ -570,6 +571,8 @@ export class Store {
+@@ -577,6 +578,8 @@ export class Store {
    eventCount(uid) { return this.reached.all + (this.reached.own.get(uid) || 0); }
  
    // One person's row changed outside any commit (they came or went, or are new): every device gets that row.
@@ -153,7 +153,7 @@ index d3aee6c..c6cc7bd 100644
    announce(uid) { this.emit('presence', null, { people: new Set(), rows: [uid] }); }
  
    get viewer() { return this.requestUser.getStore() ?? this.state.currentUserId; }
-@@ -778,7 +781,12 @@ export class Store {
+@@ -785,7 +788,12 @@ export class Store {
      const kept = keptBy(s, uid).map(({ uid, chatId, stopped }) => ({ uid, ...(chatId && { chatId }), ...(stopped && { stopped }) }));
      const used = new Set([...messages.map((m) => m.senderId), ...kept.map((h) => h.uid), ...conversations.flatMap((c) => [...(c.openAgents || []),
        ...(c.negotiations || []).filter((n) => takesPart(s, n, uid)).flatMap((n) => n.parties)])]);
@@ -167,7 +167,7 @@ index d3aee6c..c6cc7bd 100644
        agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
          ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
          delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typical(a.uid),
-@@ -2114,6 +2122,9 @@ export class Store {
+@@ -2116,6 +2124,9 @@ export class Store {
      const users = snapshot.users.filter((user) => // snapshot: no key digests, live presence
        `${user.name} @${user.username} ${user.bio || ''}`.toLowerCase().includes(query),
      );
@@ -177,7 +177,7 @@ index d3aee6c..c6cc7bd 100644
      // A message is found by its words or by the name of a file it carries. Not a voice note's: the app names those
      // ("Voice message 00:03.webm", in the sender's language), so "message" would find every one.
      // Nor a reminder: its task is found by itself.
-@@ -2175,9 +2186,9 @@ export class Store {
+@@ -2177,16 +2188,16 @@ export class Store {
        const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16), stem = base.length >= 3 ? base : 'guest';
        // A session acts as this ID, so it is nobody else's: every name in Chinese gives "guest" and a number, which was once drawn
        // without looking whether someone had it. Nor is it a word every object already knows ("constructor"), since lists are kept
@@ -190,8 +190,7 @@ index d3aee6c..c6cc7bd 100644
        uid = stem === base ? base : numbered();
        while (taken(uid)) uid = numbered();
        key = secret();
-@@ -2185,7 +2196,7 @@ export class Store {
-       s.users.push({ id: uid, name, username: uid, bio: '', avatar: (words.length > 1 ? words[0][0] + words[1][0] : [...name].slice(0, 2).join('')).toUpperCase(),
+       s.users.push({ id: uid, name, username: uid, bio: '', avatar: initials(name),
          color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][s.users.length % 6], keyHash: digest(key), joinedAt: new Date().toISOString() });
        this.humanAccounts.add(uid);
 -      // Everyone lists everyone, so every device gets the new person's row; only the chat they join gets more.

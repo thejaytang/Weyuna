@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { Readable, pipeline } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
@@ -137,7 +137,7 @@ async function serveStatic(response, pathname) {
   }
   const filePath = resolve(publicDirectory, requestedPath);
   const relativePath = relative(resolve(publicDirectory), filePath);
-  if (relativePath === '..' || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)) {
+  if (relativePath.startsWith('..') || isAbsolute(relativePath)) {
     throw new HttpError(403, 'Invalid path');
   }
   let fileStat;
