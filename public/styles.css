@@ -921,8 +921,11 @@ button.read-ticks { cursor: pointer; }
   :is(.text-button, .soft-button, .filter-tab, .cite-chip, .reaction-chip)::after { inset: -8px -2px; } /* a label of two Chinese characters is 40px wide */
   .send-button::after { inset: -4px; }
   .small::after { inset: -5px 0; }
-  .agent-strip :is(.text-button, .soft-button):not([data-request])::after { inset: -3px -6px -14px; } /* down, away from the header's buttons */
-  .agent-strip [data-room-agents]::after { right: -12px; }
+  /* Above the chat the room to aim at goes down, away from the header's buttons. */
+  .agent-strip .soft-button:not([data-request])::after { inset: -3px -6px -14px; }
+  .agent-strip .text-button:not([data-request]) { margin: -3px -6px -14px; padding: 7px 6px 18px; }
+  .agent-strip .text-button[data-room-agents] { margin-right: -12px; padding-right: 12px; }
+  .agent-strip .text-button:not([data-request])::after { content: none; }
   .negotiation-actions > .text-button::after { inset: -9px; }
   .icon-button.small::after, .new-chat-button::after, .dialog-close::after { position: absolute; inset: -7px; content: ''; }
   .pair > button::after { content: none; }
