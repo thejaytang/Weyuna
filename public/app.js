@@ -1253,7 +1253,7 @@ function renderNote(m) {
   const back = !request && reply && (indexed().byChat.get(m.conversationId) || []).some((v) => v.assist?.ended === 'returned' && v.assist.targetId === reply.id && v.assist.agentUid === m.senderId);
   const act = (data, label) => `<button type="button" ${data}="${id}">${escapeHtml(label)}</button>`;
   const words = held ? held.words : back && !reply.deleted ? `<button type="button" data-message-action="reply" data-message-id="${escapeHtml(reply.id)}">${escapeHtml(t('Reply to {name}', { name: calledBy(reply.senderId) }))}</button>`
-    : [waitsForMe(m, request) && act('data-message-action="tell" data-message-id', t('Answer')), (m.draft || (request && wantsDraft(request))) && act('data-use-draft', t('Edit and send'))].filter(Boolean).join('');
+    : [waitsForMe(m, request) && act('data-message-action="tell" data-message-id', t('Answer {agent}', { agent: agentLabel(m.senderId) })), (m.draft || (request && wantsDraft(request))) && act('data-use-draft', t('Edit and send'))].filter(Boolean).join('');
   return messageRow(m, `<div class="slip is-own is-note">
       <div class="slip-open">${(m.attachments || []).map(attachmentMarkup).join('')}
         ${m.text ? `<p class="message-text" dir="auto">${richText(m.text, m.mentions, true, mentionName)}</p>` : ''}
