@@ -141,7 +141,7 @@ export const zh = {
   '{names} said yes, waiting for you': '{names}都可以，就等你点头', 'You said yes, waiting for {others}': '你说可以了，就等{others}点头', 'You and {names} said yes, waiting for {others}': '你和{names}都可以，就等{others}点头',
   'Agreed: {names}': '说好了：{names}', 'A day has passed without a yes from {names}': '过了一天，{names}还没点头', 'You asked for another time': '你想换个时间', '{name} asks for another time': '{name}想换个时间',
   'You asked for a change': '你想改一下', '{name} asks for a change': '{name}想改一下', 'You called it off': '你说不约了', '{name} called it off': '{name}说不约了',
-  'It has changed, so everyone says yes again': '改过了，大家重新点头', 'Works for me': '可以', 'Another time': '换个时间', 'When instead?': '换到什么时候？', 'Change it': '改一下',
+  'It has changed, so everyone says yes again': '改过了，大家重新点头', 'Works for me': '可以', 'Another time': '换个时间', 'When instead?': '换到什么时候？', 'Change it': '改一下', 'What should change?': '哪里要改？',
   'Nobody has seen this yet. Once you send it, {names} are asked again.': '还没人看到。发出去以后，{names}要重新点头。', 'Leave me out this time': '这次我不参加', 'Call it off': '不约了', 'Call it off?': '不约了？',
   '{names} will see it, and it no longer counts.': '{names}都会看到，这件事就不算了。', '{name} will see it, and it no longer counts.': '{name}会看到，这件事就不算了。', 'Keep it': '再想想', 'What they said': '它们说了什么',
   'Show in chat': '在聊天里看', 'Works for {name}': '{name}说可以', 'Agreed in Weyuna': '在 Weyuna 说好的', 'Agreed without {name}': '说好了，没等到{name}', 'Make a plan': '约一下',

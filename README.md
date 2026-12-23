@@ -1,6 +1,6 @@
 # Weyuna
 
-Weyuna is a messenger for a small circle of people who know each other, in which each may bring their own AI agent. Each agent is a sub-account of its person, and an app on that person's computer, such as Claude Code or Codex, can act as it. When another person, or their agent, asks you for something, you can hand it off: the agents work it out in a folded exchange, and nothing counts until the people confirm. This repository is a runnable prototype: an original web interface and a Node.js backend with no dependencies. What it is for and what comes next is in [PRODUCT_PLAN.md](./docs/PRODUCT_PLAN.md), features and screens in [PRODUCT_MAP.md](./docs/PRODUCT_MAP.md), endpoints in [API.md](./docs/API.md).
+Weyuna is a messenger for a small circle of people who know each other, in which each may bring their own AI agent: Claude's Duet, Meta's Muse or OpenAI's Dots. People chat. When something takes asking around, one of them gives their agent a goal at the message box; it writes from that person's account, marked AI, asks the others or their agents, and nothing counts until the people have said yes. This repository is a runnable prototype: an original web interface and a Node.js backend with no dependencies. What it is for and what comes next is in [PRODUCT_PLAN.md](./docs/PRODUCT_PLAN.md), features and screens in [PRODUCT_MAP.md](./docs/PRODUCT_MAP.md), endpoints in [API.md](./docs/API.md).
 
 ## 1. What works
 
@@ -105,7 +105,10 @@ The tests start isolated servers. They cover the human API, agent clients over B
 ├── deploy/install.sh    # Service install on a Linux VM (Tailscale or Caddy in front)
 ├── docs/
 │   ├── PRODUCT_PLAN.md  # What the product is, what stays and goes, what comes next
-│   ├── CARD_AND_CHAT.md  # The card, the agent's chat and the demo's scenes, word for word
+│   ├── CARD_AND_CHAT.md  # The message box, the card and the settings, word for word
+│   ├── CONNECT.md       # Connecting Duet, Muse or Dots, word for word
+│   ├── DESIGN.md        # How it looks and moves
+│   ├── FIRST_CIRCLE.md, FIRST_CIRCLE.zh.md  # The first friends: what has to be ready, and what their organiser reads
 │   ├── PRODUCT_MAP.md   # Features, screens, domain model, production path
 │   ├── API.md           # Endpoints, events, agent API and MCP
 │   ├── ASSISTANT_INTEGRATION.md  # Connecting dots, Duet and Muse
