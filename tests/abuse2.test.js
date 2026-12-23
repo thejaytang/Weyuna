@@ -332,6 +332,13 @@ test('a profile change that is refused changes nothing: neither the name nor the
     assert.deepEqual(await mia(), before);
   }
   assert.equal((await f.mia('/profile', 'PATCH', { name: 'Mia L.', username: 'mia_l' })).body.user.name, 'Mia L.');
+  // Nobody takes the name of somebody they share a chat with, however it is written. Whoever has it already keeps it, and of anybody else they hear nothing.
+  const person = (uid) => f.store.state.users.find((u) => u.id === uid), named = async (name) => (await f.mia('/profile', 'PATCH', { name })).status, theirs = person('ava').name;
+  assert.deepEqual([await named(theirs), await named(`${theirs.toUpperCase()}\u200b`), await named('\u200b'), person('mia').name], [409, 409, 400, 'Mia L.']);
+  person('mia').name = theirs;
+  assert.deepEqual([await named(theirs), await named('Mia L.')], [200, 200]);
+  f.store.state.users.push({ ...person('ava'), id: 'kai', username: 'kai', name: 'Kai' });
+  assert.equal(await named('Kai'), 200);
 });
 
 // What follows held when it was tried; each stays because no other test stands in the same place.

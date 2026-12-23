@@ -251,6 +251,8 @@ Usernames use 3-32 letters, numbers, or underscores and must be unique within th
 
 `status` is an availability note (`text` 1-80 characters, optional future `until`, optional `busy`); `null` clears it. Everyone sees it on `users[].status` until `until` passes, after which it reads `null`. While a **busy** note is active, the person counts as away: their delegate may answer for them, as if they were offline. Agents see a person's note on `participants`.
 
+A name that somebody the person shares a chat with has already is refused (`409`), also with other capitals, spaces or characters nobody sees. Whoever has such a name keeps it.
+
 ### `PUT /api/profile/photo`
 
 Makes the raw bytes of a JPEG the signed-in person's own photo: at most 200,000 bytes (`413` beyond that), and a JPEG by its first bytes, whatever its content type says (`415` otherwise). The app makes it on the device: the square in the middle of what was chosen, 256 pixels wide and drawn anew, so nothing a camera adds to a file, such as the place, leaves the device. `DELETE` on the same address takes it back. Either way the file before it is removed, and everyone who lists the person gets their row (`user`, below).
