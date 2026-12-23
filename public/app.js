@@ -397,7 +397,7 @@ function formatDay(iso) {
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
   if (date.toDateString() === yesterday.toDateString()) return t('Yesterday');
-  return new Intl.DateTimeFormat(language, { month: 'long', day: 'numeric', ...yearOf(iso) }).format(date);
+  return new Intl.DateTimeFormat(language, { weekday: 'long', month: 'long', day: 'numeric', ...yearOf(iso) }).format(date);
 }
 
 function formatDuration(seconds) {
@@ -591,7 +591,7 @@ function latestIn(c) {
   const last = lastMessage(c.id), note = c.unread && (indexed().byChat.get(c.id) || [])
     .findLast((m) => m.privateTo && !m.held && !m.deleted && !m.negotiationId && m.senderId !== app.data.currentUserId);
   const message = note && !(last?.createdAt > note.createdAt) ? note : last;
-  const result = c.outcomes.reduce((a, o) => (a && movedAt(a) >= movedAt(o) ? a : o), null);
+  const result = c.outcomes.reduce((a, o) => (a && movedAt(a) > movedAt(o) ? a : o), null);
   const joins = c.agentRequests?.find((r) => r.status === 'pending' && r.approver === app.data.currentUserId), talk = talkWaitingOnMe(c);
   return { message, result: result && movedAt(result) > (message?.createdAt ?? '') ? result : null, joins, talk,
     at: [result && movedAt(result), joins?.at ?? (message ? null : c.agentRequests?.at(-1)?.at), talk?.at].reduce(later, message?.createdAt) };
