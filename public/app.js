@@ -718,7 +718,7 @@ function renderSearchResults() {
     resultMarkup.push(`<div class="list-section-label">${t("Agents")}</div>`);
     resultMarkup.push(...agents.map((a) => `
       <button class="conversation-row" data-agent-profile="${escapeHtml(a.uid)}">
-        ${avatarMarkup({ ...userById(a.uid), round: true })}
+        ${avatarMarkup(userById(a.uid))}
         <span class="conversation-copy">
           <span class="conversation-topline"><strong>${escapeHtml(agentLabel(a.uid))}</strong></span>
           <span class="conversation-previewline"><small>${escapeHtml(a.uid)}</small></span>
@@ -1849,7 +1849,7 @@ function renderDetails() {
       <div class="details-section-title"><h4>${t("Members")}</h4></div>
       <div class="member-list">${members.map((member) => `
         <div class="member-row">
-          ${avatarMarkup(member)}
+          ${avatarMarkup({ ...member, round: true })}
           <span class="member-copy">
             <strong>${escapeHtml(member.name)}${member.id === app.data.currentUserId ? t(' (you)') : ''}</strong>
             ${about(member) && `<small>${about(member)}</small>`}
@@ -3738,6 +3738,7 @@ function closeChatSearch() {
   elements.messageSearch.value = '';
   app.messageSearch = '';
   renderMessages();
+  focusAt([element('chat-search-button'), element('conversation-menu-button')].find(shown)); // what opened it
 }
 
 function handleSearchInput() {
@@ -4485,6 +4486,8 @@ function bindStaticEvents() {
     }
     if (event.key === 'Escape') {
       if (app.voice) return void closeVoice();
+      if (event.target === elements.messageSearch) return closeChatSearch();
+      if (event.target.closest?.('#details-pane')) elements.details.querySelector('[data-details-action="close"]').click();
       // From among the messages to the message box: Tab passes every control of every message on the way, hundreds in a long chat.
       if (elements.menu.hidden && event.target.closest?.('#message-flow')) elements.messageInput.focus();
       hideMentionPicker();

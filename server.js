@@ -136,7 +136,8 @@ async function serveStatic(response, pathname) {
   try {
     fileStat = await stat(filePath);
   } catch (error) {
-    if (error.code === 'ENOENT') throw new HttpError(404, 'Not found');
+    // No such file, or an address no file can have.
+    if (['ENOENT', 'ENOTDIR', 'ENAMETOOLONG', 'ERR_INVALID_ARG_VALUE'].includes(error.code)) throw new HttpError(404, 'Not found');
     throw error;
   }
   if (!fileStat.isFile()) throw new HttpError(404, 'Not found');
@@ -584,7 +585,8 @@ export async function createApp(options = {}) {
 
   const server = createServer(async (request, response) => {
     try {
-      const url = new URL(request.url || '/', 'http://localhost');
+      if (!URL.canParse(request.url, 'http://localhost')) throw new HttpError(400, 'Invalid URL');
+      const url = new URL(request.url, 'http://localhost');
       if (url.pathname === '/mcp' || url.pathname.startsWith('/oauth/') || url.pathname.startsWith('/.well-known/oauth-')) {
         return await handleRemote(request, response, url, store, originOf(request), hostAllowed, options.log);
       }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { get } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -80,6 +81,13 @@ test('ships an installable app: manifest, icons and service worker; pages frame 
 });
 
 // The worker answers only the app shell: a private file under /api/ ending in .png must go to the network every time.
+test('an address no file can have is not found, or refused, rather than an error in the log', async () => {
+  for (const path of ['/nothing.js', '/app.js/more', '/%00', `/${'a'.repeat(300)}`]) assert.equal((await fetch(baseUrl + path)).status, 404, path);
+  const { hostname, port } = new URL(baseUrl);
+  const status = await new Promise((done, failed) => get({ hostname, port, path: '//' }, (r) => { r.resume(); done(r.statusCode); }).on('error', failed));
+  assert.equal(status, 400);
+});
+
 test('the service worker never caches anything under /api/', async () => {
   const { runInNewContext } = await import('node:vm');
   const listeners = {};
