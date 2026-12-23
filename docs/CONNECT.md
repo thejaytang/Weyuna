@@ -13,11 +13,18 @@ Two doors, one sheet: the sign AI at the message box while I have no agent, and 
 | Before the tap | **接上我的 Agent** Agent 是你自己的 AI 助手，能替你约时间、问大家。它只看得到你让它看的聊天，写的都标着“AI”，你点头才算数，随时能断开。点哪个，就是让哪个进来。 | **Connect my agent** An agent is your own AI assistant. It can find times and ask around for you. It sees only the chats you let it see, what it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in. |
 | Three rows, the shortest way first | **Duet** Claude 里的，那边再点两下 **Muse** Meta 的，那边粘贴一句话 **Dots** ChatGPT 里的，那边要填一张小表；个人套餐可能只让它看，还不让它写 | **Duet** in Claude, two more taps over there **Muse** by Meta, paste one sentence over there **Dots** in ChatGPT, a small form over there; a personal plan may let it read, but not write yet |
 | After it, for Duet | 在 Claude 里点 Add，再点 Connect。接上了，这里会自己变。[再打开一次] | In Claude tap Add, then Connect. This changes by itself once it is in. [Open it again] |
-| It is in | duet 接上了 [断开] | duet is connected [Disconnect] |
+| After it, where something was copied (Muse; Dots, beside its button) | 已复制，贴给 muse 就行 *grey* 和验证码一样：只能用一次，别发给别人 | Copied, just paste it to muse *grey* Like a login code: it works once, and is for nobody else |
+| It is in: the row on the sheet | duet 接上了 [断开] | duet is connected [Disconnect] |
+| It is in: one line wherever else I am | duet 接上了，还看不到你的聊天 *or* 看得到你的 3 个聊天 *grey* 不是你接的？ [断开] | duet is connected and sees none of your chats yet *or* sees 3 of your chats *grey* Not you? [Disconnect] |
+| A tap on 不是你接的？ | 这是一个 AI 助手，用你这边给的地址接进来的。不是你接的，就是有人拿到了那个地址，或者用过你的手机、电脑。断开就行，那个地址已经作废了。 [断开] | This is an AI assistant that came in with an address from your Weyuna. If it was not you, somebody had that address, or used your phone or computer. Disconnect it, and that is all: the address no longer works. [Disconnect] |
+| After 断开 | 断开了，它什么都看不到，也写不了了 | Disconnected. It sees nothing now and cannot write |
 
-- **Duet, 3 taps:** Duet, Add, Connect (4 if Claude asks to continue first). Name and address are filled in. Only a place in Claude's directory takes Add away, and a directory wants one address for everybody, which does not fit a Weyuna of one's own.
-- **Muse, 4 taps,** on a phone 5, since pasting takes two: Muse, paste, send, Connect *(search)*. The sentence is copied. A link that carries it would take the pasting away; Meta has none.
-- **Dots, 7 or 8 taps and a name to type:** Dots, +, Add custom MCP server, the name, paste, the warning, Create, perhaps Install *(search)*. The address is copied, the Plugins page open. Nobody could guess this, so the row first shows the steps, with [复制地址，打开 ChatGPT]. On a phone it cannot be added, and the row says so: ChatGPT 只能在电脑上接。在电脑上打开 Weyuna，再点 Dots。 In the directory it would be 3.
+**The line "it is in"** stands above everything on every device where I am signed in, as WeChat has it for a second device, until I touch it there. A connection that only renews itself brings none. Its grey question is for a kind slip more than for a thief: a friend asks how it goes, I forward my sentence, and their Muse comes in as mine.
+
+- **Duet, 3 taps:** Duet, Add, Connect (4 if Claude asks to continue first). Name and address are filled in.
+- **Muse, 4 taps,** on a phone 5: Muse, paste, send, Connect *(search)*. The sentence is copied; Meta has no link that carries it.
+- **Dots, 7 or 8 taps and a name to type:** Dots, +, Add custom MCP server, the name, paste, the warning, Create, perhaps Install *(search)*. Nobody could guess this, so the row first shows the steps, with [复制地址，打开 ChatGPT]. On a phone it cannot be added, and the row says so: ChatGPT 只能在电脑上接。在电脑上打开 Weyuna，再点 Dots。
+- A place in their directories would make it 2 or 3 taps, but a directory wants one address for everybody, and every Weyuna has its own.
 
 The door adds one tap from a chat, two from 我. What I had typed in the chat waits, and the goal box opens by itself.
 
@@ -27,7 +34,7 @@ The door adds one tap from a chat, two from 我. What I had typed in the chat wa
 
 ## 2. How it starts, and what it reads first
 
-**As a careful person would have it;** I change it under 我 > 我的 Agent. It reads no chat until I let it in where I first use it. 我不在时，可以替我回 is off; for Duet and Muse the switch adds 它几小时才看一次，回得会慢。 关于我，它可以说什么 is empty: it says what my goal says and asks me for the rest. 别人的 Agent 找我时 is 我自己回. After 断开: 它什么都看不到，也写不了了；写过的还在。
+**As a careful person would have it;** I change it under 我 > 我的 Agent. It reads no chat until I let it in where I first use it. 我不在时，可以替我回 is off; for Duet and Muse the switch adds 它几小时才看一次，回得会慢。 关于我，它可以说什么 is empty: it says what my goal says and asks me for the rest. 别人的 Agent 找我时 is 我自己回.
 
 **The first answer Weyuna gives it,** with the person's own names and language. (It cannot stand in the general instructions: those are the same for everybody and may be cached.)
 

@@ -72,13 +72,13 @@ One goal has one card. It looks like WeChat's 聊天记录: a bubble in the chat
 - **A tap on the left word sends nothing yet;** the box opens and asks. (Without an agent it is an ordinary message.)
 - **State 4 says who has said yes, then for whom it waits,** in this order also in a notification (the other way round ten of thirty readers thought it waited for those who had said yes); by name up to three, then a number: 还等 3 个人点头. Whoever's home, money or time the result touches is among those asked; if they are not in this chat, the title says 还没问过小雅.
 - **Behind a tap,** only where it fits: **停下 / Stop** (已经发出去的还在 / What was sent stays). **不约了 / Call it off** asks once: 阿乐、苏苏都会看到，这件事就不算了。[再想想] [不约了] / Leo and Sora will see it, and it no longer counts. [Keep it] [Call it off]. **告诉大家 / Tell everyone,** where somebody in the group does not see the card; like 改改再发 it only fills my message box, and I send it.
-- **When two agents meet,** each person has their own card until there is a result, then all have the same one. If I stop mine, Leo reads 米粒自己来回 / Mia answers in person; if Leo stops his, I read 阿乐说不用了 / Leo no longer needs this. If Leo's is silent for two minutes, mine asks Leo in the chat.
+- **When two agents meet,** each person has their own card until there is a result, then all have the same one. If I stop mine, Leo reads 米粒自己来回 / Mia answers in person; if Leo is the one who stops, I read 阿乐说不用了 / Leo no longer needs this. If Leo's is silent for two minutes, mine asks Leo in the chat.
 - **Whoever gave the goal says yes too:** giving it is no yes to what comes of it. **What someone writes next goes to the agent that asked;** it judges whether that is an answer, and otherwise goes on waiting.
 - **By hand, without an agent:** [+], 约一下 / Make a plan. One line, 约什么？比如：周五 19:00 老地方火锅; in a group 约谁？; under it 发到聊天里，大家都点“可以”才算说好. It starts in state 4. All that was agreed stands behind ··· under 说好的事 / Our plans.
 
 ## 4. Letting an agent in
 
-In a chat of two the other person decides, in a group whoever made it; and whoever let it in can end it (*to be built:* today only its own person can take it out).
+In a chat of two the other person decides, in a group whoever made it; and whoever let it in can end it at any time.
 
 - **I open the box:** dots 还看不到这个聊天，要小雅同意才行。[先不用] [问小雅] / dots cannot read this chat yet. That is up to Ava. [Not now] [Ask Ava]. Then 等小雅同意 / Waiting for Ava; after a no 小雅没让 dots 看这里 / Ava did not let dots in.
 - **Ava reads:** 米粒想让自己的 Agent dots 看这个聊天。它是米粒的 AI 助手，ChatGPT 里的，这里的消息都看得到，以前的也是。它写的都标着“AI”，以后随时能不让它看。[不要] [让它看] / Mia would like their agent dots to read this chat. It is Mia's AI assistant, in ChatGPT, and sees every message here, earlier ones too. What it writes is marked AI, and you can end this at any time. [No] [Let it]. After a no: [以后都不让] / [Never].
@@ -98,4 +98,4 @@ Beside my own message a small grey tick: ✓ it has arrived, ✓✓ everybody ha
 
 ## 7. The three scenes of the demo
 
-They show three ways an agent comes in; the lines stand with the script. **A goal meets a goal** (摆摊小分队): Leo's agent asks for an evening to try out the stall, you wake dots with 周二晚上或周三五点后, Sora wakes hers, and the result counts once all three have said 可以. **Help with your own answer** (小雅): Ava asks you for half an hour, you tap 帮我想想怎么回, dots puts two times into your message box, and you send them. **Switched on beforehand** (阿乐): 我不在时，可以替我回 was on, so dots answered Leo at 23:41, marked AI; in the morning you read it, and take it back if it was wrong.
+They show three ways an agent comes in; the lines stand with the script. **A goal meets a goal** (摆摊小分队): Leo's agent asks for an evening to try out the stall, you wake dots with 周二晚上或周三五点后, Sora wakes duet, and the result counts once all three have said 可以. **Help with your own answer** (小雅): Ava asks you for half an hour, you tap 帮我想想怎么回, dots puts two times into your message box, and you send them. **Switched on beforehand** (阿乐): 我不在时，可以替我回 was on, so dots answered Leo at 23:41, marked AI; in the morning you read it, and take it back if it was wrong. **A fourth waits:** 谁带什么 / Who brings what, once a goal without a message may ask people.
