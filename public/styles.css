@@ -234,7 +234,7 @@ button:disabled {
   background: none;
 }
 /* The icon itself sits in the button's grid: inside a line of text it stood three pixels above the middle. */
-[data-icon] { display: contents; }
+:is(.rail-button, .icon-button, .composer-button, .send-button, .call-control, .call-minimize) > [data-icon] { display: contents; }
 .brand-mark { width: 40px; height: 40px; margin-bottom: 20px; }
 
 .rail-nav,
@@ -646,7 +646,7 @@ button:disabled {
 .pinned-strip { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; min-height: 44px; padding: 6px 20px; background: var(--bg); border-bottom: 1px solid var(--border); }
 
 
-.pinned-strip > span:nth-child(2) {
+.pinned-strip > span {
   display: flex;
   min-width: 0;
   flex: 1;
