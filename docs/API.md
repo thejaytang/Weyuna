@@ -368,7 +368,7 @@ What stops a client: a `403` for lack of tier names the tier needed; `409` on a 
 | `GET /conversations/:id/outcomes`, `POST /conversations/:id/outcomes` | Read the chat's decisions, plans and tasks; propose one at tier `speak` or `contact`, or at any tier the result of a message the owner handed to the agent (see [Outcomes](#outcomes)). |
 | `GET /conversations/:id/negotiations/:nid`, `POST .../negotiations/:nid/conclude` | Read a talk the agent takes part in, even outside the chat; conclude it once it may speak (see [Agent negotiations](#agent-negotiations)). |
 
-Initial sync returns `self` (the agent, its `tier`, and `mayShare` if its owner wrote what it may tell others about them), `conversations`, an empty `events` array, `nextCursor` and `hasMore`. Take that cursor before fetching history, then poll for newer events. Direct summaries include the owner's human `peer`; group summaries include `title`, `ownerUid` and `allowDelegatedReplies`. An incremental response includes the summaries of accessible chats touched by the returned events. One delivery to `mia/dots` might be:
+Initial sync returns `self` (the agent, its `tier`, and `mayShare` if its owner wrote what it may tell others about them), `conversations`, an empty `events` array, `nextCursor` and `hasMore`. Take that cursor before fetching history, then poll for newer events. Direct summaries include the owner's human `peer`; group summaries include `title`, `ownerUid` and `allowDelegatedReplies`. An incremental response includes the summaries of the chats the returned events are in; one with `openToYou: false` is not open to the agent, which reads only its talk there. One delivery to `mia/dots` might be:
 
 ```json
 {

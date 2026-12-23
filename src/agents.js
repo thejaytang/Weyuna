@@ -337,7 +337,8 @@ export function delta(store, a, cursor) {
       if (handed) event.request = seen(s, handed, a);
       events.push(event);
     }
-    if (allowed) summaries.set(c.id, summary(s, c, a));
+    // A talk can bring news from a chat that is not open to the agent: said here, or it reads the chat and is refused.
+    if (allowed) summaries.set(c.id, { ...summary(s, c, a), ...(!accessible(c, a) && { openToYou: false }) });
     if (events.length === 100) break;
   }
   return { conversations: [...summaries.values()], events, nextCursor: `u${end}`, hasMore: s.agentJournal.some((e) => e.n > end && e.audience.includes(a.uid)) };

@@ -155,6 +155,8 @@ test('demo: a scripted agent answers a real one in a talk, from either side, and
   await until('the talk opens', async () => (await talkIn(mia, 'chat-trip', handed.id)).status === 'open');
   await wait(40);
   assert.equal((await talkIn(mia, 'chat-trip', handed.id)).turns, 0); // the first turn is the real agent's
+  // Its news names the chat, which is not open to dots: it is told so.
+  assert.deepEqual((await (await dots('/sync?cursor=u0')).json()).conversations.map((c) => [c.id, c.openToYou]), [['chat-trip', false]]);
   assert.equal((await dots('/conversations/chat-trip/messages', 'POST', { text: 'Mia would split it evenly.', negotiationId: handed.id, clientMessageId: 'd1' })).status, 201);
   await until('muse answers', async () => (await talkIn(mia, 'chat-trip', handed.id)).turns === 2);
   await wait(40);
