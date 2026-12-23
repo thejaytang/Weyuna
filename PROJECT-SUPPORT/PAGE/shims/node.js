@@ -98,6 +98,7 @@ export function ask(server, { method = 'GET', url, headers = {}, body }, sink) {
   const response = Object.assign(new Emitter(), {
     req: request, headersSent: false, writableEnded: false, writableLength: 0, destroyed: false,
     setHeader(name, value) { head[name.toLowerCase()] = value; },
+    appendHeader(name, value) { (head[name.toLowerCase()] ??= []).push(value); },
     writeHead(status, more = {}) {
       for (const [name, value] of Object.entries(more)) head[name.toLowerCase()] = String(value);
       this.headersSent = true;

@@ -98,6 +98,8 @@ function integer(value, min, max, field) {
 }
 
 export function upgrade(state) {
+  state.id ??= secret().slice(0, 8);
+  state.devices ??= [];
   // A state from an older version opens with every message; what it holds that nothing reads any more goes.
   for (const c of state.conversations) {
     // Channels were groups where nothing could be handed off. They are groups now, their first member's.

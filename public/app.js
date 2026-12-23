@@ -2763,12 +2763,17 @@ function myLook() {
 }
 
 function myAccount() {
-  const key = localStorage.getItem('weyuna.key');
   return `<div class="cells">${toggle('data-setting="readReceipts"', 'Read receipts', app.data.settings.readReceipts !== false)}</div><p class="cells-note">${t('For me and my agents')}</p>
-    ${key ? `<div class="cells"><a class="cell" download="weyuna-${escapeHtml(app.data.currentUserId)}.key" href="data:text/plain;charset=utf-8,${encodeURIComponent(key)}">${cell(t('Sign-in file'))}</a></div>
-    <p class="cells-note">${t('It brings you back on another phone or browser. Without it this account is lost.')}</p>` : ''}
+    <div class="cells"><button class="cell" type="button" data-save-key>${cell(t('Sign-in file'))}</button></div>
+    <p class="cells-note">${t('It brings you back if all your phones and computers are lost. When you save it again, the old one stops working.')}</p>
     <div class="cells"><button class="cell is-act is-plain" type="button" data-dialog-action="logout">${t('Sign out')}</button></div>
     <p class="cells-note">${t('Chats are kept on the computer that runs Weyuna, without end-to-end encryption.')}</p>`;
+}
+
+// Asked for once more on this page it is the same file: the first of two that a double tap saved would be dead.
+async function saveKey() {
+  app.key ??= (await api('/api/key', { method: 'POST' })).key;
+  Object.assign(document.createElement('a'), { download: `weyuna-${app.data.currentUserId}.key`, href: `data:text/plain;charset=utf-8,${encodeURIComponent(app.key)}` }).click();
 }
 
 function myDemo() {
@@ -4611,7 +4616,7 @@ function bindStaticEvents() {
   });
   for (const box of [elements.dialogContent, element('me-page'), element('arrival')]) box.addEventListener('click', (event) => { // a page of mine offers what a dialog about the same thing does
     const sure = event.target.closest('[data-sure]');
-    const leaving = event.target.closest('[data-dialog-action="logout"]'), lost = [localStorage.getItem('weyuna.key') && t('Without your sign-in file you cannot come back to this account.'),
+    const leaving = event.target.closest('[data-dialog-action="logout"]'), lost = [!app.demo?.some((p) => p.uid === app.data.currentUserId) && t('Without your sign-in file you cannot come back to this account.'),
       [...app.outbox.values()].flat().length && t('What says "Not sent" will be lost.')].filter(Boolean);
     if (leaving && lost.length && !sure) return ask(t('Sign out?'), lost, t('Sign out'), 'data-dialog-action="logout"');
     if (leaving) return void safely(async () => {
@@ -4619,7 +4624,6 @@ function bindStaticEvents() {
       app.eventSource.close(); // its end would be taken for a sign-in that ran out
       await api('/api/logout', { method: 'POST' }).catch((error) => { connectEvents(); throw error; });
       sessionStorage.setItem('weyuna.asked', '1'); // the demo asks who one is now, instead of opening as Mia again
-      localStorage.removeItem('weyuna.key');
       localStorage.removeItem('weyuna.theme');
       localStorage.removeItem('weyuna.drafts');
       localStorage.removeItem('weyuna.told');
@@ -4673,6 +4677,7 @@ function bindStaticEvents() {
       t('Call it off'), `data-outcome-action="cancel" data-outcome-id="${escapeHtml(off)}"`, 'Keep it');
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
     if (event.target.closest('[data-install]')) return void install();
+    if (event.target.closest('[data-save-key]')) return void safely(saveKey, 'That did not work. Try again');
     const copy = event.target.closest('[data-copy]');
     if (copy) return void copyText(element(copy.dataset.copy).value).then(() => showToast('Copied'), () => element(copy.dataset.copy).select());
     const record = event.target.closest('[data-copy-record]')?.dataset.copyRecord;
@@ -4924,9 +4929,8 @@ async function showJoin(token) {
     const name = new FormData(form).get('name').trim();
     try {
       const small = await photo, r = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name } });
-      if (r.key) localStorage.setItem('weyuna.key', r.key);
       // A new account keeps the language its join page was in, so the chat does not switch to English once they have joined.
-      if (r.key && language !== 'en') await api('/api/settings', { method: 'PATCH', body: { language } }).catch(() => {});
+      if (language !== 'en') await api('/api/settings', { method: 'PATCH', body: { language } }).catch(() => {});
       const lost = small && await api('/api/profile/photo', { method: 'PUT', body: small }).then(() => false, () => true);
       history.replaceState(history.state, '', location.pathname);
       // The chat opens in this page, which was tapped: Safari's Back passes over what a page put into history by itself, so after a
@@ -4940,15 +4944,14 @@ async function showJoin(token) {
       told.textContent = t('Someone here is called {name} already. If that is not you, choose another name. If it is, open Me > Privacy and account where you are signed in, save your sign-in file, and choose it here.', { name });
       if (element('login-key')) return;
       told.insertAdjacentHTML('afterend', keyChoice('secondary-button'));
-      bindKeyChoice(true);
+      bindKeyChoice();
     }
   });
 }
 
-// Their sign-in file brings someone back on a device that does not know them. `kept`: it signs them in here again after a restart of
-// the server, as it does for someone who joined by a link.
+// Their sign-in file brings someone back on a device that does not know them.
 const keyChoice = (look) => `<label class="${look} login-key">${t('Choose sign-in file')}<input type="file" id="login-key" accept=".key"></label>`;
-function bindKeyChoice(kept) {
+function bindKeyChoice() {
   element('login-key').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -4956,7 +4959,6 @@ function bindKeyChoice(kept) {
       if (file.size > 256) throw new Error('Choose a Weyuna .key file');
       const key = (await file.text()).trim();
       await signInWith(key);
-      if (kept) localStorage.setItem('weyuna.key', key);
       location.reload();
     } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not sign in')); e.target.value = ''; }
   });
@@ -5009,9 +5011,9 @@ async function begin(opened) {
     await loadState().catch(async (error) => {
       const key = error.status === 401 && localStorage.getItem('weyuna.key');
       if (!key) throw error;
-      // The server restarted or the session ran out: the key on this device signs it in again, before anything else is offered. An
-      // invite link used to ask for a name first, and joining replaced the only key. Only a key the server refuses is forgotten.
+      // Older versions kept the key itself here. It is handed in once, for a cookie. shortcut: goes when no browser has one left.
       await signInWith(key).catch((e) => { if (e.status === 401) localStorage.removeItem('weyuna.key'); throw e; });
+      localStorage.removeItem('weyuna.key');
       await loadState();
     });
     sessionStorage.removeItem('weyuna.asked');
@@ -5054,7 +5056,7 @@ async function begin(opened) {
         <span class="demo-people">${people.map((p) => `<a class="demo-person" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>` : ''}
         ${keyChoice(people ? 'secondary-button' : 'primary-button')}
         <small id="login-error" role="alert"></small>`;
-      return bindKeyChoice(!people);
+      return bindKeyChoice();
     }
     if (!navigator.onLine || error.offline) {
       elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64" />
