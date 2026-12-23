@@ -213,3 +213,25 @@ test('whoever came in by a link puts nobody out for a day but those who did so a
   t.mock.method(Date, 'now', () => later);
   assert.deepEqual([await end(tablet, 'wrong'), (await tablet('/key', 'POST')).status], [200, 200]);
 });
+
+test('that day ends once its owner has read of it where they were in before, and not by what is said anywhere else', { timeout: 20_000 }, async (t) => {
+  const f = await fixture(t), laptop = f.browser(), phone = f.browser(), second = f.browser(), byFile = f.browser(), ava = f.browser(), { state } = f.server.store;
+  await ava('/login', 'POST', { key: keys.ava });
+  await laptop('/login', 'POST', { key: keys.mia, device: 'laptop' });
+  const link = async () => (await laptop('/devices/link', 'POST')).body.url.split('=')[1], id = (name) => state.devices.find((d) => d.name === name).id;
+  for (const [browser, device] of [[phone, 'phone'], [second, 'second']]) {
+    await new Promise((done) => setTimeout(done, 2)); // a moment after the one before
+    await browser('/login', 'POST', { link: await link(), device });
+  }
+  await byFile('/login', 'POST', { key: keys.mia, device: 'by a file' });
+  const end = async (by, name) => (await by(`/devices/${id(name)}`, 'DELETE')).status, know = async (by, name) => (await by(`/devices/${id(name)}/known`, 'POST')).status;
+  // Never read: said by itself, by one that came after it, by one whose own day has not ended, or by somebody else, it counts for nothing.
+  assert.deepEqual([await know(phone, 'phone'), await know(byFile, 'phone'), await know(phone, 'second'), await know(ava, 'phone')], [403, 403, 403, 404]);
+  assert.deepEqual([await end(phone, 'laptop'), (await phone('/key', 'POST')).status, await end(second, 'laptop')], [403, 403, 403]);
+  // Read: of that one only. Its open page hears of it, and another link opened there takes nothing back.
+  const page = (await phone('/events')).body.body.getReader();
+  assert.equal(await know(laptop, 'phone'), 200);
+  for (let sent = ''; !/"name":"phone","at":"[^"]*","seen":"[^"]*"}/.test(sent);) sent += Buffer.from((await page.read()).value);
+  await phone('/login', 'POST', { link: await link(), device: 'phone' });
+  assert.deepEqual([(await phone('/key', 'POST')).status, await end(second, 'laptop'), await end(second, 'phone'), await end(phone, 'laptop')], [200, 403, 403, 200]);
+});

@@ -117,7 +117,7 @@ anything at all, and telling someone that something they held is gone:
 | | those still in the talk | their row, with the talk as it now is |
 | A talk is asked for, joined, concluded, confirmed or expires | the owners of its parties | their row |
 | A result is proposed, confirmed, declined, cancelled or done | members; for a talk's result, only the talk's people | their row |
-| Someone joins a group by link | the newcomer | `resync`: the chat and all its shared history, as today (after step 5 only the row; messages load on opening) |
+| Someone joins a group by link | the newcomer | `resync`: the chat from their own line on, as today (after step 5 only the row; messages load on opening) |
 | | the other members | their row and the "joined" line |
 | I read a chat | me, on every device; members with whom receipts are mutual | my row; their row with my position |
 | I pin, mute, archive or save | me | my row, or the message with my `savedBy` |
