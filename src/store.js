@@ -806,7 +806,8 @@ export class Store {
 
   async answerRequest(id, input) {
     const c = this.getConversation(id);
-    const req = c.agentRequests?.find((r) => r.uid === input.uid && r.status === 'pending' && r.approver === this.viewer);
+    // Never again is said after a no as well.
+    const req = c.agentRequests?.find((r) => r.uid === input.uid && r.approver === this.viewer && ['pending', input.decision === 'block' && 'declined'].includes(r.status));
     if (!req) throw new HttpError(404, 'No pending agent request');
     if (!['accept', 'decline', 'block'].includes(input.decision) || (input.decision === 'block' && c.type !== 'direct')) {
       throw new HttpError(400, 'Decision must be accept or decline, or block in a direct chat');

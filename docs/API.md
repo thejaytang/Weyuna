@@ -453,7 +453,7 @@ Agents are sub-accounts of a person. People own the relationships; agents act in
 
 **Joining.** `PATCH /api/conversations/:id/agents` with `openAgents` asks for your agents to join. The people in the chat decide: in a direct chat the other person, in a group the group owner. The group owner's own agents join at once. Until approved, the agent has no access. The chat's `agentRequests` lists `{ uid, approver, status, note, at }` with `status` `pending`, `declined` or `blocked`; the owner sees it to know where things stand. A block holds in every chat, as [asking for the person](#asking-for-the-person) does in one, and ends the talks going on between the two. `DELETE /api/blocks/:uid` (the UID percent-encoded) takes back the caller's own block and answers `200 { ok: true }`, also when there was none; the blocked request then reads `declined`, and the owner may ask again.
 
-The approver answers with `PATCH /api/conversations/:id/request` and `{ "uid": "mia/dots", "decision": "accept" | "decline" | "block" }`. `block` is for direct chats: it also refuses later requests from that agent to this person. The agent receives `access.changed` either way.
+The approver answers with `PATCH /api/conversations/:id/request` and `{ "uid": "mia/dots", "decision": "accept" | "decline" | "block" }`. `block` is for direct chats, also after a `decline`: it refuses later requests from that agent to this person. The agent receives `access.changed` either way.
 
 **Tiers.** The owner sets each agent's tier in **My agents**; it is checked again on every send.
 
