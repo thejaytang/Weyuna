@@ -580,7 +580,11 @@ async function safely(action, fallbackMessage = 'The action could not be complet
 
 // A line the chat itself keeps, in the reader's language.
 function systemLine(message) {
-  if (message.system.kind !== 'joined') return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} no longer reads this chat', { name: agentLabel(message.system.uid) });
+  if (message.system.kind !== 'joined') {
+    const name = agentLabel(message.system.uid), by = message.senderId;
+    if (by !== ownerOf(message.system.uid)) return by === app.data.currentUserId ? t('You no longer let {name} read this chat', { name }) : t('{person} no longer lets {name} read this chat', { person: personName(by), name });
+    return t(message.system.kind === 'reads' ? '{name} can now read this chat' : '{name} no longer reads this chat', { name });
+  }
   if (message.senderId === app.data.currentUserId) return t("You joined with {inviter}'s invite link", { inviter: personName(message.system.by) }); // in the list only
   return message.system.by === app.data.currentUserId ? t('{name} joined with your invite link', { name: personName(message.senderId) })
     : t("{name} joined with {inviter}'s invite link", { name: personName(message.senderId), inviter: personName(message.system.by) });
@@ -1690,18 +1694,19 @@ function boxChanged() {
   elements.messageInput.focus();
 }
 
-// Who decides which agents read a chat: the other one of two, or a group's owner.
-const decides = (c) => (c.type === 'direct' ? c.memberIds.find((id) => id !== app.data.currentUserId) : c.ownerUid);
+// Who decides whether an agent, mine or another's, reads a chat, and can end it again: the other one of two, or a group's owner.
+const decides = (c, uid = app.data.currentUserId) => (c.type === 'direct' ? c.memberIds.find((id) => id !== ownerOf(uid)) : c.ownerUid);
 // Mine that read it, or have asked to.
 const mineIn = (c) => ownedAgents().map((a) => a.uid).filter((uid) => c.openAgents?.includes(uid) || c.agentRequests?.some((r) => r.uid === uid && r.status === 'pending'));
 
 function askToLetIn(c, uid) {
   const who = decides(c), mine = who === app.data.currentUserId, name = firstName(personName(who));
   if (mineIn(c).includes(uid)) return showToast(t('Waiting for {name} to agree', { name }));
-  openDialog(`<h2>${t('Your agent cannot see this chat yet')}</h2>
-    <p class="dialog-subtitle">${escapeHtml(mine ? t('Once it is in, it can read everything here.') : t('{name} has to agree first.', { name }))}</p>
-    <div class="dialog-actions"><button class="secondary-button" data-dialog-action="close">${t('Not now')}</button>
-      <button class="primary-button" data-let-in="${escapeHtml(uid)}">${escapeHtml(mine ? t('Let it in') : t('Ask {name}', { name }))}</button></div>`);
+  const agent = agentLabel(uid);
+  openDialog(`<h2>${escapeHtml(mine ? t('Let {agent} read this chat?', { agent }) : t('{agent} cannot read this chat yet. That is up to {name}.', { agent, name }))}</h2>
+    ${mine ? `<p class="dialog-subtitle">${t('It then sees every message here, earlier ones too.')}</p>` : ''}
+    <div class="dialog-actions"><button class="secondary-button" data-dialog-action="close">${t('Not this time')}</button>
+      <button class="primary-button" data-let-in="${escapeHtml(uid)}">${escapeHtml(mine ? t('Let it') : t('Ask {name}', { name }))}</button></div>`);
 }
 
 // What becomes of what I write, before I press Start: who reads it, and whom it goes to ask.
@@ -3097,13 +3102,13 @@ function renderAgentStrip(c) {
   const incoming = requests.find((r) => r.status === 'pending' && r.approver === me);
   decisionsMoved(decisionsShown());
   if (incoming) {
-    const [uid, name] = incoming.uid.split('/'), owner = personName(uid), wants = t('{owner} wants their agent {name} to join', { owner, name });
+    const [uid, name] = incoming.uid.split('/'), owner = personName(uid), wants = t('{owner} would like an agent, {name}, to read this chat.', { owner, name });
     announceCard(`${incoming.uid} ${incoming.at}`, wants);
     draw(strip, `<span class="agent-strip-copy"><strong>${escapeHtml(wants)}</strong>
-      <small>${escapeHtml(incoming.note || t('It could read this chat\'s full history and reply here.'))}</small></span>
-      ${c.type === 'direct' ? `<button class="text-button" data-request="block" data-request-uid="${escapeHtml(incoming.uid)}">${escapeHtml(t('Block {name}', { name }))}</button>` : ''}
-      <button class="text-button" data-request="decline" data-request-uid="${escapeHtml(incoming.uid)}">${t("Decline")}</button>
-      <button class="soft-button" data-request="accept" data-request-uid="${escapeHtml(incoming.uid)}">${t("Accept")}</button>`);
+      <small>${escapeHtml(`${incoming.note ? `“${incoming.note}” ` : ''}${t("It is {owner}'s AI assistant and sees every message here, earlier ones too. What it writes is marked AI, and you can end this at any time.", { owner })}`)}</small></span>
+      ${c.type === 'direct' ? `<button class="text-button" data-request="block" data-request-uid="${escapeHtml(incoming.uid)}">${t('Never')}</button>` : ''}
+      <button class="text-button" data-request="decline" data-request-uid="${escapeHtml(incoming.uid)}">${t('No')}</button>
+      <button class="soft-button" data-request="accept" data-request-uid="${escapeHtml(incoming.uid)}">${t('Let it')}</button>`);
     return;
   }
   const outgoing = requests.filter((r) => r.uid.startsWith(`${me}/`)).map((r) => {
@@ -3122,7 +3127,7 @@ function renderAgentStrip(c) {
   const behind = app.catchup?.conversationId === c.id && assistAgent(c);
   // Proposals waiting on me are pinned above the chat and sit in it as cards, so the shelf counts only what was agreed.
   const agreed = c.outcomes.filter((o) => ['agreed', 'done'].includes(o.status)).length;
-  const canChange = ownedAgents().length > 0;
+  const canChange = ownedAgents().length > 0 || ids.some((uid) => decides(c, uid) === me);
   // A chat no agent reads, with nothing agreed or to change, needs no strip; its absence says only people are here.
   strip.hidden = !ids.length && !agreed && !canChange && !paused.length;
   if (strip.hidden) return;
@@ -3130,7 +3135,7 @@ function renderAgentStrip(c) {
     ${outgoing.length || paused.length ? `<small>${[...outgoing, ...paused].join(' · ')}</small>` : ''}</span>
     ${behind ? `<button class="soft-button" data-catch-up>${t('Catch up on {count} new', { count: app.catchup.count })}</button>` : ''}
     ${agreed ? `<button class="text-button" data-shelf>${ringMarkup({ status: 'agreed' })}${escapeHtml(t('Agreed ({count})', { count: agreed }))}</button>` : ''}
-    ${canChange ? `<button class="text-button" data-room-agents aria-label="${t('Change')} · ${t('Agents in this chat')}">${t('Change')}</button>` : ''}`);
+    ${canChange ? `<button class="text-button" data-room-agents aria-label="${t('Change')} · ${t('Agents here')}">${t('Change')}</button>` : ''}`);
 }
 
 function hideMentionPicker() {
@@ -3190,27 +3195,27 @@ const gone = (uid) => { const a = app.data.agents.find((v) => v.uid === uid); re
 const reachable = (a) => a.demo || a.hasToken || a.connections.length > 0;
 function ownedAgents() { return app.data.agents.filter((a) => a.ownerUid === app.data.currentUserId && !a.revoked); }
 
-function openRoomAgents() {
-  const c = activeConversation(), own = ownedAgents();
-  const active = c.openAgents || [], requests = c.agentRequests || [];
-  const approver = decides(c);
-  const status = (uid) => {
-    const r = requests.find((v) => v.uid === uid);
-    return r ? ` <small>${t(r.status === 'pending' ? 'Waiting for approval' : r.status === 'blocked' ? 'Blocked' : 'Declined')}</small>` : '';
-  };
-  const others = active.filter((uid) => !own.some((a) => a.uid === uid));
-  // Only my own agents are checkboxes, so they need no heading; with none, the My agents button below is where to add one,
-  // and the others are simply the agents in this chat, not "also" here.
-  const names = listNames(others.map(agentLabel));
-  openDialog(`<h2>${t("Agents in this chat")}</h2>
-    <p class="dialog-subtitle">${t('They can read its full history and new messages.')}</p>
-    ${others.length ? `<p class="dialog-subtitle">${escapeHtml(own.length ? t('Also here: {names}', { names }) : names)}</p>` : ''}
-    <form id="room-agents-form" data-chat="${escapeHtml(c.id)}">${own.map((a) => `<label class="agent-choice">
-      <input type="checkbox" name="open" value="${escapeHtml(a.uid)}" ${active.includes(a.uid) || requests.some((r) => r.uid === a.uid && r.status === 'pending') ? 'checked' : ''}> ${escapeHtml(agentLabel(a.uid))}${status(a.uid)}</label>`).join('')}
-    ${approver !== app.data.currentUserId ? `<p class="dialog-subtitle">${escapeHtml(t('{name} approves agents joining this chat.', { name: personName(approver) }))}</p>` : ''}
-    <div class="dialog-actions"><button type="button" class="secondary-button" data-my-agents>${t("My agents")}</button>
-    <button class="primary-button" type="submit">${t("Save access")}</button></div></form>`);
+// Every agent that reads this chat, since when and by whose leave, and mine that could. A switch or a tap acts at once; the page follows.
+function openRoomAgents(id = app.activeConversationId) {
+  const c = conversationById(id), me = app.data.currentUserId, readers = c.openAgents || [], mine = ownedAgents().map((a) => a.uid);
+  const rows = [...mine, ...readers.filter((uid) => !mine.includes(uid))].map((uid) => {
+    const [owner, agent] = uid.split('/'), reads = readers.includes(uid), by = decides(c, uid), name = by === me ? t('you') : firstName(personName(by));
+    const asked = c.agentRequests?.find((r) => r.uid === uid)?.status, since = conversationMessages(id).findLast((m) => m.system?.kind === 'reads' && m.system.uid === uid)?.createdAt;
+    const date = since && new Intl.DateTimeFormat(language, { month: 'long', day: 'numeric', ...yearOf(since) }).format(new Date(since));
+    const note = reads ? (by === owner ? since && t('since {date}', { date }) : since ? t('since {date}, let in by {name}', { date, name }) : t('let in by {name}', { name }))
+      : asked === 'pending' ? t('Waiting for {name} to agree', { name }) : asked ? t('{name} did not let {agent} in', { name, agent })
+        : by !== me && t('{agent} cannot read this chat yet. That is up to {name}.', { agent, name });
+    const title = owner === me ? escapeHtml(t('{agent} (my agent)', { agent })) : profileLink(uid, t("{agent} ({name}'s agent)", { agent, name: firstName(personName(owner)) }));
+    const words = `${avatarMarkup({ ...userById(owner), online: false })}<span class="member-copy"><strong>${title}</strong>${note ? `<small>${escapeHtml(note)}</small>` : ''}</span>`;
+    return owner === me ? `<label class="member-row">${words}<span class="switch-control"><input type="checkbox" data-reads="${escapeHtml(uid)}" ${reads || asked === 'pending' ? 'checked' : ''}><span class="switch"></span></span></label>`
+      : `<div class="member-row">${words}${by === me ? `<button class="text-button" data-end-reading="${escapeHtml(uid)}">${t('Stop it')}</button>` : ''}</div>`;
+  });
+  openDialog(`<h2>${t('Agents here')}</h2>
+    <p class="dialog-subtitle">${t(rows.length ? "People's own AI assistants. They see every message here, earlier ones too." : 'Only people here')}</p>
+    <div class="member-list" data-chat="${escapeHtml(id)}">${rows.join('')}</div>`, () => openRoomAgents(id));
 }
+
+const setAccess = (id, body) => safely(async () => { await api(`/api/conversations/${encodeURIComponent(id)}/agents`, { method: 'PATCH', body }); await refresh(); return true; });
 
 // Messages my agents sent, newest first: the owner's review queue.
 function agentActivity() {
@@ -4334,15 +4339,17 @@ function bindStaticEvents() {
     });
     if (event.target.closest('[data-my-agents]')) return openMyAgents();
     if (event.target.closest('[data-connect]')) return openConnect();
+    const ends = event.target.closest('[data-end-reading]');
+    if (ends) return void setAccess(ends.closest('[data-chat]').dataset.chat, { remove: [ends.dataset.endReading] });
     const letIn = event.target.closest('[data-let-in]')?.dataset.letIn;
-    if (letIn) return void safely(async () => {
+    if (letIn) {
       const { id } = activeConversation();
-      await api(`/api/conversations/${encodeURIComponent(id)}/agents`, { method: 'PATCH', body: { openAgents: [...mineIn(activeConversation()), letIn] } });
-      await refresh();
-      if (id !== app.activeConversationId) return;
-      closeDialog();
-      if (activeConversation().openAgents.includes(letIn)) wake(letIn); // else the line above the chat says who is asked
-    });
+      return void setAccess(id, { openAgents: [...mineIn(activeConversation()), letIn] }).then((saved) => {
+        if (!saved || id !== app.activeConversationId) return;
+        closeDialog();
+        if (activeConversation().openAgents.includes(letIn)) wake(letIn); // else the line above the chat says who is asked
+      });
+    }
     const unblock = event.target.closest('[data-unblock]')?.dataset.unblock;
     if (unblock) return void safely(async () => {
       await api(`/api/blocks/${encodeURIComponent(unblock)}`, { method: 'DELETE' });
@@ -4444,6 +4451,11 @@ function bindStaticEvents() {
   });
   elements.dialogContent.addEventListener('change', (event) => {
     if (event.target.name === 'kind') event.target.form.querySelector('[data-task-only]').hidden = event.target.value !== 'task';
+    const reader = event.target.dataset?.reads;
+    if (reader) {
+      const id = event.target.closest('[data-chat]').dataset.chat, others = mineIn(conversationById(id)).filter((uid) => uid !== reader), on = event.target.checked;
+      return void setAccess(id, { openAgents: on ? [...others, reader] : others }).then((saved) => { if (!saved) event.target.checked = !on; });
+    }
     const tierUid = event.target.dataset?.agentTier;
     if (tierUid) return void safely(() => applyAgentAction({ uid: tierUid, action: 'tier', tier: event.target.value })).then((r) => { if (r === null) openMyAgents(); }); // not saved: as it is
     // Saved on leaving the field. The dialog is not drawn again: that would take the button just clicked from under the pointer.
@@ -4490,19 +4502,6 @@ function bindStaticEvents() {
         closeDialog();
         showCard(outcome.id);
       }, 'Could not propose the outcome');
-    }
-    if (event.target.id === 'room-agents-form') {
-      // Only what I changed here: the rest may have changed since this opened, on another device or by who approves.
-      const form = event.target, c = conversationById(form.dataset.chat), at = whereIAm(), changed = [...form.querySelectorAll('input')].filter((box) => box.checked !== box.defaultChecked);
-      if (!changed.length) return closeDialog();
-      const openAgents = [...mineIn(c).filter((uid) => !changed.some((box) => box.value === uid)), ...changed.filter((box) => box.checked).map((box) => box.value)];
-      return void safely(async () => {
-        await api(`/api/conversations/${encodeURIComponent(c.id)}/agents`, { method: 'PATCH', body: { openAgents } });
-        await load();
-        // The strip (asked, and by whom it is decided) and a line in the chat (let in, or taken out) show what came of it and are spoken.
-        if (at === whereIAm()) closeDialog();
-        renderAll();
-      });
     }
     if (event.target.id === 'new-conversation-form') return void createConversationFromDialog();
     if (event.target.id === 'profile-form') {

@@ -111,6 +111,45 @@ test('revoking an agent leaves the line in each chat it could read, and the revo
   assert.deepEqual(lines.map((e) => e.audience), [['mia/duvet'], ['mia/duvet']]);
 });
 
+test('whoever let an agent into a chat can take it out again: it reads nothing more, what it had open there ends, and its owner is told', async (t) => {
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots', 'speak')), muse = f.agent(await f.token('leo', 'leo/muse', 'speak'));
+  const out = (who, cid, uid) => f[who](`/conversations/${cid}/agents`, 'PATCH', { remove: [uid] });
+  // Two people: Ava let dots in. It is about to ask her something for Mia.
+  const dinner = await f.say('ava', 'chat-mia', 'Dinner on Friday?');
+  const { message: goal } = await (await f.mia('/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/dots', messageId: dinner.id })).json();
+  const { nextCursor } = await (await dots('/sync')).json(), unread = f.unread('mia', 'chat-mia'), own = f.unread('ava', 'chat-mia');
+  assert.equal((await out('ava', 'chat-mia', 'mia/dots')).status, 200);
+  await f.say('ava', 'chat-mia', 'Only for Mia.');
+  assert.equal((await dots('/conversations/chat-mia/messages')).status, 404);
+  const { events } = await (await dots(`/sync?cursor=${nextCursor}`)).json();
+  assert.ok(events.some((e) => e.type === 'access.changed') && !JSON.stringify(events).includes('Only for Mia.'));
+  assert.equal(f.store.state.messages.find((m) => m.id === goal.id).assist.ended, 'stopped');
+  const [line, ...more] = f.lines(await f.view('mia'), 'chat-mia');
+  assert.deepEqual([line.senderId, line.system, line.text, more.length], ['ava', { kind: 'left', uid: 'mia/dots' }, "Ava Chen no longer lets Mia Laurent's dots read this chat.", 0]);
+  assert.deepEqual([f.unread('mia', 'chat-mia'), f.unread('ava', 'chat-mia')], [unread + 2, own]); // the line and Ava's message
+  assert.deepEqual(f.chat('chat-mia').openAgents, ['mia/duvet']);
+  // Once it is out, taking it out changes nothing; and back in it comes only with Ava's yes.
+  assert.equal((await out('ava', 'chat-mia', 'mia/dots')).status, 200);
+  assert.equal(f.lines(await f.view('mia'), 'chat-mia').length, 1);
+  await f.mia('/conversations/chat-mia/agents', 'PATCH', { openAgents: ['mia/dots', 'mia/duvet'] });
+  assert.deepEqual([f.chat('chat-mia').openAgents, f.chat('chat-mia').agentRequests[0].approver], [['mia/duvet'], 'ava']);
+
+  // A group: whoever made it decides, for everybody's agents, and no one else. A talk the agent is in there ends as when its owner takes it out.
+  await f.leo('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['leo/muse'] });
+  await f.ava('/conversations/chat-studio/request', 'PATCH', { uid: 'leo/muse', decision: 'accept' });
+  const { message: asked } = await (await muse('/conversations/chat-studio/messages', 'POST', { clientMessageId: 'm1', text: 'When is Mia free?', mentions: ['mia'] })).json();
+  const { message: mine } = await (await f.mia('/conversations/chat-studio/goals', 'POST', { agentUid: 'mia/dots', messageId: asked.id })).json();
+  const talk = f.chat('chat-studio').negotiations.find((n) => n.id === mine.assist.negotiationId);
+  assert.equal(talk.status, 'open');
+  assert.equal((await out('noah', 'chat-studio', 'leo/muse')).status, 403);
+  assert.equal((await out('mia', 'chat-studio', 'leo/muse')).status, 403);
+  assert.equal((await out('sora', 'chat-studio', 'leo/muse')).status, 404); // not her chat
+  assert.equal(talk.status, 'open');
+  assert.equal((await out('ava', 'chat-studio', 'leo/muse')).status, 200);
+  assert.deepEqual([talk.status, talk.stoppedBy, f.chat('chat-studio').openAgents.includes('leo/muse')], ['stopped', 'ava', false]);
+  assert.equal((await muse('/conversations/chat-studio/messages')).status, 404);
+});
+
 test("a line the chat keeps is a record: nobody edits or deletes it, not the newcomer it names nor the owner of the agent that left", async (t) => {
   const f = await fixture(t);
   const { token } = await (await f.ava('/invites', 'POST', { conversationId: 'chat-trip' })).json();
