@@ -99,7 +99,7 @@ Two questions decide: would friends miss it, and is there a lighter way? What is
 
 Six steps, in this order. Nothing else starts before the owner has been through the fourth.
 
-1. **The picture in the product.** The owner chose it, and it answers the first question anybody asks: is this for friends or for work? Most of it is built; the card and the friends of the demo are missing. *Shows:* whether two seconds are enough to say "friends".
+1. **The picture in the product.** The owner chose it, and it answers the first question anybody asks: is this for friends or for work? It is built. *Shows:* whether two seconds are enough to say "friends".
 2. **One agent that asks people.** A goal without a message ("who brings what on Saturday?") goes to everybody concerned, collects what they type, reminds once, and brings one list, which the organiser sees first ([how](./CARD_AND_CHAT.md#when-it-asks-around)). It comes before anything between agents, since it serves the organiser and works when only one has an agent. The box is made safe first: what I write for my agent reaches nobody else, in whatever way I write it. *Shows:* whether anybody would rather have this done than do it.
 3. **The way in.** Three taps, a plain word when something fails, and an agent that knows what to do when it comes. *Shows:* how long a goal waits. That needs the real ones, and an address they can open (section 8).
 4. **The owner's half hour** on the page (section 7). What they say comes before everything below.
@@ -112,18 +112,18 @@ First the owner alone, then a circle. All numbers here are my judgement, written
 
 ### The owner's first half hour, on the page
 
-On [the page](../PROJECT-SUPPORT/PAGE/README.md), on a phone, as 米粒; everybody else is made up. It is ready once the friends, the new chat and the one card are on it. The only way to an agent is the AI beside the message box, so every step asks the same: does the owner think of it, and understand what comes back?
+On [the page](../PROJECT-SUPPORT/PAGE/README.md), on a phone, as 米粒; everybody else is made up. The only way to an agent is the AI beside the message box, so every step asks the same: does the owner think of it, and understand what comes back? One of us walked it on 23 December (build 423): all of it is there but **who brings what**. Before the owner sits down, the goal box's own example has to work, and friends played by their Claude have to answer.
 
 | Minutes | What the owner does | What it has to show |
 |---|---|---|
 | 2 | Opens it and touches nothing | "Friends chatting", not "work". Which of them have an AI? |
-| 5 | **A time for three.** 摆摊小分队: AI, 开始, wait, 可以. Then the same with 换个时间 | Knows before 开始 that only dots reads the field; knows at the card that nothing counts yet, and for whom it waits |
+| 5 | **A time for three.** 摆摊小分队: AI, 开始, after eight seconds 可以. Then the same with 换个时间 | Knows before 开始 that only dots reads the field; knows at the card that nothing counts yet, and for whom it waits |
 | 4 | **A friend's question.** 小雅: 帮我想想怎么回, change it, send it, then look at 小雅's phone | Whose words are these? (section 8) |
-| 3 | **While you slept.** 阿乐, 23:41: dots has answered. Take it back | Glad or annoyed? Would they switch this on? |
+| 3 | **While you slept.** 阿乐, 23:41: dots has answered. A tap on AI · dots takes it back | Glad or annoyed? Would they switch this on? |
 | 4 | **Who brings what,** in the owner's own words | The first goal nobody wrote for them. Are these questions they would stand by? |
 | 2 | Writes to a friend by hand and sends a photo | Nothing offers an agent; it feels like any chat |
 | 7 | **Their own Claude plays the others.** Three true things about themselves into 米粒's box, one of them private, then a goal of their own | The result fits, and the private thing stays in |
-| 3 | 我 > 我的 Agent: connects the stand-in | What the yes means was clear before the tap |
+| 3 | **Connects one,** as 小雅, who has none: 周末滑雪, AI, Duet, and two taps where Claude would be | What the yes means was clear before the tap |
 
 At the end: What is this, in one sentence? Which words were unclear? What would you have given it yesterday, in which chat? *Good enough to go on:* the second goal comes without a look at the guide, the owner never wonders who reads what, and the last answer is a real matter with real names. *If it is "nothing",* we stop building and talk: no better card brings a need that is not there.
 
@@ -205,7 +205,7 @@ Four need the owner: the first two now, the third after the half hour on the pag
 
 - Ten readers who see a chat give it 3.5 or less on testing's scale, where 0 is WeChat and 10 is Feishu (this morning 6.3; a chat with only people 1.1).
 - As a chat opens, nothing in it offers an agent (above a busy chat 跟上 12 条新消息 stays, the owner's word), and nothing is filled with colour except a card that waits for me.
-- Nothing under "Gone" and "Still to go" in section 5 can be reached or read, in either language; the app's own sign is green like the rest, not indigo. A state file saved by an older version still opens, with every message.
+- Nothing under "Gone" and "Still to go" in section 5 can be reached or read, in either language. A state file saved by an older version still opens, with every message.
 - Words, contrast, 44 pixels for a finger, keyboard and screen reader hold in both languages, down to 320 pixels.
 
 **2. One goal, one card**
@@ -225,7 +225,7 @@ Four need the owner: the first two now, the third after the half hour on the pag
 
 **4. The owner's half hour**
 
-- Everything in the table of section 7 works on the page, on a phone, in Chinese, each result within 20 seconds; one of us has walked it with a clock.
+- Everything in the table of section 7 works on the page, on a phone, in Chinese, each result within 20 seconds.
 
 **5. Before the owner's own agent and their week**
 
