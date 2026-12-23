@@ -130,10 +130,15 @@ export function must(condition, otherwise) { if (!condition) throw new Error(oth
 /** Plays one walk in one setting: `lang` zh or en, on a phone or a computer. Answers what went wrong, or null. */
 export async function play(walk, { browser, devices, lang, phone, pictures }) {
   const server = await startServer(evening(lang, walk.evening?.(lang) ?? {})), notes = [], pageErrors = [];
-  const context = await browser.newContext({ ...(phone ? devices['Pixel 7'] : { viewport: { width: 1280, height: 800 } }), locale: lang === 'zh' ? 'zh-CN' : 'en-US', permissions: ['clipboard-read', 'clipboard-write'], ...walk.context });
-  await context.addInitScript(() => { if (!localStorage.getItem('weyuna.key')) localStorage.setItem('weyuna.key', 'key-mia'); });
-  const page = await context.newPage(); page.setDefaultTimeout(6000); page.on('pageerror', (e) => pageErrors.push(e.message));
-  const me = new Me(page, lang, phone), friends = {}, stage = { me, server, context, lang, zh: lang === 'zh', word: (key, fill) => say(lang, key, fill), friend: (uid) => friends[uid], agent: (uid) => agentOf(server, uid) };
+  // Somebody's own phone or computer, signed in as that person.
+  const contexts = [], at = async (uid, own = {}) => {
+    const context = await browser.newContext({ ...(phone ? devices['Pixel 7'] : { viewport: { width: 1280, height: 800 } }), locale: lang === 'zh' ? 'zh-CN' : 'en-US', permissions: ['clipboard-read', 'clipboard-write'], ...own });
+    contexts.push(context); await context.addInitScript((key) => { if (!localStorage.getItem('weyuna.key')) localStorage.setItem('weyuna.key', key); }, `key-${uid}`);
+    const page = await context.newPage(); page.setDefaultTimeout(6000); page.on('pageerror', (e) => pageErrors.push(e.message));
+    return new Me(page, lang, phone);
+  };
+  const me = await at('mia', walk.context), { page } = me, context = page.context(), friends = {};
+  const stage = { me, server, context, lang, zh: lang === 'zh', word: (key, fill) => say(lang, key, fill), friend: (uid) => friends[uid], agent: (uid) => agentOf(server, uid), also: async (uid, own) => { const other = await at(uid, own); await other.page.goto(server.base); await other.sees(say(lang, 'stall')); return other; } };
   let trouble = null, n = 0;
   stage.step = async (what, act) => { const began = Date.now(), taps = me.taps; await act(); await sleep(250); notes.push({ what, taps: me.taps - taps, seconds: (Date.now() - began - 250) / 1000 }); if (pictures) { mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: join(pictures, `${String(walk.n).padStart(2, '0')}-${lang}-${phone ? 'phone' : 'computer'}-${String(n += 1).padStart(2, '0')}.png`) }); } };
   try {
@@ -147,6 +152,7 @@ export async function play(walk, { browser, devices, lang, phone, pictures }) {
     if (pictures) { mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: join(pictures, `${String(walk.n).padStart(2, '0')}-${lang}-${phone ? 'phone' : 'computer'}-WRONG.png`) }).catch(() => {}); }
   }
   for (const f of Object.values(friends)) f.leave();
-  await context.close(); await server.stop(); rmSync(server.dir, { recursive: true, force: true });
+  for (const c of contexts) await c.close();
+  await server.stop(); rmSync(server.dir, { recursive: true, force: true });
   return { trouble, notes, taps: me.taps };
 }
