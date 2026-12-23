@@ -1,4 +1,4 @@
-From 203be0afcefc080ba8c5b442a39bb568f1e9fcec Mon Sep 17 00:00:00 2001
+From 323634b98b74cd548ea26697044d7d9a5dc5bd32 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: A plan reminds an hour before, and goes into a
@@ -14,10 +14,10 @@ Subject: [PATCH] draft: A plan reminds an hour before, and goes into a
  create mode 100644 tests/calendar.test.js
 
 diff --git a/public/app.js b/public/app.js
-index 32cc35d..26e8923 100644
+index 67c5c0f..b3ad5dd 100644
 --- a/public/app.js
 +++ b/public/app.js
-@@ -588,7 +588,7 @@ const waitingTitle = (count) => t(count > 1 ? '{count} waiting for you to confir
+@@ -587,7 +587,7 @@ const waitingTitle = (count) => t(count > 1 ? '{count} waiting for you to confir
  // A result I had confirmed that was settled, fell or was done while I was away, or my task whose time has come (`news`, until I
  // read the chat), as its row and notification say it.
  const newsIn = (conversation) => conversation.outcomes.find((o) => o.id === conversation.news);
@@ -26,7 +26,7 @@ index 32cc35d..26e8923 100644
  const newsLine = (o) => (reminded(o) ? t('Reminder: {text}', o) : o.status === 'agreed' ? t('Agreed: {text}', o) : o.status === 'declined' ? t('Declined by {name}: {text}', { name: personName(o.declinedBy), text: o.text })
    : `${outcomeState(o)}: ${o.text}`);
  const isLive = (n) => ['pending', 'open'].includes(n.status);
-@@ -1138,14 +1138,14 @@ function renderOutcome(o) {
+@@ -1135,14 +1135,14 @@ function renderOutcome(o) {
  }
  
  const remindedOf = (m) => conversationById(m.conversationId)?.outcomes.find((v) => v.id === m.reminder);
@@ -44,7 +44,7 @@ index 32cc35d..26e8923 100644
      <button class="icon-button small" data-message-action="dismiss" data-message-id="${escapeHtml(m.id)}" aria-label="${t('Dismiss')}">${icon('x')}</button>
    </div>`;
  }
-@@ -1209,7 +1209,8 @@ function openShelf(c) {
+@@ -1206,7 +1206,8 @@ function openShelf(c) {
    const item = (o, kind) => `<li><button class="shelf-item" data-open-message="${escapeHtml(o.sourceId)}">${kind ? `<span class="outcome-kind">${t(OUTCOME_LABELS[o.kind])}</span>` : ''}
      <span>${escapeHtml(o.text)}</span>${[[outcomeMeta(o), o.status === 'done' && `${outcomeState(o)} ${formatMoment(o.doneAt)}`,
        proposedBy(o, talkOf(c, o))], confirmedLines(o)]
@@ -55,10 +55,10 @@ index 32cc35d..26e8923 100644
    // A card's state adds nothing under its heading when it is just "Agreed"; one group needs no heading.
    // The shelf lists what its chip counts. A proposal still waiting is said where it is asked: its card in the chat, pinned for whoever must confirm.
 diff --git a/public/i18n.js b/public/i18n.js
-index 1727a52..d3b7874 100644
+index a3cecdd..379e11b 100644
 --- a/public/i18n.js
 +++ b/public/i18n.js
-@@ -144,7 +144,7 @@ export const zh = {
+@@ -140,7 +140,7 @@ export const zh = {
    'You confirmed': '你已确认', '{name} confirmed': '{name} 已确认', Copy: '复制', 'Could not copy': '无法复制', 'Chat: {name}': '聊天：{name}', 'Confirmed in Weyuna': '在 Weyuna 中确认',
    What: '内容', Assignee: '负责人', 'When or due (optional)': '时间或截止（可选）', 'Who needs to confirm': '需要谁确认', 'Choose at least one other person to confirm': '请至少选一位需要确认的人', Propose: '提议',
    'Agreed ({count})': '已达成（{count}）', 'Agreed in this chat': '本聊天已达成', 'Open tasks': '未完成任务',
@@ -68,10 +68,10 @@ index 1727a52..d3b7874 100644
    'Usually replies within {count} min': '通常 {count} 分钟内回复', 'Usually replies within {count} h': '通常 {count} 小时内回复', '{name} answers for now': '{name} 暂时代答',
    'Answers only when someone asks it': '只在有人问它时回答', 'Answers, and speaks up on its own': '回答提问，也会主动发言',
 diff --git a/server.js b/server.js
-index 0f2214e..401333a 100644
+index 2762564..fa097da 100644
 --- a/server.js
 +++ b/server.js
-@@ -398,6 +398,13 @@ async function handleApi(request, response, url, store, session, origin) {
+@@ -392,6 +392,13 @@ async function handleApi(request, response, url, store, session, origin) {
    if (negotiations && method === 'PATCH' && negotiations[2]) {
      return sendJson(response, 200, { negotiation: await store.updateNegotiation(decodeURIComponent(negotiations[1]), negotiations[2], await readJson(request, 1024)) });
    }
@@ -86,10 +86,10 @@ index 0f2214e..401333a 100644
    if (outcomeRoute && method === 'POST' && !outcomeRoute[2]) {
      return sendJson(response, 201, { outcome: await store.proposeOutcome(decodeURIComponent(outcomeRoute[1]), await readJson(request, 4096)) });
 diff --git a/src/store.js b/src/store.js
-index 6a72b07..d53f523 100644
+index d1656b9..3588453 100644
 --- a/src/store.js
 +++ b/src/store.js
-@@ -1928,7 +1928,8 @@ export class Store {
+@@ -1920,7 +1920,8 @@ export class Store {
      for (const uid of o.required) if (!people.includes(uid)) this.bumpResult(c, uid, o);
    }
  
@@ -99,7 +99,7 @@ index 6a72b07..d53f523 100644
    // for no more answers a day after its time: it ends as expired, and whoever had confirmed is told.
    async remindDue(now = Date.now()) {
      await this.commitAll((change) => {
-@@ -1939,17 +1940,28 @@ export class Store {
+@@ -1931,17 +1932,28 @@ export class Store {
              for (const uid of o.confirmedBy) this.bumpResult(c, uid, o);
              return { ...o, conversationId: c.id };
            });

@@ -69,3 +69,23 @@ test('a page that stops reading is cut off before it fills the memory; the 21st 
   for (let i = 0; i < 21; i++) all.push(await page('br'));
   assert.deepEqual([all[19].headers['content-encoding'], all[20].headers['content-encoding']], ['br', undefined]);
 });
+
+test('an address answers only to its own methods, so no link that is opened changes anything', async (t) => {
+  const { store, mia } = await world(t), c = '/api/conversations/chat-mia', id = store.state.messages.find((m) => m.conversationId === 'chat-mia' && m.senderId === 'mia').id, m = `/api/messages/${id}`;
+  const { token } = await store.requestUser.run('mia', () => store.createInvite('chat-studio'));
+  const { id: call } = await store.requestUser.run('mia', () => store.startCall('chat-mia', 'voice', 'p1'));
+  const routes = { '/api/agents': 'GET POST', '/api/oauth/decision': 'POST', [`${c}/negotiations`]: 'POST', [`${c}/negotiations/x`]: 'PATCH', [`${c}/outcomes`]: 'POST', [`${c}/outcomes/x`]: 'PATCH', [`${c}/assist`]: 'POST',
+    [`${c}/typing`]: 'POST', '/api/blocks/ava%2Fpip': 'DELETE', [`${c}/ask`]: 'POST', [`${c}/request`]: 'PATCH', [`${c}/agents`]: 'PATCH', '/api/bootstrap': 'GET', '/api/session': 'GET', '/api/events': 'GET', '/api/search?q=a': 'GET',
+    [`${c}/files`]: 'POST', [`${c}/files/x`]: 'DELETE', [`${c}/messages`]: 'POST', [c]: 'PATCH', '/api/conversations': 'POST', [m]: 'PATCH DELETE', [`${m}/files/x`]: 'GET', [`${m}/forward`]: 'POST', [`${m}/reactions`]: 'POST',
+    [`/api/invites/${store.state.invites.at(-1).hash}`]: 'DELETE', '/api/invites': 'POST', [`${m}/handoff`]: 'DELETE', [`${m}/held`]: 'POST', [`${m}/save`]: 'POST', '/api/profile': 'PATCH', '/api/settings': 'PATCH', '/api/calls': 'POST',
+    [`/api/calls/${call}/end`]: 'POST', [`/api/calls/${call}/join`]: 'POST', '/api/logout': 'POST', [`/api/invites/${token}/accept`]: 'POST' };
+  const before = JSON.stringify(store.state);
+  for (const [path, methods] of Object.entries(routes)) {
+    for (const method of ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'].filter((v) => !methods.split(' ').includes(v))) {
+      const body = ['GET', 'DELETE'].includes(method) ? undefined : JSON.stringify({ text: 'Hi', emoji: '👍', title: 'New', memberIds: ['ava'], type: 'group', conversationId: 'chat-mia', action: 'send' });
+      const { status } = await mia(path, { method, body });
+      assert.equal(status, 404, `${method} ${path}`);
+    }
+  }
+  assert.equal(JSON.stringify(store.state), before);
+});

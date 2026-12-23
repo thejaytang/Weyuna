@@ -1,4 +1,4 @@
-From b7c222940cd2b4dcd946401115b3cac22c9b3c15 Mon Sep 17 00:00:00 2001
+From 4bbc95f17002f36c98e09f4a1084740833d6296d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: Contacts lists whom I share a chat with
@@ -16,10 +16,10 @@ Anyone else is found by their whole username.
  create mode 100644 tests/known.test.js
 
 diff --git a/public/app.js b/public/app.js
-index a3b4631..f206231 100644
+index 67c5c0f..3fa54a4 100644
 --- a/public/app.js
 +++ b/public/app.js
-@@ -1995,7 +1995,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
+@@ -1991,7 +1991,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
  }
  
  async function openDirectConversation(userId) {
@@ -28,7 +28,7 @@ index a3b4631..f206231 100644
    if (!user || user.id === app.data.currentUserId) return;
    const existing = app.data.conversations.find(
      (conversation) =>
-@@ -2344,7 +2344,7 @@ function openNewConversation(type = 'direct') {
+@@ -2332,7 +2332,7 @@ function openNewConversation(type = 'direct') {
  
  function renderNewConversationDialog() {
    const draft = app.dialogDraft;
@@ -37,7 +37,7 @@ index a3b4631..f206231 100644
    const groupLike = draft.type !== 'direct';
    // Picking people needs a face, a name and the @handle that tells two of the same name apart; presence is in the chat once it opens.
    openDialog(`
-@@ -2380,6 +2380,7 @@ function renderNewConversationDialog() {
+@@ -2368,6 +2368,7 @@ function renderNewConversationDialog() {
            )
            .join('')}
        </div>
@@ -45,7 +45,7 @@ index a3b4631..f206231 100644
        ${groupLike ? `<div class="dialog-actions">
          <button class="primary-button" type="submit" ${draft.type !== 'channel' && !draft.memberIds.size ? 'disabled' : ''}>${t(draft.type === 'channel' ? 'Create channel' : 'Create group')}</button>
        </div>` : ''}
-@@ -2446,11 +2447,14 @@ function renderWorkspace() {
+@@ -2434,11 +2435,14 @@ function renderWorkspace() {
    } else renderAll();
  }
  
@@ -63,7 +63,7 @@ index a3b4631..f206231 100644
      .sort((a, b) => a.name.localeCompare(b.name, language) || a.id.localeCompare(b.id));
    const byInitial = new Map();
    for (const u of visible) {
-@@ -2459,7 +2463,7 @@ function renderDirectory() {
+@@ -2447,7 +2451,7 @@ function renderDirectory() {
      byInitial.get(letter).push(u);
    }
    // Letters (headings and the jump bar) and search help only in a long address book; a short one fits on screen.
@@ -73,11 +73,11 @@ index a3b4631..f206231 100644
    const list = [...byInitial].map(([letter, rows], i) => `<section id="initial-${i}">${long ? `<h2>${escapeHtml(letter)}</h2>` : ''}${rows.map((u) =>
      `<button class="contact-card" data-contact-profile="${escapeHtml(u.id)}" aria-pressed="${selected?.id === u.id}">
 diff --git a/public/i18n.js b/public/i18n.js
-index d3b7874..be0cad3 100644
+index a3cecdd..dcab6bd 100644
 --- a/public/i18n.js
 +++ b/public/i18n.js
-@@ -55,6 +55,7 @@ export const zh = {
-   'What is still open with you here ends.': '这里与你有关、还没谈定的事到此结束。', 'What you agreed to here still stands.': '你在这里达成的约定仍然有效。', 'Call off “{text}”?': '取消“{text}”？', 'The others see that you left. An invite link brings you back.': '其他人会看到你已退出。通过邀请链接可以重新加入。',
+@@ -52,6 +52,7 @@ export const zh = {
+   'Recent calls': '最近通话',
    'Call again': '再次呼叫', 'No call history': '暂无通话记录', 'Start a call from any direct message or group.': '可以从私聊或群聊中发起通话。',
    Chat: '聊天',
 +  'For anyone else, search for their exact @username, or invite them.': '找其他人：搜索对方完整的 @用户名，或发邀请链接。',
@@ -85,10 +85,10 @@ index d3b7874..be0cad3 100644
    'Edit profile': '编辑资料', 
    'Display name': '显示名称', Bio: '个人简介', 'Profile updated': '资料已更新', 'Message saved': '已收藏消息',
 diff --git a/server.js b/server.js
-index 9cf7d27..f45ff58 100644
+index 2762564..a31c7a6 100644
 --- a/server.js
 +++ b/server.js
-@@ -227,15 +227,16 @@ function createEventStream(request, response, store, after) {
+@@ -226,15 +226,16 @@ function createEventStream(request, response, store, after) {
        if (event.payload.to.includes(uid)) send(`event: ${event.type}\ndata: ${JSON.stringify({ ...event.payload, to: undefined })}\n\n`);
        return;
      }
@@ -111,10 +111,10 @@ index 9cf7d27..f45ff58 100644
    });
    // A page that has just loaded holds everything already. A snapshot goes to this device alone when something reached the
 diff --git a/src/changes.js b/src/changes.js
-index 3d4076f..65bfc93 100644
+index 98e5490..65495b4 100644
 --- a/src/changes.js
 +++ b/src/changes.js
-@@ -78,7 +78,7 @@ const RULES = {
+@@ -77,7 +77,7 @@ const RULES = {
      const n = result.status === 'agreed' && negotiationOf(c, result.negotiationId), missed = n ? ownersOf(s, n.absent ?? []) : [];
      return only(c.memberIds.filter((uid) => mayRead(s, c, result, uid) || missed.includes(uid)));
    },
@@ -123,7 +123,7 @@ index 3d4076f..65bfc93 100644
    'profile.updated': () => (result) => ({ people: new Set(), rows: [result.id] }),
    // Turning read receipts on or off shows or hides read positions for everyone I share a chat with.
    'settings.updated'(store) {
-@@ -94,7 +94,7 @@ const RULES = {
+@@ -93,7 +93,7 @@ const RULES = {
  };
  
  // Call before the change is made; call what it returns with the commit's result right after. The answer is null for
@@ -133,7 +133,7 @@ index 3d4076f..65bfc93 100644
    const guarded = (work) => { try { return work(); } catch (error) { console.error(`Could not tell who ${type} concerns:`, error); return null; } };
    const after = Object.hasOwn(RULES, type) ? guarded(() => RULES[type](store, type)) : null;
 diff --git a/src/store.js b/src/store.js
-index d53f523..cf1b102 100644
+index d1656b9..d6ce010 100644
 --- a/src/store.js
 +++ b/src/store.js
 @@ -454,6 +454,7 @@ export class Store {
@@ -167,7 +167,7 @@ index d53f523..cf1b102 100644
        agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
          ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
          delegate: s.delegates[a.ownerUid] === a.uid, typicalReplyMs: typical(a.uid),
-@@ -2116,6 +2124,9 @@ export class Store {
+@@ -2064,6 +2072,9 @@ export class Store {
      const users = snapshot.users.filter((user) => // snapshot: no key digests, live presence
        `${user.name} @${user.username} ${user.bio || ''}`.toLowerCase().includes(query),
      );
@@ -177,7 +177,7 @@ index d53f523..cf1b102 100644
      // A message is found by its words or by the name of a file it carries. Not a voice note's: the app names those
      // ("Voice message 00:03.webm", in the sender's language), so "message" would find every one.
      // Nor a reminder: its task is found by itself.
-@@ -2177,16 +2188,16 @@ export class Store {
+@@ -2125,16 +2136,16 @@ export class Store {
        const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16), stem = base.length >= 3 ? base : 'guest';
        // A session acts as this ID, so it is nobody else's: every name in Chinese gives "guest" and a number, which was once drawn
        // without looking whether someone had it. Nor is it a word every object already knows ("constructor"), since lists are kept
@@ -199,7 +199,7 @@ index d53f523..cf1b102 100644
      }
      if (uid === v.by && !c) throw new HttpError(400, 'This is your own link');
 diff --git a/tests/changes.test.js b/tests/changes.test.js
-index e64cb74..5d6398b 100644
+index b9bfae2..1d1f0a1 100644
 --- a/tests/changes.test.js
 +++ b/tests/changes.test.js
 @@ -63,7 +63,12 @@ async function world(t, options = {}) {

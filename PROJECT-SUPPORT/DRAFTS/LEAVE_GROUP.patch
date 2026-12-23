@@ -1,4 +1,4 @@
-From bad656b448c41a7eaff2ba3cf38cd913631a3b12 Mon Sep 17 00:00:00 2001
+From 7329276d524b1a9b2e05eb88ea834b4a791a1e69 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 06:55:19 +0000
 Subject: [PATCH] draft: Leave group
@@ -16,7 +16,7 @@ Subject: [PATCH] draft: Leave group
  create mode 100644 tests/leave.test.js
 
 diff --git a/public/app.js b/public/app.js
-index e611629..32cc35d 100644
+index c8d1f67..66f2da3 100644
 --- a/public/app.js
 +++ b/public/app.js
 @@ -555,6 +555,7 @@ async function safely(action, fallbackMessage = 'The action could not be complet
@@ -120,7 +120,7 @@ index a15ecc9..1727a52 100644
    Chat: '聊天',
    'No saved messages yet': '暂无收藏', 'Save a message from its More menu.': '在消息的“更多”菜单里收藏。',
 diff --git a/server.js b/server.js
-index 1bfb623..0f2214e 100644
+index 2762564..9fb4b47 100644
 --- a/server.js
 +++ b/server.js
 @@ -383,6 +383,12 @@ async function handleApi(request, response, url, store, session, origin) {
