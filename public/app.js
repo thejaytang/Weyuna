@@ -2602,7 +2602,7 @@ function myProfile() {
 // shows that it waits for one. That time moves with every request an agent makes, so the server does not send it along: it is asked for
 // at once and then every minute, as long as what is drawn again with the answer asks here once more.
 function lastHere(uid) {
-  app.hereTimer ??= setTimeout(askHere, (app.hereAsked ?? 0) + 60_000 - Date.now());
+  app.hereTimer ??= setTimeout(askHere, Math.max(0, (app.hereAsked ?? 0) + 60_000 - Date.now())); // a browser takes 32 bits of it: far below 0 could be weeks
   return { at: app.agentUse?.find((v) => v.uid === uid)?.lookedAt, home: OVER_THERE[uid.split('/')[1]]?.home };
 }
 async function askHere() {
