@@ -1660,10 +1660,10 @@ function sayMessages(fresh) {
 }
 
 // The buttons that settle something for good, or for others too.
-const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-held], [data-request], [data-unblock], [data-answer], [data-message-action="self"]';
+const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-stop], [data-again], [data-held], [data-request], [data-unblock], [data-answer], [data-message-action="self"], [data-end-device]';
 
 const IN_PASSING = 350; // ms
-const decisionOf = (el) => Object.values(el.dataset).join();
+const decisionOf = (el) => JSON.stringify(el.dataset);
 const decisionsShown = () => new Map([...document.querySelectorAll(DECIDES)].map((el) => [decisionOf(el), el.getBoundingClientRect()]));
 
 // The chat, what it asks above it or a window over it is drawn anew by itself: `before` is what whoever presses now may still have seen.
