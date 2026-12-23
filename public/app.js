@@ -1394,7 +1394,7 @@ function renderNegotiation(c, n) {
 // A card I just opened or made comes into view whole; one taller than the chat, from its top.
 function showCard(id) {
   requestAnimationFrame(() => {
-    const card = elements.messageFlow.querySelector(`[data-card="${CSS.escape(id)}"]`);
+    const at = elements.messageFlow.querySelector(`[data-card="${CSS.escape(id)}"]`), card = at?.closest('.negotiation') ?? at; // whole, with the talk it came from
     card?.scrollIntoView({ block: card.offsetHeight > elements.messageScroller.clientHeight ? 'start' : 'nearest' });
   });
 }
