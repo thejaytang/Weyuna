@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, tokenEnded, turnIn, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
+import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, hearing, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, tokenEnded, turnIn, upgrade, validateMentions, keptAway, keptBy, turnedAway } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -25,6 +25,7 @@ const LEFT_TALK = 'You declined, left or did not join the talk about this reques
 // A hand-off that would put an agent across from someone who keeps it away (see keptAway in src/agents.js): to that agent's
 // owner, and to the person who keeps it away.
 const ASKED_FOR_YOU = 'They asked for you in person, or blocked your agent, so it cannot take this. Answer it yourself.';
+export const JUST_IN = 'Whoever came in by a link can sign others out and save a sign-in file after a day.';
 const KEPT_AWAY = 'You asked for the owner of this agent in person, or blocked it, so it takes no talk with yours. Undo that on its profile first.';
 
 function clone(value) {
@@ -528,7 +529,7 @@ export class Store {
         ...(a.ownerUid === uid ? { mayShare: a.mayShare || '', connections: connectionsOf(s, a.uid), onDuty: this.homes.get(a.uid)?.about } : {}),
       })),
       delegate: s.delegates[uid] || null,
-      devices: s.devices.filter((d) => d.uid === uid).map(({ id, name, at, seen = at }) => ({ id, name, at, seen })),
+      devices: s.devices.filter((d) => d.uid === uid).map(({ id, name, at, seen = at, link, file }) => ({ id, name, at, seen, ...(link && { link }), ...(file && { file }) })),
       conversations: conversations.map((c) => this.humanConversation(c, uid)),
       messages: messages.map((m) => this.humanMessage(m, uid, answers.get(m.id))),
       calls: s.calls.filter((v) => chats.has(v.conversationId)), settings: this.preferences(uid) };
@@ -951,7 +952,7 @@ export class Store {
         });
       }
       // What I asked it for myself alone as well: its card would wait for ever for one that sees nothing here.
-      const alone = this.state.messages.filter((m) => m.conversationId === c.id && m.assist?.agentUid === a.uid && m.assist.kind === 'goal' && !m.assist.with && !m.assist.negotiationId && !m.assist.ended && !m.deleted);
+      const alone = this.state.messages.filter((m) => m.conversationId === c.id && m.assist?.agentUid === a.uid && m.assist.kind === 'goal' && !askedOf(m.assist) && !m.assist.negotiationId && !m.assist.ended && !m.deleted);
       for (const m of [...this.handOffsOf(a, c), ...alone]) change('message.updated', () => this.endHandOff(m, 'stopped'));
     }
   }
@@ -1314,9 +1315,15 @@ export class Store {
       }
       // A request handed to an agent with a person comes back the same way.
       for (const m of this.handOffsOf().filter((v) => Date.parse(v.assist.deadline) <= now)) {
-        const c = this.state.conversations.find((v) => v.id === m.conversationId);
-        change('message.updated', () => this.endHandOff(m, 'expired'));
-        change('message.created', () => this.note(c, m.privateTo, { senderId: m.assist.agentUid, replyToId: m.assist.targetId, expired: m.id,
+        const c = this.state.conversations.find((v) => v.id === m.conversationId), list = c.outcomes?.find((o) => o.id === m.assist.outcomeId);
+        change('message.updated', () => this.endHandOff(m, list ? 'proposed' : 'expired'));
+        // The list it had already brought when its owner had it ask once more is told now, as it stands.
+        if (list) change('outcome.changed', () => {
+          list.toldAt = new Date(now).toISOString();
+          this.bumpResult(c, m.privateTo, list);
+          return { ...list, conversationId: c.id };
+        });
+        else change('message.created', () => this.note(c, m.privateTo, { senderId: m.assist.agentUid, replyToId: m.assist.targetId, expired: m.id,
           text: unsettled(m.privateTo), createdAt: new Date(now).toISOString() }));
       }
     });
@@ -1438,7 +1445,12 @@ export class Store {
     const deadline = new Date(until ?? Date.now() + DAY).toISOString();
     // My own question to the group: it asks those I asked. What I add to it later, or answer it meanwhile, leaves the time I named as it is.
     const q = !alone && c.type !== 'direct' && topic?.senderId === me && !topic.call && !topic.system && questionOf(s, c, topic.id, me);
-    if (q) return this.commit('message.created', () => ask({ ...goal, asked: q.asked, deadline: !until && first?.assist.asked && [undefined, 'answered'].includes(first.assist.ended) && Date.parse(first.assist.deadline) > Date.now() ? first.assist.deadline : deadline }));
+    if (q) return this.commit('message.created', () => {
+      // Whatever this agent had on it before goes on as this one, with the list it has brought so far and until the time I named.
+      const was = hearing(s, c, a).filter((m) => m.assist.targetId === topic.id), list = was.findLast((m) => m.assist.outcomeId)?.assist.outcomeId, runs = !until && was.find((m) => !m.assist.ended);
+      for (const m of was) this.endHandOff(m, 'continued');
+      return ask({ ...goal, asked: q.asked, deadline: runs ? runs.assist.deadline : deadline, ...(list && { outcomeId: list }) });
+    });
     // Nobody to ask when the answer is for me alone, about my own words or the chat's record, nor someone who left, or who wants me and not my agent;
     // nor a second talk where I am in one about this message or left it (see startNegotiation).
     if (alone || !by || by === me || !c.memberIds.includes(by) || theirs?.revoked || keptAway(s, by, a, c) || s.agents.some((v) => v.ownerUid === me && sentBack(s, topic, v)) ||
@@ -1502,7 +1514,7 @@ export class Store {
     const was = (last?.endedAt || last?.heldFor) && last;
     // An agent proposes unprompted from tier speak. At tier reply it proposes one thing: the result of a request its owner
     // handed to it, which ends the hand-off whatever the tier; and that again, for as long as its owner has not answered it.
-    const handed = agent && (handedOn(s, source, agent) ?? s.messages.findLast((m) => was?.heldFor && !was.endedAt && m.assist?.outcomeId === was.id));
+    const handed = agent && hearing(s, c, agent).findLast((m) => m.assist.targetId === source.id);
     if (agent && sentBack(s, source, agent)) throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: propose nothing on it');
     if (agent && tierOf(agent) === 'reply' && !handed) {
       throw new HttpError(403, 'You propose only the result of a request your owner handed to you, with that request as sourceId. ' +
@@ -1555,6 +1567,8 @@ export class Store {
     const words = action === 'decline' && text != null && { text: assertText(text, 'text', 500), mentions: validateMentions(this, c, named) };
     let result;
     await this.commitAll((change) => {
+      // My answer to a list ends what still runs for it.
+      for (const m of this.state.messages.filter((v) => v.assist?.outcomeId === o.id && !v.assist.ended)) change('message.updated', () => this.endHandOff(m, 'proposed'));
       result = change('outcome.changed', () => {
         const now = new Date().toISOString();
         // My agent showed it to me first: with my yes it goes out, and the others are asked from now on.
@@ -1887,19 +1901,33 @@ export class Store {
   keyOwner(key) {
     return typeof key === 'string' && key ? this.state.users.find((u) => u.keyHash && u.keyHash === digest(key))?.id ?? null : null;
   }
-  async newKey(uid = this.viewer) {
+  // It ends together with the device that has it (dropDevice): the one it was saved on, or that came in with it.
+  async newKey(uid = this.viewer, device) {
+    if (this.elders(device).length) throw new HttpError(403, JUST_IN);
     const key = secret();
-    this.state.users.find((u) => u.id === uid).keyHash = digest(key);
-    await this.persist();
+    await this.commit('device.changed', (s) => {
+      s.users.find((u) => u.id === uid).keyHash = digest(key);
+      for (const d of s.devices) if (d.uid === uid) d.file = d.id === device;
+      return { by: uid };
+    });
     return { key };
   }
 
   // The browsers people are in on (server.js), each by the digest of a secret of its own, so one can be signed out without the others.
   // shortcut: one whose data was deleted stays until it is signed out by hand; let those go that have not been here for 400 days if the list grows.
-  deviceOf(key) { return key ? this.state.devices.find((d) => d.hash === digest(key)) : undefined; }
+  deviceOf(key) {
+    const hash = key && digest(key);
+    return hash ? this.state.devices.find((d) => d.hash === hash) : undefined;
+  }
+  // A program can come in again and again. Of a hundred the last to come goes, by a link before any other: nobody is pushed out by who
+  // came after them.
+  lastOfMany(uid) {
+    const mine = this.state.devices.filter((d) => d.uid === uid);
+    return mine.length > 99 ? mine.findLast((d) => d.link) ?? mine.at(-1) : null;
+  }
   // `name` is what the browser says it is, for that person alone to read.
-  async addDevice(uid, key, name) {
-    const device = { id: randomUUID(), uid, hash: digest(key), name: typeof name === 'string' ? inLine(name).slice(0, 40) : '', at: new Date().toISOString() };
+  async addDevice(uid, key, name, how) {
+    const device = { id: randomUUID(), uid, hash: digest(key), name: typeof name === 'string' ? inLine(name).slice(0, 40) : '', at: new Date().toISOString(), ...how };
     await this.commit('device.changed', (s) => { s.devices.push(device); return { by: uid }; });
     return device;
   }
@@ -1908,9 +1936,20 @@ export class Store {
     const device = this.state.devices.find((d) => d.id === id);
     if (device) device.seen = new Date().toISOString();
   }
-  async dropDevice(id) {
+  // Whoever opened a link that was not meant for them must not put its owner out for good before they read that somebody came in. So for
+  // a day what came in by a link cannot sign out these: all that did not come in by one after it. While there are any it saves no
+  // sign-in file either, which would end the one they have.
+  elders(id) {
+    const { devices } = this.state, mine = devices.find((d) => d.id === id);
+    return mine?.link && Date.parse(mine.at) > Date.now() - DAY ? devices.filter((d) => d.uid === mine.uid && d !== mine && !(d.link && d.at > mine.at)) : [];
+  }
+  async dropDevice(id, withFile) {
     const device = this.state.devices.find((d) => d.id === id);
-    if (device) await this.commit('device.changed', (s) => { s.devices = s.devices.filter((d) => d !== device); return { by: device.uid }; });
+    if (device) await this.commit('device.changed', (s) => {
+      s.devices = s.devices.filter((d) => d !== device);
+      if (withFile && device.file) s.users.find((u) => u.id === device.uid).keyHash = null;
+      return { by: device.uid };
+    });
   }
 
   async updateProfile(input) {
