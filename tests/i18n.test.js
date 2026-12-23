@@ -28,6 +28,12 @@ test("every t('...') in the client has a Chinese string", () => {
   assert.deepEqual(keys.filter((k) => !Object.hasOwn(zh, k)), []);
 });
 
+test('what is said when something fails has a Chinese string', () => {
+  const keys = client.flatMap((src) => [...src.matchAll(/(?:\n\s*|[)}], )'((?:\\.|[^'\\])*)',?\s*\)|(?:showToast|reasonOf)\([^'\n]*'((?:\\.|[^'\\])*)'/g)].map((m) => m[1] ?? m[2]).filter((k) => /^[A-Z].* /.test(k)));
+  assert.ok(keys.length > 40, String(keys.length));
+  assert.deepEqual([...new Set(keys)].filter((k) => !Object.hasOwn(zh, k)), []);
+});
+
 // Owner's decision: the interface says Agent, in both languages. What connects from outside is named (ChatGPT, Claude) or called an app.
 test('the interface has one word for an agent: never assistant or 助手', () => {
   const said = Object.entries(zh).filter(([en, cn]) => /assistant/i.test(en) || cn.includes('助手')).map(([en]) => en);

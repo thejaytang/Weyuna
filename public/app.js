@@ -536,13 +536,17 @@ function redrawIn(old, fresh) {
   while (at) drop();
 }
 
+// The server's reasons are written for agents as well, and only those a person is likely to meet are in Chinese: for the rest,
+// what could not be done has to do.
+const reasonOf = (error, fallback) => (error.message && (language !== 'zh-CN' || Object.hasOwn(zh, error.message)) ? error.message : fallback);
+
 async function safely(action, fallbackMessage = 'The action could not be completed') {
   try {
     return await action();
   } catch (error) {
     console.error(fallbackMessage, error);
     // Offline, the connection line already says so; whatever was being sent stays where it was (a message stays in the box).
-    if (!(error.offline && !navigator.onLine)) showToast(error.message || fallbackMessage, 'error');
+    if (!(error.offline && !navigator.onLine)) showToast(reasonOf(error, fallbackMessage), 'error');
     return null;
   }
 }
@@ -3237,7 +3241,7 @@ function stageAttachment(blob, name, type) {
   }).catch((error) => {
     forgetAttachment(attachment);
     // Offline, the connection line already says so, as for everything else that fails to send (see safely).
-    if (!(error.offline && !navigator.onLine)) showToast(error.status === 413 ? 'Choose a file smaller than 10 MB' : error.message, 'error');
+    if (!(error.offline && !navigator.onLine)) showToast(error.status === 413 ? 'Choose a file smaller than 10 MB' : reasonOf(error, 'Could not attach the file'), 'error');
     return null;
   });
   return attachment;
@@ -4488,7 +4492,7 @@ async function showJoin(token) {
       // A new account keeps the language its join page was in, so the chat does not switch to English once they have joined.
       if (r.key && language !== 'en') await api('/api/settings', { method: 'PATCH', body: { language } }).catch(() => {});
       location.replace(`/?open=${encodeURIComponent(r.conversationId)}`);
-    } catch (err) { element('login-error').textContent = t(err.message); }
+    } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not join')); }
   });
 }
 
@@ -4577,7 +4581,7 @@ async function initialize() {
           if (file.size > 256) throw new Error('Choose a Weyuna .key file');
           await api('/api/login', { method: 'POST', body: { key: (await file.text()).trim() } });
           location.reload();
-        } catch (err) { element('login-error').textContent = t(err.message); e.target.value = ''; }
+        } catch (err) { element('login-error').textContent = t(reasonOf(err, 'Could not sign in')); e.target.value = ''; }
       });
       return;
     }
@@ -4593,7 +4597,7 @@ async function initialize() {
     elements.boot.innerHTML = `
       <img src="/assets/mark.svg" alt="" width="64" height="64" />
       <strong>${t("Could not open Weyuna")}</strong>
-      <span>${escapeHtml(error.message)}</span>
+      <span>${escapeHtml(t(reasonOf(error, '')))}</span>
       <button class="primary-button" id="retry-boot">${t("Try again")}</button>`;
     element('retry-boot').addEventListener('click', () => location.reload());
   }

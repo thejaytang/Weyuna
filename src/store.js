@@ -1847,7 +1847,7 @@ export class Store {
       done: o.kind === 'task' && [o.assignee, proposer].includes(me) }[input.action];
     if (!allowed) throw new HttpError(403, 'This outcome is not yours to change');
     if (input.action === 'done' ? o.status !== 'agreed' : o.status !== 'proposed' || (input.action !== 'cancel' && o.confirmedBy.includes(me))) {
-      throw new HttpError(409, 'The outcome is not waiting for this');
+      throw new HttpError(409, 'This result does not wait for that any more');
     }
     let result;
     await this.commitAll((change) => {
