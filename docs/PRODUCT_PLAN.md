@@ -49,8 +49,8 @@ Mia, Leo, Sora and Ava have a stall at the market on Saturday. Ava has no agent.
 - **In the morning** Mia sees that Leo asked at 23:41 whether the price list was done, and that dots answered: only the price of the candles is missing. Mia had switched that on. There is nothing left to do.
 - **At noon** Leo's agent asks for an hour to try the stall out. Mia taps AI, writes "Tuesday evening or Wednesday after five", and thinks no more of it. Later a card says: Wednesday 18:00 at Leo's. Leo and Sora said yes, waiting for you.
 - **In the afternoon** Ava has stickers to show: "when are you free this week?" That is one friend's question, and Mia answers it.
-- **In the evening** Mia lets dots find out who brings what. Ava types "I'll bring the chalkboard", as to anyone, and it stands on the card.
-- **At night** come photos of burnt fingers, and a birthday nobody may mention. No agent says anything and nothing offers one. Most of the day looks like this.
+- **In the evening** Mia lets dots find out who brings what. The others type their answers as to anyone; Ava, who forgot, is reminded once. At ten Mia gets the list and sends it on. Nobody else had anything to tap.
+- **At night** come photos of burnt fingers. No agent says anything and nothing offers one. Most of the day looks like this.
 
 It goes wrong in two ways that matter:
 
@@ -103,7 +103,7 @@ Two questions decide: would friends miss it, and is there a lighter way? What is
 Six steps, in this order. Nothing else starts before the owner has been through the fourth.
 
 1. **The picture in the product.** The owner chose it, and it answers the first question anybody asks: is this for friends or for work? Most of it is built; the card and the friends of the demo are missing. *Shows:* whether two seconds are enough to say "friends".
-2. **One agent that asks people.** A goal without a message ("who brings what on Saturday?") goes to everybody concerned, collects what they type, asks once more whoever has not answered, and ends in one card. It comes before anything between agents, since it serves the organiser and works when only one has an agent. The box is made safe first: what I write for my agent reaches nobody else, in whatever way I write it. *Shows:* whether anybody would rather have this done than do it.
+2. **One agent that asks people.** A goal without a message ("who brings what on Saturday?") goes to everybody concerned, collects what they type, reminds once, and brings one list, which the organiser sees first ([how](./CARD_AND_CHAT.md#when-it-asks-around)). It comes before anything between agents, since it serves the organiser and works when only one has an agent. The box is made safe first: what I write for my agent reaches nobody else, in whatever way I write it. *Shows:* whether anybody would rather have this done than do it.
 3. **The way in.** Three taps, a plain word when something fails, and an agent that knows what to do when it comes. *Shows:* how long a goal waits. That needs the real ones, and an address they can open (section 8).
 4. **The owner's half hour** on the page (section 7). What they say comes before everything below.
 5. **The owner's own agent, and a week with it** (section 7).
@@ -214,7 +214,7 @@ Five need the owner.
 
 **2. One goal, one card**
 
-- "Ask who brings what on Saturday, tonight" in the group: one message to all with the mark; what people type is taken in; whoever is silent is asked once more; then one card, which counts once everybody named in it has said yes. The same for a time, with a friend who has an agent, and in a chat of two.
+- "Ask who brings what on Saturday, tonight" in the group: one message to all with the mark; what people type is taken in; whoever is silent is asked once more; at the time I named I see the result first, with who is missing, and send it on. Nobody confirms what they typed themselves; a time, a home and money wait for a yes. The same with a friend who has an agent, and in a chat of two.
 - No word written for my agent reaches the chat: not when I type @dots by hand, paste it, go on typing after Start, change the chat, lose the line, or load the page again. No word written for the chat is lost on the way.
 - While it works I can tell it one thing more, and it can ask me one, on the card; nobody else sees either.
 - 换个时间 or 改一下 reaches the agent as my words, the new result comes on the same card, and whoever had said yes is asked again. Whoever said yes can call it off alone, and the card says who did.
@@ -233,11 +233,10 @@ Five need the owner.
 
 **5. Before the owner's own agent and their week**
 
-- The six points of section 7 hold.
-- `npm start` behind Tailscale opens on the phone, which signs in once, as the same person, under the owner's own name and photograph, and stays signed in through restarts. The way in [DEPLOY.md](./DEPLOY.md) still makes the phone a second person.
+- The six points of section 7 hold, and `npm start` behind Tailscale opens on the phone, which signs in once, as the same person, under the owner's own name and photograph, and stays signed in through restarts. The way in [DEPLOY.md](./DEPLOY.md) still makes the phone a second person.
 - The made-up friends write Chinese where the app is Chinese, and once a day one of them starts something for several people, unannounced: 周六前要不要先碰一次？ (Shall we meet once before Saturday?); 桌子和灯谁去借？ (Who borrows the table and the lamp?); 贴纸印哪一版？ (Which sticker do we print?)
 - `/api/metrics` counts, without contents: goals given and by whom, how long each waited, confirmed as it came, changed, without a result, taken back, never looked at. `PUSH_WHEN_CLOSED`, if the owner agrees.
 
 **6. Before the circle**
 
-- A server without the made-up people; today none can be started. A friend comes in [as the words have it](./CARD_AND_CHAT.md#8-coming-in-by-a-friends-link). `CALL_OFF`, `LEAVE_GROUP` and the reminder an hour before are in. Two people have rehearsed the first hour with the two pages.
+- A server without the made-up people; today none can be started. A friend comes in [as the words have it](./CARD_AND_CHAT.md#8-coming-in-by-a-friends-link). `CALL_OFF`, `LEAVE_GROUP` and the reminder an hour before are in. Two of us have rehearsed the first hour.
