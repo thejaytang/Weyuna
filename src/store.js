@@ -1382,7 +1382,7 @@ export class Store {
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
     if (ownerSends != null && (typeof ownerSends !== 'boolean' || (ownerSends && !(alone && c.type === 'direct')))) throw new HttpError(400, 'ownerSends goes with alone, in a chat of two');
     if (until != null && !(typeof until === 'string' && Date.parse(until) > Date.now() && Date.parse(until) <= Date.now() + 7 * DAY)) throw new HttpError(400, 'until must be a time within the next seven days');
-    const goal = { kind: 'goal', ...(topic && { targetId: topic.id }), ...(since != null && { since }), ...(alone && { alone }), ...(ownerSends && { ownerSends }) };
+    const goal = { kind: 'goal', ...(topic && { targetId: topic.id }), ...(since != null && { since }), ...(alone && { alone }), ...(ownerSends && { ownerSends, ...(input.messageId === null && { targetId: null }) }) }; // null: they took her message out
     // In a chat of two there is one to ask, whichever of us wrote it.
     const by = topic && !topic.call && !topic.system && (c.type === 'direct' ? c.memberIds.find((uid) => uid !== me) : ownerOf(s, topic.senderId)), theirs = by && s.agents.find((v) => v.uid === topic.senderId && v.ownerUid !== me);
     // The earlier one, if the agent still has it, goes on as this one: it has one goal on the matter, not two.

@@ -1854,7 +1854,7 @@ function wake(uid, about, asked) {
   const draft = { text: '', ...draftsFor().get(c.id) }, was = draft.goal, called = asked ? undefined : calledAgent(draft.text, [uid])?.words;
   if (was?.leaving) delete was.aside;
   else {
-    const messageId = about ?? (was ? was.messageId : draft.from?.id ?? draft.replyToId ?? (asksOthers(asked ?? called ?? draft.text) ? null : comesAlong(c)));
+    const messageId = about ?? (was ? was.messageId : draft.from?.id ?? draft.replyToId ?? (asksOthers(asked ?? called ?? draft.text) ? undefined : comesAlong(c) ?? undefined));
     draft.goal = { agentUid: uid, messageId, text: [was?.text, asked ?? called ?? (was || draft.from ? '' : draft.text)].filter(Boolean).join(' ') };
     if (called !== undefined) draft.text = '';
   }
@@ -3388,10 +3388,10 @@ function startEdit(message) {
   elements.messageInput.focus();
 }
 
-// What my words go with, if it is still there. A note of my agent's that was closed leaves nothing in its place.
+// What my words go with, if it is still there. A note of my agent's that was closed leaves nothing in its place. Null is a message I took out myself.
 function stillThere(id) {
   const m = messageById(id);
-  return m && !m.deleted ? id : null;
+  return id === null || (m && !m.deleted) ? id : undefined;
 }
 
 // The message I answer, edit or forward was edited or deleted meanwhile. What I wrote in an edit outlives the message.
@@ -4700,7 +4700,7 @@ function bindStaticEvents() {
   });
   element('cancel-reply').addEventListener('click', () => {
     if (!app.goal) return cancelComposerContext();
-    app.goal.messageId = null;
+    app.goal.messageId = null; // which the server is told: it is not about that
     boxChanged();
     elements.messageInput.focus();
   });

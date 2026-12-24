@@ -30,6 +30,9 @@ export default {
       const again = () => dots.call('send_message', { chatId: 'ava', text: sentence, replyToId: hers.id }).then(() => true, () => false); must(!await again(), 'Once I had sent it, my agent wrote to Ava as well');
       await me.wake(words, 'writeIt'); const more = await dots.goal(); await dots.call('send_message', { chatId: 'ava', text: idea, replyToId: more.id, draft: true }); for (const until = Date.now() + 4000; await me.field().inputValue() !== idea;) { must(Date.now() < until, 'The second sentence is not in my box'); await me.page.waitForTimeout(100); }
       await me.write(''); await me.page.waitForTimeout(600); must(!await again(), 'Once I had wiped it, my agent wrote to Ava');
+      // Her next question comes along by itself. Taken out, my wish is about something else, and the page says so.
+      const next = zh ? '那几点？' : 'And at what time?'; await ava.say('ava', next); await me.sees(next); await me.tap('agent'); await me.tap('leaveOut'); await me.field(word('forAgent', { name: 'dots' })).fill(words); await me.tap('writeIt');
+      must((await dots.goal()).assist.targetId === null, 'The server does not hear that I took her question out');
     });
     await step('Leo types half a yes: it waits for their tap', async () => {
       const leo = friend('leo'), call = zh ? '周五晚上八点打电话对清单' : 'Call about the list on Friday at 8 pm'; await me.open('leo'); await me.wake(zh ? '和阿乐约个电话，周五晚上八点' : 'Find a time to call Leo, Friday at eight in the evening', 'leo'); const wish = await dots.goal(); await dots.asks('leo', wish, zh ? '帮米粒问一下：周五晚上八点打个电话，行吗？' : 'Asking for Mia: a call on Friday at 8 pm, does that work?');
