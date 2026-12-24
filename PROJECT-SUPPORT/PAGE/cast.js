@@ -194,10 +194,10 @@ If ${me} only wants something explained, translated, drafted or found, answer ${
     if (own) {
       const target = m.assist.targetId && s.messages.find((v) => v.id === m.assist.targetId);
       const others = c.memberIds.filter((uid) => uid !== a.ownerUid && store.talkAgentOf(uid)).map((uid) => `${uid} (${name(uid)})`);
-      const { alone } = m.assist, draft = alone && /reply|怎么回/i.test(m.content.text); // a ready-made goal is for its owner alone
+      const { alone, ownerSends } = m.assist, draft = alone && /reply|怎么回/i.test(m.content.text); // a ready-made goal is for its owner alone, and so is what they want to send themselves
       const note = (text, more) => use(a, 'send_message', { chatId, text, replyToId: m.id, ...more });
       try {
-        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}`, draft ? ['draft'] : !alone ? ['note', 'check', 'ask', 'tell', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
+        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${ownerSends && !draft ? `\nIf that is something to say to somebody, ${me} says it: draft it out of these words.` : ''}${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}`, draft ? ['draft'] : ownerSends ? ['draft', 'note'] : !alone ? ['note', 'check', 'ask', 'tell', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
         if (r.do === 'talk') {
           const n = await store.agentRequestTalk(a, c, { people: r.people, topic: r.text.slice(0, 200) });
           // shortcut: in the app the owner still presses Join on the talk they just asked for; until the plan's step 3 takes that away, it is pressed here.
