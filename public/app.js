@@ -927,7 +927,7 @@ const leftOf = (o) => o.required.filter((uid) => !o.confirmedBy.includes(uid));
 const missingFrom = (o) => peopleIn(leftOf(o), { pair: true });
 // Whoever was in it and has left the group since.
 const goneFrom = (o) => (o.without ?? []).filter((uid) => !chatOf(o).memberIds.includes(uid));
-const leftIt = (uids) => t('{name} is no longer in the group', { name: peopleIn(uids) });
+const leftIt = (uids) => t('No longer in the group: {names}', { names: peopleIn(uids) });
 function outcomeState(o) {
   const me = app.data.currentUserId, yes = o.confirmedBy.filter((uid) => uid !== me);
   const names = peopleIn(yes), others = missingFrom(o), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: firstName(personName(uid)) }));
