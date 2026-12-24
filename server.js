@@ -30,6 +30,11 @@ const contentTypes = {
   '.webmanifest': 'application/manifest+json',
 };
 
+// This computer's addresses in the networks it is in, and the one a phone at home opens: a VPN and a container have some too.
+const EVERYWHERE = '0.0.0.0', LOOPBACK = /^(localhost|127\..*|\[::1\])$/;
+const addresses = () => Object.values(networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal).map((i) => i.address);
+const homeAddress = () => [/^192\.168\./, /^10\./, /^172\.(1[6-9]|2\d|3[01])\./, /./].map((home) => addresses().find((a) => home.test(a))).find(Boolean);
+
 // A page loads scripts, images, media and frames from this server only and connects only to it, whatever ends up in its
 // HTML: text an agent or anyone else wrote can make the browser ask no other server for anything. Photos and voice notes
 // being sent are blob: URLs and styles are set on elements, so those stay allowed; neither reaches another server. And no
@@ -434,9 +439,9 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/conversations/:id', 200, MAX_BODY, async ({ store, id, body }) => ({ conversation: await store.updateConversation(id, body) })],
   ['POST', '/api/conversations/:id/typing', 202, 0, ({ store, id }) => store.typing(id)],
   ['POST', '/api/conversations/:id/leave', 200, 0, ({ store, id }) => store.leaveConversation(id)],
-  ['POST', '/api/invites', 201, 256, async ({ store, body, origin }) => {
-    const made = await store.createInvite(body.conversationId);
-    return { ...made, url: `${origin}/?invite=${made.token}` };
+  ['POST', '/api/invites', 201, 256, async ({ store, body, linkTo }) => {
+    const made = await store.createInvite(body.conversationId, body.instead);
+    return { ...made, ...linkTo(`invite=${made.token}`) };
   }],
 
   ['POST', '/api/conversations/:id/messages', 201, MAX_BODY, ({ store, id, body }) => said(store, store.sendMessage(id, body))],
@@ -531,6 +536,12 @@ export async function createApp(options = {}) {
   // Behind a tunnel or proxy, the public URL names this server in OAuth metadata and is an allowed Host.
   const [publicOrigin, agentOrigin] = [options.publicUrl, options.agentUrl].map((address) => (address ? new URL(address).origin : null));
   const originOf = (request) => publicOrigin ?? `http://${request.headers.host}`;
+  // A link goes to a phone. Where this server listens to its whole network, it has the address there, also when it is made on this
+  // computer at 127.0.0.1; where it does not, `start` says what to type so that it does.
+  const linkFrom = (origin) => (query) => {
+    const only = !publicOrigin && LOOPBACK.test(new URL(origin).hostname), { address, port } = server.address(), here = only && address === EVERYWHERE && homeAddress();
+    return { url: `${here ? `http://${here}:${port}` : origin}/?${query}`, ...(only && !here && { start: options.forPhones }) };
+  };
   const hostAllowed = (value) => {
     try {
       const u = new URL(String(value).includes('://') ? value : `http://${value}`);
@@ -643,13 +654,13 @@ export async function createApp(options = {}) {
       const device = known();
       if (device) { endDevice(device.id); await store.dropDevice(device.id); }
     }],
-    ['POST', '/api/devices/link', 201, 0, ({ session, origin }) => {
+    ['POST', '/api/devices/link', 201, 0, ({ session, linkTo }) => {
       for (const [token, { until }] of links) if (until < Date.now()) links.delete(token);
       const mine = [...links].filter(([, v]) => v.uid === session.uid);
       if (mine.length > 19) links.delete(mine[0][0]);
       const token = randomBytes(16).toString('base64url'); // 128 bits: nobody guesses one, and a code to scan stays coarse
       links.set(token, { uid: session.uid, until: Date.now() + 600_000 });
-      return { url: `${origin}/?device=${token}` };
+      return linkTo(`device=${token}`);
     }],
     ['POST', '/api/devices/:id/known', 200, 0, ({ id, session: { uid, device } }) => store.knowDevice(uid, id, device)],
     // From afar, since it may be in wrong hands. So it comes back with nothing that was made there: not with a link, nor with an address
@@ -718,7 +729,7 @@ export async function createApp(options = {}) {
       }
       return uid;
     };
-    const given = { store, request, response, url, origin, agentOrigin, demo, signIn, comeIn, known, who, page: url.searchParams.get('page') };
+    const given = { store, request, response, url, origin, linkTo: linkFrom(home), agentOrigin, demo, signIn, comeIn, known, who, page: url.searchParams.get('page') };
     if (await answer(OPEN_ROUTES, path, given)) return;
     // What a page asks first signs it in again by that cookie, which gets another 400 days. One that was open when its sign-in ended
     // asks for something else, is refused and loads again: that brings it the app that belongs to the server of now.
@@ -786,28 +797,27 @@ if (isMain) {
   const seeded = demo || friends || !!process.env.WEYUNA_DEMO_AUTO_LOGIN;
   const loginKeys = Object.fromEntries((await Promise.all(['ava', 'mia'].map(async (uid) =>
     [uid, (await readFile(join(directory, `${uid}-${port}.key`), 'utf8').catch(() => '')).trim() || (seeded && secret())]))).filter(([, key]) => key));
-  const server = await createApp({ loginKeys, dataFile: join(directory, 'weyuna-state.json'), friends, nobody: !seeded,
+  const script = process.env.npm_lifecycle_event, forPhones = script ? `npm ${script === 'start' ? '' : 'run '}${script} -- --phone` : ['node server.js', ...process.argv.slice(2), '--phone'].join(' ');
+  const server = await createApp({ loginKeys, forPhones, dataFile: join(directory, 'weyuna-state.json'), friends, nobody: !seeded,
     demo, phoneCode, demoAutoLogin: process.env.WEYUNA_DEMO_AUTO_LOGIN, publicUrl: process.env.WEYUNA_PUBLIC_URL, agentUrl: process.env.WEYUNA_AGENT_URL, log: console.log });
   server.listen(port, host, async () => {
     for (const [uid, key] of Object.entries(server.loginKeys)) {
       await writeFile(join(directory, `${uid}-${server.address().port}.key`), key, { mode: 0o600 });
     }
-    const own = server.address().port, everywhere = host === '0.0.0.0'; // that is where it listens, and nowhere to go
-    const network = Object.values(networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal).map((i) => i.address);
+    const own = server.address().port, everywhere = host === EVERYWHERE;
     console.log(`Weyuna is available at ${process.env.WEYUNA_PUBLIC_URL || `http://${everywhere ? '127.0.0.1' : host}:${port}`}`);
     server.agents?.listen(own + 1, host, () => console.log(`Agents come in at ${process.env.WEYUNA_AGENT_URL}. Lead that address to port ${own + 1}, which answers nothing else, and not to port ${own}.`));
     if (demo && phoneCode) {
-      for (const address of network) console.log(`On a phone on the same Wi-Fi, as Mia: http://${address}:${port}/api/phone/${phoneCode}`);
+      for (const address of addresses()) console.log(`On a phone on the same Wi-Fi, as Mia: http://${address}:${port}/api/phone/${phoneCode}`);
       console.log('Whoever has that address is Mia in this demo until you stop it. Use it only on a network you trust.');
     }
     if (demo) console.log('Demo mode: it opens as Mia. Me > Demo can switch people, open the other person in a second window, or reset it.');
     else if (friends || Object.keys(server.loginKeys).length) console.log(`Choose your local sign-in file in ${directory} (${Object.keys(server.loginKeys).map((uid) => `${uid}-${server.address().port}.key`).join(' or ')}).`);
     if (seeded) return;
     const { token, name } = server.printed(), zh = /^zh/i.test(process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || '');
-    // Where it listens to the whole network, by the address a phone can open: the links made in there carry it on.
-    const at = process.env.WEYUNA_PUBLIC_URL ? [process.env.WEYUNA_PUBLIC_URL.replace(/\/$/, '')] : (!everywhere ? [host] : network.length ? network : ['127.0.0.1']).map((address) => `http://${address}:${own}`);
+    const at = process.env.WEYUNA_PUBLIC_URL?.replace(/\/$/, '') || `http://${everywhere ? homeAddress() ?? '127.0.0.1' : host}:${own}`;
     console.log(`${name ? (zh ? `换了手机，十分钟内用这个进来（${name}）；过了就重开一次。` : `On a new phone, come in as ${name} by this within ten minutes. Later, start again.`)
-      : zh ? '打开这个链接，第一个进来：' : 'Open this link to come in first:'} ${at.map((address) => `${address}/?device=${token}`).join('  ')}`);
+      : zh ? '打开这个链接，第一个进来：' : 'Open this link to come in first:'} ${at}/?device=${token}`);
     console.log(zh ? '别让这台电脑睡着，也别合上盖子。' : 'Keep this computer awake and its lid open.');
     if (process.platform === 'darwin') console.log(zh ? '在 Mac 上可以这样开，它就不睡：caffeinate -is npm start' : 'On a Mac, start it like this and it stays awake: caffeinate -is npm start');
   });

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { seed, speakChinese } from '../src/demo.js';
+import { standIn } from '../src/mcp.js';
 import { Store } from '../src/store.js';
 import { agentsWhoRead } from '../public/chat-view.js';
 import { zh } from '../public/i18n.js';
@@ -404,4 +405,81 @@ test('what was under way ends with a reset', async () => {
   await store.reset();
   await wait(80);
   assert.deepEqual([said('chat-ava'), store.state.conversations.find((c) => c.id === 'chat-ava').outcomes], [before, undefined]);
+});
+
+// Whoever runs the demo switches to Ava's phone and connects an agent of her own there.
+async function avasOwn({ store, as, until }) {
+  await standIn(store, 'ava', 'duet');
+  await as('ava', () => store.setAccess('chat-ski', { openAgents: ['ava/duet'] }));
+  return (text) => as('ava', () => store.giveGoal('chat-ski', { agentUid: 'ava/duet', text }));
+}
+
+test('what Ava\'s own agent brings waits for her as long as somebody has her app open, and goes on by the script otherwise', async () => {
+  for (const open of [true, false]) {
+    const world = await demo({ chinese: true }), { store, as, chat, until } = world, give = await avasOwn(world);
+    if (open) store.connections.set('ava', 1);
+    await give('周末谁带什么、几点能到，帮我问齐');
+    const list = await until('a list', () => chat('chat-ski').outcomes?.at(-1)), sent = () => !list.heldFor && ['leo', 'sora'].every((uid) => list.confirmedBy.includes(uid));
+    if (open) {
+      await wait(80);
+      assert.deepEqual([list.heldFor, list.confirmedBy], ['ava', []]);
+      await as('ava', () => store.respondOutcome('chat-ski', list.id, { action: 'confirm' }));
+    }
+    await until('the others\' yes', sent);
+    assert.deepEqual([list.status, list.confirmedBy.toSorted()], ['proposed', ['ava', 'leo', 'sora']]); // Mia is not made up
+  }
+});
+
+test('the first goal of Ava\'s own agent stands ready for her alone, and it asks in the words of the goal when they leave', async () => {
+  for (const [chinese, ready, asks, list] of [
+    [false, 'Who brings what this weekend, and when do we leave? Ask everyone for me', 'Asking for Ava: who brings what this weekend, and when do we leave? @leo @sora @mia', /^Who brings what this weekend, and when\nLeo: snow chains, big pan, 7:00\nSora: snacks, 7:00\n/],
+    [true, '周末谁带什么、几点出发，帮我问齐', '帮小雅问一下：周末谁带什么、几点出发？@leo @sora @mia', /^周末带什么、几点出发\n阿乐：防滑链、大锅，7:00\n苏苏：零食，7:00\n/]]) {
+    const world = await demo({ chinese }), { store, chat, said, until } = world, stands = (uid) => store.snapshot(uid).conversations.find((c) => c.id === 'chat-ski').demoGoal, give = await avasOwn(world);
+    assert.deepEqual([stands('ava'), stands('mia')], [ready, undefined]);
+    store.connections.set('ava', 1);
+    await give(ready);
+    assert.match((await until('a list', () => chat('chat-ski').outcomes?.at(-1))).text, list);
+    assert.deepEqual(said('chat-ski').find(([uid]) => uid === 'ava/duet'), ['ava/duet', asks]);
+  }
+});
+
+test('in a friend\'s list Mia has not said yet what she brings; she says it on her own phone, and the list that Ava has yet to send takes it in', async () => {
+  for (const [chinese, typed, before, after] of [[false, "I'll bring the thermos", 'Mia: not said yet', 'Mia: thermos'], [true, '保温杯我带', '米粒：还没说', '米粒：保温杯'], [true, '我带保温杯 七点到', '米粒：还没说', '米粒：保温杯 七点到']]) {
+    const world = await demo({ chinese }), { store, as, chat, until } = world, give = await avasOwn(world), rows = () => chat('chat-ski').outcomes?.at(-1)?.text.split('\n') ?? [];
+    store.connections.set('ava', 1);
+    await give(store.snapshot('ava').conversations.find((c) => c.id === 'chat-ski').demoGoal);
+    await until('a list', () => rows().length);
+    assert.deepEqual([rows().length, rows().at(-1)], [4, before]);
+    await as('mia', () => store.sendMessage('chat-ski', { text: typed }));
+    await until('it to be in', () => rows().at(-1) === after);
+    const { outcomes: [list, ...more] } = chat('chat-ski');
+    assert.deepEqual([more, list.heldFor, list.required.toSorted(), rows().length], [[], 'ava', ['ava', 'leo', 'mia', 'sora'], 4]);
+    await as('ava', () => store.respondOutcome('chat-ski', list.id, { action: 'confirm' }));
+    await until('the others\' yes', () => ['leo', 'sora'].every((uid) => list.confirmedBy.includes(uid)));
+    await as('mia', () => store.respondOutcome('chat-ski', list.id, { action: 'confirm' }));
+    assert.equal(list.status, 'agreed');
+  }
+});
+
+test('one time that Ava says yes to: the card has its day, says what it is about once, and with her typed yes Mia\'s tap settles it', async () => {
+  const now = new Date(), thursday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ((4 - now.getDay() + 7) % 7), 15);
+  if (thursday <= now) thursday.setDate(thursday.getDate() + 7);
+  for (const [chinese, messageId, wish, asks, title, says] of [
+    [true, 'a5', '帮我约小雅周四下午三点看贴纸，半小时', '帮米粒问一下：周四下午三点看贴纸，半小时，行吗？', '周四下午三点看贴纸，半小时', '行呀'],
+    [true, 'a5', '周四下午三点', '帮米粒问一下：周四下午三点，行吗？', '周四下午三点，看贴纸', '行呀'],
+    [false, 'a5', 'Thursday at 3 pm', 'Asking for Mia: Thursday at 3 pm, would that work?', 'Thursday at 3 pm, seeing the stickers', 'sure!'],
+  ]) {
+    const { store, as, chat, said, goal, first } = await demo({ chinese, typedYes: true });
+    await goal('chat-ava', messageId, wish);
+    const card = await first('chat-ava'), shown = store.snapshot('mia').conversations.find((c) => c.id === 'chat-ava').outcomes.at(-1);
+    assert.deepEqual([said('chat-ava').at(-2)[1], card.text, card.due, shown.typed], [asks, title, thursday.toISOString(), { ava: says }]);
+    await as('mia', () => store.respondOutcome('chat-ava', card.id, { action: 'confirm' }));
+    assert.deepEqual([chat('chat-ava').outcomes.at(-1).status, card.confirmedBy.toSorted()], ['agreed', ['ava', 'mia']]); // at once: nobody waits for her tap
+  }
+  // Two times, or none: nothing to say yes to by typing, and no day on the card.
+  for (const wish of ['', '周四下午来我家']) {
+    const { goal, first } = await demo({ chinese: true, typedYes: true });
+    await goal('chat-ava', 'a5', wish);
+    assert.equal((await first('chat-ava')).due, undefined);
+  }
 });
