@@ -288,7 +288,8 @@ test('an agent cannot consent for its owner: no approval, setting or hand-off th
   // Tiers: a reply-tier agent has no tool to start a talk or propose a plan; a speak-tier agent cannot open a direct chat.
   assert.ok(refusedTool(await f.mcp(a.pip, 'request_talk', { chatId: 'chat-trip', people: ['leo'], topic: 'Hi' })));
   assert.ok(refusedTool(await f.mcp(a.pip, 'propose_outcome', { chatId: 'chat-trip', kind: 'plan', text: 'x', sourceId: 'm-trip-ask' })));
-  assert.equal((await f.agent(a.pip)('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'x', sourceId: 'm-trip-ask' })).status, 403);
+  const said = await (await f.leo('/conversations/chat-trip/messages', 'POST', { text: 'Who drives?' })).json();
+  assert.equal((await f.agent(a.pip)('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'x', sourceId: said.message.id })).status, 403);
   assert.ok(refusedTool(await f.mcp(a.muse, 'request_direct_chat', { peerUid: 'noah' })));
 });
 
