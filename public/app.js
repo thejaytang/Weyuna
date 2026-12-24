@@ -3223,10 +3223,10 @@ function tellMadeUp() {
 }
 
 const DEMO_STEPS = [
-  { as: 'mia', chat: 'chat-stall', title: 'A time for three', body: 'Open {chat}, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap {yes}.' },
-  { as: 'mia', chat: 'chat-stall', title: 'You ask everyone yourself', body: 'In {chat}, send “Who brings what on Saturday?”, tap AI, then either of the two times. A few seconds later it has all their answers in one list and shows you first.' },
-  { as: 'mia', chat: 'chat-ava', title: 'A friend asks you', body: '{ava} wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it.' },
-  { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. Open {chat}, tap AI beside the message box, then Duet. Once it is in, tap Start, and it asks everyone what they bring and when you leave. In real use that opens Claude; here a stand-in comes in.' },
+  { as: 'mia', chat: 'chat-stall', title: 'A time for three', body: 'Open {chat}, tap AI beside the message box, then Start. Wait a few seconds. If it suits you, tap {yes}.' },
+  { as: 'mia', chat: 'chat-stall', title: 'You ask everyone yourself', body: 'Still in {chat}, send “Who brings what on Saturday?”, tap AI, then either of the two times. A few seconds later the list is complete, and you see it first.' },
+  { as: 'mia', chat: 'chat-ava', title: 'A friend asks you', body: 'Open the chat with {ava}, tap AI, then Help me reply. It puts an answer into your message box; read it, then send it.' },
+  { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. As {ava}, open {chat}, tap AI, then Duet, and once it is in, Start. The list will miss only {mia}: switch back to {mia}, answer in the group, and it is complete.' },
 ];
 
 // The other loopback name has its own cookies, so a second window can be signed in as someone else.
