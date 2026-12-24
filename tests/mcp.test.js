@@ -114,7 +114,7 @@ test('the owner chooses the agent; codes are single-use and need the PKCE verifi
   // It proposes what comes of a goal its owner gave it; anything else is refused.
   const proposed = await call(token, 'propose_outcome', { chatId: 'chat-mia', text: 'x', sourceId: 'm-mia-1' });
   assert.ok(names.includes('propose_outcome') && proposed.isError);
-  assert.match(proposed.content[0].text, /only the result of a request your owner handed to you.*a note \(private: true\)/);
+  assert.match(proposed.content[0].text, /only the result of a goal of your owner.*a note \(private: true\)/);
   const { self: me, now } = (await call(token, 'list_chats')).structuredContent;
   assert.equal(me.uid, 'mia/dots');
   assert.match(now, /^\w{3}, \d\d \w{3} \d{4} .* GMT$/); // the weekday and the year, from which an agent works out "Friday"

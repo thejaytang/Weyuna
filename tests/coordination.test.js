@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { sensitive } from '../src/agents.js';
-import { Store, asAgent, letWrite } from './world.js';
+import { Store, asAgent, letWrite, talkVia } from './world.js';
 import { createApp } from '../server.js';
 
 async function fixture(t, { demoReplies = false, demo = false, publicUrl } = {}) {
@@ -71,12 +71,9 @@ test('agents can tell their owner\'s messages from everyone else\'s', async (t) 
   assert.deepEqual(messages.map((m) => m.fromOwner), [false, true]);
 });
 
-test('a hand-off has a deadline; past it the negotiation comes back to the person with a private note', async (t) => {
+test('a talk has a deadline; past it the matter comes back to whoever asked for it with a private note', async (t) => {
   const { store, mia, agent, state } = await fixture(t);
-  const start = (body) => mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots', ...body });
-  assert.equal((await start({ within: 0 })).status, 400);
-  assert.equal((await start({ within: 100 })).status, 400);
-  const { negotiation: n } = await (await start({ within: 2 })).json();
+  const start = (within) => talkVia(store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots', within }), { negotiation: n } = await start(2);
   assert.ok(Math.abs(Date.parse(n.deadline) - Date.now() - 2 * 3_600_000) < 60_000);
   const dots = await agent('mia/dots');
   await store.expireNegotiations(Date.now() + 3 * 3_600_000);
@@ -85,12 +82,12 @@ test('a hand-off has a deadline; past it the negotiation comes back to the perso
   const note = s.messages.find((m) => m.expired === n.id);
   assert.deepEqual([note.senderId, note.privateTo, note.replyToId], ['mia/dots', 'mia', 'm-trip-pay']);
   assert.equal((await dots('/conversations/chat-trip/messages', 'POST', { text: 'late', negotiationId: n.id, clientMessageId: 'x' })).status, 409);
-  assert.equal((await start({})).status, 201);
+  assert.equal((await start()).status, 201);
 });
 
-test('demo: two scripted agents settle a hand-off and the made-up person confirms, so one person can close the loop', async (t) => {
+test('demo: two scripted agents settle a talk and the made-up person confirms, so one person can close the loop', async (t) => {
   const { mia, state, store } = await fixture(t, { demoReplies: true });
-  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })).json();
+  const { negotiation: n } = await (await talkVia(store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })).json();
   const settled = async () => (await state(mia)).conversations.find((c) => c.id === 'chat-trip');
   for (let i = 0; i < 50 && (await settled()).negotiations.find((v) => v.id === n.id).status === 'open'; i++) await wait(20);
   await wait(40);
@@ -154,19 +151,19 @@ test('demo: a scripted agent answers a real one in a talk, from either side, and
   const until = async (what, f) => { for (let i = 0; i < 100; i++) { const v = await f(); if (v) return v; await wait(10); } assert.fail(what); };
 
   // Mia hands Leo's request to dots, which a real app acts as now: Leo's scripted muse answers it, and dots ends the talk.
-  const handed = (await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })).json()).negotiation;
-  await until('the talk opens', async () => (await talkIn(mia, 'chat-trip', handed.id)).status === 'open');
+  const asked = (await (await talkVia(store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })).json()).negotiation;
+  await until('the talk opens', async () => (await talkIn(mia, 'chat-trip', asked.id)).status === 'open');
   await wait(40);
-  assert.equal((await talkIn(mia, 'chat-trip', handed.id)).turns, 0); // the first turn is the real agent's
+  assert.equal((await talkIn(mia, 'chat-trip', asked.id)).turns, 0); // the first turn is the real agent's
   // Its news names the chat, which is not open to dots: it is told so.
   assert.deepEqual((await (await dots('/sync?cursor=u0')).json()).conversations.map((c) => [c.id, c.openToYou]), [['chat-trip', false]]);
-  assert.equal((await dots('/conversations/chat-trip/messages', 'POST', { text: 'Mia would split it evenly.', negotiationId: handed.id, clientMessageId: 'd1' })).status, 201);
-  await until('muse answers', async () => (await talkIn(mia, 'chat-trip', handed.id)).turns === 2);
+  assert.equal((await dots('/conversations/chat-trip/messages', 'POST', { text: 'Mia would split it evenly.', negotiationId: asked.id, clientMessageId: 'd1' })).status, 201);
+  await until('muse answers', async () => (await talkIn(mia, 'chat-trip', asked.id)).turns === 2);
   await wait(40);
-  assert.equal((await talkIn(mia, 'chat-trip', handed.id)).turns, 2); // one answer to one turn
-  assert.equal((await dots(`/conversations/chat-trip/negotiations/${handed.id}/conclude`, 'POST', { summary: 'Split it evenly' })).status, 200);
+  assert.equal((await talkIn(mia, 'chat-trip', asked.id)).turns, 2); // one answer to one turn
+  assert.equal((await dots(`/conversations/chat-trip/negotiations/${asked.id}/conclude`, 'POST', { summary: 'Split it evenly' })).status, 200);
 
-  // The other way round: the scripted agent's owner handed the request over, so it speaks first and ends the talk.
+  // The other way round: the scripted agent's owner asked for the talk, so it speaks first and ends it.
   const { token } = await (await ava('/agents', 'POST', { action: 'create', name: 'scout' })).json();
   const scout = (path, method, body) => call(`/agent/v1${path}`, method, body, { authorization: `Bearer ${token}` });
   store.state.agents.find((a) => a.uid === 'mia/dots').demo = true;
@@ -174,7 +171,7 @@ test('demo: a scripted agent answers a real one in a talk, from either side, and
   await ava('/conversations/chat-mia/agents', 'PATCH', { openAgents: ['ava/scout'] });
   await mia('/conversations/chat-mia/request', 'PATCH', { uid: 'ava/scout', decision: 'accept' });
   const { message } = await (await ava('/conversations/chat-mia/messages', 'POST', { text: 'Mia, lunch on Friday', mentions: ['mia'] })).json();
-  const { negotiation: n } = await (await mia('/conversations/chat-mia/negotiations', 'POST', { messageId: message.id, agentUid: 'mia/dots' })).json();
+  const { negotiation: n } = await (await talkVia(store, 'mia', 'chat-mia', { messageId: message.id, agentUid: 'mia/dots' })).json();
   await until('dots speaks', async () => (await talkIn(ava, 'chat-mia', n.id)).turns === 1);
   await scout('/conversations/chat-mia/messages', 'POST', { text: 'Friday at one.', negotiationId: n.id, clientMessageId: 's1' });
   const ended = await until('dots ends it', async () => { const v = await talkIn(ava, 'chat-mia', n.id); return v.status === 'concluded' && v; });

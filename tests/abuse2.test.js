@@ -6,7 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { upgrade } from '../src/agents.js';
-import { Store, asAgent, asTool, askTalk, letWrite, woken } from './world.js';
+import { Store, asAgent, asTool, askTalk, letWrite, talkVia, woken } from './world.js';
 import { createApp } from '../server.js';
 
 // The second round of attempts, on what was promised since tests/abuse.test.js: someone hostile, careless or just quick, with
@@ -95,7 +95,7 @@ test('a turn in a talk lets no agent speak outside it: the other side\'s turn be
   await f.now('mia', 'leo');
   await f.mia('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['mia/dots'] });
   await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'mia/dots', decision: 'accept' });
-  const talk = (await f.mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })).body.negotiation;
+  const talk = (await talkVia(f.store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })).body.negotiation;
   const turn = (await f.post(muse, 'chat-trip', { negotiationId: talk.id, text: 'Leo asks for 120 euros.' })).body.message;
   // Without replyToId the server looks at the latest message; a hidden turn is none that the chat has.
   assert.equal((await f.post(dots, 'chat-trip', { text: 'Hello everyone' })).status, 403);
@@ -172,25 +172,23 @@ test('only the owner\'s own words reach their agent as the owner\'s: a name some
   assert.deepEqual([line.content.text.includes('door code'), line.sender.uid, line.fromOwner], [true, me, false]);
 });
 
-test('a request sent back to the person stays with them: the agent takes it into no talk, with anyone, and it is not handed off again once its asker has an agent', async (t) => {
+test('what went back to me as its writer kept my agent away stays with me once they no longer do: the agent takes it into no talk, with anyone, and a goal on it is for me alone', async (t) => {
   const f = await fixture(t), dots = await f.token('mia', 'dots', 'writes');
   await f.token('leo', 'muse');
   await f.now('mia', 'leo', 'nina');
-  const handOff = (agentUid) => f.mia('/conversations/chat-studio/negotiations', 'POST', { messageId: 'm-studio-nina', agentUid });
-  assert.equal((await handOff('mia/dots')).status, 201);
+  const give = (agentUid, text) => f.mia('/conversations/chat-studio/goals', 'POST', { messageId: 'm-studio-nina', agentUid, text });
+  assert.equal((await give('mia/dots')).body.message.assist.with, 'nina');
   const question = (await f.post(dots, 'chat-studio', { text: 'When suits you, Nina?', replyToId: 'm-studio-nina', mentions: ['nina'] })).body.message;
-  assert.equal((await f.nina('/messages/m-studio-nina/handoff', 'DELETE')).status, 200);
-  // It may still talk with Leo's agent, but not about Nina's request, nor about what was said under it.
+  await f.away('nina', 'mia/dots');
+  await f.undo('nina', 'mia/dots');
+  // It may still talk with Leo's agent, but not about Nina's message, nor about what was said under it.
   const talk = (people, about) => f.tool(dots, 'request_talk', { chatId: 'chat-studio', people, ...about });
   assert.match((await talk(['leo'], { messageId: 'm-studio-nina' })).content[0].text, /^The person who asked would rather have your owner/);
   assert.equal((await talk(['leo'], { messageId: question.id })).isError, true);
   assert.equal((await talk(['leo'], { topic: 'Who books the room?' })).isError, false);
   await f.token('nina', 'nib');
   assert.equal((await talk(['nina'], { messageId: 'm-studio-nina' })).isError, true);
-  for (const uid of ['mia/dots', 'mia/duvet']) {
-    const again = await handOff(uid);
-    assert.deepEqual([again.status, again.body.error], [409, 'Nina Petrov asked for you on this request: answer it yourself'], uid);
-  }
+  for (const uid of ['mia/dots', 'mia/duvet']) assert.equal((await give(uid, `Once more, ${uid}`)).body.message.assist.with, undefined, uid);
   assert.deepEqual(f.chat('chat-studio').negotiations.map((n) => n.topicId), [undefined]);
 });
 
@@ -243,7 +241,7 @@ test('an agent\'s sync cursor says nothing of what is not its own: it stays put 
   const next = `u${Number(start.slice(1)) + 1}`, ahead = async () => (await kit(`/sync?cursor=${next}`)).status;
   assert.equal(await ahead(), 400);
   // In the chat kit reads, Mia's and Leo's agents talk; elsewhere people write, ask their agents, and one gets a note.
-  const talk = (await f.mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })).body.negotiation;
+  const talk = (await talkVia(f.store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })).body.negotiation;
   await f.post(dots, 'chat-trip', { negotiationId: talk.id, text: 'Mia can pay this week.' });
   await f.post(muse, 'chat-trip', { private: true, text: 'Mia pays.' });
   await f.say('ava', 'chat-mia', 'Lunch?');
@@ -373,21 +371,6 @@ test('nobody writes a line of the chat\'s own, a note, or a marked message by sa
     const m = f.store.state.messages.at(-1);
     assert.deepEqual([Object.keys(m).filter((k) => !kept.includes(k)), m.senderId, m.reactions, m.id === 'm-trip-1', Date.parse(m.createdAt) > since], [[], who, [], false, true]);
   }
-});
-
-test('one agent has a request, whoever hands it over at the same moment, and it ends once when owner and asker both take it back', async (t) => {
-  const f = await fixture(t, { disk: true });
-  await f.token('leo', 'muse');
-  await f.leo('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['leo/muse'] });
-  await f.ava('/conversations/chat-studio/request', 'PATCH', { uid: 'leo/muse', decision: 'accept' });
-  const asked = await f.say('nina', 'chat-studio', 'Mia, Leo: when do we ship?', { mentions: ['mia', 'leo'] });
-  const hand = (who, agentUid) => f[who]('/conversations/chat-studio/negotiations', 'POST', { messageId: asked.id, agentUid });
-  const settling = () => f.store.state.messages.filter((m) => m.assist?.kind === 'settle').map((m) => m.assist.ended);
-  assert.deepEqual((await Promise.all([hand('mia', 'mia/dots'), hand('leo', 'leo/muse'), hand('mia', 'mia/duvet')])).map((r) => r.status).sort(), [201, 409, 409]);
-  assert.deepEqual(settling(), [undefined]);
-  const owner = f.store.state.messages.find((m) => m.assist?.kind === 'settle').privateTo;
-  const back = await Promise.all([owner, 'nina', 'noah'].map((who) => f[who](`/messages/${asked.id}/handoff`, 'DELETE')));
-  assert.deepEqual([back.filter((r) => r.status === 200).length, back[2].status >= 400, settling().length], [1, true, 1]);
 });
 
 test('a retry of something held stays what became of it: the same clientMessageId posts nothing after its owner sent or dropped it, nor carries other words', async (t) => {

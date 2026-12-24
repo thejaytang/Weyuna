@@ -6,7 +6,7 @@ import { once } from 'node:events';
 import { lstat, mkdtemp, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store } from './world.js';
+import { Store, talkOn } from './world.js';
 import { createApp } from '../server.js';
 
 const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43) };
@@ -341,7 +341,7 @@ test('everything the timer finds due is one save and one event, and each talk st
     made[label] = (await store.requestTalk(trip, { approvedBy: [], ...options })).id;
   };
   // Leo joins this one after 10 minutes; its deadline is hours away.
-  made.handoff = (await store.requestUser.run('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots', within: 5 }))).id;
+  made.talk = (await talkOn(store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots', within: 5 })).id;
   await talk('bothLate', by('10m'), { parties: ['leo/muse', 'mia/dots'], startedBy: 'leo', subject: 'Ski hire', within: 1 });
   await talk('openLate', by('now'), { parties: ['mia/duvet', 'leo/muse'], startedBy: 'mia', subject: 'Lift passes', within: 1 });
   await talk('unanswered', by('ask'), { parties: ['leo/muse', 'mia/dots'], startedBy: 'leo', subject: 'Who drives', within: 1 });
@@ -354,7 +354,7 @@ test('everything the timer finds due is one save and one event, and each talk st
   await store.expireNegotiations(Date.now() + 2 * 3_600_000);
   assert.deepEqual(seen, { saves: 1, events: ['batch'] });
   const now = (k) => trip.negotiations.find((n) => n.id === made[k]);
-  assert.deepEqual(Object.keys(made).map((k) => [k, now(k).status, now(k).approvedBy, !!now(k).endedAt]), [['handoff', 'open', ['mia', 'leo'], false],
+  assert.deepEqual(Object.keys(made).map((k) => [k, now(k).status, now(k).approvedBy, !!now(k).endedAt]), [['talk', 'open', ['mia', 'leo'], false],
     ['bothLate', 'expired', ['leo', 'mia'], true], ['openLate', 'expired', ['mia', 'leo'], true], ['unanswered', 'expired', [], true], ['notDue', 'pending', [], false]]);
   // One private note for whoever asked, from their own agent and in their language; the chat turns unread for them alone.
   assert.deepEqual(s.messages.slice(before.messages).map((m) => [label(m.expired), m.senderId, m.privateTo, m.text]), [
@@ -365,7 +365,7 @@ test('everything the timer finds due is one save and one event, and each talk st
   // Agents are told of each step as its own change, in order: joined, expired, the note.
   assert.deepEqual(s.agentJournal.slice(before.journal).map((e) => e.type === 'negotiation.changed' ? [label(e.negotiationId), e.negotiation.status, e.audience]
     : [label(s.messages.find((m) => m.id === e.messageId).expired), 'note', e.audience]), [
-    ['handoff', 'open', ['leo/muse', 'mia/dots']],
+    ['talk', 'open', ['leo/muse', 'mia/dots']],
     ['bothLate', 'open', ['leo/muse', 'mia/dots']], ['bothLate', 'expired', ['leo/muse', 'mia/dots']], ['bothLate', 'note', ['leo/muse']],
     ['openLate', 'expired', ['mia/duvet', 'leo/muse']], ['openLate', 'note', []],
     ['unanswered', 'expired', ['leo/muse', 'mia/dots']], ['unanswered', 'note', ['leo/muse']]]);
@@ -375,7 +375,7 @@ test('everything the timer finds due is one save and one event, and each talk st
   await store.expireNegotiations(Date.now() + 2 * 3_600_000);
   assert.deepEqual(seen, { saves: 0, events: [] });
   await store.expireNegotiations(Date.now() + 6 * 3_600_000);
-  assert.deepEqual([seen.saves, seen.events, now('handoff').status, now('notDue').status], [1, ['batch'], 'expired', 'expired']);
+  assert.deepEqual([seen.saves, seen.events, now('talk').status, now('notDue').status], [1, ['batch'], 'expired', 'expired']);
 
   // So with proposed results a day after their time.
   const plan = (id) => ({ id, status: 'proposed', text: `Plan ${id}`, required: ['leo', 'mia'], confirmedBy: ['leo'], due: new Date(Date.now() - 2 * 864e5).toISOString() });

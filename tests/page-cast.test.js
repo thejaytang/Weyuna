@@ -7,7 +7,7 @@ import { manageAgent } from '../src/agents.js';
 import { standIn } from '../src/mcp.js';
 import { speakChinese } from '../src/demo.js';
 import { Store as Friends } from '../src/store.js';
-import { Store } from './world.js';
+import { Store, talkOn } from './world.js';
 
 register(`data:text/javascript,${encodeURIComponent(`export const resolve = (s, c, next) => next(s.replace(/^weyuna\\//, '${new URL('..', import.meta.url)}'), c);`)}`);
 const { enter, KNOWN } = await import('../PROJECT-SUPPORT/PAGE/cast.js');
@@ -17,13 +17,13 @@ async function stage(t, answer) {
   await createApp({ demo: true, store });
   const leave = await enter(store, { json: async (prompt) => { prompts.push(prompt); return answer(prompt); } }, { known: (uid) => KNOWN[uid], tell: (v) => told.push(v) });
   t.after(leave);
-  await store.requestUser.run('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' }));
+  await talkOn(store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' });
   const talk = () => store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.find((n) => n.topicId === 'm-trip-pay');
   for (let i = 0; i < 100 && talk().status === 'open'; i += 1) await new Promise((r) => setTimeout(r, 20));
   return { store, prompts, told, talk: talk(), leave };
 }
 
-test('two agents settle what was handed over, and neither is told what the other knows', async (t) => {
+test('two agents settle what somebody asked, and neither is told what the other knows', async (t) => {
   const { store, prompts, talk } = await stage(t, (p) => (p.startsWith('You are dots') && p.includes('\nLeo Martin\'s agent muse: ') ? { do: 'settle', text: 'Mia pays €120 on Thursday.' } : { do: 'turn', text: 'Thursday?' }));
   assert.equal(talk.status, 'concluded');
   const [result] = store.state.conversations.find((c) => c.id === 'chat-trip').outcomes.filter((o) => o.text === 'Mia pays €120 on Thursday.');

@@ -176,13 +176,13 @@ Nothing yet from ${missing.map(name).join(', ')}. Ask them for ${me}, and nobody
     if (delivery === 'mentioned' && goal?.assist.asked) return goal.assist.ended && bring(a, chatOf(chatId), goal, s.messages.find((v) => v.id === goal.assist.targetId));
     if (delivery === 'assist' && m.assist.asked) return gather(a, chatOf(chatId), m);
     const own = delivery === 'assist' && !m.assist.with, about = await chatFor(a, chatId, m.id, m.assist?.since), c = chatOf(chatId), me = name(a.ownerUid);
-    const wants = (goal) => (goal.assist.kind === 'goal' && goal.text ? `\nWhat ${me} wants, for you alone: "${goal.text}"` : '');
+    const wants = (goal) => (goal.text ? `\nWhat ${me} wants, for you alone: "${goal.text}"` : '');
     if (delivery === 'assist' && m.assist.with) {
-      const { kind, targetId, with: person } = m.assist, asked = s.messages.find((v) => v.id === targetId);
+      const { targetId, with: person } = m.assist, asked = s.messages.find((v) => v.id === targetId);
       if (asked.senderId === a.uid) return bring(a, c, m, asked);
       try {
         const { do: way, text, answers } = await choose(a, about, `${me} gave you this message from ${name(person)}: "${asked.text}"${wants({ assist: m.assist, text: m.content.text })}
-${kind === 'goal' ? `If ${me} only wants something explained, translated, drafted or found, answer ${me}. Otherwise ask` : 'Ask'} ${name(person)} what you still need to know, or offer what suits ${me}. A question begins with whom you ask for: 帮${me}问一下：…, in English Asking for ${me}: …`, ['say', kind === 'goal' && 'note', kind === 'goal' && 'check']);
+If ${me} only wants something explained, translated, drafted or found, answer ${me}. Otherwise ask ${name(person)} what you still need to know, or offer what suits ${me}. A question begins with whom you ask for: 帮${me}问一下：…, in English Asking for ${me}: …`, ['say', 'note', 'check']);
         return await use(a, 'send_message', way !== 'say' ? { chatId, text, replyToId: m.id, ...(answers && { answers }) } : { chatId, text, replyToId: targetId, mentions: [person] });
       } catch (error) {
         if (!end.signal.aborted) await use(a, 'conclude_negotiation', { chatId, negotiationId: targetId, summary: sorry(error), settled: false }).catch(() => {});
@@ -192,10 +192,10 @@ ${kind === 'goal' ? `If ${me} only wants something explained, translated, drafte
     if (own) {
       const target = m.assist.targetId && s.messages.find((v) => v.id === m.assist.targetId);
       const others = c.memberIds.filter((uid) => uid !== a.ownerUid && store.talkAgentOf(uid)).map((uid) => `${uid} (${name(uid)})`);
-      const { kind, alone } = m.assist, draft = kind === 'draft' || (alone && /reply|怎么回/i.test(m.content.text)); // a ready-made goal is for its owner alone
+      const { alone } = m.assist, draft = alone && /reply|怎么回/i.test(m.content.text); // a ready-made goal is for its owner alone
       const note = (text, more) => use(a, 'send_message', { chatId, text, replyToId: m.id, ...more });
       try {
-        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}`, draft ? ['draft'] : ['ask', 'goal'].includes(kind) && !alone ? ['note', 'check', 'ask', 'tell', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
+        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}`, draft ? ['draft'] : !alone ? ['note', 'check', 'ask', 'tell', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
         if (r.do === 'talk') {
           const n = await store.agentRequestTalk(a, c, { people: r.people, topic: r.text.slice(0, 200) });
           // shortcut: in the app the owner still presses Join on the talk they just asked for; until the plan's step 3 takes that away, it is pressed here.

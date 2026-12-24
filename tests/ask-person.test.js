@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { Store, asAgent, asTool, askTalk, letWrite } from './world.js';
+import { Store, asAgent, asTool, askTalk, letWrite, talkVia } from './world.js';
 import { createApp } from '../server.js';
 
 // What a person can do about someone else's agent, and what they are shown when it goes. Each test fails without its rule.
@@ -68,9 +68,6 @@ test('an owner who takes their agent out of a chat leaves one line there, for th
   const duvet = f.agent(await f.token('mia', 'mia/duvet'));
   const seen = (await (await duvet('/conversations/chat-studio/messages')).json()).messages.at(-1);
   assert.deepEqual([seen.system, seen.sender.uid, seen.content.text], [{ kind: 'left', uid: 'mia/dots' }, 'mia', "Mia Laurent's dots no longer reads this chat."]);
-  // It is the chat's line, not a request from dots: nobody can hand it to an agent.
-  const line = f.lines(await f.view('leo'), 'chat-studio')[0];
-  assert.equal((await f.leo('/conversations/chat-studio/negotiations', 'POST', { messageId: line.id, agentUid: 'leo/muse' })).status, 400);
 });
 
 test('an agent that starts to read a chat is said there once, when it is let in, and whoever lets it in finds the chat unread', async (t) => {
@@ -217,7 +214,7 @@ test('an agent I keep away reaches me in no chat until I undo it, and toward eve
   await f.ava('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['ava/pip'] });
   const pip = f.agent(await f.token('ava', 'ava/pip', 'writes'));
   const fromPip = (await (await post(pip, 'chat-studio', { text: 'Ava is free after three.' })).json()).message;
-  const secret = (await (await f.ava('/conversations/chat-studio/assist', 'POST', { agentUid: 'ava/pip', kind: 'ask', text: 'What did I miss?' })).json()).message;
+  const secret = (await (await f.ava('/conversations/chat-studio/goals', 'POST', { agentUid: 'ava/pip', text: 'What did I miss?', alone: true })).json()).message;
   const hidden = await text(await post(dots, 'chat-studio', { text: 'About that.', replyToId: secret.id }), 400);
 
   assert.equal((await keep(f, 'ava', 'mia/dots')).status, 200);
@@ -335,7 +332,7 @@ test('an agent kept away does not answer for its absent owner either, and a scri
   assert.equal(said(), 1);
 });
 
-test('no talk puts an agent across from whoever keeps it away: its side is refused, they cannot hand its request off, and a talk a third person asks for waits for them by hand', async (t) => {
+test('no talk puts an agent across from whoever keeps it away: its side is refused, theirs is told why, and a talk a third person asks for waits for them by hand', async (t) => {
   const f = await fixture(t);
   await f.create('sora', 'kit');
   await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
@@ -346,7 +343,7 @@ test('no talk puts an agent across from whoever keeps it away: its side is refus
   const talk = (r) => r.structuredContent.negotiation;
 
   // A talk already going on with it: keeping it away is also leaving that talk, as Stop would.
-  const live = (await (await f.mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })).json()).negotiation;
+  const live = (await (await talkVia(f.store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })).json()).negotiation;
   assert.equal(live.status, 'open');
   const three = talk(await f.mcp(kit, 'request_talk', { chatId: 'chat-trip', people: ['mia', 'leo'], topic: 'Who drives?' }));
   assert.deepEqual([three.status, three.joined], ['open', ['sora/kit', 'mia/dots', 'leo/muse']]);
@@ -360,13 +357,14 @@ test('no talk puts an agent across from whoever keeps it away: its side is refus
   const refusal = await f.mcp(muse, 'request_talk', { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'The cabin keys' });
   assert.deepEqual([refusal.isError, /^Mia Laurent would rather hear it from your owner\./.test(refusal.content[0].text)], [true, true]);
   assert.equal((await f.mcp(muse, 'request_talk', { chatId: 'chat-trip', people: ['sora'], topic: 'The cabin keys' })).isError, false);
-  // Its owner hands her request to it: refused, and he is told to answer himself.
-  assert.equal(await text(await f.leo('/conversations/chat-trip/negotiations', 'POST', { messageId: mine.id, agentUid: 'leo/muse' }), 403),
-    'They would rather hear it from you.');
-  // She hands a request of that agent to her own: refused until she undoes it.
+  // A goal of its owner's on what she wrote is for him alone, and so is one of hers on what that agent wrote, until she undoes it.
+  const begins = async (who, messageId, agentUid, words) => !!(await (await f[who]('/conversations/chat-trip/goals', 'POST', { messageId, agentUid, text: words })).json()).message.assist.negotiationId;
+  await f.mia('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['mia/dots'] });
+  await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'mia/dots', decision: 'accept' });
+  assert.equal(await begins('leo', mine.id, 'leo/muse', 'Tell her when'), false);
   f.store.state.messages.push({ id: 'm-trip-keys', conversationId: 'chat-trip', senderId: 'leo/muse', text: 'Who takes the cabin keys?', replyToId: null, mentions: ['mia'],
     createdAt: new Date().toISOString(), status: 'delivered', seq: f.chat('chat-trip').lastSeq });
-  assert.match(await text(await f.mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-keys', agentUid: 'mia/dots' }), 409), /^You keep this agent away from you/);
+  assert.equal(await begins('mia', 'm-trip-keys', 'mia/dots', 'Settle it'), false);
 
   // Sora's kit asks both to a talk. Nothing is refused, so Sora learns nothing; Mia, whose setting would join her at once,
   // is asked by hand instead, as anyone who answers by hand is. Joining is then her own choice, and the agents talk.
@@ -377,9 +375,9 @@ test('no talk puts an agent across from whoever keeps it away: its side is refus
   assert.equal((await f.mia(`/conversations/chat-trip/negotiations/${asked.id}`, 'PATCH', { action: 'approve' })).status, 200);
   assert.equal((await post(f.agent(muse), 'chat-trip', { negotiationId: asked.id, text: 'Leo cooks on Saturday.' })).status, 201);
 
-  // Taken back, the hand-off goes through.
+  // Taken back, the talk begins.
   await undo(f, 'mia', 'leo/muse');
-  assert.equal((await f.mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-keys', agentUid: 'mia/dots' })).status, 201);
+  assert.equal(await begins('mia', 'm-trip-keys', 'mia/dots', 'Settle it now'), true);
 
   // A talk of the other side's own that ends by it says to them alone that she would rather hear it from them; hers did not.
   const theirs = talk(await f.mcp(muse, 'request_talk', { chatId: 'chat-trip', people: ['mia'], topic: 'Who drives back?' })).id;
@@ -406,12 +404,13 @@ test('a no for good to an agent that asks to read our chat is the same: it holds
   const after = f.chat('chat-studio').negotiations.find((n) => n.id === live.id);
   assert.deepEqual([after.status, after.stoppedBy], ['stopped', 'ava'], 'the talk in another chat ended with it');
 
-  // In that other chat, which it still reads: no mention, no talk, no hand-off of Ava's request to it.
+  // In that other chat, which it still reads: no mention, no talk, and a goal on what Ava wrote is for Mia alone.
   assert.match(await text(await mention(), 403), WANTS_OWNER);
   const refusal = await talkWith('The release date, again');
   assert.deepEqual([refusal.isError, WANTS_OWNER.test(refusal.content[0].text)], [true, true]);
   const hers = await f.say('ava', 'chat-studio', 'Mia, can you take the notes?', { mentions: ['mia'] });
-  await text(await f.mia('/conversations/chat-studio/negotiations', 'POST', { messageId: hers.id, agentUid: 'mia/dots' }), 403);
+  const { message: { assist } } = await (await f.mia('/conversations/chat-studio/goals', 'POST', { messageId: hers.id, agentUid: 'mia/dots' })).json();
+  assert.deepEqual([assist.with, assist.negotiationId], [undefined, undefined]);
 
   const request = () => f.chat('chat-mia').agentRequests.find((r) => r.uid === 'mia/dots').status;
   assert.equal(request(), 'declined');

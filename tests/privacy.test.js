@@ -5,7 +5,7 @@ import { demoNote } from '../src/demo.js';
 import { Store, asAgent, asTool, askTalk, letWrite } from './world.js';
 import { createApp } from '../server.js';
 
-// Alpine Weekend has four members. Mia handed Leo's request to her agent dots, and Leo's agent muse settled it with dots:
+// Alpine Weekend has four members. Mia put her agent dots on Leo's question, and Leo's agent muse settled it with dots:
 // Mia and Leo take part in that conversation between agents. Ava and Sora do not, and neither do their agents.
 const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), leo: 'l'.repeat(43), sora: 's'.repeat(43) };
 const TURNS = ['m-trip-n1', 'm-trip-n2', 'm-trip-n3'];
@@ -32,7 +32,7 @@ async function fixture(t) {
     params: { name, arguments: args } }, { accept: 'application/json, text/event-stream', authorization: `Bearer ${secret}` })).json()).result));
   const state = async (client) => (await client('/bootstrap')).json();
   const trip = async (client) => (await state(client)).conversations.find((c) => c.id === 'chat-trip');
-  // An open hand-off between dots and muse, set up directly so these tests do not depend on how a negotiation starts.
+  // An open talk between dots and muse, set up directly so these tests do not depend on how a negotiation starts.
   const open = (nid = 'n-live', parties = ['leo/muse', 'mia/dots']) => {
     const c = store.state.conversations.find((v) => v.id === 'chat-trip'), at = new Date().toISOString();
     c.negotiations.push({ id: nid, topicId: 'm-trip-pay', parties, startedBy: 'mia', status: 'open', turns: 0, summary: '', confirmedBy: [],
@@ -120,7 +120,7 @@ test('people who take no part in an agents\' conversation get nothing of it; the
   assert.deepEqual((await f.trip(f.sora)).negotiations, []);
 });
 
-test('a live hand-off reaches only the people taking part: its turns over live updates, its outcome and the unread it raises', async (t) => {
+test('a live talk reaches only the people taking part: its turns over live updates, its outcome and the unread it raises', async (t) => {
   const f = await fixture(t);
   const nid = f.open();
   const dots = f.agent(await f.token('mia', 'mia/dots'));
@@ -257,7 +257,7 @@ async function privateNotes(f) {
   letWrite(f.store, 'leo/muse');
   const count = (await f.trip(f.sora)).lastSeq, unread = async () => (await f.trip(f.leo)).unread, before = await unread();
   const say = async (body) => (await (await muse('/conversations/chat-trip/messages', 'POST', body)).json()).message;
-  const asked = (await (await f.leo('/conversations/chat-trip/assist', 'POST', { agentUid: 'leo/muse', kind: 'ask', text: 'Who still owes for the cabin?' })).json()).message;
+  const asked = (await (await f.leo('/conversations/chat-trip/goals', 'POST', { agentUid: 'leo/muse', text: 'Who still owes for the cabin?', alone: true })).json()).message;
   const answer = await say({ text: 'Mia and Sora still owe.', clientMessageId: 'p1', replyToId: asked.id });
   const afterAnswer = await unread();
   const held = await say({ text: 'The cabin owner is on +44 20 7946 0958.', clientMessageId: 'p2' });
@@ -281,7 +281,7 @@ test('the owner of a private note finds it as before: where it sits, what it add
   // An answer adds nothing to unread; a held message does, so Leo sends or discards it.
   assert.deepEqual([unread[1] - unread[0], unread[2] - unread[1]], [0, 1]);
   // Not what Leo woke it for, which stands between them as well.
-  const mine = (await f.state(f.leo)).messages.filter((m) => m.conversationId === 'chat-trip' && m.assist?.kind !== 'goal')
+  const woke = (m) => m.assist && m.id !== ids[0], mine = (await f.state(f.leo)).messages.filter((m) => m.conversationId === 'chat-trip' && !woke(m))
     .sort((x, y) => Date.parse(x.createdAt) - Date.parse(y.createdAt));
   assert.deepEqual(mine.slice(-3).map((m) => [m.id, m.privateTo]), ids.map((id) => [id, 'leo']));
   assert.ok(mine.at(-1).held && !mine.at(-4).privateTo);
@@ -291,10 +291,10 @@ test('the owner of a private note finds it as before: where it sits, what it add
   const s = await f.state(f.leo), since = s.conversations.find((c) => c.id === 'chat-trip').reads.leo;
   const fresh = s.messages.filter((m) => m.conversationId === 'chat-trip' && m.seq > since && !m.privateTo && !m.negotiationId && m.senderId !== 'leo');
   assert.deepEqual(fresh.map((m) => m.id), [next.id]);
-  assert.equal((await f.leo('/conversations/chat-trip/assist', 'POST', { agentUid: 'leo/muse', kind: 'catchup', since })).status, 201);
+  assert.equal((await f.leo('/conversations/chat-trip/goals', 'POST', { agentUid: 'leo/muse', text: 'Catch me up', since, alone: true })).status, 201);
   // muse reads Leo's question as his, its own answer and held message after it, then Ava's message; paging keeps that order.
   const all = (await (await muse('/conversations/chat-trip/messages?limit=100')).json()).messages;
-  assert.deepEqual(all.filter((m) => m.assist?.kind !== 'goal').slice(-5, -1).map((m) => [m.id, m.fromOwner]), [[ids[0], true], [ids[1], false], [ids[2], false], [next.id, false]]);
+  assert.deepEqual(all.filter((m) => !woke(m)).slice(-4).map((m) => [m.id, m.fromOwner]), [[ids[0], true], [ids[1], false], [ids[2], false], [next.id, false]]);
   const pages = [];
   for (let before = ''; ;) {
     const page = await (await muse(`/conversations/chat-trip/messages?limit=2${before}`)).json();

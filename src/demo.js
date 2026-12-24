@@ -716,8 +716,8 @@ function voice(s, uid, about = '') {
 // A goal about what a person wrote: what the agent asks them, what they say if they are made up, and the result of what they said; or
 // what it asks its owner before (`question`).
 function matter(s, c, goal) {
-  const { kind, targetId, with: person } = goal.assist, about = wordsOf(s, s.messages.find((m) => m.id === targetId));
-  const L = voice(s, goal.privateTo, about), me = first(s, goal.privateTo), them = first(s, person), given = kind === 'goal' ? goal.text.trim() : ''; // a request handed on without a goal says what to do in the server's words
+  const { targetId, with: person } = goal.assist, about = wordsOf(s, s.messages.find((m) => m.id === targetId));
+  const L = voice(s, goal.privateTo, about), me = first(s, goal.privateTo), them = first(s, person), given = goal.text.trim();
   const meets = findsTime(given), { when } = whenTold(given), before = results(c, targetId).at(-1), open = !when || before?.declinedBy === person; // or the time I gave did not suit them
   const wasAsked = (m) => Boolean(m) && (Boolean(m.answers) || wasAsked(s.messages.find((v) => v.id === m.replyToId))), told = wasAsked(goal);
   if (targetId === 'a5' && !before && (told ? !when : meets)) {
@@ -868,14 +868,13 @@ const WORDS = {
 // What a goal asks for, by the words the message box offers; anything else about what someone wrote is settled with them.
 const GOALS = [['translate', /translat|翻译/i], ['explain', /\bmean|explain|意思|解释/i], ['draft', /draft|\breply|起草|草拟|回复|怎么回/i]];
 const NEWS = /catch|miss|\bnew|happen|summar|going on|跟上|错过|讲讲|新消息|发生|总结|说了什么/i;
-const kindOf = ({ text, assist: { kind, since, targetId, alone, with: person } }) => (!['goal', 'ask'].includes(kind) ? kind
-  : (targetId && GOALS.find(([, words]) => words.test(text))?.[0]) || (person ? 'settle' : !alone && BRINGS.test(text) ? 'brings' : since != null || NEWS.test(text) ? 'catchup' : !alone && (findsTime(text) || setsTime(text)) ? 'time' : 'ask'));
+const kindOf = ({ text, assist: { since, targetId, alone, with: person } }) => ((targetId && GOALS.find(([, words]) => words.test(text))?.[0]) || (person ? 'settle' : !alone && BRINGS.test(text) ? 'brings' : since != null || NEWS.test(text) ? 'catchup' : !alone && (findsTime(text) || setsTime(text)) ? 'time' : 'ask'));
 
 // A scripted agent's answer to its owner alone: local rules, so the flow can be tried without a real assistant. It cites only messages
 // that exist; they show as chips under the note, so it does not quote them again.
 export function demoNote(s, c, goal) {
   const { targetId, since = 0 } = goal.assist, from = c.agentSince?.[goal.assist.agentUid] ?? 0, owner = goal.privateTo, kind = kindOf(goal), name = actor(s, goal.assist.agentUid ?? `${owner}/dots`).displayName;
-  const L = voice(s, owner, ['goal', 'ask'].includes(goal.assist.kind) ? goal.text : ''), who = (list) => [...new Set(list.map((m) => first(s, m.senderId)))], told = (m) => m && TOLD[kind]?.[m.id];
+  const L = voice(s, owner, goal.text), who = (list) => [...new Set(list.map((m) => first(s, m.senderId)))], told = (m) => m && TOLD[kind]?.[m.id];
   const shared = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call && !m.system && (m.seq >= from || m.id === targetId)).sort((x, y) => x.seq - y.seq);
   const others = shared.filter((m) => ownerOf(s, m.senderId) !== owner), last = others.at(-1), m = shared.find((v) => v.id === targetId);
   const all = outcomesFor(s, c, owner).filter((o) => !(o.seq < from)), texts = (status) => all.filter((o) => o.status === status).map((o) => o.text);

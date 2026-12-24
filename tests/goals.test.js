@@ -218,13 +218,12 @@ test('what I do myself is over whatever became of it: with what I added beside i
   await answer('ava', { action: 'decline' });
   assert.equal(ended(planned), 'self');
   // She would rather have me: it still says nothing under her message, and hears by its question that I do it.
-  const hers = await f.say('ava', 'chat-mia', { text: 'Are you coming on Sunday, Mia?', mentions: ['mia'] }), hand = () => f.mia('/conversations/chat-mia/negotiations', 'POST', { messageId: hers.id, agentUid: 'mia/dots' });
-  await hand();
-  const handed = f.store.state.messages.findLast((m) => m.assist?.kind === 'settle');
-  await f.ava(`/messages/${hers.id}/handoff`, 'DELETE');
+  const hers = await f.say('ava', 'chat-mia', { text: 'Are you coming on Sunday, Mia?', mentions: ['mia'] }), handed = (await f.goal({ messageId: hers.id })).message;
+  await f.ava('/blocks', 'POST', { uid: 'mia/dots' });
+  await f.ava('/blocks/mia%2Fdots', 'DELETE');
   const last = await question(handed);
   await mine(last);
-  assert.deepEqual([ended(handed), f.live(last.id).ended, (await hand()).status], ['returned', 'self', 409]);
+  assert.deepEqual([ended(handed), f.live(last.id).ended, (await f.goal({ text: 'Once more', messageId: hers.id })).message.assist.with], ['returned', 'self', undefined]);
 });
 
 test('how to go about what it may write to others comes with it, in the server\'s own words, for as long as there is something', async (t) => {
