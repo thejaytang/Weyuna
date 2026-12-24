@@ -1426,12 +1426,17 @@ export class Store {
     // Without a message it may ask everybody here: until when, and when it reminds them, counts from its question on (asksAround).
     const kept = !until && last && !last.assist.ended ? last.assist : {};
     if (!topic && !alone && (until || kept.deadline)) Object.assign(goal, until ? { deadline, ...remindsAt(asksAt) } : { deadline: kept.deadline, ...('asksAt' in kept && { asksAt: kept.asksAt }) });
-    if (nobody) return this.commit('message.created', () => ask(goal));
+    let made;
+    if (nobody) {
+      // What I want to say myself my agent does not take up by my setting either, once ten minutes are over.
+      const waiting = ownerSends && topic ? (c.negotiations ?? []).filter((n) => n.bySetting && n.topicId === topic.id && LIVE.includes(n.status) && takesPart(s, n, me) && !n.approvedBy.includes(me)) : [];
+      await this.commitAll((change) => { for (const n of waiting) this.leaveTalk(change, c, n, me, 'decline'); made = change('message.created', () => ask(goal)); });
+      return clone(made);
+    }
     if (!theirs) return this.commit('message.created', () => ask({ ...goal, with: by, deadline }));
     // Where a scripted agent has nothing to settle with what I wrote, no talk begins that could only come to nothing.
     const apart = a.demo && this.script.apart(topic, text);
     if (apart) return this.commit('message.created', () => ask({ ...goal, ...apart }));
-    let made;
     await this.requestTalk(c, { parties: [theirs.uid, a.uid], startedBy: me, askedBy: me, topicId: topic.id, approvedBy: accessible(c, theirs) && onOwnersWord(s, topic, theirs) ? [me, by] : [me] },
       (change, n) => { made = change('message.created', () => ask({ ...goal, negotiationId: n.id })); });
     return clone(made);

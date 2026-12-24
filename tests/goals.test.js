@@ -1284,6 +1284,20 @@ test('several people asked in one message are in one talk, each by their own set
   assert.deepEqual([stopped.status, last.approveAt.ava === hour, JSON.stringify(stopped).includes(hour)], [200, true, false]);
 });
 
+test('what I want to say myself my agent does not take up after my ten minutes; anything else in that chat it does', async (t) => {
+  const { f, dots, muse } = await asks(t, { mia: '10m' }), two = { id: 'chat-two', type: 'direct', title: '', memberIds: ['mia', 'leo'], openAgents: ['mia/dots', 'leo/muse'], unread: 0 };
+  f.store.state.conversations.push(two);
+  const asked = async (text) => { const { message: goal } = await f.leo('/conversations/chat-two/goals', 'POST', { agentUid: 'leo/muse', text }); return (await muse.write('chat-two', { text: `Asking for Leo: ${text}`, goalId: goal.id })).message; };
+  const friday = await asked('can you come on Friday?'), later = await asked('who brings the lamp?'), talkOf = ({ id }) => two.negotiations.find((n) => n.topicId === id);
+  assert.deepEqual([friday, later].map((m) => [talkOf(m).status, Object.keys(talkOf(m).approveAt)]), [['pending', ['mia']], ['pending', ['mia']]]);
+  await f.goal({ text: 'Friday is fine', messageId: friday.id, alone: true, ownerSends: true }, 'chat-two');
+  await f.store.expireNegotiations(Date.now() + 12 * 6e4);
+  assert.deepEqual([friday, later].map((m) => talkOf(m)?.status), [undefined, 'open']); // it had not begun, so there was none
+  assert.equal((await dots.write('chat-two', { text: 'Mia can on Friday.', replyToId: friday.id })).status, 403);
+  // Leo was told of neither while it waited, and his agent waits for her answer in the chat.
+  assert.deepEqual((await f.view('leo')).conversations.find((c) => c.id === 'chat-two').negotiations.map((n) => n.topicId), [later.id]);
+});
+
 test('a question its owner had to read first is taken up once they send it, and the first talk with somebody waits for my yes', async (t) => {
   const { f, ask, talks } = await asks(t, { mia: 'now' }), { held, message } = await ask('Asking for Leo: Mia, can you call 555 123 4567 before four?');
   assert.deepEqual([held, talks()], [true, []]);
