@@ -308,6 +308,8 @@ export const titleMarkup = (text) => text.split(/@([^\s，。、；：！？,.;:
 // The same for the head of a sheet, which goes on over several lines: parted where it pauses, each stretch with its mark. One stays together
 // where a line holds it, and breaks like any words where none does; so no line begins with a comma.
 export const headMarkup = (text) => text.split(/(?<=[，。、；：！？])/u).map((part) => `<span class="breath">${titleMarkup(part)}</span>`).join('');
+// In what runs on, only this is not torn: the name of a button in quotes, and a few words behind the last comma, 今晚 10 点告诉你.
+export const wholeWords = (text) => escapeHtml(text).replace(/“[^”]{1,12}”[，。、,.]?|(?<=，)[^，“]{1,12}$/g, '<span class="breath">$&</span>');
 
 // A message's text as HTML: the text itself, mentions, and web addresses as links. Nothing else is ever made from it (no
 // image, preview or embed), so drawing a message asks no other server for anything. A link shows the address as it was

@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asksByName, asksOthers, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, asksOthers, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, headMarkup, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, wholeWords, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -1031,8 +1031,8 @@ function announceCard(id, state, fresh = state) {
 // under a list its own word says, "Send to everyone". It opens only where its sheet says or offers more than it does itself.
 const slipMarkup = ({ id, title, rows = [], lines, body, state, after, ready = '', words = '', own = false, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
     <${more ? `button type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"` : 'div'} class="slip-open"><span class="slip-title${result ? ' is-result' : ''}" dir="auto">${titleMarkup(title)}</span>
-      ${result ? rows.map((row) => `<span class="slip-row" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}${lines.map((line) => `<small>${escapeHtml(line)}</small>`).join('')}
-      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${escapeHtml(state)}${!rows.length && after ? `<br>${escapeHtml(after)}` : ''}</span>${own && !result ? `<span class="sr-only">${t('Only you see this')}</span>` : ''}</${more ? 'button' : 'div'}>
+      ${result ? rows.map((row) => `<span class="slip-row" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}${lines.map((line) => `<small>${wholeWords(line)}</small>`).join('')}
+      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${wholeWords(state)}${!rows.length && after ? `<br>${wholeWords(after)}` : ''}</span>${own && !result ? `<span class="sr-only">${t('Only you see this')}</span>` : ''}</${more ? 'button' : 'div'}>
     ${answersTo(body || title, ready, words)}</div>`;
 // What I can answer there: a group with its matter for a name, since the Tab key alone comes to the words and to nothing before them.
 const answersTo = (matter, ready, words) => (ready || words) && `<div role="group" aria-label="${escapeHtml(matter)}">${ready}${words && `<div class="slip-words">${words}</div>`}</div>`;
@@ -1221,7 +1221,7 @@ function openCard(id, far = null) {
     ${v.rows?.length ? `<p class="slip-body" dir="auto">${v.rows.map(escapeHtml).join('<br>')}</p>` : ''}
     ${v.when ? `<p class="dialog-subtitle">${escapeHtml(v.when)}</p>` : ''}
     ${v.typed?.length ? `<p class="slip-body" dir="auto">${v.typed.map(escapeHtml).join('<br>')}</p>` : ''}
-    <p class="list-caption">${escapeHtml([v.state, v.after, v.seen || (v.goal?.text && !told.length && t('Only you see this'))].filter(Boolean).join(' · '))}</p>
+    <p class="list-caption">${[[v.state, v.after].filter(Boolean).join(' · '), v.seen || (v.goal?.text && !told.length && t('Only you see this'))].filter(Boolean).map(escapeHtml).join('<br>')}</p>
     ${told.length ? `<p class="told">${escapeHtml(t('You said: {text}', { text: told.join('\n') }))}<small>${t('Only you see this')}</small></p>` : ''}
     ${turns.length ? `<p class="list-caption">${t('What they said')}</p><ol class="turns">${turns.map((m) => `<li>${avatarMarkup(userById(ownerOf(m.senderId)))}<p><small>${escapeHtml(calledBy(m.senderId))} <span>AI · ${escapeHtml(agentName(m.senderId))}</span></small>${escapeHtml(wordsOf(m))}</p></li>`).join('')}</ol>` : ''}
     ${v.body ? `<p class="slip-body" dir="auto">${escapeHtml(v.body)}</p>` : ''}
@@ -3360,7 +3360,7 @@ function openDemoGuide() {
     <p class="dialog-subtitle">${escapeHtml(me === 'mia' ? t('You are {mia}. Your AI assistant, called an agent here, is dots from ChatGPT. {leo} uses muse from Meta, {sora} uses duet from Claude, {ava} has none yet. Everybody here is a stand-in and follows a script.', people)
       : t('You are {name}. People stay in charge; agents act for them.', { name: people[me] }))}</p>
     <ol class="demo-steps">${DEMO_STEPS.map((step, i) => { const there = conversationById(step.chat); return `<li class="demo-step">
-      <span class="setting-copy"><strong>${t(step.title)}</strong><small>${escapeHtml(there ? t(step.body, { ...people, chat: there.title, yes: t('Works for me') }) : t('You have left the chat for this. Reset the demo to get it back.'))}</small></span>
+      <span class="setting-copy"><strong>${t(step.title)}</strong><small>${wholeWords(there ? t(step.body, { ...people, chat: there.title, yes: t('Works for me') }) : t('You have left the chat for this. Reset the demo to get it back.'))}</small></span>
       <button class="${there && step.as === me ? 'soft-button' : 'secondary-button'} small" type="button" ${there ? `data-demo-step="${i}"` : 'data-demo-reset'}>${escapeHtml(!there ? t('Reset demo data') : step.as === me ? t('Go') : t('As {name}', { name: people[step.as] }))}</button>
     </li>`; }).join('')}</ol>
     <p class="dialog-subtitle">${t('Me > Demo has this guide, switching people and reset.')}</p>`);
@@ -3819,7 +3819,7 @@ function openRoomAgents(id = app.activeConversationId) {
     const note = keptAway(uid) ? t('Kept away from you') : reads ? ''
       : asked === 'pending' ? t('Waiting for {name} to agree', { name }) : asked ? t('{name} did not let {agent} in', { name, agent })
         : by !== me && t('{agent} cannot read this chat yet. That is up to {name}.', { agent, name });
-    const words = `${avatarMarkup(userById(owner))}<span><strong>${escapeHtml(agentOf(uid))}</strong>${note ? `<small>${escapeHtml(note)}</small>` : ''}</span>`;
+    const words = `${avatarMarkup(userById(owner))}<span><strong>${escapeHtml(agent)}</strong><small>${escapeHtml([agentOf(uid).slice(agent.length).replace(/[（()）]/g, '').trim(), note].filter(Boolean).join(' · '))}</small></span>`;
     return owner === me ? `<label class="face-row switch-control">${words}<input type="checkbox" role="switch" data-reads="${escapeHtml(uid)}" ${reads || asked === 'pending' ? 'checked' : ''}><span class="switch"></span></label>`
       : `<div class="face-row">${words}${by === me ? `<button class="text-button" type="button" data-end-reading="${escapeHtml(uid)}" aria-label="${escapeHtml(`${t('Stop it')} · ${agentOf(uid)}`)}">${t('Stop it')}</button>` : ''}</div>`;
   });
