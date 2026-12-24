@@ -83,6 +83,7 @@ const elements = {
   messageScroller: element('message-scroller'),
   messageInput: element('message-input'),
   messageForm: element('message-form'),
+  composer: element('composer'),
   sendButton: element('send-button'),
   chatTab: element('chat-tab'),
   replyBanner: element('reply-banner'),
@@ -1537,7 +1538,7 @@ const composerAnswers = (c = activeConversation()) =>
 function syncComposerHint() {
   const { goal } = app, box = elements.messageInput;
   box.maxLength = goal ? 500 : 4000;
-  box.setAttribute('aria-label', goal ? t('For my agent {name}', { name: agentLabel(goal.agentUid) }) : t('Message'));
+  for (const named of [box, elements.composer]) named.setAttribute('aria-label', goal ? t('For my agent {name}', { name: agentLabel(goal.agentUid) }) : t('Message'));
   if (goal) {
     const c = activeConversation(), about = messageById(goal.messageId), agent = agentLabel(goal.agentUid);
     return void (box.placeholder = goal.leaving ? t('Sending…')
@@ -1853,9 +1854,12 @@ function wake(uid, about, asked) {
     if (called !== undefined) draft.text = '';
   }
   draftsFor().set(c.id, draft);
+  const inField = document.activeElement === elements.messageInput;
   restoreBox(draft);
-  boxTurned();
+  boxChanged();
   elements.messageInput.focus();
+  // Whoever was in the field already hears nowhere else that it is another's now, and what becomes of the words in it.
+  if (inField) say([elements.messageInput.getAttribute('aria-label'), element('goal-note').textContent].join(' · '));
   void askHere(); // the box says when it was last here, and what the app knows of that may be a minute old
 }
 
@@ -1865,13 +1869,7 @@ function closeGoal() {
   if (goal.text.trim() && ![draft.text, forAgent(draft.text), readyWords(goal.messageId)].includes(goal.text)) goal.aside = true;
   else delete draft.goal; // nothing in it, or only the copy of what I had typed for the chat
   restoreBox(draft);
-  boxTurned();
-}
-
-// Whoever is in the field already is told that it is another's now, and what becomes of the words in it.
-function boxTurned() {
   boxChanged();
-  if (document.activeElement === elements.messageInput) say([elements.messageInput.getAttribute('aria-label'), app.goal && element('goal-note').textContent].filter(Boolean).join(' · '));
 }
 
 // What a line in the chat's box says to my agent, without its name where it asks it something by that.
@@ -3948,8 +3946,8 @@ function restoreBox(draft) {
   app.replyToId = stillThere(held.replyToId);
   app.attachment = held.attachment || null;
   elements.fileInput.value = '';
-  if (to !== app.writesTo && elements.messageForm.contains(document.activeElement)) {
-    focusAt(elements.messageForm);
+  if (to !== app.writesTo && elements.composer.contains(document.activeElement) && document.activeElement !== element('agent-button')) {
+    focusAt(elements.composer);
     getSelection().removeAllRanges(); // an input method or an emoji window writes where the caret was, wherever the focus is
   }
   app.writesTo = to;

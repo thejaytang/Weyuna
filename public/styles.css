@@ -516,7 +516,7 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 .composer > [hidden] + textarea { margin-left: var(--in); }
 .primary-button:disabled { color: var(--text-faint); background: var(--fill); }
 /* To my agent alone: dashed, as everything is that only I see. */
-.composer:focus { outline: 0; } /* where the cursor goes when it leaves the field: nothing to see there, and nothing it does */
+.composer-wrap:focus { outline: 0; } /* where the cursor goes when it leaves the field: nothing to see there, and nothing it does */
 .composer-wrap:has(> .is-private) { --below: 12px; }
 /* With large text over a phone's keyboard all of it can be taller than the room there is: then it scrolls. */
 .composer-wrap:has(> .is-private) { flex-shrink: 1; min-height: 0; overflow-y: auto; }
