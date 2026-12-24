@@ -747,7 +747,7 @@ const CLOCK = '(?:(?:\\d{1,2}|十[一二]?|[一二两三四五六七八九])点(
 const O_CLOCK = '(?:\\d{1,2}(?::\\d\\d)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon)', HALF_EN = '(?:morning|noon|afternoon|evening|night)\\b';
 const AT_ZH = `${CLOCK}(?:[到至~～-]${CLOCK})?(?:以后|之后|后|以前|之前|前|左右)?`, DAY_EN = '\\b(?:(?:this |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tonight|tomorrow|this weekend)\\b';
 const AT_EN = `(?:\\b(?:(?:at|after|before|from|around) (?:half past )?|half past )${O_CLOCK}\\b(?! of)(?: ?[ap]\\.?m\\b| o'clock)?|\\b${O_CLOCK} ?(?:[ap]\\.?m\\b|o'clock)|\\b\\d{1,2}:\\d\\d\\b)`;
-const MOMENT = new RegExp(`(?:[这下]?(?:周|星期|礼拜)[一二三四五六日天]|今[天晚]|明[天晚早]|(?<!大)后天|周末)\\s*${HALF}?\\s*(?:${AT_ZH})?|${HALF}?\\s*${AT_ZH}|${HALF}|再?晚(?:半|一)?个?(?:小时|点儿?)|` +
+const MOMENT = new RegExp(`(?:[这下]?(?:周|星期|礼拜)[一二三四五六日天]|今[天晚]|明[天晚早]|(?<!大)后天|[这下]?周末)\\s*${HALF}?\\s*(?:${AT_ZH})?|${HALF}?\\s*${AT_ZH}|${HALF}|再?晚(?:半|一)?个?(?:小时|点儿?)|` +
   `${DAY_EN}(?: ${HALF_EN})?(?: ${AT_EN})?|${AT_EN}(?: (?:on )?${DAY_EN}(?: ${HALF_EN})?)?|\\b${HALF_EN}|\\b(?:(?:half )?an hour|a (?:bit|little)) later\\b`, 'gi');
 const MOMENT_ALONE = new RegExp(`^(?:${MOMENT.source})$`, 'i'), HOUR_IN = new RegExp(`${CLOCK}|${AT_EN}`, 'i');
 const PARTS = /[，。；;！!？?\n]|\.\s|\bbut\b|(?=千万别|别[说提告让跟]|不要[说提告让跟]|\b(?:and )?don't (?:tell|say|mention|let)\b)/i, PIECES = /,|\b(?:and|or|so)\b|或者?|还是|(?<!\w) +(?=[㐀-鿿])/i;
@@ -821,12 +821,13 @@ const WEEKEND = /(周|星期|礼拜)[六日天]|周末|(satur|sun)day|weekend/i,
 // thing, and with a no in it, or two days, there is none to ask about.
 const ASKED_BACK = /^(.+)你行吗？$|^(.+) works for you\?$/, INDEED = /^(嗯+|恩+|对+|是)(的|啊|呀|哒|呢|嘞|滴|吧|哦|噢)*(?=$|[^\p{L}\p{N}])|^(yup|it does)\b/iu;
 const DAY_OFF = /[有得]空|有时间|没(什么|啥|有)?安排|闲着|休息|[调轮补]休|放假|请假|没课|不(上班|加班|忙)|早下班|来[吧呗]|\b(off|best|manage|i can|can do|could do)\b/i, ITS_DAY = new RegExp(`(?:${ANY_ZH.source})[^，,。.!！?？\\s]{0,4}[吧呗]`);
-function oneDay(text) {
+const A_WEEKEND = /周末|weekend/i;
+function oneDay(text, sure) {
   if (NO.test(text)) return null;
   const { no } = whenTold(text.replace('请假', '休息')), named = [...text.matchAll(new RegExp((isZh(text) ? ANY_ZH : ANY_EN).source, 'gi'))].map(([v]) => v).filter((v) => !daysIn(v, weekday()).some((day) => no.includes(day)));
-  const days = named.some((v) => !/周末|weekend/i.test(v)) ? named.filter((v) => !/周末|weekend/i.test(v)) : named.map((v) => v.replace('周末', '周六').replace(/this weekend/i, 'Saturday'));
+  const days = named.some((v) => !A_WEEKEND.test(v)) ? named.filter((v) => !A_WEEKEND.test(v)) : named.map((v) => v.replace('周末', '周六').replace(/this weekend/i, 'Saturday'));
   const can = (v) => /哪天都/.test(v) || CAN.test(v.replace(/\bcan\b|\bi (have to )?work\b/gi, '')) || DAY_OFF.test(v) || ANY_DAY.test(v) || ITS_DAY.test(v);
-  return new Set(days.map((v) => daysIn(v, weekday()).join())).size === 1 && can(text) ? days[0] : null;
+  return new Set(days.map((v) => daysIn(v, weekday()).join())).size === 1 && (sure || can(text)) ? days[0] : null;
 }
 // "weds after 7", "tmrw"
 const inFull = (text) => text.replace(/\b(any ?(thing|day|time)|every ?(thing|day)) but\b/gi, 'not').replace(/\b(mon|tue|wed|thu|fri|sat|sun)(s|rs?)?\b/gi, (all, v) => WEEKDAYS.find((day) => day.toLowerCase().startsWith(v.toLowerCase()))).replace(/\b(tmrw?|tmw)\b/gi, 'tomorrow');
@@ -851,7 +852,7 @@ function dayTyped(s, c, line, under) {
   const parts = clauses(m.text), late = (v) => tooLate(s, 's8', dayWord(v)), named = parts.filter((v) => dayWord(v) && !(here ? late(v) : WEEKEND.test(v)));
   // Elsewhere in the chat only what is short, or says that it suits her: "周五我请大家喝奶茶" is no answer.
   // Nor what only has today or tomorrow in it: "今天好冷". And nowhere a day with something else on it: "周日我要去爬山", "我周日要加班".
-  const good = named.filter((v) => !NO.test(v) && !besides(v) && (!/今|明|to(day|night|morrow)/i.test(dayWord(v)) || HOUR_NAMED.test(v) || CAN.test(v)) && (here || v.length < (isZh(v) ? 9 : 30) || /可以|有空|方便|\b(works?|free|suits?)\b/i.test(v)));
+  const good = named.filter((v) => !NO.test(v) && !KEPT_FROM.test(aNotA(v)) && !besides(v) && (!/今|明|to(day|night|morrow)/i.test(dayWord(v)) || HOUR_NAMED.test(v) || CAN.test(v)) && (here || v.length < (isZh(v) ? 9 : 30) || /可以|有空|方便|\b(works?|free|suits?)\b/i.test(v)));
   const at = (v) => { const rest = parts.slice(parts.indexOf(v)).filter((w) => !besides(w)), next = rest.findIndex((w, i) => i && dayWord(w)); return hourIn(rest.slice(0, next < 0 ? undefined : next).join(' ')); };
   const wednesday = good.find((v) => /[周期拜]三|\bwed/i.test(v)), tuesday = good.find((v) => /[周期拜]二|\btue/i.test(v));
   if (was && !good.length && here && parts.some((v) => HOUR_NAMED.test(v) && !besides(v))) return other(m.text); // the same day at another hour
@@ -860,8 +861,8 @@ function dayTyped(s, c, line, under) {
     const hour = wednesday ? at(wednesday) : any ? hourIn(m.text) : '';
     return { says: tuesday || any ? 'tuesday' : 'wednesday', word: wednesday ? dayWord(wednesday) : voice(s, m.senderId, m.text).wednesday, at: parseInt(hour) >= 18 ? hour : '18:00' };
   }
-  if (good.length) return { says: 'other', word: dayWord(good[0]), at: at(good[0]) };
-  const one = oneDay(m.text);
+  if (good.length && !A_WEEKEND.test(dayWord(good[0]))) return { says: 'other', word: dayWord(good[0]), at: at(good[0]) };
+  const one = oneDay(m.text, good.length);
   if (one && (here || CAN.test(parts.find(dayWord)))) return tooLate(s, 's8', one) ? { says: 'late' } : { ask: one };
   if (here && parts.some((v) => late(v) && !besides(v))) return { says: 'late' };
   return here && (named.some((v) => !/今|明|to(day|night|morrow)/i.test(dayWord(v))) || NO.test(m.text) || YES.test(m.text.trim()) || (CAN.test(m.text) && !asks(m.text))) ? { says: 'none' } : null;

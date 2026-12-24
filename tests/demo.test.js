@@ -794,7 +794,7 @@ test('where a line names one day and says that she can, but not plainly, Leo ask
       ['周三晚上七点后我有空嗷', '周三你行吗？', '行', '周三六点以后可以', '周三 19:00'], ['我周五晚上有空鸭🦆', '周五你行吗？', '可以', '我也可以', '周五 18:00'], ['emmm我只有下周四晚上得空', '下周四你行吗？', '嗯', '我也可以', '周四 18:00'],
       ['下周四下午我早下班，四点能到', '下周四你行吗？', '嗯嗯', '我也可以', '周四 16:00'], ['我下周一白天休息，白天来呗', '下周一你行吗？', '行啊', '我也可以', '周一 15:00'], ['下周五我请假了，随便挑时间', '下周五你行吗？', '可以的', '我也可以', '周五 18:00'],
       ['下周三中午能抽一小时，够了吧', '下周三你行吗？', '行', '周三六点以后可以', '周三 18:00'], ['下周末之前的话，就下周三吧我轮休', '下周三你行吗？', '对', '周三六点以后可以', '周三 18:00'], ['这周末两天都行，看苏苏', '这周六你行吗？', '行', '我也可以', '周六 18:00'],
-      ['明晚吧明晚，顺便蹭个饭嘿嘿', '明晚你行吗？', '行', '我也可以', '周五晚上 18:00'], ['明天中午吧，午休溜过去一趟hhh', '明天你行吗？', '行，几点？', '我也可以', '周五 12:00'], ['周日休息', '周日你行吗？', '好呀', '我也可以', '周日 18:00'],
+      ['明晚吧明晚，顺便蹭个饭嘿嘿', '明晚你行吗？', '行', '我也可以', '周五晚上 18:00'], ['明天中午吧，午休溜过去一趟hhh', '明天你行吗？', '行，几点？', '我也可以', '周五 12:00'], ['周日休息', '周日你行吗？', '好呀', '我也可以', '周日 18:00'], ['周末吧', '周六你行吗？', '行', '我也可以', '周六 18:00'],
       // Sora cannot on Tuesday, and says so as she does to a plain yes.
       ...['下周二上午没课，可以可以', '下周二下班我可以，七点左右到', '我下周二调休，那天都行'].map((v) => [v, '下周二你行吗？', '行', '周二不行 周三六点以后可以', '周三 18:00']),
       ['sry only just saw this. sunday arvo works', 'Sunday works for you?', 'yes', 'works for me too', 'Sunday 18:00'], ["wed's the only one i can manage this side of new year", 'Wednesday works for you?', 'yep', 'Wednesday from six works', 'Wednesday 18:00'],
@@ -803,7 +803,7 @@ test('where a line names one day and says that she can, but not plainly, Leo ask
       ['我周五晚上有空鸭🦆', '周五你行吗？', '不行', '那你哪天行', undefined], ['我周五晚上有空鸭🦆', '周五你行吗？', '晚点说', '不急', undefined],
     ].map(async ([line, ask, yes, also, time]) => assert.deepEqual(await answered(line, yes), [ask, also, time], line)));
     // Nothing in these says that she can; and with a no, two days or none he asks which.
-    await Promise.all([...['周一我要去拔牙，想想就怕😭', '我妈周日要来，我得大扫除了', '周二开会开到九点，人都傻了', '小雅周三生日！别忘了哈', '周日那家夜市听说人超多', '小雅说她周五要回老家', '周日我表姐结婚，份子钱又没了💸', '周日不太行', '周五可能不行', '我有空'].map((v) => [v, '那你哪天行']),
+    await Promise.all([...['周一我要去拔牙，想想就怕😭', '我妈周日要来，我得大扫除了', '周二开会开到九点，人都傻了', '小雅周三生日！别忘了哈', '周日那家夜市听说人超多', '小雅说她周五要回老家', '周日我表姐结婚，份子钱又没了💸', '周日不太行', '周五可能不行', '我有空', '周六我不在家', '周日我不在'].map((v) => [v, '那你哪天行']),
       ['明天终于发工资啦🎉', '好呀'], ['周五那个快递到底谁签收的？', '我想想'], ['周日店开门吗', '我想想'], ...["friday i've got the dentist at 4, pray for me", 'monday nearly broke me i swear', 'I work on Thursday', "tuesday's my driving test, i'm not ok", 'hmm mon or tue, not fussed which'].map((v) => [v, 'so which day works for you?']),
     ].map(async ([line, reply]) => assert.deepEqual(await answered(line), [reply, undefined], line)));
     // And these are plain enough, in short as well.
