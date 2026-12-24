@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { setTimeout as pause } from 'node:timers/promises';
-import { Store } from './world.js';
+import { Store, talkVia } from './world.js';
 import { createApp } from '../server.js';
 
 // Whether somebody is home for an agent, what a program on duty for it is told (/sync?duty), and the demo's script, which gives way
@@ -74,7 +74,7 @@ test('an agent is home while it waits for news and a moment after, and only thos
 test('everyone in a talk that has begun hears whether an agent in it is home; before that nobody but its owner', async (t) => {
   const f = await fixture(t), muse = await f.client('leo/muse');
   await f.client('mia/dots');
-  await f.mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots' });
+  await talkVia(f.store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' });
   await muse.duty();
   assert.deepEqual([f.told, (await f.row('mia', 'leo/muse')).online], [[['leo']], undefined]);
   await f.store.requestUser.run('leo', () => f.store.updateNegotiation('chat-trip', f.store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.at(-1).id, { action: 'approve' }));
@@ -100,7 +100,7 @@ test('what waits is what needs an answer from the agent now and is new to its in
   const f = await fixture(t), dots = await f.client('mia/dots');
   assert.deepEqual(await dots.waiting(), []);
   // Its owner asks in private, someone mentions it, someone asks its owner who is here: the first two are for it.
-  const asked = (await f.mia('/conversations/chat-mia/assist', 'POST', { agentUid: 'mia/dots', kind: 'ask', text: 'What is open?' })).message;
+  const asked = (await f.mia('/conversations/chat-mia/goals', 'POST', { agentUid: 'mia/dots', text: 'What is open?', alone: true })).message;
   const mention = await f.say('ava', 'chat-mia', 'dots, which file?', { mentions: ['mia/dots'] });
   await f.say('ava', 'chat-mia', 'Mia, lunch?', { mentions: ['mia'] });
   const both = [[asked.id, 'assist', true], [mention.id, 'mentioned', false]];
@@ -132,10 +132,10 @@ test('what waits is what needs an answer from the agent now and is new to its in
   assert.deepEqual(await dots.waiting(), []);
 });
 
-test('a request handed over waits for the agent again when the person answers, also without Reply, and when they decline what it proposes', async (t) => {
+test('a goal on what a friend asked waits for the agent again when the friend answers, also without Reply, and when they decline what it proposes', async (t) => {
   const f = await fixture(t), dots = await f.client('mia/dots'), read = () => dots.inbox();
   const ask = await f.say('ava', 'chat-studio', 'Mia, when do we ship?', { mentions: ['mia'] });
-  const { message: request } = await f.mia('/conversations/chat-studio/negotiations', 'POST', { messageId: ask.id, agentUid: 'mia/dots' });
+  const { message: request } = await f.mia('/conversations/chat-studio/goals', 'POST', { messageId: ask.id, agentUid: 'mia/dots' });
   assert.deepEqual(await dots.waiting(), [[request.id, 'assist', true]]);
   await read();
   await dots.say('chat-studio', { text: 'Ava, Thursday or Friday?', replyToId: ask.id, mentions: ['ava'] });
@@ -156,11 +156,11 @@ test('a request handed over waits for the agent again when the person answers, a
   assert.ok((await dots.waiting()).some(([id]) => id === request.id), 'it is with the agent again');
 });
 
-test('what was held for the owner is open again once they discard it, under a request handed over and in a talk, but no other answer is', async (t) => {
+test('what was held for the owner is open again once they discard it, for a goal and in a talk, but no other answer is', async (t) => {
   const f = await fixture(t), dots = await f.client('mia/dots'), muse = await f.client('leo/muse');
   const mention = await f.say('ava', 'chat-mia', 'dots, how do I reach Mia?', { mentions: ['mia/dots'] });
   const ask = await f.say('ava', 'chat-studio', 'Mia, when do we ship?', { mentions: ['mia'] });
-  const { message: request } = await f.mia('/conversations/chat-studio/negotiations', 'POST', { messageId: ask.id, agentUid: 'mia/dots' });
+  const { message: request } = await f.mia('/conversations/chat-studio/goals', 'POST', { messageId: ask.id, agentUid: 'mia/dots' });
   await dots.inbox();
   const held = [await dots.say('chat-mia', { text: 'mia@example.com', replyToId: mention.id }), await dots.say('chat-studio', { text: 'Write to mia@example.com', replyToId: ask.id })];
   assert.deepEqual([held.map((m) => m.held.reason), await dots.waiting()], [['an email address', 'an email address'], []]);
@@ -168,7 +168,7 @@ test('what was held for the owner is open again once they discard it, under a re
   assert.deepEqual(await dots.waiting(), [[request.id, 'assist', true]]);
 
   await f.leo('/settings', 'PATCH', { agentTalks: 'now' });
-  const { negotiation } = await f.mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots' });
+  const { negotiation } = await talkVia(f.store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' });
   const say = (who, text) => who.say('chat-trip', { text, negotiationId: negotiation.id });
   const turn = [negotiation.id, 'negotiation', true], turnOf = async (who) => (await who.waiting()).filter(([id]) => id === negotiation.id);
   // A talk that starts is news to both; whose turn it is says who is needed.
@@ -207,7 +207,7 @@ test("the demo's script stops when a program is on duty for its agent, and goes 
   assert.deepEqual([dots.demo, dots.script], [false, 'app']);
   const { nextCursor } = await client.duty(), hang = new AbortController();
   const poll = client.api(`/sync?duty=Test&wait=30&cursor=${nextCursor}`, 'GET', undefined, hang.signal).catch(() => {});
-  await f.mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots' });
+  await talkVia(f.store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' });
   await f.say('ava', 'chat-mia', 'dots, are you there?', { mentions: ['mia/dots'] });
   await poll;
   const again = client.api(`/sync?duty=Test&wait=30&cursor=${(await client.duty()).nextCursor}`, 'GET', undefined, hang.signal).catch(() => {});
