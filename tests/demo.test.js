@@ -6,7 +6,7 @@ import { seed, speakChinese, whenTold } from '../src/demo.js';
 import { standIn } from '../src/mcp.js';
 import { agentSend } from '../src/agents.js';
 import { Store } from '../src/store.js';
-import { agentsWhoRead, onMyClock } from '../public/chat-view.js';
+import { agentsWhoRead, onMyClock, remindAt } from '../public/chat-view.js';
 import { zh } from '../public/i18n.js';
 import { itIs } from './world.js';
 
@@ -393,6 +393,24 @@ test('a list that quotes what each of them typed is agreed once Mia sends it; on
       assert.equal((await send(w, list)).typed, undefined); // nobody's line stands for a yes
       await w.until('everyone\'s yes', () => list.status === 'agreed');
     }
+  }
+});
+
+test('its clock is quick, and a grey line for Mia alone says to which hour it jumps: before the reminder, and before the list', async () => {
+  const tonight = new Date(new Date().setHours(22, 0, 0, 0)).toISOString(), noon = new Date(new Date(Date.now() + 864e5).setHours(12, 0, 0, 0)).toISOString(), remind = remindAt(new Date(), tonight);
+  for (const [name, ask, given, hours, reminded] of [['ten tonight', '周六谁带什么？', { until: tonight, asksAt: remind }, [remind, tonight], true], ['noon tomorrow', '周六谁带什么？', { until: noon, asksAt: remind }, [remind, noon], true], ['nobody is to be reminded', '周六谁带什么？', { until: tonight, reminds: false }, [tonight], false],
+    ['her own words are asked at once', '周六谁带什么？', { until: tonight, asksAt: remind, text: '几点到也问一下' }, [tonight], true], ['dots asks them all, and they answer', null, { until: tonight, text: '周六谁带什么、几点到，帮我问齐' }, [], true]]) {
+    const { store, as, s, chat, until } = await demo({ chinese: true, replyDelay: UNHURRIED }), from = s.messages.length;
+    const q = ask && await as('mia', () => store.sendMessage('chat-stall', { text: ask }));
+    if (q) await until('Leo', () => s.messages.at(-1).senderId === 'leo');
+    await as('mia', () => store.giveGoal('chat-stall', { agentUid: 'mia/dots', ...(q && { messageId: q.id }), ...given }));
+    const list = await until('the list', () => chat('chat-stall').outcomes?.at(-1)), since = s.messages.slice(from), jumps = since.filter((m) => m.system?.kind === 'jump');
+    assert.deepEqual([jumps.map((m) => m.system.at), jumps.every((m) => m.privateTo === 'mia'), jumps.every((m) => m.createdAt <= list.at)], [hours, true, true], name);
+    // The line comes before what it speaks of, and nobody else has it.
+    const asks = since.findIndex((m) => m.senderId === 'mia/dots' && !m.privateTo);
+    assert.equal(asks >= 0, reminded, name);
+    if (hours[0] === remind) assert.equal(since[asks - 1], jumps[0], name);
+    for (const uid of ['leo', 'sora', 'ava']) assert.ok(!store.snapshot(uid).messages.some((m) => m.system?.kind === 'jump'), name);
   }
 });
 

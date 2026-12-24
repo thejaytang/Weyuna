@@ -5,7 +5,7 @@
 import { initials } from './store.js';
 import { accessible, actor, agentSend, concludeNegotiation, gave, hearing, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, reminderOf, takesOn, turnIn } from './agents.js';
 import { oneOffer, yesUnder } from './typed-yes.js';
-import { asksSomething, firstName, onClock, withNames } from '../public/chat-view.js';
+import { asksSomething, firstName, onClock, remindAt, withNames } from '../public/chat-view.js';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 
@@ -517,6 +517,7 @@ export function simulate(store) {
   const askMissing = async (c, a, goal) => {
     const s = store.state, { targetId, replaces } = goal.assist, q = questionBehind(s, goal);
     // On its own, and with the words: what answers a goal goes from the page once its list is there.
+    if (!goal.text && goal.assist.asksAt !== null) await jump(store, c, a, remindAt(q.lines.at(-1).createdAt, goal.assist.deadline)); // with words of its owner's it asks at once
     if (gathering(s, c, goal, q).lost) await agentSend(store, a, c, { private: true, text: voice(s, goal.privateTo, goal.text)[replaces ? 'notChanged' : 'notAsked'](actor(s, a.uid).displayName, clip(goal.text)), clientMessageId: `demo:${goal.id}:script` });
     if (replaces || !q.missing.length) return collect(c, goal, true);
     later(6 + 3 * q.missing.length, () => collect(c, goal, true)); // whoever answers or not, and also where it may not ask
@@ -532,7 +533,10 @@ export function simulate(store) {
     const found = gathering(s, c, goal, q), list = found.list(), { text, due } = isList(list) ? { text: list } : timeCard(s, list);
     if (has?.text === text) return; // its owner has it already
     collecting.add(id);
-    try { await store.proposeOutcome(c.id, { text, sourceId: goal.assist.targetId, said: found.said(text), due }, a); } finally { collecting.delete(id); }
+    try {
+      if (!has && !goal.assist.replaces && (q.missing.length || q.lines[0].senderId === goal.privateTo)) await jump(store, c, a, goal.assist.deadline); // the hour its owner tapped, or one at which somebody is still missing
+      await store.proposeOutcome(c.id, { text, sourceId: goal.assist.targetId, said: found.said(text), due }, a);
+    } finally { collecting.delete(id); }
   };
 
   // An owner gave their agent a goal: it answers them in private, asks whoever wrote the message, or everyone. Of two times for one message
@@ -654,6 +658,9 @@ export function simulate(store) {
   // What becomes of a goal on the message of another agent where its words name no time: who brings what it asks everybody, as without that
   // message; about anything else it writes to its owner alone. Null: a time for a talk.
   const apart = (topic, words) => (!store.demoReplies || off(store.viewer) || !words || readyFor(topic, words) || whenTold(words).when ? null : BRINGS.test(words) ? { targetId: undefined } : {});
+// In a demo the clock is quick: what an agent does at an hour comes now. A grey line before it tells its owner alone which hour that is.
+export const jump = (store, c, { uid, ownerUid }, at) => (Date.parse(at) > Date.now() ? store.commit('message.created', () => store.post({ conversationId: c.id, senderId: ownerUid, privateTo: ownerUid, system: { kind: 'jump', uid, at }, text: '' })) : null);
+
   return { daily, mark, apart };
 }
 
