@@ -114,7 +114,7 @@ export function seed({ now = Date.now(), offset = new Date(now).getTimezoneOffse
         confirmedAt: Object.fromEntries(party.map((uid) => [uid, ago(2960)])), status: 'agreed', at: ago(2985), agreedAt: ago(2960) }] }) })),
     // Before s8 stands what Leo had muse ask, for him alone.
     messages: MESSAGES.flatMap(([conversationId, id, senderId, when, text, more]) => [...(id === 's8' ? [{ id: 's8-goal', conversationId, senderId: 'leo', privateTo: 'leo', text: STALL.asks, createdAt: ago(21),
-      assist: { kind: 'goal', agentUid: senderId, targetId: id, asked: more.mentions } }] : []), { id, conversationId, senderId, text, createdAt: ago(typeof when === 'function' ? when(night) : when),
+      assist: { kind: 'goal', agentUid: senderId, targetId: id, asked: more.mentions, deadline: ago(21 - DAY / MINUTE) } }] : []), { id, conversationId, senderId, text, createdAt: ago(typeof when === 'function' ? when(night) : when),
       ...structuredClone(more), ...(id === 's8' && { demoGoal: STALL.goal }) }]),
     settings: { theme: 'system', sound: true, demoReplies: true, agentTalks: '10m' },
     calls: [],

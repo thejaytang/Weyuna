@@ -26,6 +26,11 @@ async function demo({ chinese = false, replyDelay = 2, ...more } = {}) {
   return { store, as, chat, said, until, goal, answer, first, waiting, s: store.state };
 }
 
+test('a goal the demo begins with has a time by which its owner hears of it: without one the chat it stands in cannot be drawn', () => {
+  const goals = seed().messages.filter((m) => m.assist);
+  assert.deepEqual(goals.map((m) => [m.privateTo, Date.parse(m.assist.deadline) > Date.now()]), [['leo', true]]);
+});
+
 test('Mia finds six chats among friends, with what waits for her, who has read what, and a birthday the one concerned knows nothing of', async () => {
   const { store } = await demo({ replyDelay: 1e6 }), of = (uid) => store.snapshot(uid);
   const mia = of('mia'), last = (c) => mia.messages.filter((m) => m.conversationId === c.id).at(-1).createdAt;
