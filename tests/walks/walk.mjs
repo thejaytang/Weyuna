@@ -152,8 +152,8 @@ export function must(condition, otherwise) { if (!condition) throw new Error(oth
 
 /** Plays one walk in one setting: `lang` zh or en, on a phone or a computer. Answers what went wrong, or null. */
 export async function play(walk, { browser, devices, lang, phone, pictures }) {
-  // A walk with a clock begins today at that hour, whatever the hour is here.
-  const begins = walk.clock ? new Date().setHours(walk.clock, 0, 0, 0) : Date.now();
+  // A walk with a clock begins today at that hour, whatever the hour is here: 15, or 23.95 for three minutes to midnight.
+  const begins = walk.clock ? new Date().setHours(Math.floor(walk.clock), Math.round((walk.clock % 1) * 60), 0, 0) : Date.now();
   const tonight = walk.evening?.(lang) ?? {}, empty = tonight.nobody || tonight.demo, server = await startServer(empty ? null : evening(lang, tonight, begins), begins - Date.now(), tonight), notes = [], pageErrors = [];
   // Somebody's own phone or computer, signed in as that person.
   const contexts = []; let moved = 0; const at = async (uid, own = {}) => {
