@@ -914,7 +914,7 @@ export class Store {
       return { by: me, uid: a.uid };
     });
     for (const c of s.conversations.filter((v) => v.memberIds.includes(me))) {
-      for (const m of this.handOffsOf(a, c).filter((v) => askedOf(v.assist).every((uid) => uid === me))) {
+      for (const m of this.handOffsOf(a, c).filter((v) => askedOf(v.assist).join() === me)) {
         if (m.assist.negotiationId) change('message.updated', () => this.endHandOff(m, 'returned')); // the card of the talk says so
         else this.sendBack(change, m);
       }
@@ -1508,7 +1508,8 @@ export class Store {
     // My own question to the group: it asks those I asked. What I add to it later, or answer it meanwhile, leaves the time I named as it is.
     // The same for what it asked them itself, for a goal that came without a message.
     const itsOwn = topic?.senderId === a.uid && hearing(s, c, a).findLast((m) => m.assist.asked && m.assist.targetId === topic.id);
-    const q = !alone && (itsOwn ? itsOwn.assist : c.type !== 'direct' && topic?.senderId === me && !topic.call && !topic.system && questionOf(s, c, topic.id, me));
+    const mine = !alone && (itsOwn ? itsOwn.assist : c.type !== 'direct' && topic?.senderId === me && !topic.call && !topic.system && questionOf(s, c, topic.id, me));
+    const q = mine && mine.asked.length > 0 && mine; // before anybody has come it asks nobody
     // Nobody to ask when the answer is for me alone, about my own words or the chat's record, nor someone who left, or who wants me and not my agent;
     // nor a second talk where I am in one about this message or left it (see startNegotiation).
     const nobody = alone || !by || by === me || !c.memberIds.includes(by) || theirs?.revoked || keptAway(s, by, a.uid) || s.agents.some((v) => v.ownerUid === me && sentBack(s, topic, v)) ||
