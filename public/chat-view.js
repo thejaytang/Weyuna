@@ -131,6 +131,12 @@ const ASKS_ZH = /吗|[么呢]\s*[！!~～。]*\s*$|(?:谁|哪|几[点号个张�
 const ASKS_EN = /(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:who|whose|which|where|any(?:one|body)|what(?:'s|\s+(?:time|day|do|does|is|are|about|if))|how(?:'s|\s+(?:many|much|about|long|do|does|is|are))|when\s+(?:do|does|is|are|can|shall|should|will)|(?:can|could|shall|should|will|would|are|do|did)\s+(?:you|we|any|every)\w*|let me know)\b/i;
 export const asksSomething = (text) => /[\p{L}\p{N}]/u.test(text) && [/[?？]/, ASKS_ZH, ASKS_EN].some((words) => words.test(text.replaceAll('’', "'")));
 
+// Whether somebody confides in me here: heartache, illness, death, a secret, money. That is for me to answer, and no agent of mine is
+// offered for it. shortcut: words and no sense, so it makes that rarer and not impossible.
+const CONFIDES = new RegExp('分手|离婚|出轨|吵架|吵翻|睡不着|失眠|难受|想哭|抑郁|撑不住|怀孕|流产|住院|手术|确诊|癌|去世|过世|葬礼|别告诉|别说出去|别跟别人|不要告诉|只[跟和告]诉?你|保密|借.{0,4}[钱块千万]|被裁|失业' +
+  "|\\b(?:br(?:oke|eak(?:ing)?|oken) up|break-?up|divorc\\w*|can(?:['’]?t|not) sleep|crying|depressed|pregnant|miscarr\\w*|hospital|surgery|diagnosed|cancer|died|passed away|funeral|don['’]?t tell|between (?:us|you and me)|keep (?:it|this) to yourself|lend me|lost my job|laid off)\\b", 'i');
+export const confides = (text) => CONFIDES.test(text);
+
 // What these people have answered in the chat since this line, themselves or through an agent, and who of them has not. `said`: what
 // everyone there reads. A laugh or a face alone is no answer: the one who laughed is asked again. A 👍 or 👌 is one where the question
 // was whether it suits.

@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asksByName, bareName, bareQuestion, calledAgent, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, bareName, bareQuestion, calledAgent, confides, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -1774,8 +1774,8 @@ function goToMessage(messageId) {
 
 // What everyone in a chat reads there, but for the lines the chat keeps itself.
 const saidIn = (c) => conversationMessages(c.id).filter((m) => !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted);
-// What comes along unless I am replying to something: the newest message that asks me, by name or as the last word of the other
-// in a chat of two, as long as nothing came from my side since, nor my yes to a result on it.
+// The newest message that asks me, by name or as the last word of the other in a chat of two, as long as nothing came from my side since,
+// nor my yes to a result on it.
 function unanswered(c) {
   const me = app.data.currentUserId, mine = (m) => ownerOf(m.senderId) === me, said = saidIn(c);
   const at = said.findLastIndex((m) => !mine(m) && (c.type === 'direct' || m.mentions?.includes(me)));
@@ -1789,6 +1789,12 @@ function myQuestion(c, id) {
   const about = (v) => q.lines.some((m) => m.id === v);
   return q?.missing.length && !conversationMessages(c.id).some((m) => m.assist && !m.assist.ended && !m.deleted && about(m.assist.targetId)) &&
     !c.outcomes.some((o) => ['proposed', 'agreed'].includes(o.status) && about(o.sourceId)) ? q : null;
+}
+// What comes along by itself: what asks me, else my own question. What a friend confides in me, there or in the ten minutes before, I bring
+// on purpose, or not at all.
+function comesAlong(c) {
+  const asks = unanswered(c), before = asks && saidIn(c).filter((m) => m.seq <= asks.seq && ownerOf(m.senderId) === ownerOf(asks.senderId) && Date.parse(asks.createdAt) - Date.parse(m.createdAt) <= 6e5);
+  return !asks ? myQuestion(c)?.lines.at(-1).id ?? null : before.some((m) => confides(m.text)) ? null : asks.id;
 }
 // The one that stands on top of the box now, if one does.
 const boxAsks = () => (app.goal?.messageId ? myQuestion(activeConversation(), app.goal.messageId) : null);
@@ -1823,7 +1829,7 @@ function wake(uid, about, asked) {
   const draft = { text: '', ...draftsFor().get(c.id) }, was = draft.goal, called = asked ? undefined : calledAgent(draft.text, [uid])?.words;
   if (was?.leaving) delete was.aside;
   else {
-    const messageId = about ?? (was ? was.messageId : draft.from?.id ?? draft.replyToId ?? unanswered(c)?.id ?? myQuestion(c)?.lines.at(-1).id ?? null);
+    const messageId = about ?? (was ? was.messageId : draft.from?.id ?? draft.replyToId ?? comesAlong(c));
     draft.goal = { agentUid: uid, messageId, text: [was?.text, asked ?? called ?? (was || draft.from ? '' : draft.text)].filter(Boolean).join(' ') || readyWords(messageId) };
     if (called !== undefined) draft.text = '';
   }

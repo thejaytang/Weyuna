@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksSomething, calledAgent, firstName, gistOf, goalAsks, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksSomething, calledAgent, confides, firstName, gistOf, goalAsks, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -200,6 +200,12 @@ test('a goal that names some of a group: whom it wants asked, and whom it keeps 
     ['我先睡了，周六谁带什么、几点到，帮我问齐', []], ['问阿乐、苏苏、小雅几点到', []], ['问问大家小雅生日送什么', []], ['问问苏苏的蜡烛多少钱', []], ['谁能去接小雅', []]]) assert.deepEqual(goalAsks(text, zh), asked, text);
   for (const [text, asked] of [['ask Leo and Sora when they can load', ['leo', 'sora']], ['ask leo, sora', ['leo', 'sora']], ["Don't tell Ava, ask what she would like", ['leo', 'sora', 'will']], ['ask everyone but Ava what to give her', ['leo', 'sora', 'will']],
     ['find an evening for dinner with Ava this week', ['ava']], ['Ask who brings what and when we meet', []], ['ask when they will come', []], ["ask everybody about Leo's car", []], ['Avalon is closed, tell everybody', []]]) assert.deepEqual(goalAsks(text, en), asked, text);
+});
+
+test('what a friend confides in me is not put before my agent by itself', () => {
+  for (const text of ['我跟他分手了', '他们在闹离婚', '昨天又吵架了，睡不着', '好难受 想哭', '我怀孕了，先别告诉别人', '我爸住院了', '外婆去世了', '这事我只跟你说', '能不能借我点钱', '借我五千行吗',
+    'We broke up last night', "They're getting a divorce", "I can’t sleep", "She's in hospital", 'Grandpa died', "don't tell anyone, ok?", 'just between us', 'could you lend me 200?']) assert.equal(confides(text), true, text);
+  for (const text of ['周六谁带什么？', '下班一起走吗', '买到了 好吃哭了😭', '贴纸画好了！想当面给你看', '桌子能借到吗', '卖得完吗哈哈哈', '告诉我几点到', 'which day can you come?', 'can you bring the lamp?', 'tell me when you are there', 'I will be up at nine']) assert.equal(confides(text), false, text);
 });
 
 // Three made-up chats of four days, with what is to come along at 64 moments; the lines were judged by product, not by these patterns.
