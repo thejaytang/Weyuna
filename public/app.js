@@ -1700,8 +1700,9 @@ function syncTab(looked) {
   const card = news && elements.messageFlow.querySelector(`[data-card="${CSS.escape(cardOf(news))}"]`)?.getBoundingClientRect();
   const seen = card && card.bottom > box.top && card.top < box.bottom;
   if (looked && seen) app.news = null;
-  // At the end, with the line drawn where the new ones begin: all of them have been on the screen.
-  if (looked && app.catchup && app.atEnd && (!app.newFrom || element('new-line'))) app.catchup.seen = true;
+  // At the end, with the line drawn where the new ones begin: all of them have been on the screen. Not on the way there, while the chat still
+  // stands where it was left.
+  if (looked && !app.placing && app.catchup && app.atEnd && (!app.newFrom || element('new-line'))) app.catchup.seen = true;
   const said = o || (!seen && news), behind = !said && c && !app.catchup?.seen && catchesUp(c, assistAgent(c));
   tab.hidden = !said && !behind;
   if (tab.hidden) return;
@@ -2187,13 +2188,15 @@ function backAtChat() {
   const follow = (app.atLatest ?? true) && !app.highlighted; // at start-up it is being put there; or I was just brought to a message
   noticeNew(conversation);
   renderAll();
-  if (follow) requestAnimationFrame(showNew);
+  if (follow) placeNew();
   markRead(conversation.id).catch((error) => console.error('Could not acknowledge update', error));
 }
 
 // With more new than fits the screen, the chat stands at the first of it instead of at its end.
 // shortcut: only when that is among the messages drawn at first (100); after more than that it opens at its end.
+const placeNew = () => { app.placing = true; requestAnimationFrame(showNew); };
 function showNew() {
+  app.placing = false;
   const line = element('new-line'), scroller = elements.messageScroller;
   // Measured from the end, which a glide to the latest message may not have reached yet.
   if (line && scroller.scrollHeight - scroller.scrollTop - (line.getBoundingClientRect().top - scroller.getBoundingClientRect().top) > scroller.clientHeight) {
@@ -2245,7 +2248,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   if (!here) noticeNew(conversation);
   conversation.archived = false;
   if (!drawOpened({ scroll: !(here && element('new-line')) })) return showToast('This chat could not be opened', 'error');
-  if (!here) requestAnimationFrame(showNew);
+  if (!here) placeNew();
   resizeComposer(); // now that the box is on screen, it can be measured
   // On a phone the list goes away, with the row that had focus.
   const from = document.activeElement;
@@ -2393,7 +2396,7 @@ function connectEvents() {
       const missed = cameBack && newCount > oldCount && watching() && chatOnScreen(app.activeConversationId) && activeConversation().unread;
       if (missed) noticeNew(activeConversation());
       renderMessages({ scroll: follow });
-      if (missed && follow) requestAnimationFrame(showNew);
+      if (missed && follow) placeNew();
       if (!follow && fresh.length) newBelow(app.newBelow + fresh.length);
       // A card that newly needs me comes into view the way a new message does, unless I had scrolled up to read.
       const open = activeConversation(), asked = nearBottom && open && asksMe(open).find((id) => !waitingBefore.has(id));
