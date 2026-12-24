@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store, asAgent, asTool, askTalk, letWrite } from './world.js';
+import { Store, asAgent, asTool, askTalk, letWrite, talkVia } from './world.js';
 import { createApp } from '../server.js';
 import { joined } from '../src/agents.js';
 
@@ -34,7 +34,7 @@ async function fixture(t, store = new Store({ demoReplies: false }), demo = fals
   let id = 0;
   const mcp = asTool(store, async (t, name, args) => (name === 'request_talk' ? { result: await askTalk(store, t, args) } : await (await call('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } },
     { authorization: `Bearer ${t}`, accept: 'application/json, text/event-stream' })).json()));
-  const handOff = (body = {}) => mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots', ...body });
+  const askFor = (body = {}) => talkVia(store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots', ...body });
   const talk = (nid) => store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.find((n) => n.id === nid);
   const decide = (client, nid, action) => client(`/conversations/chat-trip/negotiations/${nid}`, 'PATCH', { action });
   // Leo's muse may speak in Alpine Weekend; ask() posts a new request from it.
@@ -43,35 +43,34 @@ async function fixture(t, store = new Store({ demoReplies: false }), demo = fals
     const muse = agent(await token(leo, 'leo/muse'));
     return (await (await muse('/conversations/chat-trip/messages', 'POST', { text, mentions, clientMessageId: text })).json()).message;
   };
-  return { store, call, ava, mia, leo, sora, token, agent, mcp, handOff, talk, decide, ask };
+  return { store, call, ava, mia, leo, sora, token, agent, mcp, askFor, talk, decide, ask };
 }
 
 test('each person sets when agent conversations start; whoever has not chosen answers themselves, and no timer runs', async (t) => {
-  const { store, leo, handOff } = await fixture(t);
+  const { store, leo, askFor } = await fixture(t);
   delete store.state.preferences.leo;
   const settings = async () => (await (await leo('/bootstrap')).json()).settings;
   assert.equal((await settings()).agentTalks, 'ask');
-  assert.deepEqual((await (await handOff()).json()).negotiation.approveAt, {});
+  assert.deepEqual((await (await askFor()).json()).negotiation.approveAt, {});
   for (const agentTalks of ['later', '5m', null, true]) assert.equal((await leo('/settings', 'PATCH', { agentTalks })).status, 400);
   for (const agentTalks of ['ask', 'now', '10m']) {
     assert.equal((await (await leo('/settings', 'PATCH', { agentTalks })).json()).settings.agentTalks, agentTalks);
   }
 });
 
-test('a hand-off is a request: it opens when the other owner approves, or 10 minutes later if they chose that, and the timer survives a restart', async (t) => {
+test('a talk somebody asks for opens when the other owner approves, or 10 minutes later if they chose that, and the timer survives a restart', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'weyuna-consent-'));
   t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 }));
   const dataFile = join(dir, 'state.json');
   const store = new Store({ demoReplies: false, dataFile });
-  const { mia, token, agent, handOff, talk } = await fixture(t, store);
-  const started = await handOff();
+  const { mia, token, agent, askFor, talk } = await fixture(t, store);
+  const started = await askFor();
   assert.equal(started.status, 201);
   const { negotiation: n } = await started.json();
   // Mia's tap is her approval; Leo has chosen the ten minutes, so his side starts that long after the request.
   // How he has set it is his alone to know, so the answer does not say when.
   assert.deepEqual([n.status, n.approvedBy, n.approveAt, Object.keys(talk(n.id).approveAt)], ['pending', ['mia'], {}, ['leo']]);
   assert.ok(Math.abs(Date.parse(talk(n.id).approveAt.leo) - Date.now() - 10 * MINUTE) < MINUTE);
-  assert.equal((await handOff()).status, 409);
   const dots = agent(await token(mia, 'mia/dots'));
   const say = () => dots('/conversations/chat-trip/messages', 'POST', { text: 'Shared pot?', negotiationId: n.id, clientMessageId: `t${Math.random()}` });
   // An agent writing before the talk starts is told just that.
@@ -95,14 +94,14 @@ test('a hand-off is a request: it opens when the other owner approves, or 10 min
 });
 
 test('"right away" opens at once; "ask me" waits for the owner, who approves or declines; others cannot decide', async (t) => {
-  const { store, mia, leo, ava, token, agent, handOff, talk, decide } = await fixture(t);
+  const { store, mia, leo, ava, token, agent, askFor, talk, decide } = await fixture(t);
   await leo('/settings', 'PATCH', { agentTalks: 'now' });
-  const first = (await (await handOff()).json()).negotiation;
+  const first = (await (await askFor()).json()).negotiation;
   assert.equal(first.status, 'open');
   await decide(mia, first.id, 'stop');
 
   await leo('/settings', 'PATCH', { agentTalks: 'ask' });
-  const asked = (await (await handOff()).json()).negotiation;
+  const asked = (await (await askFor()).json()).negotiation;
   assert.deepEqual([asked.status, asked.approveAt], ['pending', {}]);
   await store.expireNegotiations(Date.now() + 60 * MINUTE);
   assert.equal(talk(asked.id).status, 'pending');
@@ -115,30 +114,28 @@ test('"right away" opens at once; "ask me" waits for the owner, who approves or 
   assert.equal((await decide(leo, asked.id, 'decline')).status, 409);
   await decide(leo, asked.id, 'stop');
 
-  const declined = (await (await handOff()).json()).negotiation;
+  const declined = (await (await askFor()).json()).negotiation;
   assert.equal((await decide(leo, declined.id, 'decline')).status, 200);
   assert.deepEqual([talk(declined.id).status, talk(declined.id).declinedBy], ['declined', 'leo']);
   const dots = agent(await token(mia, 'mia/dots'));
   assert.equal((await dots('/conversations/chat-trip/messages', 'POST', { text: 'Hi', negotiationId: declined.id, clientMessageId: 'd' })).status, 409);
-  // A declined request can be handed off again. It is Mia's fourth here, and three within the hour is her limit, so the first is
-  // moved back to over an hour ago.
-  talk(first.id).at = new Date(Date.now() - 61 * MINUTE).toISOString();
-  assert.equal((await handOff()).status, 201);
+  // After a decline she may ask for another.
+  assert.equal((await askFor()).status, 201);
 });
 
 test('a request nobody approved before its deadline comes back to the person who made it', async (t) => {
-  const { store, leo, handOff, talk } = await fixture(t);
+  const { store, leo, askFor, talk } = await fixture(t);
   await leo('/settings', 'PATCH', { agentTalks: 'ask' });
-  const { negotiation: n } = await (await handOff({ within: 1 })).json();
+  const { negotiation: n } = await (await askFor({ within: 1 })).json();
   await store.expireNegotiations(Date.now() + 2 * 60 * MINUTE);
   assert.equal(talk(n.id).status, 'expired');
   assert.ok(store.state.messages.some((m) => m.expired === n.id && m.privateTo === 'mia'));
 });
 
 test('the agent of whoever asked gives a talk back when nothing suits everyone; no other agent can', async (t) => {
-  const { store, mia, leo, handOff, talk, token, mcp } = await fixture(t);
+  const { store, mia, leo, askFor, talk, token, mcp } = await fixture(t);
   await leo('/settings', 'PATCH', { agentTalks: 'now' });
-  const { negotiation: n } = await (await handOff()).json();
+  const { negotiation: n } = await (await askFor()).json();
   const dots = await token(mia, 'mia/dots'), muse = await token(leo, 'leo/muse');
   const end = (key, summary) => mcp(key, 'conclude_negotiation', { chatId: 'chat-trip', negotiationId: n.id, summary, settled: false });
   assert.match((await end(muse, 'Leo cannot.')).result.content[0].text, /Only the agent of whoever asked/);
@@ -153,14 +150,14 @@ test('the agent of whoever asked gives a talk back when nothing suits everyone; 
   const seen = async (client) => JSON.stringify(await (await client('/bootstrap')).json());
   assert.ok((await seen(mia)).includes('you on Thursday only') && !(await seen(leo)).includes('you on Thursday only'), 'only Mia reads why');
   assert.match((await end(dots, 'Again.')).result.content[0].text, /has ended/);
-  assert.equal((await handOff()).status, 201, 'and she may hand it off again');
+  assert.equal((await askFor()).status, 201, 'and she may ask for another');
 });
 
 test('the settled-talks guardrail counts talks that ran, not requests still waiting or declined', async (t) => {
-  const { ava, leo, handOff, decide } = await fixture(t, new Store({ demoReplies: false }), true);
+  const { ava, leo, askFor, decide } = await fixture(t, new Store({ demoReplies: false }), true);
   const settled = async () => (await (await ava('/metrics')).json()).guardrails.negotiationsSettledPercent;
   await leo('/settings', 'PATCH', { agentTalks: 'ask' });
-  const { negotiation: n } = await (await handOff()).json();
+  const { negotiation: n } = await (await askFor()).json();
   assert.equal(await settled(), 100);
   await decide(leo, n.id, 'decline');
   assert.equal(await settled(), 100);
@@ -197,14 +194,14 @@ test('an agent asks for a talk with people in its chat; it opens once two owners
   assert.ok(store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.length >= 3);
 });
 
-test('a hand-off includes the agent of everyone the request asks; it opens once two have joined, and the others join when they approve', async (t) => {
+test('a talk includes the agent of everyone the message asks; it opens once two have joined, and the others join when they approve', async (t) => {
   const { store, ava, mia, leo, sora, token, agent, ask, talk, decide } = await fixture(t);
   store.haveTalked = () => true; // the first talk with someone is by hand (tests/told.test.js); this is about the ones after it
   await sora('/agents', 'POST', { action: 'create', name: 'kit' });
   await leo('/settings', 'PATCH', { agentTalks: 'now' });
   // Ava is asked too, but has no agent: she is left out and answers herself.
   const request = await ask('Who brings what to the cabin?', ['mia', 'sora', 'ava']);
-  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
+  const { negotiation: n } = await (await talkVia(store, 'mia', 'chat-trip', { messageId: request.id, agentUid: 'mia/dots' })).json();
   // Mia and Leo have joined, so their agents start; Sora keeps the default and joins 10 minutes after the request.
   assert.deepEqual([n.parties, n.approvedBy.sort(), Object.keys(talk(n.id).approveAt), n.status], [['leo/muse', 'mia/dots', 'sora/kit'], ['leo', 'mia'], ['sora'], 'open']);
   assert.equal((await decide(ava, n.id, 'approve')).status, 404);
@@ -241,12 +238,12 @@ test('a hand-off includes the agent of everyone the request asks; it opens once 
 });
 
 test('declining keeps only my agent out: the talk goes on with the others, and I see nothing more of it', async (t) => {
-  const { mia, leo, sora, token, agent, ask, talk, decide } = await fixture(t);
+  const { store, mia, leo, sora, token, agent, ask, talk, decide } = await fixture(t);
   await sora('/agents', 'POST', { action: 'create', name: 'kit' });
   const kit = agent(await token(sora, 'sora/kit'));
   await leo('/settings', 'PATCH', { agentTalks: 'now' });
   const request = await ask('Who drives on Saturday?', ['mia', 'sora']);
-  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
+  const { negotiation: n } = await (await talkVia(store, 'mia', 'chat-trip', { messageId: request.id, agentUid: 'mia/dots' })).json();
   assert.equal(n.status, 'open');
   // Only those who joined can stop it.
   assert.equal((await decide(sora, n.id, 'stop')).status, 409);
@@ -260,11 +257,11 @@ test('declining keeps only my agent out: the talk goes on with the others, and I
 });
 
 test('a request ends as declined only when fewer than two people could still take part', async (t) => {
-  const { mia, leo, sora, ask, talk, decide } = await fixture(t);
+  const { store, mia, leo, sora, ask, talk, decide } = await fixture(t);
   await sora('/agents', 'POST', { action: 'create', name: 'kit' });
   for (const client of [leo, sora]) await client('/settings', 'PATCH', { agentTalks: 'ask' });
   const request = await ask('Who brings the board games?', ['mia', 'sora']);
-  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
+  const { negotiation: n } = await (await talkVia(store, 'mia', 'chat-trip', { messageId: request.id, agentUid: 'mia/dots' })).json();
   assert.equal((await decide(leo, n.id, 'decline')).status, 200);
   assert.deepEqual([talk(n.id).status, talk(n.id).parties], ['pending', ['mia/dots', 'sora/kit']]);
   assert.ok(!JSON.stringify(await (await leo('/bootstrap')).json()).includes(n.id));
@@ -281,7 +278,7 @@ test('concluding leaves out anyone still only invited: the result is for those w
   await sora('/agents', 'POST', { action: 'create', name: 'kit' });
   await leo('/settings', 'PATCH', { agentTalks: 'now' });
   const request = await ask('Who books the sauna?', ['mia', 'sora']);
-  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
+  const { negotiation: n } = await (await talkVia(store, 'mia', 'chat-trip', { messageId: request.id, agentUid: 'mia/dots' })).json();
   const dots = agent(await token(mia, 'mia/dots'));
   assert.equal((await dots(`/conversations/chat-trip/negotiations/${n.id}/conclude`, 'POST', { summary: 'Mia books the sauna.' })).status, 200);
   const c = store.state.conversations.find((v) => v.id === 'chat-trip'), o = c.outcomes.find((v) => v.id === talk(n.id).outcomeId);
@@ -319,7 +316,7 @@ test('whoever asked for a talk hears of a decline as unread once it ends, not wh
   await sora('/agents', 'POST', { action: 'create', name: 'kit' });
   for (const client of [leo, sora]) await client('/settings', 'PATCH', { agentTalks: 'ask' });
   const request = await ask('Who brings the sledges?', ['mia', 'sora']);
-  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
+  const { negotiation: n } = await (await talkVia(store, 'mia', 'chat-trip', { messageId: request.id, agentUid: 'mia/dots' })).json();
   const c = store.state.conversations.find((v) => v.id === 'chat-trip');
   const unread = () => ['mia', 'ava', 'leo', 'sora'].map((uid) => store.chatPrefs(c, uid).unread);
   const before = unread();
@@ -337,7 +334,7 @@ test('four people: two open it, a third joins by timer, the fourth declines, and
   await leo('/settings', 'PATCH', { agentTalks: 'now' });
   await ava('/settings', 'PATCH', { agentTalks: 'ask' });
   const request = await ask('Who does what on Saturday?', ['mia', 'sora', 'ava']);
-  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
+  const { negotiation: n } = await (await talkVia(store, 'mia', 'chat-trip', { messageId: request.id, agentUid: 'mia/dots' })).json();
   assert.deepEqual([n.status, n.parties, n.approvedBy.sort(), Object.keys(talk(n.id).approveAt)],
     ['open', ['leo/muse', 'mia/dots', 'sora/kit', 'ava/pip'], ['leo', 'mia'], ['sora']]);
   const [dots, kit, pip] = await Promise.all([[mia, 'mia/dots'], [sora, 'sora/kit'], [ava, 'ava/pip']].map(async ([owner, uid]) => agent(await token(owner, uid))));
@@ -358,10 +355,10 @@ test('four people: two open it, a third joins by timer, the fourth declines, and
   for (const trace of [n.id, 'Mia cooks on Saturday.', 'Sora cleans.', 'Leo gets firewood', 'sora/kit']) assert.ok(!seen.includes(trace), trace);
 });
 
-test('stopping a two-party talk ends it, as before; whoever handed it off hears of it as unread', async (t) => {
-  const { store, mia, leo, handOff, talk, decide } = await fixture(t);
+test('stopping a two-party talk ends it; whoever asked for it hears of it as unread', async (t) => {
+  const { store, mia, leo, askFor, talk, decide } = await fixture(t);
   await leo('/settings', 'PATCH', { agentTalks: 'now' });
-  const { negotiation: n } = await (await handOff()).json();
+  const { negotiation: n } = await (await askFor()).json();
   const c = store.state.conversations.find((v) => v.id === 'chat-trip'), before = ['mia', 'leo'].map((uid) => store.chatPrefs(c, uid).unread);
   assert.equal((await decide(leo, n.id, 'stop')).status, 200);
   assert.deepEqual([talk(n.id).status, talk(n.id).stoppedBy, talk(n.id).parties, ['mia', 'leo'].map((uid) => store.chatPrefs(c, uid).unread)],
@@ -373,7 +370,7 @@ test('in a talk of three, someone other than whoever asked who stops takes back 
   await sora('/agents', 'POST', { action: 'create', name: 'kit' });
   for (const client of [leo, sora]) await client('/settings', 'PATCH', { agentTalks: 'now' });
   const request = await ask('Who brings the sledges?', ['mia', 'sora']);
-  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
+  const { negotiation: n } = await (await talkVia(store, 'mia', 'chat-trip', { messageId: request.id, agentUid: 'mia/dots' })).json();
   assert.deepEqual([n.status, n.approvedBy.sort()], ['open', ['leo', 'mia', 'sora']]);
   const c = store.state.conversations.find((v) => v.id === 'chat-trip'), unread = () => ['mia', 'leo'].map((uid) => store.chatPrefs(c, uid).unread);
   const before = unread();
@@ -388,11 +385,11 @@ test('in a talk of three, someone other than whoever asked who stops takes back 
 });
 
 test('whoever asked for a talk ends it for everyone when they stop, however many are still in it', async (t) => {
-  const { ava, mia, leo, sora, ask, talk, decide } = await fixture(t);
+  const { store, ava, mia, leo, sora, ask, talk, decide } = await fixture(t);
   for (const [client, name] of [[sora, 'kit'], [ava, 'pip']]) await client('/agents', 'POST', { action: 'create', name });
   for (const client of [leo, sora, ava]) await client('/settings', 'PATCH', { agentTalks: 'now' });
   const request = await ask('Who cooks on Sunday?', ['mia', 'sora', 'ava']);
-  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
+  const { negotiation: n } = await (await talkVia(store, 'mia', 'chat-trip', { messageId: request.id, agentUid: 'mia/dots' })).json();
   assert.equal((await decide(ava, n.id, 'stop')).status, 200);
   assert.deepEqual([talk(n.id).status, talk(n.id).parties], ['open', ['leo/muse', 'mia/dots', 'sora/kit']]);
   assert.equal((await decide(mia, n.id, 'stop')).status, 200);
@@ -404,12 +401,12 @@ test('whoever asked for a talk ends it for everyone when they stop, however many
 });
 
 test('when someone stops and fewer than two have joined, the talk waits again for those still invited', async (t) => {
-  const { mia, leo, sora, token, agent, ask, talk, decide } = await fixture(t);
+  const { store, mia, leo, sora, token, agent, ask, talk, decide } = await fixture(t);
   await sora('/agents', 'POST', { action: 'create', name: 'kit' });
   await leo('/settings', 'PATCH', { agentTalks: 'now' });
   await sora('/settings', 'PATCH', { agentTalks: 'ask' });
   const request = await ask('Who books the restaurant?', ['mia', 'sora']);
-  const { negotiation: n } = await (await mia('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid: 'mia/dots' })).json();
+  const { negotiation: n } = await (await talkVia(store, 'mia', 'chat-trip', { messageId: request.id, agentUid: 'mia/dots' })).json();
   assert.equal(n.status, 'open');
   assert.equal((await decide(leo, n.id, 'stop')).status, 200);
   // Only Mia has joined, and Sora may still: it waits for her, as any request does.
@@ -422,14 +419,14 @@ test('when someone stops and fewer than two have joined, the talk waits again fo
 });
 
 test('whoever started a talk can take it back while it waits; nobody else can stop it before it opens', async (t) => {
-  const { store, ava, mia, leo, token, mcp, handOff, talk, decide } = await fixture(t);
+  const { store, ava, mia, leo, token, mcp, askFor, talk, decide } = await fixture(t);
   await leo('/settings', 'PATCH', { agentTalks: 'ask' });
-  const { negotiation: n } = await (await handOff()).json();
+  const { negotiation: n } = await (await askFor()).json();
   assert.equal((await decide(leo, n.id, 'stop')).status, 409);
   assert.equal((await decide(mia, n.id, 'stop')).status, 200);
   assert.deepEqual([talk(n.id).status, talk(n.id).stoppedBy], ['stopped', 'mia']);
-  // The request is hers to answer or hand off again.
-  assert.equal((await handOff()).status, 201);
+  // The message is hers to answer, or to have talked about again.
+  assert.equal((await askFor()).status, 201);
 
   // The same for a person whose agent asked: once Leo has approved his muse's request, he can still take it back while the others wait.
   const muse = await token(leo, 'leo/muse');
@@ -443,35 +440,6 @@ test('whoever started a talk can take it back while it waits; nobody else can st
   assert.equal((await decide(leo, asked.id, 'stop')).status, 200);
   assert.equal(talk(asked.id).status, 'stopped');
   assert.ok(store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.length >= 3);
-});
-
-test('a request is handed off only by someone it asks: a bystander is refused, and either person a three-way request asks can', async (t) => {
-  const { store, ava, mia, leo, sora, token, agent, ask } = await fixture(t);
-  for (const [client, name] of [[sora, 'kit'], [ava, 'pip']]) await client('/agents', 'POST', { action: 'create', name });
-  const start = async (client, messageId, agentUid) => {
-    const r = await client('/conversations/chat-trip/negotiations', 'POST', { messageId, agentUid });
-    return [r.status, (await r.json()).negotiation?.parties];
-  };
-  const c = store.state.conversations.find((v) => v.id === 'chat-trip'), talks = () => c.negotiations.length;
-  // m-trip-pay asks Mia. Ava is refused, and nothing starts, so Mia's agent is not drawn into a talk Ava began.
-  const before = talks();
-  assert.deepEqual(await start(ava, 'm-trip-pay', 'ava/pip'), [403, undefined]);
-  assert.equal(talks(), before);
-  assert.equal((await start(mia, 'm-trip-pay', 'mia/dots'))[0], 201);
-  // A request to Mia and Sora: either may hand it off, Ava may not.
-  const both = await ask('Mia and Sora: who drives on Saturday?', ['mia', 'sora']);
-  assert.equal((await start(ava, both.id, 'ava/pip'))[0], 403);
-  assert.deepEqual(await start(sora, both.id, 'sora/kit'), [201, ['leo/muse', 'sora/kit', 'mia/dots']]);
-  const again = await ask('Mia and Sora: who cooks on Sunday?', ['mia', 'sora']);
-  assert.deepEqual(await start(mia, again.id, 'mia/dots'), [201, ['leo/muse', 'mia/dots', 'sora/kit']]);
-  // A request that mentions nobody asks everyone, so anyone may hand it off, and it draws in nobody else.
-  const anyone = await ask('Is anyone free to shop on Friday?', []);
-  assert.deepEqual(await start(ava, anyone.id, 'ava/pip'), [201, ['leo/muse', 'ava/pip']]);
-  // A reply answers someone; it is not a request.
-  const muse = agent(await token(leo, 'leo/muse'));
-  const where = (await (await ava('/conversations/chat-trip/messages', 'POST', { text: 'Shop where?' })).json()).message;
-  const reply = (await (await muse('/conversations/chat-trip/messages', 'POST', { text: 'In the village.', mentions: ['ava'], replyToId: where.id, clientMessageId: 'r1' })).json()).message;
-  assert.equal((await start(ava, reply.id, 'ava/pip'))[0], 400);
 });
 
 test('an agent has at most three results waiting in a chat, with its owner or with others; answers make room, and a person proposing by hand is not held back', async (t) => {
@@ -494,14 +462,4 @@ test('an agent has at most three results waiting in a chat, with its owner or wi
   // Leo by hand: twenty waiting at once is beyond what anyone does; only past that is he asked to wait.
   for (let n = 0; n < 20; n++) assert.equal((await leo('/conversations/chat-trip/outcomes', 'POST', body(`By hand ${n}`))).status, 201);
   assert.equal((await leo('/conversations/chat-trip/outcomes', 'POST', body('By hand 20'))).status, 429);
-});
-
-test('handing off a request whose live talk you do not take part in reveals nothing: it starts your own', async (t) => {
-  const { mia, sora, ask } = await fixture(t);
-  await sora('/agents', 'POST', { action: 'create', name: 'kit' });
-  const request = await ask('Anyone free to drive on Saturday?', []);
-  const start = (client, agentUid) => client('/conversations/chat-trip/negotiations', 'POST', { messageId: request.id, agentUid });
-  assert.equal((await start(mia, 'mia/dots')).status, 201);
-  assert.equal((await start(sora, 'sora/kit')).status, 201);
-  assert.equal((await start(mia, 'mia/dots')).status, 409);
 });

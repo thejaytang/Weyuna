@@ -1,5 +1,5 @@
 // The people and chats the tests are written about. The demo has others (src/demo.js) and can change without them.
-import { accessible, agentConversation, authenticate, digest, readNegotiation } from '../src/agents.js';
+import { accessible, agentConversation, authenticate, digest, joinsFor, readNegotiation } from '../src/agents.js';
 import { Store as Weyuna, initials } from '../src/store.js';
 
 const PEOPLE = [
@@ -51,7 +51,7 @@ const MESSAGES = [
   ['chat-trip', 'm-trip-2', 'sora', 1620, 'I can bring a thermos and the folding map.'],
   ['chat-sora', 'm-sora-1', 'sora', 2940, 'Sending you the interview synthesis when I get back.'],
   ['chat-sora', 'm-sora-2', 'ava', 2880, 'Perfect, no rush. Thank you!'],
-  // Leo's agent asks, naming Mia alone; Mia handed it to dots, and the two agents settled it (the talk in `seed`).
+  // Leo's agent asks, naming Mia alone; Mia put dots on it, and the two agents settled it (the talk in `seed`).
   ['chat-trip', 'm-trip-ask', 'leo/muse', 95, 'Mia cannot make the 08:42. Leo asked me to find Mia a later train: the 10:05 arrives 14:30, the 12:10 arrives 16:35. Which one suits Mia?', { mentions: ['mia'] }],
   ['chat-trip', 'm-trip-n1', 'mia/dots', 92, 'Mia has a call until 09:30, so the 10:05 works. Can Leo move her seat on his booking?', { negotiationId: 'n-trip' }],
   ['chat-trip', 'm-trip-n2', 'leo/muse', 90, 'Yes, one seat moves at no cost. Cabin check-in opens at 15:00, so arriving at 14:30 is fine.', { negotiationId: 'n-trip' }],
@@ -111,6 +111,20 @@ export const asAgent = (store, token, call) => async (path, method, body) => {
 };
 export const toolArgs = async (store, token, name, args) => (['send_message', 'propose_outcome'].includes(name) ? forGoal(store, uidOf(store, token), args?.chatId, args) : args);
 export const asTool = (store, call) => async (token, name, args = {}) => call(token, name, await toolArgs(store, token, name, args));
+
+// A talk that a person asks for about a message, which the others have yet to agree to: between the agent that speaks for whoever wrote it, this
+// person's, and those of whoever else it names. The app begins one with a goal, where whoever put their agent to work on it has agreed already;
+// what holds in a talk is the same.
+export const talkOn = (store, uid, chatId, { messageId, agentUid, within }) => store.requestUser.run(uid, async () => {
+  const { agents, conversations, messages } = store.state, c = conversations.find((v) => v.id === chatId), topic = messages.find((m) => m.id === messageId), theirs = agents.find((a) => a.uid === topic.senderId) ?? store.talkAgentOf(topic.senderId);
+  const named = (topic.mentions ?? []).filter((v) => c.memberIds.includes(v) && ![uid, theirs.ownerUid].includes(v)).map((v) => store.talkAgentOf(v)?.uid).filter(Boolean);
+  return store.requestTalk(c, { parties: [theirs.uid, agentUid, ...named], startedBy: uid, askedBy: uid, topicId: topic.id, approvedBy: [uid], within });
+});
+// The same as an answer of the server's.
+export async function talkVia(...given) {
+  const answer = (status, body) => ({ status, body, ...body, json: async () => body });
+  try { return answer(201, { negotiation: joinsFor(await talkOn(...given), given[1]) }); } catch (error) { if (!error.status) throw error; return answer(error.status, { error: error.message }); }
+}
 
 // No agent asks for a talk by itself. A test about talks has the server do it, for the agent with this token, and gets what a tool would answer.
 export async function askTalk(store, token, { chatId = 'chat-trip', ...input }) {

@@ -144,8 +144,6 @@ export function awaited(s, n) {
   const speakers = joined(s, n);
   return [...new Set(s.messages.filter(heldIn(n)).filter((m) => speakers.includes(m.senderId)).map((m) => m.privateTo))];
 }
-// Owner-only messages (assist requests and agent notes) reach only that owner and the agent involved.
-export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft', 'ask'];
 // When a result happens. Each person reads it in their own local time, so it says its time zone: without one it would mean
 // the server's, and people elsewhere would confirm another hour than the one agreed. It keeps that zone, for the app to name to whoever needs it.
 // More than a day ago is a slip, mostly last year's date; a day of slack leaves room for "today", written as its midnight.
@@ -177,7 +175,7 @@ const heardOf = (s, goal) => [...askedOf(goal.assist), ...s.messages.filter((m) 
 // Whether what these people write still goes to its agent: while it runs, for a day after its time came without a result, and until
 // its owner has answered the result they have before everyone else.
 const hears = (s, { assist, deleted, conversationId }) => !deleted && (!assist.ended ||
-  (assist.kind === 'goal' && assist.ended === 'expired' && Date.parse(assist.deadline) + DAY > Date.now()) ||
+  (assist.ended === 'expired' && Date.parse(assist.deadline) + DAY > Date.now()) ||
   (assist.ended === 'proposed' && s.conversations.find((c) => c.id === conversationId).outcomes?.some((o) => o.id === assist.outcomeId && o.heldFor && o.status === 'proposed')));
 export const hearing = (s, c, a) => s.messages.filter((m) => askedOf(m.assist) && m.assist.agentUid === a.uid && m.conversationId === c.id && hears(s, m));
 // What was said in a chat, as everyone there reads it.
@@ -186,8 +184,8 @@ const saidIn = (c) => (m) => m.conversationId === c.id && !m.privateTo && !m.neg
 export const questionOf = (s, c, id, owner, people = c.memberIds) => openQuestion(s.messages.filter(saidIn(c)), owner, people.filter((uid) => uid !== owner && c.memberIds.includes(uid)), { id, since: c.since, alone: c.alone });
 export const questionBehind = (s, { assist, conversationId, privateTo }) => (assist.asked ? questionOf(s, s.conversations.find((c) => c.id === conversationId), assist.targetId, privateTo, assist.asked.filter((uid) => !keptAway(s, uid, assist.agentUid))) : null);
 // The goals of its owner for which an agent may ask people in a chat, and among them those that came without a message and have no question yet.
-const mayAsk = (assist) => Boolean(askedOf(assist)) || (assist.kind === 'goal' && !assist.targetId && !assist.alone);
-export const openGoals = (s, c, a) => s.messages.filter((m) => m.assist?.kind === 'goal' && m.assist.agentUid === a.uid && m.conversationId === c.id && !m.deleted && !m.assist.ended && mayAsk(m.assist));
+const mayAsk = (assist) => Boolean(askedOf(assist)) || (!assist.targetId && !assist.alone);
+export const openGoals = (s, c, a) => s.messages.filter((m) => m.assist?.agentUid === a.uid && m.conversationId === c.id && !m.deleted && !m.assist.ended && mayAsk(m.assist));
 // The one it names (`goalId`), or else the only one without a question. Null: it writes for none of them, or for the one about the message it answers.
 export function goalNamed(s, c, a, goalId, sure = true) {
   const open = openGoals(s, c, a), loose = open.filter((m) => !m.assist.targetId);
@@ -280,17 +278,25 @@ export function upgrade(state) {
   state.talksChosen = true;
   for (const m of state.messages) {
     delete m.savedBy;
+    delete m.handedTo;
     // An agent that was in already counts from the line that says so, too. Without one it has been there from the beginning.
     if (m.system?.kind === 'reads') (state.conversations.find((c) => c.id === m.conversationId).agentSince ||= {})[m.system.uid] = m.seq;
     // The server asked agents for these around calls, which nobody saw. What they answered stays, a note as any other.
     if (['brief', 'recap'].includes(m.assist?.kind)) Object.assign(m, { text: '', deleted: true });
+    // A hand-off and what the app offered ready-made were kinds of their own, with words the server put in: goals, as all is now that a person
+    // asks of their agent, the ready-made for them alone.
+    const ready = { settle: '', catchup: 'Catch me up', explain: 'What does this mean?', translate: 'Translate', draft: 'Help me reply', ask: m.text }[m.assist?.kind];
+    if (ready !== undefined) {
+      if (!m.deleted) m.text = ready;
+      if (m.assist.kind !== 'settle') m.assist.alone = true;
+      m.assist.kind = 'goal';
+    }
     // What an agent proposed and its owner had yet to send was a note to them. It is a result now, and the goal it came of waits for no more.
     if (m.held?.proposes && !m.deleted) {
       const { people, ...rest } = m.held.proposes, goal = state.messages.find((v) => v.assist?.with && !v.assist.ended && v.assist.targetId === rest.sourceId && v.assist.agentUid === m.senderId);
       (state.conversations.find((c) => c.id === m.conversationId).outcomes ||= []).push({ id: m.id, text: m.text, proposedBy: m.senderId, required: people, confirmedBy: [], confirmedAt: {},
         status: 'proposed', at: m.createdAt, heldFor: m.privateTo, reason: m.held.reason, ...rest });
       if (goal) Object.assign(goal.assist, { ended: 'proposed', outcomeId: m.id });
-      if (goal?.assist.kind === 'settle') delete state.messages.find((v) => v.id === rest.sourceId)?.handedTo;
       Object.assign(m, { text: '', deleted: true });
     }
   }
@@ -448,7 +454,7 @@ export function validateMentions(store, c, input) {
 // What a person writes next after an agent asked them about its goal, or its owner did in the question the goal is about, is the
 // answer, though most people do not press Reply: without this nobody would tell the agent.
 function answersIt(store, c, m, a) {
-  if (m.declines) return store.handOffsOf(a, c).some((r) => r.assist.replaces === m.declines);
+  if (m.declines) return store.goalsAsking(a, c).some((r) => r.assist.replaces === m.declines);
   const goals = hearing(store.state, c, a).filter((r) => heardOf(store.state, r).includes(m.senderId) && (called(r) || !questionBehind(store.state, r)?.missing.length)), all = store.state.messages;
   if (!goals.length) return false;
   const theirs = (id) => all.some((x) => x.id === id && x.senderId === m.senderId), question = (id) => goals.some((g) => g.assist.asked && g.assist.targetId === id);
@@ -458,7 +464,7 @@ function answersIt(store, c, m, a) {
 }
 
 function delivery(store, c, m, a) {
-  // A request the owner took back, or that ended some other way (a hand-off: see Store.handToAgent), asks nothing more; one that
+  // A goal the owner took back, or that ended some other way, asks nothing more; one that
   // is settled in a talk asks for its turns there.
   if (m.privateTo) return m.assist?.agentUid === a.uid && !m.assist.negotiationId && (m.assist.ended ? wantsWhatIsThere(store.state, m) : called(m)) ? 'assist' : 'context';
   // A turn asks an answer only of the agents that may give one: those whose owners joined. To the invited it is context.
@@ -620,7 +626,7 @@ export function delta(store, a, cursor) {
       // it asked for a goal comes with that goal: a client that keeps nothing would answer without its owner's words.
       const about = event.delivery === 'assist' && m.assist.targetId && s.messages.find((v) => v.id === m.assist.targetId && !v.deleted);
       if (about) event.request = seen(s, about, a);
-      const goal = event.delivery === 'mentioned' && hearing(s, c, a).findLast((g) => g.assist.kind === 'goal' && (m.declines ? g.assist.replaces === m.declines : heardOf(s, g).includes(m.senderId)));
+      const goal = event.delivery === 'mentioned' && hearing(s, c, a).findLast((g) => (m.declines ? g.assist.replaces === m.declines : heardOf(s, g).includes(m.senderId)));
       if (goal) event.goal = goalView(s, goal, a);
       events.push(event);
     }
@@ -754,7 +760,7 @@ export async function moveInbox(store, a, { again, done }) {
 }
 
 // Whether a message needs nothing more from this agent: it has answered it (also when that answer is held for its owner, or was
-// taken away since), or, for a request handed to it, it waits for the person or for its owner.
+// taken away since), or, for a goal with people to ask, it waits for them or for its owner.
 export function dealtWith(s, m, a) {
   const under = (id) => s.messages.filter((x) => x.senderId === a.uid && [x.replyToId, x.goalId].includes(id));
   if (!askedOf(m.assist)) return under(m.id).length > 0;
@@ -765,7 +771,7 @@ export function dealtWith(s, m, a) {
 
 // What needs an answer from an agent now and is new to its inbox. Worked out from how things stand, not from a list of news, so
 // it is right after any gap; nothing older than a week, which nobody waits for any more. fromOwner: its owner asked, or it is
-// part of what they asked for (an answer to a request they handed over, a talk they started).
+// part of what they asked for (an answer to what it asked for a goal of theirs, a talk they started).
 function needs(store, a) {
   const s = store.state, at = a.inboxCursor ?? firstKept(s), news = new Set();
   for (const e of sent(s, a)) {
@@ -918,17 +924,17 @@ export function readNegotiation(store, a, id, nid) {
 
 // `approved` is set only when the owner sends a held result (store.releaseHeld); no route passes it.
 export async function concludeNegotiation(store, a, id, nid, input, approved = false) {
-  const c = store.state.conversations.find((v) => v.id === id), request = c && store.handOffsOf(a, c).find((m) => [m.id, m.assist.targetId].includes(nid)); // a model names either
+  const c = store.state.conversations.find((v) => v.id === id), request = c && store.goalsAsking(a, c).find((m) => [m.id, m.assist.targetId].includes(nid)); // a model names either
   const n = request ? null : openTalk(store.state, c, nid, a);
   if (typeof input.summary !== 'string' || !input.summary.trim() || input.summary.length > 500) throw new HttpError(400, 'summary (1-500) is required');
   if (request) {
-    // A request settled with a person who has no agent comes back to its owner the same way.
-    if (input.settled !== false) throw new HttpError(400, 'This is a request your owner handed to you, not a talk: what you settle on it is proposed with propose_outcome. Here you only give it back, with settled: false');
+    // A goal with people comes back to its owner the same way.
+    if (input.settled !== false) throw new HttpError(400, 'This is a goal of your owner, not a talk: what you settle on it is proposed with propose_outcome. Here you only give it back, with settled: false');
     await store.commitAll((change) => {
-      change('message.updated', () => store.endHandOff(request, 'unsettled'));
+      change('message.updated', () => store.endGoal(request, 'unsettled'));
       change('message.created', () => store.note(c, a.ownerUid, { senderId: a.uid, replyToId: request.assist.targetId, text: input.summary.trim() }));
     });
-    return { notice: 'The request is back with your owner, who has your summary as a private note: send no other' };
+    return { notice: 'The goal is back with your owner, who has your summary as a private note: send no other' };
   }
   if (input.settled === false) {
     // Nothing suits everyone, and the agents know long before the deadline: the talk ends as it would then, with the agent's own
@@ -959,7 +965,7 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     n.outcomeId = o.id;
     // What came of it is the result of the goal it was asked for, or, where others were asked as well, the answer of those who took part.
     const goal = store.goalOf(n), left = goal && askedOf(goal.assist).filter((uid) => !o.required.includes(uid));
-    if (goal && !left.length) store.endHandOff(goal, 'proposed', { outcomeId: o.id });
+    if (goal && !left.length) store.endGoal(goal, 'proposed', { outcomeId: o.id });
     else if (goal?.assist.asked) goal.assist.asked = left;
     for (const member of c.memberIds) if (takesPart(store.state, n, member)) store.bump(c, member);
     return { ...n, conversationId: c.id };
@@ -1017,8 +1023,8 @@ export function sensitive(text) {
   return null;
 }
 
-// The open request in which its owner gave this agent a message, to settle with those it asks.
-export const handedOn = (s, topic, a) => s.messages.find((m) => askedOf(m.assist) && !m.assist.ended && m.assist.targetId === topic.id && m.assist.agentUid === a.uid);
+// The open goal of this agent's owner about a message, to settle with those it asks.
+export const goalOn = (s, topic, a) => s.messages.find((m) => askedOf(m.assist) && !m.assist.ended && m.assist.targetId === topic.id && m.assist.agentUid === a.uid);
 
 // Whether an agent wrote this for its owner. What it answered to someone who asked it, or its absent owner, says nothing of what its
 // owner wants.
@@ -1028,8 +1034,8 @@ export function onOwnersWord(s, m, a) {
     s.messages.some((v) => askedOf(v.assist)?.includes(asked.senderId) && v.assist.agentUid === a.uid && (v.assist.targetId === asked.id || !v.assist.ended));
 }
 
-// A request handed to an agent with a person: the agent asks, then waits. It says nothing more on that message until one of those
-// it asked, or named in its question, has written in the chat. Counted from the first time the message was handed off, so stopping and handing it off
+// For a goal with people the agent asks, then waits. It says nothing more on that message until one of those
+// it asked, or named in its question, has written in the chat. Counted from the first goal on the message, so stopping it and giving it
 // again gets no second question in; but afresh once the agent gave it back, as it told the person why, once its owner has it ask
 // again after its time passed without an answer, and once they want the result otherwise. A call they made or a line the chat
 // keeps about them is stored as theirs, but is no answer.
@@ -1052,13 +1058,13 @@ export function sentBack(s, target, a) {
   return null;
 }
 
-// What an agent is told when something it wrote is held: what happens next, so it does not send it again. Under a request
-// handed to it, that whoever asked has not seen it: a held question is not one to wait for an answer to.
+// What an agent is told when something it wrote is held: what happens next, so it does not send it again. For a goal, that
+// nobody it asks has seen it: a held question is not one to wait for an answer to.
 function heldNotice(store, a, m) {
-  const settling = !m.negotiationId && (m.goalId || (m.replyToId && handedOn(store.state, { id: m.replyToId }, a)));
+  const settling = !m.negotiationId && (m.goalId || (m.replyToId && goalOn(store.state, { id: m.replyToId }, a)));
   return `Held for your owner: it contains ${m.held.reason}. They send or discard it; do not send it again as it is.${m.negotiationId
     ? ' Until they decide the talk waits for them: waitingFor names them, and names you again if they discard it.'
-    : settling ? ' Whoever asked has not seen it: you may still ask them, without those details.' : ''}`;
+    : settling ? ' Nobody else has seen it: you may still ask them, without those details.' : ''}`;
 }
 
 // One thing at a time waits for an owner in a talk: until they decide, their agent adds nothing after it.
@@ -1112,7 +1118,7 @@ export async function agentSend(store, a, c, input) {
   const named = input.goalId == null ? null : goalNamed(store.state, c, a, input.goalId), replyToId = input.replyToId ?? named?.assist.targetId;
   const target = store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(store.state, c, m, a) &&
     (!m.negotiationId || m.negotiationId === n?.id)); // a turn is answered inside its talk, never quoted to the whole chat
-  // A note only the owner sees, answering their assist request, is not speaking in the chat.
+  // A note only the owner sees, answering their goal, is not speaking in the chat.
   const priv = input.private === true || !!target?.privateTo;
   if (n && target?.privateTo) throw new HttpError(400, 'An answer to your owner\'s private request goes without negotiationId: the others in a talk read its turns. Nothing was sent');
   // Its text lands in the owner's message box, so only where they asked for it.
@@ -1135,15 +1141,15 @@ export async function agentSend(store, a, c, input) {
   const toward = (uids) => { if (!n && !priv) for (const uid of uids) turnedAway(store.state, ownerOf(store.state, uid), a); };
   toward([...(source && agentSees(store.state, c, source, a) ? [source.senderId] : []), ...(c.type === 'direct' ? c.memberIds : [])]);
   const reason = !free && source && delivery(store, c, source, a);
-  // Its owner handed it this request, which is the owner's word to answer it, as joining a talk is for its turns: that message
+  // A goal of its owner about this message is the owner's word to answer it, as joining a talk is for its turns: that message
   // only. Under it the agent asks and then waits, whatever else would let it post there.
   // Another goal is no way around that.
-  const on = !free && source ? handedOn(store.state, source, a) : null;
+  const on = !free && source ? goalOn(store.state, source, a) : null;
   if (on && !goal?.assist.targetId) goal = null;
   const handed = on ?? (goal && (!goal.assist.targetId || replyToId === goal.assist.targetId) ? goal : null);
   if (!free && !handed && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
     throw new HttpError(403, 'Reply to a current mention or eligible offline delegation: replyToId must name a message that ' +
-      'mentions you (not only your owner), one you may answer while your owner is away, or a request your owner handed to you. ' +
+      'mentions you (not only your owner), one you may answer while your owner is away, or the one a goal of your owner is about. ' +
       'Anything else goes to your owner, as a note (private: true)');
   }
   if (handed?.assist.targetId && waitsForAnswer(store.state, c, { id: handed.assist.targetId }, a)) {
@@ -1173,7 +1179,7 @@ export async function agentSend(store, a, c, input) {
     const m = store.post({ conversationId: c.id, senderId: a.uid, text: said, replyToId: source?.id ?? null,
       ...(n ? { negotiationId: n.id } : {}),
       ...(priv || heldFor ? { privateTo: a.ownerUid } : {}), ...(heldFor ? { held: { reason: heldFor } } : {}), ...(cites.length ? { cites } : {}),
-      ...(draft ? { draft } : {}), ...(knownFrom ? { knownFrom: knownFrom.trim() } : {}), ...(answers && { answers }), ...(forGoal?.assist.kind === 'goal' && { goalId: forGoal.id }), mentions, clientMessageId, signature });
+      ...(draft ? { draft } : {}), ...(knownFrom ? { knownFrom: knownFrom.trim() } : {}), ...(answers && { answers }), ...(forGoal && { goalId: forGoal.id }), mentions, clientMessageId, signature });
     if (goal && !heldFor) store.asksAround(c, goal, m);
     if (n && !aside) n.turns++;
     // An answer to its owner's goal is what they wanted: the goal is done, also when it could have asked someone.
@@ -1184,7 +1190,7 @@ export async function agentSend(store, a, c, input) {
       const about = person && store.state.messages.find((v) => v.id === targetId);
       return about && (waitsForAnswer(store.state, c, about, a) || ((answers || /[?？]\s*$/.test(said)) && store.state.messages.some((v) => v.senderId === a.uid && v.replyToId === targetId && !v.privateTo && !v.deleted)));
     };
-    if (priv && target?.assist?.kind === 'goal' && !target.assist.ended && !target.assist.asked && !midway(target.assist)) store.endHandOff(target, 'answered');
+    if (priv && target?.assist && !target.assist.ended && !target.assist.asked && !midway(target.assist)) store.endGoal(target, 'answered');
     if (heldFor) store.bump(c, a.ownerUid);
     else if (!n && !priv) for (const member of c.memberIds) if (member !== a.ownerUid) store.bump(c, member, mentions.includes(member));
     return m;

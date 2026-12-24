@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { agentSend, concludeNegotiation, delta, forOwner, history, manageAgent, outcomesOf, readNegotiation, sync, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
 import { openQuestion, thereAt } from '../public/chat-view.js';
-import { Store, woken } from './world.js';
+import { Store, talkOn, woken } from './world.js';
 
 const CHAT = 'chat-trip', fails = (work, status) => assert.rejects(async () => work(), { status });
 
@@ -96,8 +96,8 @@ test('an agent that is not in the chat has of it what it was given, never what t
   await fails(() => woken(store, 'leo/spare', CHAT), 400);
   await fails(() => agentSend(store, agent('leo/spare'), c, { text: 'When?', clientMessageId: 'a1' }), 404);
   const { id: goalId } = await woken(store, muse.uid, CHAT), { message: question } = await agentSend(store, muse, c, { text: 'Mia, when do you come on Friday?', goalId, mentions: ['mia'], clientMessageId: 'a2' });
-  // Mia hands the question to one of hers that does not read the chat, and writes there herself.
-  await as('mia', () => store.startNegotiation(CHAT, { messageId: question.id, agentUid: spare.uid }));
+  // Mia has one of hers talk about it that does not read the chat, and writes there herself.
+  await talkOn(store, 'mia', CHAT, { messageId: question.id, agentUid: spare.uid });
   await as('leo', () => store.updateNegotiation(CHAT, talk().id, { action: 'approve' }));
   const began = Date.now(), writes = async (text, minutes, more) => {
     const { id } = await as('mia', () => store.sendMessage(CHAT, { text, ...more }));

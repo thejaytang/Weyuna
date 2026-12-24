@@ -430,7 +430,7 @@ test('a token of its own is the fallback an owner can watch: an app connects wit
 
 test('what an agent means for its owner alone is never sent to others, however it asks: with a wrong value, a wrong name, or as an answer in a talk', async (t) => {
   const f = await fixture(t), { muse, leo } = f, n = await f.talk(), chatId = 'chat-trip', secret = 'Leo has a job interview then';
-  const { message: asked } = await leo('/conversations/chat-trip/assist', 'POST', { agentUid: 'leo/muse', kind: 'ask', text: 'What did they say?' });
+  const { message: asked } = await leo('/conversations/chat-trip/goals', 'POST', { agentUid: 'leo/muse', text: 'What did they say?', alone: true });
   const note = (more) => muse.tool('send_message', { chatId, text: secret, ...more }), rest = (more) => muse.api('/conversations/chat-trip/messages', 'POST', { text: secret, clientMessageId: 'k', ...more });
   for (const more of [{}, { private: true }]) assert.match((await note({ negotiationId: n.id, replyToId: asked.id, ...more })).refused, /^An answer to your owner's private request goes without negotiationId: .+ Nothing was sent$/);
   for (const wrong of ['true', 'yes', 1]) for (const more of [{}, { negotiationId: n.id }]) assert.match((await note({ private: wrong, ...more })).refused, /^private must be true or false\. Nothing was sent$/);
