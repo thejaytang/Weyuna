@@ -254,8 +254,8 @@ function ownersToSay(s, c, m, a, on) {
   // Where they named no message it is about what she had said last. Not where that is a question their box brings along (comesAlong in public/app.js), so
   // that they have taken it out: it brings none after a confidence, nor where they ask something themselves.
   const said = all.slice(0, at).filter(saidIn(c)), hers = said.at(-1), brings = questionToMe(said, a.ownerUid, true), out = brings?.asks === hers && !brings.confided && !asksOthers(all[at].text);
-  // The answer is what came after its last line, or after what it proposed and she wants otherwise.
-  const { targetId = hers && !out && ownerOf(s, hers.senderId) !== a.ownerUid && hers.id } = all[at].assist, last = on && linesFor(s, on).at(-1), spoke = last ? all.indexOf(last) : on?.assist.replaces ? all.findIndex((v) => v.declines === on.assist.replaces) - 1 : Infinity;
+  // The answer is what came after its last line, or after what it proposed and she wants otherwise. What they want otherwise themselves no line answers.
+  const { targetId = hers && !out && ownerOf(s, hers.senderId) !== a.ownerUid && hers.id } = all[at].assist, last = on && linesFor(s, on).at(-1), no = on?.assist.replaces ? all.findIndex((v) => v.declines === on.assist.replaces) : -1, spoke = last ? all.indexOf(last) : no >= 0 ? no - 1 : Infinity;
   if (!on || (m.id === targetId && m.id !== on.assist.targetId)) return true;
   return all.indexOf(on) < at && ((targetId && on.assist.targetId === targetId) || all.findIndex((v) => v.id === targetId) > spoke) &&
     !all.slice(at).some((v) => saidIn(c)(v) && ownerOf(s, v.senderId) !== a.ownerUid);

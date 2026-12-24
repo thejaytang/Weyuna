@@ -821,6 +821,16 @@ test('she wants what my agent proposed otherwise: with my wish about something e
   }
 });
 
+test('what I want otherwise my agent goes and asks about, whatever else I want to say myself meanwhile', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), birthday = await f.say('ava', 'chat-mia', { text: 'It is my birthday' }), hers = await f.say('ava', 'chat-mia', { text: 'When do we look at the flat?' });
+  await f.goal({ text: 'Settle a time', messageId: hers.id });
+  const { outcome } = await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Thursday at three', sourceId: hers.id });
+  await f.mia(`/conversations/chat-mia/outcomes/${outcome.id}`, 'PATCH', { action: 'decline', text: 'Rather Friday' });
+  const goalId = f.store.state.messages.findLast((m) => m.assist?.replaces === outcome.id).id, ask = async () => (await dots.write('chat-mia', { goalId, text: 'Asking for Mia: Friday at three?', replyToId: hers.id })).status;
+  await f.goal({ text: 'A line for her birthday', messageId: birthday.id, alone: true, ownerSends: true });
+  assert.equal(await ask(), 201);
+});
+
 test('I send my agent to ask, and then say it myself after all: what it had not begun about that message is over, also when she writes again', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), own = { alone: true, ownerSends: true };
   const hers = await f.say('ava', 'chat-mia', { text: 'When are you free?' }), other = await f.say('ava', 'chat-mia', { text: 'And who drives?' });
