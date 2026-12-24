@@ -151,7 +151,6 @@ svg { stroke-width: 1.6; }
 }
 :is(.form-input, .form-textarea, .outcome-form :is(textarea, select, input[type="datetime-local"])):focus-visible { outline-offset: -1px; } /* in the place of its edge, not a second one around it */
 textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
-.form-textarea[readonly] { resize: none; field-sizing: content; } /* as high as its words, where a browser can */
 .agent-choice { display: flex; align-items: center; gap: 10px; min-height: 40px; }
 .agent-choice :is(input[type="checkbox"], input[type="radio"]) { flex: none; width: 18px; height: 18px; margin: 0; }
 .agent-choice small { color: var(--text-soft); font-size: var(--type-note); }
@@ -637,6 +636,11 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 .dialog-kicker { display: block; color: var(--text-soft); font-size: var(--type-note); }
 .new-link { margin-top: 8px; color: var(--text-soft); font-size: calc(14 * var(--px)); text-align: center; }
 .dialog-subtitle, .dialog-content > .dialog-subtitle { margin: 6px 0 16px; color: var(--text-soft); font-size: calc(14 * var(--px)); text-wrap: pretty; }
+/* What I am about to say to friends, as they will read it: the link on one line, cut where the sheet ends. */
+.to-send { margin: 6px 0 0; padding: 8px 12px; color: var(--message-out-text); line-height: 1.42; overflow-wrap: anywhere; border-radius: var(--radius-m); background: var(--message-out); }
+.to-send > span { display: block; overflow: hidden; color: color-mix(in srgb, var(--message-out-text) 66%, transparent); text-overflow: ellipsis; white-space: nowrap; }
+.to-send + .dialog-subtitle { margin-top: 12px; }
+.to-type { display: block; padding: 12px; font-size: calc(14 * var(--px)); overflow-wrap: anywhere; border-radius: var(--radius-m); background: var(--fill); -webkit-user-select: all; user-select: all; }
 .qr { display: block; margin: 0 auto 16px; background: #ffffff; shape-rendering: crispEdges; } /* black on white in the dark too: not every camera reads it the other way round */
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 
