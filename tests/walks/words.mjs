@@ -29,7 +29,7 @@ export const WORDS = {
   notSent: ['未发送', 'Not sent'],
   // the door of a server that nobody is on yet, and the one a friend's link opens
   firstHere: ['这里还没有人，你是第一个', 'Nobody is here yet. You are the first'], myName: ['朋友怎么叫你', 'What do friends call you'], comeIn: ['进来', 'Come in'], join: ['加入群聊', 'Join the group'],
-  newGroup: ['发起群聊', 'New group'], groupName: ['群聊名称', 'Group name'], create: ['建群', 'Create group'], bringThem: ['叫朋友进来', 'Bring your friends in'], cameByLink: ['点开你的链接进来了', 'joined with your link'], invitedYou: ['{name}邀请你加入群聊', '{name} invited you to this group'],
+  newChat: ['发起聊天', 'Start a chat'], newGroup: ['发起群聊', 'New group'], groupName: ['群聊名称', 'Group name'], create: ['建群', 'Create group'], bringThem: ['叫朋友进来', 'Bring your friends in'], cameByLink: ['点开你的链接进来了', 'joined with your link'], invitedYou: ['{name}邀请你加入群聊', '{name} invited you to this group'],
   // a group
   info: ['聊天信息', 'Chat info'], takeOutOne: ['移出群成员', 'Take somebody out'], takeOutNow: ['移出', 'Take out'], save: ['保存', 'Save'], tookOut: ['你把{name}移出了群聊', 'You took {name} out of the group'], renamedIt: ['{name}把群名改成了“{group}”', '{name} renamed the group "{group}"'], deadLink: ['这个链接不能用了', 'This link no longer works'],
   // me on two devices

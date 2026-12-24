@@ -822,7 +822,7 @@ summary.face-row { cursor: pointer; }
 .invitation > * { margin: 0; }
 .invitation > .avatar { --size: 72px; margin-bottom: 6px; }
 .invitation > :is(h1, h2) { min-height: 0; padding: 0; font-size: calc(20 * var(--px)); letter-spacing: 0; }
-:is(.chat-header, .invitation) h1:focus-visible { outline: 0; } /* it is where a screen reader begins, nothing to tap */
+:is(.chat-header h1, .invitation h1, #dialog-title):focus-visible { outline: 0; } /* it is where a screen reader begins, nothing to tap */
 .invitation > p { max-width: 340px; color: var(--text-soft); }
 .dialog-content > .invitation { padding-top: 28px; }
 .invitation > p + p { margin-top: 8px; font-size: var(--type-note); }

@@ -2658,7 +2658,7 @@ function openDialog(markup, again = null) {
   const thing = (el) => Object.entries(el?.dataset ?? {}).filter(([name]) => name !== 'undo' && !name.endsWith('Action')).join(); // what a control acts on, not what it does
   elements.dialogContent.innerHTML = `<div class="dialog-content">${markup}</div>`;
   const title = elements.dialogContent.querySelector('h2');
-  title?.setAttribute('id', 'dialog-title'); // the dialog's name
+  for (const [name, value] of [['id', 'dialog-title'], ['tabindex', '-1']]) title?.setAttribute(name, value); // the dialog's name
   const same = app.following || title?.textContent === was;
   // Words left in a region that comes back from under a dialog could be read a second time.
   if (!elements.dialog.open) { elements.liveRegion.textContent = ''; elements.dialog.showModal(); renderIncomingCall(); openLayer('dialog'); }
@@ -2669,6 +2669,8 @@ function openDialog(markup, again = null) {
     if (same && (!app.following || thing(next) === thing(focused))) next?.focus({ preventScroll: true });
     if (!elements.dialog.contains(document.activeElement)) element('dialog-close').focus();
   }
+  // The ring around ✕ is for whoever moves by the Tab key. Where a sheet opens by itself, or after some typing, it begins at its title.
+  if (!app.byKeys && document.activeElement.matches('.dialog-close:focus-visible')) title?.focus({ preventScroll: true });
   // A dialog starts at its top, also when it opens from a scrolled one or was closed while scrolled; the same one redrawn keeps its place.
   if (!same) elements.dialog.scrollTop = 0;
   else if (picked) elements.dialogContent.querySelector('.member-picker')?.scrollTo(0, picked);
@@ -4824,7 +4826,8 @@ function bindStaticEvents() {
   });
   // Held for a moment, or with the right button, a message opens its menu. Words one has marked, a link and a player keep the browser's.
   let held = false; // the finger that opened it is down, or was just now: what lifting it presses is no tap, also where the menu came under it
-  document.addEventListener('pointerdown', () => { held = false; }, true);
+  document.addEventListener('pointerdown', () => { held = app.byKeys = false; }, true);
+  document.addEventListener('keydown', ({ key }) => { app.byKeys ||= key === 'Tab'; }, true);
   const pressed = ({ target }) => !target.closest('button:not([data-photo], [data-voice]), .message-text a, audio, video') && target.closest('.message-row:has(.message-more) :is(.message-bubble, .message-attachment)');
   const moreOf = (bubble) => bubble.closest('.message-row').querySelector('.message-more');
   elements.messageFlow.addEventListener('pointerdown', (event) => {
