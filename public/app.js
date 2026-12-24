@@ -949,8 +949,9 @@ function outcomeState(o) {
     if (waitedLong(o, serverNow())) return t(!o.confirmedBy.length ? 'No luck' : !yes.length ? 'You said yes' : mine || yes.length > 1 ? '{names} said yes' : '{name} said yes', { name: names, names });
     if (!o.confirmedBy.length) return t('Waiting for {names}', { names: others });
     if (mine) return t(yes.length ? '{names} said yes, waiting for {others}' : 'You said yes, waiting for {others}', { names, others });
-    if (leftOf(o).length > 1) return t('{name} said yes, waiting for {others}', { name: names, others });
-    return t(yes.length > 1 ? '{names} said yes, waiting for you' : '{name} said yes, waiting for you', { name: names, names });
+    const one = leftOf(o).length === 1, many = one && yes.length > 1;
+    if (one && leftOf(o)[0] === me) return t(many ? '{names} said yes, waiting for you' : '{name} said yes, waiting for you', { name: names, names });
+    return t(many ? '{names} said yes, waiting for {others}' : '{name} said yes, waiting for {others}', { name: names, names, others }); // so also for whoever is not asked
   }
   if (o.status === 'declined') return goneFrom(o).includes(o.declinedBy) ? leftIt([o.declinedBy]) : who(o.declinedBy, wishFor(o).mine, wishFor(o).theirs);
   if (o.status === 'cancelled') return who(o.cancelledBy ?? ownerOf(o.proposedBy), 'You called it off', '{name} called it off');
