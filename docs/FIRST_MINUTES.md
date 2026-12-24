@@ -36,9 +36,9 @@ A server for friends holds nobody made up. This is what the one who comes first 
 
 | | 中文 | English |
 |---|---|---|
-| **The group's name°** | 群聊名称 *in the chat* 小周把群名改成了“周六出摊” | Group name *in the chat* 小周 renamed the group "Saturday market" |
+| **The group's name** | 群聊名称 *in the chat* 小周把群名改成了“周六出摊” | Group name *in the chat* 小周 renamed the group "Saturday market" |
 | **The link** | 发错地方了？[换个新链接] *then* 旧链接不能用了，发这个新的 | Sent it to the wrong place? [New link] *then* The old link no longer works. Send this one |
-| **Somebody in it°** | 把大伟移出群聊？旧链接也不能用了。已经看过的，收不回来。[取消] [移出] *then, for me alone* 你把大伟移出了群聊 | Take 大伟 out of the group? The old link stops working too. What was read stays read. [Cancel] [Take out] *then* You took 大伟 out of the group |
+| **Somebody in it** | 把大伟移出群聊？旧链接也不能用了。已经看过的，收不回来。[取消] [移出] *then, for me alone* 你把大伟移出了群聊 | Take 大伟 out of the group? The old link stops working too. What was read stays read. [Cancel] [Take out] *then* You took 大伟 out of the group |
 | **A phone I am not in on** | 第一次来？点开朋友发给你的链接。° 来过的话°，在还登录着的那台上点“我 > 隐私与账号 > 在另一台手机或电脑上用”，把链接粘贴到这里。 [选择登录文件] | First time here? Open the link a friend sent you. If you have been here, tap Me > Privacy and account > Use on another phone or computer where you are still in, and paste the link here. [Choose sign-in file] |
 
 - **The name** is a row behind ···, for everybody in the group. The door reads it when it is opened, so a link that is out shows the new one. 换个新链接 stands on the link's sheet while an older one works, and ends those I made, not another's.

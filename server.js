@@ -447,6 +447,7 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/conversations/:id', 200, MAX_BODY, async ({ store, id, body }) => ({ conversation: await store.updateConversation(id, body) })],
   ['POST', '/api/conversations/:id/typing', 202, 0, ({ store, id }) => store.typing(id)],
   ['POST', '/api/conversations/:id/leave', 200, 0, ({ store, id }) => store.leaveConversation(id)],
+  ['DELETE', '/api/conversations/:id/members/:uid', 200, 0, ({ store, id, uid }) => store.takeOut(id, uid)],
   ['POST', '/api/invites', 201, 256, async ({ store, body, linkTo }) => {
     const made = await store.createInvite(body.conversationId, body.instead);
     return { ...made, ...linkTo(`invite=${made.token}`) };

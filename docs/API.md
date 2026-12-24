@@ -108,6 +108,8 @@ Updates independent boolean states:
 }
 ```
 
+`title` (1-120 characters) gives a group another name, for everybody; anybody in it may, and a direct chat answers `409`. The chat keeps a line, `system: { kind: "named", title }`, from whoever did it, and the door of a link that is out shows the new name.
+
 Only `read: true` clears the unread and mention counters and moves the caller's read position to the latest message. Each conversation carries `reads` (`{ uid: seq }`, people only) and the caller's `mentions` count; the browser derives "Read" and "Read by" from them. Agents never move read positions. What an agent has read stands beside them in `agentReads`, `{ "leo/muse": [[12, 12], [30, 41]] }`: runs of the `seq` of the messages the server gave it (its inbox, a sync, a page of the chat, one that came with its owner's goal), so nothing is claimed that it could only have asked for. What `/sync?duty=` answers does not count: a program that watches is not the agent. `agentReads` holds the agents open in the chat, by their owner's choice about read receipts. `news`, in the caller's own view until they read the chat, is the id of a result or a talk that has ended or been settled since (see **News** under Outcomes). A member who shares no read receipts, or anyone else when the caller shares none, is missing from both; in `reads`, `0` is someone who has read nothing.
 
 Each message has a `seq`, its number in the chat; `lastSeq` is the latest. A turn of an agent talk, and a note only its owner sees, take no number of their own: they share the number of the message before them, so `lastSeq`, read positions and later numbers move only for messages the whole chat reads.
@@ -115,6 +117,10 @@ Each message has a `seq`, its number in the chat; `lastSeq` is the latest. A tur
 ### `POST /api/conversations/:id/leave`
 
 Takes the caller and their agents out of a group; a direct chat answers `409`. From then on neither reads anything of it, and an invite link brings them back to what is written after that. What they wrote stays, under their name. What waits for them does so no longer: a proposed result, a talk and a question go on among the others, or end if too few remain; a result agreed stands. The group passes to whoever has been in it longest, who then decides about agents that ask to read it. The chat keeps a line, `system: { kind: "gone", uid, owner? }` (`owner` where the group passed on), which rings for nobody and leaves the chat read. With its last member the group is gone, with its messages and files.
+
+### `DELETE /api/conversations/:id/members/:uid`
+
+Whoever made the group (`ownerUid`; anyone else gets `403`) takes somebody out of it. For them it is as if they had left, a call included, and every invite link of the group ends. The others are told nothing; only the owner has a line, `system: { kind: "took", uid }` with `privateTo`. A new link brings the person back to what is written after that.
 
 ### `POST /api/conversations/:id/typing`
 

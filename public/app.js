@@ -18,6 +18,7 @@ const iconPaths = {
   me: '<circle cx="12" cy="8" r="4.2"/><path d="M4 20c.6-4 3.6-6 8-6s7.4 2 8 6"/>',
   add: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v9M7.5 12h9"/>',
   new: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
   phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.7 19.7 0 0 1-8.59-3.05 19.4 19.4 0 0 1-6-6A19.7 19.7 0 0 1 2.18 4.3 2 2 0 0 1 4.17 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.69 2.8a2 2 0 0 1-.45 2.11L8.14 9.9a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.33 1.84.56 2.8.69A2 2 0 0 1 22 16.92Z"/>',
   compose: '<path d="M20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5"/><path d="M18.4 3.6a2 2 0 0 1 2.9 2.9L13 14.8l-3.8.9.9-3.8Z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
@@ -553,6 +554,8 @@ async function safely(action, fallbackMessage = 'The action could not be complet
 
 // A line the chat itself keeps, in the reader's language.
 function systemLine(message) {
+  if (message.system.kind === 'named') return t(message.senderId === app.data.currentUserId ? 'You renamed the group "{group}"' : '{name} renamed the group "{group}"', { name: personName(message.senderId), group: message.system.title });
+  if (message.system.kind === 'took') return t('You took {name} out of the group', { name: personName(message.system.uid) });
   if (message.system.kind === 'gone') {
     const { owner } = message.system;
     return t(!owner ? '{name} left the group' : owner === app.data.currentUserId ? '{name} left the group. You are the group owner now.' : '{name} left the group. {owner} is the group owner now.', { name: personName(message.senderId), owner: owner && personName(owner) });
@@ -924,7 +927,7 @@ const leftOf = (o) => o.required.filter((uid) => !o.confirmedBy.includes(uid));
 const missingFrom = (o) => peopleIn(leftOf(o), { pair: true });
 // Whoever was in it and has left the group since.
 const goneFrom = (o) => (o.without ?? []).filter((uid) => !chatOf(o).memberIds.includes(uid));
-const leftIt = (uids) => t('{name} left the group', { name: peopleIn(uids) });
+const leftIt = (uids) => t('{name} is no longer in the group', { name: peopleIn(uids) });
 function outcomeState(o) {
   const me = app.data.currentUserId, yes = o.confirmedBy.filter((uid) => uid !== me);
   const names = peopleIn(yes), others = missingFrom(o), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: firstName(personName(uid)) }));
@@ -2075,9 +2078,10 @@ function renderDetails() {
       : `<h1>${t('Chat info')}</h1><button class="icon-button" data-details-action="close" aria-label="${t('Close')}">${icon('x')}</button>`}</header>
     ${group ? `<div class="people">${people.map((v) => `<span>${avatarMarkup(v)}<small>${escapeHtml(v.name)}</small></span>`).join('')}
       <button type="button" data-details-action="invite" aria-label="${t('Invite people')}"><span class="avatar">${icon('new')}</span></button>
+      ${c.ownerUid === app.data.currentUserId && people.length > 1 ? `<button type="button" data-details-action="take-out" aria-label="${t('Take somebody out')}"><span class="avatar">${icon('minus')}</span></button>` : ''}
       ${c.description ? `<p>${escapeHtml(c.description)}</p>` : ''}</div>`
     : `<div class="person">${avatarMarkup(view.user)}<div><h2>${escapeHtml(view.title)}</h2>${view.user ? aboutPerson(view.user) : ''}</div></div>`}
-    <div class="cells">${cell('search', 'Search this chat')}${cell('agents', 'Agents here', listNames((c.openAgents || []).map(agentName)))}${agreed ? cell('agreed', 'Our plans', agreed) : ''}</div>
+    <div class="cells">${group ? cell('name', 'Group name', c.title) : ''}${cell('search', 'Search this chat')}${cell('agents', 'Agents here', listNames((c.openAgents || []).map(agentName)))}${agreed ? cell('agreed', 'Our plans', agreed) : ''}</div>
     <div class="cells">${choice('muted', 'Mute', c.muted)}${choice('pinned', 'Pin', c.pinned)}
       <button class="cell is-act is-plain is-left" type="button" data-details-action="archive">${t('Hide this chat')}</button></div>
     ${sharedImages.length ? `<section class="details-section"><h4>${t('Photos')}</h4>
@@ -2478,6 +2482,25 @@ async function archiveActiveConversation() {
   if (!await updateActiveConversation({ archived: true })) return;
   if (id === app.activeConversationId) leaveChat();
   showToast('It comes back with the next message');
+}
+
+// The name a group goes by, for anybody in it to change. The chat says who did.
+function openGroupName(c) {
+  openDialog(`<h2>${t('Group name')}</h2>
+    <form id="group-name-form" data-chat="${escapeHtml(c.id)}"><input class="form-input" name="title" maxlength="120" value="${escapeHtml(c.title)}" aria-label="${t('Group name')}" autocomplete="off" required autofocus>
+      <div class="dialog-actions"><button class="primary-button" type="submit">${t('Save')}</button></div></form>`);
+}
+
+async function renameGroup(form) {
+  const title = new FormData(form).get('title').trim();
+  if (await safely(() => api(`/api/conversations/${encodeURIComponent(form.dataset.chat)}`, { method: 'PATCH', body: { title } }), 'Could not change the name')) closeDialog();
+}
+
+// Whoever made a group takes somebody out: first whom, then what that means. Nobody else is told.
+function openTakeOut(c) {
+  openDialog(`<h2>${t('Take whom out of the group?')}</h2>
+    <div class="member-picker">${c.memberIds.filter((uid) => uid !== app.data.currentUserId).map((uid) => `<button type="button" class="member-option" data-take-out="${escapeHtml(uid)}">${avatarMarkup(userById(uid))}
+      <span class="member-option-copy"><strong>${escapeHtml(personName(uid))}</strong></span></button>`).join('')}</div>`);
 }
 
 async function leaveGroup(id) {
@@ -4771,6 +4794,8 @@ function bindStaticEvents() {
     if (action === 'agents') openRoomAgents();
     if (action === 'agreed') openShelf(activeConversation());
     if (action === 'invite') openInvite(activeConversation());
+    if (action === 'name') openGroupName(activeConversation());
+    if (action === 'take-out') openTakeOut(activeConversation());
     if (action === 'leave') ask(t('Leave this group?'), [t('You will no longer see its messages.')], t('Leave'), `data-leave-group="${escapeHtml(app.activeConversationId)}"`);
     // What happens in the chat itself happens where the page about it stood.
     if (['search', 'archive'].includes(action)) {
@@ -4890,6 +4915,9 @@ function bindStaticEvents() {
     const others = off && outcomeById(off)[1].required.filter((uid) => uid !== app.data.currentUserId);
     if (off) return ask(t('Call it off?'), [escapeHtml(t(others.length > 1 ? '{names} will see it, and it no longer counts.' : '{name} will see it, and it no longer counts.', { name: peopleIn(others), names: peopleIn(others) }))],
       t('Call it off'), `data-outcome-action="cancel" data-outcome-id="${escapeHtml(off)}"`, 'Keep it');
+    const out = event.target.closest('[data-take-out]')?.dataset.takeOut;
+    if (out && !sure) return ask(escapeHtml(t('Take {name} out of the group?', { name: personName(out) })), [t('The old link stops working too.'), t('What was read stays read.')], t('Take out'), `data-take-out="${escapeHtml(out)}"`);
+    if (out) return void safely(() => api(`/api/conversations/${encodeURIComponent(app.activeConversationId)}/members/${encodeURIComponent(out)}`, { method: 'DELETE' }), 'Could not take them out of the group').then((done) => done && closeDialog());
     const left = event.target.closest('[data-leave-group]')?.dataset.leaveGroup;
     if (left) return void leaveGroup(left);
     if (event.target.closest('[data-demo-guide]')) return openDemoGuide();
@@ -5025,6 +5053,7 @@ function bindStaticEvents() {
     }
     if (event.target.id === 'change-form') return sendChange(event.target);
     if (event.target.id === 'new-group-form') return void createGroup(event.target);
+    if (event.target.id === 'group-name-form') return void renameGroup(event.target);
   });
 
   element('call-minimize').addEventListener('click', () => toggleCallScreen(false));
