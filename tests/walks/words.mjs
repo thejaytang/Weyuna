@@ -34,6 +34,8 @@ export const WORDS = {
   info: ['聊天信息', 'Chat info'], takeOutOne: ['移出群成员', 'Take somebody out'], takeOutNow: ['移出', 'Take out'], save: ['保存', 'Save'], tookOut: ['你把{name}移出了群聊', 'You took {name} out of the group'], renamedIt: ['{name}把群名改成了“{group}”', '{name} renamed the group "{group}"'], deadLink: ['这个链接不能用了', 'This link no longer works'],
   // me on two devices
   otherDevice: ['在另一台手机或电脑上用', 'Use on another phone or computer'], copyLink: ['复制链接', 'Copy link'], signItOut: ['退出那台', 'Sign it out'], signedOutHere: ['这台已经退出了', 'You are signed out here'], forMyself: ['这个链接是{name}给自己用的', '{name} made this link for their own use'],
+  // my page
+  profilePhoto: ['头像', 'Profile photo'], calledName: ['名字', 'Name'], languageAndLook: ['语言和外观', 'Language and look'], dark: ['深色', 'Dark'], signInFile: ['登录文件', 'Sign-in file'], chooseFile: ['选择登录文件', 'Choose sign-in file'], signOut: ['退出登录', 'Sign out'], noWayBack: ['没有登录文件', 'Without your sign-in file'],
   // the list of my chats
   pin: ['置顶聊天', 'Pin'], mute: ['消息免打扰', 'Mute'], hideChat: ['不显示该聊天', 'Hide this chat'], draft: ['草稿', 'Draft'], named: ['有人@我', 'You were mentioned'], unread: ['{count} 条未读', '{count} unread'],
   // a voice note
