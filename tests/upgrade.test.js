@@ -165,8 +165,9 @@ test('state-before-removals.json: what an agent wrote about a call stays its own
   assert.deepEqual([mine.find((m) => m.id === note.id).text, mine.filter((m) => m.call).length], [note.text, 2]);
   assert.deepEqual([raw.calls.length > 0, s.calls], [true, []]);
   s.users[0].status = { text: 'In calls', busy: true };
+  s.messages.push({ ...s.messages[0], id: 'line', senderId: 'ava', system: { kind: 'joined', by: 'mia' }, text: "Ava Chen joined with Mia Laurent's invite link." });
   upgrade(s);
-  assert.ok(!('status' in s.users[0]));
+  assert.deepEqual(['status' in s.users[0], s.messages.at(-1).text], [false, '']);
   for (const gone of ['callBriefs', 'savedBy', 'allowDelegatedReplies', '"tier"']) assert.deepEqual([JSON.stringify(raw).includes(gone), JSON.stringify(s).includes(gone)], [true, false], gone);
 });
 

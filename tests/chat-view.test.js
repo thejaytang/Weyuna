@@ -231,10 +231,12 @@ test('what comes along when I turn to my agent is a line that asks me something,
 
 // Three made-up chats of four days, with what is to come along at 64 moments; the lines were judged by product, not by these patterns.
 test('my open question is the last one I asked the group, with who has yet to write', () => {
-  const { me, people, asks, asksNot, answers, answersNot, chats, looks } = JSON.parse(readFileSync(new URL('./fixtures/open-question.json', import.meta.url), 'utf8'));
+  const { me, people, asks, asksNot, answers, answersNot, asksBack, chats, looks } = JSON.parse(readFileSync(new URL('./fixtures/open-question.json', import.meta.url), 'utf8'));
   assert.deepEqual([asks.filter((text) => !asksSomething(text)), asksNot.filter(asksSomething)], [[], []]);
   const missingAfter = (text, _, __, question = '谁带什么？') => silentSince([{ id: 'q', senderId: 'mia', text: question }, { id: 'r', senderId: 'ava', text }], 'q', ['ava']).length;
   assert.deepEqual([answers.filter(missingAfter), answersNot.filter((text) => !missingAfter(text))], [[], []]);
+  // A line that only asks something back is none; one that answers in a question is.
+  for (const [question, none, some] of asksBack) assert.deepEqual([none.filter((text) => !missingAfter(text, 0, 0, question)), some.filter((text) => missingAfter(text, 0, 0, question))], [[], []], question);
   for (const [question, missing] of [['周六十点行吗', 0], ['十点行不行？', 0], ['Saturday at ten, ok?', 0], ['Can we meet at ten?', 0], ['周六谁带什么', 1], ['who can bring a lamp?', 1]]) assert.equal(missingAfter('👌🏻', 0, 0, question), missing, question);
   for (const { chat, now, clock, brings, missing } of looks) {
     const said = chats[chat].filter((m) => m.at <= now).map((m, i) => ({ id: String(i), senderId: m.who, createdAt: new Date(m.at * 6e4).toISOString(), text: m.kind === 'text' ? m.text : '', attachments: ['text', 'sticker'].includes(m.kind) ? [] : [{ type: 'audio/webm' }], mentions: people.filter((uid) => m.text.includes(`@${uid}`)) }));

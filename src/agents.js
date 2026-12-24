@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, openQuestion, reminder } from '../public/chat-view.js';
-import { ownLines, sameTime, yesTo } from './typed-yes.js';
+import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, openQuestion, reminder, saysSomething } from '../public/chat-view.js';
+import { ownLines, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -26,6 +26,8 @@ const takenOut = (s, c, n, uid) => !!n && !c.openAgents?.includes(uid) && s.mess
 // from its own such line, the latest that says it was let in (`agentSince`), and of what was before only what
 // was given to it (`handed`). One that is not in the chat has only that.
 export const ownerOf = (s, uid) => s.agents.find((a) => a.uid === uid)?.ownerUid ?? uid;
+// A person's saved setting.
+export const settingOf = (s, uid, key) => (uid === s.currentUserId ? s.settings : s.preferences?.[uid])?.[key];
 export const ownersOf = (s, uids) => [...new Set(uids.map((uid) => ownerOf(s, uid)))];
 export const takesPart = (s, n, uid) => !!n && n.parties.some((p) => ownerOf(s, p) === ownerOf(s, uid));
 export function mayRead(s, c, item, uid, given) {
@@ -64,27 +66,38 @@ export function mayDo(s, c, o, uid) {
   return live ? [!yes && 'confirm', 'decline', 'leave', waits && 'without', (yes || mine) && 'cancel'].filter(Boolean) : [];
 }
 // What each of those asked has typed that can only mean yes to this result: { uid: message }. Read under the last question its agent put to
-// them, or under the card itself once it waits for them. It has to be all they sent since, and each line of it a reply to the question where
-// it may be meant for what somebody else wrote: 好的 may be for the photos their friend wants. In a chat of two that is anything but a laugh, in a
-// group what asks something, names them, or comes from whoever has them asked; and before the question what waited for an answer already.
-// shortcut: only a result with its time as `due`, read by the server's clock; a yes it misses costs a tap.
+// them, or under the card itself once it waits for them. It has to be all they sent since, none of it a reply to something else, and each line
+// a reply to the question where it may be meant for what somebody else wrote: 好的 may be for the photos their friend wants. In a chat of two
+// that is anything but a laugh, in a group what asks something, names them, or comes from whoever has them asked; and before the question what
+// waited for an answer already.
+// Where the card waits for them alone and they wrote straight under it (`under`), a yes can mean nothing else, whatever it is about: there a
+// talk's result counts as well, which has its time in words.
+// shortcut: else only a result with its time as `due`; a yes it misses costs a tap.
 const WANTS = /一下|[给发帮]我|记得|别忘|\b(?:please|send|remember|don'?t forget)\b/i;
 export function typedYeses(s, c, o) {
-  if (o.status !== 'proposed' || o.negotiationId || !(Date.parse(o.due) > Date.now())) return {};
+  if (o.status !== 'proposed' || Date.parse(o.due) <= Date.now()) return {};
   const all = s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.deleted), nameOf = (uid) => actor(s, uid).displayName;
   const by = [o.proposedBy, ownerOf(s, o.proposedBy)].flatMap((uid) => [nameOf(uid), firstName(nameOf(uid))]), names = [...by, ...c.memberIds.flatMap((uid) => [nameOf(uid), firstName(nameOf(uid))])];
+  const zone = settingOf(s, ownerOf(s, o.proposedBy), 'timeZone'), missing = o.required.filter((uid) => !o.confirmedBy.includes(uid)), others = [...s.messages.filter((m) => m.conversationId === c.id && !m.deleted), ...(c.negotiations ?? []), ...c.outcomes].filter((v) => ![o.id, o.negotiationId].includes(v.id));
+  // What this person sees between the card and that line of theirs, but for what they wrote there themselves.
+  const between = (uid, line) => others.some((v) => (v.privateTo ? v.privateTo === uid : v.senderId !== uid) && mayRead(s, c, v, uid) &&
+    (v.senderId && !v.privateTo ? v.seq > o.seq && v.seq < line.seq : [v.createdAt, v.at, v.agreedAt, v.endedAt].some((at) => at >= o.at && at <= line.createdAt)));
   const typed = (uid) => {
     const q = o.heldFor && all.findLast((m) => m.senderId === o.proposedBy && (c.type === 'direct' || m.mentions?.includes(uid) || all.some((v) => v.id === m.replyToId && v.senderId === uid)));
     const question = o.heldFor ? q?.text : o.text, at = o.heldFor ? q?.createdAt : o.at, hers = [nameOf(uid), firstName(nameOf(uid))];
     if (!question || (o.heldFor && hers.some((name) => o.text.includes(name)) && ![...hers, `@${uid}`].some((name) => question.includes(name)))) return null; // the card says no more than the question
-    const theirs = (m) => ownerOf(s, m.senderId) === uid, since = q ? all.slice(all.indexOf(q) + 1) : all.filter((m) => m.seq > o.seq), said = since.filter(theirs), before = q ? all.slice(0, all.indexOf(q)) : [];
+    const theirs = (m) => ownerOf(s, m.senderId) === uid, since = q ? all.slice(all.indexOf(q) + 1) : all.filter((m) => m.seq > o.seq), said = since.filter(theirs);
+    const under = !o.heldFor && missing.length === 1 && said.length > 0 && !between(uid, said.at(-1)), before = q ? all.slice(0, all.indexOf(q)) : under ? all.filter((m) => m.seq <= o.seq && m.id !== o.sourceId) : [];
+    if (!under && (!o.due || o.negotiationId || uid === ownerOf(s, o.proposedBy))) return null;
+    if (o.heldFor && !sameClock(o.due, zone, settingOf(s, uid, 'timeZone') ?? zone)) return null; // three o'clock is another hour where they are, and their card says which
     const meant = (m) => !theirs(m) && (m.call || m.attachments?.length || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, ''))) && (c.type === 'direct' || m.call || asksSomething(m.text) || by.includes(nameOf(m.senderId)) || m.mentions?.includes(uid) || hers.some((name) => m.text.includes(name)));
     const waited = before.slice(before.findLastIndex(theirs) + 1).some((m) => m.senderId !== o.proposedBy && Date.parse(at) - Date.parse(m.createdAt) < 600_000 && meant(m) && (m.call || asksSomething(m.text) || WANTS.test(m.text)));
-    if (!said.length || said.some((m) => m.senderId !== uid || m.call || m.forwardedFrom || m.attachments?.length || (m.replyToId !== q?.id && (waited || since.slice(0, since.indexOf(m)).some(meant))))) return null;
-    const about = { names, asker: by, asked: at, typed: said.at(-1).createdAt, due: o.due, matter: q && all.slice(Math.max(0, all.indexOf(q) - 30), all.indexOf(q)).map((m) => m.text).join('\n') };
-    return yesTo(question, said.map((m) => m.text).join('\n'), about) && (!o.heldFor || sameTime(question, o.text, about)) ? said.at(-1) : null;
+    if (!said.length || said.some((m) => m.senderId !== uid || m.call || m.forwardedFrom || m.attachments?.length || (m.replyToId ? m.replyToId !== q?.id : (waited || since.slice(0, since.indexOf(m)).some(meant))))) return null;
+    const about = { names, hers, asker: by, asked: at, typed: said.at(-1).createdAt, zone, due: o.due, matter: q && all.slice(Math.max(0, all.indexOf(q) - 30), all.indexOf(q)).map((m) => m.text).join('\n') };
+    const words = said.map((m) => m.text).join('\n');
+    return (under ? yesUnder(question, words, about) : yesTo(question, words, about) && (!o.heldFor || sameTime(question, o.text, about))) ? said.at(-1) : null;
   };
-  return Object.fromEntries(o.required.filter((uid) => !o.confirmedBy.includes(uid) && uid !== ownerOf(s, o.proposedBy)).map((uid) => [uid, typed(uid)]).filter(([, m]) => m));
+  return Object.fromEntries(missing.map((uid) => [uid, typed(uid)]).filter(([, m]) => m));
 }
 // Of those its owner asked, whom a list quotes, where it does nothing else (ownLines): nobody taps for their own words.
 // What they typed is all they have sent here since they were asked; if somebody else asked something before they did, each line of it is a
@@ -151,6 +164,8 @@ const seen = (s, m, a, view = messageView(s, m)) => ({ ...view,
 // Whom an agent may ask about a goal: whoever wrote the message it is about, or those its owner asked in it. Null: nobody, it answers
 // its owner alone.
 export const askedOf = (assist) => assist?.asked ?? (assist?.with ? [assist.with] : null);
+// Whom it has asked by now: those, and whoever else it named in what it wrote for the goal. "Ask Ava, she has measured it" is about what Leo wrote.
+const heardOf = (s, goal) => [...askedOf(goal.assist), ...s.messages.filter((m) => m.goalId === goal.id && m.senderId === goal.assist.agentUid && !m.privateTo && !m.deleted).flatMap((m) => m.mentions.map((uid) => ownerOf(s, uid)))];
 // Whether what these people write still goes to its agent: while it runs, for a day after its time came without a result, and until
 // its owner has answered the result they have before everyone else.
 const hears = (s, { assist, deleted, conversationId }) => !deleted && (!assist.ended ||
@@ -191,7 +206,7 @@ const askedOn = (s, goal, from = '') => s.messages.slice(s.messages.indexOf(goal
 // What it asked them itself it goes on with once one of them has written since its last line: another time, or what is still open.
 const goesOn = (s, c, goal) => {
   const { agentUid, targetId, asked } = goal.assist, mine = s.messages.filter((m) => m.senderId === agentUid && !m.privateTo && !m.deleted && (m.goalId === goal.id || [m.id, m.replyToId].includes(targetId)));
-  return mine[0]?.id === targetId && answersTo(s.messages.filter(saidIn(c)), mine.at(-1).id, asked).length > 0;
+  return mine[0]?.id === targetId && answersTo(s.messages.filter(saidIn(c)), mine.at(-1).id, asked, saysSomething).length > 0; // also what they only ask back
 };
 // The hour has come and somebody is missing. What it asked for its owner meanwhile is an hour old by then.
 export const toRemind = (s, m, now) => m.assist.asksAt && !m.assist.calledAt && Date.parse(m.assist.asksAt) <= now && Date.parse(m.assist.deadline) > now &&
@@ -235,6 +250,7 @@ export function upgrade(state) {
   // A state from an older version opens with every message; what it holds that nothing reads any more goes.
   for (const a of state.agents ?? []) delete a.tier;
   for (const u of state.users ?? []) delete u.status;
+  for (const m of state.messages ?? []) if (m.system) m.text = '';
   for (const c of state.conversations) {
     // Channels were groups where nothing could be handed off. They are groups now, their first member's.
     if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0] }); delete c.subscribers; }
@@ -424,7 +440,7 @@ export function validateMentions(store, c, input) {
 // answer, though most people do not press Reply: without this nobody would tell the agent.
 function answersIt(store, c, m, a) {
   if (m.declines) return store.handOffsOf(a, c).some((r) => r.assist.replaces === m.declines);
-  const goals = hearing(store.state, c, a).filter((r) => askedOf(r.assist).includes(m.senderId) && (called(r) || !questionBehind(store.state, r)?.missing.length)), all = store.state.messages;
+  const goals = hearing(store.state, c, a).filter((r) => heardOf(store.state, r).includes(m.senderId) && (called(r) || !questionBehind(store.state, r)?.missing.length)), all = store.state.messages;
   if (!goals.length) return false;
   const theirs = (id) => all.some((x) => x.id === id && x.senderId === m.senderId), question = (id) => goals.some((g) => g.assist.asked && g.assist.targetId === id);
   const asks = (x) => question(x.id) || (x.senderId === a.uid && (c.type === 'direct' || x.mentions?.includes(m.senderId) || theirs(x.replyToId) || (question(x.replyToId) && !x.mentions.length)));
@@ -453,11 +469,20 @@ function delivery(store, c, m, a) {
   return 'context';
 }
 
+// A line the chat keeps about somebody is stored without words: an app says it in its person's language (systemLine in public/app.js), an
+// agent reads this.
+function lineWords(state, { senderId, system: { kind, uid, by, title } }) {
+  const name = (id) => actor(state, id).displayName, agent = () => `${name(ownerOf(state, uid))}'s ${name(uid)}`;
+  return { named: () => `${name(senderId)} renamed the group "${title}".`, took: () => `${name(senderId)} took ${name(uid)} out of the group.`, gone: () => `${name(senderId)} left the group.`,
+    joined: () => `${name(senderId)} joined with ${name(by)}'s invite link.`, reads: () => `${agent()} can now read this chat.`,
+    left: () => (senderId === ownerOf(state, uid) ? `${agent()} no longer reads this chat.` : `${name(senderId)} no longer lets ${agent()} read this chat.`) }[kind]();
+}
+
 function messageView(state, m) {
   const attachments = (m.attachments || []).map(({ id, type, name, size }) => ({ id, type, name, size }));
   return {
     id: m.id, seq: m.seq, sentAt: m.createdAt, sender: actor(state, m.senderId),
-    content: m.deleted ? null : { type: attachments.length ? 'media' : 'text', text: m.text, ...(attachments.length ? { attachments } : {}) },
+    content: m.deleted ? null : { type: attachments.length ? 'media' : 'text', text: m.system ? lineWords(state, m) : m.text, ...(attachments.length ? { attachments } : {}) },
     mentions: (m.mentions || []).map((uid) => actor(state, uid)), replyToId: m.replyToId ?? null,
     ...(m.negotiationId ? { negotiationId: m.negotiationId } : {}),
     ...(m.privateTo ? { private: true } : {}), ...(m.assist ? { assist: m.assist } : {}), ...(m.cites ? { cites: m.cites } : {}), ...(m.draft ? { draft: true } : {}), ...(m.knownFrom ? { knownFrom: m.knownFrom } : {}), ...(m.answers ? { answers: m.answers } : {}), ...(m.ended ? { ended: m.ended } : {}),
@@ -586,7 +611,7 @@ export function delta(store, a, cursor) {
       // it asked for a goal comes with that goal: a client that keeps nothing would answer without its owner's words.
       const about = event.delivery === 'assist' && m.assist.targetId && s.messages.find((v) => v.id === m.assist.targetId && !v.deleted);
       if (about) event.request = seen(s, about, a);
-      const goal = event.delivery === 'mentioned' && hearing(s, c, a).findLast((g) => g.assist.kind === 'goal' && (m.declines ? g.assist.replaces === m.declines : askedOf(g.assist).includes(m.senderId)));
+      const goal = event.delivery === 'mentioned' && hearing(s, c, a).findLast((g) => g.assist.kind === 'goal' && (m.declines ? g.assist.replaces === m.declines : heardOf(s, g).includes(m.senderId)));
       if (goal) event.goal = goalView(s, goal, a);
       events.push(event);
     }
@@ -699,14 +724,10 @@ export function noOneBack(store, a) {
   store.commit('agent.changed', () => { giveBack(a); return { uid: a.uid }; }).catch((error) => console.error('Could not save who plays an agent:', error));
 }
 
-// Told to those whose app says it: its owner, everyone in a talk with it, and whoever has a chat of two with its owner that it is
-// in, where it says who answers for them.
+// Told to those whose app says it: its owner, and everyone in a talk with it that has begun.
 function comesOrGoes(store, a) {
   const s = store.state, people = new Set([a.ownerUid]);
-  for (const c of s.conversations) {
-    for (const n of c.negotiations || []) if (LIVE.includes(n.status) && party(s, c, n, a)) for (const uid of ownersOf(s, n.parties)) people.add(uid);
-    if (c.type === 'direct' && accessible(c, a)) for (const uid of c.memberIds) people.add(uid);
-  }
+  for (const c of s.conversations) for (const n of c.negotiations || []) if (n.status === 'open' && party(s, c, n, a)) for (const uid of ownersOf(s, n.parties)) people.add(uid);
   store.emit('presence', null, { people, rows: [] });
 }
 
@@ -799,7 +820,7 @@ export function participants(store, c, params) {
   const q = (params.get('q') || '').toLowerCase();
   const rows = [...c.memberIds, ...store.state.agents.filter((a) => accessible(c, a)).map((a) => a.uid)]
     .map((uid) => actor(store.state, uid)).filter((v) => `${v.uid} ${v.displayName}`.toLowerCase().includes(q));
-  return { participants: rows.slice(offset, offset + limit).map((v) => ({ ...v, online: store.isOnline(v.uid), mentionable: true })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
+  return { participants: rows.slice(offset, offset + limit).map((v) => ({ ...v, mentionable: true })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
 }
 
 // Whose turn it is, as the people's card says it: turns go round the agents that joined, in order, starting after the first.
@@ -999,7 +1020,7 @@ export function onOwnersWord(s, m, a) {
 }
 
 // A request handed to an agent with a person: the agent asks, then waits. It says nothing more on that message until one of those
-// it asked has written in the chat. Counted from the first time the message was handed off, so stopping and handing it off
+// it asked, or named in its question, has written in the chat. Counted from the first time the message was handed off, so stopping and handing it off
 // again gets no second question in; but afresh once the agent gave it back, as it told the person why, once its owner has it ask
 // again after its time passed without an answer, and once they want the result otherwise. A call they made or a line the chat
 // keeps about them is stored as theirs, but is no answer.
@@ -1010,7 +1031,7 @@ function waitsForAnswer(s, c, topic, a) {
   const since = s.messages.indexOf(handed[Math.max(0, handed.findLastIndex((m, i) => m.assist.replaces || ['unsettled', 'expired'].includes(handed[i - 1]?.assist.ended)))]);
   const shared = s.messages.slice(since + 1).filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call);
   const asked = shared.findLastIndex((m) => m.senderId === a.uid && m.replyToId === topic.id);
-  return asked >= 0 && !shared.slice(asked + 1).some((m) => people.includes(m.senderId));
+  return asked >= 0 && !shared.slice(asked + 1).some((m) => [...people, ...shared[asked].mentions].includes(m.senderId));
 }
 
 // Whoever asked said they would rather have the person. This agent then says nothing more under their request, whatever else
@@ -1138,7 +1159,7 @@ export async function agentSend(store, a, c, input) {
   // Anything others would see that carries personal details waits for the owner, who sends or discards it.
   const heldFor = !priv && !due && sensitive(text);
   // The goal it is said for: also where it answers what somebody it asked for that has written since.
-  const theirs = !n && !priv && source ? hearing(store.state, c, a).findLast((g) => askedOf(g.assist).includes(ownerOf(store.state, source.senderId)) && source.createdAt > g.createdAt) : null, forGoal = goal ?? handed ?? theirs;
+  const theirs = !n && !priv && source ? hearing(store.state, c, a).findLast((g) => heardOf(store.state, g).includes(ownerOf(store.state, source.senderId)) && source.createdAt > g.createdAt) : null, forGoal = goal ?? handed ?? theirs;
   const message = await store.commit('message.created', () => {
     const m = store.post({ conversationId: c.id, senderId: a.uid, text: said, replyToId: source?.id ?? null,
       ...(n ? { negotiationId: n.id } : {}),
