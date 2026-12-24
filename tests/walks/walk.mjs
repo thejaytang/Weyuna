@@ -24,7 +24,7 @@ export async function browsers() {
 const freePort = () => new Promise((done) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 
 /** The state of the evening before it begins: who is there, which agents, what was said. */
-function evening(lang, { agents = { mia: ['dots'] }, said = [], open = {}, free = [] } = {}, begins = Date.now()) {
+function evening(lang, { agents = { mia: ['dots'] }, said = [], open = {} } = {}, begins = Date.now()) {
   const settings = { theme: 'light', sound: true, demoReplies: false, language: lang === 'zh' ? 'zh-CN' : 'en' };
   const now = new Date(begins).toISOString(), people = ['mia', 'leo', 'sora', 'ava'], name = (uid) => say(lang, uid);
   const own = Object.entries(agents).flatMap(([uid, list]) => list.map((a) => `${uid}/${a}`));
@@ -35,7 +35,7 @@ function evening(lang, { agents = { mia: ['dots'] }, said = [], open = {}, free 
     version: 1, currentUserId: 'mia', conversations: chats, messages, calls: [], invites: [], agentJournal: [], agentCursor: 0, updatedAt: now,
     users: people.map((id, i) => ({ id, name: name(id), username: `${id}-stall`, bio: '', avatar: [...name(id)][0], color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1'][i], keyHash: digest(`key-${id}`), joinedAt: '2026-11-01T09:00:00.000Z' })),
     settings, preferences: Object.fromEntries(people.map((id) => [id, settings])),
-    agents: own.map((uid) => ({ uid, ownerUid: uid.split('/')[0], name: uid.split('/')[1], revoked: false, ...(free.includes(uid) && { tier: 'speak' }), hash: digest(tokenOf(uid)), tokenMadeAt: now, tokenUsedAt: now })),
+    agents: own.map((uid) => ({ uid, ownerUid: uid.split('/')[0], name: uid.split('/')[1], revoked: false, hash: digest(tokenOf(uid)), tokenMadeAt: now, tokenUsedAt: now })),
     delegates: Object.fromEntries(Object.entries(agents).map(([uid, list]) => [uid, `${uid}/${list[0]}`])),
   };
 }
@@ -56,12 +56,12 @@ const running = new Set(); // none is left behind, also when a run is stopped in
 process.on('exit', () => { for (const { child } of running) child?.kill('SIGKILL'); });
 
 /** A server of its own on a folder of its own. */
-async function startServer(state, ahead, { typed, demo } = {}) {
+async function startServer(state, ahead, { typed, demo, wifi } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'weyuna-walk-')), port = await freePort(), base = `http://127.0.0.1:${port}`;
   if (state) { mkdirSync(join(dir, 'files')); writeFileSync(join(dir, 'weyuna-state.json'), JSON.stringify(state)); }
   const server = { base, dir, log: '', agents: state?.agents ?? [] };
   server.start = async () => {
-    server.child = spawn(process.execPath, [...before(CLOCK), ...(typed ? before(TYPED) : []), join(ROOT, 'server.js'), ...(demo ? ['--demo'] : [])], { cwd: ROOT, env: { ...process.env, PORT: String(port), WEYUNA_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    server.child = spawn(process.execPath, [...before(CLOCK), ...(typed ? before(TYPED) : []), join(ROOT, 'server.js'), ...(demo ? ['--demo'] : []), ...(wifi ? ['--phone'] : [])], { cwd: ROOT, env: { ...process.env, PORT: String(port), WEYUNA_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     if (ahead) server.child.send(ahead);
     for (const stream of [server.child.stdout, server.child.stderr]) stream.on('data', (d) => { server.log += d; });
     for (let i = 0; i < 200; i += 1) { try { if ((await fetch(`${base}/api/health`)).ok) return; } catch { /* not yet */ } await sleep(30); }

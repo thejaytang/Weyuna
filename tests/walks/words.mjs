@@ -29,7 +29,8 @@ export const WORDS = {
   guide: ['演示指南', 'Demo guide'], go: ['前往', 'Go'], ownWords: ['大家自己说的', "In everyone's own words"],
   // who may read here
   askFriend: ['问{name}', 'Ask {name}'], letRead: ['让它看', 'Let it'], agentsHere: ['这里的 Agent', 'Agents here'], takeOut: ['不让它看了', 'Stop it'], cameIn: ['进来了，从现在起看得到这里的消息', 'is in and sees the messages here from now on'],
-  // a friend's agent that comes to me
+  // a friend's agent that comes to me, and what I have chosen for that under Me
+  aboutMe: ['我', 'Me'], chats: ['聊天', 'Chats'], comesToMe: ['别人的 Agent 找我时', 'When another agent comes to me'], tenMinutes: ['10 分钟没回，就让我的 Agent 去商量', 'My agent takes it up after 10 minutes'], atOnce: ['直接让我的 Agent 去商量', 'My agent takes it up at once'], ifNot: ['你不回的话', "If you don't answer"],
   keepAway: ['别让它找我', 'Keep it away from me'], keptAway: ['不会再找你', 'will not contact you again'], undo: ['恢复', 'Undo'],
   offline: ['你已离线', 'You are offline'],
 };
