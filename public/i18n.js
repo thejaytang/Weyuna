@@ -140,6 +140,8 @@ export const zh = {
   "What should it do? Such as: I'm off to bed, ask who brings what and when we meet": '想让它办什么？比如：我先睡了，周六谁带什么、几点到，帮我问齐', 'What should it do? Such as: find that bakery we talked about': '想让它办什么？比如：找找上次说的那家面包店',
   'For my agent {name}': '交给我的 Agent {name}', 'For my AI assistant {name}': '交给我的 AI 助手 {name}', 'Back to typing': '回到打字', 'Leave this message out': '不带这条消息',
   'Only {agent} sees what you write here. It asks {name} for you, and asks you before anything is settled.': '这里写的只有它看得到。它会替你去问{name}，定下来之前先问你。', 'Only {agent} sees what you write here.': '这里写的只有它看得到。',
+  'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.': '它在群里问{names}，{others}也看得到。定下来之前先问你。',
+  'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.': '它在群里问{names}，{others}也看得到。定下来之前先问你。',
   'Only {agent} sees what you write here. It asks the others for you, and asks you before anything is settled.': '这里写的只有它看得到。它会替你去问大家，定下来之前先问你。',
   'Only {agent} sees what you write here. It puts its answer into your message box, and you send it.': '这里写的只有它看得到。它写好放进输入框，你来发。',
   '{agent} thought of this for you, change it as you like. Once sent, these are your own words.': '{agent} 帮你想的，改改再发也行。发出去就是你自己的话。',

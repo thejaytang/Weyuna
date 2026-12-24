@@ -96,6 +96,25 @@ export function asksByName(text, uids) {
   return null;
 }
 
+// Whom of these people, [uid, name] each, a goal wants asked where it means only some of them: "问问阿乐和苏苏", "ask everyone but Ava".
+// Nobody where it names none, or all. shortcut: a name counts after a word that asks, or keeps from, and after another that does; the box
+// says of anything else that everybody is asked, which my agent, reading the sentence, may know better.
+const ASKS_THEM = /(?:问[问下]?|问一[问下]|找|约|喊|叫上?|提醒|告诉|通知|催[催下]?|催一下|跟|和|@|\b(?:ask|tell|remind|invite|nudge|with|get)\s)\s*$/i;
+const NOT_THEM = /(?:(?<!特)别|(?<!要)不要|不用|先不|瞒着|除了|不让)[告诉让跟问和对叫给\s]*$|\b(?:don['’]?t|do not|not|without|except(?: for)?|(?:every(?:one|body)|all) but|keep it from)\s+(?:(?:tell(?:ing)?|ask(?:ing)?|let|to)\s+)?$/i;
+const TOO = /^\s*(?:、|，|,|和|跟|与|及|还有|以及|&|and|or|或者?)?\s*(?:and\s+)?$/i;
+export function goalAsks(text, who) {
+  const found = who.flatMap(([uid, name]) => [...new Set([bareName(name), firstName(name)])].filter((v) => v.length > 1).flatMap((v) =>
+    [...text.matchAll(new RegExp(`(?<![\\p{sc=Latin}\\p{N}_])${v.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}${NAME_ENDS}(?!的|家|那边|['’]s)`, 'giu'))].map((m) => ({ uid, at: m.index, end: m.index + v.length })))).sort((a, b) => a.at - b.at || b.end - a.end);
+  let last = null;
+  const asked = new Set(), apart = new Set();
+  for (const { uid, at, end } of found) {
+    const before = text.slice(0, at), too = last && at >= last.end && TOO.test(text.slice(last.end, at)), to = NOT_THEM.test(before) ? apart : too ? last.to : ASKS_THEM.test(before) ? asked : null;
+    if (to) (last = { end, to }).to.add(uid);
+  }
+  const all = who.map(([uid]) => uid), some = asked.size ? all.filter((uid) => asked.has(uid) && !apart.has(uid)) : apart.size ? all.filter((uid) => !apart.has(uid)) : [];
+  return some.length < all.length ? some : [];
+}
+
 // Whether I made `now` out of `was`: it holds it, or still begins and ends with most of it. Wiped and written anew, it does neither.
 export function madeFrom(was, now) {
   was = was.trim();

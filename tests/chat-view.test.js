@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksSomething, calledAgent, firstName, gistOf, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksSomething, calledAgent, firstName, gistOf, goalAsks, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -190,6 +190,16 @@ test('"dots 帮我问一下…" is for my agent, "dots 说…" for my friends', 
   const { forIt, forThem } = JSON.parse(readFileSync(new URL('./fixtures/asks-by-name.json', import.meta.url), 'utf8')), mine = ['mia/muse', 'mia/dots'];
   assert.deepEqual([forIt.filter((text) => asksByName(text, mine)?.uid !== 'mia/dots'), forThem.filter((text) => asksByName(text, mine))], [[], []]);
   assert.deepEqual([asksByName('  Dots 帮我问一下大家', mine).words, asksByName('dots ask Leo', mine).words, asksByName('dots ask Leo', ['mia/muse'])], ['帮我问一下大家', 'ask Leo', null]);
+});
+
+test('a goal that names some of a group: whom it wants asked, and whom it keeps out', () => {
+  const zh = [['leo', '阿乐'], ['sora', '苏苏'], ['ava', '小雅']], en = [['leo', 'Leo Martin'], ['sora', 'Sora Kim'], ['ava', 'Ava Chen'], ['will', 'Will Ode']];
+  for (const [text, asked] of [['问问阿乐和苏苏周六有没有空', ['leo', 'sora']], ['帮我约小雅这周吃个饭', ['ava']], ['和 @小雅 约个时间', ['ava']], ['问一下阿乐、苏苏几点能装货', ['leo', 'sora']],
+    ['别告诉小雅，问问大家送她什么', ['leo', 'sora']], ['瞒着小雅问下阿乐', ['leo']], ['除了小雅都问一下', ['leo', 'sora']], ['先不告诉小雅和苏苏', ['leo']], ['要不要问小雅？', ['ava']],
+    // Everybody, all of them by name, or somebody it is only about.
+    ['我先睡了，周六谁带什么、几点到，帮我问齐', []], ['问阿乐、苏苏、小雅几点到', []], ['问问大家小雅生日送什么', []], ['问问苏苏的蜡烛多少钱', []], ['谁能去接小雅', []]]) assert.deepEqual(goalAsks(text, zh), asked, text);
+  for (const [text, asked] of [['ask Leo and Sora when they can load', ['leo', 'sora']], ['ask leo, sora', ['leo', 'sora']], ["Don't tell Ava, ask what she would like", ['leo', 'sora', 'will']], ['ask everyone but Ava what to give her', ['leo', 'sora', 'will']],
+    ['find an evening for dinner with Ava this week', ['ava']], ['Ask who brings what and when we meet', []], ['ask when they will come', []], ["ask everybody about Leo's car", []], ['Avalon is closed, tell everybody', []]]) assert.deepEqual(goalAsks(text, en), asked, text);
 });
 
 // Three made-up chats of four days, with what is to come along at 64 moments; the lines were judged by product, not by these patterns.

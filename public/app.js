@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asksByName, bareName, bareQuestion, calledAgent, escapeHtml, firstName, gistOf, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, bareName, bareQuestion, calledAgent, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -1893,7 +1893,11 @@ function goalNote(text) {
   if (asks) return remindNote(asks, text, agent) ?? `${notHeard(activeConversation(), asks.missing, asks.lines.at(-1).id)}${language === 'zh-CN' ? '。' : '. '}${t('Only {agent} sees what you write here.', { agent })}`;
   if (!text && onlyHelps(about)) return t('Only {agent} sees what you write here. It puts its answer into your message box, and you send it.', { agent });
   const c = activeConversation(), friend = !app.goal.messageId && !readyMade(text) && (c.type === 'direct' ? decides(c) : c.memberIds.length > 1);
-  if (friend === true) return t('Only {agent} sees what you write here. It asks the others for you, and asks you before anything is settled.', { agent });
+  if (friend === true) {
+    const others = c.memberIds.filter((uid) => uid !== app.data.currentUserId), some = goalAsks(text, others.map((uid) => [uid, personName(uid)])), rest = others.filter((uid) => !some.includes(uid));
+    if (some.length) return t(rest.length > 1 ? 'It asks {names} in the group, and {others} read it too. It asks you before anything is settled.' : 'It asks {names} in the group, and {others} reads it too. It asks you before anything is settled.', { names: peopleIn(some), others: peopleIn(rest) });
+    return t('Only {agent} sees what you write here. It asks the others for you, and asks you before anything is settled.', { agent });
+  }
   if (friend) return t('Only {agent} sees what you write here. It asks {name} for you, and asks you before anything is settled.', { agent, name: calledBy(friend) });
   return by && by !== app.data.currentUserId && !readyMade(text)
     ? t('Only {agent} sees what you write here. It asks {name} for you, and asks you before anything is settled.', { agent, name: firstName(personName(by)) })
