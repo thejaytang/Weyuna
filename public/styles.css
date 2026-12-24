@@ -295,6 +295,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .cell:is(button, a, :has([type="file"])):not(.is-act)::after { flex: none; width: 7px; height: 7px; margin: 0 0 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .cell:has(small)::after { margin-left: -5px; }
 .cell.is-act { justify-content: center; gap: 8px; color: var(--accent); }
+.cell.is-act:not(.is-left)::before { left: 0; } /* the word stands in the middle, and so does the line */
 .cell.is-act > span { text-align: center; }
 .cell.is-act small { display: block; color: var(--text-soft); font-size: var(--type-small); }
 .cell.is-plain { color: var(--text); }
@@ -320,6 +321,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 #me-index { overflow-y: auto; }
 #me-index > * { flex: none; }
 #me-open .list-section-label { padding: 16px 16px 0; font-weight: 400; }
+#me-open .cells-note + .list-section-label { padding-top: 28px; } /* both are grey: the one belongs to what stands above it, the other to what comes */
 #me-index .person { color: inherit; text-decoration: none; }
 #me-index .person::after { flex: none; width: 7px; height: 7px; margin: 0 3px 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .cell.is-act svg { width: 20px; height: 20px; }

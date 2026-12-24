@@ -827,7 +827,7 @@ if (isMain) {
     console.log(`${name ? (zh ? `换了手机，十分钟内用这个进来（${name}）；过了就重开一次。` : `On a new phone, come in as ${name} by this within ten minutes. Later, start again.`)
       : zh ? '打开这个链接，第一个进来：' : 'Open this link to come in first:'} ${at}/?device=${token}`);
     // For the phone's camera, where a phone can open it and somebody looks on: a log has no use for it.
-    if (process.stdout.isTTY && !LOOPBACK.test(new URL(at).hostname)) console.log(inTerminal(`${at}/?device=${token}`));
+    if (process.stdout.isTTY && !LOOPBACK.test(new URL(at).hostname)) console.log(`${name ? '' : zh ? '拿手机扫一下，第一个进来：\n' : 'Scan this with your phone to come in first:\n'}${inTerminal(`${at}/?device=${token}`)}`);
     console.log(zh ? '别让这台电脑睡着，也别合上盖子。' : 'Keep this computer awake and its lid open.');
     if (process.platform === 'darwin') console.log(zh ? '在 Mac 上可以这样开，它就不睡：caffeinate -is npm start' : 'On a Mac, start it like this and it stays awake: caffeinate -is npm start');
   });
