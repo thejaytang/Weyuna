@@ -119,7 +119,7 @@ test('a talk its owner is asked to join is listed with a link until they join, d
   const { negotiation: n } = await muse('request_talk', { chatId: TRIP, people: ['mia', 'sora'], messageId: 'm-trip-pay' });
   const row = { kind: 'join', chatId: TRIP, link: f.link, negotiationId: n.id, text: store.state.messages.find((m) => m.id === 'm-trip-pay').text, since: f.trip().negotiations.at(-1).at };
   // Leo joined by his setting. Mia joins in ten minutes unless she declines; Sora only when she says so.
-  assert.deepEqual([await muse.waits(), await kit.waits(), await dots.waits()], [[], [row], [{ ...row, joinsAt: n.approveAt.mia }]]);
+  assert.deepEqual([await muse.waits(), await kit.waits(), await dots.waits()], [[], [row], [{ ...row, joinsAt: f.trip().negotiations.at(-1).approveAt.mia }]]);
   assert.equal((await kit('check_inbox')).talks[0].you, 'invited');
   await store.expireNegotiations(Date.now() + 11 * MINUTE);
   // Mia has joined and the talk runs; Sora is still asked, and saying no takes it off her list.

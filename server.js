@@ -10,7 +10,7 @@ import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
 import { Store, HttpError, JUST_IN, nobody } from './src/store.js';
 import { meetFriends, seed, speakChinese } from './src/demo.js';
 import { INLINE, MAX_FILE, MAX_PHOTO } from './src/files.js';
-import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, outcomesOf, participants, readNegotiation, secret, sync } from './src/agents.js';
+import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, joinsFor, manageAgent, moveInbox, outcomesOf, participants, readNegotiation, secret, sync } from './src/agents.js';
 import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, standIn, through, token, waysIn } from './src/mcp.js';
 import { setLanguage, t } from './public/i18n.js';
 import { qrCode } from './public/qr.js';
@@ -490,9 +490,9 @@ const PERSON_ROUTES = routes([
   ['POST', '/api/conversations/:id/negotiations', 201, 1024, async ({ store, id, body }) => {
     // A talk between agents; or, when the person who asked has none, the caller's request to their own agent to settle it with them.
     const started = await store.startNegotiation(id, body);
-    return started.assist ? said(store, started) : { negotiation: started };
+    return started.assist ? said(store, started) : { negotiation: joinsFor(started, store.viewer) };
   }],
-  ['PATCH', '/api/conversations/:id/negotiations/:nid', 200, 1024, async ({ store, id, nid, body }) => ({ negotiation: await store.updateNegotiation(id, nid, body) })],
+  ['PATCH', '/api/conversations/:id/negotiations/:nid', 200, 1024, async ({ store, id, nid, body }) => ({ negotiation: joinsFor(await store.updateNegotiation(id, nid, body), store.viewer) })],
   ['DELETE', '/api/messages/:id/handoff', 200, 0, ({ store, id }) => store.takeBack(id)],
   ['POST', '/api/messages/:id/held', 200, 256, ({ store, id, body }) => store.releaseHeld(id, body.action)],
   ['POST', '/api/messages/:id/self', 200, 0, ({ store, id }) => store.doMyself(id)],
