@@ -295,7 +295,8 @@ function faceOf(view) {
 }
 
 // How many are in a group, after its name.
-const countOf = (people) => `${language === 'zh-CN' ? '' : '\u00a0'}(${people})`;
+// How many are in a group, beside its name; whoever is alone in it reads that in the chat.
+const countOf = (people) => (people < 2 ? '' : `${language === 'zh-CN' ? '' : '\u00a0'}(${people})`);
 
 // It only repeats the name beside it, so screen readers skip it.
 function avatarMarkup(view, name = 'avatar') {
@@ -1532,7 +1533,7 @@ function syncComposerHint() {
     return void (box.placeholder = goal.leaving ? t('Sending…')
       : about?.draft ? t('What should change?') : about?.privateTo ? t(about.assist ? 'What else should {agent} know?' : 'Answer {agent}, nobody else sees your words', { agent })
       : boxAsks() ? t('Anything else to ask? (optional)') : goal.messageId ? t('What should it say? (optional)')
-      : c.type === 'direct' ? t('What should it do? Such as: find that bakery we talked about') : t("What should it do? Such as: I'm off to bed, ask who brings what and when we meet"));
+      : c.type === 'direct' ? t('What should it do? Such as: find an evening for dinner with {name} this week', { name: calledBy(decides(c)) }) : t("What should it do? Such as: I'm off to bed, ask who brings what and when we meet"));
   }
   const ask = !app.replyToId && !app.editingMessageId && composerAnswers();
   // What it says as I begin to write is what I answer: a question that comes meanwhile is not what my words are about.
@@ -1653,7 +1654,7 @@ function renderMessages({ scroll = false } = {}) {
   const touched = elements.messageFlow.querySelector('.is-touched')?.id, decisions = decisionsShown();
   if (opened) elements.messageFlow.innerHTML = '';
   const alone = conversation.type === 'group' && conversation.memberIds.length < 2;
-  draw(elements.messageFlow, flowMarkup(conversation, all, from) + (alone ? `<div class="conversation-empty"><span>${t('Only you are here so far')}</span><button class="secondary-button" type="button" data-bring-friends>${t('Bring your friends in')}</button></div>` : ''));
+  draw(elements.messageFlow, flowMarkup(conversation, all, from) + (alone ? `<div class="conversation-empty"><span>${t('Only you are here so far')}<br>${t('What you write now, friends who come in will read.')}</span><button class="primary-button" type="button" data-bring-friends>${t('Bring your friends in')}</button></div>` : ''));
   // What a tap or a jump put on a message stays, whoever writes meanwhile.
   if (app.highlighted) element(app.highlighted)?.classList.add('is-highlighted');
   if (touched) element(touched)?.classList.add('is-touched');
@@ -2901,14 +2902,15 @@ const nameOf = ({ name }) => name.split(' · ').map((v) => t(v)).join(' · ') ||
 async function openOtherDevice() {
   const at = whereIAm(), [r, { qrCode }] = await Promise.all([safely(() => api('/api/devices/link', { method: 'POST' })), onPhone ? {} : import('./qr.js').catch(() => ({}))]);
   if (!r || at !== whereIAm()) return;
+  if (onlyHere(r.url)) return startOtherwise(t('Use on another phone or computer'), 'For now only this computer gets in. For phones on the same Wi-Fi, start Weyuna like this:', r.start);
   openDialog(`<h2>${t('Use on another phone or computer')}</h2>
-    <p class="dialog-subtitle">${t('Send yourself this link and open it there; you stay in here too. Whoever opens it is you, so give it to nobody else. It works once, for 10 minutes.')}${opensHere(r)}</p>
+    <p class="dialog-subtitle">${t('Send yourself this link and open it there; you stay in here too. Whoever opens it is you, so give it to nobody else. It works once, for 10 minutes.')}</p>
     <input class="form-input" id="device-link" readonly aria-label="${t('Link')}">
     <div class="dialog-actions"><button class="primary-button" type="button" data-copy="device-link">${t('Copy link')}</button></div>`);
   const link = element('device-link');
   link.value = r.url;
   link.select();
-  const code = !onlyHere(r.url) && qrCode?.(r.url), size = code && code.length + 8; // with the white edge a camera needs
+  const code = qrCode?.(r.url), size = code && code.length + 8; // with the white edge a camera needs
   if (code) link.insertAdjacentHTML('beforebegin', `<svg class="qr" role="img" aria-label="${t('This link as a QR code')}" width="${size * 5}" viewBox="-4 -4 ${size} ${size}"><path d="${code.map((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('')}"/></svg>`);
   setTimeout(() => { if (link.isConnected) openOtherDevice(); }, 540_000);
 }
@@ -2933,21 +2935,28 @@ function myDemo() {
 async function openInvite(c = null, instead = false) {
   const at = whereIAm(), r = await safely(() => api('/api/invites', { method: 'POST', body: { conversationId: c?.id ?? null, instead } }), 'Could not create an invite link');
   if (!r || at !== whereIAm()) return;
-  const { hostname, protocol } = new URL(r.url), wifi = protocol === 'http:' && !onlyHere(r.url), [plain, tailscale] = c
+  const title = t(c ? 'Bring your friends in' : 'Invite a friend to chat');
+  if (onlyHere(r.url)) return startOtherwise(title, 'Your friends cannot open it yet: only this computer gets in. For phones on the same Wi-Fi, start Weyuna like this:', r.start);
+  const { hostname, protocol } = new URL(r.url), [plain, tailscale] = c
     ? ['The group "{group}" is here: open this, type your name, and you are in:', 'The group "{group}" is here. Turn Tailscale on first, then open this and type your name:']
     : ['Come and chat with me here: open this, type your name, and you are in:', 'Come and chat with me here. Turn Tailscale on first, then open this and type your name:'];
-  openDialog(`<h2>${t(c ? 'Bring your friends in' : 'Invite a friend to chat')}</h2>
-    <textarea class="form-textarea" id="invite-link" rows="4" readonly aria-label="${t('Message to send')}">${escapeHtml(`${t(hostname.endsWith('.ts.net') ? tailscale : plain, { group: c?.title })}\n${r.url}`)}</textarea>
-    <p class="dialog-subtitle">${t(wifi ? 'Whoever has the link and is on this Wi-Fi can come in, for 7 days.' : 'Whoever has the link can come in, for 7 days.')}${opensHere(r)}</p>
-    <div class="dialog-actions">${navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Send to friends')}</button>` : ''}<button class="primary-button" type="button" data-copy="invite-link"${c ? ' data-for-group' : ''}>${t('Copy')}</button></div>
+  const words = t(hostname.endsWith('.ts.net') ? tailscale : plain, { group: c?.title });
+  openDialog(`<h2>${title}</h2>
+    <div class="to-send" role="group" aria-label="${t('Message to send')}">${escapeHtml(words)}<span>${escapeHtml(r.url.replace(/^https?:\/\//, ''))}</span></div>
+    <p class="dialog-subtitle">${t(protocol === 'http:' ? 'Whoever has the link and is on this Wi-Fi can come in, for 7 days.' : 'Whoever has the link can come in, for 7 days.')}</p>
+    <div class="dialog-actions">${navigator.share ? `<button class="secondary-button" type="button" data-share-invite>${t('Send to friends')}</button>` : ''}<button class="primary-button" type="button" data-copy-text="${escapeHtml(`${words}\n${r.url}`)}"${c ? ' data-for-group' : ''}>${t('Copy')}</button></div>
     ${instead || r.older ? `<p class="new-link">${instead ? t('The old link no longer works. Send this one') : `${t('Sent it to the wrong place?')} <button class="text-button" type="button" data-new-link="${escapeHtml(c?.id ?? '')}">${t('New link')}</button>`}</p>` : ''}`);
   if (instead) say(t('The old link no longer works. Send this one'));
 }
 
-// Opened on the computer it runs on, with no other address known, Weyuna has none that a phone could open: `start` is what to type there.
+// Opened on the computer it runs on, with no other address known, Weyuna has none that a phone could open. Then no link is offered, but
+// what to type there so that there is one.
 const onlyHere = (url) => /^(localhost|127\.|\[::1\])/.test(new URL(url).hostname);
-const opensHere = ({ url, start }) => (!onlyHere(url) ? '' : start ? `<br>${t('For now only this computer can open it. For phones on the same Wi-Fi, start Weyuna like this:')}<br><code>${escapeHtml(start)}</code>`
-  : `<br>${t('For now only this computer can open it.')}`);
+function startOtherwise(title, words, start) {
+  openDialog(`<h2>${title}</h2><p class="dialog-subtitle">${t(words)}</p>
+    <code class="to-type">${escapeHtml(start)}</code>
+    <div class="dialog-actions"><button class="primary-button" type="button" data-copy-text="${escapeHtml(start)}">${t('Copy')}</button></div>`);
+}
 
 // --- My agent comes in from the app it lives in: one sheet with the three that can, and nothing to choose or to type here
 // (docs/CONNECT.md). The tap on a row is the yes, so what that means stands above them. The shortest way comes first. `missed`: what
@@ -4895,7 +4904,9 @@ function bindStaticEvents() {
     });
     if (event.target.closest('[data-save-key]')) return void safely(saveKey, 'That did not work. Try again');
     const copy = event.target.closest('[data-copy]');
-    if (copy) return void copyText(element(copy.dataset.copy).value).then(() => showToast('forGroup' in copy.dataset ? 'Copied. Paste it where you usually chat' : 'Copied'), () => element(copy.dataset.copy).select());
+    if (copy) return void copyText(element(copy.dataset.copy).value).then(() => showToast('Copied'), () => element(copy.dataset.copy).select());
+    const given = event.target.closest('[data-copy-text]')?.dataset;
+    if (given) return void copyText(given.copyText).then(() => showToast('forGroup' in given ? 'Copied. Paste it where you usually chat' : 'Copied'), () => showToast('Could not copy', 'error'));
     const record = event.target.closest('[data-copy-record]')?.dataset.copyRecord;
     if (record) return void (async () => {
       const c = app.data.conversations.find((v) => v.outcomes.some((o) => o.id === record));
@@ -4907,7 +4918,7 @@ function bindStaticEvents() {
       }
     })();
     if (event.target.closest('[data-share-invite]')) {
-      const [text, url] = element('invite-link').value.split('\n');
+      const [text, url] = elements.dialog.querySelector('[data-copy-text]').dataset.copyText.split('\n');
       return void navigator.share({ text, url }).catch(() => {});
     }
     const old = event.target.closest('[data-new-link]');
@@ -5107,8 +5118,7 @@ function fitKeyboard() {
 function invitation({ by, chat }, h) {
   const { readers = [] } = chat ?? {}, asks = escapeHtml(t(chat ? '{name} invited you to this group' : '{name} would like to chat with you', { name: by.name }));
   const names = readers.length > 1 ? t('{a} and {b}', { a: listNames(readers.slice(0, -1)), b: readers.at(-1) }) : readers[0];
-  const alone = chat?.people === 1; // whoever made it: then it is their face, and no number
-  return `<div class="invitation">${avatarMarkup(alone ? by : chat ?? by)}<${h}>${chat ? `${escapeHtml(chat.title)}${alone ? '' : countOf(chat.people)}` : asks}</${h}>${chat ? `<p>${asks}</p>` : ''}
+  return `<div class="invitation">${avatarMarkup(chat?.people > 1 ? chat : by)}<${h}>${chat ? `${escapeHtml(chat.title)}${countOf(chat.people)}` : asks}</${h}>${chat ? `<p>${asks}</p>` : ''}
     ${names ? `<p>${escapeHtml(t(readers.length > 1 ? '{names} have brought their own AI assistants, which see the messages here too.'
     : '{names} has brought their own AI assistant, which sees the messages here too.', { names }))}</p>` : ''}</div>`;
 }

@@ -45,7 +45,7 @@ test('npm start prints a link for whoever comes first, and once somebody is ther
 test('where the server listens to the whole network, the printed link has an address that opens', async (t) => {
   for (const [args, env] of [[[], { HOST: '0.0.0.0' }], [['--phone'], {}]]) {
     const { dir, port } = await place(t), server = await start(t, dir, port, args, env), links = server.said.match(/http:\S+\?device=\S+/g);
-    assert.ok(links.length === 1 && !/0\.0\.0\.0|as Mia/.test(server.said), server.said);
+    assert.ok(links.length === 1 && !/0\.0\.0\.0|as Mia|\x1b/.test(server.said), server.said); // no code for a camera in a log
     assert.deepEqual(await (await fetch(links[0].replace('?device=', 'api/devices/link/'))).json(), { first: true });
     // The page is open on this computer, at 127.0.0.1. A link made there goes to a phone all the same.
     const at = `http://127.0.0.1:${port}`, json = { 'content-type': 'application/json' };
