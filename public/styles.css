@@ -295,6 +295,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 .cell:is(button, a, :has([type="file"])):not(.is-act)::after { flex: none; width: 7px; height: 7px; margin: 0 0 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .cell:has(small)::after { margin-left: -5px; }
 .cell.is-act { justify-content: center; gap: 8px; color: var(--accent); }
+.cell.is-act:not(.is-left)::before { left: 0; } /* the word stands in the middle, and so does the line */
 .cell.is-act > span { text-align: center; }
 .cell.is-act small { display: block; color: var(--text-soft); font-size: var(--type-small); }
 .cell.is-plain { color: var(--text); }
