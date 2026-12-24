@@ -26,7 +26,7 @@ export const WORDS = {
   remindsBox: ['还没回的话，它在群里提醒一次', 'it reminds them once'], remindsCard: ['下午 6 点提醒一次', 'Reminds at 6 pm'], stillMissing: ['还差{name}', '{name} is missing'], whatTheySay: ['{name}怎么说？', 'What did {name} say?'],
   stillWaits: ['还在等你。不行就点“换个时间”', 'Still waiting for you. If it does not suit you, tap Another time.'], youSaidYes: ['你说：行呀', 'You said: Sure'],
   callOff: ['不约了', 'Call it off'], calledOff: ['{name}说不约了', '{name} called it off'], youCalledOff: ['你说不约了', 'You called it off'],
-  heldNumber: ['这句话里有你的电话号码，还没发给大家', 'It has a phone number in it'], onlyYou: ['只有你看得到', 'Only you see this'], onlyTwo: ['只有你和{name}看得到', 'Only you and {name} see this'], sendIt: ['发出去', 'Send it'], dontSend: ['不发', "Don't send"],
+  heldNumber: ['这句话里有你的电话号码，还没发给大家', 'It has a phone number in it'], onlyYou: ['只有你看得到', 'Only you see this'], onlyTwo: ['只发给你和{name}', 'Sent only to you and {name}'], sendIt: ['发出去', 'Send it'], dontSend: ['不发', "Don't send"],
   letIt: ['让 {agent} 去商量', 'Let {agent} do it'],
   notSent: ['未发送', 'Not sent'],
   // the door of a server that nobody is on yet, and the one a friend's link opens

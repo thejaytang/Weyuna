@@ -1047,7 +1047,7 @@ function resultCard(c, o) {
   const first = o.heldFor && o.may.includes('confirm'), rows = o.text.split('\n').slice(1), goal = goalBehind(c, o), source = messageById(o.sourceId);
   const missing = first && !o.reason && goal?.assist.asked && c.type !== 'direct' ? missingFor(c, goal.assist) : [], left = goneFrom(o), without = (o.without ?? []).filter((uid) => !left.includes(uid));
   // What a talk of agents came to is for those who took part, and the others in the group have no card.
-  const seers = [...new Set(c.negotiations.find((n) => n.id === o.negotiationId)?.parties.map(ownerOf))], seen = seers.length > 0 && c.memberIds.some((uid) => !seers.includes(uid)) && t('Only {names} see this', { names: peopleIn(seers, { pair: true }) });
+  const seers = [...new Set(c.negotiations.find((n) => n.id === o.negotiationId)?.parties.map(ownerOf))], seen = seers.length > 0 && c.memberIds.some((uid) => !seers.includes(uid)) && t('Sent only to {names}', { names: peopleIn(seers, { pair: true }) });
   const lines = [o.status === 'proposed' && !o.heldFor && o.replaces && t('It has changed, so everyone says yes again'), whenOf(o), o.status === 'proposed' && seen, without.length && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
   const open = o.required.filter((uid) => uid !== me && !o.typed?.[uid]), after = first && open.length > 0 && t('Once it is sent, waiting for {names}', { names: peopleIn(open, { pair: true }) });
   // Whoever typed their yes taps nothing more: I read what they typed before my own, and later in the sheet. My own words that counted stay on
