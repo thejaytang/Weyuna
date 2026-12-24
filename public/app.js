@@ -2687,7 +2687,7 @@ function closeDialog() {
 }
 
 // Whom I choose is name enough; a group with nobody in it needs one, which the message with its link says. To write to one of them I tap
-// them in Contacts. shortcut: the names as they are now, and kept so when somebody comes or goes; anybody in it can give it a name.
+// them in Contacts. shortcut: the names of the day it was made; each app makes them of who is in it once groups change their people often.
 const groupOf = (memberIds) => listNames([app.data.currentUserId, ...memberIds].map(personName)).slice(0, 120);
 function openNewGroup() {
   app.dialogDraft = { memberIds: new Set() };
