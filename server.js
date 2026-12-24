@@ -498,6 +498,8 @@ export async function createApp(options = {}) {
       dataFile: options.dataFile || join(root, 'data', 'weyuna-state.json'),
       demoReplies: options.demoReplies,
       replyDelay: options.replyDelay,
+      // A typed yes counts as a tap where one tries the app; on a server of one's own not before its owner says so.
+      typedYes: options.typedYes ?? !!options.demo,
       ...(options.friends ? { seed: () => seed({ friends: {} }) } : options.nobody && { seed: nobody }),
     });
   await store.init();
