@@ -32,7 +32,7 @@ export const WORDS = {
   // a friend's agent that comes to me, and what I have chosen for that under Me
   aboutMe: ['我', 'Me'], chats: ['聊天', 'Chats'], comesToMe: ['别人的 Agent 找我时', 'When another agent comes to me'], tenMinutes: ['10 分钟没回，就让我的 Agent 去商量', 'My agent takes it up after 10 minutes'], atOnce: ['直接让我的 Agent 去商量', 'My agent takes it up at once'], ifNot: ['你不回的话', "If you don't answer"],
   keepAway: ['别让它找我', 'Keep it away from me'], keptAway: ['不会再找你', 'will not contact you again'], undo: ['恢复', 'Undo'],
-  offline: ['你已离线', 'You are offline'],
+  offline: ['你已离线', 'You are offline'], unshown: ['这条显示不出来', 'This one cannot be shown'],
 };
 export const say = (lang, key, fill = {}) => {
   if (!WORDS[key]) throw new Error(`No word "${key}" in words.mjs`);

@@ -1574,17 +1574,30 @@ const DRAWN = 100;
 // Two messages this far apart have the time between them, and the later one says again who wrote it.
 const PAUSE = 5 * 6e4;
 
+// A message or a card that cannot be drawn takes nothing with it: the others stand, and its place says that much and no more, since nobody
+// knows then what it holds. The console has the error, on which the walks fail.
+const unshown = () => `<p class="moment">${t('This one cannot be shown')}</p>`;
+function attempt(make, otherwise) {
+  try {
+    return make();
+  } catch (error) {
+    console.error('One in this chat cannot be shown', error);
+    return otherwise;
+  }
+}
+
 // The cards of a chat by their time: each where its matter began, and at the end once it waits for a yes or is over.
 function cardsIn(c) {
-  const me = app.data.currentUserId, results = c.outcomes.filter((o) => !goesOnIn(c, o)).map((o) => ({ at: movedAt(o), ...resultCard(c, o) }));
+  const me = app.data.currentUserId, made = (list, card) => list.map((v) => attempt(() => card(v), { id: v.id, at: v.at })).filter(Boolean);
+  const results = made(c.outcomes, (o) => !goesOnIn(c, o) && { at: movedAt(o), ...resultCard(c, o) });
   // Started again after it came to nothing, a talk has one card, the last. One I wanted no part of has none, nor one after which my goal waits
   // for their answer as before.
   const waits = (n) => !isLive(n) && goalCard(messageById(messageById(n.topicId)?.goalId));
-  const talks = c.negotiations.filter((n) => !c.outcomes.some((o) => o.id === n.outcomeId) && !(n.status === 'declined' && n.declinedBy === me) && !waits(n) && (!n.topicId || n === c.negotiations.findLast((v) => v.topicId === n.topicId)))
-    .map((n) => ({ at: (!isLive(n) && n.endedAt) || (c.outcomes.findLast((o) => o.negotiationId === n.id)?.endedAt ?? n.at), ...talkCard(n) }));
+  const talks = made(c.negotiations, (n) => !c.outcomes.some((o) => o.id === n.outcomeId) && !(n.status === 'declined' && n.declinedBy === me) && !waits(n) && (!n.topicId || n === c.negotiations.findLast((v) => v.topicId === n.topicId))
+    && { at: (!isLive(n) && n.endedAt) || (c.outcomes.findLast((o) => o.negotiationId === n.id)?.endedAt ?? n.at), ...talkCard(n) });
   // A talk that went on without me: I have no card for it, only that it was settled.
   const missed = (c.missed ?? []).filter((v) => v.settled).map((v) => ({ id: `missed ${v.at}`, at: v.at, draw: () => renderMissed(v) }));
-  return [...results.concat(talks).map((v) => ({ ...v, draw: (first) => drawCard(v, first) })), ...missed].sort((a, b) => a.at.localeCompare(b.at));
+  return [...results.concat(talks).map((v) => ({ ...v, draw: v.c ? (first) => drawCard(v, first) : unshown })), ...missed].sort((a, b) => a.at.localeCompare(b.at));
 }
 
 // The messages of a chat from one place to another (oldest first), with the cards among them. Each is drawn knowing what came
@@ -1596,12 +1609,12 @@ function flowMarkup(conversation, all, from, to = all.length) {
   const output = [];
   // Whoever goes on in the same breath is not named again; after a pause the time stands between. `next` is what the run goes on from.
   const put = (at, draw, next = null) => {
-    const pause = !last || Date.parse(at) - Date.parse(last) >= PAUSE, drawn = draw(pause ? null : run);
+    const pause = !last || Date.parse(at) - Date.parse(last) >= PAUSE, lost = unshown(), drawn = attempt(() => draw(pause ? null : run), lost);
     if (!drawn) return;
     if (pause) output.push(`<p class="moment"><time datetime="${escapeHtml(at)}">${escapeHtml(formatPause(at))}</time></p>`);
     output.push(drawn);
     last = at;
-    run = next;
+    run = drawn === lost ? null : next;
   };
   const cards = cardsIn(conversation).filter((v) => !(v.at <= all[from - 1]?.createdAt) && (to === all.length || v.at <= all[to - 1].createdAt));
   const card = (v) => put(v.at, (previous) => v.draw(previous?.senderId !== v.by), v.by && { senderId: v.by });
@@ -2157,7 +2170,7 @@ function renderAll({ scroll = false } = {}) {
 const endsSoon = (n) => Boolean(n.deadline) && Date.parse(n.deadline) - Date.now() < 36e5; // a talk says so in its last hour
 
 function followClock() {
-  const now = [new Date().toDateString(), new Date().getTimezoneOffset(), ...app.data.conversations.flatMap((c) => [...c.outcomes.filter(whenOf), ...c.negotiations.filter(endsSoon)].map((v) => v.id)),
+  const now = [new Date().toDateString(), new Date().getTimezoneOffset(), ...app.data.conversations.flatMap((c) => [...c.outcomes.filter((o) => attempt(() => whenOf(o))), ...c.negotiations.filter(endsSoon)].map((v) => v.id)),
     ...app.data.messages.filter((m) => m.held).flatMap((m) => [0, 864e5].filter((ms) => Date.parse(m.held.due) < Date.now() - ms).map((ms) => m.id + ms)), // see heldBack
     ...app.data.messages.filter((m) => m.assist?.asked && timeIsUp(m.assist)).map((m) => m.id), ...ownedAgents().filter(toSay).map((a) => a.uid)].join();
   if (app.clock && app.clock !== now) renderAll();
@@ -2548,8 +2561,8 @@ function leaveChat() {
   closeChat();
 }
 
-// A chat with something in it that cannot be drawn is left again, so that it keeps nobody from the others: the app opens in the chat
-// it was left in, and would never open again.
+// A chat that cannot be drawn at all is left again, so that it keeps nobody from the others: the app opens in the chat it was left in,
+// and would never open again.
 function drawOpened(options) {
   try {
     renderAll(options);
