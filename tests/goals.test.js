@@ -542,6 +542,28 @@ test('on a request whose talk I left a goal starts no second one: my agent can s
   assert.deepEqual([status, message.assist, c.negotiations.length], [201, { kind: 'goal', targetId: ask.id, agentUid: 'mia/dots' }, 1]);
 });
 
+test('given twice, as when the answer got lost on a bad line, it is one goal: the agent hears it once and asks once', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), goals = () => f.store.state.messages.filter((m) => m.assist?.kind === 'goal' && !m.deleted).length;
+  const theirs = await f.say('ava', 'chat-mia', { text: 'When do we look at the flat?' }), mine = await f.say('mia', 'chat-studio', { text: 'Who can come on Friday?' }), until = new Date(Date.now() + 5 * 3_600_000).toISOString();
+  for (const [what, body, chat] of [['what she wrote', { messageId: theirs.id, text: 'After six' }], ['for me alone', { messageId: theirs.id, text: 'What does this mean?', alone: true }],
+    ['my question to a group', { messageId: mine.id, until }, 'chat-studio'], ['without a message', { text: 'Find a day for all of us', until }, 'chat-studio']]) {
+    const had = goals(), [one, two] = await Promise.all([f.goal(body, chat), f.goal(body, chat)]);
+    assert.deepEqual([one.message.id === two.message.id, goals()], [true, had + 1], what);
+    // Also once the agent has set to work on it.
+    if (what === 'without a message') await dots.write('chat-studio', { text: 'Asking for Mia: which day suits you?', goalId: one.message.id });
+    assert.equal((await f.goal(body, chat)).message.id, one.message.id, what);
+    // Another time, other words or for me alone it is another.
+    const other = await f.goal({ ...body, text: `${body.text ?? ''} please` }, chat);
+    assert.notEqual(other.message.id, one.message.id, what);
+  }
+  assert.notEqual((await f.goal({ messageId: mine.id, until: new Date(Date.now() + 9 * 3_600_000).toISOString() }, 'chat-studio')).message.id, (await f.goal({ messageId: mine.id, until }, 'chat-studio')).message.id);
+  // A group as well, until somebody has said something in it.
+  const group = async () => (await f.mia('/conversations', 'POST', { type: 'group', title: 'Saturday' })).conversation.id, [a, b] = await Promise.all([group(), group()]);
+  assert.equal(a, b);
+  await f.say('mia', a, { text: 'Hello' });
+  assert.notEqual(await group(), a);
+});
+
 test('whoever keeps my agent away is not asked by it, which can still help me alone', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots');
   const ask = await f.say('ava', 'chat-mia', { text: 'Can we talk about the move?' });
