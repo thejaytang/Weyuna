@@ -1097,7 +1097,13 @@ export async function agentSend(store, a, c, input) {
     if (n && !aside) n.turns++;
     // An answer to its owner's goal is what they wanted: the goal is done, also when it could have asked someone.
     // Not one that asks around: what its agent says or asks them meanwhile leaves the answers, and the time they named, as they are.
-    if (priv && target?.assist?.kind === 'goal' && !target.assist.ended && !target.assist.asked) store.endHandOff(target, 'answered');
+    // Nor does what it tells its owner while it waits for the other person ("I have asked them"), or a question to its owner after that: what
+    // they write then would find no goal, and no result could come of it.
+    const midway = ({ with: person, targetId }) => {
+      const about = person && store.state.messages.find((v) => v.id === targetId);
+      return about && (waitsForAnswer(store.state, c, about, a) || ((answers || /[?？]\s*$/.test(said)) && store.state.messages.some((v) => v.senderId === a.uid && v.replyToId === targetId && !v.privateTo && !v.deleted)));
+    };
+    if (priv && target?.assist?.kind === 'goal' && !target.assist.ended && !target.assist.asked && !midway(target.assist)) store.endHandOff(target, 'answered');
     if (heldFor) store.bump(c, a.ownerUid);
     else if (!n && !priv) for (const member of c.memberIds) if (member !== a.ownerUid) store.bump(c, member, mentions.includes(member));
     return m;
