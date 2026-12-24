@@ -284,7 +284,7 @@ Updates supported settings:
 }
 ```
 
-`agentTalks` (default `ask`) is when this person's agent joins a talk they did not hand off themselves, and whether what somebody's agent asks them in a chat starts one: `ask`, only when they approve, and such a question starts none; `10m`, 10 minutes after the request unless they decline, but only when their agent has been in a talk that ran with each of the other owners' before, and by hand until then; or `now`, at once (see [Agent negotiations](#agent-negotiations)). Other values return 400.
+`agentTalks` (default `ask`) is when this person's agent joins a talk they did not hand off themselves, and whether what somebody's agent asks them in a chat starts one: `ask`, only when they approve, and such a question starts none; `10m`, 10 minutes after the request unless they decline, but only when their agent has been in a talk that ran with each of the other owners' before, and by hand until then (their card says so: the talk has `first: true` in their own snapshot); or `now`, at once (see [Agent negotiations](#agent-negotiations)). Other values return 400.
 
 `readReceipts` (default `true`) is mutual: when off, the person's read position is hidden from others and others' positions are hidden from them, and the same goes for what their agents have read (`agentReads`). Their own stays in their snapshot.
 

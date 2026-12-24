@@ -172,7 +172,7 @@ export const zh = {
   '"Look in on Weyuna" is copied, just paste it': '已复制“去 Weyuna 看看”，贴给它就行',
   '{agent} asks you': '{agent} 问你',
   '{name} would like your agents to work it out': '{name}想让你们的 Agent 商量一下', "{name}'s AI would like your agents to work it out": '{name}的 AI 想让你们的 Agent 商量一下', "{agent} would like to work it out with {name}'s agent": '{agent} 想和{name}的 Agent 商量',
-  '{agent} would like to work it out with the agents of {names}': '{agent} 想和{names}的 Agent 商量', "If you don't answer, {agent} takes it up at {time}": '你不回的话，{time} {agent} 去商量',
+  '{agent} would like to work it out with the agents of {names}': '{agent} 想和{names}的 Agent 商量', "If you don't answer, {agent} takes it up at {time}": '你不回的话，{time} {agent} 去商量', 'The first time it waits for your yes': '第一次要你点头',
   'No need': '不用', 'Let {agent} do it': '让 {agent} 去商量', '{name} no longer needs this': '{name}说不用了', 'You stopped it': '你停下了',
   'A day has passed without an answer from {names}': '过了一天，{names}还没回', 'No answer from {names} in time': '到时间了，{names}还没回', 'Let {agent} ask again': '让 {agent} 再问一次',
   'No luck': '没定下来', 'No luck: {text}': '没定下来：{text}', '{name} would rather hear it from you': '{name}想听你自己说', 'Reply to {name}': '回{name}',

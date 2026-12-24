@@ -85,16 +85,20 @@ test('the first talk with someone is joined by hand, whatever the timer; once th
   chat().openAgents.push('sora/kit');
   const talk = (topic) => store.agentRequestTalk(agent('sora/kit'), chat(), { people: ['mia'], topic });
   assert.equal(store.snapshot('mia').settings.agentTalks, '10m');
+  const says = (uid, id) => store.snapshot(uid).conversations.find((c) => c.id === 'chat-trip').negotiations.find((n) => n.id === id).first;
   const before = unread('chat-trip', 'mia'), first = await talk('Who drives?');
   assert.deepEqual([first.status, first.approveAt, since(before, unread('chat-trip', 'mia'))], ['pending', {}, [1]], 'it waits for Mia, and she finds the chat unread');
+  assert.deepEqual([says('mia', first.id), says('sora', first.id)], [true, undefined], 'her card says why, and nobody else hears of her setting');
   await store.expireNegotiations(Date.now() + 60 * 60_000);
   assert.equal(chat().negotiations.at(-1).status, 'pending', 'an hour of silence is no yes');
   await as('mia', () => store.updateNegotiation('chat-trip', first.id, { action: 'approve' }));
   const second = await talk('Who cooks?');
-  assert.deepEqual([second.status, Object.keys(second.approveAt)], ['pending', ['mia']]);
+  assert.deepEqual([second.status, Object.keys(second.approveAt), says('mia', second.id)], ['pending', ['mia'], undefined]);
   // Leo has talked with Mia but not with Sora: a talk of all three waits for him by hand, not for her.
   const three = await store.agentRequestTalk(agent('sora/kit'), chat(), { people: ['mia', 'leo'], topic: 'Who pays?' });
-  assert.deepEqual(Object.keys(three.approveAt), ['mia']);
+  assert.deepEqual([Object.keys(three.approveAt), ['mia', 'leo'].map((uid) => says(uid, three.id))], [['mia'], [undefined, true]]);
+  await as('leo', () => store.updateSettings({ agentTalks: 'ask' }));
+  assert.equal(says('leo', three.id), undefined, 'who answers every one by hand is told nothing of a first time');
 });
 
 test('a pasted token not used for 30 days ends, one in use never does, and one from before this has 30 days', async () => {

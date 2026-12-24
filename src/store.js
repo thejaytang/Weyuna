@@ -491,8 +491,9 @@ export class Store {
     // The two lists are always there, empty or not: a list that appeared with a chat's first talk, or with its result, would
     // tell someone outside the talk that it began.
     // For an open talk, `turn`: whose turn it is (turnIn), and heldFor: the owners it waits for, while something their agent wrote is
-    // held for their approval.
-    const waits = (n) => { const heldFor = awaited(this.state, n); return n.status !== 'open' ? n : { ...n, turn: turnIn(this.state, n), ...(heldFor.length && { heldFor }) }; };
+    // held for their approval. `first`: my agent would take it up after ten minutes, but it never talked with one of theirs, so it waits for me.
+    const first = (n) => LIVE.includes(n.status) && n.approvedBy && !n.approvedBy.includes(uid) && this.setting(uid, 'agentTalks') === '10m' && !n.approveAt?.[uid] && !this.haveAllTalked(uid, ownersOf(this.state, n.parties));
+    const waits = (n) => { const heldFor = awaited(this.state, n); return { ...n, ...(first(n) && { first: true }), ...(n.status === 'open' && { turn: turnIn(this.state, n), ...(heldFor.length && { heldFor }) }) }; };
     // `may`: what I can do about a result, `goesTo`: the agent that takes what I want otherwise, and `wantsOwner`: who would rather hear from
     // me what my agent put up for them. One that another took the place of is gone, and so is one that I alone had and did not send.
     const results = outcomesFor(this.state, c, uid).filter((o, _, all) => !all.some((v) => v.replaces === o.id) && !(o.heldFor && ['declined', 'cancelled'].includes(o.status)))
@@ -1245,7 +1246,7 @@ export class Store {
     for (const uid of owners) {
       const set = this.setting(uid, 'agentTalks') ?? 'ask';
       // A timer is no consent from someone who never gave any: it runs only once their agent has talked with each of the others'.
-      const policy = atOnce(uid) ? 'now' : byHand.has(uid) || (set === '10m' && !owners.every((v) => v === uid || this.haveTalked(uid, v))) ? 'ask' : set;
+      const policy = atOnce(uid) ? 'now' : byHand.has(uid) || (set === '10m' && !this.haveAllTalked(uid, owners)) ? 'ask' : set;
       if (approvedBy.includes(uid) || policy === 'ask') continue;
       if (policy === 'now') approvedBy.push(uid);
       else n.approveAt[uid] = new Date(now + 10 * MINUTE).toISOString();
@@ -1269,6 +1270,7 @@ export class Store {
   haveTalked(uid, other) {
     return this.state.conversations.some((c) => c.negotiations?.some((n) => (n.openedAt || !n.approvedBy) && [uid, other].every((v) => ownersOf(this.state, joined(this.state, n)).includes(v))));
   }
+  haveAllTalked(uid, owners) { return owners.every((v) => v === uid || this.haveTalked(uid, v)); }
 
   // Only those who approve take part, so the agents of the first two start; the others join when their owner approves.
   // Whoever asked for the talk is always one of them, so it never runs without the one who wanted it.
