@@ -10,7 +10,7 @@ Two doors, one sheet: the sign AI at the message box while I have no agent, and 
 
 | | 中文 | English |
 |---|---|---|
-| Before the tap | **接上我的 Agent** Agent 是你自己的 AI 助手，能替你约时间、问大家。它只看得到你让它看的聊天，写的都标着“AI”，你点头才算数，随时能断开。点哪个，就是让哪个进来。 | **Connect my agent** An agent is your own AI assistant. It can find times and ask around for you. It sees only the chats you let it see, what it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in. |
+| Before the tap | **接上我的 Agent** Agent 是你自己的 AI 助手，能替你约时间、问大家。它和它背后的公司只看得到你让它看的聊天。它写的都标着“AI”，你点头才算数，随时能断开。点哪个，就是让哪个进来。 | **Connect my agent** An agent is your own AI assistant. It can find times and ask around for you. It and the company behind it see only the chats you let it see. What it writes is marked AI, nothing counts until you say yes, and you can disconnect it at any time. The one you tap is the one you let in. |
 | Three rows, the shortest way first | **Duet** Claude 里的，要付费套餐；那边再点两下 **Muse** Meta 的，免费；那边粘贴一句话 **Dots** ChatGPT 里的，要付费套餐；那边要填一张小表，个人套餐可能只让它看，还不让它写 | **Duet** in Claude, on a paid plan; two more taps over there **Muse** by Meta, free; paste one sentence over there **Dots** in ChatGPT, on a paid plan; a small form over there, and a personal plan may let it read, but not write yet |
 | After it, for Duet | 在 Claude 里点 Add，再点 Connect。接上了，这里会自己变。[再打开一次] | In Claude tap Add, then Connect. This changes by itself once it is in. [Open it again] |
 | After it, where something was copied (Muse; Dots, beside its button) | 已复制，贴给 muse 就行 *grey* 和验证码一样：只能用一次，别发给别人 | Copied, just paste it to muse *grey* Like a login code: it works once, and is for nobody else |
