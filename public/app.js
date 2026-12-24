@@ -2213,7 +2213,8 @@ function noticeNew(conversation) {
   conversation.unread = 0;
 }
 
-const markRead = (id, more) => api(`/api/conversations/${encodeURIComponent(id)}`, { method: 'PATCH', body: { read: true, ...more } });
+// Out of the group in that very moment, I have nothing left to read there: the stream says so next.
+const markRead = (id, more) => api(`/api/conversations/${encodeURIComponent(id)}`, { method: 'PATCH', body: { read: true, ...more } }).catch((error) => { if (error.status !== 404) throw error; });
 
 // A chat is read once someone looks at it: one left open in a hidden or covered window, or behind Contacts, a call or,
 // on a phone, a dialog or its details, stays unread, for me and for whoever wrote, until I am back at it.
