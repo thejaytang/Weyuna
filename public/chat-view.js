@@ -141,15 +141,32 @@ const CONFIDES = new RegExp('分手|离婚|出轨|吵架|吵翻|睡不着|失眠
 export const confides = (text) => CONFIDES.test(text);
 
 // What these people have answered in the chat since this line, themselves or through an agent, and who of them has not. `said`: what
-// everyone there reads. A laugh or a face alone is no answer: the one who laughed is asked again. A 👍 or 👌 is one where the question
-// was whether it suits.
+// everyone there reads. A laugh or a face alone is no answer, nor is a line that only asks something back: whoever wrote it is asked again.
+// A 👍 or 👌 is one where the question was whether it suits.
 export const LAUGHS = /[哈嘿嘻呵]+|\b(?:a?(?:ha+)+h?|(?:he){2,}h?|h{2,}|lo+l|lmf?ao|233+)\b/giu;
 const SUITS = /吗|([行有要来能会是可])不\1|[好行]吧|(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:can|could|shall|should|will|would|are|is|do|does|did)\s|\bok(?:ay)?\s*[?？]/i;
-export const isAnswer = (m, question = '') => Boolean(m.attachments?.length) || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, '')) || (/👍|👌/u.test(m.text) && SUITS.test(question));
+export const saysSomething = (m, question = '') => Boolean(m.attachments?.length) || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, '')) || (/👍|👌/u.test(m.text) && SUITS.test(question));
+export const isAnswer = (m, question = '') => saysSomething(m, question) && (Boolean(m.attachments?.length) || !onlyAsks(m.text, question));
+// 还醒着吗, 几点开始？ But a question can be the answer: with something of one's own (我带灯行吗, 桌子可以吗, 要不周五？), with a yes in it, with a day
+// where the question is which, or with one of the things it lets choose from.
+// shortcut: words and no sense. What it takes for an answer wrongly is not reminded; who only asked back is, once.
+const CALLS = /^(?:@\S+|各位|大家|你们|[亲诶哎欸喂嗨嗯啊哦噢咦]+|对了|话说|哈喽|请问|hey|hi|hello|guys|all|everyone|btw|so|oh|um+|sorry|wait)+$/i;
+const OWN = /我(?!们)(?=来|带|拿|买|出|有|可以|能|去|行|到|想|要|就|也|家|只|应该|大概|可能|不|没|定|订|做|开|负责)|要不(?!要)|不如|.(?:行|可以|好)[吗么嘛不]|\bi\b|\bi'(?:ll|d|m|ve)\b|\b(?:how|what) about\b|\b(?:would|is|are) .+ (?:ok|okay|fine|work|help|do)\b/i;
+const YES = /^都?(?:行(?!不行)|可以(?!吗|么|不)|好(?!不好|吗|几|多|像|久)|没问题)|^(?:ok|okay|yes|yeah|sure|fine|works)\b/i, WHEN = /哪[天晚]|几[点号]|周几|什么时候|\bwhen\b|\bwh(?:at|ich) (?:time|day|evening|night|date|weekend)\b/i;
+const DAY = /[周期拜][一二三四五六日天末]|[今明后]天|[今明]晚|\d{1,2}\s*[点号日:：]|[一二两三四五六七八九十]点|\b(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?|today|tonight|tomorrow|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|\d{1,2})\b/i;
+const HOUR = /[\d一二两三四五六七八九十]\s*点|\bat (?:\d|noon|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|\d\s?(?:am|pm|o'clock)\b/i;
+function onlyAsks(text, question) {
+  const bare = (v) => v.replace(/[^\p{L}\p{N}@/]/gu, ''), parts = text.replaceAll('’', "'").split(/(?<=[?？!！。.;；\n])|[,，、]|\s+(?=\p{sc=Han})|(?<=\p{sc=Han})\s+/u).map((v) => v.trim()).filter((v) => bare(v.replace(LAUGHS, '')) && !CALLS.test(bare(v)));
+  if (!parts.length) return /[?？]/.test(text);
+  // The question is when, or names an hour itself.
+  const time = WHEN.test(question) || SUITS.test(question) || HOUR.test(question);
+  return parts.every((v) => (asksSomething(v) || /(?:了没有?|在不在)[呢呀啊]?$/.test(bare(v))) && !OWN.test(v) && !YES.test(v)) && !(time && DAY.test(text)) &&
+    !(/还是|\bor\b/i.test(question) && parts.some((v) => question.includes(bare(v).replace(/[吧啊呀呢嘛]+$/, ''))));
+}
 const personOf = (m) => m.senderId.split('/')[0];
-export const answersTo = (said, id, uids) => {
+export const answersTo = (said, id, uids, counts = isAnswer) => {
   const at = said.findIndex((m) => m.id === id);
-  return said.slice(at + 1).filter((m) => uids.includes(personOf(m)) && isAnswer(m, said[at]?.text));
+  return said.slice(at + 1).filter((m) => uids.includes(personOf(m)) && counts(m, said[at]?.text));
 };
 // Where an agent asked for its owner it may go on asking: then each has yet to answer what it asked them last, everybody, by name, or in
 // answer to them.

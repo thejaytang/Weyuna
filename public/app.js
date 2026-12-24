@@ -453,8 +453,8 @@ function showToast(message, type = 'success') {
   // The same words twice say nothing new: the newer toast replaces the older.
   [...elements.toastStack.children].find((v) => v.textContent === message)?.remove();
   const toast = document.createElement('div');
-  toast.className = `toast${type === 'error' ? ' is-error' : ''}`;
-  toast.innerHTML = `${icon(type === 'error' ? 'alert' : 'check-circle')}<span>${escapeHtml(message)}</span>`;
+  toast.className = `toast${{ error: ' is-error', note: ' is-note' }[type] ?? ''}`;
+  toast.innerHTML = `${type === 'note' ? '' : icon(type === 'error' ? 'alert' : 'check-circle')}<span>${escapeHtml(message)}</span>`;
   elements.toastStack.append(toast);
   // A dialog covers the page; what is opened after it lies above it. An older browser shows the toast beneath, as before.
   elements.toastStack.hidePopover?.();
@@ -629,7 +629,7 @@ const headOf = (o) => o.text.split('\n')[0];
 const newsLine = (o) => (o.status === 'agreed' ? t('Agreed: {text}', { text: headOf(o) })
   : t('{name}: {text}', { name: o.status === 'proposed' && !o.heldFor ? t('Waiting for {names}', { names: missingFrom(o) }) : newsState(o), text: o.parties ? talkCard(o).title : headOf(o) }));
 // A talk I am asked into: who asks, and what about.
-const askLine = (n) => { const { state, lines, title } = talkCard(n); return t('{name}: {text}', { name: n.approveAt?.[app.data.currentUserId] ? lines[0] : state, text: title }); };
+const askLine = (n) => { const { state, lines, title } = talkCard(n); return t('{name}: {text}', { name: n.approveAt?.[app.data.currentUserId] || n.first ? lines[0] : state, text: title }); };
 const isLive = (n) => ['pending', 'open'].includes(n.status);
 // Cards that need me to act: a result to confirm, or a talk I am invited to and have not joined.
 const asksMe = (conversation) => [...waitingOnMe(conversation).map((o) => o.id), ...conversation.negotiations
@@ -1027,13 +1027,13 @@ function announceCard(id, state, fresh = state) {
   seen.set(id, state);
 }
 
-// `own`: mine alone, which its dashed edge says. `body` is what my agent asks me, or would send, about it. A result can be a list, a
+// `own`: mine alone, which its dashed edge says, and a word for whoever hears it; a result I have first says so itself. `body` is what my agent asks me, or would send, about it. A result can be a list, a
 // row for each: that is what everyone gets, so it is in ink; grey is what is said about it. `after`: what my yes sets going, which
 // under a list its own word says, "Send to everyone". It opens only where its sheet says or offers more than it does itself.
 const slipMarkup = ({ id, title, rows = [], lines, body, state, after, ready = '', words = '', own = false, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
     <${more ? `button type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"` : 'div'} class="slip-open"><span class="slip-title${result ? ' is-result' : ''}" dir="auto">${titleMarkup(title)}</span>
       ${result ? rows.map((row) => `<span class="slip-row" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}${lines.map((line) => `<small>${escapeHtml(line)}</small>`).join('')}
-      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${escapeHtml(state)}${!rows.length && after ? `<br>${escapeHtml(after)}` : ''}</span></${more ? 'button' : 'div'}>
+      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${escapeHtml(state)}${!rows.length && after ? `<br>${escapeHtml(after)}` : ''}</span>${own && !result ? `<span class="sr-only">${t('Only you see this')}</span>` : ''}</${more ? 'button' : 'div'}>
     ${answersTo(body || title, ready, words)}</div>`;
 // What I can answer there: a group with its matter for a name, since the Tab key alone comes to the words and to nothing before them.
 const answersTo = (matter, ready, words) => (ready || words) && `<div role="group" aria-label="${escapeHtml(matter)}">${ready}${words && `<div class="slip-words">${words}</div>`}</div>`;
@@ -1108,7 +1108,7 @@ function talkCard(n) {
   const aside = isLive(n) && asideOn(c, (m) => m.negotiationId === n.id && (!m.held || n.status === 'open')), held = aside?.held && heldBack(aside);
   const why = conversationMessages(c.id).find((m) => onCard(m) && m.createdAt === n.endedAt && !m.expired)?.text, over = unsettled(n), again = over && n.startedBy === me && (source || said) && canAsk(c, mine);
   const come = !held && !invited && n.status === 'open' && !n.heldFor && n.turn && notCome(n.id, n.turn, [n.openedAt ?? n.at, was?.endedAt, turns.at(-1)?.createdAt].filter(Boolean).sort().at(-1));
-  const state = held ? held.state : invited ? (at ? t("If you don't answer, {agent} takes it up at {time}", { agent, time: formatTime(at) }) : wants)
+  const state = held ? held.state : invited ? (at ? t("If you don't answer, {agent} takes it up at {time}", { agent, time: formatTime(at) }) : n.first ? t('The first time together needs your yes') : wants)
     : out ? (out === me ? t('You stopped it') : t(isGone(out) ? '{name} left the group' : n.wantsOwner ? '{name} would rather hear it from you' : '{name} no longer needs this', { name: calledBy(out) }))
     : over ? (why ? t('No luck: {text}', { text: why }) : missing.length ? nobodyCame(n, missing) : t('No luck'))
     : !isLive(n) ? t('Agreed: {text}', { text: n.summary ?? '' }) // from before results had a card of their own
@@ -1118,7 +1118,7 @@ function talkCard(n) {
     : t(others.length > 1 ? '{agent} is working it out with the agents of {names}, and asks you before it is settled' : "{agent} is working it out with {name}'s agent, and asks you before it is settled", who);
   const act = (action, label) => `<button type="button" data-negotiation-action="${action}" data-negotiation-id="${escapeHtml(n.id)}">${escapeHtml(label)}</button>`;
   return { c, id: n.id, own: true, invited, body: aside?.text, after: held?.after, by: invited && n.startedBy !== me ? n.parties.find((uid) => ownerOf(uid) === n.startedBy) : mine, title, state, turns, goal, source,
-    lines: [at && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title), turns.length && lineOf(turns.at(-1))].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
+    lines: [(at || n.first) && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title), turns.length && lineOf(turns.at(-1))].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
     words: held ? held.words : invited ? act('decline', t('No need')) + act('approve', t('Let {agent} do it', { agent })) : again ? askAgain(n.id, agent) : come?.words ?? '', come, again: goOn(goal, mine, source),
     cells: [(n.status === 'open' ? !missing.includes(me) : n.status === 'pending' && n.startedBy === me) && cellTo('data-stop', n.id, t('Stop'), turns.length ? t('What was sent stays') : '')] };
 }
@@ -1731,8 +1731,9 @@ function syncTab(looked) {
   const card = news && elements.messageFlow.querySelector(`[data-card="${CSS.escape(cardOf(news))}"]`)?.getBoundingClientRect();
   const seen = card && card.bottom > box.top && card.top < box.bottom;
   if (looked && seen) app.news = null;
-  // At the end, with the line drawn where the new ones begin: all of them have been on the screen.
-  if (looked && app.catchup && app.atEnd && (!app.newFrom || element('new-line'))) app.catchup.seen = true;
+  // At the end, with the line drawn where the new ones begin: all of them have been on the screen. Not on the way there, while the chat still
+  // stands where it was left.
+  if (looked && !app.placing && app.catchup && app.atEnd && (!app.newFrom || element('new-line'))) app.catchup.seen = true;
   const said = o || (!seen && news), behind = !said && c && !app.catchup?.seen && catchesUp(c, assistAgent(c));
   tab.hidden = !said && !behind;
   if (tab.hidden) return;
@@ -1920,12 +1921,15 @@ const onlyHelps = (about) => Boolean(about) && activeConversation().type === 'di
 // There, and at my own question, what an empty field could start is what a ready choice beside it says better.
 const needsNoStart = (goal) => Boolean(goal && !goal.leaving && (boxAsks() || onlyHelps(messageById(goal.messageId))));
 
-// What goes out in my name, when and to whom, before I tap a time; as I write, what becomes of that. Null where nobody is reminded.
-// shortcut: for the first of the two times; the card says it for the one I took.
+// The hour at which it reminds whoever has not answered my question. shortcut: for the first of the two times; the card says it for the one I took.
+const remindsAt = ({ lines }) => untilThen(readyEnds()[0], lines.at(-1).createdAt).asksAt;
+// What goes out in my name, when and to whom, before I tap a time; as I write, what becomes of that. Null where nobody is reminded. I may
+// want that (`silent`), which stands at its end.
 function remindNote({ lines, missing }, text, agent) {
-  const me = userById(app.data.currentUserId), at = untilThen(readyEnds()[0], lines.at(-1).createdAt).asksAt, now = Date.parse(at) <= serverNow();
-  if (text) return at && !now ? t('Only {agent} sees what you write here. What you add it asks now, and at {time} it reminds once.', { agent, time: hourOf(at) }) : t('Only {agent} sees what you write here. What you add it asks now.', { agent });
+  const me = userById(app.data.currentUserId), silent = app.goal.silent, at = remindsAt({ lines }), now = Date.parse(at) <= serverNow();
+  if (text) return at && !now && !silent ? t('Only {agent} sees what you write here. What you add it asks now, and at {time} it reminds once.', { agent, time: hourOf(at) }) : t('Only {agent} sees what you write here. What you add it asks now.', { agent });
   if (!at) return null;
+  if (silent) return t('It reminds nobody and brings you their answers.');
   const question = inOneLine(lines, nameInWords), words = t('Asking for {name}, {question}', { name: firstName(me.name), question: question.length > 80 ? `${question.slice(0, 79)}…` : question }), names = peopleIn(missing), many = missing.length > 1;
   return now ? t(many ? '{names} have not answered, so it reminds them in the group now: {words}' : '{name} has not answered, so it reminds them in the group now: {words}', { name: names, names, words })
     : missing.length > 3 ? t('Whoever has not answered by {time} is reminded once in the group: {words}', { time: hourOf(at), words })
@@ -1988,7 +1992,7 @@ async function startGoal(ready, until = elements.messageInput.value.trim() && (!
   restoreBox(draft);
   boxChanged();
   // `alone` unsaid, it stays as it was between the two.
-  const given = await (ready === 'Catch me up' ? catchUp(agentUid) : giveGoal(c, { agentUid, text, messageId, alone: readyMade(text) || undefined, ...(until && untilThen(until, asks?.lines.at(-1).createdAt ?? serverNow())) }));
+  const given = await (ready === 'Catch me up' ? catchUp(agentUid) : giveGoal(c, { agentUid, text, messageId, alone: readyMade(text) || undefined, ...(until && untilThen(until, asks?.lines.at(-1).createdAt ?? serverNow())), ...(until && asks && goal.silent && { reminds: false }) }));
   delete goal.leaving;
   const now = draftsFor().get(c.id); // I may have turned the box back meanwhile, or be in another chat
   if (given && now?.goal === goal) delete now.goal;
@@ -2042,7 +2046,7 @@ function renderComposerBanner() {
     ? `<span>${escapeHtml(from.knownFrom.replace(/[\p{L}\p{N}]$/u, (end) => end + (/\p{sc=Han}/u.test(end) ? '。' : '.')))}</span> <span>${t('Change it as you like; once sent, these are your own words.')}</span>`
     : escapeHtml(t('{agent} thought of this for you, change it as you like. Once sent, these are your own words.', { agent: agentLabel(from.agentUid) })));
   const ready = (data, label) => `<button class="secondary-button" type="button" ${data}>${label}</button>`;
-  draw(element('goal-ready'), !goal ? '' : (asks ? readyEnds().map((iso) => ready(`data-until="${iso}"`, t('Tell me {when}', { when: formatSoon(iso) }))) : readyGoals().map((key) => ready(`data-ready="${key}"`, t(key)))).join(''));
+  draw(element('goal-ready'), !goal ? '' : (asks ? [`<p>${t('Tap a time to hand it over')}</p>`, ...readyEnds().map((iso) => ready(`data-until="${iso}"`, t('The list {when}', { when: formatSoon(iso) })))] : readyGoals().map((key) => ready(`data-ready="${key}"`, t(key)))).join(''));
   syncComposerHint();
   elements.attachmentPreview.hidden = !app.attachment;
   if (app.attachment) {
@@ -2076,7 +2080,8 @@ function syncSendSlot() {
   element('goal-ready').hidden = !goal || (typed && !boxAsks()); // what I add to my own question goes along with either end
   const unsent = !navigator.onLine && app.unsent && app.unsent === (goal ?? app.editingMessageId);
   element('goal-note').hidden = !goal && !unsent;
-  element('goal-note').textContent = unsent ? notSent() : goal ? goalNote(elements.messageInput.value.trim()) : '';
+  const asks = goal && !unsent && boxAsks(), turn = asks && remindsAt(asks) ? ` <button class="text-button" type="button" data-silent>${t(goal.silent ? 'Remind once' : 'No reminder')}</button>` : '';
+  draw(element('goal-note'), escapeHtml(unsent ? notSent() : goal ? goalNote(elements.messageInput.value.trim()) : '') + turn);
   if (sends) togglePlus(false);
 }
 
@@ -2190,6 +2195,11 @@ function followClock() {
     ...app.data.messages.filter((m) => m.assist?.asked && timeIsUp(m.assist)).map((m) => m.id), ...ownedAgents().filter(toSay).map((a) => a.uid)].join();
   if (app.clock && app.clock !== now) renderAll();
   app.clock = now;
+  // The server reads the hour in what my agent asked by my clock. Told once from each page, and when I have travelled.
+  const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
+  if (app.timeZone === timeZone) return;
+  app.timeZone = timeZone;
+  if (app.data.settings.timeZone !== timeZone) api('/api/settings', { method: 'PATCH', body: { timeZone } }).catch(() => { app.timeZone = null; });
 }
 
 // Before a chat counts as read: what others wrote since I last read is what Catch up offers, and a line stands where it begins.
@@ -2215,13 +2225,15 @@ function backAtChat() {
   const follow = (app.atLatest ?? true) && !app.highlighted; // at start-up it is being put there; or I was just brought to a message
   noticeNew(conversation);
   renderAll();
-  if (follow) requestAnimationFrame(showNew);
+  if (follow) placeNew();
   markRead(conversation.id).catch((error) => console.error('Could not acknowledge update', error));
 }
 
 // With more new than fits the screen, the chat stands at the first of it instead of at its end.
 // shortcut: only when that is among the messages drawn at first (100); after more than that it opens at its end.
+const placeNew = () => { app.placing = true; requestAnimationFrame(showNew); };
 function showNew() {
+  app.placing = false;
   const line = element('new-line'), scroller = elements.messageScroller;
   // Measured from the end, which a glide to the latest message may not have reached yet.
   if (line && scroller.scrollHeight - scroller.scrollTop - (line.getBoundingClientRect().top - scroller.getBoundingClientRect().top) > scroller.clientHeight) {
@@ -2273,7 +2285,7 @@ async function selectConversation(conversationId, { messageId = null } = {}) {
   if (!here) noticeNew(conversation);
   conversation.archived = false;
   if (!drawOpened({ scroll: !(here && element('new-line')) })) return showToast('This chat could not be opened', 'error');
-  if (!here) requestAnimationFrame(showNew);
+  if (!here) placeNew();
   resizeComposer(); // now that the box is on screen, it can be measured
   // On a phone the list goes away, with the row that had focus.
   const from = document.activeElement;
@@ -2314,7 +2326,13 @@ async function refresh() {
 async function load() {
   const state = await api('/api/bootstrap');
   app.device = state.device; // which one this is; what comes later on the stream is the same for all of mine
-  if (!(state.sync.n < app.data?.sync.n)) app.data = state;
+  if (!(state.sync.n < app.data?.sync.n)) takeIn(state);
+}
+// What is mine now. A group that has gone from it, and that I have not left just here, says so once by its name; more the app does not know.
+function takeIn(state, started) {
+  const before = started ? [] : app.data?.conversations ?? [];
+  app.data = state;
+  for (const c of before) if (c.type === 'group' && c.id !== app.leaving && !conversationById(c.id)) showToast(t('You are no longer in "{group}"', { group: c.title }), 'note');
 }
 
 async function loadState() {
@@ -2373,7 +2391,7 @@ function connectEvents() {
     sendWaiting();
   });
   app.eventSource.addEventListener('call.signal', (event) => onCallSignal(JSON.parse(event.data)));
-  // One person's row: they came online or left, changed their profile, or are new here.
+  // One person's row: they changed their profile.
   app.eventSource.addEventListener('user', (event) => {
     const user = JSON.parse(event.data), at = app.data.users.findIndex((u) => u.id === user.id);
     app.data.users.splice(at < 0 ? app.data.users.length : at, at < 0 ? 0 : 1, user);
@@ -2394,7 +2412,7 @@ function connectEvents() {
       const waitingBefore = new Set(app.data.conversations.flatMap(asksMe));
       const newsBefore = new Set(app.data.conversations.map(newsMark)), draftBefore = newestDraft();
       const scroller = elements.messageScroller, nearBottom = app.atLatest || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120; // or on the way there
-      app.data = update.state;
+      takeIn(update.state, update.type === 'demo.reset');
       chatGone();
       dropArrived();
       const newCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
@@ -2421,7 +2439,7 @@ function connectEvents() {
       const missed = cameBack && newCount > oldCount && watching() && chatOnScreen(app.activeConversationId) && activeConversation().unread;
       if (missed) noticeNew(activeConversation());
       renderMessages({ scroll: follow });
-      if (missed && follow) requestAnimationFrame(showNew);
+      if (missed && follow) placeNew();
       if (!follow && fresh.length) newBelow(app.newBelow + fresh.length);
       // A card that newly needs me comes into view the way a new message does, unless I had scrolled up to read.
       const open = activeConversation(), asked = nearBottom && open && asksMe(open).find((id) => !waitingBefore.has(id));
@@ -2550,6 +2568,7 @@ function openTakeOut(c) {
 
 async function leaveGroup(id) {
   closeDialog(); // before the chat goes, so that the way back on a phone holds nothing that is gone
+  app.leaving = id;
   await safely(async () => {
     if (currentCall()?.conversationId === id) leaveCallLocally(); // hung up, not lost
     await api(`/api/conversations/${encodeURIComponent(id)}/leave`, { method: 'POST' });
@@ -2557,9 +2576,10 @@ async function leaveGroup(id) {
     chatGone();
     say(leftIt([app.data.currentUserId]));
   }, 'Could not leave the group');
+  app.leaving = null;
 }
 
-// The open chat is mine no more: I left it, here or on another device. Nor does anything go out to one I left.
+// The open chat is mine no more: I left it, here or on another device, or was taken out. Nor does anything go out to such a one.
 function chatGone() {
   for (const id of app.outbox.keys()) if (!conversationById(id)) app.outbox.delete(id);
   if (!app.activeConversationId || activeConversation()) return;
@@ -2823,8 +2843,8 @@ const AGENT_TALKS = [['ask', 'I answer'], ['10m', 'My agent takes it up after 10
 
 const cell = (label, value = '') => `<span class="cell-copy"><span>${label}</span>${value && `<small>${value}</small>`}</span>`;
 const toggle = (key, label, on) => `<label class="cell">${cell(t(label))}<span class="switch-control"><input type="checkbox" role="switch" ${key} ${on ? 'checked' : ''}><span class="switch"></span></span></label>`;
-const choices = (key, label, options, now) => `<div class="cells" role="radiogroup" aria-label="${t(label)}">${options.map(([value, words, lang]) =>
-  `<label class="cell"${lang ? ` lang="${lang}"` : ''}><input type="radio" name="${key}" value="${value}" data-setting="${key}" ${value === now ? 'checked' : ''}>${cell(words)}${icon('check')}</label>`).join('')}</div>`;
+const choices = (key, label, options, now) => `<div class="cells" role="radiogroup" aria-label="${t(label)}">${options.map(([value, words, lang, note]) =>
+  `<label class="cell"${lang ? ` lang="${lang}"` : ''}><input type="radio" name="${key}" value="${value}" data-setting="${key}" ${value === now ? 'checked' : ''}>${cell(words, note)}${icon('check')}</label>`).join('')}</div>`;
 
 function renderMe() {
   const me = currentUser(), mine = ownedAgents(), box = element('me-open'), [, name, part] = location.hash.split('/');
@@ -2938,7 +2958,7 @@ function myAgents(a) {
 
 function whenAsked() {
   const mine = ownedAgents().length, kept = app.data.agentBlocks;
-  return `${mine ? choices('agentTalks', 'When another agent comes to me', AGENT_TALKS.map(([v, label]) => [v, t(label)]), app.data.settings.agentTalks)
+  return `${mine ? choices('agentTalks', 'When another agent comes to me', AGENT_TALKS.map(([v, label]) => [v, t(label), '', v === '10m' ? t('The first time with each friend waits for you') : '']), app.data.settings.agentTalks)
       : `<div class="cells"><div class="cell">${cell(t('I answer'))}${icon('check')}</div></div>`}
     <p class="cells-note">${t(mine ? 'Whichever it is, nothing counts until you say yes.' : 'With an agent of your own, it can take this up for you.')}</p>
     ${kept.length ? `<h2 class="list-section-label">${t('Whose agents may not come to me')}</h2><div class="cells">${kept.map(({ uid }) => `<div class="cell">${cell(escapeHtml(agentLabel(uid)))}
@@ -2981,7 +3001,7 @@ const nameOf = ({ name }) => name.split(' · ').map((v) => t(v)).join(' · ') ||
 async function openOtherDevice() {
   const at = whereIAm(), [r, { qrCode }] = await Promise.all([safely(() => api('/api/devices/link', { method: 'POST' })), onPhone ? {} : import('./qr.js').catch(() => ({}))]);
   if (!r || at !== whereIAm()) return;
-  if (onlyHere(r.url)) return startOtherwise(t('Use on another phone or computer'), 'For now only this computer gets in. For phones on the same Wi-Fi, start Weyuna like this:', r.start);
+  if (r.start) return startOtherwise(t('Use on another phone or computer'), 'For now only this computer gets in. For phones on the same Wi-Fi, start Weyuna like this:', r);
   openDialog(`<h2>${t('Use on another phone or computer')}</h2>
     <p class="dialog-subtitle">${t('Send yourself this link and open it there; you stay in here too. Whoever opens it is you, so give it to nobody else. It works once, for 10 minutes.')}</p>
     <input class="form-input" id="device-link" readonly aria-label="${t('Link')}">
@@ -3015,7 +3035,7 @@ async function openInvite(c = null, instead = false) {
   const at = whereIAm(), r = await safely(() => api('/api/invites', { method: 'POST', body: { conversationId: c?.id ?? null, instead } }), 'Could not create an invite link');
   if (!r || at !== whereIAm()) return;
   const title = t(c ? 'Bring your friends in' : 'Invite a friend to chat');
-  if (onlyHere(r.url)) return startOtherwise(title, 'Your friends cannot open it yet: only this computer gets in. For phones on the same Wi-Fi, start Weyuna like this:', r.start);
+  if (r.start) return startOtherwise(title, 'Your friends cannot open it yet: only this computer gets in. For phones on the same Wi-Fi, start Weyuna like this:', r);
   const { hostname, protocol } = new URL(r.url), [plain, tailscale] = c
     ? ['The group "{group}" is here: open this, type your name, and you are in:', 'The group "{group}" is here. Turn Tailscale on first, then open this and type your name:']
     : ['Come and chat with me here: open this, type your name, and you are in:', 'Come and chat with me here. Turn Tailscale on first, then open this and type your name:'];
@@ -3031,8 +3051,8 @@ async function openInvite(c = null, instead = false) {
 // Opened on the computer it runs on, with no other address known, Weyuna has none that a phone could open. Then no link is offered, but
 // what to type there so that there is one.
 const onlyHere = (url) => /^(localhost|127\.|\[::1\])/.test(new URL(url).hostname);
-function startOtherwise(title, words, start) {
-  openDialog(`<h2>${title}</h2><p class="dialog-subtitle">${t(words)}</p>
+function startOtherwise(title, words, { start, tailnet }) {
+  openDialog(`<h2>${title}</h2><p class="dialog-subtitle">${t(tailnet ? 'Weyuna does not know its address in Tailscale yet. Stop it on its computer, then start it like this:' : words)}</p>
     <code class="to-type">${escapeHtml(start)}</code>
     <div class="dialog-actions"><button class="primary-button" type="button" data-copy-text="${escapeHtml(start)}">${t('Copy')}</button></div>`);
 }
@@ -4710,6 +4730,12 @@ function bindStaticEvents() {
     const choose = event.target.closest('[data-goal-agent]');
     if (choose) openPopover(choose, ownedAgents().map((a) => `<button class="menu-item" data-menu-action="wake" data-uid="${escapeHtml(a.uid)}">${icon('agent')}${escapeHtml(agentLabel(a.uid))}</button>`).join(''));
   });
+  element('goal-note').addEventListener('click', (event) => {
+    if (!event.target.closest('[data-silent]')) return;
+    app.goal.silent = !app.goal.silent;
+    syncSendSlot();
+    say(element('goal-note').textContent);
+  });
   element('goal-ready').addEventListener('click', (event) => {
     const { ready, until } = event.target.closest('[data-ready], [data-until]')?.dataset ?? {};
     if (ready || until) startGoal(ready, until);
@@ -5356,8 +5382,9 @@ function showSignIn(people, ended) {
 
 // Signed in already: one tap joins the group, or opens the chat with the person who shared their link.
 async function acceptInvite(token) {
-  const info = await safely(() => api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; }), 'Could not join');
-  if (!info) return; // a link that has ended was my way back in here, and I am in
+  const info = await safely(() => api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; return { ended: true }; }), 'Could not join');
+  if (!info) return;
+  if (info.ended) return showToast('This link has ended', 'note');
   if (info.conversationId) return selectConversation(info.conversationId); // I am in that chat already
   openDialog(`${invitation(info, 'h2')}
     <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="close">${t('Not now')}</button>

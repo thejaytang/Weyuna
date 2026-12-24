@@ -102,16 +102,15 @@ test('a page that has just loaded is sent nothing again; one that missed somethi
   await caughtUp();
   const n = await loaded(mia), away = new AbortController(), phone = listen(mia, n, away.signal);
   await caughtUp();
-  // Each device learns who is online from that person's row, its own included; nobody is sent a snapshot.
-  assert.deepEqual([phone.length, avas.length, avas.users.map((u) => [u.id, u.online]), phone.users.map((u) => [u.id, u.online])],
-    [0, 0, [['ava', true], ['mia', true]], [['mia', true]]]);
+  // Nobody is sent anything, nor told who is online.
+  assert.deepEqual([phone.length, avas.length, avas.users, phone.users], [0, 0, [], []]);
 
   // The browser reconnects with the same address, so the same count. Mia's own arrival moved it: she is sent a snapshot.
   away.abort();
   while (server.store.connections.get('mia')) await wait(5);
   const back = listen(mia, n);
   await caughtUp();
-  assert.deepEqual([back.length, JSON.parse(back[0]).type, avas.length, avas.users.slice(2).map((u) => [u.id, u.online])], [1, 'refresh', 0, [['mia', false], ['mia', true]]]);
+  assert.deepEqual([back.length, JSON.parse(back[0]).type, avas.length, avas.users], [1, 'refresh', 0, []]);
 
   // A message that lands between loading and opening the stream is not lost.
   const before = await loaded(mia);

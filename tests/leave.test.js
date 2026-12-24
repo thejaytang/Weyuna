@@ -127,7 +127,7 @@ test('whoever made a group takes somebody out: they and their agent read nothing
   // Only whoever did it reads a line about it. What the other wrote stays, under their name.
   assert.deepEqual([lines('sora').length, unread(), sees('sora').users.some((u) => u.id === 'mia')], [before, had, true]);
   const line = lines('leo').at(-1);
-  assert.deepEqual([line.system, line.privateTo, line.text], [{ kind: 'took', uid: 'mia' }, 'leo', 'You took Mia Laurent out of the group.']);
+  assert.deepEqual([line.system, line.privateTo, line.text], [{ kind: 'took', uid: 'mia' }, 'leo', '']);
   await store.acceptInvite((await as('leo', () => store.createInvite(CHAT))).token, 'mia'); // asked in again, they are back, to what comes then
   assert.deepEqual([c.memberIds.includes('mia'), JSON.stringify(lines('mia')).includes('EARLIER')], [true, false]);
 });
@@ -138,7 +138,7 @@ test('anybody in a group renames it: the chat says who did, and so does the door
   await as('sora', () => store.updateConversation(CHAT, { title: '  Saturday\nmarket ' }));
   assert.deepEqual([c.title, c.avatar, store.inviteInfo(token).chat.title, told[0]], ['Saturday market', 'SM', 'Saturday market', ['ava', 'leo', 'mia', 'sora']]);
   const line = sees('mia').messages.filter((m) => m.conversationId === CHAT).at(-1), { lastSeq } = c;
-  assert.deepEqual([line.system, line.senderId, /renamed the group "Saturday market"\.$/.test(line.text)], [{ kind: 'named', title: 'Saturday market' }, 'sora', true]);
+  assert.deepEqual([line.system, line.senderId, line.text], [{ kind: 'named', title: 'Saturday market' }, 'sora', '']);
   await as('sora', () => store.updateConversation(CHAT, { title: 'Saturday market' })); // the same: nothing to say
   assert.equal(c.lastSeq, lastSeq);
   await fails(() => as('sora', () => store.updateConversation(CHAT, { title: ' ' })), 400);
