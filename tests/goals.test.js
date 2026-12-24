@@ -512,6 +512,28 @@ test('a result that comes back at the very time I had asked for has my yes, and 
   assert.deepEqual([(await last('mia')).status, (await last('mia')).typed], ['agreed', { mia: `${one.name} is no good, ${wish}` }]);
 });
 
+test('my yes to a time I named ends with whatever I have done since: a voice message, a photo, a call, or going and coming back', async (t) => {
+  const f = await fixture(t);
+  await f.mia('/settings', 'PATCH', { timeZone: 'Asia/Shanghai' });
+  const day = (n) => { const at = new Date(Date.now() + n * 864e5 + 8 * 36e5); return { name: at.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), at: (h) => `${at.toISOString().slice(0, 10)}T${h}:00:00+08:00` }; }, one = day(2), two = day(3);
+  const has = async (then) => {
+    const { id } = (await f.leo('/conversations', 'POST', { type: 'group', title: 'The stall', memberIds: ['mia', 'ava'] })).conversation, q = await f.say('leo', id, { text: 'When do we try it?' });
+    const put = async (d, h) => (await f.leo(`/conversations/${id}/outcomes`, 'POST', { text: `${d.name} ${h}:00 at the stall`, due: d.at(h), sourceId: q.id, people: ['mia', 'ava'] })).outcome;
+    await f.mia(`/conversations/${id}/outcomes/${(await put(one, 18)).id}`, 'PATCH', { action: 'decline', text: `${two.name} at 7 pm` });
+    await then(id);
+    return (await put(two, 19)).confirmedBy.includes('mia');
+  };
+  const sends = (name, type, bytes) => (id) => f.store.requestUser.run('mia', () => f.store.sendMessage(id, { text: '', attachments: [{ name, url: `data:${type};base64,${Buffer.from(bytes, 'hex').toString('base64')}` }] }));
+  const call = (by, other, ends = true) => async (id) => {
+    const { id: cid } = (await f[by]('/calls?page=one', 'POST', { conversationId: id, type: 'voice' })).call;
+    await f[other](`/calls/${cid}/join?page=two`, 'POST', {});
+    if (ends) await f[by](`/calls/${cid}/end?page=one`, 'POST', {});
+  };
+  const goes = async (id) => { await f.mia(`/conversations/${id}/leave`, 'POST'); await f.mia(`/invites/${(await f.leo('/invites', 'POST', { conversationId: id })).token}/accept`, 'POST', {}); };
+  const all = { nothing: () => {}, 'they called without me': call('leo', 'ava'), voice: sends('Voice message.webm', 'audio/webm', '1a45dfa3'), photo: sends('a.png', 'image/png', '89504e470d0a1a0a'), 'I called': call('mia', 'leo'), 'I was called': call('leo', 'mia'), 'we are talking': call('leo', 'mia', false), 'I went': goes };
+  assert.deepEqual(Object.fromEntries(await Array.fromAsync(Object.entries(all), async ([what, then]) => [what, await has(then)])), { nothing: true, 'they called without me': true, voice: false, photo: false, 'I called': false, 'I was called': false, 'we are talking': false, 'I went': false });
+});
+
 test('what an agent asked a person comes back to it when one of the two wants it otherwise, with the words of whoever does', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), results = '/conversations/chat-mia/outcomes';
   const ask = await f.say('ava', 'chat-mia', { text: 'Shall we eat together?' });
