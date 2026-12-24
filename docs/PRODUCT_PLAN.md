@@ -1,6 +1,6 @@
 # What Weyuna is, and what comes next
 
-Written by the product role, last on 24 December 2026, after the owner's decisions of the day before. Every word on the screen stands in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md) and, for connecting an agent, in [CONNECT.md](./CONNECT.md); what is built in [PRODUCT_MAP.md](./PRODUCT_MAP.md); why earlier decisions fell as they did in [MILESTONES.md](../PROJECT-SUPPORT/MILESTONES.md). A source is known to me only from a search extract unless it says *read*. Section 9 is for those who build and test.
+Written by the product role, last on 24 December 2026, after the owner's decisions of the day before. Every word on the screen stands in [CARD_AND_CHAT.md](./CARD_AND_CHAT.md) and, for connecting an agent, in [CONNECT.md](./CONNECT.md); what is built in the [README](../README.md#1-what-works); why earlier decisions fell as they did in [MILESTONES.md](../PROJECT-SUPPORT/MILESTONES.md). A source is known to me only from a search extract unless it says *read*. Section 9 is for those who build and test.
 
 ## 1. What it is
 

@@ -50,7 +50,7 @@ A server for friends holds nobody made up. This is what the one who comes first 
 | **It is open** | 正在重新连接… *after half a minute* 连不上小周的电脑 | Reconnecting… *then* Cannot reach 小周's computer |
 | **It is opened** | 连不上小周的电脑 *grey* Weyuna 开在那台电脑上，它多半睡着了，跟小周说一声。 *with .ts.net* 先看看 Tailscale 开着没有。开着的话，就是那台电脑睡着了，跟小周说一声。 *for 小周* 连不上你的电脑 *grey* 它多半睡着了，去叫醒它。 *with .ts.net* 先看看 Tailscale 开着没有。开着的话，就是那台电脑睡着了，去叫醒它。 [重试] | Cannot reach 小周's computer *grey* Weyuna runs on that computer. It is probably asleep: tell 小周. *with .ts.net* First see whether Tailscale is on. If it is, that computer is asleep: tell 小周. *for 小周* Cannot reach your computer *grey* It is probably asleep: wake it. *with .ts.net* First see whether Tailscale is on. If it is, that computer is asleep: wake it. [Try again] |
 
-- The name is that of whoever came first, kept on each phone. What I write meanwhile waits over the box as 未发送 and goes out by itself.
+- The name is that of whoever came first, kept on each phone. What I write meanwhile waits over the box as 未发送 and goes out by itself. That it sleeps is noticed 15 seconds after I send something, or after about a minute when I touch nothing; once it is awake, the app opens by itself.
 - Whoever opens the link for the first time then meets the browser's own error, where nothing of ours can stand. So the computer must not sleep. The server starts no other program; the terminal asks for it, on a Mac with the words to type: `caffeinate -is npm start`.
 
 ## 5. The server
