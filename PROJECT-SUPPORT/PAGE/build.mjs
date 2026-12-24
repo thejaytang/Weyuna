@@ -37,6 +37,7 @@ await build({
 await writeFile(join(out, 'app.js'), swap(await readFile(join(out, 'app.js'), 'utf8'), [
   ['"/assets/', '"assets/'],
   ['/^\\/(assets|api\\/messages)\\//', '/^(assets|\\/(assets|api\\/messages))\\//', 1], // servedUrl: the photographs in the chats, as below
+  ['if (!memberIds.length) await openInvite(conversationById(id));', '', 1], // a link to a group of one, which nobody could open
   ['麦克风需要安全地址：HTTPS，或本机的 localhost。', '这个演示页里用不了麦克风，所以不能通话和录音。', 1],
 ]));
 const boot = await transform(await readFile(join(here, 'shims/boot.js'), 'utf8'), { format: 'iife', charset: 'utf8' });
@@ -44,7 +45,7 @@ const theme = await transform(await readFile(join(root, 'public/theme.js'), 'utf
 await writeFile(join(out, 'boot.js'), boot.code + theme.code);
 await writeFile(join(out, 'styles.css'), `${await readFile(join(root, 'public/styles.css'), 'utf8')}
 /* Not on this page: a link nobody could open, a file for a server that ends with the page, and what the page itself has (its phones, its steps, starting over). */
-[data-invite-friend], [data-details-action="invite"], .cells:has(> :is([data-other-device], [data-save-key], [href="#me/demo"])), .cells:has(> [data-save-key]) + .cells-note { display: none; }
+[data-invite-friend], [data-menu-action="invite"], [data-bring-friends], [data-details-action="invite"], .cells:has(> :is([data-other-device], [data-save-key], [href="#me/demo"])), .cells:has(> [data-save-key]) + .cells-note { display: none; }
 `);
 await writeFile(join(out, 'app.html'), swap(await readFile(join(root, 'public/index.html'), 'utf8'), [
   ['    <link rel="manifest" href="/manifest.webmanifest" />\n', '', 1], ['    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />\n', '', 1],

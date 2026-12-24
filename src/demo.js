@@ -421,9 +421,9 @@ export function simulate(store) {
     const s = store.state, a = scripted(asked.senderId), said = s.messages.filter((m) => m.conversationId === c.id && m.seq > asked.seq && !m.deleted && !m.privateTo && !m.negotiationId && asked.mentions.includes(m.senderId));
     if (!a || c.outcomes?.some((o) => o.sourceId === asked.id) || asked.mentions.some((uid) => store.madeUp(uid) && !said.some((m) => m.senderId === uid))) return;
     const own = said.findLast((m) => !isText(m.text, c.type === 'direct' ? FRIDAY : FREE[m.senderId])), L = voice(s, a.ownerUid, asked.text);
-    const list = BRINGS.test(asked.text) && gathering(s, c, { privateTo: a.ownerUid, text: '', assist: { asked: asked.mentions } }, { lines: [asked] }).list();
+    const found = BRINGS.test(asked.text) && gathering(s, c, { privateTo: a.ownerUid, text: '', assist: { asked: asked.mentions } }, { lines: [asked] }), list = found && found.list();
     const text = list || own ? list || L.settled(first(s, own.senderId), clip(own.text, 140), clip(wordsOf(s, asked))) : L.say(MEET);
-    return store.proposeOutcome(c.id, { kind: 'plan', text, sourceId: asked.id, people: asked.mentions }, { ...a, tier: 'speak' });
+    return store.proposeOutcome(c.id, { kind: 'plan', text, sourceId: asked.id, people: asked.mentions, ...(found && { said: found.said(text) }) }, { ...a, tier: 'speak' });
   };
 
   // An owner's own question to the group: their agent asks whoever has yet to write, once, and then puts up what everybody said.
@@ -446,7 +446,8 @@ export function simulate(store) {
     const q = questionBehind(s, goal);
     if (q.missing.length && !now && !goal.assist.ended) return; // a list its owner has yet to send takes in whatever comes
     if (q.missing.some((uid) => typed.has(`${uid} ${c.id}`))) return later(1, () => collect(c, goal, now));
-    return store.proposeOutcome(c.id, { kind: 'plan', text: gathering(s, c, goal, q).list(), sourceId: goal.assist.targetId }, a);
+    const found = gathering(s, c, goal, q), text = found.list();
+    return store.proposeOutcome(c.id, { kind: 'plan', text, sourceId: goal.assist.targetId, said: found.said(text) }, a);
   };
 
   // An owner gave their agent a goal: it answers them in private, asks whoever wrote the message, or everyone.
@@ -659,7 +660,10 @@ function gathering(s, c, goal, q) {
     if (known && (!known[0] || said.some((m) => isText(m.text, known[0])))) return L.say(known[1]);
     return (typed && clip(brings ? L.thing(typed) : typed, 80)) || (!known && said[0]?.text) || (uid !== goal.privateTo && L.unsaid);
   };
+  const from = (uid) => { const said = saidBy(uid), known = brings && BRING[c.id]?.[uid]; return said.find((m) => isText(m.text, known?.[0])) ?? said.findLast((m) => !scriptWrote(m)) ?? (known ? null : said[0]); };
   return {
+    // Whose row in this list comes from a message they typed for it: { uid: its ID }.
+    said: (text) => Object.fromEntries(goal.assist.asked.filter((uid) => from(uid) && text.split('\n').includes(L.row(first(s, uid), row(uid)))).map((uid) => [uid, from(uid).id])),
     asks: (all) => L.asksAll(me, all, [brings ? L.brings(day, when) : L.toThem(own), more && tidy(more, me)].filter(Boolean)),
     list() {
       const all = [...goal.assist.asked, goal.privateTo], told = c.outcomes?.find((o) => o.id === goal.assist.outcomeId); // its owner has the list already, and somebody answers late

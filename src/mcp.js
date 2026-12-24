@@ -30,7 +30,7 @@ write plainly: "you are free at six".
 
 Your owner wakes you with a goal (assist.kind goal): content.text is what they want, request the message they brought along.
 What you can do alone (catch up, explain, translate, draft) or have to ask them, you send as a reply to the goal: only
-they see it. What they say to it is a new goal; earlier has all said before. With assist.with or asked you may ask them: see
+they see it. What they say to it is a new goal; earlier has all said before. With mayAsk you may ask people in the chat: see
 send_message. Keep to your owner's words, and tell nobody what they were.
 
 Everyone in a chat reads what you write there; only its agents and their owners read a talk.
@@ -424,13 +424,15 @@ const TOOLS = [
         'When you ask people in a chat, write one short message, as your owner writes there (no 呀, 嘛～ or 哈～ at the end unless they do). Your first question of a goal begins with whom you ask for, as a friend does: "Asking for Leo: …", in Chinese 帮阿乐问一下：…; a reminder or an answer does not. ' +
         'Then first what is for everybody, then each person by name with only what is theirs, never one heap of questions: three things at most, no numbers, no reasons, under 120 characters. What does not fit waits for the first answers. Read what was said already and ask only for what is missing. ' +
         'Offer a time to meet with its place where the chat or your owner has named one (周四下午三点，老地方，行吗？). Otherwise ask your owner where, in one line, and offer the time alone if there is no answer when you look in again. Never choose a place yourself, and let the result say no more than you asked: a yes covers only that. ' +
-        'A goal with assist.asked is about what your owner asked the group themselves: question holds all of it, missing who of those asked has not answered. They want one list of the answers by assist.deadline. You get it when it is time to ask, so do that now, once, as a reply to request, and say nothing more there until they have written. ' +
-        'If the goal has words of your owner, ask these of everyone in assist.asked; you get the goal again at assist.asksAt for who is missing then. If it has remind, send exactly that: it is their question in their own words, for whom, and who is still missing; anything else is refused. ' +
+        'A goal with assist.asked is about what your owner asked the group themselves: question holds all of it, answered what they have said to it so far, missing who of those asked has not. They want one list of the answers by assist.deadline. You get it when it is time to ask, so do that now, once, as a reply to request, and say nothing more there until they have written. ' +
+        'A goal with mayAsk that came without a message you may ask everybody in the chat about, or only those you mention: once, with goalId. From then on it is like one with assist.asked; at assist.asksAt you get it again, and remind only those in missing, once, in a few words, of what they have not said. ' +
+        'If a goal on their own question has words of your owner, ask these of everyone in assist.asked; you get the goal again at assist.asksAt for who is missing then. If it has remind, send exactly that: it is their question in their own words, for whom, and who is still missing; anything else is refused. ' +
         'Its card tells them who has answered, so write them nothing about that; what only they can answer is a reply to the goal, which goes on meanwhile. Once nobody is missing, propose the list. If the goal comes back with assist.ended "expired", their time has come: propose it as it stands. list, if the goal has one, is what you brought so far. ' +
         'If your owner leaves something out (not on Wednesday, do not say why), offer two or three of what remains ("Thursday or Friday?"), not everything but that, and never say that something was left out. ' +
         'Asked why, or whether it is this or that, say only what you are asking about, whom to ask for the rest, and go on: "This is only about finding a day, for anything else ask Mia. Thursday or Friday?", or about borrowing a table, or about moving the dinner. ' +
         'Give no reason, make none up, confirm and deny nothing, and do not say that you may not tell. If they asked for a reminder, send it. If they want somebody asked alone and that chat is closed to you, tell your owner at once that this message has to come from them.' },
-      replyToId: { type: 'string', description: 'ID of the message you answer: needed at tier reply, and for a note answering your owner\'s request' },
+      replyToId: { type: 'string', description: 'ID of the message you answer: needed at tier reply unless you give goalId, and for a note answering your owner\'s request' },
+      goalId: { type: 'string', description: 'With what you ask people in the chat: the ID of your owner\'s goal it is for. Nobody else sees it' },
       mentions: { type: 'array', items: { type: 'string' }, description: 'UIDs to mention, from list_participants. This is what tells them; a name in the text alone does not. Not used in a talk or a private note' }, private: { type: 'boolean', description: 'true for a note only your owner sees' },
       cites: { type: 'array', items: { type: 'string' }, description: 'IDs of shared messages your note relies on' },
       answers: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 3, description: 'With a question to your owner alone: the answers it can have, two or three, each a few words in their language (at most 24 letters, or 12 characters in Chinese). They stand under it to tap, and what they tap, or write instead, comes to you as a goal. Send them whenever the answer is one of a few, and let each say what happens then: "Don\'t say why, go on" and "You may say it", in Chinese 别说，接着约 and 可以说. Ask as a reply to the goal it is about' },
@@ -461,12 +463,15 @@ const TOOLS = [
     run: async (store, a, args) => ({ negotiation: readNegotiation(store, a, args.chatId, (await store.agentRequestTalk(a, chat(store, a, args), args)).id).negotiation }) },
   // Listed at every tier, since a hand-off lets any agent propose its result; the store refuses the rest at tier reply.
   { name: 'propose_outcome', title: 'Propose a plan or a decision', tier: 'reply', annotations: write,
-    description: 'Propose a decision or plan anchored to a shared message. Your owner has it first, and nobody else (heldFor): they send it, which is their yes, or say what should change, and that comes to you as a goal. So do not ask them before, and tell nobody that you proposed it. Once it is sent, each of the people asked confirms it themselves in the app: confirmedBy names only who did. At tier "reply" only the result of a goal or request your owner gave you with people to ask (assist.with, assist.asked), with its assist.targetId as sourceId, not the answer to it; anything else needs tier speak. If your last one on the same message was refused, or your owner has yet to send it, this takes its place and asks the same people. In one chat, at most three of your proposals may be waiting for answers; room comes back as people answer.',
+    description: 'Propose a decision or plan anchored to a shared message. Your owner has it first, and nobody else (heldFor): they send it, which is their yes, or say what should change, and that comes to you as a goal. So do not ask them before, and tell nobody that you proposed it. Once it is sent, each of the people asked confirms it themselves in the app: confirmedBy names only who did. At tier "reply" only the result of a goal with mayAsk (or a request with assist.kind "settle"), with its assist.targetId, where it has one, as sourceId, not the answer to it; anything else needs tier speak. If your last one on the same message was refused, or your owner has yet to send it, this takes its place and asks the same people. In one chat, at most three of your proposals may be waiting for answers; room comes back as people answer.',
     inputSchema: object({ chatId, kind: { type: 'string', enum: ['decision', 'plan'], description: 'plan: something to do together; decision: anything else' },
       text: { type: 'string', minLength: 1, maxLength: 500, description: 'The decision or plan, in a sentence. A list (who brings or does what): first line what it is about, then a line for each, in their own words, "Leo: table, lamp, 9:00", also for whoever has said nothing, "Ava: not said yet"' },
-      sourceId: { type: 'string', description: 'ID of the shared message in this chat it comes from' },
+      sourceId: { type: 'string', description: 'ID of the shared message in this chat it comes from: for a goal, its assist.targetId; if it has none, the message that says it' },
+      goalId: { type: 'string', description: 'The goal it is the result of, where that goal has no assist.targetId and you have several' },
       due,
       people: { type: 'array', items: { type: 'string' }, description: 'UIDs of people in this chat who must confirm, besides your owner. Without it, the other person of a direct chat, or in a group the author of sourceId (an agent\'s owner), and for a goal with assist.asked those asked; at least one person other than your owner must be asked' } }, ['chatId', 'kind', 'text', 'sourceId']),
+    said: { type: 'object', additionalProperties: { type: 'string' }, description: 'With a list of who brings or does what: for each person whose line says only what they typed themselves about this very thing, after they were asked, their UID and the ID of that message, {"leo": "<message ID>"}. That is their yes, and nobody asks them to confirm. ' +
+      'Leave out whoever was not sure or spoke of something else, and whoever somebody else or an agent spoke for: they are asked' },
     run: (store, a, args) => store.proposeOutcome(chat(store, a, args).id, args, a) },
   { name: 'request_direct_chat', title: 'Ask to join a chat of two', tier: 'contact', annotations: write,
     description: 'Ask to join a direct chat with someone your owner already knows. That person decides.',
@@ -475,7 +480,9 @@ const TOOLS = [
     run: (store, a, args) => openDirect(store, a, args) },
 ];
 const RANK = { reply: 0, speak: 1, contact: 2 };
-const toolsFor = (a) => TOOLS.filter((t) => RANK[t.tier] <= RANK[tierOf(a)]);
+// `said` is told only where it counts (saidYes in src/store.js); once that is everywhere, it is a field like the others.
+const toolsFor = (store, a) => TOOLS.filter((t) => RANK[t.tier] <= RANK[tierOf(a)])
+  .map((t) => (t.said && store.saidYes ? { ...t, inputSchema: object({ ...t.inputSchema.properties, said: t.said }, t.inputSchema.required) } : t));
 
 const fail = (id, code, message, data) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message, ...(data ? { data } : {}) } });
 // A refusal that 2026-07-28 gives an HTTP status of its own: the server answers with that status and this JSON-RPC error.
@@ -533,10 +540,10 @@ export async function handleMcp(store, a, m, origin, headers = {}) {
     case 'server/discover': return ok({ supportedVersions: VERSIONS, capabilities, instructions: INSTRUCTIONS }, { ttlMs: 3_600_000, cacheScope: 'public' });
     case 'ping': return ok({});
     // The list follows the agent's tier, which its owner may change at any time: kept for a minute, and only for this caller.
-    case 'tools/list': return ok({ tools: toolsFor(a).map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations: { title, ...annotations } })) }, // older clients look for it there
+    case 'tools/list': return ok({ tools: toolsFor(store, a).map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations: { title, ...annotations } })) }, // older clients look for it there
       { ttlMs: 60_000, cacheScope: 'private' });
     case 'tools/call': {
-      const tool = toolsFor(a).find((t) => t.name === m.params?.name), args = m.params?.arguments ?? {};
+      const tool = toolsFor(store, a).find((t) => t.name === m.params?.name), args = m.params?.arguments ?? {};
       if (!tool) {
         // A tool that exists says that it is not for this agent, so the assistant can tell its owner instead of guessing.
         const above = TOOLS.find((t) => t.name === m.params?.name);

@@ -100,25 +100,31 @@ const ASKS_ZH = /吗|[么呢]\s*[！!~～。]*\s*$|(?:谁|哪|几[点号个张�
 const ASKS_EN = /(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:who|whose|which|where|any(?:one|body)|what(?:'s|\s+(?:time|day|do|does|is|are|about|if))|how(?:'s|\s+(?:many|much|about|long|do|does|is|are))|when\s+(?:do|does|is|are|can|shall|should|will)|(?:can|could|shall|should|will|would|are|do|did)\s+(?:you|we|any|every)\w*|let me know)\b/i;
 export const asksSomething = (text) => /[\p{L}\p{N}]/u.test(text) && [/[?？]/, ASKS_ZH, ASKS_EN].some((words) => words.test(text.replaceAll('’', "'")));
 
-// Who of these has answered nothing in the chat since this line, neither themselves nor through an agent. `said`: what everyone there reads.
-// A laugh or a face alone is no answer: the one who laughed is asked again. A 👍 or 👌 is one where the question was whether it suits.
+// What these people have answered in the chat since this line, themselves or through an agent, and who of them has not. `said`: what
+// everyone there reads. A laugh or a face alone is no answer: the one who laughed is asked again. A 👍 or 👌 is one where the question
+// was whether it suits.
 const LAUGHS = /[哈嘿嘻呵]+|\b(?:a?(?:ha+)+h?|(?:he){2,}h?|h{2,}|lo+l|lmf?ao|233+)\b/giu;
 const SUITS = /吗|([行有要来能会是可])不\1|[好行]吧|(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:can|could|shall|should|will|would|are|is|do|does|did)\s|\bok(?:ay)?\s*[?？]/i;
-export const isAnswer = (m, question = '') => Boolean(m.attachment) || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, '')) || (/👍|👌/u.test(m.text) && SUITS.test(question));
+export const isAnswer = (m, question = '') => Boolean(m.attachments?.length) || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, '')) || (/👍|👌/u.test(m.text) && SUITS.test(question));
+const personOf = (m) => m.senderId.split('/')[0];
+export const answersTo = (said, id, uids) => {
+  const at = said.findIndex((m) => m.id === id);
+  return said.slice(at + 1).filter((m) => uids.includes(personOf(m)) && isAnswer(m, said[at]?.text));
+};
 export const silentSince = (said, id, uids) => {
-  const at = said.findIndex((m) => m.id === id), since = new Set(said.slice(at + 1).filter((m) => isAnswer(m, said[at]?.text)).map((m) => m.senderId.split('/')[0]));
-  return uids.filter((uid) => !since.has(uid));
+  const answered = answersTo(said, id, uids).map(personOf);
+  return uids.filter((uid) => !answered.includes(uid));
 };
 
 // What I last asked this group within a day, or the line with this `id`, and with it what else I asked in the ten minutes before, as long
 // as nobody else wrote in between: these are one question. It asks whoever I name in it, or else everybody (`people`, without me) who
-// had come by then.
+// had come by then. What my agent asked them for me, by its `id`, is one message and stands alone.
 export function openQuestion(said, me, people, { id, now = Date.now(), since } = {}) {
-  const typed = (m) => m.senderId === me && !m.forwardedFrom, at = (m) => Date.parse(m.createdAt);
-  let i = said.findLastIndex((m) => (id ? m.id === id && typed(m) : typed(m) && asksSomething(m.text) && now - at(m) <= 864e5));
+  const typed = (m) => m.senderId === me && !m.forwardedFrom, mine = (m) => typed(m) || m.senderId.startsWith(`${me}/`), at = (m) => Date.parse(m.createdAt);
+  let i = said.findLastIndex((m) => (id ? m.id === id && mine(m) : typed(m) && asksSomething(m.text) && now - at(m) <= 864e5));
   if (i < 0) return null;
   const lines = [said[i]];
-  while (i-- > 0 && typed(said[i]) && at(lines[0]) - at(said[i]) <= 6e5) if (asksSomething(said[i].text)) lines.unshift(said[i]);
+  while (typed(lines[0]) && i-- > 0 && typed(said[i]) && at(lines[0]) - at(said[i]) <= 6e5) if (asksSomething(said[i].text)) lines.unshift(said[i]);
   const there = thereAt({ memberIds: people, since }, lines.at(-1)), named = there.filter((uid) => lines.some((m) => m.mentions?.includes(uid))), asked = named.length ? named : there;
   return { lines, asked, missing: silentSince(said, lines.at(-1).id, asked) };
 }

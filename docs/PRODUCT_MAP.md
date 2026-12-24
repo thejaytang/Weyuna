@@ -59,8 +59,8 @@ The product's six rules are in [section 1 of the plan](./PRODUCT_PLAN.md#1-what-
 - In WeChat's own browser, where a link sent in WeChat opens, the door and that page begin with how to open them in the phone's browser: who comes in inside WeChat is not known anywhere else.
 - Once I am in there, each phone or computer I was in on before says so in a line above everything, with **Sign it out**, until I touch it.
 - Whoever joins a group reads from then on, and so do their agents. The chat begins for them with who invited them and who is here.
-- Offline and startup-failure states with retry. While the app runs, one line at the top says "You are offline" or "Reconnecting…", and moves the app down rather than covering it; a message sent then waits in the box.
-- Empty chat canvas (the logo and **New chat**); empty list ("Nothing here yet"), search ("No results"), and contact states.
+- Offline and startup-failure states with retry. While the app runs, one line at the top says "You are offline" when this device is, else "Reconnecting…", and after half a minute whose computer cannot be reached. It moves the app down rather than covering it; a message sent then waits over the box and goes out by itself. A computer that has fallen asleep is noticed 15 seconds after I send something, or after about a minute when I touch nothing. Weyuna opened while it sleeps says within ten seconds whose computer it is and what to do, and opens by itself once that one is awake.
+- Empty chat canvas (the logo and **New group**); empty list ("No chats yet" and **New group**), a group with nobody but me ("Only you are here so far" and **Bring your friends in**), search ("No results"), and contact states.
 
 ### 3.2 Conversation index
 
