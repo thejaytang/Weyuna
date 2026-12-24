@@ -195,7 +195,7 @@ test('the tools stand still, and whoever changes one does it on purpose', async 
   const { tools } = (await handleMcp(store, a, { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }, 'http://localhost')).result;
   for (const { name, title, annotations } of tools) assert.ok(title && title.length <= 40 && annotations.title === title, name);
   assert.equal(new Set(tools.map((v) => v.title)).size, tools.length);
-  assert.equal(createHash('sha256').update(JSON.stringify(tools)).digest('hex').slice(0, 16), '6a492f3ef662a69e');
+  assert.equal(createHash('sha256').update(JSON.stringify(tools)).digest('hex').slice(0, 16), '39d6d549f0e0d681');
 });
 
 test('when a result happens is one moment for everyone: its time zone is asked for, kept and shown', async () => {

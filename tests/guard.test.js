@@ -218,16 +218,16 @@ test('what an agent proposes its owner has first, and nobody else: sent, which i
   assert.deepEqual([asked.proposedBy, asked.releasedBy, asked.confirmedBy, asked.status, asked.due, asked.heldFor, asked.replaces, asked.may],
     ['leo/muse', 'leo', ['leo'], 'proposed', body.due, undefined, undefined, ['confirm', 'decline', 'leave']]);
   for (const a of [pip, echo]) assert.match(await reads(a), /Friday at 20:00/);
-  // With personal details Leo is told so. Not sent, it is gone; and once Mia wants Leo in person, there is no sending it.
+  // With personal details Leo is told so. Not sent, it is gone; and once Mia would rather hear it from Leo, there is no sending it.
   const kept = (await muse.api(path, 'POST', { ...body, sourceId: 'm-trip-pay', text: `Dinner at ${ADDRESS}.` })).outcome;
   assert.equal((await mine(kept.id)).reason, 'an address');
   assert.equal((await answer('leo', kept.id, { action: 'cancel' })).status, 200);
   assert.deepEqual([await mine(kept.id), (await muse.api(path)).outcomes.find((o) => o.id === kept.id).status], [undefined, 'cancelled']);
   const late = (await muse.api(path, 'POST', { ...body, due: '2098-01-09T12:00:00.000Z', sourceId: 'm-trip-pay', text: `Lunch at ${ADDRESS}.` })).outcome;
-  await f.mia('/conversations/chat-trip/ask', 'POST', { uid: 'leo/muse' });
-  assert.deepEqual([(await mine(late.id)).may, (await answer('leo', late.id, { action: 'confirm' })).status], [['cancel'], 409]);
+  await f.mia('/blocks', 'POST', { uid: 'leo/muse' });
+  assert.deepEqual([(await mine(late.id)).may, (await mine(late.id)).wantsOwner, (await answer('leo', late.id, { action: 'confirm' })).status], [['cancel'], 'mia', 409]);
   const quiet = await others();
-  await f.store.remindDue(Date.parse('2098-01-11'));
+  await f.store.expireOutcomes(Date.parse('2098-01-11'));
   assert.deepEqual([(await mine(late.id)).status, (await mine(late.id)).may, await others() === quiet, quiet.includes('Baker')], ['expired', ['cancel'], true, false]);
 });
 

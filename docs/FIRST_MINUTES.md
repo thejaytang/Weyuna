@@ -25,7 +25,7 @@ A server for friends holds nobody made up. This is what the one who comes first 
 
 ## 2. When does each meet AI?
 
-- **Everybody once, in the same words:** at the door if an agent reads there already, otherwise as a grey line when one comes in: 小周的 AI 助手 duet 进来了，从现在起看得到这里的消息° / 小周's AI assistant duet is in and sees the messages here from now on. A tap on it opens 这里的 Agent°. ([The rule behind it](./CARD_AND_CHAT.md#4-letting-an-agent-in); how much an agent reads is with the owner.)
+- **Everybody once, in the same words:** at the door if an agent reads there already, otherwise as a grey line when one comes in: 小周的 AI 助手 duet 进来了，从现在起看得到这里的消息 / 小周's AI assistant duet is in and sees the messages here from now on. A tap on it opens 这里的 Agent. ([The rule behind it](./CARD_AND_CHAT.md#4-letting-an-agent-in); how much an agent reads is with the owner.)
 - **A friend without one** needs no more: whoever is asked types an answer, and behind AI · duet stands whose it is. The sign at the message box is there for all; tapped, it says what an agent is, and the cross leads back.
 - **A friend with one** taps the sign when they like, or when 小周 says so in the first hour, and 小周 is asked once, [不要] [让它看]. 小周's own comes in without asking anybody; there is time while the friends install Tailscale.
 - **The app never brings it up:** no hint, no card, no dot.
@@ -47,10 +47,10 @@ A server for friends holds nobody made up. This is what the one who comes first 
 
 | | 中文 | English |
 |---|---|---|
-| **It is open** | 正在重新连接… *after half a minute°* 连不上小周的电脑 | Reconnecting… *then* Cannot reach 小周's computer |
-| **It is opened°** | 连不上小周的电脑 *grey* Weyuna 开在那台电脑上，它多半睡着了，跟小周说一声。 *with .ts.net* 先看看 Tailscale 开着没有。开着的话，就是那台电脑睡着了，跟小周说一声。 *for 小周* 连不上你的电脑 *grey* 它多半睡着了，去叫醒它。 [重试] | Cannot reach 小周's computer *grey* Weyuna runs on that computer. It is probably asleep: tell 小周. *with .ts.net* First see whether Tailscale is on. If it is, that computer is asleep: tell 小周. *for 小周* Cannot reach your computer *grey* It is probably asleep: wake it. [Try again] |
+| **It is open** | 正在重新连接… *after half a minute* 连不上小周的电脑 | Reconnecting… *then* Cannot reach 小周's computer |
+| **It is opened** | 连不上小周的电脑 *grey* Weyuna 开在那台电脑上，它多半睡着了，跟小周说一声。 *with .ts.net* 先看看 Tailscale 开着没有。开着的话，就是那台电脑睡着了，跟小周说一声。 *for 小周* 连不上你的电脑 *grey* 它多半睡着了，去叫醒它。 *with .ts.net* 先看看 Tailscale 开着没有。开着的话，就是那台电脑睡着了，去叫醒它。 [重试] | Cannot reach 小周's computer *grey* Weyuna runs on that computer. It is probably asleep: tell 小周. *with .ts.net* First see whether Tailscale is on. If it is, that computer is asleep: tell 小周. *for 小周* Cannot reach your computer *grey* It is probably asleep: wake it. *with .ts.net* First see whether Tailscale is on. If it is, that computer is asleep: wake it. [Try again] |
 
-- Today the second says You are offline, in English on a Chinese phone, and it is untrue. The name is that of whoever came first, kept on each phone. What I write meanwhile waits over the box as 未发送 and goes out by itself.
+- The name is that of whoever came first, kept on each phone. What I write meanwhile waits over the box as 未发送 and goes out by itself.
 - Whoever opens the link for the first time then meets the browser's own error, where nothing of ours can stand. So the computer must not sleep. The server starts no other program; the terminal asks for it, on a Mac with the words to type: `caffeinate -is npm start`.
 
 ## 5. The server

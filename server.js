@@ -10,7 +10,7 @@ import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
 import { Store, HttpError, JUST_IN, nobody } from './src/store.js';
 import { meetFriends, seed, speakChinese } from './src/demo.js';
 import { INLINE, MAX_FILE, MAX_PHOTO } from './src/files.js';
-import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
+import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, openDirect, outcomesOf, participants, readNegotiation, secret, sync } from './src/agents.js';
 import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, standIn, through, token, waysIn } from './src/mcp.js';
 import { setLanguage, t } from './public/i18n.js';
 
@@ -257,7 +257,7 @@ function createEventStream(request, response, store, after) {
   // person since it loaded, which is always so for a stream that reconnects: its own first arrival was an event.
   if (Number(after) !== store.eventCount(uid)) send(stateEvent(store, uid));
   store.announce(uid);
-  const heartbeat = setInterval(() => send(': heartbeat\n\n'), 20_000);
+  const heartbeat = setInterval(() => send('event: beat\ndata: 1\n\n'), 20_000); // so that the page knows this computer has not gone to sleep
   heartbeat.unref();
   request.on('close', () => {
     clearInterval(heartbeat);
@@ -310,7 +310,7 @@ const AGENT_ROUTES = routes([
   ['GET', '/conversations/:id/negotiations/:nid', 200, 0, ({ store, a, id, nid }) => readNegotiation(store, a, id, nid)],
   // 202: its owner has it first. The talk stays open, or nobody else has the outcome, until they send it.
   ['POST', '/conversations/:id/negotiations/:nid/conclude', (made) => (made.held ? 202 : 200), 4096, ({ store, a, id, nid, body }) => concludeNegotiation(store, a, id, nid, body)],
-  ['GET', '/conversations/:id/outcomes', 200, 0, ({ store, a, id }) => ({ outcomes: outcomesFor(store.state, agentConversation(store, a, id), a.uid) })],
+  ['GET', '/conversations/:id/outcomes', 200, 0, ({ store, a, id }) => outcomesOf(store, a, agentConversation(store, a, id))],
   ['POST', '/conversations/:id/outcomes', 202, 4096, ({ store, a, id, body }) => store.proposeOutcome(agentConversation(store, a, id).id, body, a)],
 ]);
 
@@ -464,7 +464,7 @@ const PERSON_ROUTES = routes([
   ['POST', '/api/agents', 200, 4096, ({ store, body }) => manageAgent(store, store.viewer, body)],
   ['PATCH', '/api/conversations/:id/agents', 200, 16_384, async ({ store, id, body }) => { await store.setAccess(id, body); }],
   ['PATCH', '/api/conversations/:id/request', 200, 1024, async ({ store, id, body }) => { await store.answerRequest(id, body); }],
-  ['POST', '/api/conversations/:id/ask', 200, 1024, ({ store, id, body }) => store.askForOwner(id, body)],
+  ['POST', '/api/blocks', 200, 1024, ({ store, body }) => store.keepAway(body.uid)],
   ['DELETE', '/api/blocks/:uid', 200, 0, ({ store, uid }) => store.unblock(uid)],
   ['POST', '/api/connect', 201, 0, ({ store, origin, agentOrigin, demo }) => (demo ? { agents: [], seconds: 900, standIn: true } : waysIn(store, store.viewer, agentOrigin ?? origin, !!agentOrigin))],
   ['GET', '/api/oauth/request', 200, 0, ({ store, url, origin }) => consentInfo(store, store.viewer, url.search.slice(1), origin)],
@@ -498,6 +498,9 @@ export async function createApp(options = {}) {
       dataFile: options.dataFile || join(root, 'data', 'weyuna-state.json'),
       demoReplies: options.demoReplies,
       replyDelay: options.replyDelay,
+      // A typed yes counts as a tap where one tries the app; on a server of one's own not before its owner says so.
+      typedYes: options.typedYes ?? !!options.demo,
+      saidYes: options.saidYes,
       ...(options.friends ? { seed: () => seed({ friends: {} }) } : options.nobody && { seed: nobody }),
     });
   await store.init();
