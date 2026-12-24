@@ -1702,7 +1702,7 @@ function syncTab(looked) {
   if (looked && seen) app.news = null;
   // At the end, with the line drawn where the new ones begin: all of them have been on the screen.
   if (looked && app.catchup && app.atEnd && (!app.newFrom || element('new-line'))) app.catchup.seen = true;
-  const said = o || (!seen && news), behind = !said && c && app.catchup?.conversationId === c.id && !app.catchup.seen && assistAgent(c);
+  const said = o || (!seen && news), behind = !said && c && !app.catchup?.seen && catchesUp(c, assistAgent(c));
   tab.hidden = !said && !behind;
   if (tab.hidden) return;
   tab.dataset.outcomeId = said ? cardOf(said) : '';
@@ -1817,7 +1817,7 @@ const untilThen = (until, asked = 0) => ({ until, asksAt: remindAt(new Date(aske
 const foreign = (text) => (language === 'zh-CN' ? /\p{L}/u.test(text) && !/\p{sc=Han}/u.test(text) : /(?!\p{sc=Latin})\p{L}/u.test(text));
 function readyGoals() {
   const about = messageById(app.goal.messageId);
-  return !about ? (app.catchup?.conversationId === app.activeConversationId ? ['Catch me up'] : []) : about.privateTo ? [] : ['Help me reply', about.text && 'What does this mean?', about.text && foreign(wordsOf(about)) && 'Translate'].filter(Boolean);
+  return !about ? (catchesUp(activeConversation(), app.goal.agentUid) ? ['Catch me up'] : []) : about.privateTo ? [] : ['Help me reply', about.text && 'What does this mean?', about.text && foreign(wordsOf(about)) && 'Translate'].filter(Boolean);
 }
 
 // One of my agents is wanted: something has to be connected as it, then it has to be let into this chat, then the box is its.
@@ -1917,6 +1917,8 @@ async function giveGoal(c, body) {
   return true;
 }
 
+// Whether this agent of mine can tell me what is new here: nothing that was written before it came does it ever read.
+const catchesUp = (c, uid) => Boolean(uid) && app.catchup?.conversationId === c?.id && !conversationMessages(c.id).some((m) => m.system?.kind === 'reads' && m.system.uid === uid && m.seq > app.catchup.from);
 async function catchUp(agentUid = assistAgent(activeConversation())) {
   const c = activeConversation(), behind = app.catchup?.conversationId === c.id;
   const given = await giveGoal(c, { agentUid, text: t('Catch me up'), alone: true, ...(behind && { since: app.catchup.since }) });
@@ -2150,7 +2152,7 @@ function followClock() {
 function noticeNew(conversation) {
   const me = app.data.currentUserId, since = conversation.reads?.[me] ?? 0, all = conversationMessages(conversation.id).filter((m) => !m.negotiationId);
   const fresh = conversation.unread > 0 ? all.filter((m) => m.seq > since && !m.deleted && !m.privateTo && !m.call && !m.system && ownerOf(m.senderId) !== me) : [];
-  app.catchup = fresh.length ? { conversationId: conversation.id, since, count: fresh.length } : null;
+  app.catchup = fresh.length ? { conversationId: conversation.id, since, from: fresh[0].seq, count: fresh.length } : null;
   app.newFrom = fresh[0] === all[0] ? null : fresh[0]?.id;
   app.newShown = false;
   conversation.unread = 0;
