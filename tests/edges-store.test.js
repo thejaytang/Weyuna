@@ -374,19 +374,13 @@ test('a personal link leads its own maker nowhere', async (t) => {
   assert.deepEqual(store.inviteInfo(token, 'mia'), { conversationId: 'chat-mia' });
 });
 
-test('a profile change touches what it names, and a status says only what a status has', async (t) => {
-  const { store, s, as } = await world(t), me = s.users.find((u) => u.id === 'mia'), change = (body) => as('mia', () => store.updateProfile(body)), until = new Date(Date.now() + 60_000).toISOString();
-  await change({ status: { text: ' At lunch ', until, busy: true, extra: 1 } });
-  assert.deepEqual(me.status, { text: 'At lunch', until, busy: true });
-  await change({ bio: 'Hi' });
-  assert.deepEqual([me.bio, me.status.text], ['Hi', 'At lunch']);
-  for (const body of [{ status: 'Away' }, { status: { text: 7 } }, { status: {} }, { status: { text: 'x'.repeat(81) } }, { status: { text: 'x', until: 'soon' } }, { status: { text: 'x', busy: 1 } }, { bio: 7 }, { bio: 'x'.repeat(141) }, { name: ' ' }, { username: 'é' }]) {
+test('a profile change touches what it names', async (t) => {
+  const { store, s, as } = await world(t), me = s.users.find((u) => u.id === 'mia'), change = (body) => as('mia', () => store.updateProfile(body)), { name } = me;
+  await change({ bio: 'Hi', status: { text: 'At lunch' } });
+  assert.deepEqual([me.bio, me.name, me.status], ['Hi', name, undefined]);
+  for (const body of [{ bio: 7 }, { bio: 'x'.repeat(141) }, { name: ' ' }, { username: 'é' }]) {
     await assert.rejects(change(body), refused(400), JSON.stringify(body));
   }
-  await change({ status: { text: 'Here' } });
-  assert.deepEqual(me.status, { text: 'Here', until: null, busy: false });
-  await change({ status: null });
-  assert.equal(me.status, null);
   await as('mia', () => store.updateSettings({ theme: 'dark', sound: false }));
   await as('mia', () => store.updateSettings({ theme: 'pink', agentsReviewed: 1, sound: 'on' }));
   assert.deepEqual(['theme', 'agentsReviewedAt', 'sound'].map((key) => store.setting('mia', key)), ['dark', undefined, false]);

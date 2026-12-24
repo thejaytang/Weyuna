@@ -164,7 +164,10 @@ test('state-before-removals.json: what an agent wrote about a call stays its own
   assert.deepEqual(mine.filter((m) => recaps.includes(m.id)), []);
   assert.deepEqual([mine.find((m) => m.id === note.id).text, mine.filter((m) => m.call).length], [note.text, 2]);
   assert.deepEqual([raw.calls.length > 0, s.calls], [true, []]);
-  for (const gone of ['callBriefs', 'savedBy', 'allowDelegatedReplies']) assert.deepEqual([JSON.stringify(raw).includes(gone), JSON.stringify(s).includes(gone)], [true, false], gone);
+  s.users[0].status = { text: 'In calls', busy: true };
+  upgrade(s);
+  assert.ok(!('status' in s.users[0]));
+  for (const gone of ['callBriefs', 'savedBy', 'allowDelegatedReplies', '"tier"']) assert.deepEqual([JSON.stringify(raw).includes(gone), JSON.stringify(s).includes(gone)], [true, false], gone);
 });
 
 test('what an agent had proposed and its owner had yet to send, a note to them before, is a result only they have; the goal it came of is over', async () => {

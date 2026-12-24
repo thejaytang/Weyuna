@@ -264,14 +264,6 @@ export class Store {
       : (this.connections.get(uid) || 0) > 0;
   }
 
-  // An availability note lapses at its `until`; a busy note lets the person's delegate answer while they are online.
-  statusOf(uid) {
-    const st = this.state.users.find((u) => u.id === uid)?.status;
-    return st && (!st.until || Date.parse(st.until) > Date.now()) ? st : null;
-  }
-
-  isAway(uid) { return !this.isOnline(uid) || !!this.statusOf(uid)?.busy; }
-
   // New activity brings an archived chat back to the list, unless the chat is muted.
   bump(c, uid = this.viewer, mentioned = false) {
     const prefs = this.chatPrefs(c, uid);
@@ -448,7 +440,7 @@ export class Store {
   // A person's row as `uid` gets it: never the digest of their key, presence as it is now, and their own photo where the two share a chat.
   // Who is made up is said where the friends live beside real people; in the demo everybody is.
   humanUser({ keyHash, demo, photo, ...u }, uid = this.viewer) {
-    return { ...u, ...(demo && this.state.friends && { madeUp: true }), ...(photo && this.together(uid, u.id) && { photo, picture: `/api/people/${u.id}/photo/${photo}` }), status: this.statusOf(u.id), online: this.isOnline(u.id) };
+    return { ...u, ...(demo && this.state.friends && { madeUp: true }), ...(photo && this.together(uid, u.id) && { photo, picture: `/api/people/${u.id}/photo/${photo}` }), online: this.isOnline(u.id) };
   }
   together(uid, id) { return uid === id || this.state.conversations.some((c) => c.memberIds.includes(uid) && c.memberIds.includes(id)); }
 
@@ -2066,15 +2058,9 @@ export class Store {
 
   async updateProfile(input) {
     const user = this.state.users.find((item) => item.id === this.viewer);
-    const st = input.status;
-    if (st !== undefined && st !== null && (typeof st !== 'object' || typeof st.text !== 'string' || !st.text.trim() || st.text.length > 80 ||
-        (st.until != null && !(Date.parse(st.until) > Date.now())) || (st.busy !== undefined && typeof st.busy !== 'boolean'))) {
-      throw new HttpError(400, 'status needs text (1-80), an optional future until and an optional busy flag');
-    }
     return this.commit('profile.updated', () => {
       // Gathered first: a refusal below changes nothing, not even what came before it.
       const next = {};
-      if (st !== undefined) next.status = st && { text: st.text.trim(), until: st.until ? new Date(st.until).toISOString() : null, busy: !!st.busy };
       if (input.name !== undefined) {
         next.avatar = initials(next.name = assertText(inLine(input.name), 'Name', 80));
         // As at the door (acceptInvite). Who has a name keeps it, also where somebody else has it too.

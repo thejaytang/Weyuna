@@ -707,36 +707,6 @@ test('time passes over results: nobody is asked for a plan that is over, nobody 
   await assert.rejects(as('mia', () => store.respondOutcome(c.id, plan.id, { action: 'confirm' })), { status: 409 });
 });
 
-test('a busy availability note lets the delegate answer while the owner is online, and lapses at its end', async (t) => {
-  const { ava, mia, agent, credential } = await fixture(t, people);
-  const dots = agent(await credential('mia/dots'));
-  const stream = await mia('/events'), reader = stream.body.getReader();
-  t.after(() => reader.cancel());
-  await reader.read();
-  const status = (body) => mia('/profile', 'PATCH', { status: body });
-  for (const bad of [{ text: '' }, { text: 'x'.repeat(81) }, { text: 'Out', until: '2020-01-01T00:00:00Z' }, { text: 'Out', busy: 'yes' }, 'Out']) {
-    assert.equal((await status(bad)).status, 400, JSON.stringify(bad));
-  }
-  const delivered = async (text) => {
-    const cursor = (await (await dots('/sync')).json()).nextCursor;
-    await ava('/conversations/chat-mia/messages', 'POST', { text });
-    return (await (await dots(`/sync?cursor=${cursor}`)).json()).events.at(-1).delivery;
-  };
-  assert.equal(await delivered('Online and free?'), 'context');
-  assert.equal((await status({ text: 'In calls until 16:00', until: new Date(Date.now() + 400).toISOString(), busy: true })).status, 200);
-  const seen = (await (await ava('/bootstrap')).json()).users.find((u) => u.id === 'mia').status;
-  assert.deepEqual([seen.text, seen.busy, seen.until !== null], ['In calls until 16:00', true, true]);
-  assert.equal((await (await dots('/conversations/chat-mia/participants')).json()).participants.find((p) => p.uid === 'mia').status.text, 'In calls until 16:00');
-  assert.equal(await delivered('Busy now?'), 'delegation_candidate');
-  await new Promise((resolve) => setTimeout(resolve, 450));
-  assert.equal((await (await ava('/bootstrap')).json()).users.find((u) => u.id === 'mia').status, null);
-  assert.equal(await delivered('Back?'), 'context');
-  await status({ text: 'Not busy', busy: false });
-  assert.equal(await delivered('Still free?'), 'context');
-  await status(null);
-  assert.equal((await (await ava('/bootstrap')).json()).users.find((u) => u.id === 'mia').status, null);
-});
-
 test('read receipts are mutual: turning them off hides your read position and others\' from you', async (t) => {
   const { ava, mia } = await fixture(t, people);
   const reads = async (client) => Object.keys((await (await client('/bootstrap')).json()).conversations.find((c) => c.id === 'chat-mia').reads).sort();

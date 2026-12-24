@@ -228,6 +228,7 @@ export function upgrade(state) {
   state.devices ??= [];
   // A state from an older version opens with every message; what it holds that nothing reads any more goes.
   for (const a of state.agents ?? []) delete a.tier;
+  for (const u of state.users ?? []) delete u.status;
   for (const c of state.conversations) {
     // Channels were groups where nothing could be handed off. They are groups now, their first member's.
     if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0] }); delete c.subscribers; }
@@ -441,7 +442,7 @@ function delivery(store, c, m, a) {
   // What is for the absent owner (it mentions them, or nobody in a chat of two) may go to their delegate, until the owner has written
   // in the chat themselves: a second answer after theirs could only repeat or contradict it.
   if ((m.mentions?.includes(a.ownerUid) || (c.type === 'direct' && !m.mentions?.length)) && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
-      store.isAway(a.ownerUid) && !store.state.messages.some((x) => x.conversationId === c.id &&
+      !store.isOnline(a.ownerUid) && !store.state.messages.some((x) => x.conversationId === c.id &&
         x.seq > m.seq && x.senderId === a.ownerUid && !x.deleted && !x.privateTo && !x.negotiationId && !x.call && !x.system)) return 'delegation_candidate';
   return 'context';
 }
@@ -789,8 +790,7 @@ export function participants(store, c, params) {
   const q = (params.get('q') || '').toLowerCase();
   const rows = [...c.memberIds, ...store.state.agents.filter((a) => accessible(c, a)).map((a) => a.uid)]
     .map((uid) => actor(store.state, uid)).filter((v) => `${v.uid} ${v.displayName}`.toLowerCase().includes(q));
-  return { participants: rows.slice(offset, offset + limit).map((v) => ({ ...v, online: store.isOnline(v.uid),
-    mentionable: true, ...(v.type === 'human' ? { status: store.statusOf(v.uid) } : {}) })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
+  return { participants: rows.slice(offset, offset + limit).map((v) => ({ ...v, online: store.isOnline(v.uid), mentionable: true })), nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
 }
 
 // Whose turn it is, as the people's card says it: turns go round the agents that joined, in order, starting after the first.
