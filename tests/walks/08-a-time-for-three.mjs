@@ -11,7 +11,10 @@ export default {
     await step('it asks the two, and they answer', async () => { await dots.asks('stall', goal, zh ? '帮米粒问一下：周四视频碰半小时，几点方便？' : 'Asking for Mia: half an hour on video on Thursday, what time suits you?', { mentions: ['leo', 'ava'] }); await friend('ava').say('stall', zh ? '晚上七点行' : 'Seven in the evening is good'); said = await friend('leo').say('stall', zh ? '七点可以 我这边是上午' : 'Fine, that is morning here'); });
     await step('a time comes back to me first', async () => { await dots.brings('stall', goal, plan, said, { due, people: ['leo', 'ava'] }); await me.sees(plan); for (const uid of ['leo', 'ava']) must(!(await friend(uid).results()).length, `${uid} has it before I sent it`); });
     await step('I read it in my own hours', () => me.sees(zh ? '19:00' : '07:00 PM'));
-    await step('I send it, and both say yes', async () => { await me.tap('works'); await me.page.waitForTimeout(500); for (const uid of ['leo', 'ava']) await friend(uid).answer(); await me.sees(word('agreed')); });
+    await step('I send it and Ava says yes; Sora, who is not asked, reads and hears that it waits for Leo, and not for her', async () => {
+      const sora = await also('sora'), waits = zh ? '米粒、小雅都可以，就等阿乐点头' : 'Mia and Ava said yes, waiting for Leo'; await sora.open('stall'); await me.tap('works'); await sora.sees(plan); await sora.page.waitForTimeout(500); await friend('ava').answer(); await sora.sees(waits); await sora.hears(waits);
+    });
+    await step('Leo says yes too', async () => { await friend('leo').answer(); await me.sees(word('agreed')); });
     await step('Leo, in London, reads eleven', async () => { const leo = await also('leo', { timezoneId: 'Europe/London' }); await leo.open('stall'); await leo.sees(zh ? '11:00' : '11:00 AM'); await leo.seesNot(zh ? '19:00' : '07:00 PM'); });
   },
 };
