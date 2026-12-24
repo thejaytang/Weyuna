@@ -21,7 +21,7 @@ export const zh = {
   'It can no longer see or write anything. What it wrote stays.': '它什么都看不到，也写不了了；写过的还在。', Remove: '删除', 'Remove {name}?': '删除 {name}？', 'It leaves every chat. What it wrote stays.': '它会离开所有聊天；写过的还在。', 'Put it on my phone': '装到手机上', 'Put it on my computer': '装到电脑上',
   'Contact directory': '联系人列表', 'Find a name or username': '搜索姓名或用户名', 'Search contacts': '搜索联系人',
   'New group': '发起群聊', 'Username: {name}': '用户名：{name}', 'Jump to initial': '按首字查找', 'Jump to {letter}': '跳到 {letter}', 'Contact profile': '联系人资料',
-  Messages: '消息', 'Start a chat': '发起聊天', 'New chat': '发起聊天', 'No chats yet': '还没有聊天', 'Such as: Saturday stall': '比如：周六摆摊', 'Only you are here so far': '现在就你一个人', 'Bring your friends in': '叫朋友进来',
+  Messages: '消息', 'Start a chat': '发起聊天', 'New chat': '发起聊天', 'No chats yet': '还没有聊天', 'Such as: Saturday stall': '比如：周六摆摊', 'Only you are here so far': '现在就你一个人', 'Bring your friends in': '叫朋友进来', 'What you write now, friends who come in will read.': '先写的话，朋友进来也看得到。',
   Search: '搜索', 'Search chats and messages': '搜索聊天和消息',
   'Back to chats': '返回聊天列表', 'Back to chats, {count} unread': '返回聊天列表，{count} 条未读', 'Search this chat': '查找聊天内容', 'Voice call': '语音通话', 'Video call': '视频通话', 'Close search': '关闭搜索',
   'Message history': '聊天记录', 'Jump to latest message': '跳到最新消息', '{count} new': '{count} 条新消息', 'Mention suggestions': '可提及的成员和 Agent', 'Cancel reply': '取消回复',
