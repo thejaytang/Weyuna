@@ -1640,7 +1640,7 @@ function pressedInPassing(button, x, y) {
   const seen = app.moved?.find((m) => performance.now() - m.at < IN_PASSING)?.before;
   if (!seen) return false;
   const there = [...seen].find(([, r]) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)?.[0];
-  return there ? there !== decisionOf(button) : !seen.has(decisionOf(button));
+  return there ? there !== decisionOf(button) : button.matches(DECIDES) && !seen.has(decisionOf(button));
 }
 
 function renderMessages({ scroll = false } = {}) {
@@ -4741,12 +4741,14 @@ function bindStaticEvents() {
     renderMessages();
   }, true);
   // The second tap of a double one, or a press that lands where something else stood a moment ago, decides nothing. Pressed by
-  // keyboard (no detail) a button is the one that has the focus.
+  // keyboard (no detail) a button is the one that has the focus. Nor does a second press on my yes open the card that has just taken it.
   document.addEventListener('click', (event) => {
-    const button = event.detail && event.target.closest(DECIDES);
-    if (!button || (event.detail === 1 && !pressedInPassing(button, event.clientX, event.clientY))) return;
-    event.preventDefault();
-    event.stopPropagation();
+    const button = event.target.closest(`${DECIDES}, [data-open-card]`), decides = button?.matches(DECIDES), now = performance.now(), { detail, clientX, clientY } = event;
+    if (!button) return;
+    if (decides ? detail > 1 || (detail === 1 && pressedInPassing(button, clientX, clientY)) : now - app.decidedAt < 500 || (detail > 0 && pressedInPassing(button, clientX, clientY))) {
+      event.preventDefault();
+      event.stopPropagation();
+    } else if (decides) app.decidedAt = now;
   }, true);
   elements.messageFlow.addEventListener('click', (event) => {
     const jumpButton = event.target.closest('[data-jump-message]');
