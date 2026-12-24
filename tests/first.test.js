@@ -40,7 +40,11 @@ test('nobody is on a new server; the printed link brings in the first one, once,
   const made = await zhou('/conversations', 'POST', { type: 'group', title: '周六摆摊', memberIds: [] }), { id } = made.body.conversation ?? {};
   assert.deepEqual([made.status, made.body.error, made.body.conversation?.memberIds], [201, undefined, [uid]]);
   const invite = (await zhou('/invites', 'POST', { conversationId: id })).body, friend = await dawei(`/invites/${new URL(invite.url).searchParams.get('invite')}/accept`, 'POST', { name: '大伟', device: 'Android' });
-  const theirs = (await dawei('/bootstrap')).body;
+  const theirs = (await dawei('/bootstrap')).body, number = async (who) => (await who('/bootstrap')).body.conversations[0].unread, wu = f.browser();
+  assert.deepEqual([await number(zhou), await number(dawei)], [1, 0]); // the moment 小周 waits for has its red number
+  await zhou(`/conversations/${id}`, 'PATCH', { read: true });
+  await wu(`/invites/${(await zhou('/invites', 'POST', { conversationId: id })).body.token}/accept`, 'POST', { name: '小吴' });
+  assert.deepEqual([await number(zhou), await number(dawei)], [1, 0]); // whoever did not send the link reads a line about it
   assert.deepEqual([friend.status, friend.body.conversationId, theirs.conversations[0].memberIds.length], [200, id, 2]);
   assert.deepEqual([theirs.host, me.host], ['小周', null]); // whose computer it is, for when that one sleeps; null: mine
   assert.equal((await zhou('/conversations', 'POST', { type: 'direct', title: 'x', memberIds: [] })).status, 400);
