@@ -1216,7 +1216,9 @@ export class Store {
   // scripted ones have no lines for it: what theirs ask is a list, with a row in each person's own words.
   async takeUp(c, m) {
     const s = this.state, a = s.agents.find((v) => v.uid === m.senderId), asked = m.mentions.length || c.type !== 'direct' ? m.mentions : c.memberIds;
-    const theirs = asked.filter((uid) => uid !== a.ownerUid && c.memberIds.includes(uid) && (this.setting(uid, 'agentTalks') ?? 'ask') !== 'ask').map((uid) => this.talkAgentOf(uid, c)).filter((v) => v && !(v.demo && a.demo) && !keptAway(s, a.ownerUid, v.uid));
+    const theirs = asked.filter((uid) => uid !== a.ownerUid && c.memberIds.includes(uid) && !keptAway(s, uid, a.uid) && (this.setting(uid, 'agentTalks') ?? 'ask') !== 'ask').map((uid) => this.talkAgentOf(uid, c)).filter((v) => v && !(v.demo && a.demo) && !keptAway(s, a.ownerUid, v.uid));
+    // While the question was being saved the agent can have been taken out, or its goal stopped.
+    if (!accessible(c, a) || this.goalOf({ topicId: m.id }) === null) return;
     if (!theirs.length || !asksSomething(m.text) || !onOwnersWord(s, m, a) || this.talksAskedBy(c, a.uid) >= 3) return;
     await this.requestTalk(c, { parties: [a.uid, ...theirs.map((v) => v.uid)], startedBy: a.ownerUid, askedBy: a.uid, topicId: m.id, approvedBy: [a.ownerUid], bySetting: true });
   }

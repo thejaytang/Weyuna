@@ -988,6 +988,25 @@ test('a tap of mine need not wait for the ten minutes, and there is one talk', a
   assert.equal(f.live(more.id).assist.negotiationId, sunday.id);
 });
 
+test('what a question stands on can go while it is being saved: it was sent, and no talk comes of it', async (t) => {
+  for (const [what, happens] of [
+    ['its owner takes it out', ({ c }) => { c.openAgents = ['mia/dots']; }],
+    ['its owner leaves', ({ c }) => Object.assign(c, { openAgents: ['mia/dots'], memberIds: c.memberIds.filter((uid) => uid !== 'leo') })],
+    ['it is disconnected', ({ f }) => { f.store.state.agents.find((a) => a.uid === 'leo/muse').revoked = true; }],
+    ['I keep it away', ({ f }) => f.store.requestUser.run('mia', () => f.store.keepAway('leo/muse'))],
+    ['its goal is stopped', ({ f }, goal) => { f.live(goal.id).assist.ended = 'stopped'; }],
+  ]) {
+    const w = await asks(t, { mia: 'now' }), { store } = w.f, { message: goal } = await w.f.leo('/conversations/chat-studio/goals', 'POST', { agentUid: 'leo/muse', text: 'Ask Mia' }), persist = store.persist.bind(store);
+    store.persist = async () => {
+      store.persist = persist;
+      await happens(w, goal);
+      return persist();
+    };
+    const sent = await w.muse.write('chat-studio', { text: QUESTION, goalId: goal.id, mentions: ['mia', 'ava'] });
+    assert.deepEqual([sent.status, w.f.live(sent.message?.id)?.text, w.talks()], [201, QUESTION, []], what);
+  }
+});
+
 test('several people asked in one message are in one talk, each by their own setting; whoever answers for themselves is not in it', async (t) => {
   const { f, dots, muse, ask, talks, later, sees } = await asks(t, { mia: 'now', ava: '10m' });
   await f.ava('/agents', 'POST', { action: 'create', name: 'pip' });
