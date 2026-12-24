@@ -724,7 +724,10 @@ test('a goal without a message: my agent asks everybody here once, reminds once 
   assert.deepEqual([again.message.id, again.message.missing.sort(), again.message.remind, (await duty()).includes(goal.id)], [goal.id, ['ava', 'sora'], undefined, true]);
   const remind = (text, mentions) => dots.write(chat, { text, mentions, goalId: goal.id });
   assert.deepEqual([(await remind('@leo @ava what do you bring?', ['leo', 'ava'])).status, (await remind('@ava @sora what do you bring?', ['ava', 'sora'])).status, (await remind('@ava?', ['ava'])).status], [409, 201, 409]);
-  for (const [who, text] of [['ava', 'Stickers'], ['sora', 'A lamp']]) if (who === 'ava') await f.say(who, chat, { text }); else await f.store.requestUser.run('sora', () => f.store.sendMessage(chat, { text }));
+  // A voice message answers as well as a line does.
+  await f.say('ava', chat, { text: 'Stickers' });
+  await f.store.requestUser.run('sora', () => f.store.sendMessage(chat, { text: '', attachments: [{ name: 'Voice note 0:03.webm', url: `data:audio/webm;base64,${Buffer.from('1a45dfa3', 'hex').toString('base64')}` }] }));
+  assert.deepEqual((await asks()).map((e) => [e.message.sender.uid, e.goal.missing]), [['ava', []], ['sora', []]]);
   const { outcome } = await dots(`/conversations/${chat}/outcomes`, 'POST', { kind: 'plan', text: 'Saturday\nLeo: table\nAva: stickers\nSora: lamp', sourceId: asked.id });
   assert.deepEqual([outcome.heldFor, outcome.required.sort(), live(goal).ended], ['mia', ['ava', 'leo', 'mia', 'sora'], 'proposed']);
 });
