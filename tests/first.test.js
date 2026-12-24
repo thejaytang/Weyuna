@@ -90,3 +90,8 @@ test('a printed link that comes in as somebody ends after ten minutes; one for w
   t.mock.timers.setTime(Date.now() + 2000);
   assert.deepEqual([(await late(`/devices/link/${token}`)).status, (await late('/login', 'POST', { link: token })).status], [404, 404]);
 });
+
+test('a typed yes counts in the demo, and on a server of one\'s own only when it is switched on', async (t) => {
+  const made = async (options) => { const dir = await mkdtemp(join(tmpdir(), 'weyuna-yes-')), server = await createApp({ loginKeys: {}, dataFile: join(dir, 'weyuna-state.json'), ...options }); t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 })); return server.store.typedYes; };
+  assert.deepEqual([await made({ demo: true }), await made({ nobody: true }), await made({ friends: true }), await made({ nobody: true, typedYes: true })], [true, false, false, true]);
+});

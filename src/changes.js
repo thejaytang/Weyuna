@@ -19,7 +19,7 @@ const readers = (s, c, m) => c.memberIds.filter((uid) => (!m.privateTo || m.priv
 // this holds everyone who can see any of the owner's agents, whatever the change took out of which chat.
 const around = (s, uid) => [uid, ...s.conversations.filter((c) => c.memberIds.includes(uid)).flatMap((c) => c.memberIds)];
 
-const message = (store, type) => (result) => {
+const message = (store) => (result) => {
   const s = store.state, m = s.messages.findLast((v) => v.id === result.id), c = chatOf(s, m.conversationId);
   const people = new Set(readers(s, c, m));
   // A turn held for its owner counts in its talk's row for everyone in the talk all the same. What is held there
@@ -31,10 +31,6 @@ const message = (store, type) => (result) => {
   // `handedTo` on that message or takes it off, and everyone who reads the message holds that.
   const handed = m.assist?.kind === 'settle' && s.messages.find((v) => v.id === m.assist.targetId);
   if (handed) for (const uid of readers(s, c, handed)) people.add(uid);
-  if (type !== 'message.created') return { people, rows: [] };
-  // A reminder is stamped on its task, which everyone who sees the task receives.
-  const task = m.reminder && c.outcomes?.find((o) => o.id === m.reminder);
-  if (task) for (const uid of c.memberIds) if (mayRead(s, c, task, uid)) people.add(uid);
   return { people, rows: [] };
 };
 
@@ -102,6 +98,6 @@ const RULES = {
 // everyone, or { people: who gets a snapshot, rows: whose own row every device that lists them gets }.
 export function concerned(store, type) {
   const guarded = (work) => { try { return work(); } catch (error) { console.error(`Could not tell who ${type} concerns:`, error); return null; } };
-  const after = Object.hasOwn(RULES, type) ? guarded(() => RULES[type](store, type)) : null;
+  const after = Object.hasOwn(RULES, type) ? guarded(() => RULES[type](store)) : null;
   return (result) => (after ? guarded(() => after(result)) : null);
 }
