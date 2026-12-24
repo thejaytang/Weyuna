@@ -426,3 +426,21 @@ test('the first goal of Ava\'s own agent stands ready for her alone, and it asks
     assert.deepEqual(said('chat-ski').find(([uid]) => uid === 'ava/duet'), ['ava/duet', asks]);
   }
 });
+
+test('in a friend\'s list Mia has not said yet what she brings; she says it on her own phone, and the list that Ava has yet to send takes it in', async () => {
+  for (const [chinese, typed, before, after] of [[false, "I'll bring the thermos", 'Mia: not said yet', 'Mia: thermos'], [true, '保温杯我带', '米粒：还没说', '米粒：保温杯'], [true, '我带保温杯 七点到', '米粒：还没说', '米粒：保温杯 七点到']]) {
+    const world = await demo({ chinese }), { store, as, chat, until } = world, give = await avasOwn(world), rows = () => chat('chat-ski').outcomes?.at(-1)?.text.split('\n') ?? [];
+    store.connections.set('ava', 1);
+    await give(store.snapshot('ava').conversations.find((c) => c.id === 'chat-ski').demoGoal);
+    await until('a list', () => rows().length);
+    assert.deepEqual([rows().length, rows().at(-1)], [4, before]);
+    await as('mia', () => store.sendMessage('chat-ski', { text: typed }));
+    await until('it to be in', () => rows().at(-1) === after);
+    const { outcomes: [list, ...more] } = chat('chat-ski');
+    assert.deepEqual([more, list.heldFor, list.required.toSorted(), rows().length], [[], 'ava', ['ava', 'leo', 'mia', 'sora'], 4]);
+    await as('ava', () => store.respondOutcome('chat-ski', list.id, { action: 'confirm' }));
+    await until('the others\' yes', () => ['leo', 'sora'].every((uid) => list.confirmedBy.includes(uid)));
+    await as('mia', () => store.respondOutcome('chat-ski', list.id, { action: 'confirm' }));
+    assert.equal(list.status, 'agreed');
+  }
+});

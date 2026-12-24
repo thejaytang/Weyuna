@@ -227,7 +227,8 @@ const FREE = { leo: both('Wednesday evening or Friday', '周三晚上或者周�
 const MEET = both('Friday 10:00, meeting up', '周五 10:00 碰个面'), MEETING = both('meeting up', '碰个面');
 
 // Who brings what, in the chats where it comes up, and for which day: what each friend answers, the same as a row of the list, and what her
-// agent asks them by name. What Mia brings stands in the chat already. shortcut: elsewhere they leave it to the others.
+// agent asks them by name. What Mia brings stands in the chat already, and in a list of hers: whoever else asks gets it from her.
+// shortcut: elsewhere they leave it to the others.
 const HOUR_ASKED = /几点|什么时候|\bwhen\b|what time/i, LEAVES = /出发|走|\bleave\b|\bset off\b/i, hourAsked = (text) => HOUR_ASKED.test(text) && (LEAVES.test(text) ? 'leave' : 'there');
 const BRINGS = /谁.{0,3}带|带(点|些)?(什么|啥)|(什么|啥).{0,3}带|\b(who|what)\b.{0,24}\bbring/i;
 const BRING = {
@@ -422,9 +423,10 @@ export function simulate(store) {
   // Everyone made up has answered it, so its agent puts up what suits them all; somebody else says yes to that, or not. `asked`: its question.
   const bring = (c, asked) => {
     const s = store.state, a = scripted(asked.senderId), said = s.messages.filter((m) => m.conversationId === c.id && m.seq > asked.seq && !m.deleted && !m.privateTo && !m.negotiationId && asked.mentions.includes(m.senderId));
-    if (!a || c.outcomes?.some((o) => o.sourceId === asked.id) || asked.mentions.some((uid) => store.madeUp(uid) && !said.some((m) => m.senderId === uid))) return;
+    const told = c.outcomes?.find((o) => o.sourceId === asked.id); // a list its owner has yet to send takes in whatever comes
+    if (!a || (told && !(told.heldFor && isList(told.text))) || asked.mentions.some((uid) => store.madeUp(uid) && !said.some((m) => m.senderId === uid))) return;
     const own = said.findLast((m) => !isText(m.text, c.type === 'direct' ? FRIDAY : FREE[m.senderId])), L = voice(s, a.ownerUid, asked.text);
-    const list = BRINGS.test(asked.text) && gathering(s, c, { privateTo: a.ownerUid, text: '', assist: { asked: asked.mentions } }, { lines: [asked] }).list();
+    const list = BRINGS.test(asked.text) && gathering(s, c, { privateTo: a.ownerUid, text: '', assist: { asked: asked.mentions, outcomeId: told?.id } }, { lines: [asked] }).list();
     const text = list || own ? list || L.settled(first(s, own.senderId), clip(own.text, 140), clip(wordsOf(s, asked))) : L.say(MEET);
     return store.proposeOutcome(c.id, { kind: 'plan', text, sourceId: asked.id, people: asked.mentions }, { ...a, tier: 'speak' });
   };
@@ -659,7 +661,7 @@ function gathering(s, c, goal, q) {
   const saidBy = (uid) => s.messages.filter((m) => m.conversationId === c.id && m.senderId === uid && m.seq > q.lines.at(-1).seq && !m.deleted && !m.privateTo && !m.negotiationId);
   const row = (uid) => {
     const said = saidBy(uid), known = brings && BRING[c.id]?.[uid], typed = said.filter((m) => !scriptWrote(m)).map((m) => m.text).join(' ');
-    if (known && (!known[0] || said.some((m) => isText(m.text, known[0])))) return L.say(known[1]);
+    if (known && (known[0] ? said.some((m) => isText(m.text, known[0])) : uid === goal.privateTo)) return L.say(known[1]);
     return (typed && clip(brings ? L.thing(typed) : typed, 80)) || (!known && said[0]?.text) || (uid !== goal.privateTo && L.unsaid);
   };
   return {
@@ -741,7 +743,7 @@ const WORDS = {
     offer: (me, them, why) => `帮${me}问一下：${why ? `周三下午${me}要去医院，` : ''}周四下午三点或者周五上午十点，${them}哪个方便？`,
     says: (me, words) => `${me}说：“${words}”。`, hourLater: (me) => `${me}想晚一小时，行吗？`,
     asksAll: (me, all, what) => `帮${me}问一下：${all} ${what.join('？')}？`, toThem: (words) => words.replace(/^(大家|你们|各位)都?/, ''), brings: (day, when) => `${day}带什么${{ leave: '、几点出发', there: '、几点到' }[when] ?? ''}`,
-    broughtBy: (day, when) => `${day}带什么${{ leave: '、几点出发', there: '、几点到' }[when] ?? ''}`, row: (name, words) => `${name}：${words}`, and: '、', unsaid: '还没说', also: '另外', thing: (words) => words.replace(/^那?我[也来再去能]*(可以)?[带拿出买借有]?/, '') || words,
+    broughtBy: (day, when) => `${day}带什么${{ leave: '、几点出发', there: '、几点到' }[when] ?? ''}`, row: (name, words) => `${name}：${words}`, and: '、', unsaid: '还没说', also: '另外', thing: (words) => words.replace(/^那?我[也来再去能]*(可以)?[带拿出买借有]?/, '').replace(/我[来去]?[带拿][吧了]?[。！!]?$/, '') || words,
     tryOut: (day, at) => `${day} ${at} ${ZH[STALL.what]}`, wednesday: '周三',
     whoBrings: (me, day, when, all) => `帮${me}问一下：${day}谁带什么${{ leave: '、几点出发', there: '、几点能到' }[when] ?? ''}？${all}`,
     whenAll: (me, all) => `帮${me}问一下：大家哪天有空？${all}`, asked: (them) => `问了，等${them || '他们'}回。`,
