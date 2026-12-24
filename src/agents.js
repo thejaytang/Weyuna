@@ -511,10 +511,10 @@ function delivery(store, c, m, a) {
 
 // A line the chat keeps about somebody is stored without words: an app says it in its person's language (systemLine in public/app.js), an
 // agent reads this.
-function lineWords(state, { senderId, system: { kind, uid, by, title } }) {
+function lineWords(state, { senderId, system: { kind, uid, by, title, at } }) {
   const name = (id) => actor(state, id).displayName, agent = () => `${name(ownerOf(state, uid))}'s ${name(uid)}`;
   return { named: () => `${name(senderId)} renamed the group "${title}".`, took: () => `${name(senderId)} took ${name(uid)} out of the group.`, gone: () => `${name(senderId)} left the group.`,
-    joined: () => `${name(senderId)} joined with ${name(by)}'s invite link.`, reads: () => `${agent()} can now read this chat.`,
+    joined: () => `${name(senderId)} joined with ${name(by)}'s invite link.`, reads: () => `${agent()} can now read this chat.`, jump: () => `The clock of this demo jumps ahead, to ${at}.`,
     left: () => (senderId === ownerOf(state, uid) ? `${agent()} no longer reads this chat.` : `${name(senderId)} no longer lets ${agent()} read this chat.`) }[kind]();
 }
 

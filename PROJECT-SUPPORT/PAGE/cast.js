@@ -2,9 +2,9 @@
 // friends. The agents act through the tools any agent has, and each is told only what its own owner would tell it.
 // Every call to Claude follows from something the viewer just did, and one such thing leads to at most LIMIT calls.
 import { manageAgent, questionOf } from 'weyuna/src/agents.js';
-import { forTime, momentIn, quotes } from 'weyuna/src/demo.js';
+import { forTime, jump, momentIn, quotes } from 'weyuna/src/demo.js';
 import { handleMcp } from 'weyuna/src/mcp.js';
-import { asksSomething, mentionsIn, withNames } from 'weyuna/public/chat-view.js';
+import { asksSomething, mentionsIn, remindAt, withNames } from 'weyuna/public/chat-view.js';
 
 const LIMIT = 14, TURNS = 6;
 const sorry = (error) => (error.code === 'enough' ? '来回太多次了，先停在这里。' : error.code ? '这会儿连不上 Claude。' : '这件事没办成。');
@@ -138,6 +138,7 @@ ${lines(said) || '(nothing said yet)'}
     const said = s.messages.filter((v) => v.conversationId === c.id && v.seq > asked.seq && people.includes(v.senderId) && !v.deleted && !v.privateTo && !v.negotiationId && !v.system);
     const silent = people.filter((uid) => !said.some((v) => v.senderId === uid)).map(name);
     if (!said.length) return; // its card says so, and when it will be told
+    if (goal.id && !was && !goal.assist.outcomeId && (silent.length || asked.senderId === a.ownerUid)) await jump(store, c, a, goal.assist.deadline); // as in the script
     // What each of them brings, does or says goes up as they typed it, which no Claude has to write. It finds a time, does what its owner
     // adds to a question of theirs, and puts in order what they want otherwise, or what each was asked by name.
     const question = questionOf(s, c, asked.id, a.ownerUid, people)?.lines ?? [asked], plain = goal.id && !was && !(goal.content.text && asked.senderId !== a.uid) && !question.some((v) => forTime(v.text));
@@ -164,6 +165,7 @@ ${lines(said)}${silent.length ? `\nNothing yet from ${silent.join(', ')}.` : ''}
     try {
       const r = goal.remind ? { text: goal.remind } : await choose(a, await chatFor(a, c.id, goal.id), `${me} asked in the chat: "${question}"${goal.content.text ? `\n${me} adds, for you alone: "${goal.content.text}"` : ''}
 Nothing yet from ${missing.map(name).join(', ')}. Ask them for ${me}, and nobody else: whoever has answered is not asked again.`, ['ask']);
+      if (goal.remind) await jump(store, c, a, remindAt(new Date(asked.createdAt), goal.assist.deadline));
       await askAll(a, c, goal, r.text, asked);
     } catch (error) {
       if (!end.signal.aborted) await use(a, 'send_message', { chatId: c.id, text: sorry(error), replyToId: goal.id }).catch(() => {});
@@ -192,10 +194,10 @@ If ${me} only wants something explained, translated, drafted or found, answer ${
     if (own) {
       const target = m.assist.targetId && s.messages.find((v) => v.id === m.assist.targetId);
       const others = c.memberIds.filter((uid) => uid !== a.ownerUid && store.talkAgentOf(uid)).map((uid) => `${uid} (${name(uid)})`);
-      const { alone } = m.assist, draft = alone && /reply|怎么回/i.test(m.content.text); // a ready-made goal is for its owner alone
+      const { alone, ownerSends } = m.assist, draft = alone && /reply|怎么回/i.test(m.content.text); // a ready-made goal is for its owner alone, and so is what they want to send themselves
       const note = (text, more) => use(a, 'send_message', { chatId, text, replyToId: m.id, ...more });
       try {
-        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}`, draft ? ['draft'] : !alone ? ['note', 'check', 'ask', 'tell', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
+        const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${ownerSends && !draft ? `\nIf that is something to say to somebody, ${me} says it: draft it out of these words.` : ''}${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}`, draft ? ['draft'] : ownerSends ? ['draft', 'note'] : !alone ? ['note', 'check', 'ask', 'tell', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
         if (r.do === 'talk') {
           const n = await store.agentRequestTalk(a, c, { people: r.people, topic: r.text.slice(0, 200) });
           // shortcut: in the app the owner still presses Join on the talk they just asked for; until the plan's step 3 takes that away, it is pressed here.
