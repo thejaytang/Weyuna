@@ -1640,7 +1640,9 @@ export class Store {
       if (!Object.keys(o.typed).length) delete o.typed;
       delete o.confirmedAt?.[uid];
       delete o.agreedAt;
-      Object.assign(o, { status: 'proposed', confirmedBy: o.confirmedBy.filter((v) => v !== uid) });
+      const talk = negotiationOf(c, o.negotiationId);
+      for (const v of [o, talk].filter(Boolean)) v.confirmedBy = v.confirmedBy.filter((who) => who !== uid);
+      o.status = 'proposed';
       return { ...o, conversationId: c.id };
     });
   }
@@ -1680,6 +1682,7 @@ export class Store {
     const typed = this.typedYes ? typedYeses(this.state, c, o) : {}, uids = Object.keys(typed);
     if (!uids.length) return uids;
     o.confirmedBy.push(...uids);
+    negotiationOf(c, o.negotiationId)?.confirmedBy.push(...uids);
     for (const uid of uids) Object.assign(o, { confirmedAt: { ...o.confirmedAt, [uid]: typed[uid].createdAt }, typed: { ...o.typed, [uid]: typed[uid].id } });
     return uids;
   }
@@ -1728,6 +1731,7 @@ export class Store {
     o.confirmedBy.push(...people);
     o.confirmedAt = { ...o.confirmedAt, ...Object.fromEntries(people.map((uid) => [uid, now])) };
     negotiationOf(c, o.negotiationId)?.confirmedBy.push(...people);
+    this.takeTyped(c, o); // under a card that waited for others as well
     if (!o.required.every((uid) => o.confirmedBy.includes(uid))) return;
     Object.assign(o, { status: 'agreed', agreedAt: now });
     for (const uid of o.required) if (!know.includes(uid)) this.bumpResult(c, uid, o);

@@ -3,6 +3,7 @@
 //
 //   yesTo(question, answer, about)    what an agent asked, and everything the person has sent in this chat since, joined with "\n"
 //   sameTime(question, card, about)   whether the card holds what that yes was given to
+//   yesUnder(card, answer, about)     the same yes under a card that asks nothing else of them (typedYeses in src/agents.js)
 //   about: { names, asker, asked, typed, due, matter }   all names shown in this chat; those of whoever asks and of the agent; when each was
 //   written; the card's `due`; what was said before the question. A name is taken out first (周一鸣 is no Monday); in the answer only the
 //   asker's and the agent's are.
@@ -22,7 +23,8 @@
 //    neither is 行呀 and a voice message.
 // 4. If her line may be meant for something else that was written, 照片发我一下 or 算了，改周五吧, she answered dots' message itself (回复).
 // 5. When I tap, the time is still ahead.
-// The same for 可以 typed under a card that waits for her: the card is the question.
+// The same for 可以 typed under a card that waits for her: the card is the question. Where it waits for her alone and is the last thing in the
+// chat, a yes can mean nothing else, whatever the card is about: then 1 and 2 do not matter, and the rest holds.
 // Her words stand on my card before I tap (小雅：行呀，在哪见？), so what the rule lets through I have read.
 
 const T = '\ue000', NUM = '零一二三四五六七八九', ZH_HOUR = '二?十[一二三四五六七八九]?|[一二两三四五六七八九]|\\d{1,2}', HOURS = 'one two three four five six seven eight nine ten eleven twelve'.split(' '), EN_HOUR = HOURS.join('|');
@@ -46,11 +48,14 @@ const AGAINST = /[不没别改换挪撤退停免]|取消|推迟|提前|延后|\b
 // What asks for a yes: 行吗, does that suit you. To "are you busy" a yes says no, and nobody can list all of those either.
 const INVITES = new RegExp('(?:行|成|(?<!还)好|(?<![回出离])[来去]|可以|方便|合适|有空|有时间|ok|能[^，,。！!？?]{1,12})(?:吗|么|嘛|呀|啊|呢)?\\s*[？?]?\\s*$|怎么样|咋样|\\b(?:(?:does|would|could|will) (?:that|it|this) (?:suit|work|be (?:ok|okay|fine|good|alright))|(?:is|are) (?:that|it|this|you) (?:ok|okay|fine|good|alright|free|available|around|up for)|(?:ok|okay|fine|good|works?) (?:for|with|by) you|sounds? good|shall we|(?:how|what) about|(?:can|could|would|will) you (?:please )?(?:make it|come|join|meet|help|bring))\\b|\\b(?:ok|okay|alright)\\s*\\?\\s*$', 'i');
 // The one offer in a question: minutes on a twelve-hour clock, and its day if it names one. Null if there is none, or more.
+const timesIn = (q, asked) => {
+  const times = [...q.matchAll(TIME)], parts = [...q.matchAll(PARTS)].map(([w]) => partOf(w));
+  return { times, at: times.length === 1 ? minutes(times[0]) : null, half: (times.length ? halfOf(times[0]) : null) ?? (parts.length ? (parts.includes('morning') ? 'a' : 'p') : null), days: [...q.matchAll(DAY)].map((m) => dayOf(m, asked)), parts };
+};
 export function oneOffer(question, { names, asked } = {}) {
-  const q = plain(question, names), times = [...q.matchAll(TIME)], days = [...q.matchAll(DAY)].map((m) => dayOf(m, asked));
+  const q = plain(question, names), offer = timesIn(q, asked), { times, days } = offer;
   if (times.length !== 1 || new Set(days.map((d) => d.far + d.day)).size > 1 || (q.match(/[?？]/g) ?? []).length > 1 || VAGUE.test(q) || PRIVATE.test(q) || AGAINST.test(q.replace(WHETHER, '')) || (/[?？吗么呢]|吧\s*$/.test(q) && !INVITES.test(q.replace(WHETHER, '$1').trim()))) return null;
-  const parts = [...q.matchAll(PARTS)].map(([w]) => partOf(w));
-  return { at: minutes(times[0]), half: halfOf(times[0]) ?? (parts.length ? (parts.includes('morning') ? 'a' : 'p') : null), days, parts };
+  return offer;
 }
 // And what it is for: half the words on the card at least were said in the question or before it (`matter`), and no other number.
 const SMALL = /一起|当面|见面|[的了在去来见]|\b(?:the|an?|at|on|in|to|of|for|with|and|we|us|our)\b/gi;
@@ -92,8 +97,11 @@ const IF = /(?:有空|没(?:别的)?事|没课|没安排|不忙|不上班|休息
 
 // What stands in the question may be brought: 你能带桌子吗 and 桌子我带.
 const named = (question, v) => { for (let n = v.length; n > 1; n--) for (const part of [v.slice(0, n), v.slice(-n)]) if (question.includes(part) && !/[吗么呢你能]/.test(part)) return v.replace(part, K); return v; };
-export function yesTo(question, answer, { names, asker, asked, typed } = {}) {
-  const offer = oneOffer(question, { names, asked }), said = swap(swap(answer, asker), names, '\ue001').replaceAll('@', ' ').trim(); // another's name stays, and waits
+export const yesTo = (question, answer, about = {}) => saysYes(question, oneOffer(question, about), answer, about);
+// Under a list what somebody brings is a line of their own, and no yes to the others'.
+export const yesUnder = (card, answer, about = {}) => !(card.includes('\n') && /带|拿|\bbring/i.test(answer)) && saysYes(card, timesIn(plain(card, about.names), about.asked), answer, about);
+function saysYes(question, offer, answer, { names, asker, asked, typed }) {
+  const said = swap(swap(answer, asker), names, '\ue001').replaceAll('@', ' ').trim(); // another's name stays, and waits
   if (!offer || !said || said.length > 80 || PRIVATE.test(said) || unhappy(said) || IF.test(said) || TRAILS.test(said) || THRICE.test(said)) return false;
   // 下午好 says hello.
   let other = false; const own = (ok) => { other ||= !ok; return ` ${T} `; };

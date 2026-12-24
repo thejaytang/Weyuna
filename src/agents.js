@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, openQuestion, reminder } from '../public/chat-view.js';
-import { ownLines, sameTime, yesTo } from './typed-yes.js';
+import { ownLines, sameTime, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -59,26 +59,36 @@ export function mayDo(s, c, o, uid) {
 }
 // What each of those asked has typed that can only mean yes to this result: { uid: message }. Read under the last question its agent put to
 // them, or under the card itself once it waits for them. It has to be all they sent since, none of it a reply to something else, and each line
-// a reply to the question where it may be meant for what somebody else wrote: 好的 may be for the photos their friend wants. In a chat of two that is anything but a laugh, in a
-// group what asks something, names them, or comes from whoever has them asked; and before the question what waited for an answer already.
-// shortcut: only a result with its time as `due`, read by the server's clock; a yes it misses costs a tap.
+// a reply to the question where it may be meant for what somebody else wrote: 好的 may be for the photos their friend wants. In a chat of two
+// that is anything but a laugh, in a group what asks something, names them, or comes from whoever has them asked; and before the question what
+// waited for an answer already.
+// Where the card waits for them alone and they wrote straight under it (`under`), a yes can mean nothing else, whatever it is about: there a
+// talk's result counts as well, which has its time in words.
+// shortcut: else only a result with its time as `due`, read by the server's clock; a yes it misses costs a tap.
 const WANTS = /一下|[给发帮]我|记得|别忘|\b(?:please|send|remember|don'?t forget)\b/i;
 export function typedYeses(s, c, o) {
-  if (o.status !== 'proposed' || o.negotiationId || !(Date.parse(o.due) > Date.now())) return {};
+  if (o.status !== 'proposed' || Date.parse(o.due) <= Date.now()) return {};
   const all = s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.deleted), nameOf = (uid) => actor(s, uid).displayName;
   const by = [o.proposedBy, ownerOf(s, o.proposedBy)].flatMap((uid) => [nameOf(uid), firstName(nameOf(uid))]), names = [...by, ...c.memberIds.flatMap((uid) => [nameOf(uid), firstName(nameOf(uid))])];
+  const missing = o.required.filter((uid) => !o.confirmedBy.includes(uid)), others = [...s.messages.filter((m) => m.conversationId === c.id && !m.deleted), ...(c.negotiations ?? []), ...c.outcomes].filter((v) => ![o.id, o.negotiationId].includes(v.id));
+  // What this person sees between the card and that line of theirs, but for what they wrote there themselves.
+  const between = (uid, line) => others.some((v) => (v.privateTo ? v.privateTo === uid : v.senderId !== uid) && mayRead(s, c, v, uid) &&
+    (v.senderId && !v.privateTo ? v.seq > o.seq && v.seq < line.seq : [v.createdAt, v.at, v.agreedAt, v.endedAt].some((at) => at >= o.at && at <= line.createdAt)));
   const typed = (uid) => {
     const q = o.heldFor && all.findLast((m) => m.senderId === o.proposedBy && (c.type === 'direct' || m.mentions?.includes(uid) || all.some((v) => v.id === m.replyToId && v.senderId === uid)));
     const question = o.heldFor ? q?.text : o.text, at = o.heldFor ? q?.createdAt : o.at, hers = [nameOf(uid), firstName(nameOf(uid))];
     if (!question || (o.heldFor && hers.some((name) => o.text.includes(name)) && ![...hers, `@${uid}`].some((name) => question.includes(name)))) return null; // the card says no more than the question
-    const theirs = (m) => ownerOf(s, m.senderId) === uid, since = q ? all.slice(all.indexOf(q) + 1) : all.filter((m) => m.seq > o.seq), said = since.filter(theirs), before = q ? all.slice(0, all.indexOf(q)) : [];
+    const theirs = (m) => ownerOf(s, m.senderId) === uid, since = q ? all.slice(all.indexOf(q) + 1) : all.filter((m) => m.seq > o.seq), said = since.filter(theirs);
+    const under = !o.heldFor && missing.length === 1 && said.length > 0 && !between(uid, said.at(-1)), before = q ? all.slice(0, all.indexOf(q)) : under ? all.filter((m) => m.seq <= o.seq && m.id !== o.sourceId) : [];
+    if (!under && (!o.due || o.negotiationId || uid === ownerOf(s, o.proposedBy))) return null;
     const meant = (m) => !theirs(m) && (m.call || m.attachments?.length || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, ''))) && (c.type === 'direct' || m.call || asksSomething(m.text) || by.includes(nameOf(m.senderId)) || m.mentions?.includes(uid) || hers.some((name) => m.text.includes(name)));
     const waited = before.slice(before.findLastIndex(theirs) + 1).some((m) => m.senderId !== o.proposedBy && Date.parse(at) - Date.parse(m.createdAt) < 600_000 && meant(m) && (m.call || asksSomething(m.text) || WANTS.test(m.text)));
     if (!said.length || said.some((m) => m.senderId !== uid || m.call || m.forwardedFrom || m.attachments?.length || (m.replyToId ? m.replyToId !== q?.id : (waited || since.slice(0, since.indexOf(m)).some(meant))))) return null;
     const about = { names, asker: by, asked: at, typed: said.at(-1).createdAt, due: o.due, matter: q && all.slice(Math.max(0, all.indexOf(q) - 30), all.indexOf(q)).map((m) => m.text).join('\n') };
-    return yesTo(question, said.map((m) => m.text).join('\n'), about) && (!o.heldFor || sameTime(question, o.text, about)) ? said.at(-1) : null;
+    const words = said.map((m) => m.text).join('\n');
+    return (under ? yesUnder(question, words, about) : yesTo(question, words, about) && (!o.heldFor || sameTime(question, o.text, about))) ? said.at(-1) : null;
   };
-  return Object.fromEntries(o.required.filter((uid) => !o.confirmedBy.includes(uid) && uid !== ownerOf(s, o.proposedBy)).map((uid) => [uid, typed(uid)]).filter(([, m]) => m));
+  return Object.fromEntries(missing.map((uid) => [uid, typed(uid)]).filter(([, m]) => m));
 }
 // Of those its owner asked, whom a list quotes, where it does nothing else (ownLines): nobody taps for their own words.
 // What they typed is all they have sent here since they were asked; if somebody else asked something before they did, each line of it is a
