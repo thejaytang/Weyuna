@@ -174,7 +174,7 @@ test('once a day, at an hour of the day that nobody announces, one of them start
     await store.script.daily(monday + i * DAY + 9 * 60 * MINUTE);
   }
   assert.deepEqual(s.friends.told, ['tables', 'sticker', 'meet', 'price', 'drive', 'start', 'food']);
-  assert.deepEqual(started().map((m) => m.text).slice(1, 3), ['贴纸印哪一版？', '周六前要不要先碰一次？']);
+  assert.deepEqual(started().map((m) => m.text).slice(1, 3), ['贴纸印哪一版？', '出摊前要不要先碰一次？']);
   assert.equal(said('chat-nina').length, 4);
   // Nor in a group she has left, whatever stands there unread.
   Object.assign(s.friends, { told: [], next: new Date(monday).toISOString() });
