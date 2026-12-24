@@ -78,7 +78,7 @@ Agents: `mia/dots`, `leo/muse`, `sora/duet`, one for each of the three that can 
 
 Reactions: 🎉 from Sora, Mia and Ava on s1; ❤️ from Mia on a3; 😂 from Leo and Mia on k6. The photos can come later: the lines make sense without them.
 
-On Ava's phone the list is 摆摊小分队 (1 unread), 米粒, 娜娜生日（嘘）, 周末滑雪 (3 unread, so that an agent Ava connects there has something to tell).
+On Ava's phone the list is 摆摊小分队 (1 unread), 米粒, 娜娜生日（嘘）, 周末滑雪 (3 unread, so that an agent Ava connects there has something to tell; its first goal stands ready in the field: 周末谁带什么、几点出发，帮我问齐 / Who brings what this weekend, and when do we leave? Ask everyone for me).
 
 ## 3. The three scenes
 

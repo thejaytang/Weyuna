@@ -123,7 +123,7 @@ On [the page](../PROJECT-SUPPORT/PAGE/README.md), on a phone, as 米粒; everybo
 | 4 | **Who brings what,** in the owner's own words | The first goal nobody wrote for them. Are these questions they would stand by? |
 | 2 | Writes to a friend by hand and sends a photo | Nothing offers an agent; it feels like any chat |
 | 7 | **Their own Claude plays the others.** Three true things about themselves into 米粒's box, one of them private, then a goal of their own | The result fits, and the private thing stays in |
-| 3 | **Connects one,** as 小雅, who has none: 周末滑雪, AI, Duet, and two taps where Claude would be | What the yes means was clear before the tap |
+| 3 | **Connects one,** as 小雅, who has none: 周末滑雪, AI, Duet, two taps where Claude would be, and Start: the first goal stands ready | What the yes means was clear before the tap |
 
 At the end: What is this, in one sentence? Which words were unclear? What would you have given it yesterday, in which chat? *Good enough to go on:* the second goal comes without a look at the guide, the owner never wonders who reads what, and the last answer is a real matter with real names. *If it is "nothing",* we stop building and talk.
 

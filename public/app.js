@@ -1825,6 +1825,8 @@ function readyGoals() {
 // One of my agents is wanted: something has to be connected as it, then it has to be let into this chat, then the box is its.
 // What I typed goes along as a copy; where I call it by name it is said to it alone. `about` is what stands between the two of us, a
 // question of its or a goal it has.
+// What the demo has ready for the field: about a message, or as my first goal in a chat.
+const readyWords = (messageId, c = activeConversation()) => (messageId ? messageById(messageId)?.demoGoal : !app.data.messages.some((m) => m.conversationId === c.id && m.assist?.kind === 'goal') && c.demoGoal) || '';
 function wake(uid, about) {
   const c = activeConversation(), a = ownedAgents().find((v) => v.uid === uid);
   if (!a || !reachable(a)) return openConnect(true);
@@ -1835,7 +1837,7 @@ function wake(uid, about) {
   if (was?.leaving) delete was.aside;
   else {
     const messageId = about ?? (was ? was.messageId : draft.from?.id ?? draft.replyToId ?? unanswered(c)?.id ?? myQuestion(c)?.lines.at(-1).id ?? null);
-    draft.goal = { agentUid: uid, messageId, text: [was?.text, words ?? (was || draft.from ? '' : draft.text)].filter(Boolean).join(' ') || messageById(messageId)?.demoGoal || '' };
+    draft.goal = { agentUid: uid, messageId, text: [was?.text, words ?? (was || draft.from ? '' : draft.text)].filter(Boolean).join(' ') || readyWords(messageId) };
     if (words !== undefined) draft.text = '';
   }
   draftsFor().set(c.id, draft);
@@ -1847,7 +1849,7 @@ function wake(uid, about) {
 // Another mind: the box is the chat's again, with what it held, and what I had written for my agent waits for the next time.
 function closeGoal() {
   const draft = draftsFor().get(app.activeConversationId), { goal } = app;
-  if (goal.text.trim() && ![draft.text, messageById(goal.messageId)?.demoGoal].includes(goal.text)) goal.aside = true;
+  if (goal.text.trim() && ![draft.text, readyWords(goal.messageId)].includes(goal.text)) goal.aside = true;
   else delete draft.goal; // nothing in it, or only the copy of what I had typed for the chat
   restoreBox(draft);
   boxChanged();
@@ -3233,7 +3235,7 @@ const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-stall', title: 'A time for three', body: 'Open {chat}, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap {yes}.' },
   { as: 'mia', chat: 'chat-stall', title: 'You ask everyone yourself', body: 'In {chat}, send “Who brings what on Saturday?”, tap AI, then either of the two times. A few seconds later it has all their answers in one list and shows you first.' },
   { as: 'mia', chat: 'chat-ava', title: 'A friend asks you', body: '{ava} wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it.' },
-  { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. Open {chat}, tap AI beside the message box, then Duet. In real use that opens Claude; here a stand-in comes in.' },
+  { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. Open {chat}, tap AI beside the message box, then Duet. Once it is in, tap Start, and it asks everyone what they bring and when you leave. In real use that opens Claude; here a stand-in comes in.' },
 ];
 
 // The other loopback name has its own cookies, so a second window can be signed in as someone else.
@@ -4586,7 +4588,7 @@ function bindStaticEvents() {
   });
   element('cancel-reply').addEventListener('click', () => {
     if (!app.goal) return cancelComposerContext();
-    if (elements.messageInput.value === messageById(app.goal.messageId)?.demoGoal) elements.messageInput.value = ''; // the demo's words about it
+    if (elements.messageInput.value === readyWords(app.goal.messageId)) elements.messageInput.value = ''; // the demo's words about it
     app.goal.messageId = null;
     boxChanged();
     elements.messageInput.focus();

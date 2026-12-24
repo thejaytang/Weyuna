@@ -413,3 +413,16 @@ test('what Ava\'s own agent brings waits for her as long as somebody has her app
     assert.deepEqual([list.status, list.confirmedBy.toSorted()], ['proposed', ['ava', 'leo', 'sora']]); // Mia is not made up
   }
 });
+
+test('the first goal of Ava\'s own agent stands ready for her alone, and it asks in the words of the goal when they leave', async () => {
+  for (const [chinese, ready, asks, list] of [
+    [false, 'Who brings what this weekend, and when do we leave? Ask everyone for me', 'Asking for Ava: who brings what this weekend, and when do we leave? @leo @sora @mia', /^Who brings what this weekend, and when\nLeo: snow chains, big pan, 7:00\nSora: snacks, 7:00\n/],
+    [true, '周末谁带什么、几点出发，帮我问齐', '帮小雅问一下：周末谁带什么、几点出发？@leo @sora @mia', /^周末带什么、几点出发\n阿乐：防滑链、大锅，7:00\n苏苏：零食，7:00\n/]]) {
+    const world = await demo({ chinese }), { store, chat, said, until } = world, stands = (uid) => store.snapshot(uid).conversations.find((c) => c.id === 'chat-ski').demoGoal, give = await avasOwn(world);
+    assert.deepEqual([stands('ava'), stands('mia')], [ready, undefined]);
+    store.connections.set('ava', 1);
+    await give(ready);
+    assert.match((await until('a list', () => chat('chat-ski').outcomes?.at(-1))).text, list);
+    assert.deepEqual(said('chat-ski').find(([uid]) => uid === 'ava/duet'), ['ava/duet', asks]);
+  }
+});
