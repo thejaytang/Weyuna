@@ -1,0 +1,24 @@
+import { createHash } from 'node:crypto'; import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'; import { join } from 'node:path'; import { must } from './walk.mjs';
+
+// The files that older versions of Weyuna saved, each made by its own code (tests/fixtures/generate.mjs). What the server makes of them is tested in upgrade.test.js; here somebody looks at it.
+const OLD = new URL('../fixtures/', import.meta.url), files = readdirSync(OLD).filter((f) => /^state-.*json$/.test(f));
+export default {
+  n: 35, title: 'What older versions saved opens: Ava and Mia find every chat with what was said last, and go on writing', home: ['zh', 'phone'],
+  async run({ me, server, context, step, zh }) {
+    const { page } = me, comes = async (uid) => { await page.goto(`${server.base}/api/health`); await page.evaluate((key) => { localStorage.clear(); localStorage.setItem('weyuna.key', key); }, `key-${uid}`); await context.clearCookies(); await page.goto(server.base); await page.getByRole('button', { name: /^(聊天|Chats)($|,)/ }).first().waitFor({ state: 'visible' }); return page.evaluate(() => fetch('/api/bootstrap').then((r) => r.json())); };
+    must(files.length > 4, `Only ${files.length} old files are there`);
+    for (const file of files) await step(file, async () => {
+      await page.goto('about:blank'); await server.stop(); rmSync(join(server.dir, 'files'), { recursive: true, force: true });
+      const state = JSON.parse(readFileSync(new URL(file, OLD))); for (const u of state.users) u.keyHash = createHash('sha256').update(`key-${u.id}`).digest('hex');
+      writeFileSync(join(server.dir, 'weyuna-state.json'), JSON.stringify(state)); await server.start();
+      const news = zh ? '老朋友们还在吗' : 'Old friends, still here?'; let trip;
+      for (const uid of ['ava', 'mia']) {
+        const { currentUserId, conversations, messages } = await comes(uid); must(currentUserId === uid, `${file}: ${uid} is not in, but ${currentUserId}`); must(conversations.length > 1, `${file}: ${uid} has ${conversations.length} chats`);
+        for (const c of conversations) { const last = messages.findLast((m) => m.conversationId === c.id && m.text && !m.privateTo && !m.negotiationId && !m.system && !m.deleted); const words = last?.text.split(/@[\w/]+|\n/).at(-1).trim().slice(-12) ?? c.title; await page.goto(`${server.base}/?open=${c.id}`); await page.waitForFunction((v) => document.body.innerText.replace(/\s+/g, ' ').includes(v), words, { timeout: 4000 }).catch(() => { throw new Error(`${file}: ${uid} opens "${c.title}" and does not read "${words}"`); }); if (c.type === 'group' && c.memberIds.includes('mia')) trip = c; }
+        if (uid === 'ava') { await page.goto(`${server.base}/?open=${trip.id}`); await page.waitForTimeout(500); me.lang = await page.evaluate(() => document.documentElement.lang.slice(0, 2)); await me.say(news); await page.waitForTimeout(500); // in the language that was chosen then
+         }
+      }
+      must((await me.screen()).length > 0 && (await page.evaluate(() => fetch('/api/bootstrap').then((r) => r.json()))).messages.some((m) => m.text === news), `${file}: Mia does not get what Ava writes now`);
+    });
+  },
+};
