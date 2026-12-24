@@ -634,10 +634,6 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 .dialog-subtitle, .dialog-content > .dialog-subtitle { margin: 6px 0 16px; color: var(--text-soft); font-size: calc(14 * var(--px)); text-wrap: pretty; }
 .qr { display: block; margin: 0 auto 16px; background: #ffffff; shape-rendering: crispEdges; } /* black on white in the dark too: not every camera reads it the other way round */
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 24px; }
-.dialog-tabs { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 2px; margin: 16px 0; padding: 3px; border-radius: 999px; background: var(--fill); }
-.dialog-tab { min-height: 34px; padding: 0 8px; color: var(--text-soft); font-size: calc(14 * var(--px)); font-weight: 500; border: 0; border-radius: 999px; background: none; }
-.dialog-tab.is-active { color: var(--text); background: var(--surface-raised); box-shadow: 0 1px 3px rgb(0 0 0 / 14%); }
-[data-theme="dark"] .dialog-tab.is-active { background: var(--line-strong); }
 
 /* Rows: people to pick, settings, agents, results. A line parts a row from the next one, and only from that. */
 :is(.setting-row, .demo-step, .shelf li):has(+ :is(.setting-row, .demo-step, li)) { border-bottom: 1px solid var(--line); }
@@ -996,8 +992,8 @@ summary.face-row { cursor: pointer; }
   .menu-emojis { grid-template-columns: repeat(6, minmax(44px, 1fr)); }
   .menu-emojis button { height: 44px; }
   .chat-notice .text-button, .menu-item, .agent-choice, #mention-list button { min-height: 44px; }
-  :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .reaction-chip, .reply-quote, .search-box) { position: relative; }
-  :is(.text-button, .primary-button, .soft-button, .secondary-button, .dialog-tab, .reaction-chip, .reply-quote, .search-box, .jump-latest, .chat-tab)::after { position: absolute; inset: -4px 0; content: ''; }
+  :is(.text-button, .primary-button, .soft-button, .secondary-button, .reaction-chip, .reply-quote, .search-box) { position: relative; }
+  :is(.text-button, .primary-button, .soft-button, .secondary-button, .reaction-chip, .reply-quote, .search-box, .jump-latest, .chat-tab)::after { position: absolute; inset: -4px 0; content: ''; }
   :is(.text-button, .soft-button, .reaction-chip)::after { inset: -8px -2px; } /* a label of two Chinese characters is 40px wide */
   .small::after { inset: -5px 0; }
 

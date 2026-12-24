@@ -768,8 +768,10 @@ function renderConversationList() {
     : `
       <div class="conversation-empty">
         ${icon('chat')}
-        <strong>${t("Nothing here yet")}</strong>
+        <strong>${t('No chats yet')}</strong>
+        <button class="secondary-button" type="button" data-new-group>${t('New group')}</button>
       </div>`);
+  element('empty-chat').querySelector('button').hidden = !conversations.length; // the list has the same one then
   // The badge counts only chats the list shows; an archived chat stays out of sight until I open it again.
   const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.archived ? 0 : conversation.unread || 0), 0);
   const badge = elements.navUnread.textContent = unread ? (unread > 99 ? '99+' : String(unread)) : '';
@@ -1659,7 +1661,8 @@ function renderMessages({ scroll = false } = {}) {
   const from = opened ? Math.max(0, all.length - DRAWN) : app.drawn.from;
   const touched = elements.messageFlow.querySelector('.is-touched')?.id, decisions = decisionsShown();
   if (opened) elements.messageFlow.innerHTML = '';
-  draw(elements.messageFlow, flowMarkup(conversation, all, from));
+  const alone = conversation.type === 'group' && conversation.memberIds.length < 2;
+  draw(elements.messageFlow, flowMarkup(conversation, all, from) + (alone ? `<div class="conversation-empty"><span>${t('Only you are here so far')}</span><button class="secondary-button" type="button" data-bring-friends>${t('Bring your friends in')}</button></div>` : ''));
   // What a tap or a jump put on a message stays, whoever writes meanwhile.
   if (app.highlighted) element(app.highlighted)?.classList.add('is-highlighted');
   if (touched) element(touched)?.classList.add('is-touched');
@@ -2603,75 +2606,27 @@ function closeDialog() {
   closedLayer('dialog');
 }
 
-function openNewConversation(type = 'direct') {
-  app.dialogDraft = {
-    type: type === 'group' ? 'group' : 'direct',
-    memberIds: new Set(),
-    title: '',
-    description: '',
-  };
-  renderNewConversationDialog();
-}
-
-function renderNewConversationDialog() {
-  const draft = app.dialogDraft;
-  const users = contacts();
-  const groupLike = draft.type !== 'direct';
-  // Picking people needs a face, a name and the @handle that tells two of the same name apart; presence is in the chat once it opens.
-  openDialog(`
-    <h2>${t("Start a chat")}</h2>
-    <div class="dialog-tabs">
-      ${['direct', 'group']
-        .map(
-          (type) =>
-            `<button type="button" class="dialog-tab${draft.type === type ? ' is-active' : ''}" data-new-chat-type="${type}" aria-pressed="${draft.type === type}">${t(type === 'direct' ? 'Direct' : 'Group')}</button>`,
-        )
-        .join('')}
-    </div>
-    <form id="new-conversation-form">
-      ${
-        groupLike
-          ? `<label class="form-field"><span>${t("Name")}</span><input class="form-input" id="new-chat-title" maxlength="120" value="${escapeHtml(draft.title)}" placeholder="${t("Group name")}" required /></label>
-             <label class="form-field"><span>${t("Description")}</span><textarea class="form-textarea" id="new-chat-description" maxlength="280" placeholder="${t("What is this chat for?")}">${escapeHtml(draft.description)}</textarea></label>`
-          : ''
-      }
-      ${groupLike ? `<span class="form-label">${t("Choose people")}</span>` : ''}
-      <div class="member-picker">
-        ${users
-          .map(
-            (user) => `
-              <button type="button" class="member-option${draft.memberIds.has(user.id) ? ' is-selected' : ''}" data-member-id="${escapeHtml(user.id)}"${groupLike ? ` aria-pressed="${draft.memberIds.has(user.id)}"` : ''}>
-                ${avatarMarkup(user)}
-                <span class="member-option-copy">
-                  <strong>${escapeHtml(user.name)}</strong>
-                  <small>@${escapeHtml(user.username)}</small>
-                </span>
-                ${groupLike ? `<span class="member-option-check">${icon('check')}</span>` : ''}
-              </button>`,
-          )
-          .join('')}
-      </div>
-      <p class="dialog-subtitle">${t('For anyone else, search for their exact @username, or invite them.')}</p>
-      ${groupLike ? `<div class="dialog-actions">
-        <button class="primary-button" type="submit" ${draft.memberIds.size ? '' : 'disabled'}>${t("Create group")}</button>
-      </div>` : ''}
+// A group needs a name and nobody else: friends come by its link. To write to one of them I tap them in Contacts.
+function openNewGroup() {
+  app.dialogDraft = { memberIds: new Set() };
+  const users = contacts(), named = (user) => users.filter((u) => u.name === user.name).length > 1; // then the username tells them apart
+  openDialog(`<h2>${t('New group')}</h2>
+    <form id="new-group-form">
+      <label class="form-field"><span>${t('Group name')}</span><input class="form-input" name="title" maxlength="120" placeholder="${t('Such as: Saturday stall')}" autocomplete="off" required autofocus></label>
+      ${users.length ? `<span class="form-label">${t('Choose people')}</span>
+      <div class="member-picker">${users.map((user) => `<button type="button" class="member-option" data-member-id="${escapeHtml(user.id)}" aria-pressed="false">
+        ${avatarMarkup(user)}<span class="member-option-copy"><strong>${escapeHtml(user.name)}</strong>${named(user) ? `<small>@${escapeHtml(user.username)}</small>` : ''}</span>
+        <span class="member-option-check">${icon('check')}</span></button>`).join('')}</div>` : ''}
+      <div class="dialog-actions"><button class="primary-button" type="submit">${t('Create group')}</button></div>
     </form>`);
 }
 
-function captureNewChatDraft() {
-  if (!app.dialogDraft) return;
-  app.dialogDraft.title = element('new-chat-title')?.value || '';
-  app.dialogDraft.description = element('new-chat-description')?.value || '';
-}
-
-async function createConversationFromDialog() {
-  const draft = app.dialogDraft;
-  captureNewChatDraft();
-  const at = whereIAm();
-  const id = await createConversation({ type: draft.type, title: draft.title.trim(), description: draft.description.trim(), memberIds: [...draft.memberIds] });
-  if (!id) return;
-  if (at === whereIAm()) await selectConversation(id);
-  showToast('Group created');
+async function createGroup(form) {
+  const at = whereIAm(), memberIds = [...app.dialogDraft.memberIds];
+  const id = await createConversation({ type: 'group', title: new FormData(form).get('title').trim(), memberIds });
+  if (!id || at !== whereIAm()) return;
+  await selectConversation(id);
+  if (!memberIds.length) await openInvite(conversationById(id)); // the next step for whoever is alone in it
 }
 
 // Contacts and Me stand beside the chats, each with what is open in it in the address: #contacts/leo, #me/agents.
@@ -4425,7 +4380,7 @@ function bindStaticEvents() {
   element('contacts-page').addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (!button) return;
-    if (button.hasAttribute('data-directory-group')) openNewConversation('group');
+    if (button.hasAttribute('data-directory-group')) openNewGroup();
     else if (button.hasAttribute('data-invite-friend')) openInvite();
     else if (button.hasAttribute('data-initial')) {
       const section = element(`initial-${button.dataset.initial}`);
@@ -4455,13 +4410,12 @@ function bindStaticEvents() {
       if (view === 'me') navigateWorkspace(phoneLayout() ? '#me' : '#me/profile'); // beside the rows there is room for one of them
     });
   });
-  element('new-chat-button').addEventListener('click', openNewConversation);
-  document.querySelectorAll('[data-open-new-chat]').forEach((button) =>
-    button.addEventListener('click', openNewConversation),
-  );
+  element('new-chat-button').addEventListener('click', ({ currentTarget }) => !elements.menu.hidden ? closePopover() : openPopover(currentTarget, [['new-group', 'New group', 'chat'], ['invite', 'Invite a friend', 'invite']]
+    .map(([action, words, sign]) => `<button class="menu-item" data-menu-action="${action}">${icon(sign)}${t(words)}</button>`).join('')));
+  document.querySelector('[data-new-group]').addEventListener('click', openNewGroup);
   elements.conversationSearch.addEventListener('input', handleSearchInput);
   elements.conversationList.addEventListener('click', (event) => {
-
+    if (event.target.closest('[data-new-group]')) return openNewGroup();
     const row = event.target.closest('[data-user-id], [data-conversation-id]');
     if (row) openRow(row, event.detail && matchMedia('(pointer: fine)').matches);
   });
@@ -4666,6 +4620,7 @@ function bindStaticEvents() {
   elements.messageFlow.addEventListener('click', (event) => {
     const jumpButton = event.target.closest('[data-jump-message]');
     if (jumpButton) return void goToMessage(jumpButton.dataset.jumpMessage);
+    if (event.target.closest('[data-bring-friends]')) return void openInvite(activeConversation());
     // A mouse has hover; a browser that does not say what clicked is asked what its main pointer is.
     const byTouch = event.pointerType ? event.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches;
     const bubble = elements.menu.hidden && !event.target.closest('button, .message-text a, audio, video') && event.target.closest('.message-row'); // with a menu open a tap only closes it
@@ -4784,6 +4739,8 @@ function bindStaticEvents() {
       delete: () => askToDeleteMessage(message.id) })[action]();
     if (action === 'wake') wake(item.dataset.uid);
     closePopover();
+    if (action === 'new-group') openNewGroup();
+    if (action === 'invite') openInvite();
   });
 
   // A click on the backdrop closes the dialog; one on the band behind the close button does not.
@@ -4929,21 +4886,12 @@ function bindStaticEvents() {
     }
     const close = event.target.closest('[data-dialog-action="close"]');
     if (close) return void (app.askedOn || closeDialog)();
-    const type = event.target.closest('[data-new-chat-type]');
-    if (type && app.dialogDraft) {
-      captureNewChatDraft();
-      app.dialogDraft.type = type.dataset.newChatType;
-      return void renderNewConversationDialog();
-    }
     const member = event.target.closest('[data-member-id]');
     if (member && app.dialogDraft) {
-      captureNewChatDraft();
-      const id = member.dataset.memberId;
-      // A direct chat needs nobody else, so one tap on a person opens it.
-      if (app.dialogDraft.type === 'direct') return void openDirectConversation(id);
-      if (app.dialogDraft.memberIds.has(id)) app.dialogDraft.memberIds.delete(id);
-      else app.dialogDraft.memberIds.add(id);
-      return void renderNewConversationDialog();
+      const id = member.dataset.memberId, chosen = !app.dialogDraft.memberIds.delete(id);
+      if (chosen) app.dialogDraft.memberIds.add(id);
+      member.classList.toggle('is-selected', chosen);
+      return void member.setAttribute('aria-pressed', chosen);
     }
     const forward = event.target.closest('[data-forward-target]');
     if (forward) {
@@ -5006,7 +4954,7 @@ function bindStaticEvents() {
       }, 'That did not work. Try again');
     }
     if (event.target.id === 'change-form') return sendChange(event.target);
-    if (event.target.id === 'new-conversation-form') return void createConversationFromDialog();
+    if (event.target.id === 'new-group-form') return void createGroup(event.target);
   });
 
   element('call-minimize').addEventListener('click', () => toggleCallScreen(false));
@@ -5047,8 +4995,7 @@ function bindStaticEvents() {
     if (
       !elements.menu.hidden &&
       !elements.menu.contains(event.target) &&
-      !event.target.closest('#conversation-menu-button') &&
-      !event.target.closest('[data-message-action="more"], [data-goal-agent]')
+      !event.target.closest('#new-chat-button, [data-message-action="more"], [data-goal-agent]')
     ) {
       closePopover();
     }
@@ -5101,22 +5048,25 @@ function fitKeyboard() {
 function invitation({ by, chat }, h) {
   const { readers = [] } = chat ?? {}, asks = escapeHtml(t(chat ? '{name} invited you to this group' : '{name} would like to chat with you', { name: by.name }));
   const names = readers.length > 1 ? t('{a} and {b}', { a: listNames(readers.slice(0, -1)), b: readers.at(-1) }) : readers[0];
-  return `<div class="invitation">${avatarMarkup(chat ?? by)}<${h}>${chat ? `${escapeHtml(chat.title)}${countOf(chat.people)}` : asks}</${h}>${chat ? `<p>${asks}</p>` : ''}
+  const alone = chat?.people === 1; // whoever made it: then it is their face, and no number
+  return `<div class="invitation">${avatarMarkup(alone ? by : chat ?? by)}<${h}>${chat ? `${escapeHtml(chat.title)}${alone ? '' : countOf(chat.people)}` : asks}</${h}>${chat ? `<p>${asks}</p>` : ''}
     ${names ? `<p>${escapeHtml(t(readers.length > 1 ? '{names} have brought their own AI assistants, which see the messages here too.'
     : '{names} has brought their own AI assistant, which sees the messages here too.', { names }))}</p>` : ''}</div>`;
 }
 
 // Someone opened an invite link without being signed in: they join with a name, and a photo if they like, and this device keeps them
 // signed in. The link stays in the address until then: a phone may load the page again when they come back from its camera.
-async function showJoin(token) {
-  const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; });
+// `first`: a link of the server that nobody is on yet.
+async function showJoin(token, first) {
+  if (first) speakAsBrowser();
+  const info = first ?? await api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; });
   if (!info) return deadLink('Ask the friend who sent it for another.');
-  elements.boot.innerHTML = `${notHere()}${invitation(info, 'h1')}
+  elements.boot.innerHTML = `${notHere()}${first ? `<div class="invitation"><h1>${t('Nobody is here yet. You are the first')}</h1></div>` : invitation(info, 'h1')}
     <form class="join-form" id="join-form">
       <label class="form-field"><span>${t('Profile photo')}</span><input class="sr-only" type="file" accept="image/*"><span class="avatar" id="join-face">${icon('image')}</span></label>
       <label class="form-field"><span>${t('What do friends call you')}</span><input class="form-input" name="name" required maxlength="40" autocomplete="nickname" aria-describedby="login-error"></label>
       <p id="login-error" role="alert"></p>
-      <button class="primary-button" type="submit">${t(info.chat ? 'Join the group' : 'Start chatting')}</button></form>
+      <button class="primary-button" type="submit">${t(first ? 'Come in' : info.chat ? 'Join the group' : 'Start chatting')}</button></form>
     <small>${t('No sign-up')}</small>`;
   focusAt(elements.boot.querySelector('h1')); // a screen reader begins there
   const form = element('join-form'), told = element('login-error');
@@ -5130,7 +5080,7 @@ async function showJoin(token) {
     e.preventDefault();
     const name = new FormData(form).get('name').trim();
     try {
-      const small = await photo, r = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name, device: thisDevice } });
+      const small = await photo, r = first ? await signInWith({ link: token, name }) : await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name, device: thisDevice } });
       // A new account keeps the language its join page was in, so the chat does not switch to English once they have joined.
       if (language !== 'en') await api('/api/settings', { method: 'PATCH', body: { language } }).catch(() => {});
       const lost = small && await api('/api/profile/photo', { method: 'PUT', body: small }).then(() => false, () => true);
@@ -5271,6 +5221,7 @@ async function begin(opened) {
   const demo = api('/api/demo').then((v) => v.people, () => null);
   try {
     const link = own && await api(`/api/devices/link/${encodeURIComponent(own)}`).catch((error) => { if (error.status !== 404) throw error; });
+    if (link?.first) return showJoin(own, link);
     if (link && !link.mine) return showComeIn(own, link);
     await loadState().catch(async (error) => {
       const key = error.status === 401 && localStorage.getItem('weyuna.key');
