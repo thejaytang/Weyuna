@@ -26,6 +26,7 @@ Returns the signed-in human's browser state:
 ```json
 {
   "currentUserId": "ava",
+  "host": "Mia Laurent",
   "users": [],
   "agents": [],
   "agentBlocks": [],
@@ -39,6 +40,8 @@ Returns the signed-in human's browser state:
   "sync": { "n": 12 }
 }
 ```
+
+`host` is the name of whoever came first, on whose computer this runs, or `null` when that is me. The browser keeps it, to say whose computer cannot be reached.
 
 `sync.n` counts the events that have reached this person since the server started; the app passes it when it opens the stream (below). Each row in `conversations` always carries `negotiations` and `outcomes`, with only the talks and results this person takes part in, so an empty list says nothing about what others in the chat are doing. `agentBlocks` lists the agents this person keeps away, and nobody else is sent it: `{ uid, chatId }` where they [asked for its owner in person](#asking-for-the-person) in that chat. `agents` holds a row for each of them, so its profile can always be opened. `users` lists the people this person shares a chat with, and whoever is named in one of those chats: somebody who left it, or whose message was forwarded there.
 
@@ -336,7 +339,7 @@ Opens an SSE stream with:
 - `state`: a mutation envelope with the person's whole snapshot, sent only to the people the change concerns.
 - `user`: one person's row, as in the snapshot's `users`, sent to every device that lists that person when they come online or go, change their profile or status, or are new. The app replaces the row it holds.
 - `typing` and `call.signal`: short-lived events sent only to the people they concern; they do not change state.
-- Heartbeat comments every 20 seconds.
+- `beat`: every 20 seconds. A computer that falls asleep closes no connection, so this is how the app learns that it is gone: after 65 seconds without one, or 15 without an answer to something it asked, it gives the stream up and opens another.
 
 A state event is shaped as:
 
