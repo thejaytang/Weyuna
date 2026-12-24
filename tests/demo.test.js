@@ -434,7 +434,7 @@ test('a friend answers the line Mia writes, whatever stands above it: only a yes
 });
 
 test('a yes typed under the card that waits for Mia\'s tap is not one yet, and Leo, whose agent put it up, says so', async () => {
-  for (const [chinese, yes, nod] of [[true, '行呀', '那你点下“可以”呀😂'], [false, 'sure', 'then tap “Works for me” on it 😂']]) {
+  for (const [chinese, yes, nod] of [[true, '行呀', '那你点下“可以”呀😂'], [false, 'sure', 'then tap “Works for me” 😂']]) {
     const { store, as, said, until, goal, waiting, s } = await demo({ chinese }), last = () => said('chat-stall').at(-1).join();
     await goal('chat-stall', 's8', s.messages.find((m) => m.id === 's8').demoGoal);
     const card = await waiting('chat-stall');

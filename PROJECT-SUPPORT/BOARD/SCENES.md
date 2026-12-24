@@ -158,9 +158,9 @@ The surprise is everybody's secret from Nina, and nobody's from the other five.
 
 **A friend, when you just write,** in turn: 哈哈哈 / haha · 好呀 / ok! · 嗯嗯 / cool · 行 / sure · 在外面 晚点说 / out right now, talk later. These replace 收到，我仔细看一下 and the other three of today.
 
-**A yes you type under a card** may count by itself. Where the card still waits for you when they answer, it has not, and whoever put the card up says so: 那你点下“可以”呀😂 / then tap “Works for me” on it 😂.
+**A yes you type under a card** may count by itself. Where the card still waits for you when they answer, it has not, and whoever put the card up says so: 那你点下“可以”呀😂 / then tap “Works for me” 😂.
 
-**A question of your own with a day in it,** 周五晚上火锅吗, is an invitation, also right after 阿乐's agent has asked which day suits you. Whoever is free that day joins, 行 几点 · 可以呀 · 我可以 / sure, what time · I'm in · I can; whoever is not says so and what would do. 有人要奶茶吗 gets 我要！ · 我也要 · 给我留一个 / me! · one for me too · save me one. What a friend cannot know, 周六会下雨吗, they do not know.
+**A question of your own with a day in it,** 周五晚上火锅吗, is an invitation, also right after 阿乐's agent has asked which day suits you. Whoever is free that day joins, 行 几点 · 可以呀 · 我可以 / sure, what time · I'm in · I can; whoever is not says so and what would do. 有人要奶茶吗 gets 我要！ · 我也要 · 给我留一份 / me! · one for me too · save me one. What a friend cannot know, 周六会下雨吗, they do not know.
 
 **dots, on a message that has no scene,** asks: 帮米粒问一下：{name}什么时候方便？ / Asking for Mia: when would suit you, {name}? They answer 周五上午可以 / Friday morning works.
 
