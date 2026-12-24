@@ -2858,7 +2858,7 @@ function renderMe() {
     <div class="cells">${row('account', 'lock')}</div>
     ${app.demo?.some((p) => p.uid === me.id) ? `<div class="cells">${row('demo', 'smile')}</div>` : ''}`);
 
-  const [title, page] = ME_PAGES[name] ?? [], opening = app.meAt !== location.hash, named = agent && mine.length > 1 ? agentLabel(agent.uid) : title && t(title);
+  const [title, page] = Object.hasOwn(ME_PAGES, name) ? ME_PAGES[name] : [], opening = app.meAt !== location.hash, named = agent && mine.length > 1 ? agentLabel(agent.uid) : title && t(title);
   element('me-page').classList.toggle('has-profile', !!page);
   document.title = `${named ?? t('Me')} · Weyuna`;
   syncBadge();
