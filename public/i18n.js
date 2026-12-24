@@ -40,7 +40,7 @@ export const zh = {
   Switch: '切换', 'Second window': '第二个窗口',
   'Reset demo data': '重置演示数据', 'You have left the chat for this. Reset the demo to get it back.': '这个聊天你已经退出了，重置演示就回来了。',
   'Reset the demo?': '重置演示？', 'Messages, outcomes and agents go back to the start, for everyone.': '所有人的消息、结果和 Agent 都会回到初始状态。', 'Could not reset the demo': '无法重置演示',
-  'Demo mode: choose who you are.': '演示模式：选择你的身份。', 'Continue as {name}': '以 {name} 身份进入',
+  'Demo mode: choose who you are.': '这是演示，你想当谁？', 'Continue as {name}': '我是{name}',
   'You are {name}. People stay in charge; agents act for them.': '你现在是 {name}。人做决定，Agent 替人办事。', Go: '前往', 'As {name}': '切换为 {name}',
   'Me > Demo has this guide, switching people and reset.': '“我 > 演示”里可以再打开这份指南、换个身份，或者重置。',
   'Simulated replies': '模拟回复',
