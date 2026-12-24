@@ -60,4 +60,8 @@ await writeFile(join(out, 'server.js'), swap(await readFile(join(out, 'server.js
 // Whose the photographs are, as CREDITS.md has it: | `mia.jpg` | [title](address) | author |
 const authors = [...(await readFile(join(root, 'public/assets/people/CREDITS.md'), 'utf8')).matchAll(/^\| `.*?` \| \[(.*?)\]\((.*?)\) \| (.*?) \|$/gm)]
   .map(([, title, link, author]) => `<a href="${link}" title="${title.replaceAll('"', '&quot;')}" target="_blank" rel="noopener">${author}</a>`).join('、');
-await writeFile(join(out, 'index.html'), swap(await readFile(join(here, 'outer.html'), 'utf8'), [['<!--STEPS-->', (await readFile(join(here, 'steps.html'), 'utf8')).trim()], ['<!--AUTHORS-->', authors, 2]]));
+// The steps are written once. In the sheet they all stand open; beside the phones one at a time does, or they run past the first screen.
+const steps = (await readFile(join(here, 'steps.html'), 'utf8')).trim(), folded = steps.replace(/<li><b>(.*?)<\/b>(.*?)<\/li>/g, '<li><details name="step"><summary>$1</summary>$2</details></li>').replace('<details ', '<details open ');
+const [head, body] = swap(await readFile(join(here, 'outer.html'), 'utf8'), [['<!--STEPS, ONE OPEN-->', folded, 1], ['<!--STEPS-->', steps, 1]]).split('<body>');
+// A name in quotes, as that of a button, is not torn at the end of a line.
+await writeFile(join(out, 'index.html'), swap(`${head}<body>${body.replace(/“[^”<>]{1,9}”/g, '<span class="whole">$&</span>')}`, [['<!--AUTHORS-->', authors, 2]]));
