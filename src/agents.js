@@ -17,7 +17,7 @@ export const waitsUnbegun = (n) => n.bySetting && !n.openedAt;
 const party = (s, c, n, a) => !!n?.parties.includes(a.uid) && mayRead(s, c, n, a.uid) && !takenOut(s, c, n, a.uid) && !(waitsUnbegun(n) && n.askedBy === a.uid);
 // An agent can be in a talk without reading the chat. One that was taken out of the chat since is out of what it had begun there as well: with
 // a talk go the message it is about and the goal behind it, and with that goal whatever those it asked write in the chat from then on.
-const takenOut = (s, c, n, uid) => !c.openAgents?.includes(uid) && s.messages.some((m) => m.conversationId === c.id && m.system?.kind === 'left' && m.system.uid === uid && m.createdAt > n.at);
+const takenOut = (s, c, n, uid) => !!n && !c.openAgents?.includes(uid) && s.messages.some((m) => m.conversationId === c.id && m.system?.kind === 'left' && m.system.uid === uid && m.createdAt > n.at);
 // The one rule every read path follows: an agents' conversation is visible only to the people taking part in it (the owners of
 // its parties, whatever its status) and to their agents. Nobody else in the chat sees the negotiation, its turns or its outcome.
 // Nor does anyone but its owner see what an agent proposes before they have sent it (`heldFor`), another agent of theirs included.

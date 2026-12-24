@@ -1056,6 +1056,18 @@ test('a goal about my question in a group nobody has come to yet asks nobody; on
   assert.deepEqual([f.live(goal.id).assist.ended, f.live('g-old').assist.ended], ['returned', undefined]);
 });
 
+test('an agent that slept while a question to it was dropped, and was taken out then, goes on hearing', async (t) => {
+  const { f, dots, ask, talks } = await asks(t, { mia: '10m' });
+  await ask(QUESTION);
+  assert.equal(talks()[0].status, 'pending');
+  await f.say('mia', 'chat-studio', { text: 'At three' }); // so mine need not take it up, and the talk is gone
+  await f.mia('/conversations/chat-studio/agents', 'PATCH', { openAgents: [] });
+  await f.say('ava', 'chat-mia', { text: 'Are you coming?' });
+  const news = await dots.news();
+  assert.deepEqual([talks(), news.map?.((e) => e.message?.content.text ?? e.accessible)], [[], [false, 'Are you coming?']]);
+  assert.ok((await dots.tool('check_inbox')).self);
+});
+
 test('what I ask my agent for me alone about its question does not take the place of the goal it asked that for', async (t) => {
   for (const mia of ['now', '10m']) {
     const { f, dots, muse, ask, talks } = await asks(t, { mia }), { message } = await ask(QUESTION), about = { agentUid: 'leo/muse', messageId: message.id };
