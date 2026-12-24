@@ -72,6 +72,7 @@ dialog form{display:grid;gap:18px}
 dialog label{display:grid;gap:6px;font-size:14px;font-weight:600}
 textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;font:16px/1.5 inherit;font-family:inherit;font-weight:400;resize:vertical;field-sizing:content;min-height:76px}
 .row{display:flex;gap:10px}.row>*{flex:1}
+#sheet .row{position:sticky;bottom:-22px;margin:0 -22px;padding:10px 22px 22px;background:var(--raised)} /* always in view, so the sheet opens at its first line */
 .x{position:absolute;top:10px;inset-inline-end:10px;width:44px;height:44px;font-size:26px;line-height:1;color:var(--soft)}
 .quiet{min-height:44px;border-radius:8px;background:var(--line)}
 .more,.go{min-height:44px;padding:0 14px;font-size:14px}

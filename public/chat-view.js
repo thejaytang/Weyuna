@@ -297,6 +297,10 @@ const mentionMarkup = (name) => `<bdi class="mention${name.length > 10 ? ' is-lo
 // A title is often a message with names in it.
 export const titleMarkup = (text) => text.split(/@([^\s，。、；：！？,.;:!?]+)/u).map((part, i) => (i % 2 ? mentionMarkup(part) : escapeHtml(part))).join('');
 
+// The same for the head of a sheet, which goes on over several lines: parted where it pauses, each stretch with its mark. One stays together
+// where a line holds it, and breaks like any words where none does; so no line begins with a comma.
+export const headMarkup = (text) => text.split(/(?<=[，。、；：！？])/u).map((part) => `<span class="breath">${titleMarkup(part)}</span>`).join('');
+
 // A message's text as HTML: the text itself, mentions, and web addresses as links. Nothing else is ever made from it (no
 // image, preview or embed), so drawing a message asks no other server for anything. A link shows the address as it was
 // written, opens in a new tab and tells the site neither where it was clicked nor which window opened it.

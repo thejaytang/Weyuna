@@ -459,16 +459,18 @@ test('scripted replies, talks and confirmations reach the same people as real on
   store.connections.set('mia', here);
   await step('a scripted agent answers its owner', () => as('mia', () => store.giveGoal('chat-mia', { agentUid: 'mia/dots', text: 'Catch me up', alone: true })),
     { exactly: ['mia'], settle: () => last().senderId === 'mia/dots' && last().privateTo === 'mia' });
+  const leoIsOut = (work) => { store.connections.set('leo', 0); return work(); }, leoIsIn = () => store.connections.set('leo', here); // whose app is open confirms there
   const settled = (topicId) => chat('chat-trip').outcomes.some((o) => o.sourceId === topicId && o.negotiationId !== 'n-trip' && o.confirmedBy.length);
   await step('a talk the scripted agents settle and a made-up person confirms',
-    () => talkOn(store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' }), { exactly: ['leo', 'mia'], settle: () => settled('m-trip-pay') });
+    () => leoIsOut(() => talkOn(store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' })), { exactly: ['leo', 'mia'], settle: () => settled('m-trip-pay') });
+  leoIsIn();
   // Sora decides for herself from here on, and has an agent.
   store.humanAccounts.add('sora');
   store.state.agents.push({ uid: 'sora/kit', name: 'kit', ownerUid: 'sora', demo: true, revoked: false });
   await step('an agent asks two people', () => as('mia', () => store.commit('message.created', () => store.post({ id: 'm-trip-chores', conversationId: 'chat-trip', senderId: 'leo/muse', text: 'Who brings what?', mentions: ['mia', 'sora'] }))), { exactly: TRIP });
   const { result: talk } = await step('a talk of three agents', () => talkOn(store, 'mia', 'chat-trip', { messageId: 'm-trip-chores', agentUid: 'mia/dots' }),
     { exactly: ['leo', 'mia', 'sora'], settle: () => chat('chat-trip').negotiations.at(-1).turns === 2 });
-  await step('the third declines and the two conclude', () => as('sora', () => store.updateNegotiation('chat-trip', talk.id, { action: 'decline' })),
+  await step('the third declines and the two conclude', () => leoIsOut(() => as('sora', () => store.updateNegotiation('chat-trip', talk.id, { action: 'decline' }))),
     { exactly: ['leo', 'mia', 'sora'], settle: () => settled('m-trip-chores') });
 });
 

@@ -9,8 +9,10 @@ import { createApp } from '../server.js';
 import { actor, agentSend, concludeNegotiation, turnIn } from '../src/agents.js';
 import { meetFriends, seed } from '../src/demo.js';
 import { Store } from '../src/store.js';
-import { woken } from './world.js';
+import { itIs, woken } from './world.js';
 import { mentionsIn } from '../public/chat-view.js';
+
+itIs('2027-01-04T10:00'); // a Monday: every day the friends name lies ahead in this week
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), MINUTE = 60_000, DAY = 1440 * MINUTE, SHANGHAI = -480;
 const until = async (what, done) => { for (let i = 0; i < 1000; i++) { const v = await done(); if (v) return v; await wait(3); } assert.fail(`Waited in vain: ${what}`); };
