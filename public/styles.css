@@ -760,6 +760,7 @@ summary.face-row { cursor: pointer; }
 .toast { display: flex; align-items: center; gap: 10px; max-width: 440px; min-height: 44px; padding: 8px 18px 8px 14px; color: var(--text); font-size: calc(14 * var(--px)); border-radius: 22px; background: var(--surface-raised); box-shadow: var(--shadow-float); animation: from-above var(--slide); }
 .toast svg { flex: none; width: 19px; height: 19px; color: var(--success); }
 .toast.is-error svg { color: var(--danger); }
+.toast.is-note { padding-left: 18px; } /* no sign: it is neither done nor wrong */
 
 /* A minimised call, the word that the connection is down, and that an agent is in: lines across the top that move the app down by their height rather than covering it.
    Nothing is set where none is there. */

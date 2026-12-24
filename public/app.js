@@ -451,8 +451,8 @@ function showToast(message, type = 'success') {
   // The same words twice say nothing new: the newer toast replaces the older.
   [...elements.toastStack.children].find((v) => v.textContent === message)?.remove();
   const toast = document.createElement('div');
-  toast.className = `toast${type === 'error' ? ' is-error' : ''}`;
-  toast.innerHTML = `${icon(type === 'error' ? 'alert' : 'check-circle')}<span>${escapeHtml(message)}</span>`;
+  toast.className = `toast${{ error: ' is-error', note: ' is-note' }[type] ?? ''}`;
+  toast.innerHTML = `${type === 'note' ? '' : icon(type === 'error' ? 'alert' : 'check-circle')}<span>${escapeHtml(message)}</span>`;
   elements.toastStack.append(toast);
   // A dialog covers the page; what is opened after it lies above it. An older browser shows the toast beneath, as before.
   elements.toastStack.hidePopover?.();
@@ -2305,7 +2305,13 @@ async function refresh() {
 async function load() {
   const state = await api('/api/bootstrap');
   app.device = state.device; // which one this is; what comes later on the stream is the same for all of mine
-  if (!(state.sync.n < app.data?.sync.n)) app.data = state;
+  if (!(state.sync.n < app.data?.sync.n)) takeIn(state);
+}
+// What is mine now. A group that has gone from it, and that I have not left just here, says so once by its name; more the app does not know.
+function takeIn(state, started) {
+  const before = started ? [] : app.data?.conversations ?? [];
+  app.data = state;
+  for (const c of before) if (c.type === 'group' && c.id !== app.leaving && !conversationById(c.id)) showToast(t('You are no longer in "{group}"', { group: c.title }), 'note');
 }
 
 async function loadState() {
@@ -2385,7 +2391,7 @@ function connectEvents() {
       const waitingBefore = new Set(app.data.conversations.flatMap(asksMe));
       const newsBefore = new Set(app.data.conversations.map(newsMark)), draftBefore = newestDraft();
       const scroller = elements.messageScroller, nearBottom = app.atLatest || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120; // or on the way there
-      app.data = update.state;
+      takeIn(update.state, update.type === 'demo.reset');
       chatGone();
       dropArrived();
       const newCount = app.activeConversationId ? conversationMessages(app.activeConversationId).length : 0;
@@ -2541,6 +2547,7 @@ function openTakeOut(c) {
 
 async function leaveGroup(id) {
   closeDialog(); // before the chat goes, so that the way back on a phone holds nothing that is gone
+  app.leaving = id;
   await safely(async () => {
     if (currentCall()?.conversationId === id) leaveCallLocally(); // hung up, not lost
     await api(`/api/conversations/${encodeURIComponent(id)}/leave`, { method: 'POST' });
@@ -2548,9 +2555,10 @@ async function leaveGroup(id) {
     chatGone();
     say(leftIt([app.data.currentUserId]));
   }, 'Could not leave the group');
+  app.leaving = null;
 }
 
-// The open chat is mine no more: I left it, here or on another device. Nor does anything go out to one I left.
+// The open chat is mine no more: I left it, here or on another device, or was taken out. Nor does anything go out to such a one.
 function chatGone() {
   for (const id of app.outbox.keys()) if (!conversationById(id)) app.outbox.delete(id);
   if (!app.activeConversationId || activeConversation()) return;
@@ -5319,8 +5327,9 @@ function showSignIn(people, ended) {
 
 // Signed in already: one tap joins the group, or opens the chat with the person who shared their link.
 async function acceptInvite(token) {
-  const info = await safely(() => api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; }), 'Could not join');
-  if (!info) return; // a link that has ended was my way back in here, and I am in
+  const info = await safely(() => api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; return { ended: true }; }), 'Could not join');
+  if (!info) return;
+  if (info.ended) return showToast('This link has ended', 'note');
   if (info.conversationId) return selectConversation(info.conversationId); // I am in that chat already
   openDialog(`${invitation(info, 'h2')}
     <div class="dialog-actions"><button class="secondary-button" type="button" data-dialog-action="close">${t('Not now')}</button>
