@@ -24,7 +24,8 @@ them against the code of another checkout.
   said before it begins, `typed: true` if a yes that somebody types counts; or `nobody: true` for a server that nobody is on
   yet, with `wifi: true` one that phones on the same Wi-Fi can open, `web: true` one with addresses that agents can reach,
   `demo: true` for the demo) and `run`. `only: 'phone'` or `'computer'` for what the other does not have. With `clock: 15` it begins at three in
-  the afternoon, and `later(minutes)` moves the server's clock and every screen's.
+  the afternoon, and `later(minutes)` moves the server's clock and every screen's. With `days: [1, 4]` as well it is played twice, on the next Monday
+  and on the next Thursday.
 - `words.mjs`: every word a walk taps or looks for, once, Chinese and English. A word that changes in the app changes here.
 - `walk.mjs`: the one helper. The person at the screen is `me`; friends act through the server like someone at their own
   phone; agents are scripts that speak MCP and do what the walk says, with no more freedom than one that was just connected.

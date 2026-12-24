@@ -107,7 +107,7 @@ Write every text in the language of the chat: one or two short plain sentences w
 ${lines(said) || '(nothing said yet)'}
 </talk>`, `It is your turn in this talk between agents.${late ? ' It has gone on long enough: end it now.' : ''}`, [!late && 'turn', said.length > 0 && 'settle', mine && 'back']);
       if (way === 'turn') await use(a, 'send_message', { ...to, text });
-      else await use(a, 'conclude_negotiation', { ...to, summary: text, ...(way === 'back' && { settled: false }) });
+      else await use(a, 'conclude_negotiation', { ...to, summary: text, ...(way === 'back' ? { settled: false } : { due: momentIn(text) }) });
     } catch (error) {
       if (mine && !end.signal.aborted) await use(a, 'conclude_negotiation', { ...to, summary: `没有谈成：${sorry(error)}`, settled: false }).catch(() => {});
       throw error;
