@@ -431,10 +431,37 @@ test('dots explains and translates the demo\'s own lines for Mia alone, and says
   const { store, as, goal, answer } = await demo(), tell = async (chat, id, text) => (await answer(await goal(chat, id, text, { alone: true }))).text;
   assert.equal(await tell('chat-stall', 's7', 'What does this mean?'), 'Sora is joking: whatever is left over, Leo has to buy.');
   assert.equal(await tell('chat-stall', 's8', 'Help me reply'), 'Wednesday evening works. what time?');
+  // Without a message it is about the last one: the app offers to edit and send what comes back, so it must be a sentence to send.
+  assert.equal(await tell('chat-ava', undefined, 'Help me reply'), 'yes! thursday at three or friday at ten, which is better for you');
+  assert.equal(await tell('chat-stall', undefined, 'What does this mean?'), 'Leo is asking something and waits for an answer.');
   assert.equal(await tell('chat-stall', 's8', 'Translate'), '帮阿乐问一下：周六出摊前先来阿乐家试摆一次？一小时就够，@Mia @Sora 哪天有空');
   const own = await as('ava', () => store.sendMessage('chat-stall', { text: 'Vi ses på lørdag' }));
   assert.match(await tell('chat-stall', own.id, 'Translate'), /follows a script/);
   assert.match(await tell('chat-stall', undefined, 'Order the pizza'), /follows a script/);
+});
+
+test('what Ava answers belongs to the goal for which dots asked her, also when Mia has given it another one since; and nothing goes wrong in the log', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  for (const [other, card, ended, asks] of [
+    ['帮我起草回复', '周四下午三点，看贴纸', ['proposed', 'answered'], ['周四下午三点']], ['帮我写个收摊的通知', '周四下午三点，看贴纸', ['proposed', 'answered'], ['周四下午三点']],
+    // Another time: her yes was to the first one, so she is asked about this one too, and the card has the one she was asked last.
+    ['周五上午十点', '周五上午十点，看贴纸', ['continued', 'proposed'], ['周四下午三点', '周五上午十点']]]) for (const late of [false, true]) {
+    const { said, until, goal, first, s } = await demo({ chinese: true, replyDelay: 8 }), before = said('chat-ava').length, asked = () => said('chat-ava').slice(before).filter(([uid]) => uid === 'mia/dots').map(([, text]) => text);
+    const one = await goal('chat-ava', 'a5', '周四下午三点');
+    await until('dots to ask her', () => asked().length);
+    if (late) await until('her answer', () => said('chat-ava').at(-1)[0] === 'ava'); // and dots has yet to make a card of it
+    const two = await goal('chat-ava', 'a5', other), state = () => [one, two].map(({ id }) => s.messages.find((m) => m.id === id).assist.ended);
+    if (late && ended[0] === 'continued') {
+      // She had answered: the first time is a card already, and the second one takes its place.
+      await until(`the card for ${other}`, () => s.conversations.find((c) => c.id === 'chat-ava').outcomes?.some((o) => o.text === card));
+      assert.deepEqual([asked().length, state()[1]], [2, 'proposed']);
+      continue;
+    }
+    await first('chat-ava', card);
+    await until(`both over, with ${other}`, () => state().every(Boolean));
+    assert.deepEqual([state(), asked()], [ended, asks.map((time) => `帮米粒问一下：${time}，行吗？`)], `${other} ${late}`);
+  }
+  assert.deepEqual(log.mock.calls.map(({ arguments: v }) => v), []);
 });
 
 test('a friend answers the line Mia writes, whatever stands above it: only a yes gets a yes, and a question of hers is no answer to that of Leo\'s agent', async () => {
