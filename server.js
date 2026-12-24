@@ -446,6 +446,7 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/conversations/:id', 200, MAX_BODY, async ({ store, id, body }) => ({ conversation: await store.updateConversation(id, body) })],
   ['POST', '/api/conversations/:id/typing', 202, 0, ({ store, id }) => store.typing(id)],
   ['POST', '/api/conversations/:id/leave', 200, 0, ({ store, id }) => store.leaveConversation(id)],
+  ['DELETE', '/api/conversations/:id/members/:uid', 200, 0, ({ store, id, uid }) => store.takeOut(id, uid)],
   ['POST', '/api/invites', 201, 256, async ({ store, body, linkTo }) => {
     const made = await store.createInvite(body.conversationId, body.instead);
     return { ...made, ...linkTo(`invite=${made.token}`) };
@@ -521,7 +522,7 @@ export async function createApp(options = {}) {
   if (options.friends && !friends) throw new Error('This data folder belongs to a server without the made-up friends. Give this one a folder of its own with WEYUNA_DATA_DIR.');
   const loginKeys = options.loginKeys || { ava: secret(), mia: secret() };
   if (friends) delete loginKeys.ava; // nobody signs in as someone made up
-  // People who joined by invite link are people too, so simulated replies never speak for them.
+  // People who joined by invite link are people too, so no script ever speaks for them.
   store.humanAccounts = new Set([...Object.keys(loginKeys), ...store.state.users.filter((u) => u.keyHash !== undefined).map((u) => u.id)]);
   const cookieName = `weyuna_${secret().slice(0, 10)}`;
   const sessions = new Map();
@@ -830,7 +831,8 @@ if (isMain) {
       await writeFile(join(directory, `${uid}-${server.address().port}.key`), key, { mode: 0o600 });
     }
     const own = server.address().port, everywhere = host === EVERYWHERE;
-    console.log(`Weyuna is available at ${process.env.WEYUNA_PUBLIC_URL || `http://${everywhere ? '127.0.0.1' : host}:${port}`}`);
+    // Not while nobody is there: that address opens no door, and it would stand above the link that does.
+    if (server.store.state.users.length) console.log(`Weyuna is available at ${process.env.WEYUNA_PUBLIC_URL || `http://${everywhere ? '127.0.0.1' : host}:${port}`}`);
     server.agents?.listen(own + 1, host, () => console.log(`Agents come in at ${process.env.WEYUNA_AGENT_URL}. Lead that address to port ${own + 1}, which answers nothing else, and not to port ${own}.`));
     if (demo && phoneCode) {
       for (const address of addresses()) console.log(`On a phone on the same Wi-Fi, as Mia: http://${address}:${port}/api/phone/${phoneCode}`);
