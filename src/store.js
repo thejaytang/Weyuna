@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
-import { firstName, withNames } from '../public/chat-view.js';
+import { asksSomething, firstName, isAnswer, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
 import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, wantsOwner } from './agents.js';
@@ -15,6 +15,8 @@ const HOUR = 60 * MINUTE;
 const TALK_POLICIES = ['now', '10m', 'ask'];
 // A talk is requested (pending) until two owners approve; it is live until it ends.
 export const LIVE = ['pending', 'open'];
+// A talk that somebody's setting is to bring about (takeUp) and nobody has begun.
+const waitsUnbegun = (n) => n.bySetting && !n.openedAt;
 // The line a call leaves is stored as the caller's message, but it is the chat's record of the call: nobody edits or deletes it,
 // the caller included.
 const CALL_RECORD = "A call's line is its record in the chat. It cannot be edited or deleted.";
@@ -503,7 +505,9 @@ export class Store {
     // me what my agent put up for them. One that another took the place of is gone, and so is one that I alone had and did not send.
     const results = outcomesFor(this.state, c, uid).filter((o, _, all) => !all.some((v) => v.replaces === o.id) && !(o.heldFor && ['declined', 'cancelled'].includes(o.status)))
       .map((o) => { const may = mayDo(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o); return { ...o, may, ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined }; });
-    return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid)).map(waits), outcomes: results,
+    // What waits by somebody's setting its asker has as the question in the chat, and no more, until it begins.
+    const unseen = (n) => waitsUnbegun(n) && n.startedBy === uid;
+    return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid) && !unseen(n)).map(waits), outcomes: results,
       ...(left.length && { leftRequests: left }), ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(news && { news }), ...(demoGoal?.[uid] && { demoGoal: demoGoal[uid] }) };
   }
 
@@ -584,14 +588,17 @@ export class Store {
   // The event goes to the people any of its changes concerns, and to everyone as soon as one of them concerns everyone.
   async commitAll(collect) {
     const changes = [], concerns = [];
-    collect((type, mutate) => {
+    const change = (type, mutate) => {
       const who = concerned(this, type);
       const payload = mutate(this.state);
       recordChange(this, type, payload);
       changes.push({ type, payload });
       concerns.push(who(payload));
       return payload;
-    });
+    };
+    collect(change);
+    // What waits for somebody's setting waits no longer than its question does.
+    for (const c of this.state.conversations) for (const n of c.negotiations ?? []) if (waitsUnbegun(n) && (this.goalOf(n) === null || this.state.messages.find((m) => m.id === n.topicId)?.deleted)) this.leaveTalk(change, c, n, n.startedBy);
     if (!changes.length) return;
     const to = concerns.includes(null) ? null
       : { people: new Set(concerns.flatMap((v) => [...v.people])), rows: [...new Set(concerns.flatMap((v) => v.rows))] };
@@ -751,7 +758,7 @@ export class Store {
       this.takeBackTyped(change, message);
       // A request that is gone leaves the agents nothing to settle, so every talk still live on it ends for everyone, as when
       // whoever started it stops it. It names whoever deleted the request, and whoever started it hears of it as unread.
-      for (const n of (c.negotiations || []).filter((v) => v.topicId === message.id && LIVE.includes(v.status))) {
+      for (const n of (c.negotiations || []).filter((v) => v.topicId === message.id && LIVE.includes(v.status) && !waitsUnbegun(v))) {
         change('negotiation.changed', () => {
           Object.assign(n, { status: 'stopped', stoppedBy: this.viewer, endedAt: message.deletedAt });
           if (this.viewer !== n.startedBy) this.bumpResult(c, n.startedBy, n);
@@ -791,10 +798,7 @@ export class Store {
         delete goal.assist.outcomeId; // what came of it is mine too: if they want it otherwise, it is not the agent's again
         return this.endHandOff(goal, 'self');
       });
-      if (talk) change('negotiation.changed', () => {
-        this.stepOut(c, talk, me);
-        return { ...talk, conversationId: c.id };
-      });
+      if (talk) this.leaveTalk(change, c, talk, me);
       change('message.deleted', () => {
         this.empty(note);
         if (!goal) note.ended = 'self';
@@ -915,12 +919,14 @@ export class Store {
       return { by: me, uid: a.uid };
     });
     for (const c of s.conversations.filter((v) => v.memberIds.includes(me))) {
-      for (const m of this.handOffsOf(a, c).filter((v) => v.assist.with === me)) this.sendBack(change, m);
-      for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && v.parties.includes(a.uid) && takesPart(s, v, me))) change('negotiation.changed', () => {
-        this.stepOut(c, n, me);
+      for (const m of this.handOffsOf(a, c).filter((v) => askedOf(v.assist).every((uid) => uid === me))) {
+        if (m.assist.negotiationId) change('message.updated', () => this.endHandOff(m, 'returned')); // the card of the talk says so
+        else this.sendBack(change, m);
+      }
+      for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && v.parties.includes(a.uid) && takesPart(s, v, me))) {
+        this.leaveTalk(change, c, n, me);
         if (n.startedBy === a.ownerUid && !LIVE.includes(n.status)) n.wantsOwner = me;
-        return { ...n, conversationId: c.id };
-      });
+      }
     }
   }
 
@@ -938,12 +944,7 @@ export class Store {
   // And a request it was settling with a person, which is with nobody then. Called inside commitAll.
   dropWork(change, a, chats, by = a.ownerUid) {
     for (const c of chats) {
-      for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && v.parties.includes(a.uid))) {
-        change('negotiation.changed', () => {
-          this.stepOut(c, n, a.ownerUid, undefined, by);
-          return { ...n, conversationId: c.id };
-        });
-      }
+      for (const n of (c.negotiations || []).filter((v) => LIVE.includes(v.status) && v.parties.includes(a.uid))) this.leaveTalk(change, c, n, a.ownerUid, undefined, by);
       // What I asked it for myself alone as well: its card would wait for ever for one that sees nothing here.
       const alone = this.state.messages.filter((m) => m.conversationId === c.id && m.assist?.agentUid === a.uid && m.assist.kind === 'goal' && !askedOf(m.assist) && !m.assist.negotiationId && !m.assist.ended && !m.deleted);
       for (const m of [...this.handOffsOf(a, c), ...alone]) change('message.updated', () => this.endHandOff(m, 'stopped'));
@@ -964,6 +965,10 @@ export class Store {
       this.markRead(c, me, (c.lastSeq || 0) + 1); // the number recordChange gives this message right after
       return this.post({ conversationId: c.id, senderId: me, ...fields });
     });
+    // What I answer in the chat my agent need not take up any more. A laugh alone is no answer.
+    for (const n of (c.negotiations ?? []).filter((v) => v.bySetting && LIVE.includes(v.status) && takesPart(this.state, v, me) && !v.approvedBy.includes(me))) {
+      if (isAnswer(message, this.state.messages.find((m) => m.id === n.topicId)?.text)) this.leaveTalk(change, c, n, me, 'decline');
+    }
     // 可以 typed under a card that waits for me is my yes: the card is the question.
     const card = this.typedYes && c.outcomes?.findLast((o) => !o.heldFor && typedYeses(this.state, c, o)[me]);
     if (card) {
@@ -1021,9 +1026,10 @@ export class Store {
     return this.requestTalk(c, { parties: [theirs.uid, mine.uid, ...asked], startedBy: this.viewer, askedBy: this.viewer, topicId: topic.id, approvedBy: [this.viewer], within });
   }
 
-  // A live talk on this message that this person takes part in. Talks they are not part of stay unseen, even here.
+  // A live talk on this message that this person takes part in. Talks they are not part of stay unseen, even here. One that waits for
+  // somebody's setting is none yet: asked for by hand, a talk takes its place.
   liveTalkOn(c, topic, uid) {
-    return c.negotiations?.some((n) => n.topicId === topic.id && LIVE.includes(n.status) && takesPart(this.state, n, uid));
+    return c.negotiations?.some((n) => n.topicId === topic.id && LIVE.includes(n.status) && !waitsUnbegun(n) && takesPart(this.state, n, uid));
   }
 
   // A request handed to my agent whose asker has no agent for it to talk with: it asks them in the chat, as itself, and proposes
@@ -1081,7 +1087,7 @@ export class Store {
     if (!topic || topic.handedTo || !accessible(c, a) || keptAway(this.state, outcome.declinedBy, a.uid)) return;
     change('message.updated', () => {
       if (request.assist.kind === 'settle') topic.handedTo = a.uid;
-      const { ended, outcomeId, ...open } = request.assist;
+      const { ended, outcomeId, negotiationId, ...open } = request.assist;
       request.assist = { ...open, replaces: outcome.id };
       return request;
     });
@@ -1133,8 +1139,8 @@ export class Store {
   // Whoever asked wants the person who handed their request to an agent: it ends there, and that person is told privately, in
   // their language. Called inside commitAll.
   sendBack(change, request) {
-    const c = this.state.conversations.find((v) => v.id === request.conversationId), { agentUid, targetId, with: by } = request.assist, owner = request.privateTo;
-    const asker = firstName(actor(this.state, by).displayName);
+    const c = this.state.conversations.find((v) => v.id === request.conversationId), { agentUid, targetId } = request.assist, owner = request.privateTo;
+    const asker = firstName(actor(this.state, askedOf(request.assist)[0]).displayName);
     change('message.updated', () => this.endHandOff(request, 'returned'));
     change('message.created', () => this.note(c, owner, { senderId: agentUid, replyToId: targetId,
       text: this.setting(owner, 'language') === 'zh-CN' ? `${asker} 想听你自己说。`.replace(/(?<=\p{sc=Han}) /u, '') : `${asker} would rather hear it from you.` }));
@@ -1205,13 +1211,26 @@ export class Store {
   }
 
   // The agent that speaks for a person: their away delegate, else their first active agent.
-  talkAgentOf(uid) {
-    const theirs = this.state.agents.filter((a) => a.ownerUid === uid && !a.revoked);
+  talkAgentOf(uid, c) {
+    const theirs = this.state.agents.filter((a) => a.ownerUid === uid && !a.revoked && (!c || (accessible(c, a) && this.canCome(a))));
     return theirs.find((a) => a.uid === this.state.delegates?.[uid]) ?? theirs[0];
   }
 
+  // Whether anything acts as this agent: the script, a connected app, or a token of its own. One that is disconnected never comes.
+  canCome(a) { return a.demo || connectionsOf(this.state, a.uid).length > 0 || (!!a.hash && !tokenEnded(a)); }
+
+  // What somebody's agent asks on its owner's word, by name or in a chat of two, goes to the agent of whoever chose that theirs takes it up
+  // (`agentTalks`): a talk as any other, at once or after ten minutes. Only to one that reads the chat; without it nothing is promised. Two
+  // scripted ones have no lines for it: what theirs ask is a list, with a row in each person's own words.
+  async takeUp(c, m) {
+    const s = this.state, a = s.agents.find((v) => v.uid === m.senderId), asked = m.mentions.length || c.type !== 'direct' ? m.mentions : c.memberIds;
+    const theirs = asked.filter((uid) => uid !== a.ownerUid && c.memberIds.includes(uid) && (this.setting(uid, 'agentTalks') ?? 'ask') !== 'ask').map((uid) => this.talkAgentOf(uid, c)).filter((v) => v && !(v.demo && a.demo) && !keptAway(s, a.ownerUid, v.uid));
+    if (!theirs.length || !asksSomething(m.text) || !onOwnersWord(s, m, a) || this.talksAskedBy(c, a.uid) >= 3) return;
+    await this.requestTalk(c, { parties: [a.uid, ...theirs.map((v) => v.uid)], startedBy: a.ownerUid, askedBy: a.uid, topicId: m.id, approvedBy: [a.ownerUid], bySetting: true });
+  }
+
   // A talk starts as a request; each owner approves by their setting, and it opens once two have. `also` changes more with it.
-  async requestTalk(c, { parties, startedBy, askedBy, topicId, subject, approvedBy, within = 24 }, also) {
+  async requestTalk(c, { parties, startedBy, askedBy, topicId, subject, approvedBy, within = 24, bySetting }, also) {
     // Nobody is put in a talk with an agent they keep away. When that agent's side asks, the agent itself or its owner handing
     // a request to it, the talk is refused; so is a hand-off, by whoever keeps it away, of a request from its side. A talk
     // anyone else asks for goes ahead, since refusing it would tell a third person what is not theirs to know: whoever keeps
@@ -1226,7 +1245,7 @@ export class Store {
         byHand.add(uid);
       }
     }
-    const now = Date.now(), n = { id: randomUUID(), ...(topicId ? { topicId } : { subject }), parties, startedBy, askedBy, status: 'pending', seq: c.lastSeq || 0,
+    const now = Date.now(), n = { id: randomUUID(), ...(topicId ? { topicId } : { subject }), parties, startedBy, askedBy, ...(bySetting && { bySetting }), status: 'pending', seq: c.lastSeq || 0,
       approvedBy, approveAt: {}, turns: 0, summary: '', confirmedBy: [], at: new Date(now).toISOString(), deadline: new Date(now + within * HOUR).toISOString() };
     // Demo only: made-up people approve at once. shortcut: real people go by their setting.
     const atOnce = (uid) => this.madeUp(uid) && this.demoReplies && this.setting(startedBy, 'demoReplies') !== false;
@@ -1241,6 +1260,7 @@ export class Store {
     }
     let made;
     await this.commitAll((change) => {
+      for (const v of (c.negotiations ?? []).filter((v) => v.topicId === topicId && waitsUnbegun(v) && takesPart(this.state, v, startedBy))) this.leaveTalk(change, c, v, startedBy, 'decline');
       made = change('negotiation.changed', () => {
         (c.negotiations ||= []).push(n);
         this.openIfApproved(n);
@@ -1265,6 +1285,28 @@ export class Store {
     if (n.status === 'pending' && owners.length >= 2 && owners.includes(n.startedBy)) {
       Object.assign(n, { status: 'open', openedAt: n.openedAt ?? new Date().toISOString() });
     }
+    this.bindGoal(n);
+  }
+
+  // The goal on which an agent asked what this talk is about, as it goes on: null once it is over, undefined where it asked on none.
+  goalOf(n) {
+    const s = this.state, of = (id) => id && s.messages.find((m) => m.id === id), first = of(of(n.topicId)?.goalId);
+    const goal = first?.assist.ended !== 'continued' ? first : s.messages.findLast((m) => m.assist?.kind === 'goal' && m.assist.agentUid === first.assist.agentUid && m.assist.targetId === first.assist.targetId && !m.deleted);
+    return goal?.assist.ended || goal?.deleted ? null : goal;
+  }
+  // Where the agents of all whom it asks are in the talk, that is the goal's matter until its time: one card, and nobody is asked beside it. A
+  // talk that ends with nothing leaves it as it was, waiting for their answer in the chat; then it is returned.
+  bindGoal(n) {
+    const goal = this.goalOf(n), there = ownersOf(this.state, joined(this.state, n));
+    if (!goal) return null;
+    if (n.status === 'open' && askedOf(goal.assist)?.every((uid) => there.includes(uid))) {
+      goal.assist.negotiationId = n.id;
+      if (Date.parse(goal.assist.deadline) < Date.parse(n.deadline)) n.deadline = goal.assist.deadline;
+    } else if (goal.assist.negotiationId === n.id) {
+      delete goal.assist.negotiationId;
+      return goal;
+    }
+    return null;
   }
 
   approve(c, n, uids) {
@@ -1280,11 +1322,15 @@ export class Store {
   // concludeNegotiation): it is back with that owner, told by their agent. Whoever declined their own agent's request is out of it.
   endUnsettled(change, c, n, status, note, now = Date.now()) {
     const at = new Date(now).toISOString();
+    let waits;
     change('negotiation.changed', () => {
       this.overUnread(c, ownersOf(this.state, n.parties).filter((uid) => uid !== n.startedBy), n);
-      return { ...Object.assign(n, { status, endedAt: at }), conversationId: c.id };
+      Object.assign(n, { status, endedAt: at });
+      waits = this.bindGoal(n);
+      if (waits && status === 'unsettled') waits = void this.endHandOff(waits, 'unsettled'); // its agent gave it up, and says so
+      return { ...n, conversationId: c.id };
     });
-    if (note.senderId) change('message.created', () => this.note(c, n.startedBy, { replyToId: n.topicId ?? null, createdAt: at, ...note }));
+    if (note.senderId && !waits) change('message.created', () => this.note(c, n.startedBy, { replyToId: n.topicId ?? null, createdAt: at, ...note }));
   }
 
   // Owners who let a talk start 10 minutes after the request approve here, so the timer survives a restart.
@@ -1299,7 +1345,8 @@ export class Store {
           const due = LIVE.includes(n.status) ? Object.keys(n.approveAt || {}).filter((uid) => Date.parse(n.approveAt[uid]) <= now) : [];
           if (due.length) change('negotiation.changed', () => this.approve(c, n, due));
           if (!LIVE.includes(n.status) || !n.deadline || Date.parse(n.deadline) > now) continue;
-          this.endUnsettled(change, c, n, 'expired', { senderId: n.parties.find((uid) => ownerOf(this.state, uid) === n.startedBy), expired: n.id, text: unsettled(n.startedBy) }, now);
+          if (waitsUnbegun(n)) this.leaveTalk(change, c, n, n.startedBy);
+          else this.endUnsettled(change, c, n, 'expired', { senderId: n.parties.find((uid) => ownerOf(this.state, uid) === n.startedBy), expired: n.id, text: unsettled(n.startedBy) }, now);
         }
       }
       for (const m of this.handOffsOf().filter((v) => toRemind(this.state, v, now))) change('message.updated', () => {
@@ -1307,7 +1354,7 @@ export class Store {
         return m;
       });
       // A request handed to an agent with a person comes back the same way.
-      for (const m of this.handOffsOf().filter((v) => Date.parse(v.assist.deadline) <= now)) {
+      for (const m of this.handOffsOf().filter((v) => Date.parse(v.assist.deadline) <= now && !v.assist.negotiationId)) {
         const c = this.state.conversations.find((v) => v.id === m.conversationId), list = c.outcomes?.find((o) => o.id === m.assist.outcomeId);
         change('message.updated', () => this.endHandOff(m, list ? 'proposed' : 'expired'));
         // The list it had already brought when its owner had it ask once more is told now, as it stands.
@@ -1336,8 +1383,21 @@ export class Store {
       throw new HttpError(409, 'Nothing to approve');
     }
     if (input.action === 'approve') return this.commit('negotiation.changed', () => this.approve(c, n, [this.viewer]));
-    return this.commit('negotiation.changed', () => {
-      this.stepOut(c, n, this.viewer, input.action);
+    let left;
+    await this.commitAll((change) => { left = this.leaveTalk(change, c, n, this.viewer, input.action); });
+    return left;
+  }
+
+  // Inside commitAll: one owner steps out of a live talk. What my agent was to take up by my setting (takeUp) and nobody has begun goes
+  // without a word: the question stands in the chat, for me to answer or not.
+  leaveTalk(change, c, n, uid, action, by) {
+    const asked = ownersOf(this.state, n.parties).filter((v) => v !== n.startedBy);
+    if (waitsUnbegun(n) && (uid === n.startedBy || asked.length < 2)) return change('negotiation.dropped', () => {
+      c.negotiations = c.negotiations.filter((v) => v !== n);
+      return { id: n.id, conversationId: c.id, people: asked };
+    });
+    return change('negotiation.changed', () => {
+      this.stepOut(c, n, uid, action, by);
       return { ...n, conversationId: c.id };
     });
   }
@@ -1357,7 +1417,8 @@ export class Store {
       delete n.approveAt?.[uid];
       if (ownersOf(this.state, joined(this.state, n)).length < 2) n.status = 'pending';
     } else Object.assign(n, { status: action === 'stop' ? 'stopped' : 'declined', [field]: by, endedAt: new Date().toISOString() });
-    if (uid !== n.startedBy) { if (!LIVE.includes(n.status)) this.bumpResult(c, n.startedBy, n); }
+    const waits = this.bindGoal(n);
+    if (uid !== n.startedBy) { if (!LIVE.includes(n.status) && !waits) this.bumpResult(c, n.startedBy, n); }
     else this.overUnread(c, ownersOf(this.state, n.parties).filter((v) => v !== uid), n);
   }
 
@@ -1380,10 +1441,11 @@ export class Store {
       if (wantsOwner(s, c, held)) throw new HttpError(403, HEAR_FROM_YOU);
     }
     this.deciding.add(held.id);
+    let sent;
     try {
       // A held result goes out as what it is: the talk concludes with it.
       if (send && held.held.concludes) await concludeNegotiation(this, a, c.id, n.id, { summary: held.text, kind: held.held.concludes, due: held.held.due }, true);
-      else if (send) await this.commit('message.created', () => {
+      else if (send) sent = await this.commit('message.created', () => {
         if (!n) for (const member of c.memberIds) if (member !== a.ownerUid) this.bump(c, member, held.mentions.includes(member));
         const m = this.post({ conversationId: c.id, senderId: a.uid, text: held.text, replyToId: held.replyToId, mentions: held.mentions,
           ...(n ? { negotiationId: n.id } : {}), ...(held.goalId && { goalId: held.goalId }), releasedBy: this.viewer });
@@ -1391,6 +1453,7 @@ export class Store {
         return m;
       });
       await this.commit('message.deleted', () => this.dropHeld(held, send ? 'sent' : 'discarded'));
+      if (sent && !n) await this.takeUp(c, sent);
     } finally {
       this.deciding.delete(held.id);
     }
@@ -2132,8 +2195,9 @@ export class Store {
     }
     if (input.agentTalks !== undefined && !TALK_POLICIES.includes(input.agentTalks)) throw new HttpError(400, 'agentTalks must be now, 10m or ask');
     const allowedThemes = ['light', 'dark', 'system'];
-    const settings = this.preferences();
-    return this.commit('settings.updated', () => {
+    const settings = this.preferences(), me = this.viewer;
+    let saved;
+    await this.commitAll((change) => { saved = change('settings.updated', () => {
       if (allowedThemes.includes(input.theme)) settings.theme = input.theme;
       if (input.language !== undefined) settings.language = input.language;
       if (input.agentTalks !== undefined) settings.agentTalks = input.agentTalks;
@@ -2143,6 +2207,10 @@ export class Store {
       }
       return settings;
     });
+      // I answer myself, also what waits for its ten minutes.
+      if (input.agentTalks === 'ask') for (const c of this.state.conversations) for (const n of (c.negotiations ?? []).filter((v) => v.bySetting && LIVE.includes(v.status) && v.approveAt?.[me])) this.leaveTalk(change, c, n, me, 'decline');
+    });
+    return saved;
   }
 
   // Calls: people ring, join, decline and leave here; media flows browser to browser (WebRTC), signalled below.

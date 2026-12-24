@@ -219,6 +219,7 @@ test('a hand-off names a message the chat can read: a hidden turn or a private n
   assert.ok(!read.includes('owes 40') && !read.includes('one seat moves'));
   // A message from muse that everyone reads is still handed off as before, by someone it asks: m-trip-ask asks only Mia.
   assert.equal((await f.sora('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-ask', agentUid: 'sora/kit' })).status, 403);
+  await settings(f, { sora: 'ask' }); // else her agent has it already
   const ask = (await (await f.agent(a.muse)('/conversations/chat-trip/messages', 'POST', { text: 'Sora, which train?', clientMessageId: 'q1', mentions: ['sora'] })).json()).message;
   assert.equal((await f.sora('/conversations/chat-trip/negotiations', 'POST', { messageId: ask.id, agentUid: 'sora/kit' })).status, 201);
 });
