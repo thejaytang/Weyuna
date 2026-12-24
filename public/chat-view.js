@@ -84,6 +84,18 @@ export function calledAgent(text, uids) {
   return null;
 }
 
+// The same without a comma, "dots 帮我问一下…" or "dots ask Leo…": asked to do something, it is meant; talked about, or as something that
+// is done, it is not. Only a whole line says which. shortcut: words and no sense, held to the 55 lines of tests/fixtures/asks-by-name.json;
+// what it misses goes out as a message, what it takes wrongly comes back with one tap.
+export function asksByName(text, uids) {
+  for (const uid of uids) {
+    const call = text.match(new RegExp(`^\\s*${uid.split('/')[1]}(?:\\s*(?:你|请|麻烦你?|能不能|去|再|先)?(?:(?:帮|替|给我|提醒|告诉|问(?!我))(?!(?:我|你)?\\S{0,2}(?:了(?!解)|过|的(?=$|[\\s，。！!,.~～哈])))` +
+      '|([问找查看讲说约催记])(?:\\1|一\\1|一?下))|\\s+(?:please\\s+|can you\\s+|could you\\s+)?(?:ask|tell|remind|find|help|check)\\b)', 'iu'));
+    if (call) return { uid, words: text.trim().slice(uid.split('/')[1].length).trim() };
+  }
+  return null;
+}
+
 // Whether I made `now` out of `was`: it holds it, or still begins and ends with most of it. Wiped and written anew, it does neither.
 export function madeFrom(was, now) {
   was = was.trim();
