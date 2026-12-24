@@ -1200,10 +1200,11 @@ export class Store {
   canCome(a) { return a.demo || connectionsOf(this.state, a.uid).length > 0 || (!!a.hash && !tokenEnded(a)); }
 
   // What somebody's agent asks on its owner's word, by name or in a chat of two, goes to the agent of whoever chose that theirs takes it up
-  // (`agentTalks`): a talk as any other, at once or after ten minutes. Only to one that reads the chat; without it nothing is promised.
+  // (`agentTalks`): a talk as any other, at once or after ten minutes. Only to one that reads the chat; without it nothing is promised. Two
+  // scripted ones have no lines for it: what theirs ask is a list, with a row in each person's own words.
   async takeUp(c, m) {
     const s = this.state, a = s.agents.find((v) => v.uid === m.senderId), asked = m.mentions.length || c.type !== 'direct' ? m.mentions : c.memberIds;
-    const theirs = asked.filter((uid) => uid !== a.ownerUid && c.memberIds.includes(uid) && (this.setting(uid, 'agentTalks') ?? 'ask') !== 'ask').map((uid) => this.talkAgentOf(uid, c)).filter((v) => v && !keptAway(s, a.ownerUid, v.uid));
+    const theirs = asked.filter((uid) => uid !== a.ownerUid && c.memberIds.includes(uid) && (this.setting(uid, 'agentTalks') ?? 'ask') !== 'ask').map((uid) => this.talkAgentOf(uid, c)).filter((v) => v && !(v.demo && a.demo) && !keptAway(s, a.ownerUid, v.uid));
     if (!theirs.length || !asksSomething(m.text) || !onOwnersWord(s, m, a) || this.talksAskedBy(c, a.uid) >= 3) return;
     await this.requestTalk(c, { parties: [a.uid, ...theirs.map((v) => v.uid)], startedBy: a.ownerUid, askedBy: a.uid, topicId: m.id, approvedBy: [a.ownerUid], bySetting: true });
   }

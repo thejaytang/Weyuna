@@ -290,6 +290,7 @@ test('whom I keep away reaches me alone, unless its owner has something for me f
 test('what my agent is to take up by my setting reaches me alone while it waits, and when it is off', async (t) => {
   const { store, step, as, say } = await world(t);
   store.haveTalked = () => true;
+  store.state.agents.find((a) => a.uid === 'leo/muse').demo = false;
   await as('mia', () => store.updateSettings({ agentTalks: '10m' }));
   await as('mia', () => store.setAccess('chat-trip', { openAgents: ['mia/dots'] }));
   await as('ava', () => store.answerRequest('chat-trip', { uid: 'mia/dots', decision: 'accept' }));
