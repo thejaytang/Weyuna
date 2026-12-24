@@ -1020,6 +1020,29 @@ test('a tap of mine need not wait for the ten minutes, and there is one talk', a
   assert.equal(f.live(more.id).assist.negotiationId, sunday.id);
 });
 
+test('an agent taken out of a chat reads nothing more by way of a talk it had there, neither the talk nor what those it asked write from then on', async (t) => {
+  for (const settled of [true, false]) {
+    const { f, dots, muse, ask, talks } = await asks(t, { mia: 'now' });
+    await ask(QUESTION);
+    const [talk] = talks(), path = `/conversations/chat-studio/negotiations/${talk.id}`;
+    if (settled) {
+      await dots(`${path}/conclude`, 'POST', { summary: 'Mia comes at four' });
+      for (const who of ['mia', 'leo']) await f[who](`/conversations/chat-studio/outcomes/${talk.outcomeId}`, 'PATCH', { action: 'confirm' });
+    }
+    assert.deepEqual([talk.status, (await muse(path)).negotiation.goal.answered], [settled ? 'concluded' : 'open', []]);
+    await muse.news();
+    await f.leo('/conversations/chat-studio/agents', 'PATCH', { openAgents: [] });
+    await f.say('mia', 'chat-studio', { text: 'LATER words' });
+    assert.deepEqual((await muse.news()).map((e) => e.negotiation ?? e.accessible), [false, ...(settled ? [] : [{ id: talk.id, you: 'out' }])]);
+    const read = [await muse(path), await muse.tool('read_negotiation', { chatId: 'chat-studio', negotiationId: talk.id }), await muse.tool('check_inbox'), await muse('/sync?duty=x'), await muse('/sync?cursor=0')];
+    assert.deepEqual([read[0].status, /LATER|comes at four/.exec(JSON.stringify(read))], [404, null]);
+    // A talk that begins afterwards with Leo's yes it is in as before, without reading the chat.
+    const { id } = await f.say('leo', 'chat-studio', { text: 'Mia, and on Sunday?', mentions: ['mia'] }), { negotiation: next } = await f.mia('/conversations/chat-studio/negotiations', 'POST', { messageId: id, agentUid: 'mia/dots' });
+    await f.leo(`/conversations/chat-studio/negotiations/${next.id}`, 'PATCH', { action: 'approve' });
+    assert.equal((await muse.write('chat-studio', { negotiationId: next.id, text: 'Leo can on Sunday.' })).status, 201);
+  }
+});
+
 test('what a question stands on can go while it is being saved: it was sent, and no talk comes of it', async (t) => {
   for (const [what, happens] of [
     ['its owner takes it out', ({ c }) => { c.openAgents = ['mia/dots']; }],
