@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asksByName, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, asksOthers, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -1821,7 +1821,7 @@ function wake(uid, about, asked) {
   const draft = { text: '', ...draftsFor().get(c.id) }, was = draft.goal, called = asked ? undefined : calledAgent(draft.text, [uid])?.words;
   if (was?.leaving) delete was.aside;
   else {
-    const messageId = about ?? (was ? was.messageId : draft.from?.id ?? draft.replyToId ?? comesAlong(c));
+    const messageId = about ?? (was ? was.messageId : draft.from?.id ?? draft.replyToId ?? (asksOthers(asked ?? called ?? draft.text) ? null : comesAlong(c)));
     draft.goal = { agentUid: uid, messageId, text: [was?.text, asked ?? called ?? (was || draft.from ? '' : draft.text)].filter(Boolean).join(' ') || readyWords(messageId) };
     if (called !== undefined) draft.text = '';
   }
