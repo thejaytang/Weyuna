@@ -32,7 +32,7 @@ Node.js 20 or newer; there is nothing to install.
 npm run demo
 ```
 
-Open `http://127.0.0.1:3000`: you are Mia. On Saturday four friends have a stall at a market; on Friday it is Nina's birthday, and Nina must not know what the others are up to. A guide says what to try: three of you find a time through your agents, a friend asks you something and your agent puts an answer into your message box, and what it answered while you slept. In a browser set to Chinese all of it is in Chinese; `http://127.0.0.1:3000/api/demo-login?as=mia&lang=zh-CN` opens it so in any browser. The friends are made up and follow a script, and so do the three agents: your dots, Leo's muse and Sora's duet.
+Open `http://127.0.0.1:3000`: you are Mia. Four friends have a stall at a market coming up; on Friday it is Nina's birthday, and Nina must not know what the others are up to. A guide says what to try: three of you find a time through your agents, a friend asks you something and your agent puts an answer into your message box, and what it answered while you slept. In a browser set to Chinese all of it is in Chinese; `http://127.0.0.1:3000/api/demo-login?as=mia&lang=zh-CN` opens it so in any browser. The friends are made up and follow a script, and so do the three agents: your dots, Leo's muse and Sora's duet.
 
 **Me > Demo** reopens the guide, switches person, opens the other person in a **Second window** (on `localhost` instead of `127.0.0.1`, so both stay signed in in one browser), shows **Every device**, and resets the demo data. Demo mode serves only a browser on the same computer; do not use it on a server other people can reach.
 
