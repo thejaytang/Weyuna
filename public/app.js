@@ -2630,10 +2630,11 @@ function closeChat() {
   renderConversationList(); // on a phone the list comes back, with this chat's draft on its row
   app.detailsOpen = false;
   renderDetails();
-  // The chat I leave has its row in the list; one that left the list (archived) has none, and the first row stands in.
-  if (document.activeElement === document.body || !shown(document.activeElement)) focusAt(elements.conversationList.querySelector(`[data-conversation-id="${CSS.escape(app.activeConversationId ?? '')}"]`) ?? elements.conversationList.querySelector('[data-conversation-id]'));
+  if (document.activeElement === document.body || !shown(document.activeElement)) toItsRow();
   closedLayer('chat');
 }
+// The chat I leave has its row in the list; one that left the list (archived) has none, and the first row stands in.
+const toItsRow = () => focusAt(elements.conversationList.querySelector(`[data-conversation-id="${CSS.escape(app.activeConversationId ?? '')}"]`) ?? elements.conversationList.querySelector('[data-conversation-id]'));
 
 // `again` opens a dialog that only shows something once more: it is asked at each update, so the dialog says what one opened now would.
 function openDialog(markup, again = null) {
@@ -4548,10 +4549,9 @@ function bindStaticEvents() {
   elements.conversationList.addEventListener('click', (event) => {
     if (event.target.closest('[data-new-group]')) return openNewGroup();
     const row = event.target.closest('[data-user-id], [data-conversation-id]');
-    if (row) openRow(row, event.detail && matchMedia('(pointer: fine)').matches);
+    if (row) openRow(row, matchMedia('(pointer: fine)').matches);
   });
-  // Whoever clicks a chat, or looks one up, goes on to type (`write`). From the keyboard (no click count) focus stays in the list,
-  // and a touch screen would bring up its keyboard.
+  // Whoever opens a chat, or looks one up, goes on to type (`write`); a touch screen would bring up its keyboard. Escape leads back to the list.
   const openRow = async (row, write) => {
     const { userId, conversationId, messageId } = row.dataset, was = app.activeConversationId;
     const opening = userId ? openDirectConversation(userId) : selectConversation(conversationId, { messageId });
@@ -5185,11 +5185,14 @@ function bindStaticEvents() {
       if (event.target.closest?.('#details-pane')) return elements.details.querySelector('[data-details-action="close"]').click();
       // From among the messages to the message box: Tab passes every control of every message on the way, hundreds in a long chat.
       if (elements.menu.hidden && event.target.closest?.('#message-flow')) elements.messageInput.focus();
+      const bare = !app.recording && elements.menu.hidden && element('mention-picker').hidden && !app.goal && !app.replyToId && !app.editingMessageId && !app.attachment && !elements.messageInput.value;
       if (elements.menu.hidden) stopRecording();
       if (!elements.plusPanel.hidden) {
         togglePlus(false);
         element('plus-button').focus();
       } else if (app.goal && elements.menu.hidden && event.target === elements.messageInput) closeGoal();
+      // Out of a box with nothing in it and nothing brought along, back to my chats.
+      else if (bare && !phoneLayout() && [elements.messageInput, elements.composer].includes(event.target)) toItsRow();
       hideMentionPicker();
       closePopover();
     }
