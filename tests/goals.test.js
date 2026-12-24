@@ -875,7 +875,7 @@ async function asks(t, settings, { chat = 'chat-studio', talked = true } = {}) {
   if (talked) f.store.haveTalked = () => true; // the first talk with someone is by hand (tests/told.test.js)
   for (const [uid, agentTalks] of Object.entries(settings)) await f[uid]('/settings', 'PATCH', { agentTalks });
   const ask = async (text, more = { mentions: ['mia'] }) => {
-    const { message: goal } = await f.leo(`/conversations/${chat}/goals`, 'POST', { agentUid: 'leo/muse', text: 'Ask Mia about Friday' });
+    const { message: goal } = await f.leo(`/conversations/${chat}/goals`, 'POST', { agentUid: 'leo/muse', text: `Ask Mia: ${text}` });
     return muse.write(chat, { text, goalId: goal.id, ...more });
   };
   return { f, dots, muse, c, ask, talks: () => (c.negotiations ?? []), sees: async (who) => (await f.view(who)).conversations.find((v) => v.id === chat).negotiations, later: (minutes) => f.store.expireNegotiations(Date.now() + minutes * 6e4) };
