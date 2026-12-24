@@ -883,7 +883,7 @@ function openReaders(id) {
     return t("{agent} is {name}'s agent, an AI assistant that {other} let into this chat.", { agent: agentName(uid), name: calledBy(uid), other: by === app.data.currentUserId ? t('you') : calledBy(by) });
   };
   const unknown = app.data.settings.readReceipts === false ? t("You turned off read receipts, so you don't see other people's either")
-    : !read.length && hidden.length && t("You can't see whether {name} has read it", { name: peopleIn(others) }); // not whose it is that hides it
+    : !read.length && hidden.length && t("You can't see whether {name} read it", { name: peopleIn(others) }); // not whose it is that hides it
   openDialog(`<h2>${t('Read by')}</h2>
     ${read.length ? `<div class="face-rows">${read.map((uid) => `<div class="face-row">${row(uid, personName(uid))}</div>`).join('')}</div>` : unknown ? '' : `<p class="dialog-subtitle">${t('Nobody yet')}</p>`}
     ${agents.length ? `<p class="list-caption">${t('Their agents')}</p><div class="face-rows">${agents.map((uid) => `<details${uid === open ? ' open' : ''}><summary class="face-row" data-uid="${escapeHtml(uid)}">${row(uid, agentOf(uid))}</summary><p>${escapeHtml(about(uid))}</p></details>`).join('')}</div>` : ''}
@@ -2423,6 +2423,7 @@ function connectEvents() {
     api('/api/session').catch((error) => {
       if (error.status !== 401) return;
       // Told once the page is back: why it asks to sign in, or that a file I had chosen did not survive.
+      if (phoneLayout() && onChats() && chatOnScreen(app.activeConversationId)) sessionStorage.setItem('weyuna.open', app.activeConversationId); // it would begin with the list
       sessionStorage.setItem('weyuna.ended', app.attachment || [...draftsFor().values(), ...[...app.outbox.values()].flat()].some((d) => d.attachment) ? 'file' : 'yes');
       location.reload();
     });
@@ -5347,7 +5348,7 @@ async function initialize() {
   fitKeyboard();
   bindApp();
   element('conversation-search').title = shortcut(platform, 'K');
-  const opened = new URLSearchParams(location.search).get('open');
+  const opened = new URLSearchParams(location.search).get('open') ?? sessionStorage.getItem('weyuna.open');
   if (opened) {
     localStorage.setItem('weyuna.activeConversation', opened);
     const query = new URLSearchParams(location.search);
@@ -5408,7 +5409,7 @@ async function begin(opened) {
     else backAtChat();
     followClock();
     setInterval(followClock, 30_000);
-    sessionStorage.removeItem('weyuna.ended'); // not before: signing in by hand comes first, and loads the page again
+    for (const key of ['weyuna.ended', 'weyuna.open']) sessionStorage.removeItem(key); // not before: signing in by hand comes first, and loads the page again
     if (ended === 'file') showToast('That file expired. Choose it again.', 'error');
     if (own) taken(); // whoever is in here already needs no link
     if (invite) { taken(); acceptInvite(invite); }

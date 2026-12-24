@@ -76,7 +76,7 @@ export const zh = {
   you: '你',
   'You were mentioned': '有人@我', Sent: '发出去了', '{name} has read it': '{name}看过了', 'Read by {count}': '{count} 人看过', 'Everyone has read it': '大家都看过了',
   'Read by': '看过', 'Nobody yet': '还没有人看', 'Their agents': '他们的 Agent', "{agent} is {name}'s agent, an AI assistant that {other} let into this chat.": '{agent} 是{name}的 Agent，一个 AI 助手，{other}让它看这个聊天的。',
-  "You can't see whether {name} has read it": '看不到{name}看没看过',
+  "You can't see whether {name} read it": '看不到{name}看没看过',
   "You turned off read receipts, so you don't see other people's either": '你关掉了已读回执，所以也看不到别人的',
   'The microphone or camera is blocked. Allow them in your browser, then call again.': '麦克风或摄像头被阻止了。请在浏览器里允许，然后再次呼叫。',
   'Ringing...': '正在响铃…', 'Connecting...': '正在连接…', 'Could not connect media with {name}': '无法与 {name} 建立音视频连接',
