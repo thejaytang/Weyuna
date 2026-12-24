@@ -587,7 +587,10 @@ export function simulate(store) {
     talks();
     letIn();
   });
-  return { daily, mark };
+  // What becomes of a goal on the message of another agent where its words name no time: who brings what it asks everybody, as without that
+  // message; about anything else it writes to its owner alone. Null: a time for a talk.
+  const apart = (topic, words) => (!store.demoReplies || off(store.viewer) || !words || readyFor(topic, words) || whenTold(words).when ? null : BRINGS.test(words) ? { targetId: undefined } : {});
+  return { daily, mark, apart };
 }
 
 // By the ID its sender gave it: the first line of what one of them starts.
@@ -638,7 +641,7 @@ const MOMENT_ALONE = new RegExp(`^(?:${MOMENT.source})$`, 'i'), HOUR_IN = new Re
 const PARTS = /[，。；;！!？?\n]|\.\s|\bbut\b|(?=千万别|别[说提告让跟]|不要[说提告让跟]|\b(?:and )?don't (?:tell|say|mention|let)\b)/i, PIECES = /,|\b(?:and|or|so)\b|或者?|还是|(?<=[㐀-鿿]) +(?=[㐀-鿿])/i;
 const KEPT_FROM = /(?<![不帮])忙|(?<!不)(加班|出差|开会|上班|上课)|有(事|约|个?会|课)|约了|[要得]去|要陪|请假|医院|看病|手术|考试|(?<!特)别|除了|不(要|是|行|可以|方便|能|在)|没(空|时间)|[来去]不了|\b(no(?! problem)|not|never|except|can't|cannot|won't|doesn't|don't|isn't|busy|away|working|at work|a meeting|hospital|doctor|dentist|appointment)\b|\b(i'm|am|is) out\b/i;
 const CAN = /可以|有空|方便|(?<![银旅出自步同])行(?![李程业])|能|没(事|问题)|不忙|\b(works?|free|suits?|can|fine|good|ok(ay)?)\b/i, AROUND = /帮我|咱|大家|最好|的话|大概|[我你他她们请跟和与约问说就那改换到成在是定要想吧吗么呢啊呀哦嘛啦了的也都再还]|\b(find|make|it|let's|us|we|i|i'm|am|you|how|what|about|on|for|with|her|him|them|please|maybe|then|say|tell|ask|is|be|would|could|should|the|to|that|if|in)\b|[^\p{L}\p{N}]/giu;
-const ELSE = /什么(?!时候)|谁|哪(?!天)|怎么(?!样)|多少|提醒|通知|^(写|买|订|查|翻译|整理|画)|帮我(?![约问跟和定改回告把换找看说答确安])|\b(who|where|why|what(?! (day|time|about)\b)|how(?! (about|is)\b|'s\b)|remind)\b|^(please )?(write|draft|buy|book|order|look up|translate|list|send)\b/i;
+const ELSE = /什么(?!时候)|(几点|什么时候)(到|来|走|出发|集合)|谁|哪(?!天)|怎么(?!样)|多少|提醒|通知|^(写|买|订|查|翻译|整理|画)|帮我(?![约问跟和定改回告把换找看说答确安])|\b(who|where|why|what(?! (day|time|about)\b)|how(?! (about|is)\b|'s\b)|remind)\b|^(please )?(write|draft|buy|book|order|look up|translate|list|send)\b/i;
 const aNotA = (text) => text.replaceAll('’', "'").replace(/([行好能成要去来])不\1|可不可以|方不方便/g, '行'); // whether it will do
 export function whenTold(text) {
   if (ELSE.test(text)) return { when: '', no: [] };
@@ -796,6 +799,9 @@ function changed(L, text, me, things, time) {
 }
 
 
+// What the first scene has an answer for as it stands: the sentence in its box, and any wish for a time.
+const readyFor = (topic, words) => topic?.id === 's8' && (isText(words, STALL.goal) || findsTime(words));
+
 // A talk: what each agent says, whose writes the result, and which. About the stall that is the agent that asked, else that of whoever wanted the talk.
 // `lost`: whoever wanted it named no time, so there is nothing to say for them.
 function scriptOf(s, c, n, turns) {
@@ -806,7 +812,7 @@ function scriptOf(s, c, n, turns) {
   const named = s.friends ? daysIn(turns.find((m) => m.senderId === starter)?.text ?? '', weekday(s.friends.offset)) : [];
   const scene = n.topicId === 's8' && (!s.friends || (!results(c, 's8').length && (!named.length || named.some((day) => day === 2 || day === 3))));
   const last = scene && results(c, 's8').at(-1)?.text, ends = scene ? topic.senderId : own || starter;
-  const words = s.messages.findLast((m) => m.assist?.negotiationId === n.id && m.privateTo === n.startedBy)?.text, other = words && !(scene && (isText(words, STALL.goal) || findsTime(words)));
+  const words = s.messages.findLast((m) => m.assist?.negotiationId === n.id && m.privateTo === n.startedBy)?.text, other = words && !(scene && readyFor(topic, words));
   // Sora cannot on Tuesday and comes from six on Wednesday. So the result is the scene's own where Tuesday is the one day given, unless it is Wednesday that will not do.
   const { when, no } = whenTold(other ? words : ''), later = LATER.test(when), day = daysIn(when, 0).join(), tuesday = day === '2' && !no.includes(3), sorasOwn = tuesday || day === '3';
   const about = topic ? wordsOf(s, topic) : n.subject ?? '', L = voice(s, n.startedBy, about);

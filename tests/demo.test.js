@@ -100,6 +100,20 @@ test('scene 1 in other words: the day and the hour in them are said, the others 
   }
 });
 
+test('a goal on the question of Leo\'s agent that names no time begins no talk, which could only come to nothing: dots answers Mia alone, or asks everybody who brings what', async () => {
+  for (const [words, answers] of [['帮我问问大家周六想吃什么', /^演示里的 dots 照着稿子说话/], ['帮我写个收摊的通知', /^演示里的 dots 照着稿子说话/], ['大家周六几点到', /^演示里的 dots 照着稿子说话/], ['帮我总结一下', /^摊位批下来了/], ['怎么回', /^周三晚上可以 几点？$/]]) {
+    const { store, chat, said, goal, answer } = await demo({ chinese: true }), before = said('chat-stall').length, given = await goal('chat-stall', 's8', words);
+    assert.match((await answer(given)).text, answers, words);
+    await wait(40);
+    assert.deepEqual([chat('chat-stall').negotiations, chat('chat-stall').outcomes, said('chat-stall').length], [undefined, undefined, before], words);
+    assert.doesNotMatch(JSON.stringify(['leo', 'sora', 'ava'].map((uid) => store.snapshot(uid))), new RegExp(words));
+  }
+  const { said, goal, first } = await demo({ chinese: true }), before = said('chat-stall').length;
+  await goal('chat-stall', 's8', '我先睡了，周六谁带什么、几点到，帮我问齐');
+  assert.match((await first('chat-stall')).text, /^周六带什么、几点到\n阿乐：桌子、灯，9:00\n/);
+  assert.match(said('chat-stall')[before].join(), /^mia\/dots,帮米粒问一下：周六谁带什么、几点能到？/);
+});
+
 test('what the script lets out of words to an agent: a day and an hour, the ones they say they can', () => {
   for (const [words, when] of [['周三不行周四可以', '周四'], ['周三，不行', ''], ['周二晚上或周三五点后', '周三五点后'], ['周四晚上吧，周三陪我妈', '周四晚上'], ['周三陪我妈，周四晚上', '周四晚上'], ['周四下午可以，三点我有个会', '周四下午'], ['周四下午可以，三点以后', '周四下午三点以后'],
     ['周四三点到五点', '周四三点到五点'], ['别约周三周四可以', '周四'], ['除了周三都行', ''], ['我可以周四不可以周三', ''], ['周三去银行，周四吧', '周四'], ['周四要不要碰一下', '周四'], ['下周三上午十点半', '下周三上午十点半'], ['周四 晚上 8点', '周四晚上 8点'], ['晚一小时行吗？', '晚一小时'], ['晚上都行', ''],
