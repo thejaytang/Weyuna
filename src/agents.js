@@ -161,7 +161,7 @@ export const questionOf = (s, c, id, owner, people = c.memberIds) => openQuestio
 export const questionBehind = (s, { assist, conversationId, privateTo }) => (assist.asked ? questionOf(s, s.conversations.find((c) => c.id === conversationId), assist.targetId, privateTo, assist.asked.filter((uid) => !keptAway(s, uid, assist.agentUid))) : null);
 // The goals of its owner for which an agent may ask people in a chat, and among them those that came without a message and have no question yet.
 const mayAsk = (assist) => Boolean(askedOf(assist)) || (assist.kind === 'goal' && !assist.targetId && !assist.alone);
-const openGoals = (s, c, a) => s.messages.filter((m) => m.assist?.kind === 'goal' && m.assist.agentUid === a.uid && m.conversationId === c.id && !m.deleted && !m.assist.ended && mayAsk(m.assist));
+export const openGoals = (s, c, a) => s.messages.filter((m) => m.assist?.kind === 'goal' && m.assist.agentUid === a.uid && m.conversationId === c.id && !m.deleted && !m.assist.ended && mayAsk(m.assist));
 // The one it names (`goalId`), or else the only one without a question. Null: it writes for none of them, or for the one about the message it answers.
 export function goalNamed(s, c, a, goalId, sure = true) {
   const open = openGoals(s, c, a), loose = open.filter((m) => !m.assist.targetId);
@@ -1020,7 +1020,7 @@ export function sentBack(s, target, a) {
 // handed to it, that whoever asked has not seen it: a held question is not one to wait for an answer to.
 function heldNotice(store, a, m) {
   const settling = !m.negotiationId && (m.goalId || (m.replyToId && handedOn(store.state, { id: m.replyToId }, a)));
-  return `Held for your owner: it contains ${m.held.reason}. They send or discard it; do not send it again.${m.negotiationId
+  return `Held for your owner: it contains ${m.held.reason}. They send or discard it; do not send it again as it is.${m.negotiationId
     ? ' Until they decide the talk waits for them: waitingFor names them, and names you again if they discard it.'
     : settling ? ' Whoever asked has not seen it: you may still ask them, without those details.' : ''}`;
 }

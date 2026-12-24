@@ -526,7 +526,7 @@ export class Store {
       // Whoever came first runs this on their computer: what a page says of it when it does not answer. null: it is mine.
       host: uid === s.currentUserId ? null : s.users.find((u) => u.id === s.currentUserId)?.name,
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
-        ...actor(s, a.uid), demo: !!a.demo, quick: this.quick(a), revoked: a.revoked, online: this.isOnline(a.uid),
+        ...actor(s, a.uid), demo: !!a.demo, revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid,
         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
         ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),

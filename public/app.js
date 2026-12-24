@@ -1903,11 +1903,11 @@ const needsNoStart = (goal) => Boolean(goal && !goal.leaving && (boxAsks() || on
 // What goes out in my name, when and to whom, before I tap a time; as I write, what becomes of that. Null where nobody is reminded.
 // shortcut: for the first of the two times; the card says it for the one I took.
 function remindNote({ lines, missing }, text, agent) {
-  const me = userById(app.data.currentUserId), at = untilThen(readyEnds()[0], lines.at(-1).createdAt).asksAt, quick = ownedAgents().find((a) => a.uid === app.goal.agentUid)?.quick, now = quick || Date.parse(at) <= serverNow();
+  const me = userById(app.data.currentUserId), at = untilThen(readyEnds()[0], lines.at(-1).createdAt).asksAt, now = Date.parse(at) <= serverNow();
   if (text) return at && !now ? t('Only {agent} sees what you write here. What you add it asks now, and at {time} it reminds once.', { agent, time: hourOf(at) }) : t('Only {agent} sees what you write here. What you add it asks now.', { agent });
-  if (!at && !quick) return null;
+  if (!at) return null;
   const question = inOneLine(lines, nameInWords), words = t('Asking for {name}, {question}', { name: firstName(me.name), question: question.length > 80 ? `${question.slice(0, 79)}…` : question }), names = peopleIn(missing), many = missing.length > 1;
-  return quick ? t('In a few seconds it asks once in the group: {words}', { words }) : now ? t(many ? '{names} have not answered, so it reminds them in the group now: {words}' : '{name} has not answered, so it reminds them in the group now: {words}', { name: names, names, words })
+  return now ? t(many ? '{names} have not answered, so it reminds them in the group now: {words}' : '{name} has not answered, so it reminds them in the group now: {words}', { name: names, names, words })
     : missing.length > 3 ? t('Whoever has not answered by {time} is reminded once in the group: {words}', { time: hourOf(at), words })
     : t(many ? 'If {names} have not answered by {time}, it reminds them once in the group: {words}' : 'If {name} has not answered by {time}, it reminds them once in the group: {words}', { name: names, names, time: hourOf(at), words });
 }
@@ -2886,7 +2886,7 @@ function myAgents(a) {
   const mine = ownedAgents(), connect = (label) => `<div class="cells"><button class="cell" type="button" data-connect>${cell(t(label))}</button></div>`;
   if (!mine.length) return connect('Connect my agent');
   if (!a) return `<div class="cells">${mine.map((v) => `<a class="cell" href="#me/agents/${encodeURIComponent(v.uid)}">${icon('agent')}${cell(escapeHtml(agentLabel(v.uid)), escapeHtml(agentState(v)))}</a>`).join('')}</div>${connect('Connect another agent')}`;
-  const uid = escapeHtml(a.uid), name = agentLabel(a.uid), said = agentActivity().filter((m) => m.senderId === a.uid).slice(0, 20);
+  const uid = escapeHtml(a.uid), name = agentLabel(a.uid), there = OVER_THERE[a.uid.split('/')[1]], said = agentActivity().filter((m) => m.senderId === a.uid).slice(0, 20);
   const act = (action, label, look) => `<button class="${look}" type="button" data-agent-action="${action}" data-agent-uid="${uid}">${t(label)}</button>`;
   return `<div class="cells"><div class="cell">${icon('agent')}${cell(escapeHtml(name), escapeHtml(agentState(a)))}
       ${reachable(a) ? act(ends(a), 'Disconnect', 'text-button') : `<button class="text-button" type="button" data-connect>${t('Connect again')}</button>`}</div>${toSay(a) ? `
@@ -2898,6 +2898,7 @@ function myAgents(a) {
     <div class="cells"><textarea class="cell" data-agent-share="${uid}" aria-labelledby="may-share" maxlength="300" rows="2" placeholder="${t('Such as: when I am free, but not why')}">${escapeHtml(a.mayShare)}</textarea></div>
     <p class="cells-note">${t('It asks you before it sends a phone number, an address, a card number or a password.')}</p>
     ${reachable(a) ? `<div class="cells"><div class="cell">${cell(t('Chats it reads'), escapeHtml(listNames(chatsRead(a.uid)) || t('None')))}</div></div>` : ''}
+    ${a.connections.length && there ? `<p class="cells-note">${t(there.kept, { where: `<a href="https://claude.ai/settings/data-privacy-controls" target="_blank" rel="noopener">${t('in Claude under Settings > Privacy')}</a>` })}</p>` : ''}
     ${said.length ? `<h2 class="list-section-label" id="said">${t('What it wrote for me lately')}</h2><div class="cells">${said.map((m, i) => `<div class="cell said${m.createdAt > app.seenUntil ? ' is-new' : ''}" role="group" aria-labelledby="said-${i}">
       <button type="button" data-open-message="${escapeHtml(m.id)}"><span>${escapeHtml(wordsOf(m))}</span>
         <small id="said-${i}">${escapeHtml([conversationView(conversationById(m.conversationId)).title, formatMoment(m.createdAt), messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' && t('While you were away')].filter(Boolean).join(' · '))}</small></button>
@@ -3009,15 +3010,18 @@ function startOtherwise(title, words, start) {
 // --- My agent comes in from the app it lives in: one sheet with the three that can, and nothing to choose or to type here
 // (docs/CONNECT.md). The tap on a row is the yes, so what that means stands above them. The shortest way comes first. `missed`: what
 // the row says to someone who is back without it; `paste`: what they need to have copied over there. `home` opens it. `app` and `taps`:
-// what the demo's stand-in stands for.
+// what the demo's stand-in stands for. `kept`: the one switch over there worth knowing, as advice: only Anthropic's pages were read, the others in a search's words.
 const OVER_THERE = {
   duet: { where: 'in Claude, on a paid plan; two more taps over there', steps: 'In Claude tap Add, then Connect. This changes by itself once it is in.',
-    missed: 'Not connected yet. It takes the tap on Connect in Claude.', home: 'https://claude.ai/duet', app: 'Claude', taps: ['Add', 'Connect'] },
+    missed: 'Not connected yet. It takes the tap on Connect in Claude.', home: 'https://claude.ai/duet', app: 'Claude', taps: ['Add', 'Connect'],
+    kept: 'What it sees stays in your Claude account. If it should not be used to train AI, look {where} and turn off “Help improve Claude”.' },
   muse: { where: 'by Meta, free; paste one sentence over there', steps: 'Copied, just paste it to {agent}', home: 'https://muse.ai/', app: 'Muse', taps: ['Paste', 'Send', 'Connect'],
+    kept: 'What it sees stays in your Muse account. If it should not be used to train AI, look in Muse under Settings > Data controls and turn off “Help improve our AI models”.',
     missed: 'Send Muse the sentence that is copied, then tap Connect on its card. This changes by itself once it is in.',
     paste: 'Please connect Weyuna, the app I chat with my friends in. Make a custom connector for this address (MCP, sign-in with OAuth): {address} Once it is in, look at what is waiting for you there and tell me there. After that, look in by yourself every hour.' },
   dots: { where: 'in ChatGPT, on a paid plan; a small form over there, and a personal plan may let it read, but not write yet', home: 'https://chatgpt.com/',
     app: 'ChatGPT', taps: ['+', 'Add custom MCP server', 'Name: Weyuna', 'Paste', 'OAuth', 'Accept the warning', 'Create'],
+    kept: 'What it sees stays in your ChatGPT account. If it should not be used to train AI, look in ChatGPT under Settings > Data controls and turn off “Improve the model for everyone”.',
     steps: "On ChatGPT's Plugins page: tap +, choose Add custom MCP server, name it Weyuna, paste the address, sign in with OAuth, accept the warning, Create. This changes by itself once it is in.", paste: '{address}' },
 };
 const isIn = (name) => ownedAgents().find((a) => a.uid === `${app.data.currentUserId}/${name}` && reachable(a));
