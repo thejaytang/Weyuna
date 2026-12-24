@@ -834,7 +834,7 @@ function dayTyped(s, c, line, under) {
   const at = (v) => { const rest = parts.slice(parts.indexOf(v)).filter((w) => !besides(w)), next = rest.findIndex((w, i) => i && dayWord(w)); return hourIn(rest.slice(0, next < 0 ? undefined : next).join(' ')); };
   const wednesday = good.find((v) => /[周期拜]三|\bwed/i.test(v)), tuesday = good.find((v) => /[周期拜]二|\btue/i.test(v));
   if (was && !good.length && here && parts.some((v) => HOUR_NAMED.test(v) && !besides(v))) return other(m.text); // the same day at another hour
-  const any = here && !dayWord(m.text) && !NO.test(m.text) && (anyDay(m.text) || (!besides(m.text) && (ANY_DAY.test(m.text) || (timed(m.text) && !asks(m.text)))));
+  const any = here && !dayWord(m.text) && !NO.test(m.text) && !NOT_YET.test(m.text) && (anyDay(m.text) || (!besides(m.text) && (ANY_DAY.test(m.text) || (timed(m.text) && !asks(m.text)))));
   if (wednesday || tuesday || any) { // Sora comes from six on Wednesday
     const hour = wednesday ? at(wednesday) : any ? hourIn(m.text) : '';
     return { says: tuesday || any ? 'tuesday' : 'wednesday', word: wednesday ? dayWord(wednesday) : voice(s, m.senderId, m.text).wednesday, at: parseInt(hour) >= 18 ? hour : '18:00' };
@@ -883,7 +883,8 @@ function offers(text, when) {
   return !NOT_YET.test(part) && !besides(part);
 }
 // What a clause has in it besides the time, whether it will do, and the practice run it is about.
-const besides = (clause) => aNotA(clause).replace(/\bi'm\b/gi, 'i').replace(/(?<=[一二三四五六日天])(更|比较)?好的?$/, '').replace(MOMENT, '').replace(new RegExp(CAN.source, 'gi'), '').replace(/[试摆碰见来过家搞挪推成不呗诶欸哈]|要不|不如|一下|一次|阿乐|怎么样|咋样|同一时间|应该|下班(以|之)?后|\bafter (work|class|school)\b|\b(leo|meet|practice|run|push|move|change|shift|really|better|instead|all|me|do|should|probably)\b/gi, '').replace(AROUND, '');
+const LEISURE = /有时间|没(什么|啥|有)?安排|闲着?|比较|挺|有?空(?![调气间])|一?整天|全天|(下班|[早午晚]?饭)?[以之]?后|选|如何|可(?=\P{L}*$)|\bafter (work|class|school|lunch|dinner)\b/giu;
+const besides = (clause) => aNotA(clause).replace(/\bi'm\b/gi, 'i').replace(/\bi (have to )?work\b/i, 'busy').replace(/(?<=[一二三四五六日天])(更|比较)?好的?$/, '').replace(LEISURE, '').replace(MOMENT, '').replace(new RegExp(CAN.source, 'gi'), '').replace(/[试摆碰见来过家搞挪推成不呗诶欸哈]|要不|不如|或(者|是)?|和|只有?|一下|一次|阿乐|怎么样|咋样|同一时间|应该|\b(leo|meet|practice|run|push|move|change|shift|really|better|instead|all|me|do|should|probably|or|and|only)\b/gi, '').replace(AROUND, '');
 
 // What became of a message so far, when it is asked about once more.
 const results = (c, id) => (c.outcomes || []).filter((o) => o.sourceId === id && o.status !== 'proposed');

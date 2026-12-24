@@ -763,10 +763,13 @@ test('a day that Mia names is an answer to which day suits her only where she sa
   itIs('2027-01-05T10:00'); // a Tuesday: this weekend comes before the stall
   try { await Promise.all([['周日我要去爬山', '那你哪天行'], ['我周日要加班', '那你哪天行'], ['周六几点集合呀', '九点到'], ['今天好冷啊', '是啊'], ['晚上好', '嗨'], ['周五我请大家喝奶茶', '那你哪天行'], ['周六我去不了', '那你哪天行'],
     ['周日', null, '周日 18:00'], ['周日可以', null, '周日 18:00'], ['我周日下午有空', null, '周日 15:00'], ['周四晚上都行', null, '周四 18:00'], ['周四七点以后', null, '周四 19:00'], ['周日我要去爬山，周六可以', null, '周六 18:00'], ['周日行吗', null, '周日 18:00'], ['周四吧，三点我有个会', null, '周四 18:00'], ['我周四下班后可以', null, '周四 18:00'], ['周四应该可以', null, '周四 18:00'], ['周四好', null, '周四 18:00'], ['随便哪天', null, '周三 18:00'], ['周四好像要下雨', '那你哪天行'], ['周日店开门吗', '我想想'],
+    ['晚点说', '不急'], ['周四没时间', '那你哪天行'], ['我周四不太方便', '那你哪天行'],
+    ...['周四或者周五都行', '只有周四有空', '我周四比较方便', '周四没安排', '我选周四', '周四有时间', '周四一整天都行', '周四之后都行', '周四晚饭后'].map((v) => [v, null, '周四 18:00']),
+    ["I'm hiking on Thursday", 'so which day works for you?'], ['I work on Thursday', 'so which day works for you?'], ['Thursday or Friday', null, 'Thursday 18:00'], ["I'm free after work on Thursday", null, 'Thursday 18:00'],
   ].map(async ([text, reply, time]) => {
-    const { store, as, chat, said, until } = await demo({ chinese: true });
+    const chinese = /\p{Script=Han}/u.test(text), { store, as, chat, said, until } = await demo({ chinese });
     await as('mia', () => store.sendMessage('chat-stall', { text }));
-    if (time) return assert.equal((await until(`a card after ${text}`, () => chat('chat-stall').outcomes?.[0])).text, `${time} 在阿乐家试摆一次`, text);
+    if (time) return assert.equal((await until(`a card after ${text}`, () => chat('chat-stall').outcomes?.[0])).text, chinese ? `${time} 在阿乐家试摆一次` : `${time}, trying the stall out at Leo's`, text);
     assert.equal(await until(`an answer to ${text}`, () => said('chat-stall').at(-1)[0] !== 'mia' && said('chat-stall').at(-1)[1]), reply, text);
     await wait(60);
     assert.equal(chat('chat-stall').outcomes, undefined, text);
