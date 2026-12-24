@@ -3,7 +3,7 @@
 // lets a talk between agents start at once (requestTalk in store.js). The same friends live on a server of one's own that was begun with
 // `--friends` (`state.friends`), where Mia is its owner and nothing of hers is scripted.
 import { initials } from './store.js';
-import { accessible, actor, agentSend, concludeNegotiation, gave, hearing, outcomesFor, ownerOf, ownersOf, questionOf, reminderOf, turnIn } from './agents.js';
+import { accessible, actor, agentSend, concludeNegotiation, gave, hearing, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, reminderOf, turnIn } from './agents.js';
 import { asksSomething, firstName, withNames } from '../public/chat-view.js';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
@@ -350,7 +350,7 @@ export function simulate(store) {
     const s = store.state, goals = store.handOffsOf(null, c), agents = s.agents.filter((a) => a.demo && accessible(c, a));
     if (off(ownerOf(s, m.senderId))) return;
     const friends = c.memberIds.filter((uid) => uid !== m.senderId && store.madeUp(uid));
-    later(1, () => { for (const a of agents) gave(store, a, s.messages.filter((v) => v.conversationId === c.id)); }, `${c.id} is read`);
+    later(1, () => { for (const a of agents) gave(store, a, s.messages.filter((v) => v.conversationId === c.id && v.seq >= (c.agentSince?.[a.uid] ?? 0))); }, `${c.id} is read`);
     friends.forEach((uid, i) => later(4 + 3 * i, () => !store.connections.get(uid) && as(uid, () => store.updateConversation(c.id, { read: true })), `${c.id} is read by ${uid}`));
     for (const a of agents) {
       const goal = goals.findLast((v) => v.assist.agentUid === a.uid && v.assist.with === m.senderId), why = m.delivery?.[a.uid];
@@ -435,7 +435,7 @@ export function simulate(store) {
     return goal && scripted(question.senderId) && Date.parse(goal.assist.deadline) - Date.parse(question.createdAt) > LATER_ONE ? question.mentions.at(-1) : null;
   };
   const askMissing = async (c, a, goal) => {
-    const s = store.state, { targetId, asked: people, replaces } = goal.assist, q = questionOf(s, c, targetId, goal.privateTo, people);
+    const s = store.state, { targetId, replaces } = goal.assist, q = questionBehind(s, goal);
     if (replaces || !q.missing.length) return collect(c, goal, true);
     later(6 + 3 * q.missing.length, () => collect(c, goal, true)); // whoever answers or not, and also where it may not ask
     return agentSend(store, a, c, { text: reminderOf(s, goal)?.text ?? gathering(s, c, goal, q).asks(q.missing.map((uid) => `@${uid}`).join(' ')), replyToId: targetId, mentions: q.missing, clientMessageId: `demo:${goal.id}` });
@@ -443,7 +443,7 @@ export function simulate(store) {
   const collect = (c, { id, assist }, now) => {
     const s = store.state, a = scripted(assist.agentUid), goal = a && hearing(s, c, a).find((v) => v.id === id);
     if (!goal) return;
-    const q = questionOf(s, c, goal.assist.targetId, goal.privateTo, goal.assist.asked);
+    const q = questionBehind(s, goal);
     if (q.missing.length && !now && !goal.assist.ended) return; // a list its owner has yet to send takes in whatever comes
     if (q.missing.some((uid) => typed.has(`${uid} ${c.id}`))) return later(1, () => collect(c, goal, now));
     const found = gathering(s, c, goal, q), text = found.list();
@@ -766,11 +766,11 @@ const kindOf = ({ text, assist: { kind, since, targetId, alone, with: person } }
 // A scripted agent's answer to its owner alone: local rules, so the flow can be tried without a real assistant. It cites only messages
 // that exist; they show as chips under the note, so it does not quote them again.
 export function demoNote(s, c, goal) {
-  const { targetId, since = 0 } = goal.assist, owner = goal.privateTo, kind = kindOf(goal), name = actor(s, goal.assist.agentUid ?? `${owner}/dots`).displayName;
+  const { targetId, since = 0 } = goal.assist, from = c.agentSince?.[goal.assist.agentUid] ?? 0, owner = goal.privateTo, kind = kindOf(goal), name = actor(s, goal.assist.agentUid ?? `${owner}/dots`).displayName;
   const L = voice(s, owner, ['goal', 'ask'].includes(goal.assist.kind) ? goal.text : ''), who = (list) => [...new Set(list.map((m) => first(s, m.senderId)))], told = (m) => m && TOLD[kind]?.[m.id];
-  const shared = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call && !m.system).sort((x, y) => x.seq - y.seq);
+  const shared = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call && !m.system && (m.seq >= from || m.id === targetId)).sort((x, y) => x.seq - y.seq);
   const others = shared.filter((m) => ownerOf(s, m.senderId) !== owner), last = others.at(-1), m = shared.find((v) => v.id === targetId);
-  const all = outcomesFor(s, c, owner), texts = (status) => all.filter((o) => o.status === status).map((o) => o.text);
+  const all = outcomesFor(s, c, owner).filter((o) => !(o.seq < from)), texts = (status) => all.filter((o) => o.status === status).map((o) => o.text);
   const settled = [texts('proposed').length && L.open(texts('proposed')), texts('agreed').length && L.agreed(texts('agreed'))].filter(Boolean);
 
   if (kind === 'catchup' && told(last) && !all.some((o) => o.sourceId === last.id)) return { text: L.say(told(last)), cites: [last.id] };

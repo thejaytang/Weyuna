@@ -53,7 +53,8 @@ async function fixture(t, { disk = false } = {}) {
   f.view = async (who) => (await f[who]('/bootstrap')).body;
   f.say = async (who, cid, text, extra = {}) => (await f[who](`/conversations/${cid}/messages`, 'POST', { text, ...extra })).body.message;
   f.post = (secret, cid, body) => f.agent(secret)(`/conversations/${cid}/messages`, 'POST', { clientMessageId: `post-${++id}`, ...body });
-  f.ask = (who, cid, uid, undo) => f[who](`/conversations/${cid}/ask`, 'POST', { uid, ...(undo && { undo }) });
+  f.away = (who, uid) => f[who]('/blocks', 'POST', { uid });
+  f.undo = (who, uid) => f[who](`/blocks/${encodeURIComponent(uid)}`, 'DELETE');
   f.posted = (uid, cid) => store.state.messages.filter((m) => m.senderId === uid && m.conversationId === cid && !m.privateTo && !m.negotiationId && !m.system);
   return f;
 }
@@ -78,7 +79,7 @@ test('whoever joins by a link is a new person: they never become someone who joi
   assert.equal(new Set(f.store.state.users.map((u) => u.username)).size, f.store.state.users.length);
 
   // "constructor" is a key every object has; lists kept by ID must not find it. Everyone else is sent what is written as before.
-  await f.ask('mia', 'chat-trip', 'leo/muse');
+  await f.away('mia', 'leo/muse');
   const odd = await accept(toTrip, 'Constructor'), theirs = f.as(odd.cookie);
   assert.equal((await theirs('/bootstrap')).status, 200);
   const stream = await fetch(`${f.base}/api/events?after=0`, { headers: { cookie: odd.cookie } });
@@ -119,19 +120,19 @@ test('what is held goes out once, however often its owner clicks and on however 
   assert.equal(f.posted('mia/dots', 'chat-studio').length - 1, f.store.state.messages.find((m) => m.id === both.id).held.decision === 'sent' ? 1 : 0);
 });
 
-test('someone who asked for the person is not reached by what the agent wrote before that: held for its owner, it can then only be discarded', async (t) => {
+test('whoever keeps an agent away is not reached by what it wrote before that: held for its owner, it can then only be discarded', async (t) => {
   const f = await fixture(t), dots = await f.token('mia', 'dots', 'speak');
   const phone = 'on 555 123 4567.';
   const held = async (cid, body) => { const r = (await f.post(dots, cid, body)).body; assert.equal(r.held, true); return r.message.id; };
   const toAva = [await held('chat-studio', { text: `Ava, call Mia ${phone}`, mentions: ['ava'] }), await held('chat-studio', { text: `Call her ${phone}`, replyToId: 'm-studio-3' }),
     await held('chat-mia', { text: `Mia is ${phone}` })];
   const toLeo = await held('chat-studio', { text: `Leo, call Mia ${phone}`, mentions: ['leo'] });
-  for (const cid of ['chat-studio', 'chat-mia']) await f.ask('ava', cid, 'mia/dots');
+  await f.away('ava', 'mia/dots');
   const unread = f.unread('ava', 'chat-studio'), send = (id, action = 'send') => f.mia(`/messages/${id}/held`, 'POST', { action });
   for (const id of toAva) {
     const refused = await send(id);
     // Its owner reads the refusal, so it is worded for her.
-    assert.deepEqual([refused.status, refused.body.error], [403, 'They asked for you in person, or blocked your agent, so it cannot take this. Answer it yourself.']);
+    assert.deepEqual([refused.status, refused.body.error], [403, 'They would rather hear it from you.']);
   }
   assert.deepEqual([f.posted('mia/dots', 'chat-studio'), f.posted('mia/dots', 'chat-mia'), f.unread('ava', 'chat-studio'), (await f.view('ava')).messages.some((m) => m.text.includes('555'))], [[], [], unread, false]);
   // What it wrote to someone else goes out as before, and hers can be discarded.
@@ -140,7 +141,7 @@ test('someone who asked for the person is not reached by what the agent wrote be
 
 test('nobody else learns that someone keeps an agent away, not by what the server notes on their messages: a mention of it looks the same from them as from anyone', async (t) => {
   const f = await fixture(t), dots = await f.token('mia', 'dots');
-  await f.ask('ava', 'chat-studio', 'mia/dots');
+  await f.away('ava', 'mia/dots');
   const [hers, his] = [await f.say('ava', 'chat-studio', 'dots, any news?', { mentions: ['mia/dots'] }), await f.say('noah', 'chat-studio', 'dots, any news?', { mentions: ['mia/dots'] })];
   const alike = ({ id, seq, senderId, createdAt, ...m }) => m;
   for (const who of ['leo', 'nina', 'mia', 'noah']) {
@@ -148,6 +149,7 @@ test('nobody else learns that someone keeps an agent away, not by what the serve
     assert.deepEqual(a, b, who);
   }
   assert.deepEqual(alike(hers), alike(his), 'nor by what the request that sends it is answered');
+  await f.undo('ava', 'mia/dots');
   // An answer given for an absent owner still says so to whoever reads it.
   const question = await f.say('ava', 'chat-mia', 'Are you in on Friday?');
   const reply = (await f.post(dots, 'chat-mia', { text: 'She is.', replyToId: question.id })).body.message;
@@ -165,6 +167,7 @@ test('only the owner\'s own words reach their agent as the owner\'s: a name some
   const secret = (await kim('/agents', 'POST', { action: 'create', name: 'pal' })).body.token;
   await kim('/conversations/chat-trip/agents', 'PATCH', { openAgents: [`${me}/pal`] });
   await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: `${me}/pal`, decision: 'accept' });
+  delete f.store.state.conversations.find((c) => c.id === 'chat-trip').agentSince; // as one that was there from the beginning
   const line = (await f.agent(secret)('/conversations/chat-trip/messages')).body.messages.find((m) => m.system?.kind === 'joined');
   assert.deepEqual([line.content.text.includes('door code'), line.sender.uid, line.fromOwner], [true, me, false]);
 });
@@ -190,24 +193,22 @@ test('a request sent back to the person stays with them: the agent takes it into
   assert.deepEqual(f.chat('chat-studio').negotiations.map((n) => n.topicId), [undefined]);
 });
 
-test('an agent someone asked not to hear from in their direct chat does not come back into it with a note: taken out, it cannot ask to join while the asking stands', async (t) => {
+test('an agent someone keeps away does not come back into their chat with a note: taken out, it cannot ask to join until they undo it', async (t) => {
   const f = await fixture(t), dots = await f.token('mia', 'dots', 'contact');
-  await f.ask('ava', 'chat-mia', 'mia/dots');
+  await f.away('ava', 'mia/dots');
   await f.mia('/conversations/chat-mia/agents', 'PATCH', { openAgents: [] });
   const unread = f.unread('ava', 'chat-mia'), knock = () => f.tool(dots, 'request_direct_chat', { peerUid: 'ava', note: 'Ava, please answer me about Friday.' });
-  assert.match((await knock()).content[0].text, /^Ava Chen asked for your owner in person in this chat\./);
+  assert.match((await knock()).content[0].text, /^Ava Chen would rather hear it from your owner\./);
   assert.deepEqual([f.unread('ava', 'chat-mia'), JSON.stringify(await f.view('ava')).includes('about Friday')], [unread, false]);
-  // Once Mia has written there it may ask, and Ava decides as before.
-  await f.say('mia', 'chat-mia', 'Here I am.');
+  // Once she undoes it, it may ask, and Ava decides as before.
+  await f.undo('ava', 'mia/dots');
   assert.equal((await knock()).structuredContent.status, 'pending');
 });
 
-test('nobody\'s unread count grows without something to read: asking for a person, or to let an agent in, counts once, and not at all once it is taken back', async (t) => {
+test('nobody\'s unread count grows without something to read: asking to let an agent in counts once, and not at all once it is taken back', async (t) => {
   const f = await fixture(t), dots = await f.token('mia', 'dots', 'contact');
   const agents = (cid, ...openAgents) => f.mia(`/conversations/${cid}/agents`, 'PATCH', { openAgents });
   const loops = [
-    // Ava asks for Mia and takes it back.
-    ['mia', 'chat-studio', { unread: 1, mentions: 1 }, () => f.ask('ava', 'chat-studio', 'mia/dots'), () => f.ask('ava', 'chat-studio', 'mia/dots', true)],
     // Mia asks Ava, who approves for the group, to let dots in, and takes it back.
     ['ava', 'chat-trip', { unread: 1, mentions: 0 }, () => agents('chat-trip', 'mia/dots'), () => agents('chat-trip')],
     // The agent asks for itself, in a chat its owner starts with Sora for it.
@@ -309,7 +310,7 @@ test('a message deleted while someone forwards it is not passed on: no copy of i
   assert.deepEqual([f.store.state.messages.length, f.unread('noah', 'chat-noah'), copies.length, await f.store.files.size(copies[0])], [count, unread, 1, null]);
 });
 
-test('what one person\'s mark on a chat looks like to others is nothing, to the letter: asking for them, pinning it, or deleting twice moves nobody else\'s view or event count', async (t) => {
+test('what one person\'s mark on a chat looks like to others is nothing, to the letter: keeping their agent away, pinning it, or deleting twice moves nobody else\'s view or event count', async (t) => {
   const f = await fixture(t);
   await f.token('ava', 'pip');
   await f.ava('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['ava/pip'] });
@@ -317,7 +318,7 @@ test('what one person\'s mark on a chat looks like to others is nothing, to the 
   await f.leo(`/messages/${said.id}`, 'DELETE');
   // Ava's own marks are kept with the chat itself (the old state's current user), so hers are the ones that could show.
   const seen = async () => Object.fromEntries(await Promise.all(['mia', 'leo', 'noah'].map(async (who) => [who, (await f[who]('/bootstrap')).text])));
-  for (const act of [() => f.ask('sora', 'chat-trip', 'ava/pip'), () => f.ask('sora', 'chat-trip', 'ava/pip', true), () => f.ava('/conversations/chat-trip', 'PATCH', { pinned: true }),
+  for (const act of [() => f.away('sora', 'ava/pip'), () => f.undo('sora', 'ava/pip'), () => f.ava('/conversations/chat-trip', 'PATCH', { pinned: true }),
     () => f.leo(`/messages/${said.id}`, 'DELETE')]) {
     const before = await seen();
     assert.equal((await act()).status, 200);
