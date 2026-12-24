@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { LAUGHS, agentsWhoRead, answersTo, asksOthers, asksSomething, confides, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, waitedLong } from '../public/chat-view.js';
+import { LAUGHS, agentsWhoRead, answersTo, asksOthers, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, questionToMe, reminder, saysSomething, waitedLong } from '../public/chat-view.js';
 import { isZone, otherwise, ownLines, ownTime, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
@@ -251,9 +251,9 @@ const goesOn = (s, c, goal) => {
 function ownersToSay(s, c, m, a, on) {
   const all = s.messages, at = all.findLastIndex((v) => v.assist?.ownerSends && v.privateTo === a.ownerUid && v.conversationId === c.id && (!v.deleted || ['answered', 'self'].includes(v.assist.ended)));
   if (at < 0 || all.indexOf(m) > at) return false;
-  // Where they named no message it is about what she had said last. Not where that is a question: their box brings it along (wake in public/app.js), so
-  // they have taken it out. A confidence it does not bring, nor anything where they ask something themselves.
-  const hers = all.slice(0, at).findLast(saidIn(c)), out = hers && asksSomething(hers.text) && !confides(hers.text) && !asksOthers(all[at].text);
+  // Where they named no message it is about what she had said last. Not where that is a question their box brings along (comesAlong in public/app.js), so
+  // that they have taken it out: it brings none after a confidence, nor where they ask something themselves.
+  const said = all.slice(0, at).filter(saidIn(c)), hers = said.at(-1), brings = questionToMe(said, a.ownerUid, true), out = brings?.asks === hers && !brings.confided && !asksOthers(all[at].text);
   // The answer is what came after its last line, or after what it proposed and she wants otherwise.
   const { targetId = hers && !out && ownerOf(s, hers.senderId) !== a.ownerUid && hers.id } = all[at].assist, last = on && linesFor(s, on).at(-1), spoke = last ? all.indexOf(last) : on?.assist.replaces ? all.findIndex((v) => v.declines === on.assist.replaces) - 1 : Infinity;
   if (!on || (m.id === targetId && m.id !== on.assist.targetId)) return true;

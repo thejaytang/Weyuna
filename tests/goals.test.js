@@ -796,6 +796,11 @@ test('a question of hers that I left out of my wish is still my agent\'s to go a
   const again = await f.say('ava', 'chat-mia', { text: 'Which one is that?' }), errand = f.store.state.messages.find((m) => m.text === 'The afternoon is fine, settle it').id;
   await f.goal({ text: 'The one by the river', messageId: again.id, ...own });
   assert.deepEqual([(await dots('/sync?duty=test')).waiting.some((w) => w.messageId === again.id), await write({ replyToId: again.id }), await write({ goalId: errand })], [false, 403, 403]);
+  // Right after a confidence the box brings nothing along either, whatever she asks then: I answer it myself.
+  await f.say('ava', 'chat-mia', { text: "Don't tell anyone, but I am ill" });
+  await f.say('ava', 'chat-mia', { text: 'Can we stay at home instead?' });
+  await f.goal({ text: 'Of course, get well', ...own });
+  assert.equal(await write({ goalId: errand }), 403);
   // Where my own words ask her something the box brings nothing along, so without a message they may well be my answer.
   const last = await f.say('ava', 'chat-mia', { text: 'By the river, when?' });
   await f.goal({ text: 'Is three fine?', ...own });
