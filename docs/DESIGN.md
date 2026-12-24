@@ -67,7 +67,7 @@ On a computer: three columns, from 1181 px a fourth for what a chat is about. Me
 
 - What opens moves from where it comes, in 240 ms; a press answers in 140 ms. What I read never moves by itself. With reduced motion only the end is shown.
 - 44 px for a finger, with room around what looks smaller. What lights up under a mouse does not on touch.
-- Everything works by keyboard, a green ring shows where I am. Every sign has a name, and what a card says is said aloud when it changes.
+- Everything works by keyboard, a green ring shows where I am. Every sign has a name, and what a card says is said aloud when it changes. *To be built:* Enter on a chat leads to its box, as a click does, and Esc in the empty box back to its row; a message in another chat is said once until I open it, 小雅发来了消息 / New message from Ava, never what it says; and after 你已离线 also 又连上了 / Connected again.
 - In forced colours grounds and shadows are gone: bubbles, cards, buttons and everything that floats get an edge.
 
 ## Borrowed
