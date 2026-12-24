@@ -1914,12 +1914,15 @@ const onlyHelps = (about) => Boolean(about) && activeConversation().type === 'di
 // There, and at my own question, what an empty field could start is what a ready choice beside it says better.
 const needsNoStart = (goal) => Boolean(goal && !goal.leaving && (boxAsks() || onlyHelps(messageById(goal.messageId))));
 
-// What goes out in my name, when and to whom, before I tap a time; as I write, what becomes of that. Null where nobody is reminded.
-// shortcut: for the first of the two times; the card says it for the one I took.
+// The hour at which it reminds whoever has not answered my question. shortcut: for the first of the two times; the card says it for the one I took.
+const remindsAt = ({ lines }) => untilThen(readyEnds()[0], lines.at(-1).createdAt).asksAt;
+// What goes out in my name, when and to whom, before I tap a time; as I write, what becomes of that. Null where nobody is reminded. I may
+// want that (`silent`), which stands at its end.
 function remindNote({ lines, missing }, text, agent) {
-  const me = userById(app.data.currentUserId), at = untilThen(readyEnds()[0], lines.at(-1).createdAt).asksAt, now = Date.parse(at) <= serverNow();
-  if (text) return at && !now ? t('Only {agent} sees what you write here. What you add it asks now, and at {time} it reminds once.', { agent, time: hourOf(at) }) : t('Only {agent} sees what you write here. What you add it asks now.', { agent });
+  const me = userById(app.data.currentUserId), silent = app.goal.silent, at = remindsAt({ lines }), now = Date.parse(at) <= serverNow();
+  if (text) return at && !now && !silent ? t('Only {agent} sees what you write here. What you add it asks now, and at {time} it reminds once.', { agent, time: hourOf(at) }) : t('Only {agent} sees what you write here. What you add it asks now.', { agent });
   if (!at) return null;
+  if (silent) return t('It reminds nobody and brings you their answers.');
   const question = inOneLine(lines, nameInWords), words = t('Asking for {name}, {question}', { name: firstName(me.name), question: question.length > 80 ? `${question.slice(0, 79)}…` : question }), names = peopleIn(missing), many = missing.length > 1;
   return now ? t(many ? '{names} have not answered, so it reminds them in the group now: {words}' : '{name} has not answered, so it reminds them in the group now: {words}', { name: names, names, words })
     : missing.length > 3 ? t('Whoever has not answered by {time} is reminded once in the group: {words}', { time: hourOf(at), words })
@@ -1982,7 +1985,7 @@ async function startGoal(ready, until = elements.messageInput.value.trim() && (!
   restoreBox(draft);
   boxChanged();
   // `alone` unsaid, it stays as it was between the two.
-  const given = await (ready === 'Catch me up' ? catchUp(agentUid) : giveGoal(c, { agentUid, text, messageId, alone: readyMade(text) || undefined, ...(until && untilThen(until, asks?.lines.at(-1).createdAt ?? serverNow())) }));
+  const given = await (ready === 'Catch me up' ? catchUp(agentUid) : giveGoal(c, { agentUid, text, messageId, alone: readyMade(text) || undefined, ...(until && untilThen(until, asks?.lines.at(-1).createdAt ?? serverNow())), ...(until && asks && goal.silent && { reminds: false }) }));
   delete goal.leaving;
   const now = draftsFor().get(c.id); // I may have turned the box back meanwhile, or be in another chat
   if (given && now?.goal === goal) delete now.goal;
@@ -2070,7 +2073,8 @@ function syncSendSlot() {
   element('goal-ready').hidden = !goal || (typed && !boxAsks()); // what I add to my own question goes along with either end
   const unsent = !navigator.onLine && app.unsent && app.unsent === (goal ?? app.editingMessageId);
   element('goal-note').hidden = !goal && !unsent;
-  element('goal-note').textContent = unsent ? notSent() : goal ? goalNote(elements.messageInput.value.trim()) : '';
+  const asks = goal && !unsent && boxAsks(), turn = asks && remindsAt(asks) ? ` <button class="text-button" type="button" data-silent>${t(goal.silent ? 'Remind once' : 'No reminder')}</button>` : '';
+  draw(element('goal-note'), escapeHtml(unsent ? notSent() : goal ? goalNote(elements.messageInput.value.trim()) : '') + turn);
   if (sends) togglePlus(false);
 }
 
@@ -4690,6 +4694,12 @@ function bindStaticEvents() {
   element('goal-to').addEventListener('click', (event) => {
     const choose = event.target.closest('[data-goal-agent]');
     if (choose) openPopover(choose, ownedAgents().map((a) => `<button class="menu-item" data-menu-action="wake" data-uid="${escapeHtml(a.uid)}">${icon('agent')}${escapeHtml(agentLabel(a.uid))}</button>`).join(''));
+  });
+  element('goal-note').addEventListener('click', (event) => {
+    if (!event.target.closest('[data-silent]')) return;
+    app.goal.silent = !app.goal.silent;
+    syncSendSlot();
+    say(element('goal-note').textContent);
   });
   element('goal-ready').addEventListener('click', (event) => {
     const { ready, until } = event.target.closest('[data-ready], [data-until]')?.dataset ?? {};

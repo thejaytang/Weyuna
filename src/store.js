@@ -1486,7 +1486,8 @@ export class Store {
     const topic = this.sharedMessage(c, before ? first?.assist.targetId ?? before.replyToId : input.messageId), text = typeof input.text === 'string' ? input.text.trim() : '';
     if (input.messageId != null && !before && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat, or one that stands between you and this agent alone');
     if (text.length > 500 || (!text && (before || !topic))) throw new HttpError(400, 'text (1-500) is required, or messageId of a message to work on');
-    const { since, alone = first?.assist.alone, until, asksAt } = input;
+    const { since, alone = first?.assist.alone, until, asksAt, reminds } = input;
+    if (reminds != null && typeof reminds !== 'boolean') throw new HttpError(400, 'reminds must be true or false');
     if (since != null && !(Number.isSafeInteger(since) && since >= 0 && since <= (c.lastSeq || 0))) throw new HttpError(400, 'Invalid since');
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
     if (until != null && !(typeof until === 'string' && Date.parse(until) > Date.now() && Date.parse(until) <= Date.now() + 7 * DAY)) throw new HttpError(400, 'until must be a time within the next seven days');
@@ -1499,8 +1500,9 @@ export class Store {
     };
     const deadline = new Date(until ?? Date.now() + DAY).toISOString();
     if (asksAt != null && !(typeof asksAt === 'string' && Date.parse(asksAt) < Date.parse(deadline))) throw new HttpError(400, 'asksAt must be a time before until, or null for never');
-    // The hour at which it reminds whoever is missing. None that has come: it asks now, as a script does, whose clock is quick.
-    const remindsAt = (at) => (!this.quick(a) && (at === null || Date.parse(at) > Date.now()) ? { asksAt: at && new Date(at).toISOString() } : {});
+    // The hour at which it reminds whoever is missing. None that has come: it asks now, as a script does, whose clock is quick. Never where I
+    // want nobody reminded (`reminds`).
+    const remindsAt = (at) => (reminds === false ? { asksAt: null } : !this.quick(a) && (at === null || Date.parse(at) > Date.now()) ? { asksAt: at && new Date(at).toISOString() } : {});
     // My own question to the group: it asks those I asked. What I add to it later, or answer it meanwhile, leaves the time I named as it is.
     // The same for what it asked them itself, for a goal that came without a message.
     const itsOwn = topic?.senderId === a.uid && hearing(s, c, a).findLast((m) => m.assist.asked && m.assist.targetId === topic.id);
@@ -1526,7 +1528,7 @@ export class Store {
       // Whatever this agent had on it before goes on as this one, with the list it has brought so far and until the time I named.
       const was = hearing(s, c, a).filter((m) => m.assist.targetId === topic.id), list = was.findLast((m) => m.assist.outcomeId)?.assist.outcomeId, runs = !until && was.find((m) => !m.assist.ended);
       for (const m of was) this.endHandOff(m, 'continued');
-      return ask({ ...goal, asked: q.asked, deadline: runs ? runs.assist.deadline : deadline, ...remindsAt(runs ? (runs.assist.calledAt ? null : runs.assist.asksAt) : asksAt), ...(list && { outcomeId: list }) });
+      return ask({ ...goal, asked: q.asked, deadline: runs ? runs.assist.deadline : deadline, ...(runs && runs.assist.asksAt === null ? { asksAt: null } : remindsAt(runs ? (runs.assist.calledAt ? null : runs.assist.asksAt) : asksAt)), ...(list && { outcomeId: list }) });
     });
     // Without a message it may ask everybody here: until when, and when it reminds them, counts from its question on (asksAround).
     const kept = !until && last && !last.assist.ended ? last.assist : {};

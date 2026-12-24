@@ -822,6 +822,10 @@ test('my own question waits for the hour I was told: only then has my agent the 
   // A stand-in, or an agent the page's Claude plays, asks at once.
   f.store.played = true;
   assert.equal((await given(await ask('Who sings?'), { asksAt: hours(3) })).message.assist.asksAt, undefined);
+  // But nobody, where I want nobody reminded; also after I add something.
+  const quiet = (await given(await ask('Who dances?'), { asksAt: hours(3), reminds: false })).message;
+  assert.deepEqual([quiet.assist.asksAt, (await f.goal({ messageId: quiet.id, text: 'Ava does' }, 'chat-trip')).message.assist.asksAt], [null, null]);
+  assert.equal((await given(await ask('Who cooks?'), { reminds: 'no' })).status, 400);
   f.store.played = false;
   await asks();
   // Where my time comes first nobody is reminded; what I say to it later leaves that as it is, and is asked at once.

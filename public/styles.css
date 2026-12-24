@@ -531,6 +531,8 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 .goal-to :is(b, .text-button) { min-width: 0; min-height: 36px; padding: 0; gap: 2px; color: var(--text); font-weight: 400; font-size: inherit; }
 :is(.goal-note, .draft-from) { margin: 8px var(--in) 0; color: var(--text-soft); font-size: var(--type-note); line-height: 1.45; }
 .draft-from { margin-block: 2px 6px; }
+.goal-note .text-button { position: relative; min-width: 0; min-height: 0; padding: 0; font: inherit; white-space: nowrap; }
+.goal-note .text-button::after { position: absolute; inset: -12px -10px; content: ''; }
 .draft-from span { display: inline-block; }
 .goal-ready { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px var(--in) 0; }
 .goal-ready p { flex-basis: 100%; margin: 0; font-size: var(--type-note); }
