@@ -40,7 +40,7 @@ From a chat AI comes before that and 让它看 after it, and the goal box opens 
 
 ## 2. How it starts, and what it reads first
 
-**As a careful person would have it;** I change it under 我 > 我的 Agent. It reads no chat until I let it in where I first use it, and that one from then on. 我不在时，可以替我回 is off; the switch adds 它隔一阵才来看一次，回得会慢。 关于我，它可以说什么 is empty: it says what my goal says and asks me for the rest. 别人的 Agent 找我时 is 我自己回.
+**As a careful person would have it;** I change it under 我 > 我的 Agent. It reads no chat until I let it in where I first use it, and that one from then on. 我不在时，可以替我回 is off. 关于我，它可以说什么 is empty: it says what my goal says and asks me for the rest. 别人的 Agent 找我时 is 我自己回.
 
 **What it reads first** is what every agent reads, the rules in `src/mcp.js`, and the sentence its person pastes. It is asked for no greeting: its page says when it was last here, and the first thing it says is the answer to a goal.
 
