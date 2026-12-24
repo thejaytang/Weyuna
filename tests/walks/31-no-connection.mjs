@@ -4,7 +4,7 @@ const picture = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUl
 export default {
   n: 31, title: 'No connection: what I write goes out later, once and in order, and a goal never becomes a message', home: ['zh', 'phone'],
   evening: (lang) => ({ said: [['ava', 'ava', lang === 'zh' ? '到哪了' : 'Where are you?', 5]] }),
-  async run({ me, context, friend, step, zh, word }) {
+  async run({ me, server, context, friend, step, zh, word }) {
     const ava = friend('ava'), one = zh ? '在地铁上' : 'On the underground', two = zh ? '还有两站' : 'Two more stops', wish = zh ? '帮我想想晚上吃什么' : 'Think of something for dinner';
     const mine = async () => (await ava.messages('ava')).filter((m) => m.senderId === 'mia');
     await step('I open the chat, and the connection is gone', async () => { await me.open('ava'); await context.setOffline(true); await me.hears(word('offline'), 8000); });
@@ -18,5 +18,10 @@ export default {
       must(lost === 1 && await count() === 1, `Ava has it ${await count()} times`); await me.seesNot(word('notSent'));
     });
     await step('and nobody has the words for my agent', async () => { must(!await ava.comesAcross(new RegExp(wish)), 'Ava came across what I wrote to my agent'); });
+    await step('Weyuna is started anew while I write: I am still in this chat with my line, and Back leads to my chats', async () => {
+      const line = zh ? '我在出口等' : 'I wait at the exit'; await me.write(line); await server.stop(); await server.start();
+      for (const until = Date.now() + 15_000; !await me.page.evaluate(() => performance.now() < 4000).catch(() => false);) { must(Date.now() < until, 'The page did not come back'); await me.page.waitForTimeout(200); }
+      await me.page.waitForTimeout(1500); must(await me.field().isVisible() && await me.field().inputValue() === line, 'I am out of the chat, or my line is gone'); await me.home(); must(!me.phone || !await me.field().isVisible(), 'Back does not lead to my chats');
+    });
   },
 };

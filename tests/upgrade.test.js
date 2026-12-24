@@ -82,7 +82,7 @@ for (const name of JOURNAL_FILES) {
     assert.equal(trip.reads.mia, last + 1);
 
     const direct = chatOf(s, 'chat-mia'), before = direct.lastSeq;
-    const note = await as('mia', () => store.assist('chat-mia', { agentUid: 'mia/dots', kind: 'ask', text: 'Anything new?' }));
+    const note = await as('mia', () => store.giveGoal('chat-mia', { agentUid: 'mia/dots', text: 'Anything new?', alone: true }));
     assert.equal(note.seq, before);
     assert.equal((await as('ava', () => store.sendMessage('chat-mia', { text: 'Done.' }))).seq, before + 1);
   });
