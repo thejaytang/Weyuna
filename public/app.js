@@ -576,7 +576,7 @@ function previewForMessage(message) {
   if (message.system) return systemLine(message);
   if (message.deleted) return takenBack(message);
   if (message.call) return callLabel(message.call, message.senderId);
-  if (message.text) return message.senderId.includes('/') ? withoutForWhom(wordsOf(message)) : wordsOf(message);
+  if (message.text) return message.senderId?.includes('/') ? withoutForWhom(wordsOf(message)) : wordsOf(message); // what was agreed, found by a word, was sent by nobody
   const attachment = message.attachments?.[0];
   if (attachment?.type?.startsWith('image/')) return t('Photo');
   if (attachment?.type?.startsWith('audio/')) return t('Voice message');
