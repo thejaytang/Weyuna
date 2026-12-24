@@ -129,7 +129,7 @@ export const zh = {
   'Whoever has not answered by {time} is reminded once in the group: {words}': '到{time}还没回的，它在群里提醒一次：{words}',
   '{name} has not answered, so it reminds them in the group now: {words}': '{name}还没回，它现在就在群里提醒一次：{words}',
   '{names} have not answered, so it reminds them in the group now: {words}': '{names}还没回，它现在就在群里提醒一次：{words}',
-  'In a few seconds it asks once in the group: {words}': '过几秒还没回的，它在群里提醒一次：{words}', 'Asking for {name}, {question}': '帮{name}问一下，{question}',
+  'Asking for {name}, {question}': '帮{name}问一下，{question}',
   'Only {agent} sees what you write here. What you add it asks now, and at {time} it reminds once.': '这里写的只有它看得到。你加的它现在就问，到{time}再提醒一次。',
   'Only {agent} sees what you write here. What you add it asks now.': '这里写的只有它看得到。你加的它现在就问。',
   'Reminds at {time}, tells you at {until}': '{time}提醒一次，{until}告诉你', noon: '中午', '{hour} am': '上午 {hour} 点', '{hour} pm': '下午 {hour} 点', "{hour} o'clock": '{hour} 点',
