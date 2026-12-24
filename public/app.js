@@ -1244,7 +1244,9 @@ function openChange(id) {
       <p class="dialog-subtitle" id="change-note">${escapeHtml(note)}</p>
       <div class="change-end">${o.heldFor ? '' : `<button class="secondary-button" type="button" data-outcome-action="leave" data-outcome-id="${escapeHtml(id)}">${t('Leave me out this time')}</button>`}<button class="primary-button" type="submit">${t(o.heldFor ? 'Tell it' : 'Send')}</button></div>
     </form>`);
-  elements.dialogContent.querySelector('textarea').focus();
+  const field = elements.dialogContent.querySelector('textarea');
+  field.focus();
+  field.select(); // the demo has a sentence ready there: what I write takes its place
 }
 
 function sendChange(form) {
