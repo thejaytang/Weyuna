@@ -46,6 +46,23 @@ test('nobody is on a new server; the printed link brings in the first one, once,
   assert.equal((await zhou('/conversations', 'POST', { type: 'direct', title: 'x', memberIds: [] })).status, 400);
 });
 
+test('a link that was sent to the wrong place ends with a new one: mine for that chat, and nobody else\'s', async (t) => {
+  const f = await fixture(t), zhou = f.browser(), dawei = f.browser(), friend = f.browser();
+  await zhou('/login', 'POST', { link: f.server.printed().token, name: '小周' });
+  const group = async (title) => (await zhou('/conversations', 'POST', { type: 'group', title })).body.conversation.id, [stall, ski] = [await group('摆摊'), await group('滑雪')];
+  const link = async (who, conversationId, instead) => { const { status, body } = await who('/invites', 'POST', { conversationId, instead }); assert.equal(status, 201); return { ...body, opens: async () => (await friend(`/invites/${body.token}`)).status }; };
+  const first = await link(zhou, stall), other = await link(zhou, ski), mine = await link(zhou, null);
+  assert.deepEqual([first.older, other.older, mine.older], [false, false, false]); // the first of each: nothing to put right
+  await dawei(`/invites/${first.token}/accept`, 'POST', { name: '大伟' });
+  const his = await link(dawei, stall), again = await link(zhou, stall);
+  assert.deepEqual([his.older, again.older], [false, true]);
+  const fresh = await link(zhou, stall, true);
+  assert.equal(fresh.older, false);
+  assert.deepEqual(await Promise.all([first, again, fresh, his, other, mine].map((v) => v.opens())), [404, 404, 200, 200, 200, 200]);
+  const personal = await link(zhou, null, true);
+  assert.deepEqual(await Promise.all([mine, personal, fresh].map((v) => v.opens())), [404, 200, 200]);
+});
+
 test('at each later start the server prints a link by which the first one comes in again, after every phone is lost', async (t) => {
   const f = await fixture(t), zhou = f.browser(), { uid } = (await zhou('/login', 'POST', { link: f.server.printed().token, name: 'Zhou Wen', device: 'iPhone' })).body;
   assert.equal(uid, 'zhouwen');

@@ -45,8 +45,26 @@ test('npm start prints a link for whoever comes first, and once somebody is ther
 test('where the server listens to the whole network, the printed link has an address that opens', async (t) => {
   for (const [args, env] of [[[], { HOST: '0.0.0.0' }], [['--phone'], {}]]) {
     const { dir, port } = await place(t), server = await start(t, dir, port, args, env), links = server.said.match(/http:\S+\?device=\S+/g);
-    assert.ok(links.length && !/0\.0\.0\.0|as Mia/.test(server.said), server.said);
-    for (const link of links) assert.deepEqual(await (await fetch(link.replace('?device=', 'api/devices/link/'))).json(), { first: true });
+    assert.ok(links.length === 1 && !/0\.0\.0\.0|as Mia/.test(server.said), server.said);
+    assert.deepEqual(await (await fetch(links[0].replace('?device=', 'api/devices/link/'))).json(), { first: true });
+    // The page is open on this computer, at 127.0.0.1. A link made there goes to a phone all the same.
+    const at = `http://127.0.0.1:${port}`, json = { 'content-type': 'application/json' };
+    const came = await fetch(`${at}/api/login`, { method: 'POST', headers: json, body: JSON.stringify({ link: links[0].split('=')[1], name: '小周' }) }), cookie = came.headers.getSetCookie().map((v) => v.split(';')[0]).join('; ');
+    for (const path of ['/api/invites', '/api/devices/link']) {
+      const made = await (await fetch(at + path, { method: 'POST', headers: { ...json, cookie }, body: '{}' })).json();
+      assert.deepEqual([new URL(made.url).origin, made.start], [new URL(links[0]).origin, undefined]);
+    }
+    await server.stop();
+  }
+});
+
+test('a link that only this computer can open comes with what to type so that a phone can', async (t) => {
+  for (const [args, script, typed] of [[[], 'start', 'npm start -- --phone'], [['--friends'], 'friends', 'npm run friends -- --phone'], [['--friends'], '', 'node server.js --friends --phone']]) {
+    const { dir, port } = await place(t), server = await start(t, dir, port, args, { npm_lifecycle_event: script }), at = `http://127.0.0.1:${port}`, json = { 'content-type': 'application/json' };
+    const by = args.length ? { key: await readFile(join(dir, `mia-${port}.key`), 'utf8') } : { link: server.said.match(/device=(\S+)/)[1], name: '小周' };
+    const cookie = (await fetch(`${at}/api/login`, { method: 'POST', headers: json, body: JSON.stringify(by) })).headers.getSetCookie().map((v) => v.split(';')[0]).join('; ');
+    const made = await (await fetch(`${at}/api/invites`, { method: 'POST', headers: { ...json, cookie }, body: '{}' })).json();
+    assert.deepEqual([new URL(made.url).origin, made.start], [at, typed]);
     await server.stop();
   }
 });
