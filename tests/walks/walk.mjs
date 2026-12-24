@@ -56,7 +56,8 @@ for (const one of ['typedYes', 'saidYes']) Object.defineProperty(Store.prototype
 const before = (code) => ['--import', `data:text/javascript,${encodeURIComponent(code)}`];
 
 const running = new Set(); // none is left behind, also when a run is stopped in the middle
-process.on('exit', () => { for (const { child } of running) child?.kill('SIGKILL'); });
+process.on('exit', () => { for (const { child, dir } of running) { child?.kill('SIGKILL'); rmSync(dir, { recursive: true, force: true }); } });
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1)); // so that this happens as well when somebody stops it
 
 /** A server of its own on a folder of its own. */
 async function startServer(state, ahead, { typed, demo, wifi, web } = {}) {
