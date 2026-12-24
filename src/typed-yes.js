@@ -187,7 +187,7 @@ const SAID_NO = /(?<!不[来去是会]|没说)不太?(?:行|可以|能|方便|�
 const WOULD_DO = /[也或行选吧呢吗么更先]|要不要|不[来去是]不|不会不|没说|没关系|[不没](?:取消|忙)|[完好了][就再]|就[来去到]|(?:[改换挪推前]|推迟)[到成]|回来|[前后]\s*$|可以|能|有空|方便|合适|最(?!近)|优先|还是|照[旧常]|不变|继续|保留|[想希喜]|好(?![累忙多远早晚赶烦])|没问题|算我|你们|\bok|\bnot? (?:bad|impossible|too|hard|full|work|class|shift|meeting|exam)\b|\boff (?:work|class)\b|\b(?:after|before|until|ends?|problem|miss|chang\w+|cancel\w*|swapped|over|come|there|yes|or|also|else|otherwise|works|fine|good|free|better|best|prefer|ideally|rather|still|keep|stays?|first|please|can|could|would|how|what|let'?s|make)\b/iu;
 const ELSE = new RegExp(`^\\s*不[行成](?:的话)?[就那]?\\s*${T}`); // 不行就周六
 const wouldDo = (clause) => { const marked = clause.replace(TIME, T).replace(DAY, T).replace(PARTS, T); return ELSE.test(marked) || WOULD_DO.test(marked.replace(SAID_NO, ' ').trim()); };
-const SAYS_NO = /🙅|❌|✖|✕|❎|🚫|⛔|👎|🤔|🙄|😒|😑|😐|🙃|🤷|😕|🫤|😬|🤨|😤|😡|😠|🤮|🥱|💔|[:;=]\s?['-]?[(（]/u, OTHERS = /(?<!其)[他她]|\b(?:s?he|they|h(?:im|er)|his|their)\b/i, lettersIn = (text) => text.match(/\p{sc=Han}|(?!\p{sc=Han})\p{L}+/gu) ?? [];
+const SAYS_NO = /🙅|❌|✖|✕|❎|🚫|⛔|👎|🤔|🙄|😒|😑|😐|🙃|🤷|😕|🫤|😬|🤨|😤|😡|😠|🤮|🥱|💔|[:;=]\s?['-]?[(（]/u, OTHERS = /(?<!其)[他她]|\b(?:s?he|they|h(?:im|er)|his|their)\b/i, SAID = /[\p{L}\p{N}\p{S}/%&*]/u; // a figure or a sign says something too: +1 brings somebody, 80% is not sure
 // A face or a hand goes with my hour only if it is a glad one; that of 周三加班😭 looks at Wednesday.
 const FACES = /[\u{1F600}-\u{1F64F}\u{1F910}-\u{1F93E}\u{1F970}-\u{1F97A}\u{1FAE0}-\u{1FAE8}☹💀💩]/gu;
 // fri 7, friday evening seven, seven in the evening: an hour without a mark, beside its day.
@@ -195,7 +195,7 @@ const HOUR = `(?:\\d{1,2}|${EN_HOUR})`, HOUR_LAST = new RegExp(`(?<=\\b(?:mon|tu
 const ENDS = new RegExp(`(?<=${T}\\S*)(?<!我)不\\s*$`); // 能改周五 19:00 不
 // `read` tells of each hour and day in a clause whether it is that of the card; `others`, how the others are called.
 function atSheet(line, read, others) {
-  const mine = [], left = (text, ...lists) => lettersIn(lists.reduce((v, list) => v.replace(list, ' '), text)).length > 0;
+  const mine = [], left = (text, ...lists) => SAID.test(lists.reduce((v, list) => v.replace(list, ' '), text));
   if (OTHERS.test(line) || others.some((name) => /^\p{sc=Han}{3,}$/u.test(name) && line.includes(name.slice(-2)))) return null;
   for (const whole of line.replace(LEFT_OUT, ' ').replace(/…+|\.{2,}|。{2,}|、{2,}/g, '…，').replace(/(?:\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}\u200d\ufe0f]*)+/gu, '$&，').split(/[，,。!！?？;；～~\n]|\.(?=\s|$)|(?<=\p{sc=Han}{2}) +(?=\p{sc=Han})/u)
     .flatMap((v) => v.split(/(?<=(?:周|星期|礼拜)[一二三四五六日天末].*)(?<![下这本])(?=(?:下下?|这|本)?(?:周|星期|礼拜)[一二三四五六日天末])/))) { // 周三不行周五七点吧
