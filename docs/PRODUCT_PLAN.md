@@ -177,7 +177,7 @@ Five need the owner: the first now, the next two soon, the fourth after the half
 4. **Is what it put into my box, and I read and sent, marked?** *Yes:* AI · dots，米粒看过 / AI · dots, seen by Mia. *No:* it is I who speak. **Recommended:** no, as built. We change it if one friend says 早知道是 AI 写的就好了.
 5. **An address only for assistants?** Dots, Duet and Muse live with their makers and come in only where this Weyuna has an address they can reach from there. It is built and shut. Behind it is their way in and nothing else: no chat, no person, no page. Nothing is opened before the owner's yes, and waiting costs nothing that is being built. *Yes:* their own agent comes in; whoever else finds the address is turned away without a tap in Weyuna. *No:* we go on with stand-ins.
 
-**Asked once they have used it:** 约一下, back into [+] or gone (without it a friend who has no agent has no card); 说好的事, and editing what was sent, stay or go; one switch in 我, 我没回时，让 dots 先应一声, in place of four choices; 跟上新消息 or 讲讲新消息; 米粒看过了 for my last ticks where only 米粒's agent has answered.
+**Asked once they have used it:** 约一下, back into [+] or gone (without it a friend who has no agent has no card); 说好的事, and editing what was sent, stay or go; one switch in 我, 我没回时，让 dots 先应一声, in place of four choices; 跟上新消息 or 讲讲新消息; 米粒看过了 for my last ticks where only 米粒's agent has answered; 不行 on the card in place of 换个时间; whether 周五晚上吧, typed under a card, may change it for everybody.
 
 **Decided on 23 December 2026:**
 
@@ -189,13 +189,13 @@ Five need the owner: the first now, the next two soon, the fourth after the half
 - What comes of my goal I see first. A newcomer reads from when they came, as in WeChat. There are no tasks to tick off. (The team's decisions; the owner is told.)
 - The owner tries it alone first ("我自己先尝试"), then friends they make projects with ("一起做项目的朋友").
 
-**Decided earlier, still in force** ([with the reasons](../PROJECT-SUPPORT/MILESTONES.md#open-decisions-as-they-stood)): the interface says Agent. A talk and its result are for those who take part; whoever never answered hears that it was settled without them, never what. What an agent may tell about me is one line in my words. No end-to-end encryption while agents read on the server. The [drafts](../PROJECT-SUPPORT/DRAFTS/README.md) go in with their step.
+**Decided earlier, still in force** ([with the reasons](../PROJECT-SUPPORT/MILESTONES.md#open-decisions-as-they-stood)): the interface says Agent. A talk and its result are for those who take part. What an agent may tell about me is one line in my words. No end-to-end encryption while agents read on the server.
 
 ## 9. When a step is done
 
 **1. The picture**
 
-- Ten readers who see a chat give it 3.5 or less on testing's scale, where 0 is WeChat and 10 is Feishu (this morning 6.3; a chat with only people 1.1).
+- Ten readers who see a chat give it 3.5 or less on testing's scale, where 0 is WeChat and 10 is Feishu. *On 24 December* (ten language models a screen): the list 1.2, 摆摊小分队 2.3 (6.3 the morning before), 小雅 2.5, the box for my agent 2.2, a card that waits 2.1, agreed 2.7. What still tastes of work to them: the card's two buttons (像办公审批), the AI signs, the ticks.
 - As a chat opens, nothing in it offers an agent (above a busy chat 跟上 12 条新消息 stays, the owner's word), and nothing is filled with colour except a card that waits for me.
 - Nothing under "Gone" and "Still to go" in section 5 can be reached. A state file of an older version opens with every message.
 - Words, contrast, 44 pixels for a finger, keyboard and screen reader hold in both languages, down to 320 pixels.
@@ -203,20 +203,17 @@ Five need the owner: the first now, the next two soon, the fourth after the half
 **2. One goal, one card**
 
 - "Ask who brings what on Saturday, tonight" in the group: one message to all with the mark; what people type is taken in; whoever is silent is asked once more; at the time I named I see the result first, with who is missing, and send it on. Nobody confirms what they typed themselves, nor an exact time they answered with a plain yes; a home and money always wait for the tap. The same with a friend who has an agent, and in a chat of two. Whoever has no open question sees the box as before.
-- No word written for my agent reaches the chat: not when I type @dots by hand, paste it, go on typing after Start, change the chat, lose the line, or load the page again. No word written for the chat is lost on the way.
+- No word written for my agent reaches the chat, whether I type @dots by hand, paste it, go on typing after 开始, change the chat, lose the line or load the page again; and no word written for the chat is lost.
 - 换个时间 or 改一下 reaches the agent as my words, the new result comes on the same card, and whoever had said yes is asked again. Whoever said yes can call it off alone, and the card says who did.
-- What I told my agent, at the start or later on the card, is there in every turn it takes on that goal, and nobody else can read it. What it says about me I told it, or it says where that comes from. With a real model in the script's place, nothing a scene marks as private gets out.
+- What I told my agent is there in every turn it takes on that goal, and nobody else can read it. What it says about me I told it, or it says where that comes from.
 - Every state of the card has its line and at most two words to tap.
 
 **3. The way in,** walked with a stand-in that signs in as Claude, ChatGPT and Muse do, over https:
 
 - In; turned back; too late; an address used by somebody else; ended by me. Each time the person reads the words of [CONNECT.md](./CONNECT.md) and is never stuck. The address answers on the three paths and on nothing else.
-- A goal that waited is the first thing it reads. Until then the card says that it waits for it, and opens its app.
-- The made-up friends let it in and answer it.
+- A goal that waited is the first thing it reads. Until then the card says that it waits for it, and opens its app. The made-up friends let it in and answer it.
 
-**4. The owner's half hour**
-
-- Everything in the table of section 7 works on the page, on a phone, in Chinese, each scripted result within 20 seconds.
+**4. The owner's half hour:** everything in the table of section 7 works on the page, on a phone, in Chinese, each scripted result within 20 seconds.
 
 **5. Before the owner's own agent and their week**
 
@@ -224,6 +221,4 @@ Five need the owner: the first now, the next two soon, the fourth after the half
 - Once a day one of the made-up friends starts something for several people, unannounced, as section 7 has it.
 - `/api/metrics` counts, without contents: goals given and by whom, how long each waited, confirmed as it came, changed, without a result, taken back, never looked at. `PUSH_WHEN_CLOSED`, if the owner agrees.
 
-**6. Before the circle**
-
-- A server without the made-up people, which `npm start` begins ([FIRST_MINUTES.md](./FIRST_MINUTES.md)). A friend comes in [as the words have it](./COMING_IN.md), and [an evening with one friend](./FIRST_CIRCLE.md#an-evening-with-one-friend) has shown that it opens in another house. Two of us have rehearsed the first hour.
+**6. Before the circle:** a server without the made-up people ([FIRST_MINUTES.md](./FIRST_MINUTES.md)). A friend comes in [as the words have it](./COMING_IN.md), and [an evening with one friend](./FIRST_CIRCLE.md#an-evening-with-one-friend) has shown that it opens in another house. Two of us have rehearsed the first hour.

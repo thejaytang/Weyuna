@@ -134,6 +134,13 @@ const ASKS_ZH = /吗|[么呢]\s*[！!~～。]*\s*$|(?:谁|哪|几[点号个张�
 const ASKS_EN = /(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:who|whose|which|where|any(?:one|body)|what(?:'s|\s+(?:time|day|do|does|is|are|about|if))|how(?:'s|\s+(?:many|much|about|long|do|does|is|are))|when\s+(?:do|does|is|are|can|shall|should|will)|(?:can|could|shall|should|will|would|are|do|did)\s+(?:you|we|any|every)\w*|let me know)\b/i;
 export const asksSomething = (text) => /[\p{L}\p{N}]/u.test(text) && [/[?？]/, ASKS_ZH, ASKS_EN].some((words) => words.test(text.replaceAll('’', "'")));
 
+// Whether what stands in my box when I turn to my agent is itself what I want asked, as 周六谁带什么？ or 问问大家带什么 is: then what a friend asked me
+// does not come along. A question about their words, 这是什么意思？ or 怎么回？, needs them. shortcut: words and no sense; what comes along stands over the box, and
+// goes with its ×, until my agent reads what I mean.
+const ABOUT_THEIRS = /这(?!周|个?(?:周末|星期|礼拜|月)|次|几?天|两天|会儿)|那(?=[句条个张段]|是)|它|意思|翻译|解释|说的|写的|怎么(?:回(?!来|去|家)|说|答)|回(?=复|一?下|[他她]|个|信|话)|答应|\b(?:this(?! (?:week|month|morning|afternoon|evening|time|year|mon|tue|wed|thu|fri|sat|sun))|that|it|means?|reply|answer|respond|says?|said|translate|explain)\b/i;
+const ASKS_ALL = /问[问一下]{0,2}(?:大家|所有人|群里)|\bask (?:every(?:one|body)|them all|the others)\b/i;
+export const asksOthers = (text) => (asksSomething(text) || ASKS_ALL.test(text)) && !ABOUT_THEIRS.test(text);
+
 // Whether somebody confides in me here: heartache, illness, death, a secret, money. That is for me to answer, and no agent of mine is
 // offered for it. shortcut: words and no sense, so it makes that rarer and not impossible.
 const CONFIDES = new RegExp('分手|离婚|出轨|吵架|吵翻|睡不着|失眠|难受|想哭|抑郁|撑不住|怀孕|流产|住院|手术|确诊|癌|去世|过世|葬礼|别告诉|别说出去|别跟别人|不要告诉|只[跟和告]诉?你|保密|借.{0,4}[钱块千万]|被裁|失业' +
@@ -289,6 +296,10 @@ export function gistOf(text, mentions = [], nameOf = (uid) => uid) {
 const mentionMarkup = (name) => `<bdi class="mention${name.length > 10 ? ' is-long' : ''}">@${escapeHtml(name)}</bdi>`;
 // A title is often a message with names in it.
 export const titleMarkup = (text) => text.split(/@([^\s，。、；：！？,.;:!?]+)/u).map((part, i) => (i % 2 ? mentionMarkup(part) : escapeHtml(part))).join('');
+
+// The same for the head of a sheet, which goes on over several lines: parted where it pauses, each stretch with its mark. One stays together
+// where a line holds it, and breaks like any words where none does; so no line begins with a comma.
+export const headMarkup = (text) => text.split(/(?<=[，。、；：！？])/u).map((part) => `<span class="breath">${titleMarkup(part)}</span>`).join('');
 
 // A message's text as HTML: the text itself, mentions, and web addresses as links. Nothing else is ever made from it (no
 // image, preview or embed), so drawing a message asks no other server for anything. A link shows the address as it was

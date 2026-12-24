@@ -1,7 +1,7 @@
 import { must, thursday } from './walk.mjs';
 
 export default {
-  n: 10, title: 'Friends who have no agent: a yes they type settles it, half a yes does not; and a reply thought out for me', home: ['zh', 'phone'],
+  n: 10, title: 'Friends who have no agent: a yes they type settles it, half a yes does not; what I type under a card; and a reply thought out for me', home: ['zh', 'phone'],
   evening: (lang) => ({ typed: true, said: [['ava', 'ava', lang === 'zh' ? '贴纸样我想当面给你看 半小时就行 你哪天方便' : 'I would like to show you the stickers in person, half an hour, which day suits you?', 15]] }),
   async run({ me, friend, agent, step, zh, word }) {
     const ava = friend('ava'), dots = agent('mia/dots');
@@ -22,6 +22,11 @@ export default {
     await step('Leo types half a yes: it waits for their tap', async () => {
       const leo = friend('leo'), call = zh ? '周五晚上八点打电话对清单' : 'Call about the list on Friday at 8 pm'; await me.open('leo'); await me.wake(zh ? '和阿乐约个电话，周五晚上八点' : 'Find a time to call Leo, Friday at eight in the evening'); const wish = await dots.goal(); await dots.asks('leo', wish, zh ? '帮米粒问一下：周五晚上八点打个电话，行吗？' : 'Asking for Mia: a call on Friday at 8 pm, does that work?');
       const half = await leo.say('leo', zh ? '可以，但要晚一点' : 'Yes, but a bit later'); await dots.brings('leo', wish, call, half, { due: thursday(20 + 24) }); await me.sees(call); await me.tap('works'); await me.page.waitForTimeout(600); await me.seesNot(word('agreed')); must((await leo.results())[0].may.includes('confirm'), 'Leo is not asked, though they said something else'); await leo.answer(); await me.sees(word('agreed'));
+    });
+    await step('under a card of Leo a no of mine changes nothing, and it tells me what to tap; a yes counts, and the card says which words did it', async () => {
+      const leo = friend('leo'), card = async () => (await leo.results()).filter((o) => o.chat === 'stall').at(-1), put = async (hour) => { const q = await leo.say('stall', zh ? '试摆？' : 'Shall we try it out?'); await leo.ask('POST', '/api/conversations/stall/outcomes', { text: zh ? `周四 ${hour}:00 试摆` : `Try-out, Thursday ${hour}:00`, sourceId: q.id, people: ['mia'], due: thursday(hour) }); await me.sees(new RegExp(`${hour}:00`)); };
+      await me.open('stall'); await put(18); await me.say(zh ? '周四不行' : "Can't on Thursday"); await me.sees(word('stillWaits')); must((await card()).status === 'proposed', 'My no in the chat did something to the card');
+      await put(19); await me.page.waitForTimeout(5200); await me.say(zh ? '行呀' : 'Sure'); await me.sees(word('youSaidYes')); must((await card()).status === 'agreed', 'My yes did not count');
     });
   },
 };

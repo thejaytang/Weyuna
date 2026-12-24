@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksOthers, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -290,4 +290,17 @@ test('what I have heard stays heard, however much I listen to, and what I have n
   }
   assert.ok(heard.at.length === 300 && Array.from({ length: 700 }, (_, i) => at(i + 1)).every((m) => wasHeard(heard, m)));
   assert.equal(wasHeard(heard, at(701)), false);
+});
+
+test('a question of mine that stands in the box is what I want asked, and one about a friend\'s words needs them', () => {
+  for (const text of ['周六谁带什么？', '几点集合', '大家周六几点到', '这周六有空吗', '这次谁开车', '你们几点回来？', '帮我问问大家周六几点到', '问问大家周六带什么', 'ask everyone what they bring', 'Who brings what on Saturday?', 'What time do we meet this Saturday?', 'can you all make Friday?']) assert.equal(asksOthers(text), true, text);
+  for (const text of ['这是什么意思？', '怎么回？', '怎么说好？', '帮我想想怎么回', '他说的是什么？', '这个行吗', '那是哪天？', '帮我回一下', '问问大家这个行不行', 'What does this mean?', 'How do I answer that?', 'should I say yes?', '跟她说我周三来不了', '周二晚上或周三五点后', '']) assert.equal(asksOthers(text), false, text);
+});
+
+test('the head of a sheet is parted where it pauses, each stretch with its mark, and says the same', () => {
+  const parts = (text) => [...headMarkup(text).matchAll(/<span class="breath">(.*?)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(parts('周四六点在阿乐家试摆，灯、桌布苏苏带！'), ['周四六点在阿乐家试摆，', '灯、', '桌布苏苏带！']);
+  // One that never pauses, a comma in Latin letters, which breaks after a space anyway, a mention, and what would be markup.
+  assert.deepEqual(parts('Dinner on Friday, at the usual place'), ['Dinner on Friday, at the usual place']);
+  assert.deepEqual(parts('@苏苏，<b>灯'), ['<bdi class="mention">@苏苏</bdi>，', '&lt;b&gt;灯']);
 });
