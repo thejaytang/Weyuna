@@ -24,7 +24,8 @@
 // 4. If her line may be meant for something else that was written, 照片发我一下 or 算了，改周五吧, she answered dots' message itself (回复).
 // 5. When I tap, the time is still ahead.
 // The same for 可以 typed under a card that waits for her: the card is the question. Where it waits for her alone and is the last thing in the
-// chat, a yes can mean nothing else, whatever the card is about: then 1 and 2 do not matter, and the rest holds. Money still waits for the tap,
+// chat, a yes can mean nothing else, whatever the card is about, unless something they had asked of her still waits (4, up to a day back,
+// also from whoever put the card up): then 1 and 2 do not matter, and the rest holds. Money still waits for the tap,
 // and so does a home, unless it is somebody else's: 在阿乐家 gives nothing of hers away.
 // Her words stand on my card before I tap (小雅：行呀，在哪见？), so what the rule lets through I have read.
 

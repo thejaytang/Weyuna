@@ -121,6 +121,7 @@ test('under a card that waits for me alone my yes is my yes, whatever the card i
   const CARD = "Wednesday 18:00 at Leo's place, trying the stall out";
   const run = async (story, { text = CARD, typedYes, before } = {}) => {
     const f = await asked({ chat: 'chat-studio', typedYes }), { store, s, c } = f, muse = s.agents.find((a) => a.uid === 'leo/muse');
+    await f.say('mia', 'Later'); // to what they had asked her here before
     const ask = await f.say('leo', 'Which evening suits you for a practice run?');
     await before?.(f);
     const n = { id: 'n-typed', topicId: ask.id, status: 'open', parties: ['leo/muse', 'mia/dots'], startedBy: 'leo', approvedBy: ['leo', 'mia'], approveAt: {}, confirmedBy: [], turns: 0, at: ask.createdAt };
@@ -153,6 +154,32 @@ test('under a card that waits for me alone my yes is my yes, whatever the card i
   const { o, n, as, store, s } = await run(async ({ leo, mia }) => { await leo(); await mia('sure!'); });
   await as('mia', () => store.deleteMessage(s.messages.findLast((m) => m.senderId === 'mia').id));
   assert.deepEqual([o.status, o.confirmedBy, n.confirmedBy, o.typed], ['proposed', ['leo'], ['leo'], undefined]);
+});
+
+test('under a card a yes is none while something else waits for her answer, also from whoever put the card up, their agent, and hours ago', async () => {
+  for (const [counts, what, lines, byAgent, chat] of [
+    [true, 'nothing waits', []], [true, 'only told her something', [['mia', 'I am home', 5]]],
+    [false, 'asked for the photos', [['mia', 'Please send me the photos', 5]]], [false, 'asked for a lift hours ago', [['mia', 'Can you pick me up on Saturday?', 200]]],
+    [true, 'which she has answered', [['mia', 'Can you pick me up on Saturday?', 200], ['ava', 'Not on Saturday', 100]]], [true, 'days ago', [['mia', 'Can you pick me up on Saturday?', 3000]]],
+    [false, 'asked everybody, and nobody has said a thing', [['leo', 'Who can bring the table?', 60]], false, 'chat-studio'], [true, 'and somebody has', [['leo', 'Who can bring the table?', 60], ['nina', 'I can', 50]], false, 'chat-studio'],
+    [false, 'asked her by name', [['leo', 'Ava, can you bring the table?', 60], ['nina', 'I have chairs', 50]], false, 'chat-studio'], [false, 'called her', [['call', '', 60]]],
+    [true, 'the agent asked this', [['dots', 'Asking for Mia: Thursday at 3 pm, does that suit you?', 5, 'same']], true], [false, 'and something else', [['dots', 'Asking for Mia: can you bring the table on Saturday?', 5]], true],
+  ]) {
+    const { store, s, c, as, say, write, propose, yes } = await asked({ chat }), back = (id, minutes) => { s.messages.find((m) => m.id === id).createdAt = new Date(Date.now() - minutes * 60_000).toISOString(); };
+    const source = await say('ava', 'The stickers are nearly done');
+    back(source.id, 4000);
+    const goal = (text, more) => as('mia', () => store.giveGoal(c.id, { agentUid: 'mia/dots', text, ...more }));
+    if (byAgent) await goal('Thursday', { messageId: source.id });
+    for (const [who, text, minutes, same] of lines) {
+      if (who === 'call') s.messages.push({ id: 'call', conversationId: c.id, senderId: 'mia', call: { type: 'voice', participants: ['mia'] }, text: '', mentions: [], seq: ++c.lastSeq });
+      const id = who === 'call' ? who : who !== 'dots' ? (await say(who, text)).id : (await write(text, { mentions: ['ava'], ...(same ? { replyToId: source.id } : { goalId: (await goal('The table')).id }) })).message.id;
+      back(id, minutes);
+    }
+    const card = { sourceId: source.id, text: 'Thursday 15:00, see the stickers', people: ['ava'] }, o = byAgent ? (await propose(card)).outcome : await as('mia', () => store.proposeOutcome(c.id, { ...card, kind: 'plan' }));
+    if (byAgent) await yes('mia', o);
+    await say('ava', 'works for me');
+    assert.equal(c.outcomes.find((v) => v.id === o.id).status, counts ? 'agreed' : 'proposed', what);
+  }
 });
 
 // Mia's question to the group, what comes after it in the chat ([who, what]), and the list her dots puts up in their words.
