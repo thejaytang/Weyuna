@@ -101,7 +101,7 @@ First the owner alone, then a circle. All numbers here are my judgement, written
 
 ### The owner's first half hour, on the page
 
-On [the page](../PROJECT-SUPPORT/PAGE/README.md), on a phone, as 米粒; everybody else is made up. The only way to an agent is the AI beside the message box, so every step asks the same: does the owner think of it, and understand what comes back? One of us walked it on 23 December without the guide and then with it: all of it is there, a time for three in three taps, and who brings what in three.
+On [the page](../PROJECT-SUPPORT/PAGE/README.md), on a phone, as 米粒; everybody else is made up. The only way to an agent is the AI beside the message box, so every step asks the same: does the owner think of it, and understand what comes back? One of us walked it on 24 December without the guide and then with it: a time for three takes three taps, who brings what three, and the guide leads through its four steps in a minute. The row with the owner's own Claude nobody has walked yet.
 
 | Minutes | What the owner does | What it has to show |
 |---|---|---|
@@ -177,7 +177,7 @@ Five need the owner: the first now, the next two soon, the fourth after the half
 4. **Is what it put into my box, and I read and sent, marked?** *Yes:* AI · dots，米粒看过 / AI · dots, seen by Mia. *No:* it is I who speak. **Recommended:** no, as built. We change it if one friend says 早知道是 AI 写的就好了.
 5. **An address only for assistants?** Dots, Duet and Muse live with their makers and come in only where this Weyuna has an address they can reach from there. It is built and shut. Behind it is their way in and nothing else: no chat, no person, no page. Nothing is opened before the owner's yes, and waiting costs nothing that is being built. *Yes:* their own agent comes in; whoever else finds the address is turned away without a tap in Weyuna. *No:* we go on with stand-ins.
 
-**Asked once they have used it:** 约一下, back into [+] or gone (without it a friend who has no agent has no card); 说好的事, and editing what was sent, stay or go; one switch in 我, 我没回时，让 dots 先应一声, in place of four choices; 跟上新消息 or 讲讲新消息.
+**Asked once they have used it:** 约一下, back into [+] or gone (without it a friend who has no agent has no card); 说好的事, and editing what was sent, stay or go; one switch in 我, 我没回时，让 dots 先应一声, in place of four choices; 跟上新消息 or 讲讲新消息; 看过了 in words beside my last message in place of its ticks.
 
 **Decided on 23 December 2026:**
 

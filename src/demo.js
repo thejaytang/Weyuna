@@ -193,8 +193,8 @@ const TOLD = {
       '摊位批下来了，12 号，靠门口。苏苏做了 30 个蜡烛，小雅在画贴纸。阿乐想在周六前试摆一次，在等你说哪天。'),
     l6: both('Last night Leo asked about the price list, and got an answer for you: only the candles are missing. Leo goes on with the rest. Nothing is waiting for you.',
       '昨晚阿乐问价目表，已经替你答了：只差蜡烛的价钱。阿乐先排别的，没有事在等你。'),
-    k6: both('The cabin is booked, and it has a fireplace. Mia wants the bed beside it, and so does Sora. Nothing is waiting for you.',
-      '木屋订好了，有壁炉。米粒要睡壁炉边，苏苏也想。没有事在等你。') },
+    k6: both('The cabin is booked, and it has a fireplace. The bed beside it is already being fought over. Nothing is waiting for you.',
+      '木屋订好了，有壁炉。壁炉边那张床已经有人抢了。没有事在等你。') },
   draft: { a5: both('yes! thursday at three or friday at ten, which is better for you', '好呀 周四下午三点或者周五上午十点 你哪个方便'),
     s8: both('Wednesday evening works. what time?', '周三晚上可以 几点？') },
   explain: { s7: both('Sora is joking: whatever is left over, Leo has to buy.', '苏苏在开玩笑：蜡烛卖剩下的，都归阿乐买。') },
@@ -222,7 +222,7 @@ const saysBack = ({ text, attachments }, turn) => {
 };
 // A line that is a yes and nothing else: what a friend says to it while a card waits for the tap that counts.
 const YES = /^((好|行|(都|我)?可以|都行|没问题|没意见|同意|就这么定)(的|啊|呀|嘞|滴|吧|哒|了|哈)?)+(?=$|[^\p{L}\p{N}])|^(ok(ay)?|sure|yes|yep|yeah|fine|works|sounds good|deal|perfect)(?=$|[^\p{L}\p{N}])|^[👌👍🆗✅]+$/iu;
-const NOD = both('then tap “Works for me” on it 😂', '那你点下“可以”呀😂');
+const NOD = both('then tap “Works for me” 😂', '那你点下“可以”呀😂');
 const SURE = both('sure!', '行呀'), FRIDAY = both('Friday morning works', '周五上午可以'), DECIDE = both('up to you, fine with me', '你定 我都行');
 // The goal the message box suggests, a time that suits everybody: the agent asks them all, each says when they can, and what suits all goes up.
 const TIME = /约.{0,12}(时间|吃)|约一下|(哪天|周几|什么时候).{0,4}(有空|方便|可以|行)|\bfind (an?|some) (time|day|evening)\b|\bwhen\b.{0,30}\b(free|suits?|works?)\b/i, WHEN = /哪天|周几|什么时候|\b(which|what) (day|evening)\b|\bwhen\b/i;
@@ -256,10 +256,10 @@ const HOURS = { '7:00': both('seven', '七点到'), '9:00': both('nine', '九点
 const AGREE = { leo: both('fine with me', '可以'), sora: both('sure!', '行呀'), ava: both('no objections', '没意见'), noah: both('ok', '好') };
 const QUESTIONS = [
   [/^(有人)?在(吗|么|不|嘛|不在)[?？]?$|^有人吗|^(hey,? |hi,? )?(anyone|anybody|are you|you) (there|here|around)\b/i, { leo: both('here', '在'), sora: both("here! what's up", '在呢 怎么啦'), ava: both('yes?', '在的'), noah: both('here', '在'), nina: both('always 😏', '一直在😏') }],
-  [/你(们)?(现在|都)*在(哪|干|做|忙)|在(干嘛|干什么|干啥|忙什么|忙啥)|\bwhere are you\b|\bwhat are you (doing|up to)\b/i, { leo: both('at home, why', '在家 怎么了'), sora: both('just got home', '刚到家'), ava: both('at home, drawing', '在家画画'), noah: both('still at work', '还在公司'), nina: both('in bed 😏', '床上躺着') }],
+  [/你(们)?(现在|都)*在(哪|干|做|忙)|在(干嘛|干什么|干啥|忙什么|忙啥)|\bwhere are you\b|\bwhat are you (doing|up to)\b/i, { leo: both('at home, why', '在家 怎么了'), sora: both('just got home', '刚到家'), ava: both('at home, drawing', '在家画画'), noah: both('still at work', '还在公司'), nina: both('in bed, not moving', '床上躺着') }],
   [/到(家)?了(吗|没|么)|到哪(儿|里)?了|\b(there yet|home yet)\b/i, { leo: both('nearly there', '快到了'), sora: both('just left, sorry 😂', '刚出门 等我一下😂'), ava: both('on my way', '在路上'), noah: both('there', '到了'), nina: both('two minutes!', '两分钟！') }],
   [BRINGS, (c, uid) => BRING[c.id]?.[uid]?.[0]],
-  [/(有人|有没有人|谁)(想?要|想[吃喝])(?!去|来)|\b(anyone|anybody|who) (wants?|fancies|fancy|needs?)\b/i, { leo: both('me!', '我要！'), sora: both('one for me too', '我也要'), ava: both('save me one', '给我留一个'), noah: both('plus one', '+1'), nina: both('me me me', '我要我要') }],
+  [/(有人|有没有人|谁)(想?要|想[吃喝])(?!去|来)|\b(anyone|anybody|who) (wants?|fancies|fancy|needs?)\b/i, { leo: both('me!', '我要！'), sora: both('one for me too', '我也要'), ava: both('save me one', '给我留一份'), noah: both('plus one', '+1'), nina: both('me me me', '我要我要') }],
   [{ test: invites }, (c, uid, text) => (uid === 'leo' && HOUR_IN.test(text) ? JOINS.sora : JOINS[uid])],
   [/几点|什么时候(到|出发|集合|碰头|见面|走)|what time|\bwhen (do|does|shall|should|will|are) \w+ (meet|leave|arrive|start|get|be there|going)/i, (c, uid) => HOURS[BRING[c.id]?.[uid]?.[1].match(/\d+:\d+/)?.[0] ?? '19:00']],
   [WHEN, (c, uid, text) => whenAsked(c, text).says(uid)],
@@ -348,7 +348,7 @@ export function simulate(store) {
     mine.add(key);
     later(seconds, async () => {
       try {
-        if (free()) await as(uid, () => store.sendMessage(c.id, { text: voice(s, uid, m.text).say(text ?? saysBack(m, turns++)), clientMessageId: `demo:${m.id}`, ...(replyToId && { replyToId }) }));
+        if (free()) await as(uid, () => store.sendMessage(c.id, { text: voice(s, uid, m.text).say((typeof text === 'function' ? text() : text) ?? saysBack(m, turns++)), clientMessageId: `demo:${m.id}`, ...(replyToId && { replyToId }) }));
       } finally { mine.delete(key); }
     });
   };
@@ -419,11 +419,13 @@ export function simulate(store) {
     }
     // Whatever its writer adds to a question, it is the question that this friend has yet to answer.
     const q = c.type === 'group' && questionOf(s, c, undefined, m.senderId), about = q?.missing?.includes(one) ? q.lines.map((v) => v.text).join('\n') : m.text;
-    // A yes under a card that waits for its writer's tap is not one yet, and whoever put the card up says so. After Ava's question which day
-    // suits Mia, one of two times is taken, and a yes gets a yes.
+    // A yes under a card that still waits for its writer when a friend answers has not counted, and whoever put the card up says so; not
+    // while it may yet count, once the others have said theirs. After Ava's question which day suits Mia, one of two times is taken, and a
+    // yes gets a yes.
     const text = m.text.trim(), card = YES.test(text) && c.outcomes?.findLast((o) => o.status === 'proposed' && !o.heldFor && o.required.includes(m.senderId) && !o.confirmedBy.includes(m.senderId));
     const suited = read.at(-1)?.id === 'a5' && !invites(text) && (STICKERS.times.test(text) ? STICKERS.says : (YES.test(text) || /随时|\bwhenever\b|\bany ?(day|time)\b/i.test(text) || (!asks(text) && whenTold(text).when)) && SURE);
-    if (card) answer(c, friends.find((uid) => uid === ownerOf(s, card.proposedBy)) ?? one ?? friends[0], m, NOD);
+    if (card) answer(c, friends.find((uid) => uid === ownerOf(s, card.proposedBy)) ?? one ?? friends[0], m,
+      () => (card.status === 'proposed' && (!store.typedYes || card.confirmedBy.length === card.required.length - 1) ? NOD : undefined));
     else if (one) answer(c, one, m, suited || (asks(about) ? saysTo(c, one, about) : has(c, one) ?? undefined));
   };
 

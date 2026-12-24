@@ -22,7 +22,7 @@ export const zh = {
   'Contact directory': '联系人列表', 'Search contacts': '搜索联系人',
   'New group': '发起群聊', 'Jump to initial': '按首字查找', 'Jump to {letter}': '跳到 {letter}', 'Contact profile': '联系人资料',
   Messages: '消息', 'Start a chat': '发起聊天', 'New chat': '发起聊天', 'No chats yet': '还没有聊天', 'Such as: Saturday stall': '比如：周六摆摊', 'Only you are here so far': '现在就你一个人', 'Bring your friends in': '叫朋友进来', 'Take somebody out': '移出群成员', 'Take whom out of the group?': '把谁移出群聊？', 'Take {name} out of the group?': '把{name}移出群聊？', 'The old link stops working too.': '旧链接也不能用了。', 'What was read stays read.': '已经看过的，收不回来。', 'Take out': '移出',
-  'You took {name} out of the group': '你把{name}移出了群聊', 'Could not take them out of the group': '没能移出群聊', '{name} is no longer in the group': '{name}已不在群里', 'Save': '保存', 'Could not change the name': '没能改名',
+  'You took {name} out of the group': '你把{name}移出了群聊', 'Could not take them out of the group': '没能移出群聊', 'No longer in the group: {names}': '{names}不在群里了', 'Save': '保存', 'Could not change the name': '没能改名',
   '{name} renamed the group "{group}"': '{name}把群名改成了“{group}”', 'You renamed the group "{group}"': '你把群名改成了“{group}”', 'What you write now, friends who come in will read.': '先写的话，朋友进来也看得到。',
   Search: '搜索', 'Search chats and messages': '搜索聊天和消息',
   'Back to chats': '返回聊天列表', 'Back to chats, {count} unread': '返回聊天列表，{count} 条未读', 'Search this chat': '查找聊天内容', 'Voice call': '语音通话', 'Video call': '视频通话', 'Close search': '关闭搜索',
@@ -57,7 +57,7 @@ export const zh = {
   None: '无',
   Files: '文件',
   Pinned: '已置顶', Muted: '已静音', '{count} unread': '{count} 条未读',
-  'This chat could not be opened': '这个聊天打不开', 'It comes back with the next message': '有新消息时再出现',
+  'This chat could not be opened': '这个聊天打不开', 'This one cannot be shown': '这条显示不出来', 'It comes back with the next message': '有新消息时再出现',
   'Create group': '建群', Name: '名字', 'Group name': '群聊名称',
   'Choose people': '选择联系人',
   'Select a contact': '选择联系人',
@@ -162,7 +162,7 @@ export const zh = {
   'You asked for another time': '你想换个时间', '{name} asks for another time': '{name}想换个时间', 'You asked for a change': '你想改一下', '{name} asks for a change': '{name}想改一下',
   'You called it off': '你说不约了', '{name} called it off': '{name}说不约了', 'It has changed, so everyone says yes again': '改过了，大家重新点头',
   'Works for me': '可以', 'Another time': '换个时间', 'When instead?': '换到什么时候？', 'Change it': '改一下', 'What should change?': '哪里要改？',
-  'Nobody has seen this yet. Once you send it, {names} are asked again.': '还没人看到。发出去以后，{names}要重新点头。', 'Leave me out this time': '这次我不参加', 'They went ahead. Say so if you want to come': '他们先定了，想来就说一声', 'They went ahead': '他们先定了', 'Not taking part: {names}': '这次不参加：{names}',
+  'Nobody has seen this yet. Sending it asks {names} again.': '还没人看到。发出去以后，{names}要重新点头。', 'Leave me out this time': '这次我不参加', 'They went ahead. Say so if you want to come': '他们先定了，想来就说一声', 'They went ahead': '他们先定了', 'Not taking part: {names}': '这次不参加：{names}',
   'Call it off': '不约了', 'Call it off?': '不约了？', '{names} will see it, and it no longer counts.': '{names}都会看到，这件事就不算了。', '{name} will see it, and it no longer counts.': '{name}会看到，这件事就不算了。', 'Keep it': '再想想',
   // What my agent has in hand, holds back or tells me: the same card, for me alone.
   'You said: {text}': '你说：{text}', 'You answered: {text}': '你答：{text}', 'about to write': '马上去说', 'Say more': '再说一句', '{agent} is on it…': '{agent} 在办…', '{agent} asked {names} and waits for an answer': '{agent} 问了{names}，等{names}回',
@@ -263,11 +263,11 @@ export const zh = {
   '{agent} is ready': '{agent} 可以用了',
   'Open {agent}': '打开 {agent}',
   'What it sees stays in your Claude account. If it should not be used to train AI, look {where} and turn off “Help improve Claude”.':
-    '它看到的，会留在你的 Claude 账户里。不想让它们拿去训练 AI，就到{where}里看看，关掉 Help improve Claude。', 'in Claude under Settings > Privacy': 'Claude 的“设置 > 隐私”',
+    '它看到的，会留在你的 Claude 账户里。不想让这些被拿去训练 AI，就到{where}里看看，关掉 Help improve Claude。', 'in Claude under Settings > Privacy': 'Claude 的“设置 > 隐私”',
   'What it sees stays in your ChatGPT account. If it should not be used to train AI, look in ChatGPT under Settings > Data controls and turn off “Improve the model for everyone”.':
-    '它看到的，会留在你的 ChatGPT 账户里。不想让它们拿去训练 AI，就到 ChatGPT 的“设置 > 数据控制”里看看，关掉“为所有人改进模型”。',
+    '它看到的，会留在你的 ChatGPT 账户里。不想让这些被拿去训练 AI，就到 ChatGPT 的“设置 > 数据控制”里看看，关掉“为所有人改进模型”。',
   'What it sees stays in your Muse account. If it should not be used to train AI, look in Muse under Settings > Data controls and turn off “Help improve our AI models”.':
-    '它看到的，会留在你的 Muse 账户里。不想让它们拿去训练 AI，就到 Muse 的“设置 > 数据控制”里看看，关掉 Help improve our AI models。',
+    '它看到的，会留在你的 Muse 账户里。不想让这些被拿去训练 AI，就到 Muse 的“设置 > 数据控制”里看看，关掉 Help improve our AI models。',
   "This Weyuna runs on somebody's own computer, and they cannot open it from outside. Just chat for now; an agent can come later.": '这个 Weyuna 开在一台自己的电脑上，它们从外面打不开。先聊天，Agent 以后再接。',
   'Copied, just paste it to {agent}': '已复制，贴给 {agent} 就行',
   'Send Muse the sentence that is copied, then tap Connect on its card. This changes by itself once it is in.': '把复制好的那句话发给 Muse，再点它给的 Connect。接上了，这里会自己变。',

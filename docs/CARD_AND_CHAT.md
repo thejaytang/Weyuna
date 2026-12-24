@@ -2,7 +2,7 @@
 
 24 December 2026, after the owner's decisions of the day before ([plan](./PRODUCT_PLAN.md)). What is not in the app yet says so. Written for someone who opens Weyuna for the first time on a phone, reads Chinese and has never heard of agents; the Chinese is the original. 米粒 Mia reads, their agent is dots; 阿乐 Leo and 苏苏 Sora have one too, 小雅 Ava has none. [Brackets] are words to tap, *italics* are instructions.
 
-**A chat is people talking.** Nothing in it offers an agent. An agent works when its person gives it a goal at the message box, or has switched something on beforehand (section 5). **Every line says by name who acts,** and where a tap could be feared, what it does not do.
+**A chat is people talking.** Nothing in it offers an agent; one works when its person gives it a goal at the message box, or has switched something on beforehand (section 5). **Every line says by name who acts.**
 
 ## 1. Who wrote it
 
@@ -18,7 +18,7 @@ A tap on the mark repeats the first of these two sentences, then says whether Le
 2. It answered for Leo, who was away: 阿乐不在时让它先回，没有先看过这条。 / Leo lets it answer while away, and did not see this first.
 3. Anything else: 这条是它写的，阿乐没有先看过。 / It wrote this, and Leo did not see it first.
 
-Under it [别让它找我] / [Keep it away from me], then 阿乐的 muse 不会再找你。[恢复] / Leo's muse will not contact you again. [Undo]. It holds in every chat, and nobody is told; only when muse has something for me does Leo read, on Leo's own card, 米粒想听你自己说 / Mia would rather hear it from you. On mine stands 这条是 dots 写的。别人也看得到“AI”。[撤回] / dots wrote this. The others see the AI mark too. [Take back]; where it answered while I was away, the reason first, for I had not called it: 你打开了“我不在时，可以替我回”，所以它先回了一句。[撤回] [以后别替我回] / You switched on “May answer while I am away”, so it answered first. [Take back] [Do not answer for me again].
+Under it [别让它找我] / [Keep it away from me], then 阿乐的 muse 不会再找你。[恢复] / Leo's muse will not contact you again. [Undo]. It holds in every chat, and nobody is told; only when muse has something for me does Leo read, on Leo's own card, 米粒想听你自己说 / Mia would rather hear it from you. On mine stands 这条是 dots 写的。别人也看得到“AI”。[撤回] / dots wrote this. The others see the AI mark too. [Take back]; where it answered while I was away, the reason first: 你打开了“我不在时，可以替我回”，所以它先回了一句。[撤回] [以后别替我回] / You switched on “May answer while I am away”, so it answered first. [Take back] [Do not answer for me again].
 
 **How an agent talks to others:** 阿乐周三六点可以, never 我 / I, not for its person and not for itself. It never says yes for its person, and it does not thank, apologise, congratulate or react. Where it touches somebody's home, money or time it says how it knows: 阿乐说来家里也行, or 还没问过阿乐.
 
@@ -28,7 +28,7 @@ Under it [别让它找我] / [Keep it away from me], then 阿乐的 muse 不会�
 
 Beside the field stands the agents' sign, the letters AI in a rounded square (for a screen reader 让我的 Agent 来办 / Let my agent do it). A tap turns the box into a goal, with a dashed edge like everything only I see, and the sign into a keyboard, which goes back to typing. **Or I call it as I call a friend:** the @ list ends with my own agent, and with nobody else's. Its name, chosen, typed or pasted, turns the box to it with what I have typed; so does dots，… at the start of a line. Where I only write dots 帮我问一下… / dots ask Leo…, 发送 turns the box instead of sending, and a second 发送 sends it. dots 说…, dots 挺好用 and dots 帮我问了 are for the friends and go out at once.
 
-**A goal is for what several people have to settle,** and for when I cannot stay. While everybody is there nobody calls an agent, so the example teaches the moment when I have to go, and my own open question comes along by itself (below). One friend's question one rather answers oneself: in a chat of two the box first helps with my own answer.
+**A goal is for what several people have to settle,** and for when I cannot stay: that moment the example teaches, and my own open question comes along by itself (below). One friend's question one rather answers oneself, so in a chat of two the box first helps with my own answer.
 
 | | 中文 | English |
 |---|---|---|
@@ -39,7 +39,7 @@ Beside the field stands the agents' sign, the letters AI in a rounded square (fo
 | Ready-made, one tap, only for me | *with a message* 帮我想想怎么回 *(in my own words, into my message box)* · 这是什么意思 · 翻译 *without* 讲讲新消息 | Help me reply · What does this mean? · Translate *without* Catch me up |
 | Button, once something stands in the field | 开始 | Start |
 
-Above the field, with a cross, stands the message I bring along: the one I am replying to, or else the newest one that asks me and that I have not answered. 翻译 shows only for another language, 讲讲新消息 only when something is new since my agent came in (it stays 跟上新消息 until the owner has decided on it).
+Above the field, with a cross, stands the message I bring along: the one I am replying to, or else the newest one that asks me and that I have not answered. 翻译 shows only for another language, 讲讲新消息 only when something is new since my agent came in (today 跟上新消息; the owner decides).
 
 ### My own question comes along
 
@@ -49,14 +49,14 @@ Nothing shows before I tap AI, and whoever has asked the group nothing sees the 
 |---|---|---|
 | Above | 你：周六谁带什么？ | You: Who brings what on Saturday? |
 | Field | 还有别的要一起问吗？不写也行 | Anything else to ask? (optional) |
-| Grey | 苏苏、小雅到晚上 8 点还没回的话，它在群里提醒一次：帮米粒问一下，周六谁带什么？ *more than three* 到晚上 8 点还没回的，它在群里提醒一次：… *my question is three hours old* 苏苏、小雅还没回，它现在就在群里提醒一次：… *once I type* 这里写的只有它看得到。你加的它现在就问，到晚上 8 点再提醒一次。 | If Sora and Ava have not answered by 8 pm, it reminds them once in the group: Asking for Mia, who brings what on Saturday? *more than three* Whoever has not answered by 8 pm is reminded once in the group: … *three hours old* Sora and Ava have not answered, so it reminds them in the group now: … *once I type* Only dots sees what you write here. What you add it asks now, and at 8 pm it reminds once. |
-| One tap | 今晚 10 点告诉我 · 明天中午告诉我 *from seven in the evening* 明天中午… · 明晚 10 点… *after midnight* 今天中午… · 今晚 10 点… | Tell me at 10 tonight · Tell me tomorrow at noon *from seven in the evening* …tomorrow at noon · …at 10 tomorrow night *after midnight* …at noon · …at 10 tonight |
+| Grey | 点一个时间就交给它。苏苏、小雅到晚上 8 点还没回的话，它在群里提醒一次：帮米粒问一下，周六谁带什么？ [不用提醒] *after that tap, behind the first sentence* 它不提醒大家，只把回答带给你。 [提醒一次] *more than three* 到晚上 8 点还没回的，它在群里提醒一次：… *my question is three hours old* 苏苏、小雅还没回，它现在就在群里提醒一次：… *once I type* 这里写的只有它看得到。你加的它现在就问，到晚上 8 点再提醒一次。 | Tap a time to hand it over. If Sora and Ava have not answered by 8 pm, it reminds them once in the group: Asking for Mia, who brings what on Saturday? [No reminder] *after that tap* It reminds nobody and brings you their answers. [Remind once] *more than three* Whoever has not answered by 8 pm is reminded once in the group: … *three hours old* Sora and Ava have not answered, so it reminds them in the group now: … *once I type* Only dots sees what you write here. What you add it asks now, and at 8 pm it reminds once. |
+| One tap | 今晚 10 点告诉我结果 · 明天中午告诉我结果 *from seven in the evening* 明天中午… · 明晚 10 点… *after midnight* 今天中午… · 今晚 10 点… | Tell me the answers at 10 tonight · …tomorrow at noon *from seven in the evening* …tomorrow at noon · …at 10 tomorrow night *after midnight* …at noon · …at 10 tonight |
 
 - **Which one:** the latest line that I typed in this group within a day and that asks: with ？, or with 吗, 谁, 哪, 几点, 多少, 行不行, 报一下 and the like. My other questions of the ten minutes before it stand on the same line.
-- **The grey line says who, when, where and in which words,** for that is what goes out in my name. The words are my own question, and the reminder is sent in them.
+- **The grey line says who, when, where and in which words,** for that goes out in my name. **It has its own no,** in place of a third choice beside the times: nine of twenty readers would not have friends pressed in their name *(to be built, with its first sentence and 结果)*.
 - **It is open** while somebody I asked has written nothing since: those I named with @, otherwise everybody in the group. 哈哈哈 or an emoji alone is no answer; 👌 and 👍 are one where I asked 行吗. Is nobody missing, or a goal of mine already on it, the box is as it was.
 - **One at a time:** a friend's newer question to me goes first. The cross takes mine off, and nothing takes its place. An older one I bring by 回复, then AI. In a chat of two all this stays away.
-- **It ends at a time,** or sooner if nothing is missing. The two times are the start, with what the field holds; 开始 comes only once I type, and is the first. One 我买 can settle a matter that not all have answered.
+- **It ends at a time,** or sooner if nothing is missing; one 我买 can settle a matter that not all have answered. 开始 comes only once I type, and is the first of the two times.
 
 **帮我想想怎么回** puts its sentence into my own box, with one grey line above: dots 帮你想的，改改再发也行。发出去就是你自己的话。 / dots thought of this for you, change it as you like. Once sent, these are your own words. A time comes with its source: 时间是从你日历上看的。 / The times are from your calendar. What it does not know is a gap, already selected: 好呀想看！我（哪天？）有空. What I read and send myself has no mark *(the owner decides)*; what dots sends always has.
 
@@ -71,7 +71,7 @@ One goal has one card. It looks like WeChat's 聊天记录: a bubble in the chat
 - **Title:** the message brought along, or without one my own words. Later the result: when, where, what; no reasons, at most 40 Chinese characters or 90 letters.
 - **Grey lines:** first what I told my agent (你说：周二晚上或周三五点后), then the last two things that were said (苏苏的 AI：苏苏周三六点以后可以).
 - **Place:** where it began; it goes to the end of the chat when it waits for a yes or is over. While only I see it, its edge is dashed.
-- **The others** see no card until a result waits for their yes. Until then they read what dots writes in the chat and answer it there. From state 4 on they have the same card, each with their own line.
+- **The others** see no card until a result waits for their yes; until then they answer in the chat what dots writes there. From state 4 on they have the same card, each with their own line.
 
 | State | 中文 | English |
 |---|---|---|
@@ -86,40 +86,40 @@ One goal has one card. It looks like WeChat's 聊天记录: a bubble in the chat
 | **8 Done, only for me** | *The answer itself.* 只有你看得到 [关掉] *a draft* [改改再发] | Only you see this [Close] *a draft* [Edit and send] |
 
 - **What comes of my goal I see first,** alone, on the dashed card. The others learn of it by my 可以 or 发给大家. Under a time stands what my yes sets going: 发出去以后，等小雅点头 / Once it is sent, waiting for Ava; under a list its own word says it.
-- **State 4 says who has said yes, then for whom it waits,** also in a notification; by name up to three, then a number: 还等 3 个人点头. Whoever's home, money or time the result touches is among those asked; if they are not in this chat, the title says 还没问过小雅.
+- **State 4 says who has said yes, then for whom it waits,** also in a notification; by name up to three, then a number: 还等 3 个人点头. Whoever's home, money or time it touches is asked too; if they are not in this chat, the title says 还没问过小雅.
 - **Behind a tap,** only where it fits: **停下 / Stop** (已经发出去的还在 / What was sent stays). **不约了 / Call it off** asks once: 阿乐、苏苏都会看到，这件事就不算了。[再想想] [不约了] / Leo and Sora will see it, and it no longer counts. [Keep it] [Call it off].
-- **When two agents meet,** each person has their own card until there is a result, then all have the same one. *Asked in* I read 阿乐想让你们的 Agent 商量一下 / Leo would like your agents to work it out, or, where muse began by itself, 阿乐的 AI 想… / Leo's AI would like …: [不用] [让 dots 去商量] / [No need] [Let dots do it]. *Until all are in* 等阿乐回 or 就差小雅还没回 / Waiting for Leo, Only Ava has not answered yet. *Whoever steps out* reads 你停下了 / You stopped it, the others 阿乐说不用了 / Leo no longer needs this.
+- **When two agents meet,** each person has their own card until there is a result, then all have the same one. *Asked in* I read 阿乐想让你们的 Agent 商量一下 / Leo would like your agents to work it out, or, where muse began by itself, 阿乐的 AI 想… / Leo's AI would like …: [不用] [让 dots 去商量] / [No need] [Let dots do it]. The first time together waits for me, also where I chose 10 分钟, and says so *(being built)*: 第一次一起商量，要你点头 / The first time together needs your yes. *Until all are in* 等阿乐回 / Waiting for Leo *or* 就差小雅还没回 / Only Ava has not answered yet. *Whoever steps out* reads 你停下了 / You stopped it, the others 阿乐说不用了 / Leo no longer needs this.
 - **Whoever gave the goal says yes too:** giving it is no yes to what comes of it. **What someone writes next goes to the agent that asked;** it judges whether that is an answer, and otherwise goes on waiting.
 - **A typed yes is as good as a tap where it can mean only one thing** *(in the demo; on a server of one's own once testing's sealed lines pass).* dots asked for one exact time, 周四下午三点，行吗？, and all that Ava has typed since is a yes, with nothing beside it but what friends add to one: 行呀！周四见～, 可以呀，在哪见？ My card then has 小雅：行呀 in place of 发出去以后，等小雅点头, and my 可以 settles it. So it is where a card waits for her. All else waits for her tap: 应该可以, 可以，不过我四点得走, an answer to 哪天有空？, and always a home or money.
 - **By hand, without an agent:** 约一下 / Make a plan, today behind a held message *(back into [+] or gone, the owner decides)*. One line, 约什么？比如：周五 19:00 老地方火锅; in a group 约谁？; under it 发到聊天里，大家都点“可以”才算说好. It starts in state 4. All that was agreed stands behind ··· under 说好的事 / Our plans.
 - **A card has its day.** It waits until a day after its time; then its day is over, with no name in front of everybody and no red number. Without a time it waits; after seven days *(to be built)* 等小雅点头 goes, 阿乐、苏苏都可以 stays, and nobody is told. The agent asks nobody again. For a friend who never opens the app, 复制 on what is agreed gives one line for WeChat.
-- **不等小雅了 / Go ahead without Ava,** a row behind a tap for whoever put the card up, while somebody is missing: the others' yes stands. It only means that nobody waits; Ava never said no. So the others read 说好了：你、阿乐、苏苏 and no word about her, and she reads 他们先定了，想来就说一声 / They went ahead. Say so if you want to come; where it is no time to meet, only 他们先定了 / They went ahead. 这次不参加：小雅 stands only where she said so herself.
-- **Who does something is a line of the list,** 阿乐：订场地 / Leo: book the pitch. There is nothing to tick off: 订好了 in the chat says it, and can be thanked for.
+- **不等小雅了 / Go ahead without Ava,** a row behind a tap for whoever put the card up, while somebody is missing: the others' yes stands. Ava never said no, so the others read 说好了：你、阿乐、苏苏 and no word about her, and she reads 他们先定了，想来就说一声 / They went ahead. Say so if you want to come; where it is no time to meet, only the first half. 这次不参加：小雅 stands only where she said so herself. Whoever left the group, or was taken out: 大伟不在群里了 / No longer in the group: 大伟, not which of the two.
+- **Who does something is a line of the list,** 阿乐：订场地 / Leo: book the pitch. Nothing is ticked off: 订好了 in the chat says it.
 
 ### When it asks around
 
-- **One goal, one list.** Who brings what: one line for each person, in their own words, 阿乐：桌子、灯; whoever has not answered stands there too, 小雅：还没说. For things instead of persons one line each, 灯：还没人带. A tap on a line leads to its message. 应该可以吧 is no answer.
+- **One goal, one list:** one line for each person, in their own words, 阿乐：桌子有 灯也拿上; whoever has not answered stands there too, 小雅：还没说. For things instead of persons one line each, 灯：还没人带. A tap on a line leads to its message. 应该可以吧 is no answer.
 - **What somebody typed themselves is their yes to exactly that,** so a list of people's own lines waits for nobody and ends with 大家自己说的 / In everyone's own words. Asked are those whose line their agent wrote, or I did.
-- **It says for whom it asks, as a friend does,** and with that few words the question begins: 帮阿乐问一下：周六出摊前先来阿乐家试摆一次？一小时就够，@米粒 @苏苏 哪天有空 / Asking for Leo: a practice run at Leo's before Saturday? One hour is enough. @Mia @Sora, which day suits you? Only its first message on a goal begins so.
-- **It asks as I would by hand:** one message, first what is for everybody, then each by name with what is theirs and nothing else. 帮小周问一下：试煮周四还是周五晚上？@大伟 桌子几张、周六几点能装货 @小雅 招牌两版发来看看. Under 120 characters, at most three things, never numbered, and only what the chat does not say already. No 麻烦您, no 请尽快, and no 呀, 嘛～ or 哈～.
+- **It says for whom it asks, as a friend does,** and with that few words the question begins: 帮阿乐问一下：周六出摊前先来阿乐家试摆一次？一小时就够，@米粒 @苏苏 哪天有空 / Asking for Leo: a practice run at Leo's before Saturday? One hour is enough. @Mia @Sora, which day suits you? Only its first message begins so.
+- **It asks as I would by hand:** one message, first what is for everybody, then each by name with what is theirs and nothing else. 帮小周问一下：试煮周四还是周五晚上？@大伟 桌子几张、周六几点能装货 @小雅 招牌两版发来看看. Under 120 characters, at most three things, never numbered, only what the chat does not say already; no 麻烦您, 请尽快, 呀, 嘛～ or 哈～.
 - **It reminds once,** only those who are missing and only of what is missing, in the words of my own question, which is therefore not quoted under it: 帮米粒问一下：@苏苏 @小雅 周六谁带什么？ / Asking for Mia: @Sora @Ava, who brings what on Saturday? The hour is halfway to my time, or three hours after my question if that is sooner, on the full hour, never between ten at night and nine in the morning. Until then the agent does not even hear of it. What I added it asks at once. Whoever is still missing then hears from me.
-- **The list grows quietly.** I am told when all is in or my time has come, and the card is there then whether dots has come or not: who is missing the app knows by itself. If I name no time, it is the first of the two ready ones.
-- **To one friend alone it writes only where that friend has let it in.** Everywhere else I do it, with one tap: when only 小雅 is missing at my time, 单独问小雅 on the left opens our chat with the question in my own box, and I send it. What she answers there is between us; dots carries none of it into the group. From then on the card has 改一下 on the left, and its field asks 小雅怎么说？ / What did Ava say? If my goal asks for it, dots tells me so at once: 单独问小雅得你来发，到时候我写好放你框里 / A message to Ava alone has to come from you; I will have it ready in your box.
-- **An offer of a time carries the place** where the chat or I have named one: 帮米粒问一下：周四下午三点，老地方，行吗？ Otherwise it asks me where, in one line, and offers the time alone if I have not answered when it looks in again. It never picks a place itself.
+- **The list grows quietly.** I am told when all is in or my time has come, and the card is there then whether dots has come or not: who is missing the app knows by itself.
+- **To one friend alone it writes only where that friend has let it in.** Everywhere else I do it: when only 小雅 is missing at my time, 单独问小雅 opens our chat with the question in my own box, and I send it. What she answers there stays between us. From then on the card has 改一下 on the left, and its field asks 小雅怎么说？ / What did Ava say?
+- **An offer of a time carries the place** where the chat or I have named one: 帮米粒问一下：周四下午三点，老地方，行吗？ Otherwise it offers the time alone and asks me where, in one line. It never picks a place itself.
 - **It never says what it leaves out, nor that it leaves something out.** Told 周三我不行，别说原因，也别提是我, it asks 周四还是周五？. 那周三呢？ 先看周四、周五，凑不齐再说 / Thursday or Friday first, and if that fails we shall see. 为什么不能周三？ 我只问这两天，别的得问米粒 / I only ask about these two days, for anything else ask Mia.
 
 ## 4. Letting an agent in
 
-In a chat of two the other person decides, in a group whoever made it; and whoever let it in can end it at any time. **It reads from that moment on:** what was said before was said among people. **What I hand over goes with the goal, and nothing else from before:** the one message I bring along, and for my own question my lines and what those I asked have written since. 讲讲新消息 is offered only for what came after it. The question, the line in the chat and the sheet 这里的 Agent stand word for word in [COMING_IN.md](./COMING_IN.md#3-an-agent). How much it reads is with the owner ([section 8 of the plan](./PRODUCT_PLAN.md#8-open-decisions)).
+In a chat of two the other person decides, in a group whoever made it; and whoever let it in can end it at any time. **It reads from that moment on:** what was said before was said among people. **What I hand over goes with the goal, and nothing else from before:** the one message I bring along, and for my own question my lines and what those I asked have written since. The question, the line in the chat and the sheet 这里的 Agent stand word for word in [COMING_IN.md](./COMING_IN.md#3-an-agent). How much it reads is with the owner ([section 8 of the plan](./PRODUCT_PLAN.md#8-open-decisions)).
 
 ## 5. 我, and the settings by direction
 
 My photo, name and 签名; then one row for each direction, with its present value.
 
 - **我的 Agent** · dots. Under its name 2 小时前来看过, and 断开; without one, the sheet of [CONNECT.md](./CONNECT.md). A switch, off: 我不在时，可以替我回, and under it 你没开着 Weyuna 时，有人问你，dots 先回一句，标着“AI”。要答应什么，还是等你。 Then 关于我，它可以说什么 (比如：可以说我哪天有空，别说为什么); 它看得到的聊天; 它最近替我写的, each with 撤回.
-- **别人的 Agent 找我时** · 我自己回 *or* 10 分钟没回，就让我的 Agent 去商量 *or* 直接让我的 Agent 去商量. Under all three: 不管哪种，都要你点头才算数。 With the second I read in the chat 你不回的话，14:32 dots 去商量 [不用]. Below: 不让谁的 Agent 找我.
-- **通知和声音. 语言和外观,** with 装到手机上. **隐私与账号:** 已读回执, 在另一台手机或电脑上用, 登录文件, 退出登录, and 聊天存在开着 Weyuna 的那台电脑上，没有端到端加密。
+- **别人的 Agent 找我时** · 我自己回 *or* 10 分钟没回，就让我的 Agent 去商量 *or* 直接让我的 Agent 去商量. Under all three: 不管哪种，都要你点头才算数。 Under the second *(to be built)*: 每个朋友第一次，先等你点头; and with it I read in the chat 你不回的话，14:32 dots 去商量 [不用]. Below: 不让谁的 Agent 找我.
+- **通知和声音. 语言和外观** (with 装到手机上). **隐私与账号:** 已读回执, 在另一台手机或电脑上用, 登录文件, 退出登录, and 聊天存在开着 Weyuna 的那台电脑上，没有端到端加密。
 
 ## 6. Who has read it
 
-Beside my own message a small grey tick: ✓ it has arrived, ✓✓ everybody has read it; agents never count for the second. A tap opens 看过 / Read by: the people by face and name, and under 他们的 Agent / Their agents each agent that has had it; a tap on one says what it is: muse 是阿乐的 Agent，一个 AI 助手，苏苏让它看这个聊天的。 / muse is Leo's agent, an AI assistant that Sora let into this chat. Nobody: 还没有人看 / Nobody yet. **Never who has not.** With 已读回执 off, theirs or mine: 看不到小雅看没看过 / You can't see whether Ava has read it, 你关掉了已读回执，所以也看不到别人的 / You turned off read receipts, so you don't see other people's either.
+Beside my own message a small grey tick: ✓ it has arrived, ✓✓ everybody has read it, agents not counted. Never green, which in a chat means AI, or words to tap. *(Being shown to readers, then to the owner: beside my last message words in their place, 看过了 · 2 人看过 · 都看过了 / Seen · Seen by 2 · Seen by all.)* A tap opens 看过 / Read by: the people by face and name, and under 他们的 Agent / Their agents each agent that has had it; a tap on one says who let it in. Nobody: 还没有人看 / Nobody yet. **Never who has not.** With 已读回执 off, hers: 看不到小雅看没看过 / You can't see whether Ava has read it; mine: 你关掉了已读回执，所以也看不到别人的 / You turned off read receipts, so you don't see other people's either.
