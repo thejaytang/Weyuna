@@ -10,8 +10,8 @@ import { zh } from '../public/i18n.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function demo({ chinese = false, replyDelay = 2 } = {}) {
-  const store = new Store({ replyDelay }), as = (uid, work) => store.requestUser.run(uid, work);
+async function demo({ chinese = false, replyDelay = 2, typedYes } = {}) {
+  const store = new Store({ replyDelay, typedYes }), as = (uid, work) => store.requestUser.run(uid, work);
   if (chinese) await speakChinese(store);
   const chat = (id) => store.state.conversations.find((c) => c.id === id);
   const said = (id) => store.state.messages.filter((m) => m.conversationId === id && !m.privateTo && !m.negotiationId).map((m) => [m.senderId, m.text]);
@@ -442,5 +442,28 @@ test('in a friend\'s list Mia has not said yet what she brings; she says it on h
     await until('the others\' yes', () => ['leo', 'sora'].every((uid) => list.confirmedBy.includes(uid)));
     await as('mia', () => store.respondOutcome('chat-ski', list.id, { action: 'confirm' }));
     assert.equal(list.status, 'agreed');
+  }
+});
+
+test('one time that Ava says yes to: the card has its day, says what it is about once, and with her typed yes Mia\'s tap settles it', async () => {
+  const now = new Date(), thursday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ((4 - now.getDay() + 7) % 7), 15);
+  if (thursday <= now) thursday.setDate(thursday.getDate() + 7);
+  for (const [chinese, messageId, wish, asks, title, says] of [
+    [true, 'a5', '帮我约小雅周四下午三点看贴纸，半小时', '帮米粒问一下：周四下午三点看贴纸，半小时，行吗？', '周四下午三点看贴纸，半小时', '行呀'],
+    [true, 'a5', '周四下午三点', '帮米粒问一下：周四下午三点，行吗？', '周四下午三点，看贴纸', '行呀'],
+    [false, 'a5', 'Thursday at 3 pm', 'Asking for Mia: Thursday at 3 pm, would that work?', 'Thursday at 3 pm, seeing the stickers', 'sure!'],
+  ]) {
+    const { store, as, chat, said, goal, first } = await demo({ chinese, typedYes: true });
+    await goal('chat-ava', messageId, wish);
+    const card = await first('chat-ava'), shown = store.snapshot('mia').conversations.find((c) => c.id === 'chat-ava').outcomes.at(-1);
+    assert.deepEqual([said('chat-ava').at(-2)[1], card.text, card.due, shown.typed], [asks, title, thursday.toISOString(), { ava: says }]);
+    await as('mia', () => store.respondOutcome('chat-ava', card.id, { action: 'confirm' }));
+    assert.deepEqual([chat('chat-ava').outcomes.at(-1).status, card.confirmedBy.toSorted()], ['agreed', ['ava', 'mia']]); // at once: nobody waits for her tap
+  }
+  // Two times, or none: nothing to say yes to by typing, and no day on the card.
+  for (const wish of ['', '周四下午来我家']) {
+    const { goal, first } = await demo({ chinese: true, typedYes: true });
+    await goal('chat-ava', 'a5', wish);
+    assert.equal((await first('chat-ava')).due, undefined);
   }
 });

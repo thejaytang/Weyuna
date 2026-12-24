@@ -4,6 +4,7 @@
 // `--friends` (`state.friends`), where Mia is its owner and nothing of hers is scripted.
 import { initials } from './store.js';
 import { accessible, actor, agentSend, concludeNegotiation, gave, hearing, outcomesFor, ownerOf, ownersOf, questionOf, reminderOf, turnIn } from './agents.js';
+import { oneOffer } from './typed-yes.js';
 import { asksSomething, firstName, withNames } from '../public/chat-view.js';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
@@ -359,7 +360,7 @@ export function simulate(store) {
     for (const a of agents) {
       const goal = goals.findLast((v) => v.assist.agentUid === a.uid && v.assist.with === m.senderId), why = m.delivery?.[a.uid];
       if (goal && why === 'mentioned' && m.text) {
-        later(2, () => !goal.assist.ended && scripted(a.uid) && store.proposeOutcome(c.id, { kind: 'plan', text: matter(s, c, goal).result(m.text), sourceId: goal.assist.targetId }, a));
+        later(2, () => !goal.assist.ended && scripted(a.uid) && store.proposeOutcome(c.id, { kind: 'plan', sourceId: goal.assist.targetId, ...matter(s, c, goal).result(m.text) }, a));
       } else if (why === 'delegation_candidate' && asks(m.text)) {
         later(2, () => scripted(a.uid) && agentSend(store, a, c, { text: voice(s, a.ownerUid, m.text).away(first(s, a.ownerUid)), replyToId: m.id, clientMessageId: `demo:${m.id}` }));
       }
@@ -600,6 +601,15 @@ function hourIn(text) {
   if (n) return `${n < 12 && !early && (n < 9 || /晚|evening|night|pm\b/i.test(text)) ? n + 12 : n}:${half}`;
   return early ? '10:00' : /中午|noon\b/i.test(text) && !/afternoon/i.test(text) ? '12:00' : /下午|afternoon/i.test(text) ? '15:00' : '18:00';
 }
+const DOES = /[看见碰聊吃喝试去来做逛玩]|\b(see|look|meet|talk|call|eat|try|come|go|lunch|dinner|coffee)\b/i;
+// The moment a text names: its one day, the next there is, and its one hour. None where it leaves one of them open, or has passed today.
+function momentIn(text, offset = new Date().getTimezoneOffset(), now = Date.now()) {
+  const today = weekday(offset, now), days = daysIn(text, today);
+  if (days.length !== 1 || !oneOffer(text)) return undefined;
+  const [hour, minute] = hourIn(text).split(':'), midnight = Math.floor((now - offset * MINUTE) / DAY) * DAY + offset * MINUTE;
+  const at = midnight + ((days[0] - today + 7) % 7) * DAY + hour * HOUR + minute * MINUTE;
+  return at > now ? new Date(at).toISOString() : /今|\bto(day|night)\b/i.test(text) ? undefined : new Date(at + 7 * DAY).toISOString();
+}
 // Mia's own answer to what Leo's agent asks about the stall, or to the time it put up: which day, or that she named none. Not once that is
 // agreed, or while it waits for her, or in a talk of the agents.
 const WEEKEND = /(周|星期|礼拜)[六日天]|周末|(satur|sun)day|weekend/i, NO = /不行|没空|不可以|不方便|来不了|去不了|\b(not?|can't|cannot|won't|doesn't|busy)\b/i;
@@ -645,10 +655,13 @@ function matter(s, c, goal) {
   if (targetId === 'a5' && !before && (told ? !timed(given) : meets)) {
     const why = isText(given, HOSPITAL.answers[1]), says = why ? STICKERS.worried : STICKERS.says;
     return { question: !told && { text: L.say(HOSPITAL.text), answers: HOSPITAL.answers.map(L.say) }, asks: L.offer(me, them, why), says,
-      result: (said) => (isText(said, says) ? L.say(STICKERS.result) : L.settled(them, said, clip(about))) };
+      result: (said) => ({ text: isText(said, says) ? L.say(STICKERS.result) : L.settled(them, said, clip(about)) }) };
   }
+  // One time that she says yes to: the card has its day, so that her typed yes can count, and what it is about where my words leave that out.
+  const what = targetId === 'a5' ? !/贴纸|sticker/i.test(words) && STICKERS.what : !DOES.test(words) && MEETING;
+  const agreed = () => ({ text: L.about(words, timed(words) && what && L.say(what)), due: momentIn(words, s.friends?.offset) });
   return { asks: open ? L.when(me, them) : question ? L.ask(me, words) : L.passOn(me, words), says: open ? FRIDAY : question ? DECIDE : SURE,
-    result: (said) => (!open && isText(said, SURE) ? L.about(words, timed(words) && L.say(targetId === 'a5' ? STICKERS.what : MEETING)) : meets && isText(said, FRIDAY) ? L.say(MEET) : L.settled(them, said, clip(about))) };
+    result: (said) => (!open && isText(said, SURE) ? agreed() : { text: meets && isText(said, FRIDAY) ? L.say(MEET) : L.settled(them, said, clip(about)) }) };
 }
 
 // An owner's own question to the group (`q`), and what they told their agent besides: what it asks those who have yet to write, and the list
