@@ -2,6 +2,7 @@
 // friends. The agents act through the tools any agent has, and each is told only what its own owner would tell it.
 // Every call to Claude follows from something the viewer just did, and one such thing leads to at most LIMIT calls.
 import { manageAgent } from 'weyuna/src/agents.js';
+import { momentIn } from 'weyuna/src/demo.js';
 import { handleMcp } from 'weyuna/src/mcp.js';
 import { asksSomething, mentionsIn, withNames } from 'weyuna/public/chat-view.js';
 
@@ -145,7 +146,7 @@ What they answered:
 ${lines(said)}${silent.length ? `\nNothing yet from ${silent.join(', ')}.` : ''}`, ['list', was && !again && 'ask', goal.id ? !goal.question && 'note' : 'pass']);
       if (r.do === 'pass') return;
       if (r.do === 'note') return await note(r.text);
-      if (r.do === 'list') return await use(a, 'propose_outcome', { chatId: c.id, kind: 'plan', text: r.text, sourceId: asked.id, people });
+      if (r.do === 'list') return await use(a, 'propose_outcome', { chatId: c.id, kind: 'plan', text: r.text, sourceId: asked.id, people, due: momentIn(r.text) });
       await askAll(a, c, goal, r.text, asked);
       await note(r.note || '好，这就去问。');
     } catch (error) {
@@ -214,7 +215,7 @@ ${kind === 'goal' ? `If ${me} only wants something explained, translated, drafte
       ? `${name(m.sender.uid)} answered you about "${s.messages.find((v) => v.id === handed.assist.targetId)?.text ?? ''}", which ${me} handed to you: "${m.content.text}"${wants(handed)}`
       : `${m.sender.uid === a.ownerUid ? `${me}, your owner,` : name(m.sender.uid)} wrote to you in the chat: "${m.content.text}"${delivery === 'delegation_candidate' ? `\n${me} is away; say only what you know for sure and that ${me} will see it.` : ''}`,
     [handed && 'propose', 'say', !handed && 'pass']);
-    if (r.do === 'propose') await use(a, 'propose_outcome', { chatId, kind: 'plan', text: r.text, sourceId: handed.assist.targetId });
+    if (r.do === 'propose') await use(a, 'propose_outcome', { chatId, kind: 'plan', text: r.text, sourceId: handed.assist.targetId, due: momentIn(r.text) });
     if (r.do === 'say') await use(a, 'send_message', { chatId, text: r.text, replyToId: m.id, mentions: handed ? [m.sender.uid] : [] });
   }
 

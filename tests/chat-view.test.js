@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksSomething, calledAgent, firstName, gistOf, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksSomething, calledAgent, firstName, gistOf, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -184,6 +184,12 @@ test('my agent reminds halfway or three hours after I asked, on the full hour an
     [at(4, 23), at(4, 10), at(5, 12), '05 09:00'], [at(5, 2), at(5, 1), at(5, 12), '05 09:00'],
     [at(5, 6), at(4, 10), at(5, 8), null], // my time comes first
   ]) assert.equal(said(asked, until.toISOString(), now), want, `${now}`);
+});
+
+test('"dots 帮我问一下…" is for my agent, "dots 说…" for my friends', () => {
+  const { forIt, forThem } = JSON.parse(readFileSync(new URL('./fixtures/asks-by-name.json', import.meta.url), 'utf8')), mine = ['mia/muse', 'mia/dots'];
+  assert.deepEqual([forIt.filter((text) => asksByName(text, mine)?.uid !== 'mia/dots'), forThem.filter((text) => asksByName(text, mine))], [[], []]);
+  assert.deepEqual([asksByName('  Dots 帮我问一下大家', mine).words, asksByName('dots ask Leo', mine).words, asksByName('dots ask Leo', ['mia/muse'])], ['帮我问一下大家', 'ask Leo', null]);
 });
 
 // Three made-up chats of four days, with what is to come along at 64 moments; the lines were judged by product, not by these patterns.
