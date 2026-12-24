@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, waitedLong } from '../public/chat-view.js';
-import { isZone, ownLines, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
+import { isZone, otherwise, ownLines, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -104,6 +104,15 @@ export function typedYeses(s, c, o) {
     return (under ? yesUnder(question, words, about) : yesTo(question, words, about) && (!o.heldFor || sameTime(question, o.text, about))) ? said.at(-1) : null;
   };
   return Object.fromEntries(missing.map((uid) => [uid, typed(uid)]).filter(([, m]) => m));
+}
+// Whether somebody has typed a no, or another time, under a result that waits for their tap. The card says to them alone that it goes on waiting. Not
+// what replies to something else, nor what they wrote once another card or somebody's question had come between.
+export function typedOtherwise(s, c, o, uid) {
+  const until = Math.min(...c.outcomes.filter((v) => v !== o && v.at >= o.at && v.seq >= o.seq && v.required.includes(uid) && !v.heldFor).map((v) => v.seq)); // the next card that asks them
+  const since = s.messages.filter((m) => m.conversationId === c.id && m.seq > o.seq && m.seq <= until && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted);
+  const asked = since.findIndex((m) => ownerOf(s, m.senderId) !== uid && asksSomething(m.text)), names = c.memberIds.flatMap((v) => [actor(s, v).displayName, firstName(actor(s, v).displayName)]);
+  return (asked < 0 ? since : since.slice(0, asked)).some((m) => m.senderId === uid && !m.forwardedFrom && [null, undefined, o.sourceId].includes(m.replyToId) &&
+    otherwise(o.text, m.text, { names, asked: o.at, typed: m.createdAt, zone: settingOf(s, uid, 'timeZone'), due: o.due }));
 }
 // Of those its owner asked, whom a list quotes, where it does nothing else (ownLines): nobody taps for their own words.
 // What they typed is all they have sent here since they were asked; if somebody else asked something before they did, each line of it is a

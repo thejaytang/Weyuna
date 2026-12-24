@@ -4,6 +4,7 @@
 //   yesTo(question, answer, about)    what an agent asked, and everything the person has sent in this chat since, joined with "\n"
 //   sameTime(question, card, about)   whether the card holds what that yes was given to
 //   yesUnder(card, answer, about)     the same yes under a card that asks nothing else of them (typedYeses in src/agents.js)
+//   otherwise(card, answer, about)    whether it is a no there, or names another time: then the card says what to tap (typedOtherwise)
 //   about: { names, hers, asker, asked, typed, zone, due, matter }   all names shown in this chat; hers; those of whoever asks and of the agent; when each
 //   was written, and the time zone of whoever asks; the card's `due`; what was said before the question. A name is taken out first (周一鸣 is no Monday); in the answer only the
 //   asker's and the agent's are.
@@ -29,6 +30,8 @@
 // and so does a home, unless it is somebody else's: 在阿乐家 gives nothing of hers away. There 3 ends with the line itself, as with a tap: 行呀 settles
 // the card, and what she writes a minute later, 不过我四点得走, stands in the chat for them to read; in one message with it, it is no yes.
 // Her words stand on my card before I tap (小雅：行呀，在哪见？), so what the rule lets through I have read.
+
+import { asksSomething } from '../public/chat-view.js';
 
 const T = '\ue000', NUM = '零一二三四五六七八九', ZH_HOUR = '二?十[一二三四五六七八九]?|[一二两三四五六七八九]|\\d{1,2}', HOURS = 'one two three four five six seven eight nine ten eleven twelve'.split(' '), EN_HOUR = HOURS.join('|');
 const number = (w) => { if (/^\d+$/.test(w)) return Number(w); if (HOURS.includes(w.toLowerCase())) return HOURS.indexOf(w.toLowerCase()) + 1; if (w === '两') return 2; const [tens, ones] = w.split('十'); return w.includes('十') ? (tens ? NUM.indexOf(tens) : 1) * 10 + (ones ? NUM.indexOf(ones) : 0) : NUM.indexOf(w); };
@@ -132,6 +135,19 @@ function saysYes(question, offer, answer, { names, asker, asked, typed, zone }) 
     .replace(PARTS, (w) => own(offer.parts.includes(partOf(w)))).replace(BARE, (w) => own((number(w) % 12) * 60 === offer.at))
     .replace(PICTURE, ' ').replace(/([^\s，,。！!～~？?带把]{2,6})(?=我?带)|(?<=带[上着点些]?|把)([^\s，,。！!～~？?带把]{2,6})/g, (v) => named(question, v)).replace(/(?<=\bbring(?:ing)? (?:(?:the|my|some|your|a|an|both) )?)(?!(?:the|some|your|both|them|that)\b)[a-z]{3,}/gi, (w) => (new RegExp(`\\b${w}\\b`, 'i').test(question) ? K : w)).replace(THINGS, K).replace(LAUGH, ' ').replace(/\s+/g, ' ').trim();
   return !other && (words ? allYes(words) : HANDS.test(said));
+}
+
+// Whether what somebody typed under a card that waits for them is a no, or names another day or hour than the card has. Nothing comes of it but
+// a line on the card, for them alone, that it still waits and what to tap; so, other than a yes, it may be wrong now and then. Read clause by
+// clause, and what asks something is neither: 周三不行，周五行吗？ is a no by its first half.
+const NO = /不(?:行|可以|能|去|来|想|方便|合适|太|在|到|成|约|参加)|不了|没(?:空|时间|法|戏)|(?<!没)有(?:事(?!没)|课|约了|安排)|加班|上班|出差|冲突|改(?:天|期|个|到|成|一?下)|换(?:个|到|成|一?[天下])|取消|算了|推(?:迟|到)|延[后期]|下次|👎|\b(?:can(?:'|no)?t|cannot|won'?t|doesn'?t|don'?t|not|no|nope|busy|another|instead|reschedul\w*|postpone|cancel|unable)\b/iu;
+const NOT_NO = /不(?:好意思|见不散|客气|错|用谢|知道|过|能再|太好|得了|上班|加班)|没(?:问题|关系|毛病|错)|\b(?:no (?:problem|worries)|not (?:bad|at all)|can'?t wait|why not|don'?t worry)\b/gi;
+const CLAUSES = /(?:(?!\p{sc=Han}\s+\p{sc=Han}|\p{Extended_Pictographic})[^，,。！!？?；;\n])+(?:\p{sc=Han}(?=\s))?[？?]*|👎/gu;
+export function otherwise(card, answer, { names, asked, typed, zone, due } = {}) {
+  const on = due && clock(due, zone), offer = timesIn(plain(card, names), asked, zone), at = offer.at ?? on?.at, half = offer.half ?? on?.half, now = typed ?? asked;
+  const day = (d) => (on ? isThat(d, on, clock(now, zone)) : !offer.days.length || offer.days.some((v) => v.day === d.day && (!d.far || d.far === v.far))), part = (p) => (p === 'morning') === (half === 'a') && (!offer.parts.length || offer.parts.includes(p));
+  return (plain(answer, names).match(CLAUSES) ?? []).some((v) => { const said = timesIn(v, now, zone);
+    return !asksSomething(v) && ((at != null && said.times.some((m) => minutes(m) !== at || apart(halfOf(m), half))) || !said.days.every(day) || (half && !said.parts.every(part)) || NO.test(v.replace(NOT_NO, ' '))); });
 }
 
 // A list in everyone's own words (`said` in proposeOutcome): what somebody typed is their yes to it as it stands, so the list is nothing but
