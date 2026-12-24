@@ -698,6 +698,7 @@ summary.face-row { cursor: pointer; }
 .turns small { display: block; color: var(--text-soft); font-size: var(--type-note); }
 .turns small span { margin-left: 4px; color: var(--accent); }
 .dialog-content > .slip-words { margin: 8px 0; border-top: .5px solid var(--line); border-bottom: .5px solid var(--line); }
+.dialog-content > .slip-words:has(+ .cells:empty) { border-bottom: 0; } /* nothing comes after it */
 .dialog-content > .slip-ready { margin: 0; }
 .dialog-content > .slip-ready + .slip-words { margin-top: 0; border-top: 0; }
 .dialog-content > .cells { margin: 8px 0 0; background: none; }
