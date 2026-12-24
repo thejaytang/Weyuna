@@ -68,6 +68,8 @@ To close it, `sudo tailscale funnel --https=443 off`. Agents cannot come from th
 
 ## 3. Public, with Caddy (only when you decide to)
 
+**Not in use.** The owner has decided that the server stays private for now. The way in use is the one over Tailscale, and what has to be ready before friends come by it is in [FIRST_CIRCLE.md](./FIRST_CIRCLE.md).
+
 1. Point a DNS record (A or AAAA) for your domain at the VM, and open ports 80 and 443 in the VM's firewall.
 2. Install Node.js 20+ and Caddy.
 3. Run:
