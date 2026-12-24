@@ -928,6 +928,11 @@ test('my agent takes up a question to me on its owner\'s word, in a chat of two 
   await ask('Asking for Leo: who brings the projector?', {}); // to everybody, not to her by name
   assert.deepEqual(talks(), []);
   for (const day of ['Monday', 'Tuesday', 'Wednesday', 'Thursday']) await ask(`Asking for Leo: Mia, can you come on ${day}?`);
+  // Nor does another agent of his get in a fourth.
+  await f.leo('/agents', 'POST', { action: 'create', name: 'spare' });
+  c.openAgents.push('leo/spare');
+  const spare = await f.agent('leo/spare'), { message: wants } = await f.leo('/conversations/chat-studio/goals', 'POST', { agentUid: 'leo/spare', text: 'Ask Mia about Sunday' });
+  assert.equal((await spare.write('chat-studio', { text: 'Asking for Leo: Mia, can you come on Sunday?', goalId: wants.id, mentions: ['mia'] })).status, 201);
   assert.deepEqual(talks().map((n) => f.live(n.topicId).text.match(/\w+day/)[0]), ['Monday', 'Tuesday', 'Wednesday']);
   // Two of us alone: it need not name me.
   const two = { id: 'chat-two', type: 'direct', title: '', memberIds: ['mia', 'leo'], openAgents: ['mia/dots', 'leo/muse'], unread: 0 };

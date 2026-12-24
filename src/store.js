@@ -1219,7 +1219,9 @@ export class Store {
     const theirs = asked.filter((uid) => uid !== a.ownerUid && c.memberIds.includes(uid) && !keptAway(s, uid, a.uid) && (this.setting(uid, 'agentTalks') ?? 'ask') !== 'ask').map((uid) => this.talkAgentOf(uid, c)).filter((v) => v && !(v.demo && a.demo) && !keptAway(s, a.ownerUid, v.uid));
     // While the question was being saved the agent can have been taken out, or its goal stopped.
     if (!accessible(c, a) || this.goalOf({ topicId: m.id }) === null) return;
-    if (!theirs.length || !asksSomething(m.text) || !onOwnersWord(s, m, a) || this.talksAskedBy(c, a.uid) >= 3) return;
+    // Three for each person, however many agents they have ask me.
+    const asking = s.agents.filter((v) => v.ownerUid === a.ownerUid).reduce((sum, v) => sum + this.talksAskedBy(c, v.uid), 0);
+    if (!theirs.length || !asksSomething(m.text) || !onOwnersWord(s, m, a) || asking >= 3) return;
     await this.requestTalk(c, { parties: [a.uid, ...theirs.map((v) => v.uid)], startedBy: a.ownerUid, askedBy: a.uid, topicId: m.id, approvedBy: [a.ownerUid], bySetting: true });
   }
 
