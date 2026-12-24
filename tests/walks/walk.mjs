@@ -173,7 +173,9 @@ export async function play(walk, { browser, devices, lang, phone, pictures }) {
     for (const { uid } of walk.away ? [] : server.agents) await agentOf(server, uid).inbox(); // it looked in just now, so it counts as at home
     if (!empty) { await page.goto(server.base); await me.sees(say(lang, 'stall')); }
     await walk.run(stage);
-    if (pageErrors.length) throw new Error(`The page itself reported: ${pageErrors[0]}`);
+    const others = pageErrors.filter((v) => !walk.reports?.test(v)); // what a walk is about the page may report, and must
+    if (others.length) throw new Error(`The page itself reported: ${others[0]}`);
+    if (walk.reports && !pageErrors.length) throw new Error('The page reported nothing, so no walk would find it');
   } catch (error) {
     trouble = `${notes.length ? `after "${notes.at(-1).what}": ` : ''}${error.message.split('\n').filter((l, i) => !i || /waiting for|intercepts/.test(l)).slice(0, 3).map((l) => l.trim()).join(' ')}`;
     if (pictures) { mkdirSync(pictures, { recursive: true }); for (const [i, one] of contexts.flatMap((c) => c.pages()).entries()) await one.screenshot({ path: join(pictures, `${String(walk.n).padStart(2, '0')}-${lang}-${phone ? 'phone' : 'computer'}-WRONG${i ? `-${i + 1}` : ''}.png`) }).catch(() => {}); }
