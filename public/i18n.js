@@ -53,7 +53,7 @@ export const zh = {
   'Forwarded from': '转发自', 'Forwarded from you': '转发自你',
   Reply: '回复', Forward: '转发', 'Add an emoji': '贴个表情', 'React {emoji}': '回应 {emoji}', edited: '已编辑', '{count} match': '{count} 条结果', '{count} matches': '{count} 条结果',
   '{at} of {count}': '第 {at} 条，共 {count} 条', 'Previous match': '上一条结果', '{name} added you': '{name} 把你加进了群',
-  'Editing message': '正在编辑消息', 'Remove attachment': '移除附件', 'Uploading…': '上传中…', 'Sending…': '发送中…', 'Not sent': '未发送', 'Not sent. Send it once you are connected again.': '没发出去，连上了再发', 'Sign out?': '退出登录？', 'What says "Not sent" will be lost.': '标着“未发送”的消息会丢失。', 'Take back': '撤回', 'Download {name}': '下载 {name}',
+  'Editing message': '正在编辑消息', 'Remove attachment': '移除附件', 'Uploading…': '上传中…', 'Going back to it…': '正在往前翻…', 'Sending…': '发送中…', 'Not sent': '未发送', 'Not sent. Send it once you are connected again.': '没发出去，连上了再发', 'Sign out?': '退出登录？', 'What says "Not sent" will be lost.': '标着“未发送”的消息会丢失。', 'Take back': '撤回', 'Download {name}': '下载 {name}',
   None: '无',
   Files: '文件',
   Pinned: '已置顶', Muted: '已静音', '{count} unread': '{count} 条未读',

@@ -1740,12 +1740,22 @@ function drawBack(index) {
   return true;
 }
 const drawEarlier = () => drawBack(Math.max(0, app.drawn.from - DRAWN / 2));
+// To something of long ago all from there to today is drawn, and a phone stands still for seconds: before that it says so. shortcut: once the
+// friends' chats are that long, only what lies around it, with a way on in both directions.
+async function drawFarBack(index) {
+  const chat = app.activeConversationId;
+  if (index >= 0 && app.drawn?.from - index > 400) {
+    showToast('Going back to it…', 'note');
+    await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
+  }
+  return chat === app.activeConversationId && drawBack(index);
+}
 
 // Also to a card, by its own ID, and by that of anything said in the talk behind it.
-function jumpToMessage(messageId) {
+async function jumpToMessage(messageId) {
   const c = activeConversation(), all = indexed().byChat.get(c.id) || [], talk = c.negotiations.find((n) => n.id === messageById(messageId)?.negotiationId);
   const id = !talk || element(`message-${messageId}`) ? messageId : c.outcomes.some((o) => o.id === talk.outcomeId) ? talk.outcomeId : talk.id, i = all.indexOf(messageById(id));
-  drawBack(i < 0 ? cardIndex(c, id) : i);
+  await drawFarBack(i < 0 ? cardIndex(c, id) : i);
   const target = element(`message-${id}`);
   if (!target) return;
   // Whoever is taken up to a message has left the latest one before the glide starts: the box finding its size meanwhile, as
@@ -1765,8 +1775,8 @@ function jumpToMessage(messageId) {
 }
 
 // The same inside the chat on screen, from a quote, a file or an Agreed entry.
-function goToMessage(messageId) {
-  jumpToMessage(messageId);
+async function goToMessage(messageId) {
+  await jumpToMessage(messageId);
   followTo(element(`message-${messageId}`));
 }
 
@@ -4576,10 +4586,10 @@ function bindStaticEvents() {
     if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) showMatch(event.shiftKey ? -1 : 1);
   });
   element('previous-match').addEventListener('click', () => showMatch(1));
-  elements.chatTab.addEventListener('click', () => {
+  elements.chatTab.addEventListener('click', async () => {
     const id = elements.chatTab.dataset.outcomeId;
     if (!id) return void catchUp();
-    drawBack(cardIndex(activeConversation(), id));
+    await drawFarBack(cardIndex(activeConversation(), id));
     const card = elements.messageFlow.querySelector(`[data-card="${CSS.escape(id)}"]`);
     card?.scrollIntoView({ block: 'center' });
     followTo(card); // the tab goes once its card is in view
