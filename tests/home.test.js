@@ -146,7 +146,7 @@ test('a request handed over waits for the agent again when the person answers, a
   await dots.api('/inbox', 'POST', { again: 'u0' });
   assert.deepEqual(await dots.waiting(), [[request.id, 'assist', true], [answer.id, 'mentioned', true]]);
   assert.deepEqual((await read()).waiting.filter((e) => e.message.id === answer.id).map((e) => e.message.content.text), ['Friday is fine']);
-  const { body: { outcome } } = await dots.api('/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: 'We ship on Friday', sourceId: ask.id });
+  const { body: { outcome } } = await dots.api('/conversations/chat-studio/outcomes', 'POST', { text: 'We ship on Friday', sourceId: ask.id });
   await read();
   assert.deepEqual(await dots.waiting(), []);
   for (const [who, action] of [['mia', 'confirm'], ['ava', 'decline']]) await f[who](`/conversations/chat-studio/outcomes/${outcome.id}`, 'PATCH', { action });

@@ -38,7 +38,7 @@ test('metrics: a request that never opened is not a failed talk; one that opened
 test('metrics: the time to agreement of a talk with only a subject starts at its request', () => {
   const { c, talk, metrics } = setup();
   const n = talk({ status: 'concluded', at: ago(120), openedAt: ago(110), endedAt: ago(30), outcomeId: 'o-test' });
-  c.outcomes.push({ id: 'o-test', kind: 'plan', text: 'Leo brings the firewood', negotiationId: n.id, proposedBy: 'leo/muse', required: ['leo', 'mia'],
+  c.outcomes.push({ id: 'o-test', text: 'Leo brings the firewood', negotiationId: n.id, proposedBy: 'leo/muse', required: ['leo', 'mia'],
     confirmedBy: ['leo', 'mia'], status: 'agreed', at: ago(30), agreedAt: ago(10) });
   assert.equal(metrics().timeToAgreementMinutes, 110);
 });
@@ -90,7 +90,7 @@ test('metrics: a talk that goes back to waiting and opens again keeps the time i
 test('metrics: only counts, percentages and minutes, never text, names or ids from talks', () => {
   const { c, talk, metrics } = setup();
   talk({ subject: 'Secret plan', status: 'concluded', openedAt: ago(50), summary: 'Leo pays', declinedBy: 'sora' });
-  c.outcomes.push({ id: 'o-hidden', kind: 'plan', text: 'Leo pays', negotiationId: 'n-test-1', proposedBy: 'leo/muse', required: ['leo', 'mia'],
+  c.outcomes.push({ id: 'o-hidden', text: 'Leo pays', negotiationId: 'n-test-1', proposedBy: 'leo/muse', required: ['leo', 'mia'],
     confirmedBy: ['leo', 'mia'], status: 'agreed', at: ago(20), agreedAt: ago(10) });
   const m = metrics(), values = [];
   (function walk(v) { if (v && typeof v === 'object') Object.values(v).forEach(walk); else values.push(v); })(m);

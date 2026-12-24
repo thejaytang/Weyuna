@@ -231,7 +231,7 @@ test('a result declined by whoever asked goes back to the agent only while it co
     agent('mia/dots').revoked = false;
     const { id } = await as('ava', () => store.sendMessage('chat-mia', { text: 'Dinner on Friday?', mentions: ['mia'] })), topic = s.messages.find((m) => m.id === id);
     const request = await as('mia', () => store.startNegotiation('chat-mia', { messageId: id, agentUid: 'mia/dots' }));
-    const { outcome: plan } = await store.proposeOutcome('chat-mia', { kind: 'plan', text: 'Dinner at seven', sourceId: id }, agent('mia/dots'));
+    const { outcome: plan } = await store.proposeOutcome('chat-mia', { text: 'Dinner at seven', sourceId: id }, agent('mia/dots'));
     await as('mia', () => store.respondOutcome('chat-mia', plan.id, { action: 'confirm' }));
     assert.equal(topic.handedTo, undefined);
     await meanwhile({ topic, request: s.messages.find((m) => m.id === request.id) });
@@ -279,7 +279,7 @@ test('an agent\'s owner is answered in words they asked in: private requests are
 
 test('a result is proposed by someone in the chat, to people in it', async (t) => {
   const { store, s, as, chat, agent } = await world(t), c = chat('chat-studio'), source = s.messages.find((m) => m.conversationId === 'chat-studio' && !m.privateTo).id;
-  const propose = (input, uid = 'mia') => as(uid, () => store.proposeOutcome('chat-studio', { kind: 'plan', text: 'Ship on Friday', sourceId: source, people: ['ava'], ...input }));
+  const propose = (input, uid = 'mia') => as(uid, () => store.proposeOutcome('chat-studio', { text: 'Ship on Friday', sourceId: source, people: ['ava'], ...input }));
   await assert.rejects(propose({}, 'sora'), refused(404)); // not in this chat
   for (const input of [{ text: 7 }, { text: ' ' }, { text: 'x'.repeat(501) }, { people: 'ava' }, { people: ['sora'] }, { people: ['ava', 'sora'] }, { sourceId: 'none' }, { assignee: 'ava' }, { kind: 'task' }, { kind: 'task', assignee: 'sora' }]) {
     await assert.rejects(propose(input), refused(400), JSON.stringify(input));
@@ -288,11 +288,10 @@ test('a result is proposed by someone in the chat, to people in it', async (t) =
   const plan = await propose();
   assert.deepEqual(plan.required, ['mia', 'ava']);
   await assert.rejects(as('ava', () => store.respondOutcome('chat-studio', plan.id, { action: 'done' })), refused(400));
-  // At tier reply an agent proposes nothing of its own, not even on a request another agent has.
+  // An agent proposes nothing of its own, not even on a request another agent has.
   c.openAgents = ['mia/dots', 'mia/duvet'];
-  agent('mia/dots').tier = 'reply';
   s.messages.find((m) => m.id === source).handedTo = 'mia/duvet';
-  await assert.rejects(store.proposeOutcome('chat-studio', { kind: 'plan', text: 'x', sourceId: source, people: ['ava'] }, agent('mia/dots')), refused(403));
+  await assert.rejects(store.proposeOutcome('chat-studio', { text: 'x', sourceId: source, people: ['ava'] }, agent('mia/dots')), refused(403));
 });
 
 test('what is held is sent or discarded, once, by its owner; what the others see says nothing of who else was asked', async (t) => {
@@ -346,7 +345,7 @@ test('an avatar shows whole letters of the name someone has now', async (t) => {
 test('only what nobody settled runs out, a day after its time', async (t) => {
   const { store, s, as, chat } = await world(t), c = chat('chat-studio'), source = s.messages.find((m) => m.conversationId === 'chat-studio' && !m.privateTo).id, HOUR = 3_600_000;
   const due = new Date(Date.now() + HOUR).toISOString(), make = async (input, agree = true) => {
-    const o = await as('mia', () => store.proposeOutcome('chat-studio', { kind: 'plan', text: 'Slides', sourceId: source, people: ['ava'], ...input }));
+    const o = await as('mia', () => store.proposeOutcome('chat-studio', { text: 'Slides', sourceId: source, people: ['ava'], ...input }));
     if (agree) await as('ava', () => store.respondOutcome('chat-studio', o.id, { action: 'confirm' }));
     return c.outcomes.find((v) => v.id === o.id);
   };
@@ -375,19 +374,13 @@ test('a personal link leads its own maker nowhere', async (t) => {
   assert.deepEqual(store.inviteInfo(token, 'mia'), { conversationId: 'chat-mia' });
 });
 
-test('a profile change touches what it names, and a status says only what a status has', async (t) => {
-  const { store, s, as } = await world(t), me = s.users.find((u) => u.id === 'mia'), change = (body) => as('mia', () => store.updateProfile(body)), until = new Date(Date.now() + 60_000).toISOString();
-  await change({ status: { text: ' At lunch ', until, busy: true, extra: 1 } });
-  assert.deepEqual(me.status, { text: 'At lunch', until, busy: true });
-  await change({ bio: 'Hi' });
-  assert.deepEqual([me.bio, me.status.text], ['Hi', 'At lunch']);
-  for (const body of [{ status: 'Away' }, { status: { text: 7 } }, { status: {} }, { status: { text: 'x'.repeat(81) } }, { status: { text: 'x', until: 'soon' } }, { status: { text: 'x', busy: 1 } }, { bio: 7 }, { bio: 'x'.repeat(141) }, { name: ' ' }, { username: 'é' }]) {
+test('a profile change touches what it names', async (t) => {
+  const { store, s, as } = await world(t), me = s.users.find((u) => u.id === 'mia'), change = (body) => as('mia', () => store.updateProfile(body)), { name } = me;
+  await change({ bio: 'Hi', status: { text: 'At lunch' } });
+  assert.deepEqual([me.bio, me.name, me.status], ['Hi', name, undefined]);
+  for (const body of [{ bio: 7 }, { bio: 'x'.repeat(141) }, { name: ' ' }, { username: 'é' }]) {
     await assert.rejects(change(body), refused(400), JSON.stringify(body));
   }
-  await change({ status: { text: 'Here' } });
-  assert.deepEqual(me.status, { text: 'Here', until: null, busy: false });
-  await change({ status: null });
-  assert.equal(me.status, null);
   await as('mia', () => store.updateSettings({ theme: 'dark', sound: false }));
   await as('mia', () => store.updateSettings({ theme: 'pink', agentsReviewed: 1, sound: 'on' }));
   assert.deepEqual(['theme', 'agentsReviewedAt', 'sound'].map((key) => store.setting('mia', key)), ['dark', undefined, false]);
@@ -451,7 +444,7 @@ test('what someone waited for, or was asked, leads to what became of it until th
   assert.deepEqual(news(), { mia: last().id });
   // A proposal withdrawn: whoever has read it since hears nothing.
   await read(...people);
-  const o = await as('ava', () => store.proposeOutcome(id, { kind: 'plan', text: 'Dinner', sourceId: 'm-studio-1', people: ['mia', 'noah'] }));
+  const o = await as('ava', () => store.proposeOutcome(id, { text: 'Dinner', sourceId: 'm-studio-1', people: ['mia', 'noah'] }));
   await read('noah');
   await as('ava', () => store.respondOutcome(id, o.id, { action: 'cancel' }));
   assert.deepEqual(news(), { mia: o.id });

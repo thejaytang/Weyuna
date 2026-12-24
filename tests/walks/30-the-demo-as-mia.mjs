@@ -6,7 +6,7 @@ export default {
   evening: () => ({ demo: true }),
   async run({ me, server, step, zh, word }) {
     const SOON = 20_000, ready = async (key, what) => { const it = me.page.getByRole('button', { name: word(key), exact: true }).last(); await it.waitFor({ state: 'visible', timeout: SOON }).catch(() => { throw new Error(`${what} is not there after twenty seconds`); }); };
-    const row = zh ? /^阿乐：桌子、灯/ : /^Leo: table, lamp/, yes = zh ? '行呀' : 'sure!';
+    const row = zh ? /^阿乐：桌子/ : /^Leo: (the )?table/i, yes = zh ? '行呀' : 'sure!';
     await step('it opens as Mia, and a guide says what to try', async () => { await me.page.goto(server.base); await me.sees(word('guide')); });
     await step('three friends find a time: it lies before me, and with my yes and theirs it is agreed', async () => { await me.page.getByRole('button', { name: word('go') }).first().click(); await me.sees(word('stall')); await me.tap('agent'); await me.tap('start'); await ready('works', 'A time'); await me.tap('works'); await me.sees(word('agreed'), SOON); });
     await step('I ask everybody who brings what: the list comes to me, a row for each, and then to all of us', async () => { await me.say(zh ? '周六谁带什么？' : 'Who brings what on Saturday?'); await me.tap('agent'); await me.tap('tonight'); await ready('toAll', 'The list'); await me.sees(row); await me.tap('toAll'); await me.sees(word('ownWords')); });

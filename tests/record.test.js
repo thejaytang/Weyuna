@@ -16,7 +16,7 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 test('a result a person proposes keeps when each person confirmed, the proposer from the start', async () => {
   const { store, c, as } = fixture();
-  const { id } = await as('mia', () => store.proposeOutcome(c.id, { kind: 'decision', text: 'Split the cabin evenly', sourceId: 'm-trip-1', people: ['ava', 'leo'] }));
+  const { id } = await as('mia', () => store.proposeOutcome(c.id, { text: 'Split the cabin evenly', sourceId: 'm-trip-1', people: ['ava', 'leo'] }));
   const o = c.outcomes.find((v) => v.id === id);
   assert.deepEqual(o.confirmedAt, { mia: o.at });
   await pause();
@@ -50,7 +50,7 @@ test('a result stored before these times loads without any, and gets one only fo
   const store = new Store({ dataFile, demoReplies: false });
   await store.init();
   const { outcomes } = store.state.conversations.find((v) => v.id === 'chat-trip');
-  assert.deepEqual(outcomes, before);
+  assert.deepEqual(outcomes, before.map(({ kind: _kind, ...o }) => o)); // what tells plans from decisions is gone
   assert.equal(outcomes.find((v) => v.status === 'agreed').confirmedAt, undefined);
 
   // One still waiting when the new version started: Leo had confirmed, with no time kept.
