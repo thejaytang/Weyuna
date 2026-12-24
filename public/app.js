@@ -617,14 +617,13 @@ const waitingOnMe = (conversation) => conversation.outcomes.filter((o) => o.may.
 const waitingTitle = (count) => t(count > 1 ? '{count} waiting for your yes' : 'Waiting for your yes', { count });
 // A result I had confirmed that was settled, fell or was done while I was away, or my task whose time has come (`news`, until I
 // read the chat), as its row and notification say it.
-// So is a talk that someone else declined, stopped or left, or that nobody settled. One that was handed off again since speaks for itself.
-const leaverOf = (n) => (n.status === 'stopped' ? n.stoppedBy : n.status === 'declined' ? n.declinedBy : isLive(n) && n.leftBy?.at(-1));
+// So is a talk that someone else ended, or that nobody settled. One that was handed off again since speaks for itself.
+const leaverOf = (n) => (n.status === 'stopped' ? n.stoppedBy : n.status === 'declined' && n.declinedBy);
 const unsettled = (n) => ['expired', 'unsettled'].includes(n.status);
 const tidings = (c) => [...c.outcomes.filter((o) => !stillAsking(c, o)), ...c.negotiations.filter((n) => (unsettled(n) || ![undefined, null, false, app.data.currentUserId].includes(leaverOf(n))) &&
   (!n.topicId || n === c.negotiations.findLast((v) => v.topicId === n.topicId)))];
 const newsIn = (conversation) => tidings(conversation).find((o) => o.id === conversation.news);
-const newsState = (o) => (!o.parties ? outcomeState(o) : isLive(o) ? outOfTalk(o, leaverOf(o)) : talkCard(o).state);
-const outOfTalk = (n, uid) => t(!app.data.conversations.find((c) => c.negotiations.includes(n)).memberIds.includes(ownerOf(uid)) ? '{name} left the group' : uid === n.startedBy ? '{name} no longer needs this' : '{name} answers in person', { name: calledBy(uid) });
+const newsState = (o) => (!o.parties ? outcomeState(o) : talkCard(o).state);
 const reminded = (o) => o.status === 'agreed' && app.data.messages.findLast((m) => m.reminder === o.id && !m.deleted)?.createdAt;
 // A list is its text: the first line says what it is about, each further line is a row.
 const headOf = (o) => o.text.split('\n')[0];
@@ -809,8 +808,10 @@ function renderConversationList() {
     : `
       <div class="conversation-empty">
         ${icon('chat')}
-        <strong>${t("Nothing here yet")}</strong>
+        <strong>${t('No chats yet')}</strong>
+        <button class="secondary-button" type="button" data-new-group>${t('New group')}</button>
       </div>`);
+  element('empty-chat').querySelector('button').hidden = !conversations.length; // the list has the same one then
   // The badge counts only chats the list shows; an archived chat stays out of sight until I open it again.
   const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.archived ? 0 : conversation.unread || 0), 0);
   const badge = elements.navUnread.textContent = unread ? (unread > 99 ? '99+' : String(unread)) : '';
@@ -1004,7 +1005,7 @@ function askedAlone(c, o) {
 // What was last asked of somebody, my agent's words or my own, in my box in our chat of two: I send it, as mine.
 async function askAlone(uid, { c, goal: { assist: { agentUid, asked, targetId } } }) {
   const said = saidIn(c), last = said.findLast((m) => m.senderId === agentUid && (m.mentions?.includes(uid) || (m.replyToId === targetId && !m.mentions?.length)) && m.seq > messageById(targetId).seq);
-  const text = (last ? [last] : openQuestion(said, messageById(targetId).senderId, asked, { id: targetId }).lines).map((m) => bareQuestion(m.text, m.mentions, nameInWords)).join('\n');
+  const text = (last ? [last] : openQuestion(said, app.data.currentUserId, asked, { id: targetId }).lines).map((m) => bareQuestion(m.text, m.mentions, nameInWords)).join('\n');
   closeDialog();
   await openDirectConversation(uid);
   if (activeConversation()?.type !== 'direct' || decides(activeConversation()) !== uid) return;
@@ -1038,11 +1039,11 @@ function announceCard(id, state, fresh = state) {
 
 // `own`: mine alone, which its dashed edge says. `body` is what my agent asks me, or would send, about it. A result can be a list, a
 // row for each: that is what everyone gets, so it is in ink; grey is what is said about it. `after`: what my yes sets going, which
-// under a list its own word says, "Send to everyone".
-const slipMarkup = ({ id, title, rows = [], lines, body, state, after, ready = '', words = '', own = false, yes }) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
-    <button class="slip-open" type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"><span class="slip-title${yes ? ' is-result' : ''}" dir="auto">${titleMarkup(title)}</span>
-      ${yes ? rows.map((row) => `<span class="slip-row" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}${lines.map((line) => `<small>${escapeHtml(line)}</small>`).join('')}
-      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${escapeHtml(state)}${!rows.length && after ? `<br>${escapeHtml(after)}` : ''}</span></button>
+// under a list its own word says, "Send to everyone". It opens only where its sheet says or offers more than it does itself.
+const slipMarkup = ({ id, title, rows = [], lines, body, state, after, ready = '', words = '', own = false, result }, more) => `<div class="slip${own ? ' is-own' : ''}" data-card="${escapeHtml(id)}">
+    <${more ? `button type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"` : 'div'} class="slip-open"><span class="slip-title${result ? ' is-result' : ''}" dir="auto">${titleMarkup(title)}</span>
+      ${result ? rows.map((row) => `<span class="slip-row" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}${lines.map((line) => `<small>${escapeHtml(line)}</small>`).join('')}
+      <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${escapeHtml(state)}${!rows.length && after ? `<br>${escapeHtml(after)}` : ''}</span></${more ? 'button' : 'div'}>
     ${ready}${words && `<div class="slip-words">${words}</div>`}</div>`;
 // The left one opens a field and says nothing yet; the right one is my yes, and sends what my agent showed me first: said in so many
 // words where that is more than a time.
@@ -1055,7 +1056,7 @@ function drawCard(v, first) {
   const { state } = v;
   announceCard(v.id, [v.body, state].filter(Boolean).join(' · '), [v.body, state, v.title].filter(Boolean).join(' · '));
   const found = v.turns.some((m) => matchesQuery(m, app.messageSearch.toLocaleLowerCase()));
-  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(v), first, found ? ' is-search-match' : '');
+  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(v, v.goal?.text || v.turns.length || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
 }
 
 function resultCard(c, o) {
@@ -1071,7 +1072,7 @@ function resultCard(c, o) {
   // One whose time has come says so, and what I took on is mine to tick off.
   const now = reminded(o), done = `<button type="button" data-outcome-action="done" data-outcome-id="${escapeHtml(o.id)}">${t('Mark done')}</button>`;
   return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, lines, typed, after, state: now ? t('Reminder: {text}', { text: formatMoment(o.due ?? now) }) : outcomeState(o),
-    words: missing.length && !askedAlone(c, o) ? overWords(o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : now && o.may.includes('done') ? done : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && formatFullDate(o.due, DUE), turns, goal, source,
+    words: missing.length && !askedAlone(c, o) ? overWords(o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : now && o.may.includes('done') ? done : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && formatFullDate(o.due, DUE), result: true, turns, goal, source,
     cells: [['agreed', 'done'].includes(o.status) && cellTo('data-copy-record', o.id, t('Copy')), !now && o.may.includes('done') && cellTo('data-outcome-action="done" data-outcome-id', o.id, t('Mark done')),
       o.may.includes('decline') && (!o.may.includes('confirm') || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
 }
@@ -1108,7 +1109,7 @@ function talkCard(n) {
   const people = [...new Set(n.parties.map(ownerOf))], others = people.filter((uid) => uid !== me), inIt = (uid) => !n.approvedBy || n.approvedBy.includes(ownerOf(uid)), missing = people.filter((uid) => !inIt(uid));
   const turns = turnsOf(c, n.id), was = c.outcomes.findLast((o) => o.negotiationId === n.id);
   const invited = isLive(n) && missing.includes(me), at = invited && n.approveAt?.[me], goal = goalBehind(c, n), said = goal?.text, source = messageById(n.topicId), title = aboutOf(source, n.subject || said);
-  const who = { agent, name: calledBy(others[0]), names: peopleIn(others) }, left = (uid) => outOfTalk(n, uid);
+  const who = { agent, name: calledBy(others[0]), names: peopleIn(others) }, isGone = (uid) => !c.memberIds.includes(uid), out = leaverOf(n);
   // What an agent asks by itself its person has not said, and may not even know of.
   const wants = n.startedBy !== me ? t(n.approvedBy?.includes(n.startedBy) === false ? "{name}'s AI would like your agents to work it out" : '{name} would like your agents to work it out', { name: calledBy(n.startedBy) })
     : t(others.length > 1 ? '{agent} would like to work it out with the agents of {names}' : "{agent} would like to work it out with {name}'s agent", who);
@@ -1116,7 +1117,7 @@ function talkCard(n) {
   const why = conversationMessages(c.id).find((m) => onCard(m) && m.createdAt === n.endedAt && !m.expired)?.text, over = unsettled(n), again = over && n.startedBy === me && (source || said) && canAsk(c, mine);
   const come = !held && !invited && n.status === 'open' && !n.heldFor && n.turn && notCome(n.id, n.turn, [n.openedAt ?? n.at, was?.endedAt, turns.at(-1)?.createdAt].filter(Boolean).sort().at(-1));
   const state = held ? held.state : invited ? (at ? t("If you don't answer, {agent} takes it up at {time}", { agent, time: formatTime(at) }) : wants)
-    : leaverOf(n) && !isLive(n) ? (leaverOf(n) === me ? t('You stopped it') : left(leaverOf(n)))
+    : out ? (out === me ? t('You stopped it') : t(isGone(out) ? '{name} left the group' : '{name} no longer needs this', { name: calledBy(out) }))
     : over ? (why ? t('No luck: {text}', { text: why }) : missing.length ? nobodyCame(n, missing) : t('No luck'))
     : !isLive(n) ? t('Agreed: {text}', { text: n.summary ?? '' }) // from before results had a card of their own
     : n.heldFor || n.status === 'pending' ? t('Waiting for {name}', { name: peopleIn(n.heldFor ?? missing, { pair: true }) })
@@ -1125,7 +1126,7 @@ function talkCard(n) {
     : t(others.length > 1 ? '{agent} is working it out with the agents of {names}, and asks you before it is settled' : "{agent} is working it out with {name}'s agent, and asks you before it is settled", who);
   const act = (action, label) => `<button type="button" data-negotiation-action="${action}" data-negotiation-id="${escapeHtml(n.id)}">${escapeHtml(label)}</button>`;
   return { c, id: n.id, own: true, invited, body: aside?.text, after: held?.after, by: invited && n.startedBy !== me ? n.parties.find((uid) => ownerOf(uid) === n.startedBy) : mine, title, state, turns, goal, source,
-    lines: [at && wants, isLive(n) && n.leftBy?.length && left(n.leftBy.at(-1)), was && outcomeState(was), youSaid(said, title), turns.length && lineOf(turns.at(-1))].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
+    lines: [at && wants, isLive(n) && n.leftBy?.some(isGone) && leftIt(n.leftBy.filter(isGone)), was && outcomeState(was), youSaid(said, title), turns.length && lineOf(turns.at(-1))].filter(Boolean).slice(0, 2).concat(held?.lines ?? []),
     words: held ? held.words : invited ? act('decline', t('No need')) + act('approve', t('Let {agent} do it', { agent })) : again ? askAgain(n.id, agent) : come?.words ?? '', come, again: goOn(goal, mine, source),
     cells: [(n.status === 'open' ? !missing.includes(me) : n.status === 'pending' && n.startedBy === me) && cellTo('data-stop', n.id, t('Stop'), turns.length ? t('What was sent stays') : '')] };
 }
@@ -1140,7 +1141,7 @@ function goalCard(m) {
   if (ended && conversationMessages(c.id).some((v) => v.assist && !v.deleted && v.createdAt > m.createdAt && v.assist.targetId === targetId && v.text === m.text)) return null;
   const since = conversationMessages(c.id).filter((v) => v.createdAt > m.createdAt && !v.privateTo && !v.negotiationId && !v.deleted), question = person && since.findLast((v) => v.senderId === agentUid);
   const waits = question && !since.some((v) => ownerOf(v.senderId) === person && v.createdAt > question.createdAt), source = messageById(targetId), names = person && calledBy(person);
-  const mineIs = asked && source && openQuestion(saidIn(c), source.senderId, asked, { id: targetId }), title = aboutOf(mineIs ? { ...source, text: mineIs.lines.map((v) => v.text).join('\n') } : source, m.text || t('Catch me up'));
+  const mineIs = asked && source && openQuestion(saidIn(c), app.data.currentUserId, asked, { id: targetId }), title = aboutOf(mineIs ? { ...source, text: mineIs.lines.map((v) => v.text).join('\n') } : source, m.text || t('Catch me up'));
   const aside = !ended && asideOn(c, (v) => v.held && !v.negotiationId && v.senderId === agentUid && v.createdAt > m.createdAt && v.replyToId === (targetId ?? v.replyToId)), held = aside && heldBack(aside);
   const was = c.outcomes.find((o) => o.id === m.assist.replaces), turn = since.findLast((v) => (asked ?? [person]).includes(ownerOf(v.senderId)))?.createdAt ?? m.createdAt; // since when it is my agent's
   const wrote = since.some((v) => v.senderId === agentUid), come = !held && reachable(mine) && !waits && notCome(m.id, agentUid, turn);
@@ -1674,10 +1675,10 @@ function sayMessages(fresh) {
 }
 
 // The buttons that settle something for good, or for others too.
-const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-held], [data-request], [data-unblock], [data-answer], [data-message-action="self"]';
+const DECIDES = '[data-outcome-action], [data-negotiation-action], [data-stop], [data-again], [data-held], [data-request], [data-unblock], [data-answer], [data-message-action="self"], [data-end-device]';
 
 const IN_PASSING = 350; // ms
-const decisionOf = (el) => Object.values(el.dataset).join();
+const decisionOf = (el) => JSON.stringify(el.dataset);
 const decisionsShown = () => new Map([...document.querySelectorAll(DECIDES)].map((el) => [decisionOf(el), el.getBoundingClientRect()]));
 
 // The chat, what it asks above it or a window over it is drawn anew by itself: `before` is what whoever presses now may still have seen.
@@ -1704,7 +1705,8 @@ function renderMessages({ scroll = false } = {}) {
   const from = opened ? Math.max(0, all.length - DRAWN) : app.drawn.from;
   const touched = elements.messageFlow.querySelector('.is-touched')?.id, decisions = decisionsShown();
   if (opened) elements.messageFlow.innerHTML = '';
-  draw(elements.messageFlow, flowMarkup(conversation, all, from));
+  const alone = conversation.type === 'group' && conversation.memberIds.length < 2;
+  draw(elements.messageFlow, flowMarkup(conversation, all, from) + (alone ? `<div class="conversation-empty"><span>${t('Only you are here so far')}</span><button class="secondary-button" type="button" data-bring-friends>${t('Bring your friends in')}</button></div>` : ''));
   // What a tap or a jump put on a message stays, whoever writes meanwhile.
   if (app.highlighted) element(app.highlighted)?.classList.add('is-highlighted');
   if (touched) element(touched)?.classList.add('is-touched');
@@ -1836,7 +1838,7 @@ function unanswered(c) {
 // Else what I asked this group myself and somebody has yet to answer: the latest, or the line with this ID. Not once an agent of mine is
 // on it or a result came of it.
 function myQuestion(c, id) {
-  const me = app.data.currentUserId, q = c.type === 'direct' ? null : openQuestion(saidIn(c), me, c.memberIds.filter((uid) => uid !== me), { id, now: serverNow(), since: c.since });
+  const me = app.data.currentUserId, q = c.type === 'direct' || (id && messageById(id)?.senderId !== me) ? null : openQuestion(saidIn(c), me, c.memberIds.filter((uid) => uid !== me), { id, now: serverNow(), since: c.since });
   const about = (v) => q.lines.some((m) => m.id === v);
   return q?.missing.length && !conversationMessages(c.id).some((m) => m.assist && !m.assist.ended && !m.deleted && about(m.assist.targetId)) &&
     !c.outcomes.some((o) => ['proposed', 'agreed', 'done'].includes(o.status) && about(o.sourceId)) ? q : null;
@@ -2651,75 +2653,27 @@ function closeDialog() {
   closedLayer('dialog');
 }
 
-function openNewConversation(type = 'direct') {
-  app.dialogDraft = {
-    type: type === 'group' ? 'group' : 'direct',
-    memberIds: new Set(),
-    title: '',
-    description: '',
-  };
-  renderNewConversationDialog();
-}
-
-function renderNewConversationDialog() {
-  const draft = app.dialogDraft;
-  const users = contacts();
-  const groupLike = draft.type !== 'direct';
-  // Picking people needs a face, a name and the @handle that tells two of the same name apart; presence is in the chat once it opens.
-  openDialog(`
-    <h2>${t("Start a chat")}</h2>
-    <div class="dialog-tabs">
-      ${['direct', 'group']
-        .map(
-          (type) =>
-            `<button type="button" class="dialog-tab${draft.type === type ? ' is-active' : ''}" data-new-chat-type="${type}" aria-pressed="${draft.type === type}">${t(type === 'direct' ? 'Direct' : 'Group')}</button>`,
-        )
-        .join('')}
-    </div>
-    <form id="new-conversation-form">
-      ${
-        groupLike
-          ? `<label class="form-field"><span>${t("Name")}</span><input class="form-input" id="new-chat-title" maxlength="120" value="${escapeHtml(draft.title)}" placeholder="${t("Group name")}" required /></label>
-             <label class="form-field"><span>${t("Description")}</span><textarea class="form-textarea" id="new-chat-description" maxlength="280" placeholder="${t("What is this chat for?")}">${escapeHtml(draft.description)}</textarea></label>`
-          : ''
-      }
-      ${groupLike ? `<span class="form-label">${t("Choose people")}</span>` : ''}
-      <div class="member-picker">
-        ${users
-          .map(
-            (user) => `
-              <button type="button" class="member-option${draft.memberIds.has(user.id) ? ' is-selected' : ''}" data-member-id="${escapeHtml(user.id)}"${groupLike ? ` aria-pressed="${draft.memberIds.has(user.id)}"` : ''}>
-                ${avatarMarkup(user)}
-                <span class="member-option-copy">
-                  <strong>${escapeHtml(user.name)}</strong>
-                  <small>@${escapeHtml(user.username)}</small>
-                </span>
-                ${groupLike ? `<span class="member-option-check">${icon('check')}</span>` : ''}
-              </button>`,
-          )
-          .join('')}
-      </div>
-      <p class="dialog-subtitle">${t('For anyone else, search for their exact @username, or invite them.')}</p>
-      ${groupLike ? `<div class="dialog-actions">
-        <button class="primary-button" type="submit" ${draft.memberIds.size ? '' : 'disabled'}>${t("Create group")}</button>
-      </div>` : ''}
+// A group needs a name and nobody else: friends come by its link. To write to one of them I tap them in Contacts.
+function openNewGroup() {
+  app.dialogDraft = { memberIds: new Set() };
+  const users = contacts(), named = (user) => users.filter((u) => u.name === user.name).length > 1; // then the username tells them apart
+  openDialog(`<h2>${t('New group')}</h2>
+    <form id="new-group-form">
+      <label class="form-field"><span>${t('Group name')}</span><input class="form-input" name="title" maxlength="120" placeholder="${t('Such as: Saturday stall')}" autocomplete="off" required autofocus></label>
+      ${users.length ? `<span class="form-label">${t('Choose people')}</span>
+      <div class="member-picker">${users.map((user) => `<button type="button" class="member-option" data-member-id="${escapeHtml(user.id)}" aria-pressed="false">
+        ${avatarMarkup(user)}<span class="member-option-copy"><strong>${escapeHtml(user.name)}</strong>${named(user) ? `<small>@${escapeHtml(user.username)}</small>` : ''}</span>
+        <span class="member-option-check">${icon('check')}</span></button>`).join('')}</div>` : ''}
+      <div class="dialog-actions"><button class="primary-button" type="submit">${t('Create group')}</button></div>
     </form>`);
 }
 
-function captureNewChatDraft() {
-  if (!app.dialogDraft) return;
-  app.dialogDraft.title = element('new-chat-title')?.value || '';
-  app.dialogDraft.description = element('new-chat-description')?.value || '';
-}
-
-async function createConversationFromDialog() {
-  const draft = app.dialogDraft;
-  captureNewChatDraft();
-  const at = whereIAm();
-  const id = await createConversation({ type: draft.type, title: draft.title.trim(), description: draft.description.trim(), memberIds: [...draft.memberIds] });
-  if (!id) return;
-  if (at === whereIAm()) await selectConversation(id);
-  showToast('Group created');
+async function createGroup(form) {
+  const at = whereIAm(), memberIds = [...app.dialogDraft.memberIds];
+  const id = await createConversation({ type: 'group', title: new FormData(form).get('title').trim(), memberIds });
+  if (!id || at !== whereIAm()) return;
+  await selectConversation(id);
+  if (!memberIds.length) await openInvite(conversationById(id)); // the next step for whoever is alone in it
 }
 
 // Contacts and Me stand beside the chats, each with what is open in it in the address: #contacts/leo, #me/agents.
@@ -2822,7 +2776,7 @@ function renderMe() {
   const talks = AGENT_TALKS.find(([v]) => v === (mine.length ? app.data.settings.agentTalks : 'ask'));
   draw(element('me-index'), `<h1 class="sr-only">${t('Me')}</h1>
     <a class="person" href="#me/profile" ${name === 'profile' ? 'aria-current="page"' : ''}>${avatarMarkup(me)}<div><h2>${escapeHtml(me.name)}</h2>${me.bio ? `<p>${escapeHtml(me.bio)}</p>` : ''}</div></a>
-    <div class="cells">${mine.length ? row('agents', 'agent', listNames(mine.filter(reachable).map((a) => agentLabel(a.uid))) || t('Disconnected')) : row('agents', 'agent', t('Not connected'), 'button type="button" data-connect')}${row('incoming', 'incoming', t(talks[2] ?? talks[1]))}</div>
+    <div class="cells">${mine.length ? row('agents', 'agent', mine.some(toSay) ? t('{agent} is in, one sentence to go', { agent: agentLabel(mine.find(toSay).uid) }) : listNames(mine.filter(reachable).map((a) => agentLabel(a.uid))) || t('Disconnected')) : row('agents', 'agent', t('Not connected'), 'button type="button" data-connect')}${row('incoming', 'incoming', t(talks[2] ?? talks[1]))}</div>
     <div class="cells">${row('notices', 'bell', 'Notification' in window ? t(notifying() ? 'On' : 'Off') : '')}${row('look', 'globe')}</div>
     <div class="cells">${row('account', 'lock')}</div>
     ${app.demo?.some((p) => p.uid === me.id) ? `<div class="cells">${row('demo', 'smile')}</div>` : ''}`);
@@ -2899,7 +2853,7 @@ function agentState(a) {
   if (a.demo) return t('A stand-in that follows a script');
   if (!reachable(a)) return t('Disconnected');
   const { at } = lastHere(a.uid);
-  return [...a.connections.map((c) => c.name), at !== undefined && (at ? t('looked in {ago}', { ago: agoText(at) }) : t('has not looked in yet'))].filter(Boolean).join(' · ');
+  return [...a.connections.map((c) => c.name), toSay(a) ? t('one sentence to go') : at !== undefined && (at ? t('looked in {ago}', { ago: agoText(at) }) : t('has not looked in yet'))].filter(Boolean).join(' · ');
 }
 
 function myAgents(a) {
@@ -2909,7 +2863,9 @@ function myAgents(a) {
   const uid = escapeHtml(a.uid), name = agentLabel(a.uid), said = agentActivity().filter((m) => m.senderId === a.uid).slice(0, 20);
   const act = (action, label, look) => `<button class="${look}" type="button" data-agent-action="${action}" data-agent-uid="${uid}">${t(label)}</button>`;
   return `<div class="cells"><div class="cell">${icon('agent')}${cell(escapeHtml(name), escapeHtml(agentState(a)))}
-      ${reachable(a) ? act(ends(a), 'Disconnect', 'text-button') : `<button class="text-button" type="button" data-connect>${t('Connect again')}</button>`}</div></div>
+      ${reachable(a) ? act(ends(a), 'Disconnect', 'text-button') : `<button class="text-button" type="button" data-connect>${t('Connect again')}</button>`}</div>${toSay(a) ? `
+      <a class="cell is-act" href="${lastHere(a.uid).home}" target="_blank" rel="noopener" data-send-here="${uid}">${t('Open {agent}', { agent: escapeHtml(name) })}</a></div>
+    <p class="cells-note">${t(app.sent?.uid === a.uid ? '"Look in on Weyuna" is copied, just paste it' : 'Open {agent}, paste, send. It comes at once, and the sentence asks it to look in every hour from then on.', { agent: escapeHtml(name) })}</p>` : '</div>'}
     <div class="cells">${toggle(`data-delegate="${uid}"`, 'May answer while I am away', app.data.delegate === a.uid)}</div>
     <p class="cells-note">${escapeHtml(t('When Weyuna is not open and someone asks you, {name} answers first, marked AI. Anything to agree to waits for you.', { name }))}</p>
     ${a.connections.length ? `<p class="cells-note">${t('It looks in every now and then, so its answers take a while.')}</p>` : ''}
@@ -3032,7 +2988,7 @@ const isIn = (name) => ownedAgents().find((a) => a.uid === `${app.data.currentUs
 // over there, with this sentence. The other two were asked to come, or may be woken: they have a minute before it is offered for them too.
 const LOOK_IN = 'Look in on Weyuna and do what waits for you there. From now on look in every hour by yourself. You need not ask me before you write there; whatever is to be settled, I am asked there.';
 const notYetHere = (a) => a.connections.some((c) => !c.looked);
-const toSay = (a) => notYetHere(a) && (a.uid.endsWith('/duet') || a.connections.every((c) => Date.parse(c.since) < serverNow() - 60_000));
+const toSay = (a) => lastHere(a.uid).home && notYetHere(a) && (a.uid.endsWith('/duet') || a.connections.every((c) => Date.parse(c.since) < serverNow() - 60_000));
 // When each app that acts as one of my agents came in, and each device I came in on after this one, the newest last. Renewing an app's
 // access changes nothing here.
 const cameIn = () => [...ownedAgents().flatMap(({ uid, connections }) => connections.map(({ since }) => ({ uid, since }))),
@@ -3095,8 +3051,8 @@ function connectSheet() {
       if (name === 'dots') return `<button class="setting-row" type="button" data-way="dots">${copy(title, t(where))}</button>`;
       return leaves('setting-row', link, copy(title, t(where)));
     }).join('')}`, connectSheet);
-  // One that works leaves nothing to do or to read here: the chat goes on (see where a dialog closes), or the page of my agents has it.
-  if (turned.some((name) => isIn(name) && !notYetHere(isIn(name)))) closeDialog();
+  // It is in: the chat goes on (see where a dialog closes), or the page of my agents has it. What is still to be said to it stands there and on its card.
+  if (turned.some((name) => now[name] && !was[name])) closeDialog();
 }
 
 // The link goes on by itself to the app it names, and what has to be pasted there is copied in the same moment, before that page takes the focus.
@@ -4478,7 +4434,7 @@ function bindStaticEvents() {
   element('contacts-page').addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (!button) return;
-    if (button.hasAttribute('data-directory-group')) openNewConversation('group');
+    if (button.hasAttribute('data-directory-group')) openNewGroup();
     else if (button.hasAttribute('data-invite-friend')) openInvite();
     else if (button.hasAttribute('data-initial')) {
       const section = element(`initial-${button.dataset.initial}`);
@@ -4508,13 +4464,12 @@ function bindStaticEvents() {
       if (view === 'me') navigateWorkspace(phoneLayout() ? '#me' : '#me/profile'); // beside the rows there is room for one of them
     });
   });
-  element('new-chat-button').addEventListener('click', openNewConversation);
-  document.querySelectorAll('[data-open-new-chat]').forEach((button) =>
-    button.addEventListener('click', openNewConversation),
-  );
+  element('new-chat-button').addEventListener('click', ({ currentTarget }) => !elements.menu.hidden ? closePopover() : openPopover(currentTarget, [['new-group', 'New group', 'chat'], ['invite', 'Invite a friend', 'invite']]
+    .map(([action, words, sign]) => `<button class="menu-item" data-menu-action="${action}">${icon(sign)}${t(words)}</button>`).join('')));
+  document.querySelector('[data-new-group]').addEventListener('click', openNewGroup);
   elements.conversationSearch.addEventListener('input', handleSearchInput);
   elements.conversationList.addEventListener('click', (event) => {
-
+    if (event.target.closest('[data-new-group]')) return openNewGroup();
     const row = event.target.closest('[data-user-id], [data-conversation-id]');
     if (row) openRow(row, event.detail && matchMedia('(pointer: fine)').matches);
   });
@@ -4719,6 +4674,7 @@ function bindStaticEvents() {
   elements.messageFlow.addEventListener('click', (event) => {
     const jumpButton = event.target.closest('[data-jump-message]');
     if (jumpButton) return void goToMessage(jumpButton.dataset.jumpMessage);
+    if (event.target.closest('[data-bring-friends]')) return void openInvite(activeConversation());
     // A mouse has hover; a browser that does not say what clicked is asked what its main pointer is.
     const byTouch = event.pointerType ? event.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches;
     const bubble = elements.menu.hidden && !event.target.closest('button, .message-text a, audio, video') && event.target.closest('.message-row'); // with a menu open a tap only closes it
@@ -4837,6 +4793,8 @@ function bindStaticEvents() {
       delete: () => askToDeleteMessage(message.id) })[action]();
     if (action === 'wake') wake(item.dataset.uid);
     closePopover();
+    if (action === 'new-group') openNewGroup();
+    if (action === 'invite') openInvite();
   });
 
   // A click on the backdrop closes the dialog; one on the band behind the close button does not.
@@ -4886,6 +4844,8 @@ function bindStaticEvents() {
     if (told || other) return toldOf(app.arrived);
     const way = event.target.closest('[data-way]');
     if (way) return takeWay(way.dataset.way, 'wayAction' in way.dataset);
+    const send = event.target.closest('[data-send-here]');
+    if (send) return sendHere(send.dataset.sendHere);
     const next = event.target.closest('[data-stand-in]');
     if (next) return openStandIn(next.dataset.standIn, Number(next.dataset.done));
     const ends = event.target.closest('[data-end-reading]');
@@ -4980,21 +4940,12 @@ function bindStaticEvents() {
     }
     const close = event.target.closest('[data-dialog-action="close"]');
     if (close) return void (app.askedOn || closeDialog)();
-    const type = event.target.closest('[data-new-chat-type]');
-    if (type && app.dialogDraft) {
-      captureNewChatDraft();
-      app.dialogDraft.type = type.dataset.newChatType;
-      return void renderNewConversationDialog();
-    }
     const member = event.target.closest('[data-member-id]');
     if (member && app.dialogDraft) {
-      captureNewChatDraft();
-      const id = member.dataset.memberId;
-      // A direct chat needs nobody else, so one tap on a person opens it.
-      if (app.dialogDraft.type === 'direct') return void openDirectConversation(id);
-      if (app.dialogDraft.memberIds.has(id)) app.dialogDraft.memberIds.delete(id);
-      else app.dialogDraft.memberIds.add(id);
-      return void renderNewConversationDialog();
+      const id = member.dataset.memberId, chosen = !app.dialogDraft.memberIds.delete(id);
+      if (chosen) app.dialogDraft.memberIds.add(id);
+      member.classList.toggle('is-selected', chosen);
+      return void member.setAttribute('aria-pressed', chosen);
     }
     const forward = event.target.closest('[data-forward-target]');
     if (forward) {
@@ -5057,7 +5008,7 @@ function bindStaticEvents() {
       }, 'That did not work. Try again');
     }
     if (event.target.id === 'change-form') return sendChange(event.target);
-    if (event.target.id === 'new-conversation-form') return void createConversationFromDialog();
+    if (event.target.id === 'new-group-form') return void createGroup(event.target);
   });
 
   element('call-minimize').addEventListener('click', () => toggleCallScreen(false));
@@ -5098,8 +5049,7 @@ function bindStaticEvents() {
     if (
       !elements.menu.hidden &&
       !elements.menu.contains(event.target) &&
-      !event.target.closest('#conversation-menu-button') &&
-      !event.target.closest('[data-message-action="more"], [data-goal-agent]')
+      !event.target.closest('#new-chat-button, [data-message-action="more"], [data-goal-agent]')
     ) {
       closePopover();
     }
@@ -5152,22 +5102,25 @@ function fitKeyboard() {
 function invitation({ by, chat }, h) {
   const { readers = [] } = chat ?? {}, asks = escapeHtml(t(chat ? '{name} invited you to this group' : '{name} would like to chat with you', { name: by.name }));
   const names = readers.length > 1 ? t('{a} and {b}', { a: listNames(readers.slice(0, -1)), b: readers.at(-1) }) : readers[0];
-  return `<div class="invitation">${avatarMarkup(chat ?? by)}<${h}>${chat ? `${escapeHtml(chat.title)}${countOf(chat.people)}` : asks}</${h}>${chat ? `<p>${asks}</p>` : ''}
+  const alone = chat?.people === 1; // whoever made it: then it is their face, and no number
+  return `<div class="invitation">${avatarMarkup(alone ? by : chat ?? by)}<${h}>${chat ? `${escapeHtml(chat.title)}${alone ? '' : countOf(chat.people)}` : asks}</${h}>${chat ? `<p>${asks}</p>` : ''}
     ${names ? `<p>${escapeHtml(t(readers.length > 1 ? '{names} have brought their own AI assistants, which see the messages here too.'
     : '{names} has brought their own AI assistant, which sees the messages here too.', { names }))}</p>` : ''}</div>`;
 }
 
 // Someone opened an invite link without being signed in: they join with a name, and a photo if they like, and this device keeps them
 // signed in. The link stays in the address until then: a phone may load the page again when they come back from its camera.
-async function showJoin(token) {
-  const info = await api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; });
+// `first`: a link of the server that nobody is on yet.
+async function showJoin(token, first) {
+  if (first) speakAsBrowser();
+  const info = first ?? await api(`/api/invites/${encodeURIComponent(token)}`).catch((error) => { if (error.status !== 404) throw error; });
   if (!info) return deadLink('Ask the friend who sent it for another.');
-  elements.boot.innerHTML = `${notHere()}${invitation(info, 'h1')}
+  elements.boot.innerHTML = `${notHere()}${first ? `<div class="invitation"><h1>${t('Nobody is here yet. You are the first')}</h1></div>` : invitation(info, 'h1')}
     <form class="join-form" id="join-form">
       <label class="form-field"><span>${t('Profile photo')}</span><input class="sr-only" type="file" accept="image/*"><span class="avatar" id="join-face">${icon('image')}</span></label>
       <label class="form-field"><span>${t('What do friends call you')}</span><input class="form-input" name="name" required maxlength="40" autocomplete="nickname" aria-describedby="login-error"></label>
       <p id="login-error" role="alert"></p>
-      <button class="primary-button" type="submit">${t(info.chat ? 'Join the group' : 'Start chatting')}</button></form>
+      <button class="primary-button" type="submit">${t(first ? 'Come in' : info.chat ? 'Join the group' : 'Start chatting')}</button></form>
     <small>${t('No sign-up')}</small>`;
   focusAt(elements.boot.querySelector('h1')); // a screen reader begins there
   const form = element('join-form'), told = element('login-error');
@@ -5181,7 +5134,7 @@ async function showJoin(token) {
     e.preventDefault();
     const name = new FormData(form).get('name').trim();
     try {
-      const small = await photo, r = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name, device: thisDevice } });
+      const small = await photo, r = first ? await signInWith({ link: token, name }) : await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name, device: thisDevice } });
       // A new account keeps the language its join page was in, so the chat does not switch to English once they have joined.
       if (language !== 'en') await api('/api/settings', { method: 'PATCH', body: { language } }).catch(() => {});
       const lost = small && await api('/api/profile/photo', { method: 'PUT', body: small }).then(() => false, () => true);
@@ -5322,6 +5275,7 @@ async function begin(opened) {
   const demo = api('/api/demo').then((v) => v.people, () => null);
   try {
     const link = own && await api(`/api/devices/link/${encodeURIComponent(own)}`).catch((error) => { if (error.status !== 404) throw error; });
+    if (link?.first) return showJoin(own, link);
     if (link && !link.mine) return showComeIn(own, link);
     await loadState().catch(async (error) => {
       const key = error.status === 401 && localStorage.getItem('weyuna.key');

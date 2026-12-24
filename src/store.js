@@ -64,6 +64,8 @@ export const initials = (name) => {
   return (two ? letters(one)[0] + letters(two)[0] : letters(one).slice(0, 2).join('')).toUpperCase();
 };
 
+// A name as it looks: two that differ in a space, a capital or a character nobody sees are one to whoever reads them.
+const lookOf = (name) => name.normalize('NFKC').replace(/[\s\p{C}\p{DI}\u2800]/gu, '').toLowerCase();
 function assertText(value, field, maxLength) {
   if (typeof value !== 'string') {
     throw new HttpError(400, `${field} must be a string`);
@@ -94,6 +96,10 @@ export class HttpError extends Error {
     this.status = status;
   }
 }
+
+// What a server for friends starts with: nobody. Whoever comes in first (comeFirst) is its `currentUserId`.
+export const nobody = () => ({ version: 1, currentUserId: null, updatedAt: new Date().toISOString(), users: [], agents: [], conversations: [], messages: [], calls: [],
+  settings: { theme: 'system', sound: true, demoReplies: true, agentTalks: '10m' } });
 
 export class Store {
   // `seed` makes the state a new store starts with: the demo's, or the one the tests are written about (tests/world.js).
@@ -1203,7 +1209,7 @@ export class Store {
     const found = sensitive(subject);
     if (found) throw new HttpError(400, `The topic contains ${found}; leave it out, or let your owner share it themselves`);
     if (topic && this.liveTalkOn(c, topic, a.uid)) throw new HttpError(409, 'A negotiation is already open for this message');
-    if (topic) notBefore(handedOn(s, topic, a));
+    if (topic) notBefore(handedOn(s, topic, a), s, people);
     // A talk's result is a proposal on its message, and this agent proposes nothing on a request that was sent back to its owner.
     if (topic && sentBack(s, topic, a)) throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: ask for no talk about it');
     // The same door for an agent: its owner stepped out of a talk about this message, so it asks for no other about it.
@@ -1386,7 +1392,7 @@ export class Store {
       delete n.approveAt?.[uid];
       if (ownersOf(this.state, joined(this.state, n)).length < 2) n.status = 'pending';
     } else Object.assign(n, { status: action === 'stop' ? 'stopped' : 'declined', [field]: by, endedAt: new Date().toISOString() });
-    if (uid !== n.startedBy) this.bumpResult(c, n.startedBy, n);
+    if (uid !== n.startedBy) { if (!LIVE.includes(n.status)) this.bumpResult(c, n.startedBy, n); }
     else this.overUnread(c, ownersOf(this.state, n.parties).filter((v) => v !== uid), n);
   }
 
@@ -1826,9 +1832,6 @@ export class Store {
       ? input.memberIds.filter((id) => this.state.users.some((user) => user.id === id))
       : [];
     const uniqueMembers = [...new Set([this.viewer, ...members])];
-    if (uniqueMembers.length < 2) {
-      throw new HttpError(400, 'Choose at least one member');
-    }
     if (type === 'direct' && uniqueMembers.length !== 2) {
       throw new HttpError(400, 'A direct chat needs exactly one other member');
     }
@@ -1934,26 +1937,39 @@ export class Store {
   }
 
   // uid is the signed-in person accepting, or null for someone new, who gets an account.
+  // Somebody new, by nothing but a name.
+  newcomer(name) {
+    if (!lookOf(name)) throw new HttpError(400, 'Name is required');
+    const { users } = this.state, base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16), stem = base.length >= 3 ? base : 'guest';
+    // A session acts as this ID, so it is nobody else's: every name in Chinese gives "guest" and a number, which was once drawn
+    // without looking whether someone had it. Nor is it a word every object already knows ("constructor"), since lists are kept
+    // by ID. It is their username too, and nobody joins under another person's. Seven digits, so that nobody finds people by
+    // trying one after the other. shortcut: at thousands of searches a second that still takes an hour; count searches that find nobody if strangers are ever let in.
+    const taken = (id) => id in {} || users.some((u) => u.id === id || u.username === id), numbered = () => `${stem}${Math.floor(1e6 + Math.random() * 9e6)}`;
+    let uid = stem === base ? base : numbered();
+    while (taken(uid)) uid = numbered();
+    users.push({ id: uid, name, username: uid, bio: '', avatar: initials(name),
+      color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][users.length % 6], keyHash: null });
+    this.humanAccounts.add(uid);
+    // Whoever they share a chat with gets their row; so far that is nobody but themselves, and the chat they join gets more.
+    this.announce(uid);
+    return uid;
+  }
+
+  // The first one on a server that held nobody. Saved with the browser they come in on (addDevice).
+  comeFirst(name) {
+    if (this.state.users.length) throw new HttpError(404, 'This link no longer works');
+    return (this.state.currentUserId = this.newcomer(assertText(inLine(name), 'Name', 40)));
+  }
+
   async acceptInvite(token, uid, nameInput) {
     const { v, c } = this.invite(token), s = this.state;
     if (!uid) {
       await this.script.mark(); // made-up friends give way to someone of their name
-      const name = assertText(inLine(nameInput), 'Name', 40);
+      const name = assertText(inLine(nameInput), 'Name', 40), look = lookOf(name);
       // On a second device they would stand in the chat beside themselves, and anyone else beside someone of the same name.
-      if ((c?.memberIds ?? [v.by]).some((id) => s.users.find((u) => u.id === id).name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, 'Someone in this chat has this name already');
-      const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 16), stem = base.length >= 3 ? base : 'guest';
-      // A session acts as this ID, so it is nobody else's: every name in Chinese gives "guest" and a number, which was once drawn
-      // without looking whether someone had it. Nor is it a word every object already knows ("constructor"), since lists are kept
-      // by ID. It is their username too, and nobody joins under another person's. Seven digits, so that nobody finds people by
-      // trying one after the other. shortcut: at thousands of searches a second that still takes an hour; count searches that find nobody if strangers are ever let in.
-      const taken = (id) => id in {} || s.users.some((u) => u.id === id || u.username === id), numbered = () => `${stem}${Math.floor(1e6 + Math.random() * 9e6)}`;
-      uid = stem === base ? base : numbered();
-      while (taken(uid)) uid = numbered();
-      s.users.push({ id: uid, name, username: uid, bio: '', avatar: initials(name),
-        color: ['#5f76e8', '#e36a8d', '#52a77e', '#9b6cc1', '#d88b48', '#4e93b8'][s.users.length % 6], keyHash: null });
-      this.humanAccounts.add(uid);
-      // Whoever they share a chat with gets their row; so far that is nobody but themselves, and the chat they join gets more.
-      this.announce(uid);
+      if ((c?.memberIds ?? [v.by]).some((id) => lookOf(s.users.find((u) => u.id === id).name) === look)) throw new HttpError(409, 'Someone in this chat has this name already');
+      uid = this.newcomer(name);
     }
     if (uid === v.by && !c) throw new HttpError(400, 'This is your own link');
     const inviter = s.users.find((u) => u.id === v.by), who = s.users.find((u) => u.id === uid);
@@ -2094,7 +2110,13 @@ export class Store {
       // Gathered first: a refusal below changes nothing, not even what came before it.
       const next = {};
       if (st !== undefined) next.status = st && { text: st.text.trim(), until: st.until ? new Date(st.until).toISOString() : null, busy: !!st.busy };
-      if (input.name !== undefined) next.avatar = initials(next.name = assertText(inLine(input.name), 'Name', 80));
+      if (input.name !== undefined) {
+        next.avatar = initials(next.name = assertText(inLine(input.name), 'Name', 80));
+        // As at the door (acceptInvite). Who has a name keeps it, also where somebody else has it too.
+        const look = lookOf(next.name);
+        if (!look) throw new HttpError(400, 'Name is required');
+        if (look !== lookOf(user.name) && this.state.users.some((u) => lookOf(u.name) === look && this.together(user.id, u.id))) throw new HttpError(409, 'Somebody in your chats has this name already');
+      }
       if (input.username !== undefined) {
         const username = assertText(input.username, 'Username', 32)
           .replace(/^@/, '')
