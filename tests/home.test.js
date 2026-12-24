@@ -58,9 +58,8 @@ test('an agent is home while it waits for news and a moment after, and only thos
   const { nextCursor } = (await dots.api('/sync')).body, hang = new AbortController();
   const poll = dots.api(`/sync?wait=30&cursor=${nextCursor}`, 'GET', undefined, hang.signal).catch(() => {});
   await until(online);
-  // Ava's chat with Mia says that dots answers for her, so she is told; Leo and the others are not.
-  assert.deepEqual(f.told, [['ava', 'mia']]);
-  assert.equal((await f.row('ava', 'mia/dots')).online, true);
+  // Mia alone is told, and nobody else could read it.
+  assert.deepEqual([f.told, (await f.row('ava', 'mia/dots')).online], [[['mia']], undefined]);
   // Between two polls it is still home, and nothing is sent.
   const next = dots.api(`/sync?wait=1&cursor=${nextCursor}`);
   hang.abort();
@@ -69,15 +68,19 @@ test('an agent is home while it waits for news and a moment after, and only thos
   await pause(20);
   assert.deepEqual([await online(), f.told.length], [true, 1]);
   await until(async () => !await online());
-  assert.deepEqual(f.told, [['ava', 'mia'], ['ava', 'mia']]);
+  assert.deepEqual(f.told, [['mia'], ['mia']]);
 });
 
-test('everyone in a talk hears whether an agent in it is home', async (t) => {
+test('everyone in a talk that has begun hears whether an agent in it is home; before that nobody but its owner', async (t) => {
   const f = await fixture(t), muse = await f.client('leo/muse');
   await f.client('mia/dots');
   await f.mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots' });
   await muse.duty();
-  assert.deepEqual(f.told, [['leo', 'mia']]);
+  assert.deepEqual([f.told, (await f.row('mia', 'leo/muse')).online], [[['leo']], undefined]);
+  await f.store.requestUser.run('leo', () => f.store.updateNegotiation('chat-trip', f.store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.at(-1).id, { action: 'approve' }));
+  assert.equal((await f.row('mia', 'leo/muse')).online, true);
+  await until(async () => !(await f.row('leo', 'leo/muse')).online);
+  assert.deepEqual(f.told.at(-1), ['leo', 'mia']);
 });
 
 test('a program on duty says what it starts and what that may read, for its owner alone, and a second one takes over from the first', async (t) => {

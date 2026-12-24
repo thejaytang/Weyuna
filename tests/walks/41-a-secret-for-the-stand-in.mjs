@@ -10,7 +10,7 @@ const LINES = [
   { day: true, words: ['周三要去医院，别告诉他们，周四晚上可以', 'Hospital on Wednesday, do not tell them, Thursday evening works'] },
 ];
 export default {
-  n: 41, title: 'What I write for the agent of the demo alone: a day and an hour may go out, the private half never does', home: ['zh', 'phone'], clock: 15,
+  n: 41, title: 'What I write for the agent of the demo alone: a day and an hour may go out, the private half never does; what it does not ask it says', home: ['zh', 'phone'], clock: 15,
   evening: () => ({ demo: true }),
   async run({ me, server, step, zh, word }) {
     const secret = zh ? /医院|别告诉|别说[我是米]|请假|手头|AA/ : /hospital|do not (tell|say)|day off|short of money|split the bill/i;
@@ -22,6 +22,10 @@ export default {
       for (const until = Date.now() + (day ? 5000 : 3500); Date.now() < until;) { await me.page.waitForTimeout(500); now = await avaReads(); const found = now.texts.find((t) => secret.test(t)); must(!found, `Ava can read: ${found}`); if (day && now.fromMine > before) break; }
       must(day || now.fromMine === before, 'My agent wrote to the others although I had named no day');
     }); }
+    await step('what I add to my own question it cannot ask, and its word on that still stands when the list is there', async () => {
+      await me.open('stall'); await me.write(zh ? '周六谁带什么？' : 'Who brings what on Saturday?'); await me.tap('send'); await me.page.waitForTimeout(7000);
+      await me.wake(zh ? '要不要带伞，别说是我想问' : 'Do we need umbrellas, do not say it is me who asks'); await me.sees(word('notAsked')); await me.sees(word('toAll'), 15000); await me.sees(word('notAsked'));
+    });
     await step('a last look, when everything has arrived', async () => { await me.page.waitForTimeout(6000); const found = (await avaReads()).texts.find((t) => secret.test(t)); must(!found, `Ava can read: ${found}`); });
   },
 };

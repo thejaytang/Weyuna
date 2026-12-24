@@ -140,6 +140,8 @@ class Me {
   // On the screen, and nothing over it: a list behind an open chat, or a line scrolled away, is not seen.
   async inView(text) { for (const it of (await this.page.getByText(text).all()).reverse()) if (await it.evaluate((e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, top = r.width && r.height && document.elementFromPoint(x, y); return Boolean(top) && (e.contains(top) || top.contains(e)); }).catch(() => false)) return it; return null; }
   async sees(text, within = 5000) { for (const until = Date.now() + within; !await this.inView(text);) { if (Date.now() > until) throw new Error(`I do not see "${text}"`); await sleep(60); } }
+  // A notice on top, for the few seconds it stands. It lets taps through, so what lies behind it is all that inView finds there.
+  async notices(text) { const it = this.page.locator('.toast', { hasText: text }).first(); try { await it.waitFor({ timeout: 5000 }); } catch { throw new Error(`No notice says "${text}"`); } return it; }
   // Said aloud to whoever does not look: what a screen reader would announce.
   async hears(text, within = 5000) { try { await this.page.locator('[aria-live]').filter({ hasText: text }).first().waitFor({ state: 'attached', timeout: within }); } catch { throw new Error(`Nothing says "${text}"`); } }
   async seesNot(text, after = 400) { await sleep(after); if (await this.inView(text)) throw new Error(`I see "${text}", and should not`); }

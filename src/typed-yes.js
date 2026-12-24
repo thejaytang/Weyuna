@@ -3,8 +3,9 @@
 //
 //   yesTo(question, answer, about)    what an agent asked, and everything the person has sent in this chat since, joined with "\n"
 //   sameTime(question, card, about)   whether the card holds what that yes was given to
-//   about: { names, asker, asked, typed, due, matter }   all names shown in this chat; those of whoever asks and of the agent; when each was
-//   written; the card's `due`; what was said before the question. A name is taken out first (周一鸣 is no Monday); in the answer only the
+//   yesUnder(card, answer, about)     the same yes under a card that asks nothing else of them (typedYeses in src/agents.js)
+//   about: { names, hers, asker, asked, typed, zone, due, matter }   all names shown in this chat; hers; those of whoever asks and of the agent; when each
+//   was written, and the time zone of whoever asks; the card's `due`; what was said before the question. A name is taken out first (周一鸣 is no Monday); in the answer only the
 //   asker's and the agent's are.
 //
 // THE RULE. The question makes one offer: one exact time on one day. The answer is a yes, and beside it stands nothing but the question's
@@ -16,13 +17,15 @@
 // THE LIMITS. All of them, or she is asked for her tap as today:
 // 1. The question is the last thing dots wrote to her, and one offer that invites: a yes to 你忙吗？, 你不行吧？ or "is out, right?" means no,
 //    每周四 is no single day, and a home or money always wait for the tap.
-// 2. The card says no more than the question did: the same hour of the day (3 am is not 3 pm), what was spoken of before, no home or money,
+// 2. The card says no more than the question did: the same hour of the same date (3 am is not 3 pm, and 周四 is the coming one), what was spoken of before, no home or money,
 //    no other number, and her name only if the question had it.
 // 3. All she has sent since the question, up to my tap, is typed by her and is this yes. 行呀 and a minute later 不过我四点得走 is none;
 //    neither is 行呀 and a voice message.
 // 4. If her line may be meant for something else that was written, 照片发我一下 or 算了，改周五吧, she answered dots' message itself (回复).
 // 5. When I tap, the time is still ahead.
-// The same for 可以 typed under a card that waits for her: the card is the question.
+// The same for 可以 typed under a card that waits for her: the card is the question. Where it waits for her alone and is the last thing in the
+// chat, a yes can mean nothing else, whatever the card is about: then 1 and 2 do not matter, and the rest holds. Money still waits for the tap,
+// and so does a home, unless it is somebody else's: 在阿乐家 gives nothing of hers away.
 // Her words stand on my card before I tap (小雅：行呀，在哪见？), so what the rule lets through I have read.
 
 const T = '\ue000', NUM = '零一二三四五六七八九', ZH_HOUR = '二?十[一二三四五六七八九]?|[一二两三四五六七八九]|\\d{1,2}', HOURS = 'one two three four five six seven eight nine ten eleven twelve'.split(' '), EN_HOUR = HOURS.join('|');
@@ -34,33 +37,45 @@ const minutes = (m) => (number(m[1] ?? m[3] ?? m[5] ?? m[6]) % 12) * 60 + ({ 半
 const halfOf = (m) => /([ap])\.?m\b/i.exec(m[0])?.[1].toLowerCase() ?? (number(m[1] ?? m[3] ?? m[5] ?? m[6]) > 12 ? 'p' : null), apart = (one, two) => Boolean(one && two && one !== two);
 // Thursday, thurs, 周四 and, on a Wednesday, 明天 are one day.
 const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], DAY = /(下下?|这|本|上)?(?:周|星期|礼拜)([一二三四五六日天末])|(大后|后|明|今)(?:天|日|儿|晚上?|早上?)|(\d{1,2})[号日]|\b(?:(next) |this )?(mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b|\b(today|tonight|tomorrow|tmrw?)\b/gi;
-const dayOf = (m, at) => { const ahead = { 今: 0, 明: 1, 后: 2, 大后: 3 }[m[3]] ?? (m[7] ? (/^t(?:od|on)/i.test(m[7]) ? 0 : 1) : null);
-  const day = m[2] ? ('日一二三四五六'.includes(m[2]) ? WEEK['日一二三四五六'.indexOf(m[2])] : m[2] === '天' ? 'sun' : m[2]) : m[6] ? m[6].slice(0, 3).toLowerCase() : m[4] ? `d${m[4]}` : at ? WEEK[(new Date(at).getDay() + ahead) % 7] : `+${ahead}`; return { day, far: /^(?:下|上|next)/i.test(m[1] ?? m[5] ?? '') ? (m[1] ?? m[5]) : '' }; };
+// What the clock of whoever asks says at a moment; without a zone, this computer's.
+const clock = (at, timeZone) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(at)).map((v) => [v.type, v.value]));
+  return { day: p.weekday.toLowerCase(), date: Number(p.day), days: Date.UTC(p.year, p.month - 1, p.day) / 864e5, half: p.hour < 12 ? 'a' : 'p', at: (p.hour % 12) * 60 + Number(p.minute) }; };
+export const sameClock = (at, one, two) => Object.values(clock(at, one)).join() === Object.values(clock(at, two)).join();
+const dayOf = (m, at, zone) => { const ahead = { 今: 0, 明: 1, 后: 2, 大后: 3 }[m[3]] ?? (m[7] ? (/^t(?:od|on)/i.test(m[7]) ? 0 : 1) : null);
+  const day = m[2] ? ('日一二三四五六'.includes(m[2]) ? WEEK['日一二三四五六'.indexOf(m[2])] : m[2] === '天' ? 'sun' : m[2]) : m[6] ? m[6].slice(0, 3).toLowerCase() : m[4] ? `d${m[4]}` : at ? WEEK[(WEEK.indexOf(clock(at, zone).day) + ahead) % 7] : `+${ahead}`; return { day, ahead, far: /^(?:下|上|next)/i.test(m[1] ?? m[5] ?? '') ? (m[1] ?? m[5]) : '' }; };
+// Whether a date is the one those words mean: 周四 the coming one, 下周四 that of the week after, which begins on a Monday; next Thursday either.
+const isThat = ({ day, ahead, far }, on, asked) => { const days = on.days - asked.days, monday = 7 - (WEEK.indexOf(asked.day) + 6) % 7;
+  if (ahead != null) return days === ahead;
+  if (/^d/.test(day)) return on.date === Number(day.slice(1)) && days >= 0 && days <= 31;
+  return on.day === day && (far ? (/^next/i.test(far) ? days > 0 && days < 14 : days - monday === (WEEK.indexOf(day) + 6) % 7 + 7 * (far.length - 1) && far[0] === '下') : days >= 0 && days <= 7); };
 const PARTS = /早上|早晨|上午|中午|下午|傍晚|晚上|(?<=[今明后])[早晚]|\b(?:morning|afternoon|evening|night|tonight|noon)\b/gi, partOf = (w) => (/早|上午|morning/i.test(w) ? 'morning' : /中午|noon$/i.test(w) && !/after/i.test(w) ? 'noon' : /下午|after/i.test(w) ? 'afternoon' : 'evening');
 
 const swap = (text, names = [], put = ' ') => names.filter(Boolean).toSorted((a, b) => b.length - a.length).reduce((s, n) => s.replace(new RegExp(`(?<![a-z])${n.replace(/[^\p{L}\p{N}\s]/gu, '\\$&')}(?![a-z])`, 'gi'), put), text.replaceAll('’', "'"));
 const FOR = /^\s*(?:帮[^:：]{0,24}问一下|asking for [^:：]{0,40})[:：]/i, plain = (text, names) => swap(text.replace(FOR, ' '), names).replace(/@\S*/g, ' ');
-const PRIVATE = /(?<![大这那哪一几两每])家|钱|[百千万\d两]块|付|转账|地址|[¥€£$]|\b(?:home|house|your place|my place|address|pay|money|cash|euros?|dollars?|quid|bucks)\b/i;
+const PRIVATE = /(?<![大这那哪一几两每])家|钱|元(?!旦|宵)|[百千万\d两]\s*块|每人\s*\d|付|转[账给]|红包|[定押]金|地址|[¥€£$]|\b(?:home|house|your place|my place|address|pay(?:s|ing)?|paid|owes?|money|cash|euros?|dollars?|quid|bucks)\b/i;
 const VAGUE = /还是|或|以[后前]|之[后前]|前后|左右|大概|每|天天|整天|全天|点半?[前后]|[\d点]\s*[-–~～到至]\s*[\d一二两三四五六七八九十]|\b(?:or|before|after|around|(?<!(?:how|what) )about|by|until|till|from|every|each|weekly|daily|(?:mon|tues|wednes|thurs|fri|satur|sun)days)\b|\d\s?ish\b/i;
 const AGAINST = /[不没别改换挪撤退停免]|取消|推迟|提前|延后|\b(?:not|out|off|cancel\w*|skip|without|too|no|bad|busy|late|move|push|delay|postpone|reschedule|change|instead)\b|n't\b/i, WHETHER = /(.)[不没]\1/g;
 // What asks for a yes: 行吗, does that suit you. To "are you busy" a yes says no, and nobody can list all of those either.
 const INVITES = new RegExp('(?:行|成|(?<!还)好|(?<![回出离])[来去]|可以|方便|合适|有空|有时间|ok|能[^，,。！!？?]{1,12})(?:吗|么|嘛|呀|啊|呢)?\\s*[？?]?\\s*$|怎么样|咋样|\\b(?:(?:does|would|could|will) (?:that|it|this) (?:suit|work|be (?:ok|okay|fine|good|alright))|(?:is|are) (?:that|it|this|you) (?:ok|okay|fine|good|alright|free|available|around|up for)|(?:ok|okay|fine|good|works?) (?:for|with|by) you|sounds? good|shall we|(?:how|what) about|(?:can|could|would|will) you (?:please )?(?:make it|come|join|meet|help|bring))\\b|\\b(?:ok|okay|alright)\\s*\\?\\s*$', 'i');
 // The one offer in a question: minutes on a twelve-hour clock, and its day if it names one. Null if there is none, or more.
-export function oneOffer(question, { names, asked } = {}) {
-  const q = plain(question, names), times = [...q.matchAll(TIME)], days = [...q.matchAll(DAY)].map((m) => dayOf(m, asked));
+const timesIn = (q, asked, zone) => {
+  const times = [...q.matchAll(TIME)], parts = [...q.matchAll(PARTS)].map(([w]) => partOf(w));
+  return { times, at: times.length === 1 ? minutes(times[0]) : null, half: (times.length ? halfOf(times[0]) : null) ?? (parts.length ? (parts.includes('morning') ? 'a' : 'p') : null), days: [...q.matchAll(DAY)].map((m) => dayOf(m, asked, zone)), parts };
+};
+export function oneOffer(question, { names, asked, zone } = {}) {
+  const q = plain(question, names), offer = timesIn(q, asked, zone), { times, days } = offer;
   if (times.length !== 1 || new Set(days.map((d) => d.far + d.day)).size > 1 || (q.match(/[?？]/g) ?? []).length > 1 || VAGUE.test(q) || PRIVATE.test(q) || AGAINST.test(q.replace(WHETHER, '')) || (/[?？吗么呢]|吧\s*$/.test(q) && !INVITES.test(q.replace(WHETHER, '$1').trim()))) return null;
-  const parts = [...q.matchAll(PARTS)].map(([w]) => partOf(w));
-  return { at: minutes(times[0]), half: halfOf(times[0]) ?? (parts.length ? (parts.includes('morning') ? 'a' : 'p') : null), days, parts };
+  return offer;
 }
 // And what it is for: half the words on the card at least were said in the question or before it (`matter`), and no other number.
 const SMALL = /一起|当面|见面|[的了在去来见]|\b(?:the|an?|at|on|in|to|of|for|with|and|we|us|our)\b/gi;
 const wordsOf = (text) => text.replace(SMALL, ' ').normalize('NFKC').toLowerCase().match(/\p{sc=Han}+|(?:(?!\p{sc=Han})[\p{L}\p{N}])+/gu)?.flatMap((w) => (/\p{sc=Han}{2}/u.test(w) ? [...w].slice(1).map((_, i) => w.slice(i, i + 2)) : w.slice(0, 5))) ?? []; // two letters of Chinese, or a word's beginning
 const samePlan = (question, card, matter) => { const known = new Set(wordsOf(`${question}\n${matter}`)), rest = wordsOf(card.replace(TIME, ' ').replace(DAY, ' ').replace(PARTS, ' ')), others = rest.filter((w) => !known.has(w));
   return others.length * 2 <= rest.length && !others.some((w) => /\d/.test(w)); };
-export function sameTime(question, card, { names, asked, due, matter } = {}) {
-  const offer = oneOffer(question, { names, asked }), c = plain(card, names), times = [...c.matchAll(TIME)], on = due && new Date(due); if (!offer || PRIVATE.test(c) || times.length > 1 || (matter != null && !samePlan(question, c, matter))) return false;
-  const day = on ? [WEEK[on.getDay()]] : [...c.matchAll(DAY)].map((m) => dayOf(m, asked).day), at = times.length ? minutes(times[0]) : on ? (on.getHours() % 12) * 60 + on.getMinutes() : null;
-  return at === offer.at && !(times.length && apart(halfOf(times[0]), offer.half)) && (!on || ((on.getHours() % 12) * 60 + on.getMinutes() === at && !apart(on.getHours() < 12 ? 'a' : 'p', offer.half))) && day.every((d) => !offer.days.length || offer.days.some((o) => o.day === d || (on && /^[+d]/.test(o.day))));
+export function sameTime(question, card, { names, asked, zone, due, matter } = {}) {
+  const offer = oneOffer(question, { names, asked, zone }), c = plain(card, names), times = [...c.matchAll(TIME)], on = due && clock(due, zone); if (!offer || PRIVATE.test(c) || times.length > 1 || (matter != null && !samePlan(question, c, matter))) return false;
+  const from = on && clock(asked, zone), day = [...c.matchAll(DAY)].map((m) => dayOf(m, asked, zone).day), at = times.length ? minutes(times[0]) : on ? on.at : null;
+  return at === offer.at && !(times.length && apart(halfOf(times[0]), offer.half)) && (!on || (on.at === at && !apart(on.half, offer.half))) && (on ? (offer.days.length ? offer.days.every((d) => isThat(d, on, from)) : on.days === from.days) : day.every((d) => !offer.days.length || offer.days.some((o) => o.day === d)));
 }
 
 // What an answer may be made of. No place in it takes just any word: 给你 takes 看 and not 回复, 带 what one brings and not 孩子看病, thanks for
@@ -92,13 +107,17 @@ const IF = /(?:有空|没(?:别的)?事|没课|没安排|不忙|不上班|休息
 
 // What stands in the question may be brought: 你能带桌子吗 and 桌子我带.
 const named = (question, v) => { for (let n = v.length; n > 1; n--) for (const part of [v.slice(0, n), v.slice(-n)]) if (question.includes(part) && !/[吗么呢你能]/.test(part)) return v.replace(part, K); return v; };
-export function yesTo(question, answer, { names, asker, asked, typed } = {}) {
-  const offer = oneOffer(question, { names, asked }), said = swap(swap(answer, asker), names, '\ue001').replaceAll('@', ' ').trim(); // another's name stays, and waits
+export const yesTo = (question, answer, about = {}) => saysYes(question, oneOffer(question, about), answer, about);
+const homes = (names = []) => names.filter(Boolean).flatMap((n) => [`${n}家`, `${n}的家`, `${n}'s place`, `${n}'s house`, `${n}'s home`]);
+// Under a list what somebody brings is a line of their own, and no yes to the others'.
+export const yesUnder = (card, answer, about = {}) => !(card.includes('\n') && /带|拿|\bbring/i.test(answer)) && !PRIVATE.test(swap(swap(card, homes(about.hers), '家'), homes(about.names))) && saysYes(card, timesIn(plain(card, about.names), about.asked, about.zone), answer, about);
+function saysYes(question, offer, answer, { names, asker, asked, typed, zone }) {
+  const said = swap(swap(answer, asker), names, '\ue001').replaceAll('@', ' ').trim(); // another's name stays, and waits
   if (!offer || !said || said.length > 80 || PRIVATE.test(said) || unhappy(said) || IF.test(said) || TRAILS.test(said) || THRICE.test(said)) return false;
   // 下午好 says hello.
   let other = false; const own = (ok) => { other ||= !ok; return ` ${T} `; };
   const words = said.replace(/(?:早上?|上午|中午|下午|傍晚|晚上?)好/g, ' ').replace(TIME, (...m) => own(minutes(m) === offer.at && !apart(halfOf(m), offer.half))).replace(/(?<=[今明后])[早晚](?!上)/g, (w) => { other ||= !offer.parts.includes(partOf(w)); return '天'; })
-    .replace(DAY, (...m) => { const d = dayOf(m, typed ?? asked); return (/tonight/i.test(m[0]) && !offer.parts.includes('evening')) ? own(false) : own(offer.days.some((o) => o.day === d.day && (!d.far || d.far === o.far))); })
+    .replace(DAY, (...m) => { const d = dayOf(m, typed ?? asked, zone); return (/tonight/i.test(m[0]) && !offer.parts.includes('evening')) ? own(false) : own(offer.days.some((o) => o.day === d.day && (!d.far || d.far === o.far))); })
     .replace(PARTS, (w) => own(offer.parts.includes(partOf(w)))).replace(BARE, (w) => own((number(w) % 12) * 60 === offer.at))
     .replace(PICTURE, ' ').replace(/([^\s，,。！!～~？?带把]{2,6})(?=我?带)|(?<=带[上着点些]?|把)([^\s，,。！!～~？?带把]{2,6})/g, (v) => named(question, v)).replace(/(?<=\bbring(?:ing)? (?:(?:the|my|some|your|a|an|both) )?)(?!(?:the|some|your|both|them|that)\b)[a-z]{3,}/gi, (w) => (new RegExp(`\\b${w}\\b`, 'i').test(question) ? K : w)).replace(THINGS, K).replace(LAUGH, ' ').replace(/\s+/g, ' ').trim();
   return !other && (words ? allYes(words) : HANDS.test(said));

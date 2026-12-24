@@ -312,6 +312,22 @@ test('asked again on two of my devices at once it is one goal, also where the fi
   }
 });
 
+test('told to ask somebody else first, my agent hears them as an answer, and may then tell whoever wrote the message', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots');
+  const ask = await f.say('leo', 'chat-studio', { text: 'How long is the table? I would bring the cloth' });
+  const { message: goal } = await f.goal({ text: 'Ava has measured it, ask her', messageId: ask.id }, 'chat-studio');
+  assert.equal((await dots.write('chat-studio', { text: 'Asking for Mia: Ava, how long is the table?', replyToId: ask.id, mentions: ['ava'] })).status, 201);
+  await dots.news();
+  const tell = () => dots.write('chat-studio', { text: 'Leo, it is 1.20 m', replyToId: ask.id, mentions: ['leo'] });
+  await f.store.requestUser.run('nina', () => f.store.sendMessage('chat-studio', { text: 'No idea' }));
+  assert.deepEqual([(await tell()).status, (await dots.news()).map((e) => e.delivery)], [409, ['context']], 'nobody asked Nina');
+  await f.say('ava', 'chat-studio', { text: '1.20 m' }); // as people write, without pressing Reply
+  const [heard] = await dots.news();
+  assert.deepEqual([heard.delivery, heard.goal.id], ['mentioned', goal.id]);
+  assert.equal((await tell()).status, 201);
+  assert.equal((await tell()).status, 409, 'and then it waits for Leo');
+});
+
 test('on what someone\'s agent wrote the two talk at once; what each was told stays with its own', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), muse = await f.agent('leo/muse');
   await woken(f.store, 'leo/muse', 'chat-studio');
@@ -806,6 +822,10 @@ test('my own question waits for the hour I was told: only then has my agent the 
   // A stand-in, or an agent the page's Claude plays, asks at once.
   f.store.played = true;
   assert.equal((await given(await ask('Who sings?'), { asksAt: hours(3) })).message.assist.asksAt, undefined);
+  // But nobody, where I want nobody reminded; also after I add something.
+  const quiet = (await given(await ask('Who dances?'), { asksAt: hours(3), reminds: false })).message;
+  assert.deepEqual([quiet.assist.asksAt, (await f.goal({ messageId: quiet.id, text: 'Ava does' }, 'chat-trip')).message.assist.asksAt], [null, null]);
+  assert.equal((await given(await ask('Who cooks?'), { reminds: 'no' })).status, 400);
   f.store.played = false;
   await asks();
   // Where my time comes first nobody is reminded; what I say to it later leaves that as it is, and is asked at once.
@@ -873,11 +893,13 @@ test('a goal without a message, a time to find: my agent goes on with each answe
   assert.deepEqual(await missing(), ['ava', 'sora']);
   // To all of them again, and then it waits for all of them; one line for each answer.
   assert.deepEqual([await write('Friday at three then, @leo @ava @sora?', { goalId: goal.id, mentions: ['leo', 'ava', 'sora'] }), await missing(), await write('Well?')], [201, ['ava', 'leo', 'sora'], 409]);
+  await f.say('leo', chat, { text: 'Where do we meet?' }); // no answer, and yet a word it may go on from
+  assert.deepEqual([await missing(), await write('By the lake. Does it suit you, @leo?', { goalId: goal.id, mentions: ['leo'] }), await missing(), await write('Well?')], [['ava', 'leo', 'sora'], 201, ['ava', 'leo', 'sora'], 409]);
   await f.say('leo', chat, { text: 'Works for me' });
   // What it answers one of them under their own line is for this goal too: nothing more before they write again.
   const half = await f.say('ava', chat, { text: 'Half past three?' });
   assert.deepEqual([await write('Half past three it would be. @leo, too late for you?', { replyToId: half.id, mentions: ['leo'] }), await missing(), await write('Anybody?')], [201, ['leo', 'sora'], 409]);
-  assert.equal((await f.view('mia')).messages.filter((m) => m.senderId === 'mia/dots' && m.goalId === goal.id).length, 3);
+  assert.equal((await f.view('mia')).messages.filter((m) => m.senderId === 'mia/dots' && m.goalId === goal.id).length, 4);
   await f.say('leo', chat, { text: 'No, that is fine' });
   await f.store.requestUser.run('sora', () => f.store.sendMessage(chat, { text: 'Fine' }));
   assert.deepEqual([await missing(), live(goal).ended, no.id === half.id], [[], undefined, false]);
@@ -1018,6 +1040,43 @@ test('a tap of mine need not wait for the ten minutes, and there is one talk', a
   assert.deepEqual([f.live(first).assist.ended, talks().at(-1).id], ['continued', sunday.id]);
   await f.mia(`/conversations/chat-studio/negotiations/${sunday.id}`, 'PATCH', { action: 'approve' });
   assert.equal(f.live(more.id).assist.negotiationId, sunday.id);
+});
+
+test('an agent taken out of a chat reads nothing more by way of a talk it had there, neither the talk nor what those it asked write from then on', async (t) => {
+  for (const settled of [true, false]) {
+    const { f, dots, muse, ask, talks } = await asks(t, { mia: 'now' });
+    await ask(QUESTION);
+    const [talk] = talks(), path = `/conversations/chat-studio/negotiations/${talk.id}`;
+    if (settled) {
+      await dots(`${path}/conclude`, 'POST', { summary: 'Mia comes at four' });
+      for (const who of ['mia', 'leo']) await f[who](`/conversations/chat-studio/outcomes/${talk.outcomeId}`, 'PATCH', { action: 'confirm' });
+    }
+    assert.deepEqual([talk.status, (await muse(path)).negotiation.goal.answered], [settled ? 'concluded' : 'open', []]);
+    await muse.news();
+    await f.leo('/conversations/chat-studio/agents', 'PATCH', { openAgents: [] });
+    await f.say('mia', 'chat-studio', { text: 'LATER words' });
+    assert.deepEqual((await muse.news()).map((e) => e.negotiation ?? e.accessible), [false, ...(settled ? [] : [{ id: talk.id, you: 'out' }])]);
+    const read = [await muse(path), await muse.tool('read_negotiation', { chatId: 'chat-studio', negotiationId: talk.id }), await muse.tool('check_inbox'), await muse('/sync?duty=x'), await muse('/sync?cursor=0')];
+    assert.deepEqual([read[0].status, /LATER|comes at four/.exec(JSON.stringify(read))], [404, null]);
+    // A talk that begins afterwards with Leo's yes it is in as before, without reading the chat.
+    const { id } = await f.say('leo', 'chat-studio', { text: 'Mia, and on Sunday?', mentions: ['mia'] }), { negotiation: next } = await f.mia('/conversations/chat-studio/negotiations', 'POST', { messageId: id, agentUid: 'mia/dots' });
+    await f.leo(`/conversations/chat-studio/negotiations/${next.id}`, 'PATCH', { action: 'approve' });
+    assert.equal((await muse.write('chat-studio', { negotiationId: next.id, text: 'Leo can on Sunday.' })).status, 201);
+  }
+});
+
+test('what I ask my agent for me alone about its question does not take the place of the goal it asked that for', async (t) => {
+  for (const mia of ['now', '10m']) {
+    const { f, dots, muse, ask, talks } = await asks(t, { mia }), { message } = await ask(QUESTION), about = { agentUid: 'leo/muse', messageId: message.id };
+    const { message: more } = await f.leo('/conversations/chat-studio/goals', 'POST', { ...about, text: 'And on Saturday?' }), { message: alone } = await f.leo('/conversations/chat-studio/goals', 'POST', { ...about, alone: true, text: 'What did you ask her?' });
+    assert.equal((await muse.write('chat-studio', { private: true, replyToId: alone.id, text: 'Whether Friday suits her.' })).status, 201);
+    assert.deepEqual([talks().map((n) => n.status), f.live(more.id).assist.ended, f.live(alone.id).assist.ended], [[mia === 'now' ? 'open' : 'pending'], undefined, 'answered']);
+    // Another one is open while hers says how it ends.
+    await f.leo('/conversations/chat-studio/goals', 'POST', { ...about, alone: true, text: 'And what did she say?' });
+    await f.mia(`/conversations/chat-studio/negotiations/${talks()[0].id}`, 'PATCH', { action: 'approve' });
+    assert.equal((await dots(`/conversations/chat-studio/negotiations/${talks()[0].id}/conclude`, 'POST', { summary: 'Mia comes at four.' })).status, 200);
+    assert.deepEqual([f.live(more.id).assist.ended, f.live(more.id).assist.outcomeId], ['proposed', talks()[0].outcomeId]);
+  }
 });
 
 test('what a question stands on can go while it is being saved: it was sent, and no talk comes of it', async (t) => {

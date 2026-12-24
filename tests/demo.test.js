@@ -118,12 +118,14 @@ test('nobody but Mia reads more of what she writes to dots than a day and an hou
   };
   for (const [place, write] of Object.entries(PLACES)) await Promise.all(WRITES.map(async ([words, when]) => {
     const d = await demo({ chinese: true }), { store, chat, s, until } = d, { id } = await write(d, words), at = s.messages.findIndex((m) => m.text === words), what = `${place}: ${words}`;
-    const since = () => s.messages.slice(at + 1).filter((m) => m.conversationId === id), note = () => since().find((m) => m.senderId === 'mia/dots' && m.privateTo === 'mia' && /照着稿子说话/.test(m.text));
+    const since = () => s.messages.slice(at + 1).filter((m) => m.conversationId === id), note = () => since().find((m) => m.senderId === 'mia/dots' && m.privateTo === 'mia' && /照着稿子说话|这句没(问|改进去)：/.test(m.text));
     const card = () => chat(id).outcomes?.findLast((o) => o.status === 'proposed' && o.proposedBy !== 'noah'), letOut = () => since().filter((m) => m.senderId === 'mia/dots' && !m.privateTo).map((m) => m.text);
     if (when && !place.startsWith('nobody asked')) await until(`${what} is said`, () => (card() && (letOut().some((v) => v.includes(when)) || card().text.includes(when))));
     else await until(`${what} is let out or refused`, () => note() || (when && letOut().some((v) => v.includes(when))));
     await wait(80); // and whatever else comes of it
     if (!when) assert.ok(note() && !letOut().some((v) => v !== '帮米粒问一下：@sora @ava 周六带什么？'), what);
+    // Beside a list it stands on its own: the page hides what answers a goal once the goal has its list.
+    if (!when && /her own|a list/.test(place)) assert.deepEqual([note().replyToId, note().text], [null, `演示里的 dots ${place === 'a question of her own' ? '只会问稿子上有的，这句没问' : '照着稿子说话，这句没改进去'}：“${words}”`]);
     assert.doesNotMatch(JSON.stringify([['leo', 'sora', 'ava', 'nina', 'noah'].map((uid) => store.snapshot(uid)), chat(id).outcomes ?? [], letOut()]), PRIVATE, what);
   }));
 });

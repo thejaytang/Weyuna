@@ -124,9 +124,9 @@ test('a live hand-off reaches only the people taking part: its turns over live u
   const f = await fixture(t);
   const nid = f.open();
   const dots = f.agent(await f.token('mia', 'mia/dots'));
-  // Sora and Ava are in the chat and outside the talk. Each stream first hears who came online: itself and whoever follows.
+  // Sora and Ava are in the chat and outside the talk. None of them hears that another came.
   const toSora = await listen(t, f, f.sora), toAva = await listen(t, f, f.ava), toMia = await listen(t, f, f.mia);
-  await until(() => toSora.heard.length === 3 && toAva.heard.length === 2);
+  assert.deepEqual([toSora.heard, toAva.heard], [[], []]);
   const said = await dots('/conversations/chat-trip/messages', 'POST', { text: 'Mia can pay the share on Thursday.', clientMessageId: 't1', negotiationId: nid });
   assert.equal(said.status, 201);
   const turn = (await said.json()).message.id;
@@ -152,8 +152,8 @@ test('a live hand-off reaches only the people taking part: its turns over live u
   // nothing that says something happened. All they were sent is the two messages the whole chat reads.
   const last = (await (await f.ava('/conversations/chat-trip/messages', 'POST', { text: 'See you there.' })).json()).message.id;
   await until(() => [toSora, toAva, toMia].every((stream) => stream.some((e) => e.payload?.id === last)));
-  assert.deepEqual([toSora.heard.slice(3), toSora.map((e) => e.payload?.id)], [['state', 'state'], [shared, last]]);
-  assert.deepEqual([toAva.heard.slice(2), toAva.map((e) => e.payload?.id)], [['state', 'state'], [shared, last]]);
+  assert.deepEqual([toSora.heard, toSora.map((e) => e.payload?.id)], [['state', 'state'], [shared, last]]);
+  assert.deepEqual([toAva.heard, toAva.map((e) => e.payload?.id)], [['state', 'state'], [shared, last]]);
   // Mia, who takes part, was sent each step.
   assert.deepEqual(toMia.map((e) => e.payload?.id ?? e.type), [turn, shared, 'refresh', last]);
 });
