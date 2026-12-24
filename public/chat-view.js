@@ -99,6 +99,25 @@ export function asksByName(text, uids) {
   return null;
 }
 
+// Whom of these people, [uid, name] each, a goal wants asked where it means only some of them: "问问阿乐和苏苏", "ask everyone but Ava".
+// Nobody where it names none, or all. shortcut: a name counts after a word that asks, or keeps from, and after another that does; the box
+// says of anything else that everybody is asked, which my agent, reading the sentence, may know better.
+const ASKS_THEM = /(?:问[问下]?|问一[问下]|找|约|喊|叫上?|提醒|告诉|通知|催[催下]?|催一下|跟|和|@|\b(?:ask|tell|remind|invite|nudge|with|get)\s)\s*$/i;
+const NOT_THEM = /(?:(?<!特)别|(?<!要)不要|不用|先不|瞒着|除了|不让)[告诉让跟问和对叫给\s]*$|\b(?:don['’]?t|do not|not|without|except(?: for)?|(?:every(?:one|body)|all) but|keep it from)\s+(?:(?:tell(?:ing)?|ask(?:ing)?|let|to)\s+)?$/i;
+const TOO = /^\s*(?:、|，|,|和|跟|与|及|还有|以及|&|and|or|或者?)?\s*(?:and\s+)?$/i;
+export function goalAsks(text, who) {
+  const found = who.flatMap(([uid, name]) => [...new Set([bareName(name), firstName(name)])].filter((v) => v.length > 1).flatMap((v) =>
+    [...text.matchAll(new RegExp(`(?<![\\p{sc=Latin}\\p{N}_])${v.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}${NAME_ENDS}(?!的|家|那边|['’]s)`, 'giu'))].map((m) => ({ uid, at: m.index, end: m.index + v.length })))).sort((a, b) => a.at - b.at || b.end - a.end);
+  let last = null;
+  const asked = new Set(), apart = new Set();
+  for (const { uid, at, end } of found) {
+    const before = text.slice(0, at), too = last && at >= last.end && TOO.test(text.slice(last.end, at)), to = NOT_THEM.test(before) ? apart : too ? last.to : ASKS_THEM.test(before) ? asked : null;
+    if (to) (last = { end, to }).to.add(uid);
+  }
+  const all = who.map(([uid]) => uid), some = asked.size ? all.filter((uid) => asked.has(uid) && !apart.has(uid)) : apart.size ? all.filter((uid) => !apart.has(uid)) : [];
+  return some.length < all.length ? some : [];
+}
+
 // Whether I made `now` out of `was`: it holds it, or still begins and ends with most of it. Wiped and written anew, it does neither.
 export function madeFrom(was, now) {
   was = was.trim();
@@ -115,6 +134,12 @@ const ASKS_ZH = /吗|[么呢]\s*[！!~～。]*\s*$|(?:谁|哪|几[点号个张�
 const ASKS_EN = /(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:who|whose|which|where|any(?:one|body)|what(?:'s|\s+(?:time|day|do|does|is|are|about|if))|how(?:'s|\s+(?:many|much|about|long|do|does|is|are))|when\s+(?:do|does|is|are|can|shall|should|will)|(?:can|could|shall|should|will|would|are|do|did)\s+(?:you|we|any|every)\w*|let me know)\b/i;
 export const asksSomething = (text) => /[\p{L}\p{N}]/u.test(text) && [/[?？]/, ASKS_ZH, ASKS_EN].some((words) => words.test(text.replaceAll('’', "'")));
 
+// Whether somebody confides in me here: heartache, illness, death, a secret, money. That is for me to answer, and no agent of mine is
+// offered for it. shortcut: words and no sense, so it makes that rarer and not impossible.
+const CONFIDES = new RegExp('分手|离婚|出轨|吵架|吵翻|睡不着|失眠|难受|想哭|抑郁|撑不住|怀孕|流产|住院|手术|确诊|癌|去世|过世|葬礼|别告诉|别说出去|别跟别人|不要告诉|只[跟和告]诉?你|保密|借.{0,4}[钱块千万]|被裁|失业' +
+  "|\\b(?:br(?:oke|eak(?:ing)?|oken) up|break-?up|divorc\\w*|can(?:['’]?t|not) sleep|crying|depressed|pregnant|miscarr\\w*|hospital|surgery|diagnosed|cancer|died|passed away|funeral|don['’]?t tell|between (?:us|you and me)|keep (?:it|this) to yourself|lend me|lost my job|laid off)\\b", 'i');
+export const confides = (text) => CONFIDES.test(text);
+
 // What these people have answered in the chat since this line, themselves or through an agent, and who of them has not. `said`: what
 // everyone there reads. A laugh or a face alone is no answer: the one who laughed is asked again. A 👍 or 👌 is one where the question
 // was whether it suits.
@@ -126,10 +151,21 @@ export const answersTo = (said, id, uids) => {
   const at = said.findIndex((m) => m.id === id);
   return said.slice(at + 1).filter((m) => uids.includes(personOf(m)) && isAnswer(m, said[at]?.text));
 };
+// Where an agent asked for its owner it may go on asking: then each has yet to answer what it asked them last, everybody, by name, or in
+// answer to them.
 export const silentSince = (said, id, uids) => {
-  const answered = answersTo(said, id, uids).map(personOf);
-  return uids.filter((uid) => !answered.includes(uid));
+  const at = said.findIndex((m) => m.id === id), first = said[at], more = !first?.senderId.includes('/') ? [] : said.slice(at + 1).filter((m) => m.senderId === first.senderId && asksSomething(m.text) &&
+    (m.replyToId === id || !m.goalId || m.goalId === first.goalId));
+  const asked = (uid) => more.findLast((m) => (m.mentions?.length ? m.mentions.includes(uid) : m.replyToId === id || said.some((v) => v.id === m.replyToId && personOf(v) === uid))) ?? { id };
+  return uids.filter((uid) => !answersTo(said, asked(uid).id, [uid]).length);
 };
+
+// The newest message that asks me something, by name or, in a chat of two (`alone`), at all, as long as nothing came from my side since:
+// "good night" of the evening before is nothing that a wish of mine goes on. `confided`: around it they told me what is for me to answer.
+export function questionToMe(said, me, alone) {
+  const since = said.slice(said.findLastIndex((m) => personOf(m) === me) + 1), asks = since.findLast((m) => (alone || m.mentions?.includes(me)) && asksSomething(m.text));
+  return asks ? { asks, confided: said.some((m) => personOf(m) === personOf(asks) && Date.parse(asks.createdAt) - Date.parse(m.createdAt) <= 6e5 && confides(m.text)) } : null;
+}
 
 // What I last asked this group within a day, or the line with this `id`, and with it what else I asked in the ten minutes before, as long
 // as nobody else wrote in between: these are one question. It asks whoever I name in it, or else everybody (`people`, without me) who
@@ -188,12 +224,15 @@ export const withoutForWhom = (text) => text.replace(FOR_WHOM, '') || text;
 // name that is part of what it says stays, without its "@".
 const CALLED = new RegExp(`(^|[，。；：！？,.;:!?\\n]\\s*)(?:@${UID}[\\s,，、]*(?:(?:和|and )\\s*(?=@))?)+`, 'giu');
 export const bareQuestion = (text, mentions = [], nameOf = (uid) => uid) => text.replace(FOR_WHOM, '').replace(CALLED, '$1').replace(MENTIONED, (all, uid) => (mentions.includes(uid) ? nameOf(uid) : all)).replace(/[,，、]\s*(?=[.。!！?？]|$)/gu, '').trim();
+const capital = (v) => v.charAt(0).toUpperCase() + v.slice(1); // it stands at the beginning now
+// The same as a line I send myself.
+export const asMyOwn = (text, mentions, nameOf) => { const bare = bareQuestion(text, mentions, nameOf); return bare === text ? text : capital(bare); };
 export function gistOf(text, mentions = [], nameOf = (uid) => uid) {
   const bare = bareQuestion(text, mentions, nameOf);
   let title = '';
   for (const sentence of bare.match(/.+?(?:[。！？]+|[.!?]+(?=\s|$|\p{sc=Han})|\n|$)/gsu) ?? []) if (title.length + (title.match(/\p{sc=Han}/gu)?.length ?? 0) < 16) title += sentence;
   title = title.trim().replace(/[。.]+$/u, '');
-  return (bare === text ? title : title.charAt(0).toUpperCase() + title.slice(1)) || withNames(text, mentions, nameOf);
+  return (bare === text ? title : capital(title)) || withNames(text, mentions, nameOf);
 }
 
 // A name after @ stays on one line, unless it is too long for that.

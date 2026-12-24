@@ -9,6 +9,7 @@ import { createApp } from '../server.js';
 import { actor, agentSend, concludeNegotiation, turnIn } from '../src/agents.js';
 import { meetFriends, seed } from '../src/demo.js';
 import { Store } from '../src/store.js';
+import { woken } from './world.js';
 import { mentionsIn } from '../public/chat-view.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), MINUTE = 60_000, DAY = 1440 * MINUTE, SHANGHAI = -480;
@@ -97,7 +98,7 @@ test('the friends let an agent in that nobody wrote lines for, answer what it as
   await speak('chat-stall', { negotiationId: talk.id, text: '米粒周四晚上七点以后可以。' });
   await until('both have spoken', () => turns(talk).length === 3);
   assert.deepEqual([turns(talk).slice(1), talk.status], [['苏苏也行。', '阿乐也行。'], 'open']);
-  await concludeNegotiation(store, duet, 'chat-stall', talk.id, { kind: 'plan', summary: '周四 19:00 在阿乐家试摆一次' });
+  await concludeNegotiation(store, duet, 'chat-stall', talk.id, { summary: '周四 19:00 在阿乐家试摆一次' });
   const result = await until('both say yes', () => chat('chat-stall').outcomes?.find((o) => o.confirmedBy.length === 2));
   assert.deepEqual([result.text, result.confirmedBy, result.status], ['周四 19:00 在阿乐家试摆一次', ['leo', 'sora'], 'proposed']);
 });
@@ -114,7 +115,7 @@ test('about the stall the scene goes on as it was written where a real agent nam
 });
 
 test('a friend says no to a day that does not suit them, and what would', async () => {
-  const { store, s, as, chat, lastOf, duet, speak, letIn } = await friends(), propose = (text, more) => as('mia', () => store.proposeOutcome('chat-ava', { kind: 'plan', text, sourceId: 'a5', required: ['ava', 'mia'], ...more }));
+  const { store, s, as, chat, lastOf, duet, speak, letIn } = await friends(), propose = (text, more) => as('mia', () => store.proposeOutcome('chat-ava', { text, sourceId: 'a5', required: ['ava', 'mia'], ...more }));
   const answered = async (text, more) => { const { id } = await propose(text, more), o = chat('chat-ava').outcomes.find((v) => v.id === id); await until(text, () => o.status === 'declined' || o.confirmedBy.includes('ava')); return o.status; };
   assert.equal(await answered('周四 15:00 看贴纸'), 'declined');
   await until('what would suit her', () => lastOf('chat-ava', 'ava') === '那天不行 周五上午可以吗');
@@ -128,12 +129,12 @@ test('a friend says no to a day that does not suit them, and what would', async 
   await until('Sora joins', () => talk.parties.length === 3);
   await speak('chat-stall', { negotiationId: talk.id, text: '米粒周日晚上可以。' });
   await until('both have spoken', () => turns().length === 3);
-  await concludeNegotiation(store, duet, 'chat-stall', talk.id, { kind: 'plan', summary: '周二 20:00 在阿乐家试摆一次' });
+  await concludeNegotiation(store, duet, 'chat-stall', talk.id, { summary: '周二 20:00 在阿乐家试摆一次' });
   await until('it is the turn of Mia\'s', () => turnIn(s, talk) === 'mia/duet');
   await speak('chat-stall', { negotiationId: talk.id, text: '米粒周三六点可以。' });
   await until('all have spoken again', () => turnIn(s, talk) === 'mia/duet' && turns().length > 6);
   assert.deepEqual(turns().slice(3), ['阿乐说：“周二我不行 周三晚上呢”。', '米粒周三六点可以。', '苏苏也行。', '阿乐可以，就这么定吧。']);
-  await concludeNegotiation(store, duet, 'chat-stall', talk.id, { kind: 'plan', summary: '周三 18:00 在阿乐家试摆一次' });
+  await concludeNegotiation(store, duet, 'chat-stall', talk.id, { summary: '周三 18:00 在阿乐家试摆一次' });
   const again = await until('both say yes', () => chat('chat-stall').outcomes.find((o) => o.text.startsWith('周三') && o.confirmedBy.length === 2));
   assert.deepEqual([again.replaces, again.status], [chat('chat-stall').outcomes[0].id, 'proposed']);
 });
@@ -187,9 +188,8 @@ test('what an agent of the owner asks the whole chat each of them answers once, 
   ]) {
     const { store, said, speak, letIn, duet } = await friends(language);
     await letIn('chat-stall');
-    duet.tier = 'speak';
     for (const [text, answers, mentions] of [[ask, each], [day, no], [`${ask} @sora`, [each[1]], ['sora']], [language === 'en' ? 'Mia will be late on Saturday.' : '米粒周六晚点到。', []]]) {
-      const had = said('chat-stall').length, { message } = await speak('chat-stall', { text, mentions });
+      const had = said('chat-stall').length, { id: goalId } = await woken(store, 'mia/duet', 'chat-stall'), { message } = await speak('chat-stall', { text, mentions, goalId });
       await until('their answers', () => said('chat-stall').length === had + 1 + answers.length);
       await wait(60);
       const got = said('chat-stall').slice(had + 1);

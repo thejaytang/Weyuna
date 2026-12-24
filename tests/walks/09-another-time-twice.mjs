@@ -5,7 +5,7 @@ export default {
   evening: (lang) => ({ said: [['stall', 'sora', lang === 'zh' ? '试摆什么时候' : 'When is the try-out?', 25]] }),
   async run({ me, friend, agent, step, zh, word }) {
     const dots = agent('mia/dots'), all = ['leo', 'sora', 'ava'], plans = zh ? ['周四晚上六点试摆', '周四晚上七点试摆', '周四晚上八点试摆'] : ['Try-out on Thursday at six', 'Try-out on Thursday at seven', 'Try-out on Thursday at eight'], hours = [18, 19, 20];
-    const source = (await friend('sora').messages('stall'))[0], propose = (i, more = {}) => dots.call('propose_outcome', { chatId: 'stall', kind: 'plan', text: plans[i], sourceId: source.id, due: thursday(hours[i]), people: all, ...more });
+    const source = (await friend('sora').messages('stall'))[0], propose = (i, more = {}) => dots.call('propose_outcome', { chatId: 'stall', text: plans[i], sourceId: source.id, due: thursday(hours[i]), people: all, ...more });
     const asked = async (uid, text) => (await friend(uid).results()).find((o) => o.text === text);
     const other = async (uid, text, wish) => { const o = await asked(uid, text); await friend(uid).ask('PATCH', `/api/conversations/stall/outcomes/${o.id}`, { action: 'decline', text: wish }); };
     await step('I ask my agent for a time; it comes back with one, I send it', async () => { await me.open('stall'); await me.wake(zh ? '约个大家都行的时间试摆' : 'Find a time for the try-out that suits us all'); await dots.goal(); await propose(0); await me.sees(plans[0]); await me.tap('works'); await me.page.waitForTimeout(500); });
