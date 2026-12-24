@@ -85,3 +85,5 @@ The same sheet and the same number of taps, with a plain stand-in in our own loo
 The commands for Claude Code and Codex, the address to copy by hand, the pasted token, and "Add agent" with its name and three levels. The page that asks (Act as, Allow, Deny) stays for whoever writes an agent and comes with the general address. The commands move to [ASSISTANT_INTEGRATION.md](./ASSISTANT_INTEGRATION.md) in the same step: on a private server they are the only way that works today.
 
 **Known only once a real one is connected:** whether a goal wakes Dots, and whether it may write on Plus or Pro; whether Claude's link works on a phone; whether Duet uses a service added by hand also on its schedule, how often it may look, and whether it writes there without waiting for a yes in Claude; how long the weekly allowance of each lasts; what the buttons are called in Chinese.
+
+**Two things to look at on the first evening with a real Duet:** does Claude take a client secret if Weyuna gives it one, and do two accounts that add the same address come with the same `client_id`?
