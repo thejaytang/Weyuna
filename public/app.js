@@ -1018,7 +1018,9 @@ const slipMarkup = ({ id, title, rows = [], lines, body, state, after, ready = '
     <${more ? `button type="button" data-open-card="${escapeHtml(id)}" aria-haspopup="dialog"` : 'div'} class="slip-open"><span class="slip-title${result ? ' is-result' : ''}" dir="auto">${titleMarkup(title)}</span>
       ${result ? rows.map((row) => `<span class="slip-row" dir="auto">${escapeHtml(row)}</span>`).join('') : ''}${lines.map((line) => `<small>${escapeHtml(line)}</small>`).join('')}
       <span class="slip-state">${body ? `<span class="slip-body" dir="auto">${escapeHtml(body)}</span>` : ''}${escapeHtml(state)}${!rows.length && after ? `<br>${escapeHtml(after)}` : ''}</span></${more ? 'button' : 'div'}>
-    ${ready}${words && `<div class="slip-words">${words}</div>`}</div>`;
+    ${answersTo(body || title, ready, words)}</div>`;
+// What I can answer there: a group with its matter for a name, since the Tab key alone comes to the words and to nothing before them.
+const answersTo = (matter, ready, words) => (ready || words) && `<div role="group" aria-label="${escapeHtml(matter)}">${ready}${words && `<div class="slip-words">${words}</div>`}</div>`;
 // The left one opens a field and says nothing yet; the right one is my yes, and sends what my agent showed me first: said in so many
 // words where that is more than a time.
 const answerWords = (o) => `<button type="button" data-change="${escapeHtml(o.id)}">${t(wishFor(o).word)}</button>${sendWord(o)}`;
@@ -1442,7 +1444,7 @@ function renderNote(m) {
         ${cites.map(quoteMarkup).join('')}
         ${(held?.lines ?? []).map((line) => `<small>${escapeHtml(line)}</small>`).join('')}
         <p class="slip-state"><span>${(held ? [held.state, held.after] : [[t('Only you see this'), goes?.brief].filter(Boolean).join(' · ')]).filter(Boolean).map(escapeHtml).join('<br>')}</span>${held || asks || goes ? '' : noteAct('data-message-action="dismiss" data-message-id', m, t('Close'))}</p></div>
-      ${asks ? readyRows(m) : ''}${words && `<div class="slip-words">${words}</div>`}</div>`, true, matchesQuery(m, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
+      ${answersTo(m.text, asks ? readyRows(m) : '', words)}</div>`, true, matchesQuery(m, app.messageSearch.toLocaleLowerCase()) ? ' is-search-match' : '');
 }
 
 // `previous` is what the same run may go on from: none after a pause, a line or a card.
@@ -1839,7 +1841,7 @@ function wake(uid, about, asked) {
   }
   draftsFor().set(c.id, draft);
   restoreBox(draft);
-  boxChanged();
+  boxTurned();
   elements.messageInput.focus();
   void askHere(); // the box says when it was last here, and what the app knows of that may be a minute old
 }
@@ -1850,7 +1852,13 @@ function closeGoal() {
   if (goal.text.trim() && ![draft.text, forAgent(draft.text), readyWords(goal.messageId)].includes(goal.text)) goal.aside = true;
   else delete draft.goal; // nothing in it, or only the copy of what I had typed for the chat
   restoreBox(draft);
+  boxTurned();
+}
+
+// Whoever is in the field already is told that it is another's now, and what becomes of the words in it.
+function boxTurned() {
   boxChanged();
+  if (document.activeElement === elements.messageInput) say([elements.messageInput.getAttribute('aria-label'), app.goal && element('goal-note').textContent].filter(Boolean).join(' · '));
 }
 
 // What a line in the chat's box says to my agent, without its name where it asks it something by that.
@@ -1919,7 +1927,6 @@ function goalNote(text) {
 async function giveGoal(c, body) {
   const given = await safely(() => api(`/api/conversations/${encodeURIComponent(c.id)}/goals`, { method: 'POST', body }), 'Could not ask your agent');
   if (!given) return false;
-  say(t('{uid} is on it', { uid: agentLabel(body.agentUid) }));
   // An answer goes on where the question stands, which stays in view.
   const asked = askedIn({ assist: {}, replyToId: body.messageId });
   if (c.id === app.activeConversationId) requestAnimationFrame(asked ? () => element(`message-${asked.id}`)?.scrollIntoView({ block: 'nearest' }) : scrollToLatest);
@@ -1999,9 +2006,7 @@ function renderComposerBanner() {
   to.hidden = !goal;
   if (goal) {
     const name = escapeHtml(agentLabel(goal.agentUid)), known = app.data.messages.some((m) => m.assist?.kind === 'goal');
-    // One that looks in now and then is never offline, whether an app or a program of my own.
-    const looksIn = ownedAgents().find((a) => a.uid === goal.agentUid)?.connections.length, at = lastHere(goal.agentUid).at;
-    const away = gone(goal.agentUid) && (at ? t('looked in {ago}', { ago: agoText(at) }) : !looksIn && t('offline, starts when it is back'));
+    const at = gone(goal.agentUid) && lastHere(goal.agentUid).at, away = at && t('looked in {ago}', { ago: agoText(at) });
     draw(to, `${t(known ? 'For my agent {name}' : 'For my AI assistant {name}', { name: ownedAgents().length > 1
       ? `<button class="text-button" type="button" data-goal-agent aria-haspopup="menu">${name}${icon('chevron-down')}</button>` : `<b>${name}</b>` })}${away ? ` <small>${away}</small>` : ''}`);
   }
@@ -2096,11 +2101,11 @@ function renderDetails() {
     <div class="cells">${group ? cell('name', 'Group name', c.title) : ''}${cell('search', 'Search this chat')}${cell('agents', 'Agents here', listNames((c.openAgents || []).map(agentName)))}${agreed ? cell('agreed', 'Our plans', agreed) : ''}</div>
     <div class="cells">${choice('muted', 'Mute', c.muted)}${choice('pinned', 'Pin', c.pinned)}
       <button class="cell is-act is-plain is-left" type="button" data-details-action="archive">${t('Hide this chat')}</button></div>
-    ${sharedImages.length ? `<section class="details-section"><h4>${t('Photos')}</h4>
+    ${sharedImages.length ? `<section class="details-section"><h2>${t('Photos')}</h2>
       <div class="shared-media">${sharedImages.slice(0, 8).map((attachment) =>
         `<a class="shared-media-item" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" /></a>`).join('')}</div>
     </section>` : ''}
-    ${files.length ? `<section class="details-section"><h4>${t('Files')}</h4>
+    ${files.length ? `<section class="details-section"><h2>${t('Files')}</h2>
       <div class="details-files">${files.map(fileRow).join('')}</div>
     </section>` : ''}
     ${group ? `<div class="cells"><button class="cell is-act is-danger" type="button" data-details-action="leave">${t('Leave group')}</button></div>` : ''}`);
@@ -2123,14 +2128,14 @@ function applyPreferences() {
 
 // Re-rendering the list, the messages, what a chat asks or the details replaces the focused control, or hides it.
 // Put focus back on its replacement, or on the composer when it is gone (an answered card), so keyboard users keep their place;
-// by touch on the chat's name, since the composer would bring the keyboard up over what was just agreed.
+// by touch on the card or the message it was in, since the composer would bring the keyboard up over what was just agreed.
 function keepFocusAcrossRenders() {
-  let last = null, region = null;
-  document.addEventListener('focusin', (event) => { last = event.target; region = last.closest?.('#conversation-list, #message-flow, #chat-notice, #details-pane'); });
+  let last = null, region = null, row = '';
+  document.addEventListener('focusin', (event) => { last = event.target; row = last.closest?.('article')?.id ?? ''; region = last.closest?.('#conversation-list, #message-flow, #chat-notice, #details-pane'); });
   new MutationObserver(() => {
     if (!region || shown(last) || ![document.body, last].includes(document.activeElement)) return;
-    const rest = matchMedia('(pointer: coarse)').matches ? element('chat-heading') : elements.messageInput;
-    const next = [redrawn(last, region), region !== elements.conversationList && rest].find(shown);
+    const rest = matchMedia('(pointer: coarse)').matches ? [element(row), element('chat-heading')] : [elements.messageInput];
+    const next = [redrawn(last, region), ...(region !== elements.conversationList ? rest : [])].find(shown);
     region = null;
     focusAt(next);
   }).observe(elements.app, { childList: true, subtree: true });
@@ -2522,6 +2527,7 @@ async function leaveGroup(id) {
     await api(`/api/conversations/${encodeURIComponent(id)}/leave`, { method: 'POST' });
     await load();
     chatGone();
+    say(leftIt([app.data.currentUserId]));
   }, 'Could not leave the group');
 }
 
@@ -3667,19 +3673,19 @@ function renderNotice(c) {
   box.hidden = !live && !asks && !no && !mine;
   if (box.hidden) return;
   decisionsMoved(decisionsShown());
-  if (live) return void draw(box, `<p>${icon(live.type === 'video' ? 'video' : 'phone')}${escapeHtml(t('In the call: {names}', { names: andNames(live.joined.map(personName)) }))}</p>
+  if (live) return void draw(box, `<p id="notice-words">${icon(live.type === 'video' ? 'video' : 'phone')}${escapeHtml(t('In the call: {names}', { names: andNames(live.joined.map(personName)) }))}</p>
     <button class="text-button" data-join-call>${t('Join')}</button>`);
   if (mine) {
     const line = askedFor(mine);
     announceCard(`${mine.uid} ${mine.at}`, line);
-    return void draw(box, `<p>${escapeHtml(line)}</p>`);
+    return void draw(box, `<p id="notice-words">${escapeHtml(line)}</p>`);
   }
   const answer = (decision, label) => `<button class="text-button" data-request="${decision}" data-request-uid="${escapeHtml((asks ?? no).uid)}">${escapeHtml(label)}</button>`;
-  if (no) return void draw(box, keptAway(no.uid) ? `<p>${escapeHtml(keptOut(no.uid))}</p><button class="text-button" data-unblock="${escapeHtml(no.uid)}">${t('Undo')}</button>`
-    : `<p>${escapeHtml(notLetIn(no.uid))}</p>${answer('block', t('Never'))}`);
+  if (no) return void draw(box, keptAway(no.uid) ? `<p id="notice-words">${escapeHtml(keptOut(no.uid))}</p><button class="text-button" data-unblock="${escapeHtml(no.uid)}">${t('Undo')}</button>`
+    : `<p id="notice-words">${escapeHtml(notLetIn(no.uid))}</p>${answer('block', t('Never'))}`);
   const wants = t("{owner} would like an agent, {name}, to read this chat. It is {owner}'s AI assistant and sees every message here from now on. What it writes is marked AI, and you can end this at any time.", { owner: calledBy(asks.uid), name: agentName(asks.uid) });
   announceCard(`${asks.uid} ${asks.at}`, wants);
-  draw(box, `<p>${escapeHtml(wants)}</p>
+  draw(box, `<p id="notice-words">${escapeHtml(wants)}</p>
     ${answer('decline', t('No'))}${answer('accept', t('Let it'))}`);
 }
 
@@ -3760,7 +3766,7 @@ function openRoomAgents(id = app.activeConversationId) {
         : by !== me && t('{agent} cannot read this chat yet. That is up to {name}.', { agent, name });
     const words = `${avatarMarkup(userById(owner))}<span><strong>${escapeHtml(agentOf(uid))}</strong>${note ? `<small>${escapeHtml(note)}</small>` : ''}</span>`;
     return owner === me ? `<label class="face-row switch-control">${words}<input type="checkbox" role="switch" data-reads="${escapeHtml(uid)}" ${reads || asked === 'pending' ? 'checked' : ''}><span class="switch"></span></label>`
-      : `<div class="face-row">${words}${by === me ? `<button class="text-button" type="button" data-end-reading="${escapeHtml(uid)}">${t('Stop it')}</button>` : ''}</div>`;
+      : `<div class="face-row">${words}${by === me ? `<button class="text-button" type="button" data-end-reading="${escapeHtml(uid)}" aria-label="${escapeHtml(`${t('Stop it')} · ${agentOf(uid)}`)}">${t('Stop it')}</button>` : ''}</div>`;
   });
   openDialog(`<h2>${t('Agents here')}</h2>
     <p class="dialog-subtitle">${t(rows.length ? "People's own AI assistants. Each sees every message here since it came in." : 'No agents here')}</p>
