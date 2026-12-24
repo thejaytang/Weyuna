@@ -382,7 +382,7 @@ test('a profile change touches what it names', async (t) => {
     await assert.rejects(change(body), refused(400), JSON.stringify(body));
   }
   await as('mia', () => store.updateSettings({ theme: 'dark', sound: false }));
-  for (const timeZone of ['Mars/Base', '', 8, null]) await assert.rejects(as('mia', () => store.updateSettings({ timeZone, theme: 'light' })), refused(400), String(timeZone));
+  for (const timeZone of ['Mars/Base', '', 8, null, ['Asia/Shanghai']]) await assert.rejects(as('mia', () => store.updateSettings({ timeZone, theme: 'light' })), refused(400), String(timeZone));
   await as('mia', () => store.updateSettings({ theme: 'pink', agentsReviewed: 1, sound: 'on' }));
   assert.deepEqual(['theme', 'agentsReviewedAt', 'sound'].map((key) => store.setting('mia', key)), ['dark', undefined, false]);
 });

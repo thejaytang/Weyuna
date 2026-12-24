@@ -41,6 +41,7 @@ const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], DAY = /(下下?|
 // What the clock of whoever asks says at a moment; without a zone, this computer's.
 const clock = (at, timeZone) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(at)).map((v) => [v.type, v.value]));
   return { day: p.weekday.toLowerCase(), date: Number(p.day), days: Date.UTC(p.year, p.month - 1, p.day) / 864e5, half: p.hour < 12 ? 'a' : 'p', at: (p.hour % 12) * 60 + Number(p.minute) }; };
+export const isZone = (name) => { try { return typeof name === 'string' && Boolean(new Intl.DateTimeFormat('en', { timeZone: name })); } catch { return false; } };
 export const sameClock = (at, one, two) => Object.values(clock(at, one)).join() === Object.values(clock(at, two)).join();
 const dayOf = (m, at, zone) => { const ahead = { 今: 0, 明: 1, 后: 2, 大后: 3 }[m[3]] ?? (m[7] ? (/^t(?:od|on)/i.test(m[7]) ? 0 : 1) : null);
   const day = m[2] ? ('日一二三四五六'.includes(m[2]) ? WEEK['日一二三四五六'.indexOf(m[2])] : m[2] === '天' ? 'sun' : m[2]) : m[6] ? m[6].slice(0, 3).toLowerCase() : m[4] ? `d${m[4]}` : at ? WEEK[(WEEK.indexOf(clock(at, zone).day) + ahead) % 7] : `+${ahead}`; return { day, ahead, far: /^(?:下|上|next)/i.test(m[1] ?? m[5] ?? '') ? (m[1] ?? m[5]) : '' }; };

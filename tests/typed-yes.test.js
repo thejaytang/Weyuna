@@ -1,7 +1,7 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agentSend, concludeNegotiation, reminderOf } from '../src/agents.js';
+import { agentSend, concludeNegotiation, reminderOf, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
 import { oneOffer, ownLines, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
 import { Store } from './world.js';
@@ -185,6 +185,19 @@ test('under a card a yes is none while something else waits for her answer, also
     await say('ava', 'works for me');
     assert.equal(c.outcomes.find((v) => v.id === o.id).status, counts ? 'agreed' : 'proposed', what);
   }
+});
+
+test('a data folder from a computer that knew another time zone opens here: nobody is kept from their chats by a name', async () => {
+  const { store, s, as, say, write, propose } = await asked(), ask = await say('ava', 'When do we look at the stickers?');
+  await as('mia', () => store.updateSettings({ timeZone: 'Asia/Shanghai' }));
+  await as('mia', () => store.giveGoal('chat-mia', { agentUid: 'mia/dots', messageId: ask.id, text: 'Thursday' }));
+  await write('Asking for Mia: Thursday at 3 pm, does that suit you?', { replyToId: ask.id, mentions: ['ava'] });
+  await say('ava', 'works for me');
+  await propose({ text: 'Thursday 15:00, see the stickers', due: thursday(), sourceId: ask.id });
+  const settings = [s.settings, ...Object.values(s.preferences)].find((p) => p.timeZone);
+  settings.timeZone = 'Asia/Nowhere';
+  upgrade(s);
+  assert.deepEqual([settings.timeZone, as('mia', () => store.snapshot()).conversations.length > 0], [undefined, true]);
 });
 
 // Mia's question to the group, what comes after it in the chat ([who, what]), and the list her dots puts up in their words.

@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, openQuestion, reminder, saysSomething } from '../public/chat-view.js';
-import { ownLines, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
+import { isZone, ownLines, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -270,6 +270,7 @@ export function upgrade(state) {
   state.calls = state.calls.filter((v) => !v.endedAt);
   state.invites = (state.invites ?? []).filter((v) => !v.ask);
   for (const p of [state.settings, ...Object.values(state.preferences ?? {})]) {
+    if (!isZone(p.timeZone)) delete p.timeZone; // the folder can come from a computer that knows other zones; their app tells it again
     delete p.callBriefs;
     // Older versions wrote "10m" down for whoever had not chosen. A state that is marked says it only of those who have.
     if (state.agentJournal && !state.talksChosen && p.agentTalks === '10m') delete p.agentTalks;
