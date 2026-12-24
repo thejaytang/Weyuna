@@ -726,7 +726,7 @@ function renderSearchResults() {
               ${avatarMarkup(user)}
               <span class="conversation-copy">
                 <span class="conversation-topline"><strong>${escapeHtml(user.name)}</strong></span>
-                <span class="conversation-previewline"><small>@${escapeHtml(user.username)}</small></span>
+                ${twin(user) ? `<span class="conversation-previewline"><small>${escapeHtml(twin(user))}</small></span>` : ''}
               </span>
             </button>`,
         ),
@@ -2629,13 +2629,13 @@ function closeDialog() {
 // A group needs a name and nobody else: friends come by its link. To write to one of them I tap them in Contacts.
 function openNewGroup() {
   app.dialogDraft = { memberIds: new Set() };
-  const users = contacts(), named = (user) => users.filter((u) => u.name === user.name).length > 1; // then the username tells them apart
+  const users = contacts();
   openDialog(`<h2>${t('New group')}</h2>
     <form id="new-group-form">
       <label class="form-field"><span>${t('Group name')}</span><input class="form-input" name="title" maxlength="120" placeholder="${t('Such as: Saturday stall')}" autocomplete="off" required autofocus></label>
       ${users.length ? `<span class="form-label">${t('Choose people')}</span>
       <div class="member-picker">${users.map((user) => `<button type="button" class="member-option" data-member-id="${escapeHtml(user.id)}" aria-pressed="false">
-        ${avatarMarkup(user)}<span class="member-option-copy"><strong>${escapeHtml(user.name)}</strong>${named(user) ? `<small>@${escapeHtml(user.username)}</small>` : ''}</span>
+        ${avatarMarkup(user)}<span class="member-option-copy"><strong>${escapeHtml(user.name)}</strong>${twin(user) && `<small>${escapeHtml(twin(user))}</small>`}</span>
         <span class="member-option-check">${icon('check')}</span></button>`).join('')}</div>` : ''}
       <div class="dialog-actions"><button class="primary-button" type="submit">${t('Create group')}</button></div>
     </form>`);
@@ -2691,6 +2691,8 @@ function renderWorkspace() {
 
 // Whom I share a chat with. My data also names people who left one, or whose message was forwarded into one.
 const contacts = () => app.data.users.filter((u) => u.id !== app.data.currentUserId && app.data.conversations.some((c) => c.memberIds.includes(u.id)));
+// Two of my friends with one name are told apart by their usernames, which stand nowhere else.
+const twin = (user) => (contacts().some((u) => u.name === user.name && u.id !== user.id) ? `@${user.username}` : '');
 
 function renderDirectory() {
   const people = contacts();
@@ -2714,7 +2716,7 @@ function renderDirectory() {
   const ways = q ? '' : `<section>${way('data-invite-friend', 'Invite a friend', 'invite')}${way('data-directory-group', 'New group', 'chat')}</section>`;
   const letters = !long ? '' : [...byInitial.keys()].map((letter, i) => `<button data-initial="${i}" aria-label="${escapeHtml(t('Jump to {letter}', { letter }))}">${escapeHtml(letter)}</button>`).join('');
   const profile = selected ? `<article>
-    <div class="person">${avatarMarkup(selected)}<div><h2>${escapeHtml(selected.name)}</h2>${aboutPerson(selected, t('Username: {name}', { name: selected.username }))}</div></div>
+    <div class="person">${avatarMarkup(selected)}<div><h2>${escapeHtml(selected.name)}</h2>${aboutPerson(selected, twin(selected))}</div></div>
     <div class="cells"><button class="cell is-act" data-start-direct="${escapeHtml(selected.id)}">${icon('chat')}${t('Send message')}</button></div></article>` :
     `<div class="conversation-empty">${icon('contacts')}<span>${t('Select a contact')}</span></div>`;
   for (const [id, markup] of [
@@ -2790,8 +2792,6 @@ function myProfile() {
   return `<div class="cells">
     <label class="cell">${cell(`${t('Profile photo')}<input class="sr-only" type="file" accept="image/*" data-photo>`)}${avatarMarkup(me)}</label>
     <label class="cell"><span>${t('Name')}</span><input name="name" value="${escapeHtml(me.name)}" maxlength="80" autocomplete="off"></label>
-    <div class="cell"><label for="my-username">${t('Username')}</label><input id="my-username" name="username" value="${escapeHtml(me.username)}" maxlength="33" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-      <button class="text-button" type="button" data-copy="my-username">${t('Copy')}</button></div>
     <label class="cell"><span>${t('About me')}</span><textarea name="bio" rows="1" maxlength="140">${escapeHtml(me.bio)}</textarea></label></div>
     ${me.photo ? `<div class="cells"><button class="cell is-act" type="button" data-photo-away>${t('Remove photo')}</button></div>` : ''}`;
 }
@@ -4963,7 +4963,7 @@ function bindStaticEvents() {
     if (setting) return void saveSettings({ [setting]: target.type === 'checkbox' ? target.checked : target.value }).then((saved) => { if (!saved) renderPage(); }); // not saved: as it is
     if (delegate) return void safely(() => applyAgentAction({ uid: delegate, action: target.checked ? 'delegate' : 'undelegate' })).then((r) => { if (r === null) renderPage(); });
     if (target.matches('[data-notify]')) return void setNotifications(target.checked);
-    if (['name', 'username'].includes(target.name) && !target.value.trim()) return void (target.value = target.defaultValue);
+    if (target.name === 'name' && !target.value.trim()) return void (target.value = target.defaultValue);
     // A text is saved on leaving its field.
     safely(async () => {
       await (agentShare ? api('/api/agents', { method: 'POST', body: { uid: agentShare, action: 'share', mayShare: target.value } }) : api('/api/profile', { method: 'PATCH', body: { [target.name]: target.value } }));
