@@ -23,7 +23,7 @@ export default {
       must(day || now.fromMine === before, 'My agent wrote to the others although I had named no day');
     }); }
     await step('what I add to my own question it cannot ask, and its word on that still stands when the list is there', async () => {
-      await me.open('stall'); await me.write(zh ? '周六谁带什么？' : 'Who brings what on Saturday?'); await me.tap('send'); await me.page.waitForTimeout(7000);
+      await me.open('stall'); await me.write(zh ? '出摊谁带什么？' : 'Who brings what to the stall?'); await me.tap('send'); await me.page.waitForTimeout(7000);
       await me.wake(zh ? '要不要带伞，别说是我想问' : 'Do we need umbrellas, do not say it is me who asks'); await me.sees(word('notAsked')); await me.sees(word('toAll'), 15000); await me.sees(word('notAsked'));
     });
     await step('a last look, when everything has arrived', async () => { await me.page.waitForTimeout(6000); const found = (await avaReads()).texts.find((t) => secret.test(t)); must(!found, `Ava can read: ${found}`); });
