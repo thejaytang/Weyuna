@@ -265,12 +265,29 @@ test('scene 2 the other way: dots asks Ava itself, with what Mia wrote or withou
   }
 });
 
-test('told nothing of when Mia is free, or where something stands at that hour since, dots leaves a gap in the sentence for her', async () => {
-  for (const [told, sentence] of [[null, '好呀 我（哪天？）有空'], ['周三五点以后', '好呀 我周三五点以后有空'], ['周三六点以后', '好呀 我（哪天？）有空'], ['周四晚上，来我家', '好呀 我（哪天？）有空'], ['周二要去医院别告诉她，周三五点以后可以', '好呀 我周三五点以后有空']]) {
-    const { goal, answer, waiting } = await demo({ chinese: true });
-    if (told) await goal('chat-stall', 's8', told), await waiting('chat-stall');
-    const draft = await answer(await goal('chat-ava', 'a5', '帮我想想怎么回', { alone: true }));
-    assert.deepEqual([draft.text, draft.draft, draft.knownFrom], [sentence, true, sentence.includes('？') ? undefined : '时间是你刚才跟它说的。'], told);
+test('told nothing of when Mia is free, or where something stands at that hour since, dots leaves a gap in the sentence for her; and it says when she has to go to what she has said yes to', async () => {
+  const GAP = '好呀 我（哪天？）有空', TOLD = '时间是你刚才跟它说的。', RUN = '时间是你刚才跟它说的，六点你要去阿乐家。', SIX = '六点得走';
+  for (const [told, yes, sentence, from, says] of [[null, false, GAP], ['周三五点以后', false, '好呀 我周三五点以后有空', TOLD, '周三五点吧 我带过去'], ['周三六点以后', false, GAP], ['周四晚上，来我家', false, GAP], ['周二要去医院别告诉她，周三五点以后可以', false, '好呀 我周三五点以后有空', TOLD],
+    // The run is agreed for Wednesday at six. Of a day in which nothing is left before it she says nothing.
+    ['周三五点以后', true, `好呀 我周三五点有空 ${SIX}`, RUN, '周三五点吧 我带过去'], ['周三下午', true, `好呀 我周三下午有空 ${SIX}`, RUN, '周三三点吧 我带过去'], ['周三', true, `好呀 我周三有空 ${SIX}`, RUN, '周三五点吧 我带过去'], ['周三六点以后', true, GAP], ['周四晚上', true, GAP],
+    ['Wednesday after five', true, 'yes! free Wednesday at five, have to go at six', "The time is what you told it before; at six you are at Leo's.", "Wednesday at five. I'll bring them over"]]) {
+    const chinese = !/[a-z]/.test(told ?? ''), { store, as, said, until, goal, answer, waiting } = await demo({ chinese });
+    if (told) await goal('chat-stall', 's8', told);
+    const run = told && await waiting('chat-stall');
+    if (yes) await as('mia', () => store.respondOutcome('chat-stall', run.id, { action: 'confirm' }));
+    const draft = await answer(await goal('chat-ava', 'a5', chinese ? '帮我想想怎么回' : 'Help me reply', { alone: true }));
+    assert.deepEqual([draft.text, draft.draft, draft.knownFrom], [sentence, true, from], told);
+    if (!says) continue;
+    await as('mia', () => store.sendMessage('chat-ava', { text: draft.text }));
+    assert.equal(await until('Ava to say when she comes', () => said('chat-ava').at(-1)[0] === 'ava' && said('chat-ava').at(-1)[1]), says, told);
+  }
+  // Another day for the run leaves the one she named first, unless she took it back with that.
+  for (const [change, sentence] of [['周五晚上七点吧', '好呀 我周三五点以后有空'], ['周三不行，周五晚上七点吧', GAP]]) {
+    const { store, as, goal, answer, waiting } = await demo({ chinese: true });
+    await goal('chat-stall', 's8', '周三五点以后');
+    await as('mia', async () => store.respondOutcome('chat-stall', (await waiting('chat-stall')).id, { action: 'decline', text: change }));
+    await as('mia', async () => store.respondOutcome('chat-stall', (await waiting('chat-stall', 1)).id, { action: 'confirm' }));
+    assert.equal((await answer(await goal('chat-ava', 'a5', '帮我想想怎么回', { alone: true }))).text, sentence, change);
   }
 });
 

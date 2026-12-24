@@ -99,15 +99,17 @@ both('Wednesday 18:00, trying the stall out at Leo\'s', '周三 18:00 在阿乐�
 - Tapped with nothing written, dots asks you alone: 你哪天有空？ / Which day are you free?, and goes on with what you answer. So it does with 帮我约个时间 or 周三不行. 都行 and 你看着办 are any day: 米粒哪天都可以。 / Any day works for Mia. A day that comes only with the stall or after it: 1月2号就出摊了，那之前你哪天有空？ / The stall is on 2 January. Which day before it? 阿乐 says the same to a day typed in the group: 1月2号就出摊了😂 那之前呢 / the stall is on 2 January 😂 any day before that?
 - After 换个时间 the field shows 比如：晚一小时行吗？ / Such as: an hour later?, and with that it comes back as 周三 19:00 / Wednesday 19:00. Any other time comes back as the day and the hour in it: 周四 19:00 在阿乐家试摆一次 / Thursday 19:00, trying the stall out at Leo's.
 
-**2 A friend asks you (小雅).** You open the box: a5 is brought along, the field is empty. You tap 帮我想想怎么回. After 2 seconds the box is an ordinary one again, with dots' sentence in it, and above it in grey: 时间是你刚才跟它说的。改改再发也行，发出去就是你自己的话。 / The times are what you told it before. Change it as you like; once sent, these are your own words. You send it; it carries no mark, since it is yours.
+**2 A friend asks you (小雅).** You open the box: a5 is brought along, the field is empty. You tap 帮我想想怎么回. After 2 seconds the box is an ordinary one again, with dots' sentence in it, and above it in grey: 时间是你刚才跟它说的，六点你要去阿乐家。改改再发也行，发出去就是你自己的话。 / The time is what you told it before; at six you are at Leo's. Change it as you like; once sent, these are your own words. You send it; it carries no mark, since it is yours.
 
 ```js
-// into your message box, private until you send it: when you are free, as you told dots in the first scene today
+// into your message box, private until you send it: when you are free, as you told dots in the first scene today, and when you have to go to what you said yes to
+'yes! free Wednesday at five, have to go at six', '好呀 我周三五点有空 六点得走'
+// before that yes, or with nothing else on that day; above it then only 时间是你刚才跟它说的。 / The times are what you told it before.
 "sure! I'm free Wednesday after five", '好呀 我周三五点以后有空'
 ['ava', "Wednesday at five. I'll bring them over", '周三五点吧 我带过去'],
 ```
 
-- Told nothing, dots knows nothing, and leaves a gap that you fill: 好呀 我（哪天？）有空 / sure! I'm free (which day?). So it does where something stands at that very hour by then, the practice run on Thursday at six if it was 周四晚上. It looks at no calendar.
+- Told nothing, dots knows nothing, and leaves a gap that you fill: 好呀 我（哪天？）有空 / sure! I'm free (which day?). So it does where something stands at that very hour by now, the practice run on Thursday at six if it was 周四晚上. A day you took back, 周三不行，周五晚上七点吧, it does not offer. It looks at no calendar. On a Wednesday and after it, 周三 is 下周三 / next Wednesday.
 - That is all: two friends, no card. Ava takes whatever time you name, the last of several, 周四三点吧 我带过去, and says 行呀 / sure where you name none.
 - If you write something into the goal's field and tap 开始 instead, dots asks Ava in the chat, with the mark: 帮米粒问一下：周四下午三点，行吗？ / Asking for Mia: Thursday at three, would that work? Ava answers 行呀 / sure, and the result is that time and what it is about: 周四下午三点，看贴纸 / Thursday at three, seeing the stickers.
 - If you only tell it to find a time (和小雅约个时间 / find a time with Ava), it asks you something first, for you alone, with two answers to tap: 你周三下午要去医院，这个可以告诉小雅吗？ 别说，接着约 | 可以说 / You are at the hospital on Wednesday afternoon. May I tell Ava that? Don't say why, go on | You may say it. Either way it then offers Ava Thursday at three or Friday at ten, only after 可以说 with the reason (Ava: 没事吧？周五十点 我带过去), and you have 周五 10:00 小雅带贴纸过来 first. 我自己来 / I'll do it ends it, and nobody was asked.
@@ -140,7 +142,7 @@ What the guide says:
 | **你是米粒，** 你的 AI 助手（在这里叫 Agent）是 ChatGPT 的 dots。阿乐用 Meta 的 muse，苏苏用 Claude 的 duet，小雅还没有。这里都是替身，照着稿子说话。 | **You are Mia.** Your AI assistant, called an agent here, is dots from ChatGPT. Leo uses muse from Meta, Sora uses duet from Claude, Ava has none yet. Everybody here is a stand-in and follows a script. |
 | **三个人约时间。** 打开“摆摊小分队”，点输入框旁边的 AI，写上你哪天有空，比如“周三五点以后”，点“开始”。等几秒，合适就点“可以”。 | **A time for three.** Open Stall crew, tap AI beside the message box, write when you are free, such as “Wednesday after five”, then tap Start. Wait a few seconds. If it suits you, tap Works for me. |
 | **你自己问大家。** 在“摆摊小分队”里先发出去一句“出摊谁带什么？”，再点 AI，点第一个时间。几秒后回答就齐了，先给你看。 | **You ask everyone yourself.** In Stall crew, first send “Who brings what to the stall?”, then tap AI and the first of the two times. A few seconds later everybody has answered, and you see it first. |
-| **朋友来问你。** 打开小雅的聊天，点 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。 | **A friend asks you.** Open the chat with Ava, tap AI, then Help me reply. It puts an answer into your message box; read it, then send it. |
+| **朋友来问你。** *On the page:* 还在米粒的手机上， 打开小雅的聊天，点 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。 | **A friend asks you.** Open the chat with Ava, tap AI, then Help me reply. It puts an answer into your message box; read it, then send it. |
 | **接上自己的 Agent。** 小雅还没有。换成小雅，打开“周末滑雪”，依次点 AI、Duet、Add、Connect、“让它看”，写一句“谁带什么”，点“开始”。只差米粒：换回米粒，在“周末滑雪”里答一句，小雅那边就齐了。 | **An agent of your own.** Ava has none yet. As Ava, open Ski weekend, tap AI, Duet, Add, Connect and Let it, write “Who brings what?” and tap Start. Then only Mia is missing: as Mia, answer in Ski weekend, and Ava's list is complete. |
 
 ## 4. Who knows what
@@ -185,7 +187,7 @@ The surprise is everybody's secret from Nina, and nobody's from the other five.
 |---|---|---|
 | 跟上新消息, stall | 摊位批下来了，1月2号周六，靠门口。苏苏做了 30 个蜡烛，小雅在画贴纸。阿乐想在那之前试摆一次，在等你说哪天。 | You have the stall: Saturday 2 January, by the entrance. Sora has made 30 candles, Ava is on the stickers. Leo wants to try it out before that and waits for your day. |
 | 跟上新消息, Leo | 昨晚阿乐问价目表，已经替你答了：只差蜡烛的价钱。阿乐先排别的，没有事在等你。 | Last night Leo asked about the price list, and got an answer for you: only the candles are missing. Leo goes on with the rest. Nothing is waiting for you. |
-| 帮我想想怎么回, a5 or s8 | 好呀 我周三五点以后有空, as you told it for s8, else 好呀 我（哪天？）有空 | sure! I'm free Wednesday after five, or (which day?) |
+| 帮我想想怎么回, a5 or s8 | as in scene 2: 好呀 我周三五点有空 六点得走, 好呀 我周三五点以后有空 or 好呀 我（哪天？）有空 | yes! free Wednesday at five, have to go at six; sure! I'm free Wednesday after five; or (which day?) |
 | 这是什么意思, s7 | 苏苏在开玩笑：蜡烛卖剩下的，都归阿乐买。 | Sora is joking: whatever is left over, Leo has to buy. |
 | 翻译, any line of the demo | the same line in the other language; the file has both | |
 
