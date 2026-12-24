@@ -10,6 +10,10 @@ them; they need a browser and take some seconds each.
     npm run walks -- 10 --steps        taps and seconds for every step
     npm run walks -- 10 --pictures DIR a picture after every step, and one of the moment it went wrong
 
+Nearly all are at home on a phone. A computer has another box, other buttons and a keyboard, so before an update play at
+least 1, 9, 19, 25 and 30 there as well (`npm run walks -- 1 9 19 25 30 --en --computer`, a minute and a half). All of them take
+about eight minutes in one setting.
+
 Playwright is not a dependency of Weyuna. The runner takes it from this project if it is there, otherwise from the
 global folder (`npm install -g playwright`, then `npx playwright install chromium`). `WALKS_TREE=/another/checkout` plays
 them against the code of another checkout.
@@ -18,11 +22,14 @@ them against the code of another checkout.
 
 - `NN-what-it-is-about.mjs`: one walk. `n`, `title`, `home` (language and device), `evening` (who has which agent, what was
   said before it begins, `typed: true` if a yes that somebody types counts; or `nobody: true` for a server that nobody is on
-  yet, with `wifi: true` one that phones on the same Wi-Fi can open, `demo: true` for the demo) and `run`. With `clock: 15` it begins at three in
+  yet, with `wifi: true` one that phones on the same Wi-Fi can open, `web: true` one with addresses that agents can reach,
+  `demo: true` for the demo) and `run`. With `clock: 15` it begins at three in
   the afternoon, and `later(minutes)` moves the server's clock and every screen's.
 - `words.mjs`: every word a walk taps or looks for, once, Chinese and English. A word that changes in the app changes here.
 - `walk.mjs`: the one helper. The person at the screen is `me`; friends act through the server like someone at their own
   phone; agents are scripts that speak MCP and do what the walk says, with no more freedom than one that was just connected.
+  At a computer `me` types with keys, to where the cursor stands, and sends with Enter; on a phone the finger is on the box.
+  `server.stop()` is the power cut, `server.start()` the computer coming back. The microphone is a beep every second.
 
 ## Rules for a new walk
 

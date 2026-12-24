@@ -21,7 +21,10 @@ export async function browsers() {
   return import(pathToFileURL(join(where, 'playwright', 'index.mjs')).href);
 }
 
-const freePort = () => new Promise((done) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
+const freePort = (wanted = 0) => new Promise((done) => { const s = createServer().once('error', () => done(null)).listen(wanted, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
+
+// Two addresses on the web, for people and for agents (docs/API.md), as a server has them that agents can reach. Nothing goes there: server.inside says where it is answered.
+const WEB = { WEYUNA_PUBLIC_URL: 'https://weyuna.example', WEYUNA_AGENT_URL: 'https://agents.weyuna.example' };
 
 /** The state of the evening before it begins: who is there, which agents, what was said. */
 function evening(lang, { agents = { mia: ['dots'] }, said = [], open = {} } = {}, begins = Date.now()) {
@@ -56,13 +59,14 @@ const running = new Set(); // none is left behind, also when a run is stopped in
 process.on('exit', () => { for (const { child } of running) child?.kill('SIGKILL'); });
 
 /** A server of its own on a folder of its own. */
-async function startServer(state, ahead, { typed, demo, wifi } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'weyuna-walk-')), port = await freePort(), base = `http://127.0.0.1:${port}`;
+async function startServer(state, ahead, { typed, demo, wifi, web } = {}) {
+  let port; do port = await freePort(); while (web && !await freePort(port + 1)); // agents come in at the next one
+  const dir = mkdtempSync(join(tmpdir(), 'weyuna-walk-')), base = `http://127.0.0.1:${port}`;
   if (state) { mkdirSync(join(dir, 'files')); writeFileSync(join(dir, 'weyuna-state.json'), JSON.stringify(state)); }
-  const server = { base, dir, log: '', agents: state?.agents ?? [], ahead };
+  const server = { base, dir, log: '', agents: state?.agents ?? [], ahead, inside: (url) => url.replace(WEB.WEYUNA_AGENT_URL, `http://127.0.0.1:${port + 1}`).replace(WEB.WEYUNA_PUBLIC_URL, base) };
   server.start = async () => { // also once more after server.stop(), as when the computer comes back
     running.add(server);
-    server.child = spawn(process.execPath, [...before(CLOCK), ...(typed ? before(TYPED) : []), join(ROOT, 'server.js'), ...(demo ? ['--demo'] : []), ...(wifi ? ['--phone'] : [])], { cwd: ROOT, env: { ...process.env, PORT: String(port), WEYUNA_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    server.child = spawn(process.execPath, [...before(CLOCK), ...(typed ? before(TYPED) : []), join(ROOT, 'server.js'), ...(demo ? ['--demo'] : []), ...(wifi ? ['--phone'] : [])], { cwd: ROOT, env: { ...process.env, ...(web && WEB), PORT: String(port), WEYUNA_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     if (server.ahead) server.child.send(server.ahead);
     for (const stream of [server.child.stdout, server.child.stderr]) stream.on('data', (d) => { server.log += d; });
     for (let i = 0; i < 200; i += 1) { try { if ((await fetch(`${base}/api/health`)).ok) return; } catch { /* not yet */ } await sleep(30); }
@@ -119,7 +123,13 @@ class Me {
   async write(text) { const box = this.field(); if (this.phone) return box.fill(text); if (!await box.evaluate((e) => e === document.activeElement)) await box.click(); await this.page.keyboard.press('ControlOrMeta+a'); if (text) await this.page.keyboard.type(text); else await this.page.keyboard.press('Delete'); }
   field(name = this.word('box')) { return this.page.getByRole('textbox', { name, exact: true }); }
   // A goal for my agent: its sign beside the box, my words in the box that is now for it, Start.
-  async wake(text, agent = 'dots') { await this.tap('agent'); if (!this.phone) { await sleep(LOOK); await this.page.keyboard.type(text); return this.page.keyboard.press('Enter'); } await this.field(this.word('forAgent', { name: agent })).fill(text); await this.tap('start'); }
+  async wake(text, agent = 'dots') {
+    await this.tap('agent');
+    if (this.phone) { await this.field(this.word('forAgent', { name: agent })).fill(text); return this.tap('start'); }
+    // At a computer fingers go on for a moment once the goal is off. What they write then must land in no box for my friends.
+    const on = 'zz', { keyboard } = this.page; await sleep(LOOK); await keyboard.type(text); await keyboard.press('Enter'); await this.field().waitFor({ state: 'visible' }); await sleep(300); await keyboard.type(on);
+    if ((await this.field().inputValue()).includes(on)) throw new Error('What my fingers still type after a goal lands in the box for the others');
+  }
   async say(text) { await this.write(text); if (this.phone) await this.tap('send'); else await this.page.keyboard.press('Enter'); }
   // Below on a phone, at the side on a computer: my chats, or the page about me. The first says as well how much is unread there.
   async tab(key) { const one = this.page.getByRole('button', { name: new RegExp(`^${this.word(key)}($|,)`) }).first(); await sleep(LOOK); this.taps += 1; await (this.phone ? one.tap() : one.click()); }

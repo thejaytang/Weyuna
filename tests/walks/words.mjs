@@ -34,10 +34,14 @@ export const WORDS = {
   info: ['聊天信息', 'Chat info'], takeOutOne: ['移出群成员', 'Take somebody out'], takeOutNow: ['移出', 'Take out'], outOfIt: ['你不在“{group}”群里了', 'You are no longer in "{group}"'], linkEnded: ['这个链接过期了', 'This link has ended'], save: ['保存', 'Save'], tookOut: ['你把{name}移出了群聊', 'You took {name} out of the group'], renamedIt: ['{name}把群名改成了“{group}”', '{name} renamed the group "{group}"'], deadLink: ['这个链接不能用了', 'This link no longer works'],
   // me on two devices
   otherDevice: ['在另一台手机或电脑上用', 'Use on another phone or computer'], copyLink: ['复制链接', 'Copy link'], signItOut: ['退出那台', 'Sign it out'], signedOutHere: ['这台已经退出了', 'You are signed out here'], forMyself: ['这个链接是{name}给自己用的', '{name} made this link for their own use'],
+  // the sheet that connects my agent
+  connectMine: ['接上我的 Agent', 'Connect my agent'], overThere: ['在 Claude 里点 Add，再点 Connect', 'In Claude tap Add, then Connect'],
   // my page
   profilePhoto: ['头像', 'Profile photo'], calledName: ['名字', 'Name'], languageAndLook: ['语言和外观', 'Language and look'], dark: ['深色', 'Dark'], signInFile: ['登录文件', 'Sign-in file'], chooseFile: ['选择登录文件', 'Choose sign-in file'], signOut: ['退出登录', 'Sign out'], noWayBack: ['没有登录文件', 'Without your sign-in file'],
   // the list of my chats
   pin: ['置顶聊天', 'Pin'], mute: ['消息免打扰', 'Mute'], hideChat: ['不显示该聊天', 'Hide this chat'], draft: ['草稿', 'Draft'], named: ['有人@我', 'You were mentioned'], unread: ['{count} 条未读', '{count} unread'],
+  // calls
+  voiceCall: ['语音通话', 'Voice call'], videoCall: ['视频通话', 'Video call'], pickUp: ['接受', 'Accept'], refuse: ['拒绝', 'Decline'], hangUp: ['挂断', 'End call'], micOff: ['麦克风静音', 'Mute microphone'], micOn: ['打开麦克风', 'Unmute microphone'], refused: ['对方已拒接', 'Call declined'], missedCall: ['未接语音通话', 'Missed voice call'], refusedVideo: ['已拒绝的视频通话', 'Declined video call'], inTheCall: ['通话中：', 'In the call:'], joinCall: ['加入', 'Join'],
   // a voice note
   record: ['录制语音消息', 'Record voice message'], sendVoice: ['发送语音', 'Send voice note'], cancel: ['取消', 'Cancel'], voiceNote: ['语音消息', 'Voice message'],
   // photos and files
