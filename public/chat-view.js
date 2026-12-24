@@ -100,14 +100,20 @@ const ASKS_ZH = /吗|[么呢]\s*[！!~～。]*\s*$|(?:谁|哪|几[点号个张�
 const ASKS_EN = /(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:who|whose|which|where|any(?:one|body)|what(?:'s|\s+(?:time|day|do|does|is|are|about|if))|how(?:'s|\s+(?:many|much|about|long|do|does|is|are))|when\s+(?:do|does|is|are|can|shall|should|will)|(?:can|could|shall|should|will|would|are|do|did)\s+(?:you|we|any|every)\w*|let me know)\b/i;
 export const asksSomething = (text) => /[\p{L}\p{N}]/u.test(text) && [/[?？]/, ASKS_ZH, ASKS_EN].some((words) => words.test(text.replaceAll('’', "'")));
 
-// Who of these has answered nothing in the chat since this line, neither themselves nor through an agent. `said`: what everyone there reads.
-// A laugh or a face alone is no answer: the one who laughed is asked again. A 👍 or 👌 is one where the question was whether it suits.
+// What these people have answered in the chat since this line, themselves or through an agent, and who of them has not. `said`: what
+// everyone there reads. A laugh or a face alone is no answer: the one who laughed is asked again. A 👍 or 👌 is one where the question
+// was whether it suits.
 const LAUGHS = /[哈嘿嘻呵]+|\b(?:a?(?:ha+)+h?|(?:he){2,}h?|h{2,}|lo+l|lmf?ao|233+)\b/giu;
 const SUITS = /吗|([行有要来能会是可])不\1|[好行]吧|(?:^|[.!,;:]\s*|\b(?:so|and|but|ok|okay|hey|hi|guys|all|everyone|also|then)\s+)(?:can|could|shall|should|will|would|are|is|do|does|did)\s|\bok(?:ay)?\s*[?？]/i;
-export const isAnswer = (m, question = '') => Boolean(m.attachment) || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, '')) || (/👍|👌/u.test(m.text) && SUITS.test(question));
+export const isAnswer = (m, question = '') => Boolean(m.attachments?.length) || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, '')) || (/👍|👌/u.test(m.text) && SUITS.test(question));
+const personOf = (m) => m.senderId.split('/')[0];
+export const answersTo = (said, id, uids) => {
+  const at = said.findIndex((m) => m.id === id);
+  return said.slice(at + 1).filter((m) => uids.includes(personOf(m)) && isAnswer(m, said[at]?.text));
+};
 export const silentSince = (said, id, uids) => {
-  const at = said.findIndex((m) => m.id === id), since = new Set(said.slice(at + 1).filter((m) => isAnswer(m, said[at]?.text)).map((m) => m.senderId.split('/')[0]));
-  return uids.filter((uid) => !since.has(uid));
+  const answered = answersTo(said, id, uids).map(personOf);
+  return uids.filter((uid) => !answered.includes(uid));
 };
 
 // What I last asked this group within a day, or the line with this `id`, and with it what else I asked in the ten minutes before, as long

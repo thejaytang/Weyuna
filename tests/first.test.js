@@ -75,6 +75,6 @@ test('a printed link that comes in as somebody ends after ten minutes; one for w
 });
 
 test('a typed yes counts in the demo, and on a server of one\'s own only when it is switched on', async (t) => {
-  const made = async (options) => { const dir = await mkdtemp(join(tmpdir(), 'weyuna-yes-')), server = await createApp({ loginKeys: {}, dataFile: join(dir, 'weyuna-state.json'), ...options }); t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 })); return server.store.typedYes; };
-  assert.deepEqual([await made({ demo: true }), await made({ nobody: true }), await made({ friends: true }), await made({ nobody: true, typedYes: true })], [true, false, false, true]);
+  const made = async (options) => { const dir = await mkdtemp(join(tmpdir(), 'weyuna-yes-')), server = await createApp({ loginKeys: {}, dataFile: join(dir, 'weyuna-state.json'), ...options }); t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 9 })); return [server.store.typedYes, server.store.saidYes]; };
+  assert.deepEqual([await made({ demo: true }), await made({ nobody: true }), await made({ friends: true }), await made({ nobody: true, typedYes: true }), await made({ demo: true, saidYes: false })], [[true, true], [false, false], [false, false], [true, true], [true, false]]);
 });
