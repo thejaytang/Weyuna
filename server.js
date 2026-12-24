@@ -10,7 +10,7 @@ import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
 import { Store, HttpError, JUST_IN, nobody } from './src/store.js';
 import { meetFriends, seed, speakChinese } from './src/demo.js';
 import { INLINE, MAX_FILE, MAX_PHOTO } from './src/files.js';
-import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, openDirect, outcomesFor, participants, readNegotiation, secret, sync } from './src/agents.js';
+import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, openDirect, outcomesOf, participants, readNegotiation, secret, sync } from './src/agents.js';
 import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, standIn, through, token, waysIn } from './src/mcp.js';
 import { setLanguage, t } from './public/i18n.js';
 
@@ -310,7 +310,7 @@ const AGENT_ROUTES = routes([
   ['GET', '/conversations/:id/negotiations/:nid', 200, 0, ({ store, a, id, nid }) => readNegotiation(store, a, id, nid)],
   // 202: its owner has it first. The talk stays open, or nobody else has the outcome, until they send it.
   ['POST', '/conversations/:id/negotiations/:nid/conclude', (made) => (made.held ? 202 : 200), 4096, ({ store, a, id, nid, body }) => concludeNegotiation(store, a, id, nid, body)],
-  ['GET', '/conversations/:id/outcomes', 200, 0, ({ store, a, id }) => ({ outcomes: outcomesFor(store.state, agentConversation(store, a, id), a.uid) })],
+  ['GET', '/conversations/:id/outcomes', 200, 0, ({ store, a, id }) => outcomesOf(store, a, agentConversation(store, a, id))],
   ['POST', '/conversations/:id/outcomes', 202, 4096, ({ store, a, id, body }) => store.proposeOutcome(agentConversation(store, a, id).id, body, a)],
 ]);
 

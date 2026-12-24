@@ -350,7 +350,7 @@ export function simulate(store) {
     const s = store.state, goals = store.handOffsOf(null, c), agents = s.agents.filter((a) => a.demo && accessible(c, a));
     if (off(ownerOf(s, m.senderId))) return;
     const friends = c.memberIds.filter((uid) => uid !== m.senderId && store.madeUp(uid));
-    later(1, () => { for (const a of agents) gave(store, a, s.messages.filter((v) => v.conversationId === c.id)); }, `${c.id} is read`);
+    later(1, () => { for (const a of agents) gave(store, a, s.messages.filter((v) => v.conversationId === c.id && v.seq >= (c.agentSince?.[a.uid] ?? 0))); }, `${c.id} is read`);
     friends.forEach((uid, i) => later(4 + 3 * i, () => !store.connections.get(uid) && as(uid, () => store.updateConversation(c.id, { read: true })), `${c.id} is read by ${uid}`));
     for (const a of agents) {
       const goal = goals.findLast((v) => v.assist.agentUid === a.uid && v.assist.with === m.senderId), why = m.delivery?.[a.uid];
@@ -766,11 +766,11 @@ const kindOf = ({ text, assist: { kind, since, targetId, alone, with: person } }
 // A scripted agent's answer to its owner alone: local rules, so the flow can be tried without a real assistant. It cites only messages
 // that exist; they show as chips under the note, so it does not quote them again.
 export function demoNote(s, c, goal) {
-  const { targetId, since = 0 } = goal.assist, owner = goal.privateTo, kind = kindOf(goal), name = actor(s, goal.assist.agentUid ?? `${owner}/dots`).displayName;
+  const { targetId, since = 0 } = goal.assist, from = c.agentSince?.[goal.assist.agentUid] ?? 0, owner = goal.privateTo, kind = kindOf(goal), name = actor(s, goal.assist.agentUid ?? `${owner}/dots`).displayName;
   const L = voice(s, owner, ['goal', 'ask'].includes(goal.assist.kind) ? goal.text : ''), who = (list) => [...new Set(list.map((m) => first(s, m.senderId)))], told = (m) => m && TOLD[kind]?.[m.id];
-  const shared = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call && !m.system).sort((x, y) => x.seq - y.seq);
+  const shared = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call && !m.system && (m.seq >= from || m.id === targetId)).sort((x, y) => x.seq - y.seq);
   const others = shared.filter((m) => ownerOf(s, m.senderId) !== owner), last = others.at(-1), m = shared.find((v) => v.id === targetId);
-  const all = outcomesFor(s, c, owner), texts = (status) => all.filter((o) => o.status === status).map((o) => o.text);
+  const all = outcomesFor(s, c, owner).filter((o) => !(o.seq < from)), texts = (status) => all.filter((o) => o.status === status).map((o) => o.text);
   const settled = [texts('proposed').length && L.open(texts('proposed')), texts('agreed').length && L.agreed(texts('agreed'))].filter(Boolean);
 
   if (kind === 'catchup' && told(last) && !all.some((o) => o.sourceId === last.id)) return { text: L.say(told(last)), cites: [last.id] };

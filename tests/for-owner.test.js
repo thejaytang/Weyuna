@@ -65,13 +65,16 @@ test('check_inbox lists the results that wait for the owner to confirm, with a l
   assert.equal((await f.answer('leo', plan.id)).status, 200);
   assert.deepEqual([await muse.waits(), (await muse('read_outcomes', { chatId: TRIP })).outcomes.at(-1).confirmedBy], [[], ['leo']]);
 
-  // Mia lets her other agent into the chat: from then on it reads that plan, and the talk's result as Mia does, so it lists both.
+  // Mia lets her other agent into the chat: what waits for her from before it came it never hears of, what comes then it reads as she does.
   const duvet = await f.own('mia', 'duvet');
   assert.deepEqual(await duvet.waits(), []);
   await f.open('mia', TRIP, ['mia/duvet']);
   await f.leo(`/conversations/${TRIP}/request`, 'PATCH', { uid: 'mia/duvet', decision: 'accept' });
   await f.ava(`/conversations/${TRIP}/request`, 'PATCH', { uid: 'mia/duvet', decision: 'accept' });
-  assert.deepEqual(ids(await duvet.waits()), [['confirm', 'o-trip'], ['confirm', plan.id]]);
+  assert.deepEqual(await duvet.waits(), []);
+  const { outcome: later } = await muse('propose_outcome', { chatId: TRIP, kind: 'plan', text: 'Back on Sunday', sourceId: 'm-trip-pay', people: ['mia'] });
+  await f.answer('leo', later.id);
+  assert.deepEqual(ids(await duvet.waits()), [['confirm', later.id]]);
   // Whatever is listed is something the same agent reads with its other tools.
   for (const [agent, inChat] of [[dots, false], [duvet, true]]) for (const row of await agent.waits()) {
     const read = inChat ? (await agent('read_outcomes', { chatId: row.chatId })).outcomes.find((o) => o.id === row.id)
@@ -91,7 +94,7 @@ test('check_inbox lists the results that wait for the owner to confirm, with a l
   const after = await dots('check_inbox');
   assert.deepEqual([after.forOwner, after.waiting.map((e) => [e.outcome.id, e.outcome.status])], [[], [['o-trip', 'agreed']]]);
   // A decline ends it just as well.
-  await f.answer('mia', plan.id, 'decline');
+  await f.answer('mia', later.id, 'decline');
   assert.deepEqual(await duvet.waits(), []);
 });
 
@@ -170,7 +173,8 @@ test('only the person confirms: no tool, no agent route and no request with an a
   for (const uid of ['leo', 'mia']) await f.decide(uid, running.id, 'approve');
   const { negotiation: asked } = await muse('request_talk', { chatId: TRIP, people: ['mia'], topic: 'Who drives?' });
   // Of her own agent: a result and a message, which are hers to send.
-  const { outcome: food } = await dots('propose_outcome', { chatId: TRIP, kind: 'plan', text: 'Mia brings the food', sourceId: 'm-trip-1', people: ['leo'] });
+  const { message: hungry } = await (await f.leo(`/conversations/${TRIP}/messages`, 'POST', { text: 'And the food?' })).json();
+  const { outcome: food } = await dots('propose_outcome', { chatId: TRIP, kind: 'plan', text: 'Mia brings the food', sourceId: hungry.id, people: ['leo'] });
   const held = (await dots('send_message', { chatId: TRIP, text: 'Mia is on +44 20 7946 0958' })).message;
   await f.own('ava', 'pip');
   await f.open('ava', 'chat-mia', ['ava/pip']);

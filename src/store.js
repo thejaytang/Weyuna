@@ -1749,12 +1749,12 @@ export class Store {
     return clone(result);
   }
 
-  // Inside a change: the line a chat keeps when an agent starts to read it (`reads`: its full history, so everyone should know
-  // from when on) or no longer can (`left`), so nobody goes on writing for a reader that is gone. It says nothing about why and
+  // Inside a change: the line a chat keeps when an agent starts to read it (`reads`: from this line on, so everyone should know
+  // from when) or no longer can (`left`), so nobody goes on writing for a reader that is gone. It says nothing about why and
   // turns nothing unread. Stored as a message of the owner, whose doing it is: as the agent's own it would read as a request
-  // someone could hand off. Someone who joins by a link that carries an agent's request gets none: that request, which they
-  // just let in, is the next thing they read.
+  // someone could hand off.
   accessLine(c, a, kind, by = a.ownerUid) {
+    if (kind === 'reads') (c.agentSince ||= {})[a.uid] = (c.lastSeq || 0) + 1;
     const name = (uid) => actor(this.state, uid).displayName, agent = `${name(a.ownerUid)}'s ${a.name}`;
     return this.post({ conversationId: c.id, senderId: by, system: { kind, uid: a.uid }, text: by !== a.ownerUid ? `${name(by)} no longer lets ${agent} read this chat.`
       : `${agent} ${kind === 'reads' ? 'can now read' : 'no longer reads'} this chat.` });

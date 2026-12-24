@@ -221,7 +221,8 @@ test('agents: letting them in reaches the chat, managing one reaches the chats i
   await step('a used refresh token comes back', () => exchange({ grant_type: 'refresh_token', refresh_token: first.refresh_token }).catch((error) => error), { exactly: ['mia'] });
 
   // What an agent put up stays in the chat after it was taken out, also for those who meet it nowhere else.
-  const { result: { outcome } } = await step('an agent proposes', () => store.proposeOutcome('chat-trip', { kind: 'plan', text: 'Leave at 8', sourceId: 'm-trip-1', people: ['ava'] }, agent('sora/kit')), { exactly: ['sora'] });
+  const { id: sourceId } = await as('ava', () => store.sendMessage('chat-trip', { text: 'When do we leave?' }));
+  const { result: { outcome } } = await step('an agent proposes', () => store.proposeOutcome('chat-trip', { kind: 'plan', text: 'Leave at 8', sourceId, people: ['ava'] }, agent('sora/kit')), { exactly: ['sora'] });
   await step('and its owner sends it', () => as('sora', () => store.respondOutcome('chat-trip', outcome.id, { action: 'confirm' })), { exactly: TRIP });
   await step('and is taken out of the chat', () => as('sora', () => store.setAccess('chat-trip', { openAgents: [] })), { exactly: TRIP });
   await step('disconnecting', () => manageAgent(store, 'sora', { uid: 'sora/kit', action: 'disconnect' }), { exactly: aroundSora });
