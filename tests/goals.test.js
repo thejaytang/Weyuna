@@ -790,14 +790,15 @@ test('what I want to say myself stays mine once I have said it, or closed the se
 
 test('a question of hers that I left out of my wish is still my agent\'s to go and ask about, and her answer to an earlier errand is answered as it is heard', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), own = { alone: true, ownerSends: true }, write = async (body) => (await dots.write('chat-mia', { text: 'Asking for Mia: Saturday at three?', ...body })).status;
-  // Without a message my wish may be about what she has just asked. Where I took that out of my box the page says so, and the errand I gave before goes on.
+  // Without a message, which a page from before says with null, my wish may be about what she has just asked. Where I took that out of my box the page
+  // says so with false, and the errand I gave before goes on.
   const birthday = await f.say('ava', 'chat-mia', { text: 'It is my birthday' }), show = await f.say('ava', 'chat-mia', { text: 'Shall we see the show on Saturday?' });
   await f.goal({ text: 'The afternoon is fine, settle it', messageId: show.id });
-  await f.goal({ text: 'Yes, and happy birthday', ...own });
+  await f.goal({ text: 'Yes, and happy birthday', messageId: null, ...own });
   assert.equal(await write({ replyToId: show.id }), 403);
   // The same words again, and what I say to the sentence itself, are about what the wish before was about, or not about it.
-  const { message: wish } = await f.goal({ text: 'And a line for her birthday', messageId: null, ...own }), words = { text: 'And a line for her birthday', ...own };
-  const [same, other] = [await f.goal({ ...words, messageId: null }), await f.goal(words)], { message: line } = await dots.write('chat-mia', { text: 'Many happy returns', replyToId: wish.id, draft: true });
+  const { message: wish } = await f.goal({ text: 'And a line for her birthday', messageId: false, ...own }), words = { text: 'And a line for her birthday', ...own };
+  const [same, other] = [await f.goal({ ...words, messageId: false }), await f.goal(words)], { message: line } = await dots.write('chat-mia', { text: 'Many happy returns', replyToId: wish.id, draft: true });
   assert.deepEqual([wish.assist.targetId, same.message.id === wish.id, other.message.id === wish.id, other.message.assist.targetId], [null, true, false, undefined]);
   assert.equal((await f.goal({ text: 'Funnier', messageId: line.id })).message.assist.targetId, null);
   assert.equal(await write({ replyToId: show.id }), 201);
