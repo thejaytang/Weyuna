@@ -114,7 +114,10 @@ test('one friend typed yes to the one time she was asked for: the owner sees it 
 test('under a card a yes waits for the tap where money stands on it, or the home of whoever types; somebody else\'s home gives nothing of theirs away', () => {
   for (const [counts, card, hers = ['米粒', 'Mia']] of [[true, '周三 18:00 在阿乐家试摆一次'], [true, '周三晚上在阿乐的家试摆'], [true, "Wednesday 18:00 at Leo's place"], [true, '周六谁带什么\n阿乐：桌子'], [true, '大家都来'],
     [false, '周三 18:00 在阿乐家试摆一次', ['阿乐', 'Leo']], [false, "Wednesday 18:00 at Leo's place", ['阿乐', 'Leo']], [false, '周三 18:00 在米粒家试摆一次'], [false, '周三在家试摆一次'], [false, 'Wednesday at your place'],
-    [false, '每人 200 块，周五前给阿乐'], [false, '在阿乐家吃饭，每人付 50'], [false, 'Everybody pays Leo 20 euros'], [false, 'Mia owes Leo for the train'], [false, '每人 50'], [false, '定金 300 元转给阿乐'], [true, '元旦在阿乐家吃饭'], [false, '周三 18:00 在小阿乐家', ['小阿乐']]]) {
+    [false, '每人 200 块，周五前给阿乐'], [false, '在阿乐家吃饭，每人付 50'], [false, 'Everybody pays Leo 20 euros'], [false, 'Mia owes Leo for the train'], [false, '每人 50'], [false, '定金 300 元转给阿乐'], [true, '元旦在阿乐家吃饭'], [false, '周三 18:00 在小阿乐家', ['小阿乐']],
+    // Bought, treated, shared out, lent, a number that is no hour and no date; keys, nights, any place of whoever types.
+    ...['每人五十', 'AA', '米粒请客', '米粒买票', '米粒借阿乐三千', '押 500', '各出一半', '门票 80', 'Mia covers dinner', 'split the bill', 'Venmo Leo 80', 'twenty each', 'dinner is on Mia', '周六在米粒那儿集合', '周六在米粒宿舍', '钥匙放门口', '门禁码 4812', '苏苏周六住过来', "Saturday at Mia's", "party at Mia's flat", 'door code 4812', 'Sora stays the night'].map((v) => [false, v]),
+    ...['12月28日 14:00 看展', '二月十二号看展', 'December 28 at 2 pm, the exhibition', '九点在门口汇合', '打出租车去', '请大家准时到', '记住带伞', '周六摆摊卖贴纸', '摊位在 12 号', "dinner at Leo's flat", 'Leo drives, Mia brings the table'].map((v) => [true, v])]) {
     assert.equal(yesUnder(card, '行呀', { names: [...names, '小阿乐'], hers }), counts, `${card} (${hers[0]})`);
   }
 });

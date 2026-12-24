@@ -110,9 +110,17 @@ const IF = /(?:有空|没(?:别的)?事|没课|没安排|不忙|不上班|休息
 // What stands in the question may be brought: 你能带桌子吗 and 桌子我带.
 const named = (question, v) => { for (let n = v.length; n > 1; n--) for (const part of [v.slice(0, n), v.slice(-n)]) if (question.includes(part) && !/[吗么呢你能]/.test(part)) return v.replace(part, K); return v; };
 export const yesTo = (question, answer, about = {}) => saysYes(question, oneOffer(question, about), answer, about);
-const homes = (names = []) => names.filter(Boolean).flatMap((n) => [`${n}家`, `${n}的家`, `${n}'s place`, `${n}'s house`, `${n}'s home`]);
+// Nobody can list all the ways to spend something either. Under a card, where no question has said what it may be about, what is bought, treated,
+// shared out or lent waits for the tap, and so does every number of two digits that is no hour and no date; a key, a night, and any place of hers.
+const COSTS = /买|订(?!正)|请客|请(?:大家)?[吃喝]|请(?=$|[\s，,。!！])|卖给|[一二三四五六七八九\d]折|结账|垫(?!子)|凑(?!齐|热闹|合)|份子|借|欠|还给|退款|(?<!出)租|押|充值|汇(?!合|总|报)|打款|[分平均]摊|人均|[一每]人|各出|出一半|费|票|账|预算|贷款|\d{2}|[十百千万](?!一)|(?<![a-z])aa(?![a-z])|\b(?:cover(?:s|ing)? (?:the|dinner|lunch|drinks|it|for)|bill|tab|split|halves|chip(?:s|ping)? in|treats?|each|apiece|per (?:head|person)|costs?|price|fees?|fare|tickets?|deposit|rent|lends?|lent|borrows?|loan|buys?|buying|bought|orders?|book(?:s|ing)? (?:a|the|our|two|three|\d)|venmo|paypal|transfers?|wires?|refund|donates?|invests?|(?:twen|thir|for|fif)ty|hundred|(?:is|are) on (?:me|you|him|her|us))\b/i;
+const NIGHTS = /钥匙|门禁|密码|给.{0,4}开门|过夜|留宿|(?<![记站忍抓靠守拦顶])住(?!院)|宿舍|公寓|[你她我]楼|\b(?:keys?|codes?|sleep(?:s|ing)?|stay(?:s|ing)?|hosts?|hosting|flat|apartment|dorm|(?:at|to) (?:mine|yours|theirs|hers|his|her place))\b/i;
+const DATE = /\d{4}\s*年|\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}|(?:\d{1,2}|[一二三四五六七八九十]+)\s*月(?:\s*(?:\d{1,2}|[一二三四五六七八九十]+)[号日]?)?|\d{1,2}\s*[号日]|\b(?:\d{1,2}(?:st|nd|rd|th)? )?(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?(?: \d{1,2}(?:st|nd|rd|th)?\b)?/gi;
+const placesOf = (names = []) => new RegExp(names.filter(Boolean).map((n) => n.replace(/[^\p{L}\p{N}\s]/gu, '\\$&'))
+  .map((n) => `${n}的?(?:家|宿舍|公寓|那[儿里边]?|这[儿里边]|屋|房|楼|门口|老家|小区)|(?:(?:at|to|in|from|by|on) )?${n}'s (?:place|house|home|flat|apartment|dorm|room|door)|(?:at|to|in|from|by|on) ${n}\\b(?:'s)?`).join('|') || '(?!)', 'giu');
+export const waitsForTap = (card, { names, hers } = {}) => { const c = card.replaceAll('’', "'"), rest = swap(c.replace(placesOf(names), ' '), names); // somebody else's home gives nothing of hers away
+  return placesOf(hers).test(c) || PRIVATE.test(rest) || NIGHTS.test(rest) || COSTS.test(rest.replace(TIME, ' ').replace(DATE, ' ').replace(DAY, ' ')); };
 // Under a list what somebody brings is a line of their own, and no yes to the others'.
-export const yesUnder = (card, answer, about = {}) => !(card.includes('\n') && /带|拿|\bbring/i.test(answer)) && !PRIVATE.test(swap(swap(card, homes(about.hers), '家'), homes(about.names))) && saysYes(card, timesIn(plain(card, about.names), about.asked, about.zone), answer, about);
+export const yesUnder = (card, answer, about = {}) => !(card.includes('\n') && /带|拿|\bbring/i.test(answer)) && !waitsForTap(card, about) && saysYes(card, timesIn(plain(card, about.names), about.asked, about.zone), answer, about);
 function saysYes(question, offer, answer, { names, asker, asked, typed, zone }) {
   const said = swap(swap(answer, asker), names, '\ue001').replaceAll('@', ' ').trim(); // another's name stays, and waits
   if (!offer || !said || said.length > 80 || PRIVATE.test(said) || unhappy(said) || IF.test(said) || TRAILS.test(said) || THRICE.test(said)) return false;
