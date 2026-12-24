@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-24, round 478. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
+Updated 2026-12-24, round 479. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
 
 ## 1. Stage
 
@@ -48,7 +48,7 @@ Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODU
 
 ## 6. Last check
 
-`npm test`: 655 of 655 on round 478, and 64 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Fifty-two for the present app stand in `tests/walks` (`npm run walks`) and run before every update, six of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
+`npm test`: 658 of 658 on round 479, and 64 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Fifty-two for the present app stand in `tests/walks` (`npm run walks`) and run before every update, six of them also in English at a computer; each fails when the page reports an error of its own in the console, and each notices faults built in on purpose for it.
 
 ## 7. Next step
 
