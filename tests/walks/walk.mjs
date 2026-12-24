@@ -90,7 +90,7 @@ async function friendOf(server, uid) {
   friend.results = async () => (await friend.all()).conversations.flatMap((c) => (c.outcomes ?? []).map((o) => ({ ...o, chat: c.id })));
   friend.answer = async (action = 'confirm') => { const o = (await friend.results()).findLast((v) => v.required?.includes(uid) && !v.confirmedBy?.includes(uid)); if (!o) throw new Error(`Nothing waits for ${uid}`); return friend.ask('PATCH', `/api/conversations/${o.chat}/outcomes/${o.id}`, { action }); };
   // Every word this person can come across: what their screen is drawn from now, and all that was ever sent to it.
-  friend.comesAcross = async (pattern) => { const text = `${JSON.stringify(await friend.all())}\n${friend.heard}`; return text.match(pattern)?.[0] ?? null; };
+  friend.comesAcross = async (pattern) => { const text = `${JSON.stringify(await friend.all())}\n${friend.heard}`.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, 'id'); return text.match(pattern)?.[0] ?? null; }; // without the IDs: any four digits stand in one of them now and then
   const listen = new AbortController(); friend.leave = () => listen.abort();
   fetch(`${server.base}/api/events`, { headers: { cookie }, signal: listen.signal }).then(async (r) => { for await (const part of r.body) friend.heard += Buffer.from(part).toString(); }).catch(() => { /* the evening is over */ });
   return friend;
