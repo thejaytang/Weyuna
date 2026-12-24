@@ -1421,7 +1421,7 @@ function renderNote(m) {
   const cites = [...new Set([!(request?.text && !readyMade(request.text)) && request?.assist.targetId, !request && !held && m.replyToId, ...(m.cites || []).filter((id) => id !== request?.assist.targetId)])].map(messageById).filter((v) => v && !v.deleted);
   // Whoever asked wants me and not my agent: the matter is back with me. Asked for a sentence, it may have written one without saying
   // so, or a question back: then both are offered.
-  const back = !request && reply && (indexed().byChat.get(m.conversationId) || []).find((v) => v.assist?.ended === 'returned' && v.assist.targetId === reply.id && v.assist.agentUid === m.senderId), who = back?.assist.asked?.[0];
+  const back = !request && reply && (indexed().byChat.get(m.conversationId) || []).find((v) => v.assist?.ended === 'returned' && v.assist.targetId === reply.id && v.assist.agentUid === m.senderId), who = back && back.assist.asked?.[0];
   const said = conversationMessages(m.conversationId).filter((v) => v.assist && !v.deleted && askedIn(v) === m), last = said.at(-1), goes = !back && last && !last.assist.ended && goalCard(last), asks = !back && asksHere(m, request);
   if (goes) announceCard(last.id, goes.brief); // it has no card to say so
   const words = held ? held.words : asks || goes ? iDoIt(m) + (asks ? tellIt(m) : (!goes.body && goes.words) || tellIt(last, t('Say more')))
