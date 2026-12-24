@@ -588,14 +588,17 @@ export class Store {
   // The event goes to the people any of its changes concerns, and to everyone as soon as one of them concerns everyone.
   async commitAll(collect) {
     const changes = [], concerns = [];
-    collect((type, mutate) => {
+    const change = (type, mutate) => {
       const who = concerned(this, type);
       const payload = mutate(this.state);
       recordChange(this, type, payload);
       changes.push({ type, payload });
       concerns.push(who(payload));
       return payload;
-    });
+    };
+    collect(change);
+    // What waits for somebody's setting waits no longer than its question does.
+    for (const c of this.state.conversations) for (const n of c.negotiations ?? []) if (waitsUnbegun(n) && (this.goalOf(n) === null || this.state.messages.find((m) => m.id === n.topicId)?.deleted)) this.leaveTalk(change, c, n, n.startedBy);
     if (!changes.length) return;
     const to = concerns.includes(null) ? null
       : { people: new Set(concerns.flatMap((v) => [...v.people])), rows: [...new Set(concerns.flatMap((v) => v.rows))] };
@@ -755,9 +758,8 @@ export class Store {
       this.takeBackTyped(change, message);
       // A request that is gone leaves the agents nothing to settle, so every talk still live on it ends for everyone, as when
       // whoever started it stops it. It names whoever deleted the request, and whoever started it hears of it as unread.
-      for (const n of (c.negotiations || []).filter((v) => v.topicId === message.id && LIVE.includes(v.status))) {
-        if (waitsUnbegun(n)) this.leaveTalk(change, c, n, n.startedBy);
-        else change('negotiation.changed', () => {
+      for (const n of (c.negotiations || []).filter((v) => v.topicId === message.id && LIVE.includes(v.status) && !waitsUnbegun(v))) {
+        change('negotiation.changed', () => {
           Object.assign(n, { status: 'stopped', stoppedBy: this.viewer, endedAt: message.deletedAt });
           if (this.viewer !== n.startedBy) this.bumpResult(c, n.startedBy, n);
           this.overUnread(c, ownersOf(this.state, n.parties).filter((uid) => uid !== this.viewer), n);
@@ -1273,10 +1275,11 @@ export class Store {
     this.bindGoal(n);
   }
 
-  // The goal on which an agent asked what this talk is about, while it runs.
+  // The goal on which an agent asked what this talk is about, as it goes on: null once it is over, undefined where it asked on none.
   goalOf(n) {
-    const of = (id) => id && this.state.messages.find((m) => m.id === id && !m.deleted), goal = of(of(n.topicId)?.goalId);
-    return goal && !goal.assist.ended ? goal : null;
+    const s = this.state, of = (id) => id && s.messages.find((m) => m.id === id), first = of(of(n.topicId)?.goalId);
+    const goal = first?.assist.ended !== 'continued' ? first : s.messages.findLast((m) => m.assist?.kind === 'goal' && m.assist.agentUid === first.assist.agentUid && m.assist.targetId === first.assist.targetId && !m.deleted);
+    return goal?.assist.ended || goal?.deleted ? null : goal;
   }
   // Where the agents of all whom it asks are in the talk, that is the goal's matter until its time: one card, and nobody is asked beside it. A
   // talk that ends with nothing leaves it as it was, waiting for their answer in the chat; then it is returned.

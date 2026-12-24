@@ -877,6 +877,8 @@ test('what waits its ten minutes is off once I answer in the chat, say no need, 
     ['my setting', (w) => w.f.mia('/settings', 'PATCH', { agentTalks: 'ask' })],
     ['kept away', (w) => w.f.mia('/blocks', 'POST', { uid: 'leo/muse' })],
     ['the question is gone', (w, [n]) => w.f.leo(`/messages/${n.topicId}`, 'DELETE')],
+    ['Leo wants it no more', (w, [n]) => w.f.leo(`/messages/${w.f.live(n.topicId).goalId}`, 'DELETE')],
+    ['muse has what it asked for', (w, [n]) => w.muse('/conversations/chat-studio/outcomes', 'POST', { kind: 'plan', text: 'Friday\nMia: not said yet', sourceId: n.topicId })],
     ['my agent is out of the chat', (w) => w.f.mia('/conversations/chat-studio/agents', 'PATCH', { openAgents: [] })],
   ]) {
     const w = await asks(t, { mia: '10m' });
@@ -884,7 +886,7 @@ test('what waits its ten minutes is off once I answer in the chat, say no need, 
     await w.f.say('mia', 'chat-studio', { text: 'haha' }); // no answer
     const waits = await w.sees('mia'), mine = () => w.f.store.state.messages.filter((m) => m.privateTo === 'leo' && !m.assist && !m.deleted).length, was = [mine(), w.f.store.chatPrefs(w.c, 'leo').unread];
     assert.equal(waits.length, 1, what);
-    assert.ok([200, 201].includes((await act(w, waits)).status ?? 200), what);
+    assert.ok([200, 201, 202].includes((await act(w, waits)).status ?? 200), what);
     await w.later(12);
     await w.later(25 * 60);
     assert.deepEqual([w.talks(), await w.sees('mia'), await w.sees('leo'), mine() - was[0] <= 1], [[], [], [], true], what);
@@ -900,6 +902,12 @@ test('a tap of mine need not wait for the ten minutes, and there is one talk', a
   const { message: other } = await ask('Asking for Leo: Mia, and on Saturday?'), n = talks().at(-1);
   assert.equal((await f.mia(`/conversations/chat-studio/negotiations/${n.id}`, 'PATCH', { action: 'approve' })).status, 200);
   assert.deepEqual([n.topicId, n.status, talks().length], [other.id, 'open', 2]);
+  // What Leo adds to his goal changes nothing of what waits, and is what the agents know of it once they talk.
+  const { message: third } = await ask('Asking for Leo: Mia, and on Sunday?'), sunday = talks().at(-1), first = f.live(third.id).goalId;
+  const { message: more } = await f.leo('/conversations/chat-studio/goals', 'POST', { agentUid: 'leo/muse', text: 'Or Monday', messageId: first });
+  assert.deepEqual([f.live(first).assist.ended, talks().at(-1).id], ['continued', sunday.id]);
+  await f.mia(`/conversations/chat-studio/negotiations/${sunday.id}`, 'PATCH', { action: 'approve' });
+  assert.equal(f.live(more.id).assist.negotiationId, sunday.id);
 });
 
 test('several people asked in one message are in one talk, each by their own setting; whoever answers for themselves is not in it', async (t) => {
