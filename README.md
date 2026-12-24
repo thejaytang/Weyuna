@@ -108,7 +108,8 @@ The tests start isolated servers. They cover the human API, agent clients over B
 │   └── mcp.js           # Remote MCP server and OAuth for connected apps
 ├── tests/               # node --test: server, agents, coordination, MCP, files, chat view, i18n
 ├── examples/            # Standalone agent clients: reply-once.js answers a mention, take-part.js takes part in a talk
-├── deploy/install.sh    # Service install on a Linux VM (Tailscale or Caddy in front)
+├── deploy/install.sh    # Service install on a Linux VM: over Tailscale, the way in use (docs/FIRST_CIRCLE.md). The server
+│                        #   stays private for now, as its owner decided; the public door with Caddy is there and shut
 ├── docs/
 │   ├── PRODUCT_PLAN.md  # What the product is, what stays and goes, what comes next
 │   ├── CARD_AND_CHAT.md  # The message box, the card and the settings, word for word
