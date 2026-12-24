@@ -75,7 +75,7 @@ test('an address answers only to its own methods, so no link that is opened chan
   const { token } = await store.requestUser.run('mia', () => store.createInvite('chat-studio'));
   const { id: call } = await store.requestUser.run('mia', () => store.startCall('chat-mia', 'voice', 'p1'));
   const routes = { '/api/agents': 'GET POST', '/api/connect': 'POST', '/api/oauth/decision': 'POST', [`${c}/negotiations`]: 'POST', [`${c}/negotiations/x`]: 'PATCH', [`${c}/outcomes`]: 'POST', [`${c}/outcomes/x`]: 'PATCH', [`${c}/assist`]: 'POST',
-    [`${c}/typing`]: 'POST', '/api/blocks/ava%2Fpip': 'DELETE', [`${c}/ask`]: 'POST', [`${c}/request`]: 'PATCH', [`${c}/agents`]: 'PATCH', '/api/bootstrap': 'GET', '/api/session': 'GET', '/api/events': 'GET', '/api/search?q=a': 'GET',
+    [`${c}/typing`]: 'POST', '/api/blocks': 'POST', '/api/blocks/ava%2Fpip': 'DELETE', [`${c}/request`]: 'PATCH', [`${c}/agents`]: 'PATCH', '/api/bootstrap': 'GET', '/api/session': 'GET', '/api/events': 'GET', '/api/search?q=a': 'GET',
     [`${c}/files`]: 'POST', [`${c}/files/x`]: 'DELETE', [`${c}/messages`]: 'POST', [c]: 'PATCH', '/api/conversations': 'POST', [m]: 'PATCH DELETE', [`${m}/files/x`]: 'GET', [`${m}/forward`]: 'POST', [`${m}/reactions`]: 'POST',
     '/api/invites': 'POST', [`${m}/handoff`]: 'DELETE', [`${m}/held`]: 'POST', '/api/profile': 'PATCH', '/api/settings': 'PATCH', '/api/calls': 'POST',
     [`/api/calls/${call}/end`]: 'POST', [`/api/calls/${call}/join`]: 'POST', '/api/logout': 'POST', [`/api/invites/${token}/accept`]: 'POST' };
