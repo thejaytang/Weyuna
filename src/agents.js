@@ -122,7 +122,9 @@ export function ownTimes(s, c, o, typedToo) {
   }
   if (!m || m.text.length > 200 || m.forwardedFrom || m.attachments?.length || !mayRead(s, c, m, uid) || theirs.slice(at + 1).some((v) => v.attachments?.length || /[\p{L}\p{N}]/u.test(v.text.replace(LAUGHS, ''))) ||
     s.messages.some((v) => v.conversationId === c.id && v.call?.participants?.includes(uid) && v.createdAt > m.createdAt) || s.calls.some((v) => v.conversationId === c.id && !v.endedAt && v.participants?.includes(uid))) return {};
-  return ownTime(was.text, o.text, m.text, { names: c.memberIds.flatMap(nameOf), hers: nameOf(uid), typed: m.createdAt, at: o.at, zone, due: o.due, before: was.due }) ? { [uid]: m } : {};
+  // At 换到什么时候？ they were asked for it (`sheet`), so there more is an answer than in the chat, also where the demo takes up what somebody typed there.
+  const sheet = tapped >= 0 && Boolean(was.due) && !theirs.some((v) => !v.privateTo && !v.declines && v.seq > was.seq && v.text === m.text);
+  return ownTime(was.text, o.text, m.text, { names: c.memberIds.flatMap(nameOf), hers: nameOf(uid), typed: m.createdAt, at: o.at, zone, due: o.due, before: was.due, sheet }) ? { [uid]: m } : {};
 }
 // Whether somebody has typed a no, or another time, under a result that waits for their tap. The card says to them alone that it goes on waiting. Not
 // what replies to something else, nor what they wrote once another card or somebody's question had come between, nor a long text: it is read anew for

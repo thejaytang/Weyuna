@@ -154,7 +154,7 @@ export function otherwise(card, answer, { names, asked, typed, zone, due } = {})
 // Whether the card that came in place of another (`was`) stands at the very moment whoever wanted that otherwise had named, day and hour, and is the
 // same to the letter but for that: nobody nods to their own words. They are that moment and how one offers it, and nothing more: 周五晚上七点吧 and
 // 周三不行，周五七点行吗？, not 周五晚上, 周五七点左右 or 周五七点在我家. An hour without its half of the day is in that of the card before
-// (`before`, its `due`). `at`: when the card came. Money and a home of theirs wait for the tap here as well.
+// (`before`, its `due`). `at`: when the card came. Money and a home of theirs wait for the tap here as well. `sheet`: it was asked for (atSheet).
 const OFFERS = new RegExp(['那就?|要不|不如|还是|最好|[改换](?:[到成在]|一?下)?|[定约]在?|能不能|可不可以|可以[吗么]?|行不行|行[吗么]?|好不好|好[吗么]|怎么样|咋样|如何|我|有空|方便[吗么]?|[吧呢呀啊哈哦嘛]',
   "\\b(?:how about|what about|(?:can|could) (?:we|i|you)(?: do)?|i (?:can|could)(?: do)?|i'?m free|make it|rather|better|instead|works?(?: for me)?|suits?(?: me)?|(?:would|does) (?:that|it)|would be|let'?s (?:do|say)|please|on|at|ok|okay|fine|good)\\b"].join('|'), 'gi');
 // What a card says beside its time, as it is written and in its order: Leo brings the table and Mia the lamps is not the other way round. Where the time
@@ -168,20 +168,55 @@ const beside = (text, on) => text.replace(/(?<=[路街弄巷]\s*\d{1,4}\s*)号/g
 const oneTime = ({ times, days }) => times.length < 2 && [true, false].every((dated) => new Set(days.filter((d) => /^d\d/.test(d.day) === dated).map((d) => d.far + d.day)).size < 2);
 // What asks twice, trails off or stands in quotation marks is in doubt, or not mine; 约七点 is about seven.
 const DOUBT = /[?？][!！?？]|[!！][?？]|["“”「」『』«»]|^\s*>|约\s*[\d一二两三四五六七八九十]/m;
-export function ownTime(was, card, words, { names, hers, typed, at, zone, due, before }) {
+// At the sheet 换到什么时候？ the question has been asked, and a line that names a day and an hour answers it, however it ends: 周五晚上七点成不,
+// 周三要加班，周五晚7点可以不. What it says of another time, or before mine, says why. An if, a but, somebody else, a place, or a word on that hour that
+// is no way to offer it leaves it open: null. shortcut: words and no sense; a line it misses costs a tap.
+const ASKS = /可不可以|能不能|行不行|成不成|好不好|是不是|(?:可以|方便|有空|来得及|行|成|能|好)[不吗么嘛没](?!\p{sc=Han})|怎么[样说]|[咋怎]样|咋[说整]|话说|说好|(?:挪|改期?|换|调|推迟?|延[后期]?|提前|约|(?<![一确不])定)(?:[到成在为个]|一?下)?|不行(?:的话)?就?(?:再[说看改议]|算了|拉倒)|你们?(?=\s*(?:都?(?:行|可以|方便|有空|成|能)|觉得|看))|觉得|大家|过[去来](?!了)|赶得[上及]|\b(?:instead|(?:how|what) about|let'?s say|how'?s|(?:would|could|can|does|did|that|it) work)\b/giu;
+const SOFT = /更\p{sc=Han}{1,2}|碰[头面]?|走[起着]?|搞?起来|准时到?|来不来得及|整一个|见[面吧]?|集合|开始|那种|那啥|那(?![个批次])|[俺我咱]们?|要不|不如|还是|最好|干脆|可以|方便|有空|妥妥|如何|哎呀?|em+|[行成能好就想搞冲整是诶欸嗯呃额吧呢呀啊哈哦噢嘛的呗哟啦哇么吗]|\b(?:can|could|shall|should|would|will|let'?s?|make|move|do|it|to|i|we|you|and|i'?m|in|the|yes|yeah|ok|okay|hey|ooh?|oh|hi|guys|please|pls|thanks?|sorry|works|suits?|good|great|fine|better|best|perfect|rather|then|be|is|are|for|me|us|u|i'?d|prefer|free|on|at|but|so|just)\b/giu;
+const UNSURE = /如果|要是|假如|除非|的话|万一|可能|也许|大概|估计|应该|确定|悬|看看|看情况|[得要再]看|再[说定议想]|尽量|争取|还[没在]|知道|[问说谁]|考虑|想一?想|[不没]一?[定准]|好像|\b(?:if|maybe|might|perhaps|prob(?:ably)?|idk|unless|depends?|sure|hopefully|ask|said|says|think|who|wait|confirm|check|let me)\b/iu;
+const OPEN = /有[点些]|[早晚]一?点|才[怪不]|玩笑|骗|呵呵|做梦|拒绝|反对|[滚再听它或但除太得家楼店馆在去前后难紧累]|你们|[啥什]么?时|上次|别|不过|可是|只是|随便|勉强|免谈|答复|回[你复]|消息|通知|确认|只要|前提|条件|地[点方]|接我|真的|AA|[钱费块\d]|左右|之间|最[晚早]|那[个批次]|[爸妈哥姐弟妹娃]|对象|老[公婆板]|[男女]票|朋友|同[事学]|室友|孩子|考试|开会|[上下]课|值班|飞机|火车|高铁|聚餐|电影|\b(?:not|some(?:one|body)|or|around|about|after|before|until|by|latest|late|early|too|except|only|need|pending|fingers|nah|nope?|place|mine|home|tb[cda]|tentative(?:ly)?|wait|which|what|when|exam|meeting|class|flight|fly|train|shift|wife|husband|mum|mom|dad|boss|friend|kids?|sucks?|bad|terrible|awful|impossible|hard|tight|busy|booked|taken|out|\w+n'?t)\b/iu;
+const LEFT_OUT = /(?:\bnot(?: on)?|\binstead of|\brather than|不要|不是)\s*(?:(?:周|星期|礼拜)[一二三四五六日天]|(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b)/gi;
+const SAYS_NO = /🙅|❌|✖|✕|❎|🚫|⛔|👎|🤔|🙄|😒|😑|😐|🙃|🤷|😕|🫤|😬|🤨|😤|😡|😠|🤮|🥱|💔|[:;=]\s?['-]?[(（]/u, OTHERS = /(?<!其)[他她]|\b(?:s?he|they|h(?:im|er)|his|their)\b/i, lettersIn = (text) => text.match(/\p{sc=Han}|(?!\p{sc=Han})\p{L}+/gu) ?? [];
+// fri 7, friday evening seven, seven in the evening: an hour without a mark, beside its day.
+const HOUR = `(?:\\d{1,2}|${EN_HOUR})`, HOUR_LAST = new RegExp(`(?<=\\b(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?(?: morning| afternoon| evening| night)?,? )${HOUR}\\b(?!\\s*[:：.]\\d|\\s?[ap]\\.?m|\\s?o'?clock)|\\b${HOUR}(?= in the (?:morning|afternoon|evening))`, 'gi');
+const ENDS = new RegExp(`(?<=${T}.*)不\\s*$`); // 能改周五 19:00 不
+// `read` tells of each hour and day in a clause whether it is that of the card; `others`, how the others are called.
+function atSheet(line, read, others) {
+  const mine = [], known = (text) => lettersIn(text).some((v) => others.some((name) => name.toLowerCase().includes(v.toLowerCase()) && (v.length > 1 || /\p{sc=Han}/u.test(v))));
+  if (OTHERS.test(line) || others.some((name) => /^\p{sc=Han}{3,}$/u.test(name) && line.includes(name.slice(-2)))) return null;
+  for (const clause of line.replace(LEFT_OUT, ' ').replace(/…+|\.{2,}|。{2,}|、{2,}/g, '…，').replace(/\p{Extended_Pictographic}/gu, '，').split(/[，,。!！?？;；～~\n]|\.(?=\s|$)|(?<=\p{sc=Han}{2}) +(?=\p{sc=Han})/u)
+    .flatMap((v) => v.split(/(?<=(?:周|星期|礼拜)[一二三四五六日天末].*)(?<![下这本])(?=(?:下下?|这|本)?(?:周|星期|礼拜)[一二三四五六日天末])/))) { // 周三不行周五七点吧
+    const { hours, days, parts } = read(clause), named = [...hours, ...days], marked = clause.replace(TIME, T).replace(DAY, T).replace(PARTS, T).replace(ENDS, ''), rest = marked.replaceAll(T, ' ').replace(LAUGH, ' ').replace(ASKS, ' ');
+    if (days.length ? !days.includes(true) : named.length && !hours.includes(true)) { // of another time: why not then, unless it is as good
+      if (/[也或]|都(?:行|可以|成)|\b(?:or|also|too|else|otherwise)\b/i.test(clause) || (mine.length > 0 && (!days.length || /^\s*(?:不[行成然]|否则|要不)|答复|回[你复]|再|确认|告诉|[说问看]|\b(?:ask|tell|confirm|know|check)\b/i.test(clause))) || !lettersIn(rest).length) return null;
+      continue;
+    }
+    if ([...named, ...parts].includes(false)) return null;
+    if (!named.length && !mine.length && !UNSURE.test(rest)) continue; // before mine: 突然有事
+    const left = rest.replace(NOT_NO, ' ').replace(/不[用急]|没事/g, ' ').replace(SOFT, ' ');
+    if (TRAILS.test(clause) || (named.length > 0 && /(?<!可以|有空|方便|妥妥|[行好成能])的\s*$/.test(marked)) || UNSURE.test(rest) || OPEN.test(rest) || NO.test(rest.replace(NOT_NO, ' ')) || /[不没别未]/.test(left) || known(left)) return null;
+    if (named.length && lettersIn(left).length) return null; // beside the hour stands nothing but a way to offer it
+    if (named.length) mine.push(clause);
+  }
+  return mine.join(' ');
+}
+export function ownTime(was, card, words, { names, hers, typed, at, zone, due, before, sheet }) {
   const alone = swap(words, names.map((n) => `@${n}`)).replace(/@[\w-]+(?:\/[\w-]+)?/g, ' '); // whom I call, but not what I say of them: @苏苏没空
   // 苏苏周五晚上七点有空 says when 苏苏 can, not that I can: a line that names somebody else is no yes of mine.
-  if (DOUBT.test(words) || TRAILS.test(words) || swap(alone, names.filter((n) => !hers.includes(n)), '\0').includes('\0')) return false;
+  if (DOUBT.test(words) || (sheet ? SAYS_NO.test(words) : TRAILS.test(words) || unhappy(words)) || swap(alone, names.filter((n) => !hers.includes(n)), '\0').includes('\0')) return false;
   const on = clock(due, zone), from = clock(typed, zone), next = (d) => (/^next/i.test(d.far) ? { ...d, far: '下' } : d); // next Friday is next week's
   const that = (text, when) => { const read = timesIn(text, when, zone), said = { ...read, days: read.days.map(next) }; return { ...said, other: said.times.some((m) => minutes(m) !== on.at || apart(halfOf(m), on.half)) || !said.days.every((d) => isThat(d, on, clock(when, zone))) }; };
   // 周五晚七点 is 周五晚上七点, and at seven is at 7; that the other time was none is said and done.
-  const said = (swap(alone, names).replace(new RegExp(`(?<=\\bat )(?:${EN_HOUR})\\b`, 'gi'), number).replace(/(?<=[一二三四五六日天末号])([早晚])(?=\s*[\d一二两三四五六七八九十])/g, '$1上').match(CLAUSES) ?? []).filter((v) => { const w = that(v, typed); return !(w.other && NO.test(v.replace(NOT_NO, ' ')) && !w.days.some((d) => isThat(d, on, from))); }).join(' ');
+  const line = swap(alone, names).replace(new RegExp(`(?<=\\bat )(?:${EN_HOUR})\\b`, 'gi'), number).replace(/(?<=[一二三四五六日天末号])([早晚])(?=\s*[\d一二两三四五六七八九十])/g, '$1上');
+  const ofCard = (v) => { const w = that(v, typed); return { hours: w.times.map((m) => minutes(m) === on.at && !apart(halfOf(m), on.half)), days: w.days.map((d) => isThat(d, on, from)), parts: w.parts.map((p) => (p === 'morning') === (on.half === 'a')) }; };
+  const said = sheet ? atSheet(line.replace(HOUR_LAST, (w) => `at ${number(w)}`), ofCard, names.filter((n) => !hers.includes(n))) : (line.match(CLAUSES) ?? []).filter((v) => { const w = that(v, typed); return !(w.other && NO.test(v.replace(NOT_NO, ' ')) && !w.days.some((d) => isThat(d, on, from))); }).join(' ');
+  if (!said) return false;
   const mine = that(said, typed), its = that(swap(card, names), at), half = mine.half ?? (before && clock(before, zone).half);
   // At another moment than the card before, whose time may stand in its words alone.
   const then = that(swap(was, names), at), changed = before ? Date.parse(before) !== Date.parse(due) : !then.times.length || !then.days.length || then.other;
   // Friday, said on a Friday, is today or in a week.
-  return mine.times.length > 0 && mine.days.length > 0 && !mine.days.some((d) => !d.far && d.ahead == null && d.day === from.day) && mine.parts.every((p) => (p === 'morning') === (on.half === 'a')) && !mine.other && !its.other && [half, its.half ?? on.half].every((v) => v === on.half) && !unhappy(words) && !waitsForTap(card, { names, hers }) && changed && [was, card].every((v) => oneTime(timesIn(v, at, zone))) && beside(was, before && clock(before, zone)) === beside(card, on) &&
-    !/[\p{L}\p{N}]/u.test(said.replace(TIME, ' ').replace(DAY, ' ').replace(PARTS, ' ').replace(LAUGH, ' ').replace(OFFERS, ' '));
+  return mine.times.length > 0 && mine.days.length > 0 && !mine.days.some((d) => !d.far && d.ahead == null && d.day === from.day) && mine.parts.every((p) => (p === 'morning') === (on.half === 'a')) && !mine.other && !its.other && [half, its.half ?? on.half].every((v) => v === on.half) && !waitsForTap(card, { names, hers }) && changed && [was, card].every((v) => oneTime(timesIn(v, at, zone))) && beside(was, before && clock(before, zone)) === beside(card, on) &&
+    (sheet || !/[\p{L}\p{N}]/u.test(said.replace(TIME, ' ').replace(DAY, ' ').replace(PARTS, ' ').replace(LAUGH, ' ').replace(OFFERS, ' ')));
 }
 
 // A list in everyone's own words (`said` in proposeOutcome): what somebody typed is their yes to it as it stands, so the list is nothing but

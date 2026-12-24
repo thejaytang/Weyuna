@@ -483,6 +483,12 @@ test('a result that comes back at the very time I had asked for has my yes, and 
   await f.ava(`${chat}/outcomes/${f.store.state.conversations.find((c) => c.id === 'chat-studio').outcomes.at(-1).id}`, 'PATCH', { action: 'confirm' });
   assert.deepEqual([(await last('mia')).status, (await last('mia')).typed], ['agreed', { mia: wish }]);
   assert.deepEqual((await again(wish, { then: 'haha' })).yes, ['leo', 'mia']);
+  // Asked for it she may say it as she likes, and says so on the card; the same line typed in the chat is no yes, also where a typed one counts.
+  const chatty = `hey could we do ${two.name} 7pm? sorry, class on ${one.name}`;
+  assert.deepEqual([(await again(chatty)).yes, (await again(chatty)).typed], [['leo', 'mia'], { mia: chatty }]);
+  f.store.typedYes = true;
+  assert.deepEqual((await again(chatty, { tap: false })).yes, ['leo']);
+  f.store.typedYes = false;
   // Not when, or something else since, or somebody else is asked; and what she only typed under the card is no yes here.
   for (const [words, more] of [[`${two.name} evening`], [wish, { then: 'Or no, I have to see' }], [wish, { people: ['mia', 'noah'] }], [wish, { tap: false }]]) assert.deepEqual((await again(words, more)).yes, ['leo'], JSON.stringify([words, more]));
   f.store.typedYes = true;

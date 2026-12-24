@@ -6,7 +6,7 @@ import { handleMcp } from '../src/mcp.js';
 import { oneOffer, otherwise, ownLines, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
 import { Store } from './world.js';
 
-const { lines, offers, noOffers, cards, otherwise: other, own } = JSON.parse(readFileSync(new URL('./fixtures/typed-yes.json', import.meta.url), 'utf8'));
+const { lines, offers, noOffers, cards, otherwise: other, own, sheet } = JSON.parse(readFileSync(new URL('./fixtures/typed-yes.json', import.meta.url), 'utf8'));
 const names = ['米粒', '小雅', '阿乐', '苏苏', '周一鸣', 'dots', 'Mia', 'Leo', 'Ava', 'Sora'];
 
 test('a typed yes counts where it can mean only one thing; everything else waits for the tap', () => {
@@ -80,6 +80,15 @@ test('a card that comes back at the very moment I named has my yes: the day and 
     [false, was, card, { zone: 'Europe/London' }], [false, '周三 18:00 在米粒家试摆', '周五 19:00 在米粒家试摆'], [false, '周三 18:00 吃饭，每人 200', '周五 19:00 吃饭，每人 200'], [false, '试摆一次', '周五 19:00 试摆一次', { before: undefined }, '周五七点']]) {
     assert.equal(ownTime(before, after, said, { ...about, ...more }), want, `${before} / ${after}`);
   }
+});
+
+test('at the sheet that asks for the time a line answers it however it ends, unless it leaves it open or speaks of somebody else; typed in the chat it is read as narrowly as before', () => {
+  const was = '周三 18:00 在阿乐家试摆一次', card = '周五 19:00 在阿乐家试摆一次', about = { names: [...names, 'Alexandrina-Victoria'], hers: ['米粒', 'Mia'], typed: '2026-12-28T04:00:00Z', at: '2026-12-28T05:00:00Z', zone: 'Asia/Shanghai', due: '2027-01-01T19:00:00+08:00', before: '2026-12-30T18:00:00+08:00' };
+  const asked = (said) => ownTime(was, card, said, { ...about, sheet: true });
+  assert.deepEqual([[...sheet.yes, ...own.yes].filter((said) => !asked(said)), [...sheet.no, ...own.no].filter((said) => asked(said) && !sheet.yes.includes(said))], [[], []]);
+  assert.deepEqual(sheet.no.filter((said) => ownTime(was, card, said, about)), []);
+  // The card is held to the same: another place, half an hour later or another week is no answer to it.
+  for (const [after, more] of [['周五 19:00 在苏苏家试摆一次'], ['周五 19:30 在阿乐家试摆一次', { due: '2027-01-01T19:30:00+08:00' }], [card, { due: '2027-01-08T19:00:00+08:00' }]]) assert.equal(ownTime(was, after, '周五晚上七点成不', { ...about, ...more, sheet: true }), false, after);
 });
 
 test('a no, or another time, typed under a card that waits for me: my own view of it says so, nobody else\'s, and nothing comes of it', async () => {
