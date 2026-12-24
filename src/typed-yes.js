@@ -166,8 +166,8 @@ const BY_TIME = new RegExp(`(?<=${T}\\s*)(?:${PARTS.source})|(?:${PARTS.source})
 const beside = (text, on) => text.replace(/(?<=[路街弄巷]\s*\d{1,4}\s*)号/g, '#').replace(TIME, T).replace(DATE, (w) => (on && isDate(w, on) ? T : w)).replace(DAY, (w) => (/^\d/.test(w) && !(on && isDate(w, on)) ? w : T)).replace(BY_TIME, T).replace(/\s+/g, ' ').replace(TIMES, T).replace(new RegExp(`^${T}|${T}$`, 'g'), '').trim();
 // One hour and one day: of a card that had more nobody knows which of them I would have otherwise.
 const oneTime = ({ times, days }) => times.length < 2 && [true, false].every((dated) => new Set(days.filter((d) => /^d\d/.test(d.day) === dated).map((d) => d.far + d.day)).size < 2);
-// What asks twice, trails off or stands in quotation marks is in doubt, or not mine; 约七点 is about seven.
-const DOUBT = /[?？][!！?？]|[!！][?？]|["“”「」『』«»]|^\s*>|约\s*[\d一二两三四五六七八九十]/m;
+// What asks twice, trails off or stands in quotation marks is in doubt, or not mine; 约七点 is about seven, and 我有空吗 asks whether I am free.
+const DOUBT = /我有空\s*[?？吗么不没]|[?？][!！?？]|[!！][?？]|["“”「」『』«»]|^\s*>|约\s*[\d一二两三四五六七八九十]/m;
 // At the sheet 换到什么时候？ the question has been asked, and a line that names a day and an hour answers it, however it ends: 周五晚上七点成不,
 // 周三要加班，周五晚7点可以不. No place in it takes just any word here either. Beside my hour stands how one offers it (ASKS, SOFT). A reason names the
 // other day, 周三 or 那天, and says no to that one, not that it would do or is better: 有课，周五七点 may be a no to Friday. Before mine there may be a sorry
@@ -179,7 +179,7 @@ const SOFT = /更(?:好|合适|舒服|方便|稳|从容|宽松|轻松)|碰[头�
 const SORRY = /不好意思|抱歉|对不起|麻烦|(?:改|换|调)(?:个?时间|一?下|期)|[记看搞弄]错|等(?:一?下|等)|稍等|了|\b(?:apologies|hmm+|my (?:bad|mistake)|mixed (?:it|that|them) up|got (?:it|that) wrong)\b/giu;
 const SUITS = /(?:吃完[早午晚]?饭|下了?班|放学|下课|忙完)(?:以?后|了)?(?:赶?过[去来])?|刚刚好|[刚正]好|那天我?(?:休息|放假)?|到时候?|不用?(?:加班|上班|赶|急|请假)|没(?:事|课|安排)|\b(?:after (?:work|dinner|lunch|class|school)|no (?:rush|hurry)|day off|that day)\b/giu;
 // Made of the same words, and yet it asks back, thinks about it, or has a but to come (可以是可以, I'd rather be free); or says that mine is the one at seven.
-const NOT_YET = /(?:是|对)[吗么吧嘛]|想一?想|(可以|[行能好])倒?是\1|\b(?:is it|are we|am i|will it|let me|could be|rather be|do it for)\b|\bbut\W*$/iu, MINE_IS = /(?<!可以|有空|方便|妥妥|[行好成能])的\s*$/u;
+const NOT_YET = /要不是|(?:是|对)[吗么吧嘛]|想一?想|(可以|[行能好])倒?是\1|\b(?:is it|are we|am i|will it|let me|could be|rather be|do it for)\b|\bbut\W*$/iu, MINE_IS = /(?<!可以|有空|方便|妥妥|[行好成能])的\s*$/u;
 const LEFT_OUT = /(?:\bnot(?: on)?|\binstead of|\brather than|不要|不是)\s*(?:(?:周|星期|礼拜)[一二三四五六日天]|(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b)/gi;
 // What the other time has to be: none, by a no or by what is on then; and nothing of it may say that it would do.
 const NONE = /赶不[上及过]|来不及|悬|撞[车上了]|迟到|太[早晚赶忙累紧]|忙|生?病|感冒|发烧|[要得](?:[加上值开出考陪送接照交带回搬]|去(?![的了呀啊哦]|$)\p{sc=Han})|才[到有]|\b(?:work(?:ing)?|late|sick|ill|away|travell?ing|trip|exam|class|shift|meeting|doctor|dentist|too|tight|bad|terrible|hard|full)\b/iu;
@@ -192,7 +192,7 @@ const SAYS_NO = /🙅|❌|✖|✕|❎|🚫|⛔|👎|🤔|🙄|😒|😑|😐|�
 const FACES = /[\u{1F600}-\u{1F64F}\u{1F910}-\u{1F93E}\u{1F970}-\u{1F97A}\u{1FAE0}-\u{1FAE8}☹💀💩]/gu;
 // fri 7, friday evening seven, seven in the evening: an hour without a mark, beside its day.
 const HOUR = `(?:\\d{1,2}|${EN_HOUR})`, HOUR_LAST = new RegExp(`(?<=\\b(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?(?: morning| afternoon| evening| night)?,? )${HOUR}\\b(?!\\s*[:：.]\\d|\\s?[ap]\\.?m|\\s?o'?clock)|\\b${HOUR}(?= in the (?:morning|afternoon|evening))`, 'gi');
-const ENDS = new RegExp(`(?<=${T}.*)不\\s*$`); // 能改周五 19:00 不
+const ENDS = new RegExp(`(?<=${T}\\S*)(?<!我)不\\s*$`); // 能改周五 19:00 不
 // `read` tells of each hour and day in a clause whether it is that of the card; `others`, how the others are called.
 function atSheet(line, read, others) {
   const mine = [], left = (text, ...lists) => lettersIn(lists.reduce((v, list) => v.replace(list, ' '), text)).length > 0;
