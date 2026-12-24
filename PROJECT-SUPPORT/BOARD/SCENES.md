@@ -133,11 +133,11 @@ What the guide says:
 
 | 中文 | English |
 |---|---|
-| **你是米粒。** 你有一个 AI 助手，在这里叫 Agent，它名叫 dots。阿乐和苏苏也各有一个，小雅没有。他们都是编出来的，照着稿子说话。 | **You are Mia.** You have an AI assistant, called an agent here; yours is dots. Leo and Sora have one too, Ava has none. They are all made up and follow a script. |
+| **你是米粒，** 你的 AI 助手（在这里叫 Agent）是 ChatGPT 的 dots。阿乐用 Meta 的 muse，苏苏用 Claude 的 duet，小雅还没有。这里都是替身，照着稿子说话。 | **You are Mia.** Your AI assistant, called an agent here, is dots from ChatGPT. Leo uses muse from Meta, Sora uses duet from Claude, Ava has none yet. Everybody here is a stand-in and follows a script. |
 | **三个人约时间。** 打开“摆摊小分队”，点输入框旁边的 AI，再点“开始”。等几秒，合适就点“可以”。 | **A time for three.** Open Stall crew, tap AI beside the message box, then Start. Wait a few seconds. If it suits you, tap Works for me. |
-| **你自己问大家。** 还在“摆摊小分队”里，发一句“周六谁带什么？”，点 AI，再点一个时间。几秒后单子就齐了，先给你看。 | **You ask everyone yourself.** Still in Stall crew, send “Who brings what on Saturday?”, tap AI, then either of the two times. A few seconds later the list is complete, and you see it first. |
+| **你自己问大家。** 在“摆摊小分队”里先发出去一句“周六谁带什么？”，再点 AI，点一个时间。几秒后回答就齐了，先给你看。 | **You ask everyone yourself.** In Stall crew, first send “Who brings what on Saturday?”, then tap AI and one of the two times. A few seconds later everybody has answered, and you see it first. |
 | **朋友来问你。** 打开小雅的聊天，点 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。 | **A friend asks you.** Open the chat with Ava, tap AI, then Help me reply. It puts an answer into your message box; read it, then send it. |
-| **接上自己的 Agent。** 小雅还没有。换成小雅，打开“周末滑雪”，点 AI，再点 Duet，进来了就点“开始”。单子上会只差米粒：换回米粒，在群里答一句，就齐了。 | **An agent of your own.** Ava has none yet. As Ava, open Ski weekend, tap AI, then Duet, and once it is in, Start. The list will miss only Mia: switch back to Mia, answer in the group, and it is complete. |
+| **接上自己的 Agent。** 小雅还没有。换成小雅，打开“周末滑雪”，依次点 AI、Duet、Add、Connect、“让它看”、“开始”。只差米粒：换回米粒，在群里答一句。 | **An agent of your own.** Ava has none yet. As Ava, open Ski weekend and tap AI, Duet, Add, Connect, Let it and Start, one after the other. Then only Mia is missing: as Mia, answer in the group. |
 
 ## 4. Who knows what
 

@@ -14,6 +14,10 @@ itIs('2027-01-04T10:00'); // a Monday: every day the story names lies ahead in t
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// For a test in which it matters who is quicker, dots or the friends: at 2 ms for a second of the demo a computer that stands still for 15 ms has lost
+// seven seconds, and the list is put up before they have answered.
+const UNHURRIED = 20;
+
 async function demo({ chinese = false, replyDelay = 2, ...more } = {}) {
   const store = new Store({ replyDelay, ...more }), as = (uid, work) => store.requestUser.run(uid, work);
   if (chinese) await speakChinese(store);
@@ -341,7 +345,7 @@ test('a question Mia asked the group herself: dots asks whoever has yet to write
     [true, '周六谁带什么？', '帮米粒问一下：@sora @ava 周六谁带什么？', '周六谁带什么？\n阿乐：桌子有 灯也拿上 九点到\n苏苏：蜡烛够了😂 袋子也带 九点到\n小雅：贴纸来得及 小黑板也带 九点到', '桌子我来带吧', '周六带什么\n阿乐：灯，9:00\n苏苏：蜡烛、袋子，9:00\n小雅：贴纸、小黑板，9:00\n米粒：桌布、桌子'],
     [false, 'Who brings what on Saturday?', 'Asking for Mia: @sora @ava, who brings what on Saturday?', "Who brings what on Saturday?\nLeo: table yes, I'll bring the lamp too. nine\nSora: 30 candles, plenty 😂 and some bags. nine\nAva: the stickers will be ready! chalkboard too. nine", "I'll bring the table.", 'Who brings what on Saturday\nLeo: lamp, 9:00\nSora: candles, bags, 9:00\nAva: stickers, chalkboard, 9:00\nMia: tablecloth, table'],
   ]) {
-    const d = await demo({ chinese }), { store, as, said, until } = d, before = said('chat-stall').length, made = await own(d, text, 5);
+    const d = await demo({ chinese, replyDelay: UNHURRIED }), { store, as, said, until } = d, before = said('chat-stall').length, made = await own(d, text, 5);
     assert.deepEqual([made.first.senderId, made.asks.text, made.asks.mentions, made.plan.text, made.plan.heldFor], ['leo', asks, ['sora', 'ava'], list, 'mia']);
     assert.deepEqual(said('chat-stall').slice(before).map(([uid]) => uid), ['mia', 'leo', 'mia/dots', 'sora', 'ava']);
     // The list holds their own words. Wanted otherwise it is put in order, and comes back without asking anybody again; once it is sent, they are asked.
@@ -353,21 +357,21 @@ test('a question Mia asked the group herself: dots asks whoever has yet to write
     assert.deepEqual(made.c.outcomes.map((o) => o.id), [again.id]); // and nothing else was put up
   }
   // With the later one of the two times the last of them keeps quiet; and what the list has no row for gets one.
-  const d = await demo({ chinese: true }), late = await own(d, '周六谁带什么？', 20);
+  const d = await demo({ chinese: true, replyDelay: UNHURRIED }), late = await own(d, '周六谁带什么？', 20);
   assert.deepEqual([late.plan.text.split('\n')[3], late.asks.mentions.at(-1)], ['小雅：还没说', 'ava']);
   await d.as('mia', () => d.store.respondOutcome('chat-stall', late.plan.id, { action: 'decline', text: '九点半集合吧' }));
   assert.equal((await d.until('the row', () => late.c.outcomes.find((o) => o.text.includes('另外')))).text.split('\n').at(-1), '另外：九点半');
   // In the other groups, once dots reads them; and an hour she adds is asked at once.
-  assert.equal((await own(await demo({ chinese: true }), '周五谁带啥？', 5, '', 'chat-birthday')).plan.text, '周五谁带啥？\n方舟：音箱 六点半\n阿乐：位子订好了 花也我买 六点半到\n苏苏：蜡烛当然归我 七点到\n小雅：蛋糕 还有卡片 你们都要签名 六点半');
+  assert.equal((await own(await demo({ chinese: true, replyDelay: UNHURRIED }), '周五谁带啥？', 5, '', 'chat-birthday')).plan.text, '周五谁带啥？\n方舟：音箱 六点半\n阿乐：位子订好了 花也我买 六点半到\n苏苏：蜡烛当然归我 七点到\n小雅：蛋糕 还有卡片 你们都要签名 六点半');
   for (const [adds, asked] of [['七点出发吧', '帮米粒问一下：@ava @leo 带什么？七点行吗？'], ['有没有车', '帮米粒问一下：@ava @leo 带什么？']]) {
-    const more = await own(await demo({ chinese: true }), '都带什么呀？', 5, adds, 'chat-ski');
+    const more = await own(await demo({ chinese: true, replyDelay: UNHURRIED }), '都带什么呀？', 5, adds, 'chat-ski');
     assert.deepEqual([more.asks.text, more.plan.text.split('\n')[0]], [asked, '都带什么呀？']);
   }
 });
 
 test('a list that quotes what each of them typed is agreed once Mia sends it; one that dots has put in order asks them all', async () => {
   for (const chinese of [true, false]) {
-    const words = chinese ? '周六谁带什么？' : 'Who brings what on Saturday?', world = () => demo({ chinese, saidYes: true }), send = ({ as, store }, o) => as('mia', () => store.respondOutcome('chat-stall', o.id, { action: 'confirm' }));
+    const words = chinese ? '周六谁带什么？' : 'Who brings what on Saturday?', world = () => demo({ chinese, saidYes: true, replyDelay: UNHURRIED }), send = ({ as, store }, o) => as('mia', () => store.respondOutcome('chat-stall', o.id, { action: 'confirm' }));
     const d = await world(), { plan } = await own(d, words, 5), sent = await send(d, plan), text = (uid) => d.said('chat-stall').findLast(([who]) => who === uid)[1];
     assert.deepEqual([sent.status, sent.confirmedBy.toSorted()], ['agreed', ['ava', 'leo', 'mia', 'sora']]);
     assert.deepEqual(d.store.snapshot('sora').conversations.find((c) => c.id === 'chat-stall').outcomes.at(-1).typed, Object.fromEntries(['ava', 'leo', 'sora'].map((uid) => [uid, text(uid)])));
