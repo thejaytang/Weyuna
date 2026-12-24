@@ -3,21 +3,24 @@
 //
 //   yesTo(question, answer, about)    what an agent asked, and everything the person has sent in this chat since, joined with "\n"
 //   sameTime(question, card, about)   whether the card holds what that yes was given to
-//   about: { names, asker, asked, typed, due }   all names shown in this chat; those of whoever asks and of the agent; when each was
-//   written; the card's `due`. A name is taken out first (周一鸣 is no Monday); in the answer only the asker's and the agent's are.
+//   about: { names, asker, asked, typed, due, matter }   all names shown in this chat; those of whoever asks and of the agent; when each was
+//   written; the card's `due`; what was said before the question. A name is taken out first (周一鸣 is no Monday); in the answer only the
+//   asker's and the agent's are.
 //
 // THE RULE. The question makes one offer: one exact time on one day. The answer is a yes, and beside it stands nothing but the question's
 // own time and what friends add to a yes: see you then, I am free, I'll bring them, where do we meet, you choose the place, thanks, a
-// laugh. Anything else waits for her tap, however kind it sounds. Nobody can list all the ways to take a yes back; what friends add to
-// one is a short list. A missed yes costs a tap, a wrong one a friendship.
+// laugh, a glad face. Anything else waits for her tap, however kind it sounds. Nobody can list all the ways to take a yes back; what
+// friends add to one is a short list, and no place in it is open to any word: 带贴纸 is a yes and 带孩子看病 is none, 给你看 is one and
+// 给你回复 is none, and 有空就到 is an if. A missed yes costs a tap, a wrong one a friendship.
 //
 // THE LIMITS. All of them, or she is asked for her tap as today:
-// 1. The question is the last thing dots wrote to her, and one offer: a yes to 你不行吧？ or "is out, right?" means no, 每周四 is no single
-//    day, and a home or money always wait for the tap.
-// 2. The card says no more than the question did: the same time, not a task, no home or money, and her name only if the question had it.
+// 1. The question is the last thing dots wrote to her, and one offer that invites: a yes to 你忙吗？, 你不行吧？ or "is out, right?" means no,
+//    每周四 is no single day, and a home or money always wait for the tap.
+// 2. The card says no more than the question did: the same hour of the day (3 am is not 3 pm), what was spoken of before, no home or money,
+//    no other number, and her name only if the question had it.
 // 3. All she has sent since the question, up to my tap, is typed by her and is this yes. 行呀 and a minute later 不过我四点得走 is none;
 //    neither is 行呀 and a voice message.
-// 4. If somebody else asked something in between, she answered dots' message itself (回复), and only her replies to it are read.
+// 4. If her line may be meant for something else that was written, 照片发我一下 or 算了，改周五吧, she answered dots' message itself (回复).
 // 5. When I tap, the time is still ahead.
 // The same for 可以 typed under a card that waits for her: the card is the question.
 // Her words stand on my card before I tap (小雅：行呀，在哪见？), so what the rule lets through I have read.
@@ -27,6 +30,8 @@ const number = (w) => { if (/^\d+$/.test(w)) return Number(w); if (HOURS.include
 const TIME = new RegExp(`(${ZH_HOUR})\\s*点(?:钟|整)?(半|一刻|三刻|(?:\\d{1,2}|[二三四五]?十[一二三四五六七八九]?)分?)?|(\\d{1,2})\\s*[:：]\\s*(\\d\\d)(?:\\s?[ap]\\.?m\\b)?|\\b(\\d{1,2}|${EN_HOUR})\\s?(?:[ap]\\.?m\\b\\.?|o'?clock\\b)|\\bat (\\d{1,2})\\b(?!\\s*[:：]|\\s?[ap]\\.?m\\b)`, 'gi');
 const BARE = new RegExp(`\\b(\\d{1,2}|${EN_HOUR})\\b`, 'gi'); // an hour only in an answer: "thursday 3 works"
 const minutes = (m) => (number(m[1] ?? m[3] ?? m[5] ?? m[6]) % 12) * 60 + ({ 半: 30, 一刻: 15, 三刻: 45 }[m[2]] ?? (m[2] ? number(m[2].replace('分', '')) : Number(m[4] ?? 0)));
+// 3 am is not 3 pm, where both are said.
+const halfOf = (m) => /([ap])\.?m\b/i.exec(m[0])?.[1].toLowerCase() ?? (number(m[1] ?? m[3] ?? m[5] ?? m[6]) > 12 ? 'p' : null), apart = (one, two) => Boolean(one && two && one !== two);
 // Thursday, thurs, 周四 and, on a Wednesday, 明天 are one day.
 const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], DAY = /(下下?|这|本|上)?(?:周|星期|礼拜)([一二三四五六日天末])|(大后|后|明|今)(?:天|日|儿|晚上?|早上?)|(\d{1,2})[号日]|\b(?:(next) |this )?(mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b|\b(today|tonight|tomorrow|tmrw?)\b/gi;
 const dayOf = (m, at) => { const ahead = { 今: 0, 明: 1, 后: 2, 大后: 3 }[m[3]] ?? (m[7] ? (/^t(?:od|on)/i.test(m[7]) ? 0 : 1) : null);
@@ -36,27 +41,37 @@ const PARTS = /早上|早晨|上午|中午|下午|傍晚|晚上|(?<=[今明后])
 const swap = (text, names = [], put = ' ') => names.filter(Boolean).toSorted((a, b) => b.length - a.length).reduce((s, n) => s.replace(new RegExp(`(?<![a-z])${n.replace(/[^\p{L}\p{N}\s]/gu, '\\$&')}(?![a-z])`, 'gi'), put), text.replaceAll('’', "'"));
 const FOR = /^\s*(?:帮[^:：]{0,24}问一下|asking for [^:：]{0,40})[:：]/i, plain = (text, names) => swap(text.replace(FOR, ' '), names).replace(/@\S*/g, ' ');
 const PRIVATE = /(?<![大这那哪一几两每])家|钱|[百千万\d两]块|付|转账|地址|[¥€£$]|\b(?:home|house|your place|my place|address|pay|money|cash|euros?|dollars?|quid|bucks)\b/i;
-const VAGUE = /还是|或|以[后前]|之[后前]|前后|左右|大概|每|天天|整天|全天|点半?[前后]|[\d点]\s*[-–~～到至]\s*[\d一二两三四五六七八九十]|\b(?:or|before|after|around|about|by|until|till|from|every|each|weekly|daily|(?:mon|tues|wednes|thurs|fri|satur|sun)days)\b|\d\s?ish\b/i;
-const AGAINST = /[不没别]|取消|推迟|改期|\b(?:not|out|off|cancel\w*|skip|without|too (?:early|late))\b|n't\b/i, WHETHER = /(.)[不没]\1/g;
+const VAGUE = /还是|或|以[后前]|之[后前]|前后|左右|大概|每|天天|整天|全天|点半?[前后]|[\d点]\s*[-–~～到至]\s*[\d一二两三四五六七八九十]|\b(?:or|before|after|around|(?<!(?:how|what) )about|by|until|till|from|every|each|weekly|daily|(?:mon|tues|wednes|thurs|fri|satur|sun)days)\b|\d\s?ish\b/i;
+const AGAINST = /[不没别改换挪撤退停免]|取消|推迟|提前|延后|\b(?:not|out|off|cancel\w*|skip|without|too|no|bad|busy|late|move|push|delay|postpone|reschedule|change|instead)\b|n't\b/i, WHETHER = /(.)[不没]\1/g;
+// What asks for a yes: 行吗, does that suit you. To "are you busy" a yes says no, and nobody can list all of those either.
+const INVITES = new RegExp('(?:行|成|(?<!还)好|(?<![回出离])[来去]|可以|方便|合适|有空|有时间|ok|能[^，,。！!？?]{1,12})(?:吗|么|嘛|呀|啊|呢)?\\s*[？?]?\\s*$|怎么样|咋样|\\b(?:(?:does|would|could|will) (?:that|it|this) (?:suit|work|be (?:ok|okay|fine|good|alright))|(?:is|are) (?:that|it|this|you) (?:ok|okay|fine|good|alright|free|available|around|up for)|(?:ok|okay|fine|good|works?) (?:for|with|by) you|sounds? good|shall we|(?:how|what) about|(?:can|could|would|will) you (?:please )?(?:make it|come|join|meet|help|bring))\\b|\\b(?:ok|okay|alright)\\s*\\?\\s*$', 'i');
 // The one offer in a question: minutes on a twelve-hour clock, and its day if it names one. Null if there is none, or more.
 export function oneOffer(question, { names, asked } = {}) {
   const q = plain(question, names), times = [...q.matchAll(TIME)], days = [...q.matchAll(DAY)].map((m) => dayOf(m, asked));
-  if (times.length !== 1 || new Set(days.map((d) => d.far + d.day)).size > 1 || (q.match(/[?？]/g) ?? []).length > 1 || VAGUE.test(q) || PRIVATE.test(q) || AGAINST.test(q.replace(WHETHER, ''))) return null;
-  return { at: minutes(times[0]), days, parts: [...q.matchAll(PARTS)].map(([w]) => partOf(w)) };
+  if (times.length !== 1 || new Set(days.map((d) => d.far + d.day)).size > 1 || (q.match(/[?？]/g) ?? []).length > 1 || VAGUE.test(q) || PRIVATE.test(q) || AGAINST.test(q.replace(WHETHER, '')) || (/[?？吗么呢]|吧\s*$/.test(q) && !INVITES.test(q.replace(WHETHER, '$1').trim()))) return null;
+  const parts = [...q.matchAll(PARTS)].map(([w]) => partOf(w));
+  return { at: minutes(times[0]), half: halfOf(times[0]) ?? (parts.length ? (parts.includes('morning') ? 'a' : 'p') : null), days, parts };
 }
-export function sameTime(question, card, { names, asked, due } = {}) {
-  const offer = oneOffer(question, { names, asked }), c = plain(card, names), times = [...c.matchAll(TIME)], on = due && new Date(due); if (!offer || PRIVATE.test(c) || times.length > 1) return false;
+// And what it is for: half the words on the card at least were said in the question or before it (`matter`), and no other number.
+const SMALL = /一起|当面|见面|[的了在去来见]|\b(?:the|an?|at|on|in|to|of|for|with|and|we|us|our)\b/gi;
+const wordsOf = (text) => text.replace(SMALL, ' ').normalize('NFKC').toLowerCase().match(/\p{sc=Han}+|(?:(?!\p{sc=Han})[\p{L}\p{N}])+/gu)?.flatMap((w) => (/\p{sc=Han}{2}/u.test(w) ? [...w].slice(1).map((_, i) => w.slice(i, i + 2)) : w.slice(0, 5))) ?? []; // two letters of Chinese, or a word's beginning
+const samePlan = (question, card, matter) => { const known = new Set(wordsOf(`${question}\n${matter}`)), rest = wordsOf(card.replace(TIME, ' ').replace(DAY, ' ').replace(PARTS, ' ')), others = rest.filter((w) => !known.has(w));
+  return others.length * 2 <= rest.length && !others.some((w) => /\d/.test(w)); };
+export function sameTime(question, card, { names, asked, due, matter } = {}) {
+  const offer = oneOffer(question, { names, asked }), c = plain(card, names), times = [...c.matchAll(TIME)], on = due && new Date(due); if (!offer || PRIVATE.test(c) || times.length > 1 || (matter != null && !samePlan(question, c, matter))) return false;
   const day = on ? [WEEK[on.getDay()]] : [...c.matchAll(DAY)].map((m) => dayOf(m, asked).day), at = times.length ? minutes(times[0]) : on ? (on.getHours() % 12) * 60 + on.getMinutes() : null;
-  return at === offer.at && (!on || (on.getHours() % 12) * 60 + on.getMinutes() === at) && day.every((d) => !offer.days.length || offer.days.some((o) => o.day === d || (on && /^[+d]/.test(o.day))));
+  return at === offer.at && !(times.length && apart(halfOf(times[0]), offer.half)) && (!on || ((on.getHours() % 12) * 60 + on.getMinutes() === at && !apart(on.getHours() < 12 ? 'a' : 'p', offer.half))) && day.every((d) => !offer.days.length || offer.days.some((o) => o.day === d || (on && /^[+d]/.test(o.day))));
 }
 
-// What an answer may be made of.
-const OH = '(?:的|呀|啊|哇|哒|滴|嘟|啦|嘞|勒|咧|哦|噢|喔|哟|哈)?', THEN = `(?:那天|那会儿?|那时候?|到时候?|那|就|我|正好|刚好|都|${T}|\\s)*`, CLAUSE = '[^\\s，,。！!～~？?\ue001不没别吗吧但什啥几多谁哪人来]', NOT = "(?!(?:but|if|not|no|unless|until|till|though|only|maybe|or|when|before|after)\\b|[a-z]+n't)", WORDS = (n) => `(?: ${NOT}[a-z']+){0,${n}}`;
-const YES = [`(?:行|可以|好|成|妥|没问题|没毛病|ok+a?y?)${OH}(?![a-z])`, '[嗯恩]{2,}', '就?这么定[了啦]', `我?(?:能|会|准时?|一定|肯定)*到(?![时底处])${OH}`, `${THEN}(?:${T}|到时候?|那天|老地方)[\\s就]*见${OH}`, '不见不散',
-  "\\b(?:yes|yep|yeah|yup|sure(?: thing)?|okay|perfect|great|deal|absolutely|definitely|of course|for sure|no problem|all good|sounds (?:good|great|perfect|lovely)|i'?m in|count me in|i'?ll be there|(?:i )?can (?:do|make)(?: it| that)?|(?:it|that) (?:does|would|is))\\b", "(?:\\bworks|\\bwould work|'d work|(?:\\bis|'s) (?:perfect|great|fine|good|ok|okay)|\\bsuits me|\\b(?:fine|good|great) (?:for|by|with) me)\\b(?: (?:perfectly|great|well|fine|for me|with me))*", `\\bsee (?:you|u|ya)(?: (?:then|there|on|at|${T}))*? ?(?:then\\b|${T})`];
-const ADDED = [T, `${THEN}(?:没事|没别的事|有空|没课|没安排|不忙|不上班|休息|空着)${OH}`, `${THEN}(?:把${CLAUSE}{1,8})?(?:带(?:过?来)?|给你)${CLAUSE}{0,12}`, '(?:你们?来?定|听你的)(?:个|下)?(?:地方|地点)?[吧呗啦]?', '(?:咱们?|我们|那)?在?(?:哪[儿里]?|什么地方)(?:见面?|碰头|碰面|集合)?[呀啊呢]?[\\s？?]*', '半个?小时就?(?:够|足够)[了啦]?', `等你们?${OH}`, '(?:跟|和)\\s*[她他]?\\s*说(?:一声|一下)?|告诉\\s*[她他]?', '太好了|好耶|耶+|谢谢[你啦]?|辛苦[了啦]|记[下住]了|老地方|我|那|就|嗯|哦|噢|啊|呀|哇|诶|啦',
-  `\\b(?:i )?can'?t wait(?: (?:to|for)${WORDS(6)})?`, `\\b(?:i'?ll |i will |i'?m |and )*bring(?:ing)?${WORDS(4)}`, `\\b(?:i'?m|i am) (?:totally |all )?free(?: (?:then|all day|that day|${T}))*`, '\\bsee (?:you|u|ya) (?:there|soon)', '\\bwhere(?: (?:shall|should|do) we meet| at)?\\b[\\s?]*', '\\bhalf an hour is (?:plenty|enough|fine)', "\\blooking forward(?: to (?:it|that|seeing you))?", `\\bthank(?:s| you) for${WORDS(4)}`, `\\b(?:talk|speak)(?: (?:then|soon|to you))+`, "\\b(?:for me|that|it|the|time|on|at|this|then|and|oh|ooh|hi|hey|hello|tell|her|him|aw+|yay+|thanks?|thank you|thx|please|nice|cool|lovely|awesome|x+)\\b"];
-const SEP = /[\s,，。.、！!~～;；:：()（）"“”^—-]*/y, ECHO = new RegExp(`(?:[${T}\\s]+[？?]+)?`, 'y'), pieces = (list) => list.map((p) => new RegExp(p, 'iuy')), IS_YES = pieces(YES), IS_ADDED = pieces(ADDED);
+// What an answer may be made of. No place in it takes just any word: 给你 takes 看 and not 回复, 带 what one brings and not 孩子看病, thanks for
+// setting it up and not for understanding. K stands for such a thing: one that friends bring, or that the question names.
+const K = '\ue002', THINGS = /贴纸|零食|点心|水果|蛋糕|吃的|喝的|咖啡|奶茶|饮料|可乐|啤酒|红酒|酒|茶|早饭|午饭|晚饭|东西|照片|相机|伞|充电宝|(?<=\b(?:bring|bringing) (?:(?:the|my|some|your|a|an|both|all) )?)(?:sticker sheets|stickers|snacks?|coffees?|tea|cake|cookies|fruit|wine|beers?|drinks?|food|lunch|dinner|dessert|appetite|camera|photos|umbrella|everything|something)\b/gi;
+const OH = '(?:的|呀|啊|哇|哒|滴|嘟|啦|嘞|勒|咧|哦|噢|喔|哟|哈)?', THEN = `(?:那天|那会儿?|那时候?|到时候?|那|就|我|正好|刚好|都|${T}|\\s)*`, STOP = '(?=$|[\\s,，。.!！~～？?;；:：])';
+const YES = [`(?:行|可以|好(?!好\\p{sc=Han}|在|到(?!时))|成|妥|没问题|没毛病|ok+a?y?)${OH}(?![a-z])`, '[嗯恩]{2}', '就?这么定[了啦]', `(?:(?:(?:${T}|那天|到时候?)\\s*|(?<=说))我?|我?(?=[能会准一肯]))(?:能|会|准时?|一定|肯定)*到(?![时底处哪什])${OH}`, `${THEN}(?:${T}|到时候?|那天|老地方)[\\s就]*见${OH}`, '不见不散',
+  "\\b(?:yes|yep|yeah|yup|sure(?: thing)?|okay|perfect|great|deal|absolutely|definitely|of course|for sure|no problem|sounds (?:good|great|perfect|lovely)|i'?m in|count me in|i'?ll be there|(?:i )?can (?:do|make)(?: it| that)?|(?:it|that) (?:does|would|is)(?! [a-z\ue000]))\\b", "(?:\\bworks|\\bwould work|'d work|(?:\\bis|'s) (?:perfect|great|fine|good|ok|okay)|\\bsuits me|\\b(?:fine|good|great) (?:for|by|with) me)\\b(?: (?:perfectly|great|well|fine|for me|with me))*", `\\bsee (?:you|u|ya)(?: (?:then|there|on|at|${T}))*? ?(?:then\\b|${T})`];
+const ADDED = [T, `${THEN}(?:没事|没别的事|有空|没课|没安排|不忙|不上班|休息|空着)${OH}${STOP}`, `${THEN}(?:(?:把|那)?${K}${THEN})?(?:带(?:过?[来去]|上|着|点儿?|些)?(?:给你看?)?(?:${K}(?:过?[来去]|给你看?)?)?|给你(?:看|带${K}))${OH}${STOP}`, '(?:你们?来?定|听你的)(?:个|下)?(?:地方|地点)?[吧呗啦]?', `(?<![好到成行以妥题k])(?:咱们?|我们|那)?在?(?:哪[儿里]?|什么地方)(?:见面?|碰头|碰面|集合)?[呀啊呢]?${STOP}[\\s？?]*`, '半个?小时就?(?:够|足够)[了啦]?', `等你们?${OH}${STOP}`, '(?:跟|和)\\s*[她他]?\\s*说(?:一声|一下)?|告诉\\s*[她他]?', '太好了|好耶|耶+|谢谢[你啦]?|辛苦[了啦]|记[下住]了|老地方|我|那|就|嗯|哦|噢|啊|呀|哇|诶|啦',
+  `\\b(?:i )?can'?t wait(?: to (?:see|show|meet)(?: (?:you|it|them|that))*| for (?:it|that|you to see(?: (?:it|them|that))?))?`, `\\b(?:i'?ll |i will |i'?m |and )*bring(?:ing)?(?: (?:the|my|some|your|a|an|both|all))? (?:${K}|it|them|that)`, `\\b(?:i'?m|i am) (?:totally |all )?free(?: (?:then|all day|that day|${T}))*`, '\\bsee (?:you|u|ya) there', '\\bwhere(?: (?:shall|should|do) we meet| at)?\\b[\\s?]*', '\\bhalf an hour is (?:plenty|enough|fine)', "\\blooking forward(?: to (?:it|that|seeing you))?", '\\bthank(?:s| you) for (?:setting (?:it|this|that) up|(?:arranging|organi[sz]ing|sorting|planning)(?: (?:it|this|that))?)', '\\b(?:talk|speak)(?: to you)? then', "\\b(?:for me|that|it|the|time|on|at|this|then|and|oh|ooh|hi|hey|hello|tell|her|him|aw+|yay+|thank you|thanks?|thx|please|nice|cool|lovely|awesome|x+)\\b"];
+const SEP = /[\s,，。.、！!～~；;:：^—-]*/y, ECHO = new RegExp(`(?:[${T}\\s]+[？?]+)?`, 'y'), pieces = (list) => list.map((p) => new RegExp(p, 'iuy')), IS_YES = pieces(YES), IS_ADDED = pieces(ADDED);
 const after = (re, s, i) => { re.lastIndex = i; return re.exec(s) ? re.lastIndex : i; };
 // Read piece by piece from every place it can come to, so that no answer, however odd, takes long.
 function allYes(s) {
@@ -68,17 +83,24 @@ function allYes(s) {
   }
   return false;
 }
-const PICTURE = /\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}\u200d\ufe0f\u20e3]|[:;]-?[)DPp]+(?![a-z])/giu, LAUGH = /哈{2,}|嘿{2,}|嘻{2,}|\b(?:ha){1,4}h?\b|\blol\b/gi, HANDS = /👌|👍|🙆|🆗|✅/u, DOUBT = /[👎🙅🤷❌✋🤔🙄😅😬😒😑😐😕🙁😔😞😢😭😓😥🥲😩😫🤨]/u;
-const THRICE = /([行好成])\1\1|(?:可以){4}|\b(\w+)\W+\2\W+\2\b/i, TRAILS = /…|\.\.|。。/; // 行行行 and 好好好 can be annoyed, "行…" is not sure
+const PICTURE = /\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}\u200d\ufe0f\u20e3]|[:;]-?[)DPp]+(?![a-z])/giu, LAUGH = /哈{2,}|嘿{2,}|嘻{2,}|\b(?:ha){1,4}h?\b|\blol\b/gi, HANDS = /👌|👍|🙆|🆗|✅/u;
+// The faces that go with a yes. Any other waits, 🙂 and 🙃 among them: nobody can list all the ways to look unhappy.
+const GLAD = /^(?:[😀😃😄😁😆😊☺😉😍🥰😘😗😙😚😋😎🤩🤗🥳😸😻😺😂🤣🙌👏🤝👋💪🙏✨⭐🌟💫🔥❤🧡💛💚💙💜🤎🖤🤍💕💖💗💓💞💘🎉🎊🥂🍻🍺☕🍵🧋🍰🎂🍪🍕🌸🌷🌹🌻☀🌞🌈👍👌🙆🆗✅💯♀♂]|[\u{1F3FB}-\u{1F3FF}\u200d\ufe0f\u20e3]|[:;])/u, unhappy = (text) => /[:;=]\s?['-]?[(（]/.test(text) || (text.match(PICTURE) ?? []).some((face) => !GLAD.test(face));
+const THRICE = /([行好成])\1\1|(?:可以){4}|(?<!哈)([嗯恩])\2\2|(\p{sc=Han}{2,3})\3\3|\b(ok|okay|yeah|yep|yes|sure|fine|great)\W+\4\b/iu, TRAILS = /…|\.\.|。。|、、|[—–-]\s*$/; // 行行行 and yeah yeah can be annoyed, "行…" is not sure
+// 有空就到, 能到一定到, 你定就行: with a 就 after it, or run on without a stop, it is no yes but an if.
+const IF = /(?:有空|没(?:别的)?事|没课|没安排|不忙|不上班|休息|空着|[能会]到)[^\p{L}\p{N}]*(?:(?:那天|到时候?|我)\s*)*(?:就|一定|肯定|准)|(?:有空|没(?:别的)?事|没课|没安排|不忙|不上班|休息|空着)(?![的呀啊哇哒滴啦嘞咧哦噢喔哟哈嘿嘻]|[^\p{L}\p{N}]|$)|(?<!这么)就\s*(?:行|好|可以|成|妥|到(?!时))/iu;
 
+// What stands in the question may be brought: 你能带桌子吗 and 桌子我带.
+const named = (question, v) => { for (let n = v.length; n > 1; n--) for (const part of [v.slice(0, n), v.slice(-n)]) if (question.includes(part) && !/[吗么呢你能]/.test(part)) return v.replace(part, K); return v; };
 export function yesTo(question, answer, { names, asker, asked, typed } = {}) {
   const offer = oneOffer(question, { names, asked }), said = swap(swap(answer, asker), names, '\ue001').replaceAll('@', ' ').trim(); // another's name stays, and waits
-  if (!offer || !said || said.length > 80 || PRIVATE.test(said) || DOUBT.test(said) || TRAILS.test(said) || THRICE.test(said)) return false;
+  if (!offer || !said || said.length > 80 || PRIVATE.test(said) || unhappy(said) || IF.test(said) || TRAILS.test(said) || THRICE.test(said)) return false;
+  // 下午好 says hello.
   let other = false; const own = (ok) => { other ||= !ok; return ` ${T} `; };
-  const words = said.replace(TIME, (...m) => own(minutes(m) === offer.at)).replace(/(?<=[今明后])[早晚](?!上)/g, (w) => { other ||= !offer.parts.includes(partOf(w)); return '天'; })
+  const words = said.replace(/(?:早上?|上午|中午|下午|傍晚|晚上?)好/g, ' ').replace(TIME, (...m) => own(minutes(m) === offer.at && !apart(halfOf(m), offer.half))).replace(/(?<=[今明后])[早晚](?!上)/g, (w) => { other ||= !offer.parts.includes(partOf(w)); return '天'; })
     .replace(DAY, (...m) => { const d = dayOf(m, typed ?? asked); return (/tonight/i.test(m[0]) && !offer.parts.includes('evening')) ? own(false) : own(offer.days.some((o) => o.day === d.day && (!d.far || d.far === o.far))); })
     .replace(PARTS, (w) => own(offer.parts.includes(partOf(w)))).replace(BARE, (w) => own((number(w) % 12) * 60 === offer.at))
-    .replace(PICTURE, ' ').replace(LAUGH, ' ').replace(/\s+/g, ' ').trim();
+    .replace(PICTURE, ' ').replace(/([^\s，,。！!～~？?带把]{2,6})(?=我?带)|(?<=带[上着点些]?|把)([^\s，,。！!～~？?带把]{2,6})/g, (v) => named(question, v)).replace(/(?<=\bbring(?:ing)? (?:(?:the|my|some|your|a|an|both) )?)(?!(?:the|some|your|both|them|that)\b)[a-z]{3,}/gi, (w) => (new RegExp(`\\b${w}\\b`, 'i').test(question) ? K : w)).replace(THINGS, K).replace(LAUGH, ' ').replace(/\s+/g, ' ').trim();
   return !other && (words ? allYes(words) : HANDS.test(said));
 }
 
@@ -98,7 +120,7 @@ export function ownLines(list, question, wrote, names) {
     if (who.length !== 1) return [];
     const { lines, sure } = wrote[who[0]], words = wordsIn(text), all = lines.join('\n');
     if (words ? ![all, ...lines].some((v) => wordsIn(v) === words) && !(UNSAID.test(text.trim()) && !wordsIn(all)) : true) return [];
-    own.set(who[0], sure && wordsIn(all) === words && !/[?？]/.test(all) && !DOUBT.test(all));
+    own.set(who[0], sure && wordsIn(all) === words && !/[?？]/.test(all) && !unhappy(all));
   }
   return [...own].filter(([, yes]) => yes).map(([uid]) => uid);
 }

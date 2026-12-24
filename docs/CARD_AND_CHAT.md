@@ -34,7 +34,7 @@ Beside the field stands the agents' sign, the letters AI in a rounded square (fo
 |---|---|---|
 | Above the field | 交给我的 Agent dots ⌄ *the first time* 交给我的 AI 助手 dots ⌄ *(with several, the name opens a choice)* | For my agent dots *the first time* For my AI assistant dots |
 | Field, with a message | 想怎么回？不写也行 | What should it say? (optional) |
-| Field, without one | 想让它办什么？比如：我先睡了，周六谁带什么、几点到，帮我问齐 *in a chat of two* 比如：约一下这周哪天吃饭 | What should it do? Such as: I'm off to bed, ask who brings what and when we meet *in a chat of two* Such as: find a day for dinner this week |
+| Field, without one | 想让它办什么？比如：我先睡了，周六谁带什么、几点到，帮我问齐 *in a chat of two* 比如：帮我约小雅这周吃个饭 | What should it do? Such as: I'm off to bed, ask who brings what and when we meet *in a chat of two* Such as: find an evening for dinner with Ava this week |
 | **Grey, under it** | 这里写的只有它看得到。它会替你去问大家，定下来之前先问你。 *In a chat of two* …去问小雅，…; *while the field is empty there* 它写好放进输入框，你来发。 *I name some of a group (being built)* 它在群里问阿乐、苏苏，小雅也看得到。定下来之前先问你。 | Only dots sees what you write here. It asks the others for you, and asks you before anything is settled. *or* It asks Ava for you, … *or* It puts its answer into your message box, and you send it. *some of a group* It asks Leo and Sora in the group, and Ava reads it too. It asks you before anything is settled. |
 | Ready-made, one tap, only for me | *with a message* 帮我想想怎么回 *(in my own words, into my message box)* · 这是什么意思 · 翻译 *without* 讲讲新消息 | Help me reply · What does this mean? · Translate *without* Catch me up |
 | Button, once something stands in the field | 开始 | Start |
