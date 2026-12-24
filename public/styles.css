@@ -102,10 +102,12 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   color: var(--text); background: var(--bg); font: 400 var(--type-body)/1.45 var(--font); accent-color: var(--accent);
   overscroll-behavior: none; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  text-wrap: pretty; /* no single letter in a last row, anywhere */
 }
 h1, h2, h3 { margin: 0; font-weight: 500; line-height: 1.3; }
 strong { font-weight: 500; }
 button, input, textarea, select { font: inherit; color: inherit; }
+textarea { text-wrap: wrap; } /* what stands there already stays where it is while I write */
 button, a, summary, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .55; }
@@ -144,7 +146,7 @@ svg { stroke-width: 1.6; }
 .icon-button.small svg { width: 18px; height: 18px; }
 
 .form-field { display: grid; gap: 6px; margin: 16px 0; }
-.form-field > span, .form-label, .outcome-form label, .outcome-form legend { color: var(--text-soft); font-size: var(--type-note); text-wrap: pretty; }
+.form-field > span, .form-label, .outcome-form label, .outcome-form legend { color: var(--text-soft); font-size: var(--type-note); }
 .form-input, .form-textarea, .outcome-form :is(textarea, select, input[type="datetime-local"]) {
   width: 100%; min-height: 44px; padding: 10px 14px; color: var(--text); font-size: var(--type-body); line-height: 1.45;
   border: 1px solid var(--field-edge); border-radius: var(--radius-m); background: var(--surface-raised);
@@ -263,7 +265,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: none; field-sizi
 
 /* A page's bar: the way back on the left, a small title in the middle, at most one thing on the right. */
 .page-head { position: sticky; z-index: 3; top: 0; display: grid; flex: none; grid-template-columns: minmax(44px, 1fr) auto minmax(44px, 1fr); align-items: center; min-height: 44px; padding: 0 4px; background: var(--bg); }
-.page-head h1 { grid-column: 2; font-size: var(--type-title); text-align: center; text-wrap: balance; }
+.page-head h1 { grid-column: 2; padding: 6px 0; font-size: var(--type-title); text-align: center; text-wrap: balance; }
 .page-head > .icon-button { width: 44px; height: 44px; color: var(--text); }
 .page-head > .icon-button svg { width: 25px; height: 25px; }
 .page-head > .icon-button:last-child:not(:first-child) { grid-column: 3; justify-self: end; }
@@ -282,10 +284,10 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: none; field-sizi
 .cell > svg { width: 24px; height: 24px; color: var(--tone, var(--text-soft)); }
 /* A word and what it is set to: side by side, or one under the other where there is no room. */
 .cell-copy { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; min-width: 0; padding: 8px 0; line-height: 1.4; }
-.cell-copy small { color: var(--text-soft); font-size: var(--type-note); text-wrap: pretty; }
+.cell-copy small { color: var(--text-soft); font-size: var(--type-note); }
 .cell:has(> .text-button) .cell-copy small { flex-basis: 100%; }
 .cell > .text-button { flex: none; min-height: 44px; font-size: calc(15 * var(--px)); font-weight: 400; }
-.cells-note { margin: 8px 16px 0; color: var(--text-soft); font-size: var(--type-note); text-wrap: pretty; }
+.cells-note { margin: 8px 16px 0; color: var(--text-soft); font-size: var(--type-note); }
 .cells-note + .cells { margin-top: 16px; }
 .cells-note a { padding-block: 14px; color: var(--accent); } /* room for a finger; the lines stay as they are */
 .cell > small { flex: 1; min-width: 0; overflow: hidden; color: var(--text-soft); font-size: var(--type-note); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
@@ -313,7 +315,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .cell > input[type="radio"]:not(:checked) ~ svg { visibility: hidden; }
 .said > button:first-child { flex: 1; min-width: 0; margin-left: -8px; padding: 10px 8px; text-align: left; border: 0; background: none; }
 .said > button:first-child > * { display: block; }
-.said small { color: var(--text-soft); font-size: var(--type-note); text-wrap: pretty; }
+.said small { color: var(--text-soft); font-size: var(--type-note); }
 .said.is-new small::before { display: inline-block; width: 8px; height: 8px; margin-right: 6px; content: ''; border-radius: 50%; background: var(--accent); }
 
 /* Me: the board's page. My face and name on white, then the rows; on a computer the page of a row stands at their right. */
@@ -394,7 +396,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .mark { position: relative; flex: none; max-width: 180px; padding: 0; overflow: visible; color: var(--accent); font-size: inherit; line-height: inherit; white-space: nowrap; border: 0; background: none; }
 .mark::after { position: absolute; inset: -14px -10px -11px; content: ''; }
 
-.message-bubble { position: relative; max-width: 100%; text-wrap: pretty; padding: 8px 12px; color: var(--text); text-align: left; line-height: 1.42; border: 0; border-radius: var(--radius-m); background: var(--surface-raised); }
+.message-bubble { position: relative; max-width: 100%; padding: 8px 12px; color: var(--text); text-align: left; line-height: 1.42; border: 0; border-radius: var(--radius-m); background: var(--surface-raised); }
 .message-bubble::before { position: absolute; top: 15px; left: -4px; width: 9px; height: 9px; content: ''; background: inherit; border-radius: 1px; transform: rotate(45deg); }
 .message-attachment ~ .message-bubble::before, .message-attachment ~ .sent > .message-bubble::before { content: none; } /* the picture stands beside the face */
 .is-outgoing .message-bubble { color: var(--message-out-text); background: var(--message-out); }
@@ -485,14 +487,13 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .slip { width: calc(266 * var(--px)); max-width: 100%; overflow: hidden; border-radius: var(--radius-m); background: var(--surface-raised); }
 .slip-open { display: grid; width: 100%; padding: 10px 12px 0; color: inherit; text-align: left; border: 0; background: none; }
 .slip-title { display: -webkit-box; margin-bottom: 4px; overflow: hidden; font-size: var(--type-body); line-height: 1.38; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
-.slip-open small { overflow: hidden; color: var(--text-soft); font-size: calc(13 * var(--px)); line-height: 1.46; text-overflow: ellipsis; white-space: nowrap; }
+.slip-open small { display: -webkit-box; overflow: hidden; color: var(--text-soft); font-size: calc(13 * var(--px)); line-height: 1.46; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 /* A list is what one says yes to: a long row goes on in a second line, set in from the rows around it. */
 .slip-row { display: -webkit-box; padding-left: 1em; overflow: hidden; font-size: var(--type-note); line-height: 1.5; text-indent: -1em; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-div.slip-open :is(.slip-title, .slip-row) { display: block; } /* it opens no sheet that says the rest */
-div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
-.slip-state { margin-top: 6px; padding: 6px 0 8px; color: var(--text-soft); font-size: var(--type-small); line-height: 1.4; border-top: .5px solid var(--line); overflow-wrap: anywhere; text-wrap: pretty; }
+div.slip-open :is(.slip-title, .slip-row, small) { display: block; } /* it opens no sheet that says the rest */
+.slip-state { margin-top: 6px; padding: 6px 0 8px; color: var(--text-soft); font-size: var(--type-small); line-height: 1.4; border-top: .5px solid var(--line); overflow-wrap: anywhere; }
 .slip-words { display: flex; flex-wrap: wrap; margin: -4px 12px 0; overflow: hidden; } /* one below the other where the two do not fit on one line, and the hairline between them is then outside */
-.slip-words :is(button, a) { position: relative; flex: 1; min-width: fit-content; min-height: 44px; padding: 0 4px; color: inherit; font-size: var(--type-body); word-break: keep-all; overflow-wrap: break-word; border: 0; background: none; }
+.slip-words :is(button, a) { position: relative; flex: 1; min-width: fit-content; min-height: 44px; padding: 0 8px; color: inherit; font-size: var(--type-body); word-break: keep-all; overflow-wrap: break-word; border: 0; background: none; }
 .slip-words > :last-child { color: var(--accent); }
 .slip-words a { display: grid; place-items: center; text-decoration: none; }
 .slip-words * + *::before { position: absolute; top: 12px; bottom: 12px; left: -.5px; width: .5px; content: ''; background: var(--line-strong); }
@@ -504,7 +505,7 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 .slip-body { display: block; margin-bottom: 4px; color: var(--text); font-size: var(--type-body); line-height: 1.38; overflow-wrap: anywhere; }
 .slip.is-note { width: fit-content; min-width: min(100%, calc(200 * var(--px))); }
 .is-note .slip-open { gap: 4px; }
-.is-note .slip-open small { display: -webkit-box; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } /* it opens no sheet that says the rest */
+.is-note .slip-open small { display: -webkit-box; -webkit-line-clamp: 6; } /* I may have told my agent 500 letters */
 .is-note .message-text { display: block; white-space: pre-line; }
 .reply-quote svg { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
 .is-note .reply-quote { justify-self: start; }
@@ -663,7 +664,7 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 .dialog-content > p { margin: 8px 0; }
 .dialog-kicker { display: block; color: var(--text-soft); font-size: var(--type-note); }
 .new-link { margin-top: 8px; color: var(--text-soft); font-size: calc(14 * var(--px)); text-align: center; }
-.dialog-subtitle, .dialog-content > .dialog-subtitle { margin: 6px 0 16px; color: var(--text-soft); font-size: calc(14 * var(--px)); text-wrap: pretty; }
+.dialog-subtitle, .dialog-content > .dialog-subtitle { margin: 6px 0 16px; color: var(--text-soft); font-size: calc(14 * var(--px)); }
 /* What I am about to say to friends, as they will read it: the link on one line, cut where the sheet ends. */
 .to-send { margin: 6px 0 0; padding: 8px 12px; color: var(--message-out-text); line-height: 1.42; overflow-wrap: anywhere; border-radius: var(--radius-m); background: var(--message-out); }
 .to-send > span { display: block; overflow: hidden; color: color-mix(in srgb, var(--message-out-text) 66%, transparent); text-overflow: ellipsis; white-space: nowrap; }
@@ -702,10 +703,10 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 :is(button.setting-row, a.setting-row[target], .demo-person)::after { flex: none; width: 8px; height: 8px; margin: 0 3px 0 auto; content: ''; border: solid var(--text-faint); border-width: 1.8px 1.8px 0 0; transform: rotate(45deg); transition: transform var(--slide); }
 
 .demo-steps { margin: 8px 0; padding: 0; list-style: none; counter-reset: step; }
-.demo-step { display: flex; align-items: center; gap: 14px; padding: 12px 0; counter-increment: step; }
-.demo-step::before { flex: none; align-self: start; width: 14px; color: var(--text-faint); content: counter(step); }
+.demo-step { display: grid; grid-template-columns: 14px 1fr; gap: 8px 14px; padding: 12px 0; counter-increment: step; }
+.demo-step::before { color: var(--text-faint); content: counter(step); }
 .demo-step .setting-copy strong { font-weight: 500; }
-.demo-step button { flex: none; }
+.demo-step button { grid-column: 2; justify-self: start; }
 
 .outcome-form { display: grid; gap: 16px; margin-top: 16px; }
 .outcome-form label { display: grid; gap: 6px; }
@@ -812,7 +813,7 @@ summary.face-row { cursor: pointer; }
 
 .boot-screen { display: grid; align-content: center; align-content: safe center; justify-items: center; gap: 12px; height: 100dvh; padding: 24px; overflow-y: auto; text-align: center; }
 .boot-screen:has(> .not-here) { align-content: start; padding-top: 0; }
-.not-here { width: calc(100% + 48px); margin: 0 -24px 24px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface-raised); text-align: left; text-wrap: pretty; }
+.not-here { width: calc(100% + 48px); margin: 0 -24px 24px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface-raised); text-align: left; }
 .boot-screen h1 { max-width: 440px; margin-top: 4px; font-size: calc(26 * var(--px)); letter-spacing: -.02em; text-wrap: balance; }
 .boot-screen > :is(span, small) { max-width: 380px; color: var(--text-soft); text-wrap: balance; }
 .boot-screen > small { font-size: var(--type-note); }
@@ -839,7 +840,7 @@ summary.face-row { cursor: pointer; }
 .join-form .avatar { --size: 48px; cursor: pointer; }
 .join-form input:focus-visible + .avatar { outline: 2px solid var(--accent); outline-offset: 2px; }
 .join-form > :is(.primary-button, .secondary-button) { grid-column: 1 / -1; min-height: 48px; }
-.join-form > #login-error { grid-column: 1 / -1; margin: 0; font-size: var(--type-note); text-wrap: pretty; }
+.join-form > #login-error { grid-column: 1 / -1; margin: 0; font-size: var(--type-note); }
 .join-form > #login-error:empty { display: none; }
 
 .consent-page { display: grid; place-items: center; height: auto; min-height: 100%; padding: 24px; overflow: auto; background: var(--surface); }

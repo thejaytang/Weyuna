@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksOthers, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksOthers, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, saysHour, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, wholeWords, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -309,4 +309,11 @@ test('the head of a sheet is parted where it pauses, each stretch with its mark,
   // One that never pauses, a comma in Latin letters, which breaks after a space anyway, a mention, and what would be markup.
   assert.deepEqual(parts('Dinner on Friday, at the usual place'), ['Dinner on Friday, at the usual place']);
   assert.deepEqual(parts('@苏苏，<b>灯'), ['<bdi class="mention">@苏苏</bdi>，', '&lt;b&gt;灯']);
+});
+
+test('in what runs on, the name of a button stays together, and so do a few words behind the last comma', () => {
+  for (const [text, kept] of [['还差苏苏、小雅，今晚 10 点告诉你', ['今晚 10 点告诉你']], ['不行就点“换个时间”', ['“换个时间”']], ['点“开始”，等几秒，合适就点“可以”。', ['“开始”，', '“可以”。']], ['tap “Start”, then <b>', ['“Start”,']], ['dots 在和阿乐的 Agent 商量', []], ['好的，等阿乐、苏苏和小雅都看过了再告诉你一声', []]]) {
+    const html = wholeWords(text);
+    assert.deepEqual([[...html.matchAll(/<span class="breath">(.*?)<\/span>/g)].map((m) => m[1]), html.replace(/<\/?span[^>]*>/g, '')], [kept, text.replace('<b>', '&lt;b&gt;')]);
+  }
 });
