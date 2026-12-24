@@ -153,10 +153,9 @@ test('messages, reads and settings reach the chat, or only me', async (t) => {
   await step('a new group', () => as('noah', () => store.createConversation({ type: 'group', title: 'Climbing', memberIds: ['nina', 'leo'] })), { exactly: ['leo', 'nina', 'noah'] });
 });
 
-test('a profile, a status and coming or going send whoever knows them one row and nobody a snapshot', async (t) => {
+test('a profile and coming or going send whoever knows them one row and nobody a snapshot', async (t) => {
   const { store, streams, connect, step, as } = await world(t);
   await step('a profile', () => as('nina', () => store.updateProfile({ bio: 'Frontend, and bread.' })), { exactly: [], rows: ['nina'] });
-  await step('a status', () => as('mia', () => store.updateProfile({ status: { text: 'In calls', busy: true } })), { exactly: [], rows: ['mia'] });
 
   // Someone new joins the group by its link: the group gets the line, and nobody else hears of the new person.
   const { token: link } = await as('ava', () => store.createInvite('chat-trip'));
@@ -286,6 +285,19 @@ test('whom I keep away reaches me alone, unless its owner has something for me f
   await as('mia', () => store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' }));
   await step('during a talk with it', () => away('mia', 'leo/muse'), { exactly: ['leo', 'mia'] });
   assert.equal(chat('chat-trip').negotiations.at(-1).status, 'stopped');
+});
+
+test('what my agent is to take up by my setting reaches me alone while it waits, and when it is off', async (t) => {
+  const { store, step, as, say } = await world(t);
+  store.haveTalked = () => true;
+  await as('mia', () => store.updateSettings({ agentTalks: '10m' }));
+  await as('mia', () => store.setAccess('chat-trip', { openAgents: ['mia/dots'] }));
+  await as('ava', () => store.answerRequest('chat-trip', { uid: 'mia/dots', decision: 'accept' }));
+  const ask = async () => say('leo/muse', 'chat-trip', { text: 'Asking for Leo: Mia, which train?', mentions: ['mia'], goalId: (await woken(store, 'leo/muse')).id }), waits = () => store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.at(-1);
+  await ask();
+  await step('no need', () => as('mia', () => store.updateNegotiation('chat-trip', waits().id, { action: 'decline' })), { exactly: ['mia'] });
+  await ask();
+  await step('it begins', () => store.expireNegotiations(Date.now() + 11 * 6e4), { exactly: ['leo', 'mia'] });
 });
 
 test('a talk between agents reaches exactly the people taking part: its request, turns, held turns, result and end', async (t) => {
@@ -469,9 +481,11 @@ test('scripted replies, talks and confirmations reach the same people as real on
   store.humanAccounts = new Set(['ava', 'mia']);
   const last = () => store.state.messages.at(-1);
   await step('a made-up person replies', () => as('ava', () => store.sendMessage('chat-noah', { text: 'Lunch?' })), { exactly: ['ava', 'noah'], settle: () => last().senderId === 'noah' });
-  await step('its owner is busy', () => as('mia', () => store.updateProfile({ status: { text: 'Out', busy: true } })));
-  await step('a scripted agent answers for its busy owner', () => as('ava', () => store.sendMessage('chat-mia', { text: 'Are you in?' })),
+  const here = store.connections.get('mia');
+  store.connections.set('mia', 0);
+  await step('a scripted agent answers for its absent owner', () => as('ava', () => store.sendMessage('chat-mia', { text: 'Are you in?' })),
     { exactly: ['ava', 'mia'], settle: () => last().senderId === 'mia/dots' });
+  store.connections.set('mia', here);
   await step('a scripted agent answers its owner', () => as('mia', () => store.assist('chat-mia', { agentUid: 'mia/dots', kind: 'catchup' })),
     { exactly: ['mia'], settle: () => last().senderId === 'mia/dots' && last().privateTo === 'mia' });
   const settled = (topicId) => chat('chat-trip').outcomes.some((o) => o.sourceId === topicId && o.negotiationId !== 'n-trip' && o.confirmedBy.length);

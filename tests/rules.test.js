@@ -404,13 +404,14 @@ test('an agent answers one mention at most three times; notes to its owner and a
 test('whoever steps out of a talk that goes on starts no second talk on the same request, for good, and only their own view says so', async (t) => {
   const f = await fixture(t);
   const kit = await f.create('sora', 'kit'), pip = await f.create('ava', 'pip');
-  await f.settings({ leo: 'now', mia: 'now', sora: 'now', ava: 'ask' });
+  await f.settings({ leo: 'now', mia: 'ask', sora: 'ask', ava: 'ask' }); // while muse asks, or their agents would have it at once
   const muse = await f.token('leo', 'leo/muse', 'writes'), dots = await f.token('mia', 'mia/dots');
   const post = (secret, body) => f.agent(secret)('/conversations/chat-trip/messages', 'POST', body);
   await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
   assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
   // muse asks Mia, Sora and Ava. Mia hands it off: muse, dots and kit join, and Ava's pip is invited.
   const ask = (await (await post(muse, { text: 'Who brings what to the cabin?', mentions: ['mia', 'sora', 'ava'], clientMessageId: 'cabin' })).json()).message;
+  await f.settings({ sora: 'now' });
   const n = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
   assert.deepEqual([n.status, n.parties, n.approvedBy.sort()], ['open', ['leo/muse', 'mia/dots', 'sora/kit', 'ava/pip'], ['leo', 'mia', 'sora']]);
   const talks = () => f.chat().negotiations.filter((v) => v.topicId === ask.id).length;
@@ -448,6 +449,7 @@ test('whoever steps out of a talk that goes on starts no second talk on the same
   }
   // They still answer the request themselves, and hand off any other.
   assert.equal((await f.sora('/conversations/chat-trip/messages', 'POST', { text: 'I bring the drinks.', replyToId: ask.id })).status, 201);
+  await f.settings({ sora: 'ask' });
   const other = (await (await post(muse, { text: 'Sora, can you bring the sledge?', mentions: ['sora'], clientMessageId: 'sledge' })).json()).message;
   assert.equal((await f.handOff('sora', other.id, 'sora/kit')).status, 201);
 
@@ -465,6 +467,7 @@ test('whoever steps out of a talk that goes on starts no second talk on the same
   assert.equal((await f.leo(`/conversations/chat-trip/outcomes/${plan.id}`, 'PATCH', { action: 'decline' })).status, 200);
   await same('after its result was declined');
   // Mia, who is in it, gets the request back and hands it off again. Sora's kit is asked into the new talk, and she may join it.
+  await f.settings({ sora: 'now' });
   const retry = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
   assert.ok(retry.parties.includes('sora/kit') && retry.approvedBy.includes('sora'));
   assert.equal((await f.decide('mia', retry.id, 'stop')).status, 200);
