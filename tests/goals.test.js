@@ -680,6 +680,7 @@ test('what I want to see and send myself my agent writes to nobody else, whateve
   assert.equal(await write({ goalId: asks.id }), true);
   const answer = await from('Fine, what time?');
   await f.goal({ text: 'Happy birthday, but funny', ...own });
+  assert.ok((await dots('/sync?duty=test')).waiting.some((w) => w.messageId === answer.id)); // it hears that she has answered
   assert.equal(await write({ goalId: asks.id, text: 'Three?' }), true);
   const again = await from('Or four?');
   await f.goal({ text: 'Three', messageId: again.id, ...own });
@@ -722,6 +723,20 @@ test('what I want to say myself stays mine once I have said it, or closed the se
     // What she writes then is open to it.
     const next = await f.say('ava', 'chat-mia', { text: 'And on Sunday? @dots', mentions: ['mia/dots'] });
     assert.equal((await dots.write('chat-mia', { ...SAY, replyToId: next.id })).status, 201);
+  }
+});
+
+test('she wants what my agent proposed otherwise: with my wish about something else it hears that and goes on, with one about her words it does not', async (t) => {
+  for (const [about, status] of [[false, 201], [true, 403]]) {
+    const f = await fixture(t), dots = await f.agent('mia/dots'), hers = await f.say('ava', 'chat-mia', { text: 'When do we look at the flat?' });
+    await f.goal({ text: 'Settle a time', messageId: hers.id });
+    const { outcome } = await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Thursday at three', sourceId: hers.id });
+    await f.mia(`/conversations/chat-mia/outcomes/${outcome.id}`, 'PATCH', { action: 'confirm' });
+    await f.ava(`/conversations/chat-mia/outcomes/${outcome.id}`, 'PATCH', { action: 'decline', text: 'Rather Friday' });
+    const words = f.store.state.messages.findLast((m) => m.declines === outcome.id);
+    await f.goal({ text: 'Friday, and happy birthday', alone: true, ownerSends: true, ...(about && { messageId: words.id }) });
+    const waits = (await dots('/sync?duty=test')).waiting.some((w) => w.messageId === words.id);
+    assert.deepEqual([waits, (await dots.write('chat-mia', { text: 'Asking for Mia: Friday at three?', replyToId: hers.id })).status], [!about, status], String(about));
   }
 });
 

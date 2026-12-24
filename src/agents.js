@@ -243,8 +243,9 @@ const goesOn = (s, c, goal) => {
 function ownersToSay(s, c, m, a, on) {
   const all = s.messages, at = all.findLastIndex((v) => v.assist?.ownerSends && v.privateTo === a.ownerUid && v.conversationId === c.id && (!v.deleted || ['answered', 'self'].includes(v.assist.ended)));
   if (at < 0 || all.indexOf(m) > at) return false;
-  const last = on && linesFor(s, on).at(-1), { targetId } = all[at].assist;
-  return !on || (all.indexOf(on) < at && Boolean(last) && (on.assist.targetId === targetId || all.findIndex((v) => v.id === targetId) > all.indexOf(last)) &&
+  // The answer is what came after its last line, or after what it proposed and she wants otherwise.
+  const { targetId } = all[at].assist, last = on && linesFor(s, on).at(-1), spoke = last ? all.indexOf(last) : on?.assist.replaces ? all.findIndex((v) => v.declines === on.assist.replaces) - 1 : Infinity;
+  return !on || (all.indexOf(on) < at && ((targetId && on.assist.targetId === targetId) || all.findIndex((v) => v.id === targetId) > spoke) &&
     !all.slice(at).some((v) => saidIn(c)(v) && ownerOf(s, v.senderId) !== a.ownerUid));
 }
 // The hour has come and somebody is missing. What it asked for its owner meanwhile is an hour old by then.
@@ -487,15 +488,15 @@ export function validateMentions(store, c, input) {
 }
 
 // What a person writes next after an agent asked them about its goal, or its owner did in the question the goal is about, is the
-// answer, though most people do not press Reply: without this nobody would tell the agent.
+// answer, though most people do not press Reply: without this nobody would tell the agent. Gives the goal it answers.
 function answersIt(store, c, m, a) {
-  if (m.declines) return store.goalsAsking(a, c).some((r) => r.assist.replaces === m.declines);
+  if (m.declines) return store.goalsAsking(a, c).find((r) => r.assist.replaces === m.declines);
   const goals = hearing(store.state, c, a).filter((r) => heardOf(store.state, r).includes(m.senderId) && (called(r) || !questionBehind(store.state, r)?.missing.length)), all = store.state.messages;
-  if (!goals.length) return false;
+  if (!goals.length) return null;
   const theirs = (id) => all.some((x) => x.id === id && x.senderId === m.senderId), question = (id) => goals.some((g) => g.assist.asked && g.assist.targetId === id);
   const asks = (x) => question(x.id) || (x.senderId === a.uid && (c.type === 'direct' || x.mentions?.includes(m.senderId) || theirs(x.replyToId) || (question(x.replyToId) && !x.mentions.length)));
   const said = saidIn(c), before = all.slice(0, all.indexOf(m)).findLast((x) => said(x) && ((x.senderId === m.senderId && isAnswer(x)) || asks(x)));
-  return Boolean(before) && before.senderId !== m.senderId;
+  return before && before.senderId !== m.senderId ? goals.find((g) => g.id === before.goalId || [before.id, before.replyToId].includes(g.assist.targetId)) ?? goals.at(-1) : null;
 }
 
 function delivery(store, c, m, a) {
@@ -507,11 +508,12 @@ function delivery(store, c, m, a) {
   if (m.call || m.system || !c.memberIds.includes(m.senderId)) return 'context';
   // Whoever keeps this agent away asks nothing of it: not by mentioning or answering it, nor through their absent owner's delegate.
   if (keptAway(store.state, m.senderId, a.uid)) return 'context';
-  if (ownersToSay(store.state, c, m, a)) return 'context';
+  const answers = answersIt(store, c, m, a);
+  if (ownersToSay(store.state, c, m, a, answers)) return 'context';
   // Replying to an agent's message speaks to it, like a mention; so does wanting what it put up otherwise.
   if (m.mentions?.includes(a.uid) || (m.replyToId && store.state.messages.find((x) => x.id === m.replyToId)?.senderId === a.uid) ||
       (m.declines && c.outcomes.find((o) => o.id === m.declines).proposedBy === a.uid)) return 'mentioned';
-  if (answersIt(store, c, m, a)) return 'mentioned';
+  if (answers) return 'mentioned';
   // What is for the absent owner (it mentions them, or nobody in a chat of two) may go to their delegate, until the owner has written
   // in the chat themselves: a second answer after theirs could only repeat or contradict it.
   if ((m.mentions?.includes(a.ownerUid) || (c.type === 'direct' && !m.mentions?.length)) && m.senderId !== a.ownerUid && store.state.delegates[a.ownerUid] === a.uid &&
@@ -827,7 +829,7 @@ function needs(store, a) {
   const talks = liveTalks(s, a).filter((v) => v.maySpeak && v.waitingFor === a.uid && isNew(v.negotiationId));
   return [
     ...messages.map((m) => ({ conversationId: m.conversationId, messageId: m.id, delivery: m.delivery[a.uid],
-      fromOwner: m.senderId === a.ownerUid || answersIt(store, chatOf(m.conversationId), m, a) })),
+      fromOwner: m.senderId === a.ownerUid || Boolean(answersIt(store, chatOf(m.conversationId), m, a)) })),
     ...talks.map(({ chatId, negotiationId }) => ({ conversationId: chatId, negotiationId, delivery: 'negotiation',
       fromOwner: negotiationOf(chatOf(chatId), negotiationId).startedBy === a.ownerUid })),
   ];
