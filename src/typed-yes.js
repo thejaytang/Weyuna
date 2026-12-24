@@ -164,14 +164,19 @@ const isDate = (w, on) => { const d = new Date(on.days * 864e5); return (w.match
 const beside = (text, on) => text.replace(TIME, T).replace(DATE, (w) => (!on || isDate(w, on) ? T : w)).replace(DAY, T).replace(PARTS, T).replace(TIMES, T).replace(new RegExp(`^${T}|${T}$`, 'g'), '').replace(/\s+/g, ' ').trim();
 // One hour and one day: of a card that had more nobody knows which of them I would have otherwise.
 const oneTime = ({ times, days }) => times.length < 2 && [true, false].every((dated) => new Set(days.filter((d) => /^d\d/.test(d.day) === dated).map((d) => d.far + d.day)).size < 2);
+// What asks twice, trails off or stands in quotation marks is in doubt, or not mine.
+const DOUBT = /[?？][!！?？]|[!！][?？]|["“”「」『』«»]|^\s*>/m;
 export function ownTime(was, card, words, { names, hers, typed, at, zone, due, before }) {
+  const alone = swap(words, names.map((n) => `@${n}`)).replace(/@[\w-]+(?:\/[\w-]+)?/g, ' '); // whom I call, but not what I say of them: @苏苏没空
   // 苏苏周五晚上七点有空 says when 苏苏 can, not that I can: a line that names somebody else is no yes of mine.
-  if (swap(words.replace(/@\S*/g, ' '), names.filter((n) => !hers.includes(n)), '\0').includes('\0')) return false;
-  const on = clock(due, zone), that = (text, when) => { const said = timesIn(text, when, zone); return { ...said, other: said.times.some((m) => minutes(m) !== on.at || apart(halfOf(m), on.half)) || !said.days.every((d) => isThat(d, on, clock(when, zone))) }; };
+  if (DOUBT.test(words) || TRAILS.test(words) || swap(alone, names.filter((n) => !hers.includes(n)), '\0').includes('\0')) return false;
+  const on = clock(due, zone), from = clock(typed, zone), next = (d) => (/^next/i.test(d.far) ? { ...d, far: '下' } : d); // next Friday is next week's
+  const that = (text, when) => { const read = timesIn(text, when, zone), said = { ...read, days: read.days.map(next) }; return { ...said, other: said.times.some((m) => minutes(m) !== on.at || apart(halfOf(m), on.half)) || !said.days.every((d) => isThat(d, on, clock(when, zone))) }; };
   // 周五晚七点 is 周五晚上七点, and at seven is at 7; that the other time was none is said and done.
-  const said = (swap(words, names).replace(/@\S*/g, ' ').replace(new RegExp(`(?<=\\bat )(?:${EN_HOUR})\\b`, 'gi'), number).replace(/(?<=[一二三四五六日天末号])([早晚])(?=\s*[\d一二两三四五六七八九十])/g, '$1上').match(CLAUSES) ?? []).filter((v) => !(that(v, typed).other && NO.test(v.replace(NOT_NO, ' ')))).join(' ');
+  const said = (swap(alone, names).replace(new RegExp(`(?<=\\bat )(?:${EN_HOUR})\\b`, 'gi'), number).replace(/(?<=[一二三四五六日天末号])([早晚])(?=\s*[\d一二两三四五六七八九十])/g, '$1上').match(CLAUSES) ?? []).filter((v) => { const w = that(v, typed); return !(w.other && NO.test(v.replace(NOT_NO, ' ')) && !w.days.some((d) => isThat(d, on, from))); }).join(' ');
   const mine = that(said, typed), its = that(plain(card, names), at), half = mine.half ?? (before && clock(before, zone).half);
-  return mine.times.length > 0 && mine.days.length > 0 && !mine.other && !its.other && [half, its.half ?? on.half].every((v) => v === on.half) && !unhappy(words) && !waitsForTap(card, { names, hers }) && was !== card && Date.parse(before) !== Date.parse(due) && [was, card].every((v) => oneTime(timesIn(v, at, zone))) && beside(was, before && clock(before, zone)) === beside(card, on) &&
+  // Friday, said on a Friday, is today or in a week.
+  return mine.times.length > 0 && mine.days.length > 0 && !mine.days.some((d) => !d.far && d.ahead == null && d.day === from.day) && mine.parts.every((p) => (p === 'morning') === (on.half === 'a')) && !mine.other && !its.other && [half, its.half ?? on.half].every((v) => v === on.half) && !unhappy(words) && !waitsForTap(card, { names, hers }) && was !== card && Date.parse(before) !== Date.parse(due) && [was, card].every((v) => oneTime(timesIn(v, at, zone))) && beside(was, before && clock(before, zone)) === beside(card, on) &&
     !/[\p{L}\p{N}]/u.test(said.replace(TIME, ' ').replace(DAY, ' ').replace(PARTS, ' ').replace(LAUGH, ' ').replace(OFFERS, ' '));
 }
 
