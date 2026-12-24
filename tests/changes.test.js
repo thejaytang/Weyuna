@@ -287,6 +287,19 @@ test('whom I keep away reaches me alone, unless its owner has something for me f
   assert.equal(chat('chat-trip').negotiations.at(-1).status, 'stopped');
 });
 
+test('what my agent is to take up by my setting reaches me alone while it waits, and when it is off', async (t) => {
+  const { store, step, as, say } = await world(t);
+  store.haveTalked = () => true;
+  await as('mia', () => store.updateSettings({ agentTalks: '10m' }));
+  await as('mia', () => store.setAccess('chat-trip', { openAgents: ['mia/dots'] }));
+  await as('ava', () => store.answerRequest('chat-trip', { uid: 'mia/dots', decision: 'accept' }));
+  const ask = () => say('leo/muse', 'chat-trip', { text: 'Asking for Leo: Mia, which train?', mentions: ['mia'] }), waits = () => store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.at(-1);
+  await ask();
+  await step('no need', () => as('mia', () => store.updateNegotiation('chat-trip', waits().id, { action: 'decline' })), { exactly: ['mia'] });
+  await ask();
+  await step('it begins', () => store.expireNegotiations(Date.now() + 11 * 6e4), { exactly: ['leo', 'mia'] });
+});
+
 test('a talk between agents reaches exactly the people taking part: its request, turns, held turns, result and end', async (t) => {
   const { store, step, as, say, agent } = await world(t);
   const PAIR = ['leo', 'mia'];
