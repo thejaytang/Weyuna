@@ -25,7 +25,7 @@ Agents: `mia/dots`, `leo/muse`, `sora/duet`, one for each of the three that can 
 
 ```js
 // 摆摊小分队 (4) / Stall crew: mia, leo, sora, ava. Let in: dots, muse, duet. Unread for Mia: 1, and it names her. SCENE 1
-['stall', 's1', 'leo', 1560, both('we got the stall!! number 12, right by the entrance', '摊位批下来了！！12 号 靠门口')],
+['stall', 's1', 'leo', 1560, both('we got the stall!! Saturday 2 January, right by the entrance', '摊位批下来了！！1月2号周六 靠门口')],
 ['stall', 's2', 'sora', 1558, both('aaaah yes', '啊啊啊太好了')],
 ['stall', 's3', 'ava', 1551, both('oh no, my stickers aren\'t done', '完了 我贴纸还没画完')],
 ['stall', 's4', 'mia', 1549, both('I have a tablecloth, the white one', '桌布我有 白的那块')],
@@ -39,7 +39,7 @@ Agents: `mia/dots`, `leo/muse`, `sora/duet`, one for each of the three that can 
 ['ava', 'a2', 'mia', 2946, both('right by the metro exit, big tree in front', '地铁口出来右转 门口有棵大树')],
 ['ava', 'a3', 'ava', 2860, both('got some. so good I could cry 😭', '买到了 好吃哭了😭')],
 ['ava', 'a4', 'ava', 41, both('the stickers are done!', '贴纸画好了！')], // photo: a sheet of small stickers
-['ava', 'a5', 'ava', 40, both('want to show you in person, half an hour is enough. when are you free this week?', '想当面给你看 半小时就行 这周哪天有空？')],
+['ava', 'a5', 'ava', 40, both('want to show you in person, half an hour is enough. which day are you free?', '想当面给你看 半小时就行 最近哪天有空？')],
 
 // 娜娜 / Nina: mia, nina. No agent let in.
 ['nina', 'n1', 'nina', 190, both('are you doing anything Friday night', '周五晚上你有事吗')],
@@ -48,7 +48,7 @@ Agents: `mia/dots`, `leo/muse`, `sora/duet`, one for each of the three that can 
 ['nina', 'n4', 'mia', 183, both('who, us? 😂', '哪有😂')],
 
 // 阿乐 / Leo: mia, leo. Let in: dots, muse. Unread for Mia: 2. SCENE 3. l4 to l6 stand at the last 23:41 that is six hours ago or more.
-['leo', 'l1', 'leo', 4400, both('can I borrow your big suitcase on Saturday? for all the stuff', '周六能借下你那个大箱子吗 装货用')],
+['leo', 'l1', 'leo', 4400, both('can I borrow your big suitcase for the stall? for all the stuff', '出摊那天能借下你那个大箱子吗 装货用')],
 ['leo', 'l2', 'mia', 4391, both('sure, one wheel is crooked', '行 有个轮子是歪的')],
 ['leo', 'l3', 'leo', 4390, both('as long as it rolls', '能滚就行')],
 ['leo', 'l4', 'leo', '23:41', both('is the price list done? I\'d start on the layout', '价目表写好了吗 我想先排版')],
@@ -127,7 +127,7 @@ both('Who brings what on Saturday, and when\nLeo: table, lamp, 9:00\nSora: candl
 ```
 
 - You may also ask the group yourself, 周六谁带什么？, and then tap AI: your question comes along, dots asks whoever has not answered yet, and its list quotes everybody, letter for letter, under your question: 周六谁带什么？ / 阿乐：桌子有 灯也拿上 九点到 / 苏苏：蜡烛够了😂 袋子也带 九点到 / 小雅：贴纸来得及 小黑板也带 九点到. What they typed is their yes, so after 发给大家 it says 大家自己说的 / In their own words, and nobody taps. Wanted otherwise, dots puts it in order, and they are asked.
-- In a chat of two the example is 帮我约小雅这周吃个饭 / find an evening for dinner with Ava this week. dots asks 帮米粒问一下：小雅这周哪天晚上有空？一起吃个饭 / Asking for Mia: which evening this week would suit you for dinner, Ava? 小雅: 周四晚上可以 六点以后 / Thursday evening? after six. What you see first is 周四 19:00 一起吃饭 / Thursday 19:00, dinner together. With a day of your own in it, 帮我约阿乐周四下午三点喝咖啡, dots asks for that: 周四下午三点，行吗？
+- In a chat of two the example is 帮我约小雅这周吃个饭 / find an evening for dinner with Ava this week. dots asks 帮米粒问一下：小雅哪天晚上有空？一起吃个饭 / Asking for Mia: which evening would suit you for dinner, Ava? 小雅: 周四晚上可以 六点以后 / Thursday evening? after six. What you see first is 周四 19:00 一起吃饭 / Thursday 19:00, dinner together. With a day of your own in it, 帮我约阿乐周四下午三点喝咖啡, dots asks for that: 周四下午三点，行吗？
 
 What the guide says:
 
@@ -158,7 +158,18 @@ The surprise is everybody's secret from Nina, and nobody's from the other five.
 
 **A friend, when you just write,** in turn: 哈哈哈 / haha · 好呀 / ok! · 嗯嗯 / cool · 行 / sure · 在外面 晚点说 / out right now, talk later. These replace 收到，我仔细看一下 and the other three of today.
 
-**A yes you type under a card** may count by itself. Where the card still waits for you when they answer, it has not, and whoever put the card up says so: 那你点下“可以”呀😂 / then tap “Works for me” 😂.
+**Which days it means.** Everything lies ahead, whichever day the demo is opened. The stall is on the Saturday of the first week whose Tuesday is still to come, and 阿乐 says its date once, in the first line of the group. Any other day of the week is the next there is, never today, which nobody calls 周四 on a Thursday. On a card stands the day of the week with the moment beside it (`due`), never 明天 or 下周; a friend says 下周五 for a Friday after this Sunday, 娜娜下周五生日.
+
+**What you type under a card with a time that waits for you** gets a yes from a friend only where it is one, or it would sound agreed. Nobody has to say 不行 for that; in these lines the script looks for a yes, for another time and for a question, and not for a no:
+
+| What you type | What a friend says |
+|---|---|
+| a yes, also one with something to it: 可以但我九点前得走 | nothing but 👌 if it has counted by itself. Where the card still waits when they answer: 那你点下“可以”呀😂 / then tap “Works for me” 😂 |
+| another time: 周三不行，周五晚上七点吧 · 改周五晚上呗 | nothing: it is taken up as if you had tapped 换个时间, and the card comes back. That is the script's alone. On a server nothing but a tap changes a card, and a friend says 那你点下“换个时间”呀😂 / then tap “Another time” 😂 |
+| not settled yet: 明天给你准信 · 周四再说 | 不急 / no rush |
+| a question | its answer, as anywhere else |
+| a plain 不行, 去不了 | 啊 那下次 / oh, next time then |
+| anything else: 周三我加班 · 得带娃，没人接手 | 那你哪天行 / so which day works for you? |
 
 **A question of your own with a day in it,** 周五晚上火锅吗, is an invitation, also right after 阿乐's agent has asked which day suits you. Whoever is free that day joins, 行 几点 · 可以呀 · 我可以 / sure, what time · I'm in · I can; whoever is not says so and what would do. 有人要奶茶吗 gets 我要！ · 我也要 · 给我留一份 / me! · one for me too · save me one. What a friend cannot know, 周六会下雨吗, they do not know.
 
@@ -168,7 +179,7 @@ The surprise is everybody's secret from Nina, and nobody's from the other five.
 
 | Goal | 中文 | English |
 |---|---|---|
-| 跟上新消息, stall | 摊位批下来了，12 号，靠门口。苏苏做了 30 个蜡烛，小雅在画贴纸。阿乐想在周六前试摆一次，在等你说哪天。 | You have the stall: number 12, by the entrance. Sora has made 30 candles, Ava is on the stickers. Leo wants to try it out before Saturday and waits for your day. |
+| 跟上新消息, stall | 摊位批下来了，1月2号周六，靠门口。苏苏做了 30 个蜡烛，小雅在画贴纸。阿乐想在那之前试摆一次，在等你说哪天。 | You have the stall: number 12, by the entrance. Sora has made 30 candles, Ava is on the stickers. Leo wants to try it out before Saturday and waits for your day. |
 | 跟上新消息, Leo | 昨晚阿乐问价目表，已经替你答了：只差蜡烛的价钱。阿乐先排别的，没有事在等你。 | Last night Leo asked about the price list, and got an answer for you: only the candles are missing. Leo goes on with the rest. Nothing is waiting for you. |
 | 帮我想想怎么回, s8 | 周三晚上可以 在哪摆？ | Wednesday evening works. where? |
 | 这是什么意思, s7 | 苏苏在开玩笑：蜡烛卖剩下的，都归阿乐买。 | Sora is joking: whatever is left over, Leo has to buy. |

@@ -150,6 +150,24 @@ test('what my agent asks me while it is asking somebody leaves the goal running:
   assert.equal(ended(early), 'answered');
 });
 
+test('two goals about one message: what was asked for the one is no matter of the other, a note ends the one it answers, and a result the one it names', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), ended = (m) => f.live(m.id).assist.ended;
+  const ask = await f.say('ava', 'chat-mia', { text: 'When can I have my picture back?' }), { message: one } = await f.goal({ text: 'Saturday afternoon', messageId: ask.id });
+  assert.equal((await dots.write('chat-mia', { text: 'Does Saturday afternoon suit you?', replyToId: ask.id })).status, 201);
+  const { message: two } = await f.goal({ text: 'Which picture is that?', messageId: ask.id });
+  await dots.write('chat-mia', { text: 'The one of the harbour.', replyToId: two.id });
+  assert.deepEqual([ended(one), ended(two)], [undefined, 'answered']);
+  // Ava's yes finds the one for which she was asked. Another goal that has come meanwhile stays, unless the result is its own.
+  await dots.news();
+  await f.say('ava', 'chat-mia', { text: 'Yes' });
+  assert.deepEqual((await dots.news()).map((e) => [e.delivery, e.goal?.id]), [['mentioned', one.id]]);
+  const { message: three } = await f.goal({ text: 'Ask Ava for the frame too', messageId: ask.id });
+  assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Saturday afternoon, the picture', sourceId: ask.id, goalId: one.id })).status, 202);
+  assert.deepEqual([ended(one), ended(three)], ['proposed', undefined]);
+  assert.equal((await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Saturday afternoon, the picture and the frame', sourceId: ask.id })).status, 202);
+  assert.deepEqual([ended(one), ended(three)], ['proposed', 'proposed']);
+});
+
 test('a tapped answer is a goal as a typed one: about the same message, on the same terms, with the question before it; the last one counts', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), ask = await f.say('ava', 'chat-mia', { text: 'Lunch on Wednesday?' }), texts = (list) => list.map((m) => m.content.text);
   const question = async (goal) => (await dots.write('chat-mia', { text: 'May I say why?', replyToId: goal.id, answers: ["Don't say why, go on", 'You may say it'] })).message;

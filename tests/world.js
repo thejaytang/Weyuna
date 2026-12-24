@@ -137,3 +137,13 @@ export async function askTalk(store, token, { chatId = 'chat-trip', ...input }) 
     return { isError: true, content: [{ type: 'text', text: error.message }] };
   }
 }
+
+// It is that hour now, by the clock of this process, and time goes on from there: "2027-01-04T10:00", a Monday. The lines of the demo name days.
+const RealDate = Date;
+export function itIs(local) {
+  const shift = new RealDate(local).getTime() - RealDate.now();
+  globalThis.Date = class extends RealDate {
+    constructor(...args) { if (args.length) super(...args); else super(RealDate.now() + shift); }
+    static now() { return RealDate.now() + shift; }
+  };
+}
