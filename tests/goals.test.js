@@ -463,6 +463,99 @@ test('what an agent had held for its owner before the result does not hold up th
   assert.equal((await f.leo(`/messages/${held.id}/held`, 'POST', { action: 'send' })).status, 404);
 });
 
+test('a result that comes back at the very time I had asked for has my yes, and I read which words did it; those for my agent alone nobody else does', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), muse = await f.agent('leo/muse'), chat = '/conversations/chat-studio';
+  await f.mia('/settings', 'PATCH', { timeZone: 'Asia/Shanghai' });
+  const day = (n) => { const at = new Date(Date.now() + n * 864e5 + 8 * 36e5); return { name: at.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), at: (h) => `${at.toISOString().slice(0, 10)}T${h}:00:00+08:00` }; }, one = day(2), two = day(3), wish = `${two.name} at 7 pm`;
+  const last = async (who) => { const { status, confirmedBy, typed, may } = (await f.view(who)).conversations.find((c) => c.id === 'chat-studio').outcomes.at(-1); return { status, yes: confirmedBy, typed, may }; };
+  // Put up by hand, wanted otherwise by Mia, and put up again. `then` happens between the two.
+  const again = async (words, { then, people = ['mia', 'ava'], tap = true } = {}) => {
+    const q = await f.say('leo', 'chat-studio', { text: 'When do we try the stall?' }), put = async (d, h, who) => (await f.leo(`${chat}/outcomes`, 'POST', { text: `${d.name} ${h}:00 at the stall`, due: d.at(h), sourceId: q.id, people: who })).outcome;
+    const card = await put(one, 18, ['mia', 'ava']);
+    if (!tap) await f.say('mia', 'chat-studio', { text: words });
+    assert.equal((await f.mia(`${chat}/outcomes/${card.id}`, 'PATCH', { action: 'decline', ...(tap && { text: words }) })).status, 200);
+    if (then) await f.say('mia', 'chat-studio', { text: then });
+    await put(two, 19, people);
+    return last('mia');
+  };
+  assert.deepEqual(await again(wish), { status: 'proposed', yes: ['leo', 'mia'], typed: { mia: wish }, may: ['decline', 'leave', 'cancel'] });
+  assert.deepEqual((await last('ava')).typed, { mia: wish }); // she wrote it in the chat
+  await f.ava(`${chat}/outcomes/${f.store.state.conversations.find((c) => c.id === 'chat-studio').outcomes.at(-1).id}`, 'PATCH', { action: 'confirm' });
+  assert.deepEqual([(await last('mia')).status, (await last('mia')).typed], ['agreed', { mia: wish }]);
+  assert.deepEqual((await again(wish, { then: 'haha' })).yes, ['leo', 'mia']);
+  // Not when, or something else since, or somebody else is asked; and what she only typed under the card is no yes here.
+  for (const [words, more] of [[`${two.name} evening`], [wish, { then: 'Or no, I have to see' }], [wish, { people: ['mia', 'noah'] }], [wish, { tap: false }]]) assert.deepEqual((await again(words, more)).yes, ['leo'], JSON.stringify([words, more]));
+  f.store.typedYes = true;
+  assert.deepEqual((await again(wish, { tap: false })).yes, ['leo', 'mia']);
+  f.store.typedYes = false;
+  // Put up by Leo's agent, he reads whose yes it has before he sends it, and with his own it is agreed: she taps nothing, and finds it as news.
+  const hers = await f.say('mia', 'chat-studio', { text: 'When is the stall?' }), bring = async (d, h) => (await muse(`${chat}/outcomes`, 'POST', { text: `${d.name} ${h}:00 at the stall`, due: d.at(h), sourceId: hers.id })).outcome.id, sends = (id) => f.leo(`${chat}/outcomes/${id}`, 'PATCH', { action: 'confirm' });
+  await f.goal({ agentUid: 'leo/muse', text: 'Find a time with her', messageId: hers.id }, 'chat-studio', 'leo');
+  const early = await bring(one, 18);
+  await sends(early);
+  await f.mia(`${chat}/outcomes/${early}`, 'PATCH', { action: 'decline', text: wish });
+  await f.mia('/conversations/chat-studio', 'PATCH', { read: true });
+  const late = await bring(two, 19);
+  assert.deepEqual([(await last('leo')).yes, (await last('leo')).typed], [[], { mia: wish }]);
+  await sends(late);
+  const { conversations } = await f.view('mia'), studio = conversations.find((c) => c.id === 'chat-studio');
+  assert.deepEqual([(await last('mia')).status, (await last('mia')).yes, (await last('mia')).typed, studio.news, studio.unread], ['agreed', ['mia', 'leo'], { mia: wish }, late, 1]);
+  // Of a talk her words are for her own agent. The others see that she has said yes, and nothing of them.
+  await woken(f.store, 'leo/muse', 'chat-studio');
+  const { message: ask } = await muse.write('chat-studio', { text: 'When does Mia try the stall with Leo?', mentions: ['mia'] }), { message: goal } = await f.goal({ text: 'Some evening', messageId: ask.id }, 'chat-studio');
+  const talk = `${chat}/negotiations/${goal.assist.negotiationId}`, settle = async (d, h) => { await dots.write('chat-studio', { text: `${d.name} at ${h}?`, negotiationId: goal.assist.negotiationId }); return (await muse(`${talk}/conclude`, 'POST', { summary: `${d.name} ${h}:00 at the stall`, due: d.at(h) })).negotiation.outcomeId; };
+  await f.mia(`${chat}/outcomes/${await settle(one, 18)}`, 'PATCH', { action: 'decline', text: `${one.name} is no good, ${wish}` });
+  const id = await settle(two, 19), mine = await last('mia');
+  assert.deepEqual([mine.status, mine.yes, mine.typed, (await last('leo')).yes, (await last('leo')).typed], ['proposed', ['mia'], { mia: `${one.name} is no good, ${wish}` }, ['mia'], undefined]);
+  assert.equal(/no good/.test(JSON.stringify([await f.view('leo'), await muse(talk), await muse.news()])), false);
+  await f.leo(`${chat}/outcomes/${id}`, 'PATCH', { action: 'confirm' });
+  assert.deepEqual([(await last('mia')).status, (await last('mia')).typed], ['agreed', { mia: `${one.name} is no good, ${wish}` }]);
+  // I take back what I told my agent, and my yes with it; those who had settled it find it open again, and are not told why.
+  await f.leo('/conversations/chat-studio', 'PATCH', { read: true });
+  await f.mia(`/messages/${f.store.state.messages.find((m) => m.assist?.counted === id).id}`, 'DELETE');
+  assert.deepEqual([(await last('mia')).status, (await last('mia')).yes, (await last('mia')).typed, (await last('mia')).may.includes('confirm'), (await f.view('leo')).conversations.find((c) => c.id === 'chat-studio').news], ['proposed', ['leo'], undefined, true, id]);
+});
+
+test('my yes to a time I named ends with whatever I have done since: a voice message, a photo, a call, or going and coming back', async (t) => {
+  const f = await fixture(t);
+  await f.mia('/settings', 'PATCH', { timeZone: 'Asia/Shanghai' });
+  const day = (n) => { const at = new Date(Date.now() + n * 864e5 + 8 * 36e5); return { name: at.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), at: (h) => `${at.toISOString().slice(0, 10)}T${h}:00:00+08:00` }; }, one = day(2), two = day(3);
+  const has = async (then) => {
+    const { id } = (await f.leo('/conversations', 'POST', { type: 'group', title: 'The stall', memberIds: ['mia', 'ava'] })).conversation, q = await f.say('leo', id, { text: 'When do we try it?' });
+    const put = async (d, h) => (await f.leo(`/conversations/${id}/outcomes`, 'POST', { text: `${d.name} ${h}:00 at the stall`, due: d.at(h), sourceId: q.id, people: ['mia', 'ava'] })).outcome;
+    await f.mia(`/conversations/${id}/outcomes/${(await put(one, 18)).id}`, 'PATCH', { action: 'decline', text: `${two.name} at 7 pm` });
+    await then(id);
+    return (await put(two, 19)).confirmedBy.includes('mia');
+  };
+  const sends = (name, type, bytes) => (id) => f.store.requestUser.run('mia', () => f.store.sendMessage(id, { text: '', attachments: [{ name, url: `data:${type};base64,${Buffer.from(bytes, 'hex').toString('base64')}` }] }));
+  const call = (by, other, ends = true) => async (id) => {
+    const { id: cid } = (await f[by]('/calls?page=one', 'POST', { conversationId: id, type: 'voice' })).call;
+    await f[other](`/calls/${cid}/join?page=two`, 'POST', {});
+    if (ends) await f[by](`/calls/${cid}/end?page=one`, 'POST', {});
+  };
+  const goes = async (id) => { await f.mia(`/conversations/${id}/leave`, 'POST'); await f.mia(`/invites/${(await f.leo('/invites', 'POST', { conversationId: id })).token}/accept`, 'POST', {}); };
+  const all = { nothing: () => {}, 'they called without me': call('leo', 'ava'), voice: sends('Voice message.webm', 'audio/webm', '1a45dfa3'), photo: sends('a.png', 'image/png', '89504e470d0a1a0a'), 'I called': call('mia', 'leo'), 'I was called': call('leo', 'mia'), 'we are talking': call('leo', 'mia', false), 'I went': goes };
+  assert.deepEqual(Object.fromEntries(await Array.fromAsync(Object.entries(all), async ([what, then]) => [what, await has(then)])), { nothing: true, 'they called without me': true, voice: false, photo: false, 'I called': false, 'I was called': false, 'we are talking': false, 'I went': false });
+});
+
+test('a time I typed under a card is my yes to that one alone: not in reply to another message, nor while somebody had asked me something else', async (t) => {
+  const f = await fixture(t);
+  f.store.typedYes = true;
+  await f.mia('/settings', 'PATCH', { timeZone: 'Asia/Shanghai' });
+  const day = (n) => { const at = new Date(Date.now() + n * 864e5 + 8 * 36e5); return { name: at.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }), at: (h) => `${at.toISOString().slice(0, 10)}T${h}:00:00+08:00` }; }, one = day(2), two = day(3), line = { text: `${two.name} at 7 pm` };
+  const has = async ({ before, after, replies }) => {
+    const { id } = (await f.leo('/conversations', 'POST', { type: 'group', title: 'The stall', memberIds: ['mia', 'ava'] })).conversation, q = await f.say('leo', id, { text: 'When do we try it?' });
+    const put = async (d, h, text = 'at the stall', sourceId = q.id) => (await f.leo(`/conversations/${id}/outcomes`, 'POST', { text: `${d.name} ${h}:00 ${text}`, due: d.at(h), sourceId, people: ['mia', 'ava'] })).outcome;
+    const film = before && await f.say('ava', id, { text: before }), card = await put(one, 18), more = after && (after.card ? await put(one, 20, 'at the film', (await f.say('leo', id, { text: 'The film' })).id) : await f.say('ava', id, { text: after }));
+    await f.say('mia', id, { ...line, ...(replies && { replyToId: { film, more, q }[replies].id }) });
+    await f.mia(`/conversations/${id}/outcomes/${card.id}`, 'PATCH', { action: 'decline' });
+    return (await put(two, 19)).confirmedBy.includes('mia');
+  };
+  const film = 'When is the film on?';
+  assert.deepEqual([await has({}), await has({ after: 'I bring the lamps' }), await has({ after: film, replies: 'q' })], [true, true, true]);
+  assert.deepEqual([await has({ before: film }), await has({ after: film }), await has({ after: 'The film is long', replies: 'more' }), await has({ after: { card: true } })], [false, false, false, false]);
+});
+
 test('what an agent asked a person comes back to it when one of the two wants it otherwise, with the words of whoever does', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), results = '/conversations/chat-mia/outcomes';
   const ask = await f.say('ava', 'chat-mia', { text: 'Shall we eat together?' });
@@ -630,13 +723,26 @@ test('what I want to see and send myself my agent writes to nobody else, whateve
   const { message: asks } = await f.goal({ text: 'Find a day with her' });
   assert.equal(await write({ goalId: asks.id }), true);
   const answer = await from('Fine, what time?');
-  await f.goal({ text: 'Happy birthday, but funny', ...own });
+  await f.goal({ text: 'Happy birthday, but funny', messageId: called.id, ...own });
+  assert.ok((await dots('/sync?duty=test')).waiting.some((w) => w.messageId === answer.id)); // it hears that she has answered
   assert.equal(await write({ goalId: asks.id, text: 'Three?' }), true);
   const again = await from('Or four?');
   await f.goal({ text: 'Three', messageId: again.id, ...own });
   assert.deepEqual([await write({ goalId: asks.id }), await write({ replyToId: again.id }), await write({ replyToId: answer.id })], [held, held, held]);
   await from('Are you there?');
   assert.equal(await write({ goalId: asks.id }), true);
+  // Where I name nothing it is about what she has just said.
+  const plain = await from('Four it is');
+  await f.goal({ text: 'At the usual place', ...own });
+  assert.deepEqual([await write({ goalId: asks.id }), (await dots('/sync?duty=test')).waiting.some((w) => w.messageId === plain.id)], [held, false]);
+  await from('See you');
+  assert.equal(await write({ goalId: asks.id }), true);
+  // Where it is her turn it is about something else: at its hour my agent reminds her.
+  const { message: timed } = await f.goal({ text: 'Find a film with her', until: new Date(Date.now() + 9 * 3_600_000).toISOString(), asksAt: new Date(Date.now() + 3_600_000).toISOString() });
+  assert.equal(await write({ goalId: timed.id }), true);
+  await f.goal({ text: 'Happy birthday', ...own });
+  await f.store.expireNegotiations(Date.now() + 2 * 3_600_000);
+  assert.equal(await write({ goalId: timed.id }), true);
   // While I am away it may answer for me, but not that.
   await f.mia('/delegation', 'POST', { uid: 'mia/dots' });
   f.store.connections.set('mia', 0);
@@ -650,6 +756,117 @@ test('what I want to see and send myself my agent writes to nobody else, whateve
   await f.goal({ text: 'Ask her about Sunday', messageId: away.id });
   assert.equal(await write({ replyToId: away.id }), true);
   for (const [body, chat] of [[{ ownerSends: true }], [{ ...own, ownerSends: 'yes' }], [own, 'chat-studio']]) assert.equal((await f.goal({ text: 'x', ...body }, chat)).status, 400);
+});
+
+test('what I want to say myself stays mine once I have said it, or closed the sentence for it; taken back before there was one, it is as it was', async (t) => {
+  const own = { alone: true, ownerSends: true }, SAY = { text: 'Thursday at three suits Mia.' };
+  for (const [what, held, answer, then] of [
+    ['I send it, and the app closes the note', true, { text: 'Thursday, what time?', draft: true }, async (f, note) => { await f.say('mia', 'chat-mia', { text: 'Thursday, what time?' }); return f.mia(`/messages/${note.id}`, 'DELETE'); }],
+    ['I only close it', true, { text: 'Thursday, what time?', draft: true }, (f, note) => f.mia(`/messages/${note.id}`, 'DELETE')],
+    ['it asks me something, and I do it myself', true, { text: 'What time?', answers: ['Three', 'Four'] }, async (f, note, goal) => { await f.mia(`/messages/${note.id}/self`, 'POST'); return f.mia(`/messages/${goal.id}`, 'DELETE'); }],
+    ['I take it back before', false, null, (f, note, goal) => f.mia(`/messages/${goal.id}`, 'DELETE')],
+  ]) {
+    const f = await fixture(t), dots = await f.agent('mia/dots');
+    // She calls it by name; and then it has asked her for me, and I take her answer on myself.
+    for (const asked of [false, true]) {
+      if (asked) await dots.write('chat-mia', { text: 'Asking for Mia: which day suits you?', goalId: (await f.goal({ text: 'Find a day with her' })).message.id });
+      const hers = await f.say('ava', 'chat-mia', asked ? { text: 'Or Thursday?' } : { text: 'Which day suits Mia? @dots', mentions: ['mia/dots'] });
+      const { message: goal } = await f.goal({ text: 'Thursday', messageId: hers.id, ...own }), note = answer && (await dots.write('chat-mia', { replyToId: goal.id, private: true, ...answer })).message;
+      assert.ok((await then(f, note, goal)).status < 300, what);
+      const waiting = (await dots('/sync?duty=test')).waiting.map((w) => w.messageId).includes(hers.id);
+      assert.deepEqual([waiting, (await dots.write('chat-mia', { ...SAY, replyToId: hers.id })).status], held ? [false, 403] : [true, 201], what);
+    }
+    // What she writes then is open to it.
+    const next = await f.say('ava', 'chat-mia', { text: 'And on Sunday? @dots', mentions: ['mia/dots'] });
+    assert.equal((await dots.write('chat-mia', { ...SAY, replyToId: next.id })).status, 201);
+  }
+});
+
+test('a question of hers that I left out of my wish is still my agent\'s to go and ask about, and her answer to an earlier errand is answered as it is heard', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), own = { alone: true, ownerSends: true }, write = async (body) => (await dots.write('chat-mia', { text: 'Asking for Mia: Saturday at three?', ...body })).status;
+  // The box brings along what asks me something. Without it my wish is about something else, and the errand I gave before goes on.
+  const birthday = await f.say('ava', 'chat-mia', { text: 'It is my birthday' }), show = await f.say('ava', 'chat-mia', { text: 'Shall we see the show on Saturday?' });
+  await f.goal({ text: 'The afternoon is fine, settle it', messageId: show.id });
+  await f.goal({ text: 'And a line for her birthday', ...own });
+  assert.equal(await write({ replyToId: show.id }), 201);
+  const answer = await f.say('ava', 'chat-mia', { text: 'Three is fine, where?' });
+  await f.goal({ text: 'Funnier', messageId: birthday.id, ...own });
+  assert.deepEqual([(await dots('/sync?duty=test')).waiting.some((w) => w.messageId === answer.id), await write({ replyToId: answer.id, text: 'At the usual place?' })], [true, 201]);
+  // That answer taken on myself, neither way leads to her.
+  const again = await f.say('ava', 'chat-mia', { text: 'Which one is that?' }), errand = f.store.state.messages.find((m) => m.text === 'The afternoon is fine, settle it').id;
+  await f.goal({ text: 'The one by the river', messageId: again.id, ...own });
+  assert.deepEqual([(await dots('/sync?duty=test')).waiting.some((w) => w.messageId === again.id), await write({ replyToId: again.id }), await write({ goalId: errand })], [false, 403, 403]);
+  // Right after a confidence the box brings nothing along either, whatever she asks then: I answer it myself.
+  await f.say('ava', 'chat-mia', { text: "Don't tell anyone, but I am ill" });
+  await f.say('ava', 'chat-mia', { text: 'Can we stay at home instead?' });
+  await f.goal({ text: 'Of course, get well', ...own });
+  assert.equal(await write({ goalId: errand }), 403);
+  // Where my own words ask her something the box brings nothing along, so without a message they may well be my answer.
+  const last = await f.say('ava', 'chat-mia', { text: 'By the river, when?' });
+  await f.goal({ text: 'Is three fine?', ...own });
+  assert.deepEqual([await write({ replyToId: last.id }), await write({ goalId: errand })], [403, 403]);
+});
+
+test('she wants what my agent proposed otherwise: with my wish about something else it hears that and goes on, with one about her words it does not', async (t) => {
+  for (const [about, status] of [[false, 201], [true, 403]]) {
+    const f = await fixture(t), dots = await f.agent('mia/dots'), before = await f.say('ava', 'chat-mia', { text: 'It is my birthday' }), hers = await f.say('ava', 'chat-mia', { text: 'When do we look at the flat?' });
+    await f.goal({ text: 'Settle a time', messageId: hers.id });
+    const { outcome } = await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Thursday at three', sourceId: hers.id });
+    await f.mia(`/conversations/chat-mia/outcomes/${outcome.id}`, 'PATCH', { action: 'confirm' });
+    await f.ava(`/conversations/chat-mia/outcomes/${outcome.id}`, 'PATCH', { action: 'decline', text: 'Rather Friday' });
+    const words = f.store.state.messages.findLast((m) => m.declines === outcome.id);
+    await f.goal({ text: 'Friday, and happy birthday', alone: true, ownerSends: true, messageId: (about ? words : before).id });
+    const waits = (await dots('/sync?duty=test')).waiting.some((w) => w.messageId === words.id);
+    assert.deepEqual([waits, (await dots.write('chat-mia', { text: 'Asking for Mia: Friday at three?', replyToId: hers.id })).status], [!about, status], String(about));
+  }
+});
+
+test('what I want otherwise my agent goes and asks about, whatever else I want to say myself meanwhile', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), birthday = await f.say('ava', 'chat-mia', { text: 'It is my birthday' }), hers = await f.say('ava', 'chat-mia', { text: 'When do we look at the flat?' });
+  await f.goal({ text: 'Settle a time', messageId: hers.id });
+  const { outcome } = await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Thursday at three', sourceId: hers.id });
+  await f.mia(`/conversations/chat-mia/outcomes/${outcome.id}`, 'PATCH', { action: 'decline', text: 'Rather Friday' });
+  const goalId = f.store.state.messages.findLast((m) => m.assist?.replaces === outcome.id).id, ask = async () => (await dots.write('chat-mia', { goalId, text: 'Asking for Mia: Friday at three?', replyToId: hers.id })).status;
+  await f.goal({ text: 'A line for her birthday', messageId: birthday.id, alone: true, ownerSends: true });
+  assert.equal(await ask(), 201);
+});
+
+test('I send my agent to ask, and then say it myself after all: what it had not begun about that message is over, also when she writes again', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), own = { alone: true, ownerSends: true };
+  const hers = await f.say('ava', 'chat-mia', { text: 'When are you free?' }), other = await f.say('ava', 'chat-mia', { text: 'And who drives?' });
+  const [saturday, drives] = [(await f.goal({ text: 'Ask her about Saturday', messageId: hers.id })).message, (await f.goal({ text: 'Ask whether she can', messageId: other.id })).message];
+  await f.goal({ text: 'No, I say it myself: Thursday', messageId: hers.id, ...own });
+  const write = async (body) => (await dots.write('chat-mia', { text: 'Asking for Mia: does Saturday suit you?', ...body })).status;
+  assert.deepEqual([f.live(saturday.id).assist.ended, f.live(drives.id).assist.ended, await write({ replyToId: hers.id })], ['continued', undefined, 403]);
+  await f.say('ava', 'chat-mia', { text: 'Great, see you Thursday!' });
+  assert.deepEqual([await write({ replyToId: hers.id }), await write({ goalId: saturday.id })], [403, 400]);
+  assert.equal(await write({ replyToId: other.id, text: 'Asking for Mia: can you drive?' }), 201); // about something else it goes on
+  // What it has asked her already it does not ask again, nor remind her of, until she writes.
+  const { message: day } = await f.goal({ text: 'Find a day with her' });
+  assert.equal(await write({ goalId: day.id }), 201);
+  await f.goal({ text: 'I remind her myself', messageId: f.live(day.id).assist.targetId, ...own });
+  assert.deepEqual([f.live(day.id).assist.ended, await write({ goalId: day.id })], [undefined, 403]);
+  await f.say('ava', 'chat-mia', { text: 'Friday?' });
+  assert.equal(await write({ goalId: day.id }), 201);
+});
+
+test('what I want to say myself none of my agents says: not another one she calls by name, nor the one that answers while I am away', async (t) => {
+  const f = await fixture(t), own = { alone: true, ownerSends: true }, c = f.store.state.conversations.find((v) => v.id === 'chat-mia');
+  if (!f.store.state.agents.some((a) => a.uid === 'mia/duvet')) await f.mia('/agents', 'POST', { action: 'create', name: 'duvet' });
+  c.openAgents = ['mia/dots', 'mia/duvet'];
+  const [, duvet] = [await f.agent('mia/dots'), await f.agent('mia/duvet')], write = async (body) => (await duvet.write('chat-mia', { text: 'Thursday suits Mia.', ...body })).status;
+  const hers = await f.say('ava', 'chat-mia', { text: 'Which day suits Mia? @duvet', mentions: ['mia/duvet'] });
+  assert.equal((await duvet('/sync?duty=test')).waiting.length, 1);
+  await f.goal({ text: 'Ask her about Saturday', messageId: hers.id, agentUid: 'mia/duvet' });
+  await f.goal({ text: 'Thursday', messageId: hers.id, ...own }); // this one to dots
+  assert.deepEqual([await write({ replyToId: hers.id }), (await duvet('/sync?duty=test')).waiting], [403, []]);
+  assert.equal((await f.mia('/agents', 'POST', { action: 'delegate', uid: 'mia/duvet' })).status, 200);
+  f.store.connections.set('mia', 0);
+  assert.equal(await write({ replyToId: hers.id }), 403);
+  // What she writes after it is open to them, and my goal for this one is its owner's word.
+  assert.equal(await write({ replyToId: (await f.say('ava', 'chat-mia', { text: 'Hello?' })).id }), 201);
+  await f.goal({ text: 'Tell her Thursday', messageId: hers.id, agentUid: 'mia/duvet' });
+  assert.equal(await write({ replyToId: hers.id }), 201);
 });
 
 test('in a chat of two my agent asks the other one, also about what I wrote myself', async (t) => {
@@ -1233,6 +1450,25 @@ test('several people asked in one message are in one talk, each by their own set
   await ask('Asking for Leo: Mia, Ava, and on Sunday?', { mentions: ['mia', 'ava'] });
   const last = talks().at(-1), hour = last.approveAt.ava, stopped = await f.mia(`/conversations/chat-studio/negotiations/${last.id}`, 'PATCH', { action: 'stop' });
   assert.deepEqual([stopped.status, last.approveAt.ava === hour, JSON.stringify(stopped).includes(hour)], [200, true, false]);
+});
+
+test('what I want to say myself my agent does not take up after my ten minutes; anything else in that chat it does', async (t) => {
+  const { f, dots, muse } = await asks(t, { mia: '10m' }), two = { id: 'chat-two', type: 'direct', title: '', memberIds: ['mia', 'leo'], openAgents: ['mia/dots', 'leo/muse'], unread: 0 };
+  f.store.state.conversations.push(two);
+  const asked = async (text) => { const { message: goal } = await f.leo('/conversations/chat-two/goals', 'POST', { agentUid: 'leo/muse', text }); return (await muse.write('chat-two', { text: `Asking for Leo: ${text}`, goalId: goal.id })).message; };
+  const friday = await asked('can you come on Friday?'), later = await asked('who brings the lamp?'), talkOf = ({ id }) => two.negotiations.find((n) => n.topicId === id);
+  assert.deepEqual([friday, later].map((m) => [talkOf(m).status, Object.keys(talkOf(m).approveAt)]), [['pending', ['mia']], ['pending', ['mia']]]);
+  await f.goal({ text: 'Friday is fine', messageId: friday.id, alone: true, ownerSends: true }, 'chat-two');
+  await f.store.expireNegotiations(Date.now() + 12 * 6e4);
+  assert.deepEqual([friday, later].map((m) => talkOf(m)?.status), [undefined, 'open']); // it had not begun, so there was none
+  assert.equal((await dots.write('chat-two', { text: 'Mia can on Friday.', replyToId: friday.id })).status, 403);
+  // Leo was told of neither while it waited, and his agent waits for her answer in the chat.
+  assert.deepEqual((await f.view('leo')).conversations.find((c) => c.id === 'chat-two').negotiations.map((n) => n.topicId), [later.id]);
+  // Where I name no message it can be any of them.
+  const more = [await asked('can you bring the lamp?'), await asked('when do you come?')], waits = more.map((m) => talkOf(m)?.status);
+  await f.goal({ text: 'I tell him myself', alone: true, ownerSends: true }, 'chat-two');
+  await f.store.expireNegotiations(Date.now() + 12 * 6e4);
+  assert.deepEqual([waits, more.map((m) => talkOf(m)?.status), talkOf(later).status], [['pending', 'pending'], [undefined, undefined], 'open']);
 });
 
 test('a question its owner had to read first is taken up once they send it, and the first talk with somebody waits for my yes', async (t) => {

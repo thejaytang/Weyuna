@@ -1056,7 +1056,7 @@ function resultCard(c, o) {
   const missing = first && !o.reason && goal?.assist.asked && c.type !== 'direct' ? missingFor(c, goal.assist) : [], left = goneFrom(o), without = (o.without ?? []).filter((uid) => !left.includes(uid));
   // What a talk of agents came to is for those who took part, and the others in the group have no card.
   const seers = [...new Set(c.negotiations.find((n) => n.id === o.negotiationId)?.parties.map(ownerOf))], seen = seers.length > 0 && c.memberIds.some((uid) => !seers.includes(uid)) && t('Sent only to {names}', { names: peopleIn(seers, { pair: true }) });
-  const lines = [o.status === 'proposed' && !o.heldFor && o.replaces && t('It has changed, so everyone says yes again'), whenOf(o), o.status === 'proposed' && seen, without.length && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
+  const lines = [o.status === 'proposed' && !o.heldFor && o.replaces && !o.typed?.[me] && t('It has changed, so everyone says yes again'), whenOf(o), o.status === 'proposed' && seen, without.length && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
   const open = o.required.filter((uid) => uid !== me && !o.typed?.[uid]), after = first && open.length > 0 && t('Once it is sent, waiting for {names}', { names: peopleIn(open, { pair: true }) });
   // Whoever typed their yes taps nothing more: I read what they typed before my own, and later in the sheet. My own words that counted stay on
   // the card. A list has them in my row, and says so where not all of it is what each of us typed.
@@ -2841,6 +2841,10 @@ const toggle = (key, label, on) => `<label class="cell">${cell(t(label))}<span c
 const choices = (key, label, options, now) => `<div class="cells" role="radiogroup" aria-label="${t(label)}">${options.map(([value, words, lang, note]) =>
   `<label class="cell"${lang ? ` lang="${lang}"` : ''}><input type="radio" name="${key}" value="${value}" data-setting="${key}" ${value === now ? 'checked' : ''}>${cell(words, note)}${icon('check')}</label>`).join('')}</div>`;
 
+// The demo's own people have a page for it, and nobody else. Who they are the server says a moment after the rest, so the first drawing goes without
+// (begin): that page read them all the same, and whoever loaded it anew was kept out for good.
+const inDemo = () => Boolean(app.demo?.some((p) => p.uid === app.data.currentUserId));
+
 function renderMe() {
   const me = currentUser(), mine = ownedAgents(), box = element('me-open'), [, name, part] = location.hash.split('/');
   const agent = mine.length > 1 ? mine.find((a) => encodeURIComponent(a.uid) === part) : mine[0];
@@ -2851,9 +2855,9 @@ function renderMe() {
     <div class="cells">${mine.length ? row('agents', 'agent', mine.some(toSay) ? t('{agent} is in, one sentence to go', { agent: agentLabel(mine.find(toSay).uid) }) : listNames(mine.filter(reachable).map((a) => agentLabel(a.uid))) || t('Disconnected')) : row('agents', 'agent', t('Not connected'), 'button type="button" data-connect')}${row('incoming', 'incoming', t(talks[2] ?? talks[1]))}</div>
     <div class="cells">${row('notices', 'bell', t(eitherOn(app.data.settings.sound, 'Notification' in window && notifying())))}${row('look', 'globe')}</div>
     <div class="cells">${row('account', 'lock')}</div>
-    ${app.demo?.some((p) => p.uid === me.id) ? `<div class="cells">${row('demo', 'smile')}</div>` : ''}`);
+    ${inDemo() ? `<div class="cells">${row('demo', 'smile')}</div>` : ''}`);
 
-  const [title, page] = Object.hasOwn(ME_PAGES, name) ? ME_PAGES[name] : [], opening = app.meAt !== location.hash, named = agent && mine.length > 1 ? agentLabel(agent.uid) : title && t(title);
+  const [title, page] = Object.hasOwn(ME_PAGES, name) && (name !== 'demo' || inDemo()) ? ME_PAGES[name] : [], opening = app.meAt !== location.hash, named = agent && mine.length > 1 ? agentLabel(agent.uid) : title && t(title);
   element('me-page').classList.toggle('has-profile', !!page);
   document.title = `${named ?? t('Me')} · Weyuna`;
   syncBadge();
@@ -3830,7 +3834,7 @@ function openMark(id) {
   const agent = who.via, title = `<h2>AI · ${escapeHtml(agent)}</h2>`;
   if (who.mine && (v?.own || m.privateTo)) return openDialog(`${title}<p>${escapeHtml(t('This is from {agent}, your agent. Only you see it.', { agent }))}</p>`);
   const stands = who.delegated && app.data.delegate === uid; // it still answers while I am away
-  if (who.mine) return openDialog(`${title}<p>${escapeHtml(who.delegated ? t(app.demo?.some((p) => p.uid === app.data.currentUserId) ? 'In this demo “May answer while I am away” is on, so it answered first. The others see the AI mark too.' : 'You switched on “May answer while I am away”, so it answered first. The others see the AI mark too.') : t('{agent} wrote this. The others see the AI mark too.', { agent }))}</p>
+  if (who.mine) return openDialog(`${title}<p>${escapeHtml(who.delegated ? t(inDemo() ? 'In this demo “May answer while I am away” is on, so it answered first. The others see the AI mark too.' : 'You switched on “May answer while I am away”, so it answered first. The others see the AI mark too.') : t('{agent} wrote this. The others see the AI mark too.', { agent }))}</p>
     ${who.delegated && !stands ? `<p class="dialog-subtitle">${t('It no longer answers while you are away.')}</p>` : ''}
     ${!o ? `<button class="cell is-act" type="button" data-take-back="${escapeHtml(id)}">${t('Take back')}</button>`
       : o.status === 'proposed' ? `<button class="cell is-act" type="button" data-call-off="${escapeHtml(id)}">${t('Call it off')}</button>` : ''}
@@ -4953,7 +4957,7 @@ function bindStaticEvents() {
   });
   for (const box of [elements.dialogContent, element('me-page'), element('arrival')]) box.addEventListener('click', (event) => { // a page of mine offers what a dialog about the same thing does
     const sure = event.target.closest('[data-sure]');
-    const leaving = event.target.closest('[data-dialog-action="logout"]'), lost = [!app.demo?.some((p) => p.uid === app.data.currentUserId) && t(otherDevices().length ? 'To come back, make a link where you are still in.'
+    const leaving = event.target.closest('[data-dialog-action="logout"]'), lost = [!inDemo() && t(otherDevices().length ? 'To come back, make a link where you are still in.'
       : 'You are in nowhere else. Without your sign-in file you cannot come back to this account.'),
       [...app.outbox.values()].flat().length && t('What says "Not sent" will be lost.')].filter(Boolean);
     if (leaving && lost.length && !sure) return ask(t('Sign out?'), lost, t('Sign out'), 'data-dialog-action="logout"');
@@ -5464,7 +5468,7 @@ async function begin(opened) {
     if (own) taken(); // whoever is in here already needs no link
     if (invite) { taken(); acceptInvite(invite); }
     // The guide is for the demo's own people; someone who joined by link sees just their chats.
-    else if (app.demo?.some((p) => p.uid === app.data.currentUserId) && !opened) {
+    else if (inDemo() && !opened) {
       const next = sessionStorage.getItem('weyuna.demoNext');
       sessionStorage.removeItem('weyuna.demoNext');
       if (DEMO_STEPS[next]?.as === app.data.currentUserId) runDemoStep(DEMO_STEPS[next]);
@@ -5496,7 +5500,10 @@ async function begin(opened) {
 }
 
 function couldNotOpen(error) {
-  const offline = !navigator.onLine, spoken = keptHost().language, again = () => location.reload();
+  const offline = !navigator.onLine, spoken = keptHost().language, again = () => {
+    if (!offline && !error.offline && !error.status) history.replaceState(null, '', location.pathname + location.search); // a page that cannot be drawn keeps nobody from the rest
+    location.reload();
+  };
   if (!offline && !error.offline) console.error('Weyuna could not start', error);
   if (spoken) setLanguage(document.documentElement.lang = spoken);
   else speakAsBrowser();

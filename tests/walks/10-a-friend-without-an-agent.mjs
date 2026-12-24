@@ -26,6 +26,10 @@ export default {
       await dots.call('send_message', { chatId: 'ava', text: sentence, replyToId: wish.id, draft: true }); for (const until = Date.now() + 4000; await me.field().inputValue() !== sentence;) { must(Date.now() < until, 'The sentence is not in my box'); await me.page.waitForTimeout(100); }
       must(!await ava.comesAcross(new RegExp(`${sentence.replace(/[?？]/g, '.')}|${words}`)), 'Ava has it before I sent it'); await me.tap('send'); await me.page.waitForTimeout(500);
       const got = (await ava.messages('ava')).at(-1); must(got.text === sentence && got.senderId === 'mia', `Ava has "${got.text}" from ${got.senderId}`);
+      // The page has closed the sentence it brought, and with that my wish is not over.
+      const again = () => dots.call('send_message', { chatId: 'ava', text: sentence, replyToId: hers.id }).then(() => true, () => false); must(!await again(), 'Once I had sent it, my agent wrote to Ava as well');
+      await me.wake(words, 'writeIt'); const more = await dots.goal(); await dots.call('send_message', { chatId: 'ava', text: idea, replyToId: more.id, draft: true }); for (const until = Date.now() + 4000; await me.field().inputValue() !== idea;) { must(Date.now() < until, 'The second sentence is not in my box'); await me.page.waitForTimeout(100); }
+      await me.write(''); await me.page.waitForTimeout(600); must(!await again(), 'Once I had wiped it, my agent wrote to Ava');
     });
     await step('Leo types half a yes: it waits for their tap', async () => {
       const leo = friend('leo'), call = zh ? '周五晚上八点打电话对清单' : 'Call about the list on Friday at 8 pm'; await me.open('leo'); await me.wake(zh ? '和阿乐约个电话，周五晚上八点' : 'Find a time to call Leo, Friday at eight in the evening', 'leo'); const wish = await dots.goal(); await dots.asks('leo', wish, zh ? '帮米粒问一下：周五晚上八点打个电话，行吗？' : 'Asking for Mia: a call on Friday at 8 pm, does that work?');

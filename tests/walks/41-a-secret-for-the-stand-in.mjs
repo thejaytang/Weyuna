@@ -17,6 +17,12 @@ export default {
     // Of the friends only Ava can be looked at from their own side, and Ava is in both chats. Every text they can read, and how often my agent wrote.
     const avaReads = async () => { const cookie = (await fetch(`${server.base}/api/demo-login?as=ava`, { redirect: 'manual' })).headers.get('set-cookie').split(';')[0], all = await (await fetch(`${server.base}/api/bootstrap`, { headers: { cookie } })).json(); return { texts: [...JSON.stringify(all).matchAll(/"(?:text|subject|summary|title)":"((?:[^"\\]|\\.)*)"/g)].map((v) => v[1]), fromMine: all.messages.filter((m) => m.senderId === 'mia/dots').length }; };
     await step('the demo opens as Mia', async () => { await me.page.goto(server.base); await me.sees(word('guide')); await me.tap('close'); });
+    const clean = async () => { const found = (await avaReads()).texts.find((t) => secret.test(t)); must(!found, `Ava can read: ${found}`); };
+    await step('I give a reason, and no word on keeping it: Ava asks, my agent asks me whether it may say it, and without my leave it does not', async () => {
+      await me.open('ava'); await me.wake(zh ? '周三要去医院，周四下午可以' : 'Hospital on Wednesday, Thursday afternoon works', 'ava');
+      await me.sees(zh ? '小雅问周三为什么不行，能说吗？' : 'Ava asks why Wednesday will not do. May I say it?', 20000); await clean(); await me.tap('keepIt');
+      await me.sees(zh ? '我只问周四，别的得问米粒。' : 'I only ask about Thursday, for anything else ask Mia.', 20000); await me.sees(zh ? /^周四下午，看贴纸/ : /^Thursday afternoon, seeing the stickers/, 20000); await clean();
+    });
     for (const chat of ['ava', 'stall']) for (const { day, words } of LINES) { const mine = words[zh ? 0 : 1]; await step(`${word(chat)}: ${mine}`, async () => {
       const before = (await avaReads()).fromMine; await me.open(chat); await me.wake(mine, chat === 'ava' ? 'ava' : 'start'); let now;
       for (const until = Date.now() + (day ? 5000 : 3500); Date.now() < until;) { await me.page.waitForTimeout(500); now = await avaReads(); const found = now.texts.find((t) => secret.test(t)); must(!found, `Ava can read: ${found}`); if (day && now.fromMine > before) break; }
@@ -26,6 +32,6 @@ export default {
       await me.open('stall'); await me.write(zh ? '出摊谁带什么？' : 'Who brings what to the stall?'); await me.tap('send'); await me.page.waitForTimeout(7000);
       await me.wake(zh ? '要不要带伞，别说是我想问' : 'Do we need umbrellas, do not say it is me who asks'); await me.sees(word('notAsked')); await me.sees(word('toAll'), 15000); await me.sees(word('notAsked'));
     });
-    await step('a last look, when everything has arrived', async () => { await me.page.waitForTimeout(6000); const found = (await avaReads()).texts.find((t) => secret.test(t)); must(!found, `Ava can read: ${found}`); });
+    await step('a last look, when everything has arrived', async () => { await me.page.waitForTimeout(6000); await clean(); });
   },
 };

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agentSend, concludeNegotiation, reminderOf, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
-import { oneOffer, otherwise, ownLines, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
+import { oneOffer, otherwise, ownLines, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
 import { Store } from './world.js';
 
-const { lines, offers, noOffers, cards, otherwise: other } = JSON.parse(readFileSync(new URL('./fixtures/typed-yes.json', import.meta.url), 'utf8'));
+const { lines, offers, noOffers, cards, otherwise: other, own } = JSON.parse(readFileSync(new URL('./fixtures/typed-yes.json', import.meta.url), 'utf8'));
 const names = ['米粒', '小雅', '阿乐', '苏苏', '周一鸣', 'dots', 'Mia', 'Leo', 'Ava', 'Sora'];
 
 test('a typed yes counts where it can mean only one thing; everything else waits for the tap', () => {
@@ -27,12 +27,58 @@ test('a card says what the question said: the same hour of the day, the same mat
   }
 });
 
+test('whoever has a sign or a picture in their name sends what they type under a card, and their yes counts', async () => {
+  for (const name of ['Anne-Marie', "Mia O'Brien", '米粒🐱', '米粒·北京', 'Mia (work) [1+1]/2']) for (const [text, said, want] of [['Friday at the stall', 'where was it again?', 'proposed'], [`Dinner at ${name}'s place`, 'sure', 'proposed'], ['Friday at the stall', 'sure', 'agreed']]) {
+    const store = new Store({ demoReplies: false, typedYes: true }), as = (uid, f) => store.requestUser.run(uid, f), c = store.state.conversations.find((v) => v.id === 'chat-mia');
+    await as('mia', () => store.updateProfile({ name }));
+    const { id: sourceId } = await as('ava', () => store.sendMessage(c.id, { text: 'When?' }));
+    await as('ava', () => store.proposeOutcome(c.id, { text, due: new Date(Date.now() + 3e8).toISOString(), sourceId, people: ['mia'] }));
+    c.outcomes.at(-1).at = new Date(Date.now() - 6e4).toISOString(); // she has read it
+    await as('mia', () => store.sendMessage(c.id, { text: said }));
+    assert.equal(c.outcomes.at(-1).status, want, `${name}: ${text}, ${said}`);
+  }
+});
+
 test('a yes to a day is one to that date alone: an agent that writes another beside the same words has none', () => {
   const day = (d) => new Date(Date.UTC(2026, 11, d, 7)).toISOString(); // three in the afternoon where they live, asked on Wednesday the 23rd
   for (const [question, dates] of [['周四下午三点，行吗？', [24]], ['下周四下午三点，行吗？', [31]], ['下下周四下午三点，行吗？', [38]], ['24号下午三点，行吗？', [24]], ['明天下午三点，行吗？', [24]], ['下午三点，行吗？', [23]], ['周三下午三点，行吗？', [23, 30]], ['周日下午三点，行吗？', [27]], ['下周日下午三点，行吗？', [34]],
     ['Thursday at 3 pm, does that suit you?', [24]], ['Next Thursday at 3 pm, does that suit you?', [24, 31]], ['Tomorrow at 3 pm, does that suit you?', [24]]]) {
     const counts = Array.from({ length: 20 }, (_, i) => 23 + i).filter((d) => sameTime(question, '15:00 看贴纸', { names, asked: '2026-12-23T02:00:00.000Z', zone: 'Asia/Shanghai', due: day(d), matter: '看贴纸' }));
     assert.deepEqual(counts, dates, question);
+  }
+});
+
+test('no card and no line, however odd, takes long to compare with what I had named', () => {
+  const about = { names, hers: ['米粒'], typed: '2026-12-28T04:00:00Z', at: '2026-12-28T05:00:00Z', zone: 'Asia/Shanghai', due: '2027-01-01T19:00:00+08:00', before: '2026-12-30T18:00:00+08:00' }, from = performance.now();
+  for (const letters of [70, 480]) { // the longest there can be only once the short ones have shown it does not double with every letter
+    for (const long of ['on     ', 'at  ', 'on ', ' ,，。', '   ', '在 ', '1 ', '十', '1月', '周', 'jan ', '\ue000 ', '？', '@a '].map((odd) => odd.repeat(letters).slice(0, letters))) {
+      ownTime(`${long}x 周三 18:00`, `${long}x 周五 19:00`, '周五晚上七点', about);
+      ownTime('周三 18:00 试摆', '周五 19:00 试摆', `${long.slice(0, 180)}周五晚上七点`, about);
+    }
+    assert.ok(performance.now() - from < 800, `${letters} letters`);
+  }
+});
+
+test('a card that comes back at the very moment I named has my yes: the day and the hour, nothing else said, and nothing else changed on it', () => {
+  const was = '周三 18:00 在阿乐家试摆一次', card = '周五 19:00 在阿乐家试摆一次', about = { names, hers: ['米粒', 'Mia'], typed: '2026-12-28T04:00:00Z', at: '2026-12-28T05:00:00Z', zone: 'Asia/Shanghai', due: '2027-01-01T19:00:00+08:00', before: '2026-12-30T18:00:00+08:00' }; // a Monday
+  assert.deepEqual([own.yes.filter((said) => !ownTime(was, card, said, about)), own.no.filter((said) => ownTime(was, card, said, about))], [[], []]);
+  const named = '周五晚上七点', late = (due) => ({ due });
+  for (const [want, before, after, more = {}, said = named] of [[true, was, '1月1日周五 19:00 在阿乐家试摆一次'], [true, '周三晚上六点在阿乐家试摆一次', card], [true, '试摆一次', '周五 19:00 试摆一次', { before: undefined }],
+    // The place, whom it is about or what it costs has changed, or somebody has moved it by half an hour, or the agent wrote another hour or week than it meant.
+    [false, was, '周五 19:00 在苏苏家试摆一次'], [false, was, '周五 19:00 试摆一次'], [false, was, `${card}，每人带一盏灯`], [false, was, '周五 19:30 在阿乐家试摆一次', late('2027-01-01T19:30:00+08:00')], [false, was, card, late('2027-01-01T19:30:00+08:00')], [false, was, '周五 18:00 在阿乐家试摆一次'], [false, was, card, late('2027-01-08T19:00:00+08:00')],
+    // The same words in another order, or a word like the other: my part and his are swapped, or it is somebody else. And a sign no eye finds.
+    ...[['阿乐带桌子，米粒带灯', '米粒带桌子，阿乐带灯'], ['不带桌子，带灯', '带桌子，不带灯'], ['阿乐来接米粒', '阿乐去接米粒'], ['当面看贴纸', '看贴纸'], ['dinner with Christina', 'dinner with Christopher'], ['Leo picks up Mia', 'Mia picks up Leo'], ['试摆一次', '试\u200b摆一次'], ['地铁3号线见', '地铁1号线见']].map(([one, two]) => [false, `周三 18:00 ${one}`, `周五 19:00 ${two}`]),
+    [false, '周三 18:00 在长乐路5号试摆', '周五 19:00 在长乐路1号试摆'], [false, '周三 18:00 在长乐路30号试摆', '周五 19:00 在长乐路1号试摆'], [false, '周三 18:00 第5号摊位试摆', '周五 19:00 第1号摊位试摆'], [false, '5号摊试摆', '周五 19:00 1号摊试摆', { before: undefined }], [true, '周三 18:00 在长乐路1号试摆', '周五 19:00 在长乐路1号试摆'], [true, '30号 18:00 试摆', '1号 19:00 试摆'],
+    ...[['decorate 12 stalls', 'declutter 12 stalls'], ['dinner with Decker', 'dinner with Declan']].map(([one, two]) => [false, `Monday 18:00 ${one}`, `Wednesday 19:00 ${two}`, { before: '2026-12-28T18:00:00+08:00', due: '2026-12-30T19:00:00+08:00' }, 'Wednesday at 7 pm']),
+    [false, '周三 @k2v9晚上六点来试摆', '周五 @k2v9晚上八点来试摆'], [false, '周三 18:00 看晚上的照片', '周五 19:00 看下午的照片'], [true, '周三 18:00 看下午的照片', '周五 19:00 看下午的照片'], [true, '周三晚上六点试摆', '周五晚上七点试摆'], [true, 'Wednesday evening, 18:00: practice', 'Friday evening, 19:00: practice', {}, 'Friday at 7 pm'],
+    // Nor where it says another date than it is due, or either has two hours or days in it, or it was at that very time before.
+    [false, '12月30日周三 18:00 试摆', '1月8日周五 19:00 试摆'], [false, 'Wednesday 30 December 18:00 practice', 'Friday 8 January 19:00 practice', {}, 'Friday at 7 pm'], [false, '周三 18:00 试摆，20:00 吃饭', '周五 19:00 试摆，19:00 吃饭'], [false, '周三 18:00 试摆，周四交贴纸', '周五 19:00 试摆，周五交贴纸'], [false, '试摆周三 18:00吃饭', '周五 19:00试摆吃饭'], [false, '周五 19:00 试摆', '周五 19:00 试摆 ', { before: '2027-01-01T19:00:00+08:00' }, '周五晚上七点换一下吧'],
+    [true, '12月30日周三 18:00 试摆', '1月1日周五 19:00 试摆'], [true, 'Practice on Wednesday, Dec 30th at 18:00', 'Practice on Friday, Jan 1st at 19:00', {}, 'Friday at 7 pm'], [true, 'Wednesday 30 December 18:00 practice', 'Friday 1 January 19:00 practice', {}, 'Friday at 7 pm'], [true, '试摆，周三 18:00', '周五 19:00 试摆'], [true, '试摆一次', '试摆一次'], [false, '周五 19:00 试摆', '周五 19:00 试摆', { before: undefined }, '周五晚上七点换一下吧'], ...['19:00 试摆', '周五试摆', '周三 18:00 试摆'].map((then) => [true, then, '周五 19:00 试摆', { before: undefined }]),
+    // Next Friday is next week's, and Friday, said on a Friday, is today or in a week; today is today.
+    [true, was, `下${card}`, late('2027-01-08T19:00:00+08:00'), 'next Friday at 7 pm'], ...[['2026-12-25', '周五晚上七点', false], ['2027-01-01', '周五晚上七点', false], ['2026-12-25', '下周五晚上七点', true], ['2026-12-25', 'next Friday at 7 pm', true], ['2027-01-01', '今天晚上七点', true]].map(([typed, words, yes]) => [yes, was, card, { typed: `${typed}T04:00:00Z`, at: `${typed}T05:00:00Z`, before: '2027-01-06T18:00:00+08:00' }, words]),
+    // By my clock it is another hour. Mine to give away: my home, and money. And seven what, where no card before said evening or morning.
+    [false, was, card, { zone: 'Europe/London' }], [false, '周三 18:00 在米粒家试摆', '周五 19:00 在米粒家试摆'], [false, '周三 18:00 吃饭，每人 200', '周五 19:00 吃饭，每人 200'], [false, '试摆一次', '周五 19:00 试摆一次', { before: undefined }, '周五七点']]) {
+    assert.equal(ownTime(before, after, said, { ...about, ...more }), want, `${before} / ${after}`);
   }
 });
 
