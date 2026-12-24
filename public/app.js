@@ -1835,7 +1835,7 @@ function wake(uid, about, asked) {
   }
   draftsFor().set(c.id, draft);
   restoreBox(draft);
-  boxChanged();
+  boxTurned();
   elements.messageInput.focus();
 }
 
@@ -1845,7 +1845,13 @@ function closeGoal() {
   if (goal.text.trim() && ![draft.text, forAgent(draft.text), readyWords(goal.messageId)].includes(goal.text)) goal.aside = true;
   else delete draft.goal; // nothing in it, or only the copy of what I had typed for the chat
   restoreBox(draft);
+  boxTurned();
+}
+
+// Whoever is in the field already is told that it is another's now, and what becomes of the words in it.
+function boxTurned() {
   boxChanged();
+  if (document.activeElement === elements.messageInput) say([elements.messageInput.getAttribute('aria-label'), app.goal && element('goal-note').textContent].filter(Boolean).join(' · '));
 }
 
 // What a line in the chat's box says to my agent, without its name where it asks it something by that.
@@ -1910,7 +1916,6 @@ function goalNote(text) {
 async function giveGoal(c, body) {
   const given = await safely(() => api(`/api/conversations/${encodeURIComponent(c.id)}/goals`, { method: 'POST', body }), 'Could not ask your agent');
   if (!given) return false;
-  say(t('{uid} is on it', { uid: agentLabel(body.agentUid) }));
   // An answer goes on where the question stands, which stays in view.
   const asked = askedIn({ assist: {}, replyToId: body.messageId });
   if (c.id === app.activeConversationId) requestAnimationFrame(asked ? () => element(`message-${asked.id}`)?.scrollIntoView({ block: 'nearest' }) : scrollToLatest);
@@ -1990,8 +1995,7 @@ function renderComposerBanner() {
   to.hidden = !goal;
   if (goal) {
     const name = escapeHtml(agentLabel(goal.agentUid)), known = app.data.messages.some((m) => m.assist?.kind === 'goal');
-    const looksIn = ownedAgents().find((a) => a.uid === goal.agentUid)?.connections.length, at = looksIn && lastHere(goal.agentUid).at; // an app that does is never offline
-    const away = gone(goal.agentUid) && (looksIn ? at && t('looked in {ago}', { ago: agoText(at) }) : t('offline, starts when it is back'));
+    const at = gone(goal.agentUid) && lastHere(goal.agentUid).at, away = at && t('looked in {ago}', { ago: agoText(at) });
     draw(to, `${t(known ? 'For my agent {name}' : 'For my AI assistant {name}', { name: ownedAgents().length > 1
       ? `<button class="text-button" type="button" data-goal-agent aria-haspopup="menu">${name}${icon('chevron-down')}</button>` : `<b>${name}</b>` })}${away ? ` <small>${away}</small>` : ''}`);
   }
@@ -3632,19 +3636,19 @@ function renderNotice(c) {
   box.hidden = !live && !asks && !no && !mine;
   if (box.hidden) return;
   decisionsMoved(decisionsShown());
-  if (live) return void draw(box, `<p>${icon(live.type === 'video' ? 'video' : 'phone')}${escapeHtml(t('In the call: {names}', { names: andNames(live.joined.map(personName)) }))}</p>
+  if (live) return void draw(box, `<p id="notice-words">${icon(live.type === 'video' ? 'video' : 'phone')}${escapeHtml(t('In the call: {names}', { names: andNames(live.joined.map(personName)) }))}</p>
     <button class="text-button" data-join-call>${t('Join')}</button>`);
   if (mine) {
     const line = askedFor(mine);
     announceCard(`${mine.uid} ${mine.at}`, line);
-    return void draw(box, `<p>${escapeHtml(line)}</p>`);
+    return void draw(box, `<p id="notice-words">${escapeHtml(line)}</p>`);
   }
   const answer = (decision, label) => `<button class="text-button" data-request="${decision}" data-request-uid="${escapeHtml((asks ?? no).uid)}">${escapeHtml(label)}</button>`;
-  if (no) return void draw(box, keptAway(no.uid) ? `<p>${escapeHtml(keptOut(no.uid))}</p><button class="text-button" data-unblock="${escapeHtml(no.uid)}">${t('Undo')}</button>`
-    : `<p>${escapeHtml(notLetIn(no.uid))}</p>${answer('block', t('Never'))}`);
+  if (no) return void draw(box, keptAway(no.uid) ? `<p id="notice-words">${escapeHtml(keptOut(no.uid))}</p><button class="text-button" data-unblock="${escapeHtml(no.uid)}">${t('Undo')}</button>`
+    : `<p id="notice-words">${escapeHtml(notLetIn(no.uid))}</p>${answer('block', t('Never'))}`);
   const wants = t("{owner} would like an agent, {name}, to read this chat. It is {owner}'s AI assistant and sees every message here from now on. What it writes is marked AI, and you can end this at any time.", { owner: calledBy(asks.uid), name: agentName(asks.uid) });
   announceCard(`${asks.uid} ${asks.at}`, wants);
-  draw(box, `<p>${escapeHtml(wants)}
+  draw(box, `<p id="notice-words">${escapeHtml(wants)}
     ${asks.note ? `<small>${escapeHtml(asks.note)}</small>` : ''}</p>
     ${answer('decline', t('No'))}${answer('accept', t('Let it'))}`);
 }
@@ -3726,7 +3730,7 @@ function openRoomAgents(id = app.activeConversationId) {
         : by !== me && t('{agent} cannot read this chat yet. That is up to {name}.', { agent, name });
     const words = `${avatarMarkup(userById(owner))}<span><strong>${escapeHtml(agentOf(uid))}</strong>${note ? `<small>${escapeHtml(note)}</small>` : ''}</span>`;
     return owner === me ? `<label class="face-row switch-control">${words}<input type="checkbox" role="switch" data-reads="${escapeHtml(uid)}" ${reads || asked === 'pending' ? 'checked' : ''}><span class="switch"></span></label>`
-      : `<div class="face-row">${words}${by === me ? `<button class="text-button" type="button" data-end-reading="${escapeHtml(uid)}">${t('Stop it')}</button>` : ''}</div>`;
+      : `<div class="face-row">${words}${by === me ? `<button class="text-button" type="button" data-end-reading="${escapeHtml(uid)}" aria-label="${escapeHtml(`${t('Stop it')} · ${agentOf(uid)}`)}">${t('Stop it')}</button>` : ''}</div>`;
   });
   openDialog(`<h2>${t('Agents here')}</h2>
     <p class="dialog-subtitle">${t(rows.length ? "People's own AI assistants. Each sees every message here since it came in." : 'No agents here')}</p>
