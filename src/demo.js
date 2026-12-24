@@ -105,16 +105,17 @@ export function seed({ now = Date.now(), offset = new Date(now).getTimezoneOffse
   const state = {
     version: 1, currentUserId: 'mia', updatedAt: ago(0),
     users: PEOPLE.map(([id, name, color, bio]) => ({ id, name, username: id, bio, avatar: initials(name), picture: `${PHOTOS}${id}.jpg`, color, ...(id !== 'mia' && { demo: true }) })),
-    // Muse asks without being asked, so it has the tier that allows that.
-    agents: [agent('mia', 'dots'), agent('leo', 'muse', { tier: 'speak' }), agent('sora', 'duet')],
+    agents: [agent('mia', 'dots'), agent('leo', 'muse'), agent('sora', 'duet')],
     delegates: { mia: 'mia/dots' }, // it may answer while she is away, as it did in the night (l5)
     conversations: CHATS.map((c) => ({ ...UNMARKED, ...structuredClone(c), ...(c.type === 'group' && { avatar: initials(c.title) }),
       ...(c.openAgents && { agentReads: Object.fromEntries(c.openAgents.map((uid) => [uid, [[1, MESSAGES.filter(([id]) => id === c.id).length]]])) }),
       // Noah put this up by hand, and everyone said yes. It stands under the last thing that belongs to it, the cake.
-      ...(c.id === 'chat-birthday' && { outcomes: [{ id: 'o-birthday', kind: 'plan', text: HOT_POT, sourceId: 'b5', proposedBy: 'noah', required: [...party], confirmedBy: [...party],
+      ...(c.id === 'chat-birthday' && { outcomes: [{ id: 'o-birthday', text: HOT_POT, sourceId: 'b5', proposedBy: 'noah', required: [...party], confirmedBy: [...party],
         confirmedAt: Object.fromEntries(party.map((uid) => [uid, ago(2960)])), status: 'agreed', at: ago(2985), agreedAt: ago(2960) }] }) })),
-    messages: MESSAGES.map(([conversationId, id, senderId, when, text, more]) => ({ id, conversationId, senderId, text, createdAt: ago(typeof when === 'function' ? when(night) : when),
-      ...structuredClone(more), ...(id === 's8' && { demoGoal: STALL.goal }) })),
+    // Before s8 stands what Leo had muse ask, for him alone.
+    messages: MESSAGES.flatMap(([conversationId, id, senderId, when, text, more]) => [...(id === 's8' ? [{ id: 's8-goal', conversationId, senderId: 'leo', privateTo: 'leo', text: STALL.asks, createdAt: ago(21),
+      assist: { kind: 'goal', agentUid: senderId, targetId: id, asked: more.mentions } }] : []), { id, conversationId, senderId, text, createdAt: ago(typeof when === 'function' ? when(night) : when),
+      ...structuredClone(more), ...(id === 's8' && { demoGoal: STALL.goal }) }]),
     settings: { theme: 'system', sound: true, demoReplies: true, agentTalks: '10m' },
     calls: [],
   };
@@ -167,7 +168,7 @@ export async function speakChinese(store) {
 // The first scene: a goal about s8, on which three agents find a time, Sora's joining a moment after Mia's. `goal` stands in the message
 // box already. Once there is a result HOUR_LATER stands there, and with that it comes back an hour later.
 const HOUR_LATER = both('An hour later?', '晚一小时行吗？');
-const STALL = { goal: both('Tuesday evening or Wednesday after five', '周二晚上或周三五点后'), joins: 'sora/duet',
+const STALL = { goal: both('Tuesday evening or Wednesday after five', '周二晚上或周三五点后'), asks: both('Ask Mia and Sora which day suits them for a practice run before Saturday', '问问米粒和苏苏，周六出摊前哪天有空试摆一次'), joins: 'sora/duet',
   says: { mia: both('Mia is free on Tuesday evening, or on Wednesday after five.', '米粒周二晚上，或者周三五点以后有空。'),
     sora: both('Sora can make it on Wednesday from six.', '苏苏周三六点以后可以。'),
     leo: both("Come to Leo's, the living room is big enough.", '来阿乐家吧，客厅摆得下。') },
@@ -362,21 +363,21 @@ export function simulate(store) {
     for (const a of agents) {
       const goal = goals.findLast((v) => v.assist.agentUid === a.uid && v.assist.with === m.senderId), why = m.delivery?.[a.uid];
       if (goal && why === 'mentioned' && m.text) {
-        later(2, () => !goal.assist.ended && scripted(a.uid) && store.proposeOutcome(c.id, { kind: 'plan', sourceId: goal.assist.targetId, ...matter(s, c, goal).result(m.text) }, a));
+        later(2, () => !goal.assist.ended && scripted(a.uid) && store.proposeOutcome(c.id, { sourceId: goal.assist.targetId, ...matter(s, c, goal).result(m.text) }, a));
       } else if (why === 'delegation_candidate' && asks(m.text)) {
         later(2, () => scripted(a.uid) && agentSend(store, a, c, { text: voice(s, a.ownerUid, m.text).away(first(s, a.ownerUid)), replyToId: m.id, clientMessageId: `demo:${m.id}` }));
       }
     }
     // Of a goal given since, its agent looks itself at what is there (askMissing): what happened may be told only after the next thing has.
     const before = s.messages.slice(0, s.messages.findIndex((v) => v.id === m.id));
-    for (const goal of agents.flatMap((a) => hearing(s, c, a))) if (goal.assist.asked?.includes(m.senderId) && before.includes(goal)) later(2, () => collect(c, goal), `${goal.id} is answered`);
+    for (const goal of agents.flatMap((a) => hearing(s, c, a))) if (goal.assist.targetId !== 's8' && goal.assist.asked?.includes(m.senderId) && before.includes(goal)) later(2, () => collect(c, goal), `${goal.id} is answered`);
     // `played`: someone else speaks for the friends (PAGE/cast.js). A no is for the agent whose result it was.
     if (store.played || (scriptWrote(m) && !m.senderId.includes('/'))) return;
     const muse = scripted('leo/muse'), day = muse && dayTyped(s, c, m);
     if (day) {
       answer(c, day.word ? 'sora' : 'leo', m, STALL.typed[day.says], { seconds: 4 });
       if (day.word) later(9, () => dayTyped(s, c, m) && !s.messages.some((v) => v.seq > m.seq && dayTyped(s, c, v)?.word) &&
-        store.proposeOutcome(c.id, { kind: 'plan', text: voice(s, m.senderId, m.text).tryOut(day.word, day.at), sourceId: 's8', people: [m.senderId, 'sora'] }, muse));
+        store.proposeOutcome(c.id, { text: voice(s, m.senderId, m.text).tryOut(day.word, day.at), sourceId: 's8', people: [m.senderId, 'sora'] }, muse));
       return;
     }
     if (m.declines) return;
@@ -451,7 +452,7 @@ export function simulate(store) {
     const found = gathering(s, c, goal, q), text = found.list();
     if (has?.text === text) return; // its owner has it already
     collecting.add(id);
-    try { await store.proposeOutcome(c.id, { kind: 'plan', text, sourceId: goal.assist.targetId, said: found.said(text), due: isList(text) ? undefined : momentIn(text, s.friends?.offset) }, a); } finally { collecting.delete(id); }
+    try { await store.proposeOutcome(c.id, { text, sourceId: goal.assist.targetId, said: found.said(text), due: isList(text) ? undefined : momentIn(text, s.friends?.offset) }, a); } finally { collecting.delete(id); }
   };
 
   // An owner gave their agent a goal: it answers them in private, asks whoever wrote the message, or everyone.
@@ -491,7 +492,7 @@ export function simulate(store) {
     if (all.some((m) => m.held)) return null;
     const said = all.slice(all.length - n.turns), spoke = (uid) => said.some((m) => m.senderId === uid); // since it opened, or opened again
     const script = scriptOf(s, c, n, said), last = n.parties.every(spoke) && scripted(script.ends);
-    if (last) return { a: last, conclude: { kind: 'plan', summary: script.result(said) } };
+    if (last) return { a: last, conclude: { summary: script.result(said) } };
     const a = scripted(turnIn(s, n));
     if (a && a.uid === script.lost) return { a, conclude: { summary: voice(s, a.ownerUid).script(actor(s, a.uid).displayName), settled: false } }; // its owner alone reads why
     return a ? { a, text: script.line(a, spoke(a.uid)) } : null;

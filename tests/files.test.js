@@ -5,7 +5,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store } from './world.js';
+import { Store, askTalk, letWrite } from './world.js';
 import { Files, MAX_FILE } from '../src/files.js';
 import { createApp } from '../server.js';
 
@@ -146,12 +146,9 @@ test('a turn of a hidden talk: its parties read its file, others and a party who
   await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
   assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
   const muse = (await (await f.leo('/agents', 'POST', { action: 'rotate', uid: 'leo/muse' })).json()).token;
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  letWrite(f.store, 'leo/muse');
   for (const who of ['leo', 'mia', 'sora']) await f[who]('/settings', 'PATCH', { agentTalks: 'now' });
-  const call = await f.send('/mcp', 'POST', { jsonrpc: '2.0', id: 1, method: 'tools/call',
-    params: { name: 'request_talk', arguments: { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Ski hire' } } },
-  { accept: 'application/json, text/event-stream', authorization: `Bearer ${muse}` });
-  const talk = (await call.json()).result.structuredContent.negotiation;
+  const talk = (await askTalk(f.store, muse, { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Ski hire' })).structuredContent.negotiation;
   const said = await f.send('/api/agent/v1/conversations/chat-trip/messages', 'POST', { text: 'Leo hires skis.', clientMessageId: 'ski-1', negotiationId: talk.id },
     { authorization: `Bearer ${muse}` });
   const turnId = (await said.json()).message.id, turn = f.store.state.messages.find((m) => m.id === turnId);
@@ -192,12 +189,9 @@ test('search finds a message by its file\'s name, only for those who may read it
   await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
   assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
   const muse = (await (await f.leo('/agents', 'POST', { action: 'rotate', uid: 'leo/muse' })).json()).token;
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  letWrite(f.store, 'leo/muse');
   for (const who of ['leo', 'mia', 'sora']) await f[who]('/settings', 'PATCH', { agentTalks: 'now' });
-  const call = await f.send('/mcp', 'POST', { jsonrpc: '2.0', id: 1, method: 'tools/call',
-    params: { name: 'request_talk', arguments: { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Ski hire' } } },
-  { accept: 'application/json, text/event-stream', authorization: `Bearer ${muse}` });
-  const talk = (await call.json()).result.structuredContent.negotiation;
+  const talk = (await askTalk(f.store, muse, { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Ski hire' })).structuredContent.negotiation;
   const said = await f.send('/api/agent/v1/conversations/chat-trip/messages', 'POST', { text: 'Leo hires skis.', clientMessageId: 'ski-1', negotiationId: talk.id },
     { authorization: `Bearer ${muse}` });
   const turnId = (await said.json()).message.id, turn = f.store.state.messages.find((m) => m.id === turnId);
