@@ -97,6 +97,24 @@ test('an agent that starts to read a chat is said there once, when it is let in,
   assert.equal((await lines('leo', 'chat-trip')).length, 2);
 });
 
+test('in a chat of two the line comes when the other person agrees, once for both, whoever asked: its owner, or the agent itself', async (t) => {
+  const f = await fixture(t), lines = async (who, cid) => (await f.view(who)).messages.filter((m) => m.conversationId === cid && m.system?.kind === 'reads').map((m) => [m.senderId, m.system.uid]);
+  const open = () => f.sora('/conversations/chat-sora/agents', 'PATCH', { openAgents: ['sora/kit'] }), yes = (who, cid, uid) => f[who](`/conversations/${cid}/request`, 'PATCH', { uid, decision: 'accept' });
+  await f.create('sora', 'kit');
+  await open();
+  assert.deepEqual(await lines('ava', 'chat-sora'), []);
+  assert.equal((await yes('ava', 'chat-sora', 'sora/kit')).status, 200);
+  // A second yes finds nothing to answer, and the same choice saved again changes nothing.
+  assert.equal((await yes('ava', 'chat-sora', 'sora/kit')).status, 404);
+  await open();
+  for (const who of ['ava', 'sora']) assert.deepEqual(await lines(who, 'chat-sora'), [['sora', 'sora/kit']], who);
+  // One that may write to people opens the chat itself.
+  const dots = f.agent(await f.token('mia', 'mia/dots', 'contact')), { conversationId: id } = await (await dots('/direct', 'POST', { peerUid: 'noah' })).json();
+  assert.deepEqual(await lines('noah', id), []);
+  assert.equal((await yes('noah', id, 'mia/dots')).status, 200);
+  for (const who of ['noah', 'mia']) assert.deepEqual(await lines(who, id), [['mia', 'mia/dots']], who);
+});
+
 test('revoking an agent leaves the line in each chat it could read, and the revoked agent is told nothing', async (t) => {
   const f = await fixture(t);
   const journal = f.store.state.agentJournal.length;

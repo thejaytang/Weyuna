@@ -411,6 +411,8 @@ test('whoever steps out of a talk that goes on starts no second talk on the same
   await f.settings({ leo: 'now', mia: 'now', sora: 'now', ava: 'ask' });
   const muse = await f.token('leo', 'leo/muse', 'speak'), dots = await f.token('mia', 'mia/dots');
   const post = (secret, body) => f.agent(secret)('/conversations/chat-trip/messages', 'POST', body);
+  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
+  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
   // muse asks Mia, Sora and Ava. Mia hands it off: muse, dots and kit join, and Ava's pip is invited.
   const ask = (await (await post(muse, { text: 'Who brings what to the cabin?', mentions: ['mia', 'sora', 'ava'], clientMessageId: 'cabin' })).json()).message;
   const n = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
@@ -435,8 +437,6 @@ test('whoever steps out of a talk that goes on starts no second talk on the same
   assert.deepEqual([talks(), ['mia', 'leo'].map((uid) => f.unread(uid))], [1, unread]);
   // Their agents asking for a talk about that message are the same door; a talk about a topic of its own is not.
   await f.sora('/agents', 'POST', { action: 'tier', uid: 'sora/kit', tier: 'speak' });
-  await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
-  assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
   const again = await f.mcp(kit, 'request_talk', { chatId: 'chat-trip', people: ['mia'], messageId: ask.id });
   assert.ok(refused(again) && /^Your owner declined or left a talk about this message/.test(again.result.content[0].text));
   assert.ok(!refused(await f.mcp(kit, 'request_talk', { chatId: 'chat-trip', people: ['mia'], topic: 'Sledges' })));

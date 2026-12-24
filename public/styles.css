@@ -256,8 +256,8 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 #directory-letters { display: flex; flex-wrap: wrap; gap: 2px; max-height: 22%; padding: 8px 12px; overflow: auto; border-top: 1px solid var(--line); }
 #directory-letters:empty { display: none; }
 #directory-letters button { min-width: 28px; min-height: 30px; color: var(--accent-strong); border: 0; background: none; }
-.is-way { color: var(--on-accent); background: var(--accent); }
-[data-invite-friend] .is-way { color: #ffffff; background: #c2701a; }
+.avatar.is-way { color: #ffffff; background: #0a7b52; }
+[data-invite-friend] .is-way { background: #c2701a; }
 .is-way svg { width: 60%; height: 60%; }
 .contact-profile { display: flex; flex-direction: column; min-width: 0; overflow-y: auto; }
 .contact-profile article { width: min(100%, 440px); margin: 0 auto; padding: 64px 16px 24px; }
@@ -265,7 +265,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: vertical; }
 
 /* A page's bar: the way back on the left, a small title in the middle, at most one thing on the right. */
 .page-head { position: sticky; z-index: 3; top: 0; display: grid; flex: none; grid-template-columns: minmax(44px, 1fr) auto minmax(44px, 1fr); align-items: center; min-height: 44px; padding: 0 4px; background: var(--bg); }
-.page-head h1 { grid-column: 2; font-size: var(--type-title); }
+.page-head h1 { grid-column: 2; font-size: var(--type-title); text-align: center; text-wrap: balance; }
 .page-head > .icon-button { width: 44px; height: 44px; color: var(--text); }
 .page-head > .icon-button svg { width: 25px; height: 25px; }
 .page-head > .icon-button:last-child:not(:first-child) { grid-column: 3; justify-self: end; }
@@ -331,7 +331,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .active-chat, .empty-chat { display: flex; flex-direction: column; width: 100%; min-width: 0; min-height: 0; }
 .empty-chat { align-items: center; justify-content: center; gap: 24px; }
 .empty-chat img { width: 64px; height: 64px; }
-.chat-header { position: relative; z-index: 5; display: flex; flex: none; align-items: center; justify-content: center; height: 44px; padding: 0 56px; }
+.chat-header { position: relative; z-index: 5; display: flex; flex: none; align-items: center; justify-content: center; height: 44px; padding: 0 64px; }
 .chat-header h1 { display: flex; min-width: 0; font-size: var(--type-title); }
 #chat-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-header .icon-button { width: 44px; height: 44px; color: var(--text); }
@@ -340,7 +340,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 /* The agents' sign: beside a group's name; in a chat of two at the edge, since beside a person's name it would make them one. */
 .chat-header #chat-agents { margin: 0 -13px 0 -7px; color: var(--text-soft); }
 .chat-header #chat-agents svg { width: 18px; height: 18px; stroke-width: 1.8; }
-[data-chat-type="direct"] > .chat-header { padding: 0 92px; }
+[data-chat-type="direct"] > .chat-header { padding: 0 84px; }
 [data-chat-type="direct"] #chat-agents { position: absolute; right: 44px; margin: 0; }
 .back-button { position: absolute; left: 0; display: none; align-items: center; gap: 2px; height: 44px; min-width: 44px; padding: 0 8px 0 6px; border: 0; background: none; }
 .back-button svg { width: 26px; height: 26px; }
@@ -379,6 +379,8 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .message-flow { min-height: 100%; padding-bottom: 16px; }
 /* What stands in the middle: the time after a pause, what happened, a message taken back. */
 .moment { margin: 12px var(--edge) 0; color: var(--text-soft); font-size: var(--type-small); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.moment button { position: relative; padding: 0; border: 0; background: none; }
+.moment button::after { position: absolute; inset: -12px 0; content: ''; }
 
 .message-row { position: relative; display: flex; align-items: flex-start; gap: var(--beside); margin-top: 12px; padding: 0 var(--edge); }
 .message-row.is-outgoing { flex-direction: row-reverse; }
@@ -831,7 +833,7 @@ summary.face-row { cursor: pointer; }
   #conversation-menu-button { right: 10px; }
   [data-chat-type="direct"] #chat-agents { right: 50px; }
   .page-head { display: flex; padding: 0 10px 0 24px; }
-  .page-head h1 { flex: 1; }
+  .page-head h1 { flex: 1; text-align: start; }
   .page-head [data-page-back] { margin-left: -14px; }
   .contact-profile .page-head:not(:has(h1)), .page-head [data-first] { display: none; } /* the list it came from stands beside it */
   #me-index { padding: 14px 8px; }
@@ -908,7 +910,7 @@ summary.face-row { cursor: pointer; }
   .app-shell.chat-open:not(:has(.directory:not([hidden]))) .nav-rail { display: none; }
 
   /* The title small in the middle, the way to someone new at its right, the search across under them. */
-  .conversation-header { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 0; padding: 2px 10px 10px; }
+  .conversation-header { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 2px 0; padding: 0 10px 10px; }
   .conversation-header h1 { grid-column: 2; line-height: 44px; text-align: center; }
   .conversation-header .new-chat-button { grid-area: 1 / 3; width: 44px; height: 44px; margin: 0 -6px 0 0; }
   .search-box { grid-column: 1 / -1; min-height: 38px; }
@@ -971,13 +973,13 @@ summary.face-row { cursor: pointer; }
 /* ---- With a mouse. A touch screen keeps :hover after a tap, so there nothing of this shows ---- */
 
 @media (hover: hover) {
-  :is(.icon-button, .message-more, .composer-button, .rail-button):hover { color: var(--text); }
+  :is(.icon-button, .message-more, .composer-button, .rail-button:not(.is-active)):hover { color: var(--text); }
   #mention-list button:hover, :is(.icon-button, .message-more, .menu-item, .menu-emojis button):hover { background: var(--fill); }
   :is(.conversation-row, .contact-card, .member-option):where(:hover) { background: var(--fill); }
   :is(.secondary-button, .composer-button):hover { background: var(--fill-strong); }
   .primary-button:not(:disabled):hover { background: var(--accent-strong); }
   :is(.call-minimize, .call-control:not(.is-active, .end-call, .accept-call)):hover { color: #ffffff; background: rgb(255 255 255 / 20%); }
-  .mark:hover { text-decoration: underline; }
+  :is(.mark, .moment button):hover { text-decoration: underline; }
   .message-body:hover .message-more { opacity: 1; pointer-events: auto; }
 }
 

@@ -167,6 +167,7 @@ test('only the owner\'s own words reach their agent as the owner\'s: a name some
   const secret = (await kim('/agents', 'POST', { action: 'create', name: 'pal' })).body.token;
   await kim('/conversations/chat-trip/agents', 'PATCH', { openAgents: [`${me}/pal`] });
   await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: `${me}/pal`, decision: 'accept' });
+  delete f.store.state.conversations.find((c) => c.id === 'chat-trip').agentSince; // as one that was there from the beginning
   const line = (await f.agent(secret)('/conversations/chat-trip/messages')).body.messages.find((m) => m.system?.kind === 'joined');
   assert.deepEqual([line.content.text.includes('door code'), line.sender.uid, line.fromOwner], [true, me, false]);
 });
