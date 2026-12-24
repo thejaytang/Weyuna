@@ -164,8 +164,8 @@ const isDate = (w, on) => { const d = new Date(on.days * 864e5); return (w.match
 const beside = (text, on) => text.replace(/(?<=[路街弄巷]\s*\d{1,4}\s*)号/g, '#').replace(TIME, T).replace(DATE, (w) => (on && isDate(w, on) ? T : w)).replace(DAY, (w) => (/^\d/.test(w) && !(on && isDate(w, on)) ? w : T)).replace(PARTS, T).replace(/\s+/g, ' ').replace(TIMES, T).replace(new RegExp(`^${T}|${T}$`, 'g'), '').trim();
 // One hour and one day: of a card that had more nobody knows which of them I would have otherwise.
 const oneTime = ({ times, days }) => times.length < 2 && [true, false].every((dated) => new Set(days.filter((d) => /^d\d/.test(d.day) === dated).map((d) => d.far + d.day)).size < 2);
-// What asks twice, trails off or stands in quotation marks is in doubt, or not mine.
-const DOUBT = /[?？][!！?？]|[!！][?？]|["“”「」『』«»]|^\s*>/m;
+// What asks twice, trails off or stands in quotation marks is in doubt, or not mine; 约七点 is about seven.
+const DOUBT = /[?？][!！?？]|[!！][?？]|["“”「」『』«»]|^\s*>|约\s*[\d一二两三四五六七八九十]/m;
 export function ownTime(was, card, words, { names, hers, typed, at, zone, due, before }) {
   const alone = swap(words, names.map((n) => `@${n}`)).replace(/@[\w-]+(?:\/[\w-]+)?/g, ' '); // whom I call, but not what I say of them: @苏苏没空
   // 苏苏周五晚上七点有空 says when 苏苏 can, not that I can: a line that names somebody else is no yes of mine.
