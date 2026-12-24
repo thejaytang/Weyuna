@@ -76,9 +76,12 @@ test('a card that comes back at the very moment I named has my yes: the day and 
     [true, '12月30日周三 18:00 试摆', '1月1日周五 19:00 试摆'], [true, 'Practice on Wednesday, Dec 30th at 18:00', 'Practice on Friday, Jan 1st at 19:00', {}, 'Friday at 7 pm'], [true, 'Wednesday 30 December 18:00 practice', 'Friday 1 January 19:00 practice', {}, 'Friday at 7 pm'], [true, '试摆，周三 18:00', '周五 19:00 试摆'], [true, '试摆一次', '试摆一次'], [false, '周五 19:00 试摆', '周五 19:00 试摆', { before: undefined }, '周五晚上七点换一下吧'], ...['19:00 试摆', '周五试摆', '周三 18:00 试摆'].map((then) => [true, then, '周五 19:00 试摆', { before: undefined }]),
     // Next Friday is next week's, and Friday, said on a Friday, is today or in a week; today is today.
     [true, was, `下${card}`, late('2027-01-08T19:00:00+08:00'), 'next Friday at 7 pm'], ...[['2026-12-25', '周五晚上七点', false], ['2027-01-01', '周五晚上七点', false], ['2026-12-25', '下周五晚上七点', true], ['2026-12-25', 'next Friday at 7 pm', true], ['2027-01-01', '今天晚上七点', true]].map(([typed, words, yes]) => [yes, was, card, { typed: `${typed}T04:00:00Z`, at: `${typed}T05:00:00Z`, before: '2027-01-06T18:00:00+08:00' }, words]),
+    // The date as the cards write it, of that day and of no other.
+    ...['1月1号晚上七点', '1月1日周五 19:00', '一月一号晚上七点', '12月30号不行，1月1号晚上七点吧', 'Jan 1 at 7 pm', 'Fri, Jan 1, 07:00 PM'].map((said) => [true, was, card, {}, said]), ...['1月晚上七点', '2月1号晚上七点', '1月2号晚上七点', 'Jan 2 at 7 pm', 'January at 7 pm'].map((said) => [false, was, card, {}, said]),
+    ...[['1月2号晚上七点', true], ['2月1号晚上七点', false], ['Jan 2 at 7 pm', true], ['Jan 1 at 7 pm', false]].map(([said, yes]) => [yes, was, '周六 19:00 在阿乐家试摆一次', late('2027-01-02T19:00:00+08:00'), said]), [false, '30号 18:00 试摆', '2月1日 19:00 试摆', late('2027-01-02T19:00:00+08:00'), '1月2号晚上七点'],
     // By my clock it is another hour. Mine to give away: my home, and money. And seven what, where no card before said evening or morning.
     [false, was, card, { zone: 'Europe/London' }], [false, '周三 18:00 在米粒家试摆', '周五 19:00 在米粒家试摆'], [false, '周三 18:00 吃饭，每人 200', '周五 19:00 吃饭，每人 200'], [false, '试摆一次', '周五 19:00 试摆一次', { before: undefined }, '周五七点']]) {
-    assert.equal(ownTime(before, after, said, { ...about, ...more }), want, `${before} / ${after}`);
+    assert.equal(ownTime(before, after, said, { ...about, ...more }), want, `${before} / ${after} / ${said}`);
   }
 });
 

@@ -160,8 +160,9 @@ const OFFERS = new RegExp(['那就?|要不|不如|还是|最好|[改换](?:[到�
 // What a card says beside its time, as it is written and in its order: Leo brings the table and Mia the lamps is not the other way round. Where the time
 // stands between two things a mark stays, and a date stays that is not the day it is due (`on`): 长乐路5号 is no date.
 const MONTHS = 'january february march april may june july august september october november december'.split(' '), GAP = '[ ,，。、:：·]', TIMES = new RegExp(`(?:(?:\\b(?:on|at) |${GAP})*${T})+${GAP}*`, 'gi'); // one space at a time, or 80 letters take seconds
-const isDate = (w, on) => { const d = new Date(on.days * 864e5), numbers = w.match(/\d+|[一二三四五六七八九十]+/g) ?? []; // Declan is no December, and Jane no January
-  return numbers.every((v) => [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()].includes(number(v))) && (w.toLowerCase().match(/[a-z]+/g) ?? []).every((v) => /^(?:st|nd|rd|th)$/.test(v) || (v.length > 2 && MONTHS[d.getUTCMonth()].startsWith(v))); };
+const isDate = (w, on) => { const d = new Date(on.days * 864e5), day = d.getUTCDate(), month = d.getUTCMonth() + 1, numbers = (w.match(/\d+|[一二三四五六七八九十]+/g) ?? []).map(number); // Declan is no December, and Jane no January
+  const mean = /月/.test(w) ? [month, day] : /[a-z号日]/i.test(w) && [day, day]; // 1月2号 is not 2月1号, nor Dec 12 any other day of it
+  return numbers.every((v, i) => (mean ? v === mean[i] : [d.getUTCFullYear(), month, day].includes(v))) && (w.toLowerCase().match(/[a-z]+/g) ?? []).every((v) => /^(?:st|nd|rd|th)$/.test(v) || (v.length > 2 && MONTHS[d.getUTCMonth()].startsWith(v))); };
 const BY_TIME = new RegExp(`(?<=${T}\\s*)(?:${PARTS.source})|(?:${PARTS.source})(?=\\s*${T})`, 'gi'); // 晚上 beside its hour; 晚上的照片 is another thing than 下午的
 const beside = (text, on) => text.replace(/(?<=[路街弄巷]\s*\d{1,4}\s*)号/g, '#').replace(TIME, T).replace(DATE, (w) => (on && isDate(w, on) ? T : w)).replace(DAY, (w) => (/^\d/.test(w) && !(on && isDate(w, on)) ? w : T)).replace(BY_TIME, T).replace(/\s+/g, ' ').replace(TIMES, T).replace(new RegExp(`^${T}|${T}$`, 'g'), '').trim();
 // One hour and one day: of a card that had more nobody knows which of them I would have otherwise.
@@ -199,7 +200,7 @@ const left = (text, ...lists) => SAID.test(lists.reduce((v, list) => v.replace(l
 // A face or a hand goes with my hour only if it is a glad one; that of 周三加班😭 looks at Wednesday.
 const FACES = /[\u{1F600}-\u{1F64F}\u{1F910}-\u{1F93E}\u{1F970}-\u{1F97A}\u{1FAE0}-\u{1FAE8}☹💀💩]/gu;
 // fri 7, friday evening seven, seven in the evening: an hour without a mark, beside its day.
-const HOUR = `(?:\\d{1,2}|${EN_HOUR})`, HOUR_LAST = new RegExp(`(?<=\\b(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?(?: morning| afternoon| evening| night)?,? )${HOUR}\\b(?!\\s*[:：.]\\d|\\s?[ap]\\.?m|\\s?o'?clock)|\\b${HOUR}(?= in the (?:morning|afternoon|evening))`, 'gi');
+const HOUR = `(?:\\d{1,2}|${EN_HOUR})`, HOUR_LAST = new RegExp(`(?<=\\b(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?(?: morning| afternoon| evening| night)?,? )${HOUR}\\b(?!\\s*[:：.]\\d|\\s?[ap]\\.?m|\\s?o'?clock|号)|\\b${HOUR}(?= in the (?:morning|afternoon|evening))`, 'gi');
 const ENDS = new RegExp(`(?<=${T}\\S*)(?<!我)不\\s*$`); // 能改周五 19:00 不
 // `read` tells of each hour and day in a clause whether it is that of the card; `others`, how the others are called.
 function atSheet(line, read, others) {
@@ -227,7 +228,9 @@ export function ownTime(was, card, words, { names, hers, typed, at, zone, due, b
   const on = clock(due, zone), from = clock(typed, zone), next = (d) => (/^next/i.test(d.far) ? { ...d, far: '下' } : d); // next Friday is next week's
   const that = (text, when) => { const read = timesIn(text, when, zone), said = { ...read, days: read.days.map(next) }; return { ...said, other: said.times.some((m) => minutes(m) !== on.at || apart(halfOf(m), on.half)) || !said.days.every((d) => isThat(d, on, clock(when, zone))) }; };
   // 周五晚七点 is 周五晚上七点, and at seven is at 7; that the other time was none is said and done.
-  const line = swap(alone, names).replace(new RegExp(`(?<=\\bat )(?:${EN_HOUR})\\b`, 'gi'), number).replace(/(?<=[一二三四五六日天末号])([早晚])(?=\s*[\d一二两三四五六七八九十])/g, '$1上');
+  // And 12月31日, as the card writes it, or Dec 31, is 31号, where that is its day or the day of the one before.
+  const dated = (w) => { const day = /月.*[\d一二三四五六七八九十]|[a-z].*\d|\d.*[a-z]/i.test(w) && [on, before && clock(before, zone)].find((v) => v && isDate(w, v)); return day ? `${day.date}号` : w; };
+  const line = swap(alone, names).replace(DATE, dated).replace(new RegExp(`(?<=\\bat )(?:${EN_HOUR})\\b`, 'gi'), number).replace(/(?<=[一二三四五六日天末号])([早晚])(?=\s*[\d一二两三四五六七八九十])/g, '$1上');
   const ofCard = (v) => { const w = that(v, typed); return { hours: w.times.map((m) => minutes(m) === on.at && !apart(halfOf(m), on.half)), days: w.days.map((d) => isThat(d, on, from)), parts: w.parts.map((p) => (p === 'morning') === (on.half === 'a')) }; };
   const said = sheet ? atSheet(line.replace(HOUR_LAST, (w) => `at ${number(w)}`), ofCard, names.filter((n) => !hers.includes(n))) : (line.match(CLAUSES) ?? []).filter((v) => { const w = that(v, typed); return !(w.other && NO.test(v.replace(NOT_NO, ' ')) && notThen(v) && !w.days.some((d) => isThat(d, on, from))); }).join(' ');
   if (!said) return false;
