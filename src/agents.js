@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { agentsWhoRead, asksSomething, firstName, inOneLine, isAnswer, openQuestion, reminder } from '../public/chat-view.js';
+import { agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, openQuestion, reminder } from '../public/chat-view.js';
 import { sameTime, yesTo } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
@@ -152,14 +152,16 @@ export function reminderOf(s, goal) {
 // Its time came without a result, though somebody had answered: its agent is asked once more, for what there is.
 const wantsWhatIsThere = (s, m) => m.assist.ended === 'expired' && hears(s, m) && questionBehind(s, m)?.missing.length < m.assist.asked?.length;
 
-// A goal may go on from what was said between the two before, which an agent that keeps nothing no longer knows: it comes along,
-// oldest first. shortcut: the last 20 of it; tell more once a goal goes back and forth that often.
+// A goal may go on from what was said between the two before, which an agent that keeps nothing no longer knows: it comes along, oldest
+// first. So does what people have answered to the question it is about, some of it perhaps before it could read here.
+// shortcut: the last 20 of each; tell more once a goal goes back and forth that often, or a question gets that many answers.
 function goalView(s, goal, a) {
-  const earlier = [], was = goal.assist.replaces && s.conversations.find((c) => c.id === goal.conversationId).outcomes.find((o) => o.id === goal.assist.replaces);
+  const c = s.conversations.find((v) => v.id === goal.conversationId), earlier = [], was = goal.assist.replaces && c.outcomes.find((o) => o.id === goal.assist.replaces);
   for (let m = goal; earlier.length < 20 && (m = s.messages.find((v) => v.id === m.replyToId && v.privateTo));) if (!m.deleted) earlier.unshift(seen(s, m, a));
-  const q = questionBehind(s, goal), list = goal.assist.outcomeId && s.conversations.find((c) => c.id === goal.conversationId).outcomes.find((o) => o.id === goal.assist.outcomeId);
+  const q = questionBehind(s, goal), list = goal.assist.outcomeId && c.outcomes.find((o) => o.id === goal.assist.outcomeId);
+  const answered = q && answersTo(s.messages.filter(saidIn(c)), goal.assist.targetId, q.asked).slice(-20).map((m) => seen(s, m, a));
   const due = q?.missing.length && !goal.assist.ended && called(goal) && !askedOn(s, goal, goal.assist.calledAt).length && reminderOf(s, goal);
-  return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), missing: q.missing }), ...(!goal.assist.ended && mayAsk(goal.assist) && { mayAsk: true }), ...(due?.text && { remind: due.text }), ...(list && { list: list.text }), ...(was && { refused: { text: was.text, ...(was.due && { due: was.due }), by: was.declinedBy } }), ...(earlier.length && { earlier }) };
+  return { ...seen(s, goal, a), ...(q && { question: q.lines.map((m) => m.text).join('\n'), answered, missing: q.missing }), ...(!goal.assist.ended && mayAsk(goal.assist) && { mayAsk: true }), ...(due?.text && { remind: due.text }), ...(list && { list: list.text }), ...(was && { refused: { text: was.text, ...(was.due && { due: was.due }), by: was.declinedBy } }), ...(earlier.length && { earlier }) };
 }
 const agentSees = (s, c, m, a) => (!m.privateTo || (m.privateTo === a.ownerUid && (m.senderId === a.uid || m.assist?.agentUid === a.uid))) &&
   mayRead(s, c, m, a.uid);

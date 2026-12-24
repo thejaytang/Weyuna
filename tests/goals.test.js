@@ -557,7 +557,9 @@ test('my own question to the group is a goal: my agent asks those I asked, hears
   f.store.state.conversations.find((c) => c.id === 'chat-trip').openAgents.push('mia/dots');
   const ask = await f.say('mia', 'chat-trip', { text: 'Who brings what on Saturday?' });
   await f.say('leo', 'chat-trip', { text: 'The table' });
+  await f.say('ava', 'chat-trip', { text: 'hahaha' });
   await dots.news();
+  const heard = (goal) => goal.answered.map((m) => [m.sender.uid, m.content.text, m.fromOwner]);
   const trip = (body) => f.goal({ messageId: ask.id, ...body }, 'chat-trip');
   for (const wrong of [new Date(Date.now() - 1000).toISOString(), new Date(Date.now() + 8 * 864e5).toISOString(), 'tonight', 5]) assert.equal((await trip({ until: wrong })).status, 400, String(wrong));
   const before = JSON.stringify([await f.view('ava'), await f.view('leo')]);
@@ -565,6 +567,7 @@ test('my own question to the group is a goal: my agent asks those I asked, hears
   assert.deepEqual([goal.text, goal.assist], ['', { kind: 'goal', agentUid: 'mia/dots', targetId: ask.id, asked: ['ava', 'leo', 'sora'], deadline: until }]);
   const [event] = await dots.news();
   assert.deepEqual([event.delivery, event.request.content.text, event.message.question, event.message.missing], ['assist', ask.text, ask.text, ['ava', 'sora']]);
+  assert.deepEqual(heard(event.message), [['leo', 'The table', false]]); // what counts as an answer, and nothing around it
   assert.equal(JSON.stringify([await f.view('ava'), await f.view('leo')]), before);
   // More that I say about it leaves the time I named as it is.
   const more = (await f.goal({ messageId: goal.id, text: 'And who has a lamp?' }, 'chat-trip')).message;
@@ -574,7 +577,7 @@ test('my own question to the group is a goal: my agent asks those I asked, hears
   await dots.news();
   await f.say('ava', 'chat-trip', { text: 'Stickers' });
   const [answer] = await dots.news();
-  assert.deepEqual([answer.delivery, answer.goal.id, answer.goal.missing], ['mentioned', more.id, ['sora']]);
+  assert.deepEqual([answer.delivery, answer.goal.id, answer.goal.missing, heard(answer.goal)], ['mentioned', more.id, ['sora'], [['leo', 'The table', false], ['ava', 'Stickers', false]]]);
   // Whom the list asks is whom I asked, unless it says otherwise; I have it first.
   const made = await dots('/conversations/chat-trip/outcomes', 'POST', { kind: 'plan', text: 'Saturday\nLeo: table\nAva: stickers\nSora: not said yet', sourceId: ask.id });
   assert.deepEqual([made.status, made.outcome.required, made.outcome.heldFor, f.live(more.id).assist.ended], [202, ['mia', 'ava', 'leo', 'sora'], 'mia', 'proposed']);
