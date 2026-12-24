@@ -1634,12 +1634,12 @@ export class Store {
     for (const uid of o.required) if (!know.includes(uid)) this.bumpResult(c, uid, o);
   }
 
-  // What nobody settled asks for no more answers a day after its time: it ends as expired, and whoever had confirmed is told.
+  // What nobody settled asks for no more answers a day after its time: it ends as expired. Everybody knows that the day has passed, so
+  // nobody is told.
   async expireOutcomes(now = Date.now()) {
     await this.commitAll((change) => {
       for (const c of this.state.conversations) for (const o of c.outcomes || []) if (o.status === 'proposed' && Date.parse(o.due) + DAY <= now) change('outcome.changed', () => {
         Object.assign(o, { status: 'expired', endedAt: new Date(now).toISOString() });
-        for (const uid of o.confirmedBy) this.bumpResult(c, uid, o);
         this.overUnread(c, (o.heldFor ? [o.heldFor] : o.required).filter((uid) => !o.confirmedBy.includes(uid)), o);
         return { ...o, conversationId: c.id };
       });
@@ -1930,7 +1930,7 @@ export class Store {
     const byAgents = shared.filter((m) => agentIds.has(m.senderId));
     const active = new Set(shared.filter((m) => !agentIds.has(m.senderId)).map((m) => m.conversationId));
     const outcomes = chats.flatMap((c) => (c.outcomes || []).filter((o) => !o.heldFor).map((o) => ({ ...o, c })));
-    const agreed = outcomes.filter((o) => o.agreedAt && !o.endedAt && recent(o.agreedAt));
+    const agreed = outcomes.filter((o) => o.agreedAt && !o.endedAt && recent(o.agreedAt)), dayPassed = outcomes.filter((o) => o.status === 'expired' && recent(o.endedAt)).length;
     // The loop starts at the message an outcome is about, or at the talk request when a talk had only a subject.
     const minutes = agreed.map((o) => (Date.parse(o.agreedAt) - Date.parse(s.messages.find((m) => m.id === o.sourceId)?.createdAt ?? negotiationOf(o.c, o.negotiationId)?.at ?? o.at)) / 60_000)
       .sort((x, y) => x - y);
@@ -1951,6 +1951,7 @@ export class Store {
       window: '7 days',
       northStar: { name: 'Agreed outcomes per active chat', value: active.size ? Math.round((agreed.length / active.size) * 100) / 100 : 0, agreed: agreed.length, activeChats: active.size },
       timeToAgreementMinutes: median(minutes),
+      dayPassed,
       // The consent step before agents talk: how many requests open, how many someone declined, and how long they wait.
       talks: { requested: talks.length, opened: opened.length, declined: talks.filter((n) => n.declinedBy).length, timeToOpenMinutes: median(waits) },
       withPeople: { handed: alone.length, proposed: ended('proposed'), returned: ended('returned'), unsettled: ended('unsettled'), expired: ended('expired') },

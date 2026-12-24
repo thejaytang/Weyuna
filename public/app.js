@@ -939,7 +939,7 @@ function outcomeState(o) {
   }
   if (o.status === 'declined') return goneFrom(o).includes(o.declinedBy) ? leftIt([o.declinedBy]) : who(o.declinedBy, wishFor(o).mine, wishFor(o).theirs);
   if (o.status === 'cancelled') return who(o.cancelledBy ?? ownerOf(o.proposedBy), 'You called it off', '{name} called it off');
-  if (o.status === 'expired') return t('A day has passed without a yes from {names}', { names: others });
+  if (o.status === 'expired') return t('That day has passed, and it was not settled');
   return ownWords(o) ? t("In everyone's own words") : t('Agreed: {names}', { names: peopleIn(o.confirmedBy, { most: 6 }) });
 }
 // A list in which everybody has their own line, as they typed it: its rows have the names already, and nobody had to say yes to it.

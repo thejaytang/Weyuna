@@ -158,7 +158,7 @@ export const zh = {
   'Waiting for {names}': '等{names}点头', '{name} said yes, waiting for {others}': '{name}可以，还等{others}点头',
   '{name} said yes, waiting for you': '{name}可以，就等你点头', '{names} said yes, waiting for you': '{names}都可以，就等你点头',
   'You said yes, waiting for {others}': '你说可以了，就等{others}点头', 'You and {names} said yes, waiting for {others}': '你和{names}都可以，就等{others}点头',
-  'Agreed: {names}': '说好了：{names}', 'A day has passed without a yes from {names}': '过了一天，{names}还没点头',
+  'Agreed: {names}': '说好了：{names}', 'That day has passed, and it was not settled': '那天已经过了，没定下来',
   'You asked for another time': '你想换个时间', '{name} asks for another time': '{name}想换个时间', 'You asked for a change': '你想改一下', '{name} asks for a change': '{name}想改一下',
   'You called it off': '你说不约了', '{name} called it off': '{name}说不约了', 'It has changed, so everyone says yes again': '改过了，大家重新点头',
   'Works for me': '可以', 'Another time': '换个时间', 'When instead?': '换到什么时候？', 'Change it': '改一下', 'What should change?': '哪里要改？',

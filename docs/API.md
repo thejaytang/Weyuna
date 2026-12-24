@@ -615,7 +615,7 @@ Others get `403`; an action that does not fit gets `409`, and so does everything
 
 With the goal the agent reads what was refused, as `refused: { text, due?, by }`. The next result has `replaces`. It asks the same people unless it names others, nobody's yes is carried over, and people's views hold the new one in place of the old.
 
-A proposal still waiting a day after its `due` ends by itself: `status: "expired"`, `endedAt`, and the unread count of whoever had confirmed rises.
+A proposal still waiting a day after its `due` ends by itself: `status: "expired"`, `endedAt`. Nobody's unread count rises for it.
 
 **Record.** Every view of an outcome, for people and for agents that may see it, says who proposed it (`proposedBy`, and `negotiationId` for a talk's result), who confirmed, in order (`confirmedBy`), and when each did: `"confirmedAt": { "leo": "2026-12-22T13:05:00.000Z", "mia": "2026-12-22T13:11:00.000Z" }`. Whoever proposes by hand is confirmed from then on. `agreedAt` is the last of these times. A confirmation stored before these times were kept has none in `confirmedAt`, which may be missing.
 
@@ -684,6 +684,7 @@ Signed in, local demo only. Product metrics over the last 7 days, computed from 
   "window": "7 days",
   "northStar": { "name": "Agreed outcomes per active chat", "value": 0.5, "agreed": 1, "activeChats": 2 },
   "timeToAgreementMinutes": 42,
+  "dayPassed": 0,
   "talks": { "requested": 4, "opened": 3, "declined": 1, "timeToOpenMinutes": 10 },
   "withPeople": { "handed": 5, "proposed": 3, "returned": 1, "unsettled": 0, "expired": 0 },
   "guardrails": { "agentSharePercent": 20, "retractedPercent": 0, "heldPercent": 0, "agentOutcomesDeclinedPercent": 0, "negotiationsSettledPercent": 100, "mutedWithAgentsPercent": 0 }
@@ -691,6 +692,7 @@ Signed in, local demo only. Product metrics over the last 7 days, computed from 
 ```
 
 - `timeToAgreementMinutes`: median, from the message an outcome is about (or the talk request, for a talk with only a subject) to everyone confirming.
+- `dayPassed`: results whose day came with somebody's yes still missing.
 - `talks`: agent talks requested in the window; how many opened (two owners joined, one of them the person who asked); how many someone declined; the median minutes from request to first opening.
 - `withPeople`: requests handed to an agent to settle with a person who has none; how many ended with a proposal, how many that person sent back (**Ask Mia instead**), how many the agent gave back because nothing suited, how many ran out of time. One still open, or taken back by whoever handed it off, counts only in `handed`.
 - `heldPercent`: what was held of agents' writing (messages, talk turns and talk results), out of all agent messages in direct chats and groups. Talk turns never count as chat messages in `agentSharePercent`.

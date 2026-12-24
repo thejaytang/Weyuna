@@ -714,7 +714,7 @@ test('each event on sync keeps the state it reported, so a later confirm does no
     [['proposed', ['ava']], ['proposed', ['ava', 'noah']], ['agreed', ['ava', 'noah', 'mia']]]);
 });
 
-test('time passes over results: nobody is asked for a plan that is over, and whoever had confirmed is told', async () => {
+test('time passes over results: nobody is asked for a plan that is over, nobody is told of it, and it is counted', async () => {
   const store = new Store({ demoReplies: false }), s = store.state, c = s.conversations.find((v) => v.id === 'chat-studio'), DAY = 864e5;
   const as = (uid, run) => store.requestUser.run(uid, run), news = () => Object.fromEntries(['ava', 'mia', 'noah'].map((uid) => [uid, store.chatPrefs(c, uid).news]));
   const read = async () => { for (const uid of ['ava', 'mia', 'noah']) await as(uid, () => store.updateConversation(c.id, { read: true })); };
@@ -727,7 +727,7 @@ test('time passes over results: nobody is asked for a plan that is over, and who
   assert.equal(now(plan), 'proposed');
   await store.expireOutcomes(Date.now() + DAY + 120_000);
   assert.equal(now(plan), 'expired');
-  assert.deepEqual(news(), { ava: plan.id, mia: undefined, noah: plan.id });
+  assert.deepEqual([news(), ['ava', 'mia', 'noah'].map((uid) => store.chatPrefs(c, uid).unread || 0), store.metrics().dayPassed], [{ ava: undefined, mia: undefined, noah: undefined }, [0, 0, 0], 1]);
   await assert.rejects(as('mia', () => store.respondOutcome(c.id, plan.id, { action: 'confirm' })), { status: 409 });
 });
 
