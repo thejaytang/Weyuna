@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asMyOwn, asksByName, bareName, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asMyOwn, asksByName, bareName, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -1001,9 +1001,10 @@ async function askAlone(uid, { c, goal: { assist: { agentUid, asked, targetId } 
   elements.messageInput.focus();
 }
 
-// When it happens, with its weekday and zone: an agent that wrote the wrong date beside "Friday" is caught by whoever says yes, and
-// nobody takes their own hour for the one its words give. The card leaves it out where its title says the same.
-const DUE = { weekday: 'short', timeZoneName: 'short' };
+// When it happens, with its weekday: an agent that wrote the wrong date beside "Friday" is caught by whoever says yes. Opened, it names the
+// zone where my clock is not the one it was agreed by, and nobody takes their own hour for the one its words give. The card leaves it out
+// where its title says the same.
+const dueInFull = (due) => formatFullDate(due, { weekday: 'short', ...(!onMyClock(due) && { timeZoneName: 'short' }) });
 function whenOf(o) {
   if (!o.due) return '';
   const part = (more) => new Intl.DateTimeFormat(language, more).format(new Date(o.due)), says = (words) => o.text.includes(words), away = Date.parse(o.due) - Date.now();
@@ -1059,7 +1060,7 @@ function resultCard(c, o) {
   if (o.status === 'proposed') lines.push(...typed);
   if (o.status === 'proposed') lines.push(...turns.slice(Math.max(0, turns.length + lines.length - 2)).map(lineOf));
   return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, lines, typed, after, state: outcomeState(o),
-    words: missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && formatFullDate(o.due, DUE), result: true, turns, goal, source,
+    words: missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && dueInFull(o.due), result: true, turns, goal, source,
     cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), o.may.includes('without') && goAhead(o),
       o.may.includes('decline') && (!o.may.includes('confirm') || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
 }
@@ -1324,7 +1325,7 @@ const localInput = (at) => new Date(at - new Date(at).getTimezoneOffset() * 6e4)
 // An agreed result as plain text, for whoever its reader shows it to: everyone by full name, each time with its year and zone.
 const formatExact = (iso, more) => new Intl.DateTimeFormat(language, { ...more, year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).format(new Date(iso));
 function recordText(c, o) {
-  return [t('Agreed: {text}', o), o.due && formatExact(o.due, DUE),
+  return [t('Agreed: {text}', o), o.due && formatExact(o.due, { weekday: 'short' }),
     ...o.confirmedBy.map((uid, i, all) => { const at = o.confirmedAt?.[uid] ?? (i === all.length - 1 && o.agreedAt); return [t('Works for {name}', { name: personName(uid) }), at && formatExact(at)].filter(Boolean).join(' '); }),
     t('Chat: {name}', { name: c.type === 'direct' ? andNames(c.memberIds.map(personName)) : c.title }), t('Agreed in Weyuna')].filter(Boolean).join('\n');
 }
@@ -5091,7 +5092,7 @@ function bindStaticEvents() {
     event.preventDefault();
     if (event.target.id === 'outcome-form') {
       const form = new FormData(event.target), c = activeConversation();
-      const body = { text: form.get('text'), sourceId: event.target.dataset.messageId, ...(form.get('due') ? { due: new Date(form.get('due')).toISOString() } : {}),
+      const body = { text: form.get('text'), sourceId: event.target.dataset.messageId, ...(form.get('due') ? { due: onClock(Date.parse(form.get('due'))) } : {}),
         ...(c.type === 'group' ? { people: form.getAll('people') } : {}) };
       const at = whereIAm();
       return void safely(async () => {

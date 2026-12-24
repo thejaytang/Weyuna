@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionAt, mentionChoices, mentionsIn, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -266,4 +266,13 @@ test('a voice message is as long as its name says, in seconds as one reads them,
 test('the red number leaves out what I muted or hid, and on the way back the chat I am in', () => {
   const chats = [{ id: 'stall', unread: 3 }, { id: 'ski', unread: 40, muted: true }, { id: 'old', unread: 5, archived: true }, { id: 'ava', unread: 2 }, { id: 'nina' }];
   assert.deepEqual([unreadIn(chats), unreadIn(chats, 'stall'), unreadIn(chats, 'ski'), unreadIn([])], [5, 2, 5, 0]);
+});
+
+test('a plan keeps the clock it was agreed by, and only whoever has another one reads its zone', () => {
+  const at = Date.parse('2027-01-08T19:00:00+08:00');
+  assert.deepEqual([-480, 0, 210, -345].map((offset) => onClock(at, offset)), ['2027-01-08T19:00:00+08:00', '2027-01-08T11:00:00+00:00', '2027-01-08T07:30:00-03:30', '2027-01-08T16:45:00+05:45']);
+  for (const offset of [-480, 0, 210, -345]) assert.equal(Date.parse(onClock(at, offset)), at);
+  assert.equal(onMyClock(onClock(at)), true); // on this machine's clock, whichever it is
+  // The same hour in Shanghai and Singapore needs no zone; in Tokyo it does, and one that came in UTC does everywhere, as nobody said by whose clock.
+  assert.deepEqual([['2027-01-08T19:00:00+08:00', -480], ['2027-01-08T19:00:00+08:00', -540], ['2027-01-08T11:00:00.000Z', -480], ['2027-01-08T11:00:00.000Z', 0], ['2027-01-08T11:00:00+00:00', 0]].map((v) => onMyClock(...v)), [true, false, false, false, true]);
 });

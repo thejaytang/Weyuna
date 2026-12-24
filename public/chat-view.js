@@ -182,6 +182,14 @@ export function openQuestion(said, me, people, { id, now = Date.now(), since, al
 
 // Who was in a chat already when this was written, and so can read it. `since`: the number of the line that says somebody came. `alone`: the
 // last one that whoever made the group wrote before anybody had, which is for all who come.
+// A moment with the clock it was agreed by ("2027-01-08T19:00:00+08:00"), which is how a plan keeps it; `offset` as getTimezoneOffset() has it.
+// Whoever reads it on the same clock needs no zone beside it. One in UTC ("Z") says nothing about whose clock that was.
+export function onClock(at, offset = new Date(at).getTimezoneOffset()) {
+  const away = Math.abs(offset), two = (n) => String(Math.floor(n)).padStart(2, '0');
+  return `${new Date(at - offset * 6e4).toISOString().slice(0, -5)}${offset > 0 ? '-' : '+'}${two(away / 60)}:${two(away % 60)}`;
+}
+export const onMyClock = (due, offset) => due === onClock(Date.parse(due), offset);
+
 // What the red number counts: not a chat I muted, whose dot in the list is enough, nor one I hid. `but`: the chat I am in.
 export const unreadIn = (chats, but) => chats.reduce((n, c) => n + (c.archived || c.muted || c.id === but ? 0 : c.unread || 0), 0);
 
