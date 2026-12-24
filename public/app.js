@@ -5253,6 +5253,8 @@ async function acceptInvite(token) {
 }
 
 async function initialize() {
+  window.started = true; // public/theme.js
+  sessionStorage.removeItem('weyuna.tries');
   hydrateIcons();
   fitKeyboard();
   bindApp();

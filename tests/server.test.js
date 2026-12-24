@@ -179,6 +179,54 @@ test('the service worker opens Weyuna from what it kept when the computer it run
   assert.equal(waits.at(-1)[1], 4000); // awake again
 });
 
+test('no page gets files of two versions, and what is kept is replaced all at once', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const of = (version, name) => ({ ok: true, status: 200, name, headers: { get: () => version }, clone() { return this; } }), listeners = {}, waits = [], whole = [];
+  const cache = new Map(['/', '/app.js', '/chat-view.js'].map((v) => [v, of('one', v)])), net = {};
+  const caches = { match: async (key) => cache.get(key), open: async () => ({ put: async (key, v) => cache.set(key, v), addAll: async (list) => whole.push(list) }) };
+  runInNewContext(await (await request('/sw.js')).text(), { self: { addEventListener: (type, fn) => { listeners[type] = fn; } }, URL, location: { origin: 'http://x' }, caches, fetch: ({ url }) => net[new URL(url).pathname],
+    Response: { error: () => 'failed' }, setTimeout: (fn, ms) => { waits.push([fn, ms]); } });
+  const asks = (path, page) => { let answer; listeners.fetch({ request: { method: 'GET', url: `http://x${path}`, mode: path === '/' ? 'navigate' : 'cors' }, ...(path === '/' ? { resultingClientId: page } : { clientId: page }), respondWith: (v) => { answer = v; } }); return answer; }, settled = () => new Promise(setImmediate);
+  // A page of a new version: what it needs is waited for, however late, rather than taken from the old one.
+  net['/'] = Promise.resolve(of('two', '/'));
+  assert.equal((await asks('/', 'new')).name, '/');
+  await settled();
+  assert.deepEqual([whole.length, whole[0].includes('/chat-view.js'), cache.get('/').headers.get()], [1, true, 'one']);
+  let comes;
+  net['/chat-view.js'] = new Promise((done) => { comes = done; });
+  const late = asks('/chat-view.js', 'new');
+  waits.at(-1)[0]();
+  await settled();
+  comes(of('two', 'came late'));
+  assert.equal((await late).name, 'came late');
+  net['/app.js'] = Promise.resolve(of('two', 'new app'));
+  await asks('/app.js', 'new');
+  await settled();
+  assert.deepEqual([cache.get('/app.js').name, cache.get('/chat-view.js').name], ['/app.js', '/chat-view.js'], 'no single one takes the place of an old one');
+  // One that never comes fails, and the page loads itself once more (public/theme.js).
+  net['/chat-view.js'] = Promise.reject(new TypeError('refused'));
+  assert.equal(await asks('/chat-view.js', 'new'), 'failed');
+  // A page that came from here has all of it from here, also when the line is back by then.
+  net['/'] = new Promise(() => {});
+  const old = asks('/', 'old');
+  waits.at(-1)[0]();
+  assert.equal((await old).headers.get(), 'one');
+  assert.deepEqual([(await asks('/app.js', 'old')).headers.get(), (await asks('/chat-view.js', 'old')).headers.get()], ['one', 'one']);
+  assert.match((await request('/app.js')).headers.get('x-weyuna-app'), /^[\w-]{8}$/);
+});
+
+test('a page that got only part of the app loads itself once more, later each time, and never one that runs', async () => {
+  const { runInNewContext } = await import('node:vm'), kept = new Map(), later = [], listeners = {}, store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) };
+  const window = {}, code = await (await request('/theme.js')).text(), script = { tagName: 'SCRIPT' }, load = () => runInNewContext(code, { window, SyntaxError, addEventListener: (type, fn) => { listeners[type] = fn; }, localStorage: store, sessionStorage: store, location: { reload() {} }, matchMedia: () => ({}),
+    document: { documentElement: { dataset: {} }, querySelector: () => null, getElementById: () => ({}) }, setTimeout: (_, ms) => later.push(ms) });
+  for (let i = 0; i < 7; i++) { load(); listeners.error(i % 2 ? { target: script } : { target: window, error: new SyntaxError('no export of that name') }); }
+  assert.deepEqual(later, [2000, 4000, 8000, 16_000, 32_000, 60_000, 60_000]);
+  listeners.error({ target: window, error: new Error('something in the app itself') });
+  window.started = true;
+  listeners.error({ target: script });
+  assert.equal(later.length, 7);
+});
+
 test('creates, edits, reacts to, saves, and deletes an owned message', async () => {
   const createdResponse = await request('/api/conversations/chat-mia/messages', {
     method: 'POST',
