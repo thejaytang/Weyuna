@@ -6,7 +6,7 @@ export const WORDS = {
   stall: ['摆摊小分队', 'Stall crew'],
   // the message box: mine, and the same box while it is for my agent
   box: [/^发[给到].+的消息$/, /^Message to /], forAgent: ['交给我的 Agent {name}', 'For my agent {name}'], send: ['发送', 'Send'], start: ['开始', 'Start'], agent: ['让我的 Agent 来办', 'Let my agent do it'], typing: ['回到打字', 'Back to typing'],
-  answerIt: ['回答 {name}', 'Answer {name}'], searchAll: ['搜索聊天和消息', 'Search chats and messages'],
+  jumps: [/^演示快进：/, /^Demo, fast forward: /], answerIt: ['回答 {name}', 'Answer {name}'], searchAll: ['搜索聊天和消息', 'Search chats and messages'],
   helpReply: ['帮我想想怎么回', 'Help me reply'], tellIt: ['告诉它', 'Tell it'],
   tonight: ['今晚 10 点告诉我结果', 'The answers at 10 tonight'], noon: ['明天中午告诉我结果', 'The answers tomorrow at noon'], noonToday: ['今天中午告诉我结果', 'The answers at noon'], tomorrowNight: ['明晚 10 点告诉我结果', 'The answers at 10 tomorrow night'],
   // a message
