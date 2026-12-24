@@ -60,7 +60,7 @@ Nothing shows before I tap AI, and whoever has asked the group nothing sees the 
 
 **帮我想想怎么回** puts its sentence into my own box, with one grey line above: dots 帮你想的，改改再发也行。发出去就是你自己的话。 / dots thought of this for you, change it as you like. Once sent, these are your own words. A time comes with its source: 时间是从你日历上看的。 / The times are from your calendar. What it does not know is a gap, already selected: 好呀想看！我（哪天？）有空. What I read and send myself has no mark *(the owner decides)*; what dots sends always has.
 
-**What it asks goes out at once:** whoever hands over is about to go. **What sounds like a confidence** (分手了, 睡不着, 住院, 别告诉别人) is not brought along by itself, and no agent answers one in the chat *(proposed)*: all of twenty readers minded that. I bring it on purpose, by 回复, then AI, and get a sentence for my own box.
+**What it asks goes out at once:** whoever hands over is about to go. **What sounds like a confidence** (分手了, 睡不着, 住院, 别告诉别人) is not brought along by itself, and no agent answers one in the chat *(being built)*: all of twenty readers minded that. I bring it on purpose, by 回复, then AI, and get a sentence for my own box.
 
 **No agent yet:** the sign opens the one sheet on which I connect mine, and brings me back here ([CONNECT.md](./CONNECT.md)).
 
