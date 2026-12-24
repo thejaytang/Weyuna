@@ -1428,8 +1428,8 @@ export class Store {
     if (!topic && !alone && (until || kept.deadline)) Object.assign(goal, until ? { deadline, ...remindsAt(asksAt) } : { deadline: kept.deadline, ...('asksAt' in kept && { asksAt: kept.asksAt }) });
     let made;
     if (nobody) {
-      // What I want to say myself my agent does not take up by my setting either, once ten minutes are over.
-      const waiting = ownerSends && topic ? (c.negotiations ?? []).filter((n) => n.bySetting && n.topicId === topic.id && LIVE.includes(n.status) && takesPart(s, n, me) && !n.approvedBy.includes(me)) : [];
+      // What I want to say myself my agent does not take up by my setting either, once ten minutes are over; where I named no message it can be any.
+      const waiting = ownerSends ? (c.negotiations ?? []).filter((n) => n.bySetting && (!topic || n.topicId === topic.id) && LIVE.includes(n.status) && takesPart(s, n, me) && !n.approvedBy.includes(me)) : [];
       // And what I had asked one of mine to do about this message, and it has not begun, goes on as this.
       const unbegun = ownerSends && topic ? this.goalsAsking(null, c).filter((m) => m.privateTo === me && m.assist.targetId === topic.id && !m.assist.negotiationId && !linesFor(s, m).length) : [];
       await this.commitAll((change) => {

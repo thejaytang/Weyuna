@@ -1358,6 +1358,11 @@ test('what I want to say myself my agent does not take up after my ten minutes; 
   assert.equal((await dots.write('chat-two', { text: 'Mia can on Friday.', replyToId: friday.id })).status, 403);
   // Leo was told of neither while it waited, and his agent waits for her answer in the chat.
   assert.deepEqual((await f.view('leo')).conversations.find((c) => c.id === 'chat-two').negotiations.map((n) => n.topicId), [later.id]);
+  // Where I name no message it can be any of them.
+  const more = [await asked('can you bring the lamp?'), await asked('when do you come?')], waits = more.map((m) => talkOf(m)?.status);
+  await f.goal({ text: 'I tell him myself', alone: true, ownerSends: true }, 'chat-two');
+  await f.store.expireNegotiations(Date.now() + 12 * 6e4);
+  assert.deepEqual([waits, more.map((m) => talkOf(m)?.status), talkOf(later).status], [['pending', 'pending'], [undefined, undefined], 'open']);
 });
 
 test('a question its owner had to read first is taken up once they send it, and the first talk with somebody waits for my yes', async (t) => {
