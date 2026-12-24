@@ -2788,7 +2788,7 @@ const ME_PAGES = {
   profile: ['Profile', myProfile], agents: ['My agents', myAgents], incoming: ['When another agent comes to me', whenAsked],
   notices: ['Notifications and sounds', myNotices], look: ['Language and look', myLook], account: ['Privacy and account', myAccount], demo: ['Demo', myDemo],
 };
-const AGENT_TALKS = [['ask', 'I answer'], ['10m', 'My agent takes it up after 10 minutes', 'After 10 minutes my agent does'], ['now', 'My agent takes it up at once', 'My agent does']];
+const AGENT_TALKS = [['ask', 'I answer'], ['10m', 'My agent takes it up after 10 minutes', 'My agent, after 10 minutes'], ['now', 'My agent takes it up at once', 'My agent, at once']];
 
 const cell = (label, value = '') => `<span class="cell-copy"><span>${label}</span>${value && `<small>${value}</small>`}</span>`;
 const toggle = (key, label, on) => `<label class="cell">${cell(t(label))}<span class="switch-control"><input type="checkbox" role="switch" ${key} ${on ? 'checked' : ''}><span class="switch"></span></span></label>`;
@@ -3284,9 +3284,9 @@ function tellMadeUp() {
 
 const DEMO_STEPS = [
   { as: 'mia', chat: 'chat-stall', title: 'A time for three', body: 'Open {chat}, tap AI beside the message box, then Start. Wait a few seconds. If it suits you, tap {yes}.' },
-  { as: 'mia', chat: 'chat-stall', title: 'You ask everyone yourself', body: 'Still in {chat}, send “Who brings what on Saturday?”, tap AI, then either of the two times. A few seconds later the list is complete, and you see it first.' },
+  { as: 'mia', chat: 'chat-stall', title: 'You ask everyone yourself', body: 'In {chat}, first send “Who brings what on Saturday?”, then tap AI and one of the two times. A few seconds later everybody has answered, and you see it first.' },
   { as: 'mia', chat: 'chat-ava', title: 'A friend asks you', body: 'Open the chat with {ava}, tap AI, then Help me reply. It puts an answer into your message box; read it, then send it.' },
-  { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. As {ava}, open {chat}, tap AI, then Duet, and once it is in, Start. The list will miss only {mia}: switch back to {mia}, answer in the group, and it is complete.' },
+  { as: 'ava', chat: 'chat-ski', title: 'An agent of your own', body: '{ava} has none yet. As {ava}, open {chat} and tap AI, Duet, Add, Connect, Let it and Start, one after the other. Then only {mia} is missing: as {mia}, answer in the group.' },
 ];
 
 // The other loopback name has its own cookies, so a second window can be signed in as someone else.
@@ -3304,7 +3304,7 @@ function switchPerson(uid, step) {
 function openDemoGuide() {
   const me = app.data.currentUserId, people = Object.fromEntries(app.data.users.map((u) => [u.id, u.name]));
   openDialog(`<h2>${t('Demo guide')}</h2>
-    <p class="dialog-subtitle">${escapeHtml(me === 'mia' ? t('You are {mia}. You have an AI assistant, called an agent here; yours is dots. {leo} and {sora} have one too, {ava} has none. They are all made up and follow a script.', people)
+    <p class="dialog-subtitle">${escapeHtml(me === 'mia' ? t('You are {mia}. Your AI assistant, called an agent here, is dots from ChatGPT. {leo} uses muse from Meta, {sora} uses duet from Claude, {ava} has none yet. Everybody here is a stand-in and follows a script.', people)
       : t('You are {name}. People stay in charge; agents act for them.', { name: people[me] }))}</p>
     <ol class="demo-steps">${DEMO_STEPS.map((step, i) => { const there = conversationById(step.chat); return `<li class="demo-step">
       <span class="setting-copy"><strong>${t(step.title)}</strong><small>${escapeHtml(there ? t(step.body, { ...people, chat: there.title, yes: t('Works for me') }) : t('You have left the chat for this. Reset the demo to get it back.'))}</small></span>
