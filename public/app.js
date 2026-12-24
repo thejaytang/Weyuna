@@ -2157,6 +2157,11 @@ function followClock() {
     ...app.data.messages.filter((m) => m.assist?.asked && timeIsUp(m.assist)).map((m) => m.id), ...ownedAgents().filter(toSay).map((a) => a.uid)].join();
   if (app.clock && app.clock !== now) renderAll();
   app.clock = now;
+  // The server reads the hour in what my agent asked by my clock. Told once from each page, and when I have travelled.
+  const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
+  if (app.timeZone === timeZone) return;
+  app.timeZone = timeZone;
+  if (app.data.settings.timeZone !== timeZone) api('/api/settings', { method: 'PATCH', body: { timeZone } }).catch(() => { app.timeZone = null; });
 }
 
 // Before a chat counts as read: what others wrote since I last read is what Catch up offers, and a line stands where it begins.

@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, openQuestion, reminder } from '../public/chat-view.js';
-import { ownLines, sameTime, yesTo, yesUnder } from './typed-yes.js';
+import { ownLines, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -20,6 +20,8 @@ const party = (s, c, n, a) => !!n?.parties.includes(a.uid) && mayRead(s, c, n, a
 // from its own such line, the latest that says it was let in (`agentSince`), and of what was before only what
 // was given to it (`handed`).
 export const ownerOf = (s, uid) => s.agents.find((a) => a.uid === uid)?.ownerUid ?? uid;
+// A person's saved setting.
+export const settingOf = (s, uid, key) => (uid === s.currentUserId ? s.settings : s.preferences?.[uid])?.[key];
 export const ownersOf = (s, uids) => [...new Set(uids.map((uid) => ownerOf(s, uid)))];
 export const takesPart = (s, n, uid) => !!n && n.parties.some((p) => ownerOf(s, p) === ownerOf(s, uid));
 export function mayRead(s, c, item, uid, given) {
@@ -64,13 +66,13 @@ export function mayDo(s, c, o, uid) {
 // waited for an answer already.
 // Where the card waits for them alone and they wrote straight under it (`under`), a yes can mean nothing else, whatever it is about: there a
 // talk's result counts as well, which has its time in words.
-// shortcut: else only a result with its time as `due`, read by the server's clock; a yes it misses costs a tap.
+// shortcut: else only a result with its time as `due`; a yes it misses costs a tap.
 const WANTS = /一下|[给发帮]我|记得|别忘|\b(?:please|send|remember|don'?t forget)\b/i;
 export function typedYeses(s, c, o) {
   if (o.status !== 'proposed' || Date.parse(o.due) <= Date.now()) return {};
   const all = s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.deleted), nameOf = (uid) => actor(s, uid).displayName;
   const by = [o.proposedBy, ownerOf(s, o.proposedBy)].flatMap((uid) => [nameOf(uid), firstName(nameOf(uid))]), names = [...by, ...c.memberIds.flatMap((uid) => [nameOf(uid), firstName(nameOf(uid))])];
-  const missing = o.required.filter((uid) => !o.confirmedBy.includes(uid)), others = [...s.messages.filter((m) => m.conversationId === c.id && !m.deleted), ...(c.negotiations ?? []), ...c.outcomes].filter((v) => ![o.id, o.negotiationId].includes(v.id));
+  const zone = settingOf(s, ownerOf(s, o.proposedBy), 'timeZone'), missing = o.required.filter((uid) => !o.confirmedBy.includes(uid)), others = [...s.messages.filter((m) => m.conversationId === c.id && !m.deleted), ...(c.negotiations ?? []), ...c.outcomes].filter((v) => ![o.id, o.negotiationId].includes(v.id));
   // What this person sees between the card and that line of theirs, but for what they wrote there themselves.
   const between = (uid, line) => others.some((v) => (v.privateTo ? v.privateTo === uid : v.senderId !== uid) && mayRead(s, c, v, uid) &&
     (v.senderId && !v.privateTo ? v.seq > o.seq && v.seq < line.seq : [v.createdAt, v.at, v.agreedAt, v.endedAt].some((at) => at >= o.at && at <= line.createdAt)));
@@ -81,10 +83,11 @@ export function typedYeses(s, c, o) {
     const theirs = (m) => ownerOf(s, m.senderId) === uid, since = q ? all.slice(all.indexOf(q) + 1) : all.filter((m) => m.seq > o.seq), said = since.filter(theirs);
     const under = !o.heldFor && missing.length === 1 && said.length > 0 && !between(uid, said.at(-1)), before = q ? all.slice(0, all.indexOf(q)) : under ? all.filter((m) => m.seq <= o.seq && m.id !== o.sourceId) : [];
     if (!under && (!o.due || o.negotiationId || uid === ownerOf(s, o.proposedBy))) return null;
+    if (o.heldFor && !sameClock(o.due, zone, settingOf(s, uid, 'timeZone') ?? zone)) return null; // three o'clock is another hour where they are, and their card says which
     const meant = (m) => !theirs(m) && (m.call || m.attachments?.length || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, ''))) && (c.type === 'direct' || m.call || asksSomething(m.text) || by.includes(nameOf(m.senderId)) || m.mentions?.includes(uid) || hers.some((name) => m.text.includes(name)));
     const waited = before.slice(before.findLastIndex(theirs) + 1).some((m) => m.senderId !== o.proposedBy && Date.parse(at) - Date.parse(m.createdAt) < 600_000 && meant(m) && (m.call || asksSomething(m.text) || WANTS.test(m.text)));
     if (!said.length || said.some((m) => m.senderId !== uid || m.call || m.forwardedFrom || m.attachments?.length || (m.replyToId ? m.replyToId !== q?.id : (waited || since.slice(0, since.indexOf(m)).some(meant))))) return null;
-    const about = { names, asker: by, asked: at, typed: said.at(-1).createdAt, due: o.due, matter: q && all.slice(Math.max(0, all.indexOf(q) - 30), all.indexOf(q)).map((m) => m.text).join('\n') };
+    const about = { names, asker: by, asked: at, typed: said.at(-1).createdAt, zone, due: o.due, matter: q && all.slice(Math.max(0, all.indexOf(q) - 30), all.indexOf(q)).map((m) => m.text).join('\n') };
     const words = said.map((m) => m.text).join('\n');
     return (under ? yesUnder(question, words, about) : yesTo(question, words, about) && (!o.heldFor || sameTime(question, o.text, about))) ? said.at(-1) : null;
   };

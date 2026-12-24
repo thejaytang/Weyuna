@@ -53,14 +53,16 @@ async function asked({ typedYes = true, saidYes, chat = 'chat-mia' } = {}) {
 const thursday = () => { const d = new Date(); d.setDate(d.getDate() + ((4 - d.getDay() + 7) % 7) + 7); d.setHours(15, 0, 0, 0); return d.toISOString(); };
 
 test('one friend typed yes to the one time she was asked for: the owner sees it and settles it alone', async () => {
-  const run = async ({ said, earlier = [], text = 'Thursday 15:00, see the stickers', ...more }) => {
-    const f = await asked(more), ask = await f.say('ava', 'When do we look at the stickers?');
+  const run = async ({ said, earlier = [], text = 'Thursday 15:00, see the stickers', due = thursday(), zones = {}, ...more }) => {
+    const f = await asked(more);
+    for (const [uid, timeZone] of Object.entries(zones)) await f.as(uid, () => f.store.updateSettings({ timeZone }));
+    const ask = await f.say('ava', 'When do we look at the stickers?');
     await f.as('mia', () => f.store.giveGoal('chat-mia', { agentUid: 'mia/dots', messageId: ask.id, text: 'Thursday' }));
     const wrote = [];
     for (const line of earlier) wrote.push(await f.say('mia', line));
     const { message: q } = await f.write('Asking for Mia: Thursday at 3 pm, does that suit you?', { replyToId: ask.id, mentions: ['ava'] });
     for (const line of said) await f.say(line.by ?? 'ava', line.text ?? line, line.reply && { replyToId: line.reply === 'earlier' ? wrote[0].id : q.id });
-    const { outcome } = await f.propose({ text, due: thursday(), sourceId: ask.id }), before = f.card('mia').typed;
+    const { outcome } = await f.propose({ text, due, sourceId: ask.id }), before = f.card('mia').typed;
     await f.yes('mia', outcome);
     return { ...f, before, now: f.card('ava') };
   };
@@ -78,6 +80,12 @@ test('one friend typed yes to the one time she was asked for: the owner sees it 
     [false, { earlier: ['Can you send me the photos?'], said: ['sure!'] }], [true, { earlier: ['I have dots look for a day'], said: ['works for me'] }],
     [false, { earlier: ['I still have your drill'], said: [{ text: 'sure!', reply: 'earlier' }] }]]) {
     assert.equal((await run(story)).now.status, counts ? 'agreed' : 'proposed', JSON.stringify(story));
+  }
+  // Three o'clock is three by the clock of whoever asks, wherever the server runs; a friend with another clock taps on her own hour.
+  const seven = new Date(thursday());
+  seven.setUTCHours(7, 0, 0, 0);
+  for (const [status, zones] of [['agreed', { mia: 'Asia/Shanghai' }], ['agreed', { mia: 'Asia/Shanghai', ava: 'Asia/Singapore' }], ['proposed', { mia: 'Asia/Shanghai', ava: 'Europe/London' }], ['proposed', { mia: 'America/New_York' }]]) {
+    assert.equal((await run({ said: ['works for me'], due: seven.toISOString(), zones })).now.status, status, JSON.stringify(zones));
   }
   // Under the card itself a yes is her tap; anything else is talk.
   const late = await run({ said: [] });

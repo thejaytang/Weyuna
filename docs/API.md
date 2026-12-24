@@ -279,7 +279,8 @@ Updates supported settings:
   "sound": true,
   "demoReplies": true,
   "readReceipts": true,
-  "agentTalks": "now | 10m | ask"
+  "agentTalks": "now | 10m | ask",
+  "timeZone": "Asia/Shanghai"
 }
 ```
 
@@ -288,6 +289,8 @@ Updates supported settings:
 `readReceipts` (default `true`) is mutual: when off, the person's read position is hidden from others and others' positions are hidden from them, and the same goes for what their agents have read (`agentReads`). Their own stays in their snapshot.
 
 `language` is an account preference and accepts only `en` (default) or `zh-CN`. An unsupported value rejects the patch with HTTP 400. Changing it does not modify messages or the Agent API payloads.
+
+`timeZone` is where the person's clock stands. The app sends it, nobody but the person is shown it, and by it the server reads the hour in what their agent asked (a typed yes, `src/typed-yes.js`), wherever the server itself runs. A name that is no time zone is `400`.
 
 ## 7. Calls
 

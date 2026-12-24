@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, firstName, isAnswer, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, wantsOwner } from './agents.js';
+import { ASSIST_KINDS, DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, wantsOwner } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -344,7 +344,7 @@ export class Store {
   }
 
   // A person's saved setting, read without creating their preferences.
-  setting(uid, key) { return (uid === this.state.currentUserId ? this.state.settings : this.state.preferences?.[uid])?.[key]; }
+  setting(uid, key) { return settingOf(this.state, uid, key); }
 
   // A stored file is fetched by URL, which is computed here and never saved: the route checks access on every use.
   // What each agent made of a message (`delivery`) is not for the chat: "context" on one that mentions an agent would tell
@@ -2186,6 +2186,7 @@ export class Store {
       throw new HttpError(400, 'Language must be en or zh-CN');
     }
     if (input.agentTalks !== undefined && !TALK_POLICIES.includes(input.agentTalks)) throw new HttpError(400, 'agentTalks must be now, 10m or ask');
+    if (input.timeZone !== undefined) try { new Intl.DateTimeFormat('en', { timeZone: input.timeZone }); } catch { throw new HttpError(400, 'timeZone must name a time zone, such as Asia/Shanghai'); }
     const allowedThemes = ['light', 'dark', 'system'];
     const settings = this.preferences(), me = this.viewer;
     let saved;
@@ -2193,6 +2194,7 @@ export class Store {
       if (allowedThemes.includes(input.theme)) settings.theme = input.theme;
       if (input.language !== undefined) settings.language = input.language;
       if (input.agentTalks !== undefined) settings.agentTalks = input.agentTalks;
+      if (input.timeZone !== undefined) settings.timeZone = input.timeZone;
       if (input.agentsReviewed === true) settings.agentsReviewedAt = new Date().toISOString();
       for (const key of ['sound', 'demoReplies', 'readReceipts']) {
         if (typeof input[key] === 'boolean') settings[key] = input[key];
