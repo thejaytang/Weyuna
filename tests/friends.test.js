@@ -133,7 +133,7 @@ test('a friend says no to a day that does not suit them, and what would', async 
   await until('it is the turn of Mia\'s', () => turnIn(s, talk) === 'mia/duet');
   await speak('chat-stall', { negotiationId: talk.id, text: '米粒周三六点可以。' });
   await until('all have spoken again', () => turnIn(s, talk) === 'mia/duet' && turns().length > 6);
-  assert.deepEqual(turns().slice(3), ['阿乐说：“周二我不行 周三晚上呢”。', '米粒周三六点可以。', '苏苏也行。', '阿乐可以，就这么定吧。']);
+  assert.deepEqual(turns().slice(3), ['阿乐周三晚上可以。', '米粒周三六点可以。', '苏苏也行。', '阿乐可以，就这么定吧。']);
   await concludeNegotiation(store, duet, 'chat-stall', talk.id, { summary: '周三 18:00 在阿乐家试摆一次' });
   const again = await until('both say yes', () => chat('chat-stall').outcomes.find((o) => o.text.startsWith('周三') && o.confirmedBy.length === 2));
   assert.deepEqual([again.replaces, again.status], [chat('chat-stall').outcomes[0].id, 'proposed']);

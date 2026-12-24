@@ -103,3 +103,46 @@ test('the group is then whose has been there longest, who answers for its agents
   assert.deepEqual(delta(store, kit, 0).events.at(-1), { type: 'access.changed', conversationId: CHAT, accessible: false });
   assert.ok(sees('sora').conversations.length);
 });
+
+test('whoever made a group takes somebody out: they and their agent read nothing more by any request, no link brings them back, and nobody else is told', async () => {
+  const { store, s, c, as, sees, agent } = await world(), dots = agent('mia/dots'), said = await as('mia', () => store.sendMessage(CHAT, { text: 'EARLIER words', attachments: [PICTURE] })), told = [];
+  c.ownerUid = 'leo';
+  const links = [await as('leo', () => store.createInvite(CHAT)), await as('sora', () => store.createInvite(CHAT))], personal = await as('leo', () => store.createInvite(null));
+  for (const [who, uid, status] of [['sora', 'mia', 403], ['mia', 'sora', 403], ['leo', 'leo', 404], ['leo', 'nobody', 404]]) await fails(() => as(who, () => store.takeOut(CHAT, uid)), status);
+  const unread = () => sees('sora').conversations.find((v) => v.id === CHAT).unread, had = unread(), lines = (uid) => sees(uid).messages.filter((m) => m.conversationId === CHAT), before = lines('sora').length;
+  const call = await as('leo', () => store.startCall(CHAT, 'voice'));
+  for (const uid of ['mia', 'sora']) await as(uid, () => store.joinCall(call.id));
+  store.subscribe((e) => told.push([...e.people].sort()));
+  await as('leo', () => store.takeOut(CHAT, 'mia'));
+  assert.deepEqual(told.at(-1), ['ava', 'leo', 'mia', 'sora']); // each of them has another number of people there, or no chat
+  assert.deepEqual(s.calls.find((v) => v.id === call.id).joined, ['leo', 'sora']); // the others' phones let go of them, and nothing more is passed on
+  await fails(() => as('mia', () => store.signal(call.id, { to: 'leo', data: {} })), 404);
+  const mine = sees('mia');
+  assert.ok(!mine.conversations.some((v) => v.id === CHAT) && !JSON.stringify(mine).includes('EARLIER'));
+  for (const work of [() => store.sendMessage(CHAT, { text: 'Still here?' }), () => store.toggleReaction(said.id, '🎉'), () => store.editMessage(said.id, 'x'), () => store.deleteMessage(said.id), () => store.forwardMessage(said.id, mine.conversations[0].id),
+    () => store.updateConversation(CHAT, { title: 'Mine' }), () => store.createInvite(CHAT), () => store.leaveConversation(CHAT), () => store.fileFor(said.id, said.attachments[0].id)]) await fails(() => as('mia', work), 404);
+  assert.ok(!c.openAgents.includes('mia/dots') && !JSON.stringify([delta(store, dots, 0), forOwner(s, dots, '')]).includes('EARLIER'));
+  for (const { token } of links) for (const uid of [null, 'mia']) await fails(() => store.acceptInvite(token, uid, 'Kim'), 404);
+  assert.ok((await store.acceptInvite(personal.token, null, 'Kim')).uid); // a link to one person is not the group's
+  // Only whoever did it reads a line about it. What the other wrote stays, under their name.
+  assert.deepEqual([lines('sora').length, unread(), sees('sora').users.some((u) => u.id === 'mia')], [before, had, true]);
+  const line = lines('leo').at(-1);
+  assert.deepEqual([line.system, line.privateTo, line.text], [{ kind: 'took', uid: 'mia' }, 'leo', 'You took Mia Laurent out of the group.']);
+  await store.acceptInvite((await as('leo', () => store.createInvite(CHAT))).token, 'mia'); // asked in again, they are back, to what comes then
+  assert.deepEqual([c.memberIds.includes('mia'), JSON.stringify(lines('mia')).includes('EARLIER')], [true, false]);
+});
+
+test('anybody in a group renames it: the chat says who did, and so does the door of a link that is out', async () => {
+  const { store, c, as, sees } = await world(), { token } = await as('mia', () => store.createInvite(CHAT)), told = [], direct = store.state.conversations.find((v) => v.type === 'direct' && v.memberIds.includes('mia')).id;
+  store.subscribe((e) => told.push(e.people && [...e.people].sort()));
+  await as('sora', () => store.updateConversation(CHAT, { title: '  Saturday\nmarket ' }));
+  assert.deepEqual([c.title, c.avatar, store.inviteInfo(token).chat.title, told[0]], ['Saturday market', 'SM', 'Saturday market', ['ava', 'leo', 'mia', 'sora']]);
+  const line = sees('mia').messages.filter((m) => m.conversationId === CHAT).at(-1), { lastSeq } = c;
+  assert.deepEqual([line.system, line.senderId, /renamed the group "Saturday market"\.$/.test(line.text)], [{ kind: 'named', title: 'Saturday market' }, 'sora', true]);
+  await as('sora', () => store.updateConversation(CHAT, { title: 'Saturday market' })); // the same: nothing to say
+  assert.equal(c.lastSeq, lastSeq);
+  await fails(() => as('sora', () => store.updateConversation(CHAT, { title: ' ' })), 400);
+  await fails(() => as('mia', () => store.updateConversation(direct, { title: 'Us' })), 409);
+  const kim = (await store.acceptInvite((await as('leo', () => store.createInvite(null))).token, null, 'Kim')).uid;
+  await fails(() => as(kim, () => store.updateConversation(CHAT, { title: 'x' })), 404);
+});
