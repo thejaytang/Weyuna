@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { Store } from './world.js';
+import { Store, woken } from './world.js';
 import { createApp } from '../server.js';
 
 const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), leo: 'l'.repeat(43), sora: 's'.repeat(43) };
@@ -24,7 +24,7 @@ test('a talk invitation turns the chat unread only for owners who answer by hand
   // Sora gets an agent and answers each request by hand; Leo keeps the default, 10 minutes.
   await sora('/agents', 'POST', { action: 'create', name: 'kit' });
   await sora('/settings', 'PATCH', { agentTalks: 'ask' });
-  await leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  await woken(store, 'leo/muse');
   const { token } = await (await leo('/agents', 'POST', { action: 'rotate', uid: 'leo/muse' })).json();
   const { message } = await (await call('/api/agent/v1/conversations/chat-trip/messages', 'POST',
     { text: 'Who brings what to the cabin?', mentions: ['mia', 'sora'], clientMessageId: 'cabin' }, { authorization: `Bearer ${token}` })).json();

@@ -940,6 +940,8 @@ function outcomeState(o) {
   if (o.status === 'declined') return goneFrom(o).includes(o.declinedBy) ? leftIt([o.declinedBy]) : who(o.declinedBy, wishFor(o).mine, wishFor(o).theirs);
   if (o.status === 'cancelled') return who(o.cancelledBy ?? ownerOf(o.proposedBy), 'You called it off', '{name} called it off');
   if (o.status === 'expired') return t('That day has passed, and it was not settled');
+  // The others did not wait for me: that is no no of mine.
+  if (o.notAwaited?.includes(me)) return t(isTime(o) ? 'They went ahead. Say so if you want to come' : 'They went ahead');
   return ownWords(o) ? t("In everyone's own words") : t('Agreed: {names}', { names: peopleIn(o.confirmedBy, { most: 6 }) });
 }
 // A list in which everybody has their own line, as they typed it: its rows have the names already, and nobody had to say yes to it.
@@ -1029,9 +1031,8 @@ function drawCard(v, first) {
 function resultCard(c, o) {
   const turns = turnsOf(c, o.negotiationId);
   const first = o.heldFor && o.may.includes('confirm'), rows = o.text.split('\n').slice(1), goal = goalBehind(c, o), source = messageById(o.sourceId);
-  const missing = first && !o.reason && goal?.assist.asked && c.type !== 'direct' ? missingFor(c, goal.assist) : [], left = goneFrom(o), late = (o.notAwaited ?? []).filter((uid) => !left.includes(uid)), without = (o.without ?? []).filter((uid) => ![...left, ...late].includes(uid));
-  const lines = [o.status === 'proposed' && !o.heldFor && o.replaces && t('It has changed, so everyone says yes again'), whenOf(o), without.length && t('Not taking part: {names}', { names: peopleIn(without) }),
-    late.length && t(late.includes(app.data.currentUserId) && late.length === 1 ? 'They went ahead without {names} this time' : 'Went ahead without {names} this time', { names: peopleIn(late) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
+  const missing = first && !o.reason && goal?.assist.asked && c.type !== 'direct' ? missingFor(c, goal.assist) : [], left = goneFrom(o), without = (o.without ?? []).filter((uid) => !left.includes(uid));
+  const lines = [o.status === 'proposed' && !o.heldFor && o.replaces && t('It has changed, so everyone says yes again'), whenOf(o), without.length && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
   const open = o.required.filter((uid) => uid !== app.data.currentUserId && !o.typed?.[uid]), after = first && open.length > 0 && t('Once it is sent, waiting for {names}', { names: peopleIn(open, { pair: true }) });
   // Whoever typed their yes taps nothing more: I read what they typed before my own, and later in the sheet. A list has it in its rows.
   const typed = rows.length ? [] : Object.entries(o.typed ?? {}).map(([uid, text]) => (uid === app.data.currentUserId ? t('You: {text}', { text }) : t('{name}: {text}', { name: calledBy(uid), text })));
@@ -3639,8 +3640,7 @@ function renderNotice(c) {
     : `<p>${escapeHtml(notLetIn(no.uid))}</p>${answer('block', t('Never'))}`);
   const wants = t("{owner} would like an agent, {name}, to read this chat. It is {owner}'s AI assistant and sees every message here from now on. What it writes is marked AI, and you can end this at any time.", { owner: calledBy(asks.uid), name: agentName(asks.uid) });
   announceCard(`${asks.uid} ${asks.at}`, wants);
-  draw(box, `<p>${escapeHtml(wants)}
-    ${asks.note ? `<small>${escapeHtml(asks.note)}</small>` : ''}</p>
+  draw(box, `<p>${escapeHtml(wants)}</p>
     ${answer('decline', t('No'))}${answer('accept', t('Let it'))}`);
 }
 

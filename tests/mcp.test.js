@@ -103,7 +103,7 @@ test('the owner chooses the agent; codes are single-use and need the PKCE verifi
   assert.equal((await form('/oauth/token', { grant_type: 'password', client_id: client.client_id })).status, 400);
   assert.equal((await form('/oauth/token', { grant_type: 'authorization_code', client_id: 'nobody' })).status, 401);
 
-  // Stateless MCP: initialize is optional; the tools are those of an L1 agent.
+  // Stateless MCP: initialize is optional; the tools are the same for every agent.
   const token = tokens.access_token;
   const init = await rpc(token, 'initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 't', version: '1' } });
   assert.deepEqual([init.result.protocolVersion, init.result.serverInfo.name], ['2025-11-25', 'weyuna']);
@@ -111,7 +111,7 @@ test('the owner chooses the agent; codes are single-use and need the PKCE verifi
   const names = (await rpc(token, 'tools/list')).result.tools.map((v) => v.name);
   assert.ok(names.includes('check_inbox') && !names.includes('request_talk') && !names.includes('request_direct_chat'));
   assert.equal((await rpc(token, 'tools/call', { name: 'request_talk', arguments: {} })).error.code, -32602);
-  // Proposing is listed at every tier, for a request the owner hands to the agent; anything else is refused.
+  // It proposes what comes of a goal its owner gave it; anything else is refused.
   const proposed = await call(token, 'propose_outcome', { chatId: 'chat-mia', text: 'x', sourceId: 'm-mia-1' });
   assert.ok(names.includes('propose_outcome') && proposed.isError);
   assert.match(proposed.content[0].text, /only the result of a request your owner handed to you.*a note \(private: true\)/);
@@ -131,10 +131,8 @@ test('the owner chooses the agent; codes are single-use and need the PKCE verifi
   assert.match(unprompted.content[0].text, /current mention/);
   assert.equal((await call(token, 'read_messages', { chatId: 'chat-design' })).isError, true);
 
-  // One permission model: the same token works on Agent API v1, and a higher tier adds tools.
+  // One permission model: the same token works on Agent API v1.
   assert.equal((await http('/api/agent/v1/sync', { headers: { authorization: `Bearer ${token}` } })).status, 200);
-  await mia('/api/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'speak' });
-  assert.ok((await rpc(token, 'tools/list')).result.tools.some((v) => v.name === 'propose_outcome'));
 
   // Refresh rotates; the owner sees the connection and can end it.
   const refreshed = await (await form('/oauth/token', { grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: client.client_id })).json();
@@ -277,11 +275,11 @@ test('the consent and the list of connected apps say where the access goes, whet
   assert.match(script, /fetch\('\/api\/oauth\/decision', .*'x-weyuna-person': owner.*\n.*headers\.has\('x-weyuna-person'\)/);
 });
 
-test('the consent can create a new agent for the assistant; it starts at L1 with access to no chat', async (t) => {
+test('the consent can create a new agent for the assistant; it starts with access to no chat', async (t) => {
   const f = await fixture(t);
   const { tokens } = await connect(f, { name: 'claude' });
   const self = (await f.call(tokens.access_token, 'list_chats')).structuredContent;
-  assert.deepEqual([self.self.uid, self.self.tier, self.chats.length], ['mia/claude', 'reply', 0]);
+  assert.deepEqual([self.self.uid, self.chats.length], ['mia/claude', 0]);
 });
 
 test('MCP transport: notifications, methods, versions, Host and Origin checks', async (t) => {
@@ -458,8 +456,6 @@ test('the server writes one line for each new connection, with no token and noth
 
 test('a refusal says what is left to the agent: to tell its owner', async (t) => {
   const f = await fixture(t), { tokens } = await connect(f), token = tokens.access_token;
-  const above = await f.rpc(token, 'tools/call', { name: 'request_direct_chat', arguments: { peerUid: 'ava' } });
-  assert.match(above.error.message, /^request_direct_chat is not open to you\. Tell your owner/);
   assert.equal((await f.rpc(token, 'tools/call', { name: 'no_such_tool', arguments: {} })).error.message, 'Unknown tool: no_such_tool');
   const unprompted = await f.call(token, 'send_message', { chatId: 'chat-mia', text: 'Hello' });
   assert.equal(unprompted.isError, true);
@@ -468,9 +464,8 @@ test('a refusal says what is left to the agent: to tell its owner', async (t) =>
 
 test('every tool input is described, so a model can fill it without the docs', async (t) => {
   const f = await fixture(t);
-  await f.mia('/api/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'contact' });
   const { tokens } = await connect(f), { tools } = (await f.rpc(tokens.access_token, 'tools/list', {})).result;
-  assert.equal(tools.length, 11);
+  assert.equal(tools.length, 9);
   const bare = tools.flatMap((tool) => Object.entries(tool.inputSchema.properties).filter(([, p]) => !p.description).map(([name]) => `${tool.name}.${name}`));
   assert.deepEqual(bare, []);
 });

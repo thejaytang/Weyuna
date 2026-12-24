@@ -40,7 +40,7 @@ const WAYS = {
 
 export async function enter(store, sample, { known, tell }) {
   const end = new AbortController(), s = store.state;
-  const agents = s.agents.filter((a) => a.demo && !a.revoked).map((a) => ({ a, tier: a.tier }));
+  const agents = s.agents.filter((a) => a.demo && !a.revoked).map((a) => ({ a }));
   const busy = new Map(), asking = new Map(); // by chat: the question to everyone there that is being answered
   let calls = 0, thinking = 0;
 
@@ -195,7 +195,7 @@ ${kind === 'goal' ? `If ${me} only wants something explained, translated, drafte
       try {
         const r = await choose(a, about, `${me} asks you privately: "${m.content.text}"${target ? `\nThe message it is about, from ${name(target.senderId)}: "${target.text}"` : ''}`, draft ? ['draft'] : ['ask', 'goal'].includes(kind) && !alone ? ['note', 'check', 'ask', 'tell', others.length > 0 && ['talk', others.join(', ')]] : ['note']);
         if (r.do === 'talk') {
-          const { negotiation: n } = await use(a, 'request_talk', { chatId, people: r.people, topic: r.text.slice(0, 200) });
+          const n = await store.agentRequestTalk(a, c, { people: r.people, topic: r.text.slice(0, 200) });
           // shortcut: in the app the owner still presses Join on the talk they just asked for; until the plan's step 3 takes that away, it is pressed here.
           if (!n.approvedBy.includes(a.ownerUid)) await store.requestUser.run(a.ownerUid, () => store.updateNegotiation(chatId, n.id, { action: 'approve' }));
         }
@@ -257,7 +257,7 @@ Answer with one JSON object and nothing else: {"text":"..."}`);
     if (!played.length) return [];
     const called = [...(m.mentions ?? []), s.messages.find((v) => v.id === m.replyToId)?.senderId].filter((uid) => played.includes(uid));
     if (called.length || m.mentions?.length || m.replyToId || m.senderId.includes('/') || asking.get(c.id)?.mentions.includes(m.senderId)) return [...new Set(called)];
-    return c.type === 'direct' ? played : [s.messages.findLast((v) => v.conversationId === c.id && played.includes(v.senderId))?.senderId ?? played[0]];
+    return c.type === 'direct' ? played : [s.messages.findLast((v) => v.conversationId === c.id && played.includes(v.senderId) && !v.privateTo)?.senderId ?? played[0]];
   }
 
   // One thing at a time for each of them; what comes meanwhile is next.
@@ -289,7 +289,6 @@ Answer with one JSON object and nothing else: {"text":"..."}`);
 
   for (const { a } of agents) {
     await manageAgent(store, a.ownerUid, { action: 'rotate', uid: a.uid }); // from here on it is a connected agent, not a scripted one
-    a.tier = 'speak';
     store.homes.set(a.uid, { open: 1 });
     soon(a.uid, () => look(a, true));
   }
@@ -301,9 +300,9 @@ Answer with one JSON object and nothing else: {"text":"..."}`);
     end.abort();
     deaf();
     store.played = false;
-    for (const { a, tier } of agents) {
+    for (const { a } of agents) {
       store.homes.delete(a.uid);
-      await store.commit('agent.changed', () => { Object.assign(a, { demo: !a.revoked, tier }); delete a.hash; return { uid: a.uid }; });
+      await store.commit('agent.changed', () => { a.demo = !a.revoked; delete a.hash; return { uid: a.uid }; });
     }
   };
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { Store } from './world.js';
+import { Store, asAgent, asTool, askTalk, letWrite } from './world.js';
 import { createApp } from '../server.js';
 
 // What a person can do about someone else's agent, and what they are shown when it goes. Each test fails without its rule.
@@ -24,13 +24,13 @@ async function fixture(t) {
     return (path, method, body) => send(`/api${path}`, method, body, { cookie });
   };
   for (const uid of Object.keys(keys)) f[uid] = await f.login(keys[uid]);
-  f.agent = (secret) => (path, method, body) => send(`/api/agent/v1${path}`, method, body, { authorization: `Bearer ${secret}` });
+  f.agent = (secret) => asAgent(store, secret, (path, method, body) => send(`/api/agent/v1${path}`, method, body, { authorization: `Bearer ${secret}` }));
   let id = 0;
-  f.mcp = async (secret, name, args = {}) => (await (await send('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } },
-    { accept: 'application/json, text/event-stream', authorization: `Bearer ${secret}` })).json()).result;
+  f.mcp = asTool(store, async (secret, name, args = {}) => (name === 'request_talk' ? askTalk(store, secret, args) : (await (await send('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } },
+    { accept: 'application/json, text/event-stream', authorization: `Bearer ${secret}` })).json()).result));
   f.create = async (owner, name) => (await (await f[owner]('/agents', 'POST', { action: 'create', name })).json()).token;
-  f.token = async (owner, uid, tier) => {
-    if (tier) await f[owner]('/agents', 'POST', { action: 'tier', uid, tier });
+  f.token = async (owner, uid, writes) => {
+    if (writes) letWrite(store, uid);
     return (await (await f[owner]('/agents', 'POST', { action: 'rotate', uid })).json()).token;
   };
   f.view = async (who) => (await f[who]('/bootstrap')).json();
@@ -97,7 +97,7 @@ test('an agent that starts to read a chat is said there once, when it is let in,
   assert.equal((await lines('leo', 'chat-trip')).length, 2);
 });
 
-test('in a chat of two the line comes when the other person agrees, once for both, whoever asked: its owner, or the agent itself', async (t) => {
+test('in a chat of two the line comes when the other person agrees, once for both, whichever chat it is', async (t) => {
   const f = await fixture(t), lines = async (who, cid) => (await f.view(who)).messages.filter((m) => m.conversationId === cid && m.system?.kind === 'reads').map((m) => [m.senderId, m.system.uid]);
   const open = () => f.sora('/conversations/chat-sora/agents', 'PATCH', { openAgents: ['sora/kit'] }), yes = (who, cid, uid) => f[who](`/conversations/${cid}/request`, 'PATCH', { uid, decision: 'accept' });
   await f.create('sora', 'kit');
@@ -108,8 +108,9 @@ test('in a chat of two the line comes when the other person agrees, once for bot
   assert.equal((await yes('ava', 'chat-sora', 'sora/kit')).status, 404);
   await open();
   for (const who of ['ava', 'sora']) assert.deepEqual(await lines(who, 'chat-sora'), [['sora', 'sora/kit']], who);
-  // One that may write to people opens the chat itself.
-  const dots = f.agent(await f.token('mia', 'mia/dots', 'contact')), { conversationId: id } = await (await dots('/direct', 'POST', { peerUid: 'noah' })).json();
+  // The same in one that Mia starts for it.
+  const { id } = (await (await f.mia('/conversations', 'POST', { type: 'direct', title: 'Noah', memberIds: ['noah'] })).json()).conversation;
+  await f.mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] });
   assert.deepEqual(await lines('noah', id), []);
   assert.equal((await yes('noah', id, 'mia/dots')).status, 200);
   for (const who of ['noah', 'mia']) assert.deepEqual(await lines(who, id), [['mia', 'mia/dots']], who);
@@ -130,7 +131,7 @@ test('revoking an agent leaves the line in each chat it could read, and the revo
 });
 
 test('whoever let an agent into a chat can take it out again: it reads nothing more, what it had open there ends, and its owner is told', async (t) => {
-  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots', 'speak')), muse = f.agent(await f.token('leo', 'leo/muse', 'speak'));
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots', 'writes')), muse = f.agent(await f.token('leo', 'leo/muse', 'writes'));
   const out = (who, cid, uid) => f[who](`/conversations/${cid}/agents`, 'PATCH', { remove: [uid] });
   // Two people: Ava let dots in. It is about to ask her something for Mia.
   const dinner = await f.say('ava', 'chat-mia', 'Dinner on Friday?');
@@ -200,10 +201,10 @@ const post = (agent, chat, body) => agent(`/conversations/${chat}/messages`, 'PO
 
 test('an agent I keep away reaches me in no chat until I undo it, and toward everybody else it goes on as before', async (t) => {
   const f = await fixture(t);
-  const dots = f.agent(await f.token('mia', 'mia/dots', 'speak')), duvet = f.agent(await f.token('mia', 'mia/duvet', 'speak'));
+  const dots = f.agent(await f.token('mia', 'mia/dots', 'writes')), duvet = f.agent(await f.token('mia', 'mia/duvet', 'writes'));
   await f.create('ava', 'pip');
   await f.ava('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['ava/pip'] });
-  const pip = f.agent(await f.token('ava', 'ava/pip', 'speak'));
+  const pip = f.agent(await f.token('ava', 'ava/pip', 'writes'));
   const fromPip = (await (await post(pip, 'chat-studio', { text: 'Ava is free after three.' })).json()).message;
   const secret = (await (await f.ava('/conversations/chat-studio/assist', 'POST', { agentUid: 'ava/pip', kind: 'ask', text: 'What did I miss?' })).json()).message;
   const hidden = await text(await post(dots, 'chat-studio', { text: 'About that.', replyToId: secret.id }), 400);
@@ -245,7 +246,7 @@ test('an agent I keep away reaches me in no chat until I undo it, and toward eve
 });
 
 test('keeping an agent away reaches nobody else\'s page, not its owner\'s either: no note, no unread, no line, no event', async (t) => {
-  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots', 'speak'));
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots', 'writes'));
   // As each of them is sent it, with the count of what has reached them.
   const others = () => Promise.all(['mia', 'leo', 'noah', 'nina', 'sora'].map(async (uid) => JSON.stringify(await f.view(uid))));
   const { nextCursor } = await (await dots('/sync')).json(), before = await others();
@@ -257,7 +258,7 @@ test('keeping an agent away reaches nobody else\'s page, not its owner\'s either
 });
 
 test('only where its agent has something for me does its owner read, alone, that I would rather hear it from them; the agent is told that and no more', async (t) => {
-  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots', 'speak'));
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots', 'writes'));
   const propose = async (body) => (await (await dots('/conversations/chat-studio/outcomes', 'POST', { text: 'Meet at three', ...body })).json()).outcome.id;
   const write = async (body) => (await (await post(dots, 'chat-studio', body)).json()).message.id;
   // Mia has yet to send each of these: two for Ava, one of them with a number in it, and the same for Leo.
@@ -277,7 +278,7 @@ test('only where its agent has something for me does its owner read, alone, that
 });
 
 test('whoever had asked for a person in one chat, in an older version, keeps that agent away everywhere, and can undo it; the note its owner got is not shown any more', async (t) => {
-  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots', 'speak'));
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots', 'writes'));
   // A block of the first version was a bare UID.
   f.store.state.agentBlocks = { ava: [{ uid: 'mia/dots', chatId: 'chat-studio', noteId: 'old' }, 'mia/dots'] };
   f.store.state.messages.push({ id: 'old', conversationId: 'chat-studio', senderId: 'mia/dots', privateTo: 'mia', asked: 'ava', text: 'Ava Chen asked for you in person.', mentions: [], attachments: [], replyToId: null, seq: 1, createdAt: new Date().toISOString() });
@@ -328,7 +329,7 @@ test('no talk puts an agent across from whoever keeps it away: its side is refus
   await f.create('sora', 'kit');
   await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
   await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' });
-  const muse = await f.token('leo', 'leo/muse', 'speak'), kit = await f.token('sora', 'sora/kit', 'speak');
+  const muse = await f.token('leo', 'leo/muse', 'writes'), kit = await f.token('sora', 'sora/kit', 'writes');
   for (const uid of ['mia', 'leo', 'sora']) await f[uid]('/settings', 'PATCH', { agentTalks: 'now' });
   const talks = () => f.chat('chat-trip').negotiations.filter((n) => n.id !== 'n-trip');
   const talk = (r) => r.structuredContent.negotiation;
@@ -380,7 +381,7 @@ test('a no for good to an agent that asks to read our chat is the same: it holds
   const f = await fixture(t);
   await f.create('ava', 'echo');
   await f.ava('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['ava/echo'] });
-  const dots = await f.token('mia', 'mia/dots', 'speak');
+  const dots = await f.token('mia', 'mia/dots', 'writes');
   for (const uid of ['ava', 'mia', 'leo']) await f[uid]('/settings', 'PATCH', { agentTalks: 'now' });
   const talkWith = (topic) => f.mcp(dots, 'request_talk', { chatId: 'chat-studio', people: ['ava'], topic });
   const mention = () => post(f.agent(dots), 'chat-studio', { text: 'Ava, a question', mentions: ['ava'] });

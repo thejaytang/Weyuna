@@ -64,7 +64,6 @@ test('a talk goes on without them, and their agent reads none of it, over or not
   const { store, s, c, as, agent } = await world(), dots = agent('mia/dots'), muse = agent('leo/muse');
   await manageAgent(store, 'sora', { action: 'create', name: 'kit' });
   for (const uid of ['mia', 'leo', 'sora']) await as(uid, () => store.updateSettings({ agentTalks: 'now' }));
-  muse.tier = 'speak';
   const talk = async (topic) => (await store.agentRequestTalk(muse, c, { people: ['mia', 'sora'], topic })).id, over = await talk('EARLIER question'), live = await talk('Who cooks?'), of = (id) => c.negotiations.find((n) => n.id === id);
   await concludeNegotiation(store, muse, CHAT, over, { summary: 'EARLIER answer' });
   assert.equal(readNegotiation(store, dots, CHAT, over).negotiation.id, over);

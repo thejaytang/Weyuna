@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { agentSend, concludeNegotiation, delta, forOwner, history, manageAgent, outcomesOf, readNegotiation, sync, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
 import { openQuestion, thereAt } from '../public/chat-view.js';
-import { Store } from './world.js';
+import { Store, woken } from './world.js';
 
 const CHAT = 'chat-trip', fails = (work, status) => assert.rejects(async () => work(), { status });
 
@@ -71,8 +71,8 @@ test('nor does an agent that comes with them, by any of its ways, and one it tal
   await as('mia', () => store.respondOutcome(CHAT, old.id, { action: 'confirm' }));
   await as('mia', () => store.sendMessage(CHAT, { text: 'Fine by me', replyToId: before.id }));
   assert.ok(!read().includes('EARLIER'));
-  kit.tier = 'speak';
-  await fails(() => agentSend(store, kit, c, { text: 'About that', replyToId: before.id, clientMessageId: 'k1' }), 400);
+  const { id: goalId } = await woken(store, kit.uid, CHAT);
+  await fails(() => agentSend(store, kit, c, { text: 'About that', replyToId: before.id, goalId, clientMessageId: 'k1' }), 400);
   await fails(() => agentSend(store, kit, c, { text: 'As it said', cites: [before.id], clientMessageId: 'k2' }), 400);
   await fails(() => store.proposeOutcome(CHAT, { text: 'That', sourceId: before.id, people: ['leo'] }, kit), 400);
   await fails(() => store.agentRequestTalk(kit, c, { people: ['leo'], messageId: before.id }), 400);
@@ -139,8 +139,8 @@ test('an agent reads from when it was let in: of twenty messages before it has t
   await as('sora', () => store.proposeOutcome(CHAT, { text: 'OLD plan', sourceId: old[4].id, people: ['mia'] }));
   await store.agentRequestTalk(agent('leo/muse'), c, { people: ['mia'], messageId: old[5].id });
   const pal = await letIn('mia', 'pal'), texts = (v) => [...new Set(JSON.stringify(v).match(/OLD[^"\\]*/g))];
-  pal.tier = 'speak';
-  const tool = async (name, args) => (await handleMcp(store, pal, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { ...args } } }, 'https://weyuna.example')).result;
+  const { id: goalId } = await woken(store, 'mia/pal', CHAT);
+  const tool = async (name, args) => (name === 'request_talk' ? store.agentRequestTalk(pal, c, args).then(() => ({ isError: false }), (error) => ({ isError: true, content: error.message })) : (await handleMcp(store, pal, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { ...args } } }, 'https://weyuna.example')).result);
   const readsAll = async () => {
     const all = [await tool('check_inbox'), await tool('list_chats'), await tool('list_participants', { chatId: CHAT }), await tool('read_outcomes', { chatId: CHAT }), delta(store, pal, 0)];
     for (const before of [c.lastSeq + 1, ...old.map((m) => m.seq)]) all.push(await tool('read_messages', { chatId: CHAT, before }));
@@ -160,7 +160,7 @@ test('an agent reads from when it was let in: of twenty messages before it has t
   assert.deepEqual(texts(await readsAll()), ['OLD 7.']);
   assert.deepEqual(c.agentReads['mia/pal'], [[old[6].seq, old[6].seq], [c.agentSince['mia/pal'], c.lastSeq]]);
   // Nor by naming another; the one it was given it answers, and settles.
-  const names = (id) => [['send_message', { text: 'About that', replyToId: id }], ['send_message', { text: 'As it said', cites: [id] }], ['request_talk', { people: ['leo'], messageId: id }], ['propose_outcome', { text: 'That', sourceId: id, people: ['leo'] }]];
+  const names = (id) => [['send_message', { text: 'About that', replyToId: id, goalId }], ['send_message', { text: 'As it said', cites: [id], goalId }], ['request_talk', { people: ['leo'], messageId: id }], ['propose_outcome', { text: 'That', sourceId: id, people: ['leo'], goalId }]];
   for (const m of old) if (m !== old[6]) for (const [name, args] of names(m.id)) {
     const r = await tool(name, { chatId: CHAT, ...args });
     assert.deepEqual([r.isError, texts(r)], [true, []], `${name} on ${m.text}`);
@@ -206,7 +206,6 @@ test('let in again an agent begins anew, but for the talks it was in; one that w
   assert.deepEqual(reads(pal), ['ONE, @mia/pal']);
   // What lies between the two, and what it put up, stays with it.
   await as('mia', () => store.giveGoal(CHAT, { agentUid: 'mia/pal', text: 'Whatever comes, tell me' }));
-  pal.tier = 'speak';
   const { outcome } = await store.proposeOutcome(CHAT, { text: 'At nine', sourceId: one.id, people: ['leo'] }, pal);
   await as('mia', () => store.respondOutcome(CHAT, outcome.id, { action: 'confirm' }));
   await open([]);

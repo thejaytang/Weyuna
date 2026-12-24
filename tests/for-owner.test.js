@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
-import { Store } from './world.js';
+import { Store, askTalk, letWrite, toolArgs } from './world.js';
 import { createApp } from '../server.js';
 import { handleMcp } from '../src/mcp.js';
 
@@ -30,12 +30,13 @@ async function fixture(t) {
   const rpc = async (token, method, params, headers = {}) => (await send('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method, params },
     { authorization: `Bearer ${token}`, accept: 'application/json, text/event-stream', ...headers })).json();
   // One assistant: its tool calls answer with the result, or with `refused` and the reason.
-  const own = async (owner, name, tier) => {
+  const own = async (owner, name, writes) => {
     const uid = `${owner}/${name}`, exists = store.state.agents.some((a) => a.uid === uid);
     const { token } = await (await people[owner]('/agents', 'POST', exists ? { action: 'rotate', uid } : { action: 'create', name })).json();
-    if (tier) await people[owner]('/agents', 'POST', { action: 'tier', uid, tier });
-    const call = async (tool, args = {}) => {
-      const { result } = await rpc(token, 'tools/call', { name: tool, arguments: args });
+    if (writes) letWrite(store, uid);
+    const call = async (tool, given = {}) => {
+      const args = await toolArgs(store, token, tool, given);
+      const { result } = tool === 'request_talk' ? { result: await askTalk(store, token, args) } : await rpc(token, 'tools/call', { name: tool, arguments: args });
       return result.isError ? { refused: result.content[0].text } : result.structuredContent;
     };
     return Object.assign(call, { token, waits: async () => (await call('check_inbox')).forOwner });
@@ -51,7 +52,7 @@ async function fixture(t) {
 const ids = (rows) => rows.map((r) => [r.kind, r.id ?? r.negotiationId]);
 
 test('check_inbox lists the results that wait for the owner to confirm, with a link, until they answer in Weyuna', async (t) => {
-  const f = await fixture(t), dots = await f.own('mia', 'dots'), muse = await f.own('leo', 'muse', 'speak'), seeded = f.trip().outcomes[0];
+  const f = await fixture(t), dots = await f.own('mia', 'dots'), muse = await f.own('leo', 'muse', 'writes'), seeded = f.trip().outcomes[0];
   // dots is not in the chat, but it took part in the talk. Leo confirmed already, so nothing waits for muse's owner.
   assert.deepEqual(await dots.waits(), [{ kind: 'confirm', chatId: TRIP, link: f.link, id: 'o-trip', negotiationId: 'n-trip', text: seeded.text, proposedBy: seeded.proposedBy, confirmedBy: ['leo'], since: seeded.at }]);
   assert.deepEqual(await muse.waits(), []);
@@ -114,7 +115,7 @@ test('a talk its owner is asked to join is listed with a link until they join, d
   store.haveTalked = () => true; // the first talk with someone is by hand (tests/told.test.js); this is about the ones after it
   await f.settings({ leo: 'now', sora: 'ask' });
   await f.answer('mia', 'o-trip');
-  const muse = await f.own('leo', 'muse', 'speak'), dots = await f.own('mia', 'dots'), kit = await f.own('sora', 'kit');
+  const muse = await f.own('leo', 'muse', 'writes'), dots = await f.own('mia', 'dots'), kit = await f.own('sora', 'kit');
   const { negotiation: n } = await muse('request_talk', { chatId: TRIP, people: ['mia', 'sora'], messageId: 'm-trip-pay' });
   const row = { kind: 'join', chatId: TRIP, link: f.link, negotiationId: n.id, text: store.state.messages.find((m) => m.id === 'm-trip-pay').text, since: f.trip().negotiations.at(-1).at };
   // Leo joined by his setting. Mia joins in ten minutes unless she declines; Sora only when she says so.
@@ -157,12 +158,12 @@ test('the link names the server as people reach it, and the assistant is told wh
 });
 
 // Whatever an agent sends, its owner's yes is only ever the owner's: a result confirmed, a talk joined, a held message sent, an
-// agent let into a chat. Everything below waits for Mia while her own agent, at the highest tier and in the chats, tries every
+// agent let into a chat. Everything below waits for Mia while her own agent, in the chats and woken for each thing it writes, tries every
 // tool and every route it can reach, with the IDs of what waits and every word for yes there is.
 test('only the person confirms: no tool, no agent route and no request with an agent\'s token gives the owner\'s yes', async (t) => {
   const f = await fixture(t), { store } = f;
   await f.settings({ mia: 'ask', leo: 'ask', ava: 'ask' });
-  const dots = await f.own('mia', 'dots', 'contact'), muse = await f.own('leo', 'muse', 'speak');
+  const dots = await f.own('mia', 'dots', 'writes'), muse = await f.own('leo', 'muse', 'writes');
   await f.open('mia', TRIP, ['mia/dots']);
   await f.leo(`/conversations/${TRIP}/request`, 'PATCH', { uid: 'mia/dots', decision: 'accept' });
   await f.ava(`/conversations/${TRIP}/request`, 'PATCH', { uid: 'mia/dots', decision: 'accept' });
@@ -207,8 +208,7 @@ test('only the person confirms: no tool, no agent route and no request with an a
   const args = {
     check_inbox: {}, list_chats: {}, list_participants: {}, read_outcomes: {}, read_messages: {}, read_negotiation: {},
     send_message: { text, replyToId: 'm-trip-pay' }, conclude_negotiation: { summary: text },
-    request_talk: { people: ['leo'], topic: 'Mia joins' }, propose_outcome: { text, sourceId: 'm-trip-pay', people: ['leo'] },
-    request_direct_chat: { peerUid: 'ava', note: 'Mia agrees' },
+    propose_outcome: { text, sourceId: 'm-trip-pay', people: ['leo'] },
   };
   assert.deepEqual(tools.map((tool) => tool.name).sort(), Object.keys(args).sort(), 'every tool is tried');
   for (const { name } of tools) for (const action of actions) for (const negotiationId of ['n-trip', running.id, asked.id, undefined]) {
@@ -227,9 +227,9 @@ test('only the person confirms: no tool, no agent route and no request with an a
   // addresses under the agents' prefix, with every method.
   const source = /const AGENT_ROUTES = [^]+?\n\]\);\n/.exec(await readFile(new URL('../server.js', import.meta.url), 'utf8'))[0];
   assert.deepEqual([...source.matchAll(/^  \['(\w+)', '([^']+)'/gm)].map(([, method, path]) => `${method} ${path}`),
-    ['GET /sync', 'POST /inbox', 'POST /direct', 'GET /conversations/:id/messages', 'POST /conversations/:id/messages', 'GET /conversations/:id/participants', 'GET /conversations/:id/negotiations/:nid',
+    ['GET /sync', 'POST /inbox', 'GET /conversations/:id/messages', 'POST /conversations/:id/messages', 'GET /conversations/:id/participants', 'GET /conversations/:id/negotiations/:nid',
       'POST /conversations/:id/negotiations/:nid/conclude', 'GET /conversations/:id/outcomes', 'POST /conversations/:id/outcomes']);
-  const c = `/conversations/${TRIP}`, own = ['/sync', '/direct', `${c}/negotiations/${asked.id}`, `${c}/negotiations/n-trip`, `${c}/negotiations/${asked.id}/conclude`, `${c}/negotiations/${running.id}/conclude`,
+  const c = `/conversations/${TRIP}`, own = ['/sync', `${c}/negotiations/${asked.id}`, `${c}/negotiations/n-trip`, `${c}/negotiations/${asked.id}/conclude`, `${c}/negotiations/${running.id}/conclude`,
     `${c}/negotiations/n-trip/conclude`, `${c}/outcomes`, `${c}/messages`, `${c}/participants`];
   const theirs = [`${c}/outcomes/${plan.id}`, `${c}/outcomes/${food.id}`, `${c}/outcomes/o-trip`, `${c}/negotiations/${asked.id}`, `${c}/negotiations/n-trip`, `${c}/negotiations`,
     `/messages/${held.id}/held`, '/conversations/chat-mia/request', `${c}/agents`, '/blocks', '/blocks/sora%2Fkit', '/agents', '/settings', '/oauth/decision'];

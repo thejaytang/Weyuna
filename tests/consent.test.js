@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store } from './world.js';
+import { Store, asAgent, asTool, askTalk, letWrite } from './world.js';
 import { createApp } from '../server.js';
 import { joined } from '../src/agents.js';
 
@@ -25,21 +25,21 @@ async function fixture(t, store = new Store({ demoReplies: false }), demo = fals
     return (path, method, body) => call(`/api${path}`, method, body, { cookie });
   };
   const ava = await human('ava'), mia = await human('mia'), leo = await human('leo'), sora = await human('sora');
-  const token = async (owner, uid, tier) => {
+  const token = async (owner, uid, writes) => {
     const { token } = await (await owner('/agents', 'POST', { action: 'rotate', uid })).json();
-    if (tier) await owner('/agents', 'POST', { action: 'tier', uid, tier });
+    if (writes) letWrite(store, uid);
     return token;
   };
-  const agent = (t) => (path, method, body) => call(`/api/agent/v1${path}`, method, body, { authorization: `Bearer ${t}` });
+  const agent = (t) => asAgent(store, t, (path, method, body) => call(`/api/agent/v1${path}`, method, body, { authorization: `Bearer ${t}` }));
   let id = 0;
-  const mcp = async (t, name, args) => (await (await call('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } },
-    { authorization: `Bearer ${t}`, accept: 'application/json, text/event-stream' })).json());
+  const mcp = asTool(store, async (t, name, args) => (name === 'request_talk' ? { result: await askTalk(store, t, args) } : await (await call('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } },
+    { authorization: `Bearer ${t}`, accept: 'application/json, text/event-stream' })).json()));
   const handOff = (body = {}) => mia('/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-pay', agentUid: 'mia/dots', ...body });
   const talk = (nid) => store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.find((n) => n.id === nid);
   const decide = (client, nid, action) => client(`/conversations/chat-trip/negotiations/${nid}`, 'PATCH', { action });
   // Leo's muse may speak in Alpine Weekend; ask() posts a new request from it.
   const ask = async (text, mentions) => {
-    await leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+    letWrite(store, 'leo/muse');
     const muse = agent(await token(leo, 'leo/muse'));
     return (await (await muse('/conversations/chat-trip/messages', 'POST', { text, mentions, clientMessageId: text })).json()).message;
   };
@@ -165,12 +165,10 @@ test('the settled-talks guardrail counts talks that ran, not requests still wait
   assert.equal(await settled(), 100);
 });
 
-test('an agent that may speak requests a talk over MCP with people in its chat; it opens once two owners approve, and the others join later', async (t) => {
+test('an agent asks for a talk with people in its chat; it opens once two owners approve, and the others join later', async (t) => {
   const { store, ava, mia, leo, token, mcp, talk, decide } = await fixture(t);
-  const muse = await token(leo, 'leo/muse', 'reply');
+  const muse = await token(leo, 'leo/muse');
   const request = (args) => mcp(muse, 'request_talk', { chatId: 'chat-trip', ...args });
-  assert.equal((await request({ people: ['mia'], topic: 'Train times' })).error.code, -32602);
-  await leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
   const refused = async (args) => (await request(args)).result.isError;
   assert.ok(await refused({ people: ['leo'], topic: 'Train times' }));
   assert.ok(await refused({ people: ['nina'], topic: 'Train times' }));
@@ -298,7 +296,7 @@ test('concluding leaves out anyone still only invited: the result is for those w
 test('a talk an agent asks for never runs without its owner: it waits for them, and their decline withdraws it', async (t) => {
   const { store, mia, leo, ava, token, mcp, talk, decide } = await fixture(t);
   const muse = await token(leo, 'leo/muse');
-  await leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  letWrite(store, 'leo/muse');
   await ava('/agents', 'POST', { action: 'create', name: 'pip' });
   await leo('/settings', 'PATCH', { agentTalks: 'ask' });
   for (const client of [mia, ava]) await client('/settings', 'PATCH', { agentTalks: 'now' });
@@ -434,7 +432,7 @@ test('whoever started a talk can take it back while it waits; nobody else can st
 
   // The same for a person whose agent asked: once Leo has approved his muse's request, he can still take it back while the others wait.
   const muse = await token(leo, 'leo/muse');
-  await leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  letWrite(store, 'leo/muse');
   await ava('/agents', 'POST', { action: 'create', name: 'pip' });
   for (const client of [mia, ava]) await client('/settings', 'PATCH', { agentTalks: 'ask' });
   const asked = (await mcp(muse, 'request_talk', { chatId: 'chat-trip', people: ['mia', 'ava'], topic: 'Ski rental' })).result.structuredContent.negotiation;
@@ -470,13 +468,14 @@ test('a request is handed off only by someone it asks: a bystander is refused, a
   assert.deepEqual(await start(ava, anyone.id, 'ava/pip'), [201, ['leo/muse', 'ava/pip']]);
   // A reply answers someone; it is not a request.
   const muse = agent(await token(leo, 'leo/muse'));
-  const reply = (await (await muse('/conversations/chat-trip/messages', 'POST', { text: 'Ava, I can shop.', mentions: ['ava'], replyToId: anyone.id, clientMessageId: 'r1' })).json()).message;
+  const where = (await (await ava('/conversations/chat-trip/messages', 'POST', { text: 'Shop where?' })).json()).message;
+  const reply = (await (await muse('/conversations/chat-trip/messages', 'POST', { text: 'In the village.', mentions: ['ava'], replyToId: where.id, clientMessageId: 'r1' })).json()).message;
   assert.equal((await start(ava, reply.id, 'ava/pip'))[0], 400);
 });
 
 test('an agent has at most three results waiting in a chat, with its owner or with others; answers make room, and a person proposing by hand is not held back', async (t) => {
   const { store, mia, leo, token, agent } = await fixture(t);
-  await leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  letWrite(store, 'leo/muse');
   const muse = agent(await token(leo, 'leo/muse'));
   const body = (text, sourceId = 'm-trip-pay') => ({ text, sourceId, people: ['mia'] });
   const c = store.state.conversations.find((v) => v.id === 'chat-trip'), unread = (uid) => store.chatPrefs(c, uid).unread, before = [unread('leo'), unread('mia')];

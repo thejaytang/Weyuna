@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, wantsOwner } from './agents.js';
+import { ASSIST_KINDS, DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, wantsOwner } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -532,7 +532,7 @@ export class Store {
       // Whoever came first runs this on their computer: what a page says of it when it does not answer. null: it is mine.
       host: uid === s.currentUserId ? null : s.users.find((u) => u.id === s.currentUserId)?.name,
       agents: s.agents.filter((a) => a.ownerUid === uid || used.has(a.uid)).map((a) => ({
-        ...actor(s, a.uid), tier: tierOf(a), demo: !!a.demo, quick: this.quick(a), revoked: a.revoked, online: this.isOnline(a.uid),
+        ...actor(s, a.uid), demo: !!a.demo, quick: this.quick(a), revoked: a.revoked, online: this.isOnline(a.uid),
         delegate: s.delegates[a.ownerUid] === a.uid,
         // Whether the agent has a token of its own (one its owner copied), which an app connected over OAuth does not need.
         ...(a.ownerUid === uid && a.hash && !tokenEnded(a) ? { hasToken: true } : {}),
@@ -1016,7 +1016,7 @@ export class Store {
 
   // A request handed to my agent whose asker has no agent for it to talk with: it asks them in the chat, as itself, and proposes
   // a result that they and I confirm. The hand-off is my owner-only request to the agent (assist kind settle), which lets an
-  // agent at tier reply answer that one message and propose on it. It is open until the agent proposes, I take it back, the
+  // agent answer that one message and propose on it. It is open until the agent proposes, I take it back, the
   // asker asks for me instead, or its deadline. Others the request mentions are not brought in: a talk is among agents and
   // would leave the asker out of their own request.
   async handToAgent(c, topic, mine, within) {
@@ -1509,12 +1509,11 @@ export class Store {
     // the same people unless told otherwise.
     const by = agent?.uid ?? proposer, last = c.outcomes?.findLast((o) => o.sourceId === source.id && o.proposedBy === by && !o.negotiationId);
     const was = (last?.endedAt || last?.heldFor) && last;
-    // An agent proposes unprompted from tier speak. At tier reply it proposes one thing: the result of a request its owner
-    // handed to it, which ends the hand-off whatever the tier; and that again, for as long as its owner has not answered it.
-    // Or that of a goal which came without a message, where the chat held the answer already and nobody was asked.
+    // An agent proposes one thing: the result of a goal its owner gave it, which ends the goal; and that again, for as long as its owner
+    // has not answered it. Or that of a goal which came without a message, where the chat held the answer already and nobody was asked.
     const handed = agent && (hearing(s, c, agent).findLast((m) => m.assist.targetId === source.id) ?? goalNamed(s, c, agent, input.goalId));
     if (agent && sentBack(s, source, agent)) throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: propose nothing on it');
-    if (agent && tierOf(agent) === 'reply' && !handed) {
+    if (agent && !handed) {
       throw new HttpError(403, 'You propose only the result of a request your owner handed to you, with that request as sourceId. ' +
         'Anything else you would settle goes to your owner, as a note (private: true)');
     }
@@ -1642,7 +1641,7 @@ export class Store {
       if (['leave', 'without'].includes(action)) {
         // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least.
         const rest = (uids) => uids.filter((uid) => !out.includes(uid));
-        Object.assign(o, { required: rest(o.required), confirmedBy: rest(o.confirmedBy), without: [...(o.without ?? []), ...out], ...(action === 'without' && { notAwaited: [...(o.notAwaited ?? []), ...out] }) });
+        Object.assign(o, { required: rest(o.required), confirmedBy: rest(o.confirmedBy), [action === 'leave' ? 'without' : 'notAwaited']: [...((action === 'leave' ? o.without : o.notAwaited) ?? []), ...out] });
         const talk = negotiationOf(c, o.negotiationId);
         if (talk) talk.confirmedBy = rest(talk.confirmedBy);
         if (o.required.length < 2) Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });

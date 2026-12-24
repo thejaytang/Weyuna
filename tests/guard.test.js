@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createHash, randomBytes } from 'node:crypto';
-import { Store } from './world.js';
+import { Store, asAgent, askTalk, letWrite, toolArgs } from './world.js';
 import { createApp } from '../server.js';
 import { sensitive } from '../src/agents.js';
 import { richText } from '../public/chat-view.js';
@@ -32,19 +32,20 @@ async function fixture(t) {
   let id = 0;
   const agent = async (owner, uid) => {
     const { token } = await people[owner]('/agents', 'POST', { action: 'rotate', uid }), auth = { authorization: `Bearer ${token}` };
-    const api = async (path, method, body) => {
+    const api = asAgent(store, token, async (path, method, body) => {
       const r = await send(`/api/agent/v1${path}`, method, body, auth);
       return { ...(await r.json()), status: r.status };
-    };
-    const tool = async (name, args = {}) => {
-      const { result } = await (await send('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } },
+    });
+    const tool = async (name, given = {}) => {
+      const args = await toolArgs(store, token, name, given);
+      const { result } = name === 'request_talk' ? { result: await askTalk(store, token, args) } : await (await send('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } },
         { ...auth, accept: 'application/json, text/event-stream' })).json();
       return result.isError ? { refused: result.content[0].text } : result.structuredContent;
     };
     return { api, tool, turn: (nid, text, key = text) => api('/conversations/chat-trip/messages', 'POST', { text, clientMessageId: key, negotiationId: nid }),
       read: (nid) => api(`/conversations/chat-trip/negotiations/${nid}`), conclude: (nid, body) => api(`/conversations/chat-trip/negotiations/${nid}/conclude`, 'POST', body) };
   };
-  await people.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  letWrite(store, 'leo/muse');
   for (const uid of ['leo', 'mia']) await people[uid]('/settings', 'PATCH', { agentTalks: 'now' });
   const muse = await agent('leo', 'leo/muse'), dots = await agent('mia', 'mia/dots');
   // Everything a person is sent: their snapshot, as text to search for what must not be there, and one talk in it.
@@ -231,15 +232,11 @@ test('what an agent proposes its owner has first, and nobody else: sent, which i
   assert.deepEqual([(await mine(late.id)).status, (await mine(late.id)).may, await others() === quiet, quiet.includes('Baker')], ['expired', ['cancel'], true, false]);
 });
 
-test('text an agent shows people before anyone approved anything carries no personal details: a talk topic and a join note are refused', async (t) => {
+test('text an agent shows people before anyone approved anything carries no personal details: a talk topic is refused', async (t) => {
   const f = await fixture(t), { muse } = f;
   const asked = await muse.tool('request_talk', { chatId: 'chat-trip', people: ['mia'], topic: `Ring Leo on ${PHONE}` });
   assert.match(asked.refused, /The topic contains a phone number; leave it out/);
   assert.equal(f.store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.length, 1);
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'contact' });
-  const direct = await muse.api('/direct', 'POST', { peerUid: 'sora', note: 'Write to leo@example.com' });
-  assert.deepEqual([direct.status, direct.error], [400, 'The note contains an email address; leave it out, or let your owner share it themselves']);
-  assert.equal((await muse.api('/direct', 'POST', { peerUid: 'sora', note: 'About the cabin keys' })).status, 200);
 });
 
 // What an agent may have been handed by someone else, written every way that would load or run something if it were drawn as more than text.
@@ -293,7 +290,7 @@ test('pages are served so the browser itself loads nothing from another server a
 
 test('an attachment is never a remote address: an agent cannot attach at all, and a person only sends bytes', async (t) => {
   const f = await fixture(t), { muse } = f;
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  letWrite(f.store, 'leo/muse');
   const sent = await muse.api('/conversations/chat-trip/messages', 'POST', { text: 'The map', clientMessageId: 'a1',
     attachments: [{ id: 'x', name: 'map.png', type: 'image/png', url: REMOTE }], forwardedFrom: { senderId: 'mia' }, releasedBy: 'leo', privateTo: 'mia' });
   assert.equal(sent.status, 201);
@@ -373,7 +370,7 @@ test('text an owner only forwarded is not the owner\'s word to their agent, and 
 
   // A person who never met the agent that first wrote a forwarded message is still told it was an agent, and whose: the ID
   // on the message says both. Their list of agents is not changed by it, so nothing about that agent follows them around.
-  await f.mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'speak' });
+  letWrite(f.store, 'mia/dots');
   const note = (await dots.api('/conversations/chat-mia/messages', 'POST', { text: 'Mia is free after 15:00.', clientMessageId: 'd1' })).message;
   const passed = (await f.mia(`/messages/${note.id}/forward`, 'POST', { conversationId: 'chat-trip' })).message;
   const soras = await f.sora('/bootstrap'), got = soras.messages.find((m) => m.id === passed.id);

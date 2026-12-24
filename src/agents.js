@@ -6,12 +6,9 @@ import { ownLines, sameTime, yesTo } from './typed-yes.js';
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
 const JOURNAL_LIMIT = 1024;
-// reply: answer mentions/delegations; speak: post freely in granted chats; contact: also open direct chats.
-export const TIERS = ['reply', 'speak', 'contact'];
-export const tierOf = (a) => a.tier || 'reply';
 // A negotiation is an exchange between agents that their owners approved; it stays inside its container.
 const TURN_LIMIT = 20;
-// How many times a reply-tier agent may answer one message that mentions it, or that it may answer while its owner is away.
+// How many times an agent may answer one message that mentions it, or that it may answer while its owner is away.
 const REPLY_LIMIT = 3;
 export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id);
 const party = (s, c, n, a) => !!n?.parties.includes(a.uid) && mayRead(s, c, n, a.uid);
@@ -226,6 +223,7 @@ export function upgrade(state) {
   state.id ??= secret().slice(0, 8);
   state.devices ??= [];
   // A state from an older version opens with every message; what it holds that nothing reads any more goes.
+  for (const a of state.agents ?? []) delete a.tier;
   for (const c of state.conversations) {
     // Channels were groups where nothing could be handed off. They are groups now, their first member's.
     if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0] }); delete c.subscribers; }
@@ -289,7 +287,7 @@ export function actor(state, uid) {
 }
 
 // What an agent is told about itself, with what its owner lets it tell others about them, in the owner's words.
-export const selfOf = (s, a) => ({ ...actor(s, a.uid), tier: tierOf(a), ...(a.mayShare ? { mayShare: a.mayShare } : {}) });
+export const selfOf = (s, a) => ({ ...actor(s, a.uid), ...(a.mayShare ? { mayShare: a.mayShare } : {}) });
 
 export function accessible(c, a) {
   return c && !a.revoked && c.memberIds.includes(a.ownerUid) && c.openAgents?.includes(a.uid);
@@ -330,7 +328,7 @@ export const toScript = (a) => { a.demo = true; delete a.script; };
 const giveBack = (a) => { if (a.script) toScript(a); };
 
 // The agent that comes in by a tap (waysIn in src/mcp.js): the one its owner has by that name, or a new one. One they had removed
-// comes back as a new one would be: in no chat, with nothing of before waiting for it, and with neither the tier nor the words
+// comes back as a new one would be: in no chat, with nothing of before waiting for it, and without the words
 // about its owner that it had. Called inside commitAll.
 export function seat(s, uid) {
   const [ownerUid, name] = uid.split('/');
@@ -338,7 +336,6 @@ export function seat(s, uid) {
   if (!a) s.agents.push(a = { uid, name, ownerUid, revoked: false });
   if (a.revoked) {
     Object.assign(a, { revoked: false, inboxCursor: s.agentCursor });
-    delete a.tier;
     delete a.mayShare;
   }
   if (a.demo) Object.assign(a, played(a));
@@ -363,8 +360,7 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
   }
   const a = store.state.agents.find((v) => v.uid === body.uid && v.ownerUid === owner);
   if (!a || a.revoked) throw new HttpError(404, 'Active owned agent not found');
-  if (!['rotate', 'revoke', 'delegate', 'undelegate', 'tier', 'share', 'disconnect'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
-  if (body.action === 'tier' && !TIERS.includes(body.tier)) throw new HttpError(400, 'Tier must be reply, speak or contact');
+  if (!['rotate', 'revoke', 'delegate', 'undelegate', 'share', 'disconnect'].includes(body.action)) throw new HttpError(400, 'Unknown agent action');
   if (body.action === 'share' && !(typeof body.mayShare === 'string' && body.mayShare.length <= 300)) throw new HttpError(400, 'mayShare must be text of at most 300 characters');
   const token = body.action === 'rotate' ? secret() : null;
   // The chats a revoked agent could read until now: each keeps a line saying it no longer does.
@@ -373,7 +369,6 @@ export async function manageAgent(store, owner, body, { token: withToken = true 
     change('agent.changed', (s) => {
       if (token) { Object.assign(a, { hash: digest(token), tokenMadeAt: new Date().toISOString() }, a.demo && played(a)); delete a.tokenUsedAt; }
       if (body.action === 'delegate') s.delegates[owner] = a.uid;
-      if (body.action === 'tier') a.tier = body.tier;
       if (body.action === 'share') a.mayShare = body.mayShare.trim();
       if (body.action === 'revoke') {
         a.revoked = true;
@@ -861,7 +856,7 @@ function talkOf(s, c, nid, a) {
 function openTalk(s, c, nid, a) {
   const n = talkOf(s, c, nid, a);
   if (n.status === 'pending') throw new HttpError(409, 'This talk has not started yet: it opens once two owners have joined, one of them whoever asked for it. Wait until you are told it is open');
-  if (n.status !== 'open') throw new HttpError(409, `This talk has ended (${n.status}) and takes no more turns. Read it to see how it ended; to settle it anew, for instance after someone declined its result, ask for another with request_talk (tier speak) or tell your owner`);
+  if (n.status !== 'open') throw new HttpError(409, `This talk has ended (${n.status}) and takes no more turns. Read it to see how it ended; to settle it anew, for instance after someone declined its result, tell your owner`);
   if (!speaks(s, n, a)) throw new HttpError(409, 'Your owner has not joined this talk yet, so you can read it but not speak. Wait until you are told they joined');
   return n;
 }
@@ -999,7 +994,7 @@ function waitsForAnswer(s, c, topic, a) {
 }
 
 // Whoever asked said they would rather have the person. This agent then says nothing more under their request, whatever else
-// would let it: its tier, a mention in the thread, or answering while its owner is away. Returns who asked.
+// would let it: a mention in the thread, or answering while its owner is away. Returns who asked.
 export function sentBack(s, target, a) {
   const requests = new Set(s.messages.filter((m) => m.assist?.with && m.assist.agentUid === a.uid && m.assist.ended === 'returned').map((m) => m.assist.targetId));
   // shortcut: follows a reply chain 50 messages up, far deeper than a request and its answers go.
@@ -1073,12 +1068,13 @@ export async function agentSend(store, a, c, input) {
   // Its text lands in the owner's message box, so only where they asked for it.
   if (draft && !target?.assist) throw new HttpError(400, 'A draft answers what your owner asked of you: pass replyToId of their request. Nothing was sent');
   if (answers && (!priv || draft || input.negotiationId != null)) throw new HttpError(400, 'answers go with a question to your owner alone, outside a talk: private: true, or a reply to what they asked of you. Nothing was sent');
-  // A person delegated the negotiation, so it is not limited by the agent's tier.
-  const free = !!n || priv || tierOf(a) !== 'reply', goal = n || priv ? null : named ?? (replyToId == null ? goalNamed(store.state, c, a, null, !free) : null);
+  // A talk is its turn, and a note is between the two; anything else has to answer somebody or be for a goal.
+  const free = !!n || priv;
+  let goal = free ? null : named ?? (replyToId == null ? goalNamed(store.state, c, a) : null);
   const source = goal && !goal.assist.targetId && replyToId == null ? null : replyToId == null
     ? (free ? null : store.state.messages.findLast((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId))
     : target;
-  if (free && replyToId != null && !source) throw new HttpError(400, 'Reply target not found');
+  if ((free || goal) && replyToId != null && !source) throw new HttpError(400, 'Reply target not found');
   if (!n && !priv && sentBack(store.state, source, a)) {
     throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: say nothing more on it');
   }
@@ -1091,9 +1087,12 @@ export async function agentSend(store, a, c, input) {
   const reason = !free && source && delivery(store, c, source, a);
   // Its owner handed it this request, which is the owner's word to answer it, as joining a talk is for its turns: that message
   // only. Under it the agent asks and then waits, whatever else would let it post there.
-  const handed = (goal && (!goal.assist.targetId || replyToId === goal.assist.targetId) ? goal : !n && !priv && source && handedOn(store.state, source, a)) || null;
+  // Another goal is no way around that.
+  const on = !free && source ? handedOn(store.state, source, a) : null;
+  if (on && !goal?.assist.targetId) goal = null;
+  const handed = on ?? (goal && (!goal.assist.targetId || replyToId === goal.assist.targetId) ? goal : null);
   if (!free && !handed && (!reason || reason === 'context' || source.delivery?.[a.uid] !== reason)) {
-    throw new HttpError(403, 'Reply to a current mention or eligible offline delegation: at tier reply, replyToId must name a message that ' +
+    throw new HttpError(403, 'Reply to a current mention or eligible offline delegation: replyToId must name a message that ' +
       'mentions you (not only your owner), one you may answer while your owner is away, or a request your owner handed to you. ' +
       'Anything else goes to your owner, as a note (private: true)');
   }
@@ -1106,11 +1105,10 @@ export async function agentSend(store, a, c, input) {
   const due = handed?.assist.asked && !further && reminderOf(store.state, handed), letters = (v) => v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   if (due && !due.missing.length) throw new HttpError(409, 'Everyone your owner asked has answered: propose the list. Nothing was sent');
   if (due?.text && letters(text) !== letters(due.text)) throw new HttpError(400, `Those who are missing are reminded in your owner's own words, and nothing else is said. Nothing was sent; send exactly this: ${due.text}`);
-  // A mention lets a reply-tier agent answer; it is not leave to keep posting, so one message gets at most three replies from
-  // it. Notes to its owner and a talk's turns are not replies in the chat, and an agent its owner lets post unprompted (speak,
-  // contact) is not held by this: it could post without replying anyway.
+  // A mention lets an agent answer; it is not leave to keep posting, so one message gets at most three replies from it. Notes to its
+  // owner and a talk's turns are not replies in the chat.
   if (!free && source && (further || !handed?.assist.asked) && store.state.messages.filter((m) => m.senderId === a.uid && m.replyToId === source.id && !m.privateTo && !m.negotiationId).length >= REPLY_LIMIT) {
-    throw new HttpError(429, 'You have replied to this message three times, the most one message allows at tier reply. Wait until you are mentioned again; ' +
+    throw new HttpError(429, 'You have replied to this message three times, the most one message allows. Wait until you are mentioned again; ' +
       'a note to your owner (private: true) is not limited');
   }
   const mentions = n || priv ? [] : due?.text ? due.mentions : validateMentions(store, c, input.mentions), said = due?.text ?? text.trim(); // not what it hung on, a sign or letters nobody sees
@@ -1171,45 +1169,14 @@ export function wantsOwner(s, c, v) {
 }
 
 // Called inside a commit, after keptAway was checked. Returns 'open' or 'pending'.
-export function requestJoin(c, a, note = '') {
+export function requestJoin(c, a) {
   const approver = approverOf(c, a.ownerUid);
   c.agentRequests = (c.agentRequests || []).filter((r) => r.uid !== a.uid);
   if (approver === a.ownerUid) {
     c.openAgents = [...new Set([...(c.openAgents || []), a.uid])];
     return 'open';
   }
-  c.agentRequests.push({ uid: a.uid, approver, status: 'pending', note, at: new Date().toISOString() });
+  c.agentRequests.push({ uid: a.uid, approver, status: 'pending', at: new Date().toISOString() });
   return 'pending';
 }
 
-export async function openDirect(store, a, input) {
-  if (tierOf(a) !== 'contact') throw new HttpError(403, 'You may not start conversations. Tell your owner whom you would write to: they can do it in the app');
-  const s = store.state, peer = s.users.find((u) => u.id === input.peerUid);
-  if (!peer || peer.id === a.ownerUid) throw new HttpError(400, 'Choose another person by peerUid');
-  const note = input.note ?? '';
-  if (typeof note !== 'string' || note.length > 280) throw new HttpError(400, 'note must be text up to 280 characters');
-  // The note is shown to that person before anyone approved anything, so it carries no personal details.
-  const found = sensitive(note);
-  if (found) throw new HttpError(400, `The note contains ${found}; leave it out, or let your owner share it themselves`);
-  // Relationships belong to people: an agent only reaches someone its owner already shares a chat with.
-  if (!s.conversations.some((c) => c.memberIds.includes(peer.id) && c.memberIds.includes(a.ownerUid))) {
-    throw new HttpError(403, 'Your owner does not know this person yet');
-  }
-  // A request with its note is hearing from it as well.
-  turnedAway(s, peer.id, a);
-  let c = s.conversations.find((v) => v.type === 'direct' && v.memberIds.length === 2 &&
-    v.memberIds.includes(peer.id) && v.memberIds.includes(a.ownerUid));
-  if (c && accessible(c, a)) return { conversationId: c.id, status: 'open' };
-  if (c?.agentRequests?.some((r) => r.uid === a.uid && r.status === 'pending')) return { conversationId: c.id, status: 'pending' };
-  let status;
-  await store.commit('access.changed', (st) => {
-    if (!c) {
-      c = { id: randomUUID(), type: 'direct', title: peer.name, memberIds: [a.ownerUid, peer.id], openAgents: [], pinned: false, muted: false, archived: false, unread: 0 };
-      st.conversations.unshift(c);
-    }
-    status = requestJoin(c, a, note.trim());
-    if (status === 'pending') store.bumpOnce(c, peer.id, a.uid);
-    return { conversationId: c.id, audience: [a.uid] };
-  });
-  return { conversationId: c.id, status };
-}

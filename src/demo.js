@@ -105,16 +105,17 @@ export function seed({ now = Date.now(), offset = new Date(now).getTimezoneOffse
   const state = {
     version: 1, currentUserId: 'mia', updatedAt: ago(0),
     users: PEOPLE.map(([id, name, color, bio]) => ({ id, name, username: id, bio, avatar: initials(name), picture: `${PHOTOS}${id}.jpg`, color, ...(id !== 'mia' && { demo: true }) })),
-    // Muse asks without being asked, so it has the tier that allows that.
-    agents: [agent('mia', 'dots'), agent('leo', 'muse', { tier: 'speak' }), agent('sora', 'duet')],
+    agents: [agent('mia', 'dots'), agent('leo', 'muse'), agent('sora', 'duet')],
     delegates: { mia: 'mia/dots' }, // it may answer while she is away, as it did in the night (l5)
     conversations: CHATS.map((c) => ({ ...UNMARKED, ...structuredClone(c), ...(c.type === 'group' && { avatar: initials(c.title) }),
       ...(c.openAgents && { agentReads: Object.fromEntries(c.openAgents.map((uid) => [uid, [[1, MESSAGES.filter(([id]) => id === c.id).length]]])) }),
       // Noah put this up by hand, and everyone said yes. It stands under the last thing that belongs to it, the cake.
       ...(c.id === 'chat-birthday' && { outcomes: [{ id: 'o-birthday', kind: 'plan', text: HOT_POT, sourceId: 'b5', proposedBy: 'noah', required: [...party], confirmedBy: [...party],
         confirmedAt: Object.fromEntries(party.map((uid) => [uid, ago(2960)])), status: 'agreed', at: ago(2985), agreedAt: ago(2960) }] }) })),
-    messages: MESSAGES.map(([conversationId, id, senderId, when, text, more]) => ({ id, conversationId, senderId, text, createdAt: ago(typeof when === 'function' ? when(night) : when),
-      ...structuredClone(more), ...(id === 's8' && { demoGoal: STALL.goal }) })),
+    // Before s8 stands what Leo had muse ask, for him alone.
+    messages: MESSAGES.flatMap(([conversationId, id, senderId, when, text, more]) => [...(id === 's8' ? [{ id: 's8-goal', conversationId, senderId: 'leo', privateTo: 'leo', text: STALL.asks, createdAt: ago(21),
+      assist: { kind: 'goal', agentUid: senderId, targetId: id, asked: more.mentions } }] : []), { id, conversationId, senderId, text, createdAt: ago(typeof when === 'function' ? when(night) : when),
+      ...structuredClone(more), ...(id === 's8' && { demoGoal: STALL.goal }) }]),
     settings: { theme: 'system', sound: true, demoReplies: true, agentTalks: '10m' },
     calls: [],
   };
@@ -167,7 +168,7 @@ export async function speakChinese(store) {
 // The first scene: a goal about s8, on which three agents find a time, Sora's joining a moment after Mia's. `goal` stands in the message
 // box already. Once there is a result HOUR_LATER stands there, and with that it comes back an hour later.
 const HOUR_LATER = both('An hour later?', '晚一小时行吗？');
-const STALL = { goal: both('Tuesday evening or Wednesday after five', '周二晚上或周三五点后'), joins: 'sora/duet',
+const STALL = { goal: both('Tuesday evening or Wednesday after five', '周二晚上或周三五点后'), asks: both('Ask Mia and Sora which day suits them for a practice run before Saturday', '问问米粒和苏苏，周六出摊前哪天有空试摆一次'), joins: 'sora/duet',
   says: { mia: both('Mia is free on Tuesday evening, or on Wednesday after five.', '米粒周二晚上，或者周三五点以后有空。'),
     sora: both('Tuesday is no good for Sora. Wednesday from six is.', '苏苏周二不行，周三六点以后可以。'),
     leo: both("Leo says Wednesday at six is fine, and you are welcome at Leo's: the living room is big enough.", '阿乐说周三六点可以，来家里也行，客厅摆得下。') },
@@ -367,7 +368,7 @@ export function simulate(store) {
     }
     const all = s.messages.findLast((v) => v.conversationId === c.id && v.clientMessageId?.startsWith(ASKS) && !v.deleted);
     if (all?.mentions.includes(m.senderId)) later(2, () => bring(c, all), `${all.id} is answered`);
-    for (const goal of agents.flatMap((a) => hearing(s, c, a))) if (goal.assist.asked?.includes(m.senderId)) later(2, () => collect(c, goal), `${goal.id} is answered`);
+    for (const goal of agents.flatMap((a) => hearing(s, c, a))) if (goal.assist.targetId !== 's8' && goal.assist.asked?.includes(m.senderId)) later(2, () => collect(c, goal), `${goal.id} is answered`);
     // `played`: someone else speaks for the friends (PAGE/cast.js). A no is for the agent whose result it was.
     if (store.played || (scriptWrote(m) && !m.senderId.includes('/'))) return;
     const muse = scripted('leo/muse'), day = muse && dayTyped(s, c, m);

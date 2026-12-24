@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { Store } from './world.js';
+import { Store, woken } from './world.js';
 import { silentSince } from '../public/chat-view.js';
 import { createApp } from '../server.js';
 
-// Mia wakes dots and says what it should get done; nobody else reads that. dots is at tier reply and in her chats with Ava
+// Mia wakes dots and says what it should get done; nobody else reads that. dots is in her chats with Ava
 // (chat-mia) and Product Studio (chat-studio, with Leo and his muse). Ava has no agent.
 const keys = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), leo: 'l'.repeat(43) };
 
@@ -196,7 +196,7 @@ test('what my agent asked me about I do myself: the matter is over, a talk about
 
   // In a talk with somebody's agent about it I stop my side, so nobody waits for mine.
   const muse = await f.agent('leo/muse');
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  await woken(f.store, 'leo/muse', 'chat-studio');
   const { message: theirs } = await muse.write('chat-studio', { text: 'Leo wants to go over the notes. When, Mia?', mentions: ['mia'] }), { message: talked } = await f.goal({ text: 'After three', messageId: theirs.id }, 'chat-studio');
   const talk = f.store.state.conversations.find((c) => c.id === 'chat-studio').negotiations.find((n) => n.id === talked.assist.negotiationId);
   await mine((await dots.write('chat-studio', { text: 'Before five as well?', replyToId: talked.id })).message.id);
@@ -234,7 +234,7 @@ test('on what a person wrote my agent may ask them, with or without @ and also o
   const { status, message: goal } = await f.goal({ text: 'Not Friday, I am away. Do not say why.', messageId: ask.id });
   assert.deepEqual([status, goal.assist.with, goal.assist.targetId], [201, 'ava', ask.id]);
   const question = await dots.write('chat-mia', { text: 'Does Saturday at seven suit you?', replyToId: ask.id, mentions: ['ava'] });
-  assert.equal(question.status, 201, 'tier reply is enough for the goal');
+  assert.equal(question.status, 201);
   assert.equal((await dots.write('chat-mia', { text: 'Ava?', replyToId: ask.id })).status, 409, 'then it waits');
   await dots.news();
   await f.say('ava', 'chat-mia', { text: 'Yes! Hot pot?' });
@@ -273,7 +273,7 @@ test('a day without an answer, and my agent asks once more if I have it ask agai
 
 test('asked again on two of my devices at once it is one goal, also where the first came to a talk; told more, it is the next', async (t) => {
   const f = await fixture(t), muse = await f.agent('leo/muse'), hers = await f.say('ava', 'chat-mia', { text: 'Friday or Saturday?' });
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  await woken(f.store, 'leo/muse', 'chat-studio');
   const { message: theirs } = await muse.write('chat-studio', { text: 'When does Mia try the stall with Leo?', mentions: ['mia'] });
   for (const [chat, about] of [['chat-mia', hers], ['chat-studio', theirs]]) {
     const { message: goal } = await f.goal({ text: 'Not Friday', messageId: about.id }, chat), again = () => f.goal({ text: 'Not Friday', messageId: goal.id }, chat);
@@ -286,7 +286,7 @@ test('asked again on two of my devices at once it is one goal, also where the fi
 
 test('on what someone\'s agent wrote the two talk at once; what each was told stays with its own', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), muse = await f.agent('leo/muse');
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  await woken(f.store, 'leo/muse', 'chat-studio');
   const { message: ask } = await muse.write('chat-studio', { text: 'Leo wants to go over the release notes. When, Mia?', mentions: ['mia'] });
   const { status, message: goal } = await f.goal({ text: 'After three. Do not mention the dentist.', messageId: ask.id }, 'chat-studio');
   const talk = f.store.state.conversations.find((c) => c.id === 'chat-studio').negotiations.find((n) => n.id === goal.assist.negotiationId);
@@ -306,7 +306,7 @@ test('on what someone\'s agent wrote the two talk at once; what each was told st
 
 test('who wants the result of a talk otherwise tells their own agent; the talk goes on with it, and all are asked again', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), muse = await f.agent('leo/muse'), chat = '/conversations/chat-studio';
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  await woken(f.store, 'leo/muse', 'chat-studio');
   const { message: ask } = await muse.write('chat-studio', { text: 'When does Mia try the stall with Leo?', mentions: ['mia'] });
   const { message: goal } = await f.goal({ text: 'Tuesday evening', messageId: ask.id }, 'chat-studio'), talk = `${chat}/negotiations/${goal.assist.negotiationId}`;
   const turn = (agent, text) => agent.write('chat-studio', { text, negotiationId: goal.assist.negotiationId }), settle = (summary) => muse(`${talk}/conclude`, 'POST', { summary });
@@ -347,7 +347,7 @@ test('a talk goes on only with everyone\'s agent as it was: one removed, taken o
   ]) {
     const f = await fixture(t), dots = await f.agent('mia/dots'), muse = await f.agent('leo/muse'), c = f.store.state.conversations.find((v) => v.id === 'chat-studio');
     c.ownerUid = 'ava';
-    await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+    await woken(f.store, 'leo/muse', 'chat-studio');
     const { message: ask } = await muse.write('chat-studio', { text: 'When does Mia try the stall with Leo?', mentions: ['mia'] });
     const { negotiationId } = (await f.goal({ text: 'Tuesday evening', messageId: ask.id }, 'chat-studio')).message.assist, talk = `${chat}/negotiations/${negotiationId}`;
     await dots.write('chat-studio', { text: 'Tuesday at seven?', negotiationId });
@@ -385,7 +385,7 @@ test('a talk goes on only with everyone\'s agent as it was: one removed, taken o
 
 test('what an agent had held for its owner before the result does not hold up the talk that goes on', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), muse = await f.agent('leo/muse'), chat = '/conversations/chat-studio';
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  await woken(f.store, 'leo/muse', 'chat-studio');
   const { message: ask } = await muse.write('chat-studio', { text: 'When does Mia try the stall with Leo?', mentions: ['mia'] });
   const { negotiationId } = (await f.goal({ text: 'Tuesday evening', messageId: ask.id }, 'chat-studio')).message.assist, talk = `${chat}/negotiations/${negotiationId}`;
   const { message: held } = await muse.write('chat-studio', { text: 'Leo is at 912 34 567', negotiationId });
@@ -466,14 +466,14 @@ test('somebody never answers: whoever put it up goes ahead without them, and the
   for (const people of [['mia'], ['ava', 'mia'], ['leo'], [], undefined]) assert.equal((await act('leo', { action: 'without', people })).status, 409, String(people));
   assert.equal((await act('mia', { action: 'without', people: ['ava'] })).status, 409);
   const unread = (await seen('leo')).unread, { outcome } = await act('leo', { action: 'without', people: ['ava', 'sora'] });
-  assert.deepEqual([outcome.status, outcome.required, outcome.without, outcome.notAwaited], ['agreed', ['leo', 'mia'], ['ava', 'sora'], ['ava', 'sora']]);
+  assert.deepEqual([outcome.status, outcome.required, outcome.without, outcome.notAwaited], ['agreed', ['leo', 'mia'], undefined, ['ava', 'sora']]);
   // Mia is told that it is agreed, Ava finds what became of it; I did it myself.
   assert.deepEqual([(await seen('mia')).news, (await seen('ava')).news, await may('ava'), (await seen('leo')).unread], [plan.id, plan.id, [], unread]);
 });
 
 test('a goal that is for me alone asks nobody and opens no talk, whoever wrote the message', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), muse = await f.agent('leo/muse');
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  await woken(f.store, 'leo/muse', 'chat-studio');
   const { message: asked } = await muse.write('chat-studio', { text: 'When could Mia try the booth?', mentions: ['mia'] }), byAva = await f.say('ava', 'chat-mia', { text: 'Dinner?' });
   await muse.news();
   for (const [chat, about] of [['chat-studio', asked], ['chat-mia', byAva]]) {
@@ -524,7 +524,7 @@ test('an agent\'s message is its owner\'s word to talk only on their goal or una
   // Leo asked it here himself, or lets it start things by itself.
   const his = await f.say('leo', 'chat-studio', { text: 'Muse, ask about Friday', mentions: ['leo/muse'] });
   assert.deepEqual(await starts(await muse.write('chat-studio', { text: 'Would Friday suit Mia?', replyToId: his.id })), ['open', 'mia', 'leo']);
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  await woken(f.store, 'leo/muse', 'chat-studio');
   assert.deepEqual(await starts(await muse.write('chat-studio', { text: 'Leo needs the notes by Friday.' })), ['open', 'mia', 'leo']);
 });
 
@@ -532,7 +532,7 @@ test('what an agent wrote is no word of its owner\'s once it was taken out of th
   for (const [who, body] of [['leo', { openAgents: [] }], ['ava', { remove: ['leo/muse'] }]]) {
     const f = await fixture(t), dots = await f.agent('mia/dots'), muse = await f.agent('leo/muse'), c = f.store.state.conversations.find((v) => v.id === 'chat-studio');
     c.ownerUid = 'ava';
-    await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+    await woken(f.store, 'leo/muse', 'chat-studio');
     const { message: old } = await muse.write('chat-studio', { text: 'Leo needs the notes by Friday.' });
     assert.equal((await f[who]('/conversations/chat-studio/agents', 'PATCH', body)).status, 200);
     await muse.news();

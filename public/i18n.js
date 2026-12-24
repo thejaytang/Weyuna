@@ -160,7 +160,7 @@ export const zh = {
   'You asked for another time': '你想换个时间', '{name} asks for another time': '{name}想换个时间', 'You asked for a change': '你想改一下', '{name} asks for a change': '{name}想改一下',
   'You called it off': '你说不约了', '{name} called it off': '{name}说不约了', 'It has changed, so everyone says yes again': '改过了，大家重新点头',
   'Works for me': '可以', 'Another time': '换个时间', 'When instead?': '换到什么时候？', 'Change it': '改一下', 'What should change?': '哪里要改？',
-  'Nobody has seen this yet. Once you send it, {names} are asked again.': '还没人看到。发出去以后，{names}要重新点头。', 'Leave me out this time': '这次我不参加', 'They went ahead without {names} this time': '这次没等{names}', 'Went ahead without {names} this time': '这次没等{names}', 'Not taking part: {names}': '这次不参加：{names}',
+  'Nobody has seen this yet. Once you send it, {names} are asked again.': '还没人看到。发出去以后，{names}要重新点头。', 'Leave me out this time': '这次我不参加', 'They went ahead. Say so if you want to come': '他们先定了，想来就说一声', 'They went ahead': '他们先定了', 'Not taking part: {names}': '这次不参加：{names}',
   'Call it off': '不约了', 'Call it off?': '不约了？', '{names} will see it, and it no longer counts.': '{names}都会看到，这件事就不算了。', '{name} will see it, and it no longer counts.': '{name}会看到，这件事就不算了。', 'Keep it': '再想想',
   // What my agent has in hand, holds back or tells me: the same card, for me alone.
   'You said: {text}': '你说：{text}', 'You answered: {text}': '你答：{text}', 'about to write': '马上去说', 'Say more': '再说一句', '{agent} is on it…': '{agent} 在办…', '{agent} asked {names} and waits for an answer': '{agent} 问了{names}，等{names}回',

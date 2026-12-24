@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { joined } from '../src/agents.js';
-import { Store } from './world.js';
+import { Store, asAgent, askTalk, letWrite, toolArgs } from './world.js';
 import { createApp } from '../server.js';
 
 // Someone hostile or careless, with only the HTTP API and the MCP tools, tries to read agent talks they take no part in and to
@@ -27,16 +27,17 @@ async function fixture(t) {
     const cookie = (await send('/api/login', 'POST', { key: keys[uid] })).headers.get('set-cookie').split(';')[0];
     people[uid] = (path, method, body) => send(`/api${path}`, method, body, { cookie });
   }
-  const agent = (secret) => (path, method, body) => send(`/api/agent/v1${path}`, method, body, secret ? { authorization: `Bearer ${secret}` } : {});
+  const agent = (secret) => asAgent(store, secret ?? '', (path, method, body) => send(`/api/agent/v1${path}`, method, body, secret ? { authorization: `Bearer ${secret}` } : {}));
   let id = 0;
-  const mcp = async (secret, name, args = {}) => {
+  const mcp = async (secret, name, given = {}) => {
+    const args = await toolArgs(store, secret ?? '', name, given);
     const response = await send('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } },
       { accept: 'application/json, text/event-stream', ...(secret ? { authorization: `Bearer ${secret}` } : {}) });
     return { status: response.status, body: await response.json().catch(() => null) };
   };
   const create = async (owner, name) => (await (await people[owner]('/agents', 'POST', { action: 'create', name })).json()).token;
   const token = async (owner, uid) => (await (await people[owner]('/agents', 'POST', { action: 'rotate', uid })).json()).token;
-  const talk = async (secret, args) => mcp(secret, 'request_talk', { chatId: 'chat-trip', ...args });
+  const talk = async (secret, args) => ({ status: 200, body: { result: await askTalk(store, secret, args) } });
   const chat = () => store.state.conversations.find((c) => c.id === 'chat-trip');
   return { store, base, send, agent, mcp, create, token, talk, chat, ...people };
 }
@@ -59,7 +60,7 @@ async function cast(f) {
   assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
   const owl = await f.create('noah', 'owl');
   const muse = await f.token('leo', 'leo/muse'), dots = await f.token('mia', 'mia/dots');
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  letWrite(f.store, 'leo/muse');
   return { pip, kit, owl, muse, dots };
 }
 
@@ -188,9 +189,8 @@ test('nobody outside a talk reaches it through a route or tool that takes an ID:
     [`/messages/${SEEDED.turns[0]}/files/${fileOf(f, SEEDED.turns[0])}`, 'GET']]) {
     assert.equal((await f.nobody(path, method, body)).status, 401, path);
   }
-  // Their agents, at every tier: Ava's pip (reply), Sora's kit (speak), Noah's owl (contact, in no chat with them); and no token.
-  await f.sora('/agents', 'POST', { action: 'tier', uid: 'sora/kit', tier: 'speak' });
-  await f.noah('/agents', 'POST', { action: 'tier', uid: 'noah/owl', tier: 'contact' });
+  // Their agents: Ava's pip, Sora's kit, which its owner wakes for each thing it writes, and Noah's owl, in no chat with them; and no token.
+  letWrite(f.store, 'sora/kit');
   for (const secret of [a.pip, a.kit, a.owl]) await agentAttempts(f, secret, left);
   assert.equal((await f.agent(null)('/conversations/chat-trip/negotiations/n-trip', 'GET')).status, 401);
   assert.equal((await f.mcp(null, 'read_negotiation', { chatId: 'chat-trip', negotiationId: 'n-trip' })).status, 401);
@@ -275,22 +275,20 @@ test('an agent cannot consent for its owner: no approval, setting or hand-off th
   assert.deepEqual([asked.status, asked.approvedBy], ['pending', ['mia']]);
   const bearer = { authorization: `Bearer ${a.muse}` };
   for (const [path, method, body] of [[`/api/conversations/chat-trip/negotiations/${asked.id}`, 'PATCH', { action: 'approve' }],
-    ['/api/settings', 'PATCH', { agentTalks: 'now' }], ['/api/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'contact' }],
+    ['/api/settings', 'PATCH', { agentTalks: 'now' }], ['/api/agents', 'POST', { action: 'rotate', uid: 'leo/muse' }],
     ['/api/conversations/chat-trip/negotiations', 'POST', { messageId: 'm-trip-ask', agentUid: 'leo/muse' }], ['/api/bootstrap', 'GET']]) {
     assert.equal((await f.send(path, method, body, bearer)).status, 403, path);
   }
   const names = (await (await f.send('/mcp', 'POST', { jsonrpc: '2.0', id: 1, method: 'tools/list' }, { ...bearer, accept: 'application/json, text/event-stream' })).json())
     .result.tools.map((v) => v.name);
   assert.ok(!names.some((name) => /approve|setting|hand|start/.test(name)), names.join());
-  for (const name of ['approve_talk', 'update_settings', 'start_negotiation']) assert.ok(refusedTool(await f.mcp(a.muse, name, { chatId: 'chat-trip' })), name);
+  for (const name of ['approve_talk', 'update_settings', 'start_negotiation', 'request_talk', 'request_direct_chat']) assert.ok(refusedTool(await f.mcp(a.muse, name, { chatId: 'chat-trip' })), name);
   assert.equal(f.store.preferences('leo').agentTalks, 'ask');
   assert.equal(f.chat().negotiations.find((n) => n.id === asked.id).status, 'pending');
-  // Tiers: a reply-tier agent has no tool to start a talk or propose a plan; a speak-tier agent cannot open a direct chat.
-  assert.ok(refusedTool(await f.mcp(a.pip, 'request_talk', { chatId: 'chat-trip', people: ['leo'], topic: 'Hi' })));
+  // Nor does it put up what nobody asked it for.
   assert.ok(refusedTool(await f.mcp(a.pip, 'propose_outcome', { chatId: 'chat-trip', text: 'x', sourceId: 'm-trip-ask' })));
   const said = await (await f.leo('/conversations/chat-trip/messages', 'POST', { text: 'Who drives?' })).json();
   assert.equal((await f.agent(a.pip)('/conversations/chat-trip/outcomes', 'POST', { text: 'x', sourceId: said.message.id })).status, 403);
-  assert.ok(refusedTool(await f.mcp(a.muse, 'request_direct_chat', { peerUid: 'noah' })));
 });
 
 test('a held turn is sent only while the talk is open and its agent takes part: not after it ends', async (t) => {
@@ -325,7 +323,7 @@ test('one agent cannot flood a chat with talk requests or unread; the turn limit
   // Mia and Sora, who answer by hand, see the chat turn unread once per request that reached them, and no more.
   assert.deepEqual((await unread()).map((n, i) => n - before[i]), [3, 3]);
   // Another agent in the chat is not held back by muse's requests.
-  await f.sora('/agents', 'POST', { action: 'tier', uid: 'sora/kit', tier: 'speak' });
+  letWrite(f.store, 'sora/kit');
   assert.ok(!refusedTool(await f.talk(a.kit, { people: ['leo'], topic: 'Sledges' })));
   // A request that ends still counts for the hour, so asking, ending and asking again cannot keep turning the chat unread.
   for (const client of [f.mia, f.sora]) assert.equal((await client(`/conversations/chat-trip/negotiations/${made[0].id}`, 'PATCH', { action: 'decline' })).status, 200);
@@ -488,7 +486,7 @@ test('a photo, a voice note and a document are kept with the size and type their
   }
   // Agents cannot attach anything: the field is ignored over HTTP and MCP.
   const muse = await f.token('leo', 'leo/muse');
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  letWrite(f.store, 'leo/muse');
   const svg = [{ name: 'x.svg', type: 'image/png', size: 9, url: `data:image/svg+xml;base64,${b64('<svg/>')}` }];
   await f.agent(muse)('/conversations/chat-trip/messages', 'POST', { text: 'Here', clientMessageId: 'att-1', attachments: svg });
   await f.mcp(muse, 'send_message', { chatId: 'chat-trip', text: 'Here too', attachments: svg });

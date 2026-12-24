@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { demoNote } from '../src/demo.js';
-import { Store } from './world.js';
+import { Store, asAgent, asTool, askTalk, letWrite } from './world.js';
 import { createApp } from '../server.js';
 
 // Alpine Weekend has four members. Mia handed Leo's request to her agent dots, and Leo's agent muse settled it with dots:
@@ -26,10 +26,10 @@ async function fixture(t) {
     people[uid] = Object.assign((path, method, body) => send(`/api${path}`, method, body, { cookie }), { cookie });
   }
   const token = async (owner, uid) => (await (await people[owner]('/agents', 'POST', { action: 'rotate', uid })).json()).token;
-  const agent = (secret) => (path, method, body) => send(`/api/agent/v1${path}`, method, body, { authorization: `Bearer ${secret}` });
+  const agent = (secret) => asAgent(store, secret, (path, method, body) => send(`/api/agent/v1${path}`, method, body, { authorization: `Bearer ${secret}` }));
   let id = 0;
-  const mcp = async (secret, name, args = {}) => (await (await send('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method: 'tools/call',
-    params: { name, arguments: args } }, { accept: 'application/json, text/event-stream', authorization: `Bearer ${secret}` })).json()).result;
+  const mcp = asTool(store, async (secret, name, args = {}) => (name === 'request_talk' ? askTalk(store, secret, args) : (await (await send('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method: 'tools/call',
+    params: { name, arguments: args } }, { accept: 'application/json, text/event-stream', authorization: `Bearer ${secret}` })).json()).result));
   const state = async (client) => (await client('/bootstrap')).json();
   const trip = async (client) => (await state(client)).conversations.find((c) => c.id === 'chat-trip');
   // An open hand-off between dots and muse, set up directly so these tests do not depend on how a negotiation starts.
@@ -197,7 +197,7 @@ test('the agent of someone taking no part gets nothing of it: history, outcomes,
 test('a talk an agent asks for is hidden from those taking no part while it is pending, and after it is declined', async (t) => {
   const f = await fixture(t);
   const kitToken = await soraAgent(f), kit = f.agent(kitToken), museToken = await f.token('leo', 'leo/muse');
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  letWrite(f.store, 'leo/muse');
   const cursor = (await (await kit('/sync')).json()).nextCursor;
   const asked = (await f.mcp(museToken, 'request_talk', { chatId: 'chat-trip', people: ['mia'], topic: 'Who brings the sauna towels' })).structuredContent.negotiation;
   assert.deepEqual([asked.status, asked.topic, asked.parties.map((p) => p.uid)], ['pending', null, ['leo/muse', 'mia/dots']]);
@@ -254,7 +254,7 @@ test('a hidden turn moves no number someone outside the talk sees: the chat\'s c
 // number is held for Leo to send or discard: three notes only Leo reads, in a chat of four.
 async function privateNotes(f) {
   const museToken = await f.token('leo', 'leo/muse'), muse = f.agent(museToken);
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  letWrite(f.store, 'leo/muse');
   const count = (await f.trip(f.sora)).lastSeq, unread = async () => (await f.trip(f.leo)).unread, before = await unread();
   const say = async (body) => (await (await muse('/conversations/chat-trip/messages', 'POST', body)).json()).message;
   const asked = (await (await f.leo('/conversations/chat-trip/assist', 'POST', { agentUid: 'leo/muse', kind: 'ask', text: 'Who still owes for the cabin?' })).json()).message;
@@ -280,7 +280,8 @@ test('the owner of a private note finds it as before: where it sits, what it add
   const f = await fixture(t), { muse, notes, unread } = await privateNotes(f), ids = notes.map((m) => m.id);
   // An answer adds nothing to unread; a held message does, so Leo sends or discards it.
   assert.deepEqual([unread[1] - unread[0], unread[2] - unread[1]], [0, 1]);
-  const mine = (await f.state(f.leo)).messages.filter((m) => m.conversationId === 'chat-trip')
+  // Not what Leo woke it for, which stands between them as well.
+  const mine = (await f.state(f.leo)).messages.filter((m) => m.conversationId === 'chat-trip' && m.assist?.kind !== 'goal')
     .sort((x, y) => Date.parse(x.createdAt) - Date.parse(y.createdAt));
   assert.deepEqual(mine.slice(-3).map((m) => [m.id, m.privateTo]), ids.map((id) => [id, 'leo']));
   assert.ok(mine.at(-1).held && !mine.at(-4).privateTo);
@@ -293,7 +294,7 @@ test('the owner of a private note finds it as before: where it sits, what it add
   assert.equal((await f.leo('/conversations/chat-trip/assist', 'POST', { agentUid: 'leo/muse', kind: 'catchup', since })).status, 201);
   // muse reads Leo's question as his, its own answer and held message after it, then Ava's message; paging keeps that order.
   const all = (await (await muse('/conversations/chat-trip/messages?limit=100')).json()).messages;
-  assert.deepEqual(all.slice(-5, -1).map((m) => [m.id, m.fromOwner]), [[ids[0], true], [ids[1], false], [ids[2], false], [next.id, false]]);
+  assert.deepEqual(all.filter((m) => m.assist?.kind !== 'goal').slice(-5, -1).map((m) => [m.id, m.fromOwner]), [[ids[0], true], [ids[1], false], [ids[2], false], [next.id, false]]);
   const pages = [];
   for (let before = ''; ;) {
     const page = await (await muse(`/conversations/chat-trip/messages?limit=2${before}`)).json();
@@ -311,7 +312,7 @@ test('someone who declines or never joins gets nothing further, and their agent 
   await f.mia('/agents', 'POST', { action: 'create', name: 'quill' });
   await f.mia('/agents', 'POST', { action: 'delegate', uid: 'mia/quill' });
   const kitToken = await soraAgent(f), kit = f.agent(kitToken), museToken = await f.token('leo', 'leo/muse'), muse = f.agent(museToken);
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  letWrite(f.store, 'leo/muse');
   const cursor = (await (await kit('/sync')).json()).nextCursor;
   const ask = async (topic) => (await f.mcp(museToken, 'request_talk', { chatId: 'chat-trip', people: ['mia', 'sora'], topic })).structuredContent.negotiation;
   const say = async (nid, text) => (await (await muse('/conversations/chat-trip/messages', 'POST', { text, clientMessageId: text, negotiationId: nid })).json()).message.id;
@@ -353,7 +354,7 @@ test('someone who stops their side of a talk that goes on sees nothing further o
   const f = await fixture(t);
   for (const client of [f.leo, f.mia, f.sora]) await client('/settings', 'PATCH', { agentTalks: 'now' });
   const kitToken = await soraAgent(f), kit = f.agent(kitToken), museToken = await f.token('leo', 'leo/muse'), muse = f.agent(museToken);
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  letWrite(f.store, 'leo/muse');
   const cursor = (await (await kit('/sync')).json()).nextCursor;
   const talk = (await f.mcp(museToken, 'request_talk', { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Ski hire' })).structuredContent.negotiation;
   assert.deepEqual([talk.status, talk.parties.map((p) => p.uid)], ['open', ['leo/muse', 'mia/dots', 'sora/kit']]);
@@ -385,7 +386,7 @@ test('a stop that sends a talk back to waiting leaves the invitee the exchange s
   const f = await fixture(t);
   for (const [client, agentTalks] of [[f.leo, 'now'], [f.mia, 'ask'], [f.sora, 'now']]) await client('/settings', 'PATCH', { agentTalks });
   const kitToken = await soraAgent(f), kit = f.agent(kitToken), museToken = await f.token('leo', 'leo/muse'), muse = f.agent(museToken);
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  letWrite(f.store, 'leo/muse');
   const cursor = (await (await kit('/sync')).json()).nextCursor;
   // Leo and Sora join at once; Mia is only invited.
   const talk = (await f.mcp(museToken, 'request_talk', { chatId: 'chat-trip', people: ['mia', 'sora'], topic: 'Cabin keys' })).structuredContent.negotiation;
@@ -419,7 +420,7 @@ test('a stop that sends a talk back to waiting leaves the invitee the exchange s
 test('a turn stays in its talk: people and agents taking part cannot quote it to the chat by replying or forwarding', async (t) => {
   const f = await fixture(t);
   const muse = f.agent(await f.token('leo', 'leo/muse'));
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
+  letWrite(f.store, 'leo/muse');
   assert.equal((await f.mia('/conversations/chat-trip/messages', 'POST', { text: 'Agreed', replyToId: 'm-trip-n2' })).status, 400);
   for (const conversationId of ['chat-trip', 'chat-mia']) {
     assert.equal((await f.mia('/messages/m-trip-n2/forward', 'POST', { conversationId })).status, 400);

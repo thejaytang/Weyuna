@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Store } from './world.js';
+import { Store, woken } from './world.js';
 import { agentSend, authenticate, concludeNegotiation, manageAgent, upgrade } from '../src/agents.js';
 import { lastUse } from '../src/mcp.js';
 
@@ -43,6 +43,7 @@ test('someone asked into a talk that is settled without them is named to those w
   await manageAgent(store, 'sora', { action: 'create', name: 'kit' });
   await as('sora', () => store.updateSettings({ agentTalks: 'ask' }));
   await as('leo', () => store.updateSettings({ agentTalks: 'now' }));
+  await woken(store, 'leo/muse');
   const { message } = await agentSend(store, agent('leo/muse'), chat(), { text: 'Who brings what to the cabin?', mentions: ['mia', 'sora'], clientMessageId: 'cabin' });
   const { id } = await as('mia', () => store.startNegotiation('chat-trip', { messageId: message.id, agentUid: 'mia/dots' }));
   const talk = (uid) => store.snapshot(uid).conversations.find((c) => c.id === 'chat-trip').negotiations.find((n) => n.id === id);
@@ -81,7 +82,6 @@ test('the first talk with someone is joined by hand, whatever the timer; once th
   const { store, as, chat, agent, unread } = setup();
   await manageAgent(store, 'sora', { action: 'create', name: 'kit' });
   await as('sora', () => store.updateSettings({ agentTalks: 'now' }));
-  Object.assign(agent('sora/kit'), { tier: 'speak' });
   chat().openAgents.push('sora/kit');
   const talk = (topic) => store.agentRequestTalk(agent('sora/kit'), chat(), { people: ['mia'], topic });
   assert.equal(store.snapshot('mia').settings.agentTalks, '10m');
@@ -134,7 +134,7 @@ test('a message people are asked to confirm something about keeps its words unti
 
 test('what an agent has held is only discarded once it no longer reads the chat: taken out or revoked, it says nothing more there', async () => {
   const { store, as, chat, agent } = setup();
-  agent('mia/dots').tier = 'speak';
+  await woken(store, 'mia/dots', 'chat-studio');
   const { message } = await agentSend(store, agent('mia/dots'), chat('chat-studio'), { text: 'Mia is at 12 Baker Street', mentions: [], clientMessageId: 'held' });
   assert.ok(message.held);
   await as('mia', () => store.setAccess('chat-studio', { openAgents: ['mia/duvet'] }));

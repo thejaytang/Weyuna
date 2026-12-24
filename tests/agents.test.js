@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { request } from 'node:http';
-import { tierOf, upgrade } from '../src/agents.js';
+import { upgrade } from '../src/agents.js';
 import { demoNote } from '../src/demo.js';
-import { Store } from './world.js';
+import { Store, asAgent, letWrite, woken } from './world.js';
 import { createApp } from '../server.js';
 
 async function fixture(t, loginKeys) {
@@ -21,7 +21,7 @@ async function fixture(t, loginKeys) {
     return (p, method, body) => call(p, method, body, { cookie });
   }
   const ava = await human('ava'), mia = await human('mia');
-  const agent = (token) => (path, method, body) => call(`/agent/v1${path}`, method, body, { authorization: `Bearer ${token}` });
+  const agent = (token) => asAgent(store, token, (path, method, body) => call(`/agent/v1${path}`, method, body, { authorization: `Bearer ${token}` }));
   async function credential(uid) {
     const response = await mia('/agents', 'POST', { action: 'rotate', uid });
     assert.equal(response.status, 200);
@@ -245,44 +245,23 @@ test('demo mode lists the people, signs in as any of them, resets the data, and 
 const people = { ava: 'a'.repeat(43), mia: 'm'.repeat(43), noah: 'n'.repeat(43), nina: 'i'.repeat(43) };
 const pendingFor = async (client, id) => (await (await client('/bootstrap')).json()).conversations.find((c) => c.id === id)?.agentRequests;
 
-test('no seeded agent wrote what its tier refuses: whoever asks something unprompted in the demo may speak', () => {
-  const { state } = new Store({ demoReplies: false });
-  const unprompted = state.messages.filter((m) => m.senderId.includes('/') && !m.replyToId && !m.negotiationId && !m.privateTo).map((m) => m.senderId);
-  assert.deepEqual([...new Set(unprompted)], ['leo/muse']);
-  assert.deepEqual(state.agents.map((a) => [a.uid, tierOf(a)]), [['mia/dots', 'reply'], ['mia/duvet', 'reply'], ['leo/muse', 'speak']]);
-});
-
-test('tiers: reply-only by default, speak posts unprompted, contact only reaches people the owner knows', async (t) => {
-  const { ava, mia, agent, credential, human } = await fixture(t, people);
+test('an agent writes to people to answer them or for a goal of its owner, and starts no chat of its own', async (t) => {
+  const { ava, mia, agent, credential, store } = await fixture(t, people);
   const dots = agent(await credential('mia/dots'));
   const send = (id, text, extra = {}) => dots(`/conversations/${id}/messages`, 'POST', { text, clientMessageId: text, ...extra });
-  const tier = (value) => mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: value });
-
-  assert.equal((await (await dots('/sync')).json()).self.tier, 'reply');
-  assert.equal((await send('chat-mia', 'unprompted')).status, 403);
-  assert.equal((await dots('/direct', 'POST', { peerUid: 'noah' })).status, 403);
-  assert.equal((await tier('admin')).status, 400);
-  assert.equal((await ava('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'speak' })).status, 404);
-
-  assert.equal((await tier('speak')).status, 200);
-  const posted = await send('chat-mia', 'hello from dots');
+  assert.equal((await send('chat-mia', 'unasked')).status, 403);
+  assert.equal((await dots('/direct', 'POST', { peerUid: 'noah' })).status, 404);
+  assert.equal((await mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'speak' })).status, 400, 'there is no more leave to give');
+  const goal = await woken(store, 'mia/dots', 'chat-mia'), posted = await send('chat-mia', 'hello from dots');
   assert.equal(posted.status, 201);
   assert.equal((await posted.json()).message.replyToId, null);
-  assert.equal((await send('chat-mia', 'bad reply', { replyToId: 'missing' })).status, 400);
+  await woken(store, 'mia/dots', 'chat-mia');
+  assert.equal((await send('chat-mia', 'bad reply', { replyToId: 'missing' })).status, 403);
+  assert.equal((await send('chat-mia', 'bad reply to that', { replyToId: 'missing', goalId: goal.id })).status, 400);
   // The owner is not notified about their own agent's message; the other person is.
   const unread = async (client) => (await (await client('/bootstrap')).json()).conversations.find((c) => c.id === 'chat-mia').unread;
   assert.equal(await unread(mia), 0);
   assert.ok(await unread(ava) > 0);
-
-  assert.equal((await tier('contact')).status, 200);
-  assert.equal((await dots('/direct', 'POST', { peerUid: 'mia' })).status, 400);
-  assert.deepEqual(await (await dots('/direct', 'POST', { peerUid: 'ava' })).json(), { conversationId: 'chat-mia', status: 'open' });
-
-  // Noah and Sora share no chat.
-  const noah = await human('noah');
-  const own = await (await noah('/agents', 'POST', { action: 'create', name: 'scout' })).json();
-  await noah('/agents', 'POST', { action: 'tier', uid: own.uid, tier: 'contact' });
-  assert.equal((await agent(own.token)('/direct', 'POST', { peerUid: 'sora' })).status, 403);
 });
 
 test('refusals tell an agent client what to do: what is left to it, and which cursor or wait to send', async (t) => {
@@ -291,24 +270,22 @@ test('refusals tell an agent client what to do: what is left to it, and which cu
   const error = async (response, status) => { assert.equal(response.status, status); return (await response.json()).error; };
   assert.match(await error(await dots('/conversations/chat-mia/messages', 'POST', { text: 'Hi', clientMessageId: 'x' }), 403), /Anything else goes to your owner, as a note/);
   assert.match(await error(await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'x', sourceId: 'm-mia-1' }), 403), /only the result of a request your owner handed to you/);
-  assert.match(await error(await dots('/direct', 'POST', { peerUid: 'noah' }), 403), /You may not start conversations/);
   for (const cursor of ['nope', 'u99999']) assert.match(await error(await dots(`/sync?cursor=${cursor}`), 400), /pass the nextCursor of your last sync, or sync without a cursor/);
   assert.equal(await error(await dots('/sync?wait=99'), 400), 'Invalid wait: a whole number from 0 to 30');
   assert.equal(await error(await dots('/conversations/chat-mia/messages?before=0'), 400), 'Invalid before: a whole number of at least 1');
 });
 
 test('an agent joins a direct chat only when the other person accepts; blocking stops further requests', async (t) => {
-  const { mia, agent, credential, human } = await fixture(t, people);
+  const { mia, agent, credential, human, store } = await fixture(t, people);
   const dots = agent(await credential('mia/dots'));
-  await mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'contact' });
+  letWrite(store, 'mia/dots');
   const noah = await human('noah');
 
-  const opened = await (await dots('/direct', 'POST', { peerUid: 'noah', note: 'Mia asked me to find a time.' })).json();
-  assert.equal(opened.status, 'pending');
-  const id = opened.conversationId;
+  const { id } = (await (await mia('/conversations', 'POST', { type: 'direct', title: 'Noah', memberIds: ['noah'] })).json()).conversation;
+  assert.equal((await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] })).status, 200);
   assert.equal((await dots(`/conversations/${id}/messages`, 'POST', { text: 'hi', clientMessageId: 'hi' })).status, 404);
   const [request] = await pendingFor(mia, id);
-  assert.deepEqual([request.uid, request.approver, request.status, request.note], ['mia/dots', 'noah', 'pending', 'Mia asked me to find a time.']);
+  assert.deepEqual([request.uid, request.approver, request.status], ['mia/dots', 'noah', 'pending']);
   assert.equal((await mia(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision: 'accept' })).status, 404);
   assert.equal((await noah(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision: 'maybe' })).status, 400);
   assert.equal((await noah(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision: 'accept' })).status, 200);
@@ -320,7 +297,6 @@ test('an agent joins a direct chat only when the other person accepts; blocking 
   const answer = async (decision) => (await noah(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision })).status;
   assert.deepEqual([await answer('decline'), await answer('accept'), await answer('block'), await answer('block')], [200, 404, 200, 200]);
   assert.equal((await pendingFor(mia, id))[0].status, 'declined'); // for good is hers alone to know
-  assert.equal((await dots('/direct', 'POST', { peerUid: 'noah' })).status, 403);
   assert.equal((await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] })).status, 403);
 });
 
@@ -343,10 +319,10 @@ test('the group owner approves other members\' agents; their own agents join at 
 });
 
 test('owners retract what their agents said and mark agent activity as reviewed', async (t) => {
-  const { ava, mia, agent, credential } = await fixture(t, people);
+  const { ava, mia, agent, credential, store } = await fixture(t, people);
   const token = await credential('mia/dots');
   const dots = agent(token);
-  await mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'speak' });
+  letWrite(store, 'mia/dots');
   const cursor = (await (await dots('/sync')).json()).nextCursor;
   const { message } = await (await dots('/conversations/chat-mia/messages', 'POST', { text: 'Wrong date', clientMessageId: 'w' })).json();
   assert.equal((await ava(`/messages/${message.id}`, 'DELETE')).status, 403);
@@ -354,7 +330,7 @@ test('owners retract what their agents said and mark agent activity as reviewed'
   const seen = (await (await ava('/bootstrap')).json()).messages.find((m) => m.id === message.id);
   assert.deepEqual([seen.deleted, seen.retractedBy, seen.text], [true, 'mia', '']);
   const events = (await (await dots(`/sync?cursor=${cursor}`)).json()).events;
-  assert.equal(events.at(-1).type, 'message.deleted');
+  assert.deepEqual(events.slice(-2).map((e) => [e.type, e.message.assist?.ended]), [['message.deleted', undefined], ['message.updated', 'stopped']]); // and its goal is over
 
   const before = Date.now();
   const settings = (await (await mia('/settings', 'PATCH', { agentsReviewed: true })).json()).settings;
@@ -362,11 +338,12 @@ test('owners retract what their agents said and mark agent activity as reviewed'
 });
 
 test('a person delegates a negotiation to their agent; it stays scoped, capped, stoppable and needs both people to confirm', async (t) => {
-  const { mia, agent, credential, human } = await fixture(t, people);
+  const { mia, agent, credential, human, store } = await fixture(t, people);
   const dots = agent(await credential('mia/dots'));
-  await mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'contact' });
+  letWrite(store, 'mia/dots');
   const noah = await human('noah');
-  const { conversationId: id } = await (await dots('/direct', 'POST', { peerUid: 'noah' })).json();
+  const { id } = (await (await mia('/conversations', 'POST', { type: 'direct', title: 'Noah', memberIds: ['noah'] })).json()).conversation;
+  await mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] });
   await noah(`/conversations/${id}/request`, 'PATCH', { uid: 'mia/dots', decision: 'accept' });
   const ask = (await (await dots(`/conversations/${id}/messages`, 'POST', { text: 'Does Thursday 15:00 work?', clientMessageId: 'ask' })).json()).message;
   await (await noah(`/conversations/${id}/messages`, 'POST', { text: 'Private note for Mia only' })).json();
@@ -658,7 +635,7 @@ test('asked what is open, a scripted agent lists what waits and what is agreed, 
 });
 
 test('outcomes are agreed only when every required person confirms, and there are no tasks', async (t) => {
-  const { ava, mia, agent, credential, human } = await fixture(t, people);
+  const { ava, mia, agent, credential, human, store } = await fixture(t, people);
   const noah = await human('noah'), nina = await human('nina');
   const path = '/conversations/chat-studio/outcomes';
   const propose = async (client, body) => client(path, 'POST', { sourceId: 'm-studio-1', ...body });
@@ -687,7 +664,7 @@ test('outcomes are agreed only when every required person confirms, and there ar
   assert.deepEqual(shelf.map((o) => o.status), ['agreed', 'declined']);
   const body = { text: 'Use the new icons', sourceId: 'm-studio-1' };
   assert.equal((await dots('/conversations/chat-studio/outcomes', 'POST', body)).status, 403);
-  await mia('/agents', 'POST', { action: 'tier', uid: 'mia/dots', tier: 'speak' });
+  letWrite(store, 'mia/dots');
   // One that still knows tasks is told where who does what goes now, also where it names somebody for a plan.
   for (const old of [{ kind: 'task' }, { kind: 'task', assignee: 'mia' }, { assignee: 'mia' }]) {
     const res = await dots('/conversations/chat-studio/outcomes', 'POST', { ...body, ...old });
@@ -696,7 +673,7 @@ test('outcomes are agreed only when every required person confirms, and there ar
   }
   const proposal = (await (await dots('/conversations/chat-studio/outcomes', 'POST', body)).json()).outcome;
   assert.deepEqual([proposal.proposedBy, proposal.required, proposal.confirmedBy], ['mia/dots', ['mia', 'noah'], []]);
-  assert.equal((await (await dots(`/sync?cursor=${cursor}`)).json()).events.at(-1).type, 'outcome.changed');
+  assert.deepEqual((await (await dots(`/sync?cursor=${cursor}`)).json()).events.slice(-2).map((e) => [e.type, e.message?.assist.ended]), [['outcome.changed', undefined], ['message.updated', 'proposed']]);
   assert.equal((await dots('/conversations/chat-noah/outcomes')).status, 404);
 });
 

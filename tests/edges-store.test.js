@@ -288,9 +288,8 @@ test('a result is proposed by someone in the chat, to people in it', async (t) =
   const plan = await propose();
   assert.deepEqual(plan.required, ['mia', 'ava']);
   await assert.rejects(as('ava', () => store.respondOutcome('chat-studio', plan.id, { action: 'done' })), refused(400));
-  // At tier reply an agent proposes nothing of its own, not even on a request another agent has.
+  // An agent proposes nothing of its own, not even on a request another agent has.
   c.openAgents = ['mia/dots', 'mia/duvet'];
-  agent('mia/dots').tier = 'reply';
   s.messages.find((m) => m.id === source).handedTo = 'mia/duvet';
   await assert.rejects(store.proposeOutcome('chat-studio', { text: 'x', sourceId: source, people: ['ava'] }, agent('mia/dots')), refused(403));
 });

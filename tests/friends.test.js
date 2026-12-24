@@ -9,6 +9,7 @@ import { createApp } from '../server.js';
 import { actor, agentSend, concludeNegotiation, turnIn } from '../src/agents.js';
 import { meetFriends, seed } from '../src/demo.js';
 import { Store } from '../src/store.js';
+import { woken } from './world.js';
 import { mentionsIn } from '../public/chat-view.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), MINUTE = 60_000, DAY = 1440 * MINUTE, SHANGHAI = -480;
@@ -187,9 +188,8 @@ test('what an agent of the owner asks the whole chat each of them answers once, 
   ]) {
     const { store, said, speak, letIn, duet } = await friends(language);
     await letIn('chat-stall');
-    duet.tier = 'speak';
     for (const [text, answers, mentions] of [[ask, each], [day, no], [`${ask} @sora`, [each[1]], ['sora']], [language === 'en' ? 'Mia will be late on Saturday.' : '米粒周六晚点到。', []]]) {
-      const had = said('chat-stall').length, { message } = await speak('chat-stall', { text, mentions });
+      const had = said('chat-stall').length, { id: goalId } = await woken(store, 'mia/duet', 'chat-stall'), { message } = await speak('chat-stall', { text, mentions, goalId });
       await until('their answers', () => said('chat-stall').length === had + 1 + answers.length);
       await wait(60);
       const got = said('chat-stall').slice(had + 1);
