@@ -1194,12 +1194,13 @@ export async function agentSend(store, a, c, input) {
     // An answer to its owner's goal is what they wanted: the goal is done, also when it could have asked someone.
     // Not one that asks around: what its agent says or asks them meanwhile leaves the answers, and the time they named, as they are.
     // Nor does what it tells its owner while it waits for the other person ("I have asked them"), or a question to its owner after that: what
-    // they write then would find no goal, and no result could come of it.
-    const midway = ({ with: person, targetId }) => {
-      const about = person && store.state.messages.find((v) => v.id === targetId);
-      return about && (waitsForAnswer(store.state, c, about, a) || ((answers || /[?？]\s*$/.test(said)) && store.state.messages.some((v) => v.senderId === a.uid && v.replyToId === targetId && !v.privateTo && !v.deleted)));
+    // they write then would find no goal, and no result could come of it. What it asked them for another goal that is still open is no matter of this one.
+    const midway = ({ id, assist: { with: person, targetId } }) => {
+      const about = person && store.state.messages.find((v) => v.id === targetId), asked = store.state.messages.findLast((v) => v.senderId === a.uid && v.replyToId === targetId && !v.privateTo && !v.deleted);
+      const other = store.state.messages.find((v) => v.id === asked?.goalId && v.id !== id);
+      return about && asked && (!other || other.assist.ended) && (waitsForAnswer(store.state, c, about, a) || answers || /[?？]\s*$/.test(said));
     };
-    if (priv && target?.assist && !target.assist.ended && !target.assist.asked && !midway(target.assist)) store.endGoal(target, 'answered');
+    if (priv && target?.assist && !target.assist.ended && !target.assist.asked && !midway(target)) store.endGoal(target, 'answered');
     if (heldFor) store.bump(c, a.ownerUid);
     else if (!n && !priv) for (const member of c.memberIds) if (member !== a.ownerUid) store.bump(c, member, mentions.includes(member));
     return m;

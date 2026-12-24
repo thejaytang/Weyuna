@@ -21,7 +21,10 @@ export async function browsers() {
   return import(pathToFileURL(join(where, 'playwright', 'index.mjs')).href);
 }
 
-const freePort = () => new Promise((done) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
+const freePort = (wanted = 0) => new Promise((done) => { const s = createServer().once('error', () => done(null)).listen(wanted, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
+
+// Two addresses on the web, for people and for agents (docs/API.md), as a server has them that agents can reach. Nothing goes there: server.inside says where it is answered.
+const WEB = { WEYUNA_PUBLIC_URL: 'https://weyuna.example', WEYUNA_AGENT_URL: 'https://agents.weyuna.example' };
 
 /** The state of the evening before it begins: who is there, which agents, what was said. */
 function evening(lang, { agents = { mia: ['dots'] }, said = [], open = {} } = {}, begins = Date.now()) {
@@ -53,31 +56,33 @@ for (const one of ['typedYes', 'saidYes']) Object.defineProperty(Store.prototype
 const before = (code) => ['--import', `data:text/javascript,${encodeURIComponent(code)}`];
 
 const running = new Set(); // none is left behind, also when a run is stopped in the middle
-process.on('exit', () => { for (const { child } of running) child?.kill('SIGKILL'); });
+process.on('exit', () => { for (const { child, dir } of running) { child?.kill('SIGKILL'); rmSync(dir, { recursive: true, force: true }); } });
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1)); // so that this happens as well when somebody stops it
 
 /** A server of its own on a folder of its own. */
-async function startServer(state, ahead, { typed, demo, wifi } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'weyuna-walk-')), port = await freePort(), base = `http://127.0.0.1:${port}`;
+async function startServer(state, ahead, { typed, demo, wifi, web } = {}) {
+  let port; do port = await freePort(); while (web && !await freePort(port + 1)); // agents come in at the next one
+  const dir = mkdtempSync(join(tmpdir(), 'weyuna-walk-')), base = `http://127.0.0.1:${port}`;
   if (state) { mkdirSync(join(dir, 'files')); writeFileSync(join(dir, 'weyuna-state.json'), JSON.stringify(state)); }
-  const server = { base, dir, log: '', agents: state?.agents ?? [] };
-  server.start = async () => {
-    server.child = spawn(process.execPath, [...before(CLOCK), ...(typed ? before(TYPED) : []), join(ROOT, 'server.js'), ...(demo ? ['--demo'] : []), ...(wifi ? ['--phone'] : [])], { cwd: ROOT, env: { ...process.env, PORT: String(port), WEYUNA_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
-    if (ahead) server.child.send(ahead);
+  const server = { base, dir, log: '', agents: state?.agents ?? [], ahead, inside: (url) => url.replace(WEB.WEYUNA_AGENT_URL, `http://127.0.0.1:${port + 1}`).replace(WEB.WEYUNA_PUBLIC_URL, base) };
+  server.start = async () => { // also once more after server.stop(), as when the computer comes back
+    running.add(server);
+    server.child = spawn(process.execPath, [...before(CLOCK), ...(typed ? before(TYPED) : []), join(ROOT, 'server.js'), ...(demo ? ['--demo'] : []), ...(wifi ? ['--phone'] : [])], { cwd: ROOT, env: { ...process.env, ...(web && WEB), PORT: String(port), WEYUNA_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    if (server.ahead) server.child.send(server.ahead);
     for (const stream of [server.child.stdout, server.child.stderr]) stream.on('data', (d) => { server.log += d; });
     for (let i = 0; i < 200; i += 1) { try { if ((await fetch(`${base}/api/health`)).ok) return; } catch { /* not yet */ } await sleep(30); }
     throw new Error(`The server did not start: ${server.log}`);
   };
   server.stop = () => new Promise((done) => { running.delete(server); if (server.child.exitCode !== null || server.child.signalCode) return done(); server.child.once('exit', done); server.child.kill('SIGKILL'); });
-  running.add(server);
   await server.start();
   return server;
 }
 
 /** A friend at their own phone, played through the server. `heard` keeps everything that ever reached that phone. */
 async function friendOf(server, uid) {
-  const login = await fetch(`${server.base}/api/login`, { method: 'POST', body: JSON.stringify({ key: `key-${uid}` }) }), cookie = login.headers.get('set-cookie').split(';')[0];
+  let cookie; const signIn = async () => { cookie = (await fetch(`${server.base}/api/login`, { method: 'POST', body: JSON.stringify({ key: `key-${uid}` }) })).headers.get('set-cookie').split(';')[0]; }; await signIn();
   const friend = { uid, heard: '' };
-  friend.ask = async (method, path, body) => { const r = await fetch(server.base + path, { method, headers: { cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }), data = await r.json().catch(() => null); if (!r.ok) throw new Error(`${uid} ${method} ${path}: ${r.status} ${data?.error}`); return data; };
+  friend.ask = async (method, path, body, again) => { const r = await fetch(server.base + path, { method, headers: { cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }); if (r.status === 401 && !again) { await signIn(); return friend.ask(method, path, body, true); } const data = await r.json().catch(() => null); if (!r.ok) throw new Error(`${uid} ${method} ${path}: ${r.status} ${data?.error}`); return data; };
   friend.all = () => friend.ask('GET', '/api/bootstrap');
   friend.say = (chat, text, more = {}) => friend.ask('POST', `/api/conversations/${chat}/messages`, { text, ...more }).then((d) => d.message);
   friend.messages = async (chat) => (await friend.all()).messages.filter((m) => m.conversationId === chat && !m.system);
@@ -115,11 +120,18 @@ class Me {
   word(key, fill) { return say(this.lang, key, fill); }
   // The last one in view with exactly these words: what was drawn last is what a person means.
   async tap(key, fill) { const name = this.word(key, fill), all = this.page.getByRole('button', { name, exact: true }), until = Date.now() + 4000; for (;;) { for (let i = await all.count() - 1; i >= 0; i -= 1) { const one = all.nth(i); if (await one.isVisible() && await one.isEnabled()) { await sleep(LOOK); this.taps += 1; return this.phone ? one.tap() : one.click(); } } if (Date.now() > until) throw new Error(`I look for "${name}" and it is not there`); await sleep(60); } }
-  async write(text) { await this.field().fill(text); }
+  // At a computer the words go in by the keys, to where the cursor stands: a cursor in the wrong box is then seen by every walk. A phone has the box under the finger.
+  async write(text) { const box = this.field(); if (this.phone) return box.fill(text); if (!await box.evaluate((e) => e === document.activeElement)) await box.click(); await this.page.keyboard.press('ControlOrMeta+a'); if (text) await this.page.keyboard.type(text); else await this.page.keyboard.press('Delete'); }
   field(name = this.word('box')) { return this.page.getByRole('textbox', { name, exact: true }); }
   // A goal for my agent: its sign beside the box, my words in the box that is now for it, Start.
-  async wake(text, agent = 'dots') { await this.tap('agent'); await this.field(this.word('forAgent', { name: agent })).fill(text); await this.tap('start'); }
-  async say(text) { await this.write(text); await this.tap('send'); }
+  async wake(text, agent = 'dots') {
+    await this.tap('agent');
+    if (this.phone) { await this.field(this.word('forAgent', { name: agent })).fill(text); return this.tap('start'); }
+    // At a computer fingers go on for a moment once the goal is off. What they write then must land in no box for my friends.
+    const on = 'zz', { keyboard } = this.page; await sleep(LOOK); await keyboard.type(text); await keyboard.press('Enter'); await this.field().waitFor({ state: 'visible' }); await sleep(300); await keyboard.type(on);
+    if ((await this.field().inputValue()).includes(on)) throw new Error('What my fingers still type after a goal lands in the box for the others');
+  }
+  async say(text) { await this.write(text); if (this.phone) await this.tap('send'); else await this.page.keyboard.press('Enter'); }
   // Below on a phone, at the side on a computer: my chats, or the page about me. The first says as well how much is unread there.
   async tab(key) { const one = this.page.getByRole('button', { name: new RegExp(`^${this.word(key)}($|,)`) }).first(); await sleep(LOOK); this.taps += 1; await (this.phone ? one.tap() : one.click()); }
   // The way back says as well how many messages wait there.
@@ -160,13 +172,13 @@ export async function play(walk, { browser, devices, lang, phone, pictures }) {
   // Somebody's own phone or computer, signed in as that person.
   const contexts = []; let moved = 0; const at = async (uid, own = {}) => {
     const context = await browser.newContext({ ...(phone ? devices['Pixel 7'] : { viewport: { width: 1280, height: 800 } }), locale: lang === 'zh' ? 'zh-CN' : 'en-US', permissions: ['clipboard-read', 'clipboard-write'], ...own });
-    contexts.push(context); if (walk.clock) await context.clock.install({ time: begins + moved }); if (uid) await context.addInitScript((key) => { if (!localStorage.getItem('weyuna.key')) localStorage.setItem('weyuna.key', key); }, `key-${uid}`);
+    contexts.push(context); if (walk.clock) await context.clock.install({ time: begins + moved }); if (uid) await context.addInitScript((key) => { if (location.protocol === 'http:' && !localStorage.getItem('weyuna.key')) localStorage.setItem('weyuna.key', key); }, `key-${uid}`);
     const page = await context.newPage(); page.setDefaultTimeout(6000); page.on('pageerror', (e) => pageErrors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && /(?:Type|Reference|Range)Error: (?!Failed to fetch)/.test(m.text())) pageErrors.push(m.text()); }); // a chat it could not draw, it says only there
     return new Me(page, lang, phone);
   };
   const me = await at(empty ? null : 'mia', walk.context), { page } = me, context = page.context(), friends = {};
-  const later = async (minutes) => { moved += minutes * 60_000; server.child.send(minutes * 60_000); await sleep(400); for (const c of contexts) await c.clock.fastForward(minutes * 60_000); await sleep(400); };
+  const later = async (minutes) => { moved += minutes * 60_000; server.ahead += minutes * 60_000; server.child.send(minutes * 60_000); await sleep(400); for (const c of contexts) await c.clock.fastForward(minutes * 60_000); await sleep(400); };
   const stage = { later, me, server, context, lang, zh: lang === 'zh', word: (key, fill) => say(lang, key, fill), friend: (uid) => friends[uid], agent: (uid) => agentOf(server, uid), stranger: (own) => at(null, own), also: async (uid, own) => { const other = await at(uid, own); await other.page.goto(server.base); await other.sees(say(lang, 'stall')); return other; } };
   let trouble = null, n = 0;
   stage.step = async (what, act) => { const began = Date.now(), taps = me.taps; await act(); await sleep(250); notes.push({ what, taps: me.taps - taps, seconds: (Date.now() - began - 250) / 1000 }); if (pictures) { mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: join(pictures, `${String(walk.n).padStart(2, '0')}-${lang}-${phone ? 'phone' : 'computer'}-${String(n += 1).padStart(2, '0')}.png`) }); } };

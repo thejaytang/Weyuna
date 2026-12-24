@@ -1455,7 +1455,9 @@ export class Store {
     const was = (last?.endedAt || last?.heldFor) && last;
     // An agent proposes one thing: the result of a goal its owner gave it, which ends the goal; and that again, for as long as its owner
     // has not answered it. Or that of a goal which came without a message, where the chat held the answer already and nobody was asked.
-    const handed = agent && (hearing(s, c, agent).findLast((m) => m.assist.targetId === source.id) ?? goalNamed(s, c, agent, input.goalId));
+    // Of two goals about one message it is the one it names, or the later.
+    const about = agent ? hearing(s, c, agent).filter((m) => m.assist.targetId === source.id) : [];
+    const handed = agent && (about.find((m) => m.id === input.goalId) ?? about.at(-1) ?? goalNamed(s, c, agent, input.goalId));
     if (agent && sentBack(s, source, agent)) throw new HttpError(403, 'The person who asked would rather have your owner on this request, and your owner was told: propose nothing on it');
     if (agent && !handed) {
       throw new HttpError(403, 'You propose only the result of a goal of your owner, with the message it is about as sourceId. ' +
