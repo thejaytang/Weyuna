@@ -48,9 +48,9 @@ Mia, Leo, Sora and Ava have a stall at the market on Saturday. Ava has no agent.
 
 - **In the morning** Mia sees that Leo asked at 23:41 whether the price list was done, and that dots answered: only the price of the candles is missing. Mia had switched that on. There is nothing left to do.
 - **At noon** Leo's agent asks for an hour to try the stall out. Mia taps AI, writes "Wednesday after five", and thinks no more of it. Later a card says: Wednesday 18:00 at Leo's. Leo and Sora said yes, waiting for you.
-- **In the afternoon** Ava has stickers to show: "which day are you free?" One friend's question, so Mia answers.
+- **In the afternoon** Ava has stickers to show: "which day are you free?" A friend asks, so Mia answers.
 - **In the evening** Mia lets dots find out who brings what. The others type their answers as to anyone; Ava, who forgot, is reminded once. At ten Mia gets the list and sends it on. Nobody else had anything to tap.
-- **At night** come photos of burnt fingers. No agent says anything and nothing offers one. Most of the day looks like this.
+- **At night** photos of burnt fingers. No agent speaks, nothing offers one. Most of the day is like this.
 
 It goes wrong in two ways that matter:
 
@@ -78,7 +78,7 @@ It is nobody's main messenger yet; the circle keeps WeChat or WhatsApp for every
 
 Two questions decide: would friends miss it, and is there a lighter way? What is not named here stays.
 
-**Got simpler,** built since 23 December: one way to an agent, the sign AI at the message box, or @ and its name; one card for one goal, with two plain words to tap; one thing that is agreed, with a time where it has one, and no tasks; settings by direction (me, my agent, other people's agents, this device); three rows for connecting, Duet, Muse and Dots.
+**Got simpler,** built since 23 December: one way to an agent, the sign AI at the message box, or @ and its name; one card for one goal, with two plain words to tap; one thing that is agreed, with a time where it has one, and no tasks; settings by direction (me, my agent, other people's agents, this device); three rows for connecting.
 
 **Gone:** channels; saved messages, recent calls and the filters over the list; briefs before calls and recaps after; an agent's usual reply time and its three levels; usernames, which nobody sees any more; a status of one's own; request links for outsiders; the metrics page; voice mode, on the owner's word (voice messages and calls stay). 对方正在输入… stays in a chat of two, as WeChat has it.
 
@@ -105,7 +105,7 @@ On [the page](../PROJECT-SUPPORT/PAGE/README.md), on a phone, as 米粒; everybo
 
 | Minutes | What the owner does | What it has to show |
 |---|---|---|
-| 2 | Opens it and touches nothing | "Friends chatting", not "work". Which of them have an AI? |
+| 2 | Opens it and touches nothing | "Friends chatting", not "work". Who has an AI? |
 | 5 | **A time for three.** 摆摊小分队: AI, the day one is free, 开始, after six seconds 可以. Then the same with 换个时间 and another day and hour, which is one's yes already | Knows before 开始 that only dots reads the field; knows at the card that nothing counts yet, and for whom it waits |
 | 4 | **A friend's question.** 小雅: 帮我想想怎么回, change it, send it, then look at 小雅's phone. Then a reason: 周三要去医院，周四下午可以, and 去问小雅 | Whose words are these? (section 8) Which button says something to 小雅, and is the reason safe? |
 | 3 | **While you slept.** 阿乐, 23:41: dots has answered. A tap on AI · dots takes it back | Glad or annoyed? Would they switch this on? |
@@ -176,9 +176,11 @@ Six need the owner. The first, the second and the sixth are with them; the third
 3. **May the server wake a phone?** While Weyuna is closed nobody hears anything, not even that their agent has finished. *Yes:* an empty call through the maker of the browser (Google, Apple, Mozilla or Microsoft), which learns that a device was woken and when, never by whom or for what; nobody can come in by it. *No:* one has to look. **Recommended:** yes, their own phone first. Untried on a real one, and Android phones without Google's services will not ring *(search)*.
 4. **Is what it put into my box, and I read and sent, marked?** *Yes:* AI · dots，米粒看过 / AI · dots, seen by Mia. *No:* it is I who speak. **Recommended:** no, as built. We change it if one friend says 早知道是 AI 写的就好了.
 5. **An address only for assistants?** Dots, Duet and Muse live with their makers and come in only where this Weyuna has an address they can reach from there. It is built and shut. Behind it is their way in and nothing else: no chat, no person, no page. Nothing is opened before the owner's yes, and waiting costs nothing that is being built. *Yes:* their own agent comes in; whoever else finds the address is turned away without a tap in Weyuna. *No:* we go on with stand-ins.
-6. **Lighter still, the card and the box for the agent?** Both are drawn, neither is built. *The card:* its day, one sentence with the names in it (阿乐、苏苏都可以，就等你点头), and the two words at the right, with no line and no bar. Thirty of thirty knew who had said yes. *The box:* no heading, @dots in the field, one grey row, and under 写好给我看 and 去问小雅 what each does. Ten of ten then knew that the first puts a sentence into their own box, with today's none; the panel tasted of work to 7 of 20, today's to 15. *As they are:* the card is the one on the board the owner chose. **Recommended:** both. A card worded as a friend asks is out: five of ten read its ticked faces as 审批进度. (Readers were language models.)
+6. **The lighter box for the agent?** The card is answered (below). The box is drawn, not built: no heading, @dots in the field, one grey row, and under 写好给我看 and 去问小雅 what each does. Ten of ten then knew that the first puts a sentence into their own box, with today's none; the panel tasted of work to 7 of 20, today's to 15. In a group the row goes on saying whom dots will ask, since the button there says only 开始. **Recommended:** yes. (Readers were language models.)
 
 **Asked once they have used it:** 约一下, back into [+] or gone (without it a friend who has no agent has no card); 说好的事, and editing what was sent, stay or go; one switch in 我, 我没回时，让 dots 先应一声, in place of four choices; 跟上新消息 or 讲讲新消息; 米粒看过了 for my last ticks where only 米粒's agent has answered; 不行 on the card in place of 换个时间; whether 周五晚上吧, typed under a card, may change it for everybody.
+
+**Decided on 24 December 2026,** in the owner's words 卡片改成 A: [the card](./CARD_AND_CHAT.md#3-the-card) says one sentence with the names, without a hairline or a bar. Thirty of thirty readers knew who had said yes. Worded as a friend asks it is out: five of ten saw 审批进度 in its ticked faces.
 
 **Decided on 23 December 2026:**
 
@@ -196,10 +198,10 @@ Six need the owner. The first, the second and the sixth are with them; the third
 
 **1. The picture**
 
-- Ten readers who see a chat give it 3.5 or less on testing's scale, where 0 is WeChat and 10 is Feishu. *On 24 December* (ten language models a screen): the list 1.2, 摆摊小分队 2.3 (6.3 the morning before), 小雅 2.5, the box for my agent 2.2, a card that waits 2.1, agreed 2.7. What still tastes of work to them: the card's two buttons (像办公审批), the AI signs, the ticks.
+- Ten readers who see a chat give it 3.5 or less on testing's scale, where 0 is WeChat and 10 is Feishu. *On 24 December* (ten language models a screen): the list 1.2, 摆摊小分队 2.3 (6.3 the morning before), 小雅 2.5, the box for my agent 2.2, a card that waits 2.1, agreed 2.7. What still tasted of work to them: the two buttons of the card before A (像办公审批), the AI signs, the ticks.
 - As a chat opens, nothing in it offers an agent (above a busy chat 跟上 12 条新消息 stays, the owner's word), and nothing is filled with colour except a card that waits for me.
-- Nothing under "Gone" and "Still to go" in section 5 can be reached. A state file of an older version opens with every message.
-- Words, contrast, 44 pixels for a finger, keyboard and screen reader hold in both languages down to 320 pixels.
+- Nothing under "Gone" in section 5 can be reached. A state file of an older version opens with every message.
+- Words, contrast, 44 pixels a finger, keyboard and screen reader hold in both languages to 320 pixels.
 
 **2. One goal, one card**
 
