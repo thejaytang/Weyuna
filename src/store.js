@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { firstName, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, wantsOwner } from './agents.js';
+import { ASSIST_KINDS, DAY, OUTCOME_KINDS, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, tierOf, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, wantsOwner } from './agents.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -502,7 +502,7 @@ export class Store {
     // `may`: what I can do about a result, `goesTo`: the agent that takes what I want otherwise, and `wantsOwner`: who would rather hear from
     // me what my agent put up for them. One that another took the place of is gone, and so is one that I alone had and did not send.
     const results = outcomesFor(this.state, c, uid).filter((o, _, all) => !all.some((v) => v.replaces === o.id) && !(o.heldFor && ['declined', 'cancelled'].includes(o.status)))
-      .map((o) => { const may = mayDo(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o); return { ...o, may, ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), ...(typed && { typed }) }; });
+      .map((o) => { const may = mayDo(this.state, c, o, uid), a = may.includes('decline') && takesOn(this.state, c, o, uid); const typed = this.typed(c, o), wants = o.heldFor && o.status === 'proposed' && wantsOwner(this.state, c, o); return { ...o, may, ...(wants && { wantsOwner: wants }), ...(a && { goesTo: a.uid }), typed: typed ?? undefined }; });
     return { ...shared, negotiations: negotiations.filter((n) => takesPart(this.state, n, uid)).map(waits), outcomes: results,
       ...(left.length && { leftRequests: left }), ...(missed.length && { missed }), reads, agentReads, pinned, muted, archived, unread, mentions, ...(news && { news }), ...(demoGoal?.[uid] && { demoGoal: demoGoal[uid] }) };
   }
@@ -709,12 +709,17 @@ export class Store {
     if (mentions !== undefined && (!Array.isArray(mentions) || mentions.some((id) => !message.mentions?.includes(id)))) {
       throw new HttpError(400, 'Send a new message to mention another participant');
     }
-    return this.commit('message.updated', () => {
-      message.text = text;
-      if (mentions) message.mentions = [...new Set(mentions)];
-      message.editedAt = new Date().toISOString();
-      return message;
+    let result;
+    await this.commitAll((change) => {
+      result = change('message.updated', () => {
+        message.text = text;
+        if (mentions) message.mentions = [...new Set(mentions)];
+        message.editedAt = new Date().toISOString();
+        return message;
+      });
+      this.takeBackTyped(change, message);
     });
+    return clone(result);
   }
 
   async deleteMessage(messageId) {
@@ -743,6 +748,7 @@ export class Store {
         }
         return { id: message.id };
       });
+      this.takeBackTyped(change, message);
       // A request that is gone leaves the agents nothing to settle, so every talk still live on it ends for everyone, as when
       // whoever started it stops it. It names whoever deleted the request, and whoever started it hears of it as unread.
       for (const n of (c.negotiations || []).filter((v) => v.topicId === message.id && LIVE.includes(v.status))) {
@@ -1518,9 +1524,10 @@ export class Store {
     const people = input.people ?? (was ? was.required.filter((uid) => humans.includes(uid)) : handed?.assist.asked ? handed.assist.asked.filter((uid) => humans.includes(uid) && !keptAway(s, uid, agent.uid))
       : c.type === 'direct' ? humans : [ownerOf(s, source.senderId)]);
     if (!Array.isArray(people) || people.some((uid) => !humans.includes(uid))) throw new HttpError(400, 'people must be members of this chat');
-    // Whose own words a list holds have said yes to it by typing them here, after they were asked.
-    const said = agent && this.saidYes ? input.said ?? {} : {}, theirs = (uid, id) => s.messages.some((m) => m.id === id && m.senderId === uid && m.conversationId === c.id && m.seq > source.seq && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted && !m.forwardedFrom);
+    // Whose own words a list holds have said yes to it by typing them here, after they were asked (`own`); anyone else it names is asked.
+    const said = agent && this.saidYes ? input.said ?? {} : {}, theirs = (uid, id) => s.messages.some((m) => m.id === id && mayRead(s, c, m, agent.uid) && m.senderId === uid && m.conversationId === c.id && m.seq > source.seq && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted && !m.forwardedFrom);
     if (typeof said !== 'object' || Object.entries(said).some(([uid, id]) => !humans.includes(uid) || uid === proposer || !theirs(uid, id))) throw new HttpError(400, 'said names for each person a message they typed themselves in this chat, after they were asked. Nothing was proposed');
+    const own = this.ownWords(c, handed, { text, ...due }, said), tapped = Object.keys(said).filter((uid) => !own[uid]);
     // Whoever asked confirms what an agent proposes on the request handed to it, whoever else it names.
     const required = [...new Set([proposer, ...people, ...Object.keys(said), handed?.assist.with].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
@@ -1539,7 +1546,7 @@ export class Store {
       made = change('outcome.changed', () => {
         const at = new Date().toISOString();
         const o = { id: randomUUID(), kind: input.kind, text, sourceId: source.id, proposedBy: by, required,
-          confirmedBy: agent ? Object.keys(said) : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, ...(Object.keys(said).length && { typed: said }), status: 'proposed', at, seq: c.lastSeq || 0,
+          confirmedBy: agent ? Object.keys(own) : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, ...(Object.keys(own).length && { typed: own }), status: 'proposed', at, seq: c.lastSeq || 0,
           ...(before && { replaces: before }), ...(agent && { heldFor: proposer }), ...(reason && { reason }), ...due };
         c.outcomes = [...(c.outcomes ?? []).filter((v) => !(v === was && v.heldFor)), o];
         for (const uid of agent ? [proposer] : required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);
@@ -1548,7 +1555,31 @@ export class Store {
       if (handed) change('message.updated', () => this.endHandOff(handed, 'proposed', { outcomeId: made.id }));
     });
     return agent ? { held: true, outcome: clone(made), notice: 'Your owner has it first, and nobody else: if they send it, that is their yes and the others are asked; if they want it otherwise, their words come to you as a goal. ' +
-      'Do not send it again, and tell nobody that you proposed it' } : clone(made);
+      'Do not send it again, and tell nobody that you proposed it' + (tapped.length ? `. ${tapped.join(', ')} will be asked to confirm. A line counts as somebody's yes only where the list is nothing but quotations: ` +
+      'first your owner\'s question, whole, then for each person all they typed since they were asked, word for word, or "not said yet"; no due, no home, no money, and nobody who asked back' : '') } : clone(made);
+  }
+
+  // Whom a list quotes, of those it names (`said`, a message of theirs each): what they typed is their yes to it. Demo only: made-up people
+  // stand to whatever their script makes of their words.
+  ownWords(c, goal, list, said) {
+    const own = inOwnWords(this.state, c, goal, list);
+    return Object.fromEntries(Object.entries(said).filter(([uid]) => own.includes(uid) || (this.madeUp(uid) && this.demoReplies)));
+  }
+
+  // Inside commitAll: somebody changed or took back what they typed, and it stood for their yes. They are asked like anyone else, and what was
+  // agreed waits for them again. shortcut: for a week; whoever tidies up later is asked nothing about what is long over.
+  takeBackTyped(change, m) {
+    const c = this.state.conversations.find((v) => v.id === m.conversationId), uid = m.senderId, seqOf = (id) => this.state.messages.find((v) => v.id === id)?.seq;
+    const stood = (o) => o.typed?.[uid] && !o.heldFor && ['proposed', 'agreed'].includes(o.status) && Date.parse(o.at) + 7 * DAY > Date.now() && (o.typed[uid] === m.id || (m.seq > seqOf(o.sourceId) && m.seq <= o.seq));
+    for (const o of m.privateTo || m.negotiationId ? [] : (c.outcomes ?? []).filter(stood)) change('outcome.changed', () => {
+      if (o.status === 'agreed') for (const other of o.confirmedBy) if (other !== uid) this.bumpResult(c, other, o);
+      delete o.typed[uid];
+      if (!Object.keys(o.typed).length) delete o.typed;
+      delete o.confirmedAt?.[uid];
+      delete o.agreedAt;
+      Object.assign(o, { status: 'proposed', confirmedBy: o.confirmedBy.filter((v) => v !== uid) });
+      return { ...o, conversationId: c.id };
+    });
   }
 
   async respondOutcome(id, oid, { action, text, mentions: named, goesTo }) {
@@ -1593,6 +1624,11 @@ export class Store {
       const now = new Date().toISOString();
       // My agent showed it to me first: with my yes it goes out, and the others are asked from now on.
       if (action === 'confirm' && o.heldFor) {
+        // Whoever has typed something else since, or changed it, is asked.
+        if (o.typed) {
+          const own = this.ownWords(c, this.state.messages.findLast((m) => m.assist?.outcomeId === o.id), o, o.typed);
+          Object.assign(o, { confirmedBy: Object.keys(own), typed: own, confirmedAt: Object.fromEntries(Object.entries(own).map(([uid, id]) => [uid, this.state.messages.find((m) => m.id === id).createdAt])) });
+        }
         this.takeTyped(c, o);
         delete o.heldFor;
         delete o.reason;
@@ -1906,6 +1942,8 @@ export class Store {
           chat = { id: randomUUID(), type: 'direct', title: inviter.name, memberIds: [v.by, uid], openAgents: [], pinned: false, muted: false, archived: false, unread: 0 };
           st.conversations.unshift(chat);
         } else {
+          // Nobody else has come yet, nor come and gone again: whoever did left a line of their own.
+          if (s.messages.every((m) => m.conversationId !== chat.id || ownerOf(s, m.senderId) === chat.memberIds[0]) && chat.memberIds.length === 1) chat.alone = chat.lastSeq || 0;
           chat.memberIds.push(uid);
           (chat.since ||= {})[uid] = (chat.lastSeq || 0) + 1; // the line below
         }

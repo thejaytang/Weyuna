@@ -470,8 +470,8 @@ const TOOLS = [
       goalId: { type: 'string', description: 'The goal it is the result of, where that goal has no assist.targetId and you have several' },
       due,
       people: { type: 'array', items: { type: 'string' }, description: 'UIDs of people in this chat who must confirm, besides your owner. Without it, the other person of a direct chat, or in a group the author of sourceId (an agent\'s owner), and for a goal with assist.asked those asked; at least one person other than your owner must be asked' } }, ['chatId', 'kind', 'text', 'sourceId']),
-    said: { type: 'object', additionalProperties: { type: 'string' }, description: 'With a list of who brings or does what: for each person whose line says only what they typed themselves about this very thing, after they were asked, their UID and the ID of that message, {"leo": "<message ID>"}. That is their yes, and nobody asks them to confirm. ' +
-      'Leave out whoever was not sure or spoke of something else, and whoever somebody else or an agent spoke for: they are asked' },
+    said: { type: 'object', additionalProperties: { type: 'string' }, description: 'With a list in everyone\'s own words: for each person whose line is what they typed themselves, their UID and the ID of that message, {"leo": "<message ID>"}. That is their yes, and nobody asks them to confirm. ' +
+      'It counts only where the whole list is quotations: first your owner\'s question as they wrote it, then a line for each person, "Leo: ", with all they typed since they were asked, word for word, or "not said yet" (还没说). No due, no home and no money in it. Whoever asked back, was not sure or spoke of something else is asked to confirm' },
     run: (store, a, args) => store.proposeOutcome(chat(store, a, args).id, args, a) },
   { name: 'request_direct_chat', title: 'Ask to join a chat of two', tier: 'contact', annotations: write,
     description: 'Ask to join a direct chat with someone your owner already knows. That person decides.',
