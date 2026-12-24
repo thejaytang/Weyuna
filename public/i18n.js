@@ -17,7 +17,7 @@ export const zh = {
   'For me and my agents': '对我和我的 Agent 都算', 'Sign-in file': '登录文件', 'It brings you back if all your phones and computers are lost. When you save it again, the old one stops working.': '手机、电脑都丢了，靠它回来。再存一份，旧的就作废。',
   'Chats are kept on the computer that runs Weyuna, without end-to-end encryption.': '聊天存在开着 Weyuna 的那台电脑上，没有端到端加密。',
   'It asks you before it sends a phone number, an address, a card number or a password.': '要发电话、地址、卡号或密码，它会先问你。', 'looked in {ago}': '{ago}来看过', 'just now': '刚刚', 'has not looked in yet': '还没来看过', 'one sentence to go': '还差一句话',
-  'A stand-in that follows a script': '替身，照着稿子说话', 'Disconnected': '断开了', 'Connect again': '重新接上', 'It looks in every now and then, so its answers take a while.': '它隔一阵才来看一次，回得会慢。',
+  'A stand-in that follows a script': '替身，照着稿子说话', 'Disconnected': '断开了', 'Connect again': '重新接上',
   'It can no longer see or write anything. What it wrote stays.': '它什么都看不到，也写不了了；写过的还在。', Remove: '删除', 'Remove {name}?': '删除 {name}？', 'It leaves every chat. What it wrote stays.': '它会离开所有聊天；写过的还在。', 'Put it on my phone': '装到手机上', 'Put it on my computer': '装到电脑上',
   'Contact directory': '联系人列表', 'Find a name or username': '搜索姓名或用户名', 'Search contacts': '搜索联系人',
   'New group': '发起群聊', 'Username: {name}': '用户名：{name}', 'Jump to initial': '按首字查找', 'Jump to {letter}': '跳到 {letter}', 'Contact profile': '联系人资料',
