@@ -2089,11 +2089,11 @@ function renderDetails() {
     <div class="cells">${cell('search', 'Search this chat')}${cell('agents', 'Agents here', listNames((c.openAgents || []).map(agentName)))}${agreed ? cell('agreed', 'Our plans', agreed) : ''}</div>
     <div class="cells">${choice('muted', 'Mute', c.muted)}${choice('pinned', 'Pin', c.pinned)}
       <button class="cell is-act is-plain is-left" type="button" data-details-action="archive">${t('Hide this chat')}</button></div>
-    ${sharedImages.length ? `<section class="details-section"><h4>${t('Photos')}</h4>
+    ${sharedImages.length ? `<section class="details-section"><h2>${t('Photos')}</h2>
       <div class="shared-media">${sharedImages.slice(0, 8).map((attachment) =>
         `<a class="shared-media-item" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" /></a>`).join('')}</div>
     </section>` : ''}
-    ${files.length ? `<section class="details-section"><h4>${t('Files')}</h4>
+    ${files.length ? `<section class="details-section"><h2>${t('Files')}</h2>
       <div class="details-files">${files.map(fileRow).join('')}</div>
     </section>` : ''}
     ${group ? `<div class="cells"><button class="cell is-act is-danger" type="button" data-details-action="leave">${t('Leave group')}</button></div>` : ''}`);
@@ -2496,6 +2496,7 @@ async function leaveGroup(id) {
     await api(`/api/conversations/${encodeURIComponent(id)}/leave`, { method: 'POST' });
     await load();
     chatGone();
+    say(leftIt([app.data.currentUserId]));
   }, 'Could not leave the group');
 }
 
