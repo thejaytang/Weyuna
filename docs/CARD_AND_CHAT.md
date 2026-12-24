@@ -106,7 +106,7 @@ One goal has one card. It looks like WeChat's 聊天记录: a bubble in the chat
 - **The list grows quietly.** I am told when all is in or my time has come, and the card is there then whether dots has come or not: who is missing the app knows by itself.
 - **To one friend alone it writes only where that friend has let it in.** Everywhere else I do it: when only 小雅 is missing at my time, 单独问小雅 opens our chat with the question in my own box, and I send it. What she answers there stays between us. From then on the card has 改一下 on the left, and its field asks 小雅怎么说？ / What did Ava say?
 - **An offer of a time carries the place** where the chat or I have named one: 帮米粒问一下：周四下午三点，老地方，行吗？ Otherwise it offers the time alone and asks me where, in one line. It never picks a place itself.
-- **It never says what it leaves out, nor that it leaves something out.** Told 周三我不行，别说原因，也别提是我, it asks 周四还是周五？. 那周三呢？ 先看周四、周五，凑不齐再说. 为什么不能周三？ 我只问这两天，别的得问米粒.
+- **It never says what it leaves out, nor that it leaves something out.** Told 周三我不行，别说原因，也别提是我, it asks 周四还是周五？. 那周三呢？ 先看周四、周五，凑不齐再说. 为什么不能周三？ 先只问这两天，别的得问米粒.
 
 ## 4. Letting an agent in
 

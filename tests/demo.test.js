@@ -552,7 +552,7 @@ test('told to find a time and given none, dots asks Mia for one first and goes o
 });
 
 test('why a day will not do Mia has told dots alone: Ava asks, dots asks Mia whether it may say it, and says nothing without her leave', async () => {
-  const WHY = '周三要去医院，周四下午可以', PASS = ['mia/dots', '帮米粒问一下：周四下午，行吗？'], ASKS = ['ava', '周三不行吗'], ONLY = ['mia/dots', '我只问周四，别的得问米粒。'], THEN = ['ava', '行 那就周四'], CARD = '周四下午，看贴纸';
+  const WHY = '周三要去医院，周四下午可以', PASS = ['mia/dots', '帮米粒问一下：周四下午，行吗？'], ASKS = ['ava', '周三不行吗'], ONLY = ['mia/dots', '先只问周四，别的得问米粒。'], THEN = ['ava', '行 那就周四'], CARD = '周四下午，看贴纸';
   for (const [text, says, lines, card = CARD] of [
     [WHY, '可以说', [PASS, ASKS, ['mia/dots', '米粒周三要去医院。周四下午行吗？'], ['ava', '没事吧？那就周四']]],
     [WHY, '别说，接着约', [PASS, ASKS, ONLY, THEN]],
@@ -577,14 +577,14 @@ test('why a day will not do Mia has told dots alone: Ava asks, dots asks Mia whe
   const { said, goal, first, until, s } = await demo(), before = said('chat-ava').length;
   await goal('chat-ava', 'a5', "I'm at the hospital on Wednesday, Thursday afternoon works");
   const note = await until('dots to ask', () => s.messages.find((m) => m.senderId === 'mia/dots' && m.answers));
-  assert.deepEqual([note.text, note.answers], ['Ava asks why Wednesday will not do. May I say it?', ["Don't say why, go on", 'You may say it']]);
+  assert.deepEqual([note.text, note.answers], ['Ava asks why not Wednesday. May I tell her?', ["Don't say why, go on", 'You may say it']]);
   await goal('chat-ava', note.id, 'You may say it');
   await first('chat-ava');
   assert.deepEqual(said('chat-ava').slice(before + 1).map(([, v]) => v), ['not Wednesday?', "Mia says: “I'm at the hospital on Wednesday.” Would Thursday afternoon work?", 'oh, everything ok? Thursday then']);
 });
 
 test('on Ava\'s own phone somebody may ask as well, and a time she would rather have comes to Mia as she wrote it', async () => {
-  for (const [text, reply] of [['为什么周三不行', '我只问周四，别的得问米粒。'], ['周三不行吗？', '我只问周四，别的得问米粒。'], ['周四不行 周五可以吗', null]]) {
+  for (const [text, reply] of [['为什么周三不行', '先只问周四，别的得问米粒。'], ['周三不行吗？', '先只问周四，别的得问米粒。'], ['周四不行 周五可以吗', null]]) {
     const { store, as, said, until, goal, first } = await demo({ chinese: true, replyDelay: 20 });
     await goal('chat-ava', 'a5', '周四下午三点');
     await until('dots to ask her', () => said('chat-ava').at(-1)[0] === 'mia/dots');
