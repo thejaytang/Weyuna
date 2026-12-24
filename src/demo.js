@@ -368,7 +368,7 @@ export function simulate(store) {
   // Something was written in a chat, and the others read it, except friends whose app somebody has open. An agent that asked about its
   // owner's goal proposes what it was told, an absent owner's agent takes up a question, and of the friends whoever was meant answers.
   const heard = (c, m) => {
-    const s = store.state, goals = store.handOffsOf(null, c), agents = s.agents.filter((a) => a.demo && accessible(c, a));
+    const s = store.state, goals = store.goalsAsking(null, c), agents = s.agents.filter((a) => a.demo && accessible(c, a));
     if (off(ownerOf(s, m.senderId))) return;
     const friends = c.memberIds.filter((uid) => uid !== m.senderId && store.madeUp(uid));
     later(1, () => { for (const a of agents) gave(store, a, s.messages.filter((v) => v.conversationId === c.id && v.seq >= (c.agentSince?.[a.uid] ?? 0))); }, `${c.id} is read`);
@@ -452,7 +452,7 @@ export function simulate(store) {
   // last one asked keeps quiet, and the list says so.
   const LATER_ONE = 17 * HOUR;
   const quiet = (c, question) => {
-    const goal = store.handOffsOf(null, c).find((v) => v.assist.asked && v.assist.agentUid === question.senderId && v.assist.targetId === question.replyToId);
+    const goal = store.goalsAsking(null, c).find((v) => v.assist.asked && v.assist.agentUid === question.senderId && v.assist.targetId === question.replyToId);
     return goal && scripted(question.senderId) && Date.parse(goal.assist.deadline) - Date.parse(question.createdAt) > LATER_ONE ? question.mentions.at(-1) : null;
   };
   const askMissing = async (c, a, goal) => {

@@ -333,9 +333,6 @@ function formatListTime(iso) {
   return new Intl.DateTimeFormat(language, date >= startOf(today.getDate() - 6) ? { weekday: 'long' } : { month: 'short', day: 'numeric', ...yearOf(iso) }).format(date);
 }
 
-// A day, as a date.
-const formatDate = (iso) => new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', ...yearOf(iso) }).format(new Date(iso));
-
 // When it was, as it stands between messages: the time, before today with its day.
 function formatPause(iso) {
   const day = formatListTime(iso), time = formatTime(iso);
@@ -901,8 +898,6 @@ const micBlocked = (text = 'The microphone is blocked. Allow it in your browser,
   : 'The microphone needs a secure address: HTTPS, or localhost on this computer.');
 
 const personName = (uid) => userById(uid)?.name || uid;
-// An agent goes by "Mia's dots" on the card too, the way the rest of the app names it.
-const actorName = (uid) => (uid.includes('/') ? agentLabel(uid) : personName(uid));
 // Names in a sentence: "you, Leo Martin, and Mia Laurent", "Leo Martin or Sora Kim". Chinese joins a list with 、 (listNames) and
 // puts spaces around 或: 和 and 或 would run into Latin names ("muse和kit").
 const andNames = (names, type = 'conjunction') => (language !== 'zh-CN' ? new Intl.ListFormat(language, { type }).format(names)
@@ -2695,14 +2690,6 @@ function navigateWorkspace(hash) {
   // `from` is where the Back of a page of mine leads: the same step as the system's.
   if (location.hash !== hash) history.pushState({ depth: layers.length, from: location.hash }, '', location.pathname + location.search + hash);
   renderWorkspace();
-}
-
-// To a page of mine from a chat or a dialog: what lies over the chat goes first.
-async function openMine(page) {
-  closeDialog();
-  await settled();
-  navigateWorkspace(`#me/${page}`);
-  focusAt(element('me-title'));
 }
 
 function renderWorkspace() {
