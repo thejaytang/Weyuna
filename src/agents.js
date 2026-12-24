@@ -239,9 +239,9 @@ const goesOn = (s, c, goal) => {
 };
 // In a chat of two its owner wants to read for themselves what they could say (`ownerSends`), and sends it or not. To what stood there by then
 // this agent answers nobody else, whatever would let it: a mention, their absence, or an earlier goal (`on`) if they took the answer to that on
-// themselves. What the other one writes later is open again.
+// themselves. What the other one writes later is open again. The goal goes with its answer, which their app closes once it is sent; the wish stays.
 function ownersToSay(s, c, m, a, on) {
-  const all = s.messages, at = all.findLastIndex((v) => v.assist?.ownerSends && v.assist.agentUid === a.uid && v.conversationId === c.id && !v.deleted);
+  const all = s.messages, at = all.findLastIndex((v) => v.assist?.ownerSends && v.assist.agentUid === a.uid && v.conversationId === c.id && (!v.deleted || ['answered', 'self'].includes(v.assist.ended)));
   if (at < 0 || all.indexOf(m) > at) return false;
   const last = on && linesFor(s, on).at(-1);
   return !on || (all.indexOf(on) < at && Boolean(last) && all.findIndex((v) => v.id === all[at].assist.targetId) > all.indexOf(last) &&

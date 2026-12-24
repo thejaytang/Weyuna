@@ -701,6 +701,30 @@ test('what I want to see and send myself my agent writes to nobody else, whateve
   for (const [body, chat] of [[{ ownerSends: true }], [{ ...own, ownerSends: 'yes' }], [own, 'chat-studio']]) assert.equal((await f.goal({ text: 'x', ...body }, chat)).status, 400);
 });
 
+test('what I want to say myself stays mine once I have said it, or closed the sentence for it; taken back before there was one, it is as it was', async (t) => {
+  const own = { alone: true, ownerSends: true }, SAY = { text: 'Thursday at three suits Mia.' };
+  for (const [what, held, answer, then] of [
+    ['I send it, and the app closes the note', true, { text: 'Thursday, what time?', draft: true }, async (f, note) => { await f.say('mia', 'chat-mia', { text: 'Thursday, what time?' }); return f.mia(`/messages/${note.id}`, 'DELETE'); }],
+    ['I only close it', true, { text: 'Thursday, what time?', draft: true }, (f, note) => f.mia(`/messages/${note.id}`, 'DELETE')],
+    ['it asks me something, and I do it myself', true, { text: 'What time?', answers: ['Three', 'Four'] }, async (f, note, goal) => { await f.mia(`/messages/${note.id}/self`, 'POST'); return f.mia(`/messages/${goal.id}`, 'DELETE'); }],
+    ['I take it back before', false, null, (f, note, goal) => f.mia(`/messages/${goal.id}`, 'DELETE')],
+  ]) {
+    const f = await fixture(t), dots = await f.agent('mia/dots');
+    // She calls it by name; and then it has asked her for me, and I take her answer on myself.
+    for (const asked of [false, true]) {
+      if (asked) await dots.write('chat-mia', { text: 'Asking for Mia: which day suits you?', goalId: (await f.goal({ text: 'Find a day with her' })).message.id });
+      const hers = await f.say('ava', 'chat-mia', asked ? { text: 'Or Thursday?' } : { text: 'Which day suits Mia? @dots', mentions: ['mia/dots'] });
+      const { message: goal } = await f.goal({ text: 'Thursday', messageId: hers.id, ...own }), note = answer && (await dots.write('chat-mia', { replyToId: goal.id, private: true, ...answer })).message;
+      assert.ok((await then(f, note, goal)).status < 300, what);
+      const waiting = (await dots('/sync?duty=test')).waiting.map((w) => w.messageId).includes(hers.id);
+      assert.deepEqual([waiting, (await dots.write('chat-mia', { ...SAY, replyToId: hers.id })).status], held ? [false, 403] : [true, 201], what);
+    }
+    // What she writes then is open to it.
+    const next = await f.say('ava', 'chat-mia', { text: 'And on Sunday? @dots', mentions: ['mia/dots'] });
+    assert.equal((await dots.write('chat-mia', { ...SAY, replyToId: next.id })).status, 201);
+  }
+});
+
 test('in a chat of two my agent asks the other one, also about what I wrote myself', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), mine = await f.say('mia', 'chat-mia', { text: 'Dinner on Friday?' });
   const { message: goal } = await f.goal({ text: 'Ask her again, seven would be good', messageId: mine.id });
