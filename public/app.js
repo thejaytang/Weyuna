@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asksByName, bareName, bareQuestion, calledAgent, confides, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, bareName, bareQuestion, calledAgent, confides, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, openQuestion, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -171,7 +171,7 @@ function agentLabel(uid) {
 // An agent's name, which opens its profile.
 // An agent by its own name, and with its person's: muse, muse (Leo's agent).
 const agentName = (uid) => userById(uid)?.name ?? uid.split('/')[1];
-const agentOf = (uid) => (ownerOf(uid) === app.data.currentUserId ? t('{agent} (my agent)', { agent: agentName(uid) }) : t("{agent} ({name}'s agent)", { agent: agentName(uid), name: firstName(personName(ownerOf(uid))) }));
+const agentOf = (uid) => (ownerOf(uid) === app.data.currentUserId ? t('{agent} (my agent)', { agent: agentName(uid) }) : t("{agent} ({name}'s agent)", { agent: agentName(uid), name: bareName(firstName(personName(ownerOf(uid)))) })); // no brackets in brackets
 // A mention as it is read, and a message's words with its mentions read so.
 const mentionName = (uid) => (uid.includes('/') ? agentLabel(uid) : personName(uid));
 const wordsOf = (message) => withNames(message.text, message.negotiationId ? inTalk(message) : message.mentions, nameInWords);
@@ -726,7 +726,7 @@ function renderSearchResults() {
               ${avatarMarkup(user)}
               <span class="conversation-copy">
                 <span class="conversation-topline"><strong>${escapeHtml(user.name)}</strong></span>
-                <span class="conversation-previewline"><small>@${escapeHtml(user.username)}</small></span>
+                ${twin(user) ? `<span class="conversation-previewline"><small>${escapeHtml(twin(user))}</small></span>` : ''}
               </span>
             </button>`,
         ),
@@ -1246,7 +1246,9 @@ function openChange(id) {
       <p class="dialog-subtitle" id="change-note">${escapeHtml(note)}</p>
       <div class="change-end">${o.heldFor ? '' : `<button class="secondary-button" type="button" data-outcome-action="leave" data-outcome-id="${escapeHtml(id)}">${t('Leave me out this time')}</button>`}<button class="primary-button" type="submit">${t(o.heldFor ? 'Tell it' : 'Send')}</button></div>
     </form>`);
-  elements.dialogContent.querySelector('textarea').focus();
+  const field = elements.dialogContent.querySelector('textarea');
+  field.focus();
+  field.select(); // the demo has a sentence ready there: what I write takes its place
 }
 
 function sendChange(form) {
@@ -1785,7 +1787,7 @@ function unanswered(c) {
 // Else what I asked this group myself and somebody has yet to answer: the latest, or the line with this ID. Not once an agent of mine is
 // on it or a result came of it.
 function myQuestion(c, id) {
-  const me = app.data.currentUserId, q = c.type === 'direct' || (id && messageById(id)?.senderId !== me) ? null : openQuestion(saidIn(c), me, c.memberIds.filter((uid) => uid !== me), { id, now: serverNow(), since: c.since });
+  const me = app.data.currentUserId, q = c.type === 'direct' || (id && messageById(id)?.senderId !== me) ? null : openQuestion(saidIn(c), me, c.memberIds.filter((uid) => uid !== me), { id, now: serverNow(), since: c.since, alone: c.alone });
   const about = (v) => q.lines.some((m) => m.id === v);
   return q?.missing.length && !conversationMessages(c.id).some((m) => m.assist && !m.assist.ended && !m.deleted && about(m.assist.targetId)) &&
     !c.outcomes.some((o) => ['proposed', 'agreed'].includes(o.status) && about(o.sourceId)) ? q : null;
@@ -2646,13 +2648,13 @@ function closeDialog() {
 // A group needs a name and nobody else: friends come by its link. To write to one of them I tap them in Contacts.
 function openNewGroup() {
   app.dialogDraft = { memberIds: new Set() };
-  const users = contacts(), named = (user) => users.filter((u) => u.name === user.name).length > 1; // then the username tells them apart
+  const users = contacts();
   openDialog(`<h2>${t('New group')}</h2>
     <form id="new-group-form">
       <label class="form-field"><span>${t('Group name')}</span><input class="form-input" name="title" maxlength="120" placeholder="${t('Such as: Saturday stall')}" autocomplete="off" required autofocus></label>
       ${users.length ? `<span class="form-label">${t('Choose people')}</span>
       <div class="member-picker">${users.map((user) => `<button type="button" class="member-option" data-member-id="${escapeHtml(user.id)}" aria-pressed="false">
-        ${avatarMarkup(user)}<span class="member-option-copy"><strong>${escapeHtml(user.name)}</strong>${named(user) ? `<small>@${escapeHtml(user.username)}</small>` : ''}</span>
+        ${avatarMarkup(user)}<span class="member-option-copy"><strong>${escapeHtml(user.name)}</strong>${twin(user) && `<small>${escapeHtml(twin(user))}</small>`}</span>
         <span class="member-option-check">${icon('check')}</span></button>`).join('')}</div>` : ''}
       <div class="dialog-actions"><button class="primary-button" type="submit">${t('Create group')}</button></div>
     </form>`);
@@ -2708,6 +2710,8 @@ function renderWorkspace() {
 
 // Whom I share a chat with. My data also names people who left one, or whose message was forwarded into one.
 const contacts = () => app.data.users.filter((u) => u.id !== app.data.currentUserId && app.data.conversations.some((c) => c.memberIds.includes(u.id)));
+// Two of my friends with one name are told apart by their usernames, which stand nowhere else.
+const twin = (user) => (contacts().some((u) => u.name === user.name && u.id !== user.id) ? `@${user.username}` : '');
 
 function renderDirectory() {
   const people = contacts();
@@ -2731,7 +2735,7 @@ function renderDirectory() {
   const ways = q ? '' : `<section>${way('data-invite-friend', 'Invite a friend', 'invite')}${way('data-directory-group', 'New group', 'chat')}</section>`;
   const letters = !long ? '' : [...byInitial.keys()].map((letter, i) => `<button data-initial="${i}" aria-label="${escapeHtml(t('Jump to {letter}', { letter }))}">${escapeHtml(letter)}</button>`).join('');
   const profile = selected ? `<article>
-    <div class="person">${avatarMarkup(selected)}<div><h2>${escapeHtml(selected.name)}</h2>${aboutPerson(selected, t('Username: {name}', { name: selected.username }))}</div></div>
+    <div class="person">${avatarMarkup(selected)}<div><h2>${escapeHtml(selected.name)}</h2>${aboutPerson(selected, twin(selected))}</div></div>
     <div class="cells"><button class="cell is-act" data-start-direct="${escapeHtml(selected.id)}">${icon('chat')}${t('Send message')}</button></div></article>` :
     `<div class="conversation-empty">${icon('contacts')}<span>${t('Select a contact')}</span></div>`;
   for (const [id, markup] of [
@@ -2764,7 +2768,7 @@ function renderMe() {
   draw(element('me-index'), `<h1 class="sr-only">${t('Me')}</h1>
     <a class="person" href="#me/profile" ${name === 'profile' ? 'aria-current="page"' : ''}>${avatarMarkup(me)}<div><h2>${escapeHtml(me.name)}</h2>${me.bio ? `<p>${escapeHtml(me.bio)}</p>` : ''}</div></a>
     <div class="cells">${mine.length ? row('agents', 'agent', mine.some(toSay) ? t('{agent} is in, one sentence to go', { agent: agentLabel(mine.find(toSay).uid) }) : listNames(mine.filter(reachable).map((a) => agentLabel(a.uid))) || t('Disconnected')) : row('agents', 'agent', t('Not connected'), 'button type="button" data-connect')}${row('incoming', 'incoming', t(talks[2] ?? talks[1]))}</div>
-    <div class="cells">${row('notices', 'bell', 'Notification' in window ? t(notifying() ? 'On' : 'Off') : '')}${row('look', 'globe')}</div>
+    <div class="cells">${row('notices', 'bell', t(eitherOn(app.data.settings.sound, 'Notification' in window && notifying())))}${row('look', 'globe')}</div>
     <div class="cells">${row('account', 'lock')}</div>
     ${app.demo?.some((p) => p.uid === me.id) ? `<div class="cells">${row('demo', 'smile')}</div>` : ''}`);
 
@@ -2807,8 +2811,6 @@ function myProfile() {
   return `<div class="cells">
     <label class="cell">${cell(`${t('Profile photo')}<input class="sr-only" type="file" accept="image/*" data-photo>`)}${avatarMarkup(me)}</label>
     <label class="cell"><span>${t('Name')}</span><input name="name" value="${escapeHtml(me.name)}" maxlength="80" autocomplete="off"></label>
-    <div class="cell"><label for="my-username">${t('Username')}</label><input id="my-username" name="username" value="${escapeHtml(me.username)}" maxlength="33" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-      <button class="text-button" type="button" data-copy="my-username">${t('Copy')}</button></div>
     <label class="cell"><span>${t('About me')}</span><textarea name="bio" rows="1" maxlength="140">${escapeHtml(me.bio)}</textarea></label></div>
     ${me.photo ? `<div class="cells"><button class="cell is-act" type="button" data-photo-away>${t('Remove photo')}</button></div>` : ''}`;
 }
@@ -2855,15 +2857,14 @@ function myAgents(a) {
     <p class="cells-note">${t(app.sent?.uid === a.uid ? '"Look in on Weyuna" is copied, just paste it' : 'Open {agent}, paste, send. It comes at once, and the sentence asks it to look in every hour from then on.', { agent: escapeHtml(name) })}</p>` : '</div>'}
     <div class="cells">${toggle(`data-delegate="${uid}"`, 'May answer while I am away', app.data.delegate === a.uid)}</div>
     <p class="cells-note">${escapeHtml(t('When Weyuna is not open and someone asks you, {name} answers first, marked AI. Anything to agree to waits for you.', { name }))}</p>
-    ${a.connections.length ? `<p class="cells-note">${t('It looks in every now and then, so its answers take a while.')}</p>` : ''}
     <h2 class="list-section-label" id="may-share">${t('What it may say about me')}</h2>
     <div class="cells"><textarea class="cell" data-agent-share="${uid}" aria-labelledby="may-share" maxlength="300" rows="2" placeholder="${t('Such as: when I am free, but not why')}">${escapeHtml(a.mayShare)}</textarea></div>
     <p class="cells-note">${t('It asks you before it sends a phone number, an address, a card number or a password.')}</p>
     ${reachable(a) ? `<div class="cells"><div class="cell">${cell(t('Chats it reads'), escapeHtml(listNames(chatsRead(a.uid)) || t('None')))}</div></div>` : ''}
     ${said.length ? `<h2 class="list-section-label" id="said">${t('What it wrote for me lately')}</h2><div class="cells">${said.map((m, i) => `<div class="cell said${m.createdAt > app.seenUntil ? ' is-new' : ''}" role="group" aria-labelledby="said-${i}">
-      <button type="button" data-open-message="${escapeHtml(m.id)}"><span>${m.deleted ? t('This message was taken back') : escapeHtml(wordsOf(m))}</span>
+      <button type="button" data-open-message="${escapeHtml(m.id)}"><span>${escapeHtml(wordsOf(m))}</span>
         <small id="said-${i}">${escapeHtml([conversationView(conversationById(m.conversationId)).title, formatMoment(m.createdAt), messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' && t('While you were away')].filter(Boolean).join(' · '))}</small></button>
-      ${m.deleted ? '' : `<button class="text-button" type="button" data-retract="${escapeHtml(m.id)}">${t('Take back')}</button>`}</div>`).join('')}</div>` : ''}
+      <button class="text-button" type="button" data-retract="${escapeHtml(m.id)}">${t('Take back')}</button></div>`).join('')}</div>` : ''}
     ${reachable(a) ? mine.length > 1 ? '' : connect('Connect another agent') : `<div class="cells">${act('revoke', 'Remove', 'cell is-act is-danger')}</div>`}`;
 }
 
@@ -2882,15 +2883,15 @@ function myNotices() {
 
 function myLook() {
   const way = app.installPrompt ? 'button type="button" data-install' : 'div';
-  return `<h2 class="list-section-label">${t('Language')}</h2>${choices('language', 'Language', [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']], language)}
-    <h2 class="list-section-label">${t('Look')}</h2>${choices('theme', 'Look', ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]), app.data.settings.theme)}
+  return `${choices('language', 'Language', [['zh-CN', '简体中文', 'zh-CN'], ['en', 'English', 'en']], language)}
+    ${choices('theme', 'Look', ['light', 'dark', 'system'].map((v) => [v, t(v[0].toUpperCase() + v.slice(1))]), app.data.settings.theme)}
     ${standalone() ? '' : `<div class="cells"><${way} class="cell">${cell(t(onPhone ? 'Put it on my phone' : 'Put it on my computer'))}</${way.split(' ')[0]}></div><p class="cells-note">${escapeHtml(t(installNote()))}</p>`}`;
 }
 
 function myAccount() {
-  return `<div class="cells">${toggle('data-setting="readReceipts"', 'Read receipts', app.data.settings.readReceipts !== false)}</div><p class="cells-note">${t('For me and my agents')}</p>
+  return `<div class="cells">${toggle('data-setting="readReceipts"', 'Read receipts', app.data.settings.readReceipts !== false)}</div>
     <div class="cells"><button class="cell" type="button" data-other-device>${cell(t('Use on another phone or computer'))}</button>
-      ${otherDevices().map((d) => `<div class="cell">${cell(escapeHtml(nameOf(d)), escapeHtml([t('came in {ago}', { ago: agoText(d.at) }), !isToday(d.at) && t(isToday(d.seen) ? 'there today' : 'last there {ago}', { ago: agoText(d.seen) })].filter(Boolean).join(' · ')))}
+      ${otherDevices().map((d) => `<div class="cell">${cell(escapeHtml(nameOf(d)), escapeHtml(isToday(d.at) ? t('came in {ago}', { ago: agoText(d.at) }) : t(isToday(d.seen) ? 'there today' : 'last there {ago}', { ago: agoText(d.seen) })))}
         ${mayEnd(d) ? `<button class="text-button" type="button" data-end-device="${escapeHtml(d.id)}" aria-label="${escapeHtml(`${t('Sign it out')} · ${nameOf(d)}`)}">${t('Sign it out')}</button>` : ''}</div>`).join('')}</div>
     ${elders().length ? `<p class="cells-note">${t('Whoever came in by a link can sign others out and save a sign-in file after a day.')}</p>` : `<div class="cells"><button class="cell" type="button" data-save-key>${cell(t('Sign-in file'))}</button></div>
     <p class="cells-note">${t('It brings you back if all your phones and computers are lost. When you save it again, the old one stops working.')}</p>`}
@@ -3755,7 +3756,7 @@ const setAccess = (id, body) => safely(async () => { await api(`/api/conversatio
 // Messages my agents sent, newest first: the owner's review queue.
 function agentActivity() {
   // Owner-only notes were asked for and never reached anyone else, so they need no review.
-  return app.data.messages.filter((m) => userById(m.senderId)?.ownerUid === app.data.currentUserId && !m.privateTo)
+  return app.data.messages.filter((m) => userById(m.senderId)?.ownerUid === app.data.currentUserId && !m.privateTo && !m.deleted)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
@@ -4998,7 +4999,7 @@ function bindStaticEvents() {
     if (setting) return void saveSettings({ [setting]: target.type === 'checkbox' ? target.checked : target.value }).then((saved) => { if (!saved) renderPage(); }); // not saved: as it is
     if (delegate) return void safely(() => applyAgentAction({ uid: delegate, action: target.checked ? 'delegate' : 'undelegate' })).then((r) => { if (r === null) renderPage(); });
     if (target.matches('[data-notify]')) return void setNotifications(target.checked);
-    if (['name', 'username'].includes(target.name) && !target.value.trim()) return void (target.value = target.defaultValue);
+    if (target.name === 'name' && !target.value.trim()) return void (target.value = target.defaultValue);
     // A text is saved on leaving its field.
     safely(async () => {
       await (agentShare ? api('/api/agents', { method: 'POST', body: { uid: agentShare, action: 'share', mayShare: target.value } }) : api('/api/profile', { method: 'PATCH', body: { [target.name]: target.value } }));

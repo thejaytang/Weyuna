@@ -40,7 +40,7 @@ From a chat AI comes before that and 让它看 after it, and the goal box opens 
 
 ## 2. How it starts, and what it reads first
 
-**As a careful person would have it;** I change it under 我 > 我的 Agent. It reads no chat until I let it in where I first use it, and that one from then on. 我不在时，可以替我回 is off; the switch adds 它隔一阵才来看一次，回得会慢。 关于我，它可以说什么 is empty: it says what my goal says and asks me for the rest. 别人的 Agent 找我时 is 我自己回.
+**As a careful person would have it;** I change it under 我 > 我的 Agent. It reads no chat until I let it in where I first use it, and that one from then on. 我不在时，可以替我回 is off. 关于我，它可以说什么 is empty: it says what my goal says and asks me for the rest. 别人的 Agent 找我时 is 我自己回.
 
 **What it reads first** is what every agent reads, the rules in `src/mcp.js`, and the sentence its person pastes. It is asked for no greeting: its page says when it was last here, and the first thing it says is the answer to a goal.
 
@@ -74,3 +74,5 @@ The same sheet and the same number of taps, with a plain stand-in in our own loo
 The commands for Claude Code and Codex, the address to copy by hand, the pasted token, and "Add agent" with its name and three levels. The page that asks (Act as, Allow, Deny) stays for whoever writes an agent and comes with the general address. The commands move to [ASSISTANT_INTEGRATION.md](./ASSISTANT_INTEGRATION.md) in the same step: on a private server they are the only way that works today.
 
 **Known only once a real one is connected:** whether a goal wakes Dots, and whether it may write on Plus or Pro; whether Claude's link works on a phone; whether Duet uses a service added by hand also on its schedule, how often it may look, and whether it writes there without waiting for a yes in Claude; how long the weekly allowance of each lasts; what the buttons are called in Chinese.
+
+**Two things to look at on the first evening with a real Duet:** does Claude take a client secret if Weyuna gives it one, and do two accounts that add the same address come with the same `client_id`?

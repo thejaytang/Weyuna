@@ -88,6 +88,41 @@ test('nor does an agent that comes with them, by any of its ways, and one it tal
   assert.equal(as(uid, () => store.snapshot()).conversations[0].outcomes[0].text, 'Kim drives.');
 });
 
+test('what a group\'s maker wrote before anybody had come is for all who come, one after the other; nothing that was written once somebody had', async () => {
+  const { store, s, as } = await world(), { id } = await as('mia', () => store.createConversation({ type: 'group', title: 'Saturday' })), c = s.conversations.find((v) => v.id === id);
+  const say = (uid, text) => as(uid, () => store.sendMessage(id, { text })), join = async (name, by = 'mia') => (await store.acceptInvite((await as(by, () => store.createInvite(id))).token, null, name)).uid;
+  const reads = (uid) => as(uid, () => store.snapshot()).messages.filter((m) => m.conversationId === id && !m.system).map((m) => m.text);
+  const welcome = await say('mia', 'Welcome, all about Saturday goes here'), asks = await say('mia', 'Who can come?');
+  const kim = await join('Kim Berg');
+  await say('mia', 'Hello Kim');
+  await say(kim, 'I can');
+  const lee = await join('Lee Falk', kim);
+  await say(lee, 'Me too');
+  const pat = await join('Pat Holm');
+  assert.deepEqual([kim, lee, pat].map(reads), [['Hello Kim', 'I can', 'Me too'], ['Me too'], []].map((v) => [welcome.text, asks.text, ...v]));
+  assert.deepEqual([thereAt(c, asks), openQuestion(s.messages.filter((m) => m.conversationId === id && !m.system), 'mia', [kim, lee, pat], { since: c.since, alone: c.alone }).missing], [['mia', kim, lee, pat], [pat]]);
+  // An agent of theirs still reads from when it was let in, and may be given it.
+  await manageAgent(store, pat, { action: 'create', name: 'pip' });
+  await as(pat, () => store.setAccess(id, { openAgents: [`${pat}/pip`] }));
+  await as('mia', () => store.answerRequest(id, { uid: `${pat}/pip`, decision: 'accept' }));
+  const pip = s.agents.find((a) => a.uid === `${pat}/pip`), given = () => history(store, pip, c, new URLSearchParams()).messages.filter((m) => !m.system && !m.private).map((m) => m.content.text);
+  assert.deepEqual(given(), []);
+  await as(pat, () => store.giveGoal(id, { agentUid: pip.uid, messageId: asks.id, text: 'What is this about?' }));
+  assert.deepEqual(given(), [asks.text]);
+
+  // Whoever is alone again is not alone in this sense: somebody was here, and what is written now is for nobody who comes later.
+  const { id: other } = await as('mia', () => store.createConversation({ type: 'group', title: 'Two of us', memberIds: ['leo'] }));
+  await as('leo', () => store.leaveConversation(other));
+  await as('mia', () => store.sendMessage(other, { text: 'Only me now' }));
+  const { uid: sam } = await store.acceptInvite((await as('mia', () => store.createInvite(other))).token, null, 'Sam Lund');
+  assert.ok(!JSON.stringify(as(sam, () => store.snapshot())).includes('Only me now'));
+  // Nor is a group of two one where nobody had come, though only one of them has written.
+  const { id: pair } = await as('mia', () => store.createConversation({ type: 'group', title: 'Leo and me', memberIds: ['leo'] }));
+  await as('mia', () => store.sendMessage(pair, { text: 'Between us' }));
+  const { uid: jo } = await store.acceptInvite((await as('mia', () => store.createInvite(pair))).token, null, 'Jo Dahl');
+  assert.ok(!JSON.stringify(as(jo, () => store.snapshot())).includes('Between us'));
+});
+
 test('they are asked nothing by a question of before, and are none of those who have yet to read it', async () => {
   const { store, s, c, as, join } = await world(), { id } = await as('mia', () => store.sendMessage(CHAT, { text: 'Who brings the tent?' })), { uid } = await join();
   const said = s.messages.filter((m) => m.conversationId === CHAT && !m.negotiationId && !m.system), others = c.memberIds.filter((v) => v !== 'mia');

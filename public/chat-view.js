@@ -3,6 +3,9 @@ import { t, language } from './i18n.js';
 // What someone is called in a sentence: the first word of their name that is one, so "🌿 Ava" is Ava.
 export const firstName = (name) => name.split(' ').find((word) => /[\p{L}\p{N}]/u.test(word)) ?? name;
 
+// What the row for notifications and sounds says: off only where both are.
+export const eitherOn = (...switches) => (switches.some(Boolean) ? 'On' : 'Off');
+
 // How long ago, in the largest unit that fits: 刚刚, 5 分钟前, 2 小时前, 3 天前. Intl writes the Chinese without the space the interface has.
 export function agoText(iso, now = Date.now()) {
   const minutes = Math.floor((now - Date.parse(iso)) / 60_000), [n, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 1440 ? [Math.floor(minutes / 60), 'hour'] : [Math.floor(minutes / 1440), 'day'];
@@ -156,18 +159,19 @@ export const silentSince = (said, id, uids) => {
 // What I last asked this group within a day, or the line with this `id`, and with it what else I asked in the ten minutes before, as long
 // as nobody else wrote in between: these are one question. It asks whoever I name in it, or else everybody (`people`, without me) who
 // had come by then. What my agent asked them for me, by its `id`, is one message and stands alone.
-export function openQuestion(said, me, people, { id, now = Date.now(), since } = {}) {
+export function openQuestion(said, me, people, { id, now = Date.now(), since, alone } = {}) {
   const typed = (m) => m.senderId === me && !m.forwardedFrom, mine = (m) => typed(m) || m.senderId.startsWith(`${me}/`), at = (m) => Date.parse(m.createdAt);
   let i = said.findLastIndex((m) => (id ? m.id === id && mine(m) : typed(m) && asksSomething(m.text) && now - at(m) <= 864e5));
   if (i < 0) return null;
   const lines = [said[i]];
   while (typed(lines[0]) && i-- > 0 && typed(said[i]) && at(lines[0]) - at(said[i]) <= 6e5) if (asksSomething(said[i].text)) lines.unshift(said[i]);
-  const there = thereAt({ memberIds: people, since }, lines.at(-1)), named = there.filter((uid) => lines.some((m) => m.mentions?.includes(uid))), asked = named.length ? named : there;
+  const there = thereAt({ memberIds: people, since, alone }, lines.at(-1)), named = there.filter((uid) => lines.some((m) => m.mentions?.includes(uid))), asked = named.length ? named : there;
   return { lines, asked, missing: silentSince(said, lines.at(-1).id, asked) };
 }
 
-// Who was in a chat already when this was written, and so can read it. `since`: the number of the line that says somebody came.
-export const thereAt = (chat, m) => chat.memberIds.filter((uid) => !(chat.since?.[uid] > m?.seq));
+// Who was in a chat already when this was written, and so can read it. `since`: the number of the line that says somebody came. `alone`: the
+// last one that whoever made the group wrote before anybody had, which is for all who come.
+export const thereAt = (chat, m) => chat.memberIds.filter((uid) => m?.seq <= chat.alone || !(chat.since?.[uid] > m?.seq));
 
 // My question within a sentence, and as it is sent in my name to those who have not answered it: these words and no others.
 const QUESTION_WORD = /^(?:who|whose|what|when|where|which|how|can|could|is|are|do|does|did|will|would|shall|should|any(?:one|body)?)\b(?!,)/i;

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agentSend } from '../src/agents.js';
+import { agentSend, reminderOf } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
-import { oneOffer, sameTime, yesTo } from '../src/typed-yes.js';
+import { oneOffer, ownLines, sameTime, yesTo } from '../src/typed-yes.js';
 import { Store } from './world.js';
 
 const { lines, offers, noOffers, cards } = JSON.parse(readFileSync(new URL('./fixtures/typed-yes.json', import.meta.url), 'utf8'));
@@ -70,12 +70,96 @@ test('one friend typed yes to the one time she was asked for: the owner sees it 
   assert.deepEqual([other.card('mia').status, other.card('mia').typed], ['agreed', { ava: 'works for me' }]);
 });
 
+// Mia's question to the group, what comes after it in the chat ([who, what]), and the list her dots puts up in their words.
+async function quoted(after, list, { due, question = 'Who brings what on Saturday?', people = ['leo'], told, then } = {}) {
+  const f = await asked({ chat: 'chat-trip', typedYes: false, saidYes: true });
+  f.c.openAgents.push('mia/dots');
+  const ask = await f.say('mia', question), sent = [];
+  const goal = await f.as('mia', () => f.store.giveGoal('chat-trip', { agentUid: 'mia/dots', messageId: ask.id }));
+  for (const [uid, text, more] of after) if (uid === 'dots') await f.write(reminderOf(f.s, f.s.messages.find((m) => m.id === goal.id)).text, { replyToId: ask.id });
+  else sent.push(await f.say(uid, text, more === 'reply' ? { replyToId: ask.id } : more));
+  if (told) await f.as('mia', () => f.store.giveGoal('chat-trip', { agentUid: 'mia/dots', messageId: ask.id, text: told }));
+  const made = await f.propose({ text: list, sourceId: ask.id, people, said: Object.fromEntries(people.map((uid) => [uid, sent.findLast((m) => m.senderId === uid).id])), ...(due && { due }) });
+  await then?.(f, sent);
+  await f.yes('mia', made.outcome);
+  return { ...f, ask, sent, notice: made.notice, id: made.outcome.id, now: () => f.card('leo') };
+}
+
+test('a list is a yes of theirs only where it is nothing but quotations: the question, and all that each typed since they were asked', async () => {
+  const Q = 'Who brings what on Saturday?', SOON = new Date(Date.now() + 40 * 3_600_000).toISOString();
+  for (const [what, after, list, more, counts = ['leo']] of [
+    ['word for word', [['leo', "I'll bring the table and, if it fits, the lamp"]], `${Q}\nLeo: I'll bring the table and, if it fits, the lamp`],
+    ['signs, case and a laugh do not count', [['leo', 'haha'], ['leo', 'The table 😄']], `who brings what on saturday\nLeo: the table.`],
+    ['two lines are one answer', [['leo', 'the table'], ['leo', 'and a lamp']], `${Q}\nLeo: the table, and a lamp`],
+    ['who has said nothing stands there so', [['leo', 'the table']], `${Q}\nLeo: the table\nAva: not said yet`],
+    ['each for themselves', [['leo', 'the table'], ['ava', 'stickers']], `${Q}\nLeo: the table\nAva: stickers`, { people: ['leo', 'ava'] }, ['leo', 'ava']],
+    ['a part of it leaves the others theirs', [['leo', 'the table'], ['ava', 'stickers'], ['ava', 'my knee hurts']], `${Q}\nLeo: the table\nAva: stickers`, { people: ['leo', 'ava'] }],
+    ['a reply to the question, whatever was asked in between', [['ava', 'What time?'], ['leo', 'the table', 'reply']], `${Q}\nLeo: the table`],
+    ['once her agent had asked again', [['dots'], ['leo', 'the table']], `${Q}\nLeo: the table`],
+    ['with what she told only her agent', [['leo', 'the table']], `${Q}\nLeo: the table\nMia: a tablecloth`, { told: 'A tablecloth' }],
+    ['in Chinese', [['leo', '桌子我有 灯也拿上']], '周六谁带什么\nLeo：桌子我有，灯也拿上', { question: '周六谁带什么？' }],
+    ['more than he said', [['leo', 'the table']], `${Q}\nLeo: the table and his car`, {}, []],
+    ['less than he said', [['leo', 'no table from me']], `${Q}\nLeo: table from me`, {}, []],
+    ['his condition left out', [['leo', 'the table, if somebody picks me up']], `${Q}\nLeo: the table`, {}, []],
+    ['what he said after it left out', [['leo', 'the table'], ['leo', 'no wait, I have none']], `${Q}\nLeo: the table`, {}, []],
+    ['the question turned round', [['leo', 'me']], 'Who can come on Saturday?\nLeo: me', { question: "Who can't come on Saturday?" }, []],
+    ['a demand on top', [['leo', 'the table']], `${Q} And 20 each for Mia\nLeo: the table`, {}, []],
+    ['a line for everybody', [['leo', 'the table']], `${Q}\nLeo: the table\nAlso: at seven, all of us`, {}, []],
+    ["somebody else's line in the agent's words", [['leo', 'the table'], ['ava', 'stickers']], `${Q}\nLeo: the table\nAva: stickers, Leo picks her up`, {}, []],
+    ["her line in the agent's words", [['leo', 'the table']], `${Q}\nLeo: the table\nMia: 20 from each`, {}, []],
+    ['somebody called silent who has spoken', [['leo', 'the table'], ['ava', 'stickers']], `${Q}\nLeo: the table\nAva: not said yet`, {}, []],
+    ['a picture beside it', [['leo', 'the table'], ['leo', '', { attachments: [{ name: 'a.png', type: 'image/png', url: 'data:image/png;base64,iVBORw0KGgo=' }] }]], `${Q}\nLeo: the table`, {}, []],
+    ['a second line for him', [['leo', 'the table']], `${Q}\nLeo: the table\nLeo: cleans up`, {}, []],
+    ['no line for him', [['leo', 'ok']], 'Leo cleans up', {}, []],
+    ['a time that nobody named', [['leo', 'the table']], `${Q}\nLeo: the table`, { due: SOON }, []],
+    ['money', [['leo', 'I pay the drinks']], `${Q}\nLeo: I pay the drinks`, {}, []],
+    ['a home', [['leo', 'the table, it is at my place']], `${Q}\nLeo: the table, it is at my place`, {}, []],
+    ['he asks back', [['leo', 'the table?']], `${Q}\nLeo: the table`, {}, []],
+    ['he is in doubt', [['leo', 'the table 🤷']], `${Q}\nLeo: the table`, {}, []],
+    ['he answers somebody else', [['ava', 'Leo, do you still have my drill?'], ['leo', 'the drill, yes']], `${Q}\nLeo: the drill, yes`, {}, []],
+  ]) {
+    const f = await quoted(after, list, more), o = f.now();
+    assert.deepEqual([o.confirmedBy.filter((uid) => uid !== 'mia'), o.status === 'agreed', Object.keys(o.typed ?? {})], [counts, counts.length === (more?.people ?? ['leo']).length, counts], what);
+    assert.equal(/ will be asked to confirm/.test(f.notice), o.status !== 'agreed', what);
+  }
+  // What her agent asked them for her, where she had written nothing herself, stands on top without its beginning.
+  assert.deepEqual(ownLines('周六谁带什么\n阿乐：桌子', '帮米粒问一下：@leo @ava 周六谁带什么？', { leo: { lines: ['桌子'], sure: true } }, { leo: ['阿乐'] }), ['leo']);
+});
+
+test('whoever changes or takes back what stands for their yes is asked, before the list is sent and after', async () => {
+  const LIST = 'Who brings what on Saturday?\nLeo: the table\nAva: stickers', people = ['leo', 'ava'], said = [['leo', 'the table'], ['ava', 'stickers']], change = (f, [m]) => f.as('leo', () => f.store.editMessage(m.id, 'nothing')), takeBack = (f, [m]) => f.as('leo', () => f.store.deleteMessage(m.id)), more = (f) => f.say('leo', 'no wait, I have none');
+  const stands = (f) => { const { status, confirmedBy, typed, agreedAt } = f.now(); return [status, confirmedBy.toSorted(), typed, Boolean(agreedAt)]; }, open = ['proposed', ['ava', 'mia'], { ava: 'stickers' }, false], agreed = ['agreed', ['ava', 'leo', 'mia'], { leo: 'the table', ava: 'stickers' }, true];
+  // With a line that is no quotation any more the list is nobody's.
+  for (const [then, now] of [[change, ['proposed', ['mia'], undefined, false]], [takeBack, ['proposed', ['mia'], undefined, false]], [more, open]]) assert.deepEqual(stands(await quoted(said, LIST, { people, then })), now, then.name);
+  for (const then of [change, takeBack]) {
+    const f = await quoted(said, LIST, { people });
+    assert.deepEqual(stands(f), agreed);
+    await then(f, f.sent);
+    assert.deepEqual(stands(f), open, then.name);
+    // His tap is as good as ever, and stays his whatever becomes of his words.
+    await f.yes('leo', { id: f.id });
+    assert.deepEqual([f.now().status, f.now().typed], ['agreed', { ava: 'stickers' }]);
+  }
+  // Of two lines either.
+  const two = await quoted([['leo', 'the table'], ['leo', 'and a lamp'], ['ava', 'stickers']], 'Who brings what on Saturday?\nLeo: the table and a lamp\nAva: stickers', { people });
+  assert.equal(two.now().status, 'agreed');
+  await takeBack(two, two.sent);
+  assert.deepEqual(stands(two), open);
+  // What he says once it is agreed is said later; and long after, he may tidy up.
+  const f = await quoted(said, LIST, { people });
+  await f.as('leo', async () => f.store.deleteMessage((await f.say('leo', 'see you')).id));
+  assert.deepEqual(stands(f), agreed);
+  f.c.outcomes.at(-1).at = new Date(Date.now() - 8 * 86_400_000).toISOString();
+  await takeBack(f, f.sent);
+  assert.deepEqual(stands(f).slice(0, 2), agreed.slice(0, 2));
+});
+
 test('what each typed for a list is their yes to it, if they typed it themselves after they were asked', async () => {
   const f = await asked({ chat: 'chat-trip', typedYes: false, saidYes: true });
   f.c.openAgents.push('mia/dots');
   const early = await f.say('leo', 'I have a table'), ask = await f.say('mia', 'Who brings what on Saturday?', { mentions: [] });
   await f.as('mia', () => f.store.giveGoal('chat-trip', { agentUid: 'mia/dots', messageId: ask.id }));
-  const [table, stickers] = [await f.say('leo', 'the table'), await f.say('ava', 'stickers')], list = (said) => f.propose({ text: 'Saturday\nLeo: table\nAva: stickers', sourceId: ask.id, people: ['ava', 'leo'], said });
+  const [table, stickers] = [await f.say('leo', 'the table'), await f.say('ava', 'stickers')], list = (said) => f.propose({ text: 'Who brings what on Saturday?\nLeo: The table\nAva: stickers', sourceId: ask.id, people: ['ava', 'leo'], said });
   for (const wrong of [{ leo: early.id }, { leo: stickers.id }, { mia: ask.id }, { nobody: table.id }]) await assert.rejects(list(wrong), { status: 400 });
   const { outcome } = await list({ leo: table.id, ava: stickers.id });
   await f.yes('mia', outcome);
