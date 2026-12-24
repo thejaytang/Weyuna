@@ -258,7 +258,7 @@ test('what the agent says under a hand-off is held when it carries personal deta
   assert.ok(!(await f.view('ava')).messages.some((m) => m.text.includes('7946')));
   // A held message reached nobody, so it is not a question Ava has yet to answer, and the notice says so: what dots is told
   // here and the "wait for their answer" it is told after a question Ava has read do not pull it two ways.
-  assert.match(r.notice, /do not send it again\. Whoever asked has not seen it: you may still ask them, without those details/);
+  assert.match(r.notice, /do not send it again as it is\. Whoever asked has not seen it: you may still ask them, without those details/);
   assert.equal((await post(dots, 'chat-mia', { text: 'Which number should Mia call you on?', replyToId: ask.id, clientMessageId: 'q' })).status, 201);
   const again = await post(dots, 'chat-mia', { text: 'Ava?', replyToId: ask.id, clientMessageId: 'q2' });
   assert.deepEqual([again.status, /Wait for their answer/.test(await error(again))], [409, true]);

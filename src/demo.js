@@ -52,7 +52,7 @@ const MESSAGES = [
   ['chat-stall', 's5', 'sora', 310, both('30 of them. burnt a finger', '30 个 手都烫了'), photo('candles', 55682)],
   ['chat-stall', 's6', 'leo', 307, both('can we even sell that many haha', '卖得完吗哈哈哈')],
   ['chat-stall', 's7', 'sora', 306, both("if not, they're all yours", '卖不完你包圆')],
-  ['chat-stall', 's8', 'leo/muse', 20, both('Asking for Leo: a practice run before Saturday? One hour is enough. @mia @sora, which day suits you?', '帮阿乐问一下：周六出摊前先试摆一次？一小时就够，@mia @sora 哪天有空'), { mentions: ['mia', 'sora'] }],
+  ['chat-stall', 's8', 'leo/muse', 20, both("Asking for Leo: a practice run at Leo's before Saturday? One hour is enough. @mia @sora, which day suits you?", '帮阿乐问一下：周六出摊前先来阿乐家试摆一次？一小时就够，@mia @sora 哪天有空'), { mentions: ['mia', 'sora'] }],
 
   ['chat-ava', 'a1', 'ava', 2950, both("where's that bakery you told me about", '你说的那家面包店在哪')],
   ['chat-ava', 'a2', 'mia', 2946, both('right by the metro exit, big tree in front', '地铁口出来右转 门口有棵大树')],
@@ -85,8 +85,8 @@ const MESSAGES = [
   ['chat-ski', 'k2', 'sora', 8697, both("who's teaching me to brake this year", '今年谁教我刹车')],
   ['chat-ski', 'k3', 'ava', 8694, both('you fall until you can', '摔着摔着就会了')],
   ['chat-ski', 'k4', 'leo', 4600, both("cabin's booked! there's a fireplace 🔥", '木屋订好了！有壁炉🔥')],
-  ['chat-ski', 'k5', 'mia', 4597, both("I'll bring the thermos", '保温杯我带')],
-  ['chat-ski', 'k6', 'sora', 4596, both("I'll bring my appetite", '我带嘴'), { reactions: [{ emoji: '😂', userIds: ['leo', 'mia'] }] }],
+  ['chat-ski', 'k5', 'mia', 4597, both('the bed by the fire is mine', '壁炉边那张床是我的')],
+  ['chat-ski', 'k6', 'sora', 4596, both('dream on', '想得美'), { reactions: [{ emoji: '😂', userIds: ['leo', 'mia'] }] }],
 ];
 const HOT_POT = both('Friday 19:00, hot pot at the usual place. Leo books, Ava brings the cake', '周五 19:00 老地方火锅，阿乐订位，小雅带蛋糕');
 
@@ -114,8 +114,8 @@ export function seed({ now = Date.now(), offset = new Date(now).getTimezoneOffse
         confirmedAt: Object.fromEntries(party.map((uid) => [uid, ago(2960)])), status: 'agreed', at: ago(2985), agreedAt: ago(2960) }] }) })),
     // Before s8 stands what Leo had muse ask, for him alone.
     messages: MESSAGES.flatMap(([conversationId, id, senderId, when, text, more]) => [...(id === 's8' ? [{ id: 's8-goal', conversationId, senderId: 'leo', privateTo: 'leo', text: STALL.asks, createdAt: ago(21),
-      assist: { kind: 'goal', agentUid: senderId, targetId: id, asked: more.mentions, deadline: ago(21 - DAY / MINUTE) } }] : []), { id, conversationId, senderId, text, createdAt: ago(typeof when === 'function' ? when(night) : when),
-      ...structuredClone(more), ...(id === 's8' && { demoGoal: STALL.goal }) }]),
+      assist: { kind: 'goal', agentUid: senderId, targetId: id, asked: more.mentions, deadline: ago(21 - 24 * 60) } }] : []), { id, conversationId, senderId, text, createdAt: ago(typeof when === 'function' ? when(night) : when),
+      ...structuredClone(more), ...(id === 's8' && { demoGoal: STALL.goal, goalId: 's8-goal' }) }]),
     settings: { theme: 'system', sound: true, demoReplies: true, agentTalks: '10m' },
     calls: [],
   };
@@ -168,7 +168,7 @@ export async function speakChinese(store) {
 // The first scene: a goal about s8, on which three agents find a time, Sora's joining a moment after Mia's. `goal` stands in the message
 // box already. Once there is a result HOUR_LATER stands there, and with that it comes back an hour later.
 const HOUR_LATER = both('An hour later?', '晚一小时行吗？');
-const STALL = { goal: both('Tuesday evening or Wednesday after five', '周二晚上或周三五点后'), asks: both('Ask Mia and Sora which day suits them for a practice run before Saturday', '问问米粒和苏苏，周六出摊前哪天有空试摆一次'), joins: 'sora/duet',
+const STALL = { goal: both('Tuesday evening or Wednesday after five', '周二晚上或周三五点后'), asks: both('Ask Mia and Sora which day suits them for a practice run at mine before Saturday', '问问米粒和苏苏，周六出摊前哪天有空来我家试摆一次'), joins: 'sora/duet',
   says: { mia: both('Mia is free on Tuesday evening, or on Wednesday after five.', '米粒周二晚上，或者周三五点以后有空。'),
     sora: both('Sora can make it on Wednesday from six.', '苏苏周三六点以后可以。'),
     leo: both("Come to Leo's, the living room is big enough.", '来阿乐家吧，客厅摆得下。') },
@@ -193,10 +193,10 @@ const TOLD = {
       '摊位批下来了，12 号，靠门口。苏苏做了 30 个蜡烛，小雅在画贴纸。阿乐想在周六前试摆一次，在等你说哪天。'),
     l6: both('Last night Leo asked about the price list, and got an answer for you: only the candles are missing. Leo goes on with the rest. Nothing is waiting for you.',
       '昨晚阿乐问价目表，已经替你答了：只差蜡烛的价钱。阿乐先排别的，没有事在等你。'),
-    k6: both('The cabin is booked, and it has a fireplace. Mia brings a thermos, Sora only an appetite. Nothing is waiting for you.',
-      '木屋订好了，有壁炉。米粒带保温杯，苏苏只带嘴。没有事在等你。') },
+    k6: both('The cabin is booked, and it has a fireplace. Mia wants the bed beside it, and so does Sora. Nothing is waiting for you.',
+      '木屋订好了，有壁炉。米粒要睡壁炉边，苏苏也想。没有事在等你。') },
   draft: { a5: both('yes! thursday at three or friday at ten, which is better for you', '好呀 周四下午三点或者周五上午十点 你哪个方便'),
-    s8: both('Wednesday evening works. where?', '周三晚上可以 在哪摆？') },
+    s8: both('Wednesday evening works. what time?', '周三晚上可以 几点？') },
   explain: { s7: both('Sora is joking: whatever is left over, Leo has to buy.', '苏苏在开玩笑：蜡烛卖剩下的，都归阿乐买。') },
 };
 // What a friend writes back, in turn, to something no scene knows and that asks nothing: by its words, the first that fits, or whatever fits
@@ -215,11 +215,14 @@ const REMARKS = [
   [/我(来|去|再|也|可以|能|负责)?(带|拿|买)|\b(i'll|i will|i can|let me) (bring|buy|get|take)\b/i, [both('great, thanks', '好嘞'), both("then I'll bring less", '那我少拿点')]],
   [/我(来|去|做|订|借|搬|开车|负责)|\b(i'll|i will|i can|let me)\b/i, [both('great', '好嘞'), both('you are the best', '辛苦啦')]],
 ];
-const CHAT = [both('ok!', '好呀'), both('really?', '真的吗'), both('sure', '行'), both('out right now, talk later', '在外面 晚点说')];
+const CHAT = [both('ok!', '好呀'), both('cool', '嗯嗯'), both('sure', '行'), both('out right now, talk later', '在外面 晚点说')];
 const saysBack = ({ text, attachments }, turn) => {
   const lines = !text && attachments?.some((v) => v.type.startsWith('image/')) ? PICTURE : REMARKS.find(([words]) => words.test(text.trim().replaceAll('’', "'")))?.[1] ?? CHAT;
   return lines[turn % lines.length];
 };
+// A line that is a yes and nothing else: what a friend says to it while a card waits for the tap that counts.
+const YES = /^((好|行|(都|我)?可以|都行|没问题|没意见|同意|就这么定)(的|啊|呀|嘞|滴|吧|哒|了|哈)?)+(?=$|[^\p{L}\p{N}])|^(ok(ay)?|sure|yes|yep|yeah|fine|works|sounds good|deal|perfect)(?=$|[^\p{L}\p{N}])|^[👌👍🆗✅]+$/iu;
+const NOD = both('then tap “Works for me” on it 😂', '那你点下“可以”呀😂');
 const SURE = both('sure!', '行呀'), FRIDAY = both('Friday morning works', '周五上午可以'), DECIDE = both('up to you, fine with me', '你定 我都行');
 // The goal the message box suggests, a time that suits everybody: the agent asks them all, each says when they can, and what suits all goes up.
 const TIME = /约.{0,12}(时间|吃)|约一下|(哪天|周几|什么时候).{0,4}(有空|方便|可以|行)|\bfind (an?|some) (time|day|evening)\b|\bwhen\b.{0,30}\b(free|suits?|works?)\b/i, WHEN = /哪天|周几|什么时候|\b(which|what) (day|evening)\b|\bwhen\b/i;
@@ -231,7 +234,7 @@ const EVENING = { leo: both('Thursday evening works', '周四晚上行'), sora: 
 const whenAsked = (c, text) => (EATS.test(text) ? { says: (uid) => EVENING[uid], plan: DINNER, what: DINING } : { says: (uid) => (c.type === 'direct' ? FRIDAY : FREE[uid]), plan: MEET, what: MEETING });
 
 // Who brings what, in the chats where it comes up, and for which day: what each friend answers, the same as a row of the list, and what her
-// agent asks them by name. What Mia brings stands in the chat already, and in a list of hers: whoever else asks gets it from her.
+// agent asks them by name. What Mia brings to the stall stands in the chat already, and in a list of hers: whoever else asks gets it from her.
 // shortcut: elsewhere they leave it to the others.
 const HOUR_ASKED = /几点|什么时候|\bwhen\b|what time/i, LEAVES = /出发|走|\bleave\b|\bset off\b/i, hourAsked = (text) => HOUR_ASKED.test(text) && (LEAVES.test(text) ? 'leave' : 'there');
 const BRINGS = /谁.{0,3}带|带(点|些)?(什么|啥)|(什么|啥).{0,3}带|\b(who|what)\b.{0,24}\bbring/i;
@@ -239,32 +242,41 @@ const BRING = {
   'chat-stall': { day: both('Saturday', '周六'), mia: [null, both('tablecloth', '桌布')],
     leo: [both("table yes, I'll bring the lamp too. nine", '桌子有 灯也拿上 九点到'), both('table, lamp, 9:00', '桌子、灯，9:00'), both('you have a table, right?', '桌子你有吧')],
     sora: [both('30 candles, plenty 😂 and some bags. nine', '蜡烛够了😂 袋子也带 九点到'), both('candles, bags, 9:00', '蜡烛、袋子，9:00'), both('enough candles?', '蜡烛够不够')],
-    ava: [both('the stickers will be ready! chalkboard too. half past nine', '贴纸来得及 小黑板也带 九点半'), both('stickers, chalkboard, 9:30', '贴纸、小黑板，9:30'), both('will the stickers be ready?', '贴纸来得及吗')] },
+    ava: [both('the stickers will be ready! chalkboard too. nine', '贴纸来得及 小黑板也带 九点到'), both('stickers, chalkboard, 9:00', '贴纸、小黑板，9:00'), both('will the stickers be ready?', '贴纸来得及吗')] },
   'chat-birthday': { day: both('Friday', '周五'), leo: [both("the place is booked. I'll get flowers too, there at half past six", '位子订好了 花也我买 六点半到'), both('flowers, 18:30', '花，18:30')],
     sora: [both('candles, obviously. seven', '蜡烛当然归我 七点到'), both('candles, 19:00', '蜡烛，19:00')], ava: [both('the cake, and a card you all have to sign. half past six', '蛋糕 还有卡片 你们都要签名 六点半'), both('cake, card, 18:30', '蛋糕、卡片，18:30')],
     noah: [both('a speaker. half past six', '音箱 六点半'), both('speaker, 18:30', '音箱，18:30')] },
-  'chat-ski': { mia: [null, both('thermos', '保温杯')], leo: [both('snow chains and the big pan. we leave at seven', '防滑链和大锅 七点出发'), both('snow chains, big pan, 7:00', '防滑链、大锅，7:00')],
+  'chat-ski': { leo: [both('snow chains and the big pan. we leave at seven', '防滑链和大锅 七点出发'), both('snow chains, big pan, 7:00', '防滑链、大锅，7:00')],
     sora: [both('snacks for the whole way 😋 seven, ok', '一路的零食😋 七点就七点'), both('snacks, 7:00', '零食，7:00')], ava: [both('first-aid kit and cards. wake me at half past six', '药箱和扑克 六点半叫醒我'), both('first-aid kit, cards, 7:00', '药箱、扑克，7:00')] },
 };
 
 // Anything else they are asked, by its words, the first that fits: what each of them says. When they come is in what they bring, and what
 // no line fits they do not know.
-const HOURS = { '7:00': both('seven', '七点到'), '9:00': both('nine', '九点到'), '9:30': both('half past nine', '九点半到'), '18:30': both('half past six', '六点半到'), '19:00': both('seven', '七点到') };
+const HOURS = { '7:00': both('seven', '七点到'), '9:00': both('nine', '九点到'), '18:30': both('half past six', '六点半到'), '19:00': both('seven', '七点到') };
 const AGREE = { leo: both('fine with me', '可以'), sora: both('sure!', '行呀'), ava: both('no objections', '没意见'), noah: both('ok', '好') };
 const QUESTIONS = [
   [/^(有人)?在(吗|么|不|嘛|不在)[?？]?$|^有人吗|^(hey,? |hi,? )?(anyone|anybody|are you|you) (there|here|around)\b/i, { leo: both('here', '在'), sora: both("here! what's up", '在呢 怎么啦'), ava: both('yes?', '在的'), noah: both('here', '在'), nina: both('always 😏', '一直在😏') }],
-  [/到(家)?了(吗|没|么)|到哪(儿|里)?了|\b(there yet|home yet|where are you)\b/i, { leo: both('nearly there', '快到了'), sora: both('just left, sorry 😂', '刚出门 等我一下😂'), ava: both('on my way', '在路上'), noah: both('there', '到了'), nina: both('two minutes!', '两分钟！') }],
+  [/你(们)?(现在|都)*在(哪|干|做|忙)|在(干嘛|干什么|干啥|忙什么|忙啥)|\bwhere are you\b|\bwhat are you (doing|up to)\b/i, { leo: both('at home, why', '在家 怎么了'), sora: both('just got home', '刚到家'), ava: both('at home, drawing', '在家画画'), noah: both('still at work', '还在公司'), nina: both('in bed 😏', '床上躺着') }],
+  [/到(家)?了(吗|没|么)|到哪(儿|里)?了|\b(there yet|home yet)\b/i, { leo: both('nearly there', '快到了'), sora: both('just left, sorry 😂', '刚出门 等我一下😂'), ava: both('on my way', '在路上'), noah: both('there', '到了'), nina: both('two minutes!', '两分钟！') }],
   [BRINGS, (c, uid) => BRING[c.id]?.[uid]?.[0]],
+  [/(有人|有没有人|谁)(想?要|想[吃喝])(?!去|来)|\b(anyone|anybody|who) (wants?|fancies|fancy|needs?)\b/i, { leo: both('me!', '我要！'), sora: both('one for me too', '我也要'), ava: both('save me one', '给我留一个'), noah: both('plus one', '+1'), nina: both('me me me', '我要我要') }],
+  [{ test: invites }, (c, uid, text) => (uid === 'leo' && HOUR_IN.test(text) ? JOINS.sora : JOINS[uid])],
   [/几点|什么时候(到|出发|集合|碰头|见面|走)|what time|\bwhen (do|does|shall|should|will|are) \w+ (meet|leave|arrive|start|get|be there|going)/i, (c, uid) => HOURS[BRING[c.id]?.[uid]?.[1].match(/\d+:\d+/)?.[0] ?? '19:00']],
   [WHEN, (c, uid, text) => whenAsked(c, text).says(uid)],
-  [/吃(什么|啥|点)|想吃|\b(eat|dinner|lunch|food)\b/i, { leo: both('hot pot. always hot pot', '火锅 永远是火锅'), sora: both('anything, not too spicy', '都行 别太辣'), ava: both('noodles?', '想吃面'), noah: both('barbecue', '烤肉'), nina: both('hot pot!!', '火锅！！') }],
+  [/吃(什么|啥|点)|想吃|\b(eat(ing)?|dinner|lunch|food)\b/i, { leo: both('hot pot. always hot pot', '火锅 永远是火锅'), sora: both('anything, not too spicy', '都行 别太辣'), ava: both('noodles?', '想吃面'), noah: both('barbecue', '烤肉'), nina: both('hot pot!!', '火锅！！') }],
   [/去过|吃过|试过|用过|\bbeen (to|there)\b|\btried\b/i, { leo: both('once. stood in line forever', '去过一次 排队排到怀疑人生'), sora: both("not yet, I'd like to", '没去过 想去'), ava: both('walked past it, never went in', '路过好多次 没进去过'), noah: both('no', '没有'), nina: both('yes! so good', '去过！好吃') }],
   [/开车|谁的车|有(没有)?车|\b(driv\w+|a car|whose car)\b/i, { leo: both('I can drive, there is room in the car', '我开 车上还有位置'), sora: both('I get sick in the back, let me sit in front', '我坐后面会晕 让我坐前面'), ava: both("I can't drive", '我不会开'), noah: both("I'll take the train", '我坐地铁') }],
   [/在哪|哪里|哪儿|去哪|\bwhere\b/i, { leo: both('my place? the living room is big enough', '来我家？客厅够大'), sora: both('anywhere close to the metro', '离地铁近点就行'), ava: both('send me the address and I find it', '发个定位 我能找到'), noah: both('the usual place', '老地方') }],
-  [/谁(来|去|能|要|有空|在|一起)|来不来|去不去|\bwho('s| is| can| wants?)?\b.{0,16}\b(come|coming|go|going|in|join|free|help)\b/i, { leo: both('I can', '我可以'), sora: both('count me in', '算我一个'), ava: both('me too', '我也来'), noah: both('in', '我在') }],
+  [/(谁|有人|有没有人)(来|去|能|想?要|有空|在|一起|帮)|来不来|去不去|\bwho('s| is| can| wants?)?\b.{0,16}\b(come|coming|go|going|in|join|free|help)\b/i, { leo: both('I can', '我可以'), sora: both('count me in', '算我一个'), ava: both('me too', '我也来'), noah: both('in', '我在') }],
   [/哪(个|种|版|款|家|张|一)|选|\b(which|prefer|choose|pick)\b/i, { leo: DECIDE, sora: both('the first one', '第一个'), ava: both('I like them both', '都好看'), noah: DECIDE }],
   [/(行|可以|好|成|怎么样|方便|有空)(吗|么|不)?\s*([?？]|$)|要不要|好不好|行不行|可不可以|\b(shall|should|can|could|would) (we|you|that|it)\b|\b(suits?|works?)\b|(what|how) about|\bok(ay)?\b/i, AGREE],
 ];
+// Somebody asks whether we do something on a day, and not whether it rains then. Whoever is free that day joins (saysTo).
+function invites(text) {
+  return !!dayWord(text) && !ELSE.test(text) && /(吗|么|吧|不)[?？~～]*$|[?？]\s*$/.test(text.trim()) &&
+    /[吃喝玩打唱逛爬滑跑聚约看]|火锅|烧烤|咖啡|奶茶|电影|游戏|一起|(?<!有人)[去来](?!得及)|\b(dinner|lunch|brunch|breakfast|drinks?|coffee|movies?|cinema|games?|hike|hot pot|barbecue|bbq|party|go(ing)?|come|coming|meet|join|play|eat|watch)\b/i.test(text);
+}
+const JOINS = { leo: both('sure, what time', '行 几点'), sora: both("I'm in", '可以呀'), ava: both('I can', '我可以'), noah: both('ok', '好'), nina: both('yes!!', '要要要') };
 const FORGOT = both("oh, forgot! I'll say it in the group", '忘了回😂 群里说');
 const kindOfQuestion = (text) => QUESTIONS.findIndex(([words]) => words.test(text));
 const sameQuestion = (one, other) => (kindOfQuestion(other) < 0 ? tidy(one, '').includes(tidy(other, '')) : kindOfQuestion(one) === kindOfQuestion(other));
@@ -291,11 +303,12 @@ const DAILY = [
 // There a friend also says no to a result on a day that is no good for them, and what would be.
 const BUSY = { leo: [[2], both('not Tuesday. Wednesday evening?', '周二我不行 周三晚上呢')], sora: [[2], both("Tuesday's no good. Wednesday after six?", '周二不行 周三六点以后呢')],
   ava: [[1, 2, 3, 4], both("can't that day. Friday morning?", '那天不行 周五上午可以吗')] };
+const busyOn = (uid, days) => days.length > 0 && !!BUSY[uid] && days.every((day) => BUSY[uid][0].includes(day));
 // The days of the week a text names, Sunday being 0. `today` is which one it is.
 const NAMED = [...['sun', 'mon', 'tues?', 'wed(?:nes)?', 'thu(?:rs?)?', 'fri', 'sat(?:ur)?'].map((en, i) => [new RegExp(`(?:周|星期|礼拜)[${['日天', '一', '二', '三', '四', '五', '六'][i]}]|\\b${en}(?:days?)?\\b`, 'i'), () => i]),
   ...[/今天|今晚|\btoday\b|\btonight\b/i, /明[天晚早]|\btomorrow\b/i, /后天/].map((words, n) => [words, (today) => (today + n) % 7])];
 const daysIn = (text, today) => NAMED.filter(([words]) => words.test(text)).map(([, day]) => day(today));
-const weekday = (offset, at = Date.now()) => new Date(at - offset * MINUTE).getUTCDay();
+const weekday = (offset = new Date().getTimezoneOffset(), at = Date.now()) => new Date(at - offset * MINUTE).getUTCDay();
 // Some minute between ten in the morning and nine in the evening of the day after, by the owner's clock.
 const tomorrow = (offset, now = Date.now()) => new Date((Math.floor((now - offset * MINUTE) / DAY) + 1) * DAY + (10 + 11 * Math.random()) * HOUR + offset * MINUTE).toISOString();
 
@@ -344,7 +357,7 @@ export function simulate(store) {
   // about what one of them started here last.
   const suits = (uid, text, due) => {
     const { friends } = store.state, days = friends?.told ? (due ? [weekday(friends.offset, Date.parse(due))] : daysIn(text, weekday(friends.offset))) : [];
-    return !days.length || !BUSY[uid] || days.some((day) => !BUSY[uid][0].includes(day));
+    return !busyOn(uid, days);
   };
   const has = (c, uid) => {
     const said = store.state.messages.filter((m) => m.conversationId === c.id && !m.deleted), at = said.findLastIndex((m) => m.clientMessageId?.startsWith(STARTS));
@@ -406,13 +419,18 @@ export function simulate(store) {
     }
     // Whatever its writer adds to a question, it is the question that this friend has yet to answer.
     const q = c.type === 'group' && questionOf(s, c, undefined, m.senderId), about = q?.missing?.includes(one) ? q.lines.map((v) => v.text).join('\n') : m.text;
-    if (one) answer(c, one, m, read.at(-1)?.id === 'a5' ? (STICKERS.times.test(m.text) ? STICKERS.says : SURE) : asks(about) ? saysTo(c, one, about) : has(c, one) ?? undefined);
+    // A yes under a card that waits for its writer's tap is not one yet, and whoever put the card up says so. After Ava's question which day
+    // suits Mia, one of two times is taken, and a yes gets a yes.
+    const text = m.text.trim(), card = YES.test(text) && c.outcomes?.findLast((o) => o.status === 'proposed' && !o.heldFor && o.required.includes(m.senderId) && !o.confirmedBy.includes(m.senderId));
+    const suited = read.at(-1)?.id === 'a5' && !invites(text) && (STICKERS.times.test(text) ? STICKERS.says : (YES.test(text) || /随时|\bwhenever\b|\bany ?(day|time)\b/i.test(text) || (!asks(text) && whenTold(text).when)) && SURE);
+    if (card) answer(c, friends.find((uid) => uid === ownerOf(s, card.proposedBy)) ?? one ?? friends[0], m, NOD);
+    else if (one) answer(c, one, m, suited || (asks(about) ? saysTo(c, one, about) : has(c, one) ?? undefined));
   };
 
   // What a friend says to a question, whoever asks it: whether the day it names suits them, what they think of what one of them started here,
   // or what they know.
   const saysTo = (c, uid, text) => {
-    if (!suits(uid, text)) return BUSY[uid][1];
+    if (!suits(uid, text) || (invites(text) && busyOn(uid, daysIn(text, weekday(store.state.friends?.offset))))) return BUSY[uid][1];
     if (offered(text)) return (c.type === 'group' && AGREE[uid]) || SURE;
     const [, says] = QUESTIONS.find(([v]) => v.test(text)) ?? [], known = typeof says === 'function' ? says(c, uid, text) : says?.[uid];
     return (says !== AGREE && known) || has(c, uid) || known || UNSURE[uid];
@@ -616,12 +634,13 @@ const MOMENT = new RegExp(`(?:[这下]?(?:周|星期|礼拜)[一二三四五六�
 const MOMENT_ALONE = new RegExp(`^(?:${MOMENT.source})$`, 'i'), HOUR_IN = new RegExp(`${CLOCK}|${AT_EN}`, 'i');
 const PARTS = /[，。；;！!？?\n]|\.\s|\bbut\b|(?=千万别|别[说提告让跟]|不要[说提告让跟]|\b(?:and )?don't (?:tell|say|mention|let)\b)/i, PIECES = /,|\b(?:and|or|so)\b|或者?|还是|(?<=[㐀-鿿]) +(?=[㐀-鿿])/i;
 const KEPT_FROM = /(?<![不帮])忙|(?<!不)(加班|出差|开会|上班|上课)|有(事|约|个?会|课)|约了|[要得]去|要陪|请假|医院|看病|手术|考试|(?<!特)别|除了|不(要|是|行|可以|方便|能|在)|没(空|时间)|[来去]不了|\b(no(?! problem)|not|never|except|can't|cannot|won't|doesn't|don't|isn't|busy|away|working|at work|a meeting|hospital|doctor|dentist|appointment)\b|\b(i'm|am|is) out\b/i;
-const CAN = /可以|有空|方便|(?<![银旅出自步同])行(?![李程业])|能|没(事|问题)|不忙|\b(works?|free|suits?|can|fine|good|ok(ay)?)\b/i, AROUND = /帮我|咱|大家|最好|的话|大概|[我你他她们请跟和与约问说就那改换到成在是定要想吧呢啊呀哦嘛啦了的也都再还]|\b(find|make|it|let's|us|we|i|i'm|am|you|how|what|about|on|for|with|her|him|them|please|maybe|then|say|tell|ask|is|be|would|could|should|the|to|that|if|in)\b|[^\p{L}\p{N}]/giu;
+const CAN = /可以|有空|方便|(?<![银旅出自步同])行(?![李程业])|能|没(事|问题)|不忙|\b(works?|free|suits?|can|fine|good|ok(ay)?)\b/i, AROUND = /帮我|咱|大家|最好|的话|大概|[我你他她们请跟和与约问说就那改换到成在是定要想吧吗么呢啊呀哦嘛啦了的也都再还]|\b(find|make|it|let's|us|we|i|i'm|am|you|how|what|about|on|for|with|her|him|them|please|maybe|then|say|tell|ask|is|be|would|could|should|the|to|that|if|in)\b|[^\p{L}\p{N}]/giu;
 const ELSE = /什么(?!时候)|谁|哪(?!天)|怎么(?!样)|多少|提醒|通知|^(写|买|订|查|翻译|整理|画)|帮我(?![约问跟和定改回告把换找看说答确安])|\b(who|where|why|what(?! (day|time|about)\b)|how(?! (about|is)\b|'s\b)|remind)\b|^(please )?(write|draft|buy|book|order|look up|translate|list|send)\b/i;
+const aNotA = (text) => text.replaceAll('’', "'").replace(/([行好能成要去来])不\1|可不可以|方不方便/g, '行'); // whether it will do
 export function whenTold(text) {
   if (ELSE.test(text)) return { when: '', no: [] };
   const found = [];
-  for (const part of text.replaceAll('’', "'").replace(/([行好能成要去来])不\1|可不可以|方不方便/g, '行').split(PARTS).flatMap((v) => v.split(PIECES))) {
+  for (const part of aNotA(text).split(PARTS).flatMap((v) => v.split(PIECES))) {
     const all = [...part.matchAll(MOMENT)], bare = (words) => !words.replace(AROUND, '');
     if (!all.length && found.length && KEPT_FROM.test(part) && bare(part.replace(KEPT_FROM, ''))) found.at(-1).no = true; // "Wednesday, no"
     all.forEach((m, i) => {
@@ -664,6 +683,8 @@ function dayTyped(s, c, m) {
   const other = (text) => { const [word, at] = otherTime(was.text, text); return { says: 'other', word, at }; }, plain = m.text.trim().replace(/[吧。.！!]+$/, '');
   if (was && LATER.test(plain)) return other(plain);
   const parts = m.text.split(/[，,。；;！!？?\n]+|\.\s|\bbut\b|(?<=[㐀-鿿]) +(?=[㐀-鿿])/).filter((v) => v?.trim()), named = parts.filter((v) => dayWord(v) && !WEEKEND.test(v));
+  // "周五晚上火锅吗": it asks for something else on that day than whether the day will do.
+  if (named.some((v) => /(吗|么|吧)\s*$/.test(v) || /^\s*[？?]/.test(m.text.slice(m.text.indexOf(v) + v.length)) ? besides(v) : false)) return null;
   // Elsewhere in the chat only what is short, or says that it suits her: "周五我请大家喝奶茶" is no answer.
   // Nor what only has today or tomorrow in it: "今天好冷".
   const good = named.filter((v) => !NO.test(v) && (!/今|明|to(day|night|morrow)/i.test(dayWord(v)) || HOUR_NAMED.test(v) || /可以|有空|方便|行|\b(works?|free|suits?|fine|ok)\b/i.test(v)) && (here || v.length < (isZh(v) ? 9 : 30) || /可以|有空|方便|\b(works?|free|suits?)\b/i.test(v)));
@@ -676,8 +697,10 @@ function dayTyped(s, c, m) {
     return { says: tuesday || any ? 'tuesday' : 'wednesday', word: wednesday ? dayWord(wednesday) : voice(s, m.senderId, m.text).wednesday, at: parseInt(hour) >= 18 ? hour : '18:00' };
   }
   if (good.length) return { says: 'other', word: dayWord(good[0]), at: at(good[0]) };
-  return here && (named.length || NO.test(m.text) || /^(好|行|可以|没问题|ok|sure|yes|fine|works)/i.test(m.text.trim())) ? { says: 'none' } : null;
+  return here && (named.length || NO.test(m.text) || YES.test(m.text.trim())) ? { says: 'none' } : null;
 }
+// What a clause has in it besides the time, whether it will do, and the practice run it is about.
+const besides = (clause) => aNotA(clause).replace(MOMENT, '').replace(new RegExp(CAN.source, 'gi'), '').replace(/[试摆碰见来过家]|一下|一次|阿乐|怎么样|\b(leo|meet|practice|run)\b/gi, '').replace(AROUND, '');
 
 // What became of a message so far, when it is asked about once more.
 const results = (c, id) => (c.outcomes || []).filter((o) => o.sourceId === id && o.status !== 'proposed');

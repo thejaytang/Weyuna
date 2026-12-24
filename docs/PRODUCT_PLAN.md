@@ -101,7 +101,7 @@ First the owner alone, then a circle. All numbers here are my judgement, written
 
 ### The owner's first half hour, on the page
 
-On [the page](../PROJECT-SUPPORT/PAGE/README.md), on a phone, as 米粒; everybody else is made up. The only way to an agent is the AI beside the message box, so every step asks the same: does the owner think of it, and understand what comes back? One of us walked it on 23 December without the guide and then with it: all of it is there, a time for three in three taps, and who brings what in three.
+On [the page](../PROJECT-SUPPORT/PAGE/README.md), on a phone, as 米粒; everybody else is made up. The only way to an agent is the AI beside the message box, so every step asks the same: does the owner think of it, and understand what comes back? One of us walked it on 24 December without the guide and then with it: a time for three takes three taps, who brings what three, and the guide leads through its four steps in a minute. The row with the owner's own Claude nobody has walked yet.
 
 | Minutes | What the owner does | What it has to show |
 |---|---|---|
