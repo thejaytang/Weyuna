@@ -603,7 +603,7 @@ function hourIn(text) {
 }
 const DOES = /[看见碰聊吃喝试去来做逛玩]|\b(see|look|meet|talk|call|eat|try|come|go|lunch|dinner|coffee)\b/i;
 // The moment a text names: its one day, the next there is, and its one hour. None where it leaves one of them open, or has passed today.
-function momentIn(text, offset = new Date().getTimezoneOffset(), now = Date.now()) {
+export function momentIn(text, offset = new Date().getTimezoneOffset(), now = Date.now()) {
   const today = weekday(offset, now), days = daysIn(text, today);
   if (days.length !== 1 || !oneOffer(text)) return undefined;
   const [hour, minute] = hourIn(text).split(':'), midnight = Math.floor((now - offset * MINUTE) / DAY) * DAY + offset * MINUTE;

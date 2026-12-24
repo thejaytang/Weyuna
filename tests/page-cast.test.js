@@ -193,7 +193,8 @@ test('before it tells anybody why, dots asks Mia alone, with answers to tap, and
   const note = await until('its question', () => written((m) => m.answers)[0]);
   assert.deepEqual([note.privateTo, note.answers, written((m) => !m.privateTo).length], ['mia', ['别说，接着约', '可以说'], 0]);
   await give(note.id, note.answers[0]);
-  await until('the result', () => s.conversations.find((c) => c.id === 'chat-ava').outcomes?.length);
+  const [card] = await until('the result', () => s.conversations.find((c) => c.id === 'chat-ava').outcomes), day = new Date(card.due);
+  assert.deepEqual([day.getDay(), day.getHours(), day > new Date()], [5, 10, true]); // 周五 10:00, the next there is: its day is on the card
   assert.deepEqual(written((m) => !m.privateTo).map((m) => m.text), ['帮米粒问一下：周四下午三点，行吗？', '没事吧']);
   assert.equal(prompts.length, 4);
 });
