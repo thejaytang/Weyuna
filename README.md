@@ -6,7 +6,7 @@ Weyuna is a messenger for a small circle of people who know each other, in which
 
 ### Between people
 
-- **Chats** of two and in groups: write, reply, forward, copy, react, edit, take back; photos, files up to 10 MB (not SVG, HTML or scripts), voice messages up to 5 minutes. Pin, mute and hide a chat; news brings a hidden one back unless it is muted. Search finds chats (hidden ones too), people, what was agreed and messages, and looks through one chat.
+- **Chats** of two and in groups: write, reply, forward, copy, react, edit, take back; photos, files up to 10 MB (not SVG, HTML or scripts), voice messages up to 5 minutes. Pin, mute and hide a chat: a muted one counts in no number, and news brings a hidden one back unless it is muted. Search finds chats (hidden ones too), people, what was agreed and messages, and looks through one chat.
 - **Who has read it:** ✓ it has arrived, ✓✓ everybody has read it. A tap says who, and which agents. It can be turned off, for both sides. Nobody is shown as online.
 - **Calls,** voice and video, up to four people, peer to peer on the same network; nothing is recorded. An unanswered one ends after 30 seconds, and in a group whoever missed the ring sees **Join**. A line that drops for a few seconds changes nothing; after 15 seconds the others go on without that person. A finished call leaves a line in the chat.
 - **Coming in** takes a link and a name, no sign-up ([its words](./docs/COMING_IN.md)). Whoever joins a group reads from then on, and can leave it. **Me > Privacy and account** brings a second phone or computer in, signs one out from afar, and saves a sign-in file for when all of them are lost.

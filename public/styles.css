@@ -1051,12 +1051,15 @@ summary.face-row { cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
+  .voice[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); } /* its waves stand still */
 }
 /* Windows high contrast drops backgrounds and shadows, so what only they show gets an edge: a button, a switch and its state, what is chosen. */
 @media (forced-colors: active) {
   .primary-button, .soft-button, .secondary-button, .call-control, .switch, .message-bubble, .slip, .composer textarea, .search-box { border: 1px solid ButtonText; }
   .menu-popover, .mention-picker, .app-dialog, .details-pane, .chat-tab, .jump-latest, .toast, .incoming-call { border: 1px solid CanvasText; } /* what floats has no shadow here */
   .switch::after { background: ButtonText; }
+  .unread-badge.is-quiet { border: 5px solid CanvasText; } /* a dot is nothing but its ground */
+  .voice.is-new::after { width: 0; height: 0; border: 4px solid CanvasText; }
   .member-option:not(.is-selected) .member-option-check svg { visibility: hidden; }
   .switch-control input:checked + .switch { background: Highlight; }
   .switch-control input:checked + .switch::after { background: HighlightText; }
