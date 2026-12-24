@@ -657,6 +657,7 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 .app-dialog.is-scrolled::before { position: sticky; z-index: 2; top: 0; display: block; height: 54px; margin-bottom: -54px; content: ''; border-bottom: 1px solid var(--line); background: var(--surface-raised); }
 .dialog-content { padding: 0 24px 24px; }
 .dialog-content h2 { min-height: 54px; padding: 16px 40px 14px; font-size: var(--type-title); text-align: center; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; } /* Chinese breaks where it pauses */
+.breath { display: inline-block; word-break: normal; }
 .dialog-content > p { margin: 8px 0; }
 .dialog-kicker { display: block; color: var(--text-soft); font-size: var(--type-note); }
 .new-link { margin-top: 8px; color: var(--text-soft); font-size: calc(14 * var(--px)); text-align: center; }

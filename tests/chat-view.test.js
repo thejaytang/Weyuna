@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, headMarkup, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -290,4 +290,12 @@ test('what I have heard stays heard, however much I listen to, and what I have n
   }
   assert.ok(heard.at.length === 300 && Array.from({ length: 700 }, (_, i) => at(i + 1)).every((m) => wasHeard(heard, m)));
   assert.equal(wasHeard(heard, at(701)), false);
+});
+
+test('the head of a sheet is parted where it pauses, each stretch with its mark, and says the same', () => {
+  const parts = (text) => [...headMarkup(text).matchAll(/<span class="breath">(.*?)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(parts('周四六点在阿乐家试摆，灯、桌布苏苏带！'), ['周四六点在阿乐家试摆，', '灯、', '桌布苏苏带！']);
+  // One that never pauses, a comma in Latin letters, which breaks after a space anyway, a mention, and what would be markup.
+  assert.deepEqual(parts('Dinner on Friday, at the usual place'), ['Dinner on Friday, at the usual place']);
+  assert.deepEqual(parts('@苏苏，<b>灯'), ['<bdi class="mention">@苏苏</bdi>，', '&lt;b&gt;灯']);
 });
