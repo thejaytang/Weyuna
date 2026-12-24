@@ -17,7 +17,7 @@
 // THE LIMITS. All of them, or she is asked for her tap as today:
 // 1. The question is the last thing dots wrote to her, and one offer that invites: a yes to 你忙吗？, 你不行吧？ or "is out, right?" means no,
 //    每周四 is no single day, and a home or money always wait for the tap.
-// 2. The card says no more than the question did: the same hour of the day (3 am is not 3 pm), what was spoken of before, no home or money,
+// 2. The card says no more than the question did: the same hour of the same date (3 am is not 3 pm, and 周四 is the coming one), what was spoken of before, no home or money,
 //    no other number, and her name only if the question had it.
 // 3. All she has sent since the question, up to my tap, is typed by her and is this yes. 行呀 and a minute later 不过我四点得走 is none;
 //    neither is 行呀 and a voice message.
@@ -37,11 +37,16 @@ const halfOf = (m) => /([ap])\.?m\b/i.exec(m[0])?.[1].toLowerCase() ?? (number(m
 // Thursday, thurs, 周四 and, on a Wednesday, 明天 are one day.
 const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], DAY = /(下下?|这|本|上)?(?:周|星期|礼拜)([一二三四五六日天末])|(大后|后|明|今)(?:天|日|儿|晚上?|早上?)|(\d{1,2})[号日]|\b(?:(next) |this )?(mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b|\b(today|tonight|tomorrow|tmrw?)\b/gi;
 // What the clock of whoever asks says at a moment; without a zone, this computer's.
-const clock = (at, timeZone) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(at)).map((v) => [v.type, v.value]));
-  return { day: p.weekday.toLowerCase(), half: p.hour < 12 ? 'a' : 'p', at: (p.hour % 12) * 60 + Number(p.minute) }; };
+const clock = (at, timeZone) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(at)).map((v) => [v.type, v.value]));
+  return { day: p.weekday.toLowerCase(), date: Number(p.day), days: Date.UTC(p.year, p.month - 1, p.day) / 864e5, half: p.hour < 12 ? 'a' : 'p', at: (p.hour % 12) * 60 + Number(p.minute) }; };
 export const sameClock = (at, one, two) => Object.values(clock(at, one)).join() === Object.values(clock(at, two)).join();
 const dayOf = (m, at, zone) => { const ahead = { 今: 0, 明: 1, 后: 2, 大后: 3 }[m[3]] ?? (m[7] ? (/^t(?:od|on)/i.test(m[7]) ? 0 : 1) : null);
-  const day = m[2] ? ('日一二三四五六'.includes(m[2]) ? WEEK['日一二三四五六'.indexOf(m[2])] : m[2] === '天' ? 'sun' : m[2]) : m[6] ? m[6].slice(0, 3).toLowerCase() : m[4] ? `d${m[4]}` : at ? WEEK[(WEEK.indexOf(clock(at, zone).day) + ahead) % 7] : `+${ahead}`; return { day, far: /^(?:下|上|next)/i.test(m[1] ?? m[5] ?? '') ? (m[1] ?? m[5]) : '' }; };
+  const day = m[2] ? ('日一二三四五六'.includes(m[2]) ? WEEK['日一二三四五六'.indexOf(m[2])] : m[2] === '天' ? 'sun' : m[2]) : m[6] ? m[6].slice(0, 3).toLowerCase() : m[4] ? `d${m[4]}` : at ? WEEK[(WEEK.indexOf(clock(at, zone).day) + ahead) % 7] : `+${ahead}`; return { day, ahead, far: /^(?:下|上|next)/i.test(m[1] ?? m[5] ?? '') ? (m[1] ?? m[5]) : '' }; };
+// Whether a date is the one those words mean: 周四 the coming one, 下周四 that of the week after, which begins on a Monday; next Thursday either.
+const isThat = ({ day, ahead, far }, on, asked) => { const days = on.days - asked.days, monday = 7 - (WEEK.indexOf(asked.day) + 6) % 7;
+  if (ahead != null) return days === ahead;
+  if (/^d/.test(day)) return on.date === Number(day.slice(1)) && days >= 0 && days <= 31;
+  return on.day === day && (far ? (/^next/i.test(far) ? days > 0 && days < 14 : days - monday === (WEEK.indexOf(day) + 6) % 7 + 7 * (far.length - 1) && far[0] === '下') : days >= 0 && days <= 7); };
 const PARTS = /早上|早晨|上午|中午|下午|傍晚|晚上|(?<=[今明后])[早晚]|\b(?:morning|afternoon|evening|night|tonight|noon)\b/gi, partOf = (w) => (/早|上午|morning/i.test(w) ? 'morning' : /中午|noon$/i.test(w) && !/after/i.test(w) ? 'noon' : /下午|after/i.test(w) ? 'afternoon' : 'evening');
 
 const swap = (text, names = [], put = ' ') => names.filter(Boolean).toSorted((a, b) => b.length - a.length).reduce((s, n) => s.replace(new RegExp(`(?<![a-z])${n.replace(/[^\p{L}\p{N}\s]/gu, '\\$&')}(?![a-z])`, 'gi'), put), text.replaceAll('’', "'"));
@@ -68,8 +73,8 @@ const samePlan = (question, card, matter) => { const known = new Set(wordsOf(`${
   return others.length * 2 <= rest.length && !others.some((w) => /\d/.test(w)); };
 export function sameTime(question, card, { names, asked, zone, due, matter } = {}) {
   const offer = oneOffer(question, { names, asked, zone }), c = plain(card, names), times = [...c.matchAll(TIME)], on = due && clock(due, zone); if (!offer || PRIVATE.test(c) || times.length > 1 || (matter != null && !samePlan(question, c, matter))) return false;
-  const day = on ? [on.day] : [...c.matchAll(DAY)].map((m) => dayOf(m, asked, zone).day), at = times.length ? minutes(times[0]) : on ? on.at : null;
-  return at === offer.at && !(times.length && apart(halfOf(times[0]), offer.half)) && (!on || (on.at === at && !apart(on.half, offer.half))) && day.every((d) => !offer.days.length || offer.days.some((o) => o.day === d || (on && /^[+d]/.test(o.day))));
+  const from = on && clock(asked, zone), day = [...c.matchAll(DAY)].map((m) => dayOf(m, asked, zone).day), at = times.length ? minutes(times[0]) : on ? on.at : null;
+  return at === offer.at && !(times.length && apart(halfOf(times[0]), offer.half)) && (!on || (on.at === at && !apart(on.half, offer.half))) && (on ? (offer.days.length ? offer.days.every((d) => isThat(d, on, from)) : on.days === from.days) : day.every((d) => !offer.days.length || offer.days.some((o) => o.day === d)));
 }
 
 // What an answer may be made of. No place in it takes just any word: 给你 takes 看 and not 回复, 带 what one brings and not 孩子看病, thanks for

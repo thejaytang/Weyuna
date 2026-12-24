@@ -27,6 +27,15 @@ test('a card says what the question said: the same hour of the day, the same mat
   }
 });
 
+test('a yes to a day is one to that date alone: an agent that writes another beside the same words has none', () => {
+  const day = (d) => new Date(Date.UTC(2026, 11, d, 7)).toISOString(); // three in the afternoon where they live, asked on Wednesday the 23rd
+  for (const [question, dates] of [['周四下午三点，行吗？', [24]], ['下周四下午三点，行吗？', [31]], ['下下周四下午三点，行吗？', [38]], ['24号下午三点，行吗？', [24]], ['明天下午三点，行吗？', [24]], ['下午三点，行吗？', [23]], ['周三下午三点，行吗？', [23, 30]], ['周日下午三点，行吗？', [27]], ['下周日下午三点，行吗？', [34]],
+    ['Thursday at 3 pm, does that suit you?', [24]], ['Next Thursday at 3 pm, does that suit you?', [24, 31]], ['Tomorrow at 3 pm, does that suit you?', [24]]]) {
+    const counts = Array.from({ length: 20 }, (_, i) => 23 + i).filter((d) => sameTime(question, '15:00 看贴纸', { names, asked: '2026-12-23T02:00:00.000Z', zone: 'Asia/Shanghai', due: day(d), matter: '看贴纸' }));
+    assert.deepEqual(counts, dates, question);
+  }
+});
+
 // As one large pattern this rule hung for minutes on 70 characters, and the server with it: it is read piece by piece, and stays so.
 test('no text, however odd, keeps the server busy', () => {
   const bits = ['行', '可以', '好', '嗯', '哈', ' ', '，', '？', '周四', '三点', '下午', '那天', '到时候', '我', '就', '都', '带', '见', '(', '（', '[', '{', '\\', '.', '-', 'a', 'ok ', "i'll ", 'see you ', 'and ', 'bring ', '3 ', '15:00 ', '👍', '@小雅 ', '@', '\n', '把', '给你', '帮', '：', '十', '点', '不'];
@@ -49,8 +58,8 @@ async function asked({ typedYes = true, saidYes, chat = 'chat-mia' } = {}) {
   const propose = (input) => store.proposeOutcome(chat, { ...input }, dots), yes = (uid, o) => as(uid, () => store.respondOutcome(chat, o.id, { action: 'confirm' }));
   return { store, s, c, dots, as, say, write, propose, yes, card };
 }
-// Thursday next week at three, by this computer's clock.
-const thursday = () => { const d = new Date(); d.setDate(d.getDate() + ((4 - d.getDay() + 7) % 7) + 7); d.setHours(15, 0, 0, 0); return d.toISOString(); };
+// The coming Thursday at three, by this computer's clock.
+const thursday = () => { const d = new Date(); d.setDate(d.getDate() + ((4 - d.getDay() + 7) % 7 || 7)); d.setHours(15, 0, 0, 0); return d.toISOString(); };
 
 test('one friend typed yes to the one time she was asked for: the owner sees it and settles it alone', async () => {
   const run = async ({ said, earlier = [], text = 'Thursday 15:00, see the stickers', due = thursday(), zones = {}, ...more }) => {
