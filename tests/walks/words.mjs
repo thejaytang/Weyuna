@@ -11,6 +11,7 @@ export const WORDS = {
   tonight: ['今晚 10 点把名单给我', 'The list at 10 tonight'], noon: ['明天中午把名单给我', 'The list tomorrow at noon'], noonToday: ['今天中午把名单给我', 'The list at noon'], tomorrowNight: ['明晚 10 点把名单给我', 'The list at 10 tomorrow night'],
   // a message
   reply: ['回复', 'Reply'], forward: ['转发', 'Forward'], edit: ['编辑', 'Edit'], takeBack: ['撤回', 'Take back'], more: ['更多', 'More'], copy: ['复制', 'Copy'], edited: ['已编辑', 'edited'],
+  open: ['打开', 'Open'], photo: ['图片', 'Photo'], photos: ['照片', 'Photos'], voice: ['语音消息', 'Voice message'], notHeard: ['没听过', 'not heard yet'], cannotPlay: ['这条语音在这里放不出来', 'This voice message cannot be played here'], chatInfo: ['聊天信息', 'Chat info'],
   // who has read it: the tick beside my message, and the sheet behind it
   sent: ['发出去了', 'Sent'], seenBy: ['看过', 'Read by'], nobodyRead: ['还没有人看', 'Nobody yet'], cannotSee: ['看不到', "You can't see whether"], theirAgents: ['他们的 Agent', 'Their agents'], receipts: ['已读回执', 'Read receipts'], privacy: ['隐私与账号', 'Privacy and account'],
   yesterday: ['昨天', 'Yesterday'],
@@ -29,7 +30,7 @@ export const WORDS = {
   notSent: ['未发送', 'Not sent'],
   // the door of a server that nobody is on yet, and the one a friend's link opens
   firstHere: ['这里还没有人，你是第一个', 'Nobody is here yet. You are the first'], myName: ['朋友怎么叫你', 'What do friends call you'], comeIn: ['进来', 'Come in'], join: ['加入群聊', 'Join the group'],
-  newGroup: ['发起群聊', 'New group'], groupName: ['群聊名称', 'Group name'], create: ['建群', 'Create group'], bringThem: ['叫朋友进来', 'Bring your friends in'], cameByLink: ['点开你的链接进来了', 'joined with your link'], invitedYou: ['{name}邀请你加入群聊', '{name} invited you to this group'],
+  newChat: ['发起聊天', 'Start a chat'], newGroup: ['发起群聊', 'New group'], groupName: ['群聊名称', 'Group name'], create: ['建群', 'Create group'], bringThem: ['叫朋友进来', 'Bring your friends in'], cameByLink: ['点开你的链接进来了', 'joined with your link'], invitedYou: ['{name}邀请你加入群聊', '{name} invited you to this group'],
   // a group
   info: ['聊天信息', 'Chat info'], takeOutOne: ['移出群成员', 'Take somebody out'], takeOutNow: ['移出', 'Take out'], outOfIt: ['你不在“{group}”群里了', 'You are no longer in "{group}"'], linkEnded: ['这个链接过期了', 'This link has ended'], save: ['保存', 'Save'], tookOut: ['你把{name}移出了群聊', 'You took {name} out of the group'], renamedIt: ['{name}把群名改成了“{group}”', '{name} renamed the group "{group}"'], deadLink: ['这个链接不能用了', 'This link no longer works'],
   // me on two devices

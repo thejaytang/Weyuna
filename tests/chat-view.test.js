@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asMyOwn, asksByName, asksSomething, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionChoices, mentionAt, mentionsIn, openQuestion, questionToMe, remindAt, richText, silentSince, speakerView, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -252,4 +252,42 @@ test('my open question is the last one I asked the group, with who has yet to wr
 
 test('the row for notifications and sounds says off only where both are', () => {
   assert.deepEqual([[true, true], [true, false], [false, true], [false, false], [undefined, false]].map((v) => eitherOn(...v)), ['On', 'On', 'On', 'Off', 'Off']);
+});
+
+test('a voice message is as long as its name says, in seconds as one reads them, and its bubble grows with it', () => {
+  const long = (name, type = 'audio/webm') => voiceSeconds({ name, type });
+  assert.deepEqual([long('Voice message 0:05.webm'), long('语音消息 01:35.mp4', 'audio/mp4'), long('Voice message 0:00.webm')], [5, 95, 1]);
+  // A song or a film somebody chose has no length in its name, and a photo is none.
+  assert.deepEqual([long('song.mp3', 'audio/mpeg'), long('take 2.wav'), long('0:75.webm'), long('Voice message 0:05.webm', 'video/webm'), long(undefined)], [0, 0, 0, 0, 0]);
+  assert.deepEqual([1, 59, 60, 95, 300].map(shortLength), ['1"', '59"', `1'00"`, `1'35"`, `5'00"`]);
+  const widths = [1, 2, 5, 15, 60, 120, 300, 9999].map(voiceWidth);
+  assert.deepEqual([widths[0], widths.at(-2), widths.at(-1)], [76, 200, 200]);
+  assert.ok(widths.slice(1, -1).every((w, i) => w > widths[i]), String(widths));
+});
+
+test('the red number leaves out what I muted or hid, and on the way back the chat I am in', () => {
+  const chats = [{ id: 'stall', unread: 3 }, { id: 'ski', unread: 40, muted: true }, { id: 'old', unread: 5, archived: true }, { id: 'ava', unread: 2 }, { id: 'nina' }];
+  assert.deepEqual([unreadIn(chats), unreadIn(chats, 'stall'), unreadIn(chats, 'ski'), unreadIn([])], [5, 2, 5, 0]);
+});
+
+test('a plan keeps the clock it was agreed by, and only whoever has another one reads its zone', () => {
+  const at = Date.parse('2027-01-08T19:00:00+08:00');
+  assert.deepEqual([-480, 0, 210, -345].map((offset) => onClock(at, offset)), ['2027-01-08T19:00:00+08:00', '2027-01-08T11:00:00+00:00', '2027-01-08T07:30:00-03:30', '2027-01-08T16:45:00+05:45']);
+  for (const offset of [-480, 0, 210, -345]) assert.equal(Date.parse(onClock(at, offset)), at);
+  assert.equal(onMyClock(onClock(at)), true); // on this machine's clock, whichever it is
+  // The same hour in Shanghai and Singapore needs no zone; in Tokyo it does, and one that came in UTC does everywhere, as nobody said by whose clock.
+  assert.deepEqual([['2027-01-08T19:00:00+08:00', -480], ['2027-01-08T19:00:00+08:00', -540], ['2027-01-08T11:00:00.000Z', -480], ['2027-01-08T11:00:00.000Z', 0], ['2027-01-08T11:00:00+00:00', 0]].map((v) => onMyClock(...v)), [true, false, false, false, true]);
+});
+
+test('what I have heard stays heard, however much I listen to, and what I have not stays new', () => {
+  const at = (minute) => ({ createdAt: new Date(Date.UTC(2027, 0, 4, 10, minute)).toISOString() });
+  let heard = { from: at(0).createdAt, at: [] };
+  assert.deepEqual([-1, 0, 1].map((minute) => wasHeard(heard, at(minute))), [true, true, false]); // from before I was in on this device
+  // One left alone among two hundred stays new; far behind three hundred others it is given up, and none of those I heard comes back.
+  for (let minute = 1; minute <= 700; minute += 1) {
+    if (minute !== 5) heard = nowHeard(heard, at(minute));
+    if (minute === 200) assert.deepEqual([wasHeard(heard, at(1)), wasHeard(heard, at(5)), wasHeard(heard, at(201))], [true, false, false]);
+  }
+  assert.ok(heard.at.length === 300 && Array.from({ length: 700 }, (_, i) => at(i + 1)).every((m) => wasHeard(heard, m)));
+  assert.equal(wasHeard(heard, at(701)), false);
 });
