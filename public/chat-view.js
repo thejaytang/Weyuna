@@ -3,6 +3,9 @@ import { t, language } from './i18n.js';
 // What someone is called in a sentence: the first word of their name that is one, so "🌿 Ava" is Ava.
 export const firstName = (name) => name.split(' ').find((word) => /[\p{L}\p{N}]/u.test(word)) ?? name;
 
+// What the row for notifications and sounds says: off only where both are.
+export const eitherOn = (...switches) => (switches.some(Boolean) ? 'On' : 'Off');
+
 // How long ago, in the largest unit that fits: 刚刚, 5 分钟前, 2 小时前, 3 天前. Intl writes the Chinese without the space the interface has.
 export function agoText(iso, now = Date.now()) {
   const minutes = Math.floor((now - Date.parse(iso)) / 60_000), [n, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 1440 ? [Math.floor(minutes / 60), 'hour'] : [Math.floor(minutes / 1440), 'day'];
