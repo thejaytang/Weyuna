@@ -181,6 +181,11 @@ export function notBefore(goal, s, people) {
 }
 // What it wrote about the question since it had the goal, or since `from`.
 const askedOn = (s, goal, from = '') => s.messages.slice(s.messages.indexOf(goal) + 1).filter((m) => m.senderId === goal.assist.agentUid && [m.id, m.replyToId].includes(goal.assist.targetId) && !m.privateTo && m.createdAt >= from);
+// What it asked them itself it goes on with once one of them has written since its last line: another time, or what is still open.
+const goesOn = (s, c, goal) => {
+  const { agentUid, targetId, asked } = goal.assist, mine = s.messages.filter((m) => m.senderId === agentUid && !m.privateTo && !m.deleted && (m.goalId === goal.id || [m.id, m.replyToId].includes(targetId)));
+  return mine[0]?.id === targetId && answersTo(s.messages.filter(saidIn(c)), mine.at(-1).id, asked).length > 0;
+};
 // The hour has come and somebody is missing. What it asked for its owner meanwhile is an hour old by then.
 export const toRemind = (s, m, now) => m.assist.asksAt && !m.assist.calledAt && Date.parse(m.assist.asksAt) <= now && Date.parse(m.assist.deadline) > now &&
   questionBehind(s, m)?.missing.length > 0 && !askedOn(s, m).some((v) => Date.parse(v.createdAt) + DAY / 24 > now);
@@ -773,7 +778,7 @@ export function history(store, a, c, params) {
   const page = rows.slice(start), results = outcomesFor(store.state, c, a.uid);
   // What came of a message stands on it, as its card does for people: asked whether a plan was still on, agents read the chat,
   // found no word of it and told everyone that nothing was agreed.
-  const cameOf = (m) => results.filter((o) => o.sourceId === m.id).map(({ id, kind, text, due, status, heldFor }) => ({ id, kind, text, due, status, heldFor }));
+  const cameOf = (m) => results.filter((o) => o.sourceId === m.id).map(({ id, text, due, status, heldFor }) => ({ id, text, due, status, heldFor }));
   return { conversation: summary(store.state, c, a), messages: page.map((m) => { const outcomes = cameOf(m); return { ...seen(store.state, m, a), ...(outcomes.length && { outcomes }) }; }),
     nextCursor: start > 0 ? String(page[0].seq) : null, hasMore: start > 0, ...(!start && fromWhen(store.state, c, a)) };
 }
@@ -986,7 +991,7 @@ export function onOwnersWord(s, m, a) {
 function waitsForAnswer(s, c, topic, a) {
   const handed = s.messages.filter((m) => askedOf(m.assist) && m.assist.targetId === topic.id && m.assist.agentUid === a.uid), last = handed.at(-1), people = askedOf(last?.assist);
   // What its owner asked the group themselves it asks once each time it is called on it, whoever writes in between.
-  if (last?.assist.asked) return !called(last) || askedOn(s, last, last.assist.calledAt).length > 0;
+  if (last?.assist.asked) return !called(last) || (askedOn(s, last, last.assist.calledAt).length > 0 && !goesOn(s, c, last));
   const since = s.messages.indexOf(handed[Math.max(0, handed.findLastIndex((m, i) => m.assist.replaces || ['unsettled', 'expired'].includes(handed[i - 1]?.assist.ended)))]);
   const shared = s.messages.slice(since + 1).filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call);
   const asked = shared.findLastIndex((m) => m.senderId === a.uid && m.replyToId === topic.id);
@@ -1097,27 +1102,30 @@ export async function agentSend(store, a, c, input) {
     throw new HttpError(409, 'You asked about this request and the person has not written since. Wait for their answer: you say nothing more on it until then');
   }
   // The app told its owner in which words whoever is missing is reminded, before they gave the goal.
-  const due = handed?.assist.asked && reminderOf(store.state, handed), letters = (v) => v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const further = !!handed?.assist.asked && askedOn(store.state, handed, handed.assist.calledAt).length > 0; // it got here since somebody has answered it
+  const due = handed?.assist.asked && !further && reminderOf(store.state, handed), letters = (v) => v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   if (due && !due.missing.length) throw new HttpError(409, 'Everyone your owner asked has answered: propose the list. Nothing was sent');
   if (due?.text && letters(text) !== letters(due.text)) throw new HttpError(400, `Those who are missing are reminded in your owner's own words, and nothing else is said. Nothing was sent; send exactly this: ${due.text}`);
   // A mention lets a reply-tier agent answer; it is not leave to keep posting, so one message gets at most three replies from
   // it. Notes to its owner and a talk's turns are not replies in the chat, and an agent its owner lets post unprompted (speak,
   // contact) is not held by this: it could post without replying anyway.
-  if (!free && source && !handed?.assist.asked && store.state.messages.filter((m) => m.senderId === a.uid && m.replyToId === source.id && !m.privateTo && !m.negotiationId).length >= REPLY_LIMIT) {
+  if (!free && source && (further || !handed?.assist.asked) && store.state.messages.filter((m) => m.senderId === a.uid && m.replyToId === source.id && !m.privateTo && !m.negotiationId).length >= REPLY_LIMIT) {
     throw new HttpError(429, 'You have replied to this message three times, the most one message allows at tier reply. Wait until you are mentioned again; ' +
       'a note to your owner (private: true) is not limited');
   }
   const mentions = n || priv ? [] : due?.text ? due.mentions : validateMentions(store, c, input.mentions), said = due?.text ?? text.trim(); // not what it hung on, a sign or letters nobody sees
   const late = due ? mentions.filter((uid) => handed.assist.asked.includes(uid) && !due.missing.includes(uid)) : [];
-  if (late.length) throw new HttpError(409, `${late.join(', ')} has answered: remind only who is missing, ${due.missing.join(', ')}. Nothing was sent`);
+  if (late.length) throw new HttpError(409, `${late.join(', ')} has answered: remind only who is missing, ${due.missing.join(', ')}, and answer the others under what they wrote. Nothing was sent`);
   toward(mentions);
   // Anything others would see that carries personal details waits for the owner, who sends or discards it.
   const heldFor = !priv && !due && sensitive(text);
+  // The goal it is said for: also where it answers what somebody it asked for that has written since.
+  const theirs = !n && !priv && source ? hearing(store.state, c, a).findLast((g) => askedOf(g.assist).includes(ownerOf(store.state, source.senderId)) && source.createdAt > g.createdAt) : null, forGoal = goal ?? handed ?? theirs;
   const message = await store.commit('message.created', () => {
     const m = store.post({ conversationId: c.id, senderId: a.uid, text: said, replyToId: source?.id ?? null,
       ...(n ? { negotiationId: n.id } : {}),
       ...(priv || heldFor ? { privateTo: a.ownerUid } : {}), ...(heldFor ? { held: { reason: heldFor } } : {}), ...(cites.length ? { cites } : {}),
-      ...(draft ? { draft } : {}), ...(knownFrom ? { knownFrom: knownFrom.trim() } : {}), ...(answers && { answers }), ...((goal ?? handed)?.assist.kind === 'goal' && { goalId: (goal ?? handed).id }), mentions, clientMessageId, signature });
+      ...(draft ? { draft } : {}), ...(knownFrom ? { knownFrom: knownFrom.trim() } : {}), ...(answers && { answers }), ...(forGoal?.assist.kind === 'goal' && { goalId: forGoal.id }), mentions, clientMessageId, signature });
     if (goal && !heldFor) store.asksAround(c, goal, m);
     if (n && !aside) n.turns++;
     // An answer to its owner's goal is what they wanted: the goal is done, also when it could have asked someone.

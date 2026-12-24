@@ -151,9 +151,13 @@ export const answersTo = (said, id, uids) => {
   const at = said.findIndex((m) => m.id === id);
   return said.slice(at + 1).filter((m) => uids.includes(personOf(m)) && isAnswer(m, said[at]?.text));
 };
+// Where an agent asked for its owner it may go on asking: then each has yet to answer what it asked them last, everybody, by name, or in
+// answer to them.
 export const silentSince = (said, id, uids) => {
-  const answered = answersTo(said, id, uids).map(personOf);
-  return uids.filter((uid) => !answered.includes(uid));
+  const at = said.findIndex((m) => m.id === id), first = said[at], more = !first?.senderId.includes('/') ? [] : said.slice(at + 1).filter((m) => m.senderId === first.senderId && asksSomething(m.text) &&
+    (m.replyToId === id || !m.goalId || m.goalId === first.goalId));
+  const asked = (uid) => more.findLast((m) => (m.mentions?.length ? m.mentions.includes(uid) : m.replyToId === id || said.some((v) => v.id === m.replyToId && personOf(v) === uid))) ?? { id };
+  return uids.filter((uid) => !answersTo(said, asked(uid).id, [uid]).length);
 };
 
 // The newest message that asks me something, by name or, in a chat of two (`alone`), at all, as long as nothing came from my side since:

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { Store } from './world.js';
+import { silentSince } from '../public/chat-view.js';
 import { createApp } from '../server.js';
 
 // Mia wakes dots and says what it should get done; nobody else reads that. dots is at tier reply and in her chats with Ava
@@ -795,6 +796,28 @@ test('a goal without a message: my agent asks everybody here once, reminds once 
   await f.store.requestUser.run('sora', () => f.store.sendMessage(chat, { text: '', attachments: [{ name: 'Voice note 0:03.webm', url: `data:audio/webm;base64,${Buffer.from('1a45dfa3', 'hex').toString('base64')}` }] }));
   assert.deepEqual((await asks()).map((e) => [e.message.sender.uid, e.goal.missing]), [['ava', []], ['sora', []]]);
   const { outcome } = await dots(`/conversations/${chat}/outcomes`, 'POST', { text: 'Saturday\nLeo: table\nAva: stickers\nSora: lamp', sourceId: asked.id });
+  assert.deepEqual([outcome.heldFor, outcome.required.sort(), live(goal).ended], ['mia', ['ava', 'leo', 'mia', 'sora'], 'proposed']);
+});
+
+test('a goal without a message, a time to find: my agent goes on with each answer, one line at a time, and the card waits for whom it asked last', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), chat = 'chat-trip', live = (goal) => f.live(goal.id).assist;
+  f.store.state.conversations.find((c) => c.id === chat).openAgents.push('mia/dots');
+  const { message: goal } = await f.goal({ text: 'Find a time to try out the tent', until: new Date(Date.now() + 6 * 36e5).toISOString() }, chat);
+  const write = async (text, more = { goalId: goal.id }) => (await dots.write(chat, { text, ...more })).status, missing = async () => silentSince((await f.view('mia')).messages.filter((m) => m.conversationId === chat && !m.privateTo && !m.system), live(goal).targetId, live(goal).asked).sort(); // as my card counts them
+  assert.deepEqual([await write('Asking for Mia: Thursday at three, does that suit you?'), await write('And Friday?')], [201, 409]);
+  const no = await f.say('leo', chat, { text: 'Thursday is no good. Friday?' });
+  assert.deepEqual(await missing(), ['ava', 'sora']);
+  // To all of them again, and then it waits for all of them; one line for each answer.
+  assert.deepEqual([await write('Friday at three then, @leo @ava @sora?', { goalId: goal.id, mentions: ['leo', 'ava', 'sora'] }), await missing(), await write('Well?')], [201, ['ava', 'leo', 'sora'], 409]);
+  await f.say('leo', chat, { text: 'Works for me' });
+  // What it answers one of them under their own line is for this goal too: nothing more before they write again.
+  const half = await f.say('ava', chat, { text: 'Half past three?' });
+  assert.deepEqual([await write('Half past three it would be. @leo, too late for you?', { replyToId: half.id, mentions: ['leo'] }), await missing(), await write('Anybody?')], [201, ['leo', 'sora'], 409]);
+  assert.equal((await f.view('mia')).messages.filter((m) => m.senderId === 'mia/dots' && m.goalId === goal.id).length, 3);
+  await f.say('leo', chat, { text: 'No, that is fine' });
+  await f.store.requestUser.run('sora', () => f.store.sendMessage(chat, { text: 'Fine' }));
+  assert.deepEqual([await missing(), live(goal).ended, no.id === half.id], [[], undefined, false]);
+  const { outcome } = await dots(`/conversations/${chat}/outcomes`, 'POST', { text: 'Friday 15:30, trying out the tent', sourceId: live(goal).targetId });
   assert.deepEqual([outcome.heldFor, outcome.required.sort(), live(goal).ended], ['mia', ['ava', 'leo', 'mia', 'sora'], 'proposed']);
 });
 
