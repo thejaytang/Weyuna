@@ -243,8 +243,9 @@ const goesOn = (s, c, goal) => {
 function ownersToSay(s, c, m, a, on) {
   const all = s.messages, at = all.findLastIndex((v) => v.assist?.ownerSends && v.privateTo === a.ownerUid && v.conversationId === c.id && (!v.deleted || ['answered', 'self'].includes(v.assist.ended)));
   if (at < 0 || all.indexOf(m) > at) return false;
-  // The answer is what came after its last line, or after what it proposed and she wants otherwise.
-  const { targetId } = all[at].assist, last = on && linesFor(s, on).at(-1), spoke = last ? all.indexOf(last) : on?.assist.replaces ? all.findIndex((v) => v.declines === on.assist.replaces) - 1 : Infinity;
+  // Where they named no message it is about what she had said last. The answer is what came after its last line, or after what it proposed
+  // and she wants otherwise.
+  const hers = all.slice(0, at).findLast(saidIn(c)), { targetId = ownerOf(s, hers?.senderId) !== a.ownerUid && hers?.id } = all[at].assist, last = on && linesFor(s, on).at(-1), spoke = last ? all.indexOf(last) : on?.assist.replaces ? all.findIndex((v) => v.declines === on.assist.replaces) - 1 : Infinity;
   return !on || (all.indexOf(on) < at && ((targetId && on.assist.targetId === targetId) || all.findIndex((v) => v.id === targetId) > spoke) &&
     !all.slice(at).some((v) => saidIn(c)(v) && ownerOf(s, v.senderId) !== a.ownerUid));
 }

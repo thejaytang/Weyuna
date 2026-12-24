@@ -679,7 +679,7 @@ test('what I want to see and send myself my agent writes to nobody else, whateve
   const { message: asks } = await f.goal({ text: 'Find a day with her' });
   assert.equal(await write({ goalId: asks.id }), true);
   const answer = await from('Fine, what time?');
-  await f.goal({ text: 'Happy birthday, but funny', ...own });
+  await f.goal({ text: 'Happy birthday, but funny', messageId: called.id, ...own });
   assert.ok((await dots('/sync?duty=test')).waiting.some((w) => w.messageId === answer.id)); // it hears that she has answered
   assert.equal(await write({ goalId: asks.id, text: 'Three?' }), true);
   const again = await from('Or four?');
@@ -687,6 +687,18 @@ test('what I want to see and send myself my agent writes to nobody else, whateve
   assert.deepEqual([await write({ goalId: asks.id }), await write({ replyToId: again.id }), await write({ replyToId: answer.id })], [held, held, held]);
   await from('Are you there?');
   assert.equal(await write({ goalId: asks.id }), true);
+  // Where I name nothing it is about what she has just said.
+  const plain = await from('Four it is');
+  await f.goal({ text: 'At the usual place', ...own });
+  assert.deepEqual([await write({ goalId: asks.id }), (await dots('/sync?duty=test')).waiting.some((w) => w.messageId === plain.id)], [held, false]);
+  await from('See you');
+  assert.equal(await write({ goalId: asks.id }), true);
+  // Where it is her turn it is about something else: at its hour my agent reminds her.
+  const { message: timed } = await f.goal({ text: 'Find a film with her', until: new Date(Date.now() + 9 * 3_600_000).toISOString(), asksAt: new Date(Date.now() + 3_600_000).toISOString() });
+  assert.equal(await write({ goalId: timed.id }), true);
+  await f.goal({ text: 'Happy birthday', ...own });
+  await f.store.expireNegotiations(Date.now() + 2 * 3_600_000);
+  assert.equal(await write({ goalId: timed.id }), true);
   // While I am away it may answer for me, but not that.
   await f.mia('/delegation', 'POST', { uid: 'mia/dots' });
   f.store.connections.set('mia', 0);
@@ -728,13 +740,13 @@ test('what I want to say myself stays mine once I have said it, or closed the se
 
 test('she wants what my agent proposed otherwise: with my wish about something else it hears that and goes on, with one about her words it does not', async (t) => {
   for (const [about, status] of [[false, 201], [true, 403]]) {
-    const f = await fixture(t), dots = await f.agent('mia/dots'), hers = await f.say('ava', 'chat-mia', { text: 'When do we look at the flat?' });
+    const f = await fixture(t), dots = await f.agent('mia/dots'), before = await f.say('ava', 'chat-mia', { text: 'It is my birthday' }), hers = await f.say('ava', 'chat-mia', { text: 'When do we look at the flat?' });
     await f.goal({ text: 'Settle a time', messageId: hers.id });
     const { outcome } = await dots('/conversations/chat-mia/outcomes', 'POST', { text: 'Thursday at three', sourceId: hers.id });
     await f.mia(`/conversations/chat-mia/outcomes/${outcome.id}`, 'PATCH', { action: 'confirm' });
     await f.ava(`/conversations/chat-mia/outcomes/${outcome.id}`, 'PATCH', { action: 'decline', text: 'Rather Friday' });
     const words = f.store.state.messages.findLast((m) => m.declines === outcome.id);
-    await f.goal({ text: 'Friday, and happy birthday', alone: true, ownerSends: true, ...(about && { messageId: words.id }) });
+    await f.goal({ text: 'Friday, and happy birthday', alone: true, ownerSends: true, messageId: (about ? words : before).id });
     const waits = (await dots('/sync?duty=test')).waiting.some((w) => w.messageId === words.id);
     assert.deepEqual([waits, (await dots.write('chat-mia', { text: 'Asking for Mia: Friday at three?', replyToId: hers.id })).status], [!about, status], String(about));
   }
