@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asksByName, asMyOwn, bareName, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -937,17 +937,16 @@ const missingFrom = (o) => peopleIn(leftOf(o), { pair: true });
 const goneFrom = (o) => (o.without ?? []).filter((uid) => !chatOf(o).memberIds.includes(uid));
 const leftIt = (uids) => t('No longer in the group: {names}', { names: peopleIn(uids) });
 function outcomeState(o) {
-  const me = app.data.currentUserId, yes = o.confirmedBy.filter((uid) => uid !== me);
-  const names = peopleIn(yes), others = missingFrom(o), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: firstName(personName(uid)) }));
+  const me = app.data.currentUserId, yes = o.confirmedBy.filter((uid) => uid !== me), mine = yes.length < o.confirmedBy.length;
+  const names = capital(peopleIn(mine ? [me, ...yes] : yes, { pair: mine })), others = missingFrom(o), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: firstName(personName(uid)) }));
   if (o.heldFor) {
     if (!o.may.includes('confirm')) return [t('This was not sent'), o.status === 'expired' ? t('Its day is over') : barred(chatOf(o), o.proposedBy, o.wantsOwner)].filter(Boolean).join(' · ');
     return o.reason ? t('It has {reason} in it, so {names} did not get it yet', { reason: t(o.reason), names: peopleIn(o.required.filter((uid) => uid !== me)) }) : firstState(chatOf(o), o);
   }
   if (o.status === 'proposed') {
-    if (waitedLong(o, serverNow())) return !o.confirmedBy.length ? t('No luck') : o.confirmedBy.includes(me) ? t(yes.length ? 'You and {names} said yes' : 'You said yes', { names })
-      : t(yes.length > 1 ? '{names} said yes' : '{name} said yes', { name: names, names });
+    if (waitedLong(o, serverNow())) return t(!o.confirmedBy.length ? 'No luck' : !yes.length ? 'You said yes' : mine || yes.length > 1 ? '{names} said yes' : '{name} said yes', { name: names, names });
     if (!o.confirmedBy.length) return t('Waiting for {names}', { names: others });
-    if (o.confirmedBy.includes(me)) return t(yes.length ? 'You and {names} said yes, waiting for {others}' : 'You said yes, waiting for {others}', { names, others });
+    if (mine) return t(yes.length ? '{names} said yes, waiting for {others}' : 'You said yes, waiting for {others}', { names, others });
     if (leftOf(o).length > 1) return t('{name} said yes, waiting for {others}', { name: names, others });
     return t(yes.length > 1 ? '{names} said yes, waiting for you' : '{name} said yes, waiting for you', { name: names, names });
   }
