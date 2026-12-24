@@ -144,19 +144,19 @@ test('wanted otherwise by Mia, dots asks Ava once more in her words; and by Ava,
 // What stands in the field as an example, in both languages: whoever types it word for word gets it done.
 const SUGGESTED = Object.keys(zh).filter((k) => k.startsWith('What should it do? Such as: ')).map((k) => [k, zh[k]].map((v) => v.split(/Such as: |比如：/)[1]));
 
-test('the examples in the message box: dots asks each friend for what is theirs and brings Mia one list, and finds what was said', async () => {
+test('the examples in the message box: dots asks each friend for what is theirs and brings Mia one list, and finds an evening for dinner with one', async () => {
   const [all, two] = SUGGESTED;
   assert.equal(SUGGESTED.length, 2);
   for (const [i, L] of [
     { asks: 'Asking for Mia: who brings what on Saturday, and when can you be there? @leo you have a table, right? @sora enough candles? @ava will the stickers be ready?', wants: "I'll bring the table",
       list: ['Who brings what on Saturday, and when', 'Leo: table, lamp, 9:00', 'Sora: candles, change, 9:00', 'Ava: stickers, chalkboard, 9:30', 'Mia: tablecloth'], then: ['Leo: lamp, 9:00', 'Mia: tablecloth, table'],
-      found: 'Right by the metro exit, with a big tree in front. You told Ava.', not: 'Nobody has mentioned it here.' },
+      names: ['Ava', 'Leo'], dinner: (name) => `Asking for Mia: which evening this week would suit you for dinner, ${name}?`, plan: 'Thursday 19:00, dinner together' },
     { asks: '帮米粒问一下：周六谁带什么、几点能到？@leo 桌子你有吧 @sora 蜡烛够不够 @ava 贴纸来得及吗', wants: '桌子我来带吧',
       list: ['周六带什么、几点到', '阿乐：桌子、灯，9:00', '苏苏：蜡烛、零钱，9:00', '小雅：贴纸、小黑板，9:30', '米粒：桌布'], then: ['阿乐：灯，9:00', '米粒：桌布、桌子'],
-      found: '地铁口出来右转，门口有棵大树。是你告诉小雅的。', not: '这里没人说起过。' },
+      names: ['小雅', '阿乐'], dinner: (name) => `帮米粒问一下：${name}这周哪天晚上有空？一起吃个饭`, plan: '周四 19:00 一起吃饭' },
   ].entries()) {
-    const { as, said, until, goal, answer, first, store } = await demo({ chinese: i === 1 }), before = said('chat-stall').length;
-    await goal('chat-stall', undefined, all[i]);
+    const { as, said, until, goal, first, store, s } = await demo({ chinese: i === 1 }), before = said('chat-stall').length;
+    const given = await goal('chat-stall', undefined, all[i]);
     const list = await first('chat-stall', L.list.join('\n'));
     assert.deepEqual(said('chat-stall').slice(before).map(([uid]) => uid), ['mia/dots', 'leo', 'sora', 'ava']);
     assert.equal(said('chat-stall')[before][1], L.asks);
@@ -165,8 +165,13 @@ test('the examples in the message box: dots asks each friend for what is theirs 
     assert.deepEqual([changed.required.toSorted(), said('chat-stall').length], [['ava', 'leo', 'mia', 'sora'], before + 4]); // nobody is asked again
     await as('mia', () => store.respondOutcome('chat-stall', changed.id, { action: 'confirm' }));
     await until('everyone\'s yes', () => changed.status === 'agreed');
-    const found = await answer(await goal('chat-ava', undefined, two[i]));
-    assert.deepEqual([found.text, found.cites, (await answer(await goal('chat-leo', undefined, two[i]))).text], [L.found, ['a2'], L.not]);
+    assert.ok(!s.messages.some((m) => m.replyToId === given.id && m.senderId === 'mia/dots')); // its card says who has yet to answer; a note would say it twice
+    for (const [n, uid] of ['ava', 'leo'].entries()) {
+      const id = `chat-${uid}`, had = said(id).length;
+      await goal(id, undefined, two[i].replace('{name}', L.names[n]));
+      const evening = await first(id, L.plan);
+      assert.deepEqual([said(id).slice(had).map(([who]) => who), said(id)[had][1], new Date(evening.due).getDay(), new Date(evening.due).getHours()], [['mia/dots', uid], L.dinner(L.names[n]), 4, 19]);
+    }
   }
 });
 
@@ -180,8 +185,8 @@ test('a time that suits everybody: they are all asked and answer once, and what 
   ].entries()) {
     const { store, as, said, until, goal, answer, first, s } = await demo({ chinese: i === 1 }), before = said('chat-stall').length;
     const settle = async (id, o) => { await as('mia', () => store.respondOutcome(id, o.id, { action: 'confirm' })); await until('everyone\'s yes', () => o.status === 'agreed'); };
-    const note = await answer(await goal('chat-stall', undefined, all[i])), plan = await first('chat-stall');
-    assert.match(note.text, /^(Asked\. Now it is up to them\.|问了，等他们回。)$/);
+    await goal('chat-stall', undefined, all[i]);
+    const plan = await first('chat-stall');
     assert.deepEqual(said('chat-stall').slice(before), [['mia/dots', L.all], ...['leo', 'sora', 'ava'].map((uid, n) => [uid, L.each[n]])]);
     assert.deepEqual([plan.text, plan.required.toSorted(), plan.proposedBy], [L.plan, ['ava', 'leo', 'mia', 'sora'], 'mia/dots']);
     await settle('chat-stall', plan);

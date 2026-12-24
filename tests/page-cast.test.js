@@ -81,7 +81,7 @@ test('among the demo\'s friends: three agents find a time, a sentence for Mia st
 
 test('what dots asks the chat each friend answers once, having read the one before, and dots brings what they said', async (t) => {
   for (const [question, typedByAva] of [['帮米粒问一下：周六谁带什么？@阿乐 桌子你有吧 @苏苏 蜡烛够不够 @小雅 贴纸来得及吗'], ['帮米粒问一下：周六大家带什么？', '贴纸来得及']]) {
-    const store = new Friends({ replyDelay: 2 }), prompts = [], s = store.state, as = (uid, work) => store.requestUser.run(uid, work);
+    const store = new Friends({ replyDelay: 2, typedYes: !typedByAva }), prompts = [], s = store.state, as = (uid, work) => store.requestUser.run(uid, work);
     const until = async (what, done) => { for (let i = 0; i < 500; i++) { const v = done(); if (v) return v; await new Promise((r) => setTimeout(r, 5)); } assert.fail(`Waited in vain: ${what}`); };
     await createApp({ demo: true, store });
     await speakChinese(store);
@@ -92,7 +92,7 @@ test('what dots asks the chat each friend answers once, having read the one befo
       await new Promise((r) => setTimeout(r, 10));
       const who = prompt.match(/^You play (\S+),/)?.[1];
       if (who) return { text: LINES[who] };
-      if (!prompt.includes('What they answered:')) return { do: 'ask', text: question, note: '问了，等他们回。' };
+      if (!prompt.includes('What they answered:')) return { do: 'ask', text: question };
       return { do: 'list', text: `周六带什么\n${prompt.includes('桌子我来带吧') ? '阿乐：灯\n米粒：桌子' : '阿乐：桌子、灯'}\n苏苏：蜡烛\n小雅：贴纸` };
     } }, { known: (uid) => KNOWN[uid], tell() {} }));
     const c = s.conversations.find((v) => v.id === 'chat-stall'), start = c.lastSeq, result = (but) => until('a result for Mia first', () => c.outcomes?.find((o) => o.heldFor === 'mia' && o.status === 'proposed' && o.id !== but));
@@ -108,7 +108,9 @@ test('what dots asks the chat each friend answers once, having read the one befo
     assert.deepEqual([answers.length, answers.some((m) => m.replyToId), prompts.length], [3, false, typedByAva ? 4 : 5]); // one for the goal, one for each friend, one for the list
     assert.ok(prompts.find((p) => p.startsWith('You play 苏苏')).includes('阿乐: 桌子有 灯也拿上') && !prompts.some((p) => /@(leo|sora|ava|mia)\b/.test(p)));
     assert.ok(prompts.at(-1).includes(goal.text) && prompts.at(-1).includes('小雅: '));
-    assert.equal(s.messages.find((m) => m.replyToId === goal.id).text, '问了，等他们回。');
+    const { assist } = s.messages.find((m) => m.id === goal.id); // its card says whom it asked: no note says it twice
+    assert.deepEqual([assist.targetId, assist.asked, s.messages.some((m) => m.replyToId === goal.id)], [asked.id, ['leo', 'sora', 'ava'], false]);
+    assert.deepEqual(first.typed, typedByAva ? undefined : Object.fromEntries(answers.map((m) => [m.senderId, m.id]))); // each line is what they typed, which is their yes
     assert.deepEqual([first.text, first.sourceId, first.required.toSorted()], ['周六带什么\n阿乐：桌子、灯\n苏苏：蜡烛\n小雅：贴纸', asked.id, ['ava', 'leo', 'mia', 'sora']]);
     // Mia wants it otherwise, and it comes back so.
     await as('mia', () => store.respondOutcome(c.id, first.id, { action: 'decline', text: '桌子我来带吧' }));
