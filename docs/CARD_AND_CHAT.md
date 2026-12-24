@@ -50,7 +50,8 @@ Nothing shows before I tap AI, and whoever has asked the group nothing sees the 
 | Above | 你：周六谁带什么？ | You: Who brings what on Saturday? |
 | Field | 还有别的要一起问吗？不写也行 | Anything else to ask? (optional) |
 | Grey | 苏苏、小雅到晚上 8 点还没回的话，它在群里提醒一次：帮米粒问一下，周六谁带什么？ *more than three* 到晚上 8 点还没回的，它在群里提醒一次：… *my question is three hours old* 苏苏、小雅还没回，它现在就在群里提醒一次：… *once I type* 这里写的只有它看得到。你加的它现在就问，到晚上 8 点再提醒一次。 | If Sora and Ava have not answered by 8 pm, it reminds them once in the group: Asking for Mia, who brings what on Saturday? *more than three* Whoever has not answered by 8 pm is reminded once in the group: … *three hours old* Sora and Ava have not answered, so it reminds them in the group now: … *once I type* Only dots sees what you write here. What you add it asks now, and at 8 pm it reminds once. |
-| One tap | 今晚 10 点告诉我 · 明天中午告诉我 *from seven in the evening* 明天中午… · 明晚 10 点… *after midnight* 今天中午… · 今晚 10 点… | Tell me at 10 tonight · Tell me tomorrow at noon *from seven in the evening* …tomorrow at noon · …at 10 tomorrow night *after midnight* …at noon · …at 10 tonight |
+| Above the times | 点一个时间，就交给它了 | Tap a time to hand it over |
+| One tap | 今晚 10 点把名单给我 · 明天中午把名单给我 *from seven in the evening* 明天中午… · 明晚 10 点… *after midnight* 今天中午… · 今晚 10 点… | The list at 10 tonight · The list tomorrow at noon *from seven in the evening* …tomorrow at noon · …at 10 tomorrow night *after midnight* …at noon · …at 10 tonight |
 
 - **Which one:** the latest line that I typed in this group within a day and that asks: with ？, or with 吗, 谁, 哪, 几点, 多少, 行不行, 报一下 and the like. My other questions of the ten minutes before it stand on the same line.
 - **The grey line says who, when, where and in which words,** for that is what goes out in my name. The words are my own question, and the reminder is sent in them.

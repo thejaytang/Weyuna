@@ -8,7 +8,7 @@ export const WORDS = {
   box: ['消息', 'Message'], forAgent: ['交给我的 Agent {name}', 'For my agent {name}'], send: ['发送', 'Send'], start: ['开始', 'Start'], agent: ['让我的 Agent 来办', 'Let my agent do it'], typing: ['回到打字', 'Back to typing'],
   answerIt: ['回答 {name}', 'Answer {name}'], searchAll: ['搜索聊天和消息', 'Search chats and messages'],
   helpReply: ['帮我想想怎么回', 'Help me reply'], tellIt: ['告诉它', 'Tell it'],
-  tonight: ['今晚 10 点告诉我', 'Tell me at 10 tonight'], noon: ['明天中午告诉我', 'Tell me tomorrow at noon'],
+  tonight: ['今晚 10 点把名单给我', 'The list at 10 tonight'], noon: ['明天中午把名单给我', 'The list tomorrow at noon'],
   // a message
   reply: ['回复', 'Reply'], forward: ['转发', 'Forward'], edit: ['编辑', 'Edit'], takeBack: ['撤回', 'Take back'], more: ['更多', 'More'], copy: ['复制', 'Copy'], edited: ['已编辑', 'edited'],
   // moving about
