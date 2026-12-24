@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { Store, woken } from './world.js';
+import { Store, talkVia, woken } from './world.js';
 import { silentSince } from '../public/chat-view.js';
 import { createApp } from '../server.js';
 
@@ -218,13 +218,12 @@ test('what I do myself is over whatever became of it: with what I added beside i
   await answer('ava', { action: 'decline' });
   assert.equal(ended(planned), 'self');
   // She would rather have me: it still says nothing under her message, and hears by its question that I do it.
-  const hers = await f.say('ava', 'chat-mia', { text: 'Are you coming on Sunday, Mia?', mentions: ['mia'] }), hand = () => f.mia('/conversations/chat-mia/negotiations', 'POST', { messageId: hers.id, agentUid: 'mia/dots' });
-  await hand();
-  const handed = f.store.state.messages.findLast((m) => m.assist?.kind === 'settle');
-  await f.ava(`/messages/${hers.id}/handoff`, 'DELETE');
+  const hers = await f.say('ava', 'chat-mia', { text: 'Are you coming on Sunday, Mia?', mentions: ['mia'] }), handed = (await f.goal({ messageId: hers.id })).message;
+  await f.ava('/blocks', 'POST', { uid: 'mia/dots' });
+  await f.ava('/blocks/mia%2Fdots', 'DELETE');
   const last = await question(handed);
   await mine(last);
-  assert.deepEqual([ended(handed), f.live(last.id).ended, (await hand()).status], ['returned', 'self', 409]);
+  assert.deepEqual([ended(handed), f.live(last.id).ended, (await f.goal({ text: 'Once more', messageId: hers.id })).message.assist.with], ['returned', 'self', undefined]);
 });
 
 test('how to go about what it may write to others comes with it, in the server\'s own words, for as long as there is something', async (t) => {
@@ -1059,7 +1058,7 @@ test('an agent taken out of a chat reads nothing more by way of a talk it had th
     const read = [await muse(path), await muse.tool('read_negotiation', { chatId: 'chat-studio', negotiationId: talk.id }), await muse.tool('check_inbox'), await muse('/sync?duty=x'), await muse('/sync?cursor=0')];
     assert.deepEqual([read[0].status, /LATER|comes at four/.exec(JSON.stringify(read))], [404, null]);
     // A talk that begins afterwards with Leo's yes it is in as before, without reading the chat.
-    const { id } = await f.say('leo', 'chat-studio', { text: 'Mia, and on Sunday?', mentions: ['mia'] }), { negotiation: next } = await f.mia('/conversations/chat-studio/negotiations', 'POST', { messageId: id, agentUid: 'mia/dots' });
+    const { id } = await f.say('leo', 'chat-studio', { text: 'Mia, and on Sunday?', mentions: ['mia'] }), { negotiation: next } = await talkVia(f.store, 'mia', 'chat-studio', { messageId: id, agentUid: 'mia/dots' });
     await f.leo(`/conversations/chat-studio/negotiations/${next.id}`, 'PATCH', { action: 'approve' });
     assert.equal((await muse.write('chat-studio', { negotiationId: next.id, text: 'Leo can on Sunday.' })).status, 201);
   }

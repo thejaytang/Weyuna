@@ -487,17 +487,10 @@ const PERSON_ROUTES = routes([
   ['GET', '/api/oauth/request', 200, 0, ({ store, url, origin }) => consentInfo(store, store.viewer, url.search.slice(1), origin)],
   ['POST', '/api/oauth/decision', 200, 8192, ({ store, body, origin }) => decide(store, store.viewer, body, origin)],
 
-  ['POST', '/api/conversations/:id/negotiations', 201, 1024, async ({ store, id, body }) => {
-    // A talk between agents; or, when the person who asked has none, the caller's request to their own agent to settle it with them.
-    const started = await store.startNegotiation(id, body);
-    return started.assist ? said(store, started) : { negotiation: joinsFor(started, store.viewer) };
-  }],
   ['PATCH', '/api/conversations/:id/negotiations/:nid', 200, 1024, async ({ store, id, nid, body }) => ({ negotiation: joinsFor(await store.updateNegotiation(id, nid, body), store.viewer) })],
-  ['DELETE', '/api/messages/:id/handoff', 200, 0, ({ store, id }) => store.takeBack(id)],
   ['POST', '/api/messages/:id/held', 200, 256, ({ store, id, body }) => store.releaseHeld(id, body.action)],
   ['POST', '/api/messages/:id/self', 200, 0, ({ store, id }) => store.doMyself(id)],
   ['POST', '/api/conversations/:id/goals', 201, 4096, ({ store, id, body }) => said(store, store.giveGoal(id, body))],
-  ['POST', '/api/conversations/:id/assist', 201, 4096, ({ store, id, body }) => said(store, store.assist(id, body))],
   ['POST', '/api/conversations/:id/outcomes', 201, 4096, async ({ store, id, body }) => ({ outcome: await store.proposeOutcome(id, body) })],
   ['PATCH', '/api/conversations/:id/outcomes/:oid', 200, 4096, async ({ store, id, oid, body }) => ({ outcome: await store.respondOutcome(id, oid, body) })],
 

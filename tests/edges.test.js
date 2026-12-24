@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { accessible, agentSend, authenticate, concludeNegotiation, digest, history, manageAgent, participants, recordChange, sync, turnIn, validateMentions } from '../src/agents.js';
 import { connectionsOf, decide, handleMcp, lastUse, register, token } from '../src/mcp.js';
-import { Store, forGoal, letWrite } from './world.js';
+import { Store, forGoal, letWrite, talkOn } from './world.js';
 
 // Rules found by breaking the server one condition at a time: with any of these gone, no other test noticed.
 async function world() {
@@ -142,7 +142,7 @@ test('history and the people of a chat come in pages, and the last says so', asy
 // Mia hands Leo's agent's request in the trip chat to dots; both people have joined, so the agents talk.
 async function talk(w) {
   for (const uid of ['leo', 'mia']) await w.as(uid, () => w.store.updateSettings({ agentTalks: 'now' }));
-  const { id } = await w.as('mia', () => w.store.startNegotiation('chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' }));
+  const { id } = await talkOn(w.store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' });
   const c = w.chat('chat-trip'), n = c.negotiations.find((v) => v.id === id);
   let sent = 0;
   const send = (uid, input) => agentSend(w.store, w.agent(uid), c, { clientMessageId: `n${++sent}`, ...input });
@@ -244,7 +244,7 @@ test('a request its owner gave an agent: it asks once and waits, and whatever it
   let sent = 0;
   const post = (input) => agentSend(store, dots, c, { text: 'Which day suits you?', clientMessageId: `p${++sent}`, ...input });
   const { id } = await as('nina', () => store.sendMessage('chat-studio', { text: 'Mia, when do we ship?', mentions: ['mia'] }));
-  await as('mia', () => store.startNegotiation('chat-studio', { messageId: id, agentUid: 'mia/dots' }));
+  await as('mia', () => store.giveGoal('chat-studio', { messageId: id, agentUid: 'mia/dots' }));
   await post({ replyToId: id });
   await assert.rejects(post({ replyToId: id }), refused(409));
   await post({ replyToId: id, private: true, text: 'I asked Nina which day.' });

@@ -27,10 +27,6 @@ const message = (store) => (result) => {
   // that ends when its owner sends or drops it: so its leaving concerns them as its arrival did. A note on the talk for its
   // agent's owner is neither, and nobody else is told that there is one.
   if (m.negotiationId && m.held) for (const uid of talkPeople(s, c, negotiationOf(c, m.negotiationId))) people.add(uid);
-  // A request that hands a message to its owner's agent is the owner's alone, but making it, ending it or deleting it puts
-  // `handedTo` on that message or takes it off, and everyone who reads the message holds that.
-  const handed = m.assist?.kind === 'settle' && s.messages.find((v) => v.id === m.assist.targetId);
-  if (handed) for (const uid of readers(s, c, handed)) people.add(uid);
   return { people, rows: [] };
 };
 

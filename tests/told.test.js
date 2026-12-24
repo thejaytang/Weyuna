@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Store, woken } from './world.js';
+import { Store, talkOn, woken } from './world.js';
 import { agentSend, authenticate, concludeNegotiation, manageAgent, upgrade } from '../src/agents.js';
 import { lastUse } from '../src/mcp.js';
 
@@ -38,16 +38,16 @@ test('a forwarded message turns the chat unread for the others in it, as one wri
   assert.equal(unread('chat-mia', 'ava')[0], 0);
 });
 
-test('someone asked into a talk that is settled without them is named to those who took part, and does not hand the request off again', async () => {
+test('someone asked into a talk that is settled without them is named to those who took part, and begins no other on the same message', async () => {
   const { store, as, chat, agent } = setup();
   await manageAgent(store, 'sora', { action: 'create', name: 'kit' });
   await as('sora', () => store.updateSettings({ agentTalks: 'ask' }));
   await as('leo', () => store.updateSettings({ agentTalks: 'now' }));
   await woken(store, 'leo/muse');
   const { message } = await agentSend(store, agent('leo/muse'), chat(), { text: 'Who brings what to the cabin?', mentions: ['mia', 'sora'], clientMessageId: 'cabin' });
-  const { id } = await as('mia', () => store.startNegotiation('chat-trip', { messageId: message.id, agentUid: 'mia/dots' }));
+  const { id } = await talkOn(store, 'mia', 'chat-trip', { messageId: message.id, agentUid: 'mia/dots' });
   const talk = (uid) => store.snapshot(uid).conversations.find((c) => c.id === 'chat-trip').negotiations.find((n) => n.id === id);
-  const left = () => store.snapshot('sora').conversations.find((c) => c.id === 'chat-trip').leftRequests ?? [];
+  const left = () => store.leftRequests(chat(), 'sora');
   assert.deepEqual([talk('mia').status, talk('mia').absent, left()], ['open', undefined, []]);
   await concludeNegotiation(store, agent('leo/muse'), 'chat-trip', id, { summary: 'Mia brings the food, Leo the firewood.' });
   assert.deepEqual([talk('mia').absent, talk('leo').absent, talk('sora')], [['sora/kit'], ['sora/kit'], undefined]);
@@ -55,12 +55,13 @@ test('someone asked into a talk that is settled without them is named to those w
   // She is told that it is over, and once those who took part have confirmed, that it is settled: never what they settled.
   const missed = () => store.snapshot('sora').conversations.find((c) => c.id === 'chat-trip').missed;
   assert.deepEqual(missed(), [{ topicId: message.id, uid: 'sora/kit', settled: false }]);
-  const again = () => as('sora', () => store.startNegotiation('chat-trip', { messageId: message.id, agentUid: 'sora/kit' }));
-  await assert.rejects(again, { status: 409, message: /did not join the talk about this request/ });
+  chat().openAgents.push('sora/kit');
+  const again = async (text) => (await as('sora', () => store.giveGoal('chat-trip', { messageId: message.id, agentUid: 'sora/kit', text }))).assist.negotiationId;
+  assert.equal(await again('Ask them'), undefined);
   // For good: an offer that came back with a decline would tell her that the others' result fell through.
   await as('mia', () => store.respondOutcome('chat-trip', chat().outcomes.at(-1).id, { action: 'decline' }));
   assert.deepEqual(left(), [message.id]);
-  await assert.rejects(again, { status: 409 });
+  assert.equal(await again('Ask them once more'), undefined);
   assert.deepEqual(missed(), [{ topicId: message.id, uid: 'sora/kit', settled: false }], 'nor that it was declined');
   assert.equal(JSON.stringify(store.snapshot('sora')).includes('firewood'), false);
   Object.assign(chat().outcomes.at(-1), { status: 'proposed', confirmedBy: ['mia'] });
