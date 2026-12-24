@@ -1047,7 +1047,7 @@ function drawCard(v, first) {
   const { state } = v;
   announceCard(v.id, [v.body, state, v.hint].filter(Boolean).join(' · '), [v.body, state, v.hint, v.title].filter(Boolean).join(' · '));
   const found = v.turns.some((m) => matchesQuery(m, app.messageSearch.toLocaleLowerCase()));
-  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(v, v.goal?.text || v.turns.length || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
+  return messageRow({ ...v, senderId: v.by, conversationId: v.c.id }, slipMarkup(v, v.goal?.text || v.turns.length || v.seen || v.cells.some(Boolean)), first, found ? ' is-search-match' : '');
 }
 
 function resultCard(c, o) {
@@ -1055,8 +1055,10 @@ function resultCard(c, o) {
   const first = o.heldFor && o.may.includes('confirm'), rows = o.text.split('\n').slice(1), goal = goalBehind(c, o), source = messageById(o.sourceId);
   const missing = first && !o.reason && goal?.assist.asked && c.type !== 'direct' ? missingFor(c, goal.assist) : [], left = goneFrom(o), without = (o.without ?? []).filter((uid) => !left.includes(uid));
   // What a talk of agents came to is for those who took part, and the others in the group have no card.
-  const seers = [...new Set(c.negotiations.find((n) => n.id === o.negotiationId)?.parties.map(ownerOf))], seen = seers.length > 0 && c.memberIds.some((uid) => !seers.includes(uid)) && t('Sent only to {names}', { names: peopleIn(seers, { pair: true }) });
-  const lines = [o.status === 'proposed' && !o.heldFor && o.replaces && !o.typed?.[me] && t('It has changed, so everyone says yes again'), whenOf(o), o.status === 'proposed' && seen, without.length && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
+  // Its sheet says so (`seen`), and the card itself does not: that kept people from asking the others.
+  const parties = c.negotiations.find((n) => n.id === o.negotiationId)?.parties.map(ownerOf) ?? [], seers = c.memberIds.filter((uid) => parties.includes(uid));
+  const seen = seers.length > 0 && seers.length < c.memberIds.length && t('{names} can see this card', { names: capital(peopleIn(seers, { pair: true })) });
+  const lines = [o.status === 'proposed' && !o.heldFor && o.replaces && !o.typed?.[me] && t('It has changed, so everyone says yes again'), whenOf(o), without.length && t('Not taking part: {names}', { names: peopleIn(without) }), left.length && o.status !== 'declined' && leftIt(left)].filter(Boolean);
   const open = o.required.filter((uid) => uid !== me && !o.typed?.[uid]), after = first && open.length > 0 && t('Once it is sent, waiting for {names}', { names: peopleIn(open, { pair: true }) });
   // Whoever typed their yes taps nothing more: I read what they typed before my own, and later in the sheet. My own words that counted stay on
   // the card. A list has them in my row, and says so where not all of it is what each of us typed.
@@ -1067,7 +1069,7 @@ function resultCard(c, o) {
   // I have typed a no, or another time: nobody has taken it up, and I am told where to.
   const hint = o.otherwise && t('Still waiting for you. If it does not suit you, tap {word}.', { word: t(wishFor(o).word) });
   if (hint) lines.push(hint);
-  if (o.status === 'proposed') lines.push(...turns.slice(Math.max(0, turns.length + lines.length - 2)).map(lineOf));
+  if (o.status === 'proposed') lines.push(...turns.slice(Math.max(0, turns.length + lines.length + (seen ? 1 : 0) - 2)).map(lineOf));
   return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, lines, typed, after, seen, hint, state: outcomeState(o),
     words: missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && dueInFull(o.due), result: true, turns, goal, source,
     cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), o.may.includes('without') && goAhead(o),
