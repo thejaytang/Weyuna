@@ -458,3 +458,21 @@ test('a note on a talk is for its agent\'s owner alone: no turn, not even once a
   await leo(`/conversations/chat-trip/outcomes/${outcome.id}`, 'PATCH', { action: 'confirm' });
   assert.match((await note('Too late')).refused, /^This talk has ended/);
 });
+
+test('whatever an agent does, nothing of it looks like its person being there: they have not read, are not typing, react to nothing and write nothing', async (t) => {
+  const f = await fixture(t), { store, muse } = f, chatId = 'chat-trip', seen = async () => (await f.ava('/bootstrap')).conversations.find((c) => c.id === chatId);
+  const { message: asked } = await f.ava(`/conversations/${chatId}/messages`, 'POST', { text: 'muse, which train do we take?', mentions: ['leo/muse'] }), was = (await seen()).reads.leo, from = store.state.messages.length, typed = [], reacted = () => store.state.messages.filter((m) => m.reactions?.some((r) => r.userIds.includes('leo'))).length, before = reacted();
+  store.subscribe(({ type, payload }) => { if (type === 'typing') typed.push(payload.uid); });
+  // muse reads all there is, by its API and by the tools, answers her, and for a goal of Leo's asks the others and puts a result up.
+  for (const path of ['/sync', `/conversations/${chatId}/messages`, `/conversations/${chatId}/participants`, `/conversations/${chatId}/outcomes`]) assert.equal((await muse.api(path)).status, 200, path);
+  for (const [name, args] of [['check_inbox'], ['list_chats'], ['read_messages', { chatId }], ['read_outcomes', { chatId }], ['send_message', { chatId, text: 'The 10:05.', replyToId: asked.id }],
+    ['propose_outcome', { chatId, text: 'All of us take the 10:05', sourceId: asked.id, people: ['ava', 'sora'] }]]) assert.equal((await muse.tool(name, args)).refused, undefined, name);
+  // With its token nothing can be done that a person does.
+  const { token } = await f.leo('/agents', 'POST', { action: 'rotate', uid: 'leo/muse' });
+  for (const [path, method, body] of [[`/conversations/${chatId}`, 'PATCH', { read: true }], [`/conversations/${chatId}/typing`, 'POST'], [`/messages/${asked.id}/reactions`, 'POST', { emoji: '👍' }], [`/conversations/${chatId}/messages`, 'POST', { text: 'I am coming' }]]) {
+    assert.equal((await f.send(`/api${path}`, method, body, { authorization: `Bearer ${token}` })).status, 403, path);
+  }
+  const { reads, outcomes } = await seen(), now = store.state.messages.slice(from);
+  assert.deepEqual([reads.leo, typed, now.filter((m) => m.senderId === 'leo' && !m.privateTo), reacted(), outcomes.some((o) => o.text.includes('All of us'))], [was, [], [], before, false]);
+  assert.ok(now.some((m) => m.senderId === 'leo/muse'), 'what it wrote stands under its own name');
+});

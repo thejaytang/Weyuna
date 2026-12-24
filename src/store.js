@@ -1800,9 +1800,8 @@ export class Store {
       // with its last message, which is then found once more as a message. A direct chat is found by its person, among people.
       (conversation) => conversation.type !== 'direct' && conversation.title.toLowerCase().includes(query),
     );
-    const users = snapshot.users.filter((user) => // snapshot: no key digests
-      `${user.name} @${user.username} ${user.bio || ''}`.toLowerCase().includes(query),
-    );
+    // By their names, and not by what they say about themselves: the row would not say why it is there. From the snapshot: no key digests.
+    const users = snapshot.users.filter((user) => `${user.name} @${user.username}`.toLowerCase().includes(query));
     // Whoever I share no chat with is found by their username alone, whole: nobody can leaf through who is here.
     const other = this.state.users.find((u) => u.username.toLowerCase() === query.replace(/^@/, '') && !snapshot.users.some((v) => v.id === u.id));
     if (other) users.push(this.humanUser(other));
