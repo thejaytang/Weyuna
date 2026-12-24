@@ -8,7 +8,7 @@ export const WORDS = {
   box: ['消息', 'Message'], forAgent: ['交给我的 Agent {name}', 'For my agent {name}'], send: ['发送', 'Send'], start: ['开始', 'Start'], agent: ['让我的 Agent 来办', 'Let my agent do it'], typing: ['回到打字', 'Back to typing'],
   answerIt: ['回答 {name}', 'Answer {name}'], searchAll: ['搜索聊天和消息', 'Search chats and messages'],
   helpReply: ['帮我想想怎么回', 'Help me reply'], tellIt: ['告诉它', 'Tell it'],
-  tonight: ['今晚 10 点告诉我', 'Tell me at 10 tonight'], noon: ['明天中午告诉我', 'Tell me tomorrow at noon'], noonToday: ['今天中午告诉我', 'Tell me at noon'], tomorrowNight: ['明晚 10 点告诉我', 'Tell me at 10 tomorrow night'],
+  tonight: ['今晚 10 点把名单给我', 'The list at 10 tonight'], noon: ['明天中午把名单给我', 'The list tomorrow at noon'], noonToday: ['今天中午把名单给我', 'The list at noon'], tomorrowNight: ['明晚 10 点把名单给我', 'The list at 10 tomorrow night'],
   // a message
   reply: ['回复', 'Reply'], forward: ['转发', 'Forward'], edit: ['编辑', 'Edit'], takeBack: ['撤回', 'Take back'], more: ['更多', 'More'], copy: ['复制', 'Copy'], edited: ['已编辑', 'edited'],
   // who has read it: the tick beside my message, and the sheet behind it
@@ -30,11 +30,11 @@ export const WORDS = {
   firstHere: ['这里还没有人，你是第一个', 'Nobody is here yet. You are the first'], myName: ['朋友怎么叫你', 'What do friends call you'], comeIn: ['进来', 'Come in'], join: ['加入群聊', 'Join the group'],
   newGroup: ['发起群聊', 'New group'], groupName: ['群聊名称', 'Group name'], create: ['建群', 'Create group'], bringThem: ['叫朋友进来', 'Bring your friends in'], cameByLink: ['点开你的链接进来了', 'joined with your link'], invitedYou: ['{name}邀请你加入群聊', '{name} invited you to this group'],
   // a group
-  info: ['聊天信息', 'Chat info'], takeOutOne: ['移出群成员', 'Take somebody out'], takeOutNow: ['移出', 'Take out'], save: ['保存', 'Save'], tookOut: ['你把{name}移出了群聊', 'You took {name} out of the group'], renamedIt: ['{name}把群名改成了“{group}”', '{name} renamed the group "{group}"'], deadLink: ['这个链接不能用了', 'This link no longer works'],
+  info: ['聊天信息', 'Chat info'], takeOutOne: ['移出群成员', 'Take somebody out'], takeOutNow: ['移出', 'Take out'], outOfIt: ['你不在“{group}”群里了', 'You are no longer in "{group}"'], linkEnded: ['这个链接过期了', 'This link has ended'], save: ['保存', 'Save'], tookOut: ['你把{name}移出了群聊', 'You took {name} out of the group'], renamedIt: ['{name}把群名改成了“{group}”', '{name} renamed the group "{group}"'], deadLink: ['这个链接不能用了', 'This link no longer works'],
   // me on two devices
   otherDevice: ['在另一台手机或电脑上用', 'Use on another phone or computer'], copyLink: ['复制链接', 'Copy link'], signItOut: ['退出那台', 'Sign it out'], signedOutHere: ['这台已经退出了', 'You are signed out here'], forMyself: ['这个链接是{name}给自己用的', '{name} made this link for their own use'],
   // the demo
-  guide: ['演示指南', 'Demo guide'], go: ['前往', 'Go'], ownWords: ['大家自己说的', "In everyone's own words"],
+  guide: ['演示指南', 'Demo guide'], go: ['前往', 'Go'], ownWords: ['大家自己说的', "In everyone's own words"], notAsked: ['这句没问：', 'This was not asked:'],
   // who may read here
   askFriend: ['问{name}', 'Ask {name}'], letRead: ['让它看', 'Let it'], agentsHere: ['这里的 Agent', 'Agents here'], takeOut: ['不让它看了 · {agent}（{name}的 Agent）', "Stop it · {agent} ({name}'s agent)"], cameIn: ['进来了，从现在起看得到这里的消息', 'is in and sees the messages here from now on'],
   // a friend's agent that comes to me, and what I have chosen for that under Me

@@ -153,23 +153,22 @@ test('messages, reads and settings reach the chat, or only me', async (t) => {
   await step('a new group', () => as('noah', () => store.createConversation({ type: 'group', title: 'Climbing', memberIds: ['nina', 'leo'] })), { exactly: ['leo', 'nina', 'noah'] });
 });
 
-test('a profile and coming or going send whoever knows them one row and nobody a snapshot', async (t) => {
+test('a profile sends whoever knows them one row and nobody a snapshot; coming and going send nobody anything', async (t) => {
   const { store, streams, connect, step, as } = await world(t);
   await step('a profile', () => as('nina', () => store.updateProfile({ bio: 'Frontend, and bread.' })), { exactly: [], rows: ['nina'] });
 
   // Someone new joins the group by its link: the group gets the line, and nobody else hears of the new person.
   const { token: link } = await as('ava', () => store.createInvite('chat-trip'));
-  await step('a new person joins by a group link', () => store.acceptInvite(link, null, 'Casey Lin'), { exactly: TRIP, rows: ['caseylin'] });
-  // Their first device: the group, Casey included, gets the row that says they are online. Nobody gets a snapshot, the new
-  // device neither: its page has just loaded.
+  await step('a new person joins by a group link', () => store.acceptInvite(link, null, 'Casey Lin'), { exactly: TRIP, rows: [] });
+  // Their first device: nobody gets anything, the new device neither, whose page has just loaded.
   const controller = new AbortController();
   await step('someone comes in on another device', () => store.addDevice('ava', 'a secret', 'iPhone'), { exactly: ['ava'] });
   const { key } = await store.newKey('caseylin');
-  await step('someone comes online', async () => { streams.set('caseylin', await connect('caseylin', key, controller.signal)); }, { exactly: [], rows: ['caseylin'] });
+  await step('someone comes online', async () => { streams.set('caseylin', await connect('caseylin', key, controller.signal)); }, { exactly: [], nothing: true });
   const device = streams.get('caseylin');
-  assert.deepEqual([device.states, device.rows.map((row) => [row.id, row.online])], [[], [['caseylin', true]]]);
+  assert.deepEqual([device.states, device.rows], [[], []]);
   streams.delete('caseylin');
-  await step('and goes', () => controller.abort(), { exactly: [], rows: ['caseylin'], settle: () => !store.connections.get('caseylin') });
+  await step('and goes', () => controller.abort(), { exactly: [], nothing: true, settle: () => !store.connections.get('caseylin') });
 
   await step('someone here already opens a person\'s own link', async () => {
     const { token: mine } = await as('noah', () => store.createInvite(null));

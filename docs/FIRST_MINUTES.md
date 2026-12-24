@@ -42,7 +42,7 @@ A server for friends holds nobody made up. This is what the one who comes first 
 | **A phone I am not in on** | 第一次来？点开朋友发给你的链接。来过的话，在还登录着的那台上点“我 > 隐私与账号 > 在另一台手机或电脑上用”，把链接粘贴到这里。 [选择登录文件] | First time here? Open the link a friend sent you. If you have been here, tap Me > Privacy and account > Use on another phone or computer where you are still in, and paste the link here. [Choose sign-in file] |
 
 - **The name** is a row behind ···, for everybody in the group; a link that is out shows the new one. 换个新链接 stands on the link's sheet while an older one works, and ends those I made, not another's.
-- **Taking somebody out** is [−] beside [+] behind ···, then the face, for whoever made the group. The others are told nothing, as in WeChat. For 大伟 the chat is gone, with their agent, and one line says so: 你不在“周六出摊”群里了 / You are no longer in "Saturday market". Whoever is signed in and opens a link that has ended reads 这个链接过期了 / This link has ended *(both to be built, today it is silent)*.
+- **Taking somebody out** is [−] beside [+] behind ···, then the face, for whoever made the group. The others are told nothing, as in WeChat. For 大伟 the chat is gone, with their agent, and one line says so: 你不在“周六出摊”群里了 / You are no longer in "Saturday market". Whoever is signed in and opens a link that has ended reads 这个链接过期了 / This link has ended.
 - **A new phone** comes in by the link under 我. *All phones lost:* the server prints a link for whoever came first at every start; a friend comes in anew under another name, and 小周 takes the old one out. An iPhone's home screen probably counts as another phone *(search)*, hence the field to paste a link.
 
 ## 4. When the computer sleeps
