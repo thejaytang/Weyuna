@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { connectionsOf } from './mcp.js';
 import { FILE_ID, Files, typeOf } from './files.js';
-import { asksSomething, firstName, isAnswer, withNames } from '../public/chat-view.js';
+import { asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
 import { ASSIST_KINDS, DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, handedOn, sentBack, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, wantsOwner } from './agents.js';
@@ -2036,8 +2036,7 @@ export class Store {
           chat = { id: randomUUID(), type: 'direct', title: inviter.name, memberIds: [v.by, uid], openAgents: [], pinned: false, muted: false, archived: false, unread: 0 };
           st.conversations.unshift(chat);
         } else {
-          // Nobody else has come yet, nor come and gone again: whoever did left a line of their own.
-          if (s.messages.every((m) => m.conversationId !== chat.id || ownerOf(s, m.senderId) === chat.memberIds[0]) && chat.memberIds.length === 1) chat.alone = chat.lastSeq || 0;
+          if (nobodyYet(chat, s.messages.filter((m) => m.conversationId === chat.id))) chat.alone = chat.lastSeq || 0;
           chat.memberIds.push(uid);
           (chat.since ||= {})[uid] = (chat.lastSeq || 0) + 1; // the line below
         }
