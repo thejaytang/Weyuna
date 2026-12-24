@@ -2872,7 +2872,7 @@ function myLook() {
 function myAccount() {
   return `<div class="cells">${toggle('data-setting="readReceipts"', 'Read receipts', app.data.settings.readReceipts !== false)}</div>
     <div class="cells"><button class="cell" type="button" data-other-device>${cell(t('Use on another phone or computer'))}</button>
-      ${otherDevices().map((d) => `<div class="cell">${cell(escapeHtml(nameOf(d)), escapeHtml([t('came in {ago}', { ago: agoText(d.at) }), !isToday(d.at) && t(isToday(d.seen) ? 'there today' : 'last there {ago}', { ago: agoText(d.seen) })].filter(Boolean).join(' · ')))}
+      ${otherDevices().map((d) => `<div class="cell">${cell(escapeHtml(nameOf(d)), escapeHtml(isToday(d.at) ? t('came in {ago}', { ago: agoText(d.at) }) : t(isToday(d.seen) ? 'there today' : 'last there {ago}', { ago: agoText(d.seen) })))}
         ${mayEnd(d) ? `<button class="text-button" type="button" data-end-device="${escapeHtml(d.id)}" aria-label="${escapeHtml(`${t('Sign it out')} · ${nameOf(d)}`)}">${t('Sign it out')}</button>` : ''}</div>`).join('')}</div>
     ${elders().length ? `<p class="cells-note">${t('Whoever came in by a link can sign others out and save a sign-in file after a day.')}</p>` : `<div class="cells"><button class="cell" type="button" data-save-key>${cell(t('Sign-in file'))}</button></div>
     <p class="cells-note">${t('It brings you back if all your phones and computers are lost. When you save it again, the old one stops working.')}</p>`}
