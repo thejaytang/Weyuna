@@ -5149,7 +5149,8 @@ async function showJoin(token, first) {
     e.preventDefault();
     const name = new FormData(form).get('name').trim();
     try {
-      const small = await photo, r = first ? await signInWith({ link: token, name }) : await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name, device: thisDevice } });
+      const small = await photo, r = first ? await signInWith({ link: token, name }, atTheDoor()) : await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { name, device: thisDevice, once: atTheDoor() }, signal: AbortSignal.timeout(15_000) });
+      localStorage.removeItem('weyuna.once');
       // A new account keeps the language its join page was in, so the chat does not switch to English once they have joined.
       if (language !== 'en') await api('/api/settings', { method: 'PATCH', body: { language } }).catch(() => {});
       const lost = small && await api('/api/profile/photo', { method: 'PUT', body: small }).then(() => false, () => true);
@@ -5204,7 +5205,8 @@ function showComeIn(token, { name, here, last, ...face }) {
   element('come-in').addEventListener('click', async ({ target }) => {
     target.disabled = true;
     try {
-      await signInWith({ link: token });
+      await signInWith({ link: token }, atTheDoor());
+      localStorage.removeItem('weyuna.once');
       if (here) forget();
       localStorage.setItem('weyuna.madeUpSeen', '1'); // they know it from where they come from
       await go();
@@ -5279,7 +5281,14 @@ async function initialize() {
 
 // With the language and the clock of this device: the made-up friends on a server of one's own begin by those of its owner's first sign-in.
 const thisDevice = deviceName(navigator.userAgent, navigator.maxTouchPoints);
-const signInWith = (by) => api('/api/login', { method: 'POST', body: { ...by, device: thisDevice, language: navigator.language?.startsWith('zh') ? 'zh-CN' : 'en', offset: new Date().getTimezoneOffset() } });
+const signInWith = (by, once) => api('/api/login', { method: 'POST', signal: AbortSignal.timeout(15_000), body: { ...by, once, device: thisDevice, language: navigator.language?.startsWith('zh') ? 'zh-CN' : 'en', offset: new Date().getTimezoneOffset() } });
+// A word that this browser alone knows, until it hears that it was let in: on a bad line the answer gets lost, and whoever taps again, or opens
+// the link once more, is not kept out by their own name.
+function atTheDoor() {
+  const word = localStorage.getItem('weyuna.once') ?? [...crypto.getRandomValues(new Uint8Array(16))].map((v) => v.toString(16).padStart(2, '0')).join('');
+  localStorage.setItem('weyuna.once', word);
+  return word;
+}
 
 // Shows the app to whoever is signed in, or asks who this is. `opened`: the chat they came for.
 async function begin(opened) {
