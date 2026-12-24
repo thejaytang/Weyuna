@@ -500,6 +500,7 @@ export async function createApp(options = {}) {
       replyDelay: options.replyDelay,
       // A typed yes counts as a tap where one tries the app; on a server of one's own not before its owner says so.
       typedYes: options.typedYes ?? !!options.demo,
+      saidYes: options.saidYes,
       ...(options.friends ? { seed: () => seed({ friends: {} }) } : options.nobody && { seed: nobody }),
     });
   await store.init();
