@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
 import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething, waitedLong } from '../public/chat-view.js';
-import { isZone, otherwise, ownLines, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
+import { isZone, otherwise, ownLines, ownTime, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('base64url');
@@ -104,6 +104,17 @@ export function typedYeses(s, c, o) {
     return (under ? yesUnder(question, words, about) : yesTo(question, words, about) && (!o.heldFor || sameTime(question, o.text, about))) ? said.at(-1) : null;
   };
   return Object.fromEntries(missing.map((uid) => [uid, typed(uid)]).filter(([, m]) => m));
+}
+// A result that came in place of one somebody wanted otherwise, at the very moment they had named for it, has their yes: { uid: message }. What they wrote
+// at 换个时间 counts everywhere; what they typed under the one before only where a typed yes does (`typedToo`). Not once they have written anything since,
+// nor where others are asked than before, nor while it is theirs to send.
+export function ownTimes(s, c, o, typedToo) {
+  const was = o.status === 'proposed' && Date.parse(o.due) > Date.now() && c.outcomes.find((v) => v.id === o.replaces), uid = was && was.declinedBy, zone = uid && settingOf(s, uid, 'timeZone');
+  if (!zone || o.heldFor === uid || o.confirmedBy.includes(uid) || [...o.required].sort().join() !== [...was.required].sort().join()) return {};
+  const theirs = s.messages.filter((m) => m.conversationId === c.id && m.senderId === uid && !m.deleted && !m.system && !m.call), tapped = theirs.findLastIndex((m) => m.declines === was.id || m.assist?.replaces === was.id);
+  const at = tapped >= 0 || !typedToo ? tapped : theirs.findLastIndex((m) => !m.privateTo && !m.negotiationId && m.seq > was.seq && m.createdAt <= was.endedAt), m = theirs[at], nameOf = (v) => [actor(s, v).displayName, firstName(actor(s, v).displayName)];
+  if (!m || m.forwardedFrom || m.attachments?.length || theirs.slice(at + 1).some((v) => /[\p{L}\p{N}]/u.test(v.text.replace(LAUGHS, '')))) return {};
+  return ownTime(was.text, o.text, m.text, { names: c.memberIds.flatMap(nameOf), hers: nameOf(uid), typed: m.createdAt, at: o.at, zone, due: o.due, before: was.due }) ? { [uid]: m } : {};
 }
 // Whether somebody has typed a no, or another time, under a result that waits for their tap. The card says to them alone that it goes on waiting. Not
 // what replies to something else, nor what they wrote once another card or somebody's question had come between, nor a long text: it is read anew for
@@ -988,6 +999,7 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     if (approved) o.releasedBy = a.ownerUid; // held for its owner first, who sent it
     (c.outcomes ||= []).push(o);
     n.outcomeId = o.id;
+    store.confirm(c, o, []); // it may be at the time that one of them has asked for
     // What came of it is the result of the goal it was asked for, or, where others were asked as well, the answer of those who took part.
     const goal = store.goalOf(n), left = goal && askedOf(goal.assist).filter((uid) => !o.required.includes(uid));
     if (goal && !left.length) store.endGoal(goal, 'proposed', { outcomeId: o.id });

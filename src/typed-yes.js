@@ -4,6 +4,7 @@
 //   yesTo(question, answer, about)    what an agent asked, and everything the person has sent in this chat since, joined with "\n"
 //   sameTime(question, card, about)   whether the card holds what that yes was given to
 //   yesUnder(card, answer, about)     the same yes under a card that asks nothing else of them (typedYeses in src/agents.js)
+//   ownTime(was, card, words, about)  whether the card that came in its place is at the very moment they had asked for (ownTimes)
 //   otherwise(card, answer, about)    whether it is a no there, or names another time: then the card says what to tap (typedOtherwise)
 //   about: { names, hers, asker, asked, typed, zone, due, matter }   all names shown in this chat; hers; those of whoever asks and of the agent; when each
 //   was written, and the time zone of whoever asks; the card's `due`; what was said before the question. A name is taken out first (周一鸣 is no Monday); in the answer only the
@@ -148,6 +149,22 @@ export function otherwise(card, answer, { names, asked, typed, zone, due } = {})
   const day = (d) => (on ? isThat(d, on, clock(now, zone)) : !offer.days.length || offer.days.some((v) => v.day === d.day && (!d.far || d.far === v.far))), part = (p) => (p === 'morning') === (half === 'a') && (!offer.parts.length || offer.parts.includes(p));
   return (plain(answer, names).match(CLAUSES) ?? []).some((v) => { const said = timesIn(v, now, zone);
     return !asksSomething(v) && ((at != null && said.times.some((m) => minutes(m) !== at || apart(halfOf(m), half))) || !said.days.every(day) || (half && !said.parts.every(part)) || NO.test(v.replace(NOT_NO, ' '))); });
+}
+
+// Whether the card that came in place of another (`was`) stands at the very moment whoever wanted that otherwise had named, day and hour, and is the
+// same in everything else: nobody nods to their own words. They are that moment and how one offers it, and nothing more: 周五晚上七点吧 and
+// 周三不行，周五七点行吗？, not 周五晚上, 周五七点左右 or 周五七点在我家. An hour without its half of the day is in that of the card before
+// (`before`, its `due`). `at`: when the card came. Money and a home of theirs wait for the tap here as well.
+const OFFERS = new RegExp(['那就?|要不|不如|还是|最好|[改换](?:[到成在]|一?下)?|[定约]在?|能不能|可不可以|可以[吗么]?|行不行|行[吗么]?|好不好|好[吗么]|怎么样|咋样|如何|我|有空|方便[吗么]?|[吧呢呀啊哈哦嘛的]',
+  "\\b(?:how about|what about|(?:can|could) (?:we|i|you)(?: do)?|i (?:can|could)(?: do)?|i'?m free|make it|rather|better|instead|works?(?: for me)?|suits?(?: me)?|(?:would|does) (?:that|it)|would be|let'?s (?:do|say)|please|on|at|ok|okay|fine|good)\\b"].join('|'), 'gi');
+const bareOf = (text) => new Set(wordsOf(text.replace(TIME, ' ').replace(DATE, ' ').replace(DAY, ' ').replace(PARTS, ' '))), alike = (one, two) => one.size === two.size && [...one].every((w) => two.has(w));
+export function ownTime(was, card, words, { names, hers, typed, at, zone, due, before }) {
+  const on = clock(due, zone), that = (text, when) => { const said = timesIn(text, when, zone); return { ...said, other: said.times.some((m) => minutes(m) !== on.at || apart(halfOf(m), on.half)) || !said.days.every((d) => isThat(d, on, clock(when, zone))) }; };
+  // 周五晚七点 is 周五晚上七点, and at seven is at 7; that the other time was none is said and done.
+  const said = (swap(words, names).replace(/@\S*/g, ' ').replace(new RegExp(`(?<=\\bat )(?:${EN_HOUR})\\b`, 'gi'), number).replace(/(?<=[一二三四五六日天末号])([早晚])(?=\s*[\d一二两三四五六七八九十])/g, '$1上').match(CLAUSES) ?? []).filter((v) => !(that(v, typed).other && NO.test(v.replace(NOT_NO, ' ')))).join(' ');
+  const mine = that(said, typed), its = that(plain(card, names), at), half = mine.half ?? (before && clock(before, zone).half);
+  return mine.times.length > 0 && mine.days.length > 0 && !mine.other && !its.other && [half, its.half ?? on.half].every((v) => v === on.half) && !unhappy(said) && !waitsForTap(card, { names, hers }) && alike(bareOf(was), bareOf(card)) &&
+    !/[\p{L}\p{N}]/u.test(said.replace(TIME, ' ').replace(DAY, ' ').replace(PARTS, ' ').replace(LAUGH, ' ').replace(OFFERS, ' '));
 }
 
 // A list in everyone's own words (`said` in proposeOutcome): what somebody typed is their yes to it as it stands, so the list is nothing but

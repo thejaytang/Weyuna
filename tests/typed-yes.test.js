@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agentSend, concludeNegotiation, reminderOf, upgrade } from '../src/agents.js';
 import { handleMcp } from '../src/mcp.js';
-import { oneOffer, otherwise, ownLines, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
+import { oneOffer, otherwise, ownLines, ownTime, sameTime, yesTo, yesUnder } from '../src/typed-yes.js';
 import { Store } from './world.js';
 
-const { lines, offers, noOffers, cards, otherwise: other } = JSON.parse(readFileSync(new URL('./fixtures/typed-yes.json', import.meta.url), 'utf8'));
+const { lines, offers, noOffers, cards, otherwise: other, own } = JSON.parse(readFileSync(new URL('./fixtures/typed-yes.json', import.meta.url), 'utf8'));
 const names = ['米粒', '小雅', '阿乐', '苏苏', '周一鸣', 'dots', 'Mia', 'Leo', 'Ava', 'Sora'];
 
 test('a typed yes counts where it can mean only one thing; everything else waits for the tap', () => {
@@ -33,6 +33,19 @@ test('a yes to a day is one to that date alone: an agent that writes another bes
     ['Thursday at 3 pm, does that suit you?', [24]], ['Next Thursday at 3 pm, does that suit you?', [24, 31]], ['Tomorrow at 3 pm, does that suit you?', [24]]]) {
     const counts = Array.from({ length: 20 }, (_, i) => 23 + i).filter((d) => sameTime(question, '15:00 看贴纸', { names, asked: '2026-12-23T02:00:00.000Z', zone: 'Asia/Shanghai', due: day(d), matter: '看贴纸' }));
     assert.deepEqual(counts, dates, question);
+  }
+});
+
+test('a card that comes back at the very moment I named has my yes: the day and the hour, nothing else said, and nothing else changed on it', () => {
+  const was = '周三 18:00 在阿乐家试摆一次', card = '周五 19:00 在阿乐家试摆一次', about = { names, hers: ['米粒', 'Mia'], typed: '2026-12-28T04:00:00Z', at: '2026-12-28T05:00:00Z', zone: 'Asia/Shanghai', due: '2027-01-01T19:00:00+08:00', before: '2026-12-30T18:00:00+08:00' }; // a Monday
+  assert.deepEqual([own.yes.filter((said) => !ownTime(was, card, said, about)), own.no.filter((said) => ownTime(was, card, said, about))], [[], []]);
+  const named = '周五晚上七点', late = (due) => ({ due });
+  for (const [want, before, after, more = {}, said = named] of [[true, was, '1月1日周五 19:00 在阿乐家试摆一次'], [true, '周三晚上六点在阿乐家试摆一次', card], [true, '试摆一次', '周五 19:00 试摆一次', { before: undefined }],
+    // The place, whom it is about or what it costs has changed, or somebody has moved it by half an hour, or the agent wrote another hour or week than it meant.
+    [false, was, '周五 19:00 在苏苏家试摆一次'], [false, was, '周五 19:00 试摆一次'], [false, was, `${card}，每人带一盏灯`], [false, was, '周五 19:30 在阿乐家试摆一次', late('2027-01-01T19:30:00+08:00')], [false, was, card, late('2027-01-01T19:30:00+08:00')], [false, was, '周五 18:00 在阿乐家试摆一次'], [false, was, card, late('2027-01-08T19:00:00+08:00')],
+    // By my clock it is another hour. Mine to give away: my home, and money. And seven what, where no card before said evening or morning.
+    [false, was, card, { zone: 'Europe/London' }], [false, '周三 18:00 在米粒家试摆', '周五 19:00 在米粒家试摆'], [false, '周三 18:00 吃饭，每人 200', '周五 19:00 吃饭，每人 200'], [false, '试摆一次', '周五 19:00 试摆一次', { before: undefined }, '周五七点']]) {
+    assert.equal(ownTime(before, after, said, { ...about, ...more }), want, `${before} / ${after}`);
   }
 });
 
