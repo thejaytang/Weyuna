@@ -17,10 +17,12 @@ them against the code of another checkout.
 ## What is where
 
 - `NN-what-it-is-about.mjs`: one walk. `n`, `title`, `home` (language and device), `evening` (who has which agent, what was
-  said before it begins) and `run`.
+  said before it begins, `typed: true` if a yes that somebody types counts) and `run`. With `clock: 15` it begins at three in
+  the afternoon, and `later(minutes)` moves the server's clock and every screen's.
 - `words.mjs`: every word a walk taps or looks for, once, Chinese and English. A word that changes in the app changes here.
 - `walk.mjs`: the one helper. The person at the screen is `me`; friends act through the server like someone at their own
-  phone; agents are scripts that speak MCP and do what the walk says.
+  phone; agents are scripts that speak MCP and do what the walk says. They may do what a newly connected agent may, so a walk
+  that needs more freedom for one (`free`) is about something nobody meets by connecting an app.
 
 ## Rules for a new walk
 
@@ -30,5 +32,7 @@ them against the code of another checkout.
 4. Whoever must not learn something is checked in both ways: what their app would show now, and everything that was ever
    sent to it (`friend.comesAcross`).
 5. One browser at a time.
+6. A walk that notices nothing is worth nothing: break the app on purpose in a copy, in one line that could happen, and play
+   the walk against it with `WALKS_TREE`. If it still says ok, it is not looking.
 
 The four friends are Mia (the one at the screen), Leo, Sora and Ava, in Chinese 米粒、阿乐、苏苏、小雅. They plan a stall.

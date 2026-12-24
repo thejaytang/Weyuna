@@ -1,18 +1,20 @@
-import { must } from './walk.mjs';
+import { must, thursday } from './walk.mjs';
 
 export default {
-  n: 4, title: 'Two agents talk in the group: nothing of it reaches a friend who takes no part', home: ['zh', 'phone'],
-  evening: (lang) => ({ agents: { mia: ['dots'], leo: ['muse'] }, said: [['stall', 'leo', lang === 'zh' ? '试摆哪天方便' : 'Which day for the try-out?', 20]] }),
-  async run({ me, friend, agent, step, zh }) {
+  n: 4, title: "A friend's agent asks me, mine answers for me: nothing of their talk reaches a friend who takes no part", home: ['zh', 'phone'],
+  evening: (lang) => ({ agents: { mia: ['dots'], leo: ['muse'] }, said: [['stall', 'sora', lang === 'zh' ? '蜡烛做好了' : 'The candles are done', 60]] }),
+  async run({ me, friend, agent, step, zh, word }) {
     const dots = agent('mia/dots'), muse = agent('leo/muse'), leo = friend('leo'), others = [friend('sora'), friend('ava')];
-    const inTheTalk = zh ? '米粒周四六点以后都行，周五要早点走' : 'Mia is free from six on Thursday and leaves early on Friday', back = zh ? '阿乐周四七点可以' : 'Leo can do Thursday at seven';
-    const secret = zh ? /周五要早点走|周四七点可以/ : /leaves early on Friday|can do Thursday at seven/;
+    const asks = zh ? '帮阿乐问一下：周六前先试摆一次，米粒哪天有空？' : 'Asking for Leo: one try-out before Saturday, which day suits Mia?', plan = zh ? '周四七点试摆' : 'Try-out on Thursday at seven';
+    const turn = zh ? '米粒周四六点以后都行，周五要早点走' : 'Mia is free from six on Thursday and leaves early on Friday', back = zh ? '阿乐周四七点可以' : 'Leo can do Thursday at seven';
+    const secret = zh ? /周五要早点走|周四七点/ : /leaves early on Friday|Thursday at seven/;
+    const talkOf = async (uid) => (await friend(uid).all()).conversations.find((c) => c.id === 'stall').negotiations.at(-1), nobodyKnows = async (what) => { for (const f of others) must(!await f.comesAcross(secret), `${f.uid} ${what}`); };
     let talk;
-    await step('I ask my agent to find a day with Leo', async () => { await me.open('stall'); await me.wake(zh ? '和阿乐的 Agent 约个试摆的时间' : "Find a day for the try-out with Leo's agent"); await dots.goal(); });
-    await step('my agent asks for a talk; Leo lets theirs join, and so do I', async () => { talk = (await dots.call('request_talk', { chatId: 'stall', people: ['leo'], topic: zh ? '试摆哪天' : 'A day for the try-out' })).negotiation; const n = (await leo.all()).conversations.find((c) => c.id === 'stall').negotiations?.find((v) => v.id === talk.id); if (n?.status === 'pending') await leo.ask('PATCH', `/api/conversations/stall/negotiations/${talk.id}`, { action: 'approve' }); await me.tap('letIt', { agent: 'dots' }); await me.page.waitForTimeout(400); });
-    await step('the two talk', async () => { await dots.call('send_message', { chatId: 'stall', text: inTheTalk, negotiationId: talk.id }); await muse.call('send_message', { chatId: 'stall', text: back, negotiationId: talk.id }); });
-    await step('neither of the two who take no part comes across it', async () => { await me.page.waitForTimeout(500); for (const f of others) must(!await f.comesAcross(secret), `${f.uid} can read what the agents say to each other`); });
-    await step('in the chat I see one card with the newest line, not their whole talk', async () => { await me.sees(back); await me.seesNot(inTheTalk); });
-    await step('nor after they come back later', async () => { for (const uid of ['sora', 'ava']) { const again = await friend(uid).all(); must(!secret.test(JSON.stringify(again)), `${uid} finds it when they open the app again`); } });
+    await step("Leo's agent asks me in the group, and I can tell that it was not Leo who wrote", async () => { await leo.ask('POST', '/api/conversations/stall/goals', { agentUid: 'leo/muse', text: zh ? '问问米粒哪天能试摆' : 'Ask Mia which day suits for a try-out' }); await muse.asks('stall', await muse.goal(), asks, { mentions: ['mia'] }); await me.open('stall'); await me.sees(asks); await me.sees('AI · muse'); });
+    await step('I let my agent settle it', async () => { await me.wake(zh ? '约个时间，周四六点以后都行' : 'Find a time, any time from six on Thursday'); await me.page.waitForTimeout(500); talk = await talkOf('leo'); must(talk?.status === 'open', `The two agents cannot talk yet: ${talk?.status}`); });
+    await step('the two talk; whoever takes no part comes across none of it', async () => { await dots.call('send_message', { chatId: 'stall', text: turn, negotiationId: talk.id }); await muse.call('send_message', { chatId: 'stall', text: back, negotiationId: talk.id }); await me.page.waitForTimeout(500); await nobodyKnows('can read what the agents say to each other'); });
+    await step('in the chat I see one card with the newest line, not their whole talk', async () => { await me.sees(back); await me.seesNot(turn); });
+    await step('they bring one time to the two of us, and we both say yes', async () => { await dots.call('conclude_negotiation', { negotiationId: talk.id, chatId: 'stall', summary: plan, due: thursday(19) }).then(() => {}, (e) => { throw e; }); await me.sees(plan); await me.tap('works'); await me.page.waitForTimeout(500); await leo.answer(); await me.sees(word('agreed')); });
+    await step('nor do the others learn what came of it, also when they open the app again', async () => { await nobodyKnows('came across the result'); });
   },
 };
