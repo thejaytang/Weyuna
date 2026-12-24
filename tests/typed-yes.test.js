@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { agentSend } from '../src/agents.js';
+import { handleMcp } from '../src/mcp.js';
 import { oneOffer, sameTime, yesTo } from '../src/typed-yes.js';
 import { Store } from './world.js';
 
@@ -32,8 +33,8 @@ test('no text, however odd, keeps the server busy', () => {
 });
 
 // Mia's dots asked Ava for one time (chat-mia), or the group what each brings (chat-studio); behind one switch, off until it is decided.
-async function asked({ typedYes = true, chat = 'chat-mia' } = {}) {
-  const store = new Store({ demoReplies: false, typedYes }), s = store.state, c = s.conversations.find((v) => v.id === chat), dots = s.agents.find((a) => a.uid === 'mia/dots');
+async function asked({ typedYes = true, saidYes, chat = 'chat-mia' } = {}) {
+  const store = new Store({ demoReplies: false, typedYes, saidYes }), s = store.state, c = s.conversations.find((v) => v.id === chat), dots = s.agents.find((a) => a.uid === 'mia/dots');
   const as = (uid, f) => store.requestUser.run(uid, f), say = (uid, text, more) => as(uid, () => store.sendMessage(chat, { text, ...more }));
   let n = 0;
   const write = (text, more) => agentSend(store, dots, c, { text, clientMessageId: `d${++n}`, ...more }), card = (uid) => as(uid, () => store.snapshot()).conversations.find((v) => v.id === chat).outcomes.at(-1);
@@ -70,7 +71,7 @@ test('one friend typed yes to the one time she was asked for: the owner sees it 
 });
 
 test('what each typed for a list is their yes to it, if they typed it themselves after they were asked', async () => {
-  const f = await asked({ chat: 'chat-trip' });
+  const f = await asked({ chat: 'chat-trip', typedYes: false, saidYes: true });
   f.c.openAgents.push('mia/dots');
   const early = await f.say('leo', 'I have a table'), ask = await f.say('mia', 'Who brings what on Saturday?', { mentions: [] });
   await f.as('mia', () => f.store.giveGoal('chat-trip', { agentUid: 'mia/dots', messageId: ask.id }));
@@ -79,4 +80,11 @@ test('what each typed for a list is their yes to it, if they typed it themselves
   const { outcome } = await list({ leo: table.id, ava: stickers.id });
   await f.yes('mia', outcome);
   assert.deepEqual([f.card('leo').status, f.card('leo').typed], ['agreed', { leo: 'the table', ava: 'stickers' }]);
+  // The two have a switch each. Without this one no agent is told of it, and one that names somebody all the same is told so.
+  const tool = async (store, method, params = {}) => (await handleMcp(store, store.state.agents.find((a) => a.uid === 'mia/dots'), { jsonrpc: '2.0', id: 1, method, params }, 'http://localhost')).result;
+  for (const [typedYes, saidYes] of [[true, true], [true, false], [false, true], [false, undefined]]) {
+    const { store } = await asked({ typedYes, saidYes }), { said } = (await tool(store, 'tools/list')).tools.find((v) => v.name === 'propose_outcome').inputSchema.properties;
+    assert.equal(Boolean(said), Boolean(saidYes), `${typedYes} ${saidYes}`);
+    if (!said) assert.match((await tool(store, 'tools/call', { name: 'propose_outcome', arguments: { said: {} } })).content[0].text, /has no argument said/);
+  }
 });

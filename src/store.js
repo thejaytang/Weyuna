@@ -103,9 +103,10 @@ export const nobody = () => ({ version: 1, currentUserId: null, updatedAt: new D
 
 export class Store {
   // `seed` makes the state a new store starts with: the demo's, or the one the tests are written about (tests/world.js).
-  // `typedYes`: what somebody typed counts as their yes where it can mean nothing else (typedYeses in src/agents.js, `said` in proposeOutcome).
-  constructor({ dataFile, demoReplies = true, replyDelay = 900, seed: start = seed, typedYes = false } = {}) {
-    this.typedYes = typedYes;
+  // What somebody typed counts as their yes: where it can mean nothing else (`typedYes`, see typedYeses in src/agents.js), and where an agent
+  // names it as their own line of a list (`saidYes`, see `said` in proposeOutcome).
+  constructor({ dataFile, demoReplies = true, replyDelay = 900, seed: start = seed, typedYes = false, saidYes = typedYes } = {}) {
+    Object.assign(this, { typedYes, saidYes });
     this.seed = start;
     this.dataFile = dataFile;
     this.files = new Files(dataFile ? join(dirname(dataFile), 'files') : null);
@@ -1577,7 +1578,7 @@ export class Store {
       : c.type === 'direct' ? humans : [ownerOf(s, source.senderId)]);
     if (!Array.isArray(people) || people.some((uid) => !humans.includes(uid))) throw new HttpError(400, 'people must be members of this chat');
     // Whose own words a list holds have said yes to it by typing them here, after they were asked.
-    const said = agent && this.typedYes ? input.said ?? {} : {}, theirs = (uid, id) => s.messages.some((m) => m.id === id && m.senderId === uid && m.conversationId === c.id && m.seq > source.seq && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted && !m.forwardedFrom);
+    const said = agent && this.saidYes ? input.said ?? {} : {}, theirs = (uid, id) => s.messages.some((m) => m.id === id && m.senderId === uid && m.conversationId === c.id && m.seq > source.seq && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted && !m.forwardedFrom);
     if (typeof said !== 'object' || Object.entries(said).some(([uid, id]) => !humans.includes(uid) || uid === proposer || !theirs(uid, id))) throw new HttpError(400, 'said names for each person a message they typed themselves in this chat, after they were asked. Nothing was proposed');
     // Whoever asked confirms what an agent proposes on the request handed to it, whoever else it names.
     const required = [...new Set([proposer, ...people, ...Object.keys(said), handed?.assist.with].filter(Boolean))];
@@ -1631,7 +1632,7 @@ export class Store {
 
   // The words that stand for a yes, given or about to count once its owner sends it: { uid: text }.
   typed(c, o) {
-    const said = !this.typedYes ? [] : o.heldFor ? Object.entries({ ...o.typed, ...typedYeses(this.state, c, o) }) : Object.entries(o.typed ?? {});
+    const said = Object.entries({ ...o.typed, ...(this.typedYes && o.heldFor && typedYeses(this.state, c, o)) });
     const texts = said.map(([uid, m]) => [uid, (m.id ? m : this.state.messages.find((v) => v.id === m && !v.deleted))?.text]).filter(([, text]) => text);
     return texts.length ? Object.fromEntries(texts) : null;
   }
