@@ -113,7 +113,7 @@ export function ownTimes(s, c, o, typedToo) {
   if (!zone || o.heldFor === uid || o.confirmedBy.includes(uid) || [...o.required].sort().join() !== [...was.required].sort().join()) return {};
   const theirs = s.messages.filter((m) => m.conversationId === c.id && m.senderId === uid && !m.deleted && !m.system && !m.call), tapped = theirs.findLastIndex((m) => m.declines === was.id || m.assist?.replaces === was.id);
   const at = tapped >= 0 || !typedToo ? tapped : theirs.findLastIndex((m) => !m.privateTo && !m.negotiationId && m.seq > was.seq && m.createdAt <= was.endedAt), m = theirs[at], nameOf = (v) => [actor(s, v).displayName, firstName(actor(s, v).displayName)];
-  if (!m || m.forwardedFrom || m.attachments?.length || theirs.slice(at + 1).some((v) => /[\p{L}\p{N}]/u.test(v.text.replace(LAUGHS, '')))) return {};
+  if (!m || m.text.length > 200 || m.forwardedFrom || m.attachments?.length || theirs.slice(at + 1).some((v) => /[\p{L}\p{N}]/u.test(v.text.replace(LAUGHS, '')))) return {};
   return ownTime(was.text, o.text, m.text, { names: c.memberIds.flatMap(nameOf), hers: nameOf(uid), typed: m.createdAt, at: o.at, zone, due: o.due, before: was.due }) ? { [uid]: m } : {};
 }
 // Whether somebody has typed a no, or another time, under a result that waits for their tap. The card says to them alone that it goes on waiting. Not
