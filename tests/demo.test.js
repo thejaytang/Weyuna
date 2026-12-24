@@ -193,6 +193,7 @@ test('what the script lets out of words to an agent: a day and an hour, the ones
     ['周四三点到五点', '周四三点到五点'], ['别约周三周四可以', '周四'], ['除了周三都行', ''], ['我可以周四不可以周三', ''], ['周三去银行，周四吧', '周四'], ['周四要不要碰一下', '周四'], ['下周三上午十点半', '下周三上午十点半'], ['周四 晚上 8点', '周四晚上 8点'], ['晚一小时行吗？', '晚一小时'], ['晚上都行', ''],
     ['帮我约阿乐周四下午三点喝咖啡', '周四下午三点'], ['帮我问问大家周六想吃什么', ''], ['帮我写个收摊的通知，周六六点前发', ''], ['提醒大家周六九点到', ''], ['改天吧', ''], ['', ''],
     ["I'm at the hospital on Wednesday, don't tell her, Thursday afternoon works", 'Thursday afternoon'], ['thursday at three', 'Thursday at three'], ["Wednesday doesn't work, how about Friday evening after seven", 'Friday evening after seven'], ['Thursday works, at three', 'Thursday at three'],
+    ['7号下午可以', '周四下午'], ['1月6号要去医院，1月7号可以', '周四'], ['2月20号可以', ''], ['the 7th works', 'Thursday'], ['30个蜡烛', ''],
     ['Thursday, not Wednesday', 'Thursday'], ['Thursday not Wednesday', ''], ['tell her some other time, money is tight', ''], ['what does Ava want to eat on Saturday', ''], ['An hour later?', 'an hour later']]) assert.equal(whenTold(words).when, when, words);
 });
 
@@ -646,10 +647,12 @@ test('under the card that waits for her nothing but a yes of Mia\'s gets one fro
     ...['去不了啊😭', '呜呜我也想去，但是真不行', '那天不方便哎', "can't make it"].map((v) => [v, '啊 那下次']),
     // Another day or hour instead.
     ...[['周三我不行诶，周四晚上六点行不行', '周四 18:00'], ['哎呀周三要加班😭 周六下午可以不', '周六 15:00'], ['那天有事，改周五晚上呗', '周五 18:00'], ['周三不得行，礼拜天中午咋样', '周日 12:00'], ['能不能挪到周二？周三真去不了', '周二 18:00'], ['周三我人在外地嘞，周六回来，周六晚上搞？', '周六 18:00'],
-      ['完蛋 那天约了牙医🦷 周四行吧', '周四 18:00'], ['可以晚一天嘛 周四同一时间', '周四 18:00'], ['周三不太行哈，周日上午十点你们起得来吗🤣', '周日 10:00'], ['别周三啊，周五下班我直接冲过去', '周五 18:00'], ['周三六点我可能刚下班，晚半小时行不', '周三 18:30'], ['周四不行嘛？周三有点悬', '周四 18:00'], ['周四晚上晚一点', '周四 18:00']].map(([v, time]) => [v, null, time]),
+      ['完蛋 那天约了牙医🦷 周四行吧', '周四 18:00'], ['可以晚一天嘛 周四同一时间', '周四 18:00'], ['周三不太行哈，周日上午十点你们起得来吗🤣', '周日 10:00'], ['别周三啊，周五下班我直接冲过去', '周五 18:00'], ['周三六点我可能刚下班，晚半小时行不', '周三 18:30'], ['周四不行嘛？周三有点悬', '周四 18:00'], ['周四晚上晚一点', '周四 18:00'],
+      ['6号不行，7号晚上七点吧', '周四 19:00'], ['1月8号可以吗', '周五 18:00']].map(([v, time]) => [v, null, time]),
     // Neither: it is not settled yet, or a yes with something to it, or a question. A day on which something else happens is no wish.
     ...['等我看下排班哈，晚上回你', '先别算我死的，明天给你准信', '我问下我对象，她那天好像也约了我', '周四再说', '明天再定吧', '你们先摆，我晚点到', "I'll let you know tomorrow"].map((v) => [v, LATER]),
     ...['可以是可以，但我九点前得走🥲', '行啊 不过阿乐你家猫得关起来，我过敏😂', '我没问题，就是得有人来地铁站捞我一下', '可以但别指望我搬重的，腰还没好', '算我一个'].map((v) => [v, TAP]),
+    ['2月20号可以吗', '那你点下“换个时间”呀😂'], // a date too far off for the script: it says yes to none that the card does not have
     ['试摆是要摆啥呀，我需要带东西不', '我家 人来就行'], ['大概要弄多久啊？', '我想想'], ['emmm周三我得接娃，能带着一起去吗', '我想想'], ['周五晚上火锅吗', '行 几点'], ['哈哈哈', '哈哈哈'],
   ];
   await Promise.all(LINES.map(async ([text, reply, time]) => {

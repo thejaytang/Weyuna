@@ -434,7 +434,7 @@ export function simulate(store) {
     if (store.played || (scriptWrote(m) && !m.senderId.includes('/'))) return;
     // What she writes under a card that waits for her: another time is taken up as if she had tapped for it. This is the script's alone, nothing
     // but a tap changes a card elsewhere.
-    const text = m.text.trim(), waits = (o) => o.status === 'proposed' && !o.heldFor && o.required.includes(m.senderId) && !o.confirmedBy.includes(m.senderId), under = !m.senderId.includes('/') && c.outcomes?.findLast(waits);
+    const text = inWeekdays(m.text.trim()), waits = (o) => o.status === 'proposed' && !o.heldFor && o.required.includes(m.senderId) && !o.confirmedBy.includes(m.senderId), under = !m.senderId.includes('/') && c.outcomes?.findLast(waits);
     if (under?.sourceId === 's8' && !s.friends && namesOther(under, text)) {
       return later(3, () => waits(under) && !s.messages.some((v) => v.conversationId === c.id && v.seq > m.seq && v.senderId === m.senderId && !v.privateTo) && takeUp(c, under, m));
     }
@@ -482,7 +482,7 @@ export function simulate(store) {
       return saysBack(m, turns++, true);
     });
     // About the day on the card no invitation is meant: "周三我得接娃，能带着一起去吗". And nobody says yes to another time while the card stays.
-    else if (who) answer(c, who, m, suited || (asks(about) ? timed && !invites(about) && namesOther(under, about, true) ? ANOTHER : saysTo(c, who, timed && daysIn(about, weekday(s.friends?.offset)).join() === day ? about.replace(dayWord(about), '') : about) : has(c, who) ?? undefined));
+    else if (who) answer(c, who, m, suited || (asks(about) ? timed && !invites(about) && (namesOther(under, about, true) || inWeekdays(about).search(DATES) >= 0) ? ANOTHER : saysTo(c, who, timed && daysIn(about, weekday(s.friends?.offset)).join() === day ? about.replace(dayWord(about), '') : about) : has(c, who) ?? undefined));
   };
 
   // What a friend says to a question, whoever asks it: whether the day it names suits them, what they think of what one of them started here,
@@ -668,7 +668,7 @@ export const isZh = (text) => /[㐀-鿿]/.test(text ?? '');
 const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
 const asks = (text) => asksSomething(text) || BRINGS.test(text) || /咋|几[楼号层]|了没$|[要行能用有带][^，,。\s]{0,6}不$/.test(text.trim());
 export const forTime = (text) => WHEN.test(text) && !BRINGS.test(text);
-const findsTime = (text) => TIME.test(text) && !daysIn(text, 0).length, setsTime = (text) => /约/.test(text) && !!daysIn(text, 0).length;
+const namesDay = (text) => daysIn(inWeekdays(text), 0).length > 0, findsTime = (text) => TIME.test(text) && !namesDay(text), setsTime = (text) => /约/.test(text) && namesDay(text);
 // What an agent asks yes or no to in its owner's words (passOn), and any question it puts, without for whom and to whom.
 const offered = (text) => text.match(/(?:问一下：|^Asking for [^:]+: )(.+?)(?:，行吗？|, would that work\?)/s)?.[1];
 const withoutWhom = (text) => text.replace(/^(帮[^：]+问一下：|Asking for [^:]+: )/, '').replace(/\s*@.*$/s, '').replace(/^[a-z]/, (v) => v.toUpperCase()), bare = (text) => withoutWhom(text).replace(/[?？]$/, '');
@@ -696,6 +696,12 @@ function hourIn(text) {
   if (n) return `${n < 12 && !early && (n < 9 || /晚|evening|night|pm\b/i.test(text)) ? n + 12 : n}:${half}`;
   return early ? '10:00' : /中午|noon\b/i.test(text) && !/afternoon/i.test(text) ? '12:00' : /下午|afternoon/i.test(text) ? '15:00' : '18:00';
 }
+// The cards show dates, so people write them: "31号" is that day of the week, which is what the script reads. Only within seven days.
+const DATES = /(?:(\d{1,2})月)?(\d{1,2})[号日]|\b(?:the )?(\d{1,2})(?:st|nd|rd|th)\b/gi;
+const inWeekdays = (text, today = dayAt()) => text.replace(DATES, (all, month, date, th) => {
+  const day = [1, 2, 3, 4, 5, 6, 7].map((n) => new Date((today + n) * DAY)).find((d) => d.getUTCDate() === Number(date ?? th) && (!month || d.getUTCMonth() + 1 === Number(month)));
+  return !day ? all : th ? WEEKDAYS[day.getUTCDay()] : `周${'日一二三四五六'[day.getUTCDay()]}`;
+});
 // "17:30" as people say it, "五点半" or "half past five" (`lang` 0 or 1).
 const spoken = (at, lang) => { const [hour, minute] = at.split(':'), n = NUMBERS[(hour % 12 || 12) - 1], half = minute === '30'; return lang ? `${half ? 'half past ' : ''}${n.at(-1)}` : `${n.at(-2)}点${half ? '半' : ''}`; };
 // All that the script lets out of what somebody writes to their agent, which the box says nobody else reads: a day and an hour, `when`, in
@@ -713,7 +719,8 @@ const KEPT_FROM = /(?<![不帮])忙|(?<!不)(加班|出差|开会|上班|上课)
 const CAN = /可以|有空|方便|(?<![银旅出自步同])行(?![李程业])|(?<!可)能|没(事|问题)|不忙|\b(works?|free|suits?|can|fine|good|ok(ay)?)\b/i, AROUND = /帮我|咱|大家|最好|的话|大概|[我你他她们请跟和与约问说就那改换到成在是定要想吧吗么呢啊呀哦嘛啦了的也都再还]|\b(find|make|it|let's|us|we|i|i'm|am|you|how|what|about|on|for|with|her|him|them|please|maybe|then|say|tell|ask|is|be|would|could|should|the|to|that|if|in)\b|[^\p{L}\p{N}]/giu;
 const ELSE = /什么(?!时候)|(几点|什么时候)(到|来|走|出发|集合)|谁|哪(?!天)|怎么(?!样)|多少|提醒|通知|^(写|买|订|查|翻译|整理|画)|帮我(?![约问跟和定改回告把换找看说答确安])|\b(who|where|why|what(?! (day|time|about)\b)|how(?! (about|is)\b|'s\b)|remind)\b|^(please )?(write|draft|buy|book|order|look up|translate|list|send)\b/i;
 const aNotA = (text) => text.replaceAll('’', "'").replace(/([行好能成要去来])不\1|可不可以|方不方便|不(行|可以|方便)(?=[吗嘛么])/g, '行'); // whether it will do
-export function whenTold(text) {
+export function whenTold(said) {
+  const text = inWeekdays(said);
   if (ELSE.test(text)) return { when: '', no: [] };
   const found = [];
   for (const part of aNotA(text).split(PARTS).flatMap((v) => v.split(PIECES))) {
@@ -774,8 +781,8 @@ function ahead(text, offset) {
 // Mia's own answer to what Leo's agent asks about the stall, or to the time it put up: which day, or that she named none. Not once that is
 // agreed, or while it waits for her, or in a talk of the agents.
 const WEEKEND = /(周|星期|礼拜)[六日天]|周末|(satur|sun)day|weekend/i, NO = /不行|没空|不可以|不方便|来不了|去不了|\b(not?|can't|cannot|won't|doesn't|busy)\b/i;
-function dayTyped(s, c, m, under) {
-  const was = c.outcomes?.findLast((o) => o.sourceId === 's8');
+function dayTyped(s, c, line, under) {
+  const m = { ...line, text: inWeekdays(line.text) }, was = c.outcomes?.findLast((o) => o.sourceId === 's8');
   if (c.id !== 'chat-stall' || m.senderId !== s.currentUserId || (was && was.status !== 'declined') || c.negotiations?.some((n) => n.topicId === 's8')) return null;
   if (under) { // she had read a time, and names another
     const [word, at] = otherTime(was.text, whenTold(m.text).when), sora = daysIn(word, weekday()).join() === '3' && parseInt(at) < 18; // on Wednesday from six
