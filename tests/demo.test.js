@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { seed, speakChinese } from '../src/demo.js';
 import { standIn } from '../src/mcp.js';
+import { agentSend } from '../src/agents.js';
 import { Store } from '../src/store.js';
 import { agentsWhoRead } from '../public/chat-view.js';
 import { zh } from '../public/i18n.js';
@@ -488,5 +489,22 @@ test('one time that Ava says yes to: the card has its day, says what it is about
     const { goal, first } = await demo({ chinese: true, typedYes: true });
     await goal('chat-ava', 'a5', wish);
     assert.equal((await first('chat-ava')).due, undefined);
+  }
+});
+
+test('a friend\'s list that Leo\'s agent asks for is taken up by Mia\'s setting only once an agent of her own reads it: the scripted dots has no word of hers', async () => {
+  for (const own of [false, true]) {
+    const { store, as, chat, until } = await demo({ chinese: true }), c = chat('chat-stall'), dots = store.state.agents.find((a) => a.uid === 'mia/dots');
+    if (own) Object.assign(dots, { demo: false, hash: 'a token of its own', tokenMadeAt: new Date().toISOString() });
+    await as('mia', () => store.updateSettings({ agentTalks: 'now' }));
+    await as('leo', () => store.giveGoal('chat-stall', { agentUid: 'leo/muse', text: '周六大家带什么' }));
+    assert.match((await until('the list', () => c.outcomes?.at(-1))).text, /\n米粒：还没说\n/);
+    const talks = (c.negotiations ?? []).filter((n) => n.bySetting);
+    assert.deepEqual(talks.map((n) => [n.status, n.parties]), own ? [['open', ['leo/muse', 'mia/dots']]] : []);
+    if (!own) continue;
+    // What it says for her Leo's scripted agent agrees to, and it writes the result.
+    await agentSend(store, dots, c, { negotiationId: talks[0].id, text: '米粒带桌子，九点到', clientMessageId: 'hers' });
+    await until('muse\'s turn', () => talks[0].turns === 2);
+    assert.equal(store.state.messages.findLast((m) => m.negotiationId === talks[0].id).text, '阿乐也行。');
   }
 });

@@ -735,7 +735,7 @@ function scriptOf(s, c, n, turns) {
       if (uid === starter && other) return later ? L.hourLater(me) : L.says(me, words);
       if (scene && again && !tuesday && ownerUid === 'leo' && PLACED.test(plain)) return L.fineToo(me);
       if (scene) return L.say((again && !tuesday && STALL.again[ownerUid]) || STALL.says[ownerUid]);
-      return uid === starter ? L.fine(me, n.parties.filter((v) => v !== uid).map((v) => first(s, v))) : L.fineToo(me);
+      return uid === starter && !turns.length ? L.fine(me, n.parties.filter((v) => v !== uid).map((v) => first(s, v))) : L.fineToo(me);
     },
     result(said) {
       if (scene && again && other && !later && !tuesday) return L.about(timed(plain) ? plain : L.about(L.say(STALL.when), plain), L.say(PLACED.test(plain) ? STALL.elsewhere : STALL.what));
