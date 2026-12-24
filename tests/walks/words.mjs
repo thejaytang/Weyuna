@@ -8,7 +8,7 @@ export const WORDS = {
   box: ['消息', 'Message'], forAgent: ['交给我的 Agent {name}', 'For my agent {name}'], send: ['发送', 'Send'], start: ['开始', 'Start'], agent: ['让我的 Agent 来办', 'Let my agent do it'], typing: ['回到打字', 'Back to typing'],
   answerIt: ['回答 {name}', 'Answer {name}'], searchAll: ['搜索聊天和消息', 'Search chats and messages'],
   helpReply: ['帮我想想怎么回', 'Help me reply'], tellIt: ['告诉它', 'Tell it'],
-  tonight: ['今晚 10 点把名单给我', 'The list at 10 tonight'], noon: ['明天中午把名单给我', 'The list tomorrow at noon'], noonToday: ['今天中午把名单给我', 'The list at noon'], tomorrowNight: ['明晚 10 点把名单给我', 'The list at 10 tomorrow night'],
+  tonight: ['今晚 10 点告诉我结果', 'The answers at 10 tonight'], noon: ['明天中午告诉我结果', 'The answers tomorrow at noon'], noonToday: ['今天中午告诉我结果', 'The answers at noon'], tomorrowNight: ['明晚 10 点告诉我结果', 'The answers at 10 tomorrow night'],
   // a message
   reply: ['回复', 'Reply'], forward: ['转发', 'Forward'], edit: ['编辑', 'Edit'], takeBack: ['撤回', 'Take back'], more: ['更多', 'More'], copy: ['复制', 'Copy'], edited: ['已编辑', 'edited'],
   // who has read it: the tick beside my message, and the sheet behind it

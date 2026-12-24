@@ -125,7 +125,7 @@ test('nobody but Mia reads more of what she writes to dots than a day and an hou
     await wait(80); // and whatever else comes of it
     if (!when) assert.ok(note() && !letOut().some((v) => v !== '帮米粒问一下：@sora @ava 周六带什么？'), what);
     // Beside a list it stands on its own: the page hides what answers a goal once the goal has its list.
-    if (!when && /her own|a list/.test(place)) assert.deepEqual([note().replyToId, note().text], [null, `演示里的 dots ${place === 'a question of her own' ? '只会问稿子上有的，这句没问' : '照着稿子说话，这句没改进去'}：“${words}”`]);
+    if (!when && /her own|a list/.test(place)) assert.deepEqual([note().replyToId, note().text], [null, `演示里的 dots ${place === 'a question of her own' ? '只会问稿子上有的，这句没问' : '照着稿子说话，这句没写进去'}：“${words}”`]);
     assert.doesNotMatch(JSON.stringify([['leo', 'sora', 'ava', 'nina', 'noah'].map((uid) => store.snapshot(uid)), chat(id).outcomes ?? [], letOut()]), PRIVATE, what);
   }));
 });
