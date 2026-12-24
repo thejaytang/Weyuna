@@ -427,6 +427,9 @@ test('dots explains and translates the demo\'s own lines for Mia alone, and says
   const { store, as, goal, answer } = await demo(), tell = async (chat, id, text) => (await answer(await goal(chat, id, text, { alone: true }))).text;
   assert.equal(await tell('chat-stall', 's7', 'What does this mean?'), 'Sora is joking: whatever is left over, Leo has to buy.');
   assert.equal(await tell('chat-stall', 's8', 'Help me reply'), 'Wednesday evening works. what time?');
+  // Without a message it is about the last one: the app offers to edit and send what comes back, so it must be a sentence to send.
+  assert.equal(await tell('chat-ava', undefined, 'Help me reply'), 'yes! thursday at three or friday at ten, which is better for you');
+  assert.equal(await tell('chat-stall', undefined, 'What does this mean?'), 'Leo is asking something and waits for an answer.');
   assert.equal(await tell('chat-stall', 's8', 'Translate'), '帮阿乐问一下：周六出摊前先来阿乐家试摆一次？一小时就够，@Mia @Sora 哪天有空');
   const own = await as('ava', () => store.sendMessage('chat-stall', { text: 'Vi ses på lørdag' }));
   assert.match(await tell('chat-stall', own.id, 'Translate'), /follows a script/);

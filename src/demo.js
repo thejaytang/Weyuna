@@ -889,10 +889,13 @@ const kindOf = ({ text, assist: { since, targetId, alone, with: person } }) => (
 // A scripted agent's answer to its owner alone: local rules, so the flow can be tried without a real assistant. It cites only messages
 // that exist; they show as chips under the note, so it does not quote them again.
 export function demoNote(s, c, goal) {
-  const { targetId, since = 0 } = goal.assist, from = c.agentSince?.[goal.assist.agentUid] ?? 0, owner = goal.privateTo, kind = kindOf(goal), name = actor(s, goal.assist.agentUid ?? `${owner}/dots`).displayName;
-  const L = voice(s, owner, goal.text), who = (list) => [...new Set(list.map((m) => first(s, m.senderId)))], told = (m) => m && TOLD[kind]?.[m.id];
+  const { targetId, since = 0 } = goal.assist, from = c.agentSince?.[goal.assist.agentUid] ?? 0, owner = goal.privateTo, name = actor(s, goal.assist.agentUid ?? `${owner}/dots`).displayName;
+  const L = voice(s, owner, goal.text), who = (list) => [...new Set(list.map((m) => first(s, m.senderId)))];
   const shared = s.messages.filter((m) => m.conversationId === c.id && !m.deleted && !m.privateTo && !m.negotiationId && !m.call && !m.system && (m.seq >= from || m.id === targetId)).sort((x, y) => x.seq - y.seq);
-  const others = shared.filter((m) => ownerOf(s, m.senderId) !== owner), last = others.at(-1), m = shared.find((v) => v.id === targetId);
+  const others = shared.filter((m) => ownerOf(s, m.senderId) !== owner), last = others.at(-1);
+  // "Help me reply" without a message is about the last one somebody wrote here.
+  const wish = kindOf(goal), on = wish === 'ask' && last && GOALS.find(([, words]) => words.test(goal.text))?.[0], kind = on || wish;
+  const m = on ? last : shared.find((v) => v.id === targetId), told = (v) => v && TOLD[kind]?.[v.id];
   const all = outcomesFor(s, c, owner).filter((o) => !(o.seq < from)), texts = (status) => all.filter((o) => o.status === status).map((o) => o.text);
   const settled = [texts('proposed').length && L.open(texts('proposed')), texts('agreed').length && L.agreed(texts('agreed'))].filter(Boolean);
 
