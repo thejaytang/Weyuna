@@ -119,7 +119,7 @@ export const yesTo = (question, answer, about = {}) => saysYes(question, oneOffe
 // shared out or lent waits for the tap, and so does every number of two digits that is no hour and no date; a key, a night, and any place of hers.
 const COSTS = /买|订(?!正)|请客|请(?:大家)?[吃喝]|请(?=$|[\s，,。!！])|卖给|[一二三四五六七八九\d]折|结账|垫(?!子)|凑(?!齐|热闹|合)|份子|借|欠|还给|退款|(?<!出)租|押|充值|汇(?!合|总|报)|打款|[分平均]摊|人均|[一每]人|各出|出一半|费|票|账|预算|贷款|\d{2}|[十百千万](?!一)|(?<![a-z])aa(?![a-z])|\b(?:cover(?:s|ing)? (?:the|dinner|lunch|drinks|it|for)|bill|tab|split|halves|chip(?:s|ping)? in|treats?|each|apiece|per (?:head|person)|costs?|price|fees?|fare|tickets?|deposit|rent|lends?|lent|borrows?|loan|buys?|buying|bought|orders?|book(?:s|ing)? (?:a|the|our|two|three|\d)|venmo|paypal|transfers?|wires?|refund|donates?|invests?|(?:twen|thir|for|fif)ty|hundred|(?:is|are) on (?:me|you|him|her|us))\b/i;
 const NIGHTS = /钥匙|门禁|密码|给.{0,4}开门|过夜|留宿|(?<![记站忍抓靠守拦顶])住(?!院)|宿舍|公寓|[你她我]楼|\b(?:keys?|codes?|sleep(?:s|ing)?|stay(?:s|ing)?|hosts?|hosting|flat|apartment|dorm|(?:at|to) (?:mine|yours|theirs|hers|his|her place))\b/i;
-const DATE = /\d{4}\s*年|\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}|(?:\d{1,2}|[一二三四五六七八九十]+)\s*月(?:\s*(?:\d{1,2}|[一二三四五六七八九十]+)[号日]?)?|\d{1,2}\s*[号日]|\b(?:\d{1,2}(?:st|nd|rd|th)? )?(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?(?: \d{1,2}(?:st|nd|rd|th)?\b)?/gi;
+const DATE = /\d{4}\s*年(?=\s*\d{1,2}\s*月)|\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}|(?:\d{1,2}|[一二三四五六七八九十]+)\s*月(?:\s*(?:\d{1,2}|[一二三四五六七八九十]+)[号日]?)?|\d{1,2}\s*[号日]|\b(?:\d{1,2}(?:st|nd|rd|th)? )?(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?(?: \d{1,2}(?:st|nd|rd|th)?\b)?/gi;
 const placesOf = (names = []) => new RegExp(names.filter(Boolean).map((n) => n.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')) // no other sign may be escaped with the flag u
   .map((n) => `${n}的?(?:家|宿舍|公寓|那[儿里边]?|这[儿里边]|屋|房|楼|门口|老家|小区)|(?:(?:at|to|in|from|by|on) )?${n}'s (?:place|house|home|flat|apartment|dorm|room|door)|(?:at|to|in|from|by|on) ${n}\\b(?:'s)?`).join('|') || '(?!)', 'giu');
 export const waitsForTap = (card, { names, hers } = {}) => { const c = card.replaceAll('’', "'"), rest = swap(c.replace(placesOf(names), ' '), names); // somebody else's home gives nothing of hers away
@@ -159,11 +159,14 @@ const OFFERS = new RegExp(['那就?|要不|不如|还是|最好|[改换](?:[到�
   "\\b(?:how about|what about|(?:can|could) (?:we|i)(?: do)?|i (?:can|could)(?: do)?|i'?m free|make it|rather|better|instead|works?(?: for me)?|suits?(?: me)?|(?:would|does) (?:that|it)|would be|let'?s (?:do|say)|please|on|at|ok|okay|fine|good)\\b"].join('|'), 'gi');
 // What a card says beside its time, as it is written and in its order: Leo brings the table and Mia the lamps is not the other way round. Where the time
 // stands between two things a mark stays, and a date stays that is not the day it is due (`on`): 长乐路5号 is no date.
-const MONTHS = 'january february march april may june july august september october november december'.split(' '), GAP = '[ ,，。、:：·]', TIMES = new RegExp(`(?:(?:\\b(?:on|at) |${GAP})*${T})+${GAP}*`, 'gi'); // one space at a time, or 80 letters take seconds
-const isDate = (w, on) => { const d = new Date(on.days * 864e5), numbers = w.match(/\d+|[一二三四五六七八九十]+/g) ?? []; // Declan is no December, and Jane no January
-  return numbers.every((v) => [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()].includes(number(v))) && (w.toLowerCase().match(/[a-z]+/g) ?? []).every((v) => /^(?:st|nd|rd|th)$/.test(v) || (v.length > 2 && MONTHS[d.getUTCMonth()].startsWith(v))); };
-const BY_TIME = new RegExp(`(?<=${T}\\s*)(?:${PARTS.source})|(?:${PARTS.source})(?=\\s*${T})`, 'gi'); // 晚上 beside its hour; 晚上的照片 is another thing than 下午的
-const beside = (text, on) => text.replace(/(?<=[路街弄巷]\s*\d{1,4}\s*)号/g, '#').replace(TIME, T).replace(DATE, (w) => (on && isDate(w, on) ? T : w)).replace(DAY, (w) => (/^\d/.test(w) && !(on && isDate(w, on)) ? w : T)).replace(BY_TIME, T).replace(/\s+/g, ' ').replace(TIMES, T).replace(new RegExp(`^${T}|${T}$`, 'g'), '').trim();
+const MONTHS = 'january february march april may june july august september october november december'.split(' '), GAP = '[ ,，。、:：·()（）—–-]', H = '\ue003', TIMES = new RegExp(`(?:(?:\\b(?:on|at) |${GAP})*[${T}${H}])+${GAP}*`, 'gi'); // one space at a time, or 80 letters take seconds
+const isDate = (w, on) => { const d = new Date(on.days * 864e5), day = d.getUTCDate(), month = d.getUTCMonth() + 1, numbers = (w.match(/\d+|[一二三四五六七八九十]+/g) ?? []).map(number); // Declan is no December, and Jane no January
+  const mean = /月/.test(w) ? [month, day] : /[a-z号日]/i.test(w) && [day]; // 1月2号 is not 2月1号, nor Dec 12 any other day of it; and 1月 alone is no day
+  return (mean ? numbers.join() === mean.join() : numbers.every((v) => [d.getUTCFullYear(), month, day].includes(v))) && (w.toLowerCase().match(/[a-z]+/g) ?? []).every((v) => /^(?:st|nd|rd|th)$/.test(v) || (v.length > 2 && MONTHS[d.getUTCMonth()].startsWith(v))); };
+const BY_TIME = new RegExp(`(?<=[${T}${H}]\\s*)(?:${PARTS.source})|(?:${PARTS.source})(?=\\s*[${T}${H}])`, 'gi'); // 晚上 beside its hour; 晚上的照片 is another thing than 下午的
+// A day in a second place belongs to the thing itself, 周五 19:00 去1号仓库, and nobody knows which of the two: NaN, a card like no other.
+// shortcut: 去30号仓库 and 去1号仓库 with no time in their words, each on that very day, still pass; tell the two apart once a card keeps its thing and its time apart.
+const beside = (text, on) => { const rest = text.replace(/(?<=[路街弄巷]\s*\d{1,4}\s*)号/g, '#').replace(TIME, H).replace(DATE, (w) => (on && isDate(w, on) ? T : w)).replace(DAY, (w) => (/^\d/.test(w) && !(on && isDate(w, on)) ? w : T)).replace(BY_TIME, H).replace(/\s+/g, ' ').replace(TIMES, (w) => (w.includes(T) ? T : H)); return rest.split(T).length > 2 ? NaN : rest.replace(new RegExp(`^[${T}${H}]|[${T}${H}]$`, 'g'), '').trim(); };
 // One hour and one day: of a card that had more nobody knows which of them I would have otherwise.
 const oneTime = ({ times, days }) => times.length < 2 && [true, false].every((dated) => new Set(days.filter((d) => /^d\d/.test(d.day) === dated).map((d) => d.far + d.day)).size < 2);
 // What asks twice, trails off or stands in quotation marks is in doubt, or not mine; 约七点 is about seven, and 我有空吗 asks whether I am free.
@@ -181,25 +184,23 @@ const SUITS = /(?:吃完[早午晚]?饭|下了?班|放学|下课|忙完)(?:以?�
 // Made of the same words, and yet it asks back, thinks about it, or has a but to come (可以是可以, I'd rather be free); or says that mine is the one at seven.
 const NOT_YET = /要不是|(?:是|对)[吗么吧嘛]|想一?想|(可以|[行能好])倒?是\1|\b(?:is it|are we|am i|will it|let me|could be|rather be|do it for)\b|\bbut\W*$/iu, MINE_IS = /(?<!可以|有空|方便|妥妥|[行好成能])的\s*$/u;
 const LEFT_OUT = /(?:\bnot(?: on)?|\binstead of|\brather than|不要|不是)\s*(?:(?:周|星期|礼拜)[一二三四五六日天]|(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b)/gi;
-// What the other time has to be: none, by a no or by what is on then.
-const NONE = /赶不[上及过]|来不及|悬|撞[车上了]|迟到|太[早晚赶忙累紧]|忙|生?病|感冒|发烧|[要得](?:[加上值开出考陪送接照交带回搬]|去(?![的了呀啊哦]|$)\p{sc=Han})|才[到有]|\b(?:work(?:ing)?|late|sick|ill|away|travell?ing|trip|exam|class|shift|meeting|doctor|dentist|too|tight|bad|terrible|hard|full)\b/iu;
-// Beside its name stands that no and nothing else, in the words of NOT_THEN and LITTLE: any other may be another plan for that day, as 周三换个地方,
+// Beside the name of the other day stands a no to it or what is on then, and nothing else, in the words of NOT_THEN and LITTLE: any other may be another plan for that day, as 周三换个地方,
 // 周三加班完过去 or wed 20 min late. Nor may the no belong to what is said next, which then is none: 周三不能改期, 周三加班取消, wed isn't that bad.
 const NOT_THEN = ((ended, moved) => new RegExp([`不[行成](?:(?!\\s*${T})|(?<!^\\s*不[行成]))`, '不太?合适|不太[行好成]', `(?:不太?(?:可以|能|方便|想)|没(?:空|时间|法)|来不及|不(?=[去来参]))(?:[去来]|参加)?${ended}`, `不(?:约|在家?)${ended}`,
   '[去来]不成|(?:[去来到走]|参加)不了|赶不(?:上|及|过[来去]?)|[走推躲]不[开掉]', `${moved}(?:取消|换一天|改一下|[改换](?:个|一下)(?:时间|日子)|(?:改[天期]|(?:推迟|延期)(?:一下)?)(?!\\s*${T}))`, `[先就]?算了|冲突|撞[车期上]?了|撞车|悬|迟到(?!\\s*${T})`,
-  '(?:(?:家里|公司|单位|学校)(?:突然|临时)?)?有(?:急?事|课|安排|约)', '约了(?:人|朋友|同[学事]|客户|医生|牙医)', '[加上值][夜晚早]?班|出差|开家?长?会|考试|上课|补课|培训|面试|搬家|出门|生?病了?|感冒|发烧|才到家?',
+  '(?:(?:家里|公司|单位|学校)(?:突然|临时)?)?(?:[和跟](?:朋友|同[学事]|客户|家人))?有个?(?:急?事|课|会|安排|约|考试|面试|培训|饭局)', '约了(?:人|朋友|同[学事]|客户|医生|牙医)', '[加上值][夜晚早]?班|出差|开家?长?会|考试|上课|补课|培训|面试|搬家|出门|生?病了?|感冒|发烧|才到家?',
   '回(?:一?趟)?(?:老?家|公司|学校)|去(?:一?趟)?(?:医院|公司|学校|外地|机场|车站)', '去?(?:[陪接送]|照顾|带(?=[娃孩小]))(?:我家?)?(?:爸妈|[爸妈娃人]|老[婆公人]|对象|朋友|孩子|小孩|儿子|女儿|家人|同[学事]|客户|领导)(?:去?(?:医院|看病|看电影|放学|下课))?', '(?:下班)?太[早晚赶忙累紧]|[好很]?忙(?:死了?|不过来)?',
   `\\b(?:can'?t|cannot|won'?t|doesn'?t|don'?t|isn'?t|not)(?: really)?(?:(?: (?:do|make|free|good|(?<!\\bi \\S+ )work|possible|ok|okay|back|in town))+\\b|(?=\\W*(?:$|${T}|on ${T}|that (?:day|time)\\b)))`, '\\bno(?: (?:good|way|time|chance|can do)\\b|(?=\\W*$))|\\bnope\\b',
   "\\b(?:(?:i'?m|be|get|home|back|finish|work(?:ing)?|too) )+late\\b", '\\btoo (?:early|soon|tight|busy|tired)\\b', '\\banother (?:day|time|evening|date|thing|meeting|class|shift|exam)\\b', `\\b(?:postpone|reschedule)\\b(?<=(?:^|${T}|\\bto)\\W*\\w+)`,
   '\\b(?:a (?:bit|little) )?(?:busy|tight|hard|full)\\b', '\\b(?:late )?(?:class|shift|meeting)\\b', '\\b(?:unable|work(?:ing)?|sick|ill|away|travell?ing|trip|exam|doctor|dentist|bad|terrible)\\b'].join('|'), 'giu'))(`(?=\\s*(?:[了啦嘞啊呀哈哦噢嘛诶欸哎唉呜]|${T}|$))`, `(?<=^|[\\s${T}要得都先了啊行我]|有事|突然|临时|那天|真的?)`);
-const LITTLE = new RegExp(`不好意思|抱歉|对不起|救命|我|那天|当天|那会儿?|那时候?|全天|整天|实在是?|真的?|确实|突然|临时|恐怕|估计|有点|已经|h{3,}|到(?=\\s*${T}|很晚)|很晚|[都又还得要会怕在和很了啦嘞啊呀哈哦噢嘛诶欸哎呀唉呜哇的]|\\b(?:i'?(?:m|ve|d|ll)|i|we|me|my|it'?s|it|is|the|an?|that|this|day|for|on|at|to|till?|got|gotta|have|has|need|study|stuck|so|and|really|pretty|very|quite|all|sorry|unfortunately|actually|hey|hmm|oh|nah|already)\\b`, 'giu');
-const notThen = (clause) => { const marked = clause.replace(PICTURE, ' ').replace(TIME, T).replace(DAY, T).replace(PARTS, T).replace(LAUGH, ' '); return !/要[是不没有]/.test(marked) && !left(marked, NOT_THEN, LITTLE); }; // 周三要不行 is an if
+const LITTLE = new RegExp(`不好意思|抱歉|(?<=${T})'?s\\b|对不起|救命|我|那天|当天|那会儿?|那时候?|全天|整天|实在是?|真的?|确实|突然|临时|恐怕|估计|有点|已经|h{3,}|到(?=\\s*${T}|很晚)|很晚|[都又还得要会怕在和很了啦嘞啊呀哈哦噢嘛诶欸哎呀唉呜哇的]|\\b(?:i'?(?:m|ve|d|ll)|i|we|me|my|it'?s|it|is|the|an?|that|this|day|for|on|at|to|till?|got|gotta|have|has|need|study|stuck|so|and|really|pretty|very|quite|all|sorry|unfortunately|actually|hey|hmm|oh|nah|already)\\b`, 'giu');
+const notThen = (clause) => { const marked = clause.replace(PICTURE, ' ').replace(TIME, T).replace(DAY, T).replace(PARTS, T).replace(LAUGH, ' '), rest = marked.replace(NOT_THEN, ' '); return rest !== marked && !/要[是不没有]/.test(marked) && !left(rest, LITTLE); }; // 周三要不行 is an if
 const SAYS_NO = /🙅|❌|✖|✕|❎|🚫|⛔|👎|🤔|🙄|😒|😑|😐|🙃|🤷|😕|🫤|😬|🤨|😤|😡|😠|🤮|🥱|💔|[:;=]\s?['-]?[(（]/u, OTHERS = /(?<!其)[他她]|\b(?:s?he|they|h(?:im|er)|his|their)\b/i, SAID = /[\p{L}\p{N}\p{S}/%&*]/u; // a figure or a sign says something too: +1 brings somebody, 80% is not sure
 const left = (text, ...lists) => SAID.test(lists.reduce((v, list) => v.replace(list, ' '), text));
 // A face or a hand goes with my hour only if it is a glad one; that of 周三加班😭 looks at Wednesday.
 const FACES = /[\u{1F600}-\u{1F64F}\u{1F910}-\u{1F93E}\u{1F970}-\u{1F97A}\u{1FAE0}-\u{1FAE8}☹💀💩]/gu;
 // fri 7, friday evening seven, seven in the evening: an hour without a mark, beside its day.
-const HOUR = `(?:\\d{1,2}|${EN_HOUR})`, HOUR_LAST = new RegExp(`(?<=\\b(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?(?: morning| afternoon| evening| night)?,? )${HOUR}\\b(?!\\s*[:：.]\\d|\\s?[ap]\\.?m|\\s?o'?clock)|\\b${HOUR}(?= in the (?:morning|afternoon|evening))`, 'gi');
+const HOUR = `(?:\\d{1,2}|${EN_HOUR})`, HOUR_LAST = new RegExp(`(?<=\\b(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?(?: morning| afternoon| evening| night)?,? )${HOUR}\\b(?!\\s*[:：.]\\d|\\s?[ap]\\.?m|\\s?o'?clock|号)|\\b${HOUR}(?= in the (?:morning|afternoon|evening))`, 'gi');
 const ENDS = new RegExp(`(?<=${T}\\S*)(?<!我)不\\s*$`); // 能改周五 19:00 不
 // `read` tells of each hour and day in a clause whether it is that of the card; `others`, how the others are called.
 function atSheet(line, read, others) {
@@ -209,7 +210,7 @@ function atSheet(line, read, others) {
     .flatMap((v) => v.split(/(?<=(?:周|星期|礼拜)[一二三四五六日天末].*)(?<![下这本])(?=(?:下下?|这|本)?(?:周|星期|礼拜)[一二三四五六日天末])/))) { // 周三不行周五七点吧
     const clause = whole.replace(PICTURE, ' '), { hours, days, parts } = read(clause), named = [...hours, ...days], rest = clause.replace(TIME, T).replace(DAY, T).replace(PARTS, T).replace(ENDS, '').replace(MOVE, ' ').replaceAll(T, ' ').replace(LAUGH, ' ');
     if (days.length ? !days.includes(true) : named.length ? !hours.includes(true) : !mine.length && /那天|当天|那时候?|\bthat (?:day|time|evening)\b/i.test(clause)) {
-      if (!(NO.test(clause.replace(NOT_NO, ' ')) || NONE.test(clause)) || !notThen(clause)) return null;
+      if (!notThen(clause)) return null;
       continue;
     }
     if ([...named, ...parts].includes(false)) return null;
@@ -227,7 +228,9 @@ export function ownTime(was, card, words, { names, hers, typed, at, zone, due, b
   const on = clock(due, zone), from = clock(typed, zone), next = (d) => (/^next/i.test(d.far) ? { ...d, far: '下' } : d); // next Friday is next week's
   const that = (text, when) => { const read = timesIn(text, when, zone), said = { ...read, days: read.days.map(next) }; return { ...said, other: said.times.some((m) => minutes(m) !== on.at || apart(halfOf(m), on.half)) || !said.days.every((d) => isThat(d, on, clock(when, zone))) }; };
   // 周五晚七点 is 周五晚上七点, and at seven is at 7; that the other time was none is said and done.
-  const line = swap(alone, names).replace(new RegExp(`(?<=\\bat )(?:${EN_HOUR})\\b`, 'gi'), number).replace(/(?<=[一二三四五六日天末号])([早晚])(?=\s*[\d一二两三四五六七八九十])/g, '$1上');
+  // And 12月31日, as the card writes it, or Dec 31, is 31号, where that is its day or the day of the one before.
+  const dated = (w) => { const day = /[月a-z]/i.test(w) && [on, before && clock(before, zone)].find((v) => v && isDate(w, v)); return day ? `${day.date}号` : w; };
+  const line = swap(alone, names).replace(DATE, dated).replace(new RegExp(`(?<=\\bat )(?:${EN_HOUR})\\b`, 'gi'), number).replace(/(?<=[一二三四五六日天末号])([早晚])(?=\s*[\d一二两三四五六七八九十])/g, '$1上');
   const ofCard = (v) => { const w = that(v, typed); return { hours: w.times.map((m) => minutes(m) === on.at && !apart(halfOf(m), on.half)), days: w.days.map((d) => isThat(d, on, from)), parts: w.parts.map((p) => (p === 'morning') === (on.half === 'a')) }; };
   const said = sheet ? atSheet(line.replace(HOUR_LAST, (w) => `at ${number(w)}`), ofCard, names.filter((n) => !hers.includes(n))) : (line.match(CLAUSES) ?? []).filter((v) => { const w = that(v, typed); return !(w.other && NO.test(v.replace(NOT_NO, ' ')) && notThen(v) && !w.days.some((d) => isThat(d, on, from))); }).join(' ');
   if (!said) return false;
