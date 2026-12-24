@@ -2685,7 +2685,9 @@ function closeDialog() {
   closedLayer('dialog');
 }
 
-// A group needs a name and nobody else: friends come by its link. To write to one of them I tap them in Contacts.
+// Whom I choose is name enough; a group with nobody in it needs one, which the message with its link says. To write to one of them I tap
+// them in Contacts. shortcut: the names as they are now, and kept so when somebody comes or goes; anybody in it can give it a name.
+const groupOf = (memberIds) => listNames([app.data.currentUserId, ...memberIds].map(personName)).slice(0, 120);
 function openNewGroup() {
   app.dialogDraft = { memberIds: new Set() };
   const users = contacts();
@@ -2702,7 +2704,7 @@ function openNewGroup() {
 
 async function createGroup(form) {
   const at = whereIAm(), memberIds = [...app.dialogDraft.memberIds];
-  const id = await createConversation({ type: 'group', title: new FormData(form).get('title').trim(), memberIds });
+  const id = await createConversation({ type: 'group', title: new FormData(form).get('title').trim() || groupOf(memberIds), memberIds });
   if (!id || at !== whereIAm()) return;
   await selectConversation(id);
   if (!memberIds.length) await openInvite(conversationById(id)); // the next step for whoever is alone in it
@@ -5031,8 +5033,9 @@ function bindStaticEvents() {
     if (close) return void (app.askedOn || closeDialog)();
     const member = event.target.closest('[data-member-id]');
     if (member && app.dialogDraft) {
-      const id = member.dataset.memberId, chosen = !app.dialogDraft.memberIds.delete(id);
-      if (chosen) app.dialogDraft.memberIds.add(id);
+      const { memberIds } = app.dialogDraft, id = member.dataset.memberId, chosen = !memberIds.delete(id), name = element('new-group-form').elements.title;
+      if (chosen) memberIds.add(id);
+      Object.assign(name, { required: !memberIds.size, placeholder: memberIds.size ? groupOf(memberIds) : t('Such as: Saturday stall') });
       member.classList.toggle('is-selected', chosen);
       return void member.setAttribute('aria-pressed', chosen);
     }
