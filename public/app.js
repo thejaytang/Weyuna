@@ -2622,7 +2622,7 @@ function onPopState() {
 }
 
 function closeChat() {
-  if (phoneLayout()) { stopRecording(); quiet(); } // as on the way to another chat; on a wide screen this chat stays
+  if (phoneLayout()) stopRecording(); // as on the way to another chat; on a wide screen this chat stays
   elements.app.classList.remove('chat-open');
   renderConversationList(); // on a phone the list comes back, with this chat's draft on its row
   app.detailsOpen = false;
@@ -2752,7 +2752,6 @@ function renderWorkspace() {
   }
   if (onChats()) return renderAll();
   stopRecording({ keep: true });
-  quiet();
   app.detailsOpen = false;
   renderDetails();
   hideMentionPicker();
@@ -3988,8 +3987,12 @@ function handleAttachment(files) {
   if (files.length > 1) showToast(t('A message carries one file. Only {name} was added', { name: file.name }));
 }
 
-// Whoever speaks, calls or leaves the chat hears no voice message meanwhile; nor beside another one (`but`).
-const quiet = (but) => elements.messageFlow.querySelectorAll('[data-voice] audio').forEach((audio) => audio !== but && audio.pause());
+// Whoever speaks, calls or leaves the chat hears no voice message meanwhile (see stopRecording); nor beside another one (`but`). A bubble
+// that is gone by then tells nobody that it stopped, so what plays is forgotten here.
+function quiet(but) {
+  app.playing = null;
+  for (const audio of elements.messageFlow.querySelectorAll('[data-voice] audio')) if (audio !== but) audio.pause();
+}
 
 async function startRecording() {
   if (!activeConversation() || app.recording || app.openingMicrophone) return;
@@ -4025,6 +4028,7 @@ async function startRecording() {
 
 // Sent, thrown away, or kept in the message box: a call that takes the microphone does not take what I said.
 function stopRecording({ send = false, keep = send } = {}) {
+  quiet();
   if (!app.recording) return;
   const { recorder, chunks, stream, startedAt } = app.recording;
   const elapsed = Math.max(1, Math.floor((Date.now() - startedAt) / 1000));
@@ -4115,7 +4119,6 @@ async function enterCall(call) {
     app.enteringCall = false;
   }
   stopRecording({ keep: true });
-  quiet();
   app.call = { id: call.id, type: call.type, conversationId: call.conversationId, local, peers: new Map(), muted: false, camera: call.type === 'video' };
   element('call-videos').innerHTML = call.type === 'video' ? '<video class="call-local" autoplay playsinline muted></video>' : '';
   const preview = element('call-videos').querySelector('.call-local');
@@ -4733,12 +4736,13 @@ function bindStaticEvents() {
   element('cancel-recording').addEventListener('click', () => stopRecording());
   element('send-recording').addEventListener('click', () => stopRecording({ send: true }));
 
-  // Of the voice messages one plays at a time, and its bubble shows it until it ends or stops.
-  for (const change of ['play', 'pause']) elements.messageFlow.addEventListener(change, ({ target }) => {
-    const { voice } = target.closest('[data-voice]')?.dataset ?? {};
+  // Of the voice messages one plays at a time, and its bubble shows it until it ends or stops. Heard is what has sounded.
+  for (const change of ['play', 'playing', 'pause']) elements.messageFlow.addEventListener(change, ({ target }) => {
+    const { voice } = target.closest('[data-voice]')?.dataset ?? {}, id = target.closest('[data-message-id]')?.dataset.messageId;
     if (!voice) return;
-    if (change === 'play') { quiet(target); app.playing = voice; } else if (app.playing === voice) app.playing = null;
-    if (change === 'play' && unheard(messageById(target.closest('[data-message-id]').dataset.messageId))) heardHere(target.closest('[data-message-id]').dataset.messageId);
+    if (change === 'play') { quiet(target); app.playing = voice; }
+    if (change === 'playing' && unheard(messageById(id))) heardHere(id);
+    if (change === 'pause' && app.playing === voice) app.playing = null;
     renderMessages();
   }, true);
   // The second tap of a double one, or a press that lands where something else stood a moment ago, decides nothing. Pressed by
@@ -4756,7 +4760,8 @@ function bindStaticEvents() {
     const photo = event.target.closest('[data-photo]');
     if (photo) return openPhoto(photo);
     const voice = event.target.closest('[data-voice]')?.querySelector('audio');
-    if (voice) return void (voice.paused ? voice.play().catch((error) => error.name !== 'AbortError' && showToast('This voice message cannot be played here', 'error')) : voice.pause());
+    if (voice && !voice.paused) return voice.pause();
+    if (voice) return void voice.play().catch(({ name }) => { if (name !== 'AbortError') { voice.pause(); showToast('This voice message cannot be played here', 'error'); } }); // AbortError: stopped before it began
     if (event.target.closest('[data-bring-friends]')) return void openInvite(activeConversation());
     // A mouse has hover; a browser that does not say what clicked is asked what its main pointer is.
     const byTouch = event.pointerType ? event.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches;

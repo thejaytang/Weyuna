@@ -15,7 +15,11 @@ export default {
     await step('a tap plays it, and it counts as heard', async () => { await tap(note(4, true)); await sleep(500); must(await sound() === 1 && await plays(note(4)), 'it does not play'); });
     await step('the other one takes over: there are never two at once', async () => { await tap(note(20, true)); await sleep(500); must(await sound() === 1 && await plays(note(20)) && !await plays(note(4)), 'two play, or the wrong one'); });
     await step('another tap stops it', async () => { await tap(note(20)); await sleep(400); must(!await sound() && !await plays(note(20)), 'it goes on'); });
-    await step('what plays stops when I leave the chat', async () => { await tap(note(20)); await sleep(400); must(await sound() === 1, 'it does not play again'); await me.open('stall'); await sleep(400); must(!await sound(), 'I still hear it in another chat'); });
+    await step('what plays stops when I leave the chat', async () => { await tap(note(20)); await sleep(400); must(await sound() === 1, 'it does not play again'); await me.open('stall'); await sleep(400); must(!await sound(), 'I still hear it in another chat'); await me.open('ava'); await note(20).waitFor(); must(!await plays(note(20)), 'back in the chat it looks as if it played'); });
+    await step('one that cannot be played says so, and I have not heard it', async () => {
+      await friend('ava').say('ava', '', { attachments: [{ name: `${word('voice')} 0:07.wav`, type: 'audio/wav', url: `data:audio/wav;base64,${Buffer.from(`RIFF1234WAVE${'no sound '.repeat(20)}`).toString('base64')}` }] });
+      await tap(note(7, true)); await me.hears(word('cannotPlay')); must(!await sound() && await note(7, true).isVisible() && !await plays(note(7, true)), 'it looks as if it had played');
+    });
     await step('the app opened again still knows what I have heard', async () => { await page.reload(); await me.open('ava'); await note(4).waitFor(); must(await note(20).isVisible() && !await note(4, true).count(), 'it counts as not heard again'); });
   },
 };
