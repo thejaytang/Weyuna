@@ -363,7 +363,7 @@ test('a refresh token used twice at the same moment gets one answer; used by a s
 test('nobody writes a line of the chat\'s own, a note, or a marked message by saying so in the body: a message is the words, files, mentions and reply it was sent with', async (t) => {
   const f = await fixture(t), muse = await f.token('leo', 'muse', 'writes');
   const said = { system: { kind: 'left', uid: 'mia/dots' }, call: { id: 'x', type: 'voice', status: 'ended', seconds: 60, participants: ['ava', 'mia'] }, senderId: 'mia', privateTo: 'mia', asked: 'leo', reminder: 'o-trip',
-    handedTo: 'leo/muse', releasedBy: 'mia', held: { reason: 'x' }, forwardedFrom: { senderId: 'leo' }, expired: 'n-trip', assist: { kind: 'settle', agentUid: 'mia/dots' }, id: 'm-trip-1', seq: 1, createdAt: '2020-01-01T00:00:00Z', savedBy: ['leo'], reactions: [{ emoji: '👍', userIds: ['leo'] }] };
+    releasedBy: 'mia', held: { reason: 'x' }, forwardedFrom: { senderId: 'leo' }, expired: 'n-trip', assist: { kind: 'goal', agentUid: 'mia/dots' }, id: 'm-trip-1', seq: 1, createdAt: '2020-01-01T00:00:00Z', savedBy: ['leo'], reactions: [{ emoji: '👍', userIds: ['leo'] }] };
   const kept = ['id', 'replyToId', 'mentions', 'attachments', 'reactions', 'createdAt', 'status', 'conversationId', 'senderId', 'text', 'seq', 'delivery', 'clientMessageId', 'signature', 'goalId'];
   const since = Date.now() - 60_000;
   for (const [who, send] of [['ava', () => f.ava('/conversations/chat-trip/messages', 'POST', { text: 'Hi', negotiationId: 'n-trip', ...said })], ['leo/muse', () => f.post(muse, 'chat-trip', { text: 'Hi', ...said })]]) {

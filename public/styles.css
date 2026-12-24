@@ -422,7 +422,7 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .reply-quote { max-width: 100%; padding: 4px 8px; overflow: hidden; color: var(--text-soft); font-size: calc(13 * var(--px)); text-align: left; text-overflow: ellipsis; white-space: nowrap; border: 0; border-radius: var(--radius-s); background: var(--fill); }
 
 /* A picture has its box from the start, so that nothing moves when it has come. */
-.message-attachment { display: block; overflow: hidden; border-radius: var(--radius-m); }
+.message-attachment { display: block; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-m); }
 .message-attachment:has(> :is(img, video)) { width: 220px; aspect-ratio: 4 / 3; background: var(--fill); }
 .message-attachment :is(img, video) { display: block; width: 100%; height: 100%; object-fit: cover; }
 .file-attachment { display: flex; align-items: center; gap: 10px; min-width: 190px; margin: 2px 0; padding: 0; color: inherit; text-align: left; text-decoration: none; border: 0; border-radius: 0; background: none; }
@@ -431,6 +431,21 @@ textarea.cell:focus-visible, .cell:is(a, button):focus-visible, #me-index .perso
 .file-attachment-copy { display: grid; min-width: 0; }
 .file-attachment-copy strong { overflow: hidden; font-size: calc(15 * var(--px)); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .file-attachment-copy small { color: color-mix(in srgb, currentColor 72%, transparent); font-size: var(--type-small); }
+/* A voice message is a bubble one taps: its waves on the side of who speaks, its seconds, as wide as it is long. The dot goes once it was heard. */
+.message-bubble:has(> .voice:only-child) { padding: 0; }
+.voice { position: relative; display: flex; align-items: center; gap: 4px; width: calc(var(--w) * var(--px)); max-width: 100%; min-height: calc(40 * var(--px)); padding: 0 12px 0 8px; color: inherit; border: 0; border-radius: inherit; background: none; }
+.voice svg { flex: none; width: calc(22 * var(--px)); height: calc(22 * var(--px)); stroke-width: 1.9; }
+.is-outgoing .voice { flex-direction: row-reverse; padding: 0 8px 0 12px; }
+.is-outgoing .voice svg { transform: scaleX(-1); }
+.voice.is-new::after { position: absolute; top: 50%; left: 100%; width: 8px; height: 8px; margin: -4px 0 0 10px; content: ''; border-radius: 50%; background: var(--alert); }
+.voice:not(:only-child) { width: auto; min-height: 0; padding: 0; } /* sent with a few words */
+.voice.is-new:not(:only-child)::after { margin-left: 22px; }
+.voice[aria-pressed="true"] svg { color: var(--accent); }
+.voice[aria-pressed="true"] path + path { animation: wave 1.2s step-end infinite; }
+.voice[aria-pressed="true"] path + path + path { animation-name: wave-last; }
+@keyframes wave { 0%, 100% { opacity: 0; } 33% { opacity: 1; } }
+@keyframes wave-last { 0%, 100% { opacity: 0; } 66% { opacity: 1; } }
+/* A sound file somebody chose keeps the browser's player: one may want to look for a place in it. */
 .voice-attachment { margin: -2px -8px 0; border-radius: 0; }
 .voice-attachment audio { display: block; width: min(250px, 60vw); height: 38px; }
 .voice-attachment audio::-webkit-media-controls-enclosure { border-radius: 0; background: none; }
@@ -597,7 +612,7 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 .details-section { margin-top: 8px; padding: 12px 16px; background: var(--row); }
 .details-section h2 { margin-bottom: 8px; color: var(--text-soft); font-size: var(--type-note); font-weight: 400; }
 .shared-media { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.shared-media-item { aspect-ratio: 1; overflow: hidden; border-radius: var(--radius-s); background: var(--fill); }
+.shared-media-item { aspect-ratio: 1; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-s); background: var(--fill); }
 .shared-media-item img { width: 100%; height: 100%; object-fit: cover; }
 .details-files { display: grid; gap: 8px; }
 .details-files .file-attachment { width: 100%; min-width: 0; }
@@ -631,6 +646,13 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 @keyframes fade-in { from { opacity: 0; } }
 .dialog-close { position: sticky; z-index: 3; top: 5px; float: right; width: 44px; height: 44px; margin: 5px 6px -49px 0; }
 .dialog-close svg { width: 22px; height: 22px; }
+/* A photo has the whole screen, and Close is as large as that. */
+.app-dialog:has(.photo) { width: 100%; max-width: 100%; height: 100%; max-height: 100%; padding: 0; overflow: hidden; border-radius: 0; background: #000000; box-shadow: none; }
+.app-dialog[open]:has(.photo) { animation-name: fade-in; }
+.app-dialog:has(.photo) > .dialog-close { position: absolute; z-index: 1; inset: 0; width: auto; height: auto; margin: 0; background: none; outline-offset: -4px; cursor: zoom-out; }
+.app-dialog:has(.photo) > .dialog-close > span { display: none; }
+.dialog-content:has(> .photo) { padding: 0; }
+.photo { display: block; width: 100vw; height: 100dvh; object-fit: contain; }
 /* Once a dialog scrolls, its close button sits on a band of the dialog's own colour instead of floating over the content. */
 .app-dialog.is-scrolled::before { position: sticky; z-index: 2; top: 0; display: block; height: 54px; margin-bottom: -54px; content: ''; border-bottom: 1px solid var(--line); background: var(--surface-raised); }
 .dialog-content { padding: 0 24px 24px; }
@@ -804,7 +826,7 @@ summary.face-row { cursor: pointer; }
 .invitation > * { margin: 0; }
 .invitation > .avatar { --size: 72px; margin-bottom: 6px; }
 .invitation > :is(h1, h2) { min-height: 0; padding: 0; font-size: calc(20 * var(--px)); letter-spacing: 0; }
-:is(.chat-header, .invitation) h1:focus-visible { outline: 0; } /* it is where a screen reader begins, nothing to tap */
+:is(.chat-header h1, .invitation h1, #dialog-title):focus-visible { outline: 0; } /* it is where a screen reader begins, nothing to tap */
 .invitation > p { max-width: 340px; color: var(--text-soft); }
 .dialog-content > .invitation { padding-top: 28px; }
 .invitation > p + p { margin-top: 8px; font-size: var(--type-note); }
@@ -990,6 +1012,7 @@ summary.face-row { cursor: pointer; }
   :is(.call-minimize, .call-control:not(.is-active, .end-call, .accept-call)):hover { color: #ffffff; background: rgb(255 255 255 / 20%); }
   :is(.mark, .moment button):hover { text-decoration: underline; }
   .message-body:hover .message-more { opacity: 1; pointer-events: auto; }
+  .message-body:hover .voice.is-new::after { content: none; } /* there now stands what one can do with it */
 }
 
 /* ---- Touch: 44px to aim at (WCAG 2.5.5). What looks smaller has an invisible band around it, where nothing else is that close ---- */
@@ -1000,7 +1023,7 @@ summary.face-row { cursor: pointer; }
   .ticks { width: 44px; height: 44px; }
   .message-more { z-index: 2; }
   .is-outgoing .message-more::after { right: 0; }
-  .message-body:has(:is(audio, video)) .message-more { opacity: 1; pointer-events: auto; } /* a player keeps every touch to itself */
+  .message-body:has(:is(audio[controls], video)) .message-more { opacity: 1; pointer-events: auto; } /* a player keeps every touch to itself */
   .menu-emojis { grid-template-columns: repeat(6, minmax(44px, 1fr)); }
   .menu-emojis button { height: 44px; }
   .chat-notice .text-button, .menu-item, .agent-choice, #mention-list button { min-height: 44px; }
@@ -1032,12 +1055,15 @@ summary.face-row { cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
+  .voice[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); } /* its waves stand still */
 }
 /* Windows high contrast drops backgrounds and shadows, so what only they show gets an edge: a button, a switch and its state, what is chosen. */
 @media (forced-colors: active) {
   .primary-button, .soft-button, .secondary-button, .call-control, .switch, .message-bubble, .slip, .composer textarea, .search-box { border: 1px solid ButtonText; }
   .menu-popover, .mention-picker, .app-dialog, .details-pane, .chat-tab, .jump-latest, .toast, .incoming-call { border: 1px solid CanvasText; } /* what floats has no shadow here */
   .switch::after { background: ButtonText; }
+  .unread-badge.is-quiet { border: 5px solid CanvasText; } /* a dot is nothing but its ground */
+  .voice.is-new::after { width: 0; height: 0; border: 4px solid CanvasText; }
   .member-option:not(.is-selected) .member-option-check svg { visibility: hidden; }
   .switch-control input:checked + .switch { background: Highlight; }
   .switch-control input:checked + .switch::after { background: HighlightText; }

@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asMyOwn, asksByName, bareName, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, openQuestion, questionToMe, remindAt, richText, silentSince, speakerView, thereAt, titleMarkup, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, asMyOwn, bareName, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -12,6 +12,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 document.documentElement.dataset.platform = platform;
 
 const iconPaths = {
+  voice: '<path d="M6.5 9.8a3.2 3.2 0 0 1 0 4.4"/><path d="M9.8 6.8a7.4 7.4 0 0 1 0 10.4"/><path d="M13.1 3.8a11.6 11.6 0 0 1 0 16.4"/>',
   chat: '<path d="M12 4a8.5 8 0 0 0-7.3 12.1L3.5 20l4.1-1.15A8.5 8 0 1 0 12 4Z"/>',
   contacts: '<circle cx="9.5" cy="8" r="4"/><path d="M2.5 20c.5-4 3-6 7-6s6.5 2 7 6M18 8h3.5M18 12h3.5M19 16h2.5"/>',
   invite: '<circle cx="10" cy="8" r="4"/><path d="M3 20c.5-4 3-6 7-6 1.6 0 3 .3 4 .9M18 14v6M15 17h6"/>',
@@ -590,12 +591,20 @@ function previewForMessage(message) {
   return t('New message');
 }
 
-// The length in a recorded voice note's name ("Voice message 00:03.webm"); an audio file someone chose has its own name and none.
-const voiceLengths = new Map(); // by address, once a file has said its own (see the loadedmetadata listener)
-const voiceLength = (a) => voiceLengths.get(a.url) || (a.type?.startsWith('audio/') && a.name?.match(/\d+:\d{2}/)?.[0]) || '';
+// Which voice messages I have listened to: on this device, and since I am in on it; what came before counts as heard. `m`: this one now, too.
+function heardHere(m) {
+  const uid = app.data.currentUserId;
+  app.heard ??= JSON.parse(localStorage.getItem('weyuna.heard'));
+  const mine = app.heard?.uid === uid;
+  if (!mine) app.heard = { uid, from: new Date(serverNow()).toISOString(), at: [] };
+  if (m) app.heard = { uid, ...nowHeard(app.heard, m) };
+  if (m || !mine) localStorage.setItem('weyuna.heard', JSON.stringify(app.heard));
+  return app.heard;
+}
+const unheard = (m) => ownerOf(m.senderId) !== app.data.currentUserId && !wasHeard(heardHere(), m);
 // A message is found by its words or by the name of a file it carries, as the server's search does. Not a voice note's:
 // the app wrote that, in the sender's language, so "message" would find every one.
-const namedFile = (message, q) => (message.attachments || []).find((a) => !voiceLength(a) && a.name?.toLowerCase().includes(q));
+const namedFile = (message, q) => (message.attachments || []).find((a) => !voiceSeconds(a) && a.name?.toLowerCase().includes(q));
 const matchesQuery = (message, q) => Boolean(q) && !message.deleted && (wordsOf(message).toLowerCase().includes(q) || Boolean(namedFile(message, q)));
 
 // What a chat is waiting on me to confirm, and how the list row and the open chat say it.
@@ -784,13 +793,12 @@ function renderConversationList() {
         <button class="secondary-button" type="button" data-new-group>${t('New group')}</button>
       </div>`);
   element('empty-chat').querySelector('button').hidden = !conversations.length; // the list has the same one then
-  // The badge counts only chats the list shows; an archived chat stays out of sight until I open it again.
-  const unread = app.data.conversations.reduce((total, conversation) => total + (conversation.archived ? 0 : conversation.unread || 0), 0);
+  const unread = unreadIn(app.data.conversations);
   const badge = elements.navUnread.textContent = unread ? (unread > 99 ? '99+' : String(unread)) : '';
   elements.navUnread.parentElement.setAttribute('aria-label', badge ? `${t('Chats')}, ${t('{count} unread', { count: badge })}` : t('Chats'));
   app.unreadTotal = unread;
   // On a phone the list hides behind Back, so Back carries the count of the other chats (a chat that asks me is unread too).
-  const elsewhere = unread - (app.data.conversations.find((c) => c.id === app.activeConversationId && !c.archived)?.unread || 0);
+  const elsewhere = unreadIn(app.data.conversations, app.activeConversationId);
   elements.backUnread.textContent = elsewhere ? (elsewhere > 99 ? '99+' : String(elsewhere)) : '';
   elements.mobileBack.setAttribute('aria-label', elsewhere ? t('Back to chats, {count} unread', { count: elements.backUnread.textContent }) : t('Back to chats'));
   syncBadge();
@@ -823,23 +831,23 @@ function showTyping(conversationId) {
 
 const servedUrl = (url) => /^\/(assets|api\/messages)\//.test(url || '');
 
-function attachmentMarkup(attachment) {
+function attachmentMarkup(attachment, message) {
   const name = escapeHtml(attachment.name);
   const type = String(attachment.type || '');
   // Only the server's own URLs: a bundled asset, or a file it serves after checking who asks.
   if (!servedUrl(attachment.url)) return '';
   if (type.startsWith('audio/')) {
     // Named in the reader's language with its length; the file name was written by the sender's app, in the sender's language.
-    // The length is the name's until the file's own is known (see the loadedmetadata listener).
-    const length = voiceLength(attachment);
-    const label = length ? `${t('Voice message')} · ${length}` : attachment.name;
-    return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${escapeHtml(label)}"${length ? ' data-voice-note' : ''}></audio></div>`;
+    const seconds = voiceSeconds(attachment), url = escapeHtml(attachment.url), fresh = message && unheard(message);
+    if (!seconds) return `<div class="message-attachment voice-attachment"><audio controls preload="metadata" src="${url}" aria-label="${name}"></audio></div>`;
+    return `<button class="voice${fresh ? ' is-new' : ''}" type="button" data-voice="${url}" style="--w: ${voiceWidth(seconds)}" aria-pressed="${app.playing === attachment.url}" aria-label="${[t('Voice message'), formatDuration(seconds), fresh && t('not heard yet')].filter(Boolean).join(' · ')}">
+      <audio preload="none" src="${url}"></audio>${icon('voice')}<span aria-hidden="true">${shortLength(seconds)}</span></button>`;
   }
   if (type.startsWith('video/')) {
     return `<div class="message-attachment"><video controls preload="metadata" src="${escapeHtml(attachment.url)}" aria-label="${name}"></video></div>`;
   }
   if (type.startsWith('image/') && !type.includes('svg')) {
-    return `<a class="message-attachment" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer" aria-label="${t('Open')} ${name}"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></a>`;
+    return `<button class="message-attachment" type="button" data-photo="${escapeHtml(attachment.url)}" aria-haspopup="dialog" aria-label="${t('Open')} ${name}"><img src="${escapeHtml(attachment.url)}" alt="${name}" loading="lazy" /></button>`;
   }
   // The file name already ends in its type, so the line under it is only the size, as in the composer.
   return fileChip(`href="${escapeHtml(attachment.url)}" download="${name}"`, 'file', attachment.name, formatSize(attachment.size));
@@ -988,9 +996,10 @@ async function askAlone(uid, { c, goal: { assist: { agentUid, asked, targetId } 
   elements.messageInput.focus();
 }
 
-// When it happens, with its weekday and zone: an agent that wrote the wrong date beside "Friday" is caught by whoever says yes, and
-// nobody takes their own hour for the one its words give. The card leaves it out where its title says the same.
-const DUE = { weekday: 'short', timeZoneName: 'short' };
+// When it happens, with its weekday: an agent that wrote the wrong date beside "Friday" is caught by whoever says yes. Opened, it names the
+// zone where my clock is not the one it was agreed by, and nobody takes their own hour for the one its words give. The card leaves it out
+// where its title says the same.
+const dueInFull = (due) => formatFullDate(due, { weekday: 'short', ...(!onMyClock(due) && { timeZoneName: 'short' }) });
 function whenOf(o) {
   if (!o.due) return '';
   const part = (more) => new Intl.DateTimeFormat(language, more).format(new Date(o.due)), says = (words) => o.text.includes(words), away = Date.parse(o.due) - Date.now();
@@ -1046,7 +1055,7 @@ function resultCard(c, o) {
   if (o.status === 'proposed') lines.push(...typed);
   if (o.status === 'proposed') lines.push(...turns.slice(Math.max(0, turns.length + lines.length - 2)).map(lineOf));
   return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, lines, typed, after, state: outcomeState(o),
-    words: missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && formatFullDate(o.due, DUE), result: true, turns, goal, source,
+    words: missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && dueInFull(o.due), result: true, turns, goal, source,
     cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), o.may.includes('without') && goAhead(o),
       o.may.includes('decline') && (!o.may.includes('confirm') || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
 }
@@ -1311,7 +1320,7 @@ const localInput = (at) => new Date(at - new Date(at).getTimezoneOffset() * 6e4)
 // An agreed result as plain text, for whoever its reader shows it to: everyone by full name, each time with its year and zone.
 const formatExact = (iso, more) => new Intl.DateTimeFormat(language, { ...more, year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).format(new Date(iso));
 function recordText(c, o) {
-  return [t('Agreed: {text}', o), o.due && formatExact(o.due, DUE),
+  return [t('Agreed: {text}', o), o.due && formatExact(o.due, { weekday: 'short' }),
     ...o.confirmedBy.map((uid, i, all) => { const at = o.confirmedAt?.[uid] ?? (i === all.length - 1 && o.agreedAt); return [t('Works for {name}', { name: personName(uid) }), at && formatExact(at)].filter(Boolean).join(' '); }),
     t('Chat: {name}', { name: c.type === 'direct' ? andNames(c.memberIds.map(personName)) : c.title }), t('Agreed in Weyuna')].filter(Boolean).join('\n');
 }
@@ -1437,7 +1446,7 @@ function renderNote(m) {
     : who ? (conversationById(m.conversationId).type === 'direct' ? '' : askAloneButton(who, back.id)) : back && !reply.deleted ? `<button type="button" data-message-action="reply" data-message-id="${escapeHtml(reply.id)}">${escapeHtml(t('Reply to {name}', { name: calledBy(reply.senderId) }))}</button>`
     : [waitsForMe(m, request) && tellIt(m), (m.draft || (request && wantsDraft(request))) && noteAct('data-use-draft', m, t('Edit and send'))].filter(Boolean).join('');
   return messageRow(m, `<div class="slip is-own is-note">
-      <div class="slip-open">${(m.attachments || []).map(attachmentMarkup).join('')}
+      <div class="slip-open">${(m.attachments || []).map((a) => attachmentMarkup(a, m)).join('')}
         ${m.text ? `<p class="message-text" dir="auto">${richText(m.text, m.mentions, true, nameInWords)}</p>` : ''}
         ${request?.text && !readyMade(request.text) ? `<small>${escapeHtml(t('You said: {text}', { text: request.text }))}</small>` : ''}
         ${said.map((v) => `<small>${escapeHtml(t('You answered: {text}', { text: v.text }))}</small>`).join('')}
@@ -1468,9 +1477,9 @@ function renderMessage(message, previous) {
   const from = message.forwardedFrom?.senderId;
   // An agent that asks for its person says so in its words: the line of theirs it goes on is not quoted under it as well.
   const goesOn = reply && ownerOf(message.senderId) === reply.senderId && message.senderId !== reply.senderId;
-  const files = message.attachments || [], pictures = files.filter(isPicture), inside = files.filter((a) => !isPicture(a)).map(attachmentMarkup).join('') +
+  const files = message.attachments || [], pictures = files.filter(isPicture), inside = files.filter((a) => !isPicture(a)).map((a) => attachmentMarkup(a, message)).join('') +
     (message.text ? `<p class="message-text" dir="auto">${richText(message.text, message.mentions, message.senderId.includes('/'), nameInWords)}</p>` : '');
-  const parts = [...pictures.map(attachmentMarkup), inside && `<div class="message-bubble">${inside}${message.editedAt ? ` <small class="message-edited">${t("edited")}</small>` : ''}</div>`].filter(Boolean);
+  const parts = [...pictures.map((a) => attachmentMarkup(a, message)), inside && `<div class="message-bubble">${inside}${message.editedAt ? ` <small class="message-edited">${t("edited")}</small>` : ''}</div>`].filter(Boolean);
   if (ownerOf(message.senderId) === app.data.currentUserId && parts.length) parts.push(`<div class="sent">${parts.pop()}${readTicks(message)}</div>`);
   return messageRow(message, `
         ${from ? `<small class="message-from">${escapeHtml(from === app.data.currentUserId ? t('Forwarded from you') : `${t('Forwarded from')} ${shortByline({ senderId: from })}`)}</small>` : ''}
@@ -2055,7 +2064,7 @@ function renderDetails() {
   const fileRow = ([m, a]) => {
     const line = `${shortByline(m)} · ${formatListTime(m.createdAt)}`;
     if (/^(audio|video)\//.test(a.type)) {
-      const length = voiceLength(a);
+      const seconds = voiceSeconds(a), length = seconds && formatDuration(seconds);
       return fileChip(`data-jump-message="${escapeHtml(m.id)}"`, a.type.startsWith('audio/') ? 'mic' : 'video', length ? `${t('Voice message')} · ${length}` : a.name, line);
     }
     return fileChip(`href="${escapeHtml(a.url)}" download="${escapeHtml(a.name)}"`, 'file', a.name, `${formatSize(a.size)} · ${line}`);
@@ -2078,7 +2087,7 @@ function renderDetails() {
       <button class="cell is-act is-plain is-left" type="button" data-details-action="archive">${t('Hide this chat')}</button></div>
     ${sharedImages.length ? `<section class="details-section"><h2>${t('Photos')}</h2>
       <div class="shared-media">${sharedImages.slice(0, 8).map((attachment) =>
-        `<a class="shared-media-item" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" /></a>`).join('')}</div>
+        `<button class="shared-media-item" type="button" data-photo="${escapeHtml(attachment.url)}" aria-haspopup="dialog" aria-label="${t('Open')} ${escapeHtml(attachment.name)}"><img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" /></button>`).join('')}</div>
     </section>` : ''}
     ${files.length ? `<section class="details-section"><h2>${t('Files')}</h2>
       <div class="details-files">${files.map(fileRow).join('')}</div>
@@ -2098,6 +2107,7 @@ function applyPreferences() {
   showArrival();
   localStorage.setItem('weyuna.theme', app.data.settings.theme || 'system');
   localStorage.setItem('weyuna.host', JSON.stringify({ name: app.data.host, language }));
+  heardHere(); // from now on, on a device that is new to me
   window.applyTheme();
 }
 
@@ -2161,7 +2171,7 @@ const markRead = (id, more) => api(`/api/conversations/${encodeURIComponent(id)}
 // A chat is read once someone looks at it: one left open in a hidden or covered window, or behind Contacts, a call or,
 // on a phone, a dialog or its details, stays unread, for me and for whoever wrote, until I am back at it.
 const watching = () => !document.hidden && document.hasFocus() && onChats() && elements.callScreen.hidden &&
-  !(phoneLayout() && (elements.dialog.open || app.detailsOpen));
+  !(phoneLayout() && (elements.dialog.open || app.detailsOpen)) && !elements.dialogContent.querySelector('.photo');
 function backAtChat() {
   const conversation = app.data && activeConversation();
   if (!conversation?.unread || !watching() || !chatOnScreen(conversation.id)) return;
@@ -2620,7 +2630,7 @@ function openDialog(markup, again = null) {
   const thing = (el) => Object.entries(el?.dataset ?? {}).filter(([name]) => name !== 'undo' && !name.endsWith('Action')).join(); // what a control acts on, not what it does
   elements.dialogContent.innerHTML = `<div class="dialog-content">${markup}</div>`;
   const title = elements.dialogContent.querySelector('h2');
-  title?.setAttribute('id', 'dialog-title'); // the dialog's name
+  for (const [name, value] of [['id', 'dialog-title'], ['tabindex', '-1']]) title?.setAttribute(name, value); // the dialog's name
   const same = app.following || title?.textContent === was;
   // Words left in a region that comes back from under a dialog could be read a second time.
   if (!elements.dialog.open) { elements.liveRegion.textContent = ''; elements.dialog.showModal(); renderIncomingCall(); openLayer('dialog'); }
@@ -2631,11 +2641,19 @@ function openDialog(markup, again = null) {
     if (same && (!app.following || thing(next) === thing(focused))) next?.focus({ preventScroll: true });
     if (!elements.dialog.contains(document.activeElement)) element('dialog-close').focus();
   }
+  // The ring around ✕ is for whoever moves by the Tab key. Where a sheet opens by itself, or after some typing, it begins at its title.
+  if (!app.byKeys && document.activeElement.matches('.dialog-close:focus-visible')) title?.focus({ preventScroll: true });
   // A dialog starts at its top, also when it opens from a scrolled one or was closed while scrolled; the same one redrawn keeps its place.
   if (!same) elements.dialog.scrollTop = 0;
   else if (picked) elements.dialogContent.querySelector('.member-picker')?.scrollTo(0, picked);
   syncDialogBand();
   hydrateIcons(elements.dialogContent);
+}
+
+// A photo on the whole screen, until a tap anywhere: that is the dialog's own Close, as large as the screen.
+function openPhoto(from) {
+  from.focus({ preventScroll: true }); // some phones give no focus to what one taps, and closing leads back to it
+  openDialog(`<h2 class="sr-only">${t('Photo')}</h2><img class="photo" src="${escapeHtml(from.dataset.photo)}" alt="">`);
 }
 
 function followDialog() {
@@ -3951,10 +3969,18 @@ function handleAttachment(files) {
   if (files.length > 1) showToast(t('A message carries one file. Only {name} was added', { name: file.name }));
 }
 
+// Whoever speaks, calls or leaves the chat hears no voice message meanwhile (see stopRecording); nor beside another one (`but`). A bubble
+// that is gone by then tells nobody that it stopped, so what plays is forgotten here.
+function quiet(but) {
+  app.playing = null;
+  for (const audio of elements.messageFlow.querySelectorAll('[data-voice] audio')) if (audio !== but) audio.pause();
+}
+
 async function startRecording() {
   if (!activeConversation() || app.recording || app.openingMicrophone) return;
   if (app.call) return showToast('Finish the call first', 'error');
   const at = whereIAm();
+  quiet();
   app.openingMicrophone = true;
   let stream;
   try {
@@ -3984,6 +4010,7 @@ async function startRecording() {
 
 // Sent, thrown away, or kept in the message box: a call that takes the microphone does not take what I said.
 function stopRecording({ send = false, keep = send } = {}) {
+  quiet();
   if (!app.recording) return;
   const { recorder, chunks, stream, startedAt } = app.recording;
   const elapsed = Math.max(1, Math.floor((Date.now() - startedAt) / 1000));
@@ -4699,12 +4726,14 @@ function bindStaticEvents() {
   element('cancel-recording').addEventListener('click', () => stopRecording());
   element('send-recording').addEventListener('click', () => stopRecording({ send: true }));
 
-  // A voice note's own length, once its file says it (a recording often does not, and keeps the length from its name).
-  elements.messageFlow.addEventListener('loadedmetadata', (event) => {
-    const audio = event.target;
-    if (!audio.matches?.('audio[data-voice-note]') || !Number.isFinite(audio.duration)) return;
-    voiceLengths.set(audio.getAttribute('src'), formatDuration(audio.duration));
-    audio.setAttribute('aria-label', `${t('Voice message')} · ${formatDuration(audio.duration)}`);
+  // Of the voice messages one plays at a time, and its bubble shows it until it ends or stops. Heard is what has sounded.
+  for (const change of ['play', 'playing', 'pause']) elements.messageFlow.addEventListener(change, ({ target }) => {
+    const { voice } = target.closest('[data-voice]')?.dataset ?? {}, message = voice && messageById(target.closest('[data-message-id]').dataset.messageId);
+    if (!voice) return;
+    if (change === 'play') { quiet(target); app.playing = voice; }
+    if (change === 'playing' && unheard(message)) heardHere(message);
+    if (change === 'pause' && app.playing === voice) app.playing = null;
+    renderMessages();
   }, true);
   // The second tap of a double one, or a press that lands where something else stood a moment ago, decides nothing. Pressed by
   // keyboard (no detail) a button is the one that has the focus.
@@ -4718,6 +4747,11 @@ function bindStaticEvents() {
     const jumpButton = event.target.closest('[data-jump-message]');
     if (jumpButton) return void goToMessage(jumpButton.dataset.jumpMessage);
     if (event.target.closest('[data-agents-here]')) return openRoomAgents();
+    const photo = event.target.closest('[data-photo]');
+    if (photo) return openPhoto(photo);
+    const voice = event.target.closest('[data-voice]')?.querySelector('audio');
+    if (voice && !voice.paused) return voice.pause();
+    if (voice) return void voice.play().catch(({ name }) => { if (name !== 'AbortError') { voice.pause(); showToast('This voice message cannot be played here', 'error'); } }); // AbortError: stopped before it began
     if (event.target.closest('[data-bring-friends]')) return void openInvite(activeConversation());
     // A mouse has hover; a browser that does not say what clicked is asked what its main pointer is.
     const byTouch = event.pointerType ? event.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches;
@@ -4762,8 +4796,9 @@ function bindStaticEvents() {
   });
   // Held for a moment, or with the right button, a message opens its menu. Words one has marked, a link and a player keep the browser's.
   let held = false; // the finger that opened it is down, or was just now: what lifting it presses is no tap, also where the menu came under it
-  document.addEventListener('pointerdown', () => { held = false; }, true);
-  const pressed = ({ target }) => !target.closest('button, .message-text a, audio, video') && target.closest('.message-row:has(.message-more) :is(.message-bubble, .message-attachment)');
+  document.addEventListener('pointerdown', () => { held = app.byKeys = false; }, true);
+  document.addEventListener('keydown', ({ key }) => { app.byKeys ||= key === 'Tab'; }, true);
+  const pressed = ({ target }) => !target.closest('button:not([data-photo], [data-voice]), .message-text a, audio, video') && target.closest('.message-row:has(.message-more) :is(.message-bubble, .message-attachment)');
   const moreOf = (bubble) => bubble.closest('.message-row').querySelector('.message-more');
   elements.messageFlow.addEventListener('pointerdown', (event) => {
     const bubble = event.pointerType !== 'mouse' && event.isPrimary && pressed(event);
@@ -4792,6 +4827,8 @@ function bindStaticEvents() {
   for (const moves of ['wheel', 'touchmove']) elements.messageScroller.addEventListener(moves, () => { if (!held && !elements.menu.hidden) closePopover(); }, { passive: true });
 
   elements.details.addEventListener('click', (event) => {
+    const photo = event.target.closest('[data-photo]');
+    if (photo) return openPhoto(photo);
     // A voice note or a video: the pane steps aside for its message, which it would cover.
     const jump = event.target.closest('[data-jump-message]');
     if (jump) {
@@ -5051,7 +5088,7 @@ function bindStaticEvents() {
     event.preventDefault();
     if (event.target.id === 'outcome-form') {
       const form = new FormData(event.target), c = activeConversation();
-      const body = { text: form.get('text'), sourceId: event.target.dataset.messageId, ...(form.get('due') ? { due: new Date(form.get('due')).toISOString() } : {}),
+      const body = { text: form.get('text'), sourceId: event.target.dataset.messageId, ...(form.get('due') ? { due: onClock(Date.parse(form.get('due'))) } : {}),
         ...(c.type === 'group' ? { people: form.getAll('people') } : {}) };
       const at = whereIAm();
       return void safely(async () => {
@@ -5210,7 +5247,7 @@ async function showJoin(token, first) {
 }
 
 // What this browser keeps for whoever is in, once they are not.
-const forget = () => ['theme', 'drafts', 'told', 'host'].forEach((name) => localStorage.removeItem(`weyuna.${name}`));
+const forget = () => ['theme', 'drafts', 'told', 'host', 'heard'].forEach((name) => localStorage.removeItem(`weyuna.${name}`));
 
 function speakAsBrowser() {
   if (!navigator.language?.startsWith('zh')) return;

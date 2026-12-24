@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, openQuestion, reminder, saysSomething } from '../public/chat-view.js';
+import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, onClock, openQuestion, reminder, saysSomething } from '../public/chat-view.js';
 import { ownLines, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
@@ -139,16 +139,18 @@ export function awaited(s, n) {
   return [...new Set(s.messages.filter(heldIn(n)).filter((m) => speakers.includes(m.senderId)).map((m) => m.privateTo))];
 }
 // When a result happens. Each person reads it in their own local time, so it says its time zone: without one it would mean
-// the server's, and people elsewhere would confirm another hour than the one agreed.
+// the server's, and people elsewhere would confirm another hour than the one agreed. It keeps that zone, for the app to name to whoever needs it.
 // More than a day ago is a slip, mostly last year's date; a day of slack leaves room for "today", written as its midnight.
 export const DAY = 86_400_000;
 export function dueOf({ due }) {
   if (due == null) return {};
-  if (typeof due !== 'string' || !/T.*(Z|[+-]\d\d:?\d\d)$/i.test(due) || !Number.isFinite(Date.parse(due))) {
+  const [, zone] = (typeof due === 'string' && due.match(/T.*(Z|[+-]\d\d:?\d\d)$/i)) || [], at = zone && Date.parse(due);
+  const offset = zone && (at - Date.parse(`${due.slice(0, -zone.length)}Z`)) / 60_000;
+  if (!Number.isFinite(offset)) {
     throw new HttpError(400, 'due must be a date and time with its time zone, such as 2027-01-08T19:00:00+01:00');
   }
-  if (Date.parse(due) < Date.now() - DAY) throw new HttpError(400, `due has passed: ${due}. It is ${new Date().toISOString()} now; check the date and its year`);
-  return { due: new Date(due).toISOString() };
+  if (at < Date.now() - DAY) throw new HttpError(400, `due has passed: ${due}. It is ${new Date().toISOString()} now; check the date and its year`);
+  return { due: /z/i.test(zone) ? new Date(at).toISOString() : onClock(at, offset) };
 }
 // Left out in silence, whoever proposed a task would believe that someone had taken it on.
 export function noTasks({ kind, assignee }) {
