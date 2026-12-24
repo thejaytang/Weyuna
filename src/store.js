@@ -1376,13 +1376,15 @@ export class Store {
     const topic = this.sharedMessage(c, before ? first?.assist.targetId ?? before.replyToId : input.messageId), text = typeof input.text === 'string' ? input.text.trim() : '';
     if (input.messageId != null && !before && !topic) throw new HttpError(400, 'messageId must be a shared message in this chat, or one that stands between you and this agent alone');
     if (text.length > 500 || (!text && (before || !topic))) throw new HttpError(400, 'text (1-500) is required, or messageId of a message to work on');
-    const { since, alone = first?.assist.alone, until, asksAt, reminds } = input;
+    const { since, alone = first?.assist.alone, ownerSends = alone && first?.assist.ownerSends, until, asksAt, reminds } = input;
     if (reminds != null && typeof reminds !== 'boolean') throw new HttpError(400, 'reminds must be true or false');
     if (since != null && !(Number.isSafeInteger(since) && since >= 0 && since <= (c.lastSeq || 0))) throw new HttpError(400, 'Invalid since');
     if (alone != null && typeof alone !== 'boolean') throw new HttpError(400, 'alone must be true or false');
+    if (ownerSends != null && (typeof ownerSends !== 'boolean' || (ownerSends && !(alone && c.type === 'direct')))) throw new HttpError(400, 'ownerSends goes with alone, in a chat of two');
     if (until != null && !(typeof until === 'string' && Date.parse(until) > Date.now() && Date.parse(until) <= Date.now() + 7 * DAY)) throw new HttpError(400, 'until must be a time within the next seven days');
-    const goal = { kind: 'goal', ...(topic && { targetId: topic.id }), ...(since != null && { since }), ...(alone && { alone }) };
-    const by = topic && !topic.call && !topic.system && ownerOf(s, topic.senderId), theirs = by && s.agents.find((v) => v.uid === topic.senderId);
+    const goal = { kind: 'goal', ...(topic && { targetId: topic.id }), ...(since != null && { since }), ...(alone && { alone }), ...(ownerSends && { ownerSends }) };
+    // In a chat of two there is one to ask, whichever of us wrote it.
+    const by = topic && !topic.call && !topic.system && (c.type === 'direct' ? c.memberIds.find((uid) => uid !== me) : ownerOf(s, topic.senderId)), theirs = by && s.agents.find((v) => v.uid === topic.senderId && v.ownerUid !== me);
     // The earlier one, if the agent still has it, goes on as this one: it has one goal on the matter, not two.
     const ask = (assist) => {
       if (last && !last.assist.ended && !last.assist.negotiationId) this.endGoal(last, 'continued');
