@@ -3,7 +3,7 @@
 // lets a talk between agents start at once (requestTalk in store.js). The same friends live on a server of one's own that was begun with
 // `--friends` (`state.friends`), where Mia is its owner and nothing of hers is scripted.
 import { initials } from './store.js';
-import { accessible, actor, agentSend, concludeNegotiation, gave, hearing, outcomesFor, ownerOf, ownersOf, questionOf, reminderOf, turnIn } from './agents.js';
+import { accessible, actor, agentSend, concludeNegotiation, gave, hearing, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, reminderOf, turnIn } from './agents.js';
 import { asksSomething, firstName, withNames } from '../public/chat-view.js';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
@@ -435,7 +435,7 @@ export function simulate(store) {
     return goal && scripted(question.senderId) && Date.parse(goal.assist.deadline) - Date.parse(question.createdAt) > LATER_ONE ? question.mentions.at(-1) : null;
   };
   const askMissing = async (c, a, goal) => {
-    const s = store.state, { targetId, asked: people, replaces } = goal.assist, q = questionOf(s, c, targetId, goal.privateTo, people);
+    const s = store.state, { targetId, replaces } = goal.assist, q = questionBehind(s, goal);
     if (replaces || !q.missing.length) return collect(c, goal, true);
     later(6 + 3 * q.missing.length, () => collect(c, goal, true)); // whoever answers or not, and also where it may not ask
     return agentSend(store, a, c, { text: reminderOf(s, goal)?.text ?? gathering(s, c, goal, q).asks(q.missing.map((uid) => `@${uid}`).join(' ')), replyToId: targetId, mentions: q.missing, clientMessageId: `demo:${goal.id}` });
@@ -443,7 +443,7 @@ export function simulate(store) {
   const collect = (c, { id, assist }, now) => {
     const s = store.state, a = scripted(assist.agentUid), goal = a && hearing(s, c, a).find((v) => v.id === id);
     if (!goal) return;
-    const q = questionOf(s, c, goal.assist.targetId, goal.privateTo, goal.assist.asked);
+    const q = questionBehind(s, goal);
     if (q.missing.length && !now && !goal.assist.ended) return; // a list its owner has yet to send takes in whatever comes
     if (q.missing.some((uid) => typed.has(`${uid} ${c.id}`))) return later(1, () => collect(c, goal, now));
     return store.proposeOutcome(c.id, { kind: 'plan', text: gathering(s, c, goal, q).list(), sourceId: goal.assist.targetId }, a);

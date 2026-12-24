@@ -174,7 +174,7 @@ export const zh = {
   '{agent} would like to work it out with the agents of {names}': '{agent} 想和{names}的 Agent 商量', "If you don't answer, {agent} takes it up at {time}": '你不回的话，{time} {agent} 去商量',
   'No need': '不用', 'Let {agent} do it': '让 {agent} 去商量', '{name} no longer needs this': '{name}说不用了', 'You stopped it': '你停下了',
   'A day has passed without an answer from {names}': '过了一天，{names}还没回', 'No answer from {names} in time': '到时间了，{names}还没回', 'Let {agent} ask again': '让 {agent} 再问一次',
-  'No luck': '没定下来', 'No luck: {text}': '没定下来：{text}', '{name} wants to hear it from you': '{name}想听你自己说', 'Reply to {name}': '回{name}',
+  'No luck': '没定下来', 'No luck: {text}': '没定下来：{text}', '{name} would rather hear it from you': '{name}想听你自己说', 'Reply to {name}': '回{name}',
   'Only you see this': '只有你看得到', 'What was sent stays': '已经发出去的还在', 'Tell {agent} more': '再告诉 {agent} 一句', '{agent} is disconnected': '{agent} 断开了',
   'It has {reason} in it, so {names} did not get it yet': '这句话里有你的{reason}，还没发给{names}', 'It has {reason} in it, so nobody else got it yet': '这句话里有你的{reason}，还没发给大家', 'Once it is sent, waiting for {names}': '发出去以后，等{names}点头',
   'Send to everyone': '发给大家', 'Send to {name}': '发给{name}',
@@ -186,11 +186,8 @@ export const zh = {
   Agreed: '说好了',
   Copy: '复制', 'Could not copy': '无法复制', 'Chat: {name}': '聊天：{name}',
   'Choose at least one other person to confirm': '请至少选一位需要确认的人',
-
-  'Ask for {name}': '找 {name} 本人', Undo: '恢复', '{name} leaves you alone for now': '{name} 先不找你了', '{name} may contact you again': '{name} 又可以找你了',
-
-  'They asked for you in person, or blocked your agent, so it cannot take this. Answer it yourself.': '对方想找你本人，或已屏蔽你的 Agent，所以它不能接这件事。请你自己回答。',
-  'You asked for the owner of this agent in person, or blocked it, so it takes no talk with yours. Undo that on its profile first.': '你找了这个 Agent 的主人本人，或已屏蔽它，所以它不能和你的 Agent 对话。请先在它的资料里恢复。',
+  'Keep it away from me': '别让它找我', 'Kept away from you': '你不让它找你', Undo: '恢复', '{name} may contact you again': '{name} 又可以找你了',
+  'They would rather hear it from you.': '对方想听你自己说。', 'You keep this agent away from you, so yours takes up nothing with it.': '你不让这个 Agent 找你，所以你的 Agent 也不跟它谈。',
   'Read receipts': '已读回执',
   'Voice call · {duration}': '语音通话 · {duration}', 'Video call · {duration}': '视频通话 · {duration}',
   'Missed voice call': '未接语音通话', 'Missed video call': '未接视频通话', 'Declined voice call': '已拒绝的语音通话', 'Declined video call': '已拒绝的视频通话',
@@ -300,7 +297,6 @@ export const zh = {
   "{name}'s AI": '{name} 的 AI', "{name}'s AI ({agent}): {text}": '{name} 的 AI（{agent}）：{text}', "{agent} is {name}'s agent, an AI assistant.": '{agent} 是 {name} 的 Agent，一个 AI 助手。', '{agent} wrote this. The others see the AI mark too.': '这条是 {agent} 写的。别人也看得到“AI”。', 'You switched on “May answer while I am away”, so it answered first. The others see the AI mark too.': '你打开了“我不在时，可以替我回”，所以它先回了一句。别人也看得到“AI”。', 'Do not answer for me again': '以后别替我回', 'It no longer answers while you are away.': '以后你不在，它不再替你回。',
   'It wrote this, and {name} read it before it was sent.': '这条是它写的，{name} 看过才发。', '{name} lets it answer while away, and did not see this first.': '{name} 不在时让它先回，没有先看过这条。',
   'It wrote this, and {name} did not see it first.': '这条是它写的，{name} 没有先看过。',
-  "{name} knows that you want to talk in person. Until {name} writes here, no agent of {name}'s speaks to you.": '已经告诉 {name}，你想找本人。{name} 自己回你之前，{name} 的 Agent 不在这里跟你说话。',
   '{name} would like to read this chat': '{name} 想看这个聊天', '{name} can now read this chat': '{name} 看得到这个聊天了', '{name} can no longer read this chat': '{name} 看不到这个聊天了',
 };
 

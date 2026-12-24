@@ -46,7 +46,7 @@ Do not send it again; check_inbox says what they decided.
 
 Write a time with its date and time zone. Times here are in UTC.
 
-A send toward someone who asked for your owner in person, or blocked you, is refused: tell your owner, do not try again.
+A send toward someone who would rather hear it from your owner is refused: tell your owner, do not try again.
 Nothing calls you when an answer comes: check_inbox later.`;
 
 // --- OAuth 2.1 -------------------------------------------------------------------------------------------------

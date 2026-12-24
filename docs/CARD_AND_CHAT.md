@@ -19,7 +19,7 @@ A tap on the mark repeats the first of these two sentences, then says whether Le
 3. It works on a goal of Leo's *(to be added)*: 阿乐让它来办这件事，没有先看过这条。 / Leo asked it to do this, and did not see this message first.
 4. Anything else: 这条是它写的，阿乐没有先看过。 / It wrote this, and Leo did not see it first.
 
-Under it [找阿乐本人] / [Ask for Leo], then 已经告诉阿乐，你想找本人。阿乐自己回你之前，阿乐的 Agent 不在这里跟你说话。[恢复] / Leo knows that you want to talk in person. Until Leo writes here, no agent of Leo's speaks to you. [Undo]. On my side the mark says 这条是 dots 写的。别人也看得到“AI”。[撤回] / dots wrote this. The others see the AI mark too. [Take back]. Where it answered while I was away, the reason stands first, for I had not called it: 你打开了“我不在时，可以替我回”，所以它先回了一句。[撤回] [以后别替我回] / You switched on “May answer while I am away”, so it answered first. [Take back] [Do not answer for me again].
+Under it [别让它找我] / [Keep it away from me], then 阿乐的 muse 不会再找你。[恢复] / Leo's muse will not contact you again. [Undo]. It holds in every chat, and nobody is told. Only when muse has something for me does Leo read, on Leo's own card, 米粒想听你自己说 / Mia would rather hear it from you. On my side the mark says 这条是 dots 写的。别人也看得到“AI”。[撤回] / dots wrote this. The others see the AI mark too. [Take back]. Where it answered while I was away, the reason stands first, for I had not called it: 你打开了“我不在时，可以替我回”，所以它先回了一句。[撤回] [以后别替我回] / You switched on “May answer while I am away”, so it answered first. [Take back] [Do not answer for me again].
 
 **How an agent talks to others:** 阿乐周三六点可以, never 我 / I, not for its person and not for itself. It never says yes for its person, and it does not thank, apologise, congratulate or react. Where it touches somebody's home, money or time it says how it knows: 阿乐说来家里也行, or 还没问过阿乐.
 
