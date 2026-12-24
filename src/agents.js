@@ -58,8 +58,8 @@ export function mayDo(s, c, o, uid) {
   return live ? [!yes && 'confirm', 'decline', 'leave', waits && 'without', (yes || mine) && 'cancel'].filter(Boolean) : [];
 }
 // What each of those asked has typed that can only mean yes to this result: { uid: message }. Read under the last question its agent put to
-// them, or under the card itself once it waits for them. It has to be all they sent since, and each line of it a reply to the question where
-// it may be meant for what somebody else wrote: 好的 may be for the photos their friend wants. In a chat of two that is anything but a laugh, in a
+// them, or under the card itself once it waits for them. It has to be all they sent since, none of it a reply to something else, and each line
+// a reply to the question where it may be meant for what somebody else wrote: 好的 may be for the photos their friend wants. In a chat of two that is anything but a laugh, in a
 // group what asks something, names them, or comes from whoever has them asked; and before the question what waited for an answer already.
 // shortcut: only a result with its time as `due`, read by the server's clock; a yes it misses costs a tap.
 const WANTS = /一下|[给发帮]我|记得|别忘|\b(?:please|send|remember|don'?t forget)\b/i;
@@ -74,7 +74,7 @@ export function typedYeses(s, c, o) {
     const theirs = (m) => ownerOf(s, m.senderId) === uid, since = q ? all.slice(all.indexOf(q) + 1) : all.filter((m) => m.seq > o.seq), said = since.filter(theirs), before = q ? all.slice(0, all.indexOf(q)) : [];
     const meant = (m) => !theirs(m) && (m.call || m.attachments?.length || /[\p{L}\p{N}]/u.test(m.text.replace(LAUGHS, ''))) && (c.type === 'direct' || m.call || asksSomething(m.text) || by.includes(nameOf(m.senderId)) || m.mentions?.includes(uid) || hers.some((name) => m.text.includes(name)));
     const waited = before.slice(before.findLastIndex(theirs) + 1).some((m) => m.senderId !== o.proposedBy && Date.parse(at) - Date.parse(m.createdAt) < 600_000 && meant(m) && (m.call || asksSomething(m.text) || WANTS.test(m.text)));
-    if (!said.length || said.some((m) => m.senderId !== uid || m.call || m.forwardedFrom || m.attachments?.length || (m.replyToId !== q?.id && (waited || since.slice(0, since.indexOf(m)).some(meant))))) return null;
+    if (!said.length || said.some((m) => m.senderId !== uid || m.call || m.forwardedFrom || m.attachments?.length || (m.replyToId ? m.replyToId !== q?.id : (waited || since.slice(0, since.indexOf(m)).some(meant))))) return null;
     const about = { names, asker: by, asked: at, typed: said.at(-1).createdAt, due: o.due, matter: q && all.slice(Math.max(0, all.indexOf(q) - 30), all.indexOf(q)).map((m) => m.text).join('\n') };
     return yesTo(question, said.map((m) => m.text).join('\n'), about) && (!o.heldFor || sameTime(question, o.text, about)) ? said.at(-1) : null;
   };

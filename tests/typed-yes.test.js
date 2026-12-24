@@ -56,9 +56,10 @@ test('one friend typed yes to the one time she was asked for: the owner sees it 
   const run = async ({ said, earlier = [], text = 'Thursday 15:00, see the stickers', ...more }) => {
     const f = await asked(more), ask = await f.say('ava', 'When do we look at the stickers?');
     await f.as('mia', () => f.store.giveGoal('chat-mia', { agentUid: 'mia/dots', messageId: ask.id, text: 'Thursday' }));
-    for (const line of earlier) await f.say('mia', line);
+    const wrote = [];
+    for (const line of earlier) wrote.push(await f.say('mia', line));
     const { message: q } = await f.write('Asking for Mia: Thursday at 3 pm, does that suit you?', { replyToId: ask.id, mentions: ['ava'] });
-    for (const line of said) await f.say(line.by ?? 'ava', line.text ?? line, line.reply && { replyToId: q.id });
+    for (const line of said) await f.say(line.by ?? 'ava', line.text ?? line, line.reply && { replyToId: line.reply === 'earlier' ? wrote[0].id : q.id });
     const { outcome } = await f.propose({ text, due: thursday(), sourceId: ask.id }), before = f.card('mia').typed;
     await f.yes('mia', outcome);
     return { ...f, before, now: f.card('ava') };
@@ -74,7 +75,8 @@ test('one friend typed yes to the one time she was asked for: the owner sees it 
   const mia = (words) => ({ by: 'mia', text: words });
   for (const [counts, story] of [[true, { said: [mia('haha'), 'works for me'] }], [false, { said: [mia('Send me the photos from last week'), 'sure!'] }], [false, { said: [mia('Never mind, let us do Friday'), 'works for me'] }],
     [false, { said: ['works for me', mia('or Friday?'), 'ok'] }], [true, { said: [mia('Send me the photos from last week'), { text: 'works for me', reply: true }] }], [false, { said: [mia('What time?'), { text: 'works for me', reply: true }, 'I have to leave at four'] }],
-    [false, { earlier: ['Can you send me the photos?'], said: ['sure!'] }], [true, { earlier: ['I have dots look for a day'], said: ['works for me'] }]]) {
+    [false, { earlier: ['Can you send me the photos?'], said: ['sure!'] }], [true, { earlier: ['I have dots look for a day'], said: ['works for me'] }],
+    [false, { earlier: ['I still have your drill'], said: [{ text: 'sure!', reply: 'earlier' }] }]]) {
     assert.equal((await run(story)).now.status, counts ? 'agreed' : 'proposed', JSON.stringify(story));
   }
   // Under the card itself a yes is her tap; anything else is talk.
@@ -84,6 +86,9 @@ test('one friend typed yes to the one time she was asked for: the owner sees it 
   const other = await run({ said: [] });
   await other.say('ava', 'works for me');
   assert.deepEqual([other.card('mia').status, other.card('mia').typed], ['agreed', { ava: 'works for me' }]);
+  const elsewhere = await run({ earlier: ['I still have your drill'], said: [] });
+  await elsewhere.say('ava', 'sure!', { replyToId: elsewhere.s.messages.find((m) => m.text === 'I still have your drill').id });
+  assert.equal(elsewhere.card('ava').status, 'proposed', 'said to the drill');
 });
 
 // Mia's question to the group, what comes after it in the chat ([who, what]), and the list her dots puts up in their words.
