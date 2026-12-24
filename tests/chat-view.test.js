@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { agoText, asksByName, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionAt, mentionChoices, mentionsIn, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, withNames, withoutForWhom } from '../public/chat-view.js';
+import { agoText, asksByName, asksSomething, asMyOwn, calledAgent, confides, eitherOn, firstName, gistOf, goalAsks, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from '../public/chat-view.js';
 import { setLanguage } from '../public/i18n.js';
 import { browserOf, deviceName, installSteps, platformOf, shortcut } from '../public/platform.js';
 
@@ -275,4 +275,17 @@ test('a plan keeps the clock it was agreed by, and only whoever has another one 
   assert.equal(onMyClock(onClock(at)), true); // on this machine's clock, whichever it is
   // The same hour in Shanghai and Singapore needs no zone; in Tokyo it does, and one that came in UTC does everywhere, as nobody said by whose clock.
   assert.deepEqual([['2027-01-08T19:00:00+08:00', -480], ['2027-01-08T19:00:00+08:00', -540], ['2027-01-08T11:00:00.000Z', -480], ['2027-01-08T11:00:00.000Z', 0], ['2027-01-08T11:00:00+00:00', 0]].map((v) => onMyClock(...v)), [true, false, false, false, true]);
+});
+
+test('what I have heard stays heard, however much I listen to, and what I have not stays new', () => {
+  const at = (minute) => ({ createdAt: new Date(Date.UTC(2027, 0, 4, 10, minute)).toISOString() });
+  let heard = { from: at(0).createdAt, at: [] };
+  assert.deepEqual([-1, 0, 1].map((minute) => wasHeard(heard, at(minute))), [true, true, false]); // from before I was in on this device
+  // One left alone among two hundred stays new; far behind three hundred others it is given up, and none of those I heard comes back.
+  for (let minute = 1; minute <= 700; minute += 1) {
+    if (minute !== 5) heard = nowHeard(heard, at(minute));
+    if (minute === 200) assert.deepEqual([wasHeard(heard, at(1)), wasHeard(heard, at(5)), wasHeard(heard, at(201))], [true, false, false]);
+  }
+  assert.ok(heard.at.length === 300 && Array.from({ length: 700 }, (_, i) => at(i + 1)).every((m) => wasHeard(heard, m)));
+  assert.equal(wasHeard(heard, at(701)), false);
 });

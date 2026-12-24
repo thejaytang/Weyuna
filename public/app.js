@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asMyOwn, asksByName, bareName, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asMyOwn, asksByName, bareName, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -595,17 +595,17 @@ function previewForMessage(message) {
   return t('New message');
 }
 
-// Which voice messages I have not listened to: on this device, and since I am in on it; what came before counts as heard.
-function heardHere(id) {
+// Which voice messages I have listened to: on this device, and since I am in on it; what came before counts as heard. `m`: this one now, too.
+function heardHere(m) {
   const uid = app.data.currentUserId;
   app.heard ??= JSON.parse(localStorage.getItem('weyuna.heard'));
-  if (app.heard?.uid !== uid || id) {
-    app.heard = app.heard?.uid !== uid ? { uid, from: new Date(serverNow()).toISOString(), ids: [] } : { ...app.heard, ids: [...app.heard.ids, id].slice(-300) };
-    localStorage.setItem('weyuna.heard', JSON.stringify(app.heard));
-  }
+  const mine = app.heard?.uid === uid;
+  if (!mine) app.heard = { uid, from: new Date(serverNow()).toISOString(), at: [] };
+  if (m) app.heard = { uid, ...nowHeard(app.heard, m) };
+  if (m || !mine) localStorage.setItem('weyuna.heard', JSON.stringify(app.heard));
   return app.heard;
 }
-const unheard = (m) => ownerOf(m.senderId) !== app.data.currentUserId && m.createdAt > heardHere().from && !heardHere().ids.includes(m.id);
+const unheard = (m) => ownerOf(m.senderId) !== app.data.currentUserId && !wasHeard(heardHere(), m);
 // A message is found by its words or by the name of a file it carries, as the server's search does. Not a voice note's:
 // the app wrote that, in the sender's language, so "message" would find every one.
 const namedFile = (message, q) => (message.attachments || []).find((a) => !voiceSeconds(a) && a.name?.toLowerCase().includes(q));
@@ -4758,10 +4758,10 @@ function bindStaticEvents() {
 
   // Of the voice messages one plays at a time, and its bubble shows it until it ends or stops. Heard is what has sounded.
   for (const change of ['play', 'playing', 'pause']) elements.messageFlow.addEventListener(change, ({ target }) => {
-    const { voice } = target.closest('[data-voice]')?.dataset ?? {}, id = target.closest('[data-message-id]')?.dataset.messageId;
+    const { voice } = target.closest('[data-voice]')?.dataset ?? {}, message = voice && messageById(target.closest('[data-message-id]').dataset.messageId);
     if (!voice) return;
     if (change === 'play') { quiet(target); app.playing = voice; }
-    if (change === 'playing' && unheard(messageById(id))) heardHere(id);
+    if (change === 'playing' && unheard(message)) heardHere(message);
     if (change === 'pause' && app.playing === voice) app.playing = null;
     renderMessages();
   }, true);

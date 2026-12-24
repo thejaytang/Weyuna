@@ -202,6 +202,14 @@ export function voiceSeconds({ type, name }) {
 export const shortLength = (s) => (s < 60 ? `${s}"` : `${Math.floor(s / 60)}'${String(s % 60).padStart(2, '0')}"`);
 export const voiceWidth = (s) => 76 + Math.round(124 * Math.min(1, Math.log(s) / Math.log(300)));
 
+// Which voice messages I have heard on this device: all up to `from`, and after that those written at one of the times in `at`. The last
+// 300 are kept; whatever is older than the one that falls out counts as heard, so no dot comes back.
+export const wasHeard = ({ from, at }, m) => m.createdAt <= from || at.includes(m.createdAt);
+export function nowHeard({ from, at }, m) {
+  const all = [...at, m.createdAt], out = all.length > 300 ? all.shift() : '';
+  return { from: out > from ? out : from, at: all };
+}
+
 export const thereAt = (chat, m) => chat.memberIds.filter((uid) => m?.seq <= chat.alone || !(chat.since?.[uid] > m?.seq));
 
 // My question within a sentence, and as it is sent in my name to those who have not answered it: these words and no others.
