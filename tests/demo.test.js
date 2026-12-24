@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { seed, speakChinese } from '../src/demo.js';
+import { standIn } from '../src/mcp.js';
 import { Store } from '../src/store.js';
 import { agentsWhoRead } from '../public/chat-view.js';
 import { zh } from '../public/i18n.js';
@@ -388,4 +389,27 @@ test('what was under way ends with a reset', async () => {
   await store.reset();
   await wait(80);
   assert.deepEqual([said('chat-ava'), store.state.conversations.find((c) => c.id === 'chat-ava').outcomes], [before, undefined]);
+});
+
+// Whoever runs the demo switches to Ava's phone and connects an agent of her own there.
+async function avasOwn({ store, as, until }) {
+  await standIn(store, 'ava', 'duet');
+  await as('ava', () => store.setAccess('chat-ski', { openAgents: ['ava/duet'] }));
+  return (text) => as('ava', () => store.giveGoal('chat-ski', { agentUid: 'ava/duet', text }));
+}
+
+test('what Ava\'s own agent brings waits for her as long as somebody has her app open, and goes on by the script otherwise', async () => {
+  for (const open of [true, false]) {
+    const world = await demo({ chinese: true }), { store, as, chat, until } = world, give = await avasOwn(world);
+    if (open) store.connections.set('ava', 1);
+    await give('周末谁带什么、几点能到，帮我问齐');
+    const list = await until('a list', () => chat('chat-ski').outcomes?.at(-1)), sent = () => !list.heldFor && ['leo', 'sora'].every((uid) => list.confirmedBy.includes(uid));
+    if (open) {
+      await wait(80);
+      assert.deepEqual([list.heldFor, list.confirmedBy], ['ava', []]);
+      await as('ava', () => store.respondOutcome('chat-ski', list.id, { action: 'confirm' }));
+    }
+    await until('the others\' yes', sent);
+    assert.deepEqual([list.status, list.confirmedBy.toSorted()], ['proposed', ['ava', 'leo', 'sora']]); // Mia is not made up
+  }
 });

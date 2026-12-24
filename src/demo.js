@@ -466,13 +466,13 @@ export function simulate(store) {
   };
 
   // Made-up people say yes to what they are asked, one after the other, or no where the day does not suit them; to a list with what they
-  // typed themselves at once. What an agent proposes only its owner has yet.
+  // typed themselves at once. What an agent proposes only its owner has yet, and while somebody has that person's app open, it waits there.
   const confirm = (c, id) => {
     const s = store.state, o = c.outcomes?.find((v) => v.id === id);
     if (o?.status !== 'proposed' || o.required.some(off)) return;
     if (o.sourceId === 's8' && !s.friends) s.messages.find((m) => m.id === 's8').demoGoal = voice(s, s.currentUserId).say(HOUR_LATER); // for when it does not suit; saved with the first yes
     (o.heldFor ? [o.heldFor] : o.required).filter((uid) => store.madeUp(uid)).forEach((uid, i) => {
-      const waits = () => o.status === 'proposed' && !o.confirmedBy.includes(uid);
+      const waits = () => o.status === 'proposed' && !o.confirmedBy.includes(uid) && !(o.heldFor === uid && store.connections.get(uid));
       const says = () => (suits(uid, o.text, o.due) ? { action: 'confirm' } : { action: 'decline', text: voice(s, uid, o.text).say(BUSY[uid][1]) });
       if (waits()) later(isList(o.text) ? (unsaid(s, uid, o.text) ? 5 : 0) : 2 + 3 * i, () => waits() && as(uid, () => store.respondOutcome(c.id, o.id, says())), `${o.id} ${uid}`);
     });
