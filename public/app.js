@@ -171,7 +171,7 @@ function agentLabel(uid) {
 // An agent's name, which opens its profile.
 // An agent by its own name, and with its person's: muse, muse (Leo's agent).
 const agentName = (uid) => userById(uid)?.name ?? uid.split('/')[1];
-const agentOf = (uid) => (ownerOf(uid) === app.data.currentUserId ? t('{agent} (my agent)', { agent: agentName(uid) }) : t("{agent} ({name}'s agent)", { agent: agentName(uid), name: firstName(personName(ownerOf(uid))) }));
+const agentOf = (uid) => (ownerOf(uid) === app.data.currentUserId ? t('{agent} (my agent)', { agent: agentName(uid) }) : t("{agent} ({name}'s agent)", { agent: agentName(uid), name: bareName(firstName(personName(ownerOf(uid)))) })); // no brackets in brackets
 // A mention as it is read, and a message's words with its mentions read so.
 const mentionName = (uid) => (uid.includes('/') ? agentLabel(uid) : personName(uid));
 const wordsOf = (message) => withNames(message.text, message.negotiationId ? inTalk(message) : message.mentions, nameInWords);
