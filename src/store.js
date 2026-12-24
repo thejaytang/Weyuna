@@ -7,7 +7,7 @@ import { FILE_ID, Files, typeOf } from './files.js';
 import { asksSomething, firstName, isAnswer, nobodyYet, withNames } from '../public/chat-view.js';
 import { concerned } from './changes.js';
 import { seed, simulate } from './demo.js';
-import { DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, joinsFor, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner } from './agents.js';
+import { DAY, accessible, actor, askedOf, awaited, digest, secret, approverOf, concludeNegotiation, sensitive, dueOf, goalNamed, hearing, inOwnWords, isHome, joined, joinsFor, linesFor, mayDo, mayRead, negotiationOf, noOneBack, noTasks, notBefore, onOwnersWord, outcomesFor, ownTimes, ownerOf, ownersOf, questionBehind, questionOf, recordChange, requestJoin, goalOn, sentBack, settingOf, takesOn, takesPart, toRemind, tokenEnded, turnIn, typedOtherwise, typedYeses, upgrade, validateMentions, keptAway, keptBy, turnedAway, waitsUnbegun, wantsOwner } from './agents.js';
 import { isZone } from './typed-yes.js';
 
 const MINUTE = 60_000;
@@ -1430,7 +1430,13 @@ export class Store {
     if (nobody) {
       // What I want to say myself my agent does not take up by my setting either, once ten minutes are over.
       const waiting = ownerSends && topic ? (c.negotiations ?? []).filter((n) => n.bySetting && n.topicId === topic.id && LIVE.includes(n.status) && takesPart(s, n, me) && !n.approvedBy.includes(me)) : [];
-      await this.commitAll((change) => { for (const n of waiting) this.leaveTalk(change, c, n, me, 'decline'); made = change('message.created', () => ask(goal)); });
+      // And what I had asked my agent to do about this message, and it has not begun, goes on as this.
+      const unbegun = ownerSends && topic ? this.goalsAsking(a, c).filter((m) => m.assist.targetId === topic.id && !m.assist.negotiationId && !linesFor(s, m).length) : [];
+      await this.commitAll((change) => {
+        for (const n of waiting) this.leaveTalk(change, c, n, me, 'decline');
+        for (const m of unbegun) change('message.updated', () => this.endGoal(m, 'continued'));
+        made = change('message.created', () => ask(goal));
+      });
       return clone(made);
     }
     if (!theirs) return this.commit('message.created', () => ask({ ...goal, with: by, deadline }));

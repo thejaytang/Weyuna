@@ -231,20 +231,20 @@ export function notBefore(goal, s, people) {
 // What it wrote about the question since it had the goal, or since `from`.
 const askedOn = (s, goal, from = '') => s.messages.slice(s.messages.indexOf(goal) + 1).filter((m) => m.senderId === goal.assist.agentUid && [m.id, m.replyToId].includes(goal.assist.targetId) && !m.privateTo && m.createdAt >= from);
 // All it has said to others for a goal.
-const linesFor = (s, { id, assist: { agentUid, targetId } }) => s.messages.filter((m) => m.senderId === agentUid && !m.privateTo && !m.deleted && (m.goalId === id || [m.id, m.replyToId].includes(targetId)));
+export const linesFor = (s, { id, assist: { agentUid, targetId } }) => s.messages.filter((m) => m.senderId === agentUid && !m.privateTo && !m.deleted && (m.goalId === id || [m.id, m.replyToId].includes(targetId)));
 // What it asked them itself it goes on with once one of them has written since its last line: another time, or what is still open.
 const goesOn = (s, c, goal) => {
   const { targetId, asked } = goal.assist, mine = linesFor(s, goal);
   return mine[0]?.id === targetId && answersTo(s.messages.filter(saidIn(c)), mine.at(-1).id, asked, saysSomething).length > 0; // also what they only ask back
 };
 // In a chat of two its owner wants to read for themselves what they could say (`ownerSends`), and sends it or not. To what stood there by then
-// this agent answers nobody else, whatever would let it: a mention, their absence, or an earlier goal (`on`) if they took the answer to that on
-// themselves. What the other one writes later is open again. The goal goes with its answer, which their app closes once it is sent; the wish stays.
+// this agent answers nobody else, whatever would let it: a mention, their absence, or an earlier goal (`on`) if they took what that is about on
+// themselves, or the answer to it. What the other one writes later is open again. The goal goes with its answer, which their app closes once it is sent; the wish stays.
 function ownersToSay(s, c, m, a, on) {
   const all = s.messages, at = all.findLastIndex((v) => v.assist?.ownerSends && v.assist.agentUid === a.uid && v.conversationId === c.id && (!v.deleted || ['answered', 'self'].includes(v.assist.ended)));
   if (at < 0 || all.indexOf(m) > at) return false;
-  const last = on && linesFor(s, on).at(-1);
-  return !on || (all.indexOf(on) < at && Boolean(last) && all.findIndex((v) => v.id === all[at].assist.targetId) > all.indexOf(last) &&
+  const last = on && linesFor(s, on).at(-1), { targetId } = all[at].assist;
+  return !on || (all.indexOf(on) < at && Boolean(last) && (on.assist.targetId === targetId || all.findIndex((v) => v.id === targetId) > all.indexOf(last)) &&
     !all.slice(at).some((v) => saidIn(c)(v) && ownerOf(s, v.senderId) !== a.ownerUid));
 }
 // The hour has come and somebody is missing. What it asked for its owner meanwhile is an hour old by then.

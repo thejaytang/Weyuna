@@ -725,6 +725,25 @@ test('what I want to say myself stays mine once I have said it, or closed the se
   }
 });
 
+test('I send my agent to ask, and then say it myself after all: what it had not begun about that message is over, also when she writes again', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots'), own = { alone: true, ownerSends: true };
+  const hers = await f.say('ava', 'chat-mia', { text: 'When are you free?' }), other = await f.say('ava', 'chat-mia', { text: 'And who drives?' });
+  const [saturday, drives] = [(await f.goal({ text: 'Ask her about Saturday', messageId: hers.id })).message, (await f.goal({ text: 'Ask whether she can', messageId: other.id })).message];
+  await f.goal({ text: 'No, I say it myself: Thursday', messageId: hers.id, ...own });
+  const write = async (body) => (await dots.write('chat-mia', { text: 'Asking for Mia: does Saturday suit you?', ...body })).status;
+  assert.deepEqual([f.live(saturday.id).assist.ended, f.live(drives.id).assist.ended, await write({ replyToId: hers.id })], ['continued', undefined, 403]);
+  await f.say('ava', 'chat-mia', { text: 'Great, see you Thursday!' });
+  assert.deepEqual([await write({ replyToId: hers.id }), await write({ goalId: saturday.id })], [403, 400]);
+  assert.equal(await write({ replyToId: other.id, text: 'Asking for Mia: can you drive?' }), 201); // about something else it goes on
+  // What it has asked her already it does not ask again, nor remind her of, until she writes.
+  const { message: day } = await f.goal({ text: 'Find a day with her' });
+  assert.equal(await write({ goalId: day.id }), 201);
+  await f.goal({ text: 'I remind her myself', messageId: f.live(day.id).assist.targetId, ...own });
+  assert.deepEqual([f.live(day.id).assist.ended, await write({ goalId: day.id })], [undefined, 403]);
+  await f.say('ava', 'chat-mia', { text: 'Friday?' });
+  assert.equal(await write({ goalId: day.id }), 201);
+});
+
 test('in a chat of two my agent asks the other one, also about what I wrote myself', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), mine = await f.say('mia', 'chat-mia', { text: 'Dinner on Friday?' });
   const { message: goal } = await f.goal({ text: 'Ask her again, seven would be good', messageId: mine.id });
