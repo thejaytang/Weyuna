@@ -1043,6 +1043,19 @@ test('an agent taken out of a chat reads nothing more by way of a talk it had th
   }
 });
 
+test('a goal about my question in a group nobody has come to yet asks nobody; once they are there it does, and whoever comes can keep that agent away', async (t) => {
+  const f = await fixture(t), { conversation: { id } } = await f.mia('/conversations', 'POST', { type: 'group', title: 'Saturday' });
+  await f.mia(`/conversations/${id}/agents`, 'PATCH', { openAgents: ['mia/dots'] });
+  const { id: messageId } = await f.say('mia', id, { text: 'Who can come on Saturday?' }), { message: early } = await f.goal({ messageId, text: 'Collect the answers' }, id);
+  assert.deepEqual([early.assist.asked, early.assist.ended], [undefined, undefined]);
+  await f.leo(`/invites/${(await f.mia('/invites', 'POST', { conversationId: id })).token}/accept`, 'POST', {});
+  const { message: goal } = await f.goal({ messageId, text: 'Now they are here' }, id);
+  assert.deepEqual(goal.assist.asked, ['leo']);
+  f.store.state.messages.push({ ...f.live(goal.id), id: 'g-old', assist: { ...goal.assist, asked: [] } }); // as it was kept before
+  assert.equal((await f.leo('/blocks', 'POST', { uid: 'mia/dots' })).status, 200);
+  assert.deepEqual([f.live(goal.id).assist.ended, f.live('g-old').assist.ended], ['returned', undefined]);
+});
+
 test('what I ask my agent for me alone about its question does not take the place of the goal it asked that for', async (t) => {
   for (const mia of ['now', '10m']) {
     const { f, dots, muse, ask, talks } = await asks(t, { mia }), { message } = await ask(QUESTION), about = { agentUid: 'leo/muse', messageId: message.id };
