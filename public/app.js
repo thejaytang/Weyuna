@@ -5251,7 +5251,8 @@ function showSignIn(people, ended) {
   elements.boot.innerHTML = `<img src="/assets/mark.svg" alt="" width="64" height="64"><h1>Weyuna</h1>${ended ? `<span>${t('You are signed out here.')}</span>` : ''}
     ${people ? `<span>${t('Demo mode: choose who you are.')}</span>
     <span class="demo-people">${people.map((p) => `<a class="demo-person" href="/api/demo-login?as=${encodeURIComponent(p.uid)}&lang=${language}">${escapeHtml(t('Continue as {name}', { name: p.name }))}</a>`).join('')}</span>`
-    : `<label class="form-field"><span>${t('Where you are still in, tap Me > Privacy and account > Use on another phone or computer, and paste the link here.')}</span>
+    : `<span>${t('First time here? Open the link a friend sent you.')}</span>
+      <label class="form-field"><span>${t('If you have been here, tap Me > Privacy and account > Use on another phone or computer where you are still in, and paste the link here.')}</span>
       <input class="form-input" id="login-link" inputmode="url" autocomplete="off" placeholder="https://" aria-describedby="login-error"></label>`}
     <label class="secondary-button login-key">${t('Choose sign-in file')}<input type="file" id="login-key" accept=".key"></label>
     <small id="login-error" role="alert"></small>`;

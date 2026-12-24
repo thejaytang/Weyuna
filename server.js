@@ -814,7 +814,8 @@ if (isMain) {
       await writeFile(join(directory, `${uid}-${server.address().port}.key`), key, { mode: 0o600 });
     }
     const own = server.address().port, everywhere = host === EVERYWHERE;
-    console.log(`Weyuna is available at ${process.env.WEYUNA_PUBLIC_URL || `http://${everywhere ? '127.0.0.1' : host}:${port}`}`);
+    // Not while nobody is there: that address opens no door, and it would stand above the link that does.
+    if (server.store.state.users.length) console.log(`Weyuna is available at ${process.env.WEYUNA_PUBLIC_URL || `http://${everywhere ? '127.0.0.1' : host}:${port}`}`);
     server.agents?.listen(own + 1, host, () => console.log(`Agents come in at ${process.env.WEYUNA_AGENT_URL}. Lead that address to port ${own + 1}, which answers nothing else, and not to port ${own}.`));
     if (demo && phoneCode) {
       for (const address of addresses()) console.log(`On a phone on the same Wi-Fi, as Mia: http://${address}:${port}/api/phone/${phoneCode}`);

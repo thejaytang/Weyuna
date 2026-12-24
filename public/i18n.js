@@ -285,7 +285,7 @@ export const zh = {
   'Too many tries in a short time. Try again in a few minutes.': '试得太频繁了，过几分钟再试。',
   'Tap ··· at the top and open this in your browser. If you come in inside WeChat, your browser will not know you.': '点右上角 ···，选用浏览器打开。在微信里进来的话，换个浏览器就认不出你了。',
   'Ask the friend who sent it for another.': '让发给你的朋友再发一个。', 'You are signed out here.': '这台已经退出了。',
-  'Where you are still in, tap Me > Privacy and account > Use on another phone or computer, and paste the link here.': '在还登录着的那台上点“我 > 隐私与账号 > 在另一台手机或电脑上用”，把链接粘贴到这里。', 'That is not a link to come in with': '这个链接进不来', 'This is your own link': '这是你自己的链接', 'Too many people joined in the last hour; try again later': '最近一小时加入的人太多，请稍后再试',
+  'First time here? Open the link a friend sent you.': '第一次来？点开朋友发给你的链接。', 'If you have been here, tap Me > Privacy and account > Use on another phone or computer where you are still in, and paste the link here.': '来过的话，在还登录着的那台上点“我 > 隐私与账号 > 在另一台手机或电脑上用”，把链接粘贴到这里。', 'That is not a link to come in with': '这个链接进不来', 'This is your own link': '这是你自己的链接', 'Too many people joined in the last hour; try again later': '最近一小时加入的人太多，请稍后再试',
   '{name} invited you to this group': '{name} 邀请你加入群聊', '{name} would like to chat with you': '{name} 想和你聊天',
   '{names} have brought their own AI assistants, which see the messages here too.': '{names} 带了自己的 AI\u00a0助\u2060手，群里的消息它们也看得到。',
   '{names} has brought their own AI assistant, which sees the messages here too.': '{names} 带了自己的 AI\u00a0助\u2060手，群里的消息它也看得到。',
