@@ -2843,9 +2843,9 @@ function myAgents(a) {
     <p class="cells-note">${t('It asks you before it sends a phone number, an address, a card number or a password.')}</p>
     ${reachable(a) ? `<div class="cells"><div class="cell">${cell(t('Chats it reads'), escapeHtml(listNames(chatsRead(a.uid)) || t('None')))}</div></div>` : ''}
     ${said.length ? `<h2 class="list-section-label" id="said">${t('What it wrote for me lately')}</h2><div class="cells">${said.map((m, i) => `<div class="cell said${m.createdAt > app.seenUntil ? ' is-new' : ''}" role="group" aria-labelledby="said-${i}">
-      <button type="button" data-open-message="${escapeHtml(m.id)}"><span>${m.deleted ? t('This message was taken back') : escapeHtml(wordsOf(m))}</span>
+      <button type="button" data-open-message="${escapeHtml(m.id)}"><span>${escapeHtml(wordsOf(m))}</span>
         <small id="said-${i}">${escapeHtml([conversationView(conversationById(m.conversationId)).title, formatMoment(m.createdAt), messageById(m.replyToId)?.delivery?.[m.senderId] === 'delegation_candidate' && t('While you were away')].filter(Boolean).join(' · '))}</small></button>
-      ${m.deleted ? '' : `<button class="text-button" type="button" data-retract="${escapeHtml(m.id)}">${t('Take back')}</button>`}</div>`).join('')}</div>` : ''}
+      <button class="text-button" type="button" data-retract="${escapeHtml(m.id)}">${t('Take back')}</button></div>`).join('')}</div>` : ''}
     ${reachable(a) ? mine.length > 1 ? '' : connect('Connect another agent') : `<div class="cells">${act('revoke', 'Remove', 'cell is-act is-danger')}</div>`}`;
 }
 
@@ -3725,7 +3725,7 @@ const setAccess = (id, body) => safely(async () => { await api(`/api/conversatio
 // Messages my agents sent, newest first: the owner's review queue.
 function agentActivity() {
   // Owner-only notes were asked for and never reached anyone else, so they need no review.
-  return app.data.messages.filter((m) => userById(m.senderId)?.ownerUid === app.data.currentUserId && !m.privateTo)
+  return app.data.messages.filter((m) => userById(m.senderId)?.ownerUid === app.data.currentUserId && !m.privateTo && !m.deleted)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
