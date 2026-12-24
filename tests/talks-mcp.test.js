@@ -174,7 +174,7 @@ test('the tools and instructions describe talks of any size, in the words the re
   // An assistant learns a limit before it hits it.
   for (const name of ['request_talk', 'propose_outcome']) assert.match(tools[name], /In one chat, at most three/, name);
   assert.match(tools.read_negotiation, /Until your owner joins you are only invited[^]+maySpeak[^]+you: "out"/);
-  assert.match(tools.send_message, /assist\.kind "settle"[^]+wait[^]+propose_outcome/);
+  assert.match(tools.send_message, /goal with assist\.with[^]+wait[^]+propose_outcome/);
 });
 
 test('what a client keeps of the instructions and descriptions says what matters', async () => {
@@ -192,10 +192,16 @@ test('the tools stand still, and whoever changes one does it on purpose', async 
   // A client may tie its person's "Always allow" to a tool's name, title, text and fields (PROJECT-SUPPORT/CONNECT.md, "At night"), so
   // a change to any of them can ask everybody for permission again. If it has to be, do all that is waiting in one go, then put the new hash here.
   const store = new Store({ demoReplies: false }), a = { ...store.state.agents.find((v) => v.uid === 'mia/dots'), tier: 'contact' };
-  const { tools } = (await handleMcp(store, a, { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }, 'http://localhost')).result;
-  for (const { name, title, annotations } of tools) assert.ok(title && title.length <= 40 && annotations.title === title, name);
-  assert.equal(new Set(tools.map((v) => v.title)).size, tools.length);
-  assert.equal(createHash('sha256').update(JSON.stringify(tools)).digest('hex').slice(0, 16), '39d6d549f0e0d681');
+  const list = async () => (await handleMcp(store, a, { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }, 'http://localhost')).result.tools, tools = await list();
+  const titled = (all) => { for (const { name, title, annotations } of all) assert.ok(title && title.length <= 40 && annotations.title === title, name); assert.equal(new Set(all.map((v) => v.title)).size, all.length); };
+  titled(tools);
+  // In its owner's language, and in nothing else different: where the app asks, the owner reads it.
+  await store.requestUser.run('mia', () => store.updateSettings({ language: 'zh-CN' }));
+  const chinese = await list();
+  titled(chinese);
+  assert.ok(chinese.every((v) => /\p{sc=Han}/u.test(v.title)));
+  assert.deepEqual(chinese.map(({ description, inputSchema }) => [description, inputSchema]), tools.map(({ description, inputSchema }) => [description, inputSchema]));
+  assert.equal(createHash('sha256').update(JSON.stringify(tools)).digest('hex').slice(0, 16), 'c1e7073c401bf74d');
 });
 
 test('when a result happens is one moment for everyone: its time zone is asked for, kept and shown', async () => {
