@@ -49,7 +49,7 @@ test('an owner who takes their agent out of a chat leaves one line there, for th
   assert.equal((await f.mia('/conversations/chat-studio/agents', 'PATCH', { openAgents: ['mia/duvet'] })).status, 200);
   for (const who of ['ava', 'leo', 'mia']) {
     const [line, ...more] = f.lines(await f.view(who), 'chat-studio');
-    assert.deepEqual([line?.senderId, line?.system.uid, line?.text, more.length], ['mia', 'mia/dots', "Mia Laurent's dots no longer reads this chat.", 0], `${who} sees one line`);
+    assert.deepEqual([line?.senderId, line?.system.uid, line?.text, more.length], ['mia', 'mia/dots', '', 0], `${who} sees one line`);
   }
   // Nothing about why, nothing unread, and no line in the chat it still reads, nor for whoever is not in that chat.
   assert.equal(f.unread('ava', 'chat-studio'), unread);
@@ -67,7 +67,7 @@ test('an owner who takes their agent out of a chat leaves one line there, for th
   // The agent still in the chat reads the line as the chat's own, not as something to answer.
   const duvet = f.agent(await f.token('mia', 'mia/duvet'));
   const seen = (await (await duvet('/conversations/chat-studio/messages')).json()).messages.at(-1);
-  assert.deepEqual([seen.system, seen.sender.uid], [{ kind: 'left', uid: 'mia/dots' }, 'mia']);
+  assert.deepEqual([seen.system, seen.sender.uid, seen.content.text], [{ kind: 'left', uid: 'mia/dots' }, 'mia', "Mia Laurent's dots no longer reads this chat."]);
   // It is the chat's line, not a request from dots: nobody can hand it to an agent.
   const line = f.lines(await f.view('leo'), 'chat-studio')[0];
   assert.equal((await f.leo('/conversations/chat-studio/negotiations', 'POST', { messageId: line.id, agentUid: 'leo/muse' })).status, 400);
@@ -89,7 +89,7 @@ test('an agent that starts to read a chat is said there once, when it is let in,
   await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: [] });
   await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
   await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' });
-  for (const who of ['ava', 'leo', 'sora']) assert.deepEqual(await lines(who, 'chat-trip'), [['sora', 'sora/kit', "Sora Kim's kit can now read this chat."]], who);
+  for (const who of ['ava', 'leo', 'sora']) assert.deepEqual(await lines(who, 'chat-trip'), [['sora', 'sora/kit', '']], who);
   assert.deepEqual([await lines('noah', 'chat-trip'), f.unread('leo', 'chat-trip') - unread.leo], [[], 0]);
   // The group's owner needs nobody's approval for their own agent: the line comes with it.
   await f.create('ava', 'echo');
@@ -144,7 +144,7 @@ test('whoever let an agent into a chat can take it out again: it reads nothing m
   assert.ok(events.some((e) => e.type === 'access.changed') && !JSON.stringify(events).includes('Only for Mia.'));
   assert.equal(f.store.state.messages.find((m) => m.id === goal.id).assist.ended, 'stopped');
   const [line, ...more] = f.lines(await f.view('mia'), 'chat-mia');
-  assert.deepEqual([line.senderId, line.system, line.text, more.length], ['ava', { kind: 'left', uid: 'mia/dots' }, "Ava Chen no longer lets Mia Laurent's dots read this chat.", 0]);
+  assert.deepEqual([line.senderId, line.system, line.text, more.length], ['ava', { kind: 'left', uid: 'mia/dots' }, '', 0]);
   assert.deepEqual([f.unread('mia', 'chat-mia'), f.unread('ava', 'chat-mia')], [unread + 2, own]); // the line and Ava's message
   assert.deepEqual(f.chat('chat-mia').openAgents, ['mia/duvet']);
   // Once it is out, taking it out changes nothing; and back in it comes only with Ava's yes.
@@ -187,7 +187,18 @@ test("a line the chat keeps is a record: nobody edits or deletes it, not the new
   assert.equal((await f.mia(`/messages/${left[0].id}`, 'PATCH', { text: 'x' })).status, 400);
   const now = await f.view('ava');
   assert.deepEqual([now.messages.find((m) => m.id === line.id).text, f.lines(now, 'chat-studio').every((m) => !m.deleted && !m.editedAt)],
-    ["Casey Lin joined with Ava Chen's invite link.", true]);
+    ['', true]);
+});
+
+test('a line the chat keeps is stored without words: each app says it in its own language, and an agent reads it in English, with the names of today', async (t) => {
+  const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots')), c = f.chat('chat-studio'), from = c.lastSeq;
+  for (const [senderId, system] of [['noah', { kind: 'joined', by: 'ava' }], ['leo', { kind: 'reads', uid: 'leo/muse' }], ['leo', { kind: 'left', uid: 'leo/muse' }], ['ava', { kind: 'left', uid: 'leo/muse' }], ['ava', { kind: 'named', title: 'Studio "2"' }], ['ava', { kind: 'gone', uid: 'ava' }], ['mia', { kind: 'took', uid: 'noah' }]]) {
+    await f.store.commit('message.created', () => f.store.post({ conversationId: c.id, senderId, system, text: '' }));
+  }
+  await f.ava('/profile', 'PATCH', { name: 'Ava C' });
+  assert.deepEqual((await (await dots('/conversations/chat-studio/messages')).json()).messages.filter((m) => m.seq > from).map((m) => m.content.text), ["Noah Williams joined with Ava C's invite link.", "Leo Martin's muse can now read this chat.",
+    "Leo Martin's muse no longer reads this chat.", "Ava C no longer lets Leo Martin's muse read this chat.", 'Ava C renamed the group "Studio "2"".', 'Ava C left the group.', 'Mia Laurent took Noah Williams out of the group.']);
+  assert.deepEqual([...new Set((await f.view('leo')).messages.filter((m) => m.system).map((m) => m.text))], ['']);
 });
 
 // --- Keep an agent away from me ----------------------------------------------------------------------------------------

@@ -866,7 +866,7 @@ export class Store {
     if (title === c.title) return;
     await this.commit('message.created', (s) => {
       Object.assign(c, { title, avatar: initials(title) });
-      return this.post({ conversationId: c.id, senderId: me, system: { kind: 'named', title }, text: `${actor(s, me).displayName} renamed the group "${title}".` });
+      return this.post({ conversationId: c.id, senderId: me, system: { kind: 'named', title }, text: '' });
     });
   }
 
@@ -1818,9 +1818,7 @@ export class Store {
   // someone could hand off.
   accessLine(c, a, kind, by = a.ownerUid) {
     if (kind === 'reads') (c.agentSince ||= {})[a.uid] = (c.lastSeq || 0) + 1;
-    const name = (uid) => actor(this.state, uid).displayName, agent = `${name(a.ownerUid)}'s ${a.name}`;
-    return this.post({ conversationId: c.id, senderId: by, system: { kind, uid: a.uid }, text: by !== a.ownerUid ? `${name(by)} no longer lets ${agent} read this chat.`
-      : `${agent} ${kind === 'reads' ? 'can now read' : 'no longer reads'} this chat.` });
+    return this.post({ conversationId: c.id, senderId: by, system: { kind, uid: a.uid }, text: '' });
   }
 
   // I go from a group, and my agents with me. What waits for my yes or my answer goes on among the others, a talk too, or ends with
@@ -1867,9 +1865,8 @@ export class Store {
         return { conversationId: id };
       });
       if (!c.memberIds.length) return;
-      const name = actor(s, me).displayName;
-      change('message.created', () => this.post(by ? { conversationId: id, senderId: by, privateTo: by, system: { kind: 'took', uid: me }, text: `You took ${name} out of the group.` }
-        : { conversationId: id, senderId: me, system: { kind: 'gone', uid: me, ...(passes && { owner: c.ownerUid }) }, text: `${name} left the group.` }));
+      change('message.created', () => this.post(by ? { conversationId: id, senderId: by, privateTo: by, system: { kind: 'took', uid: me }, text: '' }
+        : { conversationId: id, senderId: me, system: { kind: 'gone', uid: me, ...(passes && { owner: c.ownerUid }) }, text: '' }));
     });
     for (const file of files) await this.files.remove(file);
     return { ok: true };
@@ -2038,7 +2035,7 @@ export class Store {
       uid = this.newcomer(name);
     }
     if (uid === v.by && !c) throw new HttpError(400, 'This is your own link');
-    const inviter = s.users.find((u) => u.id === v.by), who = s.users.find((u) => u.id === uid);
+    const inviter = s.users.find((u) => u.id === v.by);
     let chat = this.inviteChat(v, c, uid);
     if (!chat || !chat.memberIds.includes(uid)) {
       await this.commit('message.created', (st) => {
@@ -2052,7 +2049,7 @@ export class Store {
         }
         this.bump(chat, v.by); // whoever sent the link has waited for this; the others read a line about it
         this.markRead(chat, uid);
-        return this.post({ conversationId: chat.id, senderId: uid, system: { kind: 'joined', by: v.by }, text: `${who.name} joined with ${inviter.name}'s invite link.` });
+        return this.post({ conversationId: chat.id, senderId: uid, system: { kind: 'joined', by: v.by }, text: '' });
       });
     }
     return { uid, conversationId: chat.id };

@@ -247,6 +247,7 @@ export function upgrade(state) {
   // A state from an older version opens with every message; what it holds that nothing reads any more goes.
   for (const a of state.agents ?? []) delete a.tier;
   for (const u of state.users ?? []) delete u.status;
+  for (const m of state.messages ?? []) if (m.system) m.text = '';
   for (const c of state.conversations) {
     // Channels were groups where nothing could be handed off. They are groups now, their first member's.
     if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0] }); delete c.subscribers; }
@@ -465,11 +466,20 @@ function delivery(store, c, m, a) {
   return 'context';
 }
 
+// A line the chat keeps about somebody is stored without words: an app says it in its person's language (systemLine in public/app.js), an
+// agent reads this.
+function lineWords(state, { senderId, system: { kind, uid, by, title } }) {
+  const name = (id) => actor(state, id).displayName, agent = () => `${name(ownerOf(state, uid))}'s ${name(uid)}`;
+  return { named: () => `${name(senderId)} renamed the group "${title}".`, took: () => `${name(senderId)} took ${name(uid)} out of the group.`, gone: () => `${name(senderId)} left the group.`,
+    joined: () => `${name(senderId)} joined with ${name(by)}'s invite link.`, reads: () => `${agent()} can now read this chat.`,
+    left: () => (senderId === ownerOf(state, uid) ? `${agent()} no longer reads this chat.` : `${name(senderId)} no longer lets ${agent()} read this chat.`) }[kind]();
+}
+
 function messageView(state, m) {
   const attachments = (m.attachments || []).map(({ id, type, name, size }) => ({ id, type, name, size }));
   return {
     id: m.id, seq: m.seq, sentAt: m.createdAt, sender: actor(state, m.senderId),
-    content: m.deleted ? null : { type: attachments.length ? 'media' : 'text', text: m.text, ...(attachments.length ? { attachments } : {}) },
+    content: m.deleted ? null : { type: attachments.length ? 'media' : 'text', text: m.system ? lineWords(state, m) : m.text, ...(attachments.length ? { attachments } : {}) },
     mentions: (m.mentions || []).map((uid) => actor(state, uid)), replyToId: m.replyToId ?? null,
     ...(m.negotiationId ? { negotiationId: m.negotiationId } : {}),
     ...(m.privateTo ? { private: true } : {}), ...(m.assist ? { assist: m.assist } : {}), ...(m.cites ? { cites: m.cites } : {}), ...(m.draft ? { draft: true } : {}), ...(m.knownFrom ? { knownFrom: m.knownFrom } : {}), ...(m.answers ? { answers: m.answers } : {}), ...(m.ended ? { ended: m.ended } : {}),
