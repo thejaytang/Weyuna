@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { connect, createServer as createLock } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -10,7 +10,7 @@ import { constants as zlib, createBrotliCompress, gzipSync } from 'node:zlib';
 import { Store, HttpError, JUST_IN, nobody } from './src/store.js';
 import { meetFriends, seed, speakChinese } from './src/demo.js';
 import { INLINE, MAX_FILE, MAX_PHOTO } from './src/files.js';
-import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, openDirect, outcomesOf, participants, readNegotiation, secret, sync } from './src/agents.js';
+import { agentConversation, agentSend, authenticate, concludeNegotiation, digest, gave, history, manageAgent, moveInbox, outcomesOf, participants, readNegotiation, secret, sync } from './src/agents.js';
 import { connectionLine, consentInfo, decide, handleMcp, lastUse, register, resourceMetadata, serverMetadata, standIn, through, token, waysIn } from './src/mcp.js';
 import { setLanguage, t } from './public/i18n.js';
 import { qrCode } from './public/qr.js';
@@ -155,6 +155,11 @@ const decoded = (value) => {
 };
 
 const zipped = new Map(); // the app's own files, each compressed once per version of it
+// Which version of the app its files belong to, by all of them together: a browser that keeps some must not mix two (public/sw.js).
+const appVersion = (async () => {
+  const files = (await readdir(publicDirectory)).filter((name) => /\.(html|js|css)$/.test(name)).sort();
+  return digest((await Promise.all(files.map((name) => readFile(join(publicDirectory, name), 'utf8')))).join('\n')).slice(0, 8);
+})().catch(() => '');
 
 async function serveStatic(response, pathname) {
   let requestedPath;
@@ -179,7 +184,7 @@ async function serveStatic(response, pathname) {
   if (!fileStat.isFile()) throw new HttpError(404, 'Not found');
   const type = contentTypes[extname(filePath).toLowerCase()] || 'application/octet-stream';
   // Asked for at every start, and sent again only when it has changed: the page also when the policy it is sent with has.
-  const etag = `W/"${fileStat.mtimeMs}-${fileStat.size}-${POLICY_MARK}"`, cache = { etag, vary: 'accept-encoding', 'cache-control': ['.html', '.js', '.css'].includes(extname(filePath)) ? 'no-cache' : 'public, max-age=3600' };
+  const etag = `W/"${fileStat.mtimeMs}-${fileStat.size}-${POLICY_MARK}"`, cache = { etag, 'x-weyuna-app': await appVersion, vary: 'accept-encoding', 'cache-control': ['.html', '.js', '.css'].includes(extname(filePath)) ? 'no-cache' : 'public, max-age=3600' };
   if (response.req.headers['if-none-match'] === etag) return void response.writeHead(304, cache).end();
   const zip = /^text|json|svg/.test(type) && takes(response.req, 'gzip');
   if (zip && zipped.get(filePath)?.etag !== etag) zipped.set(filePath, { etag, body: gzipSync(await readFile(filePath)) });
@@ -295,7 +300,7 @@ async function answer(rows, path, given, afterBody) {
     const parts = Object.fromEntries(Object.entries(found.groups ?? {}).map(([name, value]) => [name, decodeURIComponent(value)]));
     const body = limit ? await readJson(request, limit) : null;
     if (limit) afterBody?.();
-    const result = await work({ ...given, ...parts, body });
+    const does = () => work({ ...given, ...parts, body }), result = await (method === 'POST' && given.once ? given.once(request.headers['x-weyuna-once'], does) : does());
     if (given.a && status) gave(given.store, given.a, result); // a row that answers by itself says so itself
     if (status === 204) response.writeHead(204, { 'cache-control': 'no-store' }).end();
     else if (status) sendJson(response, typeof status === 'function' ? status(result) : status, result ?? { ok: true });
@@ -315,7 +320,6 @@ const AGENT_ROUTES = routes([
     if (!url.searchParams.has('duty')) gave(store, a, batch);
   }],
   ['POST', '/inbox', 200, 256, ({ store, a, body }) => moveInbox(store, a, body)],
-  ['POST', '/direct', 200, 4096, ({ store, a, body }) => openDirect(store, a, body)],
   ['GET', '/conversations/:id/messages', 200, 0, ({ store, a, id, url }) => history(store, a, agentConversation(store, a, id), url.searchParams)],
   ['POST', '/conversations/:id/messages', (sent) => (sent.replay ? 200 : 201), 32_000, ({ store, a, id, body }) =>
     agentSend(store, a, body.negotiationId != null ? store.state.conversations.find((c) => c.id === id) : agentConversation(store, a, id), body)],
@@ -447,6 +451,7 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/conversations/:id', 200, MAX_BODY, async ({ store, id, body }) => ({ conversation: await store.updateConversation(id, body) })],
   ['POST', '/api/conversations/:id/typing', 202, 0, ({ store, id }) => store.typing(id)],
   ['POST', '/api/conversations/:id/leave', 200, 0, ({ store, id }) => store.leaveConversation(id)],
+  ['DELETE', '/api/conversations/:id/members/:uid', 200, 0, ({ store, id, uid }) => store.takeOut(id, uid)],
   ['POST', '/api/invites', 201, 256, async ({ store, body, linkTo }) => {
     const made = await store.createInvite(body.conversationId, body.instead);
     return { ...made, ...linkTo(`invite=${made.token}`) };
@@ -456,7 +461,7 @@ const PERSON_ROUTES = routes([
   ['PATCH', '/api/messages/:id', 200, MAX_BODY, ({ store, id, body }) => said(store, store.editMessage(id, body.text, body.mentions))],
   ['DELETE', '/api/messages/:id', 200, 0, ({ store, id }) => store.deleteMessage(id)],
   ['POST', '/api/messages/:id/forward', 201, MAX_BODY, ({ store, id, body }) => said(store, store.forwardMessage(id, body.conversationId))],
-  ['POST', '/api/messages/:id/reactions', 200, MAX_BODY, ({ store, id, body }) => said(store, store.toggleReaction(id, body.emoji))],
+  ['POST', '/api/messages/:id/reactions', 200, MAX_BODY, ({ store, id, body }) => said(store, store.toggleReaction(id, body.emoji, body.on))],
   // The raw bytes of one file, before the message that sends it: its type in content-type, its name in x-file-name.
   ['POST', '/api/conversations/:id/files', 201, 0, async ({ store, id, request, response }) => {
     // Counted among the person's ten from here on, so the 11th is refused before any of its body is read.
@@ -522,7 +527,7 @@ export async function createApp(options = {}) {
   if (options.friends && !friends) throw new Error('This data folder belongs to a server without the made-up friends. Give this one a folder of its own with WEYUNA_DATA_DIR.');
   const loginKeys = options.loginKeys || { ava: secret(), mia: secret() };
   if (friends) delete loginKeys.ava; // nobody signs in as someone made up
-  // People who joined by invite link are people too, so simulated replies never speak for them.
+  // People who joined by invite link are people too, so no script ever speaks for them.
   store.humanAccounts = new Set([...Object.keys(loginKeys), ...store.state.users.filter((u) => u.keyHash !== undefined).map((u) => u.id)]);
   const cookieName = `weyuna_${secret().slice(0, 10)}`;
   const sessions = new Map();
@@ -584,7 +589,22 @@ export async function createApp(options = {}) {
     return { token, name: user?.name };
   };
   // Of every tab there, also one whose cookie another tab has replaced since.
-  const endDevice = (device) => { for (const [id, session] of sessions) if (session.device === device) endSession(id); };
+  const endDevice = (device) => { for (const [id, session] of sessions) if (session.device === device) endSession(id); heard(device); };
+  // Who was let in by a page that may never hear of it: on a bad line the answer gets lost, and then they stand at the door again, where their
+  // own name is taken and the link used up. So that page brings a word of its own (`once`), and with the same link and name gets the same
+  // answer. Until it asks for the first thing as somebody who is in, or for an hour. shortcut: a restart ends them.
+  // And what somebody who is in asked for is done once, also where the browser or they ask again since the answer got lost: the page has a name
+  // for each thing it posts, and by that gets the first answer. For two minutes, since some of them hold a key; what was refused is not kept.
+  const done = new Map(), onceFor = (uid) => (name, does) => {
+    const key = `${uid} ${name}`, before = done.get(key);
+    if (!name || before) return before ?? does();
+    const work = (async () => does())(), over = () => done.delete(key);
+    done.set(key, work);
+    work.catch(over);
+    setTimeout(over, 120_000).unref();
+    return work;
+  };
+  const unheard = new Map(), heard = (device) => { for (const [word, v] of unheard) if (v.id === device || v.at < Date.now() - 3_600_000) unheard.delete(word); };
 
   // A sign-in ends 12 hours after it was last used, not in the middle of being used.
   const keep = (response, id, session) => {
@@ -616,14 +636,13 @@ export async function createApp(options = {}) {
     ['GET', '/api/demo-login', null, 0, here((given) => demoSignIn(given, given.url.searchParams.get('as') ?? demoAutoLogin, given.url.searchParams.get('lang')))],
     // A phone on the same Wi-Fi is not this computer: it signs in with the address `npm run demo:phone` prints, and nothing else of the demo is open to it.
     ...(demo && options.phoneCode ? [['GET', `/api/phone/${options.phoneCode}`, null, 0, (given) => demoSignIn(given, 'mia', /^zh/i.test(given.request.headers['accept-language'] ?? '') && 'zh-CN')]] : []),
-    ['POST', '/api/login', 200, 512, async ({ body, comeIn }) => {
+    ['POST', '/api/login', 200, 512, async ({ body, comeIn, letIn }) => ({ uid: await letIn(body, body.link, async () => {
       const saved = !body.link && store.keyOwner(body.key), uid = body.link ? madeBy(body.link)?.id ?? store.comeFirst(body.name) : Object.entries(loginKeys).find(([, v]) => v === body.key)?.[0] ?? saved;
       if (!uid) throw new HttpError(401, 'Invalid local sign-in key');
       links.delete(body.link);
       if (store.state.friends && !store.state.friends.told) await meetFriends(store, body);
-      await comeIn(uid, body.device, { link: !!body.link, ...(saved && { file: true }) });
-      return { uid };
-    }],
+      return comeIn(uid, body.device, { link: !!body.link, ...(saved && { file: true }) });
+    }) })],
     // Whose link it is, and who is in on this browser until they tap there: `last` says that it is the only one that person is in on.
     ['GET', '/api/devices/link/:token', 200, 0, ({ token, who, known }) => {
       const user = madeBy(token);
@@ -640,18 +659,19 @@ export async function createApp(options = {}) {
       return store.inviteInfo(token, uid);
     }],
     ['GET', '/api/invites/:token/photo/:file', null, 0, async ({ token, file, request, response }) => serveFile(request, response, await store.doorPhoto(token, file))],
-    ['POST', '/api/invites/:token/accept', 200, 512, async ({ token, body, who, known, comeIn }) => {
+    ['POST', '/api/invites/:token/accept', 200, 512, async ({ token, body, who, known, comeIn, letIn }) => {
       // A page that was at the door since before somebody came in here, and whose sign-in has ended: a new person would take their place
       // on this browser, and whoever joined by a link has no other way back.
-      const inside = who(), current = inside ?? known()?.uid ?? null;
-      if (!current) {
+      const inside = who(), current = inside ?? known()?.uid ?? null, uid = current ?? await letIn(body, token, async () => {
         while (joins.length && joins[0] < Date.now() - 3_600_000) joins.shift();
         if (joins.length >= JOINS_PER_HOUR) throw new HttpError(429, 'Too many people joined in the last hour; try again later');
-      }
-      const joined = await store.acceptInvite(token, current, body.name);
-      // Counted once the account exists, so dead links cannot use up the hour.
-      if (!current) joins.push(Date.now());
-      if (!inside) await comeIn(joined.uid, body.device);
+        const made = await store.acceptInvite(token, null, body.name);
+        // Counted once the account exists, so dead links cannot use up the hour.
+        joins.push(Date.now());
+        return comeIn(made.uid, body.device);
+      });
+      const joined = await store.acceptInvite(token, uid, body.name);
+      if (current && !inside) await comeIn(uid, body.device);
       return { conversationId: joined.conversationId };
     }],
   ]);
@@ -724,9 +744,23 @@ export async function createApp(options = {}) {
     // By a key, a link or a name of their own. Whoever was in on this browser before is not any more.
     const comeIn = async (uid, name, how) => {
       const before = known(), key = secret();
-      if (before?.uid === uid) return stay(how?.link ? before : Object.assign(before, how), cookieOf(deviceCookie())); // a link brings in, and nobody who is
+      if (before?.uid === uid) { stay(how?.link ? before : Object.assign(before, how), cookieOf(deviceCookie())); return { uid }; } // a link brings in, and nobody who is
       for (const device of [before, store.lastOfMany(uid)]) if (device) { endDevice(device.id); await store.dropDevice(device.id); }
-      stay(await store.addDevice(uid, key, name, how), key);
+      const device = await store.addDevice(uid, key, name, how);
+      stay(device, key);
+      return { uid, id: device.id, key };
+    };
+    const letIn = async ({ once, name }, link, work) => {
+      const word = typeof once === 'string' && once.length > 20 && digest(JSON.stringify([once, link, String(name).trim().toLowerCase()])), before = word && unheard.get(word);
+      if (before) {
+        const { uid, id, key } = await before.made;
+        if (key) stay({ uid, id }, key);
+        return uid;
+      }
+      const made = work(), waits = { made, at: Date.now() };
+      if (word) unheard.set(word, waits);
+      try { waits.id = (await made).id; } catch (error) { unheard.delete(word); throw error; }
+      return (await made).uid;
     };
     // A page says whom it was loaded for: someone else may have signed in in another tab since.
     const who = () => {
@@ -737,13 +771,13 @@ export async function createApp(options = {}) {
       }
       return uid;
     };
-    const given = { store, request, response, url, origin, linkTo: linkFrom(home), agentOrigin, demo, signIn, comeIn, known, who, page: url.searchParams.get('page') };
+    const given = { store, request, response, url, origin, linkTo: linkFrom(home), agentOrigin, demo, signIn, comeIn, letIn, known, who, page: url.searchParams.get('page') };
     if (await answer(OPEN_ROUTES, path, given)) return;
     // What a page asks first signs it in again by that cookie, which gets another 400 days. One that was open when its sign-in ended
     // asks for something else, is refused and loads again: that brings it the app that belongs to the server of now.
     const back = ['/api/bootstrap', '/api/oauth/request'].includes(path) && known();
-    if (back && (who() ?? back.uid) === back.uid) stay(back, cookieOf(deviceCookie()));
-    const session = who() && sessions.get(cookie), signedIn = { ...given, cookie, session };
+    if (back && (who() ?? back.uid) === back.uid) { stay(back, cookieOf(deviceCookie())); heard(back.id); }
+    const session = who() && sessions.get(cookie), signedIn = { ...given, cookie, session, once: session && onceFor(session.uid) };
     if (!session) throw new HttpError(401, 'Human sign-in required');
     // Not on an upload: its answer can come after someone signed in again here, and would put this cookie back over theirs.
     if (Date.now() - session.usedAt > 3_600_000 && !path.endsWith('/files')) keep(response, cookie, session);
@@ -813,7 +847,8 @@ if (isMain) {
       await writeFile(join(directory, `${uid}-${server.address().port}.key`), key, { mode: 0o600 });
     }
     const own = server.address().port, everywhere = host === EVERYWHERE;
-    console.log(`Weyuna is available at ${process.env.WEYUNA_PUBLIC_URL || `http://${everywhere ? '127.0.0.1' : host}:${port}`}`);
+    // Not while nobody is there: that address opens no door, and it would stand above the link that does.
+    if (server.store.state.users.length) console.log(`Weyuna is available at ${process.env.WEYUNA_PUBLIC_URL || `http://${everywhere ? '127.0.0.1' : host}:${port}`}`);
     server.agents?.listen(own + 1, host, () => console.log(`Agents come in at ${process.env.WEYUNA_AGENT_URL}. Lead that address to port ${own + 1}, which answers nothing else, and not to port ${own}.`));
     if (demo && phoneCode) {
       for (const address of addresses()) console.log(`On a phone on the same Wi-Fi, as Mia: http://${address}:${port}/api/phone/${phoneCode}`);

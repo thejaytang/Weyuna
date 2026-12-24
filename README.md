@@ -103,7 +103,7 @@ The tests start isolated servers. They cover the human API, agent clients over B
 │   ├── store.js         # Domain rules, validation and persistence
 │   ├── agents.js        # Agent identities, grants, journal, cursors and reply rules
 │   ├── changes.js       # Whom an event concerns, so only they are sent one
-│   ├── demo.js          # The demo: its people, chats and texts, and what its simulated people and scripted agents do
+│   ├── demo.js          # The demo: its people, chats and texts, and what its made-up people and scripted agents do
 │   ├── files.js         # Attachment bytes on disk, and their type read from the first bytes
 │   └── mcp.js           # Remote MCP server and OAuth for connected apps
 ├── tests/               # node --test: server, agents, coordination, MCP, files, chat view, i18n

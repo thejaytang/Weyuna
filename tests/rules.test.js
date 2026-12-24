@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { delta } from '../src/agents.js';
-import { Store } from './world.js';
+import { Store, asAgent, asTool, askTalk, letWrite } from './world.js';
 import { createApp } from '../server.js';
 
 // Rules that earlier attempts found loose (tests/abuse.test.js, a developer connecting their own agent). Each test fails without
@@ -24,13 +24,13 @@ async function fixture(t) {
     const cookie = (await send('/api/login', 'POST', { key: keys[uid] })).headers.get('set-cookie').split(';')[0];
     f[uid] = (path, method, body) => send(`/api${path}`, method, body, { cookie });
   }
-  f.agent = (secret) => (path, method, body) => send(`/api/agent/v1${path}`, method, body, { authorization: `Bearer ${secret}` });
+  f.agent = (secret) => asAgent(store, secret, (path, method, body) => send(`/api/agent/v1${path}`, method, body, { authorization: `Bearer ${secret}` }));
   let id = 0;
-  f.mcp = async (secret, name, args = {}) => (await send('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } },
-    { accept: 'application/json, text/event-stream', authorization: `Bearer ${secret}` })).json();
+  f.mcp = asTool(store, async (secret, name, args = {}) => (name === 'request_talk' ? { result: await askTalk(store, secret, args) } : (await send('/mcp', 'POST', { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } },
+    { accept: 'application/json, text/event-stream', authorization: `Bearer ${secret}` })).json()));
   f.create = async (owner, name) => (await (await f[owner]('/agents', 'POST', { action: 'create', name })).json()).token;
-  f.token = async (owner, uid, tier) => {
-    if (tier) await f[owner]('/agents', 'POST', { action: 'tier', uid, tier });
+  f.token = async (owner, uid, writes) => {
+    if (writes) letWrite(store, uid);
     return (await (await f[owner]('/agents', 'POST', { action: 'rotate', uid })).json()).token;
   };
   f.chat = (cid = 'chat-trip') => store.state.conversations.find((c) => c.id === cid);
@@ -75,14 +75,14 @@ test("a person's hand-offs in a chat are capped at three that are live or within
   assert.equal((await f.handOff('sora', forSora.id, 'sora/kit')).status, 201);
 
   // Counted apart, both ways. Mia's three hand-offs leave her agent its own three requests...
-  const dots = await f.token('mia', 'mia/dots', 'speak');
+  const dots = await f.token('mia', 'mia/dots', 'writes');
   await f.mia('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['mia/dots'] });
   assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'mia/dots', decision: 'accept' })).status, 200);
   const ask = (secret, people, topic) => f.mcp(secret, 'request_talk', { chatId: 'chat-trip', people, topic });
   for (const topic of ['One', 'Two', 'Three']) assert.ok(!refused(await ask(dots, ['leo'], topic)), topic);
   assert.ok(refused(await ask(dots, ['leo'], 'Four')));
   // ...and muse's three requests leave Leo his own hand-offs.
-  const muse = await f.token('leo', 'leo/muse', 'speak');
+  const muse = await f.token('leo', 'leo/muse', 'writes');
   for (const topic of ['Uno', 'Due', 'Tre']) assert.ok(!refused(await ask(muse, ['sora'], topic)), topic);
   assert.ok(refused(await ask(muse, ['sora'], 'Quattro')));
   const forLeo = await f.say('mia', 'Leo, when do we leave?', ['leo']);
@@ -115,7 +115,7 @@ test("a hand-off stays the person's when the asker steps out of it, and a talk s
   const more = await f.say('leo', 'Mia, and the keys?', ['mia']);
   assert.equal((await f.handOff('mia', more.id, 'mia/dots')).status, 429);
   // They are Mia's, not requests dots made: dots still has its own three.
-  const dots = await f.token('mia', 'mia/dots', 'speak');
+  const dots = await f.token('mia', 'mia/dots', 'writes');
   await f.mia('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['mia/dots'] });
   await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'mia/dots', decision: 'accept' });
   assert.ok(!refused(await f.mcp(dots, 'request_talk', { chatId: 'chat-trip', people: ['sora'], topic: 'Skis' })));
@@ -209,7 +209,7 @@ test('revoking an agent ends a talk nobody else could carry on, and one its owne
   // Asked for before the agent was revoked, and due to open by timer: it never opens for an agent that cannot speak.
   await f.create('sora', 'fox');
   await f.settings({ leo: '10m', mia: '10m', sora: '10m' });
-  const muse = await f.token('leo', 'leo/muse', 'speak');
+  const muse = await f.token('leo', 'leo/muse', 'writes');
   const asked = async (people, topic) => (await f.mcp(muse, 'request_talk', { chatId: 'chat-trip', people, topic })).result.structuredContent.negotiation;
   const alone = await asked(['sora'], 'Sledges'), three = await asked(['sora', 'mia'], 'Skis');
   assert.deepEqual([alone.status, three.status, Object.keys(three.approveAt).sort()], ['pending', 'pending', ['leo', 'mia', 'sora']]);
@@ -271,7 +271,7 @@ test('a request is not edited by someone in a talk about it until the talk ends;
   assert.deepEqual([f.talk(m.id).status, f.talk(m.id).parties], ['open', ['mia/dots', 'sora/kit']]);
   assert.equal((await edit(f, 'leo', three.id, { text: 'Mia and Sora, who drives on Sunday?' })).status, 200);
   // The same for a bystander whose message an agent chose as a talk's topic: Ava takes no part in the talk about her message.
-  const muse = await f.token('leo', 'leo/muse', 'speak');
+  const muse = await f.token('leo', 'leo/muse', 'writes');
   const avas = await f.say('ava', 'The cabin has two sledges.', []);
   const talk = (await f.mcp(muse, 'request_talk', { chatId: 'chat-trip', people: ['mia'], messageId: avas.id })).result.structuredContent.negotiation;
   assert.ok(['pending', 'open'].includes(f.talk(talk.id).status) && !(await sees(f, 'ava', talk.id)));
@@ -319,7 +319,7 @@ test('deleting or retracting a request ends every live talk about it for everyon
   assert.ok(!(await sees(f, 'leo', m.id)) && await sees(f, 'sora', m.id));
 
   // Whoever started the talk deleting its topic gets no unread for it; a talk that already concluded keeps its result.
-  const muse = await f.token('leo', 'leo/muse', 'speak');
+  const muse = await f.token('leo', 'leo/muse', 'writes');
   const own = await f.say('leo', 'We still need a sledge.', []);
   const asked = (await f.mcp(muse, 'request_talk', { chatId: 'chat-trip', people: ['sora'], messageId: own.id })).result.structuredContent.negotiation;
   const mine = f.unread('leo');
@@ -358,9 +358,9 @@ test("a call's line is a record: nobody edits or deletes it, and it stays in its
   assert.equal((await f.ava(`/messages/${own.id}`, 'DELETE')).status, 200);
 });
 
-test('a reply-tier agent answers one mention at most three times; notes to its owner, a talk\'s turns and agents that may speak are not held by it', async (t) => {
+test('an agent answers one mention at most three times; notes to its owner and a talk\'s turns are not held by it', async (t) => {
   const f = await fixture(t);
-  // Ava's pip, at tier reply, is open in her own group. Mia mentions it.
+  // Ava's pip is open in her own group. Mia mentions it.
   const pip = await f.create('ava', 'pip'), api = f.agent(pip);
   await f.ava('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['ava/pip'] });
   const post = (client, body) => client('/conversations/chat-trip/messages', 'POST', body);
@@ -391,7 +391,7 @@ test('a reply-tier agent answers one mention at most three times; notes to its o
   assert.equal((await reply(next.id, 'The 17:20 on Sunday.')).status, 201);
   assert.equal((await reply(mention.id, 'About the first one again.')).status, 429);
 
-  // A talk's turns are not held by it: dots, also at tier reply, answers the same turn four times.
+  // A talk's turns are not held by it: dots answers the same turn four times.
   await f.settings({ leo: 'now', mia: 'now' });
   const muse = await f.token('leo', 'leo/muse'), dots = await f.token('mia', 'mia/dots');
   const n = (await (await f.handOff('mia', 'm-trip-pay', 'mia/dots')).json()).negotiation;
@@ -399,22 +399,19 @@ test('a reply-tier agent answers one mention at most three times; notes to its o
   for (const text of ['Shared pot.', 'By Thursday.', 'In euros.', 'From Mia.']) {
     assert.equal((await post(f.agent(dots), { text, clientMessageId: text, negotiationId: n.id, replyToId: first.id })).status, 201, text);
   }
-  // An agent its owner lets speak posts on its own, so replying is not what limits it: five replies to one message, and one without.
-  await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });
-  for (const text of ['A', 'B', 'C', 'D', 'E']) assert.equal((await post(f.agent(muse), { text, clientMessageId: `s-${text}`, replyToId: mention.id })).status, 201, text);
-  assert.equal((await post(f.agent(muse), { text: 'Unprompted.', clientMessageId: 's-free' })).status, 201);
 });
 
 test('whoever steps out of a talk that goes on starts no second talk on the same request, for good, and only their own view says so', async (t) => {
   const f = await fixture(t);
   const kit = await f.create('sora', 'kit'), pip = await f.create('ava', 'pip');
-  await f.settings({ leo: 'now', mia: 'now', sora: 'now', ava: 'ask' });
-  const muse = await f.token('leo', 'leo/muse', 'speak'), dots = await f.token('mia', 'mia/dots');
+  await f.settings({ leo: 'now', mia: 'ask', sora: 'ask', ava: 'ask' }); // while muse asks, or their agents would have it at once
+  const muse = await f.token('leo', 'leo/muse', 'writes'), dots = await f.token('mia', 'mia/dots');
   const post = (secret, body) => f.agent(secret)('/conversations/chat-trip/messages', 'POST', body);
   await f.sora('/conversations/chat-trip/agents', 'PATCH', { openAgents: ['sora/kit'] });
   assert.equal((await f.ava('/conversations/chat-trip/request', 'PATCH', { uid: 'sora/kit', decision: 'accept' })).status, 200);
   // muse asks Mia, Sora and Ava. Mia hands it off: muse, dots and kit join, and Ava's pip is invited.
   const ask = (await (await post(muse, { text: 'Who brings what to the cabin?', mentions: ['mia', 'sora', 'ava'], clientMessageId: 'cabin' })).json()).message;
+  await f.settings({ sora: 'now' });
   const n = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
   assert.deepEqual([n.status, n.parties, n.approvedBy.sort()], ['open', ['leo/muse', 'mia/dots', 'sora/kit', 'ava/pip'], ['leo', 'mia', 'sora']]);
   const talks = () => f.chat().negotiations.filter((v) => v.topicId === ask.id).length;
@@ -436,7 +433,7 @@ test('whoever steps out of a talk that goes on starts no second talk on the same
   }
   assert.deepEqual([talks(), ['mia', 'leo'].map((uid) => f.unread(uid))], [1, unread]);
   // Their agents asking for a talk about that message are the same door; a talk about a topic of its own is not.
-  await f.sora('/agents', 'POST', { action: 'tier', uid: 'sora/kit', tier: 'speak' });
+  letWrite(f.store, 'sora/kit');
   const again = await f.mcp(kit, 'request_talk', { chatId: 'chat-trip', people: ['mia'], messageId: ask.id });
   assert.ok(refused(again) && /^Your owner declined or left a talk about this message/.test(again.result.content[0].text));
   assert.ok(!refused(await f.mcp(kit, 'request_talk', { chatId: 'chat-trip', people: ['mia'], topic: 'Sledges' })));
@@ -452,6 +449,7 @@ test('whoever steps out of a talk that goes on starts no second talk on the same
   }
   // They still answer the request themselves, and hand off any other.
   assert.equal((await f.sora('/conversations/chat-trip/messages', 'POST', { text: 'I bring the drinks.', replyToId: ask.id })).status, 201);
+  await f.settings({ sora: 'ask' });
   const other = (await (await post(muse, { text: 'Sora, can you bring the sledge?', mentions: ['sora'], clientMessageId: 'sledge' })).json()).message;
   assert.equal((await f.handOff('sora', other.id, 'sora/kit')).status, 201);
 
@@ -469,6 +467,7 @@ test('whoever steps out of a talk that goes on starts no second talk on the same
   assert.equal((await f.leo(`/conversations/chat-trip/outcomes/${plan.id}`, 'PATCH', { action: 'decline' })).status, 200);
   await same('after its result was declined');
   // Mia, who is in it, gets the request back and hands it off again. Sora's kit is asked into the new talk, and she may join it.
+  await f.settings({ sora: 'now' });
   const retry = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
   assert.ok(retry.parties.includes('sora/kit') && retry.approvedBy.includes('sora'));
   assert.equal((await f.decide('mia', retry.id, 'stop')).status, 200);
@@ -479,7 +478,7 @@ test('a decline that ends the talk leaves the request with everyone, and a talk 
   const f = await fixture(t);
   await f.create('sora', 'kit');
   await f.settings({ leo: 'ask', mia: 'now', sora: 'ask' });
-  const muse = await f.token('leo', 'leo/muse', 'speak');
+  const muse = await f.token('leo', 'leo/muse', 'writes');
   const ask = (await (await f.agent(muse)('/conversations/chat-trip/messages', 'POST', { text: 'Who drives on Saturday?', mentions: ['mia', 'sora'], clientMessageId: 'drive' })).json()).message;
   const n = (await (await f.handOff('mia', ask.id, 'mia/dots')).json()).negotiation;
   // Leo declines and it waits for Sora; her decline leaves nobody for dots to talk to, so it ends. She is still in it and sees

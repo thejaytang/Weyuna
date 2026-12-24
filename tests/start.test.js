@@ -34,6 +34,7 @@ test('npm start prints a link for whoever comes first, and once somebody is ther
   const { dir, port, login } = await place(t), linkIn = (said, before) => said.match(new RegExp(`${before} http://127\\.0\\.0\\.1:${port}/\\?device=([\\w-]{22})\n`))?.[1];
   let server = await start(t, dir, port);
   const link = linkIn(server.said, '打开这个链接，第一个进来：');
+  assert.equal(server.said.match(/http/g).length, 1); // the bare address would open no door yet
   assert.equal(await login({ link, name: '小周' }), 200);
   await server.stop();
   server = await start(t, dir, port);

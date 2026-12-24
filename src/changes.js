@@ -69,6 +69,7 @@ const RULES = {
   },
   // A talk drops whoever declines, stops their side or never joined when it concludes: they lose it and its turns, so the
   // parties before the change count as well as those after. Whoever asked for it hears of a decline as unread.
+  'negotiation.dropped': () => ({ people }) => only(people),
   'negotiation.changed'(store) {
     const s = store.state, was = new Map(s.conversations.flatMap((c) => (c.negotiations || []).map((n) => [n, [...n.parties]])));
     return (result) => {

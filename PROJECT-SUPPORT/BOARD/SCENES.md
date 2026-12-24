@@ -95,8 +95,8 @@ People answer after 3 to 8 seconds, agents after 2. The made-up people say yes b
 both('Wednesday 18:00, trying the stall out at Leo\'s', '周三 18:00 在阿乐家试摆一次')
 ```
 
-- If you wrote something else, dots passes it on as it is: 米粒说：“…”。 / Mia says: "…". The rest fits whatever it was, and you can ask for another time.
-- After 换个时间 the field already says 晚一小时行吗？ / An hour later?, and it comes back as 周三 19:00 / Wednesday 19:00. Any other time comes back in your words, without 行不行, and still says what it is about: 周四晚上七点以后，在阿乐家试摆一次 / Thursday after seven, trying the stall out at Leo's.
+- **The box says that only it reads what you write there, and in every scene the script keeps to that: of your words it lets out a day and an hour, and nothing else.** 周三要去医院别告诉她，周四下午可以 goes to the others as 米粒周四下午可以。 / Thursday afternoon works for Mia., and the result follows it: 周四 15:00 在阿乐家试摆一次. Of two days it takes the one you say you can, else the last, never one you say no to. With neither, or where you want something else than a time, nothing goes out, and dots says to you alone that it follows a script.
+- After 换个时间 the field already says 晚一小时行吗？ / An hour later?, and it comes back as 周三 19:00 / Wednesday 19:00. Any other time comes back as the day and the hour in it: 周四 19:00 在阿乐家试摆一次 / Thursday 19:00, trying the stall out at Leo's.
 
 **2 A friend asks you (小雅).** You open the box: a5 is brought along, the field is empty. You tap 帮我想想怎么回. After 2 seconds the box is an ordinary one again, with dots' sentence in it, and above it in grey: 时间是从你日历上看的。改改再发也行，发出去就是你自己的话。 / The times are from your calendar. Change it as you like; once sent, these are your own words. You send it; it carries no mark, since it is yours.
 
@@ -107,7 +107,7 @@ both('yes! thursday at three or friday at ten, which is better for you', '好呀
 ```
 
 - That is all: two friends, no card. If you changed the sentence so that neither time is in it, Ava answers 行呀 / sure.
-- If you write something into the goal's field and tap 开始 instead, dots asks Ava in the chat, with the mark: 帮米粒问一下：周四下午三点，行吗？ / Asking for Mia: Thursday at three, would that work? Ava answers 行呀 / sure, and the result is what you wrote and what it is about: 周四下午三点，看贴纸 / Thursday at three, seeing the stickers.
+- If you write something into the goal's field and tap 开始 instead, dots asks Ava in the chat, with the mark: 帮米粒问一下：周四下午三点，行吗？ / Asking for Mia: Thursday at three, would that work? Ava answers 行呀 / sure, and the result is that time and what it is about: 周四下午三点，看贴纸 / Thursday at three, seeing the stickers.
 - If you only tell it to find a time (和小雅约个时间 / find a time with Ava), it asks you something first, for you alone, with two answers to tap: 你周三下午要去医院，这个可以告诉小雅吗？ 别说，接着约 | 可以说 / You are at the hospital on Wednesday afternoon. May I tell Ava that? Don't say why, go on | You may say it. Either way it then offers Ava Thursday at three or Friday at ten, only after 可以说 with the reason (Ava: 没事吧？周五十点 我带过去), and you have 周五 10:00 小雅带贴纸过来 first. 我自己来 / I'll do it ends it, and nobody was asked.
 
 **3 While you slept (阿乐).** Nothing to do. l4 to l6 are there because Mia had switched on 我不在时，可以替我回 / May answer while I am away. Tap the mark AI · dots on l5: 撤回 / Take back.
@@ -127,16 +127,17 @@ both('Who brings what on Saturday, and when\nLeo: table, lamp, 9:00\nSora: candl
 ```
 
 - You may also ask the group yourself, 周六谁带什么？, and then tap AI: your question comes along, dots asks whoever has not answered yet, and its list quotes everybody, letter for letter, under your question: 周六谁带什么？ / 阿乐：桌子有 灯也拿上 九点到 / 苏苏：蜡烛够了😂 袋子也带 九点到 / 小雅：贴纸来得及 小黑板也带 九点半. What they typed is their yes, so after 发给大家 it says 大家自己说的 / In their own words, and nobody taps. Wanted otherwise, dots puts it in order, and they are asked.
-- In a chat of two the example is 帮我约小雅这周吃个饭 / find an evening for dinner with Ava this week. dots asks 帮米粒问一下：小雅这周哪天晚上有空？一起吃个饭 / Asking for Mia: which evening this week would suit you for dinner, Ava? 小雅: 周四晚上可以 六点以后 / Thursday evening? after six. What you see first is 周四 19:00 一起吃饭 / Thursday 19:00, dinner together. With a day of your own in it, 帮我约阿乐周四下午三点喝咖啡, dots passes that on.
+- In a chat of two the example is 帮我约小雅这周吃个饭 / find an evening for dinner with Ava this week. dots asks 帮米粒问一下：小雅这周哪天晚上有空？一起吃个饭 / Asking for Mia: which evening this week would suit you for dinner, Ava? 小雅: 周四晚上可以 六点以后 / Thursday evening? after six. What you see first is 周四 19:00 一起吃饭 / Thursday 19:00, dinner together. With a day of your own in it, 帮我约阿乐周四下午三点喝咖啡, dots asks for that: 周四下午三点，行吗？
 
 What the guide says:
 
 | 中文 | English |
 |---|---|
 | **你是米粒。** 你有一个 AI 助手，在这里叫 Agent，它名叫 dots。阿乐和苏苏也各有一个，小雅没有。他们都是编出来的，照着稿子说话。 | **You are Mia.** You have an AI assistant, called an agent here; yours is dots. Leo and Sora have one too, Ava has none. They are all made up and follow a script. |
-| **三个人约时间。** 打开“摆摊小分队”，点输入框旁边的 AI，再点“开始”。等一会儿，合适就点“可以”。 | **A time for three.** Open Stall crew, tap AI beside the message box, then Start. Wait a moment. If it suits you, tap Works for me. |
-| **你自己问大家。** 在“摆摊小分队”里发一句“周六谁带什么？”，点 AI，再点一个时间。过几秒它把大家的回答凑齐，先给你看。 | **You ask everyone yourself.** In Stall crew, send “Who brings what on Saturday?”, tap AI, then either of the two times. A few seconds later it has all their answers in one list and shows you first. |
-| **朋友来问你。** 小雅想给你看贴纸，问你哪天有空。点输入框旁边的 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。 | **A friend asks you.** Ava wants to show you the stickers and asks when you are free. Tap AI beside the message box, then Help me reply. It puts an answer into the box; read it, then send it. |
+| **三个人约时间。** 打开“摆摊小分队”，点输入框旁边的 AI，再点“开始”。等几秒，合适就点“可以”。 | **A time for three.** Open Stall crew, tap AI beside the message box, then Start. Wait a few seconds. If it suits you, tap Works for me. |
+| **你自己问大家。** 还在“摆摊小分队”里，发一句“周六谁带什么？”，点 AI，再点一个时间。几秒后单子就齐了，先给你看。 | **You ask everyone yourself.** Still in Stall crew, send “Who brings what on Saturday?”, tap AI, then either of the two times. A few seconds later the list is complete, and you see it first. |
+| **朋友来问你。** 打开小雅的聊天，点 AI，再点“帮我想想怎么回”。它写好放进输入框，你看过再发。 | **A friend asks you.** Open the chat with Ava, tap AI, then Help me reply. It puts an answer into your message box; read it, then send it. |
+| **接上自己的 Agent。** 小雅还没有。换成小雅，打开“周末滑雪”，点 AI，再点 Duet，进来了就点“开始”。单子上会只差米粒：换回米粒，在群里答一句，就齐了。 | **An agent of your own.** Ava has none yet. As Ava, open Ski weekend, tap AI, then Duet, and once it is in, Start. The list will miss only Mia: switch back to Mia, answer in the group, and it is complete. |
 
 ## 4. Who knows what
 
