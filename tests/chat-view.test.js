@@ -194,7 +194,7 @@ test('my open question is the last one I asked the group, with who has yet to wr
   assert.deepEqual([answers.filter(missingAfter), answersNot.filter((text) => !missingAfter(text))], [[], []]);
   for (const [question, missing] of [['周六十点行吗', 0], ['十点行不行？', 0], ['Saturday at ten, ok?', 0], ['Can we meet at ten?', 0], ['周六谁带什么', 1], ['who can bring a lamp?', 1]]) assert.equal(missingAfter('👌🏻', 0, 0, question), missing, question);
   for (const { chat, now, clock, brings, missing } of looks) {
-    const said = chats[chat].filter((m) => m.at <= now).map((m, i) => ({ id: String(i), senderId: m.who, createdAt: new Date(m.at * 6e4).toISOString(), text: m.kind === 'text' ? m.text : '', attachment: !['text', 'sticker'].includes(m.kind), mentions: people.filter((uid) => m.text.includes(`@${uid}`)) }));
+    const said = chats[chat].filter((m) => m.at <= now).map((m, i) => ({ id: String(i), senderId: m.who, createdAt: new Date(m.at * 6e4).toISOString(), text: m.kind === 'text' ? m.text : '', attachments: ['text', 'sticker'].includes(m.kind) ? [] : [{ type: 'audio/webm' }], mentions: people.filter((uid) => m.text.includes(`@${uid}`)) }));
     const q = openQuestion(said, me, people, { now: now * 6e4 });
     assert.deepEqual(q?.missing.length ? [q.lines.map((m) => m.text), q.missing] : [null, []], [brings, missing], `${chat} ${clock}`);
   }

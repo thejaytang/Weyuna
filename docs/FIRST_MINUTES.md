@@ -26,7 +26,7 @@ A server for friends holds nobody made up. This is what the one who comes first 
 
 ## 2. When does each meet AI?
 
-- **Everybody once, in the same words:** at the door if an agent reads there already, otherwise as a grey line when one comes in: 小周带了自己的 AI 助手 duet，这里的消息它也看得到。° / 小周 has brought their own AI assistant, duet. It sees the messages here too. A tap on it opens 这里的 Agent°. Today it reads 小周的 duet 看得到这个聊天了, and a tap does nothing.
+- **Everybody once, in the same words:** at the door if an agent reads there already, otherwise as a grey line when one comes in: 小周的 AI 助手 duet 进来了，从现在起看得到这里的消息 / 小周's AI assistant duet is in and sees the messages here from now on. A tap on it opens 这里的 Agent.
 - **A friend without one** needs no more: whoever is asked types an answer, and behind AI · duet stands whose it is. The sign at the message box is there for all; tapped, it says what an agent is, and the cross leads back.
 - **A friend with one** taps the sign when they like, or when 小周 says so in the first hour, and 小周 is asked once, [不要] [让它看]. 小周's own comes in without asking anybody; there is time while the friends install Tailscale.
 - **The app never brings it up:** no hint, no card, no dot.

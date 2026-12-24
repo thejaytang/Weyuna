@@ -298,8 +298,7 @@ test('what my agent has held when whoever asked sends the request back stays uns
   assert.equal(held, true);
   assert.equal((await f.back('ava', ask.id)).status, 200);
   const r = await f.mia(`/messages/${message.id}/held`, 'POST', { action: 'send' });
-  assert.equal(r.status, 409);
-  assert.match(await error(r), /would rather hear from you, so this can only be discarded/);
+  assert.deepEqual([r.status, await error(r)], [403, 'They would rather hear it from you.']);
   assert.equal((await f.mia(`/messages/${message.id}/held`, 'POST', { action: 'discard' })).status, 200);
   assert.ok(!JSON.stringify(await f.view('ava')).includes('Baker'));
 });
@@ -320,9 +319,9 @@ test('whoever asked sends it back to the person: the agent says nothing more on 
   assert.deepEqual([f.live(ask.id).handedTo, f.requestFor(ask.id).assist.ended], [undefined, 'returned']);
   // Mia is told by a note only she sees, in her language, and the chat turns unread for her.
   const note = f.store.state.messages.at(-1);
-  assert.deepEqual([note.senderId, note.privateTo, note.replyToId, note.text], ['mia/dots', 'mia', ask.id, 'Ava 想直接问你，这件事现在交还给你。']);
+  assert.deepEqual([note.senderId, note.privateTo, note.replyToId, note.text], ['mia/dots', 'mia', ask.id, 'Ava 想听你自己说。']);
   assert.equal(await unread(), was + 1);
-  assert.ok(!JSON.stringify(await f.view('ava')).includes('交还给你'));
+  assert.ok(!JSON.stringify(await f.view('ava')).includes('想听你自己说'));
   // Ava wrote nothing, and still dots has no word left on the request: its permission went with the hand-off.
   await f.say('ava', 'Thanks all.', [], 'chat-studio');
   assert.equal((await post(dots, 'chat-studio', { text: 'Are you sure?', replyToId: ask.id, clientMessageId: 'q2' })).status, 403);
@@ -376,30 +375,28 @@ test('once sent back, the request stays closed to that agent by every other rule
   assert.equal((await post(dots, 'chat-mia', { text: 'Mia is away until two.', replyToId: next.id, clientMessageId: 'next' })).status, 201);
 });
 
-test('whoever asks for the person keeps that agent from their requests: none is handed to it, and one it has goes back', async (t) => {
+test('whoever keeps an agent away keeps it from their requests: none is handed to it, and one it has goes back', async (t) => {
   const f = await fixture(t), dots = f.agent(await f.token('mia', 'mia/dots'));
-  const askFor = (uid, undo) => f.ava('/conversations/chat-studio/ask', 'POST', { uid, undo });
   const notes = () => f.store.state.messages.filter((m) => m.privateTo === 'mia' && !m.assist && !m.deleted && m.conversationId === 'chat-studio').map((m) => [m.senderId, m.replyToId, m.text]);
   const ask = await f.say('ava', 'Mia, who presents on Friday?', ['mia'], 'chat-studio');
   await f.handOff('mia', ask.id, 'mia/dots', 'chat-studio');
-  // Of its two ends "Ask for Mia" is the wider: this request goes back as "Ask Mia instead" sends it, and dots is paused in the chat.
-  assert.equal((await askFor('mia/dots')).status, 200);
+  // This request goes back as sending it back does, and Mia reads the one sentence, about it.
+  assert.equal((await f.ava('/blocks', 'POST', { uid: 'mia/dots' })).status, 200);
   assert.deepEqual([f.live(ask.id).handedTo, f.requestFor(ask.id).assist.ended], [undefined, 'returned']);
-  assert.deepEqual(notes(), [['mia/dots', null, 'Ava Chen asked for you in person. Until you write in this chat yourself, no agent of yours will answer or mention Ava Chen here.'],
-    ['mia/dots', ask.id, 'Ava would rather ask you, so this is back with you.']]);
+  assert.deepEqual(notes(), [['mia/dots', ask.id, 'Ava would rather hear it from you.']]);
   assert.equal((await post(dots, 'chat-studio', { text: 'Would you like to, Ava?', replyToId: ask.id, clientMessageId: 'q1' })).status, 403);
-  // While it lasts nothing else of hers in this chat is handed to dots, in the words a talk is refused with; elsewhere it is.
+  // Nothing else of hers is handed to dots, in any chat, in the words a talk is refused with.
   const next = await f.say('ava', 'Mia, and who takes notes?', ['mia'], 'chat-studio');
   const refused = await f.handOff('mia', next.id, 'mia/dots', 'chat-studio');
-  assert.deepEqual([refused.status, await error(refused)], [403, 'They asked for you in person, or blocked your agent, so it cannot take this. Answer it yourself.']);
+  assert.deepEqual([refused.status, await error(refused)], [403, 'They would rather hear it from you.']);
   assert.deepEqual([f.live(next.id).handedTo, f.requestFor(next.id)], [undefined, undefined]);
   const direct = await f.say('ava', 'Mia, lunch on Friday?', ['mia']);
-  assert.equal((await f.handOff('mia', direct.id)).status, 201);
-  // Mia writes there, which is what Ava asked for: dots may take what she asks next, and the one she sent back stays Mia's.
-  await f.say('mia', 'I am here.', [], 'chat-studio');
+  assert.equal((await f.handOff('mia', direct.id)).status, 403);
+  // Undone, dots may take what she asks next, and the one that went back stays Mia's.
+  await f.ava('/blocks/mia%2Fdots', 'DELETE');
   assert.equal((await f.handOff('mia', next.id, 'mia/dots', 'chat-studio')).status, 201);
   assert.equal((await f.handOff('mia', ask.id, 'mia/dots', 'chat-studio')).status, 409);
-  // "Ask Mia instead" is about one request only: dots is not paused, and Ava's list of agents she keeps away stays empty.
+  // Sending one back is about that request only: dots is not kept away, and Ava's list of agents she keeps away stays empty.
   assert.equal((await f.back('ava', next.id)).status, 200);
   assert.deepEqual((await f.view('ava')).agentBlocks, []);
   assert.equal((await f.handOff('mia', (await f.say('ava', 'Mia, and the room?', ['mia'], 'chat-studio')).id, 'mia/dots', 'chat-studio')).status, 201);
