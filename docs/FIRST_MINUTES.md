@@ -21,7 +21,7 @@ A server for friends holds nobody made up. This is what the one who comes first 
 - **An empty page has one button, the next step.** The link opens by itself over a new group that I am alone in; closed, its button stands in the chat until somebody is there, later behind ··· and +. The sheet for a group loses its tabs, 简介 and the sentence on usernames, and takes a group with nobody chosen. To write to one friend I tap them in 通讯录.
 - **What goes into WeChat is a message that sounds like me,** with the link on a line of its own at the end. The sheet shows it as my own bubble, the link cut at its edge; [复制] takes all of it. In a group WeChat may put a page of its own before ours *(search; tried on no phone)*, and without Tailscale nothing opens at all.
 - **The same link is the way back.** Friends have no icon yet; they scroll up in WeChat and tap it again. Whoever is in already comes straight into the group, and after the seven days into Weyuna without an error.
-- **大伟's coming counts as a message for whoever sent the link:** the red number in the list, as behind a personal link today°. The others get the grey line. While 小周 is in WeChat nothing can ring.
+- **大伟's coming counts as a message for whoever sent the link:** the red number in the list. The others get the grey line. While 小周 is in WeChat nothing can ring.
 - **With one friend in it, it is a chat:** 打个招呼吧 and the message box, nothing to set up. As long as 小周 is alone in it, the door shows 小周's face, and no (1) stands beside the name there or in the chat.
 - **The one whom all know makes the group:** the invitation carries that name, and that person decides whose agents read along. Where somebody else runs the server, they come first and bring 小周 in by 邀请朋友; 发起群聊 is then behind the plus.
 

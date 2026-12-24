@@ -1905,11 +1905,11 @@ export class Store {
         if (!chat) {
           chat = { id: randomUUID(), type: 'direct', title: inviter.name, memberIds: [v.by, uid], openAgents: [], pinned: false, muted: false, archived: false, unread: 0 };
           st.conversations.unshift(chat);
-          this.bump(chat, v.by);
         } else {
           chat.memberIds.push(uid);
           (chat.since ||= {})[uid] = (chat.lastSeq || 0) + 1; // the line below
         }
+        this.bump(chat, v.by); // whoever sent the link has waited for this; the others read a line about it
         this.markRead(chat, uid);
         return this.post({ conversationId: chat.id, senderId: uid, system: { kind: 'joined', by: v.by }, text: `${who.name} joined with ${inviter.name}'s invite link.` });
       });
