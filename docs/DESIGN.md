@@ -56,6 +56,8 @@ Colours, sizes and corners are variables at the top of `public/styles.css`, for 
 | **Box** | one field; AI makes it a dashed one for a goal. The rest is behind +, on a computer open above the field |
 | **Menu** of a message | press and hold, or right-click; one ··· for the keyboard and for whoever does not know. It never covers its message |
 | **Sheet** | one task or one list: from the bottom edge on a phone, in the middle on a computer |
+| **Photo** | on the whole screen, on black, and all of it closes it |
+| **Voice message** | a bubble with its waves and seconds, as wide as it is long; a red dot until I have heard it. A tap plays it, another stops it |
 | **Question** (`ask()`) | only before what cannot be taken back; it says what is lost. Never the browser's own |
 | **Notice** (toast) | only what cannot be seen where it happened |
 

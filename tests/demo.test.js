@@ -6,7 +6,7 @@ import { seed, speakChinese, whenTold } from '../src/demo.js';
 import { standIn } from '../src/mcp.js';
 import { agentSend } from '../src/agents.js';
 import { Store } from '../src/store.js';
-import { agentsWhoRead } from '../public/chat-view.js';
+import { agentsWhoRead, onMyClock } from '../public/chat-view.js';
 import { zh } from '../public/i18n.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -25,6 +25,11 @@ async function demo({ chinese = false, replyDelay = 2, ...more } = {}) {
   const waiting = (id, number = 0) => until('a result', () => { const o = chat(id).outcomes?.[number]; return o?.confirmedBy.length === o?.required.length - 1 && o; });
   return { store, as, chat, said, until, goal, answer, first, waiting, s: store.state };
 }
+
+test('a goal the demo begins with has a time by which its owner hears of it: without one the chat it stands in cannot be drawn', () => {
+  const goals = seed().messages.filter((m) => m.assist);
+  assert.deepEqual(goals.map((m) => [m.privateTo, Date.parse(m.assist.deadline) > Date.now()]), [['leo', true]]);
+});
 
 test('Mia finds six chats among friends, with what waits for her, who has read what, and a birthday the one concerned knows nothing of', async () => {
   const { store } = await demo({ replyDelay: 1e6 }), of = (uid) => store.snapshot(uid);
@@ -565,7 +570,7 @@ test('one time that Ava says yes to: the card has its day, says what it is about
     const { store, as, chat, said, goal, first } = await demo({ chinese, typedYes: true });
     await goal('chat-ava', messageId, wish);
     const card = await first('chat-ava'), shown = store.snapshot('mia').conversations.find((c) => c.id === 'chat-ava').outcomes.at(-1);
-    assert.deepEqual([said('chat-ava').at(-2)[1], card.text, card.due, shown.typed], [asks, title, thursday.toISOString(), { ava: says }]);
+    assert.deepEqual([said('chat-ava').at(-2)[1], card.text, Date.parse(card.due), onMyClock(card.due), shown.typed], [asks, title, thursday.getTime(), true, { ava: says }]);
     await as('mia', () => store.respondOutcome('chat-ava', card.id, { action: 'confirm' }));
     assert.deepEqual([chat('chat-ava').outcomes.at(-1).status, card.confirmedBy.toSorted()], ['agreed', ['ava', 'mia']]); // at once: nobody waits for her tap
   }

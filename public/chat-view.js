@@ -199,6 +199,34 @@ export function openQuestion(said, me, people, { id, now = Date.now(), since, al
 
 // Who was in a chat already when this was written, and so can read it. `since`: the number of the line that says somebody came. `alone`: the
 // last one that whoever made the group wrote before anybody had, which is for all who come.
+// A moment with the clock it was agreed by ("2027-01-08T19:00:00+08:00"), which is how a plan keeps it; `offset` as getTimezoneOffset() has it.
+// Whoever reads it on the same clock needs no zone beside it. One in UTC ("Z") says nothing about whose clock that was.
+export function onClock(at, offset = new Date(at).getTimezoneOffset()) {
+  const away = Math.abs(offset), two = (n) => String(Math.floor(n)).padStart(2, '0');
+  return `${new Date(at - offset * 6e4).toISOString().slice(0, -5)}${offset > 0 ? '-' : '+'}${two(away / 60)}:${two(away % 60)}`;
+}
+export const onMyClock = (due, offset) => due === onClock(Date.parse(due), offset);
+
+// What the red number counts: not a chat I muted, whose dot in the list is enough, nor one I hid. `but`: the chat I am in.
+export const unreadIn = (chats, but) => chats.reduce((n, c) => n + (c.archived || c.muted || c.id === but ? 0 : c.unread || 0), 0);
+
+// How long a voice message is, which its name says ("Voice message 0:05.webm"; an audio file somebody chose has its own name and says
+// nothing), how one reads that, and how wide its bubble gets: a second 76, a minute 165, five minutes, the longest there is, 200.
+export function voiceSeconds({ type, name }) {
+  const [, minutes, seconds] = (type?.startsWith('audio/') && name?.match(/\b(\d+):([0-5]\d)\b/)) || [];
+  return seconds ? Math.max(1, minutes * 60 + Number(seconds)) : 0;
+}
+export const shortLength = (s) => (s < 60 ? `${s}"` : `${Math.floor(s / 60)}'${String(s % 60).padStart(2, '0')}"`);
+export const voiceWidth = (s) => 76 + Math.round(124 * Math.min(1, Math.log(s) / Math.log(300)));
+
+// Which voice messages I have heard on this device: all up to `from`, and after that those written at one of the times in `at`. The last
+// 300 are kept; whatever is older than the one that falls out counts as heard, so no dot comes back.
+export const wasHeard = ({ from, at }, m) => m.createdAt <= from || at.includes(m.createdAt);
+export function nowHeard({ from, at }, m) {
+  const all = [...at, m.createdAt], out = all.length > 300 ? all.shift() : '';
+  return { from: out > from ? out : from, at: all };
+}
+
 export const thereAt = (chat, m) => chat.memberIds.filter((uid) => m?.seq <= chat.alone || !(chat.since?.[uid] > m?.seq));
 // Whoever is alone in a group is the only one who ever was: anybody else left a line of their own, or the one that they were taken out.
 export const nobodyYet = (chat, said) => chat.memberIds.length === 1 && said.every((m) => personOf(m) === chat.memberIds[0] && m.system?.kind !== 'took');

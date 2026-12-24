@@ -5,7 +5,7 @@
 import { initials } from './store.js';
 import { accessible, actor, agentSend, concludeNegotiation, gave, hearing, outcomesFor, ownerOf, ownersOf, questionBehind, questionOf, reminderOf, turnIn } from './agents.js';
 import { oneOffer } from './typed-yes.js';
-import { asksSomething, firstName, withNames } from '../public/chat-view.js';
+import { asksSomething, firstName, onClock, withNames } from '../public/chat-view.js';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 
@@ -674,7 +674,7 @@ export function momentIn(text, offset = new Date().getTimezoneOffset(), now = Da
   if (days.length !== 1 || !oneOffer(text) || /下(周|星期|礼拜)|\bnext\b/i.test(text)) return undefined;
   const [hour, minute] = hourIn(text).split(':'), midnight = Math.floor((now - offset * MINUTE) / DAY) * DAY + offset * MINUTE;
   const at = midnight + ((days[0] - today + 7) % 7) * DAY + hour * HOUR + minute * MINUTE;
-  return at > now ? new Date(at).toISOString() : /今|\bto(day|night)\b/i.test(text) ? undefined : new Date(at + 7 * DAY).toISOString();
+  return at > now ? onClock(at, offset) : /今|\bto(day|night)\b/i.test(text) ? undefined : onClock(at + 7 * DAY, offset);
 }
 // Mia's own answer to what Leo's agent asks about the stall, or to the time it put up: which day, or that she named none. Not once that is
 // agreed, or while it waits for her, or in a talk of the agents.
