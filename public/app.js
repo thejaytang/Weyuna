@@ -1889,11 +1889,11 @@ const needsNoStart = (goal) => Boolean(goal && !goal.leaving && (boxAsks() || on
 // What goes out in my name, when and to whom, before I tap a time; as I write, what becomes of that. Null where nobody is reminded.
 // shortcut: for the first of the two times; the card says it for the one I took.
 function remindNote({ lines, missing }, text, agent) {
-  const me = userById(app.data.currentUserId), at = untilThen(readyEnds()[0], lines.at(-1).createdAt).asksAt, quick = ownedAgents().find((a) => a.uid === app.goal.agentUid)?.quick, now = quick || Date.parse(at) <= serverNow();
+  const me = userById(app.data.currentUserId), at = untilThen(readyEnds()[0], lines.at(-1).createdAt).asksAt, now = Date.parse(at) <= serverNow();
   if (text) return at && !now ? t('Only {agent} sees what you write here. What you add it asks now, and at {time} it reminds once.', { agent, time: hourOf(at) }) : t('Only {agent} sees what you write here. What you add it asks now.', { agent });
-  if (!at && !quick) return null;
+  if (!at) return null;
   const question = inOneLine(lines, nameInWords), words = t('Asking for {name}, {question}', { name: firstName(me.name), question: question.length > 80 ? `${question.slice(0, 79)}…` : question }), names = peopleIn(missing), many = missing.length > 1;
-  return quick ? t('In a few seconds it asks once in the group: {words}', { words }) : now ? t(many ? '{names} have not answered, so it reminds them in the group now: {words}' : '{name} has not answered, so it reminds them in the group now: {words}', { name: names, names, words })
+  return now ? t(many ? '{names} have not answered, so it reminds them in the group now: {words}' : '{name} has not answered, so it reminds them in the group now: {words}', { name: names, names, words })
     : missing.length > 3 ? t('Whoever has not answered by {time} is reminded once in the group: {words}', { time: hourOf(at), words })
     : t(many ? 'If {names} have not answered by {time}, it reminds them once in the group: {words}' : 'If {name} has not answered by {time}, it reminds them once in the group: {words}', { name: names, names, time: hourOf(at), words });
 }
