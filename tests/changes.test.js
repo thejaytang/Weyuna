@@ -248,14 +248,8 @@ test('what only its owner sees reaches only its owner: a request to my agent, it
   const second = await held('another held message');
   await step('sent as written', () => as('mia', () => store.releaseHeld(second, 'send')), { exactly: ['ava', 'mia'] });
 
-  // A reminder is private, but it stamps the task, and everyone in the chat holds the task.
-  const due = new Date(Date.now() + 60_000).toISOString();
-  const { result: task } = await step('a task', () => as('ava', () => store.proposeOutcome('chat-studio', { kind: 'task', text: 'Send the notes', sourceId: 'm-studio-1', assignee: 'noah', due })), { exactly: STUDIO });
-  await step('agreed', () => as('noah', () => store.respondOutcome('chat-studio', task.id, { action: 'confirm' })), { exactly: STUDIO });
-  const { types } = await step('its reminder', () => store.remindDue(Date.now() + 120_000), { exactly: STUDIO });
-  // Only the person reminded is told of a new message.
-  assert.deepEqual([types.noah, types.ava], [['message.created'], ['refresh']]);
-  await step('done', () => as('noah', () => store.respondOutcome('chat-studio', task.id, { action: 'done' })), { exactly: STUDIO });
+  const { result: notes } = await step('a decision', () => as('ava', () => store.proposeOutcome('chat-studio', { kind: 'decision', text: 'Noah sends the notes', sourceId: 'm-studio-1', people: ['noah'] })), { exactly: STUDIO });
+  await step('agreed', () => as('noah', () => store.respondOutcome('chat-studio', notes.id, { action: 'confirm' })), { exactly: STUDIO });
   const { result: plan } = await step('a plan', () => as('ava', () => store.proposeOutcome('chat-trip', { kind: 'plan', text: 'Leave at 8', sourceId: 'm-trip-1' })), { exactly: TRIP });
   await step('declined', () => as('leo', () => store.respondOutcome('chat-trip', plan.id, { action: 'decline' })), { exactly: TRIP });
 });

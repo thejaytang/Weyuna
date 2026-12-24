@@ -139,7 +139,7 @@ export class Store {
     setInterval(() => this.prunePending(), 60_000).unref();
     setInterval(() => this.saveUnsaved().catch((e) => console.error('Save:', e)), 30_000).unref();
     setInterval(() => this.script.daily().catch((e) => console.error('Demo:', e)), MINUTE).unref();
-    setInterval(() => this.remindDue().then(() => this.expireNegotiations()).catch((e) => console.error('Reminders:', e)), 30_000).unref();
+    setInterval(() => this.expireOutcomes().then(() => this.expireNegotiations()).catch((e) => console.error('Time is up:', e)), 30_000).unref();
   }
 
   async init() {
@@ -514,7 +514,7 @@ export class Store {
     const s = this.state;
     const conversations = s.conversations.filter((c) => c.memberIds.includes(uid));
     const chats = new Map(conversations.map((c) => [c.id, c]));
-    const messages = s.messages.filter((m) => chats.has(m.conversationId) && (!m.privateTo || (m.privateTo === uid && !m.deleted)) &&
+    const messages = s.messages.filter((m) => chats.has(m.conversationId) && (!m.privateTo || (m.privateTo === uid && !m.deleted && !m.reminder)) && // `reminder`: of a task, when there were some
       mayRead(s, chats.get(m.conversationId), m, uid));
     const answers = new Map();
     for (const m of messages) if (m.replyToId && m.senderId.includes('/')) answers.set(m.replyToId, [...(answers.get(m.replyToId) ?? []), m.senderId]);
@@ -1545,12 +1545,14 @@ export class Store {
     return this.post({ conversationId: c.id, senderId: this.viewer, privateTo: this.viewer, assist: { ...assist, agentUid: a.uid }, text, replyToId });
   }
 
-  // Outcomes: decisions, plans and tasks that become agreed when every required person confirms. What an agent proposes its owner has
+  // Outcomes: decisions and plans that become agreed when every required person confirms. What an agent proposes its owner has
   // first, and nobody else (`heldFor`): they send it, which is their yes, or have it changed (respondOutcome).
   async proposeOutcome(id, input, agent = null) {
     const s = this.state, c = agent ? s.conversations.find((v) => v.id === id) : this.getConversation(id);
     const proposer = agent ? agent.ownerUid : this.viewer, humans = c.memberIds;
-    if (!OUTCOME_KINDS.includes(input.kind)) throw new HttpError(400, 'kind must be decision, plan or task');
+    // Left out in silence, whoever proposed it would believe that someone had taken it on.
+    if (input.kind === 'task' || input.assignee != null) throw new HttpError(400, 'There are no tasks here. Put it into the list as a line of theirs: "Leo: book the pitch". Nothing was proposed');
+    if (!OUTCOME_KINDS.includes(input.kind)) throw new HttpError(400, 'kind must be decision or plan');
     const text = typeof input.text === 'string' ? input.text.trim() : '';
     if (!text || text.length > 500) throw new HttpError(400, 'text (1-500) is required');
     const source = this.sharedMessage(c, input.sourceId, agent?.uid);
@@ -1568,10 +1570,6 @@ export class Store {
       throw new HttpError(403, 'You propose only the result of a request your owner handed to you, with that request as sourceId. ' +
         'Anything else you would settle goes to your owner, as a note (private: true)');
     }
-    const assignee = input.kind === 'task' ? input.assignee : undefined;
-    // Left out in silence, whoever proposed it would believe that someone had taken it on.
-    if (input.kind !== 'task' && input.assignee != null) throw new HttpError(400, 'assignee goes with kind "task" only: a decision or plan has nobody who does it. Nothing was proposed');
-    if (input.kind === 'task' && !humans.includes(assignee)) throw new HttpError(400, 'A task needs an assignee from this chat');
     const due = dueOf(input);
     const people = input.people ?? (was ? was.required.filter((uid) => humans.includes(uid)) : handed?.assist.asked ? handed.assist.asked.filter((uid) => humans.includes(uid) && !keptAway(s, uid, agent, c))
       : c.type === 'direct' ? humans : [ownerOf(s, source.senderId)]);
@@ -1580,7 +1578,7 @@ export class Store {
     const said = agent && this.typedYes ? input.said ?? {} : {}, theirs = (uid, id) => s.messages.some((m) => m.id === id && m.senderId === uid && m.conversationId === c.id && m.seq > source.seq && !m.privateTo && !m.negotiationId && !m.system && !m.call && !m.deleted && !m.forwardedFrom);
     if (typeof said !== 'object' || Object.entries(said).some(([uid, id]) => !humans.includes(uid) || uid === proposer || !theirs(uid, id))) throw new HttpError(400, 'said names for each person a message they typed themselves in this chat, after they were asked. Nothing was proposed');
     // Whoever asked confirms what an agent proposes on the request handed to it, whoever else it names.
-    const required = [...new Set([proposer, ...people, ...Object.keys(said), assignee, handed?.assist.with].filter(Boolean))];
+    const required = [...new Set([proposer, ...people, ...Object.keys(said), handed?.assist.with].filter(Boolean))];
     if (required.length < 2) throw new HttpError(400, 'Choose at least one other person to confirm');
     // A proposal asks each of them to answer, so an agent proposes nothing to someone who keeps it away.
     if (agent) for (const uid of required) turnedAway(s, c, uid, agent);
@@ -1598,7 +1596,7 @@ export class Store {
         const at = new Date().toISOString();
         const o = { id: randomUUID(), kind: input.kind, text, sourceId: source.id, proposedBy: by, required,
           confirmedBy: agent ? Object.keys(said) : [proposer], confirmedAt: agent ? {} : { [proposer]: at }, ...(Object.keys(said).length && { typed: said }), status: 'proposed', at, seq: c.lastSeq || 0,
-          ...(assignee ? { assignee } : {}), ...(before && { replaces: before }), ...(agent && { heldFor: proposer }), ...(reason && { reason }), ...due };
+          ...(before && { replaces: before }), ...(agent && { heldFor: proposer }), ...(reason && { reason }), ...due };
         c.outcomes = [...(c.outcomes ?? []).filter((v) => !(v === was && v.heldFor)), o];
         for (const uid of agent ? [proposer] : required) if (!o.confirmedBy.includes(uid)) this.bump(c, uid);
         return { ...o, conversationId: c.id };
@@ -1612,7 +1610,7 @@ export class Store {
   async respondOutcome(id, oid, { action, text, mentions: named, goesTo }) {
     const c = this.getConversation(id), me = this.viewer, o = outcomesFor(this.state, c, me).find((v) => v.id === oid);
     if (!o) throw new HttpError(404, 'Outcome not found');
-    if (!['confirm', 'decline', 'leave', 'cancel', 'done'].includes(action)) throw new HttpError(400, 'action must be confirm, decline, leave, cancel or done');
+    if (!['confirm', 'decline', 'leave', 'cancel'].includes(action)) throw new HttpError(400, 'action must be confirm, decline, leave or cancel');
     if (!o.required.includes(me)) throw new HttpError(403, 'This outcome is not yours to change');
     if (!mayDo(this.state, c, o, me).includes(action)) throw new HttpError(409, 'This result does not wait for that any more');
     const words = action === 'decline' && text != null && { text: assertText(text, 'text', 500), mentions: validateMentions(this, c, named) };
@@ -1626,7 +1624,6 @@ export class Store {
       if (words) this.goOn(change, c, o, words);
       else if (action === 'decline') this.resumeHandOff(change, c, o);
     });
-    await this.remindDue();
     return result;
   }
 
@@ -1661,19 +1658,16 @@ export class Store {
       if (action === 'confirm') this.confirm(c, o, [me], now);
       if (action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
       if (action === 'cancel') Object.assign(o, { status: 'cancelled', cancelledBy: me, endedAt: now });
-      if (action === 'done') Object.assign(o, { status: 'done', doneBy: me, doneAt: now });
       if (action === 'leave') {
-        // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least, and a task
-        // needs whoever would do it.
+        // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least.
         const rest = (uids) => uids.filter((uid) => uid !== me);
         Object.assign(o, { required: rest(o.required), confirmedBy: rest(o.confirmedBy), without: [...(o.without ?? []), me] });
         const talk = negotiationOf(c, o.negotiationId);
         if (talk) talk.confirmedBy = rest(talk.confirmedBy);
-        if (o.required.length < 2 || o.assignee === me) Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
+        if (o.required.length < 2) Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
         else if (o.status === 'proposed') this.confirm(c, o, [], now);
       }
-      // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed. A task
-      // done is told the same way to everyone who agreed on it: whoever asked for it waits for that.
+      // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed.
       if (action !== 'confirm' && o.agreedAt !== now) for (const uid of o.confirmedBy) if (uid !== me) this.bumpResult(c, uid, o);
       if (o.endedAt === now && !o.heldFor) this.overUnread(c, o.required.filter((uid) => uid !== me && !o.confirmedBy.includes(uid)), o);
       return { ...o, conversationId: c.id };
@@ -1692,26 +1686,15 @@ export class Store {
     for (const uid of o.required) if (!people.includes(uid)) this.bumpResult(c, uid, o);
   }
 
-  // An agreed task past its due time gets one owner-only reminder for the person it is assigned to. What nobody settled asks
-  // for no more answers a day after its time: it ends as expired, and whoever had confirmed is told.
-  async remindDue(now = Date.now()) {
+  // What nobody settled asks for no more answers a day after its time: it ends as expired, and whoever had confirmed is told.
+  async expireOutcomes(now = Date.now()) {
     await this.commitAll((change) => {
-      for (const c of this.state.conversations) {
-        for (const o of c.outcomes || []) {
-          if (o.status === 'proposed' && Date.parse(o.due) + DAY <= now) change('outcome.changed', () => {
-            Object.assign(o, { status: 'expired', endedAt: new Date(now).toISOString() });
-            for (const uid of o.confirmedBy) this.bumpResult(c, uid, o);
-            this.overUnread(c, (o.heldFor ? [o.heldFor] : o.required).filter((uid) => !o.confirmedBy.includes(uid)), o);
-            return { ...o, conversationId: c.id };
-          });
-          if (o.kind !== 'task' || o.status !== 'agreed' || !o.due || o.remindedAt || Date.parse(o.due) > now || !c.memberIds.includes(o.assignee)) continue;
-          change('message.created', () => {
-            o.remindedAt = new Date().toISOString();
-            this.chatPrefs(c, o.assignee).news = o.id;
-            return this.note(c, o.assignee, { senderId: o.assignee, reminder: o.id, text: `Reminder: "${o.text}" was due ${o.due}.`, createdAt: o.remindedAt });
-          });
-        }
-      }
+      for (const c of this.state.conversations) for (const o of c.outcomes || []) if (o.status === 'proposed' && Date.parse(o.due) + DAY <= now) change('outcome.changed', () => {
+        Object.assign(o, { status: 'expired', endedAt: new Date(now).toISOString() });
+        for (const uid of o.confirmedBy) this.bumpResult(c, uid, o);
+        this.overUnread(c, (o.heldFor ? [o.heldFor] : o.required).filter((uid) => !o.confirmedBy.includes(uid)), o);
+        return { ...o, conversationId: c.id };
+      });
     });
   }
 
@@ -1887,8 +1870,7 @@ export class Store {
     if (other) users.push(this.humanUser(other));
     // A message is found by its words or by the name of a file it carries. Not a voice note's: the app names those
     // ("Voice message 00:03.webm", in the sender's language), so "message" would find every one.
-    // Nor a reminder: its task is found by itself.
-    const messages = snapshot.messages.filter((message) => !message.deleted && !message.reminder && (this.wordsOf(message).toLowerCase().includes(query)
+    const messages = snapshot.messages.filter((message) => !message.deleted && (this.wordsOf(message).toLowerCase().includes(query)
       || (message.attachments || []).some((a) => !(a.type?.startsWith('audio/') && /\d+:\d{2}/.test(a.name)) && a.name?.toLowerCase().includes(query))));
     return { conversations: clone(conversations), users: clone(users), messages: clone(messages) };
   }
@@ -2004,7 +1986,7 @@ export class Store {
     // The loop starts at the message an outcome is about, or at the talk request when a talk had only a subject.
     const minutes = agreed.map((o) => (Date.parse(o.agreedAt) - Date.parse(s.messages.find((m) => m.id === o.sourceId)?.createdAt ?? negotiationOf(o.c, o.negotiationId)?.at ?? o.at)) / 60_000)
       .sort((x, y) => x - y);
-    const byAgent = outcomes.filter((o) => agentIds.has(o.proposedBy) && recent(o.at) && ['agreed', 'done', 'declined'].includes(o.status));
+    const byAgent = outcomes.filter((o) => agentIds.has(o.proposedBy) && recent(o.at) && ['agreed', 'declined'].includes(o.status));
     // Talks requested in the window. One opened if two owners joined it; talks from before requests (no approvedBy) opened at once.
     const talks = chats.flatMap((c) => c.negotiations || []).filter((n) => recent(n.at)), opened = talks.filter((n) => !n.approvedBy || n.openedAt);
     // Talks that ran and ended: not ones still live, nor requests that never opened (declined, or expired while waiting).

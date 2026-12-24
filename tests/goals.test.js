@@ -423,13 +423,6 @@ test('a plan made by hand: words go to the chat, one can stay out, and whoever s
   // Of two, one who stays out ends it.
   const third = await plan(['ava']);
   assert.deepEqual([(await act('ava', third, 'cancel')).status, (await act('ava', third, 'leave')).outcome.status], [409, 'declined']);
-  // A task does not go on without whoever would do it, also once it is agreed, and reminds nobody of it.
-  const { outcome: task } = await f.leo(results, 'POST', { kind: 'task', text: 'Ava books the table', assignee: 'ava', sourceId: source.id, people: ['mia'], due: new Date(Date.now() + 1000).toISOString() });
-  for (const who of ['mia', 'ava']) await act(who, task, 'confirm');
-  const { outcome: nobody } = await act('ava', task, 'leave');
-  assert.deepEqual([nobody.status, nobody.declinedBy], ['declined', 'ava']);
-  await f.store.remindDue(Date.now() + 2000);
-  assert.equal(f.store.state.messages.some((m) => m.reminder), false);
 });
 
 test('a goal that is for me alone asks nobody and opens no talk, whoever wrote the message', async (t) => {

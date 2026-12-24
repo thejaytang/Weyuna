@@ -36,14 +36,13 @@ export function mayDo(s, c, o, uid) {
     if (live && accessible(c, a) && !sentBack(s, source, a) && !o.required.some((v) => keptAway(s, v, a, c))) return ['confirm', 'decline', 'cancel'];
     return ['proposed', 'expired'].includes(o.status) ? ['cancel'] : [];
   }
-  return [...(live ? [!yes && 'confirm', 'decline', 'leave', (yes || mine) && 'cancel'] : []),
-    o.status === 'agreed' && o.kind === 'task' && (mine || o.assignee === uid) && 'done'].filter(Boolean);
+  return live ? [!yes && 'confirm', 'decline', 'leave', (yes || mine) && 'cancel'].filter(Boolean) : [];
 }
 // What each of those asked has typed that can only mean yes to this result: { uid: message }. Read under the last question its agent put to
 // them, or under the card itself once it waits for them. It has to be all they sent since; where somebody else asked something in between,
 // all they sent as a reply to it. shortcut: only a result with its time as `due`, read by the server's clock; a yes it misses costs a tap.
 export function typedYeses(s, c, o) {
-  if (o.status !== 'proposed' || o.kind === 'task' || o.negotiationId || !(Date.parse(o.due) > Date.now())) return {};
+  if (o.status !== 'proposed' || o.negotiationId || !(Date.parse(o.due) > Date.now())) return {};
   const all = s.messages.filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.deleted), nameOf = (uid) => actor(s, uid).displayName;
   const by = [o.proposedBy, ownerOf(s, o.proposedBy)].flatMap((uid) => [nameOf(uid), firstName(nameOf(uid))]), names = [...by, ...c.memberIds.flatMap((uid) => [nameOf(uid), firstName(nameOf(uid))])];
   const typed = (uid) => {
@@ -82,7 +81,7 @@ export function awaited(s, n) {
 }
 // Owner-only messages (assist requests and agent notes) reach only that owner and the agent involved.
 export const ASSIST_KINDS = ['catchup', 'explain', 'translate', 'draft', 'ask'];
-export const OUTCOME_KINDS = ['decision', 'plan', 'task'];
+export const OUTCOME_KINDS = ['decision', 'plan'];
 // When a result happens. Each person reads it in their own local time, so it says its time zone: without one it would mean
 // the server's, and people elsewhere would confirm another hour than the one agreed.
 // More than a day ago is a slip, mostly last year's date; a day of slack leaves room for "today", written as its midnight.
@@ -182,6 +181,8 @@ export function upgrade(state) {
     // Channels were groups where nothing could be handed off. They are groups now, their first member's.
     if (c.type === 'channel') { Object.assign(c, { type: 'group', ownerUid: c.memberIds[0] }); delete c.subscribers; }
     delete c.allowDelegatedReplies;
+    // There were tasks. What was agreed on one, or done, stands as a decision; `was`, and who did it, are for whoever wants them back.
+    for (const o of c.outcomes ?? []) if (o.kind === 'task') Object.assign(o, { kind: 'decision', was: o.status === 'done' ? 'task done' : 'task' }, o.status === 'done' && { status: 'agreed' });
   }
   state.calls = state.calls.filter((v) => !v.endedAt);
   state.invites = (state.invites ?? []).filter((v) => !v.ask);
@@ -834,7 +835,7 @@ export async function concludeNegotiation(store, a, id, nid, input, approved = f
     return { negotiation: standing(store.state, negotiationView(store.state, n), a), notice: 'The talk has ended, and your owner has your summary as a private note: send no other' };
   }
   const kind = input.kind ?? 'plan';
-  if (!['decision', 'plan'].includes(kind)) throw new HttpError(400, 'kind must be decision or plan');
+  if (!OUTCOME_KINDS.includes(kind)) throw new HttpError(400, 'kind must be decision or plan');
   const due = dueOf(input);
   // The result becomes a card every owner who joined reads, so it passes the same hold as a turn. The talk stays open
   // and waits for the owner: sending it concludes the talk with it, discarding it leaves the talk as it was.
@@ -1005,7 +1006,7 @@ export async function agentSend(store, a, c, input) {
   const named = input.goalId == null ? null : goalNamed(store.state, c, a, input.goalId), replyToId = input.replyToId ?? named?.assist.targetId;
   const target = store.state.messages.find((m) => m.id === replyToId && m.conversationId === c.id && !m.deleted && agentSees(store.state, c, m, a) &&
     (!m.negotiationId || m.negotiationId === n?.id)); // a turn is answered inside its talk, never quoted to the whole chat
-  // A note only the owner sees (answering their assist request, or a reminder) is not speaking in the chat.
+  // A note only the owner sees, answering their assist request, is not speaking in the chat.
   const priv = input.private === true || !!target?.privateTo;
   if (n && target?.privateTo) throw new HttpError(400, 'An answer to your owner\'s private request goes without negotiationId: the others in a talk read its turns. Nothing was sent');
   // Its text lands in the owner's message box, so only where they asked for it.

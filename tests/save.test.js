@@ -331,7 +331,7 @@ test('a new connection is told to people; renewing its tokens is saved and tells
   assert.deepEqual(seen, { saves: 0, events: [] });
 });
 
-// The 30-second timer after a pause or a restart: many talks and tasks are due at once.
+// The 30-second timer after a pause or a restart: many talks and results are due at once.
 test('everything the timer finds due is one save and one event, and each talk still gets its own notices, note and unread', async () => {
   const store = new Store({ demoReplies: false }), s = store.state, trip = s.conversations.find((c) => c.id === 'chat-trip');
   store.preferences('mia').language = 'zh-CN';
@@ -377,15 +377,14 @@ test('everything the timer finds due is one save and one event, and each talk st
   await store.expireNegotiations(Date.now() + 6 * 3_600_000);
   assert.deepEqual([seen.saves, seen.events, now('handoff').status, now('notDue').status], [1, ['batch'], 'expired', 'expired']);
 
-  // Agreed tasks past their time: each assignee gets their own reminder, all in one save.
-  const task = (id, assignee) => ({ id, kind: 'task', status: 'agreed', text: `Task ${id}`, assignee, due: new Date(Date.now() - 1000).toISOString() });
-  trip.outcomes = [...(trip.outcomes || []), task('t1', 'mia'), task('t2', 'leo')];
+  // So with proposed results a day after their time.
+  const plan = (id) => ({ id, kind: 'plan', status: 'proposed', text: `Plan ${id}`, required: ['leo', 'mia'], confirmedBy: ['leo'], due: new Date(Date.now() - 2 * 864e5).toISOString() });
+  trip.outcomes = [...(trip.outcomes || []), plan('p1'), plan('p2')];
   clear();
-  await store.remindDue();
-  assert.deepEqual(seen, { saves: 1, events: ['batch'] });
-  assert.deepEqual(s.messages.filter((m) => m.reminder).map((m) => [m.reminder, m.privateTo]), [['t1', 'mia'], ['t2', 'leo']]);
-  trip.outcomes.push(task('t3', 'mia'));
+  await store.expireOutcomes();
+  assert.deepEqual([seen, trip.outcomes.slice(-2).map((o) => o.status)], [{ saves: 1, events: ['batch'] }, ['expired', 'expired']]);
+  trip.outcomes.push(plan('p3'));
   clear();
-  await store.remindDue();
-  assert.deepEqual(seen, { saves: 1, events: ['message.created'] });
+  await store.expireOutcomes();
+  assert.deepEqual(seen, { saves: 1, events: ['outcome.changed'] });
 });

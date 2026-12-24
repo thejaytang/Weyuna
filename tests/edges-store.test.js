@@ -298,7 +298,7 @@ test('an agent\'s owner is answered in words they asked in: private requests are
   await assert.rejects(ask({ kind: 'explain', targetId: target }, 'ava'), refused(400)); // someone else's agent
 });
 
-test('a result is proposed by someone in the chat, to people in it, and only a task is done', async (t) => {
+test('a result is proposed by someone in the chat, to people in it', async (t) => {
   const { store, s, as, chat, agent } = await world(t), c = chat('chat-studio'), source = s.messages.find((m) => m.conversationId === 'chat-studio' && !m.privateTo).id;
   const propose = (input, uid = 'mia') => as(uid, () => store.proposeOutcome('chat-studio', { kind: 'plan', text: 'Ship on Friday', sourceId: source, people: ['ava'], ...input }));
   await assert.rejects(propose({}, 'sora'), refused(404)); // not in this chat
@@ -306,11 +306,9 @@ test('a result is proposed by someone in the chat, to people in it, and only a t
     await assert.rejects(propose(input), refused(400), JSON.stringify(input));
   }
   assert.deepEqual(c.outcomes ?? [], []);
-  const plan = await propose(), task = await propose({ kind: 'task', assignee: 'ava' });
-  assert.deepEqual([plan.assignee, 'assignee' in plan, task.assignee, plan.required], [undefined, false, 'ava', ['mia', 'ava']]);
-  for (const o of [plan, task]) await as('ava', () => store.respondOutcome('chat-studio', o.id, { action: 'confirm' }));
-  await assert.rejects(as('mia', () => store.respondOutcome('chat-studio', plan.id, { action: 'done' })), refused(409));
-  assert.equal((await as('mia', () => store.respondOutcome('chat-studio', task.id, { action: 'done' }))).status, 'done');
+  const plan = await propose();
+  assert.deepEqual(plan.required, ['mia', 'ava']);
+  await assert.rejects(as('ava', () => store.respondOutcome('chat-studio', plan.id, { action: 'done' })), refused(400));
   // At tier reply an agent proposes nothing of its own, not even on a request another agent has.
   c.openAgents = ['mia/dots', 'mia/duvet'];
   agent('mia/dots').tier = 'reply';
@@ -366,19 +364,18 @@ test('an avatar shows whole letters of the name someone has now', async (t) => {
   assert.deepEqual([next.state.users.find((u) => u.id === uid).avatar, next.state.conversations.find((c) => c.title === '🏔️ Alpine trip').avatar], ['王小', '🏔️A']);
 });
 
-test('only an agreed task with a time reminds, and only what nobody settled runs out', async (t) => {
+test('only what nobody settled runs out, a day after its time', async (t) => {
   const { store, s, as, chat } = await world(t), c = chat('chat-studio'), source = s.messages.find((m) => m.conversationId === 'chat-studio' && !m.privateTo).id, HOUR = 3_600_000;
   const due = new Date(Date.now() + HOUR).toISOString(), make = async (input, agree = true) => {
-    const o = await as('mia', () => store.proposeOutcome('chat-studio', { text: 'Slides', sourceId: source, people: ['ava'], ...input }));
+    const o = await as('mia', () => store.proposeOutcome('chat-studio', { kind: 'plan', text: 'Slides', sourceId: source, people: ['ava'], ...input }));
     if (agree) await as('ava', () => store.respondOutcome('chat-studio', o.id, { action: 'confirm' }));
     return c.outcomes.find((v) => v.id === o.id);
   };
-  const task = await make({ kind: 'task', assignee: 'ava', due }), waiting = await make({ kind: 'task', assignee: 'ava', due }, false), plan = await make({ kind: 'plan', due }), open = await make({ kind: 'task', assignee: 'ava' });
-  const reminders = () => s.messages.filter((m) => m.reminder).map((m) => m.reminder);
-  await store.remindDue(Date.now() + 2 * HOUR);
-  assert.deepEqual([reminders(), waiting.status], [[task.id], 'proposed']);
-  await store.remindDue(Date.now() + 26 * HOUR);
-  assert.deepEqual([reminders(), task.status, waiting.status, plan.status, open.status], [[task.id], 'agreed', 'expired', 'agreed', 'agreed']);
+  const waiting = await make({ due }, false), agreed = await make({ due }), open = await make({}, false), now = () => [waiting, agreed, open].map((o) => o.status);
+  await store.expireOutcomes(Date.now() + 2 * HOUR);
+  assert.deepEqual(now(), ['proposed', 'agreed', 'proposed']);
+  await store.expireOutcomes(Date.now() + 26 * HOUR);
+  assert.deepEqual(now(), ['expired', 'agreed', 'proposed']);
 });
 
 test('opening a chat to an agent asks once, and changes nothing else about it', async (t) => {
