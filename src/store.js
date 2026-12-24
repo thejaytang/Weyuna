@@ -1642,7 +1642,7 @@ export class Store {
       if (['leave', 'without'].includes(action)) {
         // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least.
         const rest = (uids) => uids.filter((uid) => !out.includes(uid));
-        Object.assign(o, { required: rest(o.required), confirmedBy: rest(o.confirmedBy), without: [...(o.without ?? []), ...out] });
+        Object.assign(o, { required: rest(o.required), confirmedBy: rest(o.confirmedBy), without: [...(o.without ?? []), ...out], ...(action === 'without' && { notAwaited: [...(o.notAwaited ?? []), ...out] }) });
         const talk = negotiationOf(c, o.negotiationId);
         if (talk) talk.confirmedBy = rest(talk.confirmedBy);
         if (o.required.length < 2) Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });

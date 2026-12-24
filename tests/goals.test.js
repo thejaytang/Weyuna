@@ -466,7 +466,7 @@ test('somebody never answers: whoever put it up goes ahead without them, and the
   for (const people of [['mia'], ['ava', 'mia'], ['leo'], [], undefined]) assert.equal((await act('leo', { action: 'without', people })).status, 409, String(people));
   assert.equal((await act('mia', { action: 'without', people: ['ava'] })).status, 409);
   const unread = (await seen('leo')).unread, { outcome } = await act('leo', { action: 'without', people: ['ava', 'sora'] });
-  assert.deepEqual([outcome.status, outcome.required, outcome.without], ['agreed', ['leo', 'mia'], ['ava', 'sora']]);
+  assert.deepEqual([outcome.status, outcome.required, outcome.without, outcome.notAwaited], ['agreed', ['leo', 'mia'], ['ava', 'sora'], ['ava', 'sora']]);
   // Mia is told that it is agreed, Ava finds what became of it; I did it myself.
   assert.deepEqual([(await seen('mia')).news, (await seen('ava')).news, await may('ava'), (await seen('leo')).unread], [plan.id, plan.id, [], unread]);
 });
