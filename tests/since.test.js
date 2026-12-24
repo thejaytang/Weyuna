@@ -116,6 +116,16 @@ test('what a group\'s maker wrote before anybody had come is for all who come, o
   await as('mia', () => store.sendMessage(other, { text: 'Only me now' }));
   const { uid: sam } = await store.acceptInvite((await as('mia', () => store.createInvite(other))).token, null, 'Sam Lund');
   assert.ok(!JSON.stringify(as(sam, () => store.snapshot())).includes('Only me now'));
+  // The same when they were taken out and had never written a word, so that nothing in the chat is theirs.
+  const { id: third } = await as('mia', () => store.createConversation({ type: 'group', title: 'Two again', memberIds: ['leo'] }));
+  await as('mia', () => store.sendMessage(third, { text: 'For Leo' }));
+  await as('mia', () => store.takeOut(third, 'leo'));
+  await as('mia', () => store.sendMessage(third, { text: 'Leo is out' }));
+  for (const uid of [null, 'leo']) {
+    const { uid: next } = await store.acceptInvite((await as('mia', () => store.createInvite(third))).token, uid, 'Tom Wiik');
+    assert.ok(!/For Leo|Leo is out/.test(JSON.stringify(as(next, () => store.snapshot()))), next);
+    await as('mia', () => store.takeOut(third, next));
+  }
   // Nor is a group of two one where nobody had come, though only one of them has written.
   const { id: pair } = await as('mia', () => store.createConversation({ type: 'group', title: 'Leo and me', memberIds: ['leo'] }));
   await as('mia', () => store.sendMessage(pair, { text: 'Between us' }));
