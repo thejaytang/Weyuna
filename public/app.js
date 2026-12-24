@@ -4415,11 +4415,7 @@ function handleSearchInput() {
         conversation.type !== 'direct' && conversation.title.toLowerCase().includes(query.toLowerCase()),
     ),
     messages: app.data.messages.filter((message) => matchesQuery(message, query.toLowerCase())),
-    users: app.data.users.filter((user) =>
-      `${user.name} @${user.username} ${user.bio}`
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-    ),
+    users: app.data.users.filter((user) => `${user.name} @${user.username}`.toLowerCase().includes(query.toLowerCase())),
   };
   renderConversationList();
   askSearch();
