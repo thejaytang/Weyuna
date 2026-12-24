@@ -160,9 +160,16 @@ The surprise is everybody's secret from Nina, and nobody's from the other five.
 
 **Which days it means.** Everything lies ahead, whichever day the demo is opened. The stall is on the Saturday of the first week whose Tuesday is still to come, and 阿乐 says its date once, in the first line of the group. Any other day of the week is the next there is, never today, which nobody calls 周四 on a Thursday. On a card stands the day of the week with the moment beside it (`due`), never 明天 or 下周; a friend says 下周五 for a Friday after this Sunday, 娜娜下周五生日.
 
-**A no you type under a card** gets no cheer: 啊 那下次 / oh, next time then, or 那你哪天行 / so which day works for you? where you have named the day that will not do. Another time, 周三不行，周五晚上七点吧, is taken up as if you had tapped 换个时间. That is the script's alone: on a server nothing but a tap changes a card.
+**What you type under a card with a time that waits for you** gets a yes from a friend only where it is one, or it would sound agreed. Nobody has to say 不行 for that; in these lines the script looks for a yes, for another time and for a question, and not for a no:
 
-**A yes you type under a card** may count by itself. Where the card still waits for you when they answer, it has not, and whoever put the card up says so: 那你点下“可以”呀😂 / then tap “Works for me” 😂.
+| What you type | What a friend says |
+|---|---|
+| a yes, also one with something to it: 可以但我九点前得走 | nothing but 👌 if it has counted by itself. Where the card still waits when they answer: 那你点下“可以”呀😂 / then tap “Works for me” 😂 |
+| another time: 周三不行，周五晚上七点吧 · 改周五晚上呗 | nothing: it is taken up as if you had tapped 换个时间, and the card comes back. That is the script's alone. On a server nothing but a tap changes a card, and a friend says 那你点下“换个时间”呀😂 / then tap “Another time” 😂 |
+| not settled yet: 明天给你准信 · 周四再说 | 不急 / no rush |
+| a question | its answer, as anywhere else |
+| a plain 不行, 去不了 | 啊 那下次 / oh, next time then |
+| anything else: 周三我加班 · 得带娃，没人接手 | 那你哪天行 / so which day works for you? |
 
 **A question of your own with a day in it,** 周五晚上火锅吗, is an invitation, also right after 阿乐's agent has asked which day suits you. Whoever is free that day joins, 行 几点 · 可以呀 · 我可以 / sure, what time · I'm in · I can; whoever is not says so and what would do. 有人要奶茶吗 gets 我要！ · 我也要 · 给我留一份 / me! · one for me too · save me one. What a friend cannot know, 周六会下雨吗, they do not know.
 
