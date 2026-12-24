@@ -42,7 +42,6 @@
   /* Text is measured in the size a person has set on the device: one --px is a pixel until they change it. */
   --px: calc(1rem / 16);
   --type-title: calc(17 * var(--px));
-  --type-heading: calc(18 * var(--px));
   --type-name: calc(16 * var(--px));
   --type-body: calc(15 * var(--px));
   --type-note: calc(13 * var(--px));
@@ -154,7 +153,6 @@ svg { stroke-width: 1.6; }
 textarea.form-input, .form-textarea { min-height: 76px; resize: none; field-sizing: content; } /* as high as its words, where a browser can */
 .agent-choice { display: flex; align-items: center; gap: 10px; min-height: 40px; }
 .agent-choice :is(input[type="checkbox"], input[type="radio"]) { flex: none; width: 18px; height: 18px; margin: 0; }
-.agent-choice small { color: var(--text-soft); font-size: var(--type-note); }
 
 .switch-control { position: relative; display: inline-flex; flex: none; }
 .switch-control input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -242,7 +240,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: none; field-sizi
 :is(.conversation-row, .contact-card) > .avatar { grid-area: 1 / 1; }
 .unread-badge { z-index: 1; grid-area: 1 / 1; justify-self: end; translate: 8px calc(var(--size) / -2 + 2px); }
 .unread-badge.is-quiet { min-width: 10px; height: 10px; padding: 0; translate: 5px calc(var(--size) / -2 + 1px); }
-.list-section-label, .directory-scroll h2, .dialog-content h3, .details-section h4 { color: var(--text-soft); font-size: var(--type-note); font-weight: 500; letter-spacing: 0; }
+.list-section-label, .directory-scroll h2, .details-section h4 { color: var(--text-soft); font-size: var(--type-note); font-weight: 500; letter-spacing: 0; }
 .list-section-label { padding: 14px 12px 4px; }
 .conversation-empty { display: grid; align-content: center; justify-items: center; gap: 8px; padding: 64px 24px; color: var(--text-soft); text-align: center; }
 .conversation-empty svg { width: 32px; height: 32px; margin-bottom: 4px; color: var(--text-faint); }
@@ -253,7 +251,6 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: none; field-sizi
 .directory-scroll h2 { position: sticky; z-index: 1; top: 0; padding: 12px 12px 4px; background: var(--ground); }
 .contact-card-copy { display: grid; align-content: center; min-width: 0; min-height: 60px; padding: 6px 14px 6px 0; }
 .contact-card-copy > * { overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-.contact-card-copy small { color: var(--text-soft); font-size: var(--type-note); }
 #directory-letters { display: flex; flex-wrap: wrap; gap: 2px; max-height: 22%; padding: 8px 12px; overflow: auto; border-top: 1px solid var(--line); }
 #directory-letters:empty { display: none; }
 #directory-letters button { min-width: 28px; min-height: 30px; color: var(--accent-strong); border: 0; background: none; }
@@ -634,11 +631,15 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 .app-dialog.is-scrolled::before { position: sticky; z-index: 2; top: 0; display: block; height: 54px; margin-bottom: -54px; content: ''; border-bottom: 1px solid var(--line); background: var(--surface-raised); }
 .dialog-content { padding: 0 24px 24px; }
 .dialog-content h2 { min-height: 54px; padding: 16px 40px 14px; font-size: var(--type-title); text-align: center; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; } /* Chinese breaks where it pauses */
-.dialog-content h3 { margin: 28px 0 4px; }
 .dialog-content > p { margin: 8px 0; }
 .dialog-kicker { display: block; color: var(--text-soft); font-size: var(--type-note); }
 .new-link { margin-top: 8px; color: var(--text-soft); font-size: calc(14 * var(--px)); text-align: center; }
 .dialog-subtitle, .dialog-content > .dialog-subtitle { margin: 6px 0 16px; color: var(--text-soft); font-size: calc(14 * var(--px)); text-wrap: pretty; }
+/* What I am about to say to friends, as they will read it: the link on one line, cut where the sheet ends. */
+.to-send { margin: 6px 0 0; padding: 8px 12px; color: var(--message-out-text); line-height: 1.42; overflow-wrap: anywhere; border-radius: var(--radius-m); background: var(--message-out); }
+.to-send > span { display: block; overflow: hidden; color: color-mix(in srgb, var(--message-out-text) 66%, transparent); text-overflow: ellipsis; white-space: nowrap; }
+.to-send + .dialog-subtitle { margin-top: 12px; }
+.to-type { display: block; padding: 12px; font-size: calc(14 * var(--px)); overflow-wrap: anywhere; border-radius: var(--radius-m); background: var(--fill); -webkit-user-select: all; user-select: all; }
 .qr { display: block; margin: 0 auto 16px; background: #ffffff; shape-rendering: crispEdges; } /* black on white in the dark too: not every camera reads it the other way round */
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 
@@ -689,7 +690,6 @@ div.slip-open small { white-space: normal; overflow-wrap: anywhere; }
 .dialog-content :is(.face-row, details)::before { left: 52px; }
 .face-rows details p { margin: -4px 0 12px 52px; color: var(--text-soft); font-size: var(--type-note); line-height: 1.5; }
 summary.face-row { cursor: pointer; }
-.dialog-content .face-row > small { flex: none; }
 /* What I told my agent, which nobody else reads. */
 .told { white-space: pre-line; margin: 0 0 14px; padding: 9px 12px; border: 1px dashed var(--field-edge); border-radius: var(--radius-m); overflow-wrap: anywhere; }
 .told small { display: block; margin-top: 2px; color: var(--text-soft); font-size: var(--type-small); }
@@ -821,7 +821,6 @@ summary.face-row { cursor: pointer; }
 .consent-card legend { padding: 0; color: var(--text-soft); font-size: var(--type-note); }
 .consent-card .agent-choice { min-height: 52px; }
 .consent-card .agent-choice + .agent-choice { border-top: 1px solid var(--line); }
-.consent-card .agent-choice > span { flex: 1; min-width: 0; }
 .consent-card .form-input { flex: 1; width: auto; min-width: 0; }
 .consent-card .dialog-actions > * { flex: 1; }
 .consent-error { color: var(--danger); }

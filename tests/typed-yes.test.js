@@ -19,6 +19,14 @@ test('a typed yes counts where it can mean only one thing; everything else waits
   assert.deepEqual(wrong, []);
 });
 
+test('a card says what the question said: the same hour of the day, the same matter, no more people or things', () => {
+  const zh = '帮米粒问一下：周四下午三点，行吗？', en = 'Asking for Mia: Thursday at 3 pm, does that suit you?', at = (hour, day = 24) => new Date(2026, 11, day, hour).toISOString(), told = '贴纸快画完了\nthe stickers are nearly done';
+  for (const [want, question, card, due] of [[true, zh, '周四下午三点，当面看贴纸', at(15)], [true, zh, '周四 15:00', at(15)], [true, en, 'Thursday 15:00, see the stickers', at(15)],
+    [false, zh, '周四下午三点，帮米粒搬沙发', at(15)], [false, zh, '周四下午三点看贴纸，带 20 份', at(15)], [false, zh, '周四看贴纸', at(3)], [false, en, 'Thursday 3 am, see the stickers', at(3)], [false, en, 'Thursday 3 pm, help Mia move the sofa', at(15)], [false, zh, '周五下午三点，看贴纸', at(15, 25)]]) {
+    assert.equal(sameTime(question, card, { names, asked: '2026-12-23T10:00:00.000Z', due, matter: told }), want, card);
+  }
+});
+
 // As one large pattern this rule hung for minutes on 70 characters, and the server with it: it is read piece by piece, and stays so.
 test('no text, however odd, keeps the server busy', () => {
   const bits = ['行', '可以', '好', '嗯', '哈', ' ', '，', '？', '周四', '三点', '下午', '那天', '到时候', '我', '就', '都', '带', '见', '(', '（', '[', '{', '\\', '.', '-', 'a', 'ok ', "i'll ", 'see you ', 'and ', 'bring ', '3 ', '15:00 ', '👍', '@小雅 ', '@', '\n', '把', '给你', '帮', '：', '十', '点', '不'];
@@ -45,11 +53,12 @@ async function asked({ typedYes = true, saidYes, chat = 'chat-mia' } = {}) {
 const thursday = () => { const d = new Date(); d.setDate(d.getDate() + ((4 - d.getDay() + 7) % 7) + 7); d.setHours(15, 0, 0, 0); return d.toISOString(); };
 
 test('one friend typed yes to the one time she was asked for: the owner sees it and settles it alone', async () => {
-  const run = async ({ said, text = 'Thursday 15:00, see the stickers', ...more }) => {
+  const run = async ({ said, earlier = [], text = 'Thursday 15:00, see the stickers', ...more }) => {
     const f = await asked(more), ask = await f.say('ava', 'When do we look at the stickers?');
     await f.as('mia', () => f.store.giveGoal('chat-mia', { agentUid: 'mia/dots', messageId: ask.id, text: 'Thursday' }));
-    await f.write('Asking for Mia: Thursday at 3 pm, does that suit you?', { replyToId: ask.id, mentions: ['ava'] });
-    for (const line of said) await f.say(line.by ?? 'ava', line.text ?? line, line.more);
+    for (const line of earlier) await f.say('mia', line);
+    const { message: q } = await f.write('Asking for Mia: Thursday at 3 pm, does that suit you?', { replyToId: ask.id, mentions: ['ava'] });
+    for (const line of said) await f.say(line.by ?? 'ava', line.text ?? line, line.reply && { replyToId: q.id });
     const { outcome } = await f.propose({ text, due: thursday(), sourceId: ask.id }), before = f.card('mia').typed;
     await f.yes('mia', outcome);
     return { ...f, before, now: f.card('ava') };
@@ -60,6 +69,13 @@ test('one friend typed yes to the one time she was asked for: the owner sees it 
     { said: ['works for me'], text: 'Thursday 15:00, with Ava' }, { said: ['works for me'], typedYes: false }]) {
     const { before: seen, now: waits } = await run(other);
     assert.deepEqual([seen, waits.status, waits.confirmedBy], [undefined, 'proposed', ['mia']], JSON.stringify(other));
+  }
+  // What may be meant for something else that Mia wrote is no yes to this, unless it is a reply to the question.
+  const mia = (words) => ({ by: 'mia', text: words });
+  for (const [counts, story] of [[true, { said: [mia('haha'), 'works for me'] }], [false, { said: [mia('Send me the photos from last week'), 'sure!'] }], [false, { said: [mia('Never mind, let us do Friday'), 'works for me'] }],
+    [false, { said: ['works for me', mia('or Friday?'), 'ok'] }], [true, { said: [mia('Send me the photos from last week'), { text: 'works for me', reply: true }] }], [false, { said: [mia('What time?'), { text: 'works for me', reply: true }, 'I have to leave at four'] }],
+    [false, { earlier: ['Can you send me the photos?'], said: ['sure!'] }], [true, { earlier: ['I have dots look for a day'], said: ['works for me'] }]]) {
+    assert.equal((await run(story)).now.status, counts ? 'agreed' : 'proposed', JSON.stringify(story));
   }
   // Under the card itself a yes is her tap; anything else is talk.
   const late = await run({ said: [] });
