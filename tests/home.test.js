@@ -75,6 +75,7 @@ test('everyone in a talk that has begun hears whether an agent in it is home; be
   const f = await fixture(t), muse = await f.client('leo/muse');
   await f.client('mia/dots');
   await talkVia(f.store, 'mia', 'chat-trip', { messageId: 'm-trip-pay', agentUid: 'mia/dots' });
+  f.store.graceMs = 600; // it is asked twice before muse is gone, also on a busy computer
   await muse.duty();
   assert.deepEqual([f.told, (await f.row('mia', 'leo/muse')).online], [[['leo']], undefined]);
   await f.store.requestUser.run('leo', () => f.store.updateNegotiation('chat-trip', f.store.state.conversations.find((c) => c.id === 'chat-trip').negotiations.at(-1).id, { action: 'approve' }));

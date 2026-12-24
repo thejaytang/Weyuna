@@ -1,4 +1,4 @@
-import { agentsWhoRead, agoText, asksByName, asMyOwn, bareName, calledAgent, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, wasHeard, withNames, withoutForWhom } from './chat-view.js';
+import { agentsWhoRead, agoText, asksByName, asMyOwn, bareName, calledAgent, capital, eitherOn, escapeHtml, firstName, gistOf, goalAsks, inOneLine, madeFrom, mentionAt, mentionChoices, mentionsIn, nobodyYet, nowHeard, onClock, onMyClock, openQuestion, questionToMe, remindAt, richText, shortLength, silentSince, speakerView, thereAt, titleMarkup, unreadIn, voiceSeconds, voiceWidth, waitedLong, wasHeard, withNames, withoutForWhom } from './chat-view.js';
 import { bindShell, language, listNames, setLanguage, t, zh } from './i18n.js';
 import { PLATFORMS, browserOf, deviceName, inWeChat, installSteps, platformOf, shortcut } from './platform.js';
 
@@ -608,7 +608,7 @@ const namedFile = (message, q) => (message.attachments || []).find((a) => !voice
 const matchesQuery = (message, q) => Boolean(q) && !message.deleted && (wordsOf(message).toLowerCase().includes(q) || Boolean(namedFile(message, q)));
 
 // What a chat is waiting on me to confirm, and how the list row and the open chat say it.
-const waitingOnMe = (conversation) => conversation.outcomes.filter((o) => o.may.includes('confirm') && !stillAsking(conversation, o));
+const waitingOnMe = (conversation) => conversation.outcomes.filter((o) => o.may.includes('confirm') && !waitedLong(o, serverNow()) && !stillAsking(conversation, o));
 const waitingTitle = (count) => t(count > 1 ? '{count} waiting for your yes' : 'Waiting for your yes', { count });
 // A result I had confirmed that was settled or fell while I was away (`news`, until I read the chat), as its row and notification
 // say it.
@@ -622,7 +622,7 @@ const newsState = (o) => (!o.parties ? outcomeState(o) : talkCard(o).state);
 // A list is its text: the first line says what it is about, each further line is a row.
 const headOf = (o) => o.text.split('\n')[0];
 const newsLine = (o) => (o.status === 'agreed' ? t('Agreed: {text}', { text: headOf(o) })
-  : t('{name}: {text}', { name: o.status === 'proposed' && !o.heldFor ? t('Waiting for {names}', { names: missingFrom(o) }) : newsState(o), text: o.parties ? talkCard(o).title : headOf(o) }));
+  : t('{name}: {text}', { name: o.status === 'proposed' && !o.heldFor && !waitedLong(o, serverNow()) ? t('Waiting for {names}', { names: missingFrom(o) }) : newsState(o), text: o.parties ? talkCard(o).title : headOf(o) }));
 // A talk I am asked into: who asks, and what about.
 const askLine = (n) => { const { state, lines, title } = talkCard(n); return t('{name}: {text}', { name: n.approveAt?.[app.data.currentUserId] || n.first ? lines[0] : state, text: title }); };
 const isLive = (n) => ['pending', 'open'].includes(n.status);
@@ -937,15 +937,16 @@ const missingFrom = (o) => peopleIn(leftOf(o), { pair: true });
 const goneFrom = (o) => (o.without ?? []).filter((uid) => !chatOf(o).memberIds.includes(uid));
 const leftIt = (uids) => t('No longer in the group: {names}', { names: peopleIn(uids) });
 function outcomeState(o) {
-  const me = app.data.currentUserId, yes = o.confirmedBy.filter((uid) => uid !== me);
-  const names = peopleIn(yes), others = missingFrom(o), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: firstName(personName(uid)) }));
+  const me = app.data.currentUserId, yes = o.confirmedBy.filter((uid) => uid !== me), mine = yes.length < o.confirmedBy.length;
+  const names = capital(peopleIn(mine ? [me, ...yes] : yes, { pair: mine })), others = missingFrom(o), who = (uid, mine, theirs) => (uid === me ? t(mine) : t(theirs, { name: firstName(personName(uid)) }));
   if (o.heldFor) {
     if (!o.may.includes('confirm')) return [t('This was not sent'), o.status === 'expired' ? t('Its day is over') : barred(chatOf(o), o.proposedBy, o.wantsOwner)].filter(Boolean).join(' · ');
     return o.reason ? t('It has {reason} in it, so {names} did not get it yet', { reason: t(o.reason), names: peopleIn(o.required.filter((uid) => uid !== me)) }) : firstState(chatOf(o), o);
   }
   if (o.status === 'proposed') {
+    if (waitedLong(o, serverNow())) return t(!o.confirmedBy.length ? 'No luck' : !yes.length ? 'You said yes' : mine || yes.length > 1 ? '{names} said yes' : '{name} said yes', { name: names, names });
     if (!o.confirmedBy.length) return t('Waiting for {names}', { names: others });
-    if (o.confirmedBy.includes(me)) return t(yes.length ? 'You and {names} said yes, waiting for {others}' : 'You said yes, waiting for {others}', { names, others });
+    if (mine) return t(yes.length ? '{names} said yes, waiting for {others}' : 'You said yes, waiting for {others}', { names, others });
     if (leftOf(o).length > 1) return t('{name} said yes, waiting for {others}', { name: names, others });
     return t(yes.length > 1 ? '{names} said yes, waiting for you' : '{name} said yes, waiting for you', { name: names, names });
   }
@@ -1605,7 +1606,7 @@ function flowMarkup(conversation, all, from, to = all.length) {
 // such as that it says what was never agreed.
 function isAside(c, m) {
   const talk = c.negotiations.find((n) => n.id === m.negotiationId), mine = (v) => v.negotiationId === talk?.id && v.privateTo && !v.held && !v.deleted;
-  return mine(m) && waitingOnMe(c).some((o) => o.id === talk.outcomeId) && m === (indexed().byChat.get(c.id) || []).findLast(mine);
+  return mine(m) && c.outcomes.some((o) => o.id === talk.outcomeId && o.may.includes('confirm')) && m === (indexed().byChat.get(c.id) || []).findLast(mine);
 }
 
 // What others, or my own agent to me, wrote in the chat on screen, said as it arrives. My own words I know (a line about
@@ -1675,10 +1676,10 @@ function renderMessages({ scroll = false } = {}) {
 // result I had said yes to, until its card has been on screen (`looked`: the chat stands where I left it or put it); else what I missed.
 function syncTab(looked) {
   const box = elements.messageScroller.getBoundingClientRect(), c = activeConversation(), tab = elements.chatTab;
-  const off = [...elements.messageFlow.querySelectorAll('[data-outcome-action="confirm"]')]
-    .filter((b) => { const r = b.getBoundingClientRect(); return r.bottom <= box.top || r.top >= box.bottom; }).at(-1)?.dataset.outcomeId;
+  const waits = c ? waitingOnMe(c) : [], off = [...elements.messageFlow.querySelectorAll('[data-outcome-action="confirm"]')]
+    .filter((b) => { const r = b.getBoundingClientRect(); return (r.bottom <= box.top || r.top >= box.bottom) && waits.some((v) => v.id === b.dataset.outcomeId); }).at(-1)?.dataset.outcomeId;
   // A card further up than what is drawn is out of view as well.
-  const o = off ? c?.outcomes.find((v) => v.id === off) : c && waitingOnMe(c).findLast((v) => cardIndex(c, v.id) < app.drawn?.from);
+  const o = waits.findLast((v) => (off ? v.id === off : cardIndex(c, v.id) < app.drawn?.from));
   if (c?.news) app.news = c.news;
   const news = c && tidings(c).find((v) => v.id === app.news), cardOf = (v) => (goesOnIn(c, v) ?? v).id;
   const card = news && elements.messageFlow.querySelector(`[data-card="${CSS.escape(cardOf(news))}"]`)?.getBoundingClientRect();
@@ -1691,7 +1692,7 @@ function syncTab(looked) {
   tab.hidden = !said && !behind;
   if (tab.hidden) return;
   tab.dataset.outcomeId = said ? cardOf(said) : '';
-  tab.textContent = o ? waitingTitle(waitingOnMe(c).length) : said ? newsLine(said) : t('Catch up on {count} new', { count: app.catchup.count });
+  tab.textContent = o ? waitingTitle(waits.length) : said ? newsLine(said) : t('Catch up on {count} new', { count: app.catchup.count });
 }
 
 function scrollToLatest(atOnce = false) {
@@ -2685,7 +2686,9 @@ function closeDialog() {
   closedLayer('dialog');
 }
 
-// A group needs a name and nobody else: friends come by its link. To write to one of them I tap them in Contacts.
+// Whom I choose is name enough; a group with nobody in it needs one, which the message with its link says. To write to one of them I tap
+// them in Contacts. shortcut: the names as they are now, and kept so when somebody comes or goes; anybody in it can give it a name.
+const groupOf = (memberIds) => listNames([app.data.currentUserId, ...memberIds].map(personName)).slice(0, 120);
 function openNewGroup() {
   app.dialogDraft = { memberIds: new Set() };
   const users = contacts();
@@ -2702,7 +2705,7 @@ function openNewGroup() {
 
 async function createGroup(form) {
   const at = whereIAm(), memberIds = [...app.dialogDraft.memberIds];
-  const id = await createConversation({ type: 'group', title: new FormData(form).get('title').trim(), memberIds });
+  const id = await createConversation({ type: 'group', title: new FormData(form).get('title').trim() || groupOf(memberIds), memberIds });
   if (!id || at !== whereIAm()) return;
   await selectConversation(id);
   if (!memberIds.length) await openInvite(conversationById(id)); // the next step for whoever is alone in it
@@ -4415,11 +4418,7 @@ function handleSearchInput() {
         conversation.type !== 'direct' && conversation.title.toLowerCase().includes(query.toLowerCase()),
     ),
     messages: app.data.messages.filter((message) => matchesQuery(message, query.toLowerCase())),
-    users: app.data.users.filter((user) =>
-      `${user.name} @${user.username} ${user.bio}`
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-    ),
+    users: app.data.users.filter((user) => `${user.name} @${user.username}`.toLowerCase().includes(query.toLowerCase())),
   };
   renderConversationList();
   askSearch();
@@ -5035,8 +5034,9 @@ function bindStaticEvents() {
     if (close) return void (app.askedOn || closeDialog)();
     const member = event.target.closest('[data-member-id]');
     if (member && app.dialogDraft) {
-      const id = member.dataset.memberId, chosen = !app.dialogDraft.memberIds.delete(id);
-      if (chosen) app.dialogDraft.memberIds.add(id);
+      const { memberIds } = app.dialogDraft, id = member.dataset.memberId, chosen = !memberIds.delete(id), name = element('new-group-form').elements.title;
+      if (chosen) memberIds.add(id);
+      Object.assign(name, { required: !memberIds.size, placeholder: memberIds.size ? groupOf(memberIds) : t('Such as: Saturday stall') });
       member.classList.toggle('is-selected', chosen);
       return void member.setAttribute('aria-pressed', chosen);
     }

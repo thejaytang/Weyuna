@@ -12,6 +12,7 @@ test('people see whom they share a chat with; anyone else is found by their whol
   assert.deepEqual([store.holds(uid, 'ava'), store.holds(uid, 'mia')], [true, false]);
   const find = (q) => as(uid, () => store.search(q)).users.map((u) => u.id);
   assert.deepEqual([find('mi'), find('Laurent'), find('@MiaLaurent'), find('ava')], [[], [], ['mia'], ['ava']]);
+  assert.deepEqual(find('useful things'), []); // what Ava says about herself: her row would not say why it is there
   assert.equal('keyHash' in as('mia', () => store.search(uid)).users[0], false);
   // A forwarded message names its writer, so the reader gets the name; it does not make them hear of each other's chats.
   const direct = store.state.conversations.find((c) => c.type === 'direct' && c.memberIds.includes(uid)), { id } = await as('mia', () => store.sendMessage('chat-mia', { text: 'The late train is fine' }));

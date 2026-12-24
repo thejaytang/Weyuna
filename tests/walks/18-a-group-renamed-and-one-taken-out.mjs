@@ -13,5 +13,10 @@ export default {
     await step('what is written then reaches neither Leo nor their agent', async () => { await friend('sora').say('stall', later); await sora.sees(later); await leo.page.waitForTimeout(500); must(!await friend('leo').comesAcross(secret), 'Leo came across it'); must(!secret.test(JSON.stringify(await muse.inbox())), "Leo's agent has it in its inbox"); const read = await muse.call('read_messages', { chatId: 'stall' }).catch((e) => e); must(read instanceof Error, "Leo's agent can still read the group"); });
     await step('the old link brings nobody in any more, neither Leo, who reads that it has ended, nor a stranger', async () => { await leo.page.goto(link); await leo.notices(word('linkEnded')); await leo.page.waitForTimeout(1000); await leo.seesNot(title); const other = await stranger(); await other.page.goto(link); await other.sees(word('deadLink')); await other.seesNot(title); });
     await step('nobody but me reads that I did it', async () => { await sora.seesNot(new RegExp(zh ? '移出' : 'out of the group')); must(!await friend('ava').comesAcross(/"removed"|"out"/), 'Ava can tell'); });
+    await step('a group of friends I choose needs no name from me: it goes by ours, also for Ava', async () => {
+      const ours = [mia, word('sora'), word('ava')].join(zh ? '、' : ', '); await me.home(); await me.tap('newChat'); await me.page.getByRole('menuitem', { name: word('newGroup'), exact: true }).click(); await me.tap('create'); // with nobody in it, it asks for a name
+      for (const uid of ['sora', 'ava']) await me.page.getByRole('dialog').getByRole('button', { name: new RegExp(word(uid)) }).click();
+      await me.tap('create'); await me.sees(new RegExp(ours)); must((await friend('ava').all()).conversations.some((c) => c.title === ours), 'Ava does not have the group under our names');
+    });
   },
 };
