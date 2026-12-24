@@ -1038,7 +1038,7 @@ function resultCard(c, o) {
   if (o.status === 'proposed') lines.push(...turns.slice(Math.max(0, turns.length + lines.length - 2)).map(lineOf));
   return { c, id: o.id, own: Boolean(o.heldFor), by: o.proposedBy, releasedBy: o.releasedBy, title: headOf(o), rows, lines, typed, after, state: outcomeState(o),
     words: missing.length && !askedAlone(c, o) ? overWords(c, o.id, missing, sendWord(o)) : o.may.includes('confirm') ? answerWords(o) : o.heldFor && o.may.includes('cancel') ? `<button type="button" data-outcome-action="cancel" data-outcome-id="${escapeHtml(o.id)}">${t('Close')}</button>` : '', when: o.due && formatFullDate(o.due, DUE), result: true, turns, goal, source,
-    cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')),
+    cells: [o.status === 'agreed' && cellTo('data-copy-record', o.id, t('Copy')), o.may.includes('without') && goAhead(o),
       o.may.includes('decline') && (!o.may.includes('confirm') || (missing.length > 0 && !askedAlone(c, o))) && cellTo('data-change', o.id, t(wishFor(o).word)), first ? cellTo('data-outcome-action="cancel" data-outcome-id', o.id, t("Don't send")) : !o.heldFor && o.may.includes('cancel') && cellTo('data-call-off', o.id, t('Call it off'))] };
 }
 // Wanted otherwise, it goes on in the card of my own agent, which says so: the talk it came of, or what I told my agent then. A list for
@@ -1046,6 +1046,8 @@ function resultCard(c, o) {
 const goesOnIn = (c, o) => c.negotiations.find((n) => n.id === o.negotiationId && n.status !== 'concluded') ??
   conversationMessages(c.id).find((m) => m.assist?.replaces === o.id && m.createdAt >= o.endedAt && goalCard(m)) ?? stillAsking(c, o);
 const stillAsking = (c, o) => (o.heldFor ? conversationMessages(c.id) : []).find((m) => m.assist?.outcomeId === o.id && !m.assist.ended && !m.deleted && goalCard(m));
+// Somebody never answers, and I put it up: with those who have, it can be settled now.
+const goAhead = (o) => { const late = leftOf(o).filter((uid) => uid !== app.data.currentUserId); return cellTo(`data-outcome-action="without" data-people="${escapeHtml(late.join())}" data-outcome-id`, o.id, t('Go ahead without {names}', { names: peopleIn(late) })); };
 const cellTo = (data, id, label, note = '') => `<button class="cell is-act" type="button" ${data}="${escapeHtml(id)}">${note ? `<span>${escapeHtml(label)}<small>${escapeHtml(note)}</small></span>` : escapeHtml(label)}</button>`;
 
 // --- What my agent has in hand for me, a goal I gave it or a talk of agents it was let into, is the same card and mine alone, until
@@ -1210,7 +1212,7 @@ function tapCard({ target }) {
   if (look) sendHere(matterOf(look.lookIn).by);
   if (change) openChange(change.change);
   if (alone) void askAlone(alone.askAlone, matterOf(alone.about));
-  const chat = (c, path) => `/api/conversations/${encodeURIComponent(c.id)}/${path}`, patch = (path, action) => api(path, { method: 'PATCH', body: { action } });
+  const chat = (c, path) => `/api/conversations/${encodeURIComponent(c.id)}/${path}`, patch = (path, action, more) => api(path, { method: 'PATCH', body: { action, ...more } });
   // What I say to my agent about it.
   const told = target.closest('[data-answer], [data-message-action="tell"], [data-message-action="self"]')?.dataset, note = told && messageById(told.messageId);
   if (note) {
@@ -1221,7 +1223,7 @@ function tapCard({ target }) {
   }
   const act = result || talk || again || stop, v = act && matterOf(result?.outcomeId ?? talk?.negotiationId ?? again?.again ?? stop.stop);
   if (v) void once(target, async () => {
-    if (result) await patch(chat(v.c, `outcomes/${encodeURIComponent(result.outcomeId)}`), result.outcomeAction);
+    if (result) await patch(chat(v.c, `outcomes/${encodeURIComponent(result.outcomeId)}`), result.outcomeAction, result.people && { people: result.people.split(',') });
     else if (talk || (stop && talkById(stop.stop))) await patch(chat(v.c, `negotiations/${encodeURIComponent(v.id)}`), talk?.negotiationAction ?? 'stop');
     else if (stop) await api(`/api/messages/${encodeURIComponent(v.id)}`, { method: 'DELETE' });
     else return void await giveGoal(v.c, v.again);

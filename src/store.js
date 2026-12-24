@@ -1551,12 +1551,15 @@ export class Store {
       'Do not send it again, and tell nobody that you proposed it' } : clone(made);
   }
 
-  async respondOutcome(id, oid, { action, text, mentions: named, goesTo }) {
+  async respondOutcome(id, oid, { action, text, mentions: named, goesTo, people }) {
     const c = this.getConversation(id), me = this.viewer, o = outcomesFor(this.state, c, me).find((v) => v.id === oid);
     if (!o) throw new HttpError(404, 'Outcome not found');
-    if (!['confirm', 'decline', 'leave', 'cancel'].includes(action)) throw new HttpError(400, 'action must be confirm, decline, leave or cancel');
+    if (!['confirm', 'decline', 'leave', 'without', 'cancel'].includes(action)) throw new HttpError(400, 'action must be confirm, decline, leave, without or cancel');
     if (!o.required.includes(me)) throw new HttpError(403, 'This outcome is not yours to change');
     if (!mayDo(this.state, c, o, me).includes(action)) throw new HttpError(409, 'This result does not wait for that any more');
+    // Whoever has said yes since I looked stays in.
+    const waits = (uid) => uid !== me && o.required.includes(uid) && !o.confirmedBy.includes(uid);
+    if (action === 'without' && !(Array.isArray(people) && people.length && people.every(waits))) throw new HttpError(409, 'people must name those who have not answered yet. This has changed since: nobody was left out');
     const words = action === 'decline' && text != null && { text: assertText(text, 'text', 500), mentions: validateMentions(this, c, named) };
     // Written for whoever had it then (`goesTo`, null for the chat): with my agent gone since, the same words would be a message to all.
     if (words && goesTo !== undefined && goesTo !== (takesOn(this.state, c, o, me)?.uid ?? null)) throw new HttpError(409, 'This has changed since. Open it again: nothing was sent');
@@ -1564,7 +1567,7 @@ export class Store {
     await this.commitAll((change) => {
       // My answer to a list ends what still runs for it.
       for (const m of this.state.messages.filter((v) => v.assist?.outcomeId === o.id && !v.assist.ended)) change('message.updated', () => this.endHandOff(m, 'proposed'));
-      result = this.answer(change, c, o, action);
+      result = this.answer(change, c, o, action, me, action === 'without' ? people : [me]);
       if (words) this.goOn(change, c, o, words);
       else if (action === 'decline') this.resumeHandOff(change, c, o);
     });
@@ -1588,7 +1591,7 @@ export class Store {
   }
 
   // Inside commitAll: my answer to a result, once it is known to be mine to give.
-  answer(change, c, o, action, me = this.viewer) {
+  answer(change, c, o, action, me = this.viewer, out = [me]) {
     return change('outcome.changed', () => {
       const now = new Date().toISOString();
       // My agent showed it to me first: with my yes it goes out, and the others are asked from now on.
@@ -1602,14 +1605,15 @@ export class Store {
       if (action === 'confirm') this.confirm(c, o, [me], now);
       if (action === 'decline') Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
       if (action === 'cancel') Object.assign(o, { status: 'cancelled', cancelledBy: me, endedAt: now });
-      if (action === 'leave') {
+      if (['leave', 'without'].includes(action)) {
         // It goes on among the others: who said yes stands, and once that is all of them it is agreed. Two are the least.
-        const rest = (uids) => uids.filter((uid) => uid !== me);
-        Object.assign(o, { required: rest(o.required), confirmedBy: rest(o.confirmedBy), without: [...(o.without ?? []), me] });
+        const rest = (uids) => uids.filter((uid) => !out.includes(uid));
+        Object.assign(o, { required: rest(o.required), confirmedBy: rest(o.confirmedBy), without: [...(o.without ?? []), ...out] });
         const talk = negotiationOf(c, o.negotiationId);
         if (talk) talk.confirmedBy = rest(talk.confirmedBy);
         if (o.required.length < 2) Object.assign(o, { status: 'declined', declinedBy: me, endedAt: now });
-        else if (o.status === 'proposed') this.confirm(c, o, [], now);
+        else if (o.status === 'proposed') this.confirm(c, o, [], now, [me]);
+        this.overUnread(c, out.filter((uid) => uid !== me), o);
       }
       // Whoever had confirmed has moved on and takes it for settled: they find the chat unread, as when it is agreed.
       if (action !== 'confirm' && o.agreedAt !== now) for (const uid of o.confirmedBy) if (uid !== me) this.bumpResult(c, uid, o);
@@ -1621,13 +1625,13 @@ export class Store {
   // `confirmedAt` says when each person confirmed; results stored before it have none for whoever confirmed until then.
   // The last confirm settles it. Everyone who confirmed before it has moved on, so the chat is marked unread for them,
   // the same way a proposal reached them: otherwise nobody tells them it is settled.
-  confirm(c, o, people, now = new Date().toISOString()) {
+  confirm(c, o, people, now = new Date().toISOString(), know = people) {
     o.confirmedBy.push(...people);
     o.confirmedAt = { ...o.confirmedAt, ...Object.fromEntries(people.map((uid) => [uid, now])) };
     negotiationOf(c, o.negotiationId)?.confirmedBy.push(...people);
     if (!o.required.every((uid) => o.confirmedBy.includes(uid))) return;
     Object.assign(o, { status: 'agreed', agreedAt: now });
-    for (const uid of o.required) if (!people.includes(uid)) this.bumpResult(c, uid, o);
+    for (const uid of o.required) if (!know.includes(uid)) this.bumpResult(c, uid, o);
   }
 
   // What nobody settled asks for no more answers a day after its time: it ends as expired, and whoever had confirmed is told.

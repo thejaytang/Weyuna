@@ -425,6 +425,23 @@ test('a plan made by hand: words go to the chat, one can stay out, and whoever s
   assert.deepEqual([(await act('ava', third, 'cancel')).status, (await act('ava', third, 'leave')).outcome.status], [409, 'declined']);
 });
 
+test('somebody never answers: whoever put it up goes ahead without them, and the others\' yes stands', async (t) => {
+  const f = await fixture(t), results = '/conversations/chat-trip/outcomes', source = await f.say('leo', 'chat-trip', { text: 'Dinner on Friday?' });
+  const plan = (await f.leo(results, 'POST', { kind: 'plan', text: 'Dinner on Friday', sourceId: source.id, people: ['ava', 'mia', 'sora'] })).outcome;
+  const act = (who, body) => f[who](`${results}/${plan.id}`, 'PATCH', body), seen = async (who) => (await f.view(who)).conversations.find((c) => c.id === 'chat-trip'), may = async (who) => (await seen(who)).outcomes.find((o) => o.id === plan.id).may;
+  assert.ok(!(await may('leo')).includes('without'), 'nobody has said yes yet');
+  await act('mia', { action: 'confirm' });
+  await f.mia('/conversations/chat-trip', 'PATCH', { read: true });
+  assert.deepEqual([(await may('leo')).includes('without'), (await may('mia')).includes('without')], [true, false], 'only whoever put it up');
+  // Nobody who has said yes, nor the one who taps, nor nobody at all.
+  for (const people of [['mia'], ['ava', 'mia'], ['leo'], [], undefined]) assert.equal((await act('leo', { action: 'without', people })).status, 409, String(people));
+  assert.equal((await act('mia', { action: 'without', people: ['ava'] })).status, 409);
+  const unread = (await seen('leo')).unread, { outcome } = await act('leo', { action: 'without', people: ['ava', 'sora'] });
+  assert.deepEqual([outcome.status, outcome.required, outcome.without], ['agreed', ['leo', 'mia'], ['ava', 'sora']]);
+  // Mia is told that it is agreed, Ava finds what became of it; I did it myself.
+  assert.deepEqual([(await seen('mia')).news, (await seen('ava')).news, await may('ava'), (await seen('leo')).unread], [plan.id, plan.id, [], unread]);
+});
+
 test('a goal that is for me alone asks nobody and opens no talk, whoever wrote the message', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), muse = await f.agent('leo/muse');
   await f.leo('/agents', 'POST', { action: 'tier', uid: 'leo/muse', tier: 'speak' });

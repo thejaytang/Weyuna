@@ -46,7 +46,8 @@ function firstAnswers(said, { lines, asked }) {
 }
 export const outcomesFor = (s, c, uid) => (c.outcomes || []).filter((o) => mayRead(s, c, o, uid));
 // What someone asked about a result can still do: say yes; want it otherwise, also after their yes; have it go on without them; or call
-// it off for everyone, which takes a yes of theirs, or having put it up. A day after its time it stays as it is. What only the agent's
+// it off for everyone, which takes a yes of theirs, or having put it up. Who put it up may also go ahead without those who have not
+// answered, once somebody else has said yes. A day after its time it stays as it is. What only the agent's
 // owner has goes out with their yes, or never once the agent may not say it here any more: it was taken out, or someone wants to hear it from them.
 export function mayDo(s, c, o, uid) {
   if (!o.required.includes(uid)) return [];
@@ -55,7 +56,8 @@ export function mayDo(s, c, o, uid) {
     if (live && accessible(c, s.agents.find((v) => v.uid === o.proposedBy)) && !wantsOwner(s, c, o)) return ['confirm', 'decline', 'cancel'];
     return ['proposed', 'expired'].includes(o.status) ? ['cancel'] : [];
   }
-  return live ? [!yes && 'confirm', 'decline', 'leave', (yes || mine) && 'cancel'].filter(Boolean) : [];
+  const waits = mine && o.status === 'proposed' && o.confirmedBy.some((who) => who !== uid) && o.required.some((who) => who !== uid && !o.confirmedBy.includes(who));
+  return live ? [!yes && 'confirm', 'decline', 'leave', waits && 'without', (yes || mine) && 'cancel'].filter(Boolean) : [];
 }
 // What each of those asked has typed that can only mean yes to this result: { uid: message }. Read under the last question its agent put to
 // them, or under the card itself once it waits for them. It has to be all they sent since; where somebody else asked something in between,
