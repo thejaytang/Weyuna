@@ -522,7 +522,7 @@ export class Store {
     // The people I share a chat with, and whoever is named in one of mine: they have left it, or a message of theirs was
     // forwarded there. Anyone else is found by their exact username. What I hold is kept, for `holds`.
     const known = new Set([uid, ...conversations.flatMap((c) => [...c.memberIds, ...outcomesFor(s, c, uid).flatMap((o) => o.required)]),
-      ...messages.flatMap((m) => [m.senderId, m.forwardedFrom?.senderId, m.system?.by, ...(m.mentions || []), ...(m.call?.participants || []), ...(m.reactions || []).flatMap((r) => r.userIds)])].map((id) => id?.split('/')[0]));
+      ...messages.flatMap((m) => [m.senderId, m.forwardedFrom?.senderId, m.system?.by, m.system?.uid, ...(m.mentions || []), ...(m.call?.participants || []), ...(m.reactions || []).flatMap((r) => r.userIds)])].map((id) => id?.split('/')[0]));
     this.known.set(uid, known);
     return { currentUserId: uid, users: s.users.filter((u) => known.has(u.id)).map((u) => this.humanUser(u, uid)), agentBlocks: kept.map((v) => ({ uid: v })),
       // Whoever came first runs this on their computer: what a page says of it when it does not answer. null: it is mine.
@@ -845,6 +845,7 @@ export class Store {
 
   async updateConversation(conversationId, input) {
     const conversation = this.getConversation(conversationId);
+    if (input.title !== undefined) await this.nameGroup(conversation, input.title);
     const prefs = this.chatPrefs(conversation);
     return this.commit('conversation.updated', () => {
       if (input.read === true) this.markRead(conversation, this.viewer);
@@ -852,6 +853,17 @@ export class Store {
         if (typeof input[key] === 'boolean') prefs[key] = input[key];
       }
       return this.humanConversation(conversation);
+    });
+  }
+
+  // Anybody in a group gives it another name, and the chat says who did.
+  async nameGroup(c, input) {
+    if (c.type !== 'group') throw new HttpError(409, 'Only a group has a name of its own');
+    const title = assertText(inLine(input), 'Title', 120), me = this.viewer;
+    if (title === c.title) return;
+    await this.commit('message.created', (s) => {
+      Object.assign(c, { title, avatar: initials(title) });
+      return this.post({ conversationId: c.id, senderId: me, system: { kind: 'named', title }, text: `${actor(s, me).displayName} renamed the group "${title}".` });
     });
   }
 
@@ -1792,8 +1804,8 @@ export class Store {
 
   // I go from a group, and my agents with me. What waits for my yes or my answer goes on among the others, a talk too, or ends with
   // too few of them left; what was agreed stands. What I wrote stays. If the group was mine it is now whoever's has been there
-  // longest, and with the last one it goes itself.
-  async leaveConversation(id) {
+  // longest, and with the last one it goes itself. `by`: I did not go, whoever made the group took me out.
+  async leaveConversation(id, by) {
     const me = this.viewer, s = this.state, mine = (uid) => ownerOf(s, uid) === me;
     if (this.getConversation(id).type !== 'group') throw new HttpError(409, 'Only a group can be left');
     const call = this.liveCall(id);
@@ -1815,6 +1827,7 @@ export class Store {
       });
       const passes = c.ownerUid === me && c.memberIds.length > 1;
       change('conversation.left', () => {
+        if (by) s.invites = s.invites.filter((v) => v.conversationId !== id); // or one that is out would bring me back
         this.dropRequests(c, (r) => mine(r.uid));
         c.memberIds = c.memberIds.filter((uid) => uid !== me);
         if (passes) {
@@ -1833,10 +1846,20 @@ export class Store {
         return { conversationId: id };
       });
       if (!c.memberIds.length) return;
-      change('message.created', () => this.post({ conversationId: id, senderId: me, system: { kind: 'gone', uid: me, ...(passes && { owner: c.ownerUid }) }, text: `${actor(s, me).displayName} left the group.` }));
+      const name = actor(s, me).displayName;
+      change('message.created', () => this.post(by ? { conversationId: id, senderId: by, privateTo: by, system: { kind: 'took', uid: me }, text: `You took ${name} out of the group.` }
+        : { conversationId: id, senderId: me, system: { kind: 'gone', uid: me, ...(passes && { owner: c.ownerUid }) }, text: `${name} left the group.` }));
     });
     for (const file of files) await this.files.remove(file);
     return { ok: true };
+  }
+
+  // Whoever made a group takes somebody out of it. The others are told nothing.
+  async takeOut(id, uid) {
+    const me = this.viewer, c = this.getConversation(id);
+    if (c.ownerUid !== me) throw new HttpError(403, 'Only the group owner can take somebody out');
+    if (uid === me || !c.memberIds.includes(uid)) throw new HttpError(404, 'Not found');
+    return this.requestUser.run(uid, () => this.leaveConversation(id, me));
   }
 
   async createConversation(input) {

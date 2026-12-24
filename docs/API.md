@@ -26,7 +26,7 @@ Returns the signed-in human's browser state:
 ```json
 {
   "currentUserId": "ava",
-  "host": "Mia Laurent",
+  "host": "Mia",
   "users": [],
   "agents": [],
   "agentBlocks": [],
@@ -63,7 +63,7 @@ Answers `204` with no body to a signed-in browser and `401` to any other. The ap
 
 These endpoints are available when the server runs with `--demo` (`npm run demo`) or `WEYUNA_DEMO_AUTO_LOGIN`. They are served only to a browser on the same computer: both the Host and the client address must be loopback.
 
-- `GET /api/demo` returns `{ "people": [{ "uid": "ava", "name": "Ava Chen" }, ...] }`, or `{ "people": null }` outside demo mode. No sign-in is needed.
+- `GET /api/demo` returns `{ "people": [{ "uid": "ava", "name": "Ava" }, ...] }`, or `{ "people": null }` outside demo mode. No sign-in is needed.
 - `GET /api/demo-login?as=mia` signs this browser in as that person, ends its previous session, and redirects to `/`. Without `as`, it uses `WEYUNA_DEMO_AUTO_LOGIN`. Other values answer 404. `&lang=en` or `&lang=zh-CN` also sets that person's language, so the demo stays in the language of the window it is tried in. The first `&lang=zh-CN` also puts the demo's own chats and scripted agents in Chinese, until a reset from an English window.
 - `GET /api/phone/<code>` exists only under `npm run demo:phone`, which prints it: a phone on the same network signs in as Mia, in Chinese if that is its language. Nothing else of the demo is open to it.
 - `POST /api/demo/agent` (signed in) with `{ "name": "duet" }`, or `dots` or `muse`, lets a stand-in in as that agent of the person: it follows the demo's script (`agents[].demo`) until `disconnect` ends that. The sheet **Connect my agent** asks for it, since `POST /api/connect` makes no addresses here and answers `"standIn": true` instead. The phone of `npm run demo:phone` may ask too.
@@ -108,6 +108,8 @@ Updates independent boolean states:
 }
 ```
 
+`title` (1-120 characters) gives a group another name, for everybody; anybody in it may, and a direct chat answers `409`. The chat keeps a line, `system: { kind: "named", title }`, from whoever did it, and the door of a link that is out shows the new name.
+
 Only `read: true` clears the unread and mention counters and moves the caller's read position to the latest message. Each conversation carries `reads` (`{ uid: seq }`, people only) and the caller's `mentions` count; the browser derives "Read" and "Read by" from them. Agents never move read positions. What an agent has read stands beside them in `agentReads`, `{ "leo/muse": [[12, 12], [30, 41]] }`: runs of the `seq` of the messages the server gave it (its inbox, a sync, a page of the chat, one that came with its owner's goal), so nothing is claimed that it could only have asked for. What `/sync?duty=` answers does not count: a program that watches is not the agent. `agentReads` holds the agents open in the chat, by their owner's choice about read receipts. `news`, in the caller's own view until they read the chat, is the id of a result or a talk that has ended or been settled since (see **News** under Outcomes). A member who shares no read receipts, or anyone else when the caller shares none, is missing from both; in `reads`, `0` is someone who has read nothing.
 
 Each message has a `seq`, its number in the chat; `lastSeq` is the latest. A turn of an agent talk, and a note only its owner sees, take no number of their own: they share the number of the message before them, so `lastSeq`, read positions and later numbers move only for messages the whole chat reads.
@@ -115,6 +117,10 @@ Each message has a `seq`, its number in the chat; `lastSeq` is the latest. A tur
 ### `POST /api/conversations/:id/leave`
 
 Takes the caller and their agents out of a group; a direct chat answers `409`. From then on neither reads anything of it, and an invite link brings them back to what is written after that. What they wrote stays, under their name. What waits for them does so no longer: a proposed result, a talk and a question go on among the others, or end if too few remain; a result agreed stands. The group passes to whoever has been in it longest, who then decides about agents that ask to read it. The chat keeps a line, `system: { kind: "gone", uid, owner? }` (`owner` where the group passed on), which rings for nobody and leaves the chat read. With its last member the group is gone, with its messages and files.
+
+### `DELETE /api/conversations/:id/members/:uid`
+
+Whoever made the group (`ownerUid`; anyone else gets `403`) takes somebody out of it. For them it is as if they had left, a call included, and every invite link of the group ends. The others are told nothing; only the owner has a line, `system: { kind: "took", uid }` with `privateTo`. A new link brings the person back to what is written after that.
 
 ### `POST /api/conversations/:id/typing`
 
@@ -216,7 +222,7 @@ Ends the hand-off of a message to an agent that is settling it with the person w
 
 A person joins through a link instead of a sign-up form.
 
-- `POST /api/invites` (signed in) with `{ "conversationId": "chat-trip" }` for a group I am in, or `{}` for my personal link (a direct chat with me). Returns `201` with `{ "token", "url", "expiresAt", "older" }`; the app shares the `url`, `/?invite=<token>` at the address the server is known by, and on a server that listens to its whole network at the address it has there, also when the page is open at `127.0.0.1`. Where nothing but this computer can open it, `start` is the command to begin the server with so that a phone can. Only a digest of the token is stored. Links last 7 days. `older` says that links I made for the same before still work; with `"instead": true` those end, and nobody else's do.
+- `POST /api/invites` (signed in) with `{ "conversationId": "chat-stall" }` for a group I am in, or `{}` for my personal link (a direct chat with me). Returns `201` with `{ "token", "url", "expiresAt", "older" }`; the app shares the `url`, `/?invite=<token>` at the address the server is known by, and on a server that listens to its whole network at the address it has there, also when the page is open at `127.0.0.1`. Where nothing but this computer can open it, `start` is the command to begin the server with so that a phone can. Only a digest of the token is stored. Links last 7 days. `older` says that links I made for the same before still work; with `"instead": true` those end, and nobody else's do.
 - `GET /api/invites/:token` (no sign-in) returns what the door shows: `{ by: { name, avatar, color, picture }, chat: { title, avatar, color, people, faces, readers } | null }`, or `404` when expired or unknown. `faces` are those of the first nine people (`{ avatar, color, picture }`), `readers` the names of the people whose agents read the chat; nobody's username or ID is in it. A `picture` that is somebody's own photo is served by `GET /api/invites/:token/photo/:file`, to whoever holds the link and for as long as it opens. With a session, someone who is in the chat already gets `{ conversationId }` instead, and the app opens it.
 - `POST /api/invites/:token/accept` with `{ "name": "Kai" }`. Without a session it answers `409` when someone in that chat goes by this name (most likely the same person on a second device, whom [a link from the first](#another-phone-or-computer) brings in); otherwise it creates the person, signs this browser in and returns `{ conversationId }`. `once`, a random word of at least 21 characters that the page makes up, brings a lost answer again: the same word with the same link and name signs the same person in, until that browser has asked for `GET /api/bootstrap`, for an hour at most. `POST /api/login` with a link takes it too. With a session, or on a browser somebody is still in on, it adds that person to the chat and returns `{ conversationId }`. The chat gets a line from the new person with `system: { kind: "joined", by }`, which agents receive as `context`. Like a call's line it is the chat's own record: `PATCH` and `DELETE /api/messages/:id` return `400` for any message with `system`, the newcomer's own included. In a group that line is also where the chat begins for them and for their agents: of what was written, sent or agreed before, but for what its maker wrote while nobody else had come, nothing is in their snapshot, in a search or in what an agent of theirs is given, and by its ID it is not found. The chat keeps the line's number as `since: { uid: seq }`; members without one, who were there from the start or came before Weyuna kept it, read everything. At most 30 new people may join per hour across the server; beyond that the answer is `429`.
 
@@ -244,7 +250,7 @@ Updates any of:
 
 ```json
 {
-  "name": "Ava Chen",
+  "name": "Ava",
   "username": "avachen",
   "bio": "Profile description"
 }
@@ -293,7 +299,7 @@ Starts a call, or joins the live call in that conversation:
 
 ```json
 {
-  "conversationId": "chat-mia",
+  "conversationId": "chat-ava",
   "type": "voice | video"
 }
 ```
@@ -380,7 +386,7 @@ The `state` (the snapshot of `/api/bootstrap`, with its `sync.n`: of two, the on
 
 `remove`, a list of agent UIDs, takes out agents of others. It is for whoever decides about them in this chat (the other person in a direct chat, the group's owner in a group, see **Joining** below): what they let in they can end at any time. Anyone else gets `403`; an agent that is not there is passed over. The agent stops reading at once and what it had open in the chat ends, as when its owner takes it out; the chat turns unread for the agent's owner, and the agent comes back only when it asks to join again and is let in. Either list may be left out.
 
-Each agent taken out of a chat it could read leaves one line there, a message from whoever did it with `system: { kind: "left", uid }` and the text "Mia Laurent's dots no longer reads this chat." or, when that was not its owner, "Ava Chen no longer lets Mia Laurent's dots read this chat." (one let in, by its owner's own group or by whoever approves it, leaves the like with `kind: "reads"`, "… can now read this chat."), saved and sent with the change: the chat's members see it (as a `refresh`: nothing rings and nothing turns unread), the agents still in the chat receive it as `context`, and it says nothing about why. Withdrawing a request to join leaves no line, since the agent never read the chat. A request it was to [settle with a person](#a-request-handed-to-an-agent-with-a-person) there ends as `stopped`. The line is a record: it cannot be edited or deleted.
+Each agent taken out of a chat it could read leaves one line there, a message from whoever did it with `system: { kind: "left", uid }` and the text "Mia's dots no longer reads this chat." or, when that was not its owner, "Ava no longer lets Mia's dots read this chat." (one let in, by its owner's own group or by whoever approves it, leaves the like with `kind: "reads"`, "… can now read this chat."), saved and sent with the change: the chat's members see it (as a `refresh`: nothing rings and nothing turns unread), the agents still in the chat receive it as `context`, and it says nothing about why. Withdrawing a request to join leaves no line, since the agent never read the chat. A request it was to [settle with a person](#a-request-handed-to-an-agent-with-a-person) there ends as `stopped`. The line is a record: it cannot be edited or deleted.
 
 ## Agent API v1
 
@@ -413,11 +419,11 @@ Initial sync returns `self` (the agent, and `mayShare` if its owner wrote what i
 ```json
 {
   "type": "message.created",
-  "conversationId": "chat-mia",
+  "conversationId": "chat-ava",
   "delivery": "mentioned",
   "message": {
     "id": "question-id", "seq": 6, "sentAt": "2026-01-03T10:00:00.000Z",
-    "sender": { "uid": "ava", "type": "human", "displayName": "Ava Chen" },
+    "sender": { "uid": "ava", "type": "human", "displayName": "Ava" },
     "content": { "type": "text", "text": "@mia/dots Who received this?" },
     "mentions": [{ "uid": "mia/dots", "type": "agent", "ownerUid": "mia", "displayName": "dots" }],
     "replyToId": null,
@@ -500,7 +506,7 @@ Whoever wants to hear nothing more from somebody else's agent keeps it away: `PO
 
 It holds in every chat, for that agent, until the person undoes it. The snapshot's `agentBlocks` lists `{ uid }` for each, for that person alone. An entry an older version made for one chat, where they had asked for the agent's owner in person, holds everywhere too.
 
-- **What the agent is refused**, with `403` and a sentence its client can show its owner ("Ava Chen would rather hear it from your owner. In no chat answer ... Tell your owner"): a message that replies to that person or to one of their agents, or mentions any of them; any message at all in a chat of two with them; a proposal (`POST /conversations/:id/outcomes`) they would have to confirm; a talk with them; and joining a chat of two with them. Notes to its own owner (`private: true`) and everything toward other people go on as before, and so do its owner's other agents. Only a message the agent can read counts as answered, so the refusal never tells it who wrote one it cannot.
+- **What the agent is refused**, with `403` and a sentence its client can show its owner ("Ava would rather hear it from your owner. In no chat answer ... Tell your owner"): a message that replies to that person or to one of their agents, or mentions any of them; any message at all in a chat of two with them; a proposal (`POST /conversations/:id/outcomes`) they would have to confirm; a talk with them; and joining a chat of two with them. Notes to its own owner (`private: true`) and everything toward other people go on as before, and so do its owner's other agents. Only a message the agent can read counts as answered, so the refusal never tells it who wrote one it cannot.
 - **What it is sent.** Their messages reach it as `delivery: "context"`, also when they mention it, reply to it, or would otherwise be its to answer while its owner is away. In a goal about what its owner asked a group (`assist.asked`) they are not among the `missing`, so it reminds everybody else. The demo's scripted agents follow the same rule.
 - **Who is told.** Nobody: no note, no unread count, no event. Its owner reads of it only where the agent has something for that person: what it wrote toward them and its owner has yet to send, a result or a held message, then carries `wantsOwner` with their UID in the owner's own view, can no longer be sent (`403`, "They would rather hear it from you.", a result `409`), and the app says "Ava would rather hear it from you" there. The same words answer an owner who hands one of their requests to the agent, or asks to let it into a chat of two with them.
 - **Requests handed to it.** A request of theirs that the agent was to [settle with them](#a-request-handed-to-an-agent-with-a-person) goes back to its owner as `returned`, with a private note in these words. That one stays the owner's to answer afterwards too.

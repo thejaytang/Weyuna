@@ -1,6 +1,6 @@
 # Project State
 
-Updated 2026-12-23, round 449. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
+Updated 2026-12-24, round 451. What each round changed is in [HISTORY.md](./PROJECT-SUPPORT/HISTORY.md); what comes in which order, and why, in the [product plan](./docs/PRODUCT_PLAN.md).
 
 ## 1. Stage
 
@@ -18,7 +18,7 @@ To see it: the owner's private page (made-up friends, opens on a phone), `npm ru
 | **One card for each goal,** its result first to whoever gave it | Built; says who is missing (434), and the box says before the tap who is reminded, when and how (436) | What people typed themselves counts as their yes in the demo (one time: 443; their row of a list: 441); off on a server of one's own until its owner says |
 | **Me:** settings by direction, a second phone or computer by a link that works once | Built (432); whoever joins a group reads from then on (434), and a group can be left (436) | |
 | **Connecting Dots, Duet or Muse** in a few taps | Built, tried against stand-ins only; an address for them alone is ready and off (434) | See section 4 |
-| **A server for friends** | `npm start` begins with nobody and prints a link for whoever comes first (439); `npm run friends` has made-up friends on it | The app says when that computer sleeps (440), and friends get a message with the link at its end (446). Next: the group's name, taking somebody out ([the first ten minutes](./docs/FIRST_MINUTES.md)) |
+| **A server for friends** | `npm start` begins with nobody and prints a link for whoever comes first (439); `npm run friends` has made-up friends on it | The app says when that computer sleeps (440), friends get a message with the link at its end (446), a group can be renamed and somebody taken out (451). Next: a real evening with one friend ([the first ten minutes](./docs/FIRST_MINUTES.md)) |
 
 ## 3. What was learned
 
@@ -47,7 +47,7 @@ Open for the owner, with recommendations in [section 8 of the plan](./docs/PRODU
 
 ## 6. Last check
 
-`npm test`: 594 of 594 on round 449, and 58 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Fifteen new ones for the present app stand in `tests/walks` (`npm run walks`); the first ten notice fifteen faults built in on purpose; about twenty-five more are to come.
+`npm test`: 602 of 602 on round 451, and 58 checks of the main journeys on the one-page version, on an emulated phone. The last full walk is older than the new look: 213 walk-throughs with 3246 checks on round 387, where one real fault was found and mended. Sixteen new ones for the present app stand in `tests/walks` (`npm run walks`), run before every update, and notice the faults built in on purpose for them (24 so far); about twenty-five more are to come.
 
 ## 7. Next step
 
