@@ -827,11 +827,13 @@ test('a goal without a message, a time to find: my agent goes on with each answe
   assert.deepEqual(await missing(), ['ava', 'sora']);
   // To all of them again, and then it waits for all of them; one line for each answer.
   assert.deepEqual([await write('Friday at three then, @leo @ava @sora?', { goalId: goal.id, mentions: ['leo', 'ava', 'sora'] }), await missing(), await write('Well?')], [201, ['ava', 'leo', 'sora'], 409]);
+  await f.say('leo', chat, { text: 'Where do we meet?' }); // no answer, and yet a word it may go on from
+  assert.deepEqual([await missing(), await write('By the lake. Does it suit you, @leo?', { goalId: goal.id, mentions: ['leo'] }), await missing(), await write('Well?')], [['ava', 'leo', 'sora'], 201, ['ava', 'leo', 'sora'], 409]);
   await f.say('leo', chat, { text: 'Works for me' });
   // What it answers one of them under their own line is for this goal too: nothing more before they write again.
   const half = await f.say('ava', chat, { text: 'Half past three?' });
   assert.deepEqual([await write('Half past three it would be. @leo, too late for you?', { replyToId: half.id, mentions: ['leo'] }), await missing(), await write('Anybody?')], [201, ['leo', 'sora'], 409]);
-  assert.equal((await f.view('mia')).messages.filter((m) => m.senderId === 'mia/dots' && m.goalId === goal.id).length, 3);
+  assert.equal((await f.view('mia')).messages.filter((m) => m.senderId === 'mia/dots' && m.goalId === goal.id).length, 4);
   await f.say('leo', chat, { text: 'No, that is fine' });
   await f.store.requestUser.run('sora', () => f.store.sendMessage(chat, { text: 'Fine' }));
   assert.deepEqual([await missing(), live(goal).ended, no.id === half.id], [[], undefined, false]);

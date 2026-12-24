@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpError, LIVE } from './store.js';
-import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, openQuestion, reminder } from '../public/chat-view.js';
+import { LAUGHS, agentsWhoRead, answersTo, asksSomething, firstName, inOneLine, isAnswer, openQuestion, reminder, saysSomething } from '../public/chat-view.js';
 import { ownLines, sameClock, sameTime, yesTo, yesUnder } from './typed-yes.js';
 
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
@@ -200,7 +200,7 @@ const askedOn = (s, goal, from = '') => s.messages.slice(s.messages.indexOf(goal
 // What it asked them itself it goes on with once one of them has written since its last line: another time, or what is still open.
 const goesOn = (s, c, goal) => {
   const { agentUid, targetId, asked } = goal.assist, mine = s.messages.filter((m) => m.senderId === agentUid && !m.privateTo && !m.deleted && (m.goalId === goal.id || [m.id, m.replyToId].includes(targetId)));
-  return mine[0]?.id === targetId && answersTo(s.messages.filter(saidIn(c)), mine.at(-1).id, asked).length > 0;
+  return mine[0]?.id === targetId && answersTo(s.messages.filter(saidIn(c)), mine.at(-1).id, asked, saysSomething).length > 0; // also what they only ask back
 };
 // The hour has come and somebody is missing. What it asked for its owner meanwhile is an hour old by then.
 export const toRemind = (s, m, now) => m.assist.asksAt && !m.assist.calledAt && Date.parse(m.assist.asksAt) <= now && Date.parse(m.assist.deadline) > now &&

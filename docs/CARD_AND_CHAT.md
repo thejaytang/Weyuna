@@ -55,7 +55,7 @@ Nothing shows before I tap AI, and whoever has asked the group nothing sees the 
 
 - **Which one:** the latest line that I typed in this group within a day and that asks: with ？, or with 吗, 谁, 哪, 几点, 多少, 行不行, 报一下 and the like. My other questions of the ten minutes before it stand on the same line.
 - **The grey line says who, when, where and in which words,** for that is what goes out in my name. The words are my own question, and the reminder is sent in them.
-- **It is open** while somebody I asked has written nothing since: those I named with @, otherwise everybody in the group. 哈哈哈 or an emoji alone is no answer; 👌 and 👍 are one where I asked 行吗. Is nobody missing, or a goal of mine already on it, the box is as it was.
+- **It is open** while somebody I asked has written nothing since: those I named with @, otherwise everybody in the group. 哈哈哈 or an emoji alone is no answer, nor is a line that only asks something back, 还醒着吗; 👌 and 👍 are one where I asked 行吗. Is nobody missing, or a goal of mine already on it, the box is as it was.
 - **One at a time:** a friend's newer question to me goes first. The cross takes mine off, and nothing takes its place. An older one I bring by 回复, then AI. In a chat of two all this stays away.
 - **It ends at a time,** or sooner if nothing is missing. The two times are the start, with what the field holds; 开始 comes only once I type, and is the first. One 我买 can settle a matter that not all have answered.
 
