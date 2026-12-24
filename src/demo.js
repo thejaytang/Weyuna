@@ -589,11 +589,13 @@ export function simulate(store) {
         const third = joins();
         return third && store.commit('negotiation.changed', () => { n.parties.push(third.uid); return store.approve(c, n, [third.ownerUid]); });
       }, `${n.id} grows`);
-      if (turn(c, n)) later(2, () => {
+      const goesOn = () => {
+        if (joins()) return later(1, goesOn, n.id); // on a busy device the two may come the other way round
         const next = turn(c, n);
         if (next) return next.conclude ? concludeNegotiation(store, next.a, c.id, n.id, next.conclude)
           : agentSend(store, next.a, c, { negotiationId: n.id, text: next.text, clientMessageId: `demo:${n.id}:${n.deadline}:${n.turns}` }); // the deadline is another one once the talk opened again
-      }, n.id);
+      };
+      if (turn(c, n)) later(2, goesOn, n.id);
     }
   };
 

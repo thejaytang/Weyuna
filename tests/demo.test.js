@@ -121,6 +121,16 @@ test('scene 1: three agents find a time from what Mia wrote, and nothing counts 
   }
 });
 
+test('Sora\'s agent is in the first scene also on a device so busy that its turn comes before hers does', async () => {
+  const { setTimeout: real } = globalThis;
+  globalThis.setTimeout = (work, ms, ...more) => real(work, ms === 5 ? 60 : ms, ...more); // her joining is the one thing that takes but one beat
+  try {
+    const { goal, waiting } = await demo({ chinese: true, replyDelay: 5 });
+    await goal('chat-stall', 's8', '周三五点以后');
+    assert.deepEqual((await waiting('chat-stall')).required, ['leo', 'mia', 'sora']);
+  } finally { globalThis.setTimeout = real; }
+});
+
 test('scene 1 in other words: the day and the hour in them are said, the others agree, and the result follows them, also an hour later', async () => {
   const { store, as, chat, goal, waiting, s } = await demo({ chinese: true });
   const spoke = () => s.messages.filter((m) => m.negotiationId === chat('chat-stall').negotiations.at(-1).id && !m.privateTo).map((m) => m.text).slice(-3);
