@@ -59,25 +59,25 @@ process.on('exit', () => { for (const { child } of running) child?.kill('SIGKILL
 async function startServer(state, ahead, { typed, demo, wifi } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'weyuna-walk-')), port = await freePort(), base = `http://127.0.0.1:${port}`;
   if (state) { mkdirSync(join(dir, 'files')); writeFileSync(join(dir, 'weyuna-state.json'), JSON.stringify(state)); }
-  const server = { base, dir, log: '', agents: state?.agents ?? [] };
-  server.start = async () => {
+  const server = { base, dir, log: '', agents: state?.agents ?? [], ahead };
+  server.start = async () => { // also once more after server.stop(), as when the computer comes back
+    running.add(server);
     server.child = spawn(process.execPath, [...before(CLOCK), ...(typed ? before(TYPED) : []), join(ROOT, 'server.js'), ...(demo ? ['--demo'] : []), ...(wifi ? ['--phone'] : [])], { cwd: ROOT, env: { ...process.env, PORT: String(port), WEYUNA_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
-    if (ahead) server.child.send(ahead);
+    if (server.ahead) server.child.send(server.ahead);
     for (const stream of [server.child.stdout, server.child.stderr]) stream.on('data', (d) => { server.log += d; });
     for (let i = 0; i < 200; i += 1) { try { if ((await fetch(`${base}/api/health`)).ok) return; } catch { /* not yet */ } await sleep(30); }
     throw new Error(`The server did not start: ${server.log}`);
   };
   server.stop = () => new Promise((done) => { running.delete(server); if (server.child.exitCode !== null || server.child.signalCode) return done(); server.child.once('exit', done); server.child.kill('SIGKILL'); });
-  running.add(server);
   await server.start();
   return server;
 }
 
 /** A friend at their own phone, played through the server. `heard` keeps everything that ever reached that phone. */
 async function friendOf(server, uid) {
-  const login = await fetch(`${server.base}/api/login`, { method: 'POST', body: JSON.stringify({ key: `key-${uid}` }) }), cookie = login.headers.get('set-cookie').split(';')[0];
+  let cookie; const signIn = async () => { cookie = (await fetch(`${server.base}/api/login`, { method: 'POST', body: JSON.stringify({ key: `key-${uid}` }) })).headers.get('set-cookie').split(';')[0]; }; await signIn();
   const friend = { uid, heard: '' };
-  friend.ask = async (method, path, body) => { const r = await fetch(server.base + path, { method, headers: { cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }), data = await r.json().catch(() => null); if (!r.ok) throw new Error(`${uid} ${method} ${path}: ${r.status} ${data?.error}`); return data; };
+  friend.ask = async (method, path, body, again) => { const r = await fetch(server.base + path, { method, headers: { cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }); if (r.status === 401 && !again) { await signIn(); return friend.ask(method, path, body, true); } const data = await r.json().catch(() => null); if (!r.ok) throw new Error(`${uid} ${method} ${path}: ${r.status} ${data?.error}`); return data; };
   friend.all = () => friend.ask('GET', '/api/bootstrap');
   friend.say = (chat, text, more = {}) => friend.ask('POST', `/api/conversations/${chat}/messages`, { text, ...more }).then((d) => d.message);
   friend.messages = async (chat) => (await friend.all()).messages.filter((m) => m.conversationId === chat && !m.system);
@@ -164,7 +164,7 @@ export async function play(walk, { browser, devices, lang, phone, pictures }) {
     return new Me(page, lang, phone);
   };
   const me = await at(empty ? null : 'mia', walk.context), { page } = me, context = page.context(), friends = {};
-  const later = async (minutes) => { moved += minutes * 60_000; server.child.send(minutes * 60_000); await sleep(400); for (const c of contexts) await c.clock.fastForward(minutes * 60_000); await sleep(400); };
+  const later = async (minutes) => { moved += minutes * 60_000; server.ahead += minutes * 60_000; server.child.send(minutes * 60_000); await sleep(400); for (const c of contexts) await c.clock.fastForward(minutes * 60_000); await sleep(400); };
   const stage = { later, me, server, context, lang, zh: lang === 'zh', word: (key, fill) => say(lang, key, fill), friend: (uid) => friends[uid], agent: (uid) => agentOf(server, uid), stranger: (own) => at(null, own), also: async (uid, own) => { const other = await at(uid, own); await other.page.goto(server.base); await other.sees(say(lang, 'stall')); return other; } };
   let trouble = null, n = 0;
   stage.step = async (what, act) => { const began = Date.now(), taps = me.taps; await act(); await sleep(250); notes.push({ what, taps: me.taps - taps, seconds: (Date.now() - began - 250) / 1000 }); if (pictures) { mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: join(pictures, `${String(walk.n).padStart(2, '0')}-${lang}-${phone ? 'phone' : 'computer'}-${String(n += 1).padStart(2, '0')}.png`) }); } };
