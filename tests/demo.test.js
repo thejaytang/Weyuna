@@ -776,6 +776,42 @@ test('a day that Mia names is an answer to which day suits her only where she sa
   })); } finally { itIs('2027-01-04T10:00'); }
 });
 
+// Lines that models wrote for people who know nothing of the script (testing's talk/).
+test('where a line names one day and says that she can, but not plainly, Leo asks about that day, and a yes brings the card for it', async () => {
+  itIs('2026-12-24T10:00'); // a Thursday, nine days before the stall
+  const answered = async (text, ...more) => {
+    const { store, as, chat, said, until } = await demo({ chinese: /\p{Script=Han}/u.test(text) }), out = [];
+    for (const line of [text, ...more]) {
+      const at = said('chat-stall').length;
+      await as('mia', () => store.sendMessage('chat-stall', { text: line }));
+      out.push(await until(`an answer to ${line}`, () => said('chat-stall')[at + 1]?.[1]));
+      await wait(40);
+    }
+    return [...out, chat('chat-stall').outcomes?.[0].text.match(/^.*?\d+:\d+/)[0]];
+  };
+  try {
+    await Promise.all([
+      ['周三晚上七点后我有空嗷', '周三你行吗？', '行', '周三六点以后可以', '周三 19:00'], ['我周五晚上有空鸭🦆', '周五你行吗？', '可以', '我也可以', '周五 18:00'], ['emmm我只有下周四晚上得空', '下周四你行吗？', '嗯', '我也可以', '周四 18:00'],
+      ['下周四下午我早下班，四点能到', '下周四你行吗？', '嗯嗯', '我也可以', '周四 16:00'], ['我下周一白天休息，白天来呗', '下周一你行吗？', '行啊', '我也可以', '周一 15:00'], ['下周五我请假了，随便挑时间', '下周五你行吗？', '可以的', '我也可以', '周五 18:00'],
+      ['下周三中午能抽一小时，够了吧', '下周三你行吗？', '行', '周三六点以后可以', '周三 18:00'], ['下周末之前的话，就下周三吧我轮休', '下周三你行吗？', '对', '周三六点以后可以', '周三 18:00'], ['这周末两天都行，看苏苏', '这周六你行吗？', '行', '我也可以', '周六 18:00'],
+      ['明晚吧明晚，顺便蹭个饭嘿嘿', '明晚你行吗？', '行', '我也可以', '周五晚上 18:00'], ['明天中午吧，午休溜过去一趟hhh', '明天你行吗？', '行，几点？', '我也可以', '周五 12:00'], ['周日休息', '周日你行吗？', '好呀', '我也可以', '周日 18:00'],
+      // Sora cannot on Tuesday, and says so as she does to a plain yes.
+      ...['下周二上午没课，可以可以', '下周二下班我可以，七点左右到', '我下周二调休，那天都行'].map((v) => [v, '下周二你行吗？', '行', '周二不行 周三六点以后可以', '周三 18:00']),
+      ['sry only just saw this. sunday arvo works', 'Sunday works for you?', 'yes', 'works for me too', 'Sunday 18:00'], ["wed's the only one i can manage this side of new year", 'Wednesday works for you?', 'yep', 'Wednesday from six works', 'Wednesday 18:00'],
+      // Anything else is heard as what it is.
+      ['我周五晚上有空鸭🦆', '周五你行吗？', '七点以后', '我也可以', '周五 19:00'], ['我周五晚上有空鸭🦆', '周五你行吗？', '嗯 不过得早点走', '我也可以', '周五 18:00'], ['我周五晚上有空鸭🦆', '周五你行吗？', '周日吧', '我也可以', '周日 18:00'],
+      ['我周五晚上有空鸭🦆', '周五你行吗？', '不行', '那你哪天行', undefined], ['我周五晚上有空鸭🦆', '周五你行吗？', '晚点说', '不急', undefined],
+    ].map(async ([line, ask, yes, also, time]) => assert.deepEqual(await answered(line, yes), [ask, also, time], line)));
+    // Nothing in these says that she can; and with a no, two days or none he asks which.
+    await Promise.all([...['周一我要去拔牙，想想就怕😭', '我妈周日要来，我得大扫除了', '周二开会开到九点，人都傻了', '小雅周三生日！别忘了哈', '周日那家夜市听说人超多', '小雅说她周五要回老家', '周日我表姐结婚，份子钱又没了💸', '周日不太行', '周五可能不行', '我有空'].map((v) => [v, '那你哪天行']),
+      ['明天终于发工资啦🎉', '好呀'], ['周五那个快递到底谁签收的？', '我想想'], ['周日店开门吗', '我想想'], ...["friday i've got the dentist at 4, pray for me", 'monday nearly broke me i swear', 'I work on Thursday', "tuesday's my driving test, i'm not ok", 'hmm mon or tue, not fussed which'].map((v) => [v, 'so which day works for you?']),
+    ].map(async ([line, reply]) => assert.deepEqual(await answered(line), [reply, undefined], line)));
+    // And these are plain enough, in short as well.
+    await Promise.all([['i can do weds after 7', 'Wednesday from six works', 'Wednesday 19:00'], ["anything but friday for me.. so let's say sat?", 'works for me too', 'Saturday 18:00'], ['明早我没事，十点能到不', '我也可以', '周五早上 10:00'], ['除了周六哪天都成，最好周日', '我也可以', '周日 18:00'],
+    ].map(async ([line, ...out]) => assert.deepEqual(await answered(line), out, line)));
+  } finally { itIs('2027-01-04T10:00'); }
+});
+
 test('once the plan is agreed no friend cheers a change that nobody makes: they say where to tap for it, and that is there', async () => {
   const TAP = '那你点开卡片“换个时间”呀😂';
   await Promise.all([['改到周五吧', TAP], ['周四我去不了了', TAP], ['周四不行了', TAP], ['那天不行', TAP], ['周五不行', '啊 那下次'], ['改天一起吃饭', '啊 那下次'], ['周五可以', TAP], ['周四四点吧', TAP], ['周五更好', TAP], ['早点行吗', TAP], ['太晚了吧', TAP], ['不行了，我生病了', TAP], ['周四临时有事', '啊 没事吧'], ['周五有空吗', '可以'], ['晚点说', '不急'], ['三点见', '好呀'],
@@ -815,6 +851,15 @@ test('Ava lets an agent in by the script, but not while somebody has her phone i
     }
     await until('dots to be in', isIn);
   }
+  // With one phone to be seen there is time to change to hers.
+  for (const [shown, soon] of [[undefined, true], [() => false, false]]) {
+    const { store, as, chat, until } = await demo({ chinese: true, replyDelay: 20 }), isIn = () => Boolean(chat('chat-ski').openAgents?.includes('mia/dots'));
+    if (shown) store.shown = shown;
+    await as('mia', () => store.setAccess('chat-ski', { openAgents: ['mia/dots'] }));
+    await wait(9 * 20);
+    assert.equal(isIn(), soon);
+    await until('dots to be in', isIn);
+  }
   // Whoever has her phone answers, and with that the script is done with it; a second request is answered like the first.
   const { store, as, chat, until, s } = await demo({ chinese: true }), isIn = () => chat('chat-ski').openAgents?.includes('mia/dots'), ask = (openAgents) => as('mia', () => store.setAccess('chat-ski', { openAgents }));
   store.connections.set('ava', 1);
@@ -851,15 +896,6 @@ test('a yes typed under the card that waits for Mia\'s tap is not one yet, and L
     await until('an answer as any', () => last() !== `leo,${nod}` && last() !== `mia,${yes}`);
     assert.equal(said('chat-stall').filter(([, text]) => text === nod).length, 1);
     // She taps before Leo has answered: by then there is nothing to tap.
-  // With one phone to be seen there is time to change to hers.
-  for (const [shown, soon] of [[undefined, true], [() => false, false]]) {
-    const { store, as, chat, until } = await demo({ chinese: true, replyDelay: 20 }), isIn = () => Boolean(chat('chat-ski').openAgents?.includes('mia/dots'));
-    if (shown) store.shown = shown;
-    await as('mia', () => store.setAccess('chat-ski', { openAgents: ['mia/dots'] }));
-    await wait(9 * 20);
-    assert.equal(isIn(), soon);
-    await until('dots to be in', isIn);
-  }
     const again = await demo({ chinese });
     await again.goal('chat-stall', 's8', free);
     const other = await again.waiting('chat-stall');

@@ -180,6 +180,8 @@ The surprise is everybody's secret from Nina, and nobody's from the other five.
 
 A day or an hour counts, here and as the answer to 哪天有空, only where it stands alone or with nothing but that it will do: 周日, 周日可以, 我周四下班后有空, 改到周日吧. With anything else in the line, 周日我要去爬山, 我周日要加班, 今天好冷啊, or in a question, 周六几点集合呀, it is none.
 
+**While 哪天有空 is open**, a line that names one day and says that you can, but with more to it, is asked back by a friend with that day: 我周五晚上有空鸭 → 周五你行吗？ / Friday works for you? A yes to that (行, 可以, 嗯) brings the card for that day, at the hour you had named. 那你哪天行 is for a line with a no, with two days or with none, and for a day with something else on it, 周日我要去爬山.
+
 **After the plan is agreed** no typed word moves it. To 改到周日吧, 我去不了了 or 周六不行了 a friend says 那你点开卡片“换个时间”呀😂 / then open the card and tap “Another time” 😂.
 
 **With the practice run on a card**, waiting or agreed, 几点集合呀 is answered with its hour (三点) and 要带什么吗 with 我家 人来就行. Where the stall is named, 出摊要带什么, it is the stall's answer.
