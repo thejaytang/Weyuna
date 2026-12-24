@@ -105,6 +105,21 @@ test('the friends let an agent in that nobody wrote lines for, answer what it as
   assert.deepEqual([result.text, result.confirmedBy, result.status], ['周四 19:00 在阿乐家试摆一次', ['leo', 'sora'], 'proposed']);
 });
 
+test('what I told my own agent no made-up friend knows: asked in the same words they answer the same, whatever I had said to it alone', async () => {
+  const answers = async (told) => {
+    const { as, store, said, speak, letIn } = await friends(), hers = () => said('chat-ava').filter((m) => m.senderId === 'ava').map((m) => m.text), before = hers().length;
+    await letIn('chat-ava');
+    await as('mia', () => store.giveGoal('chat-ava', { agentUid: 'mia/duet', messageId: 'a5', text: told }));
+    for (const [i, text] of ['帮米粒问一下：你哪天方便？', '上午还是下午好？'].entries()) {
+      await speak('chat-ava', { text, replyToId: 'a5', mentions: ['ava'] });
+      await until('an answer', () => hers().length === before + i + 1);
+    }
+    return hers().slice(before);
+  };
+  const plain = await answers('约个时间');
+  for (const told of ['周四下午可以，别告诉她', '下周一可以']) assert.deepEqual(await answers(told), plain, told);
+});
+
 test('about the stall the scene goes on as it was written where a real agent names one of its days', async () => {
   const { store, s, as, chat, speak, letIn } = await friends();
   await letIn('chat-stall');

@@ -452,7 +452,9 @@ export function simulate(store) {
     // An agent, scripted or not, is answered what it asks about a goal, and nothing else.
     const goal = goals.find((v) => v.assist.agentUid === m.senderId && (m.replyToId === v.assist.targetId || m.mentions.includes(v.assist.with)));
     if (goal?.assist.with && store.madeUp(goal.assist.with)) {
-      const uid = goal.assist.with, comes = s.friends && goal.assist.targetId === 'a5' && comesBy(s, uid, m.text), { says } = matter(s, c, goal); // a real agent asks in its own words
+      // A real agent asks in its own words, and nothing but those is known to whoever is asked: what I told it stays between the two of us.
+      const uid = goal.assist.with, comes = s.friends && goal.assist.targetId === 'a5' && comesBy(s, uid, m.text);
+      const says = scripted(m.senderId) ? matter(s, c, goal).says : forTime(m.text) && !whenTold(m.text).when ? FRIDAY : null;
       return answer(c, uid, m, has(c, uid) ?? (comes || (!suits(uid, m.text) ? BUSY[uid][1] : says ?? (asks(m.text) ? saysTo(c, uid, m.text) : SURE))));
     }
     if (m.senderId.includes('/')) {
