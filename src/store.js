@@ -1291,7 +1291,7 @@ export class Store {
   // The goal on which an agent asked what this talk is about, as it goes on: null once it is over, undefined where it asked on none.
   goalOf(n) {
     const s = this.state, of = (id) => id && s.messages.find((m) => m.id === id), first = of(of(n.topicId)?.goalId);
-    const goal = first?.assist.ended !== 'continued' ? first : s.messages.findLast((m) => m.assist?.kind === 'goal' && m.assist.agentUid === first.assist.agentUid && m.assist.targetId === first.assist.targetId && !m.deleted);
+    const goal = first?.assist.ended !== 'continued' ? first : s.messages.findLast((m) => m.assist?.kind === 'goal' && m.assist.agentUid === first.assist.agentUid && m.assist.targetId === first.assist.targetId && askedOf(m.assist) && !m.deleted); // what I ask it about that for me alone is another
     return goal?.assist.ended || goal?.deleted ? null : goal;
   }
   // Where the agents of all whom it asks are in the talk, that is the goal's matter until its time: one card, and nobody is asked beside it. A

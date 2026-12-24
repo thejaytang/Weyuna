@@ -14,23 +14,26 @@ export const negotiationOf = (c, id) => c?.negotiations?.find((n) => n.id === id
 // A talk that somebody's setting is to bring about (takeUp in src/store.js) and nobody has begun. Its asker has the question in the chat and
 // no more: how those asked have set that is theirs alone to know.
 export const waitsUnbegun = (n) => n.bySetting && !n.openedAt;
-const party = (s, c, n, a) => !!n?.parties.includes(a.uid) && mayRead(s, c, n, a.uid) && !(waitsUnbegun(n) && n.askedBy === a.uid);
+const party = (s, c, n, a) => !!n?.parties.includes(a.uid) && mayRead(s, c, n, a.uid) && !takenOut(s, c, n, a.uid) && !(waitsUnbegun(n) && n.askedBy === a.uid);
+// An agent can be in a talk without reading the chat. One that was taken out of the chat since is out of what it had begun there as well: with
+// a talk go the message it is about and the goal behind it, and with that goal whatever those it asked write in the chat from then on.
+const takenOut = (s, c, n, uid) => !c.openAgents?.includes(uid) && s.messages.some((m) => m.conversationId === c.id && m.system?.kind === 'left' && m.system.uid === uid && m.createdAt > n.at);
 // The one rule every read path follows: an agents' conversation is visible only to the people taking part in it (the owners of
 // its parties, whatever its status) and to their agents. Nobody else in the chat sees the negotiation, its turns or its outcome.
 // Nor does anyone but its owner see what an agent proposes before they have sent it (`heldFor`), another agent of theirs included.
 // And whoever came to a group by a link reads from the line that says so (`since`, its number), and whoever left reads nothing: they and
 // their agents. What whoever made a group wrote while nobody else had come is for all who come (`alone`, its last number). An agent reads
 // from its own such line, the latest that says it was let in (`agentSince`), and of what was before only what
-// was given to it (`handed`).
+// was given to it (`handed`). One that is not in the chat has only that.
 export const ownerOf = (s, uid) => s.agents.find((a) => a.uid === uid)?.ownerUid ?? uid;
 // A person's saved setting.
 export const settingOf = (s, uid, key) => (uid === s.currentUserId ? s.settings : s.preferences?.[uid])?.[key];
 export const ownersOf = (s, uids) => [...new Set(uids.map((uid) => ownerOf(s, uid)))];
 export const takesPart = (s, n, uid) => !!n && n.parties.some((p) => ownerOf(s, p) === ownerOf(s, uid));
 export function mayRead(s, c, item, uid, given) {
-  const owner = ownerOf(s, uid), seq = item.seq ?? 0;
+  const owner = ownerOf(s, uid), seq = item.seq ?? 0, from = uid === owner || c.openAgents?.includes(uid) ? c.agentSince?.[uid] ?? 0 : Infinity;
   return c.memberIds.includes(owner) && (seq >= (c.since?.[owner] ?? 0) || seq <= c.alone) && (!item.negotiationId || takesPart(s, negotiationOf(c, item.negotiationId), uid)) &&
-    (!item.heldFor || [item.heldFor, item.proposedBy].includes(uid)) && (seq >= (c.agentSince?.[uid] ?? 0) || handed(s, c, item, uid, given));
+    (!item.heldFor || [item.heldFor, item.proposedBy].includes(uid)) && (seq >= from || handed(s, c, item, uid, given));
 }
 // What lies between an agent and its owner, the talks it is in, what it put up itself, and the messages it was given: nothing around them.
 const handed = (s, c, item, uid, given) => Boolean(item.privateTo) || (item.parties ?? negotiationOf(c, item.negotiationId)?.parties ?? [item.proposedBy]).includes(uid) ||
@@ -120,7 +123,7 @@ export function takesOn(s, c, o, uid) {
   const n = negotiationOf(c, o.negotiationId), agents = s.agents.filter((v) => (n ? n.parties.includes(v.uid) && o.required.includes(v.ownerUid) : v.uid === o.proposedBy));
   const a = agents.find((v) => !n || v.ownerUid === uid), apart = (who, v) => who !== v.ownerUid && keptAway(s, who, v.uid);
   // One that was never in the chat has its owner's yes to the talk.
-  const out = (v) => v.revoked || !mayRead(s, c, o, v.uid) || (!accessible(c, v) && (!n || s.messages.some((m) => m.conversationId === c.id && m.system?.kind === 'left' && m.system.uid === v.uid && m.createdAt > n.at)));
+  const out = (v) => v.revoked || !mayRead(s, c, o, v.uid) || (!accessible(c, v) && (!n || takenOut(s, c, n, v.uid)));
   return a && !agents.some((v) => out(v) || apart(uid, v)) && !(a.ownerUid === uid && o.required.some((who) => apart(who, a))) ? a : null;
 }
 // Only those who approve join a talk: their agents take turns. A party whose owner has not approved yet is only invited, and
@@ -586,7 +589,7 @@ export function delta(store, a, cursor) {
     end = e.n;
     if (!e.audience.includes(a.uid)) continue;
     const c = s.conversations.find((v) => v.id === e.conversationId), talk = e.negotiationId ?? e.outcome?.negotiationId;
-    const out = !!e.left?.includes(a.uid);
+    const out = !!e.left?.includes(a.uid) || (!!c && !!talk && takenOut(s, c, negotiationOf(c, talk), a.uid));
     if (!c) { // it went with its last member
       if (e.type === 'access.changed') events.push({ type: e.type, conversationId: e.conversationId, accessible: false });
       continue;
@@ -879,7 +882,7 @@ export const forOwner = (s, a, origin) => s.conversations.flatMap((c) => {
 // The talk an agent asks for by ID, if it is a party. Whoever is not learns nothing, not even whether it exists.
 function talkOf(s, c, nid, a) {
   const n = negotiationOf(c, nid);
-  if (!party(s, c, n, a)) throw new HttpError(404, 'Talk unavailable: your owner takes no part in it (they declined, stopped their side, or it ended before they joined), or the ID is wrong. There is nothing for you to do in it');
+  if (!party(s, c, n, a)) throw new HttpError(404, 'Talk unavailable: your owner takes no part in it (they declined, stopped their side, or it ended before they joined), you were taken out of its chat, or the ID is wrong. There is nothing for you to do in it');
   return n;
 }
 
