@@ -1526,11 +1526,12 @@ export class Store {
   // agreed waits for them again. shortcut: for a week; whoever tidies up later is asked nothing about what is long over.
   takeBackTyped(change, m) {
     const c = this.state.conversations.find((v) => v.id === m.conversationId), uid = m.senderId, seqOf = (id) => this.state.messages.find((v) => v.id === id)?.seq;
-    const stood = (o) => o.typed?.[uid] && !o.heldFor && ['proposed', 'agreed'].includes(o.status) && Date.parse(o.at) + 7 * DAY > Date.now() && (o.typed[uid] === m.id || (m.seq > seqOf(o.sourceId) && m.seq <= o.seq));
-    for (const o of m.privateTo || m.negotiationId ? [] : (c.outcomes ?? []).filter(stood)) change('outcome.changed', () => {
+    const mine = (o) => (m.privateTo ? m.assist?.counted === o.id && o.confirmedBy.includes(uid) : o.typed?.[uid] && (o.typed[uid] === m.id || (m.seq > seqOf(o.sourceId) && m.seq <= o.seq)));
+    const stood = (o) => !o.heldFor && ['proposed', 'agreed'].includes(o.status) && Date.parse(o.at) + 7 * DAY > Date.now() && mine(o);
+    for (const o of m.negotiationId ? [] : (c.outcomes ?? []).filter(stood)) change('outcome.changed', () => {
       if (o.status === 'agreed') for (const other of o.confirmedBy) if (other !== uid) this.bumpResult(c, other, o);
-      delete o.typed[uid];
-      if (!Object.keys(o.typed).length) delete o.typed;
+      delete o.typed?.[uid];
+      if (o.typed && !Object.keys(o.typed).length) delete o.typed;
       delete o.confirmedAt?.[uid];
       delete o.agreedAt;
       const talk = negotiationOf(c, o.negotiationId);

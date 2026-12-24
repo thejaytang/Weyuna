@@ -510,6 +510,10 @@ test('a result that comes back at the very time I had asked for has my yes, and 
   assert.equal(/no good/.test(JSON.stringify([await f.view('leo'), await muse(talk), await muse.news()])), false);
   await f.leo(`${chat}/outcomes/${id}`, 'PATCH', { action: 'confirm' });
   assert.deepEqual([(await last('mia')).status, (await last('mia')).typed], ['agreed', { mia: `${one.name} is no good, ${wish}` }]);
+  // I take back what I told my agent, and my yes with it; those who had settled it find it open again, and are not told why.
+  await f.leo('/conversations/chat-studio', 'PATCH', { read: true });
+  await f.mia(`/messages/${f.store.state.messages.find((m) => m.assist?.counted === id).id}`, 'DELETE');
+  assert.deepEqual([(await last('mia')).status, (await last('mia')).yes, (await last('mia')).typed, (await last('mia')).may.includes('confirm'), (await f.view('leo')).conversations.find((c) => c.id === 'chat-studio').news], ['proposed', ['leo'], undefined, true, id]);
 });
 
 test('my yes to a time I named ends with whatever I have done since: a voice message, a photo, a call, or going and coming back', async (t) => {
