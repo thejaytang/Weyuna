@@ -177,8 +177,10 @@ export function ownTime(was, card, words, { names, hers, typed, at, zone, due, b
   // 周五晚七点 is 周五晚上七点, and at seven is at 7; that the other time was none is said and done.
   const said = (swap(alone, names).replace(new RegExp(`(?<=\\bat )(?:${EN_HOUR})\\b`, 'gi'), number).replace(/(?<=[一二三四五六日天末号])([早晚])(?=\s*[\d一二两三四五六七八九十])/g, '$1上').match(CLAUSES) ?? []).filter((v) => { const w = that(v, typed); return !(w.other && NO.test(v.replace(NOT_NO, ' ')) && !w.days.some((d) => isThat(d, on, from))); }).join(' ');
   const mine = that(said, typed), its = that(swap(card, names), at), half = mine.half ?? (before && clock(before, zone).half);
+  // At another moment than the card before, whose time may stand in its words alone.
+  const then = that(swap(was, names), at), changed = before ? Date.parse(before) !== Date.parse(due) : !then.times.length || !then.days.length || then.other;
   // Friday, said on a Friday, is today or in a week.
-  return mine.times.length > 0 && mine.days.length > 0 && !mine.days.some((d) => !d.far && d.ahead == null && d.day === from.day) && mine.parts.every((p) => (p === 'morning') === (on.half === 'a')) && !mine.other && !its.other && [half, its.half ?? on.half].every((v) => v === on.half) && !unhappy(words) && !waitsForTap(card, { names, hers }) && Date.parse(before) !== Date.parse(due) && [was, card].every((v) => oneTime(timesIn(v, at, zone))) && beside(was, before && clock(before, zone)) === beside(card, on) &&
+  return mine.times.length > 0 && mine.days.length > 0 && !mine.days.some((d) => !d.far && d.ahead == null && d.day === from.day) && mine.parts.every((p) => (p === 'morning') === (on.half === 'a')) && !mine.other && !its.other && [half, its.half ?? on.half].every((v) => v === on.half) && !unhappy(words) && !waitsForTap(card, { names, hers }) && changed && [was, card].every((v) => oneTime(timesIn(v, at, zone))) && beside(was, before && clock(before, zone)) === beside(card, on) &&
     !/[\p{L}\p{N}]/u.test(said.replace(TIME, ' ').replace(DAY, ' ').replace(PARTS, ' ').replace(LAUGH, ' ').replace(OFFERS, ' '));
 }
 
