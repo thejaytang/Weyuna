@@ -165,7 +165,7 @@ ${lines(said)}${silent.length ? `\nNothing yet from ${silent.join(', ')}.` : ''}
     try {
       const r = goal.remind ? { text: goal.remind } : await choose(a, await chatFor(a, c.id, goal.id), `${me} asked in the chat: "${question}"${goal.content.text ? `\n${me} adds, for you alone: "${goal.content.text}"` : ''}
 Nothing yet from ${missing.map(name).join(', ')}. Ask them for ${me}, and nobody else: whoever has answered is not asked again.`, ['ask']);
-      if (goal.remind) await jump(store, c, a, remindAt(asked.createdAt, goal.assist.deadline));
+      if (goal.remind) await jump(store, c, a, remindAt(new Date(asked.createdAt), goal.assist.deadline));
       await askAll(a, c, goal, r.text, asked);
     } catch (error) {
       if (!end.signal.aborted) await use(a, 'send_message', { chatId: c.id, text: sorry(error), replyToId: goal.id }).catch(() => {});

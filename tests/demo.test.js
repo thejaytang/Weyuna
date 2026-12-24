@@ -454,19 +454,20 @@ test('a list that quotes what each of them typed is agreed once Mia sends it; on
 });
 
 test('its clock is quick, and a grey line for Mia alone says to which hour it jumps: before the reminder, and before the list', async () => {
-  const tonight = new Date(new Date().setHours(22, 0, 0, 0)).toISOString(), noon = new Date(new Date(Date.now() + 864e5).setHours(12, 0, 0, 0)).toISOString(), remind = remindAt(new Date(), tonight);
-  for (const [name, ask, given, hours, reminded] of [['ten tonight', '周六谁带什么？', { until: tonight, asksAt: remind }, [remind, tonight], true], ['noon tomorrow', '周六谁带什么？', { until: noon, asksAt: remind }, [remind, noon], true], ['nobody is to be reminded', '周六谁带什么？', { until: tonight, reminds: false }, [tonight], false],
-    ['her own words are asked at once', '周六谁带什么？', { until: tonight, asksAt: remind, text: '几点到也问一下' }, [tonight], true], ['dots asks them all, and they answer', null, { until: tonight, text: '周六谁带什么、几点到，帮我问齐' }, [], true]]) {
+  const tonight = new Date(new Date().setHours(22, 0, 0, 0)).toISOString(), noon = new Date(new Date(Date.now() + 864e5).setHours(12, 0, 0, 0)).toISOString();
+  for (const [name, ask, given, hours, reminded] of [['ten tonight', '周六谁带什么？', { until: tonight }, ['reminds', tonight], true], ['noon tomorrow', '周六谁带什么？', { until: noon }, ['reminds', noon], true], ['nobody is to be reminded', '周六谁带什么？', { until: tonight, reminds: false }, [tonight], false],
+    ['her own words are asked at once', '周六谁带什么？', { until: tonight, text: '几点到也问一下' }, [tonight], true], ['dots asks them all, and they answer', null, { until: tonight, text: '周六谁带什么、几点到，帮我问齐' }, [], true]]) {
     const { store, as, s, chat, until } = await demo({ chinese: true, replyDelay: UNHURRIED }), from = s.messages.length;
     const q = ask && await as('mia', () => store.sendMessage('chat-stall', { text: ask }));
     if (q) await until('Leo', () => s.messages.at(-1).senderId === 'leo');
-    await as('mia', () => store.giveGoal('chat-stall', { agentUid: 'mia/dots', ...(q && { messageId: q.id }), ...given }));
+    const remind = q && remindAt(new Date(q.createdAt), given.until); // the hour that the box names (untilThen in app.js)
+    await as('mia', () => store.giveGoal('chat-stall', { agentUid: 'mia/dots', ...(q && { messageId: q.id }), ...(given.reminds !== false && { asksAt: remind }), ...given }));
     const list = await until('the list', () => chat('chat-stall').outcomes?.at(-1)), since = s.messages.slice(from), jumps = since.filter((m) => m.system?.kind === 'jump');
-    assert.deepEqual([jumps.map((m) => m.system.at), jumps.every((m) => m.privateTo === 'mia'), jumps.every((m) => m.createdAt <= list.at)], [hours, true, true], name);
+    assert.deepEqual([jumps.map((m) => m.system.at), jumps.every((m) => m.privateTo === 'mia'), jumps.every((m) => m.createdAt < list.at)], [hours.map((v) => (v === 'reminds' ? remind : v)), true, true], name);
     // The line comes before what it speaks of, and nobody else has it.
     const asks = since.findIndex((m) => m.senderId === 'mia/dots' && !m.privateTo);
     assert.equal(asks >= 0, reminded, name);
-    if (hours[0] === remind) assert.equal(since[asks - 1], jumps[0], name);
+    if (hours[0] === 'reminds') assert.equal(since[asks - 1], jumps[0], name);
     for (const uid of ['leo', 'sora', 'ava']) assert.ok(!store.snapshot(uid).messages.some((m) => m.system?.kind === 'jump'), name);
   }
 });

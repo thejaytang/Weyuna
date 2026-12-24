@@ -518,7 +518,7 @@ export function simulate(store) {
     if (gathering(s, c, goal, q).lost) await agentSend(store, a, c, { private: true, text: voice(s, goal.privateTo, goal.text)[replaces ? 'notChanged' : 'notAsked'](actor(s, a.uid).displayName, clip(goal.text)), clientMessageId: `demo:${goal.id}:script` });
     if (replaces || !q.missing.length) return collect(c, goal, true);
     later(6 + 3 * q.missing.length, () => collect(c, goal, true)); // whoever answers or not, and also where it may not ask
-    if (!goal.text && goal.assist.asksAt !== null) await jump(store, c, a, remindAt(q.lines.at(-1).createdAt, goal.assist.deadline)); // with words of its owner's it asks at once
+    if (!goal.text && goal.assist.asksAt !== null) await jump(store, c, a, remindAt(new Date(q.lines.at(-1).createdAt), goal.assist.deadline)); // with words of its owner's it asks at once
     return agentSend(store, a, c, { text: reminderOf(s, goal)?.text ?? gathering(s, c, goal, q).asks(q.missing.map((uid) => `@${uid}`).join(' ')), replyToId: targetId, mentions: q.missing, clientMessageId: `demo:${goal.id}` });
   };
   const collecting = new Set(); // goals whose list is being saved: a second one would come after its owner's answer to the first
@@ -659,8 +659,9 @@ export function simulate(store) {
   return { daily, mark, apart };
 }
 
-// In a demo the clock is quick: what an agent does at an hour comes now. A grey line before it tells its owner alone which hour that is.
-export const jump = (store, c, { uid, ownerUid }, at) => (Date.parse(at) > Date.now() ? store.commit('message.created', () => store.post({ conversationId: c.id, senderId: ownerUid, privateTo: ownerUid, system: { kind: 'jump', uid, at }, text: '' })) : null);
+// In a demo the clock is quick: what an agent does at an hour comes now. A grey line before it tells its owner alone which hour that is; a
+// millisecond before, for of the same moment the app draws a card first.
+export const jump = (store, c, { uid, ownerUid }, at) => (Date.parse(at) > Date.now() ? store.commit('message.created', () => store.post({ conversationId: c.id, senderId: ownerUid, privateTo: ownerUid, system: { kind: 'jump', uid, at }, text: '', createdAt: new Date(Date.now() - 1).toISOString() })) : null);
 
 // By the ID its sender gave it: the first line of what one of them starts.
 const STARTS = 'demo:day:';
