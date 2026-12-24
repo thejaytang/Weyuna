@@ -155,7 +155,8 @@ function currentUser() {
 function userById(id) {
   const u = app.data.users.find((user) => user.id === id);
   if (u) return u;
-  const a = app.data.agents.find((v) => v.uid === id);
+  // Also one I never met, whose words somebody forwarded to me: its ID says whose it is.
+  const a = app.data.agents.find((v) => v.uid === id) ?? (id?.includes('/') && { ownerUid: ownerOf(id), displayName: id.split('/')[1] });
   return a && { id, name: a.displayName, ownerUid: a.ownerUid, avatar: a.displayName[0].toUpperCase(), color: userById(a.ownerUid)?.color, type: 'agent' };
 }
 
