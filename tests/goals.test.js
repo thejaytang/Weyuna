@@ -285,6 +285,22 @@ test('asked again on two of my devices at once it is one goal, also where the fi
   }
 });
 
+test('told to ask somebody else first, my agent hears them as an answer, and may then tell whoever wrote the message', async (t) => {
+  const f = await fixture(t), dots = await f.agent('mia/dots');
+  const ask = await f.say('leo', 'chat-studio', { text: 'How long is the table? I would bring the cloth' });
+  const { message: goal } = await f.goal({ text: 'Ava has measured it, ask her', messageId: ask.id }, 'chat-studio');
+  assert.equal((await dots.write('chat-studio', { text: 'Asking for Mia: Ava, how long is the table?', replyToId: ask.id, mentions: ['ava'] })).status, 201);
+  await dots.news();
+  const tell = () => dots.write('chat-studio', { text: 'Leo, it is 1.20 m', replyToId: ask.id, mentions: ['leo'] });
+  await f.store.requestUser.run('nina', () => f.store.sendMessage('chat-studio', { text: 'No idea' }));
+  assert.deepEqual([(await tell()).status, (await dots.news()).map((e) => e.delivery)], [409, ['context']], 'nobody asked Nina');
+  await f.say('ava', 'chat-studio', { text: '1.20 m' }); // as people write, without pressing Reply
+  const [heard] = await dots.news();
+  assert.deepEqual([heard.delivery, heard.goal.id], ['mentioned', goal.id]);
+  assert.equal((await tell()).status, 201);
+  assert.equal((await tell()).status, 409, 'and then it waits for Leo');
+});
+
 test('on what someone\'s agent wrote the two talk at once; what each was told stays with its own', async (t) => {
   const f = await fixture(t), dots = await f.agent('mia/dots'), muse = await f.agent('leo/muse');
   await woken(f.store, 'leo/muse', 'chat-studio');

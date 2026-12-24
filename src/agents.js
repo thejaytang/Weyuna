@@ -158,6 +158,8 @@ const seen = (s, m, a, view = messageView(s, m)) => ({ ...view,
 // Whom an agent may ask about a goal: whoever wrote the message it is about, or those its owner asked in it. Null: nobody, it answers
 // its owner alone.
 export const askedOf = (assist) => assist?.asked ?? (assist?.with ? [assist.with] : null);
+// Whom it has asked by now: those, and whoever else it named in what it wrote for the goal. "Ask Ava, she has measured it" is about what Leo wrote.
+const heardOf = (s, goal) => [...askedOf(goal.assist), ...s.messages.filter((m) => m.goalId === goal.id && m.senderId === goal.assist.agentUid && !m.privateTo && !m.deleted).flatMap((m) => m.mentions.map((uid) => ownerOf(s, uid)))];
 // Whether what these people write still goes to its agent: while it runs, for a day after its time came without a result, and until
 // its owner has answered the result they have before everyone else.
 const hears = (s, { assist, deleted, conversationId }) => !deleted && (!assist.ended ||
@@ -431,7 +433,7 @@ export function validateMentions(store, c, input) {
 // answer, though most people do not press Reply: without this nobody would tell the agent.
 function answersIt(store, c, m, a) {
   if (m.declines) return store.handOffsOf(a, c).some((r) => r.assist.replaces === m.declines);
-  const goals = hearing(store.state, c, a).filter((r) => askedOf(r.assist).includes(m.senderId) && (called(r) || !questionBehind(store.state, r)?.missing.length)), all = store.state.messages;
+  const goals = hearing(store.state, c, a).filter((r) => heardOf(store.state, r).includes(m.senderId) && (called(r) || !questionBehind(store.state, r)?.missing.length)), all = store.state.messages;
   if (!goals.length) return false;
   const theirs = (id) => all.some((x) => x.id === id && x.senderId === m.senderId), question = (id) => goals.some((g) => g.assist.asked && g.assist.targetId === id);
   const asks = (x) => question(x.id) || (x.senderId === a.uid && (c.type === 'direct' || x.mentions?.includes(m.senderId) || theirs(x.replyToId) || (question(x.replyToId) && !x.mentions.length)));
@@ -598,7 +600,7 @@ export function delta(store, a, cursor) {
       // it asked for a goal comes with that goal: a client that keeps nothing would answer without its owner's words.
       const about = event.delivery === 'assist' && m.assist.targetId && s.messages.find((v) => v.id === m.assist.targetId && !v.deleted);
       if (about) event.request = seen(s, about, a);
-      const goal = event.delivery === 'mentioned' && hearing(s, c, a).findLast((g) => g.assist.kind === 'goal' && (m.declines ? g.assist.replaces === m.declines : askedOf(g.assist).includes(m.senderId)));
+      const goal = event.delivery === 'mentioned' && hearing(s, c, a).findLast((g) => g.assist.kind === 'goal' && (m.declines ? g.assist.replaces === m.declines : heardOf(s, g).includes(m.senderId)));
       if (goal) event.goal = goalView(s, goal, a);
       events.push(event);
     }
@@ -1000,7 +1002,7 @@ export function onOwnersWord(s, m, a) {
 }
 
 // A request handed to an agent with a person: the agent asks, then waits. It says nothing more on that message until one of those
-// it asked has written in the chat. Counted from the first time the message was handed off, so stopping and handing it off
+// it asked, or named in its question, has written in the chat. Counted from the first time the message was handed off, so stopping and handing it off
 // again gets no second question in; but afresh once the agent gave it back, as it told the person why, once its owner has it ask
 // again after its time passed without an answer, and once they want the result otherwise. A call they made or a line the chat
 // keeps about them is stored as theirs, but is no answer.
@@ -1011,7 +1013,7 @@ function waitsForAnswer(s, c, topic, a) {
   const since = s.messages.indexOf(handed[Math.max(0, handed.findLastIndex((m, i) => m.assist.replaces || ['unsettled', 'expired'].includes(handed[i - 1]?.assist.ended)))]);
   const shared = s.messages.slice(since + 1).filter((m) => m.conversationId === c.id && !m.privateTo && !m.negotiationId && !m.system && !m.call);
   const asked = shared.findLastIndex((m) => m.senderId === a.uid && m.replyToId === topic.id);
-  return asked >= 0 && !shared.slice(asked + 1).some((m) => people.includes(m.senderId));
+  return asked >= 0 && !shared.slice(asked + 1).some((m) => [...people, ...shared[asked].mentions].includes(m.senderId));
 }
 
 // Whoever asked said they would rather have the person. This agent then says nothing more under their request, whatever else
@@ -1139,7 +1141,7 @@ export async function agentSend(store, a, c, input) {
   // Anything others would see that carries personal details waits for the owner, who sends or discards it.
   const heldFor = !priv && !due && sensitive(text);
   // The goal it is said for: also where it answers what somebody it asked for that has written since.
-  const theirs = !n && !priv && source ? hearing(store.state, c, a).findLast((g) => askedOf(g.assist).includes(ownerOf(store.state, source.senderId)) && source.createdAt > g.createdAt) : null, forGoal = goal ?? handed ?? theirs;
+  const theirs = !n && !priv && source ? hearing(store.state, c, a).findLast((g) => heardOf(store.state, g).includes(ownerOf(store.state, source.senderId)) && source.createdAt > g.createdAt) : null, forGoal = goal ?? handed ?? theirs;
   const message = await store.commit('message.created', () => {
     const m = store.post({ conversationId: c.id, senderId: a.uid, text: said, replyToId: source?.id ?? null,
       ...(n ? { negotiationId: n.id } : {}),
