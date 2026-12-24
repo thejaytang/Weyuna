@@ -287,6 +287,7 @@ textarea.form-input, .form-textarea { min-height: 76px; resize: none; field-sizi
 .cell > .text-button { flex: none; min-height: 44px; font-size: calc(15 * var(--px)); font-weight: 400; }
 .cells-note { margin: 8px 16px 0; color: var(--text-soft); font-size: var(--type-note); text-wrap: pretty; }
 .cells-note + .cells { margin-top: 16px; }
+.cells-note a { padding-block: 14px; color: var(--accent); } /* room for a finger; the lines stay as they are */
 .cell > small { flex: 1; min-width: 0; overflow: hidden; color: var(--text-soft); font-size: var(--type-note); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .cell + .cell::before { position: absolute; top: 0; right: 0; left: 16px; content: ''; border-top: .5px solid var(--line); }
 .cell:has(> svg:first-child) + .cell:has(> svg:first-child)::before { left: 52px; } /* it starts where the words do */

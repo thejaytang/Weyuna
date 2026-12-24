@@ -174,7 +174,7 @@ test('the tools and instructions describe talks of any size, in the words the re
   // An assistant learns a limit before it hits it.
   assert.match(tools.propose_outcome, /In one chat, at most three/);
   assert.match(tools.read_negotiation, /Until your owner joins you are only invited[^]+maySpeak[^]+you: "out"/);
-  assert.match(tools.send_message, /goal with assist\.with[^]+wait[^]+propose_outcome/);
+  assert.match(tools.send_message, /stands in guide, which check_inbox returns/);
 });
 
 test('what a client keeps of the instructions and descriptions says what matters', async () => {
@@ -201,7 +201,14 @@ test('the tools stand still, and whoever changes one does it on purpose', async 
   titled(chinese);
   assert.ok(chinese.every((v) => /\p{sc=Han}/u.test(v.title)));
   assert.deepEqual(chinese.map(({ description, inputSchema }) => [description, inputSchema]), tools.map(({ description, inputSchema }) => [description, inputSchema]));
-  assert.equal(createHash('sha256').update(JSON.stringify(tools)).digest('hex').slice(0, 16), '94a792999e0afe42');
+  const hash = (all) => createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 16);
+  await store.requestUser.run('mia', () => store.updateSettings({ language: 'en' }));
+  assert.equal(hash(tools), '770c86b7232aef03');
+  // Where a list in everyone's own words counts, propose_outcome has one field more, and says so where the list is described.
+  store.saidYes = true;
+  const said = await list();
+  assert.deepEqual(said.filter((v, i) => JSON.stringify(v) !== JSON.stringify(tools[i])).map((v) => [v.name, /word for word \(said\)$/.test(v.inputSchema.properties.text.description), 'said' in v.inputSchema.properties]), [['propose_outcome', true, true]]);
+  assert.equal(hash(said), '23ea8b44068600a9');
 });
 
 test('when a result happens is one moment for everyone: its time zone is asked for, kept and shown', async () => {
