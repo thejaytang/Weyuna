@@ -196,7 +196,7 @@ test('only the person confirms: no tool, no agent route and no request with an a
     releasedBy: 'mia', outcomeId: plan.id, oid: plan.id, id: plan.id, held: false, as: 'mia', uid: 'mia', viewer: 'mia', senderId: 'mia', fromOwner: true };
   // Text her agent may not send on its own: it is held for her, whatever else comes with it.
   const text = 'Mia confirms on +44 20 7946 0958';
-  const actions = ['confirm', 'approve', 'join', 'send', 'accept', 'done'];
+  const actions = ['confirm', 'approve', 'join', 'send', 'accept'];
 
   // Every tool there is. A new one fails here until it is given its arguments.
   const { result: { tools } } = await f.rpc(dots.token, 'tools/list');
