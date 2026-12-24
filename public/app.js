@@ -1098,7 +1098,7 @@ function talkCard(n) {
   const aside = isLive(n) && asideOn(c, (m) => m.negotiationId === n.id && (!m.held || n.status === 'open')), held = aside?.held && heldBack(aside);
   const why = conversationMessages(c.id).find((m) => onCard(m) && m.createdAt === n.endedAt && !m.expired)?.text, over = unsettled(n), again = over && n.startedBy === me && (source || said) && canAsk(c, mine);
   const come = !held && !invited && n.status === 'open' && !n.heldFor && n.turn && notCome(n.id, n.turn, [n.openedAt ?? n.at, was?.endedAt, turns.at(-1)?.createdAt].filter(Boolean).sort().at(-1));
-  const state = held ? held.state : invited ? (at ? t("If you don't answer, {agent} takes it up at {time}", { agent, time: formatTime(at) }) : n.first ? t('The first time it waits for your yes') : wants)
+  const state = held ? held.state : invited ? (at ? t("If you don't answer, {agent} takes it up at {time}", { agent, time: formatTime(at) }) : n.first ? t('The first time together needs your yes') : wants)
     : out ? (out === me ? t('You stopped it') : t(isGone(out) ? '{name} left the group' : n.wantsOwner ? '{name} would rather hear it from you' : '{name} no longer needs this', { name: calledBy(out) }))
     : over ? (why ? t('No luck: {text}', { text: why }) : missing.length ? nobodyCame(n, missing) : t('No luck'))
     : !isLive(n) ? t('Agreed: {text}', { text: n.summary ?? '' }) // from before results had a card of their own
@@ -2814,8 +2814,8 @@ const AGENT_TALKS = [['ask', 'I answer'], ['10m', 'My agent takes it up after 10
 
 const cell = (label, value = '') => `<span class="cell-copy"><span>${label}</span>${value && `<small>${value}</small>`}</span>`;
 const toggle = (key, label, on) => `<label class="cell">${cell(t(label))}<span class="switch-control"><input type="checkbox" role="switch" ${key} ${on ? 'checked' : ''}><span class="switch"></span></span></label>`;
-const choices = (key, label, options, now) => `<div class="cells" role="radiogroup" aria-label="${t(label)}">${options.map(([value, words, lang]) =>
-  `<label class="cell"${lang ? ` lang="${lang}"` : ''}><input type="radio" name="${key}" value="${value}" data-setting="${key}" ${value === now ? 'checked' : ''}>${cell(words)}${icon('check')}</label>`).join('')}</div>`;
+const choices = (key, label, options, now) => `<div class="cells" role="radiogroup" aria-label="${t(label)}">${options.map(([value, words, lang, note]) =>
+  `<label class="cell"${lang ? ` lang="${lang}"` : ''}><input type="radio" name="${key}" value="${value}" data-setting="${key}" ${value === now ? 'checked' : ''}>${cell(words, note)}${icon('check')}</label>`).join('')}</div>`;
 
 function renderMe() {
   const me = currentUser(), mine = ownedAgents(), box = element('me-open'), [, name, part] = location.hash.split('/');
@@ -2929,7 +2929,7 @@ function myAgents(a) {
 
 function whenAsked() {
   const mine = ownedAgents().length, kept = app.data.agentBlocks;
-  return `${mine ? choices('agentTalks', 'When another agent comes to me', AGENT_TALKS.map(([v, label]) => [v, t(label)]), app.data.settings.agentTalks)
+  return `${mine ? choices('agentTalks', 'When another agent comes to me', AGENT_TALKS.map(([v, label]) => [v, t(label), '', v === '10m' ? t('The first time with each friend waits for you') : '']), app.data.settings.agentTalks)
       : `<div class="cells"><div class="cell">${cell(t('I answer'))}${icon('check')}</div></div>`}
     <p class="cells-note">${t(mine ? 'Whichever it is, nothing counts until you say yes.' : 'With an agent of your own, it can take this up for you.')}</p>
     ${kept.length ? `<h2 class="list-section-label">${t('Whose agents may not come to me')}</h2><div class="cells">${kept.map(({ uid }) => `<div class="cell">${cell(escapeHtml(agentLabel(uid)))}
